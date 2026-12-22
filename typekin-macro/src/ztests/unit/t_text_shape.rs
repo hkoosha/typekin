@@ -12,7 +12,7 @@ mod tests {
         let item = this.unwrap();
         let error = TextMaker::new(
             item,
-            Cfg::new(crate::zmachinery::zz_lib::Konst::None, false),
+            Cfg::new(crate::zmachinery::lib::Konst::None, false),
         )
         .err()
         .expect("unsupported text shape accepted");

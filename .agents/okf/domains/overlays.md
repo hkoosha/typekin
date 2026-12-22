@@ -33,7 +33,7 @@ sources:
   domain's bounds: `Maker::compute` writes the primitive's `saturating_*`, then a clamp to the hull per pointer width
   (`Maker::saturation`, `clamped_to_domain`; the test of an end that is the raw type's own is left out), and the result
   builds through `_proven` with and without `checked`, so the form is never a `Result` except for a division whose
-  divisor may be 0, which fails as division does. Exclude zero only for a same-domain divisor when the wrapper controls
+  divisor may be 0, which fails as division does. Exclude zero only for a same-domain divisor when the type controls
   construction and every width excludes zero, never on that basis for arbitrary friends. Require one interval at every
   width without `valid` callbacks. Report an error at the first callback, otherwise at the domain. The overlay enables
   `+`, `-`, `*`, `/` and disables `%`, bitwise operators (`UNSATURATED`) and the same groups as `sequential`

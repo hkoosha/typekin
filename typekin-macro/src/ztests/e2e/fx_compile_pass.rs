@@ -94,7 +94,7 @@ pub fn percent() -> u8 {
 /// without `primitive_left` it puts no `PartialEq<Percent>` on `u8`, so the
 /// primitive's own comparison still infers its right-hand side.
 pub(crate) const PRIMITIVE_LEFT_OTHER_CRATE: Case = Case {
-    name: "primitive_comparison_infers_beside_a_dependency_wrapper",
+    name: "primitive_comparison_infers_beside_a_dependency_type",
     source: r#"
 use literal_provider::net::Percent;
 
@@ -341,7 +341,7 @@ pub const REPORTED: bool = matches!(gauge(60) + gauge(70), Err(Some(130)));
 "#,
 };
 
-/// `konst = nightly` with `with = nightly`: the float wrapper traits in
+/// `konst = nightly` with `with = nightly`: the float-backed type traits in
 /// constants, `core_float` and the `const` float math, which the facet
 /// reads from `::core::fNN::math`.
 pub(crate) const FACET_FLOAT_CONST: Case = Case {
@@ -377,7 +377,7 @@ const _: () = assert!(Half::try_of(small!(0.75)).is_err());
 "#,
 };
 
-/// `konst = nightly`: the integer wrapper traits in constants, a validated
+/// `konst = nightly`: the integer-backed type traits in constants, a validated
 /// default method, a proven override, a conversion, and the counter.
 pub(crate) const FACET_INT_CONST: Case = Case {
     name: "facet_integer_traits_are_const_under_nightly_konst",

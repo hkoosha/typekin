@@ -31,27 +31,27 @@ use syn::{
     parse_quote,
 };
 
-use crate::zmachinery::zz_flags::{
+use crate::zmachinery::flags::{
     Flag,
     FlagRow,
     FlagSettings,
     Flags,
 };
-use crate::zmachinery::zz_hide::{
+use crate::zmachinery::hide::{
     Anchor,
     Embedded,
     EmbeddedTree,
     inner_visibility,
 };
-use crate::zmachinery::zz_lib::{
+use crate::zmachinery::lib::{
     self as zz,
     Named as _,
 };
-use crate::zmachinery::zz_quote::{
+use crate::zmachinery::quote::{
     Readable,
     quote,
 };
-use crate::zmachinery::zz_runner::{
+use crate::zmachinery::runner::{
     MkErr,
     ToCollection,
 };

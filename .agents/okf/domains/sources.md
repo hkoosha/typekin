@@ -20,14 +20,14 @@ Paths beginning with `src/` are relative to `typekin-macro/`. See the [workspace
   (`Cfg`, `BitflagName`, `BitFlag`); `methods.rs` (the value type's methods, the flag text grammar, and the iterators)
   serves bitflag and the facet crate's `FlagSet` and `facet::flags` the way `src/typ/text/methods.rs` serves text and
   the facet crate's text traits.
-- `src/typ/float/`: what only the float kinds (`float`, `total_float`, `normalized_float`) use; their wrappers otherwise
+- `src/typ/float/`: what only the float kinds (`float`, `total_float`, `normalized_float`) use; their types otherwise
   run through the integral core. `maker.rs` holds the float-only `impl Maker` emitters (the float bounds, domain-decided
   queries, exponent formatting, `Sum`/`Product`, `make_clamped`, the non-NaN `float_cmp`), the targets of written-out
   `PartialOrd` (`explicit_float_order`), and the unsupported float names; `cfg.rs` the float-only `impl Cfg` items: the
   entry parsers (`parse_float`, `parse_total_float`, `parse_normalized_float`) and the float defaults, totality, and
   zero checks of resolution. Float domain analysis stays shared in `src/domain/float.rs`.
 - `src/typ/integral/`: `maker.rs` holds the integral entry (`ekran`, `ekran_with`), the target model, and the emitter
-  orchestration; its siblings hold the rest: `cfg.rs` (configuration, the wrapper-wide settings `WrapperWide`,
+  orchestration; its siblings hold the rest: `cfg.rs` (configuration, the type-wide settings `TypeWide`,
   resolution, the slot builder, and `translate`), `flags.rs` (`IntegralFlag` with its `FlagRow` table and `IntegralName`
   with its names table), `storage.rs` (the value field's storage: `Base`, `Niche`, `StoragePlan`, the one path that
   reads or writes it, and the `impl Cfg` methods that settle it), `compute.rs` (`Maker::compute`: the one writer of an
@@ -37,7 +37,7 @@ Paths beginning with `src/` are relative to `typekin-macro/`. See the [workspace
   friends and the domain each type publishes for them), `rescale.rs` (`Rescale` friends; their map and hull check are
   `typekin-proof`'s `rescale` engine), `overlay.rs` and `conv.rs` (the integral overlay table `OverlayKind` and
   `OVERLAYS`, and operator-output conversion), and `cast.rs` (the bodies of the fallible `try_into_*` conversions: round
-  trip, sign, `2^bits` bounds per pointer width; the integral wrappers and the facet's `TryIntoPrim` share them).
+  trip, sign, `2^bits` bounds per pointer width; the integer-backed types and the facet's `TryIntoPrim` share them).
 - `src/typ/text/`: `maker.rs` holds the text entry (`ekran`) and its emitter (`TextMaker`); `cfg.rs` its configuration
   (`TextFlag`, callbacks, `TextValidation`, `Cfg`, `TextName`); `constraints.rs` its declarative constraints (their
   parsing, character sets, and emitted scan); `owner.rs` its owners, `TextOwner`, with every capability that differs
@@ -51,44 +51,44 @@ Paths beginning with `src/` are relative to `typekin-macro/`. See the [workspace
 
 ### Shared machinery
 
-- `src/zmachinery/`: the shared machinery: one `zz_*` module each, and the facet crate's `facet/` (its `mod.rs` only
+- `src/zmachinery/`: the shared machinery: one module each, and the facet crate's `facet/` (its `mod.rs` only
   declares them).
-- `src/zmachinery/zz_runner.rs`: shared parsing, diagnostic, and macro-runner helpers.
-- `src/zmachinery/zz_forward.rs`: the `core` forwards as rows (`CoreFwd`; the tables `CORE_BITS`, `CORE_BYTES`,
+- `src/zmachinery/runner.rs`: shared parsing, diagnostic, and macro-runner helpers.
+- `src/zmachinery/forward.rs`: the `core` forwards as rows (`CoreFwd`; the tables `CORE_BITS`, `CORE_BYTES`,
   `CORE_MATH`, `CORE_WRAPPING`, `CORE_SATURATING`, `CORE_OVERFLOWING`, `CORE_STRICT` (the integer groups, `INT_TABLES`),
   `CORE_FLOAT`, `FLOAT_MATH`, and `CORE_ASCII`): every generated function that calls the primitive function of its own
   name. The forward emitter and the facet crate's primitive layer build the functions from them, and `domain` typing
   reads which functions an expression may apply.
-- `src/zmachinery/zz_flags.rs`: typed `with`/`without` flags: the `Flag` trait each family's hand-written flag enum
+- `src/zmachinery/flags.rs`: typed `with`/`without` flags: the `Flag` trait each family's hand-written flag enum
   implements with its `FlagRow` table, the `Flags` bitset, and the per-level `FlagSettings`.
-- `src/zmachinery/zz_names.rs`: generated-name tables: the `NameKey` trait each family's key enum implements, the names
+- `src/zmachinery/names.rs`: generated-name tables: the `NameKey` trait each family's key enum implements, the names
   a user chose (`Names`), the defaults with their spans (`ResolvedNames`), and the check that a chosen name is free
   beside its type (`ItemName`, `check_beside`).
-- `src/zmachinery/zz_lib.rs`: shared name tables (`Named`, `parse_choice`), validation and construction emission
+- `src/zmachinery/lib.rs`: shared name tables (`Named`, `parse_choice`), validation and construction emission
   (`Validation`, `Check`, `OnInvalid`, `unwrap_or_panic`), constness (`Konst`, `Konsts`), list parsing (`Key`,
   `parse_inner`, and the `Site` table of the keys a site rejects), item-shape, item-attribute (`check_attributes`,
   `take_derive`), `repr`, and generated-function form (`Form`) helpers.
-- `src/zmachinery/zz_friend.rs`: the friend capability model (`Friend`, `Capability`), which integral, float, bitflag,
+- `src/zmachinery/friend.rs`: the friend capability model (`Friend`, `Capability`), which integral, float, bitflag,
   text, and `friends` share, and protocol emission (`Protocol`, `emit_protocol`), which integral and float
   (`integral/friend.rs`) and bitflag call.
-- `src/zmachinery/zz_values.rs`: primitive integer and float (`N`, `F`, `Num`), pointer width (`Width`, `IntTy`,
+- `src/zmachinery/values.rs`: primitive integer and float (`N`, `F`, `Num`), pointer width (`Width`, `IntTy`,
   `by_width`, `pointer_width_cfg`), interval-set (`IntervalSet`), operator (`Op`, `OpSpec`, `OPS`), and function-name
   (`FnName`) metadata.
-- `src/zmachinery/zz_hide.rs`: hiding (`HideIn`), how far the caller's names reach into the module (`Imports`,
+- `src/zmachinery/hide.rs`: hiding (`HideIn`), how far the caller's names reach into the module (`Imports`,
   `callback`) and the release of generated bindings where they do not (`Envelope::emission`), path re-anchoring, and
   module wrapping.
-- `src/zmachinery/zz_quote.rs`: typekin's copy of `quote!`, which writes each generated binding with its final name.
-- `src/zmachinery/zz_lit.rs`: the per-type literal macro (`Port` → `port!`): naming, export shape, guard, and arms.
+- `src/zmachinery/quote.rs`: typekin's copy of `quote!`, which writes each generated binding with its final name.
+- `src/zmachinery/lit.rs`: the per-type literal macro (`Port` → `port!`): naming, export shape, guard, and arms.
 
 ### Facet generation
 
 - `src/zmachinery/facet/`: the shared traits for facet modes (ADR 0038, ADR 0041). `base.rs` holds its path (`Facet`),
   the failure kinds whose `FAILURE_*` constants `Typekin` holds (`FACET_FAILURES`), the base trait impl every family
   shares (`BaseParts`), and the domain's extremes (`DomainConsts`), from which the published domain's `with_extremes` is
-  written; `rows.rs` places each forward row in one primitive trait and its wrapper trait (`ROW_TRAITS`). `render/`,
+  written; `rows.rs` places each forward row in one primitive trait and its type trait (`ROW_TRAITS`). `render/`,
   test-only, renders `typekin-facet/src/zz_gen_*.rs` from typekin's tables: `traits.rs` (the trait modules and the
   `FAILURE_*` constants), `ops.rs` (the friend protocol traits, the operator aspects, `{Op}Rhs` and `{Op}Slot`, `Unary`,
-  and `Shift`), `num.rs` (the primitive layer `typekin::facet::num`), `wrap.rs` (the wrapper traits: `CoreBits`, …,
+  and `Shift`), `num.rs` (the primitive layer `typekin::facet::num`), `wrap.rs` (the typekin-type traits: `CoreBits`, …,
   `TryIntoPrim`, `Counter`, `Text`, `TextString`, `TextEdit`), `flags.rs` (`FlagEnum`, `FlagSet`, `facet::flags`), and
   `serde.rs` (`facet::serde`); the unit test `src/ztests/unit/t_facet_gen.rs` only compares and fails when they are
   stale, and `just facet-gen` (`xscript/facet_gen.sh`) renders them in a disposable copy of the workspace, builds and

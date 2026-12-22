@@ -518,7 +518,7 @@ pub const I32_CONVERSION_OPERATIONS: &[Operation] = &[
 ];
 
 /// Operations proven closed over their domain, and a literal macro: the
-/// wrapper must compile to the bare primitive.
+/// typekin type must compile to the bare primitive.
 pub const CLOSURE_OPERATIONS: &[Operation] = &[
     Operation::new("percent div", "raw_percent_div", "wrapped_percent_div"),
     Operation::new("percent rem", "raw_percent_rem", "wrapped_percent_rem"),
@@ -1147,7 +1147,7 @@ pub const TEXT_SCAN_CONTROL_OPERATIONS: &[Operation] = &[
     ),
 ];
 
-/// Core's default `PartialOrd::ge` of a hand-written float wrapper against
+/// Core's default `PartialOrd::ge` of a hand-written float-backed type against
 /// the raw comparison (`asm_case_partial_ord.rs`), which typekin's explicit
 /// `ge` matches.
 pub const CORE_DEFAULT_GE_OPERATIONS: &[Operation] = &[

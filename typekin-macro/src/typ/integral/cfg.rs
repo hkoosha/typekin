@@ -15,6 +15,7 @@ use syn::parse::{
     Parse,
     ParseStream,
 };
+use typekin_proof::rescale::Round;
 
 use crate::domain::float::MathProvider;
 use crate::domain::syntax::Domain;
@@ -36,13 +37,13 @@ use crate::typ::integral::overlay::{
 use crate::typ::integral::proof::ProveItem;
 use crate::typing::marker_tree;
 use crate::zmachinery::facet::base::Facet;
-use crate::zmachinery::zz_flags::{
+use crate::zmachinery::flags::{
     Flag,
     FlagSettings,
     needs,
 };
-use crate::zmachinery::zz_forward::Table;
-use crate::zmachinery::zz_friend::{
+use crate::zmachinery::forward::Table;
+use crate::zmachinery::friend::{
     Capability,
     FLOAT,
     Friend,
@@ -53,13 +54,13 @@ use crate::zmachinery::zz_friend::{
     check_within,
     upsert_friend,
 };
-use crate::zmachinery::zz_hide::{
+use crate::zmachinery::hide::{
     HideCfg,
     HideIn,
     Written,
 };
-use crate::zmachinery::zz_lib as zz;
-use crate::zmachinery::zz_lib::{
+use crate::zmachinery::lib as zz;
+use crate::zmachinery::lib::{
     Key,
     Konst,
     Konsts,
@@ -68,10 +69,10 @@ use crate::zmachinery::zz_lib::{
     ValidationCfg,
     derive_attr,
 };
-use crate::zmachinery::zz_lit::LitCfg;
-use crate::zmachinery::zz_quote::quote;
-use crate::zmachinery::zz_runner::MkErr;
-use crate::zmachinery::zz_values::{
+use crate::zmachinery::lit::LitCfg;
+use crate::zmachinery::quote::quote;
+use crate::zmachinery::runner::MkErr;
+use crate::zmachinery::values::{
     N,
     Num,
     OPS,
@@ -282,17 +283,6 @@ impl Parse for UnsafeCode {
 
 /// `round = half_away | floor | ceil`: how a `Rescale` friend's value
 /// rounds where it falls between two integers of the target.
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
-pub(crate) enum Round {
-    /// To the nearer integer, a tie away from zero.
-    #[default]
-    HalfAway,
-    /// Toward negative infinity.
-    Floor,
-    /// Toward positive infinity.
-    Ceil,
-}
-
 impl Named for Round {
     const TABLE: &'static [(Self, &'static str)] = &[
         (Self::HalfAway, "half_away"),
@@ -393,12 +383,12 @@ pub(crate) fn translate(
     };
 }
 
-/// The settings that hold for a whole wrapper: `konst`, the `checked`
+/// The settings that hold for a whole type: `konst`, the `checked`
 /// overlay's `panic_at`, `error`, `unsafe_code`, `storage`, the failure
 /// messages' `noun` and `message`, `Rescale`'s `round`, and the facet crate's
 /// `external_path`.
 #[derive(Default)]
-pub(crate) struct WrapperWide {
+pub(crate) struct TypeWide {
     pub(crate) konst: Konst,
     /// What generated code may still panic on: `Nothing` under the
     /// `checked` overlay, else `Anything` (no key sets it).
@@ -419,8 +409,8 @@ pub(crate) struct WrapperWide {
     pub(crate) external_path: Option<Path>,
 }
 
-impl WrapperWide {
-    /// Parses the value of a wrapper-wide key; `false` for any other key.
+impl TypeWide {
+    /// Parses the value of a type-wide key; `false` for any other key.
     pub(crate) fn parse_attr(
         &mut self,
         attr: Key,
@@ -445,7 +435,7 @@ impl WrapperWide {
     }
 
     /// Takes the constness, `unsafe_code`, and wording of the `outer`
-    /// family this wrapper is nested in. `panic_at` stays: no outer family
+    /// family this type is nested in. `panic_at` stays: no outer family
     /// has a `checked` overlay; so does `error`.
     pub(crate) fn embed(
         &mut self,
@@ -490,11 +480,11 @@ impl Level<'_> {
 
 #[derive(Default)]
 pub(crate) struct Cfg {
-    pub(crate) wide: WrapperWide,
+    pub(crate) wide: TypeWide,
     /// A packed record's integral core: no `of` and `try_of`, so no `Make`
     /// friendship of the record with itself (`packed::integral_cfg`).
     pub(crate) without_of: bool,
-    /// The capabilities the wrapper's own primitive gets without being
+    /// The capabilities the type's own primitive gets without being
     /// declared a friend: `Math`, `Bit` (integers), and `Rel`, as the
     /// overlays leave them. A declared friend adds to them.
     pub(crate) primitive: &'static [Capability],
@@ -520,7 +510,7 @@ pub(crate) struct Cfg {
     /// Set by bitflag when the user declares the value type (`without =
     /// make_value`): typekin cannot add a derive to it.
     pub(crate) user_declared: bool,
-    pub(crate) hide_in: crate::zmachinery::zz_hide::HideIn,
+    pub(crate) hide_in: crate::zmachinery::hide::HideIn,
     /// The attribute's identifiers as written ([`HideCfg::written`]).
     pub(crate) written: Written,
     /// `lit_name` and `lit_path`.
@@ -546,7 +536,7 @@ pub(crate) struct Cfg {
     /// The `Within` source form when validation is a generated callback,
     /// holding every value the type can hold: packed's claimed bits.
     pub(crate) source_form: Option<crate::domain::within::Form>,
-    /// The facet crate this wrapper implements (ADR 0038, ADR 0041), at
+    /// The facet crate this type implements (ADR 0038, ADR 0041), at
     /// `external_path` or `::typekin::facet`.
     pub(crate) facet: Option<Facet>,
 }
@@ -676,12 +666,12 @@ impl Cfg {
     }
 
     /// Whether same-type `==` is a derived `PartialEq`, so that constants
-    /// of the type match as patterns; the wrapper is then not its own
+    /// of the type match as patterns; the type is then not its own
     /// `Rel` friend, whose impls would overlap the derive. Not where
-    /// typekin cannot derive it: on a generic wrapper the derive would bound
+    /// typekin cannot derive it: on a generic type the derive would bound
     /// the parameters, the user declares the item, or the field is a
     /// pattern type, which has no `PartialEq`. `total_float` needs bitwise
-    /// equality. These wrappers compare with themselves as a `Rel` friend.
+    /// equality. These types compare with themselves as a `Rel` friend.
     pub(crate) fn structural_eq(
         &self,
         generic: bool,
@@ -694,7 +684,7 @@ impl Cfg {
     }
 
     /// Whether typekin derives `Copy` and `Clone` on the item rather than
-    /// writing them: not on a generic wrapper, where a derive would bound
+    /// writing them: not on a generic type, where a derive would bound
     /// the parameters, nor on pattern storage, whose derived `Clone` would
     /// call the pattern type's `Clone`, which rustc 1.102 cannot
     /// instantiate (an internal compiler error).
@@ -780,9 +770,9 @@ impl Cfg {
             .collect();
     }
 
-    /// The comparisons enum storage's enum derives: the wrapper's own,
+    /// The comparisons enum storage's enum derives: the type's own,
     /// whose derives compare the enum, and `PartialEq` and `Eq` always,
-    /// for the wrapper's other traits, which compare it as well.
+    /// for the type's other traits, which compare it as well.
     pub(crate) fn storage_comparisons(&self) -> TokenStream {
         return COMPARISONS
             .iter()
@@ -804,7 +794,7 @@ impl Cfg {
 
     /// Build slots only for actual operands, after `fix_friendship` has
     /// added the primitive and generic `Self` capabilities. A generic
-    /// wrapper uses the friend slot for `Self` to avoid overlapping impls.
+    /// type uses the friend slot for `Self` to avoid overlapping impls.
     pub(crate) fn settle_slots(
         &mut self,
         generic: bool,
@@ -1451,7 +1441,7 @@ impl Cfg {
             });
     }
 
-    /// Whether the literal macro (`zz_lit`) is generated. It evaluates
+    /// Whether the literal macro (`zmachinery::lit`) is generated. It evaluates
     /// `try_make` in a `const`, so it needs a const `try_make`; by default it
     /// is generated exactly when there is something to check at compile time.
     pub(crate) fn lit_macro(&self) -> syn::Result<bool> {
@@ -1583,7 +1573,7 @@ impl Cfg {
 
     pub(crate) fn without_konst() -> Self {
         return Self {
-            wide: WrapperWide {
+            wide: TypeWide {
                 konst: Konst::None,
                 ..Default::default()
             },

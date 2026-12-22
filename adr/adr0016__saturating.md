@@ -27,7 +27,7 @@ explain what to return for `25 + 25`. Choosing 49 or 51 would require an additio
 unrelated to saturation at the ends.
 
 Division by zero has no result to limit. Under `checked` (ADR 0008), only division with a possibly zero divisor requires
-a `Result`. A wrapper that controls construction and excludes zero at every width rules out that failure for same-type
+a `Result`. A type that controls construction and excludes zero at every width rules out that failure for same-type
 operands, but not for arbitrary friends.
 
 ## Rejected alternatives

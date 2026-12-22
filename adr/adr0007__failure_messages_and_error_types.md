@@ -16,7 +16,7 @@ otherwise usable with `core` alone.
 The same bad retry limit can occur in a constant, in a configuration file or in an expression whose author assumed the
 limit was valid. The rule being broken is identical. The audience and the cost of explaining it are not.
 
-Each failure has a static explanation independent of the failing value. By default it identifies the wrapper, subject
+Each failure has a static explanation independent of the failing value. By default it identifies the type, subject
 and rule as declared: `RetryLimit: value not in 1..=10`. A declaration can change the wording without introducing a
 format string. A typekin runtime panic carries only that explanation. When context is available, it follows the same
 prefix, as in `RetryLimit: value not in 1..=10: 50`. This lets an error's `Display`, a Serde rejection or a compile-time

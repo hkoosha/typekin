@@ -21,7 +21,7 @@ mod tests {
     };
     use crate::typ::integral::overlay::OverlayKind;
     use crate::typ::integral::storage::StoragePlan;
-    use crate::zmachinery::zz_values::{
+    use crate::zmachinery::values::{
         F,
         FnName,
         Num,

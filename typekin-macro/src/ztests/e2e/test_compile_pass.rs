@@ -55,7 +55,7 @@ mod tests {
     }
 
     #[test]
-    fn primitive_comparison_infers_beside_a_dependency_wrapper() {
+    fn primitive_comparison_infers_beside_a_dependency_type() {
         assert_compiles(&LITERAL, &PRIMITIVE_LEFT_OTHER_CRATE);
     }
 

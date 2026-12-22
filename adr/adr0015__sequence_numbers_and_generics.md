@@ -53,7 +53,7 @@ ability to copy or compare (ADR 0019).
   from a position or say which operations have meaning for each.
 - **One type with friendship restrictions, or two concrete declarations.** Capabilities cannot distinguish two values of
   the same type. Separate declarations duplicate the algebra for the two directions.
-- **A function-return marker such as `PhantomData<fn() -> T>`.** The wrapper could be `Send` and `Sync` even when its
+- **A function-return marker such as `PhantomData<fn() -> T>`.** The type could be `Send` and `Sync` even when its
   marker is neither.
 
 ## Consequences

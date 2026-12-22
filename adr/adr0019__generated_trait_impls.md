@@ -4,21 +4,21 @@
 
 ## Context
 
-A wrapper can store the complement of an integer to give `Option` a spare bit pattern (ADR 0012). A derived equality
+A type can store the complement of an integer to give `Option` a spare bit pattern (ADR 0012). A derived equality
 test still works, but a derived ordering reverses the numbers. Conversely, replacing derived equality with an equivalent
-hand-written comparison can make a wrapper constant unusable as a Rust pattern.
+hand-written comparison can make a constant of the type unusable as a Rust pattern.
 
 ## Decision
 
 ### Traits describe the logical value
 
-Wrappers are transparent over their storage, but comparisons, hashing and numeric formatting describe the value, not its
-encoding. A shared borrow through `AsRef` is possible only when storage can lend the logical value itself. Numbers are
-always `Copy` and `Clone` independently of any markers: a direction tag, for example, distinguishes two types but is not
-a value to copy out of a packed record or through a shared reference.
+Typekin types are transparent over their storage, but comparisons, hashing and numeric formatting describe the value,
+not its encoding. A shared borrow through `AsRef` is possible only when storage can lend the logical value itself.
+Numbers are always `Copy` and `Clone` independently of any markers: a direction tag, for example, distinguishes two
+types but is not a value to copy out of a packed record or through a shared reference.
 
 For the complemented representation, reading a number by value allows decoding, while lending `&u32` would expose the
-complement. There is no decoded integer in the wrapper for that reference to point at. Equality has a different
+complement. There is no decoded integer in the type for that reference to point at. Equality has a different
 requirement: two encodings are equal exactly when their values are. This is enough for a derive, and a derive tells Rust
 something an equivalent method body cannot: the compiler can use the constant structurally in a pattern.
 
@@ -62,12 +62,12 @@ When a standard method delegates to generated code, the most useful diagnostic s
 the request. Otherwise two different invalid uses of a port could point to exactly the same line in the declaration.
 
 The location of a failure is part of the caller's experience of an operation. Where Rust can identify the caller, a
-panic points to the use of the wrapper, not to an internal forwarding method. A fold invoked by the standard library
+panic points to the use of the type, not to an internal forwarding method. A fold invoked by the standard library
 cannot identify the original caller that way.
 
 ## Rejected alternatives
 
-- **All comparisons through a generic friend bound, or derives on all wrappers.** The former loses structural pattern
+- **All comparisons through a generic friend bound, or derives on all types.** The former loses structural pattern
   matching even for plain values. The latter can require equality of markers or compare encoded values in the wrong
   order.
 - **Explicit relational methods on every target.** This rules out derives even where the defaults match primitive cost.

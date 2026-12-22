@@ -10,13 +10,13 @@ use proc_macro2::{
     TokenStream,
 };
 use quote::ToTokens;
+use typekin_proof::within::IntOp;
 
-use crate::domain::closure::ClosureOp;
-use crate::zmachinery::zz_lib::{
+use crate::zmachinery::lib::{
     Konsts,
     Named,
 };
-use crate::zmachinery::zz_quote::quote;
+use crate::zmachinery::quote::quote;
 
 /// A supported pointer width. Per-width data is a `[T; Width::COUNT]` in
 /// `ALL` order, indexed by `index()`.
@@ -862,7 +862,7 @@ pub(crate) enum OpKind {
 
 impl OpKind {
     /// The right-hand side is a value (same type, raw, or friend): the
-    /// operators that dispatch through their `{Op}Rhs` trait.
+    /// operators that dispatch through their `{Op}Operand` trait.
     pub(crate) fn has_operand(self) -> bool {
         return matches!(self, Self::Arith | Self::Bitwise);
     }
@@ -881,7 +881,7 @@ pub(crate) struct OpSpec {
     pub(crate) family: Konsts,
     pub(crate) konst: Konsts,
     /// What a closure proof asks about; `<<` is never proven.
-    pub(crate) closure: Option<ClosureOp>,
+    pub(crate) closure: Option<IntOp>,
     /// `+`: the operator token, also shown by `prove` diagnostics.
     pub(crate) symbol: &'static str,
     /// The name of the operator's checked form, `checked_add`: core's
@@ -925,7 +925,7 @@ pub(crate) const OPS: &[OpSpec] = &[
         kind: OpKind::Arith,
         family: Konsts::Math,
         konst: Konsts::Add,
-        closure: Some(ClosureOp::Add),
+        closure: Some(IntOp::Add),
         symbol: "+",
         checked: FnName::CheckedAdd,
     },
@@ -936,7 +936,7 @@ pub(crate) const OPS: &[OpSpec] = &[
         kind: OpKind::Arith,
         family: Konsts::Math,
         konst: Konsts::Sub,
-        closure: Some(ClosureOp::Sub),
+        closure: Some(IntOp::Sub),
         symbol: "-",
         checked: FnName::CheckedSub,
     },
@@ -947,7 +947,7 @@ pub(crate) const OPS: &[OpSpec] = &[
         kind: OpKind::Arith,
         family: Konsts::Math,
         konst: Konsts::Mul,
-        closure: Some(ClosureOp::Mul),
+        closure: Some(IntOp::Mul),
         symbol: "*",
         checked: FnName::CheckedMul,
     },
@@ -958,7 +958,7 @@ pub(crate) const OPS: &[OpSpec] = &[
         kind: OpKind::Arith,
         family: Konsts::Math,
         konst: Konsts::Div,
-        closure: Some(ClosureOp::Div),
+        closure: Some(IntOp::Div),
         symbol: "/",
         checked: FnName::CheckedDiv,
     },
@@ -969,7 +969,7 @@ pub(crate) const OPS: &[OpSpec] = &[
         kind: OpKind::Arith,
         family: Konsts::Math,
         konst: Konsts::Rem,
-        closure: Some(ClosureOp::Rem),
+        closure: Some(IntOp::Rem),
         symbol: "%",
         checked: FnName::CheckedRem,
     },
@@ -980,7 +980,7 @@ pub(crate) const OPS: &[OpSpec] = &[
         kind: OpKind::Bitwise,
         family: Konsts::Bit,
         konst: Konsts::And,
-        closure: Some(ClosureOp::BitAnd),
+        closure: Some(IntOp::BitAnd),
         symbol: "&",
         checked: FnName::CheckedBitAnd,
     },
@@ -991,7 +991,7 @@ pub(crate) const OPS: &[OpSpec] = &[
         kind: OpKind::Bitwise,
         family: Konsts::Bit,
         konst: Konsts::Or,
-        closure: Some(ClosureOp::BitOr),
+        closure: Some(IntOp::BitOr),
         symbol: "|",
         checked: FnName::CheckedBitOr,
     },
@@ -1002,7 +1002,7 @@ pub(crate) const OPS: &[OpSpec] = &[
         kind: OpKind::Bitwise,
         family: Konsts::Bit,
         konst: Konsts::Xor,
-        closure: Some(ClosureOp::BitXor),
+        closure: Some(IntOp::BitXor),
         symbol: "^",
         checked: FnName::CheckedBitXor,
     },
@@ -1013,7 +1013,7 @@ pub(crate) const OPS: &[OpSpec] = &[
         kind: OpKind::Shift,
         family: Konsts::Math,
         konst: Konsts::Shl,
-        closure: Some(ClosureOp::Shl),
+        closure: Some(IntOp::Shl),
         symbol: "<<",
         checked: FnName::CheckedShl,
     },
@@ -1024,7 +1024,7 @@ pub(crate) const OPS: &[OpSpec] = &[
         kind: OpKind::Shift,
         family: Konsts::Math,
         konst: Konsts::Shr,
-        closure: Some(ClosureOp::Shr),
+        closure: Some(IntOp::Shr),
         symbol: ">>",
         checked: FnName::CheckedShr,
     },
@@ -1035,7 +1035,7 @@ pub(crate) const OPS: &[OpSpec] = &[
         kind: OpKind::Unary,
         family: Konsts::Math,
         konst: Konsts::Neg,
-        closure: Some(ClosureOp::Neg),
+        closure: Some(IntOp::Neg),
         symbol: "-",
         checked: FnName::CheckedNeg,
     },
@@ -1046,7 +1046,7 @@ pub(crate) const OPS: &[OpSpec] = &[
         kind: OpKind::Unary,
         family: Konsts::Bit,
         konst: Konsts::Not,
-        closure: Some(ClosureOp::Not),
+        closure: Some(IntOp::Not),
         symbol: "!",
         checked: FnName::CheckedNot,
     },

@@ -17,11 +17,14 @@ mod machinery {
         Ordering,
     };
 
+    use typekin_proof::within::{
+        IntOp,
+        Operand,
+        Policy,
+    };
+
     use crate::domain::closure::{
         Closure,
-        ClosureOp,
-        Policy,
-        Rhs,
         analyze,
     };
     use crate::domain::within::{
@@ -29,7 +32,7 @@ mod machinery {
         Piece,
         first_member,
     };
-    use crate::zmachinery::zz_values::{
+    use crate::zmachinery::values::{
         Int,
         IntTy,
         IntervalSet,
@@ -42,49 +45,49 @@ mod machinery {
         Policy::Saturating,
     ];
 
-    pub(crate) const BINARY: [ClosureOp; 11] = [
-        ClosureOp::Add,
-        ClosureOp::Sub,
-        ClosureOp::Mul,
-        ClosureOp::Div,
-        ClosureOp::Rem,
-        ClosureOp::DivEuclid,
-        ClosureOp::RemEuclid,
-        ClosureOp::BitAnd,
-        ClosureOp::BitOr,
-        ClosureOp::BitXor,
-        ClosureOp::Midpoint,
+    pub(crate) const BINARY: [IntOp; 11] = [
+        IntOp::Add,
+        IntOp::Sub,
+        IntOp::Mul,
+        IntOp::Div,
+        IntOp::Rem,
+        IntOp::DivEuclid,
+        IntOp::RemEuclid,
+        IntOp::BitAnd,
+        IntOp::BitOr,
+        IntOp::BitXor,
+        IntOp::Midpoint,
     ];
 
-    pub(crate) const SHIFTS: [ClosureOp; 4] = [
-        ClosureOp::Shr,
-        ClosureOp::UnboundedShr,
-        ClosureOp::Shl,
-        ClosureOp::UnboundedShl,
+    pub(crate) const SHIFTS: [IntOp; 4] = [
+        IntOp::Shr,
+        IntOp::UnboundedShr,
+        IntOp::Shl,
+        IntOp::UnboundedShl,
     ];
 
-    pub(crate) const UNARY: [ClosureOp; 4] = [
-        ClosureOp::Neg,
-        ClosureOp::Not,
-        ClosureOp::Abs,
-        ClosureOp::Isqrt,
+    pub(crate) const UNARY: [IntOp; 4] = [
+        IntOp::Neg,
+        IntOp::Not,
+        IntOp::Abs,
+        IntOp::Isqrt,
     ];
 
     /// Every operation, right-hand side, and policy the prover decides.
-    pub(crate) fn combos() -> Vec<(ClosureOp, Rhs, Policy)> {
+    pub(crate) fn combos() -> Vec<(IntOp, Operand, Policy)> {
         let mut result = Vec::new();
         for policy in POLICIES {
             for op in BINARY {
-                result.push((op, Rhs::SameDomain, policy));
-                result.push((op, Rhs::Full, policy));
+                result.push((op, Operand::Valid, policy));
+                result.push((op, Operand::Every, policy));
             }
             for op in SHIFTS {
-                result.push((op, Rhs::Shift, policy));
-                result.push((op, Rhs::SameDomain, policy));
-                result.push((op, Rhs::Full, policy));
+                result.push((op, Operand::Amount, policy));
+                result.push((op, Operand::Valid, policy));
+                result.push((op, Operand::Every, policy));
             }
             for op in UNARY {
-                result.push((op, Rhs::Unary, policy));
+                result.push((op, Operand::Unary, policy));
             }
         }
         return result;
@@ -102,13 +105,10 @@ mod machinery {
         Above,
     }
 
-    fn divides(op: ClosureOp) -> bool {
+    fn divides(op: IntOp) -> bool {
         return matches!(
             op,
-            ClosureOp::Div
-                | ClosureOp::Rem
-                | ClosureOp::DivEuclid
-                | ClosureOp::RemEuclid
+            IntOp::Div | IntOp::Rem | IntOp::DivEuclid | IntOp::RemEuclid
         );
     }
 
@@ -158,7 +158,7 @@ mod machinery {
     /// `ty`; `None` where it has no value (a zero divisor, `isqrt` of a
     /// negative).
     pub(crate) fn exact(
-        op: ClosureOp,
+        op: IntOp,
         ty: IntTy,
         lhs: Int,
         rhs: Option<Int>,
@@ -172,7 +172,7 @@ mod machinery {
     }
 
     fn signed_exact(
-        op: ClosureOp,
+        op: IntOp,
         a: i128,
         b: Option<i128>,
     ) -> Option<Exact> {
@@ -186,49 +186,43 @@ mod machinery {
             return None;
         }
         return match op {
-            ClosureOp::Add => {
+            IntOp::Add => {
                 a.checked_add(b()).map_or_else(|| beyond(a > 0), value)
             }
-            ClosureOp::Sub => {
+            IntOp::Sub => {
                 a.checked_sub(b()).map_or_else(|| beyond(a >= 0), value)
             }
-            ClosureOp::Mul => a
+            IntOp::Mul => a
                 .checked_mul(b())
                 .map_or_else(|| beyond((a < 0) == (b() < 0)), value),
-            ClosureOp::Div => {
+            IntOp::Div => {
                 a.checked_div(b()).map_or_else(|| beyond(true), value)
             }
-            ClosureOp::DivEuclid => a
+            IntOp::DivEuclid => a
                 .checked_div_euclid(b())
                 .map_or_else(|| beyond(true), value),
             // Only `i128::MIN % -1` has no `i128` result, and it is 0.
-            ClosureOp::Rem => value(a.checked_rem(b()).unwrap_or(0)),
-            ClosureOp::RemEuclid => {
-                value(a.checked_rem_euclid(b()).unwrap_or(0))
-            }
-            ClosureOp::BitAnd => value(a & b()),
-            ClosureOp::BitOr => value(a | b()),
-            ClosureOp::BitXor => value(a ^ b()),
-            ClosureOp::Midpoint => value(a.midpoint(b())),
-            ClosureOp::Isqrt => a.checked_isqrt().and_then(value),
-            ClosureOp::Neg => {
-                a.checked_neg().map_or_else(|| beyond(true), value)
-            }
-            ClosureOp::Not => value(!a),
-            ClosureOp::Abs => {
-                a.checked_abs().map_or_else(|| beyond(true), value)
-            }
-            ClosureOp::Shr
-            | ClosureOp::UnboundedShr
-            | ClosureOp::Shl
-            | ClosureOp::UnboundedShl => {
+            IntOp::Rem => value(a.checked_rem(b()).unwrap_or(0)),
+            IntOp::RemEuclid => value(a.checked_rem_euclid(b()).unwrap_or(0)),
+            IntOp::BitAnd => value(a & b()),
+            IntOp::BitOr => value(a | b()),
+            IntOp::BitXor => value(a ^ b()),
+            IntOp::Midpoint => value(a.midpoint(b())),
+            IntOp::Isqrt => a.checked_isqrt().and_then(value),
+            IntOp::Neg => a.checked_neg().map_or_else(|| beyond(true), value),
+            IntOp::Not => value(!a),
+            IntOp::Abs => a.checked_abs().map_or_else(|| beyond(true), value),
+            IntOp::Shr
+            | IntOp::UnboundedShr
+            | IntOp::Shl
+            | IntOp::UnboundedShl => {
                 unreachable!("shifts are evaluated by `shift`")
             }
         };
     }
 
     fn unsigned_exact(
-        op: ClosureOp,
+        op: IntOp,
         ty: IntTy,
         a: u128,
         b: Option<u128>,
@@ -239,32 +233,26 @@ mod machinery {
             return None;
         }
         return match op {
-            ClosureOp::Add => {
-                a.checked_add(b()).map_or(Some(Exact::Above), value)
-            }
-            ClosureOp::Sub => {
-                a.checked_sub(b()).map_or(Some(Exact::Below), value)
-            }
-            ClosureOp::Mul => {
-                a.checked_mul(b()).map_or(Some(Exact::Above), value)
-            }
-            ClosureOp::Div | ClosureOp::DivEuclid => value(a / b()),
-            ClosureOp::Rem | ClosureOp::RemEuclid => value(a % b()),
-            ClosureOp::BitAnd => value(a & b()),
-            ClosureOp::BitOr => value(a | b()),
-            ClosureOp::BitXor => value(a ^ b()),
-            ClosureOp::Midpoint => value(a.midpoint(b())),
-            ClosureOp::Isqrt => value(a.isqrt()),
-            ClosureOp::Neg => match a {
+            IntOp::Add => a.checked_add(b()).map_or(Some(Exact::Above), value),
+            IntOp::Sub => a.checked_sub(b()).map_or(Some(Exact::Below), value),
+            IntOp::Mul => a.checked_mul(b()).map_or(Some(Exact::Above), value),
+            IntOp::Div | IntOp::DivEuclid => value(a / b()),
+            IntOp::Rem | IntOp::RemEuclid => value(a % b()),
+            IntOp::BitAnd => value(a & b()),
+            IntOp::BitOr => value(a | b()),
+            IntOp::BitXor => value(a ^ b()),
+            IntOp::Midpoint => value(a.midpoint(b())),
+            IntOp::Isqrt => value(a.isqrt()),
+            IntOp::Neg => match a {
                 0 => value(0),
                 _ => Some(Exact::Below),
             },
-            ClosureOp::Not => value(!a & mask(ty.bits)),
-            ClosureOp::Abs => value(a),
-            ClosureOp::Shr
-            | ClosureOp::UnboundedShr
-            | ClosureOp::Shl
-            | ClosureOp::UnboundedShl => {
+            IntOp::Not => value(!a & mask(ty.bits)),
+            IntOp::Abs => value(a),
+            IntOp::Shr
+            | IntOp::UnboundedShr
+            | IntOp::Shl
+            | IntOp::UnboundedShl => {
                 unreachable!("shifts are evaluated by `shift`")
             }
         };
@@ -273,7 +261,7 @@ mod machinery {
     /// The wrapping result of an operation that may overflow, from Rust's
     /// own wrapping arithmetic reduced to `ty`; the exact value otherwise.
     fn wrapped(
-        op: ClosureOp,
+        op: IntOp,
         ty: IntTy,
         lhs: Int,
         rhs: Option<Int>,
@@ -283,15 +271,15 @@ mod machinery {
             let (a, b) = (lhs.to_i128(), rhs.map(Int::to_i128));
             let b = || b.expect("a binary operation has a right-hand operand");
             let raw = match op {
-                ClosureOp::Add => a.wrapping_add(b()),
-                ClosureOp::Sub => a.wrapping_sub(b()),
-                ClosureOp::Mul => a.wrapping_mul(b()),
-                ClosureOp::Div => a.wrapping_div(b()),
-                ClosureOp::DivEuclid => a.wrapping_div_euclid(b()),
-                ClosureOp::Rem => a.wrapping_rem(b()),
-                ClosureOp::RemEuclid => a.wrapping_rem_euclid(b()),
-                ClosureOp::Neg => a.wrapping_neg(),
-                ClosureOp::Abs => a.wrapping_abs(),
+                IntOp::Add => a.wrapping_add(b()),
+                IntOp::Sub => a.wrapping_sub(b()),
+                IntOp::Mul => a.wrapping_mul(b()),
+                IntOp::Div => a.wrapping_div(b()),
+                IntOp::DivEuclid => a.wrapping_div_euclid(b()),
+                IntOp::Rem => a.wrapping_rem(b()),
+                IntOp::RemEuclid => a.wrapping_rem_euclid(b()),
+                IntOp::Neg => a.wrapping_neg(),
+                IntOp::Abs => a.wrapping_abs(),
                 _ => return value_of(exact),
             };
             return wrap_signed(ty.bits, raw);
@@ -299,10 +287,10 @@ mod machinery {
         let (a, b) = (lhs.magnitude(), rhs.map(Int::magnitude));
         let b = || b.expect("a binary operation has a right-hand operand");
         let raw = match op {
-            ClosureOp::Add => a.wrapping_add(b()),
-            ClosureOp::Sub => a.wrapping_sub(b()),
-            ClosureOp::Mul => a.wrapping_mul(b()),
-            ClosureOp::Neg => a.wrapping_neg(),
+            IntOp::Add => a.wrapping_add(b()),
+            IntOp::Sub => a.wrapping_sub(b()),
+            IntOp::Mul => a.wrapping_mul(b()),
+            IntOp::Neg => a.wrapping_neg(),
             _ => return value_of(exact),
         };
         return Int::NonNegative(raw & mask(ty.bits));
@@ -322,7 +310,7 @@ mod machinery {
     /// (negative ones included) by the width. A left shift drops the bits
     /// past the width.
     fn shift(
-        op: ClosureOp,
+        op: IntOp,
         policy: Policy,
         ty: IntTy,
         lhs: Int,
@@ -330,8 +318,7 @@ mod machinery {
     ) -> Option<Int> {
         let bits = ty.bits as u128;
         let in_range = !amount.is_negative() && amount.magnitude() < bits;
-        let unbounded =
-            matches!(op, ClosureOp::UnboundedShr | ClosureOp::UnboundedShl);
+        let unbounded = matches!(op, IntOp::UnboundedShr | IntOp::UnboundedShl);
         let by = match (unbounded, policy) {
             (false, Policy::Wrapping) => {
                 let rest = amount.magnitude() % bits;
@@ -344,7 +331,7 @@ mod machinery {
             (true, _) if !in_range => bits,
             _ => amount.magnitude(),
         };
-        if matches!(op, ClosureOp::Shl | ClosureOp::UnboundedShl) {
+        if matches!(op, IntOp::Shl | IntOp::UnboundedShl) {
             return Some(match by >= 128 {
                 true => Int::NonNegative(0),
                 false => reduce(ty, lhs.pattern() << by),
@@ -368,7 +355,7 @@ mod machinery {
     /// yields no value (a panic or `None` in Rust). `rhs` is the amount of
     /// a shift and `None` for unary operations.
     pub(crate) fn reference(
-        op: ClosureOp,
+        op: IntOp,
         policy: Policy,
         ty: IntTy,
         lhs: Int,
@@ -381,7 +368,7 @@ mod machinery {
         let exact = exact(op, ty, lhs, rhs)?;
         // Rust's `checked_rem` and `checked_rem_euclid` refuse `MIN % -1`.
         if policy == Policy::Checked
-            && matches!(op, ClosureOp::Rem | ClosureOp::RemEuclid)
+            && matches!(op, IntOp::Rem | IntOp::RemEuclid)
             && ty.signed
             && lhs == ty.min
             && rhs == Some(Int::Negative(1))
@@ -599,15 +586,15 @@ mod machinery {
     fn operands(
         ty: IntTy,
         domain: &Form,
-        rhs: Rhs,
+        rhs: Operand,
     ) -> Vec<Option<Int>> {
         return match rhs {
-            Rhs::SameDomain => members(domain).into_iter().map(Some).collect(),
-            Rhs::Full => values(ty).into_iter().map(Some).collect(),
-            Rhs::Shift => (0..=2 * ty.bits as u128 + 1)
+            Operand::Valid => members(domain).into_iter().map(Some).collect(),
+            Operand::Every => values(ty).into_iter().map(Some).collect(),
+            Operand::Amount => (0..=2 * ty.bits as u128 + 1)
                 .map(|it| Some(Int::NonNegative(it)))
                 .collect(),
-            Rhs::Unary => vec![None],
+            Operand::Unary => vec![None],
         };
     }
 
@@ -636,14 +623,14 @@ mod machinery {
     pub(crate) fn admits(
         ty: IntTy,
         domain: &Form,
-        rhs: Rhs,
+        rhs: Operand,
         operand: Option<Int>,
     ) -> bool {
         return match (rhs, operand) {
-            (Rhs::SameDomain, Some(it)) => holds(domain, it),
-            (Rhs::Full, Some(it)) => in_type(ty, it),
-            (Rhs::Shift, Some(it)) => !it.is_negative(),
-            (Rhs::Unary, None) => true,
+            (Operand::Valid, Some(it)) => holds(domain, it),
+            (Operand::Every, Some(it)) => in_type(ty, it),
+            (Operand::Amount, Some(it)) => !it.is_negative(),
+            (Operand::Unary, None) => true,
             _ => false,
         };
     }
@@ -654,7 +641,7 @@ mod machinery {
         case: &str,
         ty: IntTy,
         domain: &Form,
-        (op, rhs, policy): (ClosureOp, Rhs, Policy),
+        (op, rhs, policy): (IntOp, Operand, Policy),
         (lhs, operand, result): (Int, Option<Int>, Int),
     ) {
         let produced = reference(op, policy, ty, lhs, operand);
@@ -692,17 +679,17 @@ mod machinery {
             self,
             ty: IntTy,
             domain: &Form,
-            rhs: Rhs,
+            rhs: Operand,
         ) -> Vec<Option<Int>> {
             return match (self, rhs) {
                 (Self::Every, _) => operands(ty, domain, rhs),
-                (Self::Sampled, Rhs::SameDomain) => {
+                (Self::Sampled, Operand::Valid) => {
                     samples(ty, domain).into_iter().map(Some).collect()
                 }
-                (Self::Sampled, Rhs::Full) => {
+                (Self::Sampled, Operand::Every) => {
                     pool(ty).into_iter().map(Some).collect()
                 }
-                (Self::Sampled, Rhs::Shift) => (0..=ty.bits as u128 + 1)
+                (Self::Sampled, Operand::Amount) => (0..=ty.bits as u128 + 1)
                     .chain([
                         2 * ty.bits as u128,
                         2 * ty.bits as u128 + 1,
@@ -710,7 +697,7 @@ mod machinery {
                     ])
                     .map(|it| Some(Int::NonNegative(it)))
                     .collect(),
-                (Self::Sampled, Rhs::Unary) => vec![None],
+                (Self::Sampled, Operand::Unary) => vec![None],
             };
         }
     }
@@ -803,7 +790,7 @@ mod machinery {
     pub(crate) fn verify(
         types: [IntTy; Width::COUNT],
         domain: &Form,
-        combo: (ClosureOp, Rhs, Policy),
+        combo: (IntOp, Operand, Policy),
         (operands, work): (Operands, usize),
         tally: &Tally,
     ) {
@@ -928,13 +915,14 @@ mod machinery {
 /// every narrow width and on samples of wide ones.
 #[cfg(test)]
 mod reference {
-    use super::machinery::*;
-    use crate::domain::closure::{
-        ClosureOp,
+    use typekin_proof::within::{
+        IntOp,
         Policy,
-        eval,
     };
-    use crate::zmachinery::zz_values::{
+
+    use super::machinery::*;
+    use crate::domain::closure::eval;
+    use crate::zmachinery::values::{
         Int,
         IntTy,
     };
@@ -942,14 +930,14 @@ mod reference {
     /// Rust's own result for `u8`, where Rust has the operation under the
     /// policy; the shift amount is `rhs as u32`, as a cast in Rust gives.
     fn native_u8(
-        op: ClosureOp,
+        op: IntOp,
         policy: Policy,
         a: u8,
         rhs: i128,
     ) -> Option<Option<u8>> {
         let (b, amount) = (rhs as u8, rhs as u32);
         let divides = b != 0;
-        use ClosureOp::*;
+        use IntOp::*;
         use Policy::*;
         return Some(match (op, policy) {
             (Add, Checked) => a.checked_add(b),
@@ -991,14 +979,14 @@ mod reference {
 
     /// Rust's own result for `i8`, as `native_u8`.
     fn native_i8(
-        op: ClosureOp,
+        op: IntOp,
         policy: Policy,
         a: i8,
         rhs: i128,
     ) -> Option<Option<i8>> {
         let (b, amount) = (rhs as i8, rhs as u32);
         let divides = b != 0;
-        use ClosureOp::*;
+        use IntOp::*;
         use Policy::*;
         return Some(match (op, policy) {
             (Add, Checked) => a.checked_add(b),
@@ -1044,7 +1032,7 @@ mod reference {
     /// Right-hand operands of an 8-bit type: every value, and for shifts
     /// also amounts far past the width.
     fn eight_bit_operands(
-        op: ClosureOp,
+        op: IntOp,
         ty: IntTy,
     ) -> Vec<Option<i128>> {
         if UNARY.contains(&op) {
@@ -1062,7 +1050,7 @@ mod reference {
 
     fn assert_native(
         signed: bool,
-        native: impl Fn(ClosureOp, Policy, Int, i128) -> Option<Option<i128>>,
+        native: impl Fn(IntOp, Policy, Int, i128) -> Option<Option<i128>>,
     ) {
         let ty = IntTy::of(signed, 8);
         let mut compared = 0;
@@ -1183,7 +1171,7 @@ mod reference {
 #[cfg(test)]
 mod sweeps {
     use super::machinery::*;
-    use crate::zmachinery::zz_values::IntTy;
+    use crate::zmachinery::values::IntTy;
 
     #[test]
     fn unsigned_four_bit_intervals() {
@@ -1295,7 +1283,7 @@ mod sweeps {
 #[cfg(all(test, feature = "default"))]
 mod full_sweeps {
     use super::machinery::*;
-    use crate::zmachinery::zz_values::IntTy;
+    use crate::zmachinery::values::IntTy;
 
     #[test]
     fn unsigned_five_bit_intervals() {
@@ -1447,17 +1435,18 @@ mod full_sweeps {
 /// and pattern storage) holds every accepted value.
 #[cfg(test)]
 mod facts {
-    use super::machinery::*;
-    use crate::domain::closure::{
-        ClosureOp,
-        Rhs,
-        fits_in,
+    use typekin_proof::within::{
+        IntOp,
+        Operand,
     };
+
+    use super::machinery::*;
+    use crate::domain::closure::fits_in;
     use crate::domain::int::ResolvedDomain;
     use crate::domain::syntax::Domain;
     use crate::domain::within::Form;
     use crate::typ::integral::proof::DEFAULT_WORK;
-    use crate::zmachinery::zz_values::{
+    use crate::zmachinery::values::{
         Int,
         IntTy,
         IntervalSet,
@@ -1593,14 +1582,14 @@ mod facts {
     }
 
     /// Every operation and right-hand side `fits_in` decides.
-    fn fit_questions() -> Vec<(ClosureOp, Rhs)> {
+    fn fit_questions() -> Vec<(IntOp, Operand)> {
         let mut combos = Vec::new();
         for op in BINARY {
-            combos.push((op, Rhs::SameDomain));
-            combos.push((op, Rhs::Full));
+            combos.push((op, Operand::Valid));
+            combos.push((op, Operand::Every));
         }
         for op in UNARY {
-            combos.push((op, Rhs::Unary));
+            combos.push((op, Operand::Unary));
         }
         return combos;
     }
@@ -1624,10 +1613,10 @@ mod facts {
                 }
                 fitting += 1;
                 let right = match rhs {
-                    Rhs::SameDomain => {
-                        valid.iter().copied().map(Some).collect()
+                    Operand::Valid => valid.iter().copied().map(Some).collect(),
+                    Operand::Every => {
+                        values(ty).into_iter().map(Some).collect()
                     }
-                    Rhs::Full => values(ty).into_iter().map(Some).collect(),
                     _ => vec![None],
                 };
                 for lhs in valid.iter().copied() {
@@ -1692,10 +1681,10 @@ mod facts {
                 }
                 fitting += 1;
                 let right = match rhs {
-                    Rhs::SameDomain => {
-                        valid.iter().copied().map(Some).collect()
+                    Operand::Valid => valid.iter().copied().map(Some).collect(),
+                    Operand::Every => {
+                        values(ty).into_iter().map(Some).collect()
                     }
-                    Rhs::Full => values(ty).into_iter().map(Some).collect(),
                     _ => vec![None],
                 };
                 for lhs in &valid {
@@ -1752,7 +1741,7 @@ mod facts {
                     .into_iter()
                     .filter(|it| domain.contains(*it, width));
                 for value in valid {
-                    let negated = exact(ClosureOp::Neg, ty, value, None);
+                    let negated = exact(IntOp::Neg, ty, value, None);
                     let inside = matches!(
                         negated,
                         Some(Exact::Value(it)) if ty.min <= it && it <= ty.max
@@ -1862,7 +1851,7 @@ mod float_facts {
         ResolvedFloatDomain,
     };
     use crate::domain::syntax::Domain;
-    use crate::zmachinery::zz_values::F;
+    use crate::zmachinery::values::F;
 
     const SOURCES: &[&str] = &[
         "-1.0..=1.0",
@@ -2115,7 +2104,7 @@ mod wide {
         first_member,
         last_member,
     };
-    use crate::zmachinery::zz_values::{
+    use crate::zmachinery::values::{
         Int,
         IntTy,
         IntervalSet,
@@ -2290,7 +2279,7 @@ mod wide {
 mod full_wide {
     use super::machinery::*;
     use super::wide::domains;
-    use crate::zmachinery::zz_values::IntTy;
+    use crate::zmachinery::values::IntTy;
 
     const COUNT: usize = 3000;
 
@@ -2329,75 +2318,36 @@ mod full_wide {
 /// operand pair over fixed and sampled validation tables.
 #[cfg(test)]
 mod enumeration {
-    use typekin_proof::within;
-
-    use super::machinery::*;
-    use crate::domain::closure::{
-        ClosureOp,
+    use typekin_proof::within::{
+        self,
+        IntOp,
+        Operand,
         Policy,
     };
-    use crate::zmachinery::zz_values::{
+
+    use super::machinery::*;
+    use crate::zmachinery::values::{
         Int,
         IntTy,
     };
-
-    /// The engine's name of `op`.
-    fn engine_op(op: ClosureOp) -> within::Op {
-        return match op {
-            ClosureOp::Add => within::Op::Add,
-            ClosureOp::Sub => within::Op::Sub,
-            ClosureOp::Mul => within::Op::Mul,
-            ClosureOp::Div => within::Op::Div,
-            ClosureOp::Rem => within::Op::Rem,
-            ClosureOp::DivEuclid => within::Op::DivEuclid,
-            ClosureOp::RemEuclid => within::Op::RemEuclid,
-            ClosureOp::BitAnd => within::Op::BitAnd,
-            ClosureOp::BitOr => within::Op::BitOr,
-            ClosureOp::BitXor => within::Op::BitXor,
-            ClosureOp::Shr => within::Op::Shr,
-            ClosureOp::UnboundedShr => within::Op::UnboundedShr,
-            ClosureOp::Shl => within::Op::Shl,
-            ClosureOp::UnboundedShl => within::Op::UnboundedShl,
-            ClosureOp::Neg => within::Op::Neg,
-            ClosureOp::Not => within::Op::Not,
-            ClosureOp::Abs => within::Op::Abs,
-            ClosureOp::Midpoint => within::Op::Midpoint,
-            ClosureOp::Isqrt => within::Op::Isqrt,
-        };
-    }
-
-    fn engine_policy(policy: Policy) -> within::Policy {
-        return match policy {
-            Policy::Checked => within::Policy::Checked,
-            Policy::Wrapping => within::Policy::Wrapping,
-            Policy::Saturating => within::Policy::Saturating,
-        };
-    }
 
     /// The engine's result of `op` on `lhs` and `rhs`: the row of the one
     /// right operand over a table that rejects every value, so that every
     /// result is reported.
     fn apply(
-        op: ClosureOp,
+        op: IntOp,
         policy: Policy,
         signed: bool,
         lhs: i32,
         rhs: i32,
     ) -> Option<i32> {
         let rejected = [false; 256];
-        return within::row(
-            &engine_op(op),
-            &engine_policy(policy),
-            signed,
-            lhs,
-            &[rhs],
-            &rejected,
-        )
-        .map(|(_, result)| result);
+        return within::row(&op, &policy, signed, lhs, &[rhs], &rejected)
+            .map(|(_, result)| result);
     }
 
     /// The operations with the right operands the engine takes for them.
-    fn operations() -> Vec<(ClosureOp, Operand)> {
+    fn operations() -> Vec<(IntOp, Operand)> {
         let binary = BINARY.into_iter().flat_map(|op| {
             return [
                 (op, Operand::Valid),
@@ -2407,25 +2357,6 @@ mod enumeration {
         let shifts = SHIFTS.into_iter().map(|op| (op, Operand::Amount));
         let unary = UNARY.into_iter().map(|op| (op, Operand::Unary));
         return binary.chain(shifts).chain(unary).collect();
-    }
-
-    #[derive(Clone, Copy, Debug)]
-    enum Operand {
-        Valid,
-        Every,
-        Amount,
-        Unary,
-    }
-
-    impl Operand {
-        fn engine(self) -> within::Operand {
-            return match self {
-                Self::Valid => within::Operand::Valid,
-                Self::Every => within::Operand::Every,
-                Self::Amount => within::Operand::Amount,
-                Self::Unary => within::Operand::Unary,
-            };
-        }
     }
 
     /// The engine and the reference agree on every operand of the 8-bit
@@ -2495,7 +2426,7 @@ mod enumeration {
     fn searched(
         table: &[bool; 256],
         signed: bool,
-        (op, operand): (ClosureOp, Operand),
+        (op, operand): (IntOp, Operand),
         policy: Policy,
     ) -> Option<(i128, Option<i128>, i128)> {
         let rights = match operand {
@@ -2548,20 +2479,14 @@ mod enumeration {
             for policy in POLICIES {
                 let (op, operand) = operation;
                 let expected = searched(table, signed, operation, policy);
-                let actual = within::closed(
-                    table,
-                    signed,
-                    engine_op(op),
-                    engine_policy(policy),
-                    operand.engine(),
-                )
-                .map(|(lhs, rhs, result)| {
-                    return (
-                        signed_value(lhs),
-                        rhs.map(signed_value),
-                        signed_value(result),
-                    );
-                });
+                let actual = within::closed(table, signed, op, policy, operand)
+                    .map(|(lhs, rhs, result)| {
+                        return (
+                            signed_value(lhs),
+                            rhs.map(signed_value),
+                            signed_value(result),
+                        );
+                    });
                 closed += usize::from(expected.is_none());
 
                 assert_eq!(

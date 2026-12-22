@@ -6365,7 +6365,7 @@ mod even {
             #[doc(hidden)]
             const CLOSURE_PROOF_0: () = typekin::proof::within::prove_closed(
                 &<Even as typekin::proof::IntKin>::DOMAIN,
-                typekin::proof::within::Op::Add,
+                typekin::proof::within::IntOp::Add,
                 typekin::proof::within::Policy::Wrapping,
                 typekin::proof::within::Operand::Valid,
                 "Even + Even not closed: result rejected by is_even: ",
@@ -6374,7 +6374,7 @@ mod even {
             #[doc(hidden)]
             const CLOSURE_PROOF_1: () = typekin::proof::within::prove_closed(
                 &<Even as typekin::proof::IntKin>::DOMAIN,
-                typekin::proof::within::Op::BitAnd,
+                typekin::proof::within::IntOp::BitAnd,
                 typekin::proof::within::Policy::Wrapping,
                 typekin::proof::within::Operand::Every,
                 "Even & u8 not closed: result rejected by is_even: ",

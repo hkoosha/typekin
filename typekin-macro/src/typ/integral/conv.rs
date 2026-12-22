@@ -15,21 +15,21 @@ use syn::{
     parenthesized,
 };
 
-use crate::zmachinery::zz_quote::quote;
-use crate::zmachinery::zz_runner::{
+use crate::zmachinery::quote::quote;
+use crate::zmachinery::runner::{
     MkErr,
     MySpanned,
 };
-use crate::zmachinery::zz_values::Num;
+use crate::zmachinery::values::Num;
 
-/// What an operator outputs (`produce`): the wrapper, its primitive, or a
+/// What an operator outputs (`produce`): the type, its primitive, or a
 /// callback's type. The last two receive the operation's raw result, never
 /// validated as `Self`.
 #[derive(Clone)]
 pub(crate) enum Produce {
-    /// `Self`, the default: the result, validated as the wrapper.
-    Wrapper(Span),
-    /// The wrapper's primitive by name (`produce = f64`): the raw result
+    /// `Self`, the default: the result, validated as a value of the type.
+    Type(Span),
+    /// The type's primitive by name (`produce = f64`): the raw result
     /// itself.
     Raw { num: Num, ty: Ident },
     /// `conversion(_) -> target`: the callback on the raw result.
@@ -42,7 +42,7 @@ pub(crate) enum Produce {
 impl MySpanned for Produce {
     fn my_span(&self) -> Span {
         return match self {
-            Self::Wrapper(span) => *span,
+            Self::Type(span) => *span,
             Self::Raw { ty, .. } => ty.span(),
             Self::Callback { conversion, .. } => conversion.span(),
         };
@@ -51,7 +51,7 @@ impl MySpanned for Produce {
 
 impl Default for Produce {
     fn default() -> Self {
-        return Self::Wrapper(Span::call_site());
+        return Self::Type(Span::call_site());
     }
 }
 
@@ -60,7 +60,7 @@ impl Parse for Produce {
         let conversion = input.parse::<Path>()?;
         if !input.peek(syn::token::Paren) {
             if conversion.is_ident("Self") {
-                return Ok(Self::Wrapper(conversion.span()));
+                return Ok(Self::Type(conversion.span()));
             }
             let raw = conversion.get_ident().and_then(|ty| {
                 let num = Num::of(ty.to_string())?;
@@ -72,7 +72,7 @@ impl Parse for Produce {
             return match raw {
                 Some(raw) => Ok(raw),
                 None => conversion.fail(
-                    "produce takes `Self`, the wrapper's primitive type, or \
+                    "produce takes `Self`, its primitive type, or \
                     `conversion(_) -> Type`",
                 ),
             };
@@ -99,16 +99,16 @@ impl Parse for Produce {
         // `Self(_) -> Self` spells the default and calls nothing.
         if conversion.is_ident("Self") {
             if !matches!(
-                crate::zmachinery::zz_lib::peeled(&target),
+                crate::zmachinery::lib::peeled(&target),
                 Type::Path(it) if it.qself.is_none() && it.path.is_ident("Self")
             ) {
                 return target.span().fail(
-                    "`Self(_)` outputs the wrapper, so its target is `Self`; \
+                    "`Self(_)` outputs the type, so its target is `Self`; \
                     name a conversion for another type: `conversion(_) -> \
                     Type`",
                 );
             }
-            return Ok(Self::Wrapper(conversion.span()));
+            return Ok(Self::Type(conversion.span()));
         }
         return Ok(Self::Callback {
             conversion: Box::new(conversion),
@@ -119,10 +119,10 @@ impl Parse for Produce {
 
 impl Produce {
     pub(crate) fn is_self(&self) -> bool {
-        return matches!(self, Self::Wrapper(_));
+        return matches!(self, Self::Type(_));
     }
 
-    /// Rejects a primitive other than the wrapper's own, `raw`.
+    /// Rejects a primitive other than the type's own, `raw`.
     pub(crate) fn check_raw(
         &self,
         raw: Num,
@@ -135,7 +135,7 @@ impl Produce {
             return Ok(());
         }
         return ty.fail(format!(
-            "produce = {} names a primitive other than the wrapper's {}; \
+            "produce = {} names a primitive other than the type's {}; \
             use a callback `conversion(_) -> {}` to convert",
             num.name(),
             raw.name(),

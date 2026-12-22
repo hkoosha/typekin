@@ -2,7 +2,7 @@
 """The ADR 0012 (narrow storage's enum) and ADR 0011 (`int`'s U3)
 measurement: the x86-64 code of probes over `storage = narrow` and over
 `int` arithmetic that a proof shows free of overflow, between two typekin
-trees, and `size_of::<Option<W>>()` of the narrow wrappers.
+trees, and `size_of::<Option<W>>()` of the narrow types.
 
 It writes one binary crate per tree under `target/storage_asm/<label>/`
 (the same probes against each tree's `typekin`), builds it once per

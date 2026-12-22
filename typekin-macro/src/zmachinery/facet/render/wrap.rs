@@ -1,5 +1,5 @@
-//! Renders the facet crate's wrapper traits (ADR 0038) into its trait modules:
-//! the wrapper side of each row trait (`CoreBits`, `CoreAscii`, …), whose
+//! Renders the facet crate's type traits (ADR 0038) into its trait modules:
+//! the type side of each row trait (`CoreBits`, `CoreAscii`, …), whose
 //! default methods call the raw type's primitive trait and validate every
 //! `Self` result; the lossless `Into*` traits; `TryIntoPrim`; and `Counter`.
 
@@ -28,10 +28,10 @@ use crate::zmachinery::facet::rows::{
     CoreSlot,
     ROW_TRAITS,
     RowTrait,
-    Wrapper,
+    TypeTrait,
     core_slots,
 };
-use crate::zmachinery::zz_forward::{
+use crate::zmachinery::forward::{
     Arg,
     CheckedForm,
     CoreFwd,
@@ -41,9 +41,9 @@ use crate::zmachinery::zz_forward::{
     Ret,
     RetEl,
 };
-use crate::zmachinery::zz_lib::Named as _;
-use crate::zmachinery::zz_quote::quote;
-use crate::zmachinery::zz_values::Num;
+use crate::zmachinery::lib::Named as _;
+use crate::zmachinery::quote::quote;
+use crate::zmachinery::values::Num;
 
 /// `match Self::try_construct(value) { Ok(it) => it, Err(_) => fail }`.
 fn built(value: TokenStream) -> TokenStream {
@@ -83,7 +83,7 @@ fn built_option(value: TokenStream) -> TokenStream {
 
 /// The bounds a method that builds `Self` needs in a `const trait`, where
 /// dropping the rejection must be `const`, and `Copy` where it reads a
-/// borrowed wrapper.
+/// borrowed type.
 fn method_where(
     konst: bool,
     builds: bool,
@@ -102,7 +102,7 @@ fn method_where(
     return quote! { where #destruct #copy };
 }
 
-/// A row's method on the wrapper.
+/// A row's method on the type.
 struct RowMethod<'a> {
     row: &'a CoreFwd,
     owner: &'static RowTrait,
@@ -110,7 +110,7 @@ struct RowMethod<'a> {
 }
 
 impl RowMethod<'_> {
-    /// A type a row passes through, as the wrapper trait names it.
+    /// A type a row passes through, as the type trait names it.
     fn plain(
         &self,
         it: Plain,
@@ -133,7 +133,7 @@ impl RowMethod<'_> {
             .collect();
     }
 
-    /// Whether it reads a borrowed wrapper, which needs `Copy`.
+    /// Whether it reads a borrowed type, which needs `Copy`.
     fn copies(&self) -> bool {
         return self.row.recv == Recv::Ref
             || self.row.args.iter().any(|it| matches!(it, Arg::Ref(_)));
@@ -294,12 +294,12 @@ impl RowMethod<'_> {
     }
 }
 
-/// The supertraits of `wrapper`, a wrapper trait of `it`: its parent's (or
+/// The supertraits of `type_trait`, a type trait of `it`: its parent's (or
 /// `Typekin`), with the raw type bound to the primitive trait, `[const]` in
 /// a `const trait`.
-fn wrapper_bounds(
+fn type_trait_bounds(
     it: &RowTrait,
-    wrapper: &Wrapper,
+    type_trait: &TypeTrait,
     variant: Variant,
 ) -> TokenStream {
     let konst = it.konst && variant.nightly();
@@ -310,7 +310,7 @@ fn wrapper_bounds(
     let prim = format_ident!("{}", it.name);
     let raw = maybe(quote! { crate::num::#prim });
     let typekin = maybe(quote! { Typekin<Raw: #raw> });
-    let parent = wrapper.supertrait.map(|parent| {
+    let parent = type_trait.supertrait.map(|parent| {
         let name = format_ident!("{parent}");
         return maybe(quote! { #name });
     });
@@ -320,14 +320,14 @@ fn wrapper_bounds(
     };
 }
 
-/// The primitive's constants `wrapper`, a wrapper trait of `it`, repeats:
+/// The primitive's constants `type_trait`, a type trait of `it`, repeats:
 /// `BITS` of an integer (its `MIN` and `MAX` are the domain's).
-fn wrapper_consts(
+fn type_trait_consts(
     it: &RowTrait,
-    wrapper: &Wrapper,
+    type_trait: &TypeTrait,
 ) -> TokenStream {
     let prim = format_ident!("{}", it.name);
-    return wrapper
+    return type_trait
         .consts
         .iter()
         .map(|(name, ty)| {
@@ -341,15 +341,15 @@ fn wrapper_consts(
         .collect();
 }
 
-/// `wrapper`, a wrapper trait of `it`, under the facet feature its
+/// `type_trait`, a type trait of `it`, under the facet feature its
 /// primitive trait needs.
-fn row_wrapper(
+fn row_type_trait(
     it: &'static RowTrait,
-    wrapper: &Wrapper,
+    type_trait: &TypeTrait,
     variant: Variant,
 ) -> TokenStream {
-    let name = format_ident!("{}", wrapper.name);
-    let doc = doc(wrapper.doc);
+    let name = format_ident!("{}", type_trait.name);
+    let doc = doc(type_trait.doc);
     let konst = match it.konst {
         true => variant.konst(),
         false => TokenStream::new(),
@@ -357,11 +357,11 @@ fn row_wrapper(
     let std = it
         .needs_std(variant.nightly())
         .then(|| quote! { #[cfg(feature = "std")] });
-    let bounds = wrapper_bounds(it, wrapper, variant);
-    let consts = wrapper_consts(it, wrapper);
+    let bounds = type_trait_bounds(it, type_trait, variant);
+    let consts = type_trait_consts(it, type_trait);
     // Nightly-only rows belong to `with = nightly` declarations, not
-    // every wrapper in a graph that enables the nightly facet.
-    let methods = it.rows_of(wrapper.table, false).flat_map(|row| {
+    // every type in a graph that enables the nightly facet.
+    let methods = it.rows_of(type_trait.table, false).flat_map(|row| {
         let method = RowMethod {
             row,
             owner: it,
@@ -449,13 +449,11 @@ fn into_prim(
     let typekin = variant.bound(quote! { Typekin });
     let into = variant.bound(quote! { ::core::convert::Into<#target> });
     let docs = [
-        doc(&format!(
-            "A wrapper that converts losslessly to `{target}`."
-        )),
+        doc(&format!("A type that converts losslessly to `{target}`.")),
         doc(""),
         doc(&format!(
-            "Import `typekin::prelude::*` for `{method}` on generic wrappers. \
-            Concrete wrappers keep the inherent const method on stable."
+            "Import `typekin::prelude::*` for `{method}` on generic types. \
+            Concrete types keep the inherent const method on stable."
         )),
         doc("Const trait calls require `facet_nightly` and `konst = nightly`."),
     ];
@@ -480,7 +478,7 @@ fn into_prim(
     return (name, tokens);
 }
 
-/// `TryIntoPrim`: the wrapper's `try_into_*`, the raw value's conversions.
+/// `TryIntoPrim`: the type's `try_into_*`, the raw value's conversions.
 fn try_into_prim(variant: Variant) -> TokenStream {
     let konst = variant.konst();
     let raw = variant.bound(quote! { crate::num::TryIntoPrim });
@@ -497,13 +495,13 @@ fn try_into_prim(variant: Variant) -> TokenStream {
             }
         };
     });
-    let doc = doc("A wrapper as every primitive: `Ok` only where its value \
+    let doc = doc("A value as every primitive: `Ok` only where its value \
         converts exactly, the type's `try_into_*`.");
     return quote! {
         #doc
         #[allow(
             clippy::result_unit_err,
-            reason = "the wrappers' `try_into_*` reject with `()` as well"
+            reason = "the types' `try_into_*` reject with `()` as well"
         )]
         pub #konst trait TryIntoPrim: #typekin {
             #(#methods)*
@@ -606,13 +604,13 @@ fn text(variant: Variant) -> TokenStream {
     let text = variant.bound(quote! { Text });
     let string =
         variant.bound(quote! { Typekin<Raw = ::alloc::string::String> });
-    let text_doc = doc("A text wrapper of any owner: its text, read.");
-    let as_str_doc = doc("The text this wrapper holds.");
-    let string_doc = doc("A text wrapper that holds a `String`: the \
+    let text_doc = doc("A text-backed type of any owner: its text, read.");
+    let as_str_doc = doc("The text this type holds.");
+    let string_doc = doc("A text-backed type that holds a `String`: the \
         `String`, read.");
-    let edit_doc = doc("A text wrapper's checked edits: each takes the \
+    let edit_doc = doc("A text-backed type's checked edits: each takes the \
         `String`, edits it, and validates the result through \
-        `try_construct`. A wrapper whose validation is only declarative \
+        `try_construct`. A type whose validation is only declarative \
         constraints overrides `try_push` and `try_push_str` to check only \
         the length and what they append.");
     let as_string_doc = doc("The `String` this text holds.");
@@ -659,14 +657,14 @@ fn core_ops(variant: Variant) -> TokenStream {
                 let raw = variant.bound(quote! { crate::num::TryIntoPrim });
                 variant.bound(quote! { Typekin<Raw: #raw> })
             }
-            CoreSlot::Forward(owner, wrapper) => {
+            CoreSlot::Forward(owner, type_trait) => {
                 if !owner.konst {
                     konst = TokenStream::new();
                 }
                 std = owner
                     .needs_std(variant.nightly())
                     .then(|| quote! { #[cfg(feature = "std")] });
-                wrapper_bounds(owner, wrapper, variant)
+                type_trait_bounds(owner, type_trait, variant)
             }
         };
         let name = format_ident!("{}", slot.name());
@@ -692,9 +690,9 @@ fn core_ops(variant: Variant) -> TokenStream {
 
         #(#aliases)*
 
-        /// The default wrapper traits selected by this type.
+        /// The default type traits selected by this type.
         pub trait TypekinCore: Typekin {
-            /// The wrapper's `CoreOps` selection.
+            /// The type's `CoreOps` selection.
             type Operations;
         }
 
@@ -702,14 +700,14 @@ fn core_ops(variant: Variant) -> TokenStream {
     };
 }
 
-/// The wrapper traits of `zz_gen_stable.rs` or `zz_gen_nightly.rs`, and the
+/// The type traits of `zz_gen_stable.rs` or `zz_gen_nightly.rs`, and the
 /// names the prelude re-exports, each with the facet feature it needs.
-pub(crate) fn wrappers(
+pub(crate) fn type_traits(
     variant: Variant
 ) -> (TokenStream, Vec<(Ident, Option<&'static str>)>) {
     let rows = ROW_TRAITS.iter().flat_map(|it| {
-        return it.wrappers.iter().map(|wrapper| {
-            return row_wrapper(it, wrapper, variant);
+        return it.type_traits.iter().map(|type_trait| {
+            return row_type_trait(it, type_trait, variant);
         });
     });
     let conversions = conversions();
@@ -721,7 +719,10 @@ pub(crate) fn wrappers(
         .iter()
         .flat_map(|it| {
             let std = it.needs_std(variant.nightly()).then_some("std");
-            return it.wrappers.iter().map(move |wrapper| (wrapper.name, std));
+            return it
+                .type_traits
+                .iter()
+                .map(move |type_trait| (type_trait.name, std));
         })
         .chain([
             ("TryIntoPrim", None),

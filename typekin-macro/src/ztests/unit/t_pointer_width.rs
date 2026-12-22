@@ -3,7 +3,7 @@ mod tests {
     use quote::quote;
 
     use crate::typ::integral::maker::ekran;
-    use crate::zmachinery::zz_values::{
+    use crate::zmachinery::values::{
         N,
         Width,
     };

@@ -41,18 +41,18 @@ use crate::domain::syntax::{
     Node,
     Test,
 };
-use crate::zmachinery::zz_hide::anchor_type;
-use crate::zmachinery::zz_lib::{
+use crate::zmachinery::hide::anchor_type;
+use crate::zmachinery::lib::{
     self as zz,
     Key,
     Named,
 };
-use crate::zmachinery::zz_quote::quote;
-use crate::zmachinery::zz_runner::{
+use crate::zmachinery::quote::quote;
+use crate::zmachinery::runner::{
     MkErr,
     ToCollection,
 };
-use crate::zmachinery::zz_values::{
+use crate::zmachinery::values::{
     F,
     Int,
     N,

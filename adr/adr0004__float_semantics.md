@@ -5,7 +5,7 @@
 ## Context
 
 `-0.0` and `+0.0` compare equal, yet a domain can admit just one sign. NaN does not even compare equal to itself. A
-numeric interval alone therefore cannot say which values a float wrapper accepts, whether equality is reflexive, or
+numeric interval alone therefore cannot say which values a float-backed type accepts, whether equality is reflexive, or
 whether a conversion preserves membership.
 
 ## Decision
@@ -30,7 +30,7 @@ equality no longer applies. Each entry point has one equality that `PartialEq`, 
 NaN poses the opposite problem. It is unequal even to itself. Ranges, explicit numeric sets and multiples exclude it,
 but a complement is taken in the whole primitive type. Thus `!{0.5}` admits NaN even though its only written member is
 finite. Testing that no NaN literal occurs in a declaration would prove nothing. Only a domain that excludes NaN and a
-field closed to direct writes let the wrapper promise reflexive equality and a total order. That is also the boundary
+field closed to direct writes let the type promise reflexive equality and a total order. That is also the boundary
 for hashing, and the reason `normalized_float` intersects every domain with `!is_nan`.
 
 ### The operation determines when a value exists
@@ -74,9 +74,9 @@ A checked cast of a particular `f64` to `f32` can succeed without establishing s
   changes what a comparison means. `total_float` opts into them.
 - **An unwrapped partial comparison or an unsafe assumption that NaN is unreachable.** The former adds a panic path;
   field privacy alone cannot justify the latter.
-- **A `-0.0` seed or repeated wrapper additions.** A positive-zero-only domain can reject an empty sum with that seed.
-  Intermediate sums can leave a domain even when the final result is valid.
-- **Primitive constants as wrapper values.** A property of the float format need not be an accepted value.
+- **A `-0.0` seed or repeated additions of the type.** A positive-zero-only domain can reject an empty sum with that
+  seed. Intermediate sums can leave a domain even when the final result is valid.
+- **Primitive constants as values of the type.** A property of the float format need not be an accepted value.
 - **No float proofs, or proofs for rounded maps such as float `Rescale`.** The former discards exact containment; the
   latter need rounding analysis at each boundary, not just interval inclusion.
 

@@ -235,7 +235,7 @@ mod tokens {
     }
 
     #[test]
-    fn wrapper_source_calls_the_shared_domain_check() {
+    fn typekin_source_calls_the_shared_domain_check() {
         let config = "domain = ..=255, friend = _(Percent) -> Within";
         let expansion = expanded(config, "pub struct Byte(u16);");
 

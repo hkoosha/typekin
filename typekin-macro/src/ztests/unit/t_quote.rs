@@ -1,9 +1,9 @@
-//! Generated names written with their final spelling (`zz_quote`, ADR
-//! 0001): every expansion agrees with the one typekin made when it wrote
+//! Generated names written with their final spelling (`zmachinery::quote`):
+//! every expansion agrees with the one typekin made when it wrote
 //! every generated name reserved and released them afterwards, in a pass
 //! over the finished hidden module (the oracle, `unreserve`, kept here as it
-//! ran for bindings, but given `zz_quote::NEVER_RELEASED` and reading `!=`
-//! as no macro's `!`, and extended to items, generic parameters, and
+//! ran for bindings, but given `zmachinery::quote::NEVER_RELEASED` and reading
+//! `!=` as no macro's `!`, and extended to items, generic parameters, and
 //! lifetimes), so the list holds every name typekin's own code writes bare.
 
 #[cfg(test)]
@@ -19,7 +19,7 @@ mod oracle {
         TokenTree,
     };
 
-    use crate::zmachinery::zz_quote::{
+    use crate::zmachinery::quote::{
         NEVER_RELEASED,
         generated_name,
         reserved,
@@ -414,13 +414,13 @@ mod expand {
         integral,
         text,
     };
-    use crate::zmachinery::zz_hide::{
+    use crate::zmachinery::hide::{
         HideCfg,
         Hideable,
         reparse,
     };
-    use crate::zmachinery::zz_lib::Named as _;
-    use crate::zmachinery::zz_quote::{
+    use crate::zmachinery::lib::Named as _;
+    use crate::zmachinery::quote::{
         Mode,
         with_mode,
     };
@@ -596,7 +596,7 @@ mod tests {
         difference,
         expansion,
     };
-    use crate::zmachinery::zz_quote::{
+    use crate::zmachinery::quote::{
         Emission,
         Mode,
         quote,

@@ -36,23 +36,23 @@ use crate::domain::syntax::{
     kleene,
     listing,
 };
-use crate::zmachinery::zz_forward::{
+use crate::zmachinery::forward::{
     CORE_FLOAT,
     CoreFwd,
     FLOAT_MATH,
     InDomain,
     domain_functions,
 };
-use crate::zmachinery::zz_lib::{
+use crate::zmachinery::lib::{
     Named,
     parse_choice,
 };
-use crate::zmachinery::zz_quote::quote;
-use crate::zmachinery::zz_runner::{
+use crate::zmachinery::quote::quote;
+use crate::zmachinery::runner::{
     MkErr,
     spelled,
 };
-use crate::zmachinery::zz_values::{
+use crate::zmachinery::values::{
     F,
     FnName,
 };

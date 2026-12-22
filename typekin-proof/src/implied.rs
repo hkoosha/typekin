@@ -45,7 +45,7 @@ impl<T: FloatKin> Source<Float> for T {
         SourceDomain::Float(<T as FloatKin>::DOMAIN);
 }
 
-// A safe, hand-written Kin impl may publish an arbitrary raw kind. Infer the
+// A safe, handwritten Kin impl may publish an arbitrary raw kind. Infer the
 // actual one from its `raw` method without invoking it, even in a constant.
 enum RawKind {
     Int(bool, u32),
@@ -273,7 +273,7 @@ impl<'a> FloatSet<'a> {
         return Self::from_form(FloatDomain::<()>::new(kind).form().unwrap());
     }
 
-    // Ordered ranks make open ends exact even at subnormals and infinities.
+    // Ordered ranks make open ends exact even at subnormal and infinities.
     // Both zeros have rank 0; we skip it and check their flags separately.
     const fn rank(
         &self,
@@ -410,9 +410,9 @@ const fn outside_nonzero(
                 (source.kind, target.kind),
                 (FloatKind::F32, FloatKind::F64)
             ) {
-                // A hole in f64 need not contain an f32. Find the first
+                // A hole in f64 need not contain a f32. Find the first
                 // source value past this interval by exact comparisons,
-                // never by rounding an f64 endpoint to f32.
+                // never by rounding a f64 endpoint to f32.
                 let bound = target.value(last);
                 if source.value(end) <= bound {
                     break;

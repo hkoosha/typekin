@@ -3,7 +3,7 @@ type: domain
 title: "Friends and comparisons"
 description: "Declaration syntax, capabilities, consuming conversion and comparison impls."
 sources:
-  - resource: "typekin friendship and zz_friend protocols, family dispatch, ADRs 0019, 0020 and 0024"
+  - resource: "typekin friendship and friend protocols, family dispatch, ADRs 0019, 0020 and 0024"
 ---
 # Friends and comparisons
 
@@ -27,7 +27,7 @@ sources:
 
 - Friend conversions consume the friend and return the relation by value. Do not restore blanket forwarding through `&T`
   or `&mut T`. Friendship is an infallible contract; use Rust's `TryFrom`/`TryInto` for expected rejection.
-- Wrapper `try_of` accepts every `Make` friend and reports the same rejection as the target's `try_make` (ADR 0024).
+- Type `try_of` accepts every `Make` friend and reports the same rejection as the target's `try_make` (ADR 0024).
   Ordinary `of` accepts the same friends and panics on rejection. Under `checked`, `try_of` stays available but `of`
   exists only for `Within` friends, not ordinary `Make` or `typekin` friends. A packed record's raw core has neither
   (`Cfg::without_of`). The shared protocol emitter selects `Construction::reporting` (`_or_err` instead of `make`, or
@@ -42,29 +42,29 @@ sources:
   It converts through the source's raw value (a `via` friend through its `via` type's, after `Into`), so an explicit
   conversion beside it is an error; so does `Rescale`, whose own trait's `make` rescales instead of using the seal
   conversion.
-- The wrapper's own primitive is a friend without being declared (ADR 0024): `Cfg::primitive`, `Math`, `Bit` (integers),
+- The type's own primitive is a friend without being declared (ADR 0024): `Cfg::primitive`, `Math`, `Bit` (integers),
   and `Rel` by default, each overlay's `OverlaySpec::primitive` replacing it (`Rel` under `limit`, nothing under the
-  other restricted overlays), plus `Make` for an unvalidated wrapper (and every primitive that casts into it safely);
-  the wrapper is its own `Make` friend for `of`. A declared friend only adds capabilities; no flag removes them. The
+  other restricted overlays), plus `Make` for an unvalidated type (and every primitive that casts into it safely);
+  the type is its own `Make` friend for `of`. A declared friend only adds capabilities; no flag removes them. The
   friend protocol emits each capability trait where something uses it (a friend holding it, an operator slot dispatching
-  on it, `of`), the seal where a trait or the wrapper's own friendship needs it.
+  on it, `of`), the seal where a trait or the type's own friendship needs it.
 - Same-type integral arithmetic and bitwise operations are controlled by `self_math` and `self_bit`, not by declaring
-  the wrapper as a friend.
+  the type as a friend.
 
 ## Relations, derives and Copy
 
 - Each `Rel` friend `R` gets its own `PartialEq<R>` and `PartialOrd<R>`, never one impl over a parameter, so a caller's
-  own comparison with another type compiles beside them (ADR 0020). A friend type naming the wrapper's generic
+  own comparison with another type compiles beside them (ADR 0020). A friend type naming the type's generic
   parameters bounds them on `R: Seal + Copy`; a concrete friend's on `R: Copy` alone, which a friend without `Copy`
   makes false, so rustc reports only that and skips borrow-checking the body. A declared friend's `Copy` is also
-  asserted where it is declared (`zz_friend::assert_copy`), so a `Rel` friend without `Copy` fails there, even where
-  nothing compares with it.
-- `W == P` is the wrapper's own primitive's `Rel` friend impl. The primitive compares on the left only with
+  asserted where it is declared (`zmachinery::friend::assert_copy`), so a `Rel` friend without `Copy` fails there, even
+  where nothing compares with it.
+- `W == P` is the type's own primitive's `Rel` friend impl. The primitive compares on the left only with
   `with = primitive_left` (off by default; ADR 0024): typekin then emits `PartialEq<W> for P` and `PartialOrd<W> for P`
   beside the friend impls, under the same comparison flags and constness (the orphan rule allows them because `W` is
   local); without the primitive's `Rel` the flag is an error. By default they are absent because an impl on a primitive
-  breaks inference (`byte == "5".parse().unwrap()`, E0283) in every crate that links the wrapper's. Only the raw
-  primitive gets them; another `Rel` friend may be a typekin wrapper whose own friend impls could overlap.
+  breaks inference (`byte == "5".parse().unwrap()`, E0283) in every crate that links the type's. Only the raw
+  primitive gets them; another `Rel` friend may be a typekin type whose own friend impls could overlap.
 - `total_float` compares with itself and its `Rel` friends using [total semantics](numeric-domains.md#float-membership-and-totality),
   never a derive. No implicit or explicit `Rel` with a primitive float, and no `primitive_left`: mixed equality would
   violate transitivity through `-0.0 == +0.0`. Conversions of other `Rel` friends must preserve equality and ordering.
@@ -72,15 +72,15 @@ sources:
   `derive_const` where each is const: `PartialEq`, and on integers `Eq`, where `==` is structural
   (`Cfg::structural_eq`), so constants match as patterns; `PartialOrd`, and on integers `Ord`, where ordering is too
   (`Cfg::structural_ord`: not niche storage, which encodes the value; enum storage's enum derives the same comparisons).
-  The wrapper is then not its own `Rel` friend, not even when declared (`_(Self) -> Rel`), since those impls would
-  overlap the derive. Generic wrappers (a derive would bound the parameters), a bitflag value type the user declares,
+  The type is then not its own `Rel` friend, not even when declared (`_(Self) -> Rel`), since those impls would
+  overlap the derive. Generic types (a derive would bound the parameters), a bitflag value type the user declares,
   and pattern storage (a pattern type has no `PartialEq`) keep comparing with themselves as a `Rel` friend; what is not
   derived is written by hand. A float has no derivable `Eq` or `Ord`, and derives `PartialOrd` only off AArch64 and ARM:
   there core's default `ge` costs instructions, so every float `PartialOrd` impl writes `lt`, `le`, `gt`, and `ge` out
   (`impls::explicit_float_order`, guarded by `test_partial_ord_asm.rs`). Text derives all four.
   In the `>=` comparison at levels `1` and `s`, the default took eight instructions instead of three on AArch64
   and eleven instead of five on ARMv7. Keep direct comparisons on those targets, including at `z`.
-- Integral and float wrappers are always `Copy` and `Clone`, typekin's (ADR 0019): generated code reads
+- Integer- and float-backed types are always `Copy` and `Clone`, typekin's (ADR 0019): generated code reads
   `Self::raw(*self)`, a `Rel` friend's `Copy` is asserted, and packed values structs derive `Copy` over their fields.
   There is no `copy` or `clone` flag on them (unknown flags), and an item's own `#[derive(Copy)]`/`#[derive(Clone)]` is
   the unsupported-attribute error. `PartialOrd` needs `PartialEq` in the settlement's `REQUIRES`, like `Eq` and `Ord`.

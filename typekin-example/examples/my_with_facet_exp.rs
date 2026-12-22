@@ -6096,13 +6096,13 @@ use frame::Frame;
 #[allow(unused_imports)]
 use frame::FrameValues;
 
-/// Any wrapper from its raw value, through the facet crate alone.
+/// Any typekin type from its raw value, through the facet crate alone.
 fn parse<T: Nominal<Raw = u16>>(text: &str) -> Option<T> {
     let raw = text.parse().ok()?;
     return T::try_construct(raw).ok();
 }
 
-/// `IntoU64` is available when the wrapper's conversion descriptor
+/// `IntoU64` is available when the type's conversion descriptor
 /// selects `u64` and the ordinary `Into<u64>` conversion exists.
 fn widen<T: IntoU64>(value: T) -> u64 {
     return value.into_u64();

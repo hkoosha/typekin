@@ -10,11 +10,11 @@ use proc_macro2::{
 };
 use quote::format_ident;
 
-use crate::zmachinery::zz_lib::{
+use crate::zmachinery::lib::{
     Failure,
     Named,
 };
-use crate::zmachinery::zz_quote::{
+use crate::zmachinery::quote::{
     quote,
     quote_into,
 };

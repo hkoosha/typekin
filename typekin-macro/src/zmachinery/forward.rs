@@ -8,19 +8,20 @@ use proc_macro2::{
     TokenStream,
 };
 use quote::format_ident;
-
-use crate::domain::closure::{
-    ClosureOp,
+use typekin_proof::within::{
+    IntOp,
+    Operand,
     Policy,
-    Rhs,
 };
+
+use crate::domain::closure::is_shift;
 use crate::domain::int::LensKind;
-use crate::zmachinery::zz_lib::{
+use crate::zmachinery::lib::{
     Konsts,
     ValidationCfg,
 };
-use crate::zmachinery::zz_quote::quote;
-use crate::zmachinery::zz_values::{
+use crate::zmachinery::quote::quote;
+use crate::zmachinery::values::{
     F,
     FnName,
     N,
@@ -70,7 +71,7 @@ pub(crate) struct CoreFwd {
     pub(crate) konst: FwdKonst,
     pub(crate) when: When,
     /// The closure-proof question; `None`: never proven.
-    pub(crate) proof: Option<(ClosureOp, Policy)>,
+    pub(crate) proof: Option<(IntOp, Policy)>,
     /// The domain shape that makes the result valid without a proof.
     pub(crate) structural: Option<Structural>,
     pub(crate) panics: Panics,
@@ -90,16 +91,16 @@ impl CoreFwd {
 
     /// The right-hand side of the row's closure question; a row with a
     /// proof takes at most one argument.
-    pub(crate) fn rhs(&self) -> Rhs {
+    pub(crate) fn rhs(&self) -> Operand {
         let rhs = match self.args {
-            [] => Rhs::Unary,
-            [Arg::Wrapped(_)] => Rhs::SameDomain,
-            _ => Rhs::Shift,
+            [] => Operand::Unary,
+            [Arg::Wrapped(_)] => Operand::Valid,
+            _ => Operand::Amount,
         };
         // Shifts have evidence for an amount only (`domain::closure`).
         debug_assert!(
-            rhs == Rhs::Shift
-                || self.proof.is_none_or(|(op, _)| !op.is_shift()),
+            rhs == Operand::Amount
+                || self.proof.is_none_or(|(op, _)| !is_shift(op)),
             "a shift row takes an amount",
         );
         return rhs;
@@ -181,7 +182,7 @@ pub(crate) enum Arg {
     Plain(&'static str, Plain),
 }
 
-/// A type other than the wrapper: its values pass through unvalidated.
+/// A type other than the typekin type: its values pass through unvalidated.
 #[derive(Clone, Copy)]
 pub(crate) enum Plain {
     Bool,
@@ -465,7 +466,7 @@ const fn proven(
     name: FnName,
     ret: Ret,
     args: &'static [Arg],
-    op: ClosureOp,
+    op: IntOp,
     policy: Policy,
 ) -> CoreFwd {
     return CoreFwd {
@@ -659,8 +660,8 @@ pub(crate) fn int_row(function: FnName) -> Option<&'static CoreFwd> {
 /// `INT_TABLES` order, each in table order), then the common rows, the
 /// signed, and the unsigned ones.
 pub(crate) const CORE_BITS: &[CoreFwd] = {
-    use ClosureOp::*;
     use InDomain::*;
+    use IntOp::*;
     use LensKind as L;
     use Plain::*;
     use Ret::*;
@@ -739,8 +740,8 @@ pub(crate) const CORE_BYTES: &[CoreFwd] = {
 /// applies and its predicates, then the common rows, the signed, and the
 /// unsigned ones.
 pub(crate) const CORE_MATH: &[CoreFwd] = {
-    use ClosureOp::*;
     use InDomain::*;
+    use IntOp::*;
     use LensKind as L;
     use Plain::*;
     use Ret::*;
@@ -809,7 +810,7 @@ pub(crate) const CORE_MATH: &[CoreFwd] = {
 
 /// The `core_wrapping` forwards.
 pub(crate) const CORE_WRAPPING: &[CoreFwd] = {
-    use ClosureOp::*;
+    use IntOp::*;
     use Ret::*;
     &[
         proven(FnName::WrappingAdd, Wrap, SAME, Add, W),
@@ -829,7 +830,7 @@ pub(crate) const CORE_WRAPPING: &[CoreFwd] = {
 
 /// The `core_saturating` forwards.
 pub(crate) const CORE_SATURATING: &[CoreFwd] = {
-    use ClosureOp::*;
+    use IntOp::*;
     use Ret::*;
     &[
         proven(FnName::SaturatingAdd, Wrap, SAME, Add, S),
@@ -844,7 +845,7 @@ pub(crate) const CORE_SATURATING: &[CoreFwd] = {
 
 /// The `core_overflowing` forwards.
 pub(crate) const CORE_OVERFLOWING: &[CoreFwd] = {
-    use ClosureOp::*;
+    use IntOp::*;
     &[
         proven(FnName::OverflowingAdd, OVERFLOWING, SAME, Add, W),
         proven(FnName::OverflowingSub, OVERFLOWING, SAME, Sub, W),
@@ -875,7 +876,7 @@ pub(crate) const CORE_OVERFLOWING: &[CoreFwd] = {
 
 /// The `core_strict` forwards: each panics where its operation fails.
 pub(crate) const CORE_STRICT: &[CoreFwd] = {
-    use ClosureOp::*;
+    use IntOp::*;
     use Ret::*;
     &[
         unchecked(proven(FnName::StrictAdd, Wrap, SAME, Add, C)),

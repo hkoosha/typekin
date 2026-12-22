@@ -112,7 +112,7 @@ mod integer {
     }
 
     #[test]
-    fn generic_wrapper_publishes_them() {
+    fn generic_type_publishes_them() {
         let min = Tagged::<str>::DOMAIN.min().unwrap().raw();
         let max = Tagged::<str>::DOMAIN.max().unwrap().raw();
 

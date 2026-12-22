@@ -100,7 +100,7 @@ pub(crate) static CHECKED: LazyLock<Checked> = LazyLock::new(|| {
             &PACKED_NON_CONST_FIELD,
             &PACKED_PACKED_FIELD_TOO_WIDE,
             &PACKED_PLAIN_ENUM_FIELD,
-            &PACKED_FLOAT_WRAPPER_FIELD,
+            &PACKED_FLOAT_BACKED_FIELD,
             &PACKED_ALIASED_PRIMITIVE_FIELD,
         ]),
     );
@@ -461,7 +461,7 @@ pub struct Score(u16);
 };
 
 /// A `Rel` friend's `Copy` is asserted at its declaration, so a friend
-/// without it fails even where no `==` uses it: on a generic wrapper, the
+/// without it fails even where no `==` uses it: on a generic typekin type, the
 /// comparison impls' `Copy` bound alone would wait for a use.
 pub(crate) const NON_COPY_GENERIC_REL_FRIEND: Rejection = Rejection {
     name: "integral_rejects_a_generic_non_copy_rel_friend",
@@ -1331,7 +1331,7 @@ pub fn tagged(raw: u8) -> Option<Tagged<In>> {
 
 // Rescale
 
-/// A wrapper source's hull comes from its published form, which must be
+/// A typekin source's hull comes from its published form, which must be
 /// one interval.
 pub(crate) const RESCALE_HOLEY_SOURCE: Rejection = Rejection {
     name: "rescale_rejects_a_source_with_holes",
@@ -1371,7 +1371,7 @@ pub fn percent(raw: u64) -> Percent {
 "#,
 };
 
-/// A generic target reads the hull of a wrapper source that mentions its
+/// A generic target reads the hull of a typekin source that mentions its
 /// parameters where it is instantiated. `no_mangle` makes `carried` a
 /// codegen root of the private case module.
 pub(crate) const RESCALE_GENERIC_TARGET: Rejection = Rejection {
@@ -1391,7 +1391,7 @@ pub fn carried(sparse: Sparse<u8>) -> Carried<u8> {
 "#,
 };
 
-/// A generic target reads the hull of a wrapper source that does not
+/// A generic target reads the hull of a typekin source that does not
 /// mention its parameters in a free constant, which `cargo check`
 /// evaluates though nothing instantiates the target.
 pub(crate) const RESCALE_GENERIC_TARGET_CHECKED: Rejection = Rejection {
@@ -1651,8 +1651,8 @@ pub struct Record {
 "#,
 };
 
-pub(crate) const PACKED_FLOAT_WRAPPER_FIELD: Rejection = Rejection {
-    name: "packed_reports_a_float_wrapper_field_at_the_field",
+pub(crate) const PACKED_FLOAT_BACKED_FIELD: Rejection = Rejection {
+    name: "packed_reports_a_float_backed_field_at_the_field",
     expected: "IntKin",
     source: r#"
 #[typekin::float]
@@ -1666,8 +1666,8 @@ pub struct Record {
 "#,
 };
 
-/// An alias names no primitive to typekin: the field is a wrapper field,
-/// and `u8` lacks a wrapper's items.
+/// An alias names no primitive to typekin: the field is a typekin field,
+/// and `u8` lacks a typekin type's items.
 pub(crate) const PACKED_ALIASED_PRIMITIVE_FIELD: Rejection = Rejection {
     name: "packed_reports_an_aliased_primitive_field_at_the_field",
     expected: "`u8",

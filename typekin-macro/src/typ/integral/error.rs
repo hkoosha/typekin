@@ -15,7 +15,7 @@ use crate::typ::integral::flags::{
     IntegralName,
 };
 use crate::typ::integral::maker::Maker;
-use crate::zmachinery::zz_lib::{
+use crate::zmachinery::lib::{
     ErrorArm,
     ErrorEnum,
     Failure,
@@ -23,9 +23,9 @@ use crate::zmachinery::zz_lib::{
     error_derive,
     unit_parse_error,
 };
-use crate::zmachinery::zz_names::ItemName;
-use crate::zmachinery::zz_quote::quote;
-use crate::zmachinery::zz_values::Num;
+use crate::zmachinery::names::ItemName;
+use crate::zmachinery::quote::quote;
+use crate::zmachinery::values::Num;
 
 impl Maker {
     /// The error types `ekran_errors` declares, which `hide_in` re-exports.
@@ -41,7 +41,7 @@ impl Maker {
     }
 
     /// The error types of `error = Name`, declared with `visibility` beside
-    /// the wrapper: in its lint scope callers could not name them.
+    /// the type: in its lint scope callers could not name them.
     pub(crate) fn ekran_errors(
         &self,
         visibility: &Visibility,

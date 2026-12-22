@@ -16,7 +16,7 @@ A literal in a rarely called function is precisely where a deferred panic is eas
 eligible for constant evaluation would still leave the caller responsible for putting it in a constant context. A macro
 can introduce that obligation at the expression, while retaining the original tokens for the diagnostic.
 
-A literal macro belongs to one wrapper declaration and has its visibility. It requires a constant expression and forces
+A literal macro belongs to one type declaration and has its visibility. It requires a constant expression and forces
 the declaration's validation at the call site. Rejection reports the type's validation message and the expression as
 written. For numbers and bitflag sets the constant constructor supplies both the check and the value.
 
@@ -29,7 +29,7 @@ generic parameter. The explicit `const` form permits that dependency, but evalua
 
 ### What can cross from compilation to execution
 
-For `String`, requiring the final wrapper to be a constant would rule out a check that needs only the literal's bytes.
+For `String`, requiring the final value to be a constant would rule out a check that needs only the literal's bytes.
 Passing a boolean success flag to a runtime constructor would go too far the other way: a caller could reuse success for
 `"tcp"` to construct `"invalid"`.
 
@@ -60,7 +60,7 @@ a reproducible location-based identity cannot tell the exports apart.
 - A panicking runtime constructor would defer failures. An unchecked text constructor would permit substitution.
 - Mandatory paths would burden even unambiguous calls. File-based module inference fails for inline modules and custom
   paths, and export numbering by expansion order would make names unstable across builds.
-- A dedicated guard method on the wrapper or a hidden helper would duplicate the identity in the domain.
+- A dedicated guard method on the type or a hidden helper would duplicate the identity in the domain.
 
 ## Consequences
 

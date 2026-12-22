@@ -36,12 +36,12 @@ use crate::zmachinery::facet::base::{
     Conversions,
 };
 use crate::zmachinery::facet::rows::MathOps;
-use crate::zmachinery::zz_friend::{
+use crate::zmachinery::friend::{
     Capability,
     assert_copy,
     primitive,
 };
-use crate::zmachinery::zz_lib::{
+use crate::zmachinery::lib::{
     Check,
     Failure,
     FnAttrs,
@@ -50,13 +50,13 @@ use crate::zmachinery::zz_lib::{
     OnInvalid,
     Output,
 };
-use crate::zmachinery::zz_quote::{
+use crate::zmachinery::quote::{
     generated,
     lifetime,
     quote,
     quote_into,
 };
-use crate::zmachinery::zz_values::{
+use crate::zmachinery::values::{
     Int,
     Num,
     OPS,
@@ -117,7 +117,7 @@ impl Maker {
     /// never a parameter: a caller's own comparison with another type
     /// overlaps none of them (ADR 0020). The friend's seal impl is
     /// `[const]` under `is_konst`, as its conversion must be. A friend that
-    /// names the target's parameters (the generic wrapper itself) is
+    /// names the target's parameters (the generic type itself) is
     /// bounded on its seal and `Copy`, so its impls exist where those hold.
     /// A concrete friend is bounded on `Copy` alone: the bound names no
     /// parameter, and without `Copy` it is false, which makes the impl
@@ -559,8 +559,8 @@ impl Maker {
 
     /// `From<Ty>` (`safe`, the lossless targets) or `TryFrom<Ty>` (the lossy
     /// ones) for each primitive cast target, under its pointer-width `#cfg`:
-    /// core's blanket impls give the wrapper `Into` and `TryInto`. The
-    /// orphan rule allows them because the wrapper is local.
+    /// core's blanket impls give the type `Into` and `TryInto`. The
+    /// orphan rule allows them because the type is local.
     pub(crate) fn make_cast_impls(
         &self,
         safe: bool,
@@ -770,7 +770,7 @@ impl Maker {
     }
 
     /// The facet crate's `TryIntoPrim` (`facet_conversions`): its default methods
-    /// convert the raw value. Where the wrapper's domain makes a target
+    /// convert the raw value. Where the type's domain makes a target
     /// lossless that the raw type is not, at a pointer width, the method
     /// is overridden there with the plain cast.
     pub(crate) fn facet_conversion_overrides(&self) -> TokenStream {
@@ -884,7 +884,7 @@ impl Maker {
     }
 
     /// `Eq` where the declaration does not derive it: a float, and a
-    /// wrapper that compares with itself as a `Rel` friend.
+    /// type that compares with itself as a `Rel` friend.
     pub(crate) fn make_eq(&self) -> TokenStream {
         if !self.ctx.cfg.flags.has(IntegralFlag::Eq)
             || self.derived(IntegralFlag::Eq)
@@ -904,7 +904,7 @@ impl Maker {
     }
 
     /// `Ord` where the declaration does not derive it: a float, and a
-    /// wrapper whose ordering is not structural (`Cfg::structural_ord`).
+    /// type whose ordering is not structural (`Cfg::structural_ord`).
     pub(crate) fn make_ord(&self) -> TokenStream {
         if !self.ctx.cfg.flags.has(IntegralFlag::Ord)
             || self.derived(IntegralFlag::Ord)
@@ -948,7 +948,7 @@ impl Maker {
     }
 
     /// The layout assertions, and the `Copy` of each declared `Rel` friend
-    /// at its declaration (a primitive always has it, and the wrapper
+    /// at its declaration (a primitive always has it, and the type
     /// compares with itself only where it has it).
     pub(crate) fn make_assertions(&self) -> TokenStream {
         let ty = &self.ctx.ty;
@@ -1036,9 +1036,9 @@ impl Maker {
             else {
                 continue;
             };
-            let per_wrapper = (!operator.kind.has_operand()).then_some(first);
+            let per_type = (!operator.kind.has_operand()).then_some(first);
             let checked = self.has_checked_form(operator);
-            let default_body = per_wrapper.is_none_or(|slot| {
+            let default_body = per_type.is_none_or(|slot| {
                 return self.slot_plan(operator, slot).placement
                     == Placement::FacetDefault;
             });
@@ -1060,7 +1060,7 @@ impl Maker {
                 continue;
             }
             let name = self.ctx.names.get(IntegralName::from(operator.checked));
-            match per_wrapper {
+            match per_type {
                 Some(slot) => {
                     self.inline_checked_form(operator, slot, &name, out)
                 }
@@ -1118,10 +1118,10 @@ impl Maker {
         };
     }
 
-    /// Under the facet crate's operators, the per-wrapper trait a unary
+    /// Under the facet crate's operators, the per-type trait a unary
     /// operator or a shift computes through where its slot computes as
     /// the facet crate does: `facet::Unary::<Token>`.
-    fn facet_per_wrapper(
+    fn facet_per_type(
         &self,
         operator: &OpSpec,
         slot: &Slot,
@@ -1328,7 +1328,7 @@ impl Maker {
         let raw_fn = &self.ctx.raw_fn;
         let tokens = &body.tokens;
         let amount = (operator.kind == OpKind::Shift).then(|| quote! { __rhs });
-        let dispatch = self.facet_per_wrapper(operator, slot);
+        let dispatch = self.facet_per_type(operator, slot);
         let result = match (dispatch, slot.produce.is_self()) {
             (Some(dispatch), _) => quote! {
                 return #dispatch::#method(self, #amount);
@@ -1453,7 +1453,7 @@ impl Maker {
         return stream;
     }
 
-    /// `PartialEq<R>` for every `Rel` friend `R`. The wrapper is one of them
+    /// `PartialEq<R>` for every `Rel` friend `R`. The type is one of them
     /// unless its own `==` is structural (`Cfg::structural_eq`), which its
     /// declaration derives.
     pub(crate) fn make_partial_eq(&self) -> TokenStream {
@@ -1493,7 +1493,7 @@ impl Maker {
     }
 
     /// `PartialOrd<R>` for every `Rel` friend `R`, and same-type
-    /// `PartialOrd` where `==` is structural (the wrapper is then no `Rel`
+    /// `PartialOrd` where `==` is structural (the type is then no `Rel`
     /// friend) and the declaration does not derive it: ordering is not
     /// structural, or a float on the targets of `explicit_float_order`.
     pub(crate) fn make_partial_ord(&self) -> TokenStream {
@@ -1664,8 +1664,8 @@ impl Maker {
     /// `PartialEq<Ty>` and `PartialOrd<Ty>` for the primitive under
     /// `primitive_left`, which needs the primitive as a `Rel` friend
     /// (`Maker::fix_friendship`): `len > limit` beside `limit < len`. The
-    /// orphan rule allows them because the wrapper is local; they follow
-    /// the wrapper's own comparison flags and constness.
+    /// orphan rule allows them because the type is local; they follow
+    /// the type's own comparison flags and constness.
     pub(crate) fn make_primitive_comparisons(&self) -> TokenStream {
         let flags = &self.ctx.cfg.flags;
         if !flags.has(IntegralFlag::PrimitiveLeft) {

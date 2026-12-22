@@ -9,7 +9,7 @@ sources:
 
 - Preserve the optimized assembly comparison for changes that claim facet erasure. The full `e2e` test set includes
   optimized comparisons and unoptimized negative controls; compilation or `#[inline]` alone is not proof.
-- Match the reference's signature and required checks to the wrapper's contract. Compare safe output separately
+- Match the reference's signature and required checks to the type's contract. Compare safe output separately
   from output relying on storage assumptions. Cover the default mode and any distinct inline or nightly paths on
   the affected targets. Strip ambient flags; compare symbols under the same compiler and build settings.
 

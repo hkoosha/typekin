@@ -4,7 +4,7 @@
 
 ## Context
 
-A numeric wrapper can store a different integer from the one it exposes. Serializing its field would make a storage
+An integer-backed type can store a different integer from the one it exposes. Serializing its field would make a storage
 optimization a wire-format change. Deserializing directly into that field could also admit a value the constructor
 rejects.
 
@@ -12,13 +12,13 @@ rejects.
 
 ### What survives a round trip
 
-Suppose a wrapper stores the complement of a number so that zero can represent an absent value. A field-based serializer
+Suppose a type stores the complement of a number so that zero can represent an absent value. A field-based serializer
 would send different bytes as soon as the author adopted that storage choice, even though no caller using `raw()` would
 see a change. The stable boundary for serialization is the same logical value a caller observes.
 
 The declaration selects Serde support and owns the wire representation. Cargo features can supply shared code but do not
-select participating types or encodings. Serialization describes the public value: a number for a numeric wrapper, the
-canonical integer for a packed record (ADR 0029), and the original spelling for text.
+select participating types or encodings. Serialization describes the public value: a number for a numeric typekin type,
+the canonical integer for a packed record (ADR 0029), and the original spelling for text.
 
 A packed record is not an exception. Its integer, including the agreed bit positions, is the value being exchanged.
 Serializing the temporary collection of fields instead would invent a second layout and require serialization support on
@@ -45,8 +45,8 @@ variant, malformed set text and a well-formed set rejected by validation.
 ### Who selects the contract
 
 The consumer owns both the declaration and its format dependencies. Adding a dependency that itself uses Serde is not
-consent to publish a wire format for every local wrapper. This is why making shared serialization code available and
-opting one type into serialization are separate decisions.
+consent to publish a wire format for every local typekin type. This is why making shared serialization code available
+and opting one type into serialization are separate decisions.
 
 ## Rejected alternatives
 

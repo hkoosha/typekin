@@ -8461,7 +8461,7 @@ const impl Float for f64 {
         return <f64>::from_le_bytes(bytes);
     }
 }
-/// `min`, `max`, and `clamp` of a primitive float: the functions `Ord` provides for a wrapper that has it.
+/// `min`, `max`, and `clamp` of a primitive float: the functions `Ord` provides for a type that has it.
 pub const trait FloatUnordered: [const] Float {
     fn min(
         self,
@@ -9064,10 +9064,10 @@ impl AsciiNonConst for u8 {
         return (&self).escape_ascii();
     }
 }
-/// A primitive as every other: `Ok` only where the value converts exactly, as the wrappers' `try_into_*` do.
+/// A primitive as every other: `Ok` only where the value converts exactly, as the types' `try_into_*` do.
 #[allow(
     clippy::result_unit_err,
-    reason = "the wrappers' `try_into_*` reject with `()` as well"
+    reason = "the types' `try_into_*` reject with `()` as well"
 )]
 pub const trait TryIntoPrim: ::core::marker::Copy {
     fn try_into_usize(self) -> ::core::result::Result<usize, ()>;

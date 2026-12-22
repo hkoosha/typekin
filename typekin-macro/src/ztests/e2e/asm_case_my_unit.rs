@@ -261,7 +261,7 @@ pub extern "C" fn wrapped_is_finite_unit(value: MyUnit) -> bool {
 }
 
 pub fn main() {
-    // A wrapper never holds `-0.0`; `try_make` below normalizes it.
+    // A float-backed type never holds `-0.0`; `try_make` below normalizes it.
     let values = [
         0.0,
         0.25,

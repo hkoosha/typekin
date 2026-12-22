@@ -46,7 +46,7 @@ use crate::typ::integral::overlay::{
 };
 use crate::zmachinery::facet::base::Facet;
 use crate::zmachinery::facet::rows::MathOps;
-use crate::zmachinery::zz_friend::{
+use crate::zmachinery::friend::{
     Capability,
     Construction,
     FacetProtocol,
@@ -63,8 +63,8 @@ use crate::zmachinery::zz_friend::{
     primitive,
     upsert_friend,
 };
-use crate::zmachinery::zz_hide::anchor_path;
-use crate::zmachinery::zz_lib::{
+use crate::zmachinery::hide::anchor_path;
+use crate::zmachinery::lib::{
     Failure,
     FnAttrs,
     Konst,
@@ -73,18 +73,18 @@ use crate::zmachinery::zz_lib::{
     Output,
     panic_with,
 };
-use crate::zmachinery::zz_quote::{
+use crate::zmachinery::quote::{
     ToTokens as _,
     generated,
     quote,
     quote_into,
 };
-use crate::zmachinery::zz_runner::{
+use crate::zmachinery::runner::{
     MkErr,
     ToCollection,
     spelled,
 };
-use crate::zmachinery::zz_values::{
+use crate::zmachinery::values::{
     N,
     Num,
     OPS,
@@ -147,7 +147,7 @@ struct BuiltinRule {
 /// Generic Self operations share the RHS protocol: separate Self impls would
 /// overlap when downstream parameters satisfy it.
 const BUILTIN_RULES: &[BuiltinRule] = &[
-    // The primitive constructs an unvalidated wrapper (`make`); the wrapper
+    // The primitive constructs an unvalidated type (`make`); the type
     // is its own `Make` friend for `of`.
     BuiltinRule {
         capability: Capability::Make,
@@ -294,7 +294,7 @@ impl Maker {
     }
 
     /// `primitive_left` puts the primitive on the left of the comparisons
-    /// its `Rel` friendship gives the wrapper; without it there are none.
+    /// its `Rel` friendship gives the type; without it there are none.
     fn reject_primitive_left(&self) -> syn::Result<()> {
         let cfg = &self.ctx.cfg;
         if !cfg.flags.has(IntegralFlag::PrimitiveLeft) {
@@ -309,7 +309,7 @@ impl Maker {
             return Ok(());
         }
         return cfg.explicit_span(IntegralFlag::PrimitiveLeft).fail(format!(
-            "primitive_left needs `{el}` to compare with the wrapper; \
+            "primitive_left needs `{el}` to compare with the type; \
             declare `_({el}) -> Rel`",
         ));
     }
@@ -1004,7 +1004,7 @@ impl Maker {
     }
 
     /// Only the expansion names these traits. Cover the marker parameters
-    /// with the complete wrapper, so `Other<D>` is not a potential operand
+    /// with the complete type, so `Other<D>` is not a potential operand
     /// just because a downstream crate owns `D` (ADR 0020).
     fn facet_operand_sets(&self) -> TokenStream {
         let mut out = TokenStream::new();
@@ -1195,7 +1195,7 @@ impl Maker {
         let raw_fn = &self.ctx.raw_fn;
         let capabilities = self.protocol_capabilities();
         let facet = self.ctx.friends.facet().cloned();
-        // Under the facet crate's operators the wrapper's own seal is the
+        // Under the facet crate's operators the type's own seal is the
         // same-type right-hand side's conversion.
         let same_slot = facet.is_some()
             && self.facet_operators()
@@ -1341,7 +1341,7 @@ impl Maker {
             .vec();
     }
 
-    /// Whether the wrapper is its own friend with a protocol trait, and so
+    /// Whether the type is its own friend with a protocol trait, and so
     /// implements its own seal.
     fn own_friendship(&self) -> bool {
         return self
@@ -1618,9 +1618,9 @@ impl Maker {
         };
     }
 
-    /// The wrapper's facet aspects and what they need (ADR 0038):
+    /// The type's facet aspects and what they need (ADR 0038):
     /// `Aspects`, `Reported` under `checked`, `Saturation` for saturating
-    /// arithmetic, the `produce` callback's `Producer`, and the wrapper's
+    /// arithmetic, the `produce` callback's `Producer`, and the type's
     /// single `TypekinMath` selection.
     pub(crate) fn make_facet_operators(
         &self,
@@ -1699,9 +1699,7 @@ impl Maker {
             .next()
             .expect("the facet crate's operators have a slot");
         return match &slot.produce {
-            Produce::Wrapper(_) => {
-                (facet.item("Validated"), TokenStream::new())
-            }
+            Produce::Type(_) => (facet.item("Validated"), TokenStream::new()),
             Produce::Raw { .. } => {
                 (facet.item("RawResult"), TokenStream::new())
             }
@@ -1763,7 +1761,7 @@ impl Maker {
                 };
             },
             (true, None) => quote! { return __raw; },
-            // Without validation every raw result is the wrapper: only a
+            // Without validation every raw result is the type: only a
             // missing one fails.
             (false, _) => quote! {
                 let _ = __raw;
@@ -1786,7 +1784,7 @@ impl Maker {
 }
 
 /// A friend's conversion as written, a function. Parsing drops a written
-/// `self(P)`, but `fix_friendship` gives the wrapper's own primitive friend
+/// `self(P)`, but `fix_friendship` gives the type's own primitive friend
 /// the conversion `self`, which converts as `_(P)` does.
 fn written_conversion(conversion: Option<&Path>) -> Option<&Path> {
     return conversion.filter(|it| !it.is_ident("self"));

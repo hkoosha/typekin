@@ -67,6 +67,14 @@ defines the traits, domain types and proof rules shared across macro versions. A
 Associated constants cross compiler compatibility settings without requiring constant trait calls (ADR 0010).
 Incompatible versions have distinct trait identities rather than different meanings for the same facts.
 
+**The crate holds only what macro versions must share.** Cargo unifies every compatible version of `typekin-proof` in a
+build, while each macro version pins its own expansion logic. The crate therefore holds what expansions name (the
+traits, the domain types, and the engine entry points with the types of their arguments, such as a closure proof's
+operation, overflow policy and operand) and the engines that macro expansion and constant evaluation must run
+identically. Logic only the macro uses stays in the macro, even where it reads the same types. Sharing an engine keeps
+expansion and constant evaluation in agreement; sharing macro-only logic gains nothing and would let a later compatible
+release change an older macro's proofs without a compile error.
+
 ## Rejected alternatives
 
 - **Source-side `Within`.** The published set is safe as a source bound, not as a target acceptance test. Publishing

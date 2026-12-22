@@ -3,7 +3,7 @@
 
 use crate::*;
 
-/// An integral wrapper over the fragment `$raw`.
+/// An integer-backed type over the fragment `$raw`.
 macro_rules! integral_of {
     ($name:ident, $raw:ty) => {
         #[typekin::integral(domain = 1..)]
@@ -13,7 +13,7 @@ macro_rules! integral_of {
 
 integral_of!(Count, u32);
 
-/// A float wrapper over the fragment `$raw`.
+/// A float-backed type over the fragment `$raw`.
 macro_rules! float_of {
     ($name:ident, $raw:ty) => {
         #[typekin::float(domain = 0.0..=1.0)]
@@ -23,7 +23,7 @@ macro_rules! float_of {
 
 float_of!(Ratio, f64);
 
-/// A nominal wrapper over the fragment `$raw`.
+/// A nominal type over the fragment `$raw`.
 macro_rules! nominal_of {
     ($name:ident, $raw:ty) => {
         #[typekin::nominal]
@@ -33,7 +33,7 @@ macro_rules! nominal_of {
 
 nominal_of!(Id, u32);
 
-/// A text wrapper owning the fragment `$owner`.
+/// A text-backed type owning the fragment `$owner`.
 macro_rules! text_of {
     ($name:ident, $owner:ty) => {
         #[typekin::text(len = 1..)]
@@ -45,7 +45,7 @@ text_of!(Label, String);
 text_of!(StaticLabel, &'static str);
 text_of!(BoxedLabel, Box<str>);
 
-/// A text wrapper parsed as the fragment `$parsed`.
+/// A text-backed type parsed as the fragment `$parsed`.
 macro_rules! parsed_text_of {
     ($name:ident, $parsed:ty) => {
         #[typekin::text(parsed = $parsed)]
@@ -55,14 +55,14 @@ macro_rules! parsed_text_of {
 
 parsed_text_of!(Digits, u16);
 
-/// A packed record with fields of the fragments `$wrapper`, `$flag`, and
+/// A packed record with fields of the fragments `$backed`, `$flag`, and
 /// `$byte`.
 macro_rules! packed_of {
-    ($name:ident, $wrapper:ty, $flag:ty, $byte:ty) => {
+    ($name:ident, $backed:ty, $flag:ty, $byte:ty) => {
         #[typekin::packed(repr = u16)]
         pub(crate) struct $name {
             #[bits(0..3)]
-            pub(crate) level: $wrapper,
+            pub(crate) level: $backed,
             #[bit(3)]
             pub(crate) flag: $flag,
             #[bits(8..16)]
@@ -76,7 +76,7 @@ pub(crate) struct Level(u8);
 
 packed_of!(Record, Level, bool, u8);
 
-/// An integral wrapper with the fragment `$friend` as a `Make` friend.
+/// An integer-backed type with the fragment `$friend` as a `Make` friend.
 macro_rules! befriended {
     ($name:ident, $friend:ty) => {
         #[typekin::integral(domain = 1.., friend = _($friend) -> Make)]
@@ -86,7 +86,7 @@ macro_rules! befriended {
 
 befriended!(Befriended, u16);
 
-/// An integral wrapper whose `error` is the fragment `$error`.
+/// An integer-backed type whose `error` is the fragment `$error`.
 macro_rules! errored {
     ($name:ident, $error:ty) => {
         #[typekin::integral(domain = 1.., error = $error)]

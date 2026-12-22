@@ -1,9 +1,9 @@
 //! Renders the facet crate's primitive layer, `typekin::facet::num` (ADR 0038): the
-//! primitives as traits, so that facet code generic over a wrapper's raw
+//! primitives as traits, so that facet code generic over a type's raw
 //! type calls the functions typekin forwards. One method per row of the
 //! forward tables (`CORE_BITS`, …, `CORE_FLOAT`, `CORE_ASCII`), core's
 //! checked operators, the primitives' constants, and the `try_into_*`
-//! conversions, whose bodies are the integral wrappers' own
+//! conversions, whose bodies are the integer-backed types' own
 //! (`integral::cast`).
 
 use proc_macro2::TokenStream;
@@ -21,15 +21,15 @@ use crate::zmachinery::facet::rows::{
     ROW_TRAITS,
     RowTrait,
 };
-use crate::zmachinery::zz_forward::{
+use crate::zmachinery::forward::{
     Arg,
     CoreFwd,
     Plain,
     Ret,
 };
-use crate::zmachinery::zz_lib::Named as _;
-use crate::zmachinery::zz_quote::quote;
-use crate::zmachinery::zz_values::{
+use crate::zmachinery::lib::Named as _;
+use crate::zmachinery::quote::quote;
+use crate::zmachinery::values::{
     Num,
     OPS,
     Op,
@@ -460,7 +460,7 @@ fn prim_trait(
 }
 
 /// `TryIntoPrim`: every primitive as every other, `Ok` only where the value
-/// survives exactly, with the integral wrappers' bodies.
+/// survives exactly, with the integer-backed types' bodies.
 fn try_into_prim(variant: Variant) -> TokenStream {
     let konst = variant.konst();
     let method = |target: Num| {
@@ -508,12 +508,12 @@ fn try_into_prim(variant: Variant) -> TokenStream {
         };
     });
     let doc = doc("A primitive as every other: `Ok` only where the value \
-        converts exactly, as the wrappers' `try_into_*` do.");
+        converts exactly, as the types' `try_into_*` do.");
     return quote! {
         #doc
         #[allow(
             clippy::result_unit_err,
-            reason = "the wrappers' `try_into_*` reject with `()` as well"
+            reason = "the types' `try_into_*` reject with `()` as well"
         )]
         pub #konst trait TryIntoPrim: ::core::marker::Copy {
             #(#decls)*

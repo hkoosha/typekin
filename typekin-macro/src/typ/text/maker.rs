@@ -30,24 +30,24 @@ use crate::typ::text::methods::{
     TextSite,
 };
 use crate::typ::text::owner::TextOwner;
+use crate::zmachinery::carrier::Carrier;
 use crate::zmachinery::facet::base::{
     BaseParts,
     Conversions,
     Facet,
 };
-use crate::zmachinery::zz_carrier::Carrier;
-use crate::zmachinery::zz_friend::{
+use crate::zmachinery::friend::{
     Capability,
     FacetProtocol,
     Friend,
 };
-use crate::zmachinery::zz_hide::{
+use crate::zmachinery::hide::{
     Envelope,
     anchor_path,
     anchor_type,
 };
-use crate::zmachinery::zz_lib as zz;
-use crate::zmachinery::zz_lib::{
+use crate::zmachinery::lib as zz;
+use crate::zmachinery::lib::{
     Failure,
     FnAttrs,
     Form,
@@ -62,20 +62,20 @@ use crate::zmachinery::zz_lib::{
     reject_generics,
     repr_transparent,
 };
-use crate::zmachinery::zz_lit::{
+use crate::zmachinery::lit::{
     LitMacro,
     declaration,
 };
-use crate::zmachinery::zz_names::{
+use crate::zmachinery::names::{
     ItemName,
     Names,
     ResolvedNames,
 };
-use crate::zmachinery::zz_quote::{
+use crate::zmachinery::quote::{
     quote,
     quote_into,
 };
-use crate::zmachinery::zz_runner::{
+use crate::zmachinery::runner::{
     MkErr,
     ToCollection,
     spelled,
@@ -614,7 +614,7 @@ impl TextMaker {
     }
 
     /// The carrier as an expression path, before every private helper
-    /// (`zz_carrier::path_of`).
+    /// (`zmachinery::carrier::path_of`).
     fn items(&self) -> TokenStream {
         return self.carrier().path();
     }

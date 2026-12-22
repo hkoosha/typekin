@@ -17,7 +17,7 @@ later would then break the record even though the advertised quantity has always
 keeps the seven-bit requirement visible. The producer can still use six bits in its own storage while its actual values
 fit. These are different promises about the same numbers.
 
-For an integer wrapper, including a bitflag value, the **API domain** consists of `domain` and the root `valid`
+For an integer-backed type, including a bitflag value, the **API domain** consists of `domain` and the root `valid`
 callbacks. The **accepted domain** coincides with it unless `refine` says otherwise. In
 `domain = ..=100, refine = ..=63` the refinement restricts construction, not what other types may assume. This
 distinction is especially useful for an opaque condition such as primality: a private check can restrict inputs to
@@ -38,7 +38,7 @@ settled within the proof budget, the refinement is unavailable.
 ### Why a public operation can need both domains
 
 A conversion *out* is promised from the public bound. A conversion *in* has to satisfy the actual constructor. An
-operation on the same wrapper plays both roles. The OR example is closed only over accepted inputs. Conversely, division
+operation on the same type plays both roles. The OR example is closed only over accepted inputs. Conversely, division
 can preserve `0..=100` yet produce zero from `1 / 2` outside a refinement of `1..=100`. A public closure guarantee
 therefore needs both arguments (ADR 0005).
 

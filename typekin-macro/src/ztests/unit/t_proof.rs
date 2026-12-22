@@ -6,7 +6,7 @@ mod tests {
     use crate::typ::integral::cfg::Cfg;
     use crate::typ::integral::maker::ekran_with;
     use crate::typ::integral::storage::StoragePlan;
-    use crate::zmachinery::zz_values::N;
+    use crate::zmachinery::values::N;
 
     fn expansion_of(
         input: &str,
@@ -15,7 +15,7 @@ mod tests {
         return expansion_named("Percent", input, el);
     }
 
-    /// The expansion of a wrapper named `name` (`r#…` for a raw
+    /// The expansion of a type named `name` (`r#…` for a raw
     /// identifier).
     fn expansion_named(
         name: &str,

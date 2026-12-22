@@ -23,12 +23,14 @@ use std::cell::{
 use proc_macro2::TokenStream;
 use typekin_proof::within::{
     self,
+    IntOp,
+    Operand,
+    Policy,
     gcd,
 };
 
 use crate::domain::int::{
     Bound,
-    Operand,
     RNode,
     ResolvedDomain,
 };
@@ -38,7 +40,7 @@ use crate::domain::within::{
     first_member,
     last_member,
 };
-use crate::zmachinery::zz_values::{
+use crate::zmachinery::values::{
     Int,
     IntTy,
     IntervalSet,
@@ -48,79 +50,18 @@ use crate::zmachinery::zz_values::{
 /// The pieces whose ends supply counterexample candidates.
 const CANDIDATE_PIECES: usize = 16;
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(crate) enum ClosureOp {
-    Add,
-    Sub,
-    Mul,
-    Div,
-    Rem,
-    DivEuclid,
-    RemEuclid,
-    BitAnd,
-    BitOr,
-    BitXor,
-    /// Any shift amount: `>>`, `checked_shr`, `wrapping_shr`, `strict_shr`,
-    /// `overflowing_shr`.
-    Shr,
-    /// Amounts at or beyond the bit width give 0 (non-negative) or -1
-    /// (negative).
-    UnboundedShr,
-    /// Any shift amount: `<<`, `checked_shl`, `wrapping_shl`, `strict_shl`,
-    /// `overflowing_shl`; bits shifted past the width are lost
-    Shl,
-    /// Amounts at or beyond the bit width give 0.
-    UnboundedShl,
-    Neg,
-    Not,
-    Abs,
-    Midpoint,
-    Isqrt,
-}
-
-/// What happens when the exact mathematical result does not fit the type.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(crate) enum Policy {
-    /// Overflow yields no value (panic or `None`). Also: division/remainder
-    /// by zero, signed `MIN / -1` and `MIN % -1`, `isqrt` of a negative,
-    /// `abs`/`neg` of MIN, shift amount >= BITS.
-    Checked,
-    /// Results wrap modulo 2^BITS (`wrapping_*`, and plain operators, which
-    /// may wrap in release). Division by zero still yields no value;
-    /// `MIN / -1` = MIN, `MIN % -1` = 0; shift amounts are masked.
-    Wrapping,
-    /// Results clamp to the type range (`saturating_*`). Division by zero
-    /// yields no value. Shifts behave as under `Checked`.
-    Saturating,
-}
-
-/// The right-hand operand's possible values.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(crate) enum Rhs {
-    /// Another value of the same wrapper: any value in the domain.
-    SameDomain,
-    /// A raw primitive or friend relation: any value of the subject type.
-    Full,
-    /// A shift amount (any non-negative amount); only for shifts.
-    Shift,
-    /// Unary operations (Neg, Not, Abs, Isqrt).
-    Unary,
-}
-
-impl Rhs {
-    /// How many parts the domain's operands may have for `work` part pairs
-    /// (E27): a same-type right-hand side ranges over the domain too, so
-    /// the pairs are its square; any other is one part, or none.
-    fn parts(
-        self,
-        work: usize,
-    ) -> usize {
-        return match self {
-            Self::SameDomain => work.isqrt(),
-            Self::Full | Self::Shift | Self::Unary => work,
-        }
-        .max(1);
+/// How many parts the domain's operands may have for `work` part pairs
+/// (E27): a same-type right-hand side ranges over the domain too, so the
+/// pairs are its square; any other is one part, or none.
+fn parts(
+    rhs: Operand,
+    work: usize,
+) -> usize {
+    return match rhs {
+        Operand::Valid => work.isqrt(),
+        Operand::Every | Operand::Amount | Operand::Unary => work,
     }
+    .max(1);
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -162,9 +103,9 @@ pub(crate) enum Rule {
 /// operation, the policies and the right-hand sides its lemmas cover.
 struct Evidence {
     rule: Rule,
-    ops: &'static [ClosureOp],
+    ops: &'static [IntOp],
     policies: &'static [Policy],
-    rhs: &'static [Rhs],
+    rhs: &'static [Operand],
 }
 
 /// The combinations with written evidence. Only these may be proven, and
@@ -172,18 +113,18 @@ struct Evidence {
 /// under every policy (E8 and E20 map a result through each), so a row
 /// lists the operations it covers and their right-hand sides.
 const EVIDENCE: &[Evidence] = {
-    use ClosureOp::*;
+    use IntOp::*;
+    use Operand::*;
     use Policy::*;
-    use Rhs::*;
     use Rule::*;
     const EVERY: &[Policy] = &[
         Checked,
         Wrapping,
         Saturating,
     ];
-    const BINARY: &[Rhs] = &[
-        SameDomain,
-        Full,
+    const BINARY: &[Operand] = &[
+        Valid,
+        Every,
     ];
     &[
         // E1-E3, E8, E16, E21.
@@ -229,7 +170,7 @@ const EVIDENCE: &[Evidence] = {
                 UnboundedShr,
             ],
             policies: EVERY,
-            rhs: &[Shift],
+            rhs: &[Amount],
         },
         // E1, E2, E6, E8, E16, E21, E25: the left-shift hull.
         Evidence {
@@ -239,7 +180,7 @@ const EVIDENCE: &[Evidence] = {
                 UnboundedShl,
             ],
             policies: EVERY,
-            rhs: &[Shift],
+            rhs: &[Amount],
         },
         // E1, E2, E7, E8, E16, E21.
         Evidence {
@@ -291,7 +232,7 @@ const EVIDENCE: &[Evidence] = {
                 UnboundedShl,
             ],
             policies: EVERY,
-            rhs: &[Shift],
+            rhs: &[Amount],
         },
     ]
 };
@@ -300,9 +241,9 @@ const EVIDENCE: &[Evidence] = {
 /// `rhs`.
 pub(crate) fn evidenced(
     rule: Rule,
-    op: ClosureOp,
+    op: IntOp,
     policy: Policy,
-    rhs: Rhs,
+    rhs: Operand,
 ) -> bool {
     return EVIDENCE.iter().any(|it| {
         return it.rule == rule
@@ -312,48 +253,49 @@ pub(crate) fn evidenced(
     });
 }
 
-impl ClosureOp {
-    fn is_unary(self) -> bool {
-        return matches!(self, Self::Neg | Self::Not | Self::Abs | Self::Isqrt);
-    }
+/// Whether `op` takes no right operand.
+fn is_unary(op: IntOp) -> bool {
+    return matches!(op, IntOp::Neg | IntOp::Not | IntOp::Abs | IntOp::Isqrt);
+}
 
-    pub(crate) fn is_shift(self) -> bool {
-        return matches!(
-            self,
-            Self::Shr | Self::UnboundedShr | Self::Shl | Self::UnboundedShl
-        );
-    }
+/// Whether `op` takes a shift amount on the right.
+pub(crate) fn is_shift(op: IntOp) -> bool {
+    return matches!(
+        op,
+        IntOp::Shr | IntOp::UnboundedShr | IntOp::Shl | IntOp::UnboundedShl
+    );
+}
 
-    /// Amounts at or beyond the width act as the width itself.
-    fn unbounded(self) -> bool {
-        return matches!(self, Self::UnboundedShr | Self::UnboundedShl);
-    }
+/// Whether amounts at or beyond the width act as the width itself.
+fn unbounded(op: IntOp) -> bool {
+    return matches!(op, IntOp::UnboundedShr | IntOp::UnboundedShl);
+}
 
-    fn shifts_left(self) -> bool {
-        return matches!(self, Self::Shl | Self::UnboundedShl);
-    }
+/// Whether `op` shifts towards the high bits.
+fn shifts_left(op: IntOp) -> bool {
+    return matches!(op, IntOp::Shl | IntOp::UnboundedShl);
+}
 
-    /// The divisor must not be zero.
-    fn divides(self) -> bool {
-        return matches!(
-            self,
-            Self::Div | Self::Rem | Self::DivEuclid | Self::RemEuclid
-        );
-    }
+/// Whether the divisor of `op` must not be zero.
+fn divides(op: IntOp) -> bool {
+    return matches!(
+        op,
+        IntOp::Div | IntOp::Rem | IntOp::DivEuclid | IntOp::RemEuclid
+    );
+}
 
-    /// The exact result can leave the type's range.
-    fn overflows(self) -> bool {
-        return matches!(
-            self,
-            Self::Add
-                | Self::Sub
-                | Self::Mul
-                | Self::Div
-                | Self::DivEuclid
-                | Self::Neg
-                | Self::Abs
-        );
-    }
+/// Whether the exact result of `op` can leave the type's range.
+fn overflows(op: IntOp) -> bool {
+    return matches!(
+        op,
+        IntOp::Add
+            | IntOp::Sub
+            | IntOp::Mul
+            | IntOp::Div
+            | IntOp::DivEuclid
+            | IntOp::Neg
+            | IntOp::Abs
+    );
 }
 
 // =============================================================================
@@ -400,60 +342,57 @@ impl Ext {
 /// `None` when the operation has no value (zero divisor, `isqrt` of a
 /// negative).
 fn exact(
-    op: ClosureOp,
+    op: IntOp,
     ty: IntTy,
     lhs: Int,
     rhs: Option<Int>,
 ) -> Option<Ext> {
     let right = || rhs.expect("binary operation has a right-hand operand");
     return match op {
-        ClosureOp::Add => Some(match lhs.checked_add(right()) {
+        IntOp::Add => Some(match lhs.checked_add(right()) {
             Some(it) => Ext::Exact(it),
             None => Ext::beyond(lhs.is_negative()),
         }),
-        ClosureOp::Sub => Some(match lhs.checked_sub(right()) {
+        IntOp::Sub => Some(match lhs.checked_sub(right()) {
             Some(it) => Ext::Exact(it),
             None => Ext::beyond(lhs.is_negative()),
         }),
-        ClosureOp::Mul => Some(match lhs.checked_mul(right()) {
+        IntOp::Mul => Some(match lhs.checked_mul(right()) {
             Some(it) => Ext::Exact(it),
             None => Ext::beyond(lhs.is_negative() != right().is_negative()),
         }),
-        ClosureOp::Div => lhs.checked_div(right()).map(Ext::Exact),
-        ClosureOp::Rem => lhs.checked_rem(right()).map(Ext::Exact),
-        ClosureOp::DivEuclid => lhs.checked_div_euclid(right()).map(Ext::Exact),
-        ClosureOp::RemEuclid => lhs.checked_rem_euclid(right()).map(Ext::Exact),
-        ClosureOp::BitAnd => {
+        IntOp::Div => lhs.checked_div(right()).map(Ext::Exact),
+        IntOp::Rem => lhs.checked_rem(right()).map(Ext::Exact),
+        IntOp::DivEuclid => lhs.checked_div_euclid(right()).map(Ext::Exact),
+        IntOp::RemEuclid => lhs.checked_rem_euclid(right()).map(Ext::Exact),
+        IntOp::BitAnd => {
             Some(Ext::Exact(ty.wrap(lhs.pattern() & right().pattern())))
         }
-        ClosureOp::BitOr => {
+        IntOp::BitOr => {
             Some(Ext::Exact(ty.wrap(lhs.pattern() | right().pattern())))
         }
-        ClosureOp::BitXor => {
+        IntOp::BitXor => {
             Some(Ext::Exact(ty.wrap(lhs.pattern() ^ right().pattern())))
         }
-        ClosureOp::Neg => Some(Ext::Exact(lhs.negate())),
-        ClosureOp::Not => Some(Ext::Exact(ty.wrap(!lhs.pattern()))),
-        ClosureOp::Abs => Some(Ext::Exact(Int::NonNegative(lhs.magnitude()))),
+        IntOp::Neg => Some(Ext::Exact(lhs.negate())),
+        IntOp::Not => Some(Ext::Exact(ty.wrap(!lhs.pattern()))),
+        IntOp::Abs => Some(Ext::Exact(Int::NonNegative(lhs.magnitude()))),
         // Signed rounds towards zero, unsigned down; never overflows.
-        ClosureOp::Midpoint => Some(Ext::Exact(match ty.signed {
+        IntOp::Midpoint => Some(Ext::Exact(match ty.signed {
             true => Int::from_i128(lhs.to_i128().midpoint(right().to_i128())),
             false => {
                 Int::NonNegative(lhs.magnitude().midpoint(right().magnitude()))
             }
         })),
-        ClosureOp::Isqrt => lhs.isqrt().map(Ext::Exact),
-        ClosureOp::Shr
-        | ClosureOp::UnboundedShr
-        | ClosureOp::Shl
-        | ClosureOp::UnboundedShl => {
+        IntOp::Isqrt => lhs.isqrt().map(Ext::Exact),
+        IntOp::Shr | IntOp::UnboundedShr | IntOp::Shl | IntOp::UnboundedShl => {
             unreachable!("shifts are evaluated by `shift`")
         }
     };
 }
 
 fn shift(
-    op: ClosureOp,
+    op: IntOp,
     policy: Policy,
     ty: IntTy,
     lhs: Int,
@@ -461,7 +400,7 @@ fn shift(
 ) -> Option<Int> {
     let bits = Int::NonNegative(ty.bits as u128);
     let in_range = !amount.is_negative() && amount < bits;
-    let amount = match (op.unbounded(), policy) {
+    let amount = match (unbounded(op), policy) {
         (false, Policy::Wrapping) => amount
             .checked_rem_euclid(bits)
             .expect("nonzero width")
@@ -476,7 +415,7 @@ fn shift(
             false => ty.bits,
         },
     };
-    return Some(match op.shifts_left() {
+    return Some(match shifts_left(op) {
         true => ty.wrap(lhs.pattern().checked_shl(amount).unwrap_or(0)),
         false => lhs.shr_floor(amount),
     });
@@ -486,21 +425,21 @@ fn shift(
 /// `None` when the operation yields no value (panic or `None`). `rhs` is
 /// `None` for unary operations and the amount for shifts.
 pub(crate) fn eval(
-    op: ClosureOp,
+    op: IntOp,
     policy: Policy,
     ty: IntTy,
     lhs: Int,
     rhs: Option<Int>,
 ) -> Option<Int> {
-    if op.is_shift() {
+    if is_shift(op) {
         return shift(op, policy, ty, lhs, rhs.expect("shift amount"));
     }
     if policy == Policy::Wrapping {
         let (left, right) = (lhs.pattern(), rhs.map(Int::pattern));
         let wrapped = match op {
-            ClosureOp::Add => right.map(|it| left.wrapping_add(it)),
-            ClosureOp::Sub => right.map(|it| left.wrapping_sub(it)),
-            ClosureOp::Mul => right.map(|it| left.wrapping_mul(it)),
+            IntOp::Add => right.map(|it| left.wrapping_add(it)),
+            IntOp::Sub => right.map(|it| left.wrapping_sub(it)),
+            IntOp::Mul => right.map(|it| left.wrapping_mul(it)),
             _ => None,
         };
         if let Some(it) = wrapped {
@@ -510,7 +449,7 @@ pub(crate) fn eval(
 
     let value = exact(op, ty, lhs, rhs)?;
     if policy == Policy::Checked
-        && matches!(op, ClosureOp::Rem | ClosureOp::RemEuclid)
+        && matches!(op, IntOp::Rem | IntOp::RemEuclid)
         && ty.signed
         && lhs == ty.min
         && rhs == Some(Int::Negative(1))
@@ -538,16 +477,16 @@ impl ResolvedDomain {
     /// the reachable ones).
     pub(crate) fn closure(
         &self,
-        op: ClosureOp,
-        rhs: Rhs,
+        op: IntOp,
+        rhs: Operand,
         policy: Policy,
         work: usize,
     ) -> Closure {
         match rhs {
-            Rhs::Unary => assert!(op.is_unary(), "{op:?} is binary"),
-            Rhs::Shift => assert!(op.is_shift(), "{op:?} is not a shift"),
-            Rhs::SameDomain | Rhs::Full => {
-                assert!(!op.is_unary(), "{op:?} is unary");
+            Operand::Unary => assert!(is_unary(op), "{op:?} is binary"),
+            Operand::Amount => assert!(is_shift(op), "{op:?} is not a shift"),
+            Operand::Valid | Operand::Every => {
+                assert!(!is_unary(op), "{op:?} is unary");
             }
         }
         assert!(
@@ -647,22 +586,28 @@ impl ResolvedDomain {
     /// (E27), hold every valid value.
     pub(crate) fn fits(
         &self,
-        op: ClosureOp,
-        rhs: Rhs,
+        op: IntOp,
+        rhs: Operand,
         work: usize,
     ) -> bool {
         return self.every_width(|width, ty, form| {
             if form.pieces.len() > MAX_PIECES {
                 return false;
             }
-            return self.operands.with(width, form, rhs.parts(work), |parts| {
-                // E13 uses the interval hulls, not closure of wrapped values.
-                let hulls = parts.hulls.get_or_init(|| {
-                    let ranges = parts.raw.iter().map(|it| it.hull()).collect();
-                    return IntervalSet::new(ranges);
-                });
-                return fits_in(op, rhs, ty, hulls);
-            });
+            return self.operands.with(
+                width,
+                form,
+                parts(rhs, work),
+                |parts| {
+                    // E13 uses the interval hulls, not closure of wrapped values.
+                    let hulls = parts.hulls.get_or_init(|| {
+                        let ranges =
+                            parts.raw.iter().map(|it| it.hull()).collect();
+                        return IntervalSet::new(ranges);
+                    });
+                    return fits_in(op, rhs, ty, hulls);
+                },
+            );
         });
     }
 
@@ -686,8 +631,8 @@ impl ResolvedDomain {
 /// caller has checked the evidence.
 /// `operands` belongs to these same forms and types across all queries.
 pub(crate) fn analyze(
-    op: ClosureOp,
-    rhs: Rhs,
+    op: IntOp,
+    rhs: Operand,
     policy: Policy,
     types: [IntTy; Width::COUNT],
     forms: [&Form; Width::COUNT],
@@ -700,7 +645,7 @@ pub(crate) fn analyze(
         policy,
         types,
         forms,
-        parts: rhs.parts(work),
+        parts: parts(rhs, work),
         congruent: evidenced(Rule::Congruences, op, policy, rhs),
         known: evidenced(Rule::KnownBits, op, policy, rhs),
     };
@@ -745,8 +690,8 @@ pub(crate) fn analyze(
 /// Every exact result of `op` on operands of `domain` (`rhs`) lies in `ty`
 /// (E13); a zero divisor yields nothing here, which the caller excludes.
 pub(crate) fn fits_in(
-    op: ClosureOp,
-    rhs: Rhs,
+    op: IntOp,
+    rhs: Operand,
     ty: IntTy,
     domain: &IntervalSet,
 ) -> bool {
@@ -757,12 +702,12 @@ pub(crate) fn fits_in(
     let left = split(&parts);
     let full;
     let right = match rhs {
-        Rhs::SameDomain => left.as_slice(),
-        Rhs::Full => {
+        Operand::Valid => left.as_slice(),
+        Operand::Every => {
             full = split(&[Part::full(ty)]);
             &full
         }
-        Rhs::Shift | Rhs::Unary => &[],
+        Operand::Amount | Operand::Unary => &[],
     };
     let inside = |hull: Option<(Ext, Ext)>| {
         return hull.is_none_or(|(lo, hi)| {
@@ -770,14 +715,14 @@ pub(crate) fn fits_in(
         });
     };
     let divisors;
-    let right = if op.divides() {
+    let right = if divides(op) {
         divisors = without_zero(right);
         &divisors[..]
     }
     else {
         right
     };
-    return left.iter().all(|a| match op.is_unary() {
+    return left.iter().all(|a| match is_unary(op) {
         true => inside(unary(op, ty, a.hull())),
         false => right
             .iter()
@@ -897,7 +842,7 @@ fn render_operand(node: &RNode) -> String {
 
 /// A resolved node, approximately as written.
 fn render(node: &RNode) -> String {
-    let image = |operand: &Operand, values: String| {
+    let image = |operand: &crate::domain::int::Operand, values: String| {
         return match (operand.is_subject(), values.contains(" & ")) {
             (true, _) => values,
             (false, false) => format!("{} in {values}", operand.key.text()),
@@ -1398,22 +1343,22 @@ impl KnownBits {
     /// the high ones.
     fn shifted(
         self,
-        op: ClosureOp,
+        op: IntOp,
         amount: u32,
         ty: IntTy,
     ) -> Self {
         let mask = ty.mask();
-        let shift = |it: u128| match op.shifts_left() {
+        let shift = |it: u128| match shifts_left(op) {
             true => it.checked_shl(amount).unwrap_or(0) & mask,
             false => it.checked_shr(amount).unwrap_or(0),
         };
         let (mut zeros, mut ones) = (shift(self.zeros), shift(self.ones));
-        let filled = match op.shifts_left() {
+        let filled = match shifts_left(op) {
             true => 1u128.checked_shl(amount).unwrap_or(0).wrapping_sub(1),
             false => mask & !mask.checked_shr(amount).unwrap_or(0),
         };
         let sign = 1u128 << (ty.bits - 1);
-        match (op.shifts_left() || !ty.signed, self.ones & sign != 0) {
+        match (shifts_left(op) || !ty.signed, self.ones & sign != 0) {
             (true, _) => zeros |= filled & mask,
             (false, true) => ones |= filled,
             (false, false) if self.zeros & sign != 0 => zeros |= filled,
@@ -1477,8 +1422,8 @@ fn shl_hull(
 // Analysis
 
 struct Analysis<'a> {
-    op: ClosureOp,
-    rhs: Rhs,
+    op: IntOp,
+    rhs: Operand,
     policy: Policy,
     /// The subject's type at each pointer width.
     types: [IntTy; Width::COUNT],
@@ -1502,15 +1447,15 @@ impl Analysis<'_> {
         parts: &'a Prepared,
     ) -> &'a [Part] {
         let (rhs, divisors) = match self.rhs {
-            Rhs::SameDomain if self.op.is_shift() => return &parts.raw,
-            Rhs::SameDomain => (parts.split(), &parts.divisors),
-            Rhs::Full => {
+            Operand::Valid if is_shift(self.op) => return &parts.raw,
+            Operand::Valid => (parts.split(), &parts.divisors),
+            Operand::Every => {
                 let full = parts.full.get_or_init(|| {
                     return split(&[Part::full(ty)]);
                 });
                 (full.as_slice(), &parts.full_divisors)
             }
-            Rhs::Shift => {
+            Operand::Amount => {
                 return &[
                     Part {
                         lo: Int::NonNegative(0),
@@ -1519,9 +1464,9 @@ impl Analysis<'_> {
                     },
                 ];
             }
-            Rhs::Unary => return &[],
+            Operand::Unary => return &[],
         };
-        if self.op.divides() {
+        if divides(self.op) {
             return divisors.get_or_init(|| without_zero(rhs));
         }
         return rhs;
@@ -1567,7 +1512,7 @@ impl Analysis<'_> {
     ) -> Vec<Part> {
         let mut result = Vec::new();
 
-        if self.op.is_shift() {
+        if is_shift(self.op) {
             let amounts =
                 IntervalSet::new(rhs.iter().map(|it| it.hull()).collect());
             let Some((min, max)) = self.amounts(ty, &amounts)
@@ -1576,7 +1521,7 @@ impl Analysis<'_> {
             };
             for part in lhs {
                 let (lo, hi) = part.hull();
-                let (lo, hi) = match (self.op.shifts_left(), lo.is_negative()) {
+                let (lo, hi) = match (shifts_left(self.op), lo.is_negative()) {
                     (true, _) => shl_hull((lo, hi), (min, max), ty),
                     (false, false) => (lo.shr_floor(max), hi.shr_floor(min)),
                     (false, true) => (lo.shr_floor(min), hi.shr_floor(max)),
@@ -1596,7 +1541,7 @@ impl Analysis<'_> {
         }
 
         for a in lhs {
-            if self.op.is_unary() {
+            if is_unary(self.op) {
                 let hull = unary(self.op, ty, a.hull());
                 self.settle(ty, hull, ANY, &mut result);
                 continue;
@@ -1634,9 +1579,9 @@ impl Analysis<'_> {
         }
         let (a, b) = (KnownBits::of(a, ty), KnownBits::of(b, ty));
         return match self.op {
-            ClosureOp::BitAnd => Some(a.and(b)),
-            ClosureOp::BitOr => Some(a.or(b)),
-            ClosureOp::BitXor => Some(a.xor(b)),
+            IntOp::BitAnd => Some(a.and(b)),
+            IntOp::BitOr => Some(a.or(b)),
+            IntOp::BitXor => Some(a.xor(b)),
             _ => None,
         };
     }
@@ -1652,9 +1597,9 @@ impl Analysis<'_> {
             return ANY;
         }
         return match self.op {
-            ClosureOp::Add => a.add(b, false),
-            ClosureOp::Sub => a.add(b, true),
-            ClosureOp::Mul => a.mul(b),
+            IntOp::Add => a.add(b, false),
+            IntOp::Sub => a.add(b, true),
+            IntOp::Mul => a.mul(b),
             _ => ANY,
         };
     }
@@ -1672,7 +1617,7 @@ impl Analysis<'_> {
             return !lo.is_negative() && *hi <= last;
         };
         let small = |it: Int| it.magnitude() as u32;
-        let ranges = match (self.op.unbounded(), self.policy) {
+        let ranges = match (unbounded(self.op), self.policy) {
             // Masked: any amount below the width unless all are already.
             (false, Policy::Wrapping) => match rhs.iter().all(in_range) {
                 true => rhs.to_vec(),
@@ -1727,7 +1672,7 @@ impl Analysis<'_> {
         let (min, max) = (Ext::Exact(ty.min), Ext::Exact(ty.max));
         let (inner_lo, inner_hi) = (lo.max(min), hi.min(max));
         let inner = inner_lo <= inner_hi;
-        if !self.op.overflows()
+        if !overflows(self.op)
             || self.policy == Policy::Checked
             || (min <= lo && hi <= max)
         {
@@ -1753,10 +1698,7 @@ impl Analysis<'_> {
         let above = ty.max.successor().map(Ext::Exact);
         if matches!(
             self.op,
-            ClosureOp::Div
-                | ClosureOp::DivEuclid
-                | ClosureOp::Neg
-                | ClosureOp::Abs
+            IntOp::Div | IntOp::DivEuclid | IntOp::Neg | IntOp::Abs
         ) && ty.signed
             && min <= lo
             && Some(hi) == above
@@ -1827,16 +1769,16 @@ impl Analysis<'_> {
         let member = |it: Int| form.contains(it);
         let lhs = self.candidates(width, ty, false, member);
         let rhs = match self.rhs {
-            Rhs::Unary => vec![None],
-            Rhs::Shift => (0..=ty.bits as u128 + 1)
+            Operand::Unary => vec![None],
+            Operand::Amount => (0..=ty.bits as u128 + 1)
                 .map(|it| Some(Int::NonNegative(it)))
                 .collect(),
-            Rhs::SameDomain => self
+            Operand::Valid => self
                 .candidates(width, ty, false, member)
                 .into_iter()
                 .map(Some)
                 .collect(),
-            Rhs::Full => self
+            Operand::Every => self
                 .candidates(width, ty, true, |it| ty.contains(it))
                 .into_iter()
                 .map(Some)
@@ -1880,10 +1822,10 @@ impl Analysis<'_> {
             let ty = self.types[width.index()];
             let form = &self.forms[width.index()];
             let rhs_valid = match (self.rhs, rhs) {
-                (Rhs::SameDomain, Some(it)) => form.contains(it),
-                (Rhs::Full, Some(it)) => ty.contains(it),
-                (Rhs::Shift, Some(it)) => !it.is_negative(),
-                (Rhs::Unary, None) => true,
+                (Operand::Valid, Some(it)) => form.contains(it),
+                (Operand::Every, Some(it)) => ty.contains(it),
+                (Operand::Amount, Some(it)) => !it.is_negative(),
+                (Operand::Unary, None) => true,
                 _ => false,
             };
             return form.contains(lhs)
@@ -1925,7 +1867,7 @@ fn without_zero(parts: &[Part]) -> Vec<Part> {
 
 /// Exact results at the corners of a sign-split pair.
 fn corners(
-    op: ClosureOp,
+    op: IntOp,
     ty: IntTy,
     (al, ah): (Int, Int),
     (bl, bh): (Int, Int),
@@ -1946,29 +1888,29 @@ fn corners(
 /// Raw result hull of a binary operation on a sign-split pair; `None` when
 /// the pair yields no value.
 fn binary(
-    op: ClosureOp,
+    op: IntOp,
     ty: IntTy,
     a: (Int, Int),
     b: (Int, Int),
 ) -> Option<(Ext, Ext)> {
     return match op {
         // Monotone in each operand (bilinear for `*`): corners are exact.
-        ClosureOp::Add
-        | ClosureOp::Sub
-        | ClosureOp::Mul
-        | ClosureOp::Div
-        | ClosureOp::DivEuclid
-        | ClosureOp::Midpoint => corners(op, ty, a, b),
-        ClosureOp::Rem | ClosureOp::RemEuclid => rem_hull(op, a, b),
-        ClosureOp::BitAnd => Some(bitand_hull(a, b)),
-        ClosureOp::BitOr => Some(bitor_hull(a, b)),
-        ClosureOp::BitXor => Some(bitxor_hull(a, b)),
+        IntOp::Add
+        | IntOp::Sub
+        | IntOp::Mul
+        | IntOp::Div
+        | IntOp::DivEuclid
+        | IntOp::Midpoint => corners(op, ty, a, b),
+        IntOp::Rem | IntOp::RemEuclid => rem_hull(op, a, b),
+        IntOp::BitAnd => Some(bitand_hull(a, b)),
+        IntOp::BitOr => Some(bitor_hull(a, b)),
+        IntOp::BitXor => Some(bitxor_hull(a, b)),
         _ => unreachable!("{op:?} is not a binary operation"),
     };
 }
 
 fn rem_hull(
-    op: ClosureOp,
+    op: IntOp,
     (al, ah): (Int, Int),
     (bl, bh): (Int, Int),
 ) -> Option<(Ext, Ext)> {
@@ -1987,10 +1929,10 @@ fn rem_hull(
         (false, _) => {
             Some((point(Int::NonNegative(0)), point(ah.min(b_max_less))))
         }
-        (true, ClosureOp::Rem) if al.magnitude() < b_min => {
+        (true, IntOp::Rem) if al.magnitude() < b_min => {
             Some((point(al), point(ah)))
         }
-        (true, ClosureOp::Rem) => Some((
+        (true, IntOp::Rem) => Some((
             point(Int::from_sign_magnitude(
                 true,
                 al.magnitude().min(b_max - 1),
@@ -2067,23 +2009,21 @@ fn bitxor_hull(
 
 /// Raw result hull of a unary operation on a sign-split interval.
 fn unary(
-    op: ClosureOp,
+    op: IntOp,
     ty: IntTy,
     (lo, hi): (Int, Int),
 ) -> Option<(Ext, Ext)> {
     return match op {
-        ClosureOp::Neg => {
-            Some((Ext::Exact(hi.negate()), Ext::Exact(lo.negate())))
-        }
-        ClosureOp::Not => Some((
+        IntOp::Neg => Some((Ext::Exact(hi.negate()), Ext::Exact(lo.negate()))),
+        IntOp::Not => Some((
             Ext::Exact(ty.wrap(!hi.pattern())),
             Ext::Exact(ty.wrap(!lo.pattern())),
         )),
-        ClosureOp::Abs => Some(match lo.is_negative() {
+        IntOp::Abs => Some(match lo.is_negative() {
             false => (Ext::Exact(lo), Ext::Exact(hi)),
             true => (Ext::Exact(hi.negate()), Ext::Exact(lo.negate())),
         }),
-        ClosureOp::Isqrt => {
+        IntOp::Isqrt => {
             Some((Ext::Exact(lo.isqrt()?), Ext::Exact(hi.isqrt()?)))
         }
         _ => unreachable!("{op:?} is not a unary operation"),

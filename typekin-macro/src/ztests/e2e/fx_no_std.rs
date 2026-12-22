@@ -581,7 +581,7 @@ pub fn carry<T: UnsignedIntNonConst>(it: T) -> (T, bool) {
 "#,
 };
 
-/// The integer wrapper traits on stable, in a `no_std` crate: the forwards,
+/// The integer-backed type traits on stable, in a `no_std` crate: the forwards,
 /// the conversions, and the counter use the facet crate, the proofs use
 /// `typekin-proof`.
 pub(crate) const FACET_INT: Case = Case {
@@ -634,7 +634,7 @@ pub fn scale(letter: Lower) -> Scaled {
 "#,
 };
 
-/// The float wrapper traits on stable, in a `no_std` crate without the
+/// The float-backed type traits on stable, in a `no_std` crate without the
 /// facet's `std`: `core_float` and the conversions, no float math.
 pub(crate) const FACET_FLOAT: Case = Case {
     name: "facet_float_traits_compile_in_no_std_on_stable",

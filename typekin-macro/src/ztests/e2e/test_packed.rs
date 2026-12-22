@@ -332,7 +332,7 @@ mod signed {
     use super::*;
 
     #[test]
-    fn signed_wrapper_reads_its_window_minimum() {
+    fn signed_backed_reads_its_window_minimum() {
         let offset = -8;
         let record = signed_of(offset, 0);
 
@@ -341,7 +341,7 @@ mod signed {
     }
 
     #[test]
-    fn signed_wrapper_reads_minus_one() {
+    fn signed_backed_reads_minus_one() {
         let offset = -1;
         let record = signed_of(offset, 0);
 
@@ -350,7 +350,7 @@ mod signed {
     }
 
     #[test]
-    fn signed_wrapper_reads_zero() {
+    fn signed_backed_reads_zero() {
         let offset = 0;
         let record = signed_of(offset, -1);
 
@@ -359,7 +359,7 @@ mod signed {
     }
 
     #[test]
-    fn signed_wrapper_reads_its_window_maximum() {
+    fn signed_backed_reads_its_window_maximum() {
         let offset = 7;
         let record = signed_of(offset, -1);
 

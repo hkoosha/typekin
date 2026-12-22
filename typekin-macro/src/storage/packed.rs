@@ -3,7 +3,7 @@
 //! bit 0 least significant.
 //!
 //! A window holds the low bits of its field's raw value; a read restores
-//! the raw value as `as` widens it. Rustc proves each wrapper field's
+//! the raw value as `as` widens it. Rustc proves each typekin field's
 //! published domain fits its window. `make` and the `with_*` setters trust
 //! vouched fields; unvouched ones require masking and validation. Unclaimed
 //! bits are always zero, so raw equality is field equality.
@@ -49,7 +49,7 @@ use crate::domain::within::{
 use crate::typ::integral;
 use crate::typ::integral::cfg::{
     NonZeroPolicy,
-    WrapperWide,
+    TypeWide,
 };
 use crate::typ::integral::flags::{
     IntegralFlag,
@@ -58,15 +58,15 @@ use crate::typ::integral::flags::{
 };
 use crate::typ::integral::storage::StoragePlan;
 use crate::typing::marker_tree;
+use crate::zmachinery::carrier::path_of;
 use crate::zmachinery::facet::base::Facet;
-use crate::zmachinery::zz_carrier::path_of;
-use crate::zmachinery::zz_flags::{
+use crate::zmachinery::flags::{
     Flag,
     FlagRow,
     FlagSettings,
     Flags,
 };
-use crate::zmachinery::zz_hide::{
+use crate::zmachinery::hide::{
     Envelope,
     HideCfg,
     HideIn,
@@ -74,7 +74,7 @@ use crate::zmachinery::zz_hide::{
     Written,
     anchor_type,
 };
-use crate::zmachinery::zz_lib::{
+use crate::zmachinery::lib::{
     Failure,
     FnAttrs,
     ItemAttr,
@@ -93,21 +93,21 @@ use crate::zmachinery::zz_lib::{
     parse_inner,
     reject_generics,
 };
-use crate::zmachinery::zz_names::{
+use crate::zmachinery::names::{
     ItemName,
     NameKey,
     Names,
     ResolvedNames,
 };
-use crate::zmachinery::zz_quote::{
+use crate::zmachinery::quote::{
     quote,
     quote_spanned,
 };
-use crate::zmachinery::zz_runner::{
+use crate::zmachinery::runner::{
     MkErr,
     spelled,
 };
-use crate::zmachinery::zz_values::{
+use crate::zmachinery::values::{
     F,
     Int,
     N,
@@ -363,7 +363,7 @@ enum Shape {
     Primitive(N),
     /// A typekin integer type: built from its raw value with `try_make`, its
     /// fit proven at compile time.
-    Wrapper,
+    Backed,
 }
 
 /// One field: its accessors' name, visibility, and docs, and its window.
@@ -570,7 +570,7 @@ fn shape_of(
     window: Window,
     span: Span,
 ) -> syn::Result<Shape> {
-    let Type::Path(path) = crate::zmachinery::zz_lib::peeled(ty)
+    let Type::Path(path) = crate::zmachinery::lib::peeled(ty)
     else {
         return ty.fail(
             "packed fields are `bool`, fixed-width primitive integers, or \
@@ -579,7 +579,7 @@ fn shape_of(
     };
     let Some(name) = primitive_name(path)
     else {
-        return Ok(Shape::Wrapper);
+        return Ok(Shape::Backed);
     };
     let text = name.to_string();
     if text == BOOL {
@@ -598,7 +598,7 @@ fn shape_of(
         let bits = repr_bits(primitive);
         if window.width() != bits {
             return span.fail(format!(
-                "`{text}` needs exactly {bits} bits; use a wrapper with a \
+                "`{text}` needs exactly {bits} bits; use a typekin type with a \
                 narrower `domain`"
             ));
         }
@@ -610,7 +610,7 @@ fn shape_of(
     if text == TEXT {
         return ty.fail("packed fields cannot be text");
     }
-    return Ok(Shape::Wrapper);
+    return Ok(Shape::Backed);
 }
 
 // =============================================================================
@@ -660,7 +660,7 @@ impl Maker {
         );
         let non_zero = cfg.flags.has(PackedFlag::NonZero);
         if non_zero
-            && fields.iter().all(|it| !matches!(it.shape, Shape::Wrapper))
+            && fields.iter().all(|it| !matches!(it.shape, Shape::Backed))
         {
             return cfg.explicit_span(PackedFlag::NonZero).fail(
                 "`non_zero` needs a field whose type can exclude zero; `bool` \
@@ -804,7 +804,7 @@ impl Maker {
         return quote! { ((#raw >> #lo) & #ones) };
     }
 
-    /// `<Type>::item` of a wrapper field, spanned at the field's type: a
+    /// `<Type>::item` of a typekin field, spanned at the field's type: a
     /// type that has no such item (a plain enum, an alias of a primitive)
     /// fails at the field, not at the attribute.
     fn field_item(
@@ -828,9 +828,9 @@ impl Maker {
         return quote_spanned! {ty.span()=> <#ty as #kin> };
     }
 
-    /// A wrapper field's raw value from its bits of `raw`, as its
+    /// A typekin field's raw value from its bits of `raw`, as its
     /// constructors take it: sign-extended when its raw type is signed.
-    fn wrapper_raw(
+    fn backed_raw(
         &self,
         field: &Field,
         raw: &TokenStream,
@@ -880,10 +880,10 @@ impl Maker {
         else {
             Self::try_field(field, value)
         };
-        return crate::zmachinery::zz_lib::unwrap_or_panic(read, message);
+        return crate::zmachinery::lib::unwrap_or_panic(read, message);
     }
 
-    /// Whether every wrapper field's type vouches for its published domain.
+    /// Whether every typekin field's type vouches for its published domain.
     /// Evaluate the policy here and in `encode` at compile time: a pair of
     /// domain accessor calls per field can keep `make` from inlining in MIR,
     /// leaving LLVM to unpack the values struct before shifting the fields.
@@ -891,7 +891,7 @@ impl Maker {
         let vouched = self
             .fields
             .iter()
-            .filter(|it| matches!(it.shape, Shape::Wrapper))
+            .filter(|it| matches!(it.shape, Shape::Backed))
             .map(|field| {
                 let kin = self.field_kin(field);
                 return quote! { #kin::DOMAIN.is_vouched() };
@@ -900,7 +900,7 @@ impl Maker {
     }
 
     /// `value`, a valid value of `field`'s type, in place in the raw type.
-    /// An unsigned wrapper's value is proven to fit its window as it is; a
+    /// An unsigned type's value is proven to fit its window as it is; a
     /// signed one's sign extension is masked off, and so is every value of
     /// a type that does not vouch for its domain, so it never reaches
     /// another field's bits.
@@ -917,7 +917,7 @@ impl Maker {
                 let unsigned = primitive.unsigned();
                 quote! { ((#value as #unsigned as #el) << #lo) }
             }
-            Shape::Wrapper => {
+            Shape::Backed => {
                 let raw = Self::field_item(
                     field,
                     self.integral.get(IntegralName::RawFn),
@@ -953,23 +953,22 @@ impl Maker {
         let zero = messages.panic(Failure::Zero);
         let storage = self.storage.storage_expression(quote! { __raw }, &zero);
         let violated = "typekin packed record invariant violated";
-        let built = crate::zmachinery::zz_lib::Validation::new(
+        let built = crate::zmachinery::lib::Validation::new(
             None,
             core::slice::from_ref(&valid),
             &quote! { __raw },
         )
         .construct(
-            crate::zmachinery::zz_lib::Check::DebugOnly(violated),
-            crate::zmachinery::zz_lib::OnInvalid::Panic(violated.to_string()),
+            crate::zmachinery::lib::Check::DebugOnly(violated),
+            crate::zmachinery::lib::OnInvalid::Panic(violated.to_string()),
             quote! { Self(#storage) },
         );
-        if !self.has_wrappers() {
+        if !self.has_backed_types() {
             return built;
         }
         let vouched = self.all_vouched();
-        let panic = crate::zmachinery::zz_lib::panic_with(
-            &messages.panic(Failure::Value),
-        );
+        let panic =
+            crate::zmachinery::lib::panic_with(&messages.panic(Failure::Value));
         return quote! {
             if !#vouched && !#valid(__raw) {
                 #panic
@@ -980,11 +979,11 @@ impl Maker {
 
     /// Whether some field is a typekin type, whose published domain the
     /// record's proofs read.
-    fn has_wrappers(&self) -> bool {
+    fn has_backed_types(&self) -> bool {
         return self
             .fields
             .iter()
-            .any(|it| matches!(it.shape, Shape::Wrapper));
+            .any(|it| matches!(it.shape, Shape::Backed));
     }
 
     // -------------------------------------------------------------------------
@@ -1037,7 +1036,7 @@ impl Maker {
     }
 
     /// The validation callback of raw ingress: unclaimed bits are zero, and
-    /// each wrapper field's bits are a valid value of its type.
+    /// each typekin field's bits are a valid value of its type.
     fn ekran_validator(&self) -> TokenStream {
         let el = &self.el;
         let items = &self.items;
@@ -1056,9 +1055,9 @@ impl Maker {
         let checks = self
             .fields
             .iter()
-            .filter(|it| matches!(it.shape, Shape::Wrapper))
+            .filter(|it| matches!(it.shape, Shape::Backed))
             .map(|field| {
-                let value = self.wrapper_raw(field, &raw);
+                let value = self.backed_raw(field, &raw);
                 let check = Self::try_field(field, value);
                 return quote! {
                     if #check.is_err() {
@@ -1097,22 +1096,22 @@ impl Maker {
     }
 
     /// `#[track_caller]` for a function that builds the record: `NonZero`
-    /// storage tests the bits for zero, and a wrapper field's type that
+    /// storage tests the bits for zero, and a typekin field's type that
     /// does not vouch for its domain is validated (`construct`). The
     /// `debug_assert!` of the fit proof does not count.
     fn track_write(&self) -> Option<TokenStream> {
-        let panics = self.storage.write_panics() || self.has_wrappers();
+        let panics = self.storage.write_panics() || self.has_backed_types();
         return FnAttrs::of(panics, Output::Unmarked).track_caller;
     }
 
-    /// `#[track_caller]` for a function that reads `fields`: a wrapper
+    /// `#[track_caller]` for a function that reads `fields`: a type
     /// field's getter re-checks its bits and panics on invalid input.
     fn track_read<'a>(
         fields: impl IntoIterator<Item = &'a Field>
     ) -> Option<TokenStream> {
         let checks = fields
             .into_iter()
-            .any(|it| matches!(it.shape, Shape::Wrapper));
+            .any(|it| matches!(it.shape, Shape::Backed));
         return FnAttrs::of(checks, Output::Unmarked).track_caller;
     }
 
@@ -1175,8 +1174,8 @@ impl Maker {
         let body = match field.shape {
             Shape::Bool => quote! { return ((__raw >> #lo) & 1) != 0; },
             Shape::Primitive(_) => quote! { return (__raw >> #lo) as #ty; },
-            Shape::Wrapper => {
-                let value = self.wrapper_raw(field, &raw);
+            Shape::Backed => {
+                let value = self.backed_raw(field, &raw);
                 let read = self.read_field(field, value);
                 quote! { return #read; }
             }
@@ -1259,13 +1258,13 @@ impl Maker {
     // -------------------------------------------------------------------------
     // Proofs
 
-    /// One fit proof per wrapper field and the `non_zero` proof, each a
+    /// One fit proof per typekin field and the `non_zero` proof, each a
     /// constant rustc evaluates during `cargo check`.
     fn ekran_proofs(&self) -> TokenStream {
         let mut fits = self
             .fields
             .iter()
-            .filter(|it| matches!(it.shape, Shape::Wrapper))
+            .filter(|it| matches!(it.shape, Shape::Backed))
             .map(|field| self.fit_proof(field))
             .collect::<TokenStream>();
         if !fits.is_empty() {
@@ -1274,7 +1273,7 @@ impl Maker {
         return fits;
     }
 
-    /// Every value of a wrapper field fits its window: its raw type is at
+    /// Every value of a typekin field fits its window: its raw type is at
     /// least as wide, and when wider, its 8-bit table (exact) or else its
     /// form lies in the window's range, read as the field's raw type reads
     /// it.
@@ -1292,7 +1291,7 @@ impl Maker {
         };
     }
 
-    /// Some wrapper field excludes zero, so the record's raw value never is:
+    /// Some typekin field excludes zero, so the record's raw value never is:
     /// its table (exact) rejects zero, or, without one, its form has no
     /// piece holding zero.
     fn non_zero_proof(&self) -> Option<TokenStream> {
@@ -1303,7 +1302,7 @@ impl Maker {
         let excludes = self
             .fields
             .iter()
-            .filter(|it| matches!(it.shape, Shape::Wrapper))
+            .filter(|it| matches!(it.shape, Shape::Backed))
             .map(|field| {
                 let kin = self.field_kin(field);
                 return quote! { #kin::DOMAIN.vouches_non_zero() };
@@ -1422,7 +1421,7 @@ pub(crate) struct Cfg {
     /// `konst`, `error` (the error enum of `try_make`), `noun`, `message`,
     /// `external_path` (the path to the facet traits), and `unsafe_code`
     /// (whether the record vouches for its published domain).
-    wide: WrapperWide,
+    wide: TypeWide,
     settings: FlagSettings<PackedFlag>,
     flags: PackedFlags,
 }
@@ -1457,7 +1456,7 @@ impl Parse for Cfg {
             hide_in: HideIn::default(),
             written: Written::of(input),
             value_name: None,
-            wide: WrapperWide::default(),
+            wide: TypeWide::default(),
             settings: FlagSettings::default(),
             flags: PackedFlags::default(),
         };

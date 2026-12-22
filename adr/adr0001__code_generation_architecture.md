@@ -4,9 +4,9 @@
 
 ## Context
 
-A wrapper can accept a value through a constructor, produce it through an operator and tell another type which values it
-can hold. Suppose a declaration excludes zero. If the constructor admits zero but the published domain excludes it, a
-conversion that relies on that domain can create an invalid value without any error at the call site.
+A typekin type can accept a value through a constructor, produce it through an operator and tell another type which
+values it can hold. Suppose a declaration excludes zero. If the constructor admits zero but the published domain
+excludes it, a conversion that relies on that domain can create an invalid value without any error at the call site.
 
 ## Decision
 
@@ -20,7 +20,7 @@ another type accept it without validation? It is tempting to answer all three by
 declaration can publish `0..=100` and accept only `0..=63` (ADR 0006). It rejects `80` and can use six bits. A different
 type that accepts only six-bit values still cannot rely on that private restriction.
 
-The distinction between what the wrapper accepts and what it promises belongs to one model of the declaration, shared by
+The distinction between what the type accepts and what it promises belongs to one model of the declaration, shared by
 every use of those facts. The model is specific to the family: reasoning about a numeric interval requires knowing the
 primitive and its width, while reasoning about a string's alphabet does not. What construction and conversion share
 across families is the obligation to establish membership, not a way of describing every possible set.
@@ -38,14 +38,14 @@ little difference to the size of the generator itself: the code for representing
 had gone to repeating them.
 
 The cost in a *consumer* depends on what the rule produces. For a set of 200 integers, repeating the membership test in
-each constructor meant compiling the same 200 comparisons many times. In a workload of 100 such wrappers, sharing the
+each constructor meant compiling the same 200 comparisons many times. In a workload of 100 such types, sharing the
 test reduced expansion from about 54 MB to 19 MB and median check time from 9.86 to 7.40 seconds. For a single interval
 the median was 2.19 seconds either way. Worse, turning a short-circuit condition into a boolean returned by a helper can
 change which branches the optimizer removes.
 
 Typekin therefore shares the decision even when it emits the condition directly at several sites. The converse is also
-useful: different wrappers can share a function when it needs only a common capability and leaves the decision about
-validity to the wrapper (ADR 0038).
+useful: different typekin types can share a function when it needs only a common capability and leaves the decision
+about validity to the type (ADR 0038).
 
 ## Rejected alternatives
 

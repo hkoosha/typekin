@@ -1,4 +1,4 @@
-//! Literal macros: every validated wrapper gets a macro named after its
+//! Literal macros: every validated type gets a macro named after its
 //! snake-cased type, which checks a constant at compile time.
 
 #[typekin::integral(domain = 1..=1023 | 49_152..=65_535, with = human_readable)]

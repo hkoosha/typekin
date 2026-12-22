@@ -8,17 +8,17 @@ mod markers {
     use super::*;
 
     #[test]
-    fn nominal_wrapper_is_nominal() {
+    fn nominal_type_is_nominal() {
         is_nominal::<EchoId>();
     }
 
     #[test]
-    fn limit_wrapper_is_limit() {
+    fn limit_type_is_limit() {
         is_limit::<Retries>();
     }
 
     #[test]
-    fn limit_wrapper_without_facet_is_no_facet_type() {
+    fn limit_type_without_facet_is_no_facet_type() {
         assert_not_impl!(InlineRetries: typekin::facet::Typekin);
     }
 }

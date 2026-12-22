@@ -3,7 +3,7 @@ mod tests {
     use quote::quote;
 
     use crate::domain::syntax::Domain;
-    use crate::zmachinery::zz_values::{
+    use crate::zmachinery::values::{
         Int,
         N,
         Width,
@@ -839,7 +839,7 @@ mod lens_values {
         lens_value,
     };
     use crate::domain::syntax::Domain;
-    use crate::zmachinery::zz_values::{
+    use crate::zmachinery::values::{
         Int,
         N,
         Width,

@@ -22,9 +22,9 @@ use crate::typing::{
     friendship,
     marker_tree,
 };
-use crate::zmachinery::zz_hide;
-use crate::zmachinery::zz_lib::Named as _;
-use crate::zmachinery::zz_values::F;
+use crate::zmachinery::hide;
+use crate::zmachinery::lib::Named as _;
+use crate::zmachinery::values::F;
 
 pub(crate) mod domain;
 pub(crate) mod storage;
@@ -92,7 +92,7 @@ mod ztests;
 /// - `produce = CALLBACK(_) -> Type`: operators output `CALLBACK(raw)`, the
 ///   raw result, computed with the slot's arithmetic but never validated as
 ///   `Self` (a point's difference need not be a position); the target
-///   validates. `produce = P`, the wrapper's primitive (`produce = f64`),
+///   validates. `produce = P`, the type's primitive (`produce = f64`),
 ///   outputs the raw result itself
 /// - `overlay = OVERLAY | [OVERLAY, ...]`
 /// - `tree = NODE | [NODE | without = FLAGS, ...]`
@@ -143,7 +143,7 @@ mod ztests;
 /// field could store a value outside the domain, which the generated code
 /// trusts.
 ///
-/// Every wrapper has `raw()`, under that name: its value as the primitive.
+/// Every type has `raw()`, under that name: its value as the primitive.
 ///
 /// The `checked` overlay makes generated code report every failure instead
 /// of panicking. It selects no arithmetic, so it stands beside any other
@@ -169,7 +169,7 @@ mod ztests;
 /// step can fail.
 ///
 /// The `step` overlay implements the nightly `core::iter::Step`, so ranges
-/// of the wrapper iterate (the crate needs `#![feature(step_trait)]` and the
+/// of the type iterate (the crate needs `#![feature(step_trait)]` and the
 /// type `with = nightly`). Like `checked` it selects no arithmetic and
 /// stands beside any other overlay. A domain must be one interval at every
 /// pointer width: a step past it is `None` from `forward_checked`, the end
@@ -251,7 +251,7 @@ mod ztests;
 /// ```
 ///
 /// `into_*` and `From` on the primitive (so `u8::from(digit)` and
-/// `digit.into()`) cover every primitive that holds all values the wrapper
+/// `digit.into()`) cover every primitive that holds all values the type
 /// can hold: with a private field, the domain's bounds decide, so
 /// `domain = 0..=9` on a `u128` converts into `u8`. The other targets get
 /// `try_into_*` and `TryFrom` (`u8::try_from(w)`, `w.try_into()`), with
@@ -279,19 +279,19 @@ mod ztests;
 /// operators) and the domain traits `IntKin`, `FloatKin`, and `TextKin`. `From`,
 /// ordinary operators, and inherent `const fn`s such as `byte0()` need no
 /// import. A forward group the facet crate provides has every `checked_*` twin
-/// of its rows, so a facet wrapper can have a `checked_*` method that the
-/// same wrapper under `without = external` omits: inline, a twin exists only
+/// of its rows, so a facet type can have a `checked_*` method that the
+/// same type under `without = external` omits: inline, a twin exists only
 /// where the forward can fail or `with = checked_all` asks. The facet crate's
 /// friend protocols take a token private to the expansion; it limits which
-/// types the wrapper's protocol accepts, not whether their published
+/// types the type's protocol accepts, not whether their published
 /// domains are trusted, which only the source's domain decides.
 ///
-/// Every integer wrapper publishes its domain as the constant of
+/// Every integer-backed type publishes its domain as the constant of
 /// `typekin::proof::IntKin`, `DOMAIN: IntDomain<Self>`, in every mode. Its
 /// extremes `DOMAIN.min()` and `DOMAIN.max()` are the smallest and the
 /// largest valid value (per pointer width for `usize` and `isize`), built
 /// without a runtime check, and `DOMAIN.text()` is the `domain` as written.
-/// A wrapper without a domain has the raw type's extremes and no text.
+/// A type without a domain has the raw type's extremes and no text.
 /// Typekin finds the extremes at expansion, for every type including
 /// `nominal` and bitflag value types; beside `valid` callbacks, or for a
 /// domain it cannot bound (`count_ones in {3}`, a float domain admitting
@@ -310,7 +310,7 @@ mod ztests;
 /// ```
 ///
 /// Where the domain (`refine`, if written) is one interval at every pointer
-/// width, the wrapper also gets the clamping constructors:
+/// width, the type also gets the clamping constructors:
 /// `make_clamped(raw) -> Self`, the valid value nearest to `raw`, and
 /// `from_f64_clamped(f64) -> Option<Self>`, which rounds half away from
 /// zero first and returns `None` only for NaN (the infinities clamp to the
@@ -333,30 +333,30 @@ mod ztests;
 /// and `Bit` implies `Make`; that `Make` validates the friend's value:
 /// `of(friend)` panics on an invalid one and `try_of(friend)` returns it
 /// (`Result<Self, Raw>`, or `error = Name`), with or without `checked`.
-/// The wrapper's own primitive is a friend without being declared: `Math`,
+/// The type's own primitive is a friend without being declared: `Math`,
 /// `Bit` (integers), and `Rel` under `int` and `wrapping`, `Rel` under
 /// `limit`, nothing under the other overlays, and `Make` for an
-/// unvalidated wrapper. Declaring it (`friend = _(u8) -> Math`) adds
-/// capabilities. Where the wrapper compares with its primitive,
-/// `with = primitive_left` also lets the primitive compare with the wrapper
+/// unvalidated type. Declaring it (`friend = _(u8) -> Math`) adds
+/// capabilities. Where the type compares with its primitive,
+/// `with = primitive_left` also lets the primitive compare with the type
 /// (`len > limit` beside `limit < len`); without the primitive's `Rel` the
 /// flag is an error.
 ///
-/// A non-generic wrapper derives its same-type `PartialEq`, so its constants
+/// A non-generic type derives its same-type `PartialEq`, so its constants
 /// match as patterns (`match status { TIMEOUT => .., _ => .. }`); its other
-/// comparisons stay friend impls. Generic wrappers, whose derive would bound
+/// comparisons stay friend impls. Generic types, whose derive would bound
 /// their parameters, compare with themselves through a handwritten impl and
 /// do not match constants.
 ///
 /// `_(Source) -> Within` constructs without validation once rustc has proven at
-/// compile time that every value of `Source` (an integral wrapper, a bitflag
+/// compile time that every value of `Source` (an integer-backed type, a bitflag
 /// value type, a packed record, or a primitive integer) lies in the domain;
 /// a failed proof is a compile error naming a counterexample. `Within`
 /// implies `Make`, converts through the source's raw value, and takes no
 /// explicit conversion. A float source is an error. A generic target proves
 /// where it is instantiated (`cargo build` reports a failure) unless its
 /// proof names none of its parameters, which `cargo check` then reports. A
-/// wrapper source counts only where its domain is vouched
+/// typekin source counts only where its domain is vouched
 /// (`DOMAIN.is_vouched()`, as every typekin type's is under
 /// `unsafe_code = allow`): an unvouched source's value is validated,
 /// panicking with the target's message, and under `checked` rejected at
@@ -399,7 +399,7 @@ mod ztests;
 /// ```
 ///
 /// The `typekin` marker, `friend = typekin _(Source) -> Make`, declares
-/// that `Source` is a typekin wrapper with a published domain. Construction
+/// that `Source` is a typekin type with a published domain. Construction
 /// from it validates only what that domain does not already imply: each
 /// conjunct of the target's validation is skipped where rustc proves the
 /// source's domain implies it, so partial overlap is fine. `Within` is the
@@ -466,16 +466,16 @@ mod ztests;
 /// `((v * 100 + 127) / 255)` and an `expect`. The hull is the least and the
 /// greatest value of a domain that must be one interval at every pointer
 /// width on both sides: a primitive source's whole type (decided at
-/// expansion), a typekin wrapper's API domain from the domain it publishes
+/// expansion), a typekin type's API domain from the domain it publishes
 /// (proven by rustc, which reports a source with holes or a single value as
 /// a compile error), and the target's domain, or its raw type without one.
-/// A float source (`f32`, `f64`, or a float wrapper) is an error: a linear
+/// A float source (`f32`, `f64`, or a float-backed type) is an error: a linear
 /// map rounds in floating point. The value rounds half away from zero, or
 /// as `round = floor | ceil` says for all `Rescale` friends of the
 /// type, computed exactly in 128 bits (a 256-bit product where a span
 /// exceeds 64 bits), so `u64` and `u128` sources never overflow. The result
 /// is built without a runtime check, behind a `debug_assert!`; an unvouched
-/// wrapper source's result is clamped to the target's hull. `Rescale`
+/// typekin source's result is clamped to the target's hull. `Rescale`
 /// grants no `Make` (`of` would cast, not scale), converts through the
 /// source's raw value (no explicit conversion), takes `via`, and keeps
 /// `rescale` under `checked`. A target with `refine` (whose scale would
@@ -667,7 +667,7 @@ mod ztests;
 ///   constants of the type do not match as patterns.
 ///
 /// The catch of both: the stored bits are no longer the value. A
-/// `#[repr(transparent)]` wrapper read through FFI, `transmute` or
+/// `#[repr(transparent)]` typekin type read through FFI, `transmute` or
 /// `bytemuck` sees `!raw` (niche storage), and a stored 0 (niche) or a value
 /// past the hull (pattern) is undefined behavior. `raw()`, traits, Serde
 /// and `Within` all go through the decoded value.
@@ -1337,7 +1337,7 @@ pub fn tree(
     );
 }
 
-/// Generates a unit-variant bitflag enum and its `{Enum}Value` wrapper.
+/// Generates a unit-variant bitflag enum and its `{Enum}Value` type.
 ///
 /// # Inputs
 ///
@@ -1439,7 +1439,7 @@ pub fn bitflag(
 ///   `ord`, `serde`, and `human_readable` (off by default)
 ///
 /// A field is `bool` (one bit), a fixed-width primitive integer (exactly its
-/// width), or a typekin integer type (an integral wrapper, a bitflag value
+/// width), or a typekin integer type (an integer-backed type, a bitflag value
 /// type, or another packed record) whose every value fits its window, which
 /// rustc proves at compile time. Windows may not overlap; unclaimed bits are
 /// always zero.
@@ -1902,7 +1902,7 @@ fn overlay_kind(
 fn float_field(item: &proc_macro2::TokenStream) -> Option<proc_macro2::Span> {
     let item = syn::parse2::<ItemStruct>(item.clone()).ok()?;
     let field = item.fields.iter().next()?;
-    return match crate::zmachinery::zz_lib::peeled(&field.ty) {
+    return match crate::zmachinery::lib::peeled(&field.ty) {
         syn::Type::Path(path)
             if path
                 .path
@@ -1949,8 +1949,8 @@ fn expand_hideable<C, I>(
     ekran: impl Fn(C, I) -> syn::Result<proc_macro2::TokenStream>,
 ) -> proc_macro::TokenStream
 where
-    C: zz_hide::HideCfg,
-    I: zz_hide::Hideable,
+    C: hide::HideCfg,
+    I: hide::Hideable,
 {
     let attr = proc_macro2::TokenStream::from(attr);
     let item = proc_macro2::TokenStream::from(item);
@@ -1959,9 +1959,7 @@ where
         let parsed = syn::parse2::<I>(item.clone())?;
         let (cfg, item) = match cfg.hide_in().module_for(parsed.ident()) {
             None => (cfg, parsed),
-            Some(_) => {
-                zz_hide::reparse(attr.clone(), item.clone(), &parse_attr)?
-            }
+            Some(_) => hide::reparse(attr.clone(), item.clone(), &parse_attr)?,
         };
         return ekran(cfg, item);
     };

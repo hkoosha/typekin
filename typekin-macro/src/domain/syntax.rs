@@ -68,7 +68,7 @@
 //! An unofficial summary for reading and writing domains. It may simplify,
 //! omit, or fall behind the EBNF above, which decides every disagreement.
 //!
-//! A domain is the set of values a wrapper accepts, and you write that set
+//! A domain is the set of values a type accepts, and you write that set
 //! directly:
 //!
 //! - `1..12`, `87..`, `..=100`: Rust ranges.
@@ -138,10 +138,10 @@ use syn::{
     token,
 };
 
-use crate::zmachinery::zz_lib::Named as _;
-use crate::zmachinery::zz_quote::quote;
-use crate::zmachinery::zz_runner::MkErr;
-use crate::zmachinery::zz_values::{
+use crate::zmachinery::lib::Named as _;
+use crate::zmachinery::quote::quote;
+use crate::zmachinery::runner::MkErr;
+use crate::zmachinery::values::{
     F,
     FnName,
     Int,

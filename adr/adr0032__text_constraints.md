@@ -39,7 +39,7 @@ the total length. A push can therefore check the new length and the suffix rathe
 each step. A rule such as “ends in a digit” has no such property merely because a callback accepted the original.
 
 This is also why the starting offset cannot be a caller's assertion. A caller could submit `"bin/"` with offset 4 and
-bypass the forbidden slash. An append to a valid wrapper supplies the evidence for skipping a prefix; a pair of integers
+bypass the forbidden slash. An append to a valid value supplies the evidence for skipping a prefix; a pair of integers
 describing a slice does not.
 
 Length is checked first. A named character error identifies the first offending scalar and its byte offset. With a
@@ -53,7 +53,7 @@ callbacks (ADR 0025).
 - Unicode case classes would require larger tables for validation and containment than ASCII case classes.
 - Named presets such as `token` would hide the alphabet. A DNS label would also need positional rules.
 - A public append check with a caller-supplied offset could exempt an invalid prefix.
-- Separate wrapper constants for length and alphabet would split those facts from their trust guarantee.
+- Separate type constants for length and alphabet would split those facts from their trust guarantee.
 
 ## Consequences
 

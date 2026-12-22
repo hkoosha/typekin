@@ -9,13 +9,13 @@ use crate::{
     TextDomain,
 };
 
-/// An integer wrapper, bitflag value, or packed record.
+/// An integer-backed type, bitflag value, or packed record.
 pub const trait IntKin: Sized {
     /// What the type can hold, as read through `raw()`.
     const DOMAIN: IntDomain<Self>;
 
     /// The constructor a nightly packed record can call in constants.
-    /// Ordinary implementations use the wrapper's inherent `try_make`.
+    /// Ordinary implementations use the type's inherent `try_make`.
     #[doc(hidden)]
     type Reader = Self;
     /// The input of the nightly packed-field constructor, when available.
@@ -45,7 +45,7 @@ impl<T: IntKin + Copy> FieldReader<T> {
     }
 }
 
-/// A text wrapper.
+/// A text-backed type.
 pub const trait TextKin: Sized {
     /// What the type can hold, as read through `into_inner()`.
     const DOMAIN: TextDomain<Self>;

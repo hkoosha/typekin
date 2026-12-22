@@ -538,10 +538,10 @@ mod packed {
     }
 
     #[test]
-    fn packed_reports_a_float_wrapper_field_at_the_field() {
+    fn packed_reports_a_float_backed_field_at_the_field() {
         assert_rejected_at(
             &CHECKED,
-            &PACKED_FLOAT_WRAPPER_FIELD,
+            &PACKED_FLOAT_BACKED_FIELD,
             "ratio: Ratio",
         );
     }

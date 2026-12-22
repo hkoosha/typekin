@@ -10,26 +10,26 @@ Other restrictions can also leave spare patterns, but exposing them can change t
 
 ## Decision
 
-An integer wrapper has one representation, independent of arithmetic. Its logical value is always the declared
+An integer-backed type has one representation, independent of arithmetic. Its logical value is always the declared
 primitive, including in operations, `raw()` and serialization. Its transparent layout is that of the stored type. Only a
-private field under the wrapper's control can have a different representation (ADR 0013).
+private field under the type's control can have a different representation (ADR 0013).
 
 The accepted domain determines what storage has to hold, even when the published domain is wider (ADR 0006). The
 evidence has to hold at every supported pointer width and cannot come from an opaque callback. The *hull* is the
 smallest interval containing the domain. For example, `1..=10` excluding `5` still needs ten discriminants to represent
 the hull. A range check then suffices to establish a valid discriminant (ADR 0011, U5), but not to accept `5` as a
-wrapper value.
+value of the type.
 
 ### Automatic layout preserves width and bits
 
-A field of type `NonZero<u32>` lets `Option` use zero for `None`. For a wrapper that also excludes values above 200,
+A field of type `NonZero<u32>` lets `Option` use zero for `None`. For a type that also excludes values above 200,
 however, that representation tells the compiler nothing about an upper bound. An array index can still need a bounds
 check. An enum whose discriminants cover exactly the hull can carry that extra fact across a function boundary without
 adding a field.
 
 An automatic representation can expose spare bit patterns to the compiler without changing a value's size or bits. For a
 small common hull an enum can expose every out-of-range pattern, whereas `NonZero` exposes just one. The enum is
-preferred where the wrapper controls the field and can construct it without extra work. Otherwise, exclusion of zero
+preferred where the type controls the field and can construct it without extra work. Otherwise, exclusion of zero
 alone can justify `NonZero`. Neither representation changes the set of accepted values.
 
 **Q21 — cost of an enum.** The limit is 256 integers in the hull, including holes, for both automatic and explicit
@@ -61,7 +61,7 @@ all.
 
 `pattern` expresses a common proper hull of any size without decoding or enumerating it. It depends on unstable pattern
 types and unsafe conversions (ADR 0011, U6), so it requires nightly permission independently of constness (ADR 0010).
-Constants of these wrappers lack structural equality for pattern matching.
+Constants of these types lack structural equality for pattern matching.
 
 ## Rejected alternatives
 

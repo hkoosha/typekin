@@ -15,10 +15,10 @@ a type from one can still be a valid input to a proof in the other.
 
 ### Stable constant calls set the boundary for sharing
 
-Consider a consumer that uses a wrapper method in the initializer of a constant. A shared implementation that returns
-the same value at runtime is not a substitute if the initializer stops compiling. Conversely, keeping every operation
-inherent because one is constant would duplicate all the other bodies for no corresponding benefit. The unit of that
-decision is the operation, not the whole type.
+Consider a consumer that uses a method of a typekin type in the initializer of a constant. A shared implementation that
+returns the same value at runtime is not a substitute if the initializer stops compiling. Conversely, keeping every
+operation inherent because one is constant would duplicate all the other bodies for no corresponding benefit. The unit
+of that decision is the operation, not the whole type.
 
 In the default **stable facet** mode, shared traits provide behavior except where doing so would lose an inline constant
 call. This covers `none` and every stable milestone (ADR 0010). As Rust gains support for individual constant
@@ -40,7 +40,7 @@ because an application added the second library.
 
 Features therefore make dependencies available but do not select a declaration's mode. A missing dependency is an error.
 For the same reason the common prelude is selective: bringing a consuming `raw(self)` into method lookup can make a call
-on an owned text move the wrapper instead of borrowing it through `raw(&self)`.
+on an owned text move the value instead of borrowing it through `raw(&self)`.
 
 The two libraries still need a common language for a proof. A target accepting a source from the other library needs its
 domain, not its methods. The proof interface is shared in all three modes (ADR 0026); its constant evaluation does not

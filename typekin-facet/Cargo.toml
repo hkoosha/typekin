@@ -13,7 +13,7 @@ categories.workspace = true
 
 [features]
 default = ["traits"]
-# The traits generated wrappers implement in facet modes.
+# The traits generated types implement in facet modes.
 traits = []
 # The traits as `const trait`s, for `konst = nightly`'s `const impl`; the
 # float math through `::core::fNN::math`.

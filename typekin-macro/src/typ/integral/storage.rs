@@ -1,6 +1,6 @@
 //! The storage of the value field: what holds the raw value (`Base`,
 //! `Niche`), the one path that reads or writes it (`StoragePlan`), and how
-//! a wrapper's configuration settles it (ADR 0011, ADR 0012).
+//! a type's configuration settles it (ADR 0011, ADR 0012).
 
 use proc_macro2::{
     Ident,
@@ -23,16 +23,16 @@ use crate::typ::integral::flags::{
 };
 use crate::typ::integral::maker::IntegralTarget;
 use crate::zmachinery::facet::base::Facet;
-use crate::zmachinery::zz_flags::Flag as _;
-use crate::zmachinery::zz_lib::{
+use crate::zmachinery::flags::Flag as _;
+use crate::zmachinery::lib::{
     Failure,
     Named as _,
     derive_attr,
 };
-use crate::zmachinery::zz_names::Names;
-use crate::zmachinery::zz_quote::quote;
-use crate::zmachinery::zz_runner::MkErr;
-use crate::zmachinery::zz_values::{
+use crate::zmachinery::names::Names;
+use crate::zmachinery::quote::quote;
+use crate::zmachinery::runner::MkErr;
+use crate::zmachinery::values::{
     Int,
     N,
     Num,
@@ -280,7 +280,7 @@ impl Niche {
     }
 }
 
-/// How a wrapper stores its raw value. Every read of the field goes through
+/// How a type stores its raw value. Every read of the field goes through
 /// `extract`, every write through `storage_expression`.
 #[derive(Clone, Debug)]
 pub(crate) struct StoragePlan {
@@ -294,7 +294,7 @@ pub(crate) struct StoragePlan {
     assumed: Option<(Int, Int)>,
     /// Where the storage's `unsafe` blocks are reported: the annotated
     /// type's name, so rustc's `unsafe_code` lint sees them
-    /// (`zz_lib::unsafe_block`).
+    /// (`zmachinery::lib::unsafe_block`).
     unsafe_span: Span,
     /// `normalized_float`: every write stores `-0.0` as `+0.0`.
     positive_zero: bool,
@@ -422,7 +422,7 @@ impl StoragePlan {
         &self,
         body: TokenStream,
     ) -> TokenStream {
-        return crate::zmachinery::zz_lib::unsafe_block(self.unsafe_span, body);
+        return crate::zmachinery::lib::unsafe_block(self.unsafe_span, body);
     }
 
     pub(crate) fn rewrites_field(&self) -> bool {
@@ -568,7 +568,7 @@ impl StoragePlan {
         raw: TokenStream,
         unstorable: &str,
     ) -> TokenStream {
-        let panic = crate::zmachinery::zz_lib::panic_with(unstorable);
+        let panic = crate::zmachinery::lib::panic_with(unstorable);
         let checked = |stored: TokenStream| {
             return quote! {
                 match #stored {
@@ -867,7 +867,7 @@ impl StoragePlan {
     /// beside the item: one variant per value of the hull, `#[repr]` of the
     /// raw type (narrow storage: of its primitive). It derives `Copy`,
     /// `clone`, and `comparisons` (`Cfg::storage_comparisons`: the
-    /// wrapper's own derives, const where those are, which compare it in
+    /// type's own derives, const where those are, which compare it in
     /// variant order, the order of the values). Enum storage's has a
     /// `const` constructor, which tests the hull and builds the variant
     /// with a `match`, or under `unsafe_code = allow` with `transmute`
@@ -1058,7 +1058,7 @@ impl Cfg {
     /// narrower than the raw type, and holds at most `ENUM_STORAGE_MAX`
     /// values (both ways), except under `unsafe_code = deny`, where the safe
     /// construction's `match` can compile to a table. It needs the field to
-    /// itself: a value field the wrapper owns (`Cfg::owns_value`).
+    /// itself: a value field the type owns (`Cfg::owns_value`).
     /// `AsRef<raw>` is then off, and asking for it is an error.
     pub(crate) fn settle_enum_storage(
         &mut self,
@@ -1246,7 +1246,7 @@ impl Cfg {
 
     /// The integer type of a field that rewritten storage (enum, narrow,
     /// niche, pattern) has to itself, or what it lacks: a value field the
-    /// wrapper owns (`owns_value`: private, hidden, declared by typekin).
+    /// type owns (`owns_value`: private, hidden, declared by typekin).
     fn owns_field(
         &self,
         raw: Num,

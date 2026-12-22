@@ -15,19 +15,19 @@ use crate::typ::integral::flags::{
     IntegralFlag,
     IntegralFlags,
 };
-use crate::zmachinery::zz_flags::FlagSettings;
-use crate::zmachinery::zz_friend::Capability;
-use crate::zmachinery::zz_lib::{
+use crate::zmachinery::flags::FlagSettings;
+use crate::zmachinery::friend::Capability;
+use crate::zmachinery::lib::{
     self as zz,
     Key,
     Named,
     Site,
 };
-use crate::zmachinery::zz_runner::{
+use crate::zmachinery::runner::{
     MkErr,
     snake_case_of,
 };
-use crate::zmachinery::zz_values::Op;
+use crate::zmachinery::values::Op;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum Arithmetic {
@@ -40,7 +40,7 @@ pub(crate) enum Arithmetic {
 }
 
 /// One of the facet crate's arithmetic types (ADR 0038): the operators of an
-/// `external` wrapper compute as the one its `Aspects::Arith` names.
+/// `external` type compute as the one its `Aspects::Arith` names.
 pub(crate) struct FacetArith {
     pub(crate) name: &'static str,
     /// The arithmetic it computes as; `None` for floats, whose one
@@ -566,7 +566,7 @@ impl Parse for Overlays {
 /// What stands on an operator's right-hand side.
 #[derive(Clone, Copy, Eq, PartialEq)]
 pub(crate) enum RhsKind {
-    /// The wrapper itself: `Add for Ty`.
+    /// The type itself: `Add for Ty`.
     Same,
     /// A raw `u32` amount: a shift's bits.
     Amount,

@@ -39,12 +39,12 @@ use crate::typ::integral::flags::{
     IntegralFlag,
     IntegralName,
 };
-use crate::zmachinery::facet::base::Facet;
-use crate::zmachinery::zz_carrier::{
+use crate::zmachinery::carrier::{
     Carrier,
     path_of,
 };
-use crate::zmachinery::zz_friend::{
+use crate::zmachinery::facet::base::Facet;
+use crate::zmachinery::friend::{
     Capability,
     FacetProtocol,
     Friend,
@@ -54,13 +54,13 @@ use crate::zmachinery::zz_friend::{
     TryMakeWith,
     upsert_friend,
 };
-use crate::zmachinery::zz_hide::{
+use crate::zmachinery::hide::{
     Envelope,
     anchor_expr,
     anchor_path,
 };
-use crate::zmachinery::zz_lib as zz;
-use crate::zmachinery::zz_lib::{
+use crate::zmachinery::lib as zz;
+use crate::zmachinery::lib::{
     Failure,
     FnAttrs,
     Konst,
@@ -73,23 +73,23 @@ use crate::zmachinery::zz_lib::{
     reject_generics,
     repr_transparent,
 };
-use crate::zmachinery::zz_lit::LitMacro;
-use crate::zmachinery::zz_names::{
+use crate::zmachinery::lit::LitMacro;
+use crate::zmachinery::names::{
     ItemName,
     Names,
     ResolvedNames,
 };
-use crate::zmachinery::zz_quote::{
+use crate::zmachinery::quote::{
     Emission,
     quote,
     quote_into,
     quote_spanned,
 };
-use crate::zmachinery::zz_runner::{
+use crate::zmachinery::runner::{
     MkErr,
     ToCollection,
 };
-use crate::zmachinery::zz_values::{
+use crate::zmachinery::values::{
     N,
     Num,
     OPS,
@@ -452,14 +452,12 @@ impl Maker {
     ) -> syn::Result<(TokenStream, Vec<ItemName>)> {
         self.cfg
             .int
-            .resolve_domain(crate::zmachinery::zz_values::Num::Int(
-                self.repr,
-            ))?;
+            .resolve_domain(crate::zmachinery::values::Num::Int(self.repr))?;
         // Exact on the resolved domain, before any storage is settled.
         if self.cfg.int.validation.domain_excludes_zero() {
             return self.ty.fail("bitflag integral domain must include zero");
         }
-        let repr = crate::zmachinery::zz_values::Num::Int(self.repr);
+        let repr = crate::zmachinery::values::Num::Int(self.repr);
         let niche = self.cfg.int.settle_niche_storage(repr)?;
         let hull = self.cfg.int.settle_enum_storage(repr)?;
         if let Some(codes) = niche {
@@ -598,7 +596,7 @@ impl Maker {
         return Ok((it, error_names));
     }
 
-    /// The enum's carrier beside it (ADR 0001).
+    /// The enum's carrier beside it (ADR 0013).
     fn ekran_root_carrier(&self) -> TokenStream {
         let ty = &self.ty;
         let carrier = Carrier::new(
@@ -1828,7 +1826,7 @@ impl Maker {
             None => &self.ty,
         };
 
-        return crate::zmachinery::zz_friend::emit_protocol(Protocol {
+        return crate::zmachinery::friend::emit_protocol(Protocol {
             target: quote! { #target },
             generics: syn::Generics::default(),
             relation,

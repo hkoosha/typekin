@@ -42,7 +42,7 @@ Cases (u32 unless noted):
   or 8000 distinct values;
 - `float4800`: one `f64` `float` whose domain is a union of 4800 intervals.
 
-The shapes of the binding release (ADR 0001), 100 each:
+The shapes of the binding release (`zmachinery::quote`), 100 each:
 - `int100`: `integral` without a domain;
 - `float100`: `f64` `float(domain = 0.0..=N)`;
 - `bitflag100`: `bitflag(repr = u8)` enums of three variants;
@@ -50,7 +50,7 @@ The shapes of the binding release (ADR 0001), 100 each:
 - `friend100`: `integral(domain = 1..=N)` with a `Make` friend of a caller
   type (`Imports::Block`, its scope split around the friend's items);
 - `hole100`: `integral(domain = (1..=N) & !{3})`, whose validation writes
-  `__value != 3`, so the expansion is written twice (`zz_quote::retrying`).
+  `__value != 3`, a binding before a `!` that names no macro.
 
 The closure-proof shapes of ADR 0005:
 - `mul60`: 60 `integral(domain = mul(3) & ..=N)`, whose operations the

@@ -4,7 +4,7 @@
 //! A source publishes its raw type, its form per pointer width (or why it
 //! has none), and for 8-bit raw types the table of its validation, all from
 //! its API domain (`domain`, not `refine`; ADR 0006), and whether it vouches
-//! for them. A target proves each wrapper friend in a constant that rustc
+//! for them. A target proves each typekin friend in a constant that rustc
 //! evaluates: the table against the target's own (accepted) validation when
 //! both are const-callable, else the source's form against the target's
 //! with the shared check. Primitive sources are decided here, at expansion.
@@ -34,11 +34,11 @@ use crate::zmachinery::facet::base::{
     DomainConsts,
     Facet,
 };
-use crate::zmachinery::zz_friend::{
+use crate::zmachinery::friend::{
     Capability,
     Friend,
 };
-use crate::zmachinery::zz_lib::{
+use crate::zmachinery::lib::{
     Check,
     Failure,
     Konsts,
@@ -47,13 +47,13 @@ use crate::zmachinery::zz_lib::{
     panic_with,
     unsafe_block,
 };
-use crate::zmachinery::zz_lit::declaration;
-use crate::zmachinery::zz_quote::quote;
-use crate::zmachinery::zz_runner::{
+use crate::zmachinery::lit::declaration;
+use crate::zmachinery::quote::quote;
+use crate::zmachinery::runner::{
     MkErr,
     spelled,
 };
-use crate::zmachinery::zz_values::{
+use crate::zmachinery::values::{
     Int,
     N,
     Num,
@@ -67,7 +67,7 @@ pub(crate) enum WithinProof {
     /// Typekin proved a primitive source at expansion.
     Expanded,
     /// rustc evaluates the friend's proof constant at compile time, from an
-    /// 8-bit primitive's table or from a wrapper's published constants.
+    /// 8-bit primitive's table or from a type's published constants.
     Compiled { index: usize, primitive: Option<N> },
 }
 
@@ -199,7 +199,7 @@ impl Maker {
         return form.map_err(|it| cfg.opaque.clone().unwrap_or(it));
     }
 
-    /// An 8-bit wrapper's API validation at every raw value, as
+    /// An 8-bit integer-backed type's API validation at every raw value, as
     /// `source_form` publishes it, when it is const-callable: entry `i`
     /// holds raw `i` (`u8`) or `i - 128` (`i8`).
     fn within_table(&self) -> TokenStream {
@@ -457,7 +457,7 @@ impl Maker {
     /// The seal conversion of a `Within` friend: the raw value of its
     /// domain source, cast losslessly once proven. A generic target's proof
     /// that mentions its parameters runs where the conversion is
-    /// instantiated. A wrapper source that does not vouch for its domain
+    /// instantiated. A typekin source that does not vouch for its domain
     /// (`unvouched_check`) is validated first.
     pub(crate) fn within_conversion(
         &self,
@@ -513,7 +513,7 @@ impl Maker {
         return quote! { #domain.is_vouched() };
     }
 
-    /// Where a `Within` friend's wrapper source may not vouch for its
+    /// Where a `Within` friend's typekin source may not vouch for its
     /// domain, the check of `__raw`, its raw value, against the target's
     /// validation: a source that does not vouch is validated, and one whose
     /// value is invalid fails as `of` fails on an invalid value. rustc folds
@@ -557,7 +557,7 @@ impl Maker {
     }
 
     /// Under `checked`, where a `Within` friend's conversion may not
-    /// validate, the statement of a proof constant that rejects a wrapper
+    /// validate, the statement of a proof constant that rejects a type
     /// source that does not vouch for its domain.
     fn vouch_assertion(
         &self,
@@ -812,7 +812,7 @@ impl Maker {
             .collect();
     }
 
-    /// The integer domain of a wrapper, or the full table of an 8-bit
+    /// The integer domain of a type, or the full table of an 8-bit
     /// primitive whose proof must run the target's callbacks.
     pub(crate) fn int_within_source(
         &self,

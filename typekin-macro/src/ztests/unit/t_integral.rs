@@ -14,11 +14,11 @@ mod tests {
     };
     use crate::typ::integral::overlay::OverlayKind;
     use crate::typ::integral::storage::StoragePlan;
-    use crate::zmachinery::zz_lib::{
+    use crate::zmachinery::lib::{
         Konst,
         Konsts,
     };
-    use crate::zmachinery::zz_values::{
+    use crate::zmachinery::values::{
         Int,
         N,
         Width,
@@ -819,7 +819,7 @@ mod tests {
     }
 
     #[test]
-    fn plain_facet_wrapper_needs_no_generated_prose() {
+    fn plain_facet_type_needs_no_generated_prose() {
         let input = "with = external";
         let source = "struct Code(u32);";
         let expansion = item_expansion(input, source).to_string();
@@ -1268,7 +1268,7 @@ mod tests {
 
         assert_eq!(
             error.to_string(),
-            "produce takes `Self`, the wrapper's primitive type, or \
+            "produce takes `Self`, its primitive type, or \
             `conversion(_) -> Type`",
         );
     }
@@ -1284,7 +1284,7 @@ mod tests {
 
         assert_eq!(
             error.to_string(),
-            "produce = u16 names a primitive other than the wrapper's u32; \
+            "produce = u16 names a primitive other than the type's u32; \
             use a callback `conversion(_) -> u16` to convert",
         );
         assert_eq!(
@@ -1455,7 +1455,7 @@ mod tests {
 
         assert_eq!(
             error.to_string(),
-            "`Self(_)` outputs the wrapper, so its target is `Self`; name a \
+            "`Self(_)` outputs the type, so its target is `Self`; name a \
             conversion for another type: `conversion(_) -> Type`",
         );
         assert_eq!(
@@ -1964,8 +1964,7 @@ mod tests {
     fn rejects_obsolete_bare_source_syntax() {
         let input = "Source";
         assert!(
-            syn::parse_str::<crate::zmachinery::zz_friend::Friend>(input)
-                .is_err(),
+            syn::parse_str::<crate::zmachinery::friend::Friend>(input).is_err(),
             "{input}"
         );
     }
@@ -1974,8 +1973,7 @@ mod tests {
     fn rejects_obsolete_bare_source_with_capability() {
         let input = "Source -> Make";
         assert!(
-            syn::parse_str::<crate::zmachinery::zz_friend::Friend>(input)
-                .is_err(),
+            syn::parse_str::<crate::zmachinery::friend::Friend>(input).is_err(),
             "{input}"
         );
     }
@@ -1984,8 +1982,7 @@ mod tests {
     fn rejects_obsolete_level_argument() {
         let input = "Source(level = [Full])";
         assert!(
-            syn::parse_str::<crate::zmachinery::zz_friend::Friend>(input)
-                .is_err(),
+            syn::parse_str::<crate::zmachinery::friend::Friend>(input).is_err(),
             "{input}"
         );
     }
@@ -1993,9 +1990,8 @@ mod tests {
     #[test]
     fn does_not_suggest_obsolete_conversion_and_cap_arguments() {
         let input = "Source(conv = convert, cap = Make)";
-        let error =
-            syn::parse_str::<crate::zmachinery::zz_friend::Friend>(input)
-                .expect_err("obsolete friend syntax must fail");
+        let error = syn::parse_str::<crate::zmachinery::friend::Friend>(input)
+            .expect_err("obsolete friend syntax must fail");
         assert!(
             !error.to_string().contains("were removed"),
             "{input}: {error}"
@@ -2006,9 +2002,8 @@ mod tests {
     #[test]
     fn does_not_suggest_obsolete_implicit_cap_arguments() {
         let input = "_(cap = Make)";
-        let error =
-            syn::parse_str::<crate::zmachinery::zz_friend::Friend>(input)
-                .expect_err("obsolete friend syntax must fail");
+        let error = syn::parse_str::<crate::zmachinery::friend::Friend>(input)
+            .expect_err("obsolete friend syntax must fail");
         assert!(
             !error.to_string().contains("were removed"),
             "{input}: {error}"
@@ -2020,8 +2015,7 @@ mod tests {
     fn rejects_friend_without_arrow() {
         let input = "convert(Source) Make";
         assert!(
-            syn::parse_str::<crate::zmachinery::zz_friend::Friend>(input)
-                .is_err(),
+            syn::parse_str::<crate::zmachinery::friend::Friend>(input).is_err(),
             "{input}"
         );
     }
@@ -2030,8 +2024,7 @@ mod tests {
     fn rejects_friend_without_capabilities() {
         let input = "convert(Source) ->";
         assert!(
-            syn::parse_str::<crate::zmachinery::zz_friend::Friend>(input)
-                .is_err(),
+            syn::parse_str::<crate::zmachinery::friend::Friend>(input).is_err(),
             "{input}"
         );
     }
@@ -2040,8 +2033,7 @@ mod tests {
     fn rejects_implicit_friend_without_capabilities() {
         let input = "_(Source) ->";
         assert!(
-            syn::parse_str::<crate::zmachinery::zz_friend::Friend>(input)
-                .is_err(),
+            syn::parse_str::<crate::zmachinery::friend::Friend>(input).is_err(),
             "{input}"
         );
     }
@@ -2050,8 +2042,7 @@ mod tests {
     fn rejects_bare_implicit_friend() {
         let input = "_";
         assert!(
-            syn::parse_str::<crate::zmachinery::zz_friend::Friend>(input)
-                .is_err(),
+            syn::parse_str::<crate::zmachinery::friend::Friend>(input).is_err(),
             "{input}"
         );
     }
@@ -2060,8 +2051,7 @@ mod tests {
     fn rejects_conversion_without_source_argument() {
         let input = "convert() -> Make";
         assert!(
-            syn::parse_str::<crate::zmachinery::zz_friend::Friend>(input)
-                .is_err(),
+            syn::parse_str::<crate::zmachinery::friend::Friend>(input).is_err(),
             "{input}"
         );
     }
@@ -2070,8 +2060,7 @@ mod tests {
     fn rejects_conversion_with_multiple_source_arguments() {
         let input = "convert(Source, Other) -> Make";
         assert!(
-            syn::parse_str::<crate::zmachinery::zz_friend::Friend>(input)
-                .is_err(),
+            syn::parse_str::<crate::zmachinery::friend::Friend>(input).is_err(),
             "{input}"
         );
     }
@@ -2080,8 +2069,7 @@ mod tests {
     fn rejects_conversion_with_underscore_source() {
         let input = "convert(_) -> Make";
         assert!(
-            syn::parse_str::<crate::zmachinery::zz_friend::Friend>(input)
-                .is_err(),
+            syn::parse_str::<crate::zmachinery::friend::Friend>(input).is_err(),
             "{input}"
         );
     }
@@ -2090,8 +2078,7 @@ mod tests {
     fn rejects_conversion_with_reference_source() {
         let input = "convert(&Source) -> Make";
         assert!(
-            syn::parse_str::<crate::zmachinery::zz_friend::Friend>(input)
-                .is_err(),
+            syn::parse_str::<crate::zmachinery::friend::Friend>(input).is_err(),
             "{input}"
         );
     }
@@ -2100,8 +2087,7 @@ mod tests {
     fn rejects_conversion_with_parenthesized_source() {
         let input = "convert((Source)) -> Make";
         assert!(
-            syn::parse_str::<crate::zmachinery::zz_friend::Friend>(input)
-                .is_err(),
+            syn::parse_str::<crate::zmachinery::friend::Friend>(input).is_err(),
             "{input}"
         );
     }
@@ -2110,8 +2096,7 @@ mod tests {
     fn rejects_implicit_conversion_without_source() {
         let input = "_() -> Make";
         assert!(
-            syn::parse_str::<crate::zmachinery::zz_friend::Friend>(input)
-                .is_err(),
+            syn::parse_str::<crate::zmachinery::friend::Friend>(input).is_err(),
             "{input}"
         );
     }
@@ -2120,8 +2105,7 @@ mod tests {
     fn rejects_string_capability() {
         let input = "convert(Source) -> \"Make\"";
         assert!(
-            syn::parse_str::<crate::zmachinery::zz_friend::Friend>(input)
-                .is_err(),
+            syn::parse_str::<crate::zmachinery::friend::Friend>(input).is_err(),
             "{input}"
         );
     }
@@ -2130,8 +2114,7 @@ mod tests {
     fn rejects_non_identifier_capability() {
         let input = "convert(Source) -> [Make, 1]";
         assert!(
-            syn::parse_str::<crate::zmachinery::zz_friend::Friend>(input)
-                .is_err(),
+            syn::parse_str::<crate::zmachinery::friend::Friend>(input).is_err(),
             "{input}"
         );
     }
@@ -2140,8 +2123,7 @@ mod tests {
     fn rejects_capability_list_without_comma() {
         let input = "convert(Source) -> [Make Math]";
         assert!(
-            syn::parse_str::<crate::zmachinery::zz_friend::Friend>(input)
-                .is_err(),
+            syn::parse_str::<crate::zmachinery::friend::Friend>(input).is_err(),
             "{input}"
         );
     }
@@ -2150,8 +2132,7 @@ mod tests {
     fn rejects_capability_list_with_extra_comma() {
         let input = "convert(Source) -> [Make,, Math]";
         assert!(
-            syn::parse_str::<crate::zmachinery::zz_friend::Friend>(input)
-                .is_err(),
+            syn::parse_str::<crate::zmachinery::friend::Friend>(input).is_err(),
             "{input}"
         );
     }
@@ -2160,8 +2141,7 @@ mod tests {
     fn rejects_nested_capability() {
         let input = "convert(Source) -> Make::Nested";
         assert!(
-            syn::parse_str::<crate::zmachinery::zz_friend::Friend>(input)
-                .is_err(),
+            syn::parse_str::<crate::zmachinery::friend::Friend>(input).is_err(),
             "{input}"
         );
     }
@@ -2170,8 +2150,7 @@ mod tests {
     fn rejects_capability_with_extra_tokens() {
         let input = "convert(Source) -> Make extra";
         assert!(
-            syn::parse_str::<crate::zmachinery::zz_friend::Friend>(input)
-                .is_err(),
+            syn::parse_str::<crate::zmachinery::friend::Friend>(input).is_err(),
             "{input}"
         );
     }
@@ -2180,8 +2159,7 @@ mod tests {
     fn rejects_comma_separated_capabilities() {
         let input = "convert(Source) -> Make, Math";
         assert!(
-            syn::parse_str::<crate::zmachinery::zz_friend::Friend>(input)
-                .is_err(),
+            syn::parse_str::<crate::zmachinery::friend::Friend>(input).is_err(),
             "{input}"
         );
     }
@@ -2190,8 +2168,7 @@ mod tests {
     fn rejects_capability_as_conversion_target() {
         let input = "_ -> Foo(Source)";
         assert!(
-            syn::parse_str::<crate::zmachinery::zz_friend::Friend>(input)
-                .is_err(),
+            syn::parse_str::<crate::zmachinery::friend::Friend>(input).is_err(),
             "{input}"
         );
     }
@@ -2277,7 +2254,7 @@ mod tests {
 
         assert_eq!(
             error.to_string(),
-            "primitive_left needs `u16` to compare with the wrapper; declare \
+            "primitive_left needs `u16` to compare with the type; declare \
             `_(u16) -> Rel`",
         );
         assert_eq!(
@@ -2549,7 +2526,7 @@ mod storage_type {
 
     use crate::typ::integral::cfg::Cfg;
     use crate::typ::integral::maker::ekran;
-    use crate::zmachinery::zz_hide::HideIn;
+    use crate::zmachinery::hide::HideIn;
 
     fn storage_of(
         config: &str,

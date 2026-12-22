@@ -8,15 +8,15 @@ use proc_macro2::TokenStream;
 use quote::format_ident;
 use syn::Path;
 
-use crate::zmachinery::zz_hide::anchor_path;
-use crate::zmachinery::zz_lib::{
+use crate::zmachinery::hide::anchor_path;
+use crate::zmachinery::lib::{
     Failure,
     Messages,
     Named as _,
 };
-use crate::zmachinery::zz_quote::quote;
-use crate::zmachinery::zz_runner::MkErr as _;
-use crate::zmachinery::zz_values::{
+use crate::zmachinery::quote::quote;
+use crate::zmachinery::runner::MkErr as _;
+use crate::zmachinery::values::{
     F,
     N,
     Num,

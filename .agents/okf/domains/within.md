@@ -1,7 +1,7 @@
 ---
 type: domain
 title: "Published domains and friend proofs"
-description: "Within, exact widening, Rescale and implied validation across wrappers."
+description: "Within, exact widening, Rescale and implied validation across typekin types."
 sources:
   - resource: "typekin-proof, domain and integral proof engines, text friends, t_domain_within, t_integral_rescale and test_rescale; ADRs 0025–0027"
 ---
@@ -11,22 +11,22 @@ sources:
 
 - `Within` friends (`_(Source) -> Within`, `domain::within`) require a proof of exact conversion from the published
   source set into the target's accepted domain, including `refine`.
-- Every integral wrapper, fixed-overlay entry point, bitflag value type and packed record implements
-  `typekin::proof::IntKin`, a float wrapper `FloatKin` (ADR 0026), in every mode (ADR 0041): its
+- Every integer-backed type, fixed-overlay entry point, bitflag value type and packed record implements
+  `typekin::proof::IntKin`, a float-backed type `FloatKin` (ADR 0026), in every mode (ADR 0041): its
   `const DOMAIN` is an `IntDomain<Self>` (`FloatDomain<Self>`) built by `const fn` builders (`new(signed, bits)`,
   per-width `with_form` or `with_no_form` why it has none, an 8-bit `with_table`, `with_extremes`, `with_declaration`,
   and under `unsafe_code = allow` the `unsafe` `vouched()`). Forms and tables describe the API domain, never the
   refinement. The [extremes](numeric-domains.md#published-extremes) describe accepted values. No flag withdraws
   publication. Generated code reads a source fully qualified, `<Src as ::typekin::proof::IntKin>::DOMAIN`
   (`{external_path}::proof` under `external_path`), so no import is needed and no user inherent item collides, and reads the raw
-  value through `raw()`. A target proves each wrapper source in a constant that rustc evaluates by calling the engines
+  value through `raw()`. A target proves each type source in a constant that rustc evaluates by calling the engines
   of `typekin-proof` (`within::int_from_int`, `float_from_float`, `float_from_int`): the source's table against the
   target's own validation when both are const-callable, else the two forms with the shared subset check. Non-generic
   targets force it during `cargo check`, and so do generic ones whose proof names none of their parameters (a free
   `const _`; `Rescale` hulls alike); other generic ones force it in the friend's conversion, so where it is
   instantiated. Primitive sources are decided at expansion with the same engines. A friend that is no typekin type
   proves itself through one it converts into: `_(Foo) via Bar -> Within` converts with `Into<Bar>` and reads `Bar`'s raw
-  value; `Bar`'s proof (wrapper or primitive) decides (ADR 0025). A source form covers every value it can hold
+  value; `Bar`'s proof (type or primitive) decides (ADR 0025). A source form covers every value it can hold
   (every raw value with a visible field, a conservative hull for [packed records](packed.md)); a target form admits
   only valid ones. Do not substitute accepted extremes for source forms.
 - A source's domain counts as trusted only where it is vouched (`is_vouched()`). Only the `unsafe` builder
@@ -41,7 +41,7 @@ sources:
   widenings (F2): `f32 → f64` (every `f32`, ±0, ±inf, and NaN included, is an `f64`; the form widens exactly), and
   integer → float where every value the source can hold is exact (|v| ≤ 2^24 for `f32`, 2^53 for `f64`, or larger values
   provably multiples of a sufficient power of two from the form's residues; decided at expansion for primitives, from
-  the published `IntDomain` form for wrappers; a refutation names the first inexact value). Typekin computes a float
+  the published `IntDomain` form for types; a refutation names the first inexact value). Typekin computes a float
   only where the conversion is exact: `f64 → f32` `Within` and `typekin` friends and float `Rescale` are targeted
   errors, and an integer target rejects a float source at the capability (F3).
 - Keep the vouch invariant in the owner type, including against subtype coercions. Changing any published facts
@@ -57,11 +57,11 @@ sources:
 
 - `Rescale` friends (`_(Source) -> Rescale`, ADR 0027) map the source's hull linearly onto the target's and construct
   through `_rescaled`, which keeps a `debug_assert!`. Both hulls must be one interval at every pointer width: the
-  target's and a primitive source's are decided at expansion, a wrapper source's from its published domain in an
+  target's and a primitive source's are decided at expansion, a typekin type source's from its published domain in an
   associated constant rustc evaluates with `typekin-proof`'s `rescale` engine (forced like a `Within` proof). Rounding
-  is the wrapper-wide `round` (`half_away` by default); the map is exact for every integer type up to `u128`/`i128` (a
+  is the type-wide `round` (`half_away` by default); the map is exact for every integer type up to `u128`/`i128` (a
   256-bit product where a span exceeds 64 bits). Floats have no `Rescale`: a float target or source is an error. A
-  target with `refine`, callbacks, or holes is an error. An unvouched wrapper source's mapped value is clamped to the
+  target with `refine`, callbacks, or holes is an error. An unvouched type source's mapped value is clamped to the
   target's hull, so it never panics. `Rescale` grants no `Make`.
 - The source scale is its API form (full range for a primitive), not its accepted extremes. A source needs two
   distinct endpoints; a singleton target is a constant map. Round only the final coordinate: `half_away` takes
@@ -71,7 +71,7 @@ sources:
 
 ## Typekin friends
 
-- `typekin` requires `Make` (explicit or implied), a wrapper as the domain source and no explicit conversion or
+- `typekin` requires `Make` (explicit or implied), a typekin type as the domain source and no explicit conversion or
   `Within`. Test implications against accepted validation, including refinements. `via` is for nonprimitive
   friends of a numeric target using `Within`, `Rescale` or `typekin`; the intermediate differs from the friend.
   Every granted operation uses the converted intermediate's value, never facts about the original input.

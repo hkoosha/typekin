@@ -141,7 +141,7 @@ mod tests {
     }
 
     #[test]
-    fn primitive_compares_on_the_left_of_a_generic_wrapper() {
+    fn primitive_compares_on_the_left_of_a_generic_type() {
         let value = Tagged::<NotTraits>::make(42);
         let below = 41u32;
         let same = 42u32;
@@ -151,7 +151,7 @@ mod tests {
     }
 
     #[test]
-    fn primitive_on_the_left_keeps_self_predicates_on_the_wrapper() {
+    fn primitive_on_the_left_keeps_self_predicates_on_the_type() {
         let value = SelfBoundLeft::<OnlySelf>::make(5);
         let same = 5u64;
         let below = 4u64;
@@ -267,7 +267,7 @@ mod tests {
     }
 
     #[test]
-    fn self_predicates_keep_wrapper_meaning_in_foreign_impls() {
+    fn self_predicates_keep_type_meaning_in_foreign_impls() {
         let point = WhereSelf::<OnlySelf>::make(2);
         let delta = Tagged::<OnlySelf>::make(3);
         let result = point + delta;
@@ -277,7 +277,7 @@ mod tests {
     }
 
     #[test]
-    fn primitive_converts_from_a_generic_wrapper() {
+    fn primitive_converts_from_a_generic_type() {
         let tagged = Tagged::<str>::make(70_000);
         let point = WhereSelf::<OnlySelf>::make(7);
 

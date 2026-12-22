@@ -1,6 +1,6 @@
 //! The facet crate's friend protocols and operators (ADR 0038): the protocol
 //! traits a friend implements for its target and the target's token, the
-//! aspects an `external` wrapper computes with (`Arith`, `Level`, `Produce`), and
+//! aspects an `external` type computes with (`Arith`, `Level`, `Produce`), and
 //! per operator of `OPS` its dispatch trait with the one impl that holds
 //! the body. The arithmetic bodies are `compute.rs`'s, so the inline
 //! expansion and the facet crate compute alike.
@@ -27,16 +27,16 @@ use crate::zmachinery::facet::render::traits::{
     doc,
 };
 use crate::zmachinery::facet::rows::MathOps;
-use crate::zmachinery::zz_friend::{
+use crate::zmachinery::friend::{
     Capability,
     Grant,
 };
-use crate::zmachinery::zz_lib::Named as _;
-use crate::zmachinery::zz_quote::{
+use crate::zmachinery::lib::Named as _;
+use crate::zmachinery::quote::{
     quote,
     quote_into,
 };
-use crate::zmachinery::zz_values::{
+use crate::zmachinery::values::{
     Num,
     OPS,
     Op,
@@ -82,8 +82,8 @@ pub(crate) fn ops(variant: Variant) -> (TokenStream, Vec<Ident>) {
                 &mut extensions,
             );
         });
-    let unary = per_wrapper(variant, OpKind::Unary, &mut extensions);
-    let shift = per_wrapper(variant, OpKind::Shift, &mut extensions);
+    let unary = per_type(variant, OpKind::Unary, &mut extensions);
+    let shift = per_type(variant, OpKind::Shift, &mut extensions);
     let math = math_ops(variant);
     let compare = compare(variant);
     let checked = extensions.tokens;
@@ -107,13 +107,13 @@ pub(crate) fn ops(variant: Variant) -> (TokenStream, Vec<Ident>) {
 
         #(#impls)*
 
-        /// Use the facet body selected by the wrapper's `Aspects`.
+        /// Use the facet body selected by the type's `Aspects`.
         pub struct DefaultBody;
 
-        /// The wrapper supplies its own body for this operator and operand.
+        /// The type supplies its own body for this operator and operand.
         pub struct Override;
 
-        /// The wrapper does not offer this operator for this operand.
+        /// The type does not offer this operator for this operand.
         pub struct Disabled;
 
         #(#groups)*
@@ -133,10 +133,10 @@ fn destruct(variant: Variant) -> Option<TokenStream> {
         .then(|| quote! { [const] ::core::marker::Destruct });
 }
 
-/// `Compare`: the bodies a wrapper's `PartialOrd` impls forward to under
+/// `Compare`: the bodies a type's `PartialOrd` impls forward to under
 /// `external`, as its operators forward to `{Op}Rhs` (ADR 0038). Only
 /// `partial_cmp` forwards; `lt`, `le`, `gt`, and `ge` are core's defaults.
-/// Every `Copy` wrapper has it.
+/// Every `Copy` type has it.
 fn compare(variant: Variant) -> TokenStream {
     let konst = variant.konst();
     let typekin = variant.bound(quote! { Typekin });
@@ -146,10 +146,10 @@ fn compare(variant: Variant) -> TokenStream {
     let raw = quote! { Self::Raw: #partial_ord #destruct };
     let ordering = quote! { ::core::option::Option<::core::cmp::Ordering> };
     return quote! {
-        /// The comparisons of a wrapper, under its expansion's `Token`: the
+        /// The comparisons of a type, under its expansion's `Token`: the
         /// bodies its `PartialOrd` impls forward to.
         pub #konst trait Compare<Token>: #typekin + ::core::marker::Copy {
-            /// `partial_cmp` with another value of the wrapper.
+            /// `partial_cmp` with another value of the type.
             #[inline(always)]
             fn compare(&self, __rhs: &Self) -> #ordering
             where
@@ -369,9 +369,9 @@ fn math_ops(variant: Variant) -> TokenStream {
 
         #(#aliases)*
 
-        /// The operator traits enabled under a wrapper's private token.
+        /// The operator traits enabled under a type's private token.
         pub trait TypekinMath<Token>: Aspects {
-            /// The wrapper's `MathOps` selection.
+            /// The type's `MathOps` selection.
             type Operations;
         }
 
@@ -412,8 +412,8 @@ fn grants(variant: Variant) -> TokenStream {
         /// `Bit` and `Rel`, in that order.
         pub struct Rights<#(const #slots: bool),*>;
 
-        /// A wrapper's built-in friendship for `(Token, Source)`. The
-        /// token belongs to the wrapper's private protocol.
+        /// A type's built-in friendship for `(Token, Source)`. The
+        /// token belongs to the type's private protocol.
         pub trait Grant<Pair>: Typekin {
             /// The `Rights` of this source. The grant itself supplies `Seal`.
             type Rights;
@@ -463,7 +463,7 @@ fn aspects(variant: Variant) -> TokenStream {
         .as_ref()
         .map(|it| quote! { where W::OpError: #it, });
     return quote! {
-        /// How an `external` wrapper's operators compute (ADR 0038): one facet
+        /// How an `external` type's operators compute (ADR 0038): one facet
         /// type per arithmetic, per level, and per output, never per overlay.
         pub #konst trait Aspects: #typekin {
             /// How the raw values combine: `Primitive`, `Wrapping`,
@@ -517,7 +517,7 @@ fn aspects(variant: Variant) -> TokenStream {
             }
         }
 
-        /// A wrapper whose operators report failure (the `checked` overlay,
+        /// A type whose operators report failure (the `checked` overlay,
         /// ADR 0008): the error a failing operator returns.
         pub #konst trait Reported: #typekin {
             /// `Option<Raw>`, or the enum of `error = Name`.
@@ -551,7 +551,7 @@ fn aspects(variant: Variant) -> TokenStream {
         /// `W::FAILURE_OVERFLOW` where there is none.
         pub struct Panics;
 
-        /// Failures are an `Err` of the wrapper's `Reported::OpError`.
+        /// Failures are an `Err` of the type's `Reported::OpError`.
         pub struct Reports;
 
         #konst impl<W: Typekin> Level<W> for Panics {
@@ -625,7 +625,7 @@ fn aspects(variant: Variant) -> TokenStream {
             }
         }
 
-        /// The hull a `Saturating` wrapper clamps into (ADR 0016).
+        /// The hull a `Saturating` type clamps into (ADR 0016).
         pub trait Saturation: Typekin {
             /// The least valid raw value.
             const FLOOR: Self::Raw;
@@ -732,7 +732,7 @@ fn bit_method(spec: &OpSpec) -> TokenStream {
     };
 }
 
-/// `value` clamped into the wrapper's `Saturation` hull.
+/// `value` clamped into the type's `Saturation` hull.
 fn clamped(value: TokenStream) -> TokenStream {
     return quote! {
         {
@@ -1038,7 +1038,7 @@ impl CheckedExtensions {
     }
 }
 
-/// One selection per operator, sharing the wrapper and operand but not
+/// One selection per operator, sharing the type and operand but not
 /// the choice of body. Only `DefaultBody` enables the facet impl.
 fn slot_group(
     variant: Variant,
@@ -1054,7 +1054,7 @@ fn slot_group(
         _ => unreachable!("only operand operators have slot groups"),
     };
     let group_doc = doc(&format!(
-        "The {family} operators of a wrapper with right-hand side `Rhs`. \
+        "The {family} operators of a type with right-hand side `Rhs`. \
         Each selects `DefaultBody`, `Override` or `Disabled`.",
     ));
     let rows = OPS.iter().filter(|spec| spec.kind == kind);
@@ -1101,7 +1101,7 @@ fn dispatch(
     let (body, checked_body) =
         bodies(&w, &arith_path, &quote! { __lhs, __rhs });
     let rhs_doc = doc(&format!(
-        "The right-hand side `Rhs` of `{}` on a wrapper, under its \
+        "The right-hand side `Rhs` of `{}` on a type, under its \
         expansion's `Token`.",
         spec.symbol,
     ));
@@ -1165,7 +1165,7 @@ fn dispatch(
 }
 
 /// Put dispatch on the operand so a local supertrait bound implies it.
-/// The wrapper still owns the computation, including proof overrides.
+/// The type still owns the computation, including proof overrides.
 fn operand_dispatch(
     variant: Variant,
     spec: &OpSpec,
@@ -1205,8 +1205,8 @@ fn operand_dispatch(
 }
 
 /// `Unary` or `Shift` (by `kind`): the operators of that kind as default
-/// methods of the wrapper, each where its arithmetic has it.
-fn per_wrapper(
+/// methods of the type, each where its arithmetic has it.
+fn per_type(
     variant: Variant,
     kind: OpKind,
     extensions: &mut CheckedExtensions,
@@ -1222,14 +1222,14 @@ fn per_wrapper(
             quote! { ArithUnary },
             TokenStream::new(),
             TokenStream::new(),
-            "The unary operators of a wrapper, under its expansion's `Token`.",
+            "The unary operators of a type, under its expansion's `Token`.",
         ),
         _ => (
             quote! { Shift },
             quote! { ArithAmount },
             quote! { __rhs: ::core::primitive::u32, },
             quote! { __rhs },
-            "The shifts of a wrapper by a raw amount, under its expansion's \
+            "The shifts of a type by a raw amount, under its expansion's \
             `Token`.",
         ),
     };

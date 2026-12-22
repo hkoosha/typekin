@@ -4,10 +4,10 @@
 //! and keeps that spelling where taken; one code outside the module names
 //! (the handle, the hidden module, the text literal proof) keeps it
 //! everywhere (`NameKey::kept`); private helpers live on the carrier,
-//! unprefixed (ADR 0001). The spelling is decided as the name is read
-//! (`zz_quote::released`). Emitters read every generated name they spell
-//! through a family table (`names.get(IntegralName::SealTrait)`); no logic
-//! compares one, except the check that a chosen name is free beside its
+//! unprefixed (ADR 0013). The spelling is decided as the name is read
+//! (`zmachinery::quote::released`). Emitters read every generated name they
+//! spell through a family table (`names.get(IntegralName::SealTrait)`); no
+//! logic compares one, except the check that a chosen name is free beside its
 //! type (`check_beside`).
 
 use std::collections::BTreeMap;
@@ -18,11 +18,11 @@ use proc_macro2::{
 };
 use syn::ext::IdentExt as _;
 
-use crate::zmachinery::zz_quote::{
+use crate::zmachinery::quote::{
     generated_spanned,
     kept_spanned,
 };
-use crate::zmachinery::zz_runner::MkErr as _;
+use crate::zmachinery::runner::MkErr as _;
 
 /// One family's name keys: `IntegralName`, `BitflagName`, `TextName`,
 /// `FriendsName`.
@@ -143,7 +143,7 @@ impl ItemName {
 
 /// Fails at the key where `new`, joining `earlier` beside `owner`, takes a
 /// name it may not: a chosen name with the `__` prefix typekin reserves
-/// (ADR 0001), or a name one of `earlier` already has where either of the
+/// for its own, or a name one of `earlier` already has where either of the
 /// two is chosen. rustc would report the clash as `E0428` at the
 /// attribute.
 pub(crate) fn check_beside(

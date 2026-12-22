@@ -28,7 +28,7 @@ use crate::zmachinery::facet::rows::{
     CoreSlot,
     core_slots,
 };
-use crate::zmachinery::zz_forward::{
+use crate::zmachinery::forward::{
     Arg,
     CheckedForm,
     CoreFwd,
@@ -44,7 +44,7 @@ use crate::zmachinery::zz_forward::{
     Table,
     When,
 };
-use crate::zmachinery::zz_lib::{
+use crate::zmachinery::lib::{
     Check,
     Failure,
     FnAttrs,
@@ -55,12 +55,12 @@ use crate::zmachinery::zz_lib::{
     OnInvalid,
     Output,
 };
-use crate::zmachinery::zz_quote::{
+use crate::zmachinery::quote::{
     binding,
     quote,
     quote_into,
 };
-use crate::zmachinery::zz_values::FnName;
+use crate::zmachinery::values::FnName;
 
 /// The forward tables in emission order; `IntegralFlag::of_table` names
 /// the flag that generates each one's rows.
@@ -163,7 +163,7 @@ impl Maker {
     }
 
     /// The integer forward row for `name` with the flag of its group, when
-    /// this wrapper has the function.
+    /// this type has the function.
     pub(crate) fn core_forward(
         &self,
         name: FnName,
@@ -178,7 +178,7 @@ impl Maker {
             .filter(|(_, it)| self.core_fwd_exists(it.when));
     }
 
-    /// `name`'s group flag is on, and its row applies to this wrapper and
+    /// `name`'s group flag is on, and its row applies to this type and
     /// has a form.
     pub(crate) fn forward_generated(
         &self,
@@ -193,7 +193,7 @@ impl Maker {
         });
     }
 
-    /// The row's sign and gate hold for this wrapper.
+    /// The row's sign and gate hold for this type.
     fn core_fwd_exists(
         &self,
         when: When,
@@ -380,7 +380,7 @@ impl Maker {
     /// A row's result needs no validation: by its closure proof, or by
     /// the domain's shape where validation that it may skip is configured
     /// (a domain and the generated `or_panic`) over a value field the
-    /// wrapper owns (`Cfg::owns_value`).
+    /// type owns (`Cfg::owns_value`).
     pub(crate) fn core_fwd_closed(
         &self,
         row: &CoreFwd,
@@ -513,7 +513,7 @@ impl Maker {
     }
 
     /// The forwarded `core` functions of every group flag that is on, in
-    /// table order: each row that applies to this wrapper and has a form,
+    /// table order: each row that applies to this type and has a form,
     /// with its generated checked form; then the operators' checked forms.
     /// Runtime checked opt-ins go beside the other trait impls.
     pub(crate) fn make_forwards(
@@ -603,8 +603,9 @@ impl Maker {
                     }
                     (is_konst, self.facet_conversion_overrides())
                 }
-                CoreSlot::Forward(it, wrapper) => {
-                    let Some(flag) = self.ctx.cfg.facet_forwards(wrapper.table)
+                CoreSlot::Forward(it, type_trait) => {
+                    let Some(flag) =
+                        self.ctx.cfg.facet_forwards(type_trait.table)
                     else {
                         continue;
                     };
@@ -615,9 +616,9 @@ impl Maker {
                         continue;
                     }
                     let mut overrides = helpers.section();
-                    for row in it.rows_of(wrapper.table, false) {
+                    for row in it.rows_of(type_trait.table, false) {
                         let placement = self.forward_placement(
-                            wrapper.table,
+                            type_trait.table,
                             row,
                             Site::Trait,
                         );

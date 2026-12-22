@@ -29,9 +29,9 @@ use syn::{
 };
 
 use crate::zmachinery::facet::base::Facet;
-use crate::zmachinery::zz_hide::anchor_path;
-use crate::zmachinery::zz_lib as zz;
-use crate::zmachinery::zz_lib::{
+use crate::zmachinery::hide::anchor_path;
+use crate::zmachinery::lib as zz;
+use crate::zmachinery::lib::{
     FnAttrs,
     Konst,
     Named,
@@ -40,17 +40,17 @@ use crate::zmachinery::zz_lib::{
     arg_or_list,
     one_or_list,
 };
-use crate::zmachinery::zz_quote::{
+use crate::zmachinery::quote::{
     quote,
     quote_into,
     quote_spanned,
 };
-use crate::zmachinery::zz_runner::{
+use crate::zmachinery::runner::{
     MkErr,
     ToCollection,
     spelled,
 };
-use crate::zmachinery::zz_values::Num;
+use crate::zmachinery::values::Num;
 
 #[derive(Clone)]
 pub(crate) struct Friend {
@@ -204,7 +204,7 @@ pub(crate) const FLOAT: CapabilityPolicy = CapabilityPolicy {
         ),
         (
             Capability::Rescale,
-            "`Rescale` supports integer wrappers only",
+            "`Rescale` supports integer-backed types only",
         ),
     ],
     unknown: "unknown capability",
@@ -666,7 +666,7 @@ pub(crate) fn check_within(friends: &BTreeSet<Friend>) -> syn::Result<()> {
     return Ok(());
 }
 
-/// `typekin` friends of a numeric target: a typekin wrapper whose
+/// `typekin` friends of a numeric target: a typekin type whose
 /// published domain `Make` reads. A primitive's domain is its whole type,
 /// a conversion other than the source's raw value says nothing about the
 /// result, `Within` already reads the domain, and without `Make` there is
@@ -958,7 +958,7 @@ impl FacetProtocol {
         return quote! { pub struct #token; };
     }
 
-    /// The facet crate's per-wrapper trait `name` under the token.
+    /// The facet crate's per-type trait `name` under the token.
     pub(crate) fn tokened(
         &self,
         name: &str,

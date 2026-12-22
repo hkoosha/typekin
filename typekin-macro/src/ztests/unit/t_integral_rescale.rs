@@ -184,7 +184,7 @@ mod rescale_diagnostics {
         let config = "friend = _(u8) -> Rescale";
         let error = float_error(config, "pub struct Unit(f64);");
 
-        assert_eq!(error, "`Rescale` supports integer wrappers only");
+        assert_eq!(error, "`Rescale` supports integer-backed types only");
     }
 
     #[test]
@@ -265,7 +265,7 @@ mod tokens {
     }
 
     #[test]
-    fn wrapper_sources_need_no_subset_check() {
+    fn typekin_sources_need_no_subset_check() {
         let config = "domain = ..=100, friend = _(Level) -> Rescale";
         let expansion = expanded(config, "pub struct Percent(u8);");
 
@@ -280,7 +280,7 @@ mod tokens {
     }
 
     #[test]
-    fn wrapper_sources_are_forced_during_check() {
+    fn typekin_sources_are_forced_during_check() {
         let config = "domain = ..=100, friend = _(Level) -> Rescale";
         let expansion = expanded(config, "pub struct Percent(u8);");
 

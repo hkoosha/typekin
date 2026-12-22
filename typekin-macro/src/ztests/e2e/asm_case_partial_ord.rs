@@ -1,6 +1,6 @@
 //! Core's default `PartialOrd::ge`, which goes through `partial_cmp`,
 //! against the raw comparison: the reason typekin writes `lt`, `le`, `gt`,
-//! and `ge` itself (ADR 0019). No typekin type takes part; each wrapper is
+//! and `ge` itself (ADR 0019). No typekin type takes part; each type is
 //! hand-written and implements `partial_cmp` alone, so `>=` is core's
 //! default. The probes take `rhs` first, so their bodies differ from the
 //! `ge` probes of `my_f32` and `my_f64`.

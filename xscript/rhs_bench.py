@@ -2,7 +2,7 @@
 """The ADR 0020 measurement: what one concrete `core::ops` impl per
 right-hand side costs against one blanket impl per operator.
 
-For each shape and N it writes a binary crate of N wrappers under
+For each shape and N it writes a binary crate of N types under
 `target/rhs_bench/<label>/`, against the typekin at `--typekin` (default:
 this repository). Run it once on the commit before the change and once on
 the change, with distinct labels, and compare the two tables:
@@ -12,7 +12,7 @@ the change, with distinct labels, and compare the two tables:
         --typekin /tmp/typekin-before
     python3 xscript/rhs_bench.py 200 --label after
 
-Shapes, each wrapper used by `main` through `black_box` with every
+Shapes, each type used by `main` through `black_box` with every
 right-hand side it has:
 - `default`: `#[typekin::integral] struct T(u32)`, whose right-hand sides
   are `Self` and its own primitive;
@@ -229,7 +229,7 @@ def main() -> None:
     parser.add_argument("counts", type=int, nargs="+")
     parser.add_argument("--runs", type=int, default=5)
     parser.add_argument("--label", default="current")
-    parser.add_argument("--facet", action="store_true", help="use facet-backed wrappers")
+    parser.add_argument("--facet", action="store_true", help="use facet-backed types")
     parser.add_argument("--typekin", type=Path, default=ROOT)
     args = parser.parse_args()
     work = ROOT / "target" / "rhs_bench" / args.label

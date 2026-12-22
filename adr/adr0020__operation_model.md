@@ -20,11 +20,11 @@ operation, even though Rust spells both with `-`. It belongs in the author's own
 A declaration chooses one arithmetic and output policy for its generated operators. Each enabled operator has a set of
 admitted operands. For binary arithmetic and bitwise operations, same-type permissions and friend capabilities determine
 that set (ADR 0024); they do not select different computations or outputs. A proof of validity is narrower: a result
-guaranteed valid for two wrappers need not be valid for a wrapper and an unrestricted primitive.
+guaranteed valid for two typekin types need not be valid for a typekin type and an unrestricted primitive.
 
 ### When the output becomes a value
 
-Arithmetic takes place in the left wrapper's primitive. The output policy applies **after** that calculation. The
+Arithmetic takes place in the left operand's primitive. The output policy applies **after** that calculation. The
 default result is a valid `Self`. Alternatively, `produce` returns the primitive result or passes it once to a
 conversion, without first treating it as `Self`. For positions in `0..144` over `i32`, `10 - 50` yields a displacement
 of −40, not an invalid position. A failed calculation supplies nothing to convert. Assignment replaces the left value
@@ -41,9 +41,9 @@ overlap not just for today's implementations but also for implementations anothe
 mentions only the direction `D`, a crate defining a direction of its own can acquire that right without owning either
 operand. Making the name of the bound hard to reach does not change coherence.
 
-The wrapper's crate owns operator eligibility. Inline implementations name each operand. Shared implementations can
-cover a set of operands with one local bound keyed by the **complete wrapper**, not just a marker parameter. For
-`Position<D>` and `Offset<D>`, a downstream crate owning only `D` cannot establish eligibility between the two wrappers.
+The type's crate owns operator eligibility. Inline implementations name each operand. Shared implementations can
+cover a set of operands with one local bound keyed by the **complete type**, not just a marker parameter. For
+`Position<D>` and `Offset<D>`, a downstream crate owning only `D` cannot establish eligibility between the two types.
 This leaves `Sub<Offset<D>>` available to the author of `Position<D>` even when subtraction between positions uses
 shared dispatch. A shared capability alone does not grant operator syntax.
 

@@ -16,12 +16,12 @@ change, with distinct labels, and compare the two tables:
 
 Shapes, N targets each beside one shared source `Src(u8)` with
 `domain = 1..=50`:
-- `within_wrapper`: `T(u16)`, `domain = ..=100`, `friend = _(Src) -> Within`
+- `within_backed`: `T(u16)`, `domain = ..=100`, `friend = _(Src) -> Within`
   (the subset check);
 - `within_refine`: `T(u16)`, `domain = ..=100`,
   `refine = [domain = ..=200, valid = small]`, no friend (a `refine` proof:
   the message helpers only);
-- `rescale_wrapper`: `T(u8)`, `domain = ..=100`, `friend = _(Src) -> Rescale`
+- `rescale_backed`: `T(u8)`, `domain = ..=100`, `friend = _(Src) -> Rescale`
   (the hull and the map, and the message helpers);
 - `rescale_primitive`: `T(u8)`, `domain = ..=100`,
   `friend = _(u16) -> Rescale` (the map only);
@@ -50,7 +50,7 @@ pub const fn small(value: u16) -> bool {
 """
 
 
-def within_wrapper(index: int) -> str:
+def within_backed(index: int) -> str:
     return f"""#[typekin::integral(domain = ..=100, friend = _(Src) -> Within)]
 pub struct T{index}(u16);
 """
@@ -65,7 +65,7 @@ pub struct T{index}(u16);
 """
 
 
-def rescale_wrapper(index: int) -> str:
+def rescale_backed(index: int) -> str:
     return f"""#[typekin::integral(domain = ..=100, friend = _(Src) -> Rescale)]
 pub struct T{index}(u8);
 """
@@ -89,9 +89,9 @@ pub struct T{index} {{
 
 
 SHAPES = {
-    "within_wrapper": within_wrapper,
+    "within_backed": within_backed,
     "within_refine": within_refine,
-    "rescale_wrapper": rescale_wrapper,
+    "rescale_backed": rescale_backed,
     "rescale_primitive": rescale_primitive,
     "packed": packed,
 }

@@ -17,7 +17,7 @@ pub enum TextOwner {
 /// The text a [`TextKin`](crate::TextKin) type can hold.
 ///
 /// Every `with_*` builder returns an unvouched domain, even when called on
-/// a vouched one. A text domain stores no `T`, even for an owning wrapper.
+/// a vouched one. A text domain stores no `T`, even for an owning type.
 pub struct TextDomain<T> {
     owner: TextOwner,
     values: Option<&'static [&'static str]>,

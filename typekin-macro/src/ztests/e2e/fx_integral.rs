@@ -616,7 +616,7 @@ pub(crate) struct ConvertibleLimit(u32);
 #[typekin::sequential(friend = _(u16) -> Rel, with = primitive_left)]
 pub(crate) struct DeclaredRelSequence(u16);
 
-/// Constants of a non-generic wrapper match as patterns: its `==` is a
+/// Constants of a non-generic typekin type match as patterns: its `==` is a
 /// derived `PartialEq`. `NonZero` storage. `u8 == HubStatus` too.
 #[typekin::integral(domain = 1..=9, with = primitive_left)]
 pub(crate) struct HubStatus(u8);

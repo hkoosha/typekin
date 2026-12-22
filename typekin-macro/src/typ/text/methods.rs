@@ -12,16 +12,16 @@ use proc_macro2::{
     TokenStream,
 };
 
-use crate::zmachinery::zz_lib::{
+use crate::zmachinery::lib::{
     FnAttrs,
     Form,
     Output,
 };
-use crate::zmachinery::zz_quote::{
+use crate::zmachinery::quote::{
     quote,
     quote_into,
 };
-use crate::zmachinery::zz_values::FnName;
+use crate::zmachinery::values::FnName;
 
 /// The facet trait a method belongs to.
 #[derive(Clone, Copy, Eq, PartialEq)]
@@ -137,7 +137,7 @@ impl TextSite {
         );
     }
 
-    /// The appending edits alone, for a wrapper that overrides the
+    /// The appending edits alone, for a type that overrides the
     /// facet's defaults with its own `appended` rebuild.
     pub(crate) fn appends(
         &self,

@@ -55,7 +55,7 @@ mod tests {
         source: &str,
     ) -> Vec<Item> {
         let mut config = integral_cfg(config);
-        config.hide_in = crate::zmachinery::zz_hide::HideIn::Off;
+        config.hide_in = crate::zmachinery::hide::HideIn::Off;
         return integral_of(config, source);
     }
 

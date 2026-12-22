@@ -10,21 +10,21 @@ sources:
 ## Static messages and context
 
 - Every message typekin generates is `{static}` or `{static}: {context}` (ADR 0007). The static part is a literal built
-  at expansion by `zz_lib::Messages`: `{Type}: {subject} {verdict}`, the subject a `zz_lib::Failure` row and the verdict
-  the validation as written (`not in {domain}`, `rejected by {callbacks}`, both, a text set with members in `str`
-  `Debug` form, packed's own). `noun = "..."` replaces `{Type}: value` in the ingress (`Value`) message and `{Type}` in
-  the others; `message = "..."` replaces the whole ingress message. Both are wrapper-wide (integral and its entry
-  points, float, text, packed, and the bitflag root, which forwards them to its value type). Every runtime panic is the
-  static part alone, never formatted and never carrying the value; code typekin emits writes it with
-  `zz_lib::panic_with` (braces escaped, typekin's edition), not `panic!("{}", ..)`, which keeps a formatting argument in
-  the code. Code in `typekin-facet` panics with `facet::fail(Self::FAILURE_VALUE)` (and the other `FAILURE_*` constants), an
-  `Option::expect` on `None`: core prints the `&str` in its cold `expect_failed`, and the call site holds no `Display`
-  (ADR 0038). Context is only appended after `:` (`Messages::head`): the value, then a text callback's reason. The
-  error's `Display` and typekin's Serde rejection append it, and the literal macro appends the literal's tokens
-  (`{Type}: literal {verdict}: {tokens}`, a `concat!`). Typekin's words never contain `'`, `"`, or a backtick (text set
-  members excepted); a `noun` or `message` holding one is rejected at the key. Proof failures at const evaluation
-  (`Within`, packed fit and `non_zero`) follow the same format (`Byte not within Positive: value not in 1..: 0`).
-  Typekin's internal invariant messages (`typekin … violated`) stay as they are.
+  at expansion by `zmachinery::lib::Messages`: `{Type}: {subject} {verdict}`, the subject a `zmachinery::lib::Failure`
+  row and the verdict the validation as written (`not in {domain}`, `rejected by {callbacks}`, both, a text set with
+  members in `str` `Debug` form, packed's own). `noun = "..."` replaces `{Type}: value` in the ingress (`Value`) message
+  and `{Type}` in the others; `message = "..."` replaces the whole ingress message. Both are type-wide (integral and its
+  entry points, float, text, packed, and the bitflag root, which forwards them to its value type). Every runtime panic
+  is the static part alone, never formatted and never carrying the value; code typekin emits writes it with
+  `zmachinery::lib::panic_with` (braces escaped, typekin's edition), not `panic!("{}", ..)`, which keeps a formatting
+  argument in the code. Code in `typekin-facet` panics with `facet::fail(Self::FAILURE_VALUE)` (and the other
+  `FAILURE_*` constants), an `Option::expect` on `None`: core prints the `&str` in its cold `expect_failed`, and the
+  call site holds no `Display` (ADR 0038). Context is only appended after `:` (`Messages::head`): the value, then a text
+  callback's reason. The error's `Display` and typekin's Serde rejection append it, and the literal macro appends the
+  literal's tokens (`{Type}: literal {verdict}: {tokens}`, a `concat!`). Typekin's words never contain `'`, `"`, or a
+  backtick (text set members excepted); a `noun` or `message` holding one is rejected at the key. Proof failures at
+  const evaluation (`Within`, packed fit and `non_zero`) follow the same format (`Byte not within Positive: value not in
+  1..: 0`). Typekin's internal invariant messages (`typekin … violated`) stay as they are.
 
 ## Error types and size
 
@@ -50,10 +50,10 @@ sources:
 
 - Typekin's validation runs in every build; rustc's own checks stay rustc's: overflow and shifts past the bit width
   follow Cargo's `overflow-checks`, and `/ 0`, `MIN / -1`, and text index errors panic in every build with rustc's or
-  `String`'s message. No key disables wrapper validation (ADR 0009). `sequential` detects overflow in every profile;
+  `String`'s message. No key disables type validation (ADR 0009). `sequential` detects overflow in every profile;
   the `checked` overlay reports failures as `Err`. Never infer `overflow-checks` from `debug_assertions`.
 - Names state what happens: `_or_panic` panics, `_make` returns `Option`, `try_make` returns `Result`. `checked_op`
-  (`checked_add`, …) validates its wrapper result and returns `Option` independently of the `checked` overlay. It
+  (`checked_add`, …) validates its `Self` result and returns `Option` independently of the `checked` overlay. It
   preserves wrapping arithmetic but tests the primitive checked result without clamping for a saturating operation.
   Paths that skip validation carry a warning word (`_proven`, `_within`), never `trusted`.
 

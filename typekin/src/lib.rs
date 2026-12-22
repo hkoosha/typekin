@@ -22,9 +22,9 @@
 //! opt-level = 3
 //! ```
 //!
-//! On 100 validated `u32` wrappers this cut typekin's expansion time by
+//! On 100 validated `u32`-backed types this cut typekin's expansion time by
 //! about 40% and `cargo check` by about 10% (4% on 200 bitflags, 16% on 60
-//! wrappers with a lens union in the domain); the first build after a clean
+//! types with a lens union in the domain); the first build after a clean
 //! takes longer, since the proc macro and its dependencies are optimized
 //! once.
 #![no_std]
@@ -34,7 +34,7 @@ pub use typekin_facet as facet;
 pub use typekin_macro::*;
 pub use typekin_proof as proof;
 
-/// Domain traits in every mode and wrapper methods with the facet crate.
+/// Domain traits in every mode and typekin type methods with the facet crate.
 pub mod prelude {
     #[cfg(feature = "facet")]
     pub use typekin_facet::prelude::*;

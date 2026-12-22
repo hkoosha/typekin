@@ -31,7 +31,7 @@ use crate::domain::within::{
     Form,
     Opaque,
 };
-use crate::zmachinery::zz_forward::{
+use crate::zmachinery::forward::{
     CoreFwd,
     INT_TABLES,
     InDomain,
@@ -39,10 +39,10 @@ use crate::zmachinery::zz_forward::{
     domain_functions,
     int_row,
 };
-use crate::zmachinery::zz_lib::Named as _;
-use crate::zmachinery::zz_quote::quote;
-use crate::zmachinery::zz_runner::MkErr;
-use crate::zmachinery::zz_values::{
+use crate::zmachinery::lib::Named as _;
+use crate::zmachinery::quote::quote;
+use crate::zmachinery::runner::MkErr;
+use crate::zmachinery::values::{
     FnName,
     Int,
     IntTy,

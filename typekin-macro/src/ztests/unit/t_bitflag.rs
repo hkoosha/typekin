@@ -5,7 +5,7 @@ mod tests {
 
     use crate::typ::bitflag::cfg::Cfg;
     use crate::typ::bitflag::maker::ekran;
-    use crate::zmachinery::zz_lib::Konsts;
+    use crate::zmachinery::lib::Konsts;
 
     fn expand(source: &str) -> syn::Result<TokenStream> {
         let configuration = syn::parse_str::<Cfg>(
@@ -485,10 +485,7 @@ mod tests {
         ";
         let config = syn::parse_str::<Cfg>(it)
             .expect("top-level none konst should parse");
-        assert_eq!(
-            config.int.wide.konst,
-            crate::zmachinery::zz_lib::Konst::None
-        );
+        assert_eq!(config.int.wide.konst, crate::zmachinery::lib::Konst::None);
     }
 
     #[test]

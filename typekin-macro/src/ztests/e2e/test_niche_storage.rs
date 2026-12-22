@@ -56,7 +56,7 @@ mod layout {
     }
 
     #[test]
-    fn generic_wrapper_keeps_the_size() {
+    fn generic_type_keeps_the_size() {
         assert_eq!(size_of::<Option<Tagged<()>>>(), size_of::<u32>());
     }
 
@@ -216,7 +216,7 @@ mod round_trip {
     }
 
     #[test]
-    fn generic_wrapper_round_trips() {
+    fn generic_type_round_trips() {
         let tagged = Tagged::<()>::try_make(4_294_967_290).map(Tagged::raw);
 
         assert_eq!(tagged, Ok(4_294_967_290));

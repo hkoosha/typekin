@@ -1,5 +1,5 @@
 //! The integer subset and closure checks for typekin expansions. The macro
-//! also checks primitive sources here before emitting code for wrappers.
+//! also checks primitive sources here before emitting code for typekin types.
 //!
 //! Values are sign and magnitude, `(negative, magnitude)`, and zero is never
 //! negative, so one implementation covers every integer type up to `u128`
@@ -594,9 +594,10 @@ pub const fn int_implied<T>(
 // -----------------------------------------------------------------------------
 // Closure by enumeration
 
-/// An operation an enumeration proof checks, named as typekin's closure
-/// proofs name it (`domain::closure::ClosureOp`).
-pub enum Op {
+/// An integer operation a closure proof checks: by the macro's interval
+/// proofs, and by enumeration over an 8-bit table (`prove_closed`).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum IntOp {
     Add,
     Sub,
     Mul,
@@ -607,12 +608,16 @@ pub enum Op {
     BitAnd,
     BitOr,
     BitXor,
-    /// Amounts of at least the width yield nothing, or wrap under `Wrapping`.
+    /// Any shift amount: `>>`, `checked_shr`, `wrapping_shr`, `strict_shr`,
+    /// `overflowing_shr`. Amounts of at least the width yield nothing, or
+    /// wrap under `Wrapping`.
     Shr,
-    /// Amounts of at least the width give 0 or -1.
+    /// Amounts of at least the width give 0 (non-negative) or -1
+    /// (negative).
     UnboundedShr,
-    /// Amounts of at least the width yield nothing, or wrap under `Wrapping`;
-    /// bits shifted past the width are lost.
+    /// Any shift amount: `<<`, `checked_shl`, `wrapping_shl`, `strict_shl`,
+    /// `overflowing_shl`. Amounts of at least the width yield nothing, or
+    /// wrap under `Wrapping`; bits shifted past the width are lost.
     Shl,
     /// Amounts of at least the width give 0.
     UnboundedShl,
@@ -624,33 +629,40 @@ pub enum Op {
     Isqrt,
 }
 
-/// What an operation yields where its exact result leaves the type.
+/// What an operation yields where its exact result does not fit the type.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Policy {
-    /// Nothing, as checked arithmetic, which also yields nothing for
-    /// `MIN % -1` and `MIN.rem_euclid(-1)`.
+    /// No value (panic or `None`). Also: division and remainder by zero,
+    /// signed `MIN / -1`, `MIN % -1` and `MIN.rem_euclid(-1)`, `isqrt` of a
+    /// negative, `abs` and `neg` of `MIN`, shift amounts of at least the
+    /// width.
     Checked,
-    /// The result modulo `2^8`.
+    /// The result modulo `2^BITS` (`wrapping_*`, and plain operators, which
+    /// may wrap in release). Division by zero still yields no value;
+    /// `MIN / -1` is `MIN`, `MIN % -1` is 0; shift amounts are masked.
     Wrapping,
-    /// The nearest bound of the type.
+    /// The nearest bound of the type (`saturating_*`). Division by zero
+    /// yields no value. Shifts behave as under `Checked`.
     Saturating,
 }
 
-/// The right operands an enumeration proof takes.
+/// The right operands a closure proof takes.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Operand {
     /// Every valid value: another value of the type.
     Valid,
     /// Every value of the type: its primitive, or a friend.
     Every,
-    /// Every shift amount.
+    /// Every shift amount (any non-negative amount); only for shifts.
     Amount,
-    /// None: a unary operation.
+    /// None: a unary operation (`Neg`, `Not`, `Abs`, `Isqrt`).
     Unary,
 }
 
-/// A `prove` entry over an 8-bit wrapper's own validation table.
+/// A `prove` entry over a `u8`- or `i8`-backed type's own validation table.
 pub const fn prove_closed<T>(
     source: &IntDomain<T>,
-    op: Op,
+    op: IntOp,
     policy: Policy,
     operand: Operand,
     head: &str,
@@ -675,7 +687,7 @@ pub const fn prove_closed<T>(
 pub const fn closed(
     valid: &[bool; 256],
     signed: bool,
-    op: Op,
+    op: IntOp,
     policy: Policy,
     operand: Operand,
 ) -> Option<Pair> {
@@ -728,7 +740,7 @@ pub const fn closed(
 /// operations. Each result is computed exactly in `i32`, then settled by the
 /// policy where it leaves the type.
 pub const fn row(
-    op: &Op,
+    op: &IntOp,
     policy: &Policy,
     signed: bool,
     lhs: i32,
@@ -744,33 +756,38 @@ pub const fn row(
     // Checked arithmetic also has no `MIN % -1` or `MIN.rem_euclid(-1)`.
     let no_remainder = signed
         && lhs == min
-        && matches!((op, policy), (Op::Rem | Op::RemEuclid, Policy::Checked,));
+        && matches!(
+            (op, policy),
+            (IntOp::Rem | IntOp::RemEuclid, Policy::Checked,)
+        );
     let mut index = 0;
     while index < rights.len() {
         let rhs = rights[index];
         index += 1;
         let exact = match op {
-            Op::Add => lhs + rhs,
-            Op::Sub => lhs - rhs,
-            Op::Mul => lhs * rhs,
-            Op::Div | Op::Rem | Op::DivEuclid | Op::RemEuclid if rhs == 0 => {
+            IntOp::Add => lhs + rhs,
+            IntOp::Sub => lhs - rhs,
+            IntOp::Mul => lhs * rhs,
+            IntOp::Div | IntOp::Rem | IntOp::DivEuclid | IntOp::RemEuclid
+                if rhs == 0 =>
+            {
                 continue;
             }
-            Op::Rem | Op::RemEuclid if no_remainder && rhs == -1 => {
+            IntOp::Rem | IntOp::RemEuclid if no_remainder && rhs == -1 => {
                 continue;
             }
-            Op::Div => lhs / rhs,
-            Op::Rem => lhs % rhs,
-            Op::DivEuclid => lhs.div_euclid(rhs),
-            Op::RemEuclid => lhs.rem_euclid(rhs),
+            IntOp::Div => lhs / rhs,
+            IntOp::Rem => lhs % rhs,
+            IntOp::DivEuclid => lhs.div_euclid(rhs),
+            IntOp::RemEuclid => lhs.rem_euclid(rhs),
             // Values of the type stay in it: sign extension commutes with
             // the bit operations.
-            Op::BitAnd => lhs & rhs,
-            Op::BitOr => lhs | rhs,
-            Op::BitXor => lhs ^ rhs,
+            IntOp::BitAnd => lhs & rhs,
+            IntOp::BitOr => lhs | rhs,
+            IntOp::BitXor => lhs ^ rhs,
             // `!x` is `-x - 1` for a signed `x`, `255 - x` for an unsigned
             // one.
-            Op::Not => {
+            IntOp::Not => {
                 if signed {
                     !lhs
                 }
@@ -778,14 +795,17 @@ pub const fn row(
                     255 - lhs
                 }
             }
-            Op::Shr | Op::UnboundedShr | Op::Shl | Op::UnboundedShl => {
+            IntOp::Shr
+            | IntOp::UnboundedShr
+            | IntOp::Shl
+            | IntOp::UnboundedShl => {
                 match shift(op, policy, signed, lhs, rhs) {
                     Some(it) => it,
                     None => continue,
                 }
             }
-            Op::Neg => -lhs,
-            Op::Abs => {
+            IntOp::Neg => -lhs,
+            IntOp::Abs => {
                 if lhs < 0 {
                     -lhs
                 }
@@ -795,8 +815,8 @@ pub const fn row(
             }
             // `/` truncates towards zero, and the sum of two unsigned values
             // is never negative.
-            Op::Midpoint => (lhs + rhs) / 2,
-            Op::Isqrt => {
+            IntOp::Midpoint => (lhs + rhs) / 2,
+            IntOp::Isqrt => {
                 if lhs < 0 {
                     continue;
                 }
@@ -834,16 +854,16 @@ pub const fn row(
 
 /// A shift of `lhs` by `amount`, which `Wrapping` takes modulo the width.
 const fn shift(
-    op: &Op,
+    op: &IntOp,
     policy: &Policy,
     signed: bool,
     lhs: i32,
     amount: i32,
 ) -> Option<i32> {
     let (left, unbounded) = match op {
-        Op::Shl => (true, false),
-        Op::UnboundedShl => (true, true),
-        Op::UnboundedShr => (false, true),
+        IntOp::Shl => (true, false),
+        IntOp::UnboundedShl => (true, true),
+        IntOp::UnboundedShr => (false, true),
         _ => (false, false),
     };
     let amount = match (unbounded, policy) {

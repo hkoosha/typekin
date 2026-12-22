@@ -63,14 +63,14 @@ sources:
 - `total_float` changes comparisons, not domain membership or published extremes. Order by the raw primitive's
   `total_cmp` and use `to_bits()` for equality and hashing, including both signed zeros and every NaN bit pattern.
   Totality requires neither validation nor privacy. `without = ord` leaves `partial_cmp` returning `Some`.
-- On a primitive-equality NaN-free `Ord` wrapper, compare with `<` and `>` and treat the remaining case as equal. Leave `min`, `max`
+- On a primitive-equality NaN-free `Ord` type, compare with `<` and `>` and treat the remaining case as equal. Leave `min`, `max`
   and `clamp` to `Ord` there. If a float selection can return NaN, closure requires that both signs pass and that
   there be no opaque callbacks. Integer closure proofs do not account for rounding.
 
 ## Published extremes
 
 - The domain's extremes (ADR 0023; no flag): `DOMAIN.min()` and `DOMAIN.max()` of the published domain, the smallest and
-  largest valid value, on every integral and float wrapper (`nominal` and bitflag value types included) where they are
+  largest valid value, on every integer- and float-backed type (`nominal` and bitflag value types included) where they are
   found, and `DOMAIN.text()` (`ValidationCfg::domain_text()`) beside them where a domain is written, in every mode;
   there are no inherent `MIN`, `MAX`, or `DOMAIN` constants and no facet `Bounded` trait. They are built without
   validation like `FIRST` (integers from the `Within` form per pointer width, the raw type's extremes without a domain;

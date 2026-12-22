@@ -91,7 +91,7 @@ mod integral {
     }
 
     /// A chosen name equal to a generated one is free beside the type: the
-    /// generated one keeps its `__` (ADR 0001), here the storage enum.
+    /// generated one keeps its `__`, here the storage enum.
     #[test]
     fn error_named_like_the_storage_enum_keeps_it_reserved() {
         let config = "domain = 1..=9, error = LevelStorage";

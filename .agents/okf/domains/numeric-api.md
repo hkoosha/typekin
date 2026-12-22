@@ -28,10 +28,10 @@ sources:
   because `MAX` can round up and saturate back. Bounds are emitted as exact decimal literals (`f32::INFINITY` for
   `2^128`).
 - Lossless conversions (`into_*`, `From`, the lossless `try_into_*`) are decided per pointer width against every value
-  the wrapper can hold: the raw type's range, or with a private value field the bounds of the API domain's `Within` form
+  the type can hold: the raw type's range, or with a private value field the bounds of the API domain's `Within` form
   (`Maker::held`; `refine` does not narrow them). A visible field or a domain without a form keeps the raw type's
   conversions. The trait impls sit on the primitive (`From<W> for u8`, `TryFrom<W> for u8`; ADR 0018), and core's
-  blanket impls give the wrapper `Into` and `TryInto`; there is no ingress `TryFrom<u8> for W` (`try_make` is that API).
+  blanket impls give the type `Into` and `TryInto`; there is no ingress `TryFrom<u8> for W` (`try_make` is that API).
   Fallible target impls and named `try_into_*` methods use error `()`. The named methods include lossless targets;
   Rust supplies their infallible `TryFrom` blanket impl from `From`. An independent fallible impl for that pair
   requires opting out of the lossless group.
@@ -44,7 +44,7 @@ sources:
   `#[repr(transparent)]` have no independent flag. Generated code must not call a method that can be removed separately
   from its caller. Use the guaranteed raw access or field instead.
 - Forward safe primitive operations with the primitive's semantics, independent of the operator overlay. Validate every
-  wrapper result or establish its validity by proof. Do not expose unchecked mutation or shadow a standard trait method
+  type result or establish its validity by proof. Do not expose unchecked mutation or shadow a standard trait method
   with an inherent method. For example, ordered floats get `min`, `max` and `clamp` from `Ord`.
 - Keep a forward's checked counterpart in the same group and at the same constness. Use core's checked row where one
   exists. `CheckedForm::Generated` supplies `checked_{name}` for eligible `Self` results, guarding primitive panics

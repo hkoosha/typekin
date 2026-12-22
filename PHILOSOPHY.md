@@ -95,7 +95,7 @@ programming contract, not a routine parse or validation outcome.
 
 ## Validation Belongs on Every Generated Ingress
 
-Validation is not limited to a named constructor. Every generated safe path that can create a wrapper must either:
+Validation is not limited to a named constructor. Every generated safe path that can create a typekin value must either:
 
 - run all configured validators;
 - be statically incapable of creating an invalid value; or
@@ -103,12 +103,12 @@ Validation is not limited to a named constructor. Every generated safe path that
 
 This includes arithmetic and bitwise results, text mutation, standard conversions, parsing, and deserialization.
 
-Validation after every integral operator is deliberate. It ensures every intermediate wrapper is valid, but it also
+Validation after every integral operator is deliberate. It ensures every intermediate value is valid, but it also
 means an expression can panic on an invalid intermediate result even when its mathematical final result would have been
 valid.
 
-For intentional final-state-only validation, integral wrappers provide a separate mapping operation. Its fallible form
-returns the rejected final raw value; its infallible form panics. This does not weaken ordinary operator semantics.
+For intentional final-state-only validation, integer-backed types provide a separate mapping operation. Its fallible
+form returns the rejected final raw value; its infallible form panics. This does not weaken ordinary operator semantics.
 
 Validation moves to compile time when the compiler can carry it, never by weakening it:
 
@@ -124,10 +124,10 @@ Validation moves to compile time when the compiler can carry it, never by weaken
 
 ## Wrapped Values Behave Like Their Raw Values by Default
 
-By default, a wrapper behaves on the surface the way its raw value behaves in the language. `a + b` on two wrappers
-returns a wrapper, just as `a + b` on two `u32` values returns a `u32`. A zero divisor panics, as it does in Rust, and
-overflow follows the build's overflow checks. Typekin adds its own validation on top of that, but it does not change the
-shape of everyday operations.
+By default, a typekin type behaves on the surface the way its raw value behaves in the language. `a + b` on two values
+of the type returns another, just as `a + b` on two `u32` values returns a `u32`. A zero divisor panics, as it does in
+Rust, and overflow follows the build's overflow checks. Typekin adds its own validation on top of that, but it does not
+change the shape of everyday operations.
 
 A library whose `a + b` returns a `Result` by default is too painful to use. Stricter behavior is a per-type opt-in,
 never the default: typekin's own checks in every build, or operators that return a `Result` and never panic.
@@ -149,7 +149,7 @@ they express materially different invariant semantics, such as final-state integ
 Friend conversions consume their source. Typekin does not automatically forward friendship through references, clone
 values behind the caller's back, or retain a rollback copy.
 
-Text mutation also consumes the wrapper. Mutation occurs in the owned `String`, then the final value is validated. No
+Text mutation also consumes the value. Mutation occurs in the owned `String`, then the final value is validated. No
 mutable reference to the backing `String` may escape while it is wrapped.
 
 Returning an invalid mutated `String` could be implemented without another heap allocation by moving its existing
@@ -158,7 +158,7 @@ reasonably expect either the original valid text or the mutated invalid candidat
 arbitrary mutation generally requires cloning, allocation, or an operation-specific rollback log.
 
 The current text mutation API therefore returns `Err(())` and consumes rejected state. If recovery is added in the
-future, it should use an explicitly named API and a concrete rejected-value wrapper that makes the semantics
+future, it should use an explicitly named API and a concrete rejected-value type that makes the semantics
 unmistakable.
 
 ## Avoid Hidden Allocation
@@ -204,7 +204,7 @@ responsible for:
 
 This keeps dependency policy in the consuming crate and makes generated API changes explicit at the annotated type.
 
-Deserialization is a construction boundary and must apply complete validation. Serialization exposes the wrapper's
+Deserialization is a construction boundary and must apply complete validation. Serialization exposes the type's
 existing relation and does not mutate it. Serde support must remain compatible with `no_std` when the caller selects
 compatible Serde and allocator settings.
 
@@ -245,7 +245,7 @@ LLVM see the domain. It is visible to rustc's `unsafe_code` lint at each type's 
 outside its domain by user `unsafe` code becomes undefined behavior rather than an invalid value. `unsafe_code = deny`
 restores fully safe generated code.
 
-Keys and levels are not free. Each wrapper-wide key, and each level of one, multiplies with the profiles, `konst`,
+Keys and levels are not free. Each type-wide key, and each level of one, multiplies with the profiles, `konst`,
 storage, `unsafe_code`, and `external`, and every combination it opens is API to test and document. A new one therefore needs
 a workload the existing ones cannot express; a preference or a hedge is not enough.
 
@@ -269,7 +269,7 @@ generated code is compared against the best correct handwritten raw code and mus
 
 ## Zero-Cost and `no_std` Are Core Constraints
 
-Generated wrappers remain transparent and add no runtime state. Small forwarding and conversion paths should inline,
+Generated types remain transparent and add no runtime state. Small forwarding and conversion paths should inline,
 avoid dynamic dispatch, and use `::core` where possible.
 
 Text uses `::std` or `::alloc` according to explicit configuration. Optional integrations must not force `std` into an

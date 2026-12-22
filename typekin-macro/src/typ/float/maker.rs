@@ -43,15 +43,15 @@ use crate::zmachinery::facet::base::{
     DomainConsts,
     Facet,
 };
-use crate::zmachinery::zz_forward::{
+use crate::zmachinery::forward::{
     CoreFwd,
     InDomain,
 };
-use crate::zmachinery::zz_friend::{
+use crate::zmachinery::friend::{
     Capability,
     Friend,
 };
-use crate::zmachinery::zz_lib::{
+use crate::zmachinery::lib::{
     Check,
     Failure,
     FnAttrs,
@@ -62,14 +62,14 @@ use crate::zmachinery::zz_lib::{
     panic_with,
     unsafe_block,
 };
-use crate::zmachinery::zz_lit;
-use crate::zmachinery::zz_quote::{
+use crate::zmachinery::lit;
+use crate::zmachinery::quote::{
     generated,
     lifetime,
     quote,
 };
-use crate::zmachinery::zz_runner::MkErr as _;
-use crate::zmachinery::zz_values::{
+use crate::zmachinery::runner::MkErr as _;
+use crate::zmachinery::values::{
     F,
     FnName,
     N,
@@ -100,7 +100,7 @@ struct Fold<'a> {
 }
 
 impl Fold<'_> {
-    /// The wrapper value of the item `it`.
+    /// The type value of the item `it`.
     fn item(&self) -> TokenStream {
         return match self.lifetime {
             Some(_) => quote! { *__it },
@@ -279,13 +279,13 @@ impl Maker {
         let kind = self.float_kind_tokens();
         let shape = self.float_source_shape();
         let extremes = extremes.map(|it| it.builder(Width::ALL[0]));
-        let declaration = zz_lit::declaration(&self.target.ident);
+        let declaration = lit::declaration(&self.target.ident);
         let builder = quote! {
             #domain::new(#kind) #shape #extremes .with_declaration(#declaration)
         };
         let value = match cfg.wide.unsafe_code {
             UnsafeCode::Deny => builder,
-            // SAFETY (U8): the wrapper enforces the published domain on
+            // SAFETY (U8): the type enforces the published domain on
             // every ingress, or publishes every value of the raw type.
             UnsafeCode::Allow => {
                 let promise = unsafe_block(
@@ -640,7 +640,7 @@ impl Maker {
         &self,
         row: &CoreFwd,
     ) -> Option<(TokenStream, TokenStream)> {
-        // Only a value field the wrapper owns keeps every live value valid.
+        // Only a value field the type owns keeps every live value valid.
         if row.lens != InDomain::Predicate || !self.ctx.cfg.owns_value() {
             return None;
         }

@@ -1,4 +1,4 @@
-//! Hiding: moves a generated wrapper and everything typekin emits for it into
+//! Hiding: moves a generated type and everything typekin emits for it into
 //! a private module and re-exports the public surface at the call site, so
 //! the tuple constructor and the value field are unreachable even from the
 //! defining module. Every family hides; no configuration turns it off or
@@ -11,8 +11,8 @@
 //! written `__name`, bindings with `@ _` in refutable patterns, and lose
 //! both inside the module unless an identifier written in the attribute or
 //! the item takes them: the expansion decides that before it emits
-//! ([`Envelope::emission`]), and `zz_quote` writes each name with its final
-//! spelling (ADR 0001).
+//! ([`Envelope::emission`]), and `zmachinery::quote` writes each name with its
+//! final spelling.
 
 use std::cell::RefCell;
 use std::collections::BTreeSet;
@@ -52,31 +52,31 @@ use syn::{
     parse_quote,
 };
 
-use crate::zmachinery::zz_carrier::items_name;
-use crate::zmachinery::zz_lib::{
+use crate::zmachinery::carrier::items_name;
+use crate::zmachinery::lib::{
     Key,
     Named as _,
 };
-use crate::zmachinery::zz_lit::LitMacro;
-use crate::zmachinery::zz_names::{
+use crate::zmachinery::lit::LitMacro;
+use crate::zmachinery::names::{
     ItemName,
     NameKey,
     Names,
     check_beside,
 };
-use crate::zmachinery::zz_quote::{
+use crate::zmachinery::quote::{
     Emission,
     Readable,
     generated_name,
     quote,
     quote_spanned,
 };
-use crate::zmachinery::zz_runner::{
+use crate::zmachinery::runner::{
     MkErr,
     ToCollection,
     snake_case_of,
 };
-use crate::zmachinery::zz_values::Num;
+use crate::zmachinery::values::Num;
 
 /// Whether a family's expansion is hidden.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
@@ -86,7 +86,7 @@ pub(crate) enum HideIn {
     Default,
     /// No hiding. Disabled: no configuration selects it, since an unhidden
     /// private field is reachable from the defining module, whose code can
-    /// then build a value outside the domain; an integral wrapper then does
+    /// then build a value outside the domain; an integer-backed type then does
     /// not own its value field (`integral::cfg::Cfg::owns_value`), so its
     /// generated code trusts no stored value. Kept so typekin's own token
     /// tests can read the unhidden expansion.

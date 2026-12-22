@@ -17,13 +17,13 @@ use syn::parse::{
     Parse,
     ParseStream,
 };
-
-use crate::domain::closure::{
-    Closure,
-    ClosureOp,
+use typekin_proof::within::{
+    IntOp,
+    Operand,
     Policy,
-    Rhs,
 };
+
+use crate::domain::closure::Closure;
 use crate::domain::int::ResolvedDomain;
 use crate::typ::integral::flags::{
     IntegralFlag,
@@ -36,22 +36,22 @@ use crate::typ::integral::overlay::{
     Slot,
 };
 use crate::zmachinery::facet::base::Facet;
-use crate::zmachinery::zz_forward::{
+use crate::zmachinery::forward::{
     CoreFwd,
     Structural,
 };
-use crate::zmachinery::zz_friend::{
+use crate::zmachinery::friend::{
     Capability,
     Friend,
 };
-use crate::zmachinery::zz_lib::{
+use crate::zmachinery::lib::{
     Konsts,
     Named as _,
     ValidationCfg,
 };
-use crate::zmachinery::zz_quote::quote;
-use crate::zmachinery::zz_runner::MkErr;
-use crate::zmachinery::zz_values::{
+use crate::zmachinery::quote::quote;
+use crate::zmachinery::runner::MkErr;
+use crate::zmachinery::values::{
     FnName,
     N,
     Num,
@@ -104,8 +104,8 @@ pub(crate) struct Enumeration {
 
 #[derive(Clone, Copy, Eq, PartialEq)]
 struct Question {
-    op: ClosureOp,
-    rhs: Rhs,
+    op: IntOp,
+    rhs: Operand,
     policy: Policy,
 }
 
@@ -118,7 +118,7 @@ impl Question {
         other: Self,
     ) -> bool {
         let rhs = self.rhs == other.rhs
-            || (self.rhs == Rhs::Full && other.rhs == Rhs::SameDomain);
+            || (self.rhs == Operand::Every && other.rhs == Operand::Valid);
         let policy = self.policy == other.policy
             || (self.policy == Policy::Wrapping
                 && other.policy == Policy::Checked);
@@ -160,22 +160,22 @@ impl Maker {
 
     /// A unary `op` of a valid value is valid, by the domain's shape
     /// (`structural`) or by a closure proof, and there is validation for a
-    /// proof to skip: a domain, over a value field the wrapper owns
+    /// proof to skip: a domain, over a value field the type owns
     /// (`Cfg::owns_value`), so the operand is valid.
     pub(crate) fn validated_closed(
         &self,
         structural: bool,
-        op: ClosureOp,
+        op: IntOp,
         policy: Policy,
         view: Proving,
     ) -> bool {
         let cfg = &self.ctx.cfg;
         return cfg.validation.has_validation()
             && cfg.owns_value()
-            && (structural || self.proven(op, Rhs::Unary, policy, view));
+            && (structural || self.proven(op, Operand::Unary, policy, view));
     }
 
-    /// Integer wrappers validated by their domain alone, owning their value
+    /// Integer-backed types validated by their domain alone, owning their value
     /// field (`Cfg::owns_value`: a proof holds of valid operands only), can
     /// construct results that a closure proof (`domain::closure`) shows
     /// valid through `proven`. Callbacks are opaque to proofs, and
@@ -248,7 +248,7 @@ impl Maker {
             }
             let name = &item.name;
             let shape = match (target.symbol, rhs) {
-                (Some(symbol), Rhs::Unary) => [
+                (Some(symbol), Operand::Unary) => [
                     symbol.to_string(),
                     String::new(),
                     String::new(),
@@ -294,12 +294,7 @@ impl Maker {
             let question = it.question;
             let op = format_ident!("{}", format!("{:?}", question.op));
             let policy = format_ident!("{}", format!("{:?}", question.policy));
-            let operand = match question.rhs {
-                Rhs::SameDomain => quote! { Valid },
-                Rhs::Full => quote! { Every },
-                Rhs::Shift => quote! { Amount },
-                Rhs::Unary => quote! { Unary },
-            };
+            let operand = format_ident!("{}", format!("{:?}", question.rhs));
             let head =
                 format!("{} not closed: result {verdict}: ", it.expression);
             let [
@@ -311,7 +306,7 @@ impl Maker {
                 #[doc(hidden)]
                 const #name: () = #within::prove_closed(
                     &#source,
-                    #within::Op::#op,
+                    #within::IntOp::#op,
                     #within::Policy::#policy,
                     #within::Operand::#operand,
                     #head,
@@ -339,8 +334,8 @@ impl Maker {
     /// once.
     pub(crate) fn proven(
         &self,
-        op: ClosureOp,
-        rhs: Rhs,
+        op: IntOp,
+        rhs: Operand,
         policy: Policy,
         view: Proving,
     ) -> bool {
@@ -410,7 +405,7 @@ impl Maker {
 
     /// Whether a §4.1 obligation `holds` of the domain within the proof's
     /// work, so a check typekin adds (`sequential`'s) can go: without
-    /// `checked`, with proofs on, over a value field the wrapper owns
+    /// `checked`, with proofs on, over a value field the type owns
     /// (`Cfg::owns_value`). `valid` callbacks only reject more values, so
     /// the domain alone decides.
     pub(crate) fn obligation(
@@ -434,12 +429,12 @@ impl Maker {
     pub(crate) fn slot_rhs(
         operator: &OpSpec,
         slot: &Slot,
-    ) -> Rhs {
+    ) -> Operand {
         return match (operator.kind, &slot.rhs) {
-            (OpKind::Unary, _) => Rhs::Unary,
-            (OpKind::Shift, _) => Rhs::Shift,
-            (_, RhsKind::Same) => Rhs::SameDomain,
-            _ => Rhs::Full,
+            (OpKind::Unary, _) => Operand::Unary,
+            (OpKind::Shift, _) => Operand::Amount,
+            (_, RhsKind::Same) => Operand::Valid,
+            _ => Operand::Every,
         };
     }
 
@@ -465,7 +460,7 @@ impl Maker {
 
     /// Whether `operator`'s result for `slot` is proven valid: for every
     /// operand of a friend or an amount, for same-type operands of the
-    /// wrapper's own slot, and for a unary operator as `unary_proven` says.
+    /// type's own slot, and for a unary operator as `unary_proven` says.
     /// A slot that produces from the raw result never builds `Self`, so
     /// nothing is proven there.
     pub(crate) fn slot_proven(
@@ -533,9 +528,9 @@ impl Maker {
         if operator.kind == OpKind::Shift {
             return self.proven(op, rhs, policy, view);
         }
-        return self.proven(op, Rhs::Full, policy, view)
+        return self.proven(op, Operand::Every, policy, view)
             || (matches!(slot.rhs, RhsKind::Same)
-                && self.proven(op, Rhs::SameDomain, policy, view));
+                && self.proven(op, Operand::Valid, policy, view));
     }
 
     /// The doc line of a generated item whose result cannot fail
@@ -588,7 +583,8 @@ impl Maker {
     ) -> syn::Result<()> {
         let name = &item.name;
         if !matches!(self.num, Num::Int(_)) {
-            return name.fail("closure proofs support integer wrappers only");
+            return name
+                .fail("closure proofs support integer-backed types only");
         }
         let Some(target) = self.prove_target(name)
         else {
@@ -651,7 +647,7 @@ impl Maker {
         &self,
         item: &ProveItem,
         target: &ProveTarget,
-        rhs: Rhs,
+        rhs: Operand,
         expression: &str,
         view: Proving,
     ) -> syn::Result<()> {
@@ -760,25 +756,25 @@ impl Maker {
     }
 
     /// The right-hand side `prove` checks, its text, and the slot that
-    /// takes it: the wrapper itself (or none), or the type an operator entry
+    /// takes it: the type itself (or none), or the type an operator entry
     /// names, a friend holding the capability of the operator's friend
-    /// slot (the wrapper's own primitive by default).
+    /// slot (the type's own primitive by default).
     fn prove_rhs(
         &self,
         item: &ProveItem,
         target: &ProveTarget,
-    ) -> syn::Result<(Rhs, String, RhsKind)> {
+    ) -> syn::Result<(Operand, String, RhsKind)> {
         let ty = self.target.ident.unraw();
         let Some(path) = &item.rhs
         else {
             let slot = match target.rhs {
-                Rhs::Unary => RhsKind::Unary,
-                Rhs::Shift => RhsKind::Amount,
-                Rhs::SameDomain | Rhs::Full => RhsKind::Same,
+                Operand::Unary => RhsKind::Unary,
+                Operand::Amount => RhsKind::Amount,
+                Operand::Valid | Operand::Every => RhsKind::Same,
             };
             return Ok((target.rhs, ty.to_string(), slot));
         };
-        let (Rhs::SameDomain, Emitter::Operator(operator)) =
+        let (Operand::Valid, Emitter::Operator(operator)) =
             (target.rhs, target.emitter)
         else {
             return path.fail(format!(
@@ -813,7 +809,7 @@ impl Maker {
                 operator.symbol,
             ));
         }
-        return Ok((Rhs::Full, text, slot));
+        return Ok((Operand::Every, text, slot));
     }
 
     /// A proof skips validation, so `prove` needs a domain.
@@ -845,29 +841,29 @@ impl Maker {
 /// policy, and its right-hand side; none for an operator that is never
 /// proven. Shared by the emitters' proofs and `prove`, so both ask the same
 /// question; a binary operator's is also asked for a raw or friend
-/// right-hand side (`Rhs::Full`). Bit operators cannot overflow and are
+/// right-hand side (`Operand::Every`). Bit operators cannot overflow and are
 /// asked as wrapping.
 pub(crate) fn op_closure(
     operator: &OpSpec,
     arithmetic: Policy,
-) -> Option<(ClosureOp, Policy, Rhs)> {
+) -> Option<(IntOp, Policy, Operand)> {
     let policy = match operator.family == Konsts::Bit {
         true => Policy::Wrapping,
         false => arithmetic,
     };
     let rhs = match operator.kind {
-        OpKind::Arith | OpKind::Bitwise => Rhs::SameDomain,
-        OpKind::Shift => Rhs::Shift,
-        OpKind::Unary => Rhs::Unary,
+        OpKind::Arith | OpKind::Bitwise => Operand::Valid,
+        OpKind::Shift => Operand::Amount,
+        OpKind::Unary => Operand::Unary,
     };
     return Some((operator.closure?, policy, rhs));
 }
 
 /// What `prove` checks for one entry.
 struct ProveTarget {
-    op: ClosureOp,
+    op: IntOp,
     policy: Policy,
-    rhs: Rhs,
+    rhs: Operand,
     /// The configuration generates the operation.
     enabled: bool,
     /// Operators only.
@@ -907,9 +903,9 @@ fn prove_expression(
 ) -> String {
     let ty = ty.unraw();
     return match (target.symbol, target.rhs) {
-        (Some(symbol), Rhs::Unary) => format!("{symbol}{ty}"),
-        (Some(symbol), Rhs::Shift) => format!("{ty} {symbol} u32"),
-        (Some(symbol), Rhs::SameDomain | Rhs::Full) => {
+        (Some(symbol), Operand::Unary) => format!("{symbol}{ty}"),
+        (Some(symbol), Operand::Amount) => format!("{ty} {symbol} u32"),
+        (Some(symbol), Operand::Valid | Operand::Every) => {
             format!("{ty} {symbol} {rhs}")
         }
         (None, _) => format!("{ty}::{name}"),

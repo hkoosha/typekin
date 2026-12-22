@@ -9,7 +9,7 @@ sources:
 
 ## Mode selection and placement
 
-- Every integral, float, text, bitflag, and packed declaration expands in one of three modes (ADR 0041), wrapper-wide
+- Every integral, float, text, bitflag, and packed declaration expands in one of three modes (ADR 0041), type-wide
   (bitflag: on the root, forwarded to the value type; a packed core embeds it), selected without a new key:
   - **facet, stable const** (the default): implements the traits of `typekin-facet` at `::typekin::facet`, or at
     `external_path = PATH`, and forwards to them only where that costs no stable constness: every function `const` on stable
@@ -23,7 +23,7 @@ sources:
   missing.
 - Every mode depends on `typekin-proof` (compile time only: associated constants and `const fn`s, nothing in the
   binary), so every mode publishes domains and supports every proof: closure proofs, `Within`, `Rescale`, `typekin`
-  friends, packed wrapper fields. Generated code names `::typekin::proof` (`{external_path}::proof` with `external_path`), so types
+  friends, packed typekin-type fields. Generated code names `::typekin::proof` (`{external_path}::proof` with `external_path`), so types
   of different modes prove each other. Inline mode means no facet forwards, operator dispatch, facet friend protocol,
   or `Typekin` trait; their inline versions stay, and the mode needs only `typekin-macro` and `typekin-proof`
   (`typekin` with `default-features = false`).
@@ -48,7 +48,7 @@ sources:
   facet holds each trait in `zz_gen_stable.rs` and `zz_gen_nightly.rs` and loads one. A group the facet crate provides is
   as `const` as its impls.
 - In a facet mode, a moved function's inherent form is not emitted; its facet trait (`TryMap`, `Map`, `CoreBits` and
-  the other wrapper row traits of `facet::rows::ROW_TRAITS`, `TryIntoPrim`, `Counter`) is implemented instead, with an
+  the other typekin-type row traits of `facet::rows::ROW_TRAITS`, `TryIntoPrim`, `Counter`) is implemented instead, with an
   empty impl unless a body depends on the domain (a closed row, a lossless target, a `successor_closed` counter
   overrides with its inline body). The facet crate builds only through `try_construct` and panics only through
   `facet::fail(Self::FAILURE_*)`, so what it cannot express stays inline: the forwards and counter under `checked`
@@ -65,7 +65,7 @@ sources:
   Do not treat the unnameable token as proof that a caller is an authorized operand: a downstream local type can
   implement a public protocol generically over tokens. Keep operator eligibility local and default construction
   validating. Restrict proof-based overrides to the concrete operands the proof covers.
-- In a facet mode, operators dispatch through the facet crate: the wrapper implements `Aspects` (`Arith`: `Primitive`,
+- In a facet mode, operators dispatch through the facet crate: the type implements `Aspects` (`Arith`: `Primitive`,
   `Wrapping`, `Sequential`, `Saturating`, `Float`; `Level`: `Panics` or `Reports` with `Reported`; `Produce`:
   `Validated`, `RawResult`, or a generated `Producer`) and `Saturation`, and each slot is an empty `{Op}Slot<R, Token>`
   marker, whose one facet impl of `{Op}Rhs<R, Token>` holds the body; `Unary<Token>` and `Shift<Token>` take the unary
@@ -88,7 +88,7 @@ sources:
 
 - The proof engines are not part of the facet crate: every mode calls them in `typekin-proof`, and no expansion carries
   their text.
-- A row trait (`facet::rows::ROW_TRAITS`) has a gate and a provider: a wrapper implements a gated trait only where its gate
+- A row trait (`facet::rows::ROW_TRAITS`) has a gate and a provider: a typekin type implements a gated trait only where its gate
   holds (`CoreFloatUnordered` without `Ord`, `FloatMathStd` under `math = std`), and float math needs the facet crate's
   `std` feature on stable (`facet_std`) or its `nightly` module, which reads `::core::fNN::math`.
 - Text of every owner implements `Text` (its field as `as_str`; no facet feature), and a `String` text also

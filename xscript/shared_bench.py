@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""The measurement of the code a wrapper emits once instead of per site
-(ADR 0001's `__is_valid`, ADR 0026's `__within_check`, ADR 0024's provided
+"""The measurement of the code a typekin type emits once instead of per site
+(ADR 0001's shared validation, ADR 0026's `Within` check, ADR 0024's provided
 `Make` methods): consumer `cargo check` time and typekin's expansion size.
 
 For each shape it writes a library crate under
@@ -15,11 +15,11 @@ the commit before the change and on the change:
 Shapes:
 - `roster`: 100 `#[typekin::integral(domain = {..})] struct T(u32)`, each
   domain a roster of the same 200 values;
-- `range`: 100 such wrappers with `domain = 1..=1000`;
+- `range`: 100 such types with `domain = 1..=1000`;
 - `within`: 10 targets on `u32` with a 31-conjunct domain
   (`0..=1_000_000 & !{a} & …`) and 10 `Within` friends each, the 10
   sources (`domain = 1..=10`) declared once;
-- `make`: 100 wrappers with `domain = 1..=1000` and five primitive `Make`
+- `make`: 100 types with `domain = 1..=1000` and five primitive `Make`
   friends (`u8`, `u16`, `i8`, `i16`, `i32`).
 
 Measured per crate, with dependencies already built:

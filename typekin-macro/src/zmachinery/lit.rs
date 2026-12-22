@@ -1,5 +1,5 @@
 //! Per-type literal macros: `#[typekin::integral(domain = 1..)] struct
-//! Port(u16);` also generates `port!`. `port!(443)` builds the wrapper in a
+//! Port(u16);` also generates `port!`. `port!(443)` builds the value in a
 //! block-level `const` item, so an invalid value is a compile error (reported
 //! by `cargo check`) and a valid one leaves no runtime check or panic path.
 //! `port!(const 443)` uses an inline `const` block instead, which also works
@@ -42,23 +42,23 @@ use syn::{
     Visibility,
 };
 
-use crate::zmachinery::zz_carrier::HANDLE;
-use crate::zmachinery::zz_lib::{
+use crate::zmachinery::carrier::HANDLE;
+use crate::zmachinery::lib::{
     Failure,
     Key,
     Messages,
     ScopeLint,
     lint_allows,
 };
-use crate::zmachinery::zz_names::{
+use crate::zmachinery::names::{
     NameKey,
     Names,
 };
-use crate::zmachinery::zz_quote::{
+use crate::zmachinery::quote::{
     generated,
     quote,
 };
-use crate::zmachinery::zz_runner::{
+use crate::zmachinery::runner::{
     MkErr,
     snake_case_of,
 };

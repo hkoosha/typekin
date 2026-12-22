@@ -1,15 +1,15 @@
 //! The bodies of the fallible conversions `try_into_{target}`: a value `r`
 //! of one primitive as another, `Ok` only where it survives exactly. The
-//! integral wrappers and the facet crate's primitive layer (`facet::render`) emit
-//! the same bodies.
+//! integer-backed types and the facet crate's primitive layer
+//! (`facet::render`) emit the same bodies.
 
 use proc_macro2::{
     Span,
     TokenStream,
 };
 
-use crate::zmachinery::zz_quote::quote;
-use crate::zmachinery::zz_values::{
+use crate::zmachinery::quote::quote;
+use crate::zmachinery::values::{
     F,
     N,
     Num,
@@ -184,7 +184,7 @@ fn upper_bounds(
         let exponent = it.magnitude_bits_for_pointer_width(width);
         return match (float, exponent) {
             (F::F032, 128..) => None,
-            _ => Some(crate::zmachinery::zz_values::pow2_literal(exponent)),
+            _ => Some(crate::zmachinery::values::pow2_literal(exponent)),
         };
     };
     let values = Width::ALL.map(|width| applies(width).then(|| literal(width)));

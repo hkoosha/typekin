@@ -17,39 +17,39 @@ use crate::typ::bitflag::methods::SerdeRepr;
 use crate::typ::integral;
 use crate::typ::integral::cfg::{
     Storage,
-    WrapperWide,
+    TypeWide,
 };
 use crate::typ::integral::flags::IntegralFlag;
 use crate::typing::marker_tree;
-use crate::zmachinery::zz_carrier::items_name;
-use crate::zmachinery::zz_flags::{
+use crate::zmachinery::carrier::items_name;
+use crate::zmachinery::flags::{
     Flag,
     FlagRow,
     FlagSettings,
     Flags,
 };
-use crate::zmachinery::zz_friend::{
+use crate::zmachinery::friend::{
     BITFLAG_ROOT,
     Capability,
     Friend,
 };
-use crate::zmachinery::zz_hide::{
+use crate::zmachinery::hide::{
     HideCfg,
     HideIn,
     Written,
 };
-use crate::zmachinery::zz_lib as zz;
-use crate::zmachinery::zz_lib::{
+use crate::zmachinery::lib as zz;
+use crate::zmachinery::lib::{
     Key,
     Named,
 };
-use crate::zmachinery::zz_names::NameKey;
-use crate::zmachinery::zz_runner::{
+use crate::zmachinery::names::NameKey;
+use crate::zmachinery::runner::{
     self,
     MkErr,
     MySpanned,
 };
-use crate::zmachinery::zz_values::N;
+use crate::zmachinery::values::N;
 
 pub(crate) struct Cfg {
     pub(crate) friends: BTreeSet<Friend>,
@@ -61,7 +61,7 @@ pub(crate) struct Cfg {
     pub(crate) repr: Option<N>,
     /// `konst`, `unsafe_code`, `noun`, `message`, and `external_path`, forwarded
     /// to the value type.
-    pub(crate) wide: WrapperWide,
+    pub(crate) wide: TypeWide,
     settings: FlagSettings<BitFlag>,
     /// `value_name = Ident`: the value type's name.
     pub(crate) value_name: Option<Ident>,
@@ -102,7 +102,7 @@ impl Parse for Cfg {
             int: Box::new(integral::cfg::Cfg::without_konst()),
             tree: None,
             repr: None,
-            wide: WrapperWide::default(),
+            wide: TypeWide::default(),
             settings: FlagSettings::default(),
             value_name: None,
             hide_in: Default::default(),
@@ -320,7 +320,7 @@ impl NameKey for BitflagName {
             Self::Token => "__FlagToken".to_string(),
             Self::BitTrait => format!("__{}", Capability::Bit.flag_ident()),
             Self::Conversion => {
-                format!("conv_{}", zz_runner::snake_case_of(&owner.to_string()))
+                format!("conv_{}", runner::snake_case_of(&owner.to_string()))
             }
             Self::Value => format!("{}Value", owner.unraw()),
             Self::Items => items_name(&owner.unraw().to_string()),

@@ -82,7 +82,7 @@ pub(crate) const GAPPED_SAMPLE: Gapped = Gapped::make(GappedValues {
     tag: tag!(42),
 });
 
-/// A signed wrapper in a narrow window and a signed primitive in its own
+/// A signed integer-backed type in a narrow window and a signed primitive in its own
 /// width.
 #[typekin::packed(repr = u16)]
 pub(crate) struct Signed {

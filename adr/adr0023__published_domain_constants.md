@@ -17,10 +17,10 @@ integer instead would leave callers to rediscover the first usable port. The que
 answered is about actual members, not about an enclosing interval. The public upper bound used by another crate's fit
 proof answers a different question.
 
-`DOMAIN.min()` and `DOMAIN.max()` return the least and greatest **accepted** values as wrappers. Both are optional and
-available in constant expressions in every mode. When the pair is known, `DOMAIN.text()` gives the accepted set
-expression as written, if any. The same domain object carries public facts for proofs (ADR 0026), but those facts can
-describe a broader set under `refine` (ADR 0006).
+`DOMAIN.min()` and `DOMAIN.max()` return the least and greatest **accepted** values as values of the type. Both are
+optional and available in constant expressions in every mode. When the pair is known, `DOMAIN.text()` gives the accepted
+set expression as written, if any. The same domain object carries public facts for proofs (ADR 0026), but those facts
+can describe a broader set under `refine` (ADR 0006).
 
 Publishing the expression alongside the pair lets a diagnostic explain the restriction without restating it. A message
 derived just from 80 and 443 would misleadingly suggest that every intervening port is usable. Boundaries alone also do
@@ -46,7 +46,7 @@ there; generic code can handle absence without requiring a second trait or an ex
 - **A `domain_consts` switch or a declaration error for unknown bounds.** Both make the author decide whether callers
   can do without the bounds.
 - **Text alone or estimated endpoints.** A partial expression can omit a callback. Samples can miss changes in a float
-  lens or multiple test and cannot justify constructing a wrapper.
+  lens or multiple test and cannot justify constructing a value of the type.
 
 ## Consequences
 

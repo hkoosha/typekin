@@ -1,10 +1,13 @@
 #[cfg(test)]
 mod tests {
+    use typekin_proof::within::{
+        IntOp,
+        Operand,
+        Policy,
+    };
+
     use crate::domain::closure::{
         Closure,
-        ClosureOp,
-        Policy,
-        Rhs,
         Rule,
         eval,
         evidenced,
@@ -16,8 +19,8 @@ mod tests {
         MAX_WORK,
         op_closure,
     };
-    use crate::zmachinery::zz_forward::INT_TABLES;
-    use crate::zmachinery::zz_values::{
+    use crate::zmachinery::forward::INT_TABLES;
+    use crate::zmachinery::values::{
         Int,
         N,
         OPS,
@@ -46,8 +49,8 @@ mod tests {
     fn closure(
         source: &str,
         subject: N,
-        op: ClosureOp,
-        rhs: Rhs,
+        op: IntOp,
+        rhs: Operand,
         policy: Policy,
     ) -> Closure {
         return resolved(source, subject).closure(
@@ -84,8 +87,8 @@ mod tests {
                     continue;
                 };
                 asked.push((op, policy, rhs));
-                if rhs == Rhs::SameDomain {
-                    asked.push((op, policy, Rhs::Full));
+                if rhs == Operand::Valid {
+                    asked.push((op, policy, Operand::Every));
                 }
             }
         }
@@ -112,8 +115,8 @@ mod tests {
         let closure = closure(
             source,
             N::U008,
-            ClosureOp::Div,
-            Rhs::SameDomain,
+            IntOp::Div,
+            Operand::Valid,
             Policy::Checked,
         );
 
@@ -126,8 +129,8 @@ mod tests {
         let closure = closure(
             source,
             N::U008,
-            ClosureOp::BitOr,
-            Rhs::SameDomain,
+            IntOp::BitOr,
+            Operand::Valid,
             Policy::Checked,
         );
 
@@ -140,8 +143,8 @@ mod tests {
         let closure = closure(
             source,
             N::U008,
-            ClosureOp::Add,
-            Rhs::SameDomain,
+            IntOp::Add,
+            Operand::Valid,
             Policy::Saturating,
         );
 
@@ -154,8 +157,8 @@ mod tests {
         let closure = closure(
             source,
             N::U008,
-            ClosureOp::Div,
-            Rhs::SameDomain,
+            IntOp::Div,
+            Operand::Valid,
             Policy::Checked,
         );
 
@@ -174,8 +177,8 @@ mod tests {
         let closure = closure(
             source,
             N::U008,
-            ClosureOp::Add,
-            Rhs::SameDomain,
+            IntOp::Add,
+            Operand::Valid,
             Policy::Checked,
         );
 
@@ -188,8 +191,8 @@ mod tests {
         let closure = closure(
             source,
             N::I016,
-            ClosureOp::Mul,
-            Rhs::SameDomain,
+            IntOp::Mul,
+            Operand::Valid,
             Policy::Checked,
         );
 
@@ -202,8 +205,8 @@ mod tests {
         let closure = closure(
             source,
             N::U008,
-            ClosureOp::Add,
-            Rhs::Full,
+            IntOp::Add,
+            Operand::Every,
             Policy::Checked,
         );
 
@@ -226,8 +229,8 @@ mod tests {
         let closure = closure(
             source,
             N::U008,
-            ClosureOp::Add,
-            Rhs::SameDomain,
+            IntOp::Add,
+            Operand::Valid,
             Policy::Wrapping,
         );
 
@@ -240,8 +243,8 @@ mod tests {
         let closure = closure(
             source,
             N::U008,
-            ClosureOp::Add,
-            Rhs::SameDomain,
+            IntOp::Add,
+            Operand::Valid,
             Policy::Wrapping,
         );
 
@@ -264,8 +267,8 @@ mod tests {
         let closure = closure(
             source,
             N::U008,
-            ClosureOp::Mul,
-            Rhs::SameDomain,
+            IntOp::Mul,
+            Operand::Valid,
             Policy::Checked,
         );
 
@@ -278,8 +281,8 @@ mod tests {
         let closure = closure(
             source,
             N::U008,
-            ClosureOp::Add,
-            Rhs::SameDomain,
+            IntOp::Add,
+            Operand::Valid,
             Policy::Checked,
         );
 
@@ -302,8 +305,8 @@ mod tests {
         let closure = closure(
             source,
             N::I032,
-            ClosureOp::Mul,
-            Rhs::SameDomain,
+            IntOp::Mul,
+            Operand::Valid,
             Policy::Checked,
         );
 
@@ -316,8 +319,8 @@ mod tests {
         let closure = closure(
             source,
             N::I032,
-            ClosureOp::Div,
-            Rhs::SameDomain,
+            IntOp::Div,
+            Operand::Valid,
             Policy::Checked,
         );
 
@@ -330,8 +333,8 @@ mod tests {
         let closure = closure(
             source,
             N::U032,
-            ClosureOp::Div,
-            Rhs::SameDomain,
+            IntOp::Div,
+            Operand::Valid,
             Policy::Checked,
         );
 
@@ -348,8 +351,8 @@ mod tests {
         let closure = closure(
             source,
             N::U032,
-            ClosureOp::Div,
-            Rhs::SameDomain,
+            IntOp::Div,
+            Operand::Valid,
             Policy::Checked,
         );
 
@@ -366,8 +369,8 @@ mod tests {
         let closure = closure(
             source,
             N::U032,
-            ClosureOp::Div,
-            Rhs::SameDomain,
+            IntOp::Div,
+            Operand::Valid,
             Policy::Checked,
         );
 
@@ -384,8 +387,8 @@ mod tests {
         let closure = closure(
             source,
             N::U032,
-            ClosureOp::Shr,
-            Rhs::Shift,
+            IntOp::Shr,
+            Operand::Amount,
             Policy::Checked,
         );
 
@@ -403,8 +406,8 @@ mod tests {
         let resolved = domain.unwrap().resolve(N::U008, true);
         assert!(resolved.is_ok(), "{source}");
         let closure = resolved.unwrap().closure(
-            ClosureOp::Midpoint,
-            Rhs::SameDomain,
+            IntOp::Midpoint,
+            Operand::Valid,
             Policy::Checked,
             DEFAULT_WORK,
         );
@@ -421,8 +424,8 @@ mod tests {
         let closure = closure(
             source,
             N::U008,
-            ClosureOp::Div,
-            Rhs::SameDomain,
+            IntOp::Div,
+            Operand::Valid,
             Policy::Checked,
         );
 
@@ -435,8 +438,8 @@ mod tests {
         let closure = closure(
             source,
             N::U008,
-            ClosureOp::Div,
-            Rhs::Full,
+            IntOp::Div,
+            Operand::Every,
             Policy::Checked,
         );
 
@@ -449,8 +452,8 @@ mod tests {
         let closure = closure(
             source,
             N::U008,
-            ClosureOp::Div,
-            Rhs::SameDomain,
+            IntOp::Div,
+            Operand::Valid,
             Policy::Checked,
         );
 
@@ -473,8 +476,8 @@ mod tests {
         let closure = closure(
             source,
             N::I008,
-            ClosureOp::Div,
-            Rhs::SameDomain,
+            IntOp::Div,
+            Operand::Valid,
             Policy::Checked,
         );
 
@@ -487,8 +490,8 @@ mod tests {
         let closure = closure(
             source,
             N::U008,
-            ClosureOp::Rem,
-            Rhs::Full,
+            IntOp::Rem,
+            Operand::Every,
             Policy::Checked,
         );
 
@@ -501,8 +504,8 @@ mod tests {
         let closure = closure(
             source,
             N::U032,
-            ClosureOp::Add,
-            Rhs::SameDomain,
+            IntOp::Add,
+            Operand::Valid,
             Policy::Checked,
         );
 
@@ -515,8 +518,8 @@ mod tests {
         let closure = closure(
             source,
             N::U032,
-            ClosureOp::Add,
-            Rhs::SameDomain,
+            IntOp::Add,
+            Operand::Valid,
             Policy::Wrapping,
         );
 
@@ -539,8 +542,8 @@ mod tests {
         let closure = closure(
             source,
             N::U008,
-            ClosureOp::Add,
-            Rhs::SameDomain,
+            IntOp::Add,
+            Operand::Valid,
             Policy::Saturating,
         );
 
@@ -553,8 +556,8 @@ mod tests {
         let closure = closure(
             source,
             N::U016,
-            ClosureOp::Mul,
-            Rhs::SameDomain,
+            IntOp::Mul,
+            Operand::Valid,
             Policy::Checked,
         );
 
@@ -567,8 +570,8 @@ mod tests {
         let closure = closure(
             source,
             N::U008,
-            ClosureOp::BitOr,
-            Rhs::SameDomain,
+            IntOp::BitOr,
+            Operand::Valid,
             Policy::Checked,
         );
 
@@ -581,8 +584,8 @@ mod tests {
         let closure = closure(
             source,
             N::U008,
-            ClosureOp::BitOr,
-            Rhs::SameDomain,
+            IntOp::BitOr,
+            Operand::Valid,
             Policy::Checked,
         );
 
@@ -605,8 +608,8 @@ mod tests {
         let closure = closure(
             source,
             N::U008,
-            ClosureOp::BitOr,
-            Rhs::SameDomain,
+            IntOp::BitOr,
+            Operand::Valid,
             Policy::Wrapping,
         );
 
@@ -619,8 +622,8 @@ mod tests {
         let closure = closure(
             source,
             N::U008,
-            ClosureOp::BitAnd,
-            Rhs::Full,
+            IntOp::BitAnd,
+            Operand::Every,
             Policy::Wrapping,
         );
 
@@ -636,8 +639,8 @@ mod tests {
         let closure = closure(
             source,
             N::I008,
-            ClosureOp::BitXor,
-            Rhs::SameDomain,
+            IntOp::BitXor,
+            Operand::Valid,
             Policy::Wrapping,
         );
 
@@ -650,8 +653,8 @@ mod tests {
         let closure = closure(
             source,
             N::U008,
-            ClosureOp::Shl,
-            Rhs::Shift,
+            IntOp::Shl,
+            Operand::Amount,
             Policy::Wrapping,
         );
 
@@ -664,8 +667,8 @@ mod tests {
         let closure = closure(
             source,
             N::U008,
-            ClosureOp::Shl,
-            Rhs::Shift,
+            IntOp::Shl,
+            Operand::Amount,
             Policy::Checked,
         );
 
@@ -688,8 +691,8 @@ mod tests {
         let closure = closure(
             source,
             N::U008,
-            ClosureOp::Shr,
-            Rhs::Shift,
+            IntOp::Shr,
+            Operand::Amount,
             Policy::Checked,
         );
 
@@ -712,8 +715,8 @@ mod tests {
         let closure = closure(
             source,
             N::U008,
-            ClosureOp::BitAnd,
-            Rhs::Full,
+            IntOp::BitAnd,
+            Operand::Every,
             Policy::Checked,
         );
 
@@ -726,8 +729,8 @@ mod tests {
         let closure = closure(
             source,
             N::U008,
-            ClosureOp::BitAnd,
-            Rhs::SameDomain,
+            IntOp::BitAnd,
+            Operand::Valid,
             Policy::Checked,
         );
 
@@ -748,8 +751,8 @@ mod tests {
         let closure = closure(
             source,
             N::U008,
-            ClosureOp::Shr,
-            Rhs::Shift,
+            IntOp::Shr,
+            Operand::Amount,
             Policy::Checked,
         );
 
@@ -762,8 +765,8 @@ mod tests {
         let closure = closure(
             source,
             N::U008,
-            ClosureOp::UnboundedShr,
-            Rhs::Shift,
+            IntOp::UnboundedShr,
+            Operand::Amount,
             Policy::Checked,
         );
 
@@ -786,8 +789,8 @@ mod tests {
         let closure = closure(
             source,
             N::I008,
-            ClosureOp::Neg,
-            Rhs::Unary,
+            IntOp::Neg,
+            Operand::Unary,
             Policy::Checked,
         );
 
@@ -800,8 +803,8 @@ mod tests {
         let closure = closure(
             source,
             N::I008,
-            ClosureOp::Neg,
-            Rhs::Unary,
+            IntOp::Neg,
+            Operand::Unary,
             Policy::Wrapping,
         );
 
@@ -814,8 +817,8 @@ mod tests {
         let closure = closure(
             source,
             N::U008,
-            ClosureOp::Neg,
-            Rhs::Unary,
+            IntOp::Neg,
+            Operand::Unary,
             Policy::Wrapping,
         );
 
@@ -838,8 +841,8 @@ mod tests {
         let closure = closure(
             source,
             N::I008,
-            ClosureOp::Not,
-            Rhs::Unary,
+            IntOp::Not,
+            Operand::Unary,
             Policy::Checked,
         );
 
@@ -852,8 +855,8 @@ mod tests {
         let closure = closure(
             source,
             N::I008,
-            ClosureOp::Abs,
-            Rhs::Unary,
+            IntOp::Abs,
+            Operand::Unary,
             Policy::Checked,
         );
 
@@ -866,8 +869,8 @@ mod tests {
         let closure = closure(
             source,
             N::U016,
-            ClosureOp::Isqrt,
-            Rhs::Unary,
+            IntOp::Isqrt,
+            Operand::Unary,
             Policy::Checked,
         );
 
@@ -880,8 +883,8 @@ mod tests {
         let closure = closure(
             source,
             N::U008,
-            ClosureOp::Midpoint,
-            Rhs::SameDomain,
+            IntOp::Midpoint,
+            Operand::Valid,
             Policy::Checked,
         );
 
@@ -894,8 +897,8 @@ mod tests {
         let closure = closure(
             source,
             N::U008,
-            ClosureOp::Midpoint,
-            Rhs::SameDomain,
+            IntOp::Midpoint,
+            Operand::Valid,
             Policy::Checked,
         );
 
@@ -924,8 +927,8 @@ mod tests {
         let closure = closure(
             source,
             N::U008,
-            ClosureOp::Mul,
-            Rhs::SameDomain,
+            IntOp::Mul,
+            Operand::Valid,
             Policy::Checked,
         );
 
@@ -942,8 +945,8 @@ mod tests {
         let closure = closure(
             source,
             N::U016,
-            ClosureOp::BitAnd,
-            Rhs::SameDomain,
+            IntOp::BitAnd,
+            Operand::Valid,
             Policy::Wrapping,
         );
 
@@ -957,8 +960,8 @@ mod tests {
     fn more_work_keeps_the_parts_apart() {
         let source = MASKS;
         let closure = resolved(source, N::U016).closure(
-            ClosureOp::BitAnd,
-            Rhs::SameDomain,
+            IntOp::BitAnd,
+            Operand::Valid,
             Policy::Wrapping,
             MAX_WORK,
         );
@@ -971,8 +974,8 @@ mod tests {
         let domain = resolved(MASKS, N::U016);
         let analyze = |work| {
             return domain.closure(
-                ClosureOp::BitAnd,
-                Rhs::SameDomain,
+                IntOp::BitAnd,
+                Operand::Valid,
                 Policy::Wrapping,
                 work,
             );
@@ -989,8 +992,8 @@ mod tests {
         let source = "..=100";
         let domain = resolved(source, N::U008);
         let closure = domain.closure(
-            ClosureOp::Add,
-            Rhs::SameDomain,
+            IntOp::Add,
+            Operand::Valid,
             Policy::Checked,
             DEFAULT_WORK,
         );
@@ -1025,8 +1028,8 @@ mod tests {
         let closure = closure(
             source,
             N::USIZ,
-            ClosureOp::Not,
-            Rhs::Unary,
+            IntOp::Not,
+            Operand::Unary,
             Policy::Checked,
         );
 
@@ -1049,8 +1052,8 @@ mod tests {
         let closure = closure(
             source,
             N::U064,
-            ClosureOp::Not,
-            Rhs::Unary,
+            IntOp::Not,
+            Operand::Unary,
             Policy::Checked,
         );
 
@@ -1063,8 +1066,8 @@ mod tests {
         let closure = closure(
             source,
             N::U128,
-            ClosureOp::Mul,
-            Rhs::SameDomain,
+            IntOp::Mul,
+            Operand::Valid,
             Policy::Checked,
         );
 
@@ -1077,8 +1080,8 @@ mod tests {
         let closure = closure(
             source,
             N::U128,
-            ClosureOp::Add,
-            Rhs::SameDomain,
+            IntOp::Add,
+            Operand::Valid,
             Policy::Wrapping,
         );
 
@@ -1101,8 +1104,8 @@ mod tests {
         let closure = closure(
             source,
             N::U128,
-            ClosureOp::Mul,
-            Rhs::SameDomain,
+            IntOp::Mul,
+            Operand::Valid,
             Policy::Saturating,
         );
 
@@ -1115,8 +1118,8 @@ mod tests {
         let closure = closure(
             source,
             N::U128,
-            ClosureOp::UnboundedShr,
-            Rhs::Shift,
+            IntOp::UnboundedShr,
+            Operand::Amount,
             Policy::Checked,
         );
 
@@ -1139,8 +1142,8 @@ mod tests {
         let closure = closure(
             source,
             N::I128,
-            ClosureOp::Add,
-            Rhs::SameDomain,
+            IntOp::Add,
+            Operand::Valid,
             Policy::Saturating,
         );
 
@@ -1153,8 +1156,8 @@ mod tests {
         let closure = closure(
             source,
             N::I128,
-            ClosureOp::Div,
-            Rhs::SameDomain,
+            IntOp::Div,
+            Operand::Valid,
             Policy::Checked,
         );
 
@@ -1177,8 +1180,8 @@ mod tests {
         let closure = closure(
             source,
             N::I128,
-            ClosureOp::Neg,
-            Rhs::Unary,
+            IntOp::Neg,
+            Operand::Unary,
             Policy::Wrapping,
         );
 
@@ -1201,8 +1204,8 @@ mod tests {
         let closure = closure(
             source,
             N::I128,
-            ClosureOp::Mul,
-            Rhs::SameDomain,
+            IntOp::Mul,
+            Operand::Valid,
             Policy::Checked,
         );
 
@@ -1558,8 +1561,8 @@ mod tests {
     /// Whenever `closure` proves the operation, every result of valid
     /// operands is valid; a refutation is a real invalid result.
     fn assert_sound<T: Prim>(
-        op: ClosureOp,
-        rhs: Rhs,
+        op: IntOp,
+        rhs: Operand,
         policy: Policy,
         rhs_values: Vec<Option<Int>>,
         real: impl Fn(T, Option<Int>) -> Option<T>,
@@ -1572,7 +1575,7 @@ mod tests {
                 .collect::<Vec<_>>();
             let rhs_values = rhs_values
                 .iter()
-                .filter(|it| rhs != Rhs::SameDomain || case.valid(it.unwrap()))
+                .filter(|it| rhs != Operand::Valid || case.valid(it.unwrap()))
                 .collect::<Vec<_>>();
             let closure = case.domain.closure(op, rhs, policy, DEFAULT_WORK);
             match closure {
@@ -1601,10 +1604,10 @@ mod tests {
                 } => {
                     let produced = real(T::of(lhs), amount);
                     let rhs_valid = match (rhs, amount) {
-                        (Rhs::SameDomain, Some(it)) => case.valid(it),
-                        (Rhs::Full, Some(_)) => true,
-                        (Rhs::Shift, Some(it)) => !it.is_negative(),
-                        (Rhs::Unary, None) => true,
+                        (Operand::Valid, Some(it)) => case.valid(it),
+                        (Operand::Every, Some(_)) => true,
+                        (Operand::Amount, Some(it)) => !it.is_negative(),
+                        (Operand::Unary, None) => true,
                         _ => false,
                     };
 
@@ -1636,8 +1639,8 @@ mod tests {
     }
 
     fn assert_binary_sound<T: Prim>(
-        op: ClosureOp,
-        rhs: Rhs,
+        op: IntOp,
+        rhs: Operand,
         policy: Policy,
         real: impl Fn(T, T) -> Option<T>,
     ) {
@@ -1649,7 +1652,7 @@ mod tests {
     }
 
     fn assert_shift_sound<T: Prim>(
-        op: ClosureOp,
+        op: IntOp,
         policy: Policy,
         real: impl Fn(T, u32) -> Option<T>,
     ) {
@@ -1657,22 +1660,22 @@ mod tests {
             .into_iter()
             .map(|it| Some(Int::NonNegative(it as u128)))
             .collect();
-        assert_sound(op, Rhs::Shift, policy, rhs_values, |a, b| {
+        assert_sound(op, Operand::Amount, policy, rhs_values, |a, b| {
             return real(a, b.unwrap().magnitude() as u32);
         });
     }
 
     fn assert_unary_sound<T: Prim>(
-        op: ClosureOp,
+        op: IntOp,
         policy: Policy,
         real: impl Fn(T) -> Option<T>,
     ) {
-        assert_sound(op, Rhs::Unary, policy, vec![None], |a, _| real(a));
+        assert_sound(op, Operand::Unary, policy, vec![None], |a, _| real(a));
     }
 
     /// `eval` agrees with Rust on every enumerated operand pair.
     fn assert_eval<T: Prim>(
-        op: ClosureOp,
+        op: IntOp,
         policy: Policy,
         rhs_values: Vec<Option<Int>>,
         real: impl Fn(T, Option<Int>) -> Option<T>,
@@ -1692,7 +1695,7 @@ mod tests {
     }
 
     fn assert_binary_eval<T: Prim>(
-        op: ClosureOp,
+        op: IntOp,
         policy: Policy,
         real: impl Fn(T, T) -> Option<T>,
     ) {
@@ -1702,7 +1705,7 @@ mod tests {
     }
 
     fn assert_shift_eval<T: Prim>(
-        op: ClosureOp,
+        op: IntOp,
         policy: Policy,
         real: impl Fn(T, u32) -> Option<T>,
     ) {
@@ -1716,7 +1719,7 @@ mod tests {
     }
 
     fn assert_unary_eval<T: Prim>(
-        op: ClosureOp,
+        op: IntOp,
         policy: Policy,
         real: impl Fn(T) -> Option<T>,
     ) {
@@ -1765,8 +1768,8 @@ mod tests {
     #[test]
     fn u8_checked_add_same_domain_is_sound() {
         assert_binary_sound(
-            ClosureOp::Add,
-            Rhs::SameDomain,
+            IntOp::Add,
+            Operand::Valid,
             Policy::Checked,
             |a: u8, b| a.checked_add(b),
         );
@@ -1775,8 +1778,8 @@ mod tests {
     #[test]
     fn u8_checked_add_primitive_is_sound() {
         assert_binary_sound(
-            ClosureOp::Add,
-            Rhs::Full,
+            IntOp::Add,
+            Operand::Every,
             Policy::Checked,
             |a: u8, b| a.checked_add(b),
         );
@@ -1785,8 +1788,8 @@ mod tests {
     #[test]
     fn u8_wrapping_add_same_domain_is_sound() {
         assert_binary_sound(
-            ClosureOp::Add,
-            Rhs::SameDomain,
+            IntOp::Add,
+            Operand::Valid,
             Policy::Wrapping,
             |a: u8, b| Some(a.wrapping_add(b)),
         );
@@ -1795,8 +1798,8 @@ mod tests {
     #[test]
     fn u8_wrapping_add_primitive_is_sound() {
         assert_binary_sound(
-            ClosureOp::Add,
-            Rhs::Full,
+            IntOp::Add,
+            Operand::Every,
             Policy::Wrapping,
             |a: u8, b| Some(a.wrapping_add(b)),
         );
@@ -1805,8 +1808,8 @@ mod tests {
     #[test]
     fn u8_saturating_add_same_domain_is_sound() {
         assert_binary_sound(
-            ClosureOp::Add,
-            Rhs::SameDomain,
+            IntOp::Add,
+            Operand::Valid,
             Policy::Saturating,
             |a: u8, b| Some(a.saturating_add(b)),
         );
@@ -1815,8 +1818,8 @@ mod tests {
     #[test]
     fn u8_saturating_add_primitive_is_sound() {
         assert_binary_sound(
-            ClosureOp::Add,
-            Rhs::Full,
+            IntOp::Add,
+            Operand::Every,
             Policy::Saturating,
             |a: u8, b| Some(a.saturating_add(b)),
         );
@@ -1825,8 +1828,8 @@ mod tests {
     #[test]
     fn u8_checked_sub_same_domain_is_sound() {
         assert_binary_sound(
-            ClosureOp::Sub,
-            Rhs::SameDomain,
+            IntOp::Sub,
+            Operand::Valid,
             Policy::Checked,
             |a: u8, b| a.checked_sub(b),
         );
@@ -1835,8 +1838,8 @@ mod tests {
     #[test]
     fn u8_checked_sub_primitive_is_sound() {
         assert_binary_sound(
-            ClosureOp::Sub,
-            Rhs::Full,
+            IntOp::Sub,
+            Operand::Every,
             Policy::Checked,
             |a: u8, b| a.checked_sub(b),
         );
@@ -1845,8 +1848,8 @@ mod tests {
     #[test]
     fn u8_wrapping_sub_same_domain_is_sound() {
         assert_binary_sound(
-            ClosureOp::Sub,
-            Rhs::SameDomain,
+            IntOp::Sub,
+            Operand::Valid,
             Policy::Wrapping,
             |a: u8, b| Some(a.wrapping_sub(b)),
         );
@@ -1855,8 +1858,8 @@ mod tests {
     #[test]
     fn u8_wrapping_sub_primitive_is_sound() {
         assert_binary_sound(
-            ClosureOp::Sub,
-            Rhs::Full,
+            IntOp::Sub,
+            Operand::Every,
             Policy::Wrapping,
             |a: u8, b| Some(a.wrapping_sub(b)),
         );
@@ -1865,8 +1868,8 @@ mod tests {
     #[test]
     fn u8_saturating_sub_same_domain_is_sound() {
         assert_binary_sound(
-            ClosureOp::Sub,
-            Rhs::SameDomain,
+            IntOp::Sub,
+            Operand::Valid,
             Policy::Saturating,
             |a: u8, b| Some(a.saturating_sub(b)),
         );
@@ -1875,8 +1878,8 @@ mod tests {
     #[test]
     fn u8_saturating_sub_primitive_is_sound() {
         assert_binary_sound(
-            ClosureOp::Sub,
-            Rhs::Full,
+            IntOp::Sub,
+            Operand::Every,
             Policy::Saturating,
             |a: u8, b| Some(a.saturating_sub(b)),
         );
@@ -1885,8 +1888,8 @@ mod tests {
     #[test]
     fn u8_checked_mul_same_domain_is_sound() {
         assert_binary_sound(
-            ClosureOp::Mul,
-            Rhs::SameDomain,
+            IntOp::Mul,
+            Operand::Valid,
             Policy::Checked,
             |a: u8, b| a.checked_mul(b),
         );
@@ -1895,8 +1898,8 @@ mod tests {
     #[test]
     fn u8_checked_mul_primitive_is_sound() {
         assert_binary_sound(
-            ClosureOp::Mul,
-            Rhs::Full,
+            IntOp::Mul,
+            Operand::Every,
             Policy::Checked,
             |a: u8, b| a.checked_mul(b),
         );
@@ -1905,8 +1908,8 @@ mod tests {
     #[test]
     fn u8_wrapping_mul_same_domain_is_sound() {
         assert_binary_sound(
-            ClosureOp::Mul,
-            Rhs::SameDomain,
+            IntOp::Mul,
+            Operand::Valid,
             Policy::Wrapping,
             |a: u8, b| Some(a.wrapping_mul(b)),
         );
@@ -1915,8 +1918,8 @@ mod tests {
     #[test]
     fn u8_wrapping_mul_primitive_is_sound() {
         assert_binary_sound(
-            ClosureOp::Mul,
-            Rhs::Full,
+            IntOp::Mul,
+            Operand::Every,
             Policy::Wrapping,
             |a: u8, b| Some(a.wrapping_mul(b)),
         );
@@ -1925,8 +1928,8 @@ mod tests {
     #[test]
     fn u8_saturating_mul_same_domain_is_sound() {
         assert_binary_sound(
-            ClosureOp::Mul,
-            Rhs::SameDomain,
+            IntOp::Mul,
+            Operand::Valid,
             Policy::Saturating,
             |a: u8, b| Some(a.saturating_mul(b)),
         );
@@ -1935,8 +1938,8 @@ mod tests {
     #[test]
     fn u8_saturating_mul_primitive_is_sound() {
         assert_binary_sound(
-            ClosureOp::Mul,
-            Rhs::Full,
+            IntOp::Mul,
+            Operand::Every,
             Policy::Saturating,
             |a: u8, b| Some(a.saturating_mul(b)),
         );
@@ -1945,8 +1948,8 @@ mod tests {
     #[test]
     fn u8_checked_div_same_domain_is_sound() {
         assert_binary_sound(
-            ClosureOp::Div,
-            Rhs::SameDomain,
+            IntOp::Div,
+            Operand::Valid,
             Policy::Checked,
             |a: u8, b| a.checked_div(b),
         );
@@ -1955,8 +1958,8 @@ mod tests {
     #[test]
     fn u8_checked_div_primitive_is_sound() {
         assert_binary_sound(
-            ClosureOp::Div,
-            Rhs::Full,
+            IntOp::Div,
+            Operand::Every,
             Policy::Checked,
             |a: u8, b| a.checked_div(b),
         );
@@ -1965,8 +1968,8 @@ mod tests {
     #[test]
     fn u8_wrapping_div_same_domain_is_sound() {
         assert_binary_sound(
-            ClosureOp::Div,
-            Rhs::SameDomain,
+            IntOp::Div,
+            Operand::Valid,
             Policy::Wrapping,
             |a: u8, b| (b != 0).then(|| a.wrapping_div(b)),
         );
@@ -1975,8 +1978,8 @@ mod tests {
     #[test]
     fn u8_wrapping_div_primitive_is_sound() {
         assert_binary_sound(
-            ClosureOp::Div,
-            Rhs::Full,
+            IntOp::Div,
+            Operand::Every,
             Policy::Wrapping,
             |a: u8, b| (b != 0).then(|| a.wrapping_div(b)),
         );
@@ -1985,8 +1988,8 @@ mod tests {
     #[test]
     fn u8_saturating_div_same_domain_is_sound() {
         assert_binary_sound(
-            ClosureOp::Div,
-            Rhs::SameDomain,
+            IntOp::Div,
+            Operand::Valid,
             Policy::Saturating,
             |a: u8, b| (b != 0).then(|| a.saturating_div(b)),
         );
@@ -1995,8 +1998,8 @@ mod tests {
     #[test]
     fn u8_saturating_div_primitive_is_sound() {
         assert_binary_sound(
-            ClosureOp::Div,
-            Rhs::Full,
+            IntOp::Div,
+            Operand::Every,
             Policy::Saturating,
             |a: u8, b| (b != 0).then(|| a.saturating_div(b)),
         );
@@ -2005,8 +2008,8 @@ mod tests {
     #[test]
     fn u8_checked_rem_same_domain_is_sound() {
         assert_binary_sound(
-            ClosureOp::Rem,
-            Rhs::SameDomain,
+            IntOp::Rem,
+            Operand::Valid,
             Policy::Checked,
             |a: u8, b| a.checked_rem(b),
         );
@@ -2015,8 +2018,8 @@ mod tests {
     #[test]
     fn u8_checked_rem_primitive_is_sound() {
         assert_binary_sound(
-            ClosureOp::Rem,
-            Rhs::Full,
+            IntOp::Rem,
+            Operand::Every,
             Policy::Checked,
             |a: u8, b| a.checked_rem(b),
         );
@@ -2025,8 +2028,8 @@ mod tests {
     #[test]
     fn u8_wrapping_rem_same_domain_is_sound() {
         assert_binary_sound(
-            ClosureOp::Rem,
-            Rhs::SameDomain,
+            IntOp::Rem,
+            Operand::Valid,
             Policy::Wrapping,
             |a: u8, b| (b != 0).then(|| a.wrapping_rem(b)),
         );
@@ -2035,8 +2038,8 @@ mod tests {
     #[test]
     fn u8_wrapping_rem_primitive_is_sound() {
         assert_binary_sound(
-            ClosureOp::Rem,
-            Rhs::Full,
+            IntOp::Rem,
+            Operand::Every,
             Policy::Wrapping,
             |a: u8, b| (b != 0).then(|| a.wrapping_rem(b)),
         );
@@ -2045,8 +2048,8 @@ mod tests {
     #[test]
     fn u8_checked_div_euclid_same_domain_is_sound() {
         assert_binary_sound(
-            ClosureOp::DivEuclid,
-            Rhs::SameDomain,
+            IntOp::DivEuclid,
+            Operand::Valid,
             Policy::Checked,
             |a: u8, b| a.checked_div_euclid(b),
         );
@@ -2055,8 +2058,8 @@ mod tests {
     #[test]
     fn u8_checked_div_euclid_primitive_is_sound() {
         assert_binary_sound(
-            ClosureOp::DivEuclid,
-            Rhs::Full,
+            IntOp::DivEuclid,
+            Operand::Every,
             Policy::Checked,
             |a: u8, b| a.checked_div_euclid(b),
         );
@@ -2065,8 +2068,8 @@ mod tests {
     #[test]
     fn u8_wrapping_div_euclid_same_domain_is_sound() {
         assert_binary_sound(
-            ClosureOp::DivEuclid,
-            Rhs::SameDomain,
+            IntOp::DivEuclid,
+            Operand::Valid,
             Policy::Wrapping,
             |a: u8, b| (b != 0).then(|| a.wrapping_div_euclid(b)),
         );
@@ -2075,8 +2078,8 @@ mod tests {
     #[test]
     fn u8_wrapping_div_euclid_primitive_is_sound() {
         assert_binary_sound(
-            ClosureOp::DivEuclid,
-            Rhs::Full,
+            IntOp::DivEuclid,
+            Operand::Every,
             Policy::Wrapping,
             |a: u8, b| (b != 0).then(|| a.wrapping_div_euclid(b)),
         );
@@ -2085,8 +2088,8 @@ mod tests {
     #[test]
     fn u8_checked_rem_euclid_same_domain_is_sound() {
         assert_binary_sound(
-            ClosureOp::RemEuclid,
-            Rhs::SameDomain,
+            IntOp::RemEuclid,
+            Operand::Valid,
             Policy::Checked,
             |a: u8, b| a.checked_rem_euclid(b),
         );
@@ -2095,8 +2098,8 @@ mod tests {
     #[test]
     fn u8_checked_rem_euclid_primitive_is_sound() {
         assert_binary_sound(
-            ClosureOp::RemEuclid,
-            Rhs::Full,
+            IntOp::RemEuclid,
+            Operand::Every,
             Policy::Checked,
             |a: u8, b| a.checked_rem_euclid(b),
         );
@@ -2105,8 +2108,8 @@ mod tests {
     #[test]
     fn u8_wrapping_rem_euclid_same_domain_is_sound() {
         assert_binary_sound(
-            ClosureOp::RemEuclid,
-            Rhs::SameDomain,
+            IntOp::RemEuclid,
+            Operand::Valid,
             Policy::Wrapping,
             |a: u8, b| (b != 0).then(|| a.wrapping_rem_euclid(b)),
         );
@@ -2115,8 +2118,8 @@ mod tests {
     #[test]
     fn u8_wrapping_rem_euclid_primitive_is_sound() {
         assert_binary_sound(
-            ClosureOp::RemEuclid,
-            Rhs::Full,
+            IntOp::RemEuclid,
+            Operand::Every,
             Policy::Wrapping,
             |a: u8, b| (b != 0).then(|| a.wrapping_rem_euclid(b)),
         );
@@ -2125,8 +2128,8 @@ mod tests {
     #[test]
     fn u8_checked_bit_and_same_domain_is_sound() {
         assert_binary_sound(
-            ClosureOp::BitAnd,
-            Rhs::SameDomain,
+            IntOp::BitAnd,
+            Operand::Valid,
             Policy::Checked,
             |a: u8, b| Some(a & b),
         );
@@ -2135,8 +2138,8 @@ mod tests {
     #[test]
     fn u8_checked_bit_and_primitive_is_sound() {
         assert_binary_sound(
-            ClosureOp::BitAnd,
-            Rhs::Full,
+            IntOp::BitAnd,
+            Operand::Every,
             Policy::Checked,
             |a: u8, b| Some(a & b),
         );
@@ -2145,8 +2148,8 @@ mod tests {
     #[test]
     fn u8_wrapping_bit_and_same_domain_is_sound() {
         assert_binary_sound(
-            ClosureOp::BitAnd,
-            Rhs::SameDomain,
+            IntOp::BitAnd,
+            Operand::Valid,
             Policy::Wrapping,
             |a: u8, b| Some(a & b),
         );
@@ -2155,8 +2158,8 @@ mod tests {
     #[test]
     fn u8_wrapping_bit_and_primitive_is_sound() {
         assert_binary_sound(
-            ClosureOp::BitAnd,
-            Rhs::Full,
+            IntOp::BitAnd,
+            Operand::Every,
             Policy::Wrapping,
             |a: u8, b| Some(a & b),
         );
@@ -2165,8 +2168,8 @@ mod tests {
     #[test]
     fn u8_checked_bit_or_same_domain_is_sound() {
         assert_binary_sound(
-            ClosureOp::BitOr,
-            Rhs::SameDomain,
+            IntOp::BitOr,
+            Operand::Valid,
             Policy::Checked,
             |a: u8, b| Some(a | b),
         );
@@ -2175,8 +2178,8 @@ mod tests {
     #[test]
     fn u8_checked_bit_or_primitive_is_sound() {
         assert_binary_sound(
-            ClosureOp::BitOr,
-            Rhs::Full,
+            IntOp::BitOr,
+            Operand::Every,
             Policy::Checked,
             |a: u8, b| Some(a | b),
         );
@@ -2185,8 +2188,8 @@ mod tests {
     #[test]
     fn u8_wrapping_bit_or_same_domain_is_sound() {
         assert_binary_sound(
-            ClosureOp::BitOr,
-            Rhs::SameDomain,
+            IntOp::BitOr,
+            Operand::Valid,
             Policy::Wrapping,
             |a: u8, b| Some(a | b),
         );
@@ -2195,8 +2198,8 @@ mod tests {
     #[test]
     fn u8_wrapping_bit_or_primitive_is_sound() {
         assert_binary_sound(
-            ClosureOp::BitOr,
-            Rhs::Full,
+            IntOp::BitOr,
+            Operand::Every,
             Policy::Wrapping,
             |a: u8, b| Some(a | b),
         );
@@ -2205,8 +2208,8 @@ mod tests {
     #[test]
     fn u8_checked_bit_xor_same_domain_is_sound() {
         assert_binary_sound(
-            ClosureOp::BitXor,
-            Rhs::SameDomain,
+            IntOp::BitXor,
+            Operand::Valid,
             Policy::Checked,
             |a: u8, b| Some(a ^ b),
         );
@@ -2215,8 +2218,8 @@ mod tests {
     #[test]
     fn u8_checked_bit_xor_primitive_is_sound() {
         assert_binary_sound(
-            ClosureOp::BitXor,
-            Rhs::Full,
+            IntOp::BitXor,
+            Operand::Every,
             Policy::Checked,
             |a: u8, b| Some(a ^ b),
         );
@@ -2225,8 +2228,8 @@ mod tests {
     #[test]
     fn u8_wrapping_bit_xor_same_domain_is_sound() {
         assert_binary_sound(
-            ClosureOp::BitXor,
-            Rhs::SameDomain,
+            IntOp::BitXor,
+            Operand::Valid,
             Policy::Wrapping,
             |a: u8, b| Some(a ^ b),
         );
@@ -2235,8 +2238,8 @@ mod tests {
     #[test]
     fn u8_wrapping_bit_xor_primitive_is_sound() {
         assert_binary_sound(
-            ClosureOp::BitXor,
-            Rhs::Full,
+            IntOp::BitXor,
+            Operand::Every,
             Policy::Wrapping,
             |a: u8, b| Some(a ^ b),
         );
@@ -2245,8 +2248,8 @@ mod tests {
     #[test]
     fn u8_checked_midpoint_same_domain_is_sound() {
         assert_binary_sound(
-            ClosureOp::Midpoint,
-            Rhs::SameDomain,
+            IntOp::Midpoint,
+            Operand::Valid,
             Policy::Checked,
             |a: u8, b| Some(a.midpoint(b)),
         );
@@ -2255,8 +2258,8 @@ mod tests {
     #[test]
     fn u8_checked_midpoint_primitive_is_sound() {
         assert_binary_sound(
-            ClosureOp::Midpoint,
-            Rhs::Full,
+            IntOp::Midpoint,
+            Operand::Every,
             Policy::Checked,
             |a: u8, b| Some(a.midpoint(b)),
         );
@@ -2265,8 +2268,8 @@ mod tests {
     #[test]
     fn u8_wrapping_midpoint_same_domain_is_sound() {
         assert_binary_sound(
-            ClosureOp::Midpoint,
-            Rhs::SameDomain,
+            IntOp::Midpoint,
+            Operand::Valid,
             Policy::Wrapping,
             |a: u8, b| Some(a.midpoint(b)),
         );
@@ -2275,8 +2278,8 @@ mod tests {
     #[test]
     fn u8_wrapping_midpoint_primitive_is_sound() {
         assert_binary_sound(
-            ClosureOp::Midpoint,
-            Rhs::Full,
+            IntOp::Midpoint,
+            Operand::Every,
             Policy::Wrapping,
             |a: u8, b| Some(a.midpoint(b)),
         );
@@ -2284,31 +2287,29 @@ mod tests {
 
     #[test]
     fn u8_checked_shr_amount_is_sound() {
-        assert_shift_sound(ClosureOp::Shr, Policy::Checked, |a: u8, s| {
+        assert_shift_sound(IntOp::Shr, Policy::Checked, |a: u8, s| {
             a.checked_shr(s)
         });
     }
 
     #[test]
     fn u8_wrapping_shr_amount_is_sound() {
-        assert_shift_sound(ClosureOp::Shr, Policy::Wrapping, |a: u8, s| {
+        assert_shift_sound(IntOp::Shr, Policy::Wrapping, |a: u8, s| {
             Some(a.wrapping_shr(s))
         });
     }
 
     #[test]
     fn u8_checked_unbounded_shr_amount_is_sound() {
-        assert_shift_sound(
-            ClosureOp::UnboundedShr,
-            Policy::Checked,
-            |a: u8, s| Some(a.unbounded_shr(s)),
-        );
+        assert_shift_sound(IntOp::UnboundedShr, Policy::Checked, |a: u8, s| {
+            Some(a.unbounded_shr(s))
+        });
     }
 
     #[test]
     fn u8_wrapping_unbounded_shr_amount_is_sound() {
         assert_shift_sound(
-            ClosureOp::UnboundedShr,
+            IntOp::UnboundedShr,
             Policy::Wrapping,
             |a: u8, s| Some(a.unbounded_shr(s)),
         );
@@ -2316,77 +2317,73 @@ mod tests {
 
     #[test]
     fn u8_checked_shl_amount_is_sound() {
-        assert_shift_sound(ClosureOp::Shl, Policy::Checked, |a: u8, s| {
+        assert_shift_sound(IntOp::Shl, Policy::Checked, |a: u8, s| {
             a.checked_shl(s)
         });
     }
 
     #[test]
     fn u8_wrapping_shl_amount_is_sound() {
-        assert_shift_sound(ClosureOp::Shl, Policy::Wrapping, |a: u8, s| {
+        assert_shift_sound(IntOp::Shl, Policy::Wrapping, |a: u8, s| {
             Some(a.wrapping_shl(s))
         });
     }
 
     #[test]
     fn u8_unbounded_shl_amount_is_sound() {
-        assert_shift_sound(
-            ClosureOp::UnboundedShl,
-            Policy::Checked,
-            |a: u8, s| Some(a.unbounded_shl(s)),
-        );
+        assert_shift_sound(IntOp::UnboundedShl, Policy::Checked, |a: u8, s| {
+            Some(a.unbounded_shl(s))
+        });
     }
 
     #[test]
     fn u8_eval_matches_checked_shl() {
-        assert_shift_eval(ClosureOp::Shl, Policy::Checked, |a: u8, s| {
+        assert_shift_eval(IntOp::Shl, Policy::Checked, |a: u8, s| {
             a.checked_shl(s)
         });
     }
 
     #[test]
     fn u8_eval_matches_wrapping_shl() {
-        assert_shift_eval(ClosureOp::Shl, Policy::Wrapping, |a: u8, s| {
+        assert_shift_eval(IntOp::Shl, Policy::Wrapping, |a: u8, s| {
             Some(a.wrapping_shl(s))
         });
     }
 
     #[test]
     fn u8_eval_matches_unbounded_shl() {
-        assert_shift_eval(
-            ClosureOp::UnboundedShl,
-            Policy::Checked,
-            |a: u8, s| Some(a.unbounded_shl(s)),
-        );
+        assert_shift_eval(IntOp::UnboundedShl, Policy::Checked, |a: u8, s| {
+            Some(a.unbounded_shl(s))
+        });
     }
 
     #[test]
     fn u8_checked_neg_is_sound() {
-        assert_unary_sound(ClosureOp::Neg, Policy::Checked, |a: u8| {
+        assert_unary_sound(IntOp::Neg, Policy::Checked, |a: u8| {
             a.checked_neg()
         });
     }
 
     #[test]
     fn u8_wrapping_neg_is_sound() {
-        assert_unary_sound(ClosureOp::Neg, Policy::Wrapping, |a: u8| {
+        assert_unary_sound(IntOp::Neg, Policy::Wrapping, |a: u8| {
             Some(a.wrapping_neg())
         });
     }
 
     #[test]
     fn u8_checked_not_is_sound() {
-        assert_unary_sound(ClosureOp::Not, Policy::Checked, |a: u8| Some(!a));
+        assert_unary_sound(IntOp::Not, Policy::Checked, |a: u8| Some(!a));
     }
 
     #[test]
     fn u8_wrapping_not_is_sound() {
-        assert_unary_sound(ClosureOp::Not, Policy::Wrapping, |a: u8| Some(!a));
+        assert_unary_sound(IntOp::Not, Policy::Wrapping, |a: u8| Some(!a));
     }
 
     #[test]
     fn u8_checked_isqrt_is_sound() {
-        assert_unary_sound(ClosureOp::Isqrt, Policy::Checked, |a: u8| {
+        assert_unary_sound(IntOp::Isqrt, Policy::Checked, |a: u8| {
             Some(a.isqrt())
         });
     }
@@ -2396,255 +2393,239 @@ mod tests {
 
     #[test]
     fn u8_eval_matches_checked_add() {
-        assert_binary_eval(ClosureOp::Add, Policy::Checked, |a: u8, b| {
+        assert_binary_eval(IntOp::Add, Policy::Checked, |a: u8, b| {
             a.checked_add(b)
         });
     }
 
     #[test]
     fn u8_eval_matches_wrapping_add() {
-        assert_binary_eval(ClosureOp::Add, Policy::Wrapping, |a: u8, b| {
+        assert_binary_eval(IntOp::Add, Policy::Wrapping, |a: u8, b| {
             Some(a.wrapping_add(b))
         });
     }
 
     #[test]
     fn u8_eval_matches_saturating_add() {
-        assert_binary_eval(ClosureOp::Add, Policy::Saturating, |a: u8, b| {
+        assert_binary_eval(IntOp::Add, Policy::Saturating, |a: u8, b| {
             Some(a.saturating_add(b))
         });
     }
 
     #[test]
     fn u8_eval_matches_checked_sub() {
-        assert_binary_eval(ClosureOp::Sub, Policy::Checked, |a: u8, b| {
+        assert_binary_eval(IntOp::Sub, Policy::Checked, |a: u8, b| {
             a.checked_sub(b)
         });
     }
 
     #[test]
     fn u8_eval_matches_wrapping_sub() {
-        assert_binary_eval(ClosureOp::Sub, Policy::Wrapping, |a: u8, b| {
+        assert_binary_eval(IntOp::Sub, Policy::Wrapping, |a: u8, b| {
             Some(a.wrapping_sub(b))
         });
     }
 
     #[test]
     fn u8_eval_matches_saturating_sub() {
-        assert_binary_eval(ClosureOp::Sub, Policy::Saturating, |a: u8, b| {
+        assert_binary_eval(IntOp::Sub, Policy::Saturating, |a: u8, b| {
             Some(a.saturating_sub(b))
         });
     }
 
     #[test]
     fn u8_eval_matches_checked_mul() {
-        assert_binary_eval(ClosureOp::Mul, Policy::Checked, |a: u8, b| {
+        assert_binary_eval(IntOp::Mul, Policy::Checked, |a: u8, b| {
             a.checked_mul(b)
         });
     }
 
     #[test]
     fn u8_eval_matches_wrapping_mul() {
-        assert_binary_eval(ClosureOp::Mul, Policy::Wrapping, |a: u8, b| {
+        assert_binary_eval(IntOp::Mul, Policy::Wrapping, |a: u8, b| {
             Some(a.wrapping_mul(b))
         });
     }
 
     #[test]
     fn u8_eval_matches_saturating_mul() {
-        assert_binary_eval(ClosureOp::Mul, Policy::Saturating, |a: u8, b| {
+        assert_binary_eval(IntOp::Mul, Policy::Saturating, |a: u8, b| {
             Some(a.saturating_mul(b))
         });
     }
 
     #[test]
     fn u8_eval_matches_checked_div() {
-        assert_binary_eval(ClosureOp::Div, Policy::Checked, |a: u8, b| {
+        assert_binary_eval(IntOp::Div, Policy::Checked, |a: u8, b| {
             a.checked_div(b)
         });
     }
 
     #[test]
     fn u8_eval_matches_wrapping_div() {
-        assert_binary_eval(ClosureOp::Div, Policy::Wrapping, |a: u8, b| {
+        assert_binary_eval(IntOp::Div, Policy::Wrapping, |a: u8, b| {
             (b != 0).then(|| a.wrapping_div(b))
         });
     }
 
     #[test]
     fn u8_eval_matches_saturating_div() {
-        assert_binary_eval(ClosureOp::Div, Policy::Saturating, |a: u8, b| {
+        assert_binary_eval(IntOp::Div, Policy::Saturating, |a: u8, b| {
             (b != 0).then(|| a.saturating_div(b))
         });
     }
 
     #[test]
     fn u8_eval_matches_checked_rem() {
-        assert_binary_eval(ClosureOp::Rem, Policy::Checked, |a: u8, b| {
+        assert_binary_eval(IntOp::Rem, Policy::Checked, |a: u8, b| {
             a.checked_rem(b)
         });
     }
 
     #[test]
     fn u8_eval_matches_wrapping_rem() {
-        assert_binary_eval(ClosureOp::Rem, Policy::Wrapping, |a: u8, b| {
+        assert_binary_eval(IntOp::Rem, Policy::Wrapping, |a: u8, b| {
             (b != 0).then(|| a.wrapping_rem(b))
         });
     }
 
     #[test]
     fn u8_eval_matches_checked_div_euclid() {
-        assert_binary_eval(
-            ClosureOp::DivEuclid,
-            Policy::Checked,
-            |a: u8, b| a.checked_div_euclid(b),
-        );
+        assert_binary_eval(IntOp::DivEuclid, Policy::Checked, |a: u8, b| {
+            a.checked_div_euclid(b)
+        });
     }
 
     #[test]
     fn u8_eval_matches_wrapping_div_euclid() {
-        assert_binary_eval(
-            ClosureOp::DivEuclid,
-            Policy::Wrapping,
-            |a: u8, b| (b != 0).then(|| a.wrapping_div_euclid(b)),
-        );
+        assert_binary_eval(IntOp::DivEuclid, Policy::Wrapping, |a: u8, b| {
+            (b != 0).then(|| a.wrapping_div_euclid(b))
+        });
     }
 
     #[test]
     fn u8_eval_matches_checked_rem_euclid() {
-        assert_binary_eval(
-            ClosureOp::RemEuclid,
-            Policy::Checked,
-            |a: u8, b| a.checked_rem_euclid(b),
-        );
+        assert_binary_eval(IntOp::RemEuclid, Policy::Checked, |a: u8, b| {
+            a.checked_rem_euclid(b)
+        });
     }
 
     #[test]
     fn u8_eval_matches_wrapping_rem_euclid() {
-        assert_binary_eval(
-            ClosureOp::RemEuclid,
-            Policy::Wrapping,
-            |a: u8, b| (b != 0).then(|| a.wrapping_rem_euclid(b)),
-        );
+        assert_binary_eval(IntOp::RemEuclid, Policy::Wrapping, |a: u8, b| {
+            (b != 0).then(|| a.wrapping_rem_euclid(b))
+        });
     }
 
     #[test]
     fn u8_eval_matches_checked_bit_and() {
-        assert_binary_eval(ClosureOp::BitAnd, Policy::Checked, |a: u8, b| {
+        assert_binary_eval(IntOp::BitAnd, Policy::Checked, |a: u8, b| {
             Some(a & b)
         });
     }
 
     #[test]
     fn u8_eval_matches_wrapping_bit_and() {
-        assert_binary_eval(ClosureOp::BitAnd, Policy::Wrapping, |a: u8, b| {
+        assert_binary_eval(IntOp::BitAnd, Policy::Wrapping, |a: u8, b| {
             Some(a & b)
         });
     }
 
     #[test]
     fn u8_eval_matches_checked_bit_or() {
-        assert_binary_eval(ClosureOp::BitOr, Policy::Checked, |a: u8, b| {
+        assert_binary_eval(IntOp::BitOr, Policy::Checked, |a: u8, b| {
             Some(a | b)
         });
     }
 
     #[test]
     fn u8_eval_matches_wrapping_bit_or() {
-        assert_binary_eval(ClosureOp::BitOr, Policy::Wrapping, |a: u8, b| {
+        assert_binary_eval(IntOp::BitOr, Policy::Wrapping, |a: u8, b| {
             Some(a | b)
         });
     }
 
     #[test]
     fn u8_eval_matches_checked_bit_xor() {
-        assert_binary_eval(ClosureOp::BitXor, Policy::Checked, |a: u8, b| {
+        assert_binary_eval(IntOp::BitXor, Policy::Checked, |a: u8, b| {
             Some(a ^ b)
         });
     }
 
     #[test]
     fn u8_eval_matches_wrapping_bit_xor() {
-        assert_binary_eval(ClosureOp::BitXor, Policy::Wrapping, |a: u8, b| {
+        assert_binary_eval(IntOp::BitXor, Policy::Wrapping, |a: u8, b| {
             Some(a ^ b)
         });
     }
 
     #[test]
     fn u8_eval_matches_checked_midpoint() {
-        assert_binary_eval(ClosureOp::Midpoint, Policy::Checked, |a: u8, b| {
+        assert_binary_eval(IntOp::Midpoint, Policy::Checked, |a: u8, b| {
             Some(a.midpoint(b))
         });
     }
 
     #[test]
     fn u8_eval_matches_wrapping_midpoint() {
-        assert_binary_eval(
-            ClosureOp::Midpoint,
-            Policy::Wrapping,
-            |a: u8, b| Some(a.midpoint(b)),
-        );
+        assert_binary_eval(IntOp::Midpoint, Policy::Wrapping, |a: u8, b| {
+            Some(a.midpoint(b))
+        });
     }
 
     #[test]
     fn u8_eval_matches_checked_shr() {
-        assert_shift_eval(ClosureOp::Shr, Policy::Checked, |a: u8, s| {
+        assert_shift_eval(IntOp::Shr, Policy::Checked, |a: u8, s| {
             a.checked_shr(s)
         });
     }
 
     #[test]
     fn u8_eval_matches_wrapping_shr() {
-        assert_shift_eval(ClosureOp::Shr, Policy::Wrapping, |a: u8, s| {
+        assert_shift_eval(IntOp::Shr, Policy::Wrapping, |a: u8, s| {
             Some(a.wrapping_shr(s))
         });
     }
 
     #[test]
     fn u8_eval_matches_checked_unbounded_shr() {
-        assert_shift_eval(
-            ClosureOp::UnboundedShr,
-            Policy::Checked,
-            |a: u8, s| Some(a.unbounded_shr(s)),
-        );
-    }
-
-    #[test]
-    fn u8_eval_matches_wrapping_unbounded_shr() {
-        assert_shift_eval(
-            ClosureOp::UnboundedShr,
-            Policy::Wrapping,
-            |a: u8, s| Some(a.unbounded_shr(s)),
-        );
-    }
-
-    #[test]
-    fn u8_eval_matches_checked_neg() {
-        assert_unary_eval(ClosureOp::Neg, Policy::Checked, |a: u8| {
-            a.checked_neg()
+        assert_shift_eval(IntOp::UnboundedShr, Policy::Checked, |a: u8, s| {
+            Some(a.unbounded_shr(s))
         });
     }
 
     #[test]
+    fn u8_eval_matches_wrapping_unbounded_shr() {
+        assert_shift_eval(IntOp::UnboundedShr, Policy::Wrapping, |a: u8, s| {
+            Some(a.unbounded_shr(s))
+        });
+    }
+
+    #[test]
+    fn u8_eval_matches_checked_neg() {
+        assert_unary_eval(IntOp::Neg, Policy::Checked, |a: u8| a.checked_neg());
+    }
+
+    #[test]
     fn u8_eval_matches_wrapping_neg() {
-        assert_unary_eval(ClosureOp::Neg, Policy::Wrapping, |a: u8| {
+        assert_unary_eval(IntOp::Neg, Policy::Wrapping, |a: u8| {
             Some(a.wrapping_neg())
         });
     }
 
     #[test]
     fn u8_eval_matches_checked_not() {
-        assert_unary_eval(ClosureOp::Not, Policy::Checked, |a: u8| Some(!a));
+        assert_unary_eval(IntOp::Not, Policy::Checked, |a: u8| Some(!a));
     }
 
     #[test]
     fn u8_eval_matches_wrapping_not() {
-        assert_unary_eval(ClosureOp::Not, Policy::Wrapping, |a: u8| Some(!a));
+        assert_unary_eval(IntOp::Not, Policy::Wrapping, |a: u8| Some(!a));
     }
 
     #[test]
     fn u8_eval_matches_checked_isqrt() {
-        assert_unary_eval(ClosureOp::Isqrt, Policy::Checked, |a: u8| {
+        assert_unary_eval(IntOp::Isqrt, Policy::Checked, |a: u8| {
             Some(a.isqrt())
         });
     }
@@ -2655,8 +2636,8 @@ mod tests {
     #[test]
     fn i8_checked_add_same_domain_is_sound() {
         assert_binary_sound(
-            ClosureOp::Add,
-            Rhs::SameDomain,
+            IntOp::Add,
+            Operand::Valid,
             Policy::Checked,
             |a: i8, b| a.checked_add(b),
         );
@@ -2665,8 +2646,8 @@ mod tests {
     #[test]
     fn i8_checked_add_primitive_is_sound() {
         assert_binary_sound(
-            ClosureOp::Add,
-            Rhs::Full,
+            IntOp::Add,
+            Operand::Every,
             Policy::Checked,
             |a: i8, b| a.checked_add(b),
         );
@@ -2675,8 +2656,8 @@ mod tests {
     #[test]
     fn i8_wrapping_add_same_domain_is_sound() {
         assert_binary_sound(
-            ClosureOp::Add,
-            Rhs::SameDomain,
+            IntOp::Add,
+            Operand::Valid,
             Policy::Wrapping,
             |a: i8, b| Some(a.wrapping_add(b)),
         );
@@ -2685,8 +2666,8 @@ mod tests {
     #[test]
     fn i8_wrapping_add_primitive_is_sound() {
         assert_binary_sound(
-            ClosureOp::Add,
-            Rhs::Full,
+            IntOp::Add,
+            Operand::Every,
             Policy::Wrapping,
             |a: i8, b| Some(a.wrapping_add(b)),
         );
@@ -2695,8 +2676,8 @@ mod tests {
     #[test]
     fn i8_saturating_add_same_domain_is_sound() {
         assert_binary_sound(
-            ClosureOp::Add,
-            Rhs::SameDomain,
+            IntOp::Add,
+            Operand::Valid,
             Policy::Saturating,
             |a: i8, b| Some(a.saturating_add(b)),
         );
@@ -2705,8 +2686,8 @@ mod tests {
     #[test]
     fn i8_saturating_add_primitive_is_sound() {
         assert_binary_sound(
-            ClosureOp::Add,
-            Rhs::Full,
+            IntOp::Add,
+            Operand::Every,
             Policy::Saturating,
             |a: i8, b| Some(a.saturating_add(b)),
         );
@@ -2715,8 +2696,8 @@ mod tests {
     #[test]
     fn i8_checked_sub_same_domain_is_sound() {
         assert_binary_sound(
-            ClosureOp::Sub,
-            Rhs::SameDomain,
+            IntOp::Sub,
+            Operand::Valid,
             Policy::Checked,
             |a: i8, b| a.checked_sub(b),
         );
@@ -2725,8 +2706,8 @@ mod tests {
     #[test]
     fn i8_checked_sub_primitive_is_sound() {
         assert_binary_sound(
-            ClosureOp::Sub,
-            Rhs::Full,
+            IntOp::Sub,
+            Operand::Every,
             Policy::Checked,
             |a: i8, b| a.checked_sub(b),
         );
@@ -2735,8 +2716,8 @@ mod tests {
     #[test]
     fn i8_wrapping_sub_same_domain_is_sound() {
         assert_binary_sound(
-            ClosureOp::Sub,
-            Rhs::SameDomain,
+            IntOp::Sub,
+            Operand::Valid,
             Policy::Wrapping,
             |a: i8, b| Some(a.wrapping_sub(b)),
         );
@@ -2745,8 +2726,8 @@ mod tests {
     #[test]
     fn i8_wrapping_sub_primitive_is_sound() {
         assert_binary_sound(
-            ClosureOp::Sub,
-            Rhs::Full,
+            IntOp::Sub,
+            Operand::Every,
             Policy::Wrapping,
             |a: i8, b| Some(a.wrapping_sub(b)),
         );
@@ -2755,8 +2736,8 @@ mod tests {
     #[test]
     fn i8_saturating_sub_same_domain_is_sound() {
         assert_binary_sound(
-            ClosureOp::Sub,
-            Rhs::SameDomain,
+            IntOp::Sub,
+            Operand::Valid,
             Policy::Saturating,
             |a: i8, b| Some(a.saturating_sub(b)),
         );
@@ -2765,8 +2746,8 @@ mod tests {
     #[test]
     fn i8_saturating_sub_primitive_is_sound() {
         assert_binary_sound(
-            ClosureOp::Sub,
-            Rhs::Full,
+            IntOp::Sub,
+            Operand::Every,
             Policy::Saturating,
             |a: i8, b| Some(a.saturating_sub(b)),
         );
@@ -2775,8 +2756,8 @@ mod tests {
     #[test]
     fn i8_checked_mul_same_domain_is_sound() {
         assert_binary_sound(
-            ClosureOp::Mul,
-            Rhs::SameDomain,
+            IntOp::Mul,
+            Operand::Valid,
             Policy::Checked,
             |a: i8, b| a.checked_mul(b),
         );
@@ -2785,8 +2766,8 @@ mod tests {
     #[test]
     fn i8_checked_mul_primitive_is_sound() {
         assert_binary_sound(
-            ClosureOp::Mul,
-            Rhs::Full,
+            IntOp::Mul,
+            Operand::Every,
             Policy::Checked,
             |a: i8, b| a.checked_mul(b),
         );
@@ -2795,8 +2776,8 @@ mod tests {
     #[test]
     fn i8_wrapping_mul_same_domain_is_sound() {
         assert_binary_sound(
-            ClosureOp::Mul,
-            Rhs::SameDomain,
+            IntOp::Mul,
+            Operand::Valid,
             Policy::Wrapping,
             |a: i8, b| Some(a.wrapping_mul(b)),
         );
@@ -2805,8 +2786,8 @@ mod tests {
     #[test]
     fn i8_wrapping_mul_primitive_is_sound() {
         assert_binary_sound(
-            ClosureOp::Mul,
-            Rhs::Full,
+            IntOp::Mul,
+            Operand::Every,
             Policy::Wrapping,
             |a: i8, b| Some(a.wrapping_mul(b)),
         );
@@ -2815,8 +2796,8 @@ mod tests {
     #[test]
     fn i8_saturating_mul_same_domain_is_sound() {
         assert_binary_sound(
-            ClosureOp::Mul,
-            Rhs::SameDomain,
+            IntOp::Mul,
+            Operand::Valid,
             Policy::Saturating,
             |a: i8, b| Some(a.saturating_mul(b)),
         );
@@ -2825,8 +2806,8 @@ mod tests {
     #[test]
     fn i8_saturating_mul_primitive_is_sound() {
         assert_binary_sound(
-            ClosureOp::Mul,
-            Rhs::Full,
+            IntOp::Mul,
+            Operand::Every,
             Policy::Saturating,
             |a: i8, b| Some(a.saturating_mul(b)),
         );
@@ -2835,8 +2816,8 @@ mod tests {
     #[test]
     fn i8_checked_div_same_domain_is_sound() {
         assert_binary_sound(
-            ClosureOp::Div,
-            Rhs::SameDomain,
+            IntOp::Div,
+            Operand::Valid,
             Policy::Checked,
             |a: i8, b| a.checked_div(b),
         );
@@ -2845,8 +2826,8 @@ mod tests {
     #[test]
     fn i8_checked_div_primitive_is_sound() {
         assert_binary_sound(
-            ClosureOp::Div,
-            Rhs::Full,
+            IntOp::Div,
+            Operand::Every,
             Policy::Checked,
             |a: i8, b| a.checked_div(b),
         );
@@ -2855,8 +2836,8 @@ mod tests {
     #[test]
     fn i8_wrapping_div_same_domain_is_sound() {
         assert_binary_sound(
-            ClosureOp::Div,
-            Rhs::SameDomain,
+            IntOp::Div,
+            Operand::Valid,
             Policy::Wrapping,
             |a: i8, b| (b != 0).then(|| a.wrapping_div(b)),
         );
@@ -2865,8 +2846,8 @@ mod tests {
     #[test]
     fn i8_wrapping_div_primitive_is_sound() {
         assert_binary_sound(
-            ClosureOp::Div,
-            Rhs::Full,
+            IntOp::Div,
+            Operand::Every,
             Policy::Wrapping,
             |a: i8, b| (b != 0).then(|| a.wrapping_div(b)),
         );
@@ -2875,8 +2856,8 @@ mod tests {
     #[test]
     fn i8_saturating_div_same_domain_is_sound() {
         assert_binary_sound(
-            ClosureOp::Div,
-            Rhs::SameDomain,
+            IntOp::Div,
+            Operand::Valid,
             Policy::Saturating,
             |a: i8, b| (b != 0).then(|| a.saturating_div(b)),
         );
@@ -2885,8 +2866,8 @@ mod tests {
     #[test]
     fn i8_saturating_div_primitive_is_sound() {
         assert_binary_sound(
-            ClosureOp::Div,
-            Rhs::Full,
+            IntOp::Div,
+            Operand::Every,
             Policy::Saturating,
             |a: i8, b| (b != 0).then(|| a.saturating_div(b)),
         );
@@ -2895,8 +2876,8 @@ mod tests {
     #[test]
     fn i8_checked_rem_same_domain_is_sound() {
         assert_binary_sound(
-            ClosureOp::Rem,
-            Rhs::SameDomain,
+            IntOp::Rem,
+            Operand::Valid,
             Policy::Checked,
             |a: i8, b| a.checked_rem(b),
         );
@@ -2905,8 +2886,8 @@ mod tests {
     #[test]
     fn i8_checked_rem_primitive_is_sound() {
         assert_binary_sound(
-            ClosureOp::Rem,
-            Rhs::Full,
+            IntOp::Rem,
+            Operand::Every,
             Policy::Checked,
             |a: i8, b| a.checked_rem(b),
         );
@@ -2915,8 +2896,8 @@ mod tests {
     #[test]
     fn i8_wrapping_rem_same_domain_is_sound() {
         assert_binary_sound(
-            ClosureOp::Rem,
-            Rhs::SameDomain,
+            IntOp::Rem,
+            Operand::Valid,
             Policy::Wrapping,
             |a: i8, b| (b != 0).then(|| a.wrapping_rem(b)),
         );
@@ -2925,8 +2906,8 @@ mod tests {
     #[test]
     fn i8_wrapping_rem_primitive_is_sound() {
         assert_binary_sound(
-            ClosureOp::Rem,
-            Rhs::Full,
+            IntOp::Rem,
+            Operand::Every,
             Policy::Wrapping,
             |a: i8, b| (b != 0).then(|| a.wrapping_rem(b)),
         );
@@ -2935,8 +2916,8 @@ mod tests {
     #[test]
     fn i8_checked_div_euclid_same_domain_is_sound() {
         assert_binary_sound(
-            ClosureOp::DivEuclid,
-            Rhs::SameDomain,
+            IntOp::DivEuclid,
+            Operand::Valid,
             Policy::Checked,
             |a: i8, b| a.checked_div_euclid(b),
         );
@@ -2945,8 +2926,8 @@ mod tests {
     #[test]
     fn i8_checked_div_euclid_primitive_is_sound() {
         assert_binary_sound(
-            ClosureOp::DivEuclid,
-            Rhs::Full,
+            IntOp::DivEuclid,
+            Operand::Every,
             Policy::Checked,
             |a: i8, b| a.checked_div_euclid(b),
         );
@@ -2955,8 +2936,8 @@ mod tests {
     #[test]
     fn i8_wrapping_div_euclid_same_domain_is_sound() {
         assert_binary_sound(
-            ClosureOp::DivEuclid,
-            Rhs::SameDomain,
+            IntOp::DivEuclid,
+            Operand::Valid,
             Policy::Wrapping,
             |a: i8, b| (b != 0).then(|| a.wrapping_div_euclid(b)),
         );
@@ -2965,8 +2946,8 @@ mod tests {
     #[test]
     fn i8_wrapping_div_euclid_primitive_is_sound() {
         assert_binary_sound(
-            ClosureOp::DivEuclid,
-            Rhs::Full,
+            IntOp::DivEuclid,
+            Operand::Every,
             Policy::Wrapping,
             |a: i8, b| (b != 0).then(|| a.wrapping_div_euclid(b)),
         );
@@ -2975,8 +2956,8 @@ mod tests {
     #[test]
     fn i8_checked_rem_euclid_same_domain_is_sound() {
         assert_binary_sound(
-            ClosureOp::RemEuclid,
-            Rhs::SameDomain,
+            IntOp::RemEuclid,
+            Operand::Valid,
             Policy::Checked,
             |a: i8, b| a.checked_rem_euclid(b),
         );
@@ -2985,8 +2966,8 @@ mod tests {
     #[test]
     fn i8_checked_rem_euclid_primitive_is_sound() {
         assert_binary_sound(
-            ClosureOp::RemEuclid,
-            Rhs::Full,
+            IntOp::RemEuclid,
+            Operand::Every,
             Policy::Checked,
             |a: i8, b| a.checked_rem_euclid(b),
         );
@@ -2995,8 +2976,8 @@ mod tests {
     #[test]
     fn i8_wrapping_rem_euclid_same_domain_is_sound() {
         assert_binary_sound(
-            ClosureOp::RemEuclid,
-            Rhs::SameDomain,
+            IntOp::RemEuclid,
+            Operand::Valid,
             Policy::Wrapping,
             |a: i8, b| (b != 0).then(|| a.wrapping_rem_euclid(b)),
         );
@@ -3005,8 +2986,8 @@ mod tests {
     #[test]
     fn i8_wrapping_rem_euclid_primitive_is_sound() {
         assert_binary_sound(
-            ClosureOp::RemEuclid,
-            Rhs::Full,
+            IntOp::RemEuclid,
+            Operand::Every,
             Policy::Wrapping,
             |a: i8, b| (b != 0).then(|| a.wrapping_rem_euclid(b)),
         );
@@ -3015,8 +2996,8 @@ mod tests {
     #[test]
     fn i8_checked_bit_and_same_domain_is_sound() {
         assert_binary_sound(
-            ClosureOp::BitAnd,
-            Rhs::SameDomain,
+            IntOp::BitAnd,
+            Operand::Valid,
             Policy::Checked,
             |a: i8, b| Some(a & b),
         );
@@ -3025,8 +3006,8 @@ mod tests {
     #[test]
     fn i8_checked_bit_and_primitive_is_sound() {
         assert_binary_sound(
-            ClosureOp::BitAnd,
-            Rhs::Full,
+            IntOp::BitAnd,
+            Operand::Every,
             Policy::Checked,
             |a: i8, b| Some(a & b),
         );
@@ -3035,8 +3016,8 @@ mod tests {
     #[test]
     fn i8_wrapping_bit_and_same_domain_is_sound() {
         assert_binary_sound(
-            ClosureOp::BitAnd,
-            Rhs::SameDomain,
+            IntOp::BitAnd,
+            Operand::Valid,
             Policy::Wrapping,
             |a: i8, b| Some(a & b),
         );
@@ -3045,8 +3026,8 @@ mod tests {
     #[test]
     fn i8_wrapping_bit_and_primitive_is_sound() {
         assert_binary_sound(
-            ClosureOp::BitAnd,
-            Rhs::Full,
+            IntOp::BitAnd,
+            Operand::Every,
             Policy::Wrapping,
             |a: i8, b| Some(a & b),
         );
@@ -3055,8 +3036,8 @@ mod tests {
     #[test]
     fn i8_checked_bit_or_same_domain_is_sound() {
         assert_binary_sound(
-            ClosureOp::BitOr,
-            Rhs::SameDomain,
+            IntOp::BitOr,
+            Operand::Valid,
             Policy::Checked,
             |a: i8, b| Some(a | b),
         );
@@ -3065,8 +3046,8 @@ mod tests {
     #[test]
     fn i8_checked_bit_or_primitive_is_sound() {
         assert_binary_sound(
-            ClosureOp::BitOr,
-            Rhs::Full,
+            IntOp::BitOr,
+            Operand::Every,
             Policy::Checked,
             |a: i8, b| Some(a | b),
         );
@@ -3075,8 +3056,8 @@ mod tests {
     #[test]
     fn i8_wrapping_bit_or_same_domain_is_sound() {
         assert_binary_sound(
-            ClosureOp::BitOr,
-            Rhs::SameDomain,
+            IntOp::BitOr,
+            Operand::Valid,
             Policy::Wrapping,
             |a: i8, b| Some(a | b),
         );
@@ -3085,8 +3066,8 @@ mod tests {
     #[test]
     fn i8_wrapping_bit_or_primitive_is_sound() {
         assert_binary_sound(
-            ClosureOp::BitOr,
-            Rhs::Full,
+            IntOp::BitOr,
+            Operand::Every,
             Policy::Wrapping,
             |a: i8, b| Some(a | b),
         );
@@ -3095,8 +3076,8 @@ mod tests {
     #[test]
     fn i8_checked_bit_xor_same_domain_is_sound() {
         assert_binary_sound(
-            ClosureOp::BitXor,
-            Rhs::SameDomain,
+            IntOp::BitXor,
+            Operand::Valid,
             Policy::Checked,
             |a: i8, b| Some(a ^ b),
         );
@@ -3105,8 +3086,8 @@ mod tests {
     #[test]
     fn i8_checked_bit_xor_primitive_is_sound() {
         assert_binary_sound(
-            ClosureOp::BitXor,
-            Rhs::Full,
+            IntOp::BitXor,
+            Operand::Every,
             Policy::Checked,
             |a: i8, b| Some(a ^ b),
         );
@@ -3115,8 +3096,8 @@ mod tests {
     #[test]
     fn i8_wrapping_bit_xor_same_domain_is_sound() {
         assert_binary_sound(
-            ClosureOp::BitXor,
-            Rhs::SameDomain,
+            IntOp::BitXor,
+            Operand::Valid,
             Policy::Wrapping,
             |a: i8, b| Some(a ^ b),
         );
@@ -3125,8 +3106,8 @@ mod tests {
     #[test]
     fn i8_wrapping_bit_xor_primitive_is_sound() {
         assert_binary_sound(
-            ClosureOp::BitXor,
-            Rhs::Full,
+            IntOp::BitXor,
+            Operand::Every,
             Policy::Wrapping,
             |a: i8, b| Some(a ^ b),
         );
@@ -3135,8 +3116,8 @@ mod tests {
     #[test]
     fn i8_checked_midpoint_same_domain_is_sound() {
         assert_binary_sound(
-            ClosureOp::Midpoint,
-            Rhs::SameDomain,
+            IntOp::Midpoint,
+            Operand::Valid,
             Policy::Checked,
             |a: i8, b| Some(a.midpoint(b)),
         );
@@ -3145,8 +3126,8 @@ mod tests {
     #[test]
     fn i8_checked_midpoint_primitive_is_sound() {
         assert_binary_sound(
-            ClosureOp::Midpoint,
-            Rhs::Full,
+            IntOp::Midpoint,
+            Operand::Every,
             Policy::Checked,
             |a: i8, b| Some(a.midpoint(b)),
         );
@@ -3155,8 +3136,8 @@ mod tests {
     #[test]
     fn i8_wrapping_midpoint_same_domain_is_sound() {
         assert_binary_sound(
-            ClosureOp::Midpoint,
-            Rhs::SameDomain,
+            IntOp::Midpoint,
+            Operand::Valid,
             Policy::Wrapping,
             |a: i8, b| Some(a.midpoint(b)),
         );
@@ -3165,8 +3146,8 @@ mod tests {
     #[test]
     fn i8_wrapping_midpoint_primitive_is_sound() {
         assert_binary_sound(
-            ClosureOp::Midpoint,
-            Rhs::Full,
+            IntOp::Midpoint,
+            Operand::Every,
             Policy::Wrapping,
             |a: i8, b| Some(a.midpoint(b)),
         );
@@ -3174,31 +3155,29 @@ mod tests {
 
     #[test]
     fn i8_checked_shr_amount_is_sound() {
-        assert_shift_sound(ClosureOp::Shr, Policy::Checked, |a: i8, s| {
+        assert_shift_sound(IntOp::Shr, Policy::Checked, |a: i8, s| {
             a.checked_shr(s)
         });
     }
 
     #[test]
     fn i8_wrapping_shr_amount_is_sound() {
-        assert_shift_sound(ClosureOp::Shr, Policy::Wrapping, |a: i8, s| {
+        assert_shift_sound(IntOp::Shr, Policy::Wrapping, |a: i8, s| {
             Some(a.wrapping_shr(s))
         });
     }
 
     #[test]
     fn i8_checked_unbounded_shr_amount_is_sound() {
-        assert_shift_sound(
-            ClosureOp::UnboundedShr,
-            Policy::Checked,
-            |a: i8, s| Some(a.unbounded_shr(s)),
-        );
+        assert_shift_sound(IntOp::UnboundedShr, Policy::Checked, |a: i8, s| {
+            Some(a.unbounded_shr(s))
+        });
     }
 
     #[test]
     fn i8_wrapping_unbounded_shr_amount_is_sound() {
         assert_shift_sound(
-            ClosureOp::UnboundedShr,
+            IntOp::UnboundedShr,
             Policy::Wrapping,
             |a: i8, s| Some(a.unbounded_shr(s)),
         );
@@ -3206,105 +3185,101 @@ mod tests {
 
     #[test]
     fn i8_checked_shl_amount_is_sound() {
-        assert_shift_sound(ClosureOp::Shl, Policy::Checked, |a: i8, s| {
+        assert_shift_sound(IntOp::Shl, Policy::Checked, |a: i8, s| {
             a.checked_shl(s)
         });
     }
 
     #[test]
     fn i8_wrapping_shl_amount_is_sound() {
-        assert_shift_sound(ClosureOp::Shl, Policy::Wrapping, |a: i8, s| {
+        assert_shift_sound(IntOp::Shl, Policy::Wrapping, |a: i8, s| {
             Some(a.wrapping_shl(s))
         });
     }
 
     #[test]
     fn i8_unbounded_shl_amount_is_sound() {
-        assert_shift_sound(
-            ClosureOp::UnboundedShl,
-            Policy::Checked,
-            |a: i8, s| Some(a.unbounded_shl(s)),
-        );
+        assert_shift_sound(IntOp::UnboundedShl, Policy::Checked, |a: i8, s| {
+            Some(a.unbounded_shl(s))
+        });
     }
 
     #[test]
     fn i8_eval_matches_checked_shl() {
-        assert_shift_eval(ClosureOp::Shl, Policy::Checked, |a: i8, s| {
+        assert_shift_eval(IntOp::Shl, Policy::Checked, |a: i8, s| {
             a.checked_shl(s)
         });
     }
 
     #[test]
     fn i8_eval_matches_wrapping_shl() {
-        assert_shift_eval(ClosureOp::Shl, Policy::Wrapping, |a: i8, s| {
+        assert_shift_eval(IntOp::Shl, Policy::Wrapping, |a: i8, s| {
             Some(a.wrapping_shl(s))
         });
     }
 
     #[test]
     fn i8_eval_matches_unbounded_shl() {
-        assert_shift_eval(
-            ClosureOp::UnboundedShl,
-            Policy::Checked,
-            |a: i8, s| Some(a.unbounded_shl(s)),
-        );
+        assert_shift_eval(IntOp::UnboundedShl, Policy::Checked, |a: i8, s| {
+            Some(a.unbounded_shl(s))
+        });
     }
 
     #[test]
     fn i8_checked_neg_is_sound() {
-        assert_unary_sound(ClosureOp::Neg, Policy::Checked, |a: i8| {
+        assert_unary_sound(IntOp::Neg, Policy::Checked, |a: i8| {
             a.checked_neg()
         });
     }
 
     #[test]
     fn i8_wrapping_neg_is_sound() {
-        assert_unary_sound(ClosureOp::Neg, Policy::Wrapping, |a: i8| {
+        assert_unary_sound(IntOp::Neg, Policy::Wrapping, |a: i8| {
             Some(a.wrapping_neg())
         });
     }
 
     #[test]
     fn i8_checked_not_is_sound() {
-        assert_unary_sound(ClosureOp::Not, Policy::Checked, |a: i8| Some(!a));
+        assert_unary_sound(IntOp::Not, Policy::Checked, |a: i8| Some(!a));
     }
 
     #[test]
     fn i8_wrapping_not_is_sound() {
-        assert_unary_sound(ClosureOp::Not, Policy::Wrapping, |a: i8| Some(!a));
+        assert_unary_sound(IntOp::Not, Policy::Wrapping, |a: i8| Some(!a));
     }
 
     #[test]
     fn i8_saturating_neg_is_sound() {
-        assert_unary_sound(ClosureOp::Neg, Policy::Saturating, |a: i8| {
+        assert_unary_sound(IntOp::Neg, Policy::Saturating, |a: i8| {
             Some(a.saturating_neg())
         });
     }
 
     #[test]
     fn i8_checked_abs_is_sound() {
-        assert_unary_sound(ClosureOp::Abs, Policy::Checked, |a: i8| {
+        assert_unary_sound(IntOp::Abs, Policy::Checked, |a: i8| {
             a.checked_abs()
         });
     }
 
     #[test]
     fn i8_wrapping_abs_is_sound() {
-        assert_unary_sound(ClosureOp::Abs, Policy::Wrapping, |a: i8| {
+        assert_unary_sound(IntOp::Abs, Policy::Wrapping, |a: i8| {
             Some(a.wrapping_abs())
         });
     }
 
     #[test]
     fn i8_saturating_abs_is_sound() {
-        assert_unary_sound(ClosureOp::Abs, Policy::Saturating, |a: i8| {
+        assert_unary_sound(IntOp::Abs, Policy::Saturating, |a: i8| {
             Some(a.saturating_abs())
         });
     }
 
     #[test]
     fn i8_checked_isqrt_is_sound() {
-        assert_unary_sound(ClosureOp::Isqrt, Policy::Checked, |a: i8| {
+        assert_unary_sound(IntOp::Isqrt, Policy::Checked, |a: i8| {
             a.checked_isqrt()
         });
     }
@@ -3314,283 +3289,265 @@ mod tests {
 
     #[test]
     fn i8_eval_matches_checked_add() {
-        assert_binary_eval(ClosureOp::Add, Policy::Checked, |a: i8, b| {
+        assert_binary_eval(IntOp::Add, Policy::Checked, |a: i8, b| {
             a.checked_add(b)
         });
     }
 
     #[test]
     fn i8_eval_matches_wrapping_add() {
-        assert_binary_eval(ClosureOp::Add, Policy::Wrapping, |a: i8, b| {
+        assert_binary_eval(IntOp::Add, Policy::Wrapping, |a: i8, b| {
             Some(a.wrapping_add(b))
         });
     }
 
     #[test]
     fn i8_eval_matches_saturating_add() {
-        assert_binary_eval(ClosureOp::Add, Policy::Saturating, |a: i8, b| {
+        assert_binary_eval(IntOp::Add, Policy::Saturating, |a: i8, b| {
             Some(a.saturating_add(b))
         });
     }
 
     #[test]
     fn i8_eval_matches_checked_sub() {
-        assert_binary_eval(ClosureOp::Sub, Policy::Checked, |a: i8, b| {
+        assert_binary_eval(IntOp::Sub, Policy::Checked, |a: i8, b| {
             a.checked_sub(b)
         });
     }
 
     #[test]
     fn i8_eval_matches_wrapping_sub() {
-        assert_binary_eval(ClosureOp::Sub, Policy::Wrapping, |a: i8, b| {
+        assert_binary_eval(IntOp::Sub, Policy::Wrapping, |a: i8, b| {
             Some(a.wrapping_sub(b))
         });
     }
 
     #[test]
     fn i8_eval_matches_saturating_sub() {
-        assert_binary_eval(ClosureOp::Sub, Policy::Saturating, |a: i8, b| {
+        assert_binary_eval(IntOp::Sub, Policy::Saturating, |a: i8, b| {
             Some(a.saturating_sub(b))
         });
     }
 
     #[test]
     fn i8_eval_matches_checked_mul() {
-        assert_binary_eval(ClosureOp::Mul, Policy::Checked, |a: i8, b| {
+        assert_binary_eval(IntOp::Mul, Policy::Checked, |a: i8, b| {
             a.checked_mul(b)
         });
     }
 
     #[test]
     fn i8_eval_matches_wrapping_mul() {
-        assert_binary_eval(ClosureOp::Mul, Policy::Wrapping, |a: i8, b| {
+        assert_binary_eval(IntOp::Mul, Policy::Wrapping, |a: i8, b| {
             Some(a.wrapping_mul(b))
         });
     }
 
     #[test]
     fn i8_eval_matches_saturating_mul() {
-        assert_binary_eval(ClosureOp::Mul, Policy::Saturating, |a: i8, b| {
+        assert_binary_eval(IntOp::Mul, Policy::Saturating, |a: i8, b| {
             Some(a.saturating_mul(b))
         });
     }
 
     #[test]
     fn i8_eval_matches_checked_div() {
-        assert_binary_eval(ClosureOp::Div, Policy::Checked, |a: i8, b| {
+        assert_binary_eval(IntOp::Div, Policy::Checked, |a: i8, b| {
             a.checked_div(b)
         });
     }
 
     #[test]
     fn i8_eval_matches_wrapping_div() {
-        assert_binary_eval(ClosureOp::Div, Policy::Wrapping, |a: i8, b| {
+        assert_binary_eval(IntOp::Div, Policy::Wrapping, |a: i8, b| {
             (b != 0).then(|| a.wrapping_div(b))
         });
     }
 
     #[test]
     fn i8_eval_matches_saturating_div() {
-        assert_binary_eval(ClosureOp::Div, Policy::Saturating, |a: i8, b| {
+        assert_binary_eval(IntOp::Div, Policy::Saturating, |a: i8, b| {
             (b != 0).then(|| a.saturating_div(b))
         });
     }
 
     #[test]
     fn i8_eval_matches_checked_rem() {
-        assert_binary_eval(ClosureOp::Rem, Policy::Checked, |a: i8, b| {
+        assert_binary_eval(IntOp::Rem, Policy::Checked, |a: i8, b| {
             a.checked_rem(b)
         });
     }
 
     #[test]
     fn i8_eval_matches_wrapping_rem() {
-        assert_binary_eval(ClosureOp::Rem, Policy::Wrapping, |a: i8, b| {
+        assert_binary_eval(IntOp::Rem, Policy::Wrapping, |a: i8, b| {
             (b != 0).then(|| a.wrapping_rem(b))
         });
     }
 
     #[test]
     fn i8_eval_matches_checked_div_euclid() {
-        assert_binary_eval(
-            ClosureOp::DivEuclid,
-            Policy::Checked,
-            |a: i8, b| a.checked_div_euclid(b),
-        );
+        assert_binary_eval(IntOp::DivEuclid, Policy::Checked, |a: i8, b| {
+            a.checked_div_euclid(b)
+        });
     }
 
     #[test]
     fn i8_eval_matches_wrapping_div_euclid() {
-        assert_binary_eval(
-            ClosureOp::DivEuclid,
-            Policy::Wrapping,
-            |a: i8, b| (b != 0).then(|| a.wrapping_div_euclid(b)),
-        );
+        assert_binary_eval(IntOp::DivEuclid, Policy::Wrapping, |a: i8, b| {
+            (b != 0).then(|| a.wrapping_div_euclid(b))
+        });
     }
 
     #[test]
     fn i8_eval_matches_checked_rem_euclid() {
-        assert_binary_eval(
-            ClosureOp::RemEuclid,
-            Policy::Checked,
-            |a: i8, b| a.checked_rem_euclid(b),
-        );
+        assert_binary_eval(IntOp::RemEuclid, Policy::Checked, |a: i8, b| {
+            a.checked_rem_euclid(b)
+        });
     }
 
     #[test]
     fn i8_eval_matches_wrapping_rem_euclid() {
-        assert_binary_eval(
-            ClosureOp::RemEuclid,
-            Policy::Wrapping,
-            |a: i8, b| (b != 0).then(|| a.wrapping_rem_euclid(b)),
-        );
+        assert_binary_eval(IntOp::RemEuclid, Policy::Wrapping, |a: i8, b| {
+            (b != 0).then(|| a.wrapping_rem_euclid(b))
+        });
     }
 
     #[test]
     fn i8_eval_matches_checked_bit_and() {
-        assert_binary_eval(ClosureOp::BitAnd, Policy::Checked, |a: i8, b| {
+        assert_binary_eval(IntOp::BitAnd, Policy::Checked, |a: i8, b| {
             Some(a & b)
         });
     }
 
     #[test]
     fn i8_eval_matches_wrapping_bit_and() {
-        assert_binary_eval(ClosureOp::BitAnd, Policy::Wrapping, |a: i8, b| {
+        assert_binary_eval(IntOp::BitAnd, Policy::Wrapping, |a: i8, b| {
             Some(a & b)
         });
     }
 
     #[test]
     fn i8_eval_matches_checked_bit_or() {
-        assert_binary_eval(ClosureOp::BitOr, Policy::Checked, |a: i8, b| {
+        assert_binary_eval(IntOp::BitOr, Policy::Checked, |a: i8, b| {
             Some(a | b)
         });
     }
 
     #[test]
     fn i8_eval_matches_wrapping_bit_or() {
-        assert_binary_eval(ClosureOp::BitOr, Policy::Wrapping, |a: i8, b| {
+        assert_binary_eval(IntOp::BitOr, Policy::Wrapping, |a: i8, b| {
             Some(a | b)
         });
     }
 
     #[test]
     fn i8_eval_matches_checked_bit_xor() {
-        assert_binary_eval(ClosureOp::BitXor, Policy::Checked, |a: i8, b| {
+        assert_binary_eval(IntOp::BitXor, Policy::Checked, |a: i8, b| {
             Some(a ^ b)
         });
     }
 
     #[test]
     fn i8_eval_matches_wrapping_bit_xor() {
-        assert_binary_eval(ClosureOp::BitXor, Policy::Wrapping, |a: i8, b| {
+        assert_binary_eval(IntOp::BitXor, Policy::Wrapping, |a: i8, b| {
             Some(a ^ b)
         });
     }
 
     #[test]
     fn i8_eval_matches_checked_midpoint() {
-        assert_binary_eval(ClosureOp::Midpoint, Policy::Checked, |a: i8, b| {
+        assert_binary_eval(IntOp::Midpoint, Policy::Checked, |a: i8, b| {
             Some(a.midpoint(b))
         });
     }
 
     #[test]
     fn i8_eval_matches_wrapping_midpoint() {
-        assert_binary_eval(
-            ClosureOp::Midpoint,
-            Policy::Wrapping,
-            |a: i8, b| Some(a.midpoint(b)),
-        );
+        assert_binary_eval(IntOp::Midpoint, Policy::Wrapping, |a: i8, b| {
+            Some(a.midpoint(b))
+        });
     }
 
     #[test]
     fn i8_eval_matches_checked_shr() {
-        assert_shift_eval(ClosureOp::Shr, Policy::Checked, |a: i8, s| {
+        assert_shift_eval(IntOp::Shr, Policy::Checked, |a: i8, s| {
             a.checked_shr(s)
         });
     }
 
     #[test]
     fn i8_eval_matches_wrapping_shr() {
-        assert_shift_eval(ClosureOp::Shr, Policy::Wrapping, |a: i8, s| {
+        assert_shift_eval(IntOp::Shr, Policy::Wrapping, |a: i8, s| {
             Some(a.wrapping_shr(s))
         });
     }
 
     #[test]
     fn i8_eval_matches_checked_unbounded_shr() {
-        assert_shift_eval(
-            ClosureOp::UnboundedShr,
-            Policy::Checked,
-            |a: i8, s| Some(a.unbounded_shr(s)),
-        );
-    }
-
-    #[test]
-    fn i8_eval_matches_wrapping_unbounded_shr() {
-        assert_shift_eval(
-            ClosureOp::UnboundedShr,
-            Policy::Wrapping,
-            |a: i8, s| Some(a.unbounded_shr(s)),
-        );
-    }
-
-    #[test]
-    fn i8_eval_matches_checked_neg() {
-        assert_unary_eval(ClosureOp::Neg, Policy::Checked, |a: i8| {
-            a.checked_neg()
+        assert_shift_eval(IntOp::UnboundedShr, Policy::Checked, |a: i8, s| {
+            Some(a.unbounded_shr(s))
         });
     }
 
     #[test]
+    fn i8_eval_matches_wrapping_unbounded_shr() {
+        assert_shift_eval(IntOp::UnboundedShr, Policy::Wrapping, |a: i8, s| {
+            Some(a.unbounded_shr(s))
+        });
+    }
+
+    #[test]
+    fn i8_eval_matches_checked_neg() {
+        assert_unary_eval(IntOp::Neg, Policy::Checked, |a: i8| a.checked_neg());
+    }
+
+    #[test]
     fn i8_eval_matches_wrapping_neg() {
-        assert_unary_eval(ClosureOp::Neg, Policy::Wrapping, |a: i8| {
+        assert_unary_eval(IntOp::Neg, Policy::Wrapping, |a: i8| {
             Some(a.wrapping_neg())
         });
     }
 
     #[test]
     fn i8_eval_matches_checked_not() {
-        assert_unary_eval(ClosureOp::Not, Policy::Checked, |a: i8| Some(!a));
+        assert_unary_eval(IntOp::Not, Policy::Checked, |a: i8| Some(!a));
     }
 
     #[test]
     fn i8_eval_matches_wrapping_not() {
-        assert_unary_eval(ClosureOp::Not, Policy::Wrapping, |a: i8| Some(!a));
+        assert_unary_eval(IntOp::Not, Policy::Wrapping, |a: i8| Some(!a));
     }
 
     #[test]
     fn i8_eval_matches_saturating_neg() {
-        assert_unary_eval(ClosureOp::Neg, Policy::Saturating, |a: i8| {
+        assert_unary_eval(IntOp::Neg, Policy::Saturating, |a: i8| {
             Some(a.saturating_neg())
         });
     }
 
     #[test]
     fn i8_eval_matches_checked_abs() {
-        assert_unary_eval(ClosureOp::Abs, Policy::Checked, |a: i8| {
-            a.checked_abs()
-        });
+        assert_unary_eval(IntOp::Abs, Policy::Checked, |a: i8| a.checked_abs());
     }
 
     #[test]
     fn i8_eval_matches_wrapping_abs() {
-        assert_unary_eval(ClosureOp::Abs, Policy::Wrapping, |a: i8| {
+        assert_unary_eval(IntOp::Abs, Policy::Wrapping, |a: i8| {
             Some(a.wrapping_abs())
         });
     }
 
     #[test]
     fn i8_eval_matches_saturating_abs() {
-        assert_unary_eval(ClosureOp::Abs, Policy::Saturating, |a: i8| {
+        assert_unary_eval(IntOp::Abs, Policy::Saturating, |a: i8| {
             Some(a.saturating_abs())
         });
     }
 
     #[test]
     fn i8_eval_matches_checked_isqrt() {
-        assert_unary_eval(ClosureOp::Isqrt, Policy::Checked, |a: i8| {
+        assert_unary_eval(IntOp::Isqrt, Policy::Checked, |a: i8| {
             a.checked_isqrt()
         });
     }
@@ -3601,8 +3558,8 @@ mod tests {
     #[test]
     fn u128_checked_add_same_domain_is_sound() {
         assert_binary_sound(
-            ClosureOp::Add,
-            Rhs::SameDomain,
+            IntOp::Add,
+            Operand::Valid,
             Policy::Checked,
             |a: u128, b| a.checked_add(b),
         );
@@ -3611,8 +3568,8 @@ mod tests {
     #[test]
     fn u128_checked_add_primitive_is_sound() {
         assert_binary_sound(
-            ClosureOp::Add,
-            Rhs::Full,
+            IntOp::Add,
+            Operand::Every,
             Policy::Checked,
             |a: u128, b| a.checked_add(b),
         );
@@ -3621,8 +3578,8 @@ mod tests {
     #[test]
     fn u128_wrapping_add_same_domain_is_sound() {
         assert_binary_sound(
-            ClosureOp::Add,
-            Rhs::SameDomain,
+            IntOp::Add,
+            Operand::Valid,
             Policy::Wrapping,
             |a: u128, b| Some(a.wrapping_add(b)),
         );
@@ -3631,8 +3588,8 @@ mod tests {
     #[test]
     fn u128_wrapping_add_primitive_is_sound() {
         assert_binary_sound(
-            ClosureOp::Add,
-            Rhs::Full,
+            IntOp::Add,
+            Operand::Every,
             Policy::Wrapping,
             |a: u128, b| Some(a.wrapping_add(b)),
         );
@@ -3641,8 +3598,8 @@ mod tests {
     #[test]
     fn u128_saturating_add_same_domain_is_sound() {
         assert_binary_sound(
-            ClosureOp::Add,
-            Rhs::SameDomain,
+            IntOp::Add,
+            Operand::Valid,
             Policy::Saturating,
             |a: u128, b| Some(a.saturating_add(b)),
         );
@@ -3651,8 +3608,8 @@ mod tests {
     #[test]
     fn u128_saturating_add_primitive_is_sound() {
         assert_binary_sound(
-            ClosureOp::Add,
-            Rhs::Full,
+            IntOp::Add,
+            Operand::Every,
             Policy::Saturating,
             |a: u128, b| Some(a.saturating_add(b)),
         );
@@ -3661,8 +3618,8 @@ mod tests {
     #[test]
     fn u128_checked_sub_same_domain_is_sound() {
         assert_binary_sound(
-            ClosureOp::Sub,
-            Rhs::SameDomain,
+            IntOp::Sub,
+            Operand::Valid,
             Policy::Checked,
             |a: u128, b| a.checked_sub(b),
         );
@@ -3671,8 +3628,8 @@ mod tests {
     #[test]
     fn u128_checked_sub_primitive_is_sound() {
         assert_binary_sound(
-            ClosureOp::Sub,
-            Rhs::Full,
+            IntOp::Sub,
+            Operand::Every,
             Policy::Checked,
             |a: u128, b| a.checked_sub(b),
         );
@@ -3681,8 +3638,8 @@ mod tests {
     #[test]
     fn u128_wrapping_sub_same_domain_is_sound() {
         assert_binary_sound(
-            ClosureOp::Sub,
-            Rhs::SameDomain,
+            IntOp::Sub,
+            Operand::Valid,
             Policy::Wrapping,
             |a: u128, b| Some(a.wrapping_sub(b)),
         );
@@ -3691,8 +3648,8 @@ mod tests {
     #[test]
     fn u128_wrapping_sub_primitive_is_sound() {
         assert_binary_sound(
-            ClosureOp::Sub,
-            Rhs::Full,
+            IntOp::Sub,
+            Operand::Every,
             Policy::Wrapping,
             |a: u128, b| Some(a.wrapping_sub(b)),
         );
@@ -3701,8 +3658,8 @@ mod tests {
     #[test]
     fn u128_saturating_sub_same_domain_is_sound() {
         assert_binary_sound(
-            ClosureOp::Sub,
-            Rhs::SameDomain,
+            IntOp::Sub,
+            Operand::Valid,
             Policy::Saturating,
             |a: u128, b| Some(a.saturating_sub(b)),
         );
@@ -3711,8 +3668,8 @@ mod tests {
     #[test]
     fn u128_saturating_sub_primitive_is_sound() {
         assert_binary_sound(
-            ClosureOp::Sub,
-            Rhs::Full,
+            IntOp::Sub,
+            Operand::Every,
             Policy::Saturating,
             |a: u128, b| Some(a.saturating_sub(b)),
         );
@@ -3721,8 +3678,8 @@ mod tests {
     #[test]
     fn u128_checked_mul_same_domain_is_sound() {
         assert_binary_sound(
-            ClosureOp::Mul,
-            Rhs::SameDomain,
+            IntOp::Mul,
+            Operand::Valid,
             Policy::Checked,
             |a: u128, b| a.checked_mul(b),
         );
@@ -3731,8 +3688,8 @@ mod tests {
     #[test]
     fn u128_checked_mul_primitive_is_sound() {
         assert_binary_sound(
-            ClosureOp::Mul,
-            Rhs::Full,
+            IntOp::Mul,
+            Operand::Every,
             Policy::Checked,
             |a: u128, b| a.checked_mul(b),
         );
@@ -3741,8 +3698,8 @@ mod tests {
     #[test]
     fn u128_wrapping_mul_same_domain_is_sound() {
         assert_binary_sound(
-            ClosureOp::Mul,
-            Rhs::SameDomain,
+            IntOp::Mul,
+            Operand::Valid,
             Policy::Wrapping,
             |a: u128, b| Some(a.wrapping_mul(b)),
         );
@@ -3751,8 +3708,8 @@ mod tests {
     #[test]
     fn u128_wrapping_mul_primitive_is_sound() {
         assert_binary_sound(
-            ClosureOp::Mul,
-            Rhs::Full,
+            IntOp::Mul,
+            Operand::Every,
             Policy::Wrapping,
             |a: u128, b| Some(a.wrapping_mul(b)),
         );
@@ -3761,8 +3718,8 @@ mod tests {
     #[test]
     fn u128_saturating_mul_same_domain_is_sound() {
         assert_binary_sound(
-            ClosureOp::Mul,
-            Rhs::SameDomain,
+            IntOp::Mul,
+            Operand::Valid,
             Policy::Saturating,
             |a: u128, b| Some(a.saturating_mul(b)),
         );
@@ -3771,8 +3728,8 @@ mod tests {
     #[test]
     fn u128_saturating_mul_primitive_is_sound() {
         assert_binary_sound(
-            ClosureOp::Mul,
-            Rhs::Full,
+            IntOp::Mul,
+            Operand::Every,
             Policy::Saturating,
             |a: u128, b| Some(a.saturating_mul(b)),
         );
@@ -3781,8 +3738,8 @@ mod tests {
     #[test]
     fn u128_checked_div_same_domain_is_sound() {
         assert_binary_sound(
-            ClosureOp::Div,
-            Rhs::SameDomain,
+            IntOp::Div,
+            Operand::Valid,
             Policy::Checked,
             |a: u128, b| a.checked_div(b),
         );
@@ -3791,8 +3748,8 @@ mod tests {
     #[test]
     fn u128_checked_div_primitive_is_sound() {
         assert_binary_sound(
-            ClosureOp::Div,
-            Rhs::Full,
+            IntOp::Div,
+            Operand::Every,
             Policy::Checked,
             |a: u128, b| a.checked_div(b),
         );
@@ -3801,8 +3758,8 @@ mod tests {
     #[test]
     fn u128_wrapping_div_same_domain_is_sound() {
         assert_binary_sound(
-            ClosureOp::Div,
-            Rhs::SameDomain,
+            IntOp::Div,
+            Operand::Valid,
             Policy::Wrapping,
             |a: u128, b| (b != 0).then(|| a.wrapping_div(b)),
         );
@@ -3811,8 +3768,8 @@ mod tests {
     #[test]
     fn u128_wrapping_div_primitive_is_sound() {
         assert_binary_sound(
-            ClosureOp::Div,
-            Rhs::Full,
+            IntOp::Div,
+            Operand::Every,
             Policy::Wrapping,
             |a: u128, b| (b != 0).then(|| a.wrapping_div(b)),
         );
@@ -3821,8 +3778,8 @@ mod tests {
     #[test]
     fn u128_saturating_div_same_domain_is_sound() {
         assert_binary_sound(
-            ClosureOp::Div,
-            Rhs::SameDomain,
+            IntOp::Div,
+            Operand::Valid,
             Policy::Saturating,
             |a: u128, b| (b != 0).then(|| a.saturating_div(b)),
         );
@@ -3831,8 +3788,8 @@ mod tests {
     #[test]
     fn u128_saturating_div_primitive_is_sound() {
         assert_binary_sound(
-            ClosureOp::Div,
-            Rhs::Full,
+            IntOp::Div,
+            Operand::Every,
             Policy::Saturating,
             |a: u128, b| (b != 0).then(|| a.saturating_div(b)),
         );
@@ -3841,8 +3798,8 @@ mod tests {
     #[test]
     fn u128_checked_rem_same_domain_is_sound() {
         assert_binary_sound(
-            ClosureOp::Rem,
-            Rhs::SameDomain,
+            IntOp::Rem,
+            Operand::Valid,
             Policy::Checked,
             |a: u128, b| a.checked_rem(b),
         );
@@ -3851,8 +3808,8 @@ mod tests {
     #[test]
     fn u128_checked_rem_primitive_is_sound() {
         assert_binary_sound(
-            ClosureOp::Rem,
-            Rhs::Full,
+            IntOp::Rem,
+            Operand::Every,
             Policy::Checked,
             |a: u128, b| a.checked_rem(b),
         );
@@ -3861,8 +3818,8 @@ mod tests {
     #[test]
     fn u128_wrapping_rem_same_domain_is_sound() {
         assert_binary_sound(
-            ClosureOp::Rem,
-            Rhs::SameDomain,
+            IntOp::Rem,
+            Operand::Valid,
             Policy::Wrapping,
             |a: u128, b| (b != 0).then(|| a.wrapping_rem(b)),
         );
@@ -3871,8 +3828,8 @@ mod tests {
     #[test]
     fn u128_wrapping_rem_primitive_is_sound() {
         assert_binary_sound(
-            ClosureOp::Rem,
-            Rhs::Full,
+            IntOp::Rem,
+            Operand::Every,
             Policy::Wrapping,
             |a: u128, b| (b != 0).then(|| a.wrapping_rem(b)),
         );
@@ -3881,8 +3838,8 @@ mod tests {
     #[test]
     fn u128_checked_div_euclid_same_domain_is_sound() {
         assert_binary_sound(
-            ClosureOp::DivEuclid,
-            Rhs::SameDomain,
+            IntOp::DivEuclid,
+            Operand::Valid,
             Policy::Checked,
             |a: u128, b| a.checked_div_euclid(b),
         );
@@ -3891,8 +3848,8 @@ mod tests {
     #[test]
     fn u128_checked_div_euclid_primitive_is_sound() {
         assert_binary_sound(
-            ClosureOp::DivEuclid,
-            Rhs::Full,
+            IntOp::DivEuclid,
+            Operand::Every,
             Policy::Checked,
             |a: u128, b| a.checked_div_euclid(b),
         );
@@ -3901,8 +3858,8 @@ mod tests {
     #[test]
     fn u128_wrapping_div_euclid_same_domain_is_sound() {
         assert_binary_sound(
-            ClosureOp::DivEuclid,
-            Rhs::SameDomain,
+            IntOp::DivEuclid,
+            Operand::Valid,
             Policy::Wrapping,
             |a: u128, b| (b != 0).then(|| a.wrapping_div_euclid(b)),
         );
@@ -3911,8 +3868,8 @@ mod tests {
     #[test]
     fn u128_wrapping_div_euclid_primitive_is_sound() {
         assert_binary_sound(
-            ClosureOp::DivEuclid,
-            Rhs::Full,
+            IntOp::DivEuclid,
+            Operand::Every,
             Policy::Wrapping,
             |a: u128, b| (b != 0).then(|| a.wrapping_div_euclid(b)),
         );
@@ -3921,8 +3878,8 @@ mod tests {
     #[test]
     fn u128_checked_rem_euclid_same_domain_is_sound() {
         assert_binary_sound(
-            ClosureOp::RemEuclid,
-            Rhs::SameDomain,
+            IntOp::RemEuclid,
+            Operand::Valid,
             Policy::Checked,
             |a: u128, b| a.checked_rem_euclid(b),
         );
@@ -3931,8 +3888,8 @@ mod tests {
     #[test]
     fn u128_checked_rem_euclid_primitive_is_sound() {
         assert_binary_sound(
-            ClosureOp::RemEuclid,
-            Rhs::Full,
+            IntOp::RemEuclid,
+            Operand::Every,
             Policy::Checked,
             |a: u128, b| a.checked_rem_euclid(b),
         );
@@ -3941,8 +3898,8 @@ mod tests {
     #[test]
     fn u128_wrapping_rem_euclid_same_domain_is_sound() {
         assert_binary_sound(
-            ClosureOp::RemEuclid,
-            Rhs::SameDomain,
+            IntOp::RemEuclid,
+            Operand::Valid,
             Policy::Wrapping,
             |a: u128, b| (b != 0).then(|| a.wrapping_rem_euclid(b)),
         );
@@ -3951,8 +3908,8 @@ mod tests {
     #[test]
     fn u128_wrapping_rem_euclid_primitive_is_sound() {
         assert_binary_sound(
-            ClosureOp::RemEuclid,
-            Rhs::Full,
+            IntOp::RemEuclid,
+            Operand::Every,
             Policy::Wrapping,
             |a: u128, b| (b != 0).then(|| a.wrapping_rem_euclid(b)),
         );
@@ -3961,8 +3918,8 @@ mod tests {
     #[test]
     fn u128_checked_bit_and_same_domain_is_sound() {
         assert_binary_sound(
-            ClosureOp::BitAnd,
-            Rhs::SameDomain,
+            IntOp::BitAnd,
+            Operand::Valid,
             Policy::Checked,
             |a: u128, b| Some(a & b),
         );
@@ -3971,8 +3928,8 @@ mod tests {
     #[test]
     fn u128_checked_bit_and_primitive_is_sound() {
         assert_binary_sound(
-            ClosureOp::BitAnd,
-            Rhs::Full,
+            IntOp::BitAnd,
+            Operand::Every,
             Policy::Checked,
             |a: u128, b| Some(a & b),
         );
@@ -3981,8 +3938,8 @@ mod tests {
     #[test]
     fn u128_wrapping_bit_and_same_domain_is_sound() {
         assert_binary_sound(
-            ClosureOp::BitAnd,
-            Rhs::SameDomain,
+            IntOp::BitAnd,
+            Operand::Valid,
             Policy::Wrapping,
             |a: u128, b| Some(a & b),
         );
@@ -3991,8 +3948,8 @@ mod tests {
     #[test]
     fn u128_wrapping_bit_and_primitive_is_sound() {
         assert_binary_sound(
-            ClosureOp::BitAnd,
-            Rhs::Full,
+            IntOp::BitAnd,
+            Operand::Every,
             Policy::Wrapping,
             |a: u128, b| Some(a & b),
         );
@@ -4001,8 +3958,8 @@ mod tests {
     #[test]
     fn u128_checked_bit_or_same_domain_is_sound() {
         assert_binary_sound(
-            ClosureOp::BitOr,
-            Rhs::SameDomain,
+            IntOp::BitOr,
+            Operand::Valid,
             Policy::Checked,
             |a: u128, b| Some(a | b),
         );
@@ -4011,8 +3968,8 @@ mod tests {
     #[test]
     fn u128_checked_bit_or_primitive_is_sound() {
         assert_binary_sound(
-            ClosureOp::BitOr,
-            Rhs::Full,
+            IntOp::BitOr,
+            Operand::Every,
             Policy::Checked,
             |a: u128, b| Some(a | b),
         );
@@ -4021,8 +3978,8 @@ mod tests {
     #[test]
     fn u128_wrapping_bit_or_same_domain_is_sound() {
         assert_binary_sound(
-            ClosureOp::BitOr,
-            Rhs::SameDomain,
+            IntOp::BitOr,
+            Operand::Valid,
             Policy::Wrapping,
             |a: u128, b| Some(a | b),
         );
@@ -4031,8 +3988,8 @@ mod tests {
     #[test]
     fn u128_wrapping_bit_or_primitive_is_sound() {
         assert_binary_sound(
-            ClosureOp::BitOr,
-            Rhs::Full,
+            IntOp::BitOr,
+            Operand::Every,
             Policy::Wrapping,
             |a: u128, b| Some(a | b),
         );
@@ -4041,8 +3998,8 @@ mod tests {
     #[test]
     fn u128_checked_bit_xor_same_domain_is_sound() {
         assert_binary_sound(
-            ClosureOp::BitXor,
-            Rhs::SameDomain,
+            IntOp::BitXor,
+            Operand::Valid,
             Policy::Checked,
             |a: u128, b| Some(a ^ b),
         );
@@ -4051,8 +4008,8 @@ mod tests {
     #[test]
     fn u128_checked_bit_xor_primitive_is_sound() {
         assert_binary_sound(
-            ClosureOp::BitXor,
-            Rhs::Full,
+            IntOp::BitXor,
+            Operand::Every,
             Policy::Checked,
             |a: u128, b| Some(a ^ b),
         );
@@ -4061,8 +4018,8 @@ mod tests {
     #[test]
     fn u128_wrapping_bit_xor_same_domain_is_sound() {
         assert_binary_sound(
-            ClosureOp::BitXor,
-            Rhs::SameDomain,
+            IntOp::BitXor,
+            Operand::Valid,
             Policy::Wrapping,
             |a: u128, b| Some(a ^ b),
         );
@@ -4071,8 +4028,8 @@ mod tests {
     #[test]
     fn u128_wrapping_bit_xor_primitive_is_sound() {
         assert_binary_sound(
-            ClosureOp::BitXor,
-            Rhs::Full,
+            IntOp::BitXor,
+            Operand::Every,
             Policy::Wrapping,
             |a: u128, b| Some(a ^ b),
         );
@@ -4081,8 +4038,8 @@ mod tests {
     #[test]
     fn u128_checked_midpoint_same_domain_is_sound() {
         assert_binary_sound(
-            ClosureOp::Midpoint,
-            Rhs::SameDomain,
+            IntOp::Midpoint,
+            Operand::Valid,
             Policy::Checked,
             |a: u128, b| Some(a.midpoint(b)),
         );
@@ -4091,8 +4048,8 @@ mod tests {
     #[test]
     fn u128_checked_midpoint_primitive_is_sound() {
         assert_binary_sound(
-            ClosureOp::Midpoint,
-            Rhs::Full,
+            IntOp::Midpoint,
+            Operand::Every,
             Policy::Checked,
             |a: u128, b| Some(a.midpoint(b)),
         );
@@ -4101,8 +4058,8 @@ mod tests {
     #[test]
     fn u128_wrapping_midpoint_same_domain_is_sound() {
         assert_binary_sound(
-            ClosureOp::Midpoint,
-            Rhs::SameDomain,
+            IntOp::Midpoint,
+            Operand::Valid,
             Policy::Wrapping,
             |a: u128, b| Some(a.midpoint(b)),
         );
@@ -4111,8 +4068,8 @@ mod tests {
     #[test]
     fn u128_wrapping_midpoint_primitive_is_sound() {
         assert_binary_sound(
-            ClosureOp::Midpoint,
-            Rhs::Full,
+            IntOp::Midpoint,
+            Operand::Every,
             Policy::Wrapping,
             |a: u128, b| Some(a.midpoint(b)),
         );
@@ -4120,14 +4077,14 @@ mod tests {
 
     #[test]
     fn u128_checked_shr_amount_is_sound() {
-        assert_shift_sound(ClosureOp::Shr, Policy::Checked, |a: u128, s| {
+        assert_shift_sound(IntOp::Shr, Policy::Checked, |a: u128, s| {
             a.checked_shr(s)
         });
     }
 
     #[test]
     fn u128_wrapping_shr_amount_is_sound() {
-        assert_shift_sound(ClosureOp::Shr, Policy::Wrapping, |a: u128, s| {
+        assert_shift_sound(IntOp::Shr, Policy::Wrapping, |a: u128, s| {
             Some(a.wrapping_shr(s))
         });
     }
@@ -4135,7 +4092,7 @@ mod tests {
     #[test]
     fn u128_checked_unbounded_shr_amount_is_sound() {
         assert_shift_sound(
-            ClosureOp::UnboundedShr,
+            IntOp::UnboundedShr,
             Policy::Checked,
             |a: u128, s| Some(a.unbounded_shr(s)),
         );
@@ -4144,7 +4101,7 @@ mod tests {
     #[test]
     fn u128_wrapping_unbounded_shr_amount_is_sound() {
         assert_shift_sound(
-            ClosureOp::UnboundedShr,
+            IntOp::UnboundedShr,
             Policy::Wrapping,
             |a: u128, s| Some(a.unbounded_shr(s)),
         );
@@ -4152,14 +4109,14 @@ mod tests {
 
     #[test]
     fn u128_checked_shl_amount_is_sound() {
-        assert_shift_sound(ClosureOp::Shl, Policy::Checked, |a: u128, s| {
+        assert_shift_sound(IntOp::Shl, Policy::Checked, |a: u128, s| {
             a.checked_shl(s)
         });
     }
 
     #[test]
     fn u128_wrapping_shl_amount_is_sound() {
-        assert_shift_sound(ClosureOp::Shl, Policy::Wrapping, |a: u128, s| {
+        assert_shift_sound(IntOp::Shl, Policy::Wrapping, |a: u128, s| {
             Some(a.wrapping_shl(s))
         });
     }
@@ -4167,7 +4124,7 @@ mod tests {
     #[test]
     fn u128_unbounded_shl_amount_is_sound() {
         assert_shift_sound(
-            ClosureOp::UnboundedShl,
+            IntOp::UnboundedShl,
             Policy::Checked,
             |a: u128, s| Some(a.unbounded_shl(s)),
         );
@@ -4176,7 +4133,7 @@ mod tests {
     #[test]
     fn u128_eval_matches_unbounded_shl() {
         assert_shift_eval(
-            ClosureOp::UnboundedShl,
+            IntOp::UnboundedShl,
             Policy::Checked,
             |a: u128, s| Some(a.unbounded_shl(s)),
         );
@@ -4184,33 +4141,31 @@ mod tests {
 
     #[test]
     fn u128_checked_neg_is_sound() {
-        assert_unary_sound(ClosureOp::Neg, Policy::Checked, |a: u128| {
+        assert_unary_sound(IntOp::Neg, Policy::Checked, |a: u128| {
             a.checked_neg()
         });
     }
 
     #[test]
     fn u128_wrapping_neg_is_sound() {
-        assert_unary_sound(ClosureOp::Neg, Policy::Wrapping, |a: u128| {
+        assert_unary_sound(IntOp::Neg, Policy::Wrapping, |a: u128| {
             Some(a.wrapping_neg())
         });
     }
 
     #[test]
     fn u128_checked_not_is_sound() {
-        assert_unary_sound(ClosureOp::Not, Policy::Checked, |a: u128| Some(!a));
+        assert_unary_sound(IntOp::Not, Policy::Checked, |a: u128| Some(!a));
     }
 
     #[test]
     fn u128_wrapping_not_is_sound() {
-        assert_unary_sound(ClosureOp::Not, Policy::Wrapping, |a: u128| {
-            Some(!a)
-        });
+        assert_unary_sound(IntOp::Not, Policy::Wrapping, |a: u128| Some(!a));
     }
 
     #[test]
     fn u128_checked_isqrt_is_sound() {
-        assert_unary_sound(ClosureOp::Isqrt, Policy::Checked, |a: u128| {
+        assert_unary_sound(IntOp::Isqrt, Policy::Checked, |a: u128| {
             Some(a.isqrt())
         });
     }
@@ -4220,212 +4175,196 @@ mod tests {
 
     #[test]
     fn u128_eval_matches_checked_add() {
-        assert_binary_eval(ClosureOp::Add, Policy::Checked, |a: u128, b| {
+        assert_binary_eval(IntOp::Add, Policy::Checked, |a: u128, b| {
             a.checked_add(b)
         });
     }
 
     #[test]
     fn u128_eval_matches_wrapping_add() {
-        assert_binary_eval(ClosureOp::Add, Policy::Wrapping, |a: u128, b| {
+        assert_binary_eval(IntOp::Add, Policy::Wrapping, |a: u128, b| {
             Some(a.wrapping_add(b))
         });
     }
 
     #[test]
     fn u128_eval_matches_saturating_add() {
-        assert_binary_eval(ClosureOp::Add, Policy::Saturating, |a: u128, b| {
+        assert_binary_eval(IntOp::Add, Policy::Saturating, |a: u128, b| {
             Some(a.saturating_add(b))
         });
     }
 
     #[test]
     fn u128_eval_matches_checked_sub() {
-        assert_binary_eval(ClosureOp::Sub, Policy::Checked, |a: u128, b| {
+        assert_binary_eval(IntOp::Sub, Policy::Checked, |a: u128, b| {
             a.checked_sub(b)
         });
     }
 
     #[test]
     fn u128_eval_matches_wrapping_sub() {
-        assert_binary_eval(ClosureOp::Sub, Policy::Wrapping, |a: u128, b| {
+        assert_binary_eval(IntOp::Sub, Policy::Wrapping, |a: u128, b| {
             Some(a.wrapping_sub(b))
         });
     }
 
     #[test]
     fn u128_eval_matches_saturating_sub() {
-        assert_binary_eval(ClosureOp::Sub, Policy::Saturating, |a: u128, b| {
+        assert_binary_eval(IntOp::Sub, Policy::Saturating, |a: u128, b| {
             Some(a.saturating_sub(b))
         });
     }
 
     #[test]
     fn u128_eval_matches_checked_mul() {
-        assert_binary_eval(ClosureOp::Mul, Policy::Checked, |a: u128, b| {
+        assert_binary_eval(IntOp::Mul, Policy::Checked, |a: u128, b| {
             a.checked_mul(b)
         });
     }
 
     #[test]
     fn u128_eval_matches_wrapping_mul() {
-        assert_binary_eval(ClosureOp::Mul, Policy::Wrapping, |a: u128, b| {
+        assert_binary_eval(IntOp::Mul, Policy::Wrapping, |a: u128, b| {
             Some(a.wrapping_mul(b))
         });
     }
 
     #[test]
     fn u128_eval_matches_saturating_mul() {
-        assert_binary_eval(ClosureOp::Mul, Policy::Saturating, |a: u128, b| {
+        assert_binary_eval(IntOp::Mul, Policy::Saturating, |a: u128, b| {
             Some(a.saturating_mul(b))
         });
     }
 
     #[test]
     fn u128_eval_matches_checked_div() {
-        assert_binary_eval(ClosureOp::Div, Policy::Checked, |a: u128, b| {
+        assert_binary_eval(IntOp::Div, Policy::Checked, |a: u128, b| {
             a.checked_div(b)
         });
     }
 
     #[test]
     fn u128_eval_matches_wrapping_div() {
-        assert_binary_eval(ClosureOp::Div, Policy::Wrapping, |a: u128, b| {
+        assert_binary_eval(IntOp::Div, Policy::Wrapping, |a: u128, b| {
             (b != 0).then(|| a.wrapping_div(b))
         });
     }
 
     #[test]
     fn u128_eval_matches_saturating_div() {
-        assert_binary_eval(ClosureOp::Div, Policy::Saturating, |a: u128, b| {
+        assert_binary_eval(IntOp::Div, Policy::Saturating, |a: u128, b| {
             (b != 0).then(|| a.saturating_div(b))
         });
     }
 
     #[test]
     fn u128_eval_matches_checked_rem() {
-        assert_binary_eval(ClosureOp::Rem, Policy::Checked, |a: u128, b| {
+        assert_binary_eval(IntOp::Rem, Policy::Checked, |a: u128, b| {
             a.checked_rem(b)
         });
     }
 
     #[test]
     fn u128_eval_matches_wrapping_rem() {
-        assert_binary_eval(ClosureOp::Rem, Policy::Wrapping, |a: u128, b| {
+        assert_binary_eval(IntOp::Rem, Policy::Wrapping, |a: u128, b| {
             (b != 0).then(|| a.wrapping_rem(b))
         });
     }
 
     #[test]
     fn u128_eval_matches_checked_div_euclid() {
-        assert_binary_eval(
-            ClosureOp::DivEuclid,
-            Policy::Checked,
-            |a: u128, b| a.checked_div_euclid(b),
-        );
+        assert_binary_eval(IntOp::DivEuclid, Policy::Checked, |a: u128, b| {
+            a.checked_div_euclid(b)
+        });
     }
 
     #[test]
     fn u128_eval_matches_wrapping_div_euclid() {
-        assert_binary_eval(
-            ClosureOp::DivEuclid,
-            Policy::Wrapping,
-            |a: u128, b| (b != 0).then(|| a.wrapping_div_euclid(b)),
-        );
+        assert_binary_eval(IntOp::DivEuclid, Policy::Wrapping, |a: u128, b| {
+            (b != 0).then(|| a.wrapping_div_euclid(b))
+        });
     }
 
     #[test]
     fn u128_eval_matches_checked_rem_euclid() {
-        assert_binary_eval(
-            ClosureOp::RemEuclid,
-            Policy::Checked,
-            |a: u128, b| a.checked_rem_euclid(b),
-        );
+        assert_binary_eval(IntOp::RemEuclid, Policy::Checked, |a: u128, b| {
+            a.checked_rem_euclid(b)
+        });
     }
 
     #[test]
     fn u128_eval_matches_wrapping_rem_euclid() {
-        assert_binary_eval(
-            ClosureOp::RemEuclid,
-            Policy::Wrapping,
-            |a: u128, b| (b != 0).then(|| a.wrapping_rem_euclid(b)),
-        );
+        assert_binary_eval(IntOp::RemEuclid, Policy::Wrapping, |a: u128, b| {
+            (b != 0).then(|| a.wrapping_rem_euclid(b))
+        });
     }
 
     #[test]
     fn u128_eval_matches_checked_bit_and() {
-        assert_binary_eval(ClosureOp::BitAnd, Policy::Checked, |a: u128, b| {
+        assert_binary_eval(IntOp::BitAnd, Policy::Checked, |a: u128, b| {
             Some(a & b)
         });
     }
 
     #[test]
     fn u128_eval_matches_wrapping_bit_and() {
-        assert_binary_eval(
-            ClosureOp::BitAnd,
-            Policy::Wrapping,
-            |a: u128, b| Some(a & b),
-        );
+        assert_binary_eval(IntOp::BitAnd, Policy::Wrapping, |a: u128, b| {
+            Some(a & b)
+        });
     }
 
     #[test]
     fn u128_eval_matches_checked_bit_or() {
-        assert_binary_eval(ClosureOp::BitOr, Policy::Checked, |a: u128, b| {
+        assert_binary_eval(IntOp::BitOr, Policy::Checked, |a: u128, b| {
             Some(a | b)
         });
     }
 
     #[test]
     fn u128_eval_matches_wrapping_bit_or() {
-        assert_binary_eval(ClosureOp::BitOr, Policy::Wrapping, |a: u128, b| {
+        assert_binary_eval(IntOp::BitOr, Policy::Wrapping, |a: u128, b| {
             Some(a | b)
         });
     }
 
     #[test]
     fn u128_eval_matches_checked_bit_xor() {
-        assert_binary_eval(ClosureOp::BitXor, Policy::Checked, |a: u128, b| {
+        assert_binary_eval(IntOp::BitXor, Policy::Checked, |a: u128, b| {
             Some(a ^ b)
         });
     }
 
     #[test]
     fn u128_eval_matches_wrapping_bit_xor() {
-        assert_binary_eval(
-            ClosureOp::BitXor,
-            Policy::Wrapping,
-            |a: u128, b| Some(a ^ b),
-        );
+        assert_binary_eval(IntOp::BitXor, Policy::Wrapping, |a: u128, b| {
+            Some(a ^ b)
+        });
     }
 
     #[test]
     fn u128_eval_matches_checked_midpoint() {
-        assert_binary_eval(
-            ClosureOp::Midpoint,
-            Policy::Checked,
-            |a: u128, b| Some(a.midpoint(b)),
-        );
+        assert_binary_eval(IntOp::Midpoint, Policy::Checked, |a: u128, b| {
+            Some(a.midpoint(b))
+        });
     }
 
     #[test]
     fn u128_eval_matches_wrapping_midpoint() {
-        assert_binary_eval(
-            ClosureOp::Midpoint,
-            Policy::Wrapping,
-            |a: u128, b| Some(a.midpoint(b)),
-        );
+        assert_binary_eval(IntOp::Midpoint, Policy::Wrapping, |a: u128, b| {
+            Some(a.midpoint(b))
+        });
     }
 
     #[test]
     fn u128_eval_matches_checked_shr() {
-        assert_shift_eval(ClosureOp::Shr, Policy::Checked, |a: u128, s| {
+        assert_shift_eval(IntOp::Shr, Policy::Checked, |a: u128, s| {
             a.checked_shr(s)
         });
     }
 
     #[test]
     fn u128_eval_matches_wrapping_shr() {
-        assert_shift_eval(ClosureOp::Shr, Policy::Wrapping, |a: u128, s| {
+        assert_shift_eval(IntOp::Shr, Policy::Wrapping, |a: u128, s| {
             Some(a.wrapping_shr(s))
         });
     }
@@ -4433,7 +4372,7 @@ mod tests {
     #[test]
     fn u128_eval_matches_checked_unbounded_shr() {
         assert_shift_eval(
-            ClosureOp::UnboundedShr,
+            IntOp::UnboundedShr,
             Policy::Checked,
             |a: u128, s| Some(a.unbounded_shr(s)),
         );
@@ -4442,7 +4381,7 @@ mod tests {
     #[test]
     fn u128_eval_matches_wrapping_unbounded_shr() {
         assert_shift_eval(
-            ClosureOp::UnboundedShr,
+            IntOp::UnboundedShr,
             Policy::Wrapping,
             |a: u128, s| Some(a.unbounded_shr(s)),
         );
@@ -4450,31 +4389,31 @@ mod tests {
 
     #[test]
     fn u128_eval_matches_checked_neg() {
-        assert_unary_eval(ClosureOp::Neg, Policy::Checked, |a: u128| {
+        assert_unary_eval(IntOp::Neg, Policy::Checked, |a: u128| {
             a.checked_neg()
         });
     }
 
     #[test]
     fn u128_eval_matches_wrapping_neg() {
-        assert_unary_eval(ClosureOp::Neg, Policy::Wrapping, |a: u128| {
+        assert_unary_eval(IntOp::Neg, Policy::Wrapping, |a: u128| {
             Some(a.wrapping_neg())
         });
     }
 
     #[test]
     fn u128_eval_matches_checked_not() {
-        assert_unary_eval(ClosureOp::Not, Policy::Checked, |a: u128| Some(!a));
+        assert_unary_eval(IntOp::Not, Policy::Checked, |a: u128| Some(!a));
     }
 
     #[test]
     fn u128_eval_matches_wrapping_not() {
-        assert_unary_eval(ClosureOp::Not, Policy::Wrapping, |a: u128| Some(!a));
+        assert_unary_eval(IntOp::Not, Policy::Wrapping, |a: u128| Some(!a));
     }
 
     #[test]
     fn u128_eval_matches_checked_isqrt() {
-        assert_unary_eval(ClosureOp::Isqrt, Policy::Checked, |a: u128| {
+        assert_unary_eval(IntOp::Isqrt, Policy::Checked, |a: u128| {
             Some(a.isqrt())
         });
     }
@@ -4485,8 +4424,8 @@ mod tests {
     #[test]
     fn i128_checked_add_same_domain_is_sound() {
         assert_binary_sound(
-            ClosureOp::Add,
-            Rhs::SameDomain,
+            IntOp::Add,
+            Operand::Valid,
             Policy::Checked,
             |a: i128, b| a.checked_add(b),
         );
@@ -4495,8 +4434,8 @@ mod tests {
     #[test]
     fn i128_checked_add_primitive_is_sound() {
         assert_binary_sound(
-            ClosureOp::Add,
-            Rhs::Full,
+            IntOp::Add,
+            Operand::Every,
             Policy::Checked,
             |a: i128, b| a.checked_add(b),
         );
@@ -4505,8 +4444,8 @@ mod tests {
     #[test]
     fn i128_wrapping_add_same_domain_is_sound() {
         assert_binary_sound(
-            ClosureOp::Add,
-            Rhs::SameDomain,
+            IntOp::Add,
+            Operand::Valid,
             Policy::Wrapping,
             |a: i128, b| Some(a.wrapping_add(b)),
         );
@@ -4515,8 +4454,8 @@ mod tests {
     #[test]
     fn i128_wrapping_add_primitive_is_sound() {
         assert_binary_sound(
-            ClosureOp::Add,
-            Rhs::Full,
+            IntOp::Add,
+            Operand::Every,
             Policy::Wrapping,
             |a: i128, b| Some(a.wrapping_add(b)),
         );
@@ -4525,8 +4464,8 @@ mod tests {
     #[test]
     fn i128_saturating_add_same_domain_is_sound() {
         assert_binary_sound(
-            ClosureOp::Add,
-            Rhs::SameDomain,
+            IntOp::Add,
+            Operand::Valid,
             Policy::Saturating,
             |a: i128, b| Some(a.saturating_add(b)),
         );
@@ -4535,8 +4474,8 @@ mod tests {
     #[test]
     fn i128_saturating_add_primitive_is_sound() {
         assert_binary_sound(
-            ClosureOp::Add,
-            Rhs::Full,
+            IntOp::Add,
+            Operand::Every,
             Policy::Saturating,
             |a: i128, b| Some(a.saturating_add(b)),
         );
@@ -4545,8 +4484,8 @@ mod tests {
     #[test]
     fn i128_checked_sub_same_domain_is_sound() {
         assert_binary_sound(
-            ClosureOp::Sub,
-            Rhs::SameDomain,
+            IntOp::Sub,
+            Operand::Valid,
             Policy::Checked,
             |a: i128, b| a.checked_sub(b),
         );
@@ -4555,8 +4494,8 @@ mod tests {
     #[test]
     fn i128_checked_sub_primitive_is_sound() {
         assert_binary_sound(
-            ClosureOp::Sub,
-            Rhs::Full,
+            IntOp::Sub,
+            Operand::Every,
             Policy::Checked,
             |a: i128, b| a.checked_sub(b),
         );
@@ -4565,8 +4504,8 @@ mod tests {
     #[test]
     fn i128_wrapping_sub_same_domain_is_sound() {
         assert_binary_sound(
-            ClosureOp::Sub,
-            Rhs::SameDomain,
+            IntOp::Sub,
+            Operand::Valid,
             Policy::Wrapping,
             |a: i128, b| Some(a.wrapping_sub(b)),
         );
@@ -4575,8 +4514,8 @@ mod tests {
     #[test]
     fn i128_wrapping_sub_primitive_is_sound() {
         assert_binary_sound(
-            ClosureOp::Sub,
-            Rhs::Full,
+            IntOp::Sub,
+            Operand::Every,
             Policy::Wrapping,
             |a: i128, b| Some(a.wrapping_sub(b)),
         );
@@ -4585,8 +4524,8 @@ mod tests {
     #[test]
     fn i128_saturating_sub_same_domain_is_sound() {
         assert_binary_sound(
-            ClosureOp::Sub,
-            Rhs::SameDomain,
+            IntOp::Sub,
+            Operand::Valid,
             Policy::Saturating,
             |a: i128, b| Some(a.saturating_sub(b)),
         );
@@ -4595,8 +4534,8 @@ mod tests {
     #[test]
     fn i128_saturating_sub_primitive_is_sound() {
         assert_binary_sound(
-            ClosureOp::Sub,
-            Rhs::Full,
+            IntOp::Sub,
+            Operand::Every,
             Policy::Saturating,
             |a: i128, b| Some(a.saturating_sub(b)),
         );
@@ -4605,8 +4544,8 @@ mod tests {
     #[test]
     fn i128_checked_mul_same_domain_is_sound() {
         assert_binary_sound(
-            ClosureOp::Mul,
-            Rhs::SameDomain,
+            IntOp::Mul,
+            Operand::Valid,
             Policy::Checked,
             |a: i128, b| a.checked_mul(b),
         );
@@ -4615,8 +4554,8 @@ mod tests {
     #[test]
     fn i128_checked_mul_primitive_is_sound() {
         assert_binary_sound(
-            ClosureOp::Mul,
-            Rhs::Full,
+            IntOp::Mul,
+            Operand::Every,
             Policy::Checked,
             |a: i128, b| a.checked_mul(b),
         );
@@ -4625,8 +4564,8 @@ mod tests {
     #[test]
     fn i128_wrapping_mul_same_domain_is_sound() {
         assert_binary_sound(
-            ClosureOp::Mul,
-            Rhs::SameDomain,
+            IntOp::Mul,
+            Operand::Valid,
             Policy::Wrapping,
             |a: i128, b| Some(a.wrapping_mul(b)),
         );
@@ -4635,8 +4574,8 @@ mod tests {
     #[test]
     fn i128_wrapping_mul_primitive_is_sound() {
         assert_binary_sound(
-            ClosureOp::Mul,
-            Rhs::Full,
+            IntOp::Mul,
+            Operand::Every,
             Policy::Wrapping,
             |a: i128, b| Some(a.wrapping_mul(b)),
         );
@@ -4645,8 +4584,8 @@ mod tests {
     #[test]
     fn i128_saturating_mul_same_domain_is_sound() {
         assert_binary_sound(
-            ClosureOp::Mul,
-            Rhs::SameDomain,
+            IntOp::Mul,
+            Operand::Valid,
             Policy::Saturating,
             |a: i128, b| Some(a.saturating_mul(b)),
         );
@@ -4655,8 +4594,8 @@ mod tests {
     #[test]
     fn i128_saturating_mul_primitive_is_sound() {
         assert_binary_sound(
-            ClosureOp::Mul,
-            Rhs::Full,
+            IntOp::Mul,
+            Operand::Every,
             Policy::Saturating,
             |a: i128, b| Some(a.saturating_mul(b)),
         );
@@ -4665,8 +4604,8 @@ mod tests {
     #[test]
     fn i128_checked_div_same_domain_is_sound() {
         assert_binary_sound(
-            ClosureOp::Div,
-            Rhs::SameDomain,
+            IntOp::Div,
+            Operand::Valid,
             Policy::Checked,
             |a: i128, b| a.checked_div(b),
         );
@@ -4675,8 +4614,8 @@ mod tests {
     #[test]
     fn i128_checked_div_primitive_is_sound() {
         assert_binary_sound(
-            ClosureOp::Div,
-            Rhs::Full,
+            IntOp::Div,
+            Operand::Every,
             Policy::Checked,
             |a: i128, b| a.checked_div(b),
         );
@@ -4685,8 +4624,8 @@ mod tests {
     #[test]
     fn i128_wrapping_div_same_domain_is_sound() {
         assert_binary_sound(
-            ClosureOp::Div,
-            Rhs::SameDomain,
+            IntOp::Div,
+            Operand::Valid,
             Policy::Wrapping,
             |a: i128, b| (b != 0).then(|| a.wrapping_div(b)),
         );
@@ -4695,8 +4634,8 @@ mod tests {
     #[test]
     fn i128_wrapping_div_primitive_is_sound() {
         assert_binary_sound(
-            ClosureOp::Div,
-            Rhs::Full,
+            IntOp::Div,
+            Operand::Every,
             Policy::Wrapping,
             |a: i128, b| (b != 0).then(|| a.wrapping_div(b)),
         );
@@ -4705,8 +4644,8 @@ mod tests {
     #[test]
     fn i128_saturating_div_same_domain_is_sound() {
         assert_binary_sound(
-            ClosureOp::Div,
-            Rhs::SameDomain,
+            IntOp::Div,
+            Operand::Valid,
             Policy::Saturating,
             |a: i128, b| (b != 0).then(|| a.saturating_div(b)),
         );
@@ -4715,8 +4654,8 @@ mod tests {
     #[test]
     fn i128_saturating_div_primitive_is_sound() {
         assert_binary_sound(
-            ClosureOp::Div,
-            Rhs::Full,
+            IntOp::Div,
+            Operand::Every,
             Policy::Saturating,
             |a: i128, b| (b != 0).then(|| a.saturating_div(b)),
         );
@@ -4725,8 +4664,8 @@ mod tests {
     #[test]
     fn i128_checked_rem_same_domain_is_sound() {
         assert_binary_sound(
-            ClosureOp::Rem,
-            Rhs::SameDomain,
+            IntOp::Rem,
+            Operand::Valid,
             Policy::Checked,
             |a: i128, b| a.checked_rem(b),
         );
@@ -4735,8 +4674,8 @@ mod tests {
     #[test]
     fn i128_checked_rem_primitive_is_sound() {
         assert_binary_sound(
-            ClosureOp::Rem,
-            Rhs::Full,
+            IntOp::Rem,
+            Operand::Every,
             Policy::Checked,
             |a: i128, b| a.checked_rem(b),
         );
@@ -4745,8 +4684,8 @@ mod tests {
     #[test]
     fn i128_wrapping_rem_same_domain_is_sound() {
         assert_binary_sound(
-            ClosureOp::Rem,
-            Rhs::SameDomain,
+            IntOp::Rem,
+            Operand::Valid,
             Policy::Wrapping,
             |a: i128, b| (b != 0).then(|| a.wrapping_rem(b)),
         );
@@ -4755,8 +4694,8 @@ mod tests {
     #[test]
     fn i128_wrapping_rem_primitive_is_sound() {
         assert_binary_sound(
-            ClosureOp::Rem,
-            Rhs::Full,
+            IntOp::Rem,
+            Operand::Every,
             Policy::Wrapping,
             |a: i128, b| (b != 0).then(|| a.wrapping_rem(b)),
         );
@@ -4765,8 +4704,8 @@ mod tests {
     #[test]
     fn i128_checked_div_euclid_same_domain_is_sound() {
         assert_binary_sound(
-            ClosureOp::DivEuclid,
-            Rhs::SameDomain,
+            IntOp::DivEuclid,
+            Operand::Valid,
             Policy::Checked,
             |a: i128, b| a.checked_div_euclid(b),
         );
@@ -4775,8 +4714,8 @@ mod tests {
     #[test]
     fn i128_checked_div_euclid_primitive_is_sound() {
         assert_binary_sound(
-            ClosureOp::DivEuclid,
-            Rhs::Full,
+            IntOp::DivEuclid,
+            Operand::Every,
             Policy::Checked,
             |a: i128, b| a.checked_div_euclid(b),
         );
@@ -4785,8 +4724,8 @@ mod tests {
     #[test]
     fn i128_wrapping_div_euclid_same_domain_is_sound() {
         assert_binary_sound(
-            ClosureOp::DivEuclid,
-            Rhs::SameDomain,
+            IntOp::DivEuclid,
+            Operand::Valid,
             Policy::Wrapping,
             |a: i128, b| (b != 0).then(|| a.wrapping_div_euclid(b)),
         );
@@ -4795,8 +4734,8 @@ mod tests {
     #[test]
     fn i128_wrapping_div_euclid_primitive_is_sound() {
         assert_binary_sound(
-            ClosureOp::DivEuclid,
-            Rhs::Full,
+            IntOp::DivEuclid,
+            Operand::Every,
             Policy::Wrapping,
             |a: i128, b| (b != 0).then(|| a.wrapping_div_euclid(b)),
         );
@@ -4805,8 +4744,8 @@ mod tests {
     #[test]
     fn i128_checked_rem_euclid_same_domain_is_sound() {
         assert_binary_sound(
-            ClosureOp::RemEuclid,
-            Rhs::SameDomain,
+            IntOp::RemEuclid,
+            Operand::Valid,
             Policy::Checked,
             |a: i128, b| a.checked_rem_euclid(b),
         );
@@ -4815,8 +4754,8 @@ mod tests {
     #[test]
     fn i128_checked_rem_euclid_primitive_is_sound() {
         assert_binary_sound(
-            ClosureOp::RemEuclid,
-            Rhs::Full,
+            IntOp::RemEuclid,
+            Operand::Every,
             Policy::Checked,
             |a: i128, b| a.checked_rem_euclid(b),
         );
@@ -4825,8 +4764,8 @@ mod tests {
     #[test]
     fn i128_wrapping_rem_euclid_same_domain_is_sound() {
         assert_binary_sound(
-            ClosureOp::RemEuclid,
-            Rhs::SameDomain,
+            IntOp::RemEuclid,
+            Operand::Valid,
             Policy::Wrapping,
             |a: i128, b| (b != 0).then(|| a.wrapping_rem_euclid(b)),
         );
@@ -4835,8 +4774,8 @@ mod tests {
     #[test]
     fn i128_wrapping_rem_euclid_primitive_is_sound() {
         assert_binary_sound(
-            ClosureOp::RemEuclid,
-            Rhs::Full,
+            IntOp::RemEuclid,
+            Operand::Every,
             Policy::Wrapping,
             |a: i128, b| (b != 0).then(|| a.wrapping_rem_euclid(b)),
         );
@@ -4845,8 +4784,8 @@ mod tests {
     #[test]
     fn i128_checked_bit_and_same_domain_is_sound() {
         assert_binary_sound(
-            ClosureOp::BitAnd,
-            Rhs::SameDomain,
+            IntOp::BitAnd,
+            Operand::Valid,
             Policy::Checked,
             |a: i128, b| Some(a & b),
         );
@@ -4855,8 +4794,8 @@ mod tests {
     #[test]
     fn i128_checked_bit_and_primitive_is_sound() {
         assert_binary_sound(
-            ClosureOp::BitAnd,
-            Rhs::Full,
+            IntOp::BitAnd,
+            Operand::Every,
             Policy::Checked,
             |a: i128, b| Some(a & b),
         );
@@ -4865,8 +4804,8 @@ mod tests {
     #[test]
     fn i128_wrapping_bit_and_same_domain_is_sound() {
         assert_binary_sound(
-            ClosureOp::BitAnd,
-            Rhs::SameDomain,
+            IntOp::BitAnd,
+            Operand::Valid,
             Policy::Wrapping,
             |a: i128, b| Some(a & b),
         );
@@ -4875,8 +4814,8 @@ mod tests {
     #[test]
     fn i128_wrapping_bit_and_primitive_is_sound() {
         assert_binary_sound(
-            ClosureOp::BitAnd,
-            Rhs::Full,
+            IntOp::BitAnd,
+            Operand::Every,
             Policy::Wrapping,
             |a: i128, b| Some(a & b),
         );
@@ -4885,8 +4824,8 @@ mod tests {
     #[test]
     fn i128_checked_bit_or_same_domain_is_sound() {
         assert_binary_sound(
-            ClosureOp::BitOr,
-            Rhs::SameDomain,
+            IntOp::BitOr,
+            Operand::Valid,
             Policy::Checked,
             |a: i128, b| Some(a | b),
         );
@@ -4895,8 +4834,8 @@ mod tests {
     #[test]
     fn i128_checked_bit_or_primitive_is_sound() {
         assert_binary_sound(
-            ClosureOp::BitOr,
-            Rhs::Full,
+            IntOp::BitOr,
+            Operand::Every,
             Policy::Checked,
             |a: i128, b| Some(a | b),
         );
@@ -4905,8 +4844,8 @@ mod tests {
     #[test]
     fn i128_wrapping_bit_or_same_domain_is_sound() {
         assert_binary_sound(
-            ClosureOp::BitOr,
-            Rhs::SameDomain,
+            IntOp::BitOr,
+            Operand::Valid,
             Policy::Wrapping,
             |a: i128, b| Some(a | b),
         );
@@ -4915,8 +4854,8 @@ mod tests {
     #[test]
     fn i128_wrapping_bit_or_primitive_is_sound() {
         assert_binary_sound(
-            ClosureOp::BitOr,
-            Rhs::Full,
+            IntOp::BitOr,
+            Operand::Every,
             Policy::Wrapping,
             |a: i128, b| Some(a | b),
         );
@@ -4925,8 +4864,8 @@ mod tests {
     #[test]
     fn i128_checked_bit_xor_same_domain_is_sound() {
         assert_binary_sound(
-            ClosureOp::BitXor,
-            Rhs::SameDomain,
+            IntOp::BitXor,
+            Operand::Valid,
             Policy::Checked,
             |a: i128, b| Some(a ^ b),
         );
@@ -4935,8 +4874,8 @@ mod tests {
     #[test]
     fn i128_checked_bit_xor_primitive_is_sound() {
         assert_binary_sound(
-            ClosureOp::BitXor,
-            Rhs::Full,
+            IntOp::BitXor,
+            Operand::Every,
             Policy::Checked,
             |a: i128, b| Some(a ^ b),
         );
@@ -4945,8 +4884,8 @@ mod tests {
     #[test]
     fn i128_wrapping_bit_xor_same_domain_is_sound() {
         assert_binary_sound(
-            ClosureOp::BitXor,
-            Rhs::SameDomain,
+            IntOp::BitXor,
+            Operand::Valid,
             Policy::Wrapping,
             |a: i128, b| Some(a ^ b),
         );
@@ -4955,8 +4894,8 @@ mod tests {
     #[test]
     fn i128_wrapping_bit_xor_primitive_is_sound() {
         assert_binary_sound(
-            ClosureOp::BitXor,
-            Rhs::Full,
+            IntOp::BitXor,
+            Operand::Every,
             Policy::Wrapping,
             |a: i128, b| Some(a ^ b),
         );
@@ -4965,8 +4904,8 @@ mod tests {
     #[test]
     fn i128_checked_midpoint_same_domain_is_sound() {
         assert_binary_sound(
-            ClosureOp::Midpoint,
-            Rhs::SameDomain,
+            IntOp::Midpoint,
+            Operand::Valid,
             Policy::Checked,
             |a: i128, b| Some(a.midpoint(b)),
         );
@@ -4975,8 +4914,8 @@ mod tests {
     #[test]
     fn i128_checked_midpoint_primitive_is_sound() {
         assert_binary_sound(
-            ClosureOp::Midpoint,
-            Rhs::Full,
+            IntOp::Midpoint,
+            Operand::Every,
             Policy::Checked,
             |a: i128, b| Some(a.midpoint(b)),
         );
@@ -4985,8 +4924,8 @@ mod tests {
     #[test]
     fn i128_wrapping_midpoint_same_domain_is_sound() {
         assert_binary_sound(
-            ClosureOp::Midpoint,
-            Rhs::SameDomain,
+            IntOp::Midpoint,
+            Operand::Valid,
             Policy::Wrapping,
             |a: i128, b| Some(a.midpoint(b)),
         );
@@ -4995,8 +4934,8 @@ mod tests {
     #[test]
     fn i128_wrapping_midpoint_primitive_is_sound() {
         assert_binary_sound(
-            ClosureOp::Midpoint,
-            Rhs::Full,
+            IntOp::Midpoint,
+            Operand::Every,
             Policy::Wrapping,
             |a: i128, b| Some(a.midpoint(b)),
         );
@@ -5004,14 +4943,14 @@ mod tests {
 
     #[test]
     fn i128_checked_shr_amount_is_sound() {
-        assert_shift_sound(ClosureOp::Shr, Policy::Checked, |a: i128, s| {
+        assert_shift_sound(IntOp::Shr, Policy::Checked, |a: i128, s| {
             a.checked_shr(s)
         });
     }
 
     #[test]
     fn i128_wrapping_shr_amount_is_sound() {
-        assert_shift_sound(ClosureOp::Shr, Policy::Wrapping, |a: i128, s| {
+        assert_shift_sound(IntOp::Shr, Policy::Wrapping, |a: i128, s| {
             Some(a.wrapping_shr(s))
         });
     }
@@ -5019,7 +4958,7 @@ mod tests {
     #[test]
     fn i128_checked_unbounded_shr_amount_is_sound() {
         assert_shift_sound(
-            ClosureOp::UnboundedShr,
+            IntOp::UnboundedShr,
             Policy::Checked,
             |a: i128, s| Some(a.unbounded_shr(s)),
         );
@@ -5028,7 +4967,7 @@ mod tests {
     #[test]
     fn i128_wrapping_unbounded_shr_amount_is_sound() {
         assert_shift_sound(
-            ClosureOp::UnboundedShr,
+            IntOp::UnboundedShr,
             Policy::Wrapping,
             |a: i128, s| Some(a.unbounded_shr(s)),
         );
@@ -5036,14 +4975,14 @@ mod tests {
 
     #[test]
     fn i128_checked_shl_amount_is_sound() {
-        assert_shift_sound(ClosureOp::Shl, Policy::Checked, |a: i128, s| {
+        assert_shift_sound(IntOp::Shl, Policy::Checked, |a: i128, s| {
             a.checked_shl(s)
         });
     }
 
     #[test]
     fn i128_wrapping_shl_amount_is_sound() {
-        assert_shift_sound(ClosureOp::Shl, Policy::Wrapping, |a: i128, s| {
+        assert_shift_sound(IntOp::Shl, Policy::Wrapping, |a: i128, s| {
             Some(a.wrapping_shl(s))
         });
     }
@@ -5051,7 +4990,7 @@ mod tests {
     #[test]
     fn i128_unbounded_shl_amount_is_sound() {
         assert_shift_sound(
-            ClosureOp::UnboundedShl,
+            IntOp::UnboundedShl,
             Policy::Checked,
             |a: i128, s| Some(a.unbounded_shl(s)),
         );
@@ -5060,7 +4999,7 @@ mod tests {
     #[test]
     fn i128_eval_matches_unbounded_shl() {
         assert_shift_eval(
-            ClosureOp::UnboundedShl,
+            IntOp::UnboundedShl,
             Policy::Checked,
             |a: i128, s| Some(a.unbounded_shl(s)),
         );
@@ -5068,61 +5007,59 @@ mod tests {
 
     #[test]
     fn i128_checked_neg_is_sound() {
-        assert_unary_sound(ClosureOp::Neg, Policy::Checked, |a: i128| {
+        assert_unary_sound(IntOp::Neg, Policy::Checked, |a: i128| {
             a.checked_neg()
         });
     }
 
     #[test]
     fn i128_wrapping_neg_is_sound() {
-        assert_unary_sound(ClosureOp::Neg, Policy::Wrapping, |a: i128| {
+        assert_unary_sound(IntOp::Neg, Policy::Wrapping, |a: i128| {
             Some(a.wrapping_neg())
         });
     }
 
     #[test]
     fn i128_checked_not_is_sound() {
-        assert_unary_sound(ClosureOp::Not, Policy::Checked, |a: i128| Some(!a));
+        assert_unary_sound(IntOp::Not, Policy::Checked, |a: i128| Some(!a));
     }
 
     #[test]
     fn i128_wrapping_not_is_sound() {
-        assert_unary_sound(ClosureOp::Not, Policy::Wrapping, |a: i128| {
-            Some(!a)
-        });
+        assert_unary_sound(IntOp::Not, Policy::Wrapping, |a: i128| Some(!a));
     }
 
     #[test]
     fn i128_saturating_neg_is_sound() {
-        assert_unary_sound(ClosureOp::Neg, Policy::Saturating, |a: i128| {
+        assert_unary_sound(IntOp::Neg, Policy::Saturating, |a: i128| {
             Some(a.saturating_neg())
         });
     }
 
     #[test]
     fn i128_checked_abs_is_sound() {
-        assert_unary_sound(ClosureOp::Abs, Policy::Checked, |a: i128| {
+        assert_unary_sound(IntOp::Abs, Policy::Checked, |a: i128| {
             a.checked_abs()
         });
     }
 
     #[test]
     fn i128_wrapping_abs_is_sound() {
-        assert_unary_sound(ClosureOp::Abs, Policy::Wrapping, |a: i128| {
+        assert_unary_sound(IntOp::Abs, Policy::Wrapping, |a: i128| {
             Some(a.wrapping_abs())
         });
     }
 
     #[test]
     fn i128_saturating_abs_is_sound() {
-        assert_unary_sound(ClosureOp::Abs, Policy::Saturating, |a: i128| {
+        assert_unary_sound(IntOp::Abs, Policy::Saturating, |a: i128| {
             Some(a.saturating_abs())
         });
     }
 
     #[test]
     fn i128_checked_isqrt_is_sound() {
-        assert_unary_sound(ClosureOp::Isqrt, Policy::Checked, |a: i128| {
+        assert_unary_sound(IntOp::Isqrt, Policy::Checked, |a: i128| {
             a.checked_isqrt()
         });
     }
@@ -5132,212 +5069,196 @@ mod tests {
 
     #[test]
     fn i128_eval_matches_checked_add() {
-        assert_binary_eval(ClosureOp::Add, Policy::Checked, |a: i128, b| {
+        assert_binary_eval(IntOp::Add, Policy::Checked, |a: i128, b| {
             a.checked_add(b)
         });
     }
 
     #[test]
     fn i128_eval_matches_wrapping_add() {
-        assert_binary_eval(ClosureOp::Add, Policy::Wrapping, |a: i128, b| {
+        assert_binary_eval(IntOp::Add, Policy::Wrapping, |a: i128, b| {
             Some(a.wrapping_add(b))
         });
     }
 
     #[test]
     fn i128_eval_matches_saturating_add() {
-        assert_binary_eval(ClosureOp::Add, Policy::Saturating, |a: i128, b| {
+        assert_binary_eval(IntOp::Add, Policy::Saturating, |a: i128, b| {
             Some(a.saturating_add(b))
         });
     }
 
     #[test]
     fn i128_eval_matches_checked_sub() {
-        assert_binary_eval(ClosureOp::Sub, Policy::Checked, |a: i128, b| {
+        assert_binary_eval(IntOp::Sub, Policy::Checked, |a: i128, b| {
             a.checked_sub(b)
         });
     }
 
     #[test]
     fn i128_eval_matches_wrapping_sub() {
-        assert_binary_eval(ClosureOp::Sub, Policy::Wrapping, |a: i128, b| {
+        assert_binary_eval(IntOp::Sub, Policy::Wrapping, |a: i128, b| {
             Some(a.wrapping_sub(b))
         });
     }
 
     #[test]
     fn i128_eval_matches_saturating_sub() {
-        assert_binary_eval(ClosureOp::Sub, Policy::Saturating, |a: i128, b| {
+        assert_binary_eval(IntOp::Sub, Policy::Saturating, |a: i128, b| {
             Some(a.saturating_sub(b))
         });
     }
 
     #[test]
     fn i128_eval_matches_checked_mul() {
-        assert_binary_eval(ClosureOp::Mul, Policy::Checked, |a: i128, b| {
+        assert_binary_eval(IntOp::Mul, Policy::Checked, |a: i128, b| {
             a.checked_mul(b)
         });
     }
 
     #[test]
     fn i128_eval_matches_wrapping_mul() {
-        assert_binary_eval(ClosureOp::Mul, Policy::Wrapping, |a: i128, b| {
+        assert_binary_eval(IntOp::Mul, Policy::Wrapping, |a: i128, b| {
             Some(a.wrapping_mul(b))
         });
     }
 
     #[test]
     fn i128_eval_matches_saturating_mul() {
-        assert_binary_eval(ClosureOp::Mul, Policy::Saturating, |a: i128, b| {
+        assert_binary_eval(IntOp::Mul, Policy::Saturating, |a: i128, b| {
             Some(a.saturating_mul(b))
         });
     }
 
     #[test]
     fn i128_eval_matches_checked_div() {
-        assert_binary_eval(ClosureOp::Div, Policy::Checked, |a: i128, b| {
+        assert_binary_eval(IntOp::Div, Policy::Checked, |a: i128, b| {
             a.checked_div(b)
         });
     }
 
     #[test]
     fn i128_eval_matches_wrapping_div() {
-        assert_binary_eval(ClosureOp::Div, Policy::Wrapping, |a: i128, b| {
+        assert_binary_eval(IntOp::Div, Policy::Wrapping, |a: i128, b| {
             (b != 0).then(|| a.wrapping_div(b))
         });
     }
 
     #[test]
     fn i128_eval_matches_saturating_div() {
-        assert_binary_eval(ClosureOp::Div, Policy::Saturating, |a: i128, b| {
+        assert_binary_eval(IntOp::Div, Policy::Saturating, |a: i128, b| {
             (b != 0).then(|| a.saturating_div(b))
         });
     }
 
     #[test]
     fn i128_eval_matches_checked_rem() {
-        assert_binary_eval(ClosureOp::Rem, Policy::Checked, |a: i128, b| {
+        assert_binary_eval(IntOp::Rem, Policy::Checked, |a: i128, b| {
             a.checked_rem(b)
         });
     }
 
     #[test]
     fn i128_eval_matches_wrapping_rem() {
-        assert_binary_eval(ClosureOp::Rem, Policy::Wrapping, |a: i128, b| {
+        assert_binary_eval(IntOp::Rem, Policy::Wrapping, |a: i128, b| {
             (b != 0).then(|| a.wrapping_rem(b))
         });
     }
 
     #[test]
     fn i128_eval_matches_checked_div_euclid() {
-        assert_binary_eval(
-            ClosureOp::DivEuclid,
-            Policy::Checked,
-            |a: i128, b| a.checked_div_euclid(b),
-        );
+        assert_binary_eval(IntOp::DivEuclid, Policy::Checked, |a: i128, b| {
+            a.checked_div_euclid(b)
+        });
     }
 
     #[test]
     fn i128_eval_matches_wrapping_div_euclid() {
-        assert_binary_eval(
-            ClosureOp::DivEuclid,
-            Policy::Wrapping,
-            |a: i128, b| (b != 0).then(|| a.wrapping_div_euclid(b)),
-        );
+        assert_binary_eval(IntOp::DivEuclid, Policy::Wrapping, |a: i128, b| {
+            (b != 0).then(|| a.wrapping_div_euclid(b))
+        });
     }
 
     #[test]
     fn i128_eval_matches_checked_rem_euclid() {
-        assert_binary_eval(
-            ClosureOp::RemEuclid,
-            Policy::Checked,
-            |a: i128, b| a.checked_rem_euclid(b),
-        );
+        assert_binary_eval(IntOp::RemEuclid, Policy::Checked, |a: i128, b| {
+            a.checked_rem_euclid(b)
+        });
     }
 
     #[test]
     fn i128_eval_matches_wrapping_rem_euclid() {
-        assert_binary_eval(
-            ClosureOp::RemEuclid,
-            Policy::Wrapping,
-            |a: i128, b| (b != 0).then(|| a.wrapping_rem_euclid(b)),
-        );
+        assert_binary_eval(IntOp::RemEuclid, Policy::Wrapping, |a: i128, b| {
+            (b != 0).then(|| a.wrapping_rem_euclid(b))
+        });
     }
 
     #[test]
     fn i128_eval_matches_checked_bit_and() {
-        assert_binary_eval(ClosureOp::BitAnd, Policy::Checked, |a: i128, b| {
+        assert_binary_eval(IntOp::BitAnd, Policy::Checked, |a: i128, b| {
             Some(a & b)
         });
     }
 
     #[test]
     fn i128_eval_matches_wrapping_bit_and() {
-        assert_binary_eval(
-            ClosureOp::BitAnd,
-            Policy::Wrapping,
-            |a: i128, b| Some(a & b),
-        );
+        assert_binary_eval(IntOp::BitAnd, Policy::Wrapping, |a: i128, b| {
+            Some(a & b)
+        });
     }
 
     #[test]
     fn i128_eval_matches_checked_bit_or() {
-        assert_binary_eval(ClosureOp::BitOr, Policy::Checked, |a: i128, b| {
+        assert_binary_eval(IntOp::BitOr, Policy::Checked, |a: i128, b| {
             Some(a | b)
         });
     }
 
     #[test]
     fn i128_eval_matches_wrapping_bit_or() {
-        assert_binary_eval(ClosureOp::BitOr, Policy::Wrapping, |a: i128, b| {
+        assert_binary_eval(IntOp::BitOr, Policy::Wrapping, |a: i128, b| {
             Some(a | b)
         });
     }
 
     #[test]
     fn i128_eval_matches_checked_bit_xor() {
-        assert_binary_eval(ClosureOp::BitXor, Policy::Checked, |a: i128, b| {
+        assert_binary_eval(IntOp::BitXor, Policy::Checked, |a: i128, b| {
             Some(a ^ b)
         });
     }
 
     #[test]
     fn i128_eval_matches_wrapping_bit_xor() {
-        assert_binary_eval(
-            ClosureOp::BitXor,
-            Policy::Wrapping,
-            |a: i128, b| Some(a ^ b),
-        );
+        assert_binary_eval(IntOp::BitXor, Policy::Wrapping, |a: i128, b| {
+            Some(a ^ b)
+        });
     }
 
     #[test]
     fn i128_eval_matches_checked_midpoint() {
-        assert_binary_eval(
-            ClosureOp::Midpoint,
-            Policy::Checked,
-            |a: i128, b| Some(a.midpoint(b)),
-        );
+        assert_binary_eval(IntOp::Midpoint, Policy::Checked, |a: i128, b| {
+            Some(a.midpoint(b))
+        });
     }
 
     #[test]
     fn i128_eval_matches_wrapping_midpoint() {
-        assert_binary_eval(
-            ClosureOp::Midpoint,
-            Policy::Wrapping,
-            |a: i128, b| Some(a.midpoint(b)),
-        );
+        assert_binary_eval(IntOp::Midpoint, Policy::Wrapping, |a: i128, b| {
+            Some(a.midpoint(b))
+        });
     }
 
     #[test]
     fn i128_eval_matches_checked_shr() {
-        assert_shift_eval(ClosureOp::Shr, Policy::Checked, |a: i128, s| {
+        assert_shift_eval(IntOp::Shr, Policy::Checked, |a: i128, s| {
             a.checked_shr(s)
         });
     }
 
     #[test]
     fn i128_eval_matches_wrapping_shr() {
-        assert_shift_eval(ClosureOp::Shr, Policy::Wrapping, |a: i128, s| {
+        assert_shift_eval(IntOp::Shr, Policy::Wrapping, |a: i128, s| {
             Some(a.wrapping_shr(s))
         });
     }
@@ -5345,7 +5266,7 @@ mod tests {
     #[test]
     fn i128_eval_matches_checked_unbounded_shr() {
         assert_shift_eval(
-            ClosureOp::UnboundedShr,
+            IntOp::UnboundedShr,
             Policy::Checked,
             |a: i128, s| Some(a.unbounded_shr(s)),
         );
@@ -5354,7 +5275,7 @@ mod tests {
     #[test]
     fn i128_eval_matches_wrapping_unbounded_shr() {
         assert_shift_eval(
-            ClosureOp::UnboundedShr,
+            IntOp::UnboundedShr,
             Policy::Wrapping,
             |a: i128, s| Some(a.unbounded_shr(s)),
         );
@@ -5362,59 +5283,59 @@ mod tests {
 
     #[test]
     fn i128_eval_matches_checked_neg() {
-        assert_unary_eval(ClosureOp::Neg, Policy::Checked, |a: i128| {
+        assert_unary_eval(IntOp::Neg, Policy::Checked, |a: i128| {
             a.checked_neg()
         });
     }
 
     #[test]
     fn i128_eval_matches_wrapping_neg() {
-        assert_unary_eval(ClosureOp::Neg, Policy::Wrapping, |a: i128| {
+        assert_unary_eval(IntOp::Neg, Policy::Wrapping, |a: i128| {
             Some(a.wrapping_neg())
         });
     }
 
     #[test]
     fn i128_eval_matches_checked_not() {
-        assert_unary_eval(ClosureOp::Not, Policy::Checked, |a: i128| Some(!a));
+        assert_unary_eval(IntOp::Not, Policy::Checked, |a: i128| Some(!a));
     }
 
     #[test]
     fn i128_eval_matches_wrapping_not() {
-        assert_unary_eval(ClosureOp::Not, Policy::Wrapping, |a: i128| Some(!a));
+        assert_unary_eval(IntOp::Not, Policy::Wrapping, |a: i128| Some(!a));
     }
 
     #[test]
     fn i128_eval_matches_saturating_neg() {
-        assert_unary_eval(ClosureOp::Neg, Policy::Saturating, |a: i128| {
+        assert_unary_eval(IntOp::Neg, Policy::Saturating, |a: i128| {
             Some(a.saturating_neg())
         });
     }
 
     #[test]
     fn i128_eval_matches_checked_abs() {
-        assert_unary_eval(ClosureOp::Abs, Policy::Checked, |a: i128| {
+        assert_unary_eval(IntOp::Abs, Policy::Checked, |a: i128| {
             a.checked_abs()
         });
     }
 
     #[test]
     fn i128_eval_matches_wrapping_abs() {
-        assert_unary_eval(ClosureOp::Abs, Policy::Wrapping, |a: i128| {
+        assert_unary_eval(IntOp::Abs, Policy::Wrapping, |a: i128| {
             Some(a.wrapping_abs())
         });
     }
 
     #[test]
     fn i128_eval_matches_saturating_abs() {
-        assert_unary_eval(ClosureOp::Abs, Policy::Saturating, |a: i128| {
+        assert_unary_eval(IntOp::Abs, Policy::Saturating, |a: i128| {
             Some(a.saturating_abs())
         });
     }
 
     #[test]
     fn i128_eval_matches_checked_isqrt() {
-        assert_unary_eval(ClosureOp::Isqrt, Policy::Checked, |a: i128| {
+        assert_unary_eval(IntOp::Isqrt, Policy::Checked, |a: i128| {
             a.checked_isqrt()
         });
     }

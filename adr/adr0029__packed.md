@@ -34,11 +34,11 @@ The tempting way to keep bit 14 clear is to mask the version on every write. Tha
 version 64 into version 0. If the setter accepts a version without a failure channel, it owes the caller a stronger
 property: reading the field back yields the value supplied.
 
-**Fit is a property of the field type.** A six-bit window can hold a `Version` wrapper over `u8` with domain `0..=63`,
-but not an arbitrary `u8`. A wrapper, flag set or nested record needs a compile-time proof that its published values fit
-the signed or unsigned window. The window cannot exceed the raw width because the extra bits would admit redundant
-encodings. Each record publishes the conservative range from zero through its claimed-bit mask. This can establish fit
-in another record, not the validity of arbitrary bits.
+**Fit is a property of the field type.** A six-bit window can hold a `u8`-backed `Version` type with domain `0..=63`,
+but not an arbitrary `u8`. An integer-backed type, flag set or nested record needs a compile-time proof that its
+published values fit the signed or unsigned window. The window cannot exceed the raw width because the extra bits would
+admit redundant encodings. Each record publishes the conservative range from zero through its claimed-bit mask. This can
+establish fit in another record, not the validity of arbitrary bits.
 
 ### What a raw read still has to establish
 
@@ -91,16 +91,16 @@ zero in that representation.
      equality calls two equal records unequal. `NaN != NaN` but a NaN's bits equal themselves, so raw equality calls two
      unequal records equal. Different NaN payloads add more encodings for one value. Derived `Eq`/`Hash` on the backing
      integer would then be wrong. `normalized_float` storage (it stores `-0.0` as `+0.0`) does nothing for NaN.
-  2. **The fit proof uses integer domains.** A wrapper field gets a compile-time window check from `typekin-proof`, run
-     over the field type's `IntKin` domain. A float domain is not an integer interval over its bits. For example,
-     `0.0..=1.0` as `f32` is the bits `0x0000_0000..=0x3F80_0000`, plus `0x8000_0000` for `-0.0`. A float domain also
-     cannot be narrowed into a smaller window: an `f32` always needs all 32 bits. So a float field gains nothing from a
-     fit proof, and the integer proof machinery would need a float mapping.
+  2. **The fit proof uses integer domains.** A field of a typekin type gets a compile-time window check from
+     `typekin-proof`, run over the field type's `IntKin` domain. A float domain is not an integer interval over its
+     bits. For example, `0.0..=1.0` as `f32` is the bits `0x0000_0000..=0x3F80_0000`, plus `0x8000_0000` for `-0.0`. A
+     float domain also cannot be narrowed into a smaller window: an `f32` always needs all 32 bits. So a float field
+     gains nothing from a fit proof, and the integer proof machinery would need a float mapping.
   3. **Bit windows mean integer semantics.** Windows use low bits, with sign extension on read for signed fields. A
      float cut down to fewer bits is not a float. Only a full-width float would make sense, and that brings back reason
      1.
 
-  A user can store `f.to_bits()` in a `u32` window, or use a wrapper whose raw value is its encoded bits.
+  A user can store `f.to_bits()` in a `u32` window, or use a typekin type whose raw value is its encoded bits.
 
 ## Consequences
 

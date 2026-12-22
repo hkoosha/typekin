@@ -9,7 +9,7 @@ mod tests {
         Cfg,
         expand,
     };
-    use crate::zmachinery::zz_runner::ToCollection as _;
+    use crate::zmachinery::runner::ToCollection as _;
 
     fn expand_tree(
         configuration: &str,

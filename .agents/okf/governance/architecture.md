@@ -38,9 +38,9 @@ sources:
   child named for what it holds (`integral/maker.rs`, `domain/syntax.rs`, `facet/base.rs`), never in `mod.rs` and never
   in a child named after its parent. A crate root is `lib.rs` or `main.rs` (`src/ztests/e2e/main.rs`). Children drop
   their parent's prefix (`integral/cfg.rs`); a part split off a file at the root is named after it with a suffix.
-- `zz_` marks shared machinery, never a macro entry point; the `zz_*` files live in `src/zmachinery/`. Shared machinery
-  (`zz_*` files, `src/domain/`, and `src/zmachinery/facet/` apart from the test-only `render/`) never imports a family
-  module; a `zz_*` file that serves one family ends with that family's name and imports only that family. A module that
+- `src/zmachinery/` holds shared machinery, never a macro entry point. Shared machinery (its files, `src/domain/`, and
+  `src/zmachinery/facet/` apart from the test-only `render/`) never imports a family module; a file of
+  `src/zmachinery/` that serves one family ends with that family's name and imports only that family. A module that
   serves one family with a directory lives in that directory.
 
 Use the [source map](../domains/sources.md) for paths relative to `typekin-macro/`. For macro work read

@@ -100,7 +100,7 @@ where
 }
 
 /// `primitive_left` beside a `Self` predicate: in the impls on `u64`,
-/// `Self` still names the wrapper.
+/// `Self` still names the type.
 #[typekin::integral(with = primitive_left)]
 pub(crate) struct SelfBoundLeft<T>(u64)
 where
@@ -278,7 +278,7 @@ impl<F: Flow> core::ops::Sub<Shift<F>> for Position<F> {
     }
 }
 
-/// A generic wrapper with a `Math` friend, whose generated `-=` takes the
+/// A generic typekin type with a `Math` friend, whose generated `-=` takes the
 /// friend and whose generated `==` and `<` take itself and its primitive,
 /// beside the caller's `-`, `-=`, `==`, and `<` with a bonus.
 #[typekin::integral(friend = Self::step_raw(Step<F>) -> Math)]

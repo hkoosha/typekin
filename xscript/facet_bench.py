@@ -2,7 +2,7 @@
 """The ADR 0038 gate: the same crate built `without = external` and `with = external`.
 
 Three workloads (`--workload`):
-- `integer` (default): N integer wrappers cycling through `SHAPES`, the
+- `integer` (default): N integer-backed types cycling through `SHAPES`, the
   historical series;
 - `small`: one small application, a handful of types of every family (N is
   ignored and printed as the type count);
@@ -68,7 +68,7 @@ SHAPES = [
 
 
 def declaration(index: int, facet: bool) -> str:
-    """One wrapper and a function that uses it."""
+    """One type and a function that uses it."""
     overlay, raw, domain = SHAPES[index % len(SHAPES)]
     keys = [macro_cost.mode(facet)]
     if overlay is not None:

@@ -8,7 +8,7 @@ sources:
 # Project boundaries
 
 `typekin` is a Rust 2024 workspace around a procedural-macro crate. It generates newtypes, capability protocols, and
-marker hierarchies. Wrappers are transparent by default:
+marker hierarchies. Types are transparent by default:
 
 - `integral` and its fixed-overlay entry points `circular`, `delta`, `sequential`, `wrapping`, `point`, `nominal`,
   `counter`, `limit`, and `saturating`: integer newtypes, validation, conversions, math, and bitwise operations.
@@ -16,7 +16,7 @@ marker hierarchies. Wrappers are transparent by default:
   integral configuration. `float` preserves primitive equality and the sign of zero; `total_float` opts into
   [bitwise equality and total order](numeric-domains.md#float-membership-and-totality); `normalized_float` rejects NaN
   and stores `-0.0` as `+0.0`.
-- `bitflag`: a unit enum plus a generated `{Enum}Value` wrapper for combined or unknown bits; the value type's name is
+- `bitflag`: a unit enum plus a generated `{Enum}Value` type for combined or unknown bits; the value type's name is
   configurable.
 - `packed`: a named-field struct as a transparent unsigned integer whose fields are typed bit windows
   (`#[bits(LO..HI)]`, `#[bit(N)]`), with a generated `{Type}Values` struct for `make` and `fields`.
@@ -50,7 +50,8 @@ The repository is a Cargo workspace of five crates:
   `TextKin`, and, `#[doc(hidden)]` as the expansions' interface, the engines (`within`, `rescale`, `implied`: subset
   checks, table walks, budgets, refutation messages, the closure enumeration, the rescale hull and map).
   `typekin-macro` calls the same functions at expansion and in its unit sweeps, so each engine has one compiled source
-  and no expansion carries engine text.
+  and no expansion carries engine text. Its operation vocabulary is the macro's too: `within::IntOp`, `within::Policy`,
+  and `within::Operand` (what closure proofs ask), and `rescale::Round`.
 - `typekin-facet/`: the facet traits that the facet modes implement (`no_std`; behind its default feature `traits`); it
   re-exports `typekin-proof` as `proof`, so `{external_path}::proof` resolves.
 

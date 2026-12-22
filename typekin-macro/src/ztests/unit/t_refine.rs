@@ -4,7 +4,7 @@
 mod subset {
     use crate::domain::float::MathProvider;
     use crate::typ::integral::cfg::Cfg;
-    use crate::zmachinery::zz_values::N;
+    use crate::zmachinery::values::N;
 
     pub(super) fn resolution(
         input: &str,
@@ -152,7 +152,7 @@ mod callbacks {
         resolve_error,
     };
     use crate::typ::integral::cfg::Cfg;
-    use crate::zmachinery::zz_values::{
+    use crate::zmachinery::values::{
         N,
         Width,
     };
@@ -445,7 +445,7 @@ mod proofs {
     use crate::typ::integral::cfg::Cfg;
     use crate::typ::integral::maker::ekran_with;
     use crate::typ::integral::storage::StoragePlan;
-    use crate::zmachinery::zz_values::N;
+    use crate::zmachinery::values::N;
 
     fn expansion_of(input: &str) -> syn::Result<String> {
         let mut config = syn::parse_str::<Cfg>(input)?;

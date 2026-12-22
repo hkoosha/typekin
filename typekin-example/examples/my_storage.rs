@@ -32,7 +32,7 @@ fn main() {
     // or FFI would see.
     println!("{} {}", reading.raw(), sample.raw());
 
-    // 4 bytes each; a plain `u32` wrapper takes 8 in an `Option`.
+    // 4 bytes each; a plain `u32`-backed type takes 8 in an `Option`.
     println!("{}", size_of::<Option<Reading>>());
     // Pattern storage has a niche per excluded value: still 4 bytes.
     println!("{}", size_of::<Option<Option<Sample>>>());

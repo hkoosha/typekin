@@ -32,7 +32,7 @@ pub(crate) struct Distance(u64);
 )]
 pub(crate) struct Holed(u32);
 
-/// A generic wrapper on pattern storage.
+/// A generic typekin type on pattern storage.
 #[typekin::integral(domain = 1..=100, storage = pattern, with = nightly)]
 pub(crate) struct Tagged<T>(u8);
 

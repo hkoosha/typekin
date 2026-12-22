@@ -1,4 +1,4 @@
-//! Typekin's copy of `quote!` (`src/zmachinery/zz_quote.rs`) against the
+//! Typekin's copy of `quote!` (`src/zmachinery/quote.rs`) against the
 //! `quote` source `Cargo.lock` selects: every copied item, each
 //! `macro_rules!` rule by rule and each runtime helper, reads as upstream
 //! does once upstream is rewritten as [`REWRITES`] says, but for typekin's
@@ -7,12 +7,12 @@
 //! and comments do not count: both sides are compared as tokens.
 
 /// The rewrites the copy makes of upstream's source text, in order: its
-/// paths into `zz_quote`, crate-private visibility, `std` for `alloc`, the
-/// `quote` crate for its own traits, the diagnostic attribute without
+/// paths into `zmachinery::quote`, crate-private visibility, `std` for `alloc`,
+/// the `quote` crate for its own traits, the diagnostic attribute without
 /// quote's build-script `cfg`, and the lint a local `macro_rules!` meets.
 const REWRITES: [(&str, &str); 8] = [
     ("$crate::__private::", "$crate::"),
-    ("$crate::", "$crate::zmachinery::zz_quote::"),
+    ("$crate::", "$crate::zmachinery::quote::"),
     ("pub ", "pub(crate) "),
     ("alloc::", "std::"),
     ("use crate::ToTokens;", "use quote::ToTokens;"),
@@ -262,7 +262,7 @@ mod tests {
         REWRITES,
     };
 
-    const COPY: &str = "src/zmachinery/zz_quote.rs";
+    const COPY: &str = "src/zmachinery/quote.rs";
 
     fn manifest_dir() -> &'static Path {
         return Path::new(env!("CARGO_MANIFEST_DIR"));
@@ -371,7 +371,7 @@ mod tests {
             if from == "$crate::" {
                 result =
                     result.replace(from, "\u{0}").replace('\u{0}', to).replace(
-                        "$crate::zmachinery::zz_quote::zmachinery::zz_quote::",
+                        "$crate::zmachinery::quote::zmachinery::quote::",
                         to,
                     );
                 continue;
@@ -592,7 +592,7 @@ mod tests {
         assert_eq!(
             recorded_version(),
             version,
-            "zz_quote.rs follows another quote than Cargo.lock selects: \
+            "zmachinery/quote.rs follows another quote than Cargo.lock selects: \
              refresh the copy",
         );
         let upstream = upstream(&upstream_src(&version))

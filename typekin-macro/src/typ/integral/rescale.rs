@@ -3,7 +3,7 @@
 //!
 //! Both hulls must be one interval at every pointer width. The target's is
 //! decided here, at expansion, from its validation's form. A primitive
-//! source's hull is its whole type; a wrapper source's comes from the form
+//! source's hull is its whole type; a typekin source's comes from the form
 //! it publishes for `Within` (its API domain), read in a constant that
 //! rustc evaluates and that fails to compile where the form is missing or
 //! not one interval. The map and hull live in `typekin_proof::rescale`.
@@ -17,23 +17,23 @@ use quote::{
     format_ident,
 };
 use syn::ext::IdentExt as _;
+use typekin_proof::rescale::Round;
 
-use crate::typ::integral::cfg::Round;
 use crate::typ::integral::flags::IntegralName;
 use crate::typ::integral::maker::Maker;
 use crate::typ::integral::within::per_width_const;
 use crate::zmachinery::facet::base::Facet;
-use crate::zmachinery::zz_friend::{
+use crate::zmachinery::friend::{
     Capability,
     Friend,
     RescaleMake,
 };
-use crate::zmachinery::zz_quote::quote;
-use crate::zmachinery::zz_runner::{
+use crate::zmachinery::quote::quote;
+use crate::zmachinery::runner::{
     MkErr,
     spelled,
 };
-use crate::zmachinery::zz_values::{
+use crate::zmachinery::values::{
     Int,
     Num,
     Width,
@@ -147,7 +147,7 @@ impl Maker {
     // -------------------------------------------------------------------------
     // Emission
 
-    /// Force each wrapper source's proof during `cargo check`: a non-generic
+    /// Force each typekin source's proof during `cargo check`: a non-generic
     /// target's hulls, and a generic target's where the source does not
     /// mention its parameters (or `Self`). A generic target proves other
     /// sources where its `make` is instantiated.
@@ -155,7 +155,7 @@ impl Maker {
         if self.rescale.is_empty() {
             return TokenStream::new();
         }
-        let wrappers = self
+        let typekin_sources = self
             .rescale
             .iter()
             .enumerate()
@@ -163,14 +163,14 @@ impl Maker {
         return match self.target.has_generics() {
             false => {
                 let items = &self.ctx.items;
-                let names = wrappers.map(|(index, _)| {
+                let names = typekin_sources.map(|(index, _)| {
                     self.ctx.names.get(IntegralName::RescaleHulls(index))
                 });
                 quote! {
                     #(const _: (::core::primitive::u128, ::core::primitive::u128, ::core::primitive::u128, ::core::primitive::u128) = #items::#names;)*
                 }
             }
-            true => wrappers
+            true => typekin_sources
                 .filter(|(_, it)| {
                     let path = it.domain_source().to_token_stream();
                     return !self.target.uses_generic_names(path);

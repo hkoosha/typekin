@@ -37,21 +37,21 @@ use crate::domain::within::{
     check_refines,
     refine_escapes,
 };
-use crate::zmachinery::zz_flags::{
+use crate::zmachinery::flags::{
     Flag,
     Flags,
 };
-use crate::zmachinery::zz_hide::Hideable;
-use crate::zmachinery::zz_quote::{
+use crate::zmachinery::hide::Hideable;
+use crate::zmachinery::quote::{
     quote,
     quote_spanned,
 };
-use crate::zmachinery::zz_runner::{
+use crate::zmachinery::runner::{
     MkErr,
     ToCollection,
     spelled,
 };
-use crate::zmachinery::zz_values::{
+use crate::zmachinery::values::{
     Int,
     Num,
     Width,
@@ -448,7 +448,7 @@ pub(crate) fn derive_attr(traits: impl ToTokens) -> TokenStream {
     return quote! { #[::core::prelude::v1::derive(#traits)] };
 }
 
-/// `#[repr(transparent)]`: every wrapper's layout is its field's.
+/// `#[repr(transparent)]`: every typekin type's layout is its field's.
 pub(crate) fn repr_transparent() -> TokenStream {
     return quote! { #[repr(transparent)] };
 }
@@ -547,7 +547,7 @@ pub(crate) enum ScopeLint {
     ManualRangeContains,
     /// Generated bindings in refutable patterns are written `__name @ _`,
     /// so that a caller's constant of the name is an error, not a pattern
-    /// (ADR 0001).
+    /// (ADR 0013).
     RedundantPattern,
     /// Validation and `next` match an `Option` with `let ... else`, which
     /// `?` cannot write in a `const fn` on the `rust-version`.
@@ -1402,8 +1402,8 @@ impl ToTokens for Validation {
 /// The most tokens a validation condition has where the checks that run in
 /// release builds repeat it (`inlines_validation`). Every domain of the
 /// assembly cases stays below it (the largest, `(-5..12 | 87..) & !{10} &
-/// !mul(3)`, has 45), where a call would lengthen optimized code (ADR 0001,
-/// "Evidence"); a domain above it, such as a roster of a dozen values or
+/// !mul(3)`, has 45), where a call would lengthen optimized code (ADR
+/// 0001); a domain above it, such as a roster of a dozen values or
 /// more, costs more as copies than as one call.
 const INLINE_VALIDATION_TOKENS: usize = 128;
 
@@ -1557,13 +1557,13 @@ impl Parse for Refine {
 
 impl ValidationCfg {
     /// The call of `callback` on `value`, anchored where the code is
-    /// hidden ([`crate::zmachinery::zz_hide::anchor_path`]).
+    /// hidden ([`crate::zmachinery::hide::anchor_path`]).
     pub(crate) fn call(
         &self,
         callback: &Path,
         value: &TokenStream,
     ) -> TokenStream {
-        let callback = crate::zmachinery::zz_hide::anchor_path(callback);
+        let callback = crate::zmachinery::hide::anchor_path(callback);
         return quote! { #callback(#value) };
     }
 

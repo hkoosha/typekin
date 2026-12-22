@@ -68,7 +68,7 @@ mod forwards {
     }
 
     #[test]
-    fn associated_function_builds_the_wrapper() {
+    fn associated_function_builds_the_type() {
         let count = Count::try_make(0x1234_5678).unwrap();
         assert_eq!(CoreBytes::from_be(CoreBytes::to_be(count)), count);
     }
@@ -343,7 +343,7 @@ mod counter {
     }
 }
 
-/// Where the facet crate's default bodies are not the wrapper's: the forwards
+/// Where the facet crate's default bodies are not the type's: the forwards
 /// stay inherent.
 #[cfg(test)]
 mod inline {

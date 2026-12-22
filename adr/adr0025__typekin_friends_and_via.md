@@ -48,7 +48,7 @@ without asking it to reason about the calibration algorithm.
 
 For a numeric friend such as `_(Reading) via Percent -> Within`, `Into<Percent>` supplies both the value and the type
 whose facts apply. All granted operations use that intermediate. It can also supply the evidence for `typekin` or the
-source scale for `Rescale` (ADR 0027). A primitive contributes its whole range; `typekin` needs a wrapper.
+source scale for `Rescale` (ADR 0027). A primitive contributes its whole range; `typekin` needs a typekin type.
 
 ## Rejected alternatives
 

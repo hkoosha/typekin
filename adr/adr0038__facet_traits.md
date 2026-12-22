@@ -4,8 +4,8 @@
 
 ## Context
 
-An operation such as appending a character has a common meaning for wrappers around a `String`. Whether the result is
-valid depends on the wrapper. Generating the whole operation for every type repeats compiler work, while sharing the
+An operation such as appending a character has a common meaning for `String`-backed types. Whether the result is
+valid depends on the type. Generating the whole operation for every type repeats compiler work, while sharing the
 whole operation without a validation boundary would allow an edit to violate the type's invariant.
 
 ## Decision
@@ -17,22 +17,22 @@ static protocol tag for no reason. Appending a character, on the other hand, nee
 Giving every readable text a mutable view to make the append possible would let an arbitrary caller change a valid name
 without a check.
 
-Public, statically dispatched traits in `typekin::facet` express capabilities that wrappers have in common. The boundary
-follows what a caller needs. Reading a string slice requires less than editing an owned string; attempting construction
-requires less than infallible construction. A generic caller can depend on one without the other.
+Public, statically dispatched traits in `typekin::facet` express capabilities that typekin types have in common. The
+boundary follows what a caller needs. Reading a string slice requires less than editing an owned string; attempting
+construction requires less than infallible construction. A generic caller can depend on one without the other.
 
 The same separation applies on the way back from the edit. Shared code can attempt to construct a value from the new
 spelling. It cannot require an infallible constructor merely for convenience: that would add a way to manufacture a
 value to types that intentionally offer only checked construction.
 
-The wrapper determines how to read its value, validate a candidate and report failure. Shared operations depend on that
+The type determines how to read its value, validate a candidate and report failure. Shared operations depend on that
 public contract, not on the field representation. A more specific implementation can exploit a fact about the type, such
 as a proof that a result is always valid. Both forms express the same operation (ADR 0001). Whether a particular
 declaration uses a shared implementation is a separate choice (ADR 0041).
 
-A private string restricted to digits illustrates why the wrapper sometimes takes over the operation. Appending `7`
+A private string restricted to digits illustrates why the type sometimes takes over the operation. Appending `7`
 cannot invalidate the previous digits. Rechecking only the new suffix is sound when the operation starts with a valid
-wrapper. It would be unsound to expose a general hook taking arbitrary bytes and an offset and trust the caller's claim
+value. It would be unsound to expose a general hook taking arbitrary bytes and an offset and trust the caller's claim
 that the prefix had already passed. A public trait method is callable even by code that has never seen the generated
 implementation (ADR 0032).
 
@@ -54,7 +54,7 @@ The aim is to avoid making the compiler parse and type-check the same body once 
 still produce specialized code for each type that uses it. Those are different stages, so a reduction in check time need
 not mean either a smaller executable or runtime dispatch.
 
-In the 200-wrapper integer workload in `xscript/facet_bench.py`, sharing forwards, conversions and counter operations
+In the 200-type integer workload in `xscript/facet_bench.py`, sharing forwards, conversions and counter operations
 reduced median warm check time from 2.84 to 2.10 seconds. Both executables had 247,123 bytes of code. This is evidence
 for sharing compiler work, not for the cost of any one operation (ADR 0040).
 

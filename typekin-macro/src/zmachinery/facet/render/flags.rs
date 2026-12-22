@@ -24,8 +24,8 @@ use crate::zmachinery::facet::render::traits::{
     Variant,
     doc,
 };
-use crate::zmachinery::zz_lib::Named as _;
-use crate::zmachinery::zz_quote::quote;
+use crate::zmachinery::lib::Named as _;
+use crate::zmachinery::quote::quote;
 
 /// The primitive layer's `Int`, which the generic bodies call.
 fn int() -> TokenStream {

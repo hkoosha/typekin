@@ -53,7 +53,7 @@ mod expand {
         return &rest[..end];
     }
 
-    /// A record of every field shape: a wrapper, a bitflag value, `bool`,
+    /// A record of every field shape: a typekin type, a bitflag value, `bool`,
     /// and a primitive.
     pub(crate) const RECORD: &str = "
         pub struct Header {
@@ -203,7 +203,7 @@ mod configuration {
     }
 
     #[test]
-    fn rejects_non_zero_without_wrapper_field() {
+    fn rejects_non_zero_without_backed_field() {
         let it = "repr = u16, with = non_zero";
         let source = "
             struct Flags {
@@ -492,7 +492,7 @@ mod item {
         let error = error(CONFIG, source);
         assert_eq!(
             error,
-            "`u8` needs exactly 8 bits; use a wrapper with a narrower \
+            "`u8` needs exactly 8 bits; use a typekin type with a narrower \
             `domain`",
             "{source}",
         );
@@ -504,7 +504,7 @@ mod item {
         let error = error(CONFIG, source);
         assert_eq!(
             error,
-            "`i8` needs exactly 8 bits; use a wrapper with a narrower \
+            "`i8` needs exactly 8 bits; use a typekin type with a narrower \
             `domain`",
             "{source}",
         );
@@ -535,7 +535,7 @@ mod item {
         let error = error(CONFIG, source);
         assert_eq!(
             error,
-            "`u8` needs exactly 8 bits; use a wrapper with a narrower \
+            "`u8` needs exactly 8 bits; use a typekin type with a narrower \
             `domain`",
             "{source}",
         );

@@ -38,7 +38,7 @@ pub(crate) struct Upto(i8);
 )]
 pub(crate) struct Slot(usize);
 
-/// A generic wrapper on niche storage.
+/// A generic typekin type on niche storage.
 #[typekin::integral(domain = ..=4_294_967_290, storage = niche)]
 pub(crate) struct Tagged<T>(u32);
 

@@ -3,8 +3,8 @@ use proc_macro2::{
     TokenStream,
 };
 use quote::format_ident;
+use typekin_proof::within::Operand;
 
-use crate::domain::closure::Rhs;
 use crate::domain::within::Opaque;
 use crate::typ::integral::cfg::{
     PanicAt,
@@ -19,20 +19,20 @@ use crate::typ::integral::overlay::{
     Slot,
 };
 use crate::typ::integral::proof::Proving;
-use crate::zmachinery::zz_forward::{
+use crate::zmachinery::forward::{
     CoreFwd,
     Panics,
     Ret,
 };
-use crate::zmachinery::zz_lib::{
+use crate::zmachinery::lib::{
     Failure,
     Konsts,
     Named as _,
     fail_on_none,
     panic_with,
 };
-use crate::zmachinery::zz_quote::quote;
-use crate::zmachinery::zz_values::{
+use crate::zmachinery::quote::quote;
+use crate::zmachinery::values::{
     Int,
     Num,
     Op,
@@ -71,7 +71,7 @@ pub(crate) enum OpRef<'a> {
         items: &'a TokenStream,
     },
     /// One step of that fold: `spec` (`+` or `*`) on the raw values of
-    /// `folded`, the fold so far, and of `item`, both wrapper values named
+    /// `folded`, the fold so far, and of `item`, both type values named
     /// outside an impl of the target.
     FoldStep {
         spec: &'a OpSpec,
@@ -96,11 +96,11 @@ pub(crate) enum OpRef<'a> {
 /// Where an operator, a forward or a counter body lives (ADR 0038).
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum Placement {
-    /// In the wrapper's own impls, including stable const methods whose
+    /// In the type's own impls, including stable const methods whose
     /// facet traits remain available to generic callers.
     Inline,
-    /// The facet crate's default body (`{Op}Rhs`, `Unary`, `Shift`), selected
-    /// by an empty marker: the body depends on nothing but the wrapper's
+    /// The facet crate's default body (`{Op}Operand`, `Unary`, `Shift`), selected
+    /// by an empty marker: the body depends on nothing but the type's
     /// aspects.
     FacetDefault,
     /// Under the facet crate, an override with the inline body, per declared
@@ -444,13 +444,13 @@ impl Maker {
     fn saturated(
         &self,
         spec: &OpSpec,
-        rhs: Rhs,
+        rhs: Operand,
     ) -> Body {
         let method = format_ident!("saturating_{}", spec.method);
         let operand = method_rhs(spec);
         let value = self.clamped_to_domain(quote! { __lhs.#method(#operand) });
         let zero = Int::NonNegative(0);
-        let zero_free = rhs == Rhs::SameDomain
+        let zero_free = rhs == Operand::Valid
             && self.ctx.cfg.owns_value()
             && self.saturation.is_some_and(|hulls| {
                 return hulls.iter().all(|&(lo, hi)| zero < lo || hi < zero);
@@ -578,7 +578,7 @@ impl Maker {
     fn fits(
         &self,
         spec: &OpSpec,
-        rhs: Rhs,
+        rhs: Operand,
     ) -> bool {
         return matches!(spec.op, Op::Add | Op::Sub | Op::Mul)
             && spec.closure.is_some_and(|op| {
@@ -588,7 +588,7 @@ impl Maker {
 
     /// A proven `spec` (no overflow) in the form that tells LLVM so, under
     /// `unsafe_code = allow`: `unchecked_add`/`sub`/`mul` (U3). The proof
-    /// holds of valid operands only, so the wrapper must own its value field
+    /// holds of valid operands only, so the type must own its value field
     /// (`Cfg::owns_value`). Debug builds test the fact first. `None` under
     /// `deny`, for a visible field, or for an operation without such a
     /// form.
@@ -605,7 +605,7 @@ impl Maker {
         let form = match spec.op {
             Op::Add | Op::Sub | Op::Mul => {
                 let unchecked = format_ident!("unchecked_{}", spec.method);
-                let call = crate::zmachinery::zz_lib::unsafe_block(
+                let call = crate::zmachinery::lib::unsafe_block(
                     self.target.ident.span(),
                     quote! { __lhs.#unchecked(__rhs) },
                 );

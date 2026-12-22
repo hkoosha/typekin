@@ -20,7 +20,7 @@ impl From<Reading> for Percent {
     }
 }
 
-// Wrappers and primitives alike; `u16` would not compile:
+// Typekin types and primitives alike; `u16` would not compile:
 // error: u16 not within Byte: value not in ..=255: 256
 // `Reading` converts into `Percent`, whose domain stands for its own.
 #[typekin::integral(

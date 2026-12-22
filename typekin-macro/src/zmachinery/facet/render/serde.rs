@@ -10,8 +10,8 @@ use crate::typ::bitflag::methods::{
     SERDE_FLAGS_EXPECTED,
     SerdeRepr,
 };
-use crate::zmachinery::zz_lib::Named as _;
-use crate::zmachinery::zz_quote::quote;
+use crate::zmachinery::lib::Named as _;
+use crate::zmachinery::quote::quote;
 
 /// `typekin::facet::serde`, the same in both trait modules.
 pub(crate) fn serde_module() -> TokenStream {
@@ -41,7 +41,7 @@ pub(crate) fn serde_module() -> TokenStream {
     };
 }
 
-/// A wrapper as its raw value.
+/// A typekin value as its raw value.
 fn raw_fns() -> TokenStream {
     return quote! {
         /// `__value` as its raw value.

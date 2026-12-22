@@ -79,14 +79,14 @@ mod tests {
     }
 
     #[test]
-    fn float_literal_builds_a_float_wrapper() {
+    fn float_literal_builds_a_float_backed_type() {
         let half = unit!(0.5);
 
         assert_eq!(half.raw(), 0.5);
     }
 
     #[test]
-    fn circular_literal_builds_a_wrapper_without_ordering() {
+    fn circular_literal_builds_a_type_without_ordering() {
         let sequence = sequence!(u32::MAX);
 
         assert_eq!(sequence.raw(), u32::MAX);

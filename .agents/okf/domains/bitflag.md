@@ -29,4 +29,4 @@ sources:
   subject to nested validation. `Display` and the flag iterators follow the `bitflags` rule: a flag is named while the
   value holds all of it and the bits not named yet some of it, so a zero flag never is.
 
-Check [root and nested friends](friends.md), [integral overlays](overlays.md), [storage](storage.md), [Serde](wrappers.md) and [FlagSet](facets.md#family-specific-traits) for interactions.
+Check [root and nested friends](friends.md), [integral overlays](overlays.md), [storage](storage.md), [Serde](backed-types.md) and [FlagSet](facets.md#family-specific-traits) for interactions.

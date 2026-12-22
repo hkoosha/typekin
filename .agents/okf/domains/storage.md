@@ -9,7 +9,7 @@ sources:
 
 ## Representation selection
 
-- `storage = default | enum | narrow | niche | pattern` (wrapper-wide; integral, its entry points, bitflag's nested
+- `storage = default | enum | narrow | niche | pattern` (type-wide; integral, its entry points, bitflag's nested
   `integral = [..]`; floats take only `default`) chooses how a private field is stored. Omitted, prefer enum storage under
   `unsafe_code = allow` for an owned integer field (`Cfg::owns_value`) with a common hull across pointer widths,
   narrower than the primitive and holding at most 256 values; never on bitflag value types. Otherwise use `NonZero`

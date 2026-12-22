@@ -51,26 +51,26 @@ use crate::typ::integral::storage::{
     storage_plan,
 };
 use crate::typ::integral::within::WithinProof;
+use crate::zmachinery::carrier::{
+    Carrier,
+    path_of,
+};
 use crate::zmachinery::facet::base::{
     Conversions,
     DomainConsts,
     Facet,
 };
-use crate::zmachinery::zz_carrier::{
-    Carrier,
-    path_of,
-};
-use crate::zmachinery::zz_friend::{
+use crate::zmachinery::friend::{
     Capability,
     FacetProtocol,
     Friend,
 };
-use crate::zmachinery::zz_hide::{
+use crate::zmachinery::hide::{
     Envelope,
     anchor_path,
     anchor_type,
 };
-use crate::zmachinery::zz_lib::{
+use crate::zmachinery::lib::{
     CLAMP_VIOLATED,
     Check,
     Failure,
@@ -93,18 +93,18 @@ use crate::zmachinery::zz_lib::{
     repr_transparent,
     take_derive,
 };
-use crate::zmachinery::zz_names::{
+use crate::zmachinery::names::{
     Names,
     ResolvedNames,
 };
-use crate::zmachinery::zz_quote::{
+use crate::zmachinery::quote::{
     Emission,
     generated,
     quote,
     quote_into,
 };
-use crate::zmachinery::zz_runner::MkErr;
-use crate::zmachinery::zz_values::{
+use crate::zmachinery::runner::MkErr;
+use crate::zmachinery::values::{
     Int,
     N,
     Num,
@@ -153,7 +153,7 @@ pub(crate) fn ekran(
     rewrite_value_field(&mut item, &target, &storage);
 
     let lit = match attr.lit_macro()? {
-        true => Some(crate::zmachinery::zz_lit::LitMacro::new(
+        true => Some(crate::zmachinery::lit::LitMacro::new(
             &item.ident,
             &item.generics,
             envelope.declared(),
@@ -254,7 +254,7 @@ fn value_type(
     kind: Kind,
     field: &Field,
 ) -> syn::Result<Num> {
-    let field_name = match crate::zmachinery::zz_lib::peeled(&field.ty) {
+    let field_name = match crate::zmachinery::lib::peeled(&field.ty) {
         Type::Path(path) if path.qself.is_none() => path.path.get_ident(),
         _ => None,
     };
@@ -300,7 +300,7 @@ pub(crate) fn is_private(visibility: &Visibility) -> bool {
 }
 
 /// Rejects a visible value field where generics, storage rewriting or float
-/// totality need one the wrapper owns (`Cfg::owns_value`).
+/// totality need one the type owns (`Cfg::owns_value`).
 fn value_privacy(
     cfg: &mut Cfg,
     target: &IntegralTarget,
@@ -660,8 +660,8 @@ impl IntegralTarget {
         failure: Option<&TokenStream>,
     ) -> OperatorOutput {
         let (ty, conversion) = match configuration {
-            Produce::Wrapper(_) if external => (self.ty(), None),
-            Produce::Wrapper(_) => (quote! { Self }, None),
+            Produce::Type(_) if external => (self.ty(), None),
+            Produce::Type(_) => (quote! { Self }, None),
             Produce::Raw { ty, .. } => (quote! { #ty }, None),
             Produce::Callback { conversion, target } => {
                 let target = anchor_type(target);
@@ -693,7 +693,7 @@ impl IntegralTarget {
     }
 
     /// The carrier as an expression path, before every private helper
-    /// (`zz_carrier::path_of`).
+    /// (`zmachinery::carrier::path_of`).
     pub(crate) fn items(&self) -> TokenStream {
         let name = Names::<IntegralName>::default()
             .resolve(self.ident.clone())
@@ -974,12 +974,12 @@ pub(crate) struct Ctx {
     /// Whether the checks that run in release builds inline the validation
     /// (`Maker::validation`) rather than call `is_valid`
     /// (`Maker::validate`): while it is small, with its bindings reserved
-    /// (`zz_lib::inlines_validation`).
+    /// (`zmachinery::lib::inlines_validation`).
     pub(crate) inline_validation: bool,
     /// `Self::raw`, through which generated code reads the value.
     pub(crate) raw_fn: Path,
     /// The carrier as an expression path, before every private helper
-    /// (`zz_carrier::path_of`).
+    /// (`zmachinery::carrier::path_of`).
     pub(crate) items: TokenStream,
     /// The carrier's `or_panic`.
     pub(crate) fp_or_panic: Path,
@@ -1626,8 +1626,8 @@ impl Maker {
         };
     }
 
-    /// The least and the greatest value an integer wrapper can hold at each
-    /// width, from its API domain: `None` where the wrapper does not own its
+    /// The least and the greatest value an integer-backed type can hold at each
+    /// width, from its API domain: `None` where the type does not own its
     /// value field (`Cfg::owns_value`: any raw value can be stored), without
     /// a domain, or where the domain has no form. `valid` callbacks only
     /// reject more, so the domain's bounds hold beside them, and so does

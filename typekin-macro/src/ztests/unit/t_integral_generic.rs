@@ -8,7 +8,7 @@ use syn::{
 
 use crate::typ::integral::cfg::Cfg;
 use crate::typ::integral::maker::ekran;
-use crate::zmachinery::zz_hide::HideIn;
+use crate::zmachinery::hide::HideIn;
 
 fn expand(source: &str) -> syn::Result<TokenStream> {
     let mut configuration = syn::parse_str::<Cfg>("konst = none")?;

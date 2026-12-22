@@ -5,7 +5,7 @@
 ## Context
 
 An edit can invalidate text before it finishes. A closure editing a nonempty name might clear the buffer and then panic.
-With a mutable borrow of the wrapper's contents, the caller would still own a name whose spelling violates its contract.
+With a mutable borrow of the type's contents, the caller would still own a name whose spelling violates its contract.
 Restoring it would require a record of what changed.
 
 ## Decision
@@ -16,7 +16,7 @@ The edit in the example poses two questions: which spellings can become names, a
 satisfy that rule? Keeping the questions separate makes it possible to validate a borrowed input before taking ownership
 and to work on an invalid intermediate without exposing an invalid name.
 
-The value of a text wrapper is its exact spelling. Reads and validation borrow `str` independently of the owner (ADR
+The value of a text-backed type is its exact spelling. Reads and validation borrow `str` independently of the owner (ADR
 0031). Equality and ordering compare spellings, with slice equality also available as `name == "abc"`.
 
 A literal domain such as `{"tcp", "udp"}` defines membership completely. Otherwise every declared check has to pass,
@@ -39,8 +39,8 @@ validation runs. Returning the original on failure would therefore require savin
 Returning the buffer instead would give back a different, invalid spelling. An edit guard has the same repair problem if
 the closure unwinds before the final check.
 
-An edit consumes the wrapper. The editor has the `String` buffer, not a mutable view into a live wrapper. Only a valid
-result becomes a new wrapper. A failed checked edit discards the candidate and returns the construction error;
+An edit consumes the value. The editor has the `String` buffer, not a mutable view into a live value. Only a valid
+result becomes a new value. A failed checked edit discards the candidate and returns the construction error;
 concatenation with `+` panics on rejection. Neither rejection nor unwinding requires rollback.
 
 Ownership supplies the missing failure behavior: during the edit there is a buffer to drop, but no name to repair. This
@@ -52,11 +52,11 @@ is what permits an arbitrary editing closure rather than only operations with ch
 - Returning a string on rejection would either require saving the original or give the caller the invalid candidate.
 - Callback filters on a literal domain would make a listed spelling insufficient to establish membership.
 - Mirrored equality on `str` could change type inference in unrelated comparisons.
-- Separate wrapper constants or accessors for validation facts would occupy names and separate the facts from the
+- Separate type constants or accessors for validation facts would occupy names and separate the facts from the
   assurance that they hold (ADR 0026).
 
 ## Consequences
 
 Successful edits can reuse the allocation. Callers who need the original after rejection have to keep a copy. A literal
 domain restricts strings without providing exhaustive matching. A field open to direct writes cannot guarantee even
-those restrictions to another wrapper (ADR 0025).
+those restrictions to another type (ADR 0025).

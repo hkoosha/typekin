@@ -1827,7 +1827,7 @@ mod tests {
     }
 
     #[test]
-    fn primitive_converts_from_the_wrapper() {
+    fn primitive_converts_from_the_type() {
         let it = My32::make(23);
         let value = u64::from(it);
 
@@ -1835,7 +1835,7 @@ mod tests {
     }
 
     #[test]
-    fn primitive_tries_from_the_wrapper() {
+    fn primitive_tries_from_the_type() {
         let fits = My32::make(65_535);
         let overflows = My32::make(65_536);
 
@@ -3649,7 +3649,7 @@ mod default {
     }
 }
 
-/// Same-type `==` of a non-generic wrapper is a derived `PartialEq`, so its
+/// Same-type `==` of a non-generic typekin type is a derived `PartialEq`, so its
 /// constants match as patterns.
 #[cfg(test)]
 mod structural_eq {
@@ -3784,7 +3784,7 @@ mod ascii {
     }
 
     #[test]
-    fn case_conversion_returns_the_wrapper() {
+    fn case_conversion_returns_the_type() {
         let letter = AsciiByte::make(b'q');
         let upper: AsciiByte = letter.to_ascii_uppercase();
 

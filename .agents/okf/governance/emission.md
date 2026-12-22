@@ -15,20 +15,20 @@ sources:
   looks up: function names (`FnName`), flags (`IntegralFlag`, `TextFlag`, `BitFlag`, each implementing `Flag`),
   constness groups (`Konsts`), capabilities (`Capability`), overlays (`OverlayKind`), attribute keys (`Key`), primitive
   types (`N`, `F`), and operators. Its text lives in one row table and nowhere else: `Named::TABLE` rows of
-  `(variant, text)` with the default `name()` and `of()` (`zz_lib::Named`; callers import the trait), `FlagRow` rows for
-  a flag enum (name and default), `KonstRow` rows for `Konsts` (the earliest supporting level). Each table keeps one compile-time
-  assertion that row `i` holds variant `i`, so a new name is a variant plus its row. Convert user input with `of()` (a
-  single-word value: `parse_choice`) once at the parse boundary and work with the enum afterwards; never compare an
-  `Ident`'s `to_string()` or a `&str` against a literal in logic. A lone name used in one or two places is a
-  module-level `const`, not an enum. Text stays inline only for diagnostics, docs, `Debug` output, tokens inside
+  `(variant, text)` with the default `name()` and `of()` (`zmachinery::lib::Named`; callers import the trait), `FlagRow`
+  rows for a flag enum (name and default), `KonstRow` rows for `Konsts` (the earliest supporting level). Each table
+  keeps one compile-time assertion that row `i` holds variant `i`, so a new name is a variant plus its row. Convert user
+  input with `of()` (a single-word value: `parse_choice`) once at the parse boundary and work with the enum afterwards;
+  never compare an `Ident`'s `to_string()` or a `&str` against a literal in logic. A lone name used in one or two places
+  is a module-level `const`, not an enum. Text stays inline only for diagnostics, docs, `Debug` output, tokens inside
   `quote!`, an identifier emitted at a single place, Rust syntax checks (`self`, `super`, `crate`, `Self`), and data
-  tables that are themselves the single boundary table (zz_lit's keyword lists).
+  tables that are themselves the single boundary table (`zmachinery::lit`'s keyword lists).
 - Every concept has one owner: a table row, an enum with one name table, or one emitter (ADR 0001). Emitters iterate the
   tables; never add a per-site list or order array beside one. To add
   - a flag: a variant and its `FlagRow` (overlay-only where only overlays decide it, with its say in each `OverlaySpec`
     row), plus the category lists it belongs to (`RESTRICTED_OPERATORS`, `INT_ONLY_FLAGS`, …);
   - a constness group: a `Konsts` variant and its `KonstRow`;
-  - a wrapper-wide key: a `Key` row, a `WrapperWide` field with its `parse_attr` arm, and a `REJECTIONS` row for each
+  - a type-wide key: a `Key` row, a `TypeWide` field with its `parse_attr` arm, and a `REJECTIONS` row for each
     site that does not use it or does not let it be chosen there (a rejection is reported at the key);
   - an operator: an `OpSpec` row in `OPS`, its `IntegralFlag::of_op` arm, and its flag and `Konsts` variants;
   - an integral or float forward: a `CoreFwd` row, not a new `quote!` block;
@@ -39,19 +39,19 @@ sources:
 
 ## Generated names
 
-- Generated names come from the family's names table (`zz_names`; key enums `IntegralName`, `BitflagName`, `TextName`,
-  `FriendsName`): an emitter that spells a generated public name, or one a user can choose, writes
-  `let seal = names.get(IntegralName::SealTrait);` rather than `format_ident!`. The table keeps the defaults and their
-  spans, and no logic compares a generated name; decisions use the key, except `zz_names::check_beside`, which
+- Generated names come from the family's names table (`zmachinery::names`; key enums `IntegralName`, `BitflagName`,
+  `TextName`, `FriendsName`): an emitter that spells a generated public name, or one a user can choose, writes `let seal
+  = names.get(IntegralName::SealTrait);` rather than `format_ident!`. The table keeps the defaults and their spans, and
+  no logic compares a generated name; decisions use the key, except `zmachinery::names::check_beside`, which
   `Envelope::export` (and `friends`' `seal`) runs: a name a user chose (`error = Name`, `value_name`, `seal`) that names
   the type, another item beside it, or another chosen name, or that starts with `__`, is an error at the key. A name
-  generated code introduces inside the [hidden module](../domains/hiding.md) has no prefix: bindings (`value`, no `@ _`), generic
-  parameters (`T`, `'de`), the `const _` scopes' traits and tokens (`Make`, `Seal`, `{Op}Rhs`, `Token`), module-level
-  helpers (`{Type}Storage`, `{Type}Items`), and the carrier's items. One equal to an identifier written in the attribute
-  or the item keeps the `__` spelling (`zz_quote`, as it writes each name). Names a caller's code can meet keep `__`:
-  the hidden module, `__TYPEKIN`, `__{Type}Literal`, and the literal macro's export and arms (whose bindings stay
-  `__value @ _`). `Self` names the type wherever the scope allows, and primitives are written `::core::primitive::u8`
-  (the `ToTokens` of `N`, `F`, `Num`), never bare, except inside `#[repr(..)]`.
+  generated code introduces inside the [hidden module](../domains/hiding.md) has no prefix: bindings (`value`, no `@
+  _`), generic parameters (`T`, `'de`), the `const _` scopes' traits and tokens (`Make`, `Seal`, `{Op}Rhs`, `Token`),
+  module-level helpers (`{Type}Storage`, `{Type}Items`), and the carrier's items. One equal to an identifier written in
+  the attribute or the item keeps the `__` spelling (`zmachinery::quote`, as it writes each name). Names a caller's code
+  can meet keep `__`: the hidden module, `__TYPEKIN`, `__{Type}Literal`, and the literal macro's export and arms (whose
+  bindings stay `__value @ _`). `Self` names the type wherever the scope allows, and primitives are written
+  `::core::primitive::u8` (the `ToTokens` of `N`, `F`, `Num`), never bare, except inside `#[repr(..)]`.
 
 ## Orchestration and ordering
 
@@ -74,19 +74,19 @@ sources:
 ## Attributes, lints and core paths
 
 - Continue using `#[inline(always)]` on small generated forwarding and conversion paths where the existing generators
-  do. `#[track_caller]` and `#[must_use]` follow one rule (`zz_lib::FnAttrs`), never a per-function choice:
+  do. `#[track_caller]` and `#[must_use]` follow one rule (`zmachinery::lib::FnAttrs`), never a per-function choice:
   `#[track_caller]` on every generated function and trait method whose body can panic (validation that panics, rustc's
   own checks, the `NonZero` zero test; transitively over generated callers, a proof's `debug_assert!` excluded), except
   `Sum`/`Product`, which only `core` calls, so the location would name `core`; and `#[must_use]` on every inherent
   function that returns a value whose type is not itself `#[must_use]` (`Result`, `impl Iterator`).
 - Generated code is clippy-clean in the consumer's crate. A lint that a deliberate generated shape triggers
   (`__name @ _` bindings, explicit bound comparisons, `let ... else` in `const fn`, the caller's generics repeated as
-  written) is a `zz_lib::ScopeLint` allowed on the type's lint scope; a generated item outside that scope (manual
-  `Copy`/`Clone`, the literal macro's arms and anchor) carries the allows it needs itself. `cargo clippy --all-targets`
-  over the `e2e` fixtures is the check; each `_exp.rs` expansion carries a header from `just expand` allowing the lints
-  clippy exempts macro output from.
-- Use `::core` in generated code where possible, also for prelude names and `derive` (`zz_lib::derive_attr`), which
-  callers can shadow (`fx_shadowed_prelude.rs`). Text chooses `::std` by default and `::alloc` with `std = false`; the
-  latter must remain usable in a `no_std` consumer with `extern crate alloc` and an unqualified `String` in scope.
+  written) is a `zmachinery::lib::ScopeLint` allowed on the type's lint scope; a generated item outside that scope
+  (manual `Copy`/`Clone`, the literal macro's arms and anchor) carries the allows it needs itself. `cargo clippy
+  --all-targets` over the `e2e` fixtures is the check; each `_exp.rs` expansion carries a header from `just expand`
+  allowing the lints clippy exempts macro output from.
+- Use `::core` in generated code where possible, also for prelude names and `derive` (`zmachinery::lib::derive_attr`),
+  which callers can shadow (`fx_shadowed_prelude.rs`). Text chooses `::std` by default and `::alloc` with `std = false`;
+  the latter must remain usable in a `no_std` consumer with `extern crate alloc` and an unqualified `String` in scope.
 
-See [module boundaries](architecture.md), [wrappers](../domains/wrappers.md), [hiding](../domains/hiding.md) and the [operator stages](../domains/operators.md#five-stages-and-placement). For a comparison of expansions follow [generated code inspection](../recipes/inspect-generated.md).
+See [module boundaries](architecture.md), [typekin types](../domains/backed-types.md), [hiding](../domains/hiding.md) and the [operator stages](../domains/operators.md#five-stages-and-placement). For a comparison of expansions follow [generated code inspection](../recipes/inspect-generated.md).

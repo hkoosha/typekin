@@ -436,7 +436,7 @@ pub fn short(plain: Plain) -> Short {
 };
 
 // -------------------------------------------------------------------------
-// The facet crate grant requires the wrapper's private token.
+// The facet crate grant requires the type's private token.
 
 pub(crate) const REJECTED: Fixture = Fixture {
     name: "wasm32_rejected",

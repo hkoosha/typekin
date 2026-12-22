@@ -22,44 +22,44 @@ use syn::{
     Type,
 };
 
-use crate::zmachinery::zz_flags::{
+use crate::zmachinery::flags::{
     Flag,
     FlagRow,
     FlagSettings,
 };
-use crate::zmachinery::zz_friend::{
+use crate::zmachinery::friend::{
     Capability,
     Friend,
     VIA_TARGET,
 };
-use crate::zmachinery::zz_hide::{
+use crate::zmachinery::hide::{
     Anchor,
     inner_visibility,
     rewrite_child_paths,
 };
-use crate::zmachinery::zz_lib::{
+use crate::zmachinery::lib::{
     Key,
     Named as _,
     PathIdentity,
     one_or_list,
 };
-use crate::zmachinery::zz_names::{
+use crate::zmachinery::names::{
     ItemName,
     NameKey,
     Names,
     ResolvedNames,
     check_beside,
 };
-use crate::zmachinery::zz_quote::{
+use crate::zmachinery::quote::{
     Readable,
     quote,
     quote_into,
     quote_spanned,
 };
-use crate::zmachinery::zz_runner::MkErr;
+use crate::zmachinery::runner::MkErr;
 use crate::zmachinery::{
-    zz_lib as zz,
-    zz_runner,
+    lib as zz,
+    runner,
 };
 
 /// A name the `friends` macro generates.
@@ -114,7 +114,7 @@ impl NameKey for FriendsName {
                 |relation| {
                     format!(
                         "to_{}",
-                        zz_runner::snake_case_of(&relation.to_string())
+                        runner::snake_case_of(&relation.to_string())
                     )
                 },
             ),

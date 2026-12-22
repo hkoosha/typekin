@@ -11,8 +11,8 @@ use crate::typ::integral::cfg::{
     Kind,
 };
 use crate::typ::integral::flags::IntegralFlag;
-use crate::zmachinery::zz_flags::Flag as _;
-use crate::zmachinery::zz_runner::MkErr as _;
+use crate::zmachinery::flags::Flag as _;
+use crate::zmachinery::runner::MkErr as _;
 
 impl Cfg {
     /// Float kind defaults, applied after the struct defaults and before

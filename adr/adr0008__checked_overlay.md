@@ -4,7 +4,7 @@
 
 ## Context
 
-Doubling a `u8` value limited to `1..=200` can fail in two ways. Doubling 120 gives 240, which the wrapper rejects.
+Doubling a `u8` value limited to `1..=200` can fail in two ways. Doubling 120 gives 240, which the type rejects.
 Doubling 160 exceeds `u8` itself. With overflow checks disabled the latter can even appear to succeed, since the wrapped
 value 64 is valid. A fallible method at one call site cannot rule this out in other expressions.
 
@@ -19,7 +19,7 @@ after an ordinary addition would lose the evidence that it overflowed.
 
 `checked` therefore governs how regular operations report failure, independently of the order in which the arithmetic
 and reporting overlays were chosen. Where arithmetic can fail, the operation detects that failure before information is
-lost, in every build. Where a candidate exists, the wrapper still decides whether to accept it. This is a
+lost, in every build. Where a candidate exists, the type still decides whether to accept it. This is a
 declaration-wide contract; choosing a `checked_*` method for a single call is a different decision (ADR 0021).
 
 ### Which failures callers can distinguish

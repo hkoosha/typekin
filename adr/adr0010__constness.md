@@ -56,7 +56,7 @@ named flags. `nightly` permits unstable constant evaluation while that adds capa
 separate `with = nightly` flag permits unstable facilities unrelated to constness. Neither choice implies the other.
 
 For instance, permission to implement Rust's unstable `Step` trait says nothing about whether a user's validator can run
-in a constant. Conversely, a crate can want const trait calls without wanting new unstable operations in the wrapper's
+in a constant. Conversely, a crate can want const trait calls without wanting new unstable operations in the type's
 API.
 
 ## Rejected alternatives

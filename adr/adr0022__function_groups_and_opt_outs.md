@@ -24,10 +24,10 @@ constants and checked counterparts belong to their operation group. Compiler com
 
 The boundary also matters inside generated code. In one text expansion, removing the inherent `as_str` did not simply
 leave `Deref` with a missing method. Rust resolved the call through dereferencing to the unstable `str::as_str`. With
-that feature available, the attempt to dereference a wrapper would call itself. Successful method resolution is not
+that feature available, the attempt to dereference a typekin type would call itself. Successful method resolution is not
 evidence that an optional method is safe to depend on.
 
-Optional groups are independent of the contracts that make the wrapper usable by other types. Construction, observation,
+Optional groups are independent of the contracts that make the type usable by other types. Construction, observation,
 representation and required copying are not individual opt-outs. Neither is a protocol obligation implied by a friend
 grant. An operation cannot depend on a separately removable method for access to the value.
 
@@ -51,7 +51,7 @@ trait.
 - **Separate automatic and manual macros.** Both would need the same rules for generics, layout and validation, yet
   neither choice identifies which behavior the caller wants to replace.
 - **Independent protocol and representation switches.** Removing a required friend trait breaks its consumers. A second
-  representation or optional numeric `Copy` would invalidate assumptions of other wrappers (ADR 0019).
+  representation or optional numeric `Copy` would invalidate assumptions of other types (ADR 0019).
 
 ## Consequences
 

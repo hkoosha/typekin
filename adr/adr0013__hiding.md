@@ -1,4 +1,4 @@
-# ADR 0013: Isolating wrapper construction
+# ADR 0013: Isolating typekin type construction
 
 - Status: Accepted
 
@@ -17,11 +17,11 @@ A private constructor function would not close the tuple-construction path. Rust
 containing the field, not from the point at which the macro was applied. Moving that field one module deeper separates
 code entitled to create a value directly from application code, including the rest of the very file declaring it.
 
-Each wrapper declaration defines a privacy boundary inside the declaring module. The wrapper, its generated code and any
+Each type declaration defines a privacy boundary inside the declaring module. The type, its generated code and any
 embedded tree share one private child module. Re-exports give the type and its companions their declared reach at the
 original site. A private type is accessible to the parent, but its private field is not. An explicitly visible field
 retains its reach and therefore provides no assurance that validation ran. Standalone trees and friendship protocols
-have no wrapper field to protect, and standalone friendship needs access to the author's construction logic.
+have no typekin type field to protect, and standalone friendship needs access to the author's construction logic.
 
 ### What names cross the boundary
 
@@ -36,14 +36,14 @@ fields and variants without bringing those names into ordinary builds.
 
 A module alone also cannot reserve an inherent method name. An `impl Port` in the parent and one in the child contribute
 to the same namespace. Even a private proof helper would prevent the author from using that name. A separate carrier
-gives those helpers their own namespace while still tying a generic proof to the particular parameters of its wrapper.
-Other declarations need only the wrapper's public interface, including its proof traits (ADR 0026).
+gives those helpers their own namespace while still tying a generic proof to the particular parameters of its type.
+Other declarations need only the type's public interface, including its proof traits (ADR 0026).
 
 ## Rejected alternatives
 
 - **Optional isolation.** Bypassing construction invalidates proofs and conversions even in entirely safe expansions.
 - **A separate sibling module for an embedded tree.** This introduces another name in the parent and separates the
-  wrapper from its own markers across a privacy boundary.
+  type from its own markers across a privacy boundary.
 - **Sealed traits or helpers in an anonymous constant.** Neither prevents a direct call to the tuple constructor.
 - **Public items throughout the child, or a public child module.** Widening a type's visibility can expose a private
   associated output and fail Rust's privacy checks. Publishing the module gives exports a second public path.
@@ -57,7 +57,7 @@ Other declarations need only the wrapper's public interface, including its proof
 
 ## Consequences
 
-Even the declaring module goes through the wrapper API for private values. Isolation makes validation enforceable; it
+Even the declaring module goes through the type's API for private values. Isolation makes validation enforceable; it
 does not prove any particular range.
 
 Some paths need an explicit origin: `::uuid::Uuid` names a dependency, and `self::Result` distinguishes a local name

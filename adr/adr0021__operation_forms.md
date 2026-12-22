@@ -4,7 +4,7 @@
 
 ## Context
 
-For a `u8` wrapper limited to `1..=100`, adding 90 and 20 gives a representable but invalid 110. Multiplying them
+For a `u8`-backed type limited to `1..=100`, adding 90 and 20 gives a representable but invalid 110. Multiplying them
 overflows `u8`. A caller may want to take the same fallback in both cases for one expression without changing how every
 operator on the type reports errors.
 
@@ -14,14 +14,14 @@ operator on the type reports errors.
 
 The fallback in the example needs one bit of information: did this calculation produce a usable answer? Keeping the
 rejected 110 would be useful for diagnosing the input, but not for selecting that fallback. This is the same question
-answered by a primitive's `checked_add`, extended to include the wrapper's validation.
+answered by a primitive's `checked_add`, extended to include the type's validation.
 
 An operation has one regular spelling and, where applicable, a `checked_*` method for a single attempt. A standard trait
 owns the regular spelling when it defines the operation. An inherent method with the same name would take precedence in
 method lookup and could disagree with operator syntax.
 
 The checked method returns `Option<T>`, where `T` is the successful output. Missing arithmetic results and rejected
-wrapper values both give `None` in every build. Wrapping arithmetic still wraps: a wrapped value exists, whereas
+values of the type both give `None` in every build. Wrapping arithmetic still wraps: a wrapped value exists, whereas
 division by zero has no value. For saturating operators the checked method instead tests the unclamped calculation (ADR
 0016), so the example sum yields `None` rather than a value of 100.
 

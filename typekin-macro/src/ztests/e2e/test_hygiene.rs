@@ -1,16 +1,16 @@
 //! Declarations whose names meet the names typekin generates compile, and
-//! the wrappers they declare work: each test touches every family its row
+//! the types they declare work: each test touches every family its row
 //! declares.
 
 use crate::fx_hygiene::*;
 
-/// Wrappers named like a generic parameter or a protocol trait.
+/// Types named like a generic parameter or a protocol trait.
 #[cfg(test)]
-mod wrapper_names {
+mod type_names {
     use super::*;
 
     #[test]
-    fn wrapper_named_t_compiles() {
+    fn type_named_t_compiles() {
         let raw = 5;
         let wide = 5;
         let ratio = 0.25;
@@ -18,31 +18,30 @@ mod wrapper_names {
         let text = "draft";
 
         assert_eq!(
-            wrapper_t::integral::T::try_make(raw)
-                .map(wrapper_t::integral::T::raw),
+            backed_t::integral::T::try_make(raw)
+                .map(backed_t::integral::T::raw),
             Ok(raw)
         );
         assert_eq!(
-            wrapper_t::checked::T::try_make(raw)
-                .map(wrapper_t::checked::T::raw),
+            backed_t::checked::T::try_make(raw).map(backed_t::checked::T::raw),
             Ok(raw)
         );
         assert_eq!(
-            wrapper_t::float::T::try_make(ratio).map(wrapper_t::float::T::raw),
+            backed_t::float::T::try_make(ratio).map(backed_t::float::T::raw),
             Ok(ratio)
         );
         assert_eq!(
-            wrapper_t::checked_float::T::try_make(ratio)
-                .map(wrapper_t::checked_float::T::raw),
+            backed_t::checked_float::T::try_make(ratio)
+                .map(backed_t::checked_float::T::raw),
             Ok(ratio)
         );
-        assert_eq!(wrapper_t::nominal::T::make(wide).raw(), wide);
-        assert_eq!(wrapper_t::bitflag::T::Read.into_value().raw(), bits);
-        assert!(wrapper_t::text::T::try_from_str(text).is_ok(), "{text}");
+        assert_eq!(backed_t::nominal::T::make(wide).raw(), wide);
+        assert_eq!(backed_t::bitflag::T::Read.into_value().raw(), bits);
+        assert!(backed_t::text::T::try_from_str(text).is_ok(), "{text}");
     }
 
     #[test]
-    fn wrapper_named_i_compiles() {
+    fn type_named_i_compiles() {
         let raw = 5;
         let wide = 5;
         let ratio = 0.25;
@@ -50,31 +49,30 @@ mod wrapper_names {
         let text = "draft";
 
         assert_eq!(
-            wrapper_i::integral::I::try_make(raw)
-                .map(wrapper_i::integral::I::raw),
+            backed_i::integral::I::try_make(raw)
+                .map(backed_i::integral::I::raw),
             Ok(raw)
         );
         assert_eq!(
-            wrapper_i::checked::I::try_make(raw)
-                .map(wrapper_i::checked::I::raw),
+            backed_i::checked::I::try_make(raw).map(backed_i::checked::I::raw),
             Ok(raw)
         );
         assert_eq!(
-            wrapper_i::float::I::try_make(ratio).map(wrapper_i::float::I::raw),
+            backed_i::float::I::try_make(ratio).map(backed_i::float::I::raw),
             Ok(ratio)
         );
         assert_eq!(
-            wrapper_i::checked_float::I::try_make(ratio)
-                .map(wrapper_i::checked_float::I::raw),
+            backed_i::checked_float::I::try_make(ratio)
+                .map(backed_i::checked_float::I::raw),
             Ok(ratio)
         );
-        assert_eq!(wrapper_i::nominal::I::make(wide).raw(), wide);
-        assert_eq!(wrapper_i::bitflag::I::Read.into_value().raw(), bits);
-        assert!(wrapper_i::text::I::try_from_str(text).is_ok(), "{text}");
+        assert_eq!(backed_i::nominal::I::make(wide).raw(), wide);
+        assert_eq!(backed_i::bitflag::I::Read.into_value().raw(), bits);
+        assert!(backed_i::text::I::try_from_str(text).is_ok(), "{text}");
     }
 
     #[test]
-    fn wrapper_named_e_compiles() {
+    fn type_named_e_compiles() {
         let raw = 5;
         let wide = 5;
         let ratio = 0.25;
@@ -82,31 +80,30 @@ mod wrapper_names {
         let text = "draft";
 
         assert_eq!(
-            wrapper_e::integral::E::try_make(raw)
-                .map(wrapper_e::integral::E::raw),
+            backed_e::integral::E::try_make(raw)
+                .map(backed_e::integral::E::raw),
             Ok(raw)
         );
         assert_eq!(
-            wrapper_e::checked::E::try_make(raw)
-                .map(wrapper_e::checked::E::raw),
+            backed_e::checked::E::try_make(raw).map(backed_e::checked::E::raw),
             Ok(raw)
         );
         assert_eq!(
-            wrapper_e::float::E::try_make(ratio).map(wrapper_e::float::E::raw),
+            backed_e::float::E::try_make(ratio).map(backed_e::float::E::raw),
             Ok(ratio)
         );
         assert_eq!(
-            wrapper_e::checked_float::E::try_make(ratio)
-                .map(wrapper_e::checked_float::E::raw),
+            backed_e::checked_float::E::try_make(ratio)
+                .map(backed_e::checked_float::E::raw),
             Ok(ratio)
         );
-        assert_eq!(wrapper_e::nominal::E::make(wide).raw(), wide);
-        assert_eq!(wrapper_e::bitflag::E::Read.into_value().raw(), bits);
-        assert!(wrapper_e::text::E::try_from_str(text).is_ok(), "{text}");
+        assert_eq!(backed_e::nominal::E::make(wide).raw(), wide);
+        assert_eq!(backed_e::bitflag::E::Read.into_value().raw(), bits);
+        assert!(backed_e::text::E::try_from_str(text).is_ok(), "{text}");
     }
 
     #[test]
-    fn wrapper_named_a_compiles() {
+    fn type_named_a_compiles() {
         let raw = 5;
         let wide = 5;
         let ratio = 0.25;
@@ -114,31 +111,30 @@ mod wrapper_names {
         let text = "draft";
 
         assert_eq!(
-            wrapper_a::integral::A::try_make(raw)
-                .map(wrapper_a::integral::A::raw),
+            backed_a::integral::A::try_make(raw)
+                .map(backed_a::integral::A::raw),
             Ok(raw)
         );
         assert_eq!(
-            wrapper_a::checked::A::try_make(raw)
-                .map(wrapper_a::checked::A::raw),
+            backed_a::checked::A::try_make(raw).map(backed_a::checked::A::raw),
             Ok(raw)
         );
         assert_eq!(
-            wrapper_a::float::A::try_make(ratio).map(wrapper_a::float::A::raw),
+            backed_a::float::A::try_make(ratio).map(backed_a::float::A::raw),
             Ok(ratio)
         );
         assert_eq!(
-            wrapper_a::checked_float::A::try_make(ratio)
-                .map(wrapper_a::checked_float::A::raw),
+            backed_a::checked_float::A::try_make(ratio)
+                .map(backed_a::checked_float::A::raw),
             Ok(ratio)
         );
-        assert_eq!(wrapper_a::nominal::A::make(wide).raw(), wide);
-        assert_eq!(wrapper_a::bitflag::A::Read.into_value().raw(), bits);
-        assert!(wrapper_a::text::A::try_from_str(text).is_ok(), "{text}");
+        assert_eq!(backed_a::nominal::A::make(wide).raw(), wide);
+        assert_eq!(backed_a::bitflag::A::Read.into_value().raw(), bits);
+        assert!(backed_a::text::A::try_from_str(text).is_ok(), "{text}");
     }
 
     #[test]
-    fn wrapper_named_f_compiles() {
+    fn type_named_f_compiles() {
         let raw = 5;
         let wide = 5;
         let ratio = 0.25;
@@ -146,31 +142,30 @@ mod wrapper_names {
         let text = "draft";
 
         assert_eq!(
-            wrapper_f::integral::F::try_make(raw)
-                .map(wrapper_f::integral::F::raw),
+            backed_f::integral::F::try_make(raw)
+                .map(backed_f::integral::F::raw),
             Ok(raw)
         );
         assert_eq!(
-            wrapper_f::checked::F::try_make(raw)
-                .map(wrapper_f::checked::F::raw),
+            backed_f::checked::F::try_make(raw).map(backed_f::checked::F::raw),
             Ok(raw)
         );
         assert_eq!(
-            wrapper_f::float::F::try_make(ratio).map(wrapper_f::float::F::raw),
+            backed_f::float::F::try_make(ratio).map(backed_f::float::F::raw),
             Ok(ratio)
         );
         assert_eq!(
-            wrapper_f::checked_float::F::try_make(ratio)
-                .map(wrapper_f::checked_float::F::raw),
+            backed_f::checked_float::F::try_make(ratio)
+                .map(backed_f::checked_float::F::raw),
             Ok(ratio)
         );
-        assert_eq!(wrapper_f::nominal::F::make(wide).raw(), wide);
-        assert_eq!(wrapper_f::bitflag::F::Read.into_value().raw(), bits);
-        assert!(wrapper_f::text::F::try_from_str(text).is_ok(), "{text}");
+        assert_eq!(backed_f::nominal::F::make(wide).raw(), wide);
+        assert_eq!(backed_f::bitflag::F::Read.into_value().raw(), bits);
+        assert!(backed_f::text::F::try_from_str(text).is_ok(), "{text}");
     }
 
     #[test]
-    fn wrapper_named_bit_compiles() {
+    fn type_named_bit_compiles() {
         let raw = 5;
         let wide = 5;
         let ratio = 0.25;
@@ -178,32 +173,32 @@ mod wrapper_names {
         let text = "draft";
 
         assert_eq!(
-            wrapper_bit::integral::Bit::try_make(raw)
-                .map(wrapper_bit::integral::Bit::raw),
+            backed_bit::integral::Bit::try_make(raw)
+                .map(backed_bit::integral::Bit::raw),
             Ok(raw)
         );
         assert_eq!(
-            wrapper_bit::checked::Bit::try_make(raw)
-                .map(wrapper_bit::checked::Bit::raw),
+            backed_bit::checked::Bit::try_make(raw)
+                .map(backed_bit::checked::Bit::raw),
             Ok(raw)
         );
         assert_eq!(
-            wrapper_bit::float::Bit::try_make(ratio)
-                .map(wrapper_bit::float::Bit::raw),
+            backed_bit::float::Bit::try_make(ratio)
+                .map(backed_bit::float::Bit::raw),
             Ok(ratio)
         );
         assert_eq!(
-            wrapper_bit::checked_float::Bit::try_make(ratio)
-                .map(wrapper_bit::checked_float::Bit::raw),
+            backed_bit::checked_float::Bit::try_make(ratio)
+                .map(backed_bit::checked_float::Bit::raw),
             Ok(ratio)
         );
-        assert_eq!(wrapper_bit::nominal::Bit::make(wide).raw(), wide);
-        assert_eq!(wrapper_bit::bitflag::Bit::Read.into_value().raw(), bits);
-        assert!(wrapper_bit::text::Bit::try_from_str(text).is_ok(), "{text}");
+        assert_eq!(backed_bit::nominal::Bit::make(wide).raw(), wide);
+        assert_eq!(backed_bit::bitflag::Bit::Read.into_value().raw(), bits);
+        assert!(backed_bit::text::Bit::try_from_str(text).is_ok(), "{text}");
     }
 
     #[test]
-    fn wrapper_named_make_compiles() {
+    fn type_named_make_compiles() {
         let raw = 5;
         let wide = 5;
         let ratio = 0.25;
@@ -211,35 +206,35 @@ mod wrapper_names {
         let text = "draft";
 
         assert_eq!(
-            wrapper_make::integral::Make::try_make(raw)
-                .map(wrapper_make::integral::Make::raw),
+            backed_make::integral::Make::try_make(raw)
+                .map(backed_make::integral::Make::raw),
             Ok(raw)
         );
         assert_eq!(
-            wrapper_make::checked::Make::try_make(raw)
-                .map(wrapper_make::checked::Make::raw),
+            backed_make::checked::Make::try_make(raw)
+                .map(backed_make::checked::Make::raw),
             Ok(raw)
         );
         assert_eq!(
-            wrapper_make::float::Make::try_make(ratio)
-                .map(wrapper_make::float::Make::raw),
+            backed_make::float::Make::try_make(ratio)
+                .map(backed_make::float::Make::raw),
             Ok(ratio)
         );
         assert_eq!(
-            wrapper_make::checked_float::Make::try_make(ratio)
-                .map(wrapper_make::checked_float::Make::raw),
+            backed_make::checked_float::Make::try_make(ratio)
+                .map(backed_make::checked_float::Make::raw),
             Ok(ratio)
         );
-        assert_eq!(wrapper_make::nominal::Make::make(wide).raw(), wide);
-        assert_eq!(wrapper_make::bitflag::Make::Read.into_value().raw(), bits);
+        assert_eq!(backed_make::nominal::Make::make(wide).raw(), wide);
+        assert_eq!(backed_make::bitflag::Make::Read.into_value().raw(), bits);
         assert!(
-            wrapper_make::text::Make::try_from_str(text).is_ok(),
+            backed_make::text::Make::try_from_str(text).is_ok(),
             "{text}"
         );
     }
 
     #[test]
-    fn wrapper_named_math_compiles() {
+    fn type_named_math_compiles() {
         let raw = 5;
         let wide = 5;
         let ratio = 0.25;
@@ -247,35 +242,35 @@ mod wrapper_names {
         let text = "draft";
 
         assert_eq!(
-            wrapper_math::integral::Math::try_make(raw)
-                .map(wrapper_math::integral::Math::raw),
+            backed_math::integral::Math::try_make(raw)
+                .map(backed_math::integral::Math::raw),
             Ok(raw)
         );
         assert_eq!(
-            wrapper_math::checked::Math::try_make(raw)
-                .map(wrapper_math::checked::Math::raw),
+            backed_math::checked::Math::try_make(raw)
+                .map(backed_math::checked::Math::raw),
             Ok(raw)
         );
         assert_eq!(
-            wrapper_math::float::Math::try_make(ratio)
-                .map(wrapper_math::float::Math::raw),
+            backed_math::float::Math::try_make(ratio)
+                .map(backed_math::float::Math::raw),
             Ok(ratio)
         );
         assert_eq!(
-            wrapper_math::checked_float::Math::try_make(ratio)
-                .map(wrapper_math::checked_float::Math::raw),
+            backed_math::checked_float::Math::try_make(ratio)
+                .map(backed_math::checked_float::Math::raw),
             Ok(ratio)
         );
-        assert_eq!(wrapper_math::nominal::Math::make(wide).raw(), wide);
-        assert_eq!(wrapper_math::bitflag::Math::Read.into_value().raw(), bits);
+        assert_eq!(backed_math::nominal::Math::make(wide).raw(), wide);
+        assert_eq!(backed_math::bitflag::Math::Read.into_value().raw(), bits);
         assert!(
-            wrapper_math::text::Math::try_from_str(text).is_ok(),
+            backed_math::text::Math::try_from_str(text).is_ok(),
             "{text}"
         );
     }
 
     #[test]
-    fn wrapper_named_rel_compiles() {
+    fn type_named_rel_compiles() {
         let raw = 5;
         let wide = 5;
         let ratio = 0.25;
@@ -283,32 +278,32 @@ mod wrapper_names {
         let text = "draft";
 
         assert_eq!(
-            wrapper_rel::integral::Rel::try_make(raw)
-                .map(wrapper_rel::integral::Rel::raw),
+            backed_rel::integral::Rel::try_make(raw)
+                .map(backed_rel::integral::Rel::raw),
             Ok(raw)
         );
         assert_eq!(
-            wrapper_rel::checked::Rel::try_make(raw)
-                .map(wrapper_rel::checked::Rel::raw),
+            backed_rel::checked::Rel::try_make(raw)
+                .map(backed_rel::checked::Rel::raw),
             Ok(raw)
         );
         assert_eq!(
-            wrapper_rel::float::Rel::try_make(ratio)
-                .map(wrapper_rel::float::Rel::raw),
+            backed_rel::float::Rel::try_make(ratio)
+                .map(backed_rel::float::Rel::raw),
             Ok(ratio)
         );
         assert_eq!(
-            wrapper_rel::checked_float::Rel::try_make(ratio)
-                .map(wrapper_rel::checked_float::Rel::raw),
+            backed_rel::checked_float::Rel::try_make(ratio)
+                .map(backed_rel::checked_float::Rel::raw),
             Ok(ratio)
         );
-        assert_eq!(wrapper_rel::nominal::Rel::make(wide).raw(), wide);
-        assert_eq!(wrapper_rel::bitflag::Rel::Read.into_value().raw(), bits);
-        assert!(wrapper_rel::text::Rel::try_from_str(text).is_ok(), "{text}");
+        assert_eq!(backed_rel::nominal::Rel::make(wide).raw(), wide);
+        assert_eq!(backed_rel::bitflag::Rel::Read.into_value().raw(), bits);
+        assert!(backed_rel::text::Rel::try_from_str(text).is_ok(), "{text}");
     }
 
     #[test]
-    fn wrapper_named_seal_compiles() {
+    fn type_named_seal_compiles() {
         let raw = 5;
         let wide = 5;
         let ratio = 0.25;
@@ -316,35 +311,35 @@ mod wrapper_names {
         let text = "draft";
 
         assert_eq!(
-            wrapper_seal::integral::Seal::try_make(raw)
-                .map(wrapper_seal::integral::Seal::raw),
+            backed_seal::integral::Seal::try_make(raw)
+                .map(backed_seal::integral::Seal::raw),
             Ok(raw)
         );
         assert_eq!(
-            wrapper_seal::checked::Seal::try_make(raw)
-                .map(wrapper_seal::checked::Seal::raw),
+            backed_seal::checked::Seal::try_make(raw)
+                .map(backed_seal::checked::Seal::raw),
             Ok(raw)
         );
         assert_eq!(
-            wrapper_seal::float::Seal::try_make(ratio)
-                .map(wrapper_seal::float::Seal::raw),
+            backed_seal::float::Seal::try_make(ratio)
+                .map(backed_seal::float::Seal::raw),
             Ok(ratio)
         );
         assert_eq!(
-            wrapper_seal::checked_float::Seal::try_make(ratio)
-                .map(wrapper_seal::checked_float::Seal::raw),
+            backed_seal::checked_float::Seal::try_make(ratio)
+                .map(backed_seal::checked_float::Seal::raw),
             Ok(ratio)
         );
-        assert_eq!(wrapper_seal::nominal::Seal::make(wide).raw(), wide);
-        assert_eq!(wrapper_seal::bitflag::Seal::Read.into_value().raw(), bits);
+        assert_eq!(backed_seal::nominal::Seal::make(wide).raw(), wide);
+        assert_eq!(backed_seal::bitflag::Seal::Read.into_value().raw(), bits);
         assert!(
-            wrapper_seal::text::Seal::try_from_str(text).is_ok(),
+            backed_seal::text::Seal::try_from_str(text).is_ok(),
             "{text}"
         );
     }
 
     #[test]
-    fn wrapper_named_add_rhs_compiles() {
+    fn type_named_add_rhs_compiles() {
         let raw = 5;
         let wide = 5;
         let ratio = 0.25;
@@ -352,38 +347,38 @@ mod wrapper_names {
         let text = "draft";
 
         assert_eq!(
-            wrapper_add_rhs::integral::AddRhs::try_make(raw)
-                .map(wrapper_add_rhs::integral::AddRhs::raw),
+            backed_add_rhs::integral::AddRhs::try_make(raw)
+                .map(backed_add_rhs::integral::AddRhs::raw),
             Ok(raw)
         );
         assert_eq!(
-            wrapper_add_rhs::checked::AddRhs::try_make(raw)
-                .map(wrapper_add_rhs::checked::AddRhs::raw),
+            backed_add_rhs::checked::AddRhs::try_make(raw)
+                .map(backed_add_rhs::checked::AddRhs::raw),
             Ok(raw)
         );
         assert_eq!(
-            wrapper_add_rhs::float::AddRhs::try_make(ratio)
-                .map(wrapper_add_rhs::float::AddRhs::raw),
+            backed_add_rhs::float::AddRhs::try_make(ratio)
+                .map(backed_add_rhs::float::AddRhs::raw),
             Ok(ratio)
         );
         assert_eq!(
-            wrapper_add_rhs::checked_float::AddRhs::try_make(ratio)
-                .map(wrapper_add_rhs::checked_float::AddRhs::raw),
+            backed_add_rhs::checked_float::AddRhs::try_make(ratio)
+                .map(backed_add_rhs::checked_float::AddRhs::raw),
             Ok(ratio)
         );
-        assert_eq!(wrapper_add_rhs::nominal::AddRhs::make(wide).raw(), wide);
+        assert_eq!(backed_add_rhs::nominal::AddRhs::make(wide).raw(), wide);
         assert_eq!(
-            wrapper_add_rhs::bitflag::AddRhs::Read.into_value().raw(),
+            backed_add_rhs::bitflag::AddRhs::Read.into_value().raw(),
             bits
         );
         assert!(
-            wrapper_add_rhs::text::AddRhs::try_from_str(text).is_ok(),
+            backed_add_rhs::text::AddRhs::try_from_str(text).is_ok(),
             "{text}"
         );
     }
 
     #[test]
-    fn wrapper_named_text_make_compiles() {
+    fn type_named_text_make_compiles() {
         let raw = 5;
         let wide = 5;
         let ratio = 0.25;
@@ -391,37 +386,32 @@ mod wrapper_names {
         let text = "draft";
 
         assert_eq!(
-            wrapper_text_make::integral::TextMake::try_make(raw)
-                .map(wrapper_text_make::integral::TextMake::raw),
+            backed_text_make::integral::TextMake::try_make(raw)
+                .map(backed_text_make::integral::TextMake::raw),
             Ok(raw)
         );
         assert_eq!(
-            wrapper_text_make::checked::TextMake::try_make(raw)
-                .map(wrapper_text_make::checked::TextMake::raw),
+            backed_text_make::checked::TextMake::try_make(raw)
+                .map(backed_text_make::checked::TextMake::raw),
             Ok(raw)
         );
         assert_eq!(
-            wrapper_text_make::float::TextMake::try_make(ratio)
-                .map(wrapper_text_make::float::TextMake::raw),
+            backed_text_make::float::TextMake::try_make(ratio)
+                .map(backed_text_make::float::TextMake::raw),
             Ok(ratio)
         );
         assert_eq!(
-            wrapper_text_make::checked_float::TextMake::try_make(ratio)
-                .map(wrapper_text_make::checked_float::TextMake::raw),
+            backed_text_make::checked_float::TextMake::try_make(ratio)
+                .map(backed_text_make::checked_float::TextMake::raw),
             Ok(ratio)
         );
+        assert_eq!(backed_text_make::nominal::TextMake::make(wide).raw(), wide);
         assert_eq!(
-            wrapper_text_make::nominal::TextMake::make(wide).raw(),
-            wide
-        );
-        assert_eq!(
-            wrapper_text_make::bitflag::TextMake::Read
-                .into_value()
-                .raw(),
+            backed_text_make::bitflag::TextMake::Read.into_value().raw(),
             bits
         );
         assert!(
-            wrapper_text_make::text::TextMake::try_from_str(text).is_ok(),
+            backed_text_make::text::TextMake::try_from_str(text).is_ok(),
             "{text}"
         );
     }
@@ -801,14 +791,14 @@ mod proof_engines {
     }
 }
 
-/// Wrappers beside caller items named like the names typekin writes without
+/// Types beside caller items named like the names typekin writes without
 /// `__` inside the hidden module.
 #[cfg(test)]
 mod beside_caller_items {
     use super::*;
 
     #[test]
-    fn wrapper_beside_items_named_like_generated_names_compiles() {
+    fn types_beside_items_named_like_generated_names_compiles() {
         let raw = 5;
         let wide = 5;
         let ratio = 0.25;

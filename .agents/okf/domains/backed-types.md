@@ -1,11 +1,11 @@
 ---
 type: domain
-title: "Wrapper invariants"
+title: "Typekin type invariants"
 description: "Shape, ownership, validation, raw access, Default and Serde."
 sources:
   - resource: "typekin family emitters, shared construction machinery and ADRs 0015, 0018, 0019, 0031–0033 and 0037"
 ---
-# Wrapper invariants
+# Typekin type invariants
 
 ## Layout and ownership
 
@@ -15,11 +15,11 @@ sources:
   for a type, `PhantomData<&'a ()>` for a lifetime, and a marker carrying the const argument for a const parameter.
   Preserve generic identity, bounds, variance, drop checking and `Send`/`Sync` without imposing extra marker bounds
   on generated `Copy`, `Clone` or [comparisons](friends.md#relations-derives-and-copy).
-- Every wrapper is `#[repr(transparent)]`, and an item's own `#[repr]` is an error (ADR 0019). Generated wrappers must
+- Every type is `#[repr(transparent)]`, and an item's own `#[repr]` is an error (ADR 0019). Generated types must
   add no runtime state.
 - The generated API cannot prevent direct access to a caller-declared public field. Keep validated value fields private
   for an external invariant boundary.
-- Every single-field wrapper has `raw()`, always generated and always under that name (ADR 0018): a `Copy` field by
+- Every single-field type has `raw()`, always generated and always under that name (ADR 0018): a `Copy` field by
   value (integral and float `const fn raw(self) -> P`, a `&'static str` text's `&'static str`), any other by reference
   (an owned text lends `&str`, `const` where its `as_str` is). Generated code and other typekin types read the value
   through it; there is no key that renames or removes it.
@@ -33,7 +33,7 @@ sources:
 
 ## Ingress and transformations
 
-- Generated constructors and transformations must not produce an invalid wrapper through their ordinary safe API.
+- Generated constructors and transformations must not produce an invalid value through their ordinary safe API.
   Validate ordinary ingress and value-changing results, including friend construction, operators, parsing, and
   deserialization. An unchanged clone of a valid value need not revalidate.
 - Integral ANDs its `domain` expression (checked first) with its `valid` callbacks; text treats `valid` callbacks and
@@ -52,10 +52,11 @@ sources:
 
 ## Derived and checked defaults
 
-- Consume a text item's `#[derive(Default)]` below the attribute (`zz_lib::take_derive`; bare or qualified through
-  `core` or `std`). An ordinary derive inside the private module would bypass validation. Generate the owner's empty
-  text without a runtime check only when the declaration admits `""`: no validation, a literal domain containing it,
-  or declarative constraints whose `len` admits zero. Only `String` and `&'static str` also get `pub const EMPTY: Self`.
+- Consume a text item's `#[derive(Default)]` below the attribute (`zmachinery::lib::take_derive`; bare or qualified
+  through `core` or `std`). An ordinary derive inside the private module would bypass validation. Generate the owner's
+  empty text without a runtime check only when the declaration admits `""`: no validation, a literal domain containing
+  it, or declarative constraints whose `len` admits zero. Only `String` and `&'static str` also get `pub const EMPTY:
+  Self`.
 - Reject the derive with `valid` or `parsed`. For these checks, `with = default_or_panic` is available instead if
   `len` admits zero. Run the parser and callbacks as applicable on `""` before building the owner; rejection panics.
   There is no `EMPTY`. Reject the flag beside the derive, without either opaque check or if `len` excludes zero.

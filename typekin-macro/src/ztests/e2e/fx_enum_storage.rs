@@ -16,7 +16,7 @@ pub(crate) struct Unhulled(u8);
 #[typekin::integral(domain = -3..=3)]
 pub(crate) struct Around(i16);
 
-/// A generic wrapper on enum storage.
+/// A generic typekin type on enum storage.
 #[typekin::integral(domain = 1..=100)]
 pub(crate) struct Tagged<T>(u32);
 

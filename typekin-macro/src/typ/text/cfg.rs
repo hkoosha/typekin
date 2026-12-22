@@ -31,45 +31,45 @@ use crate::typ::integral::cfg::UnsafeCode;
 use crate::typ::text::constraints::Constraints;
 use crate::typ::text::owner::alloc_path;
 use crate::typing::marker_tree;
-use crate::zmachinery::facet::base::Facet;
-use crate::zmachinery::zz_carrier::{
+use crate::zmachinery::carrier::{
     HANDLE,
     items_name,
 };
-use crate::zmachinery::zz_flags::{
+use crate::zmachinery::facet::base::Facet;
+use crate::zmachinery::flags::{
     Flag,
     FlagRow,
     FlagSettings,
     Flags,
 };
-use crate::zmachinery::zz_friend::{
+use crate::zmachinery::friend::{
     Capability,
     Friend,
     TEXT,
     check_typekin,
 };
-use crate::zmachinery::zz_hide::{
+use crate::zmachinery::hide::{
     HideCfg,
     HideIn,
     Written,
     anchor_path,
 };
-use crate::zmachinery::zz_lib as zz;
-use crate::zmachinery::zz_lib::{
+use crate::zmachinery::lib as zz;
+use crate::zmachinery::lib::{
     Form,
     Key,
     Konst,
     Konsts,
     Named as _,
 };
-use crate::zmachinery::zz_lit::LitCfg;
-use crate::zmachinery::zz_names::NameKey;
-use crate::zmachinery::zz_quote::quote;
-use crate::zmachinery::zz_runner::{
+use crate::zmachinery::lit::LitCfg;
+use crate::zmachinery::names::NameKey;
+use crate::zmachinery::quote::quote;
+use crate::zmachinery::runner::{
     MkErr,
     ToCollection,
 };
-use crate::zmachinery::zz_values::FnName;
+use crate::zmachinery::values::FnName;
 
 pub(crate) type TextFlags = Flags<TextFlag>;
 
@@ -86,8 +86,8 @@ pub(crate) enum TextFlag {
     FromStr,
     Hash,
     HumanReadable,
-    /// The literal macro (`zz_lit`): `name!("lit")`, checked at compile
-    /// time. Its default is `Cfg::lit_macro`'s.
+    /// The literal macro (`zmachinery::lit`): `name!("lit")`, checked at
+    /// compile time. Its default is `Cfg::lit_macro`'s.
     LitMacro,
     /// The facet traits (ADR 0038). Stable const reads stay inherent
     /// alongside them; `without = external` keeps every method inherent.
@@ -264,7 +264,7 @@ pub(crate) struct Cfg {
     pub(crate) constraints: Constraints,
     pub(crate) friends: BTreeSet<Friend>,
     pub(crate) flags: TextFlags,
-    pub(crate) hide_in: crate::zmachinery::zz_hide::HideIn,
+    pub(crate) hide_in: crate::zmachinery::hide::HideIn,
     /// The attribute's identifiers as written ([`HideCfg::written`]).
     pub(crate) written: Written,
     /// `error = Name`: the error of fallible results, zero-sized unless a
@@ -414,12 +414,11 @@ impl Cfg {
         return Ok(());
     }
 
-    /// Whether the literal macro (`zz_lit`) is generated. Its check is a
-    /// `const fn` by `konst_text_access`; by default it is generated
-    /// exactly when the whole validation is typekin's own const code (a
-    /// literal `domain` or declarative constraints): typekin cannot know
-    /// whether a `valid` callback is `const`, and `parsed` calls
-    /// `FromStr`, which is not.
+    /// Whether the literal macro (`zmachinery::lit`) is generated. Its check is
+    /// a `const fn` by `konst_text_access`; by default it is generated exactly
+    /// when the whole validation is typekin's own const code (a literal
+    /// `domain` or declarative constraints): typekin cannot know whether a
+    /// `valid` callback is `const`, and `parsed` calls `FromStr`, which is not.
     pub(crate) fn lit_macro(&self) -> syn::Result<bool> {
         let konst = self.konst_for(&[Konsts::TextAccess]);
         let explicit = self.settings.flag(TextFlag::LitMacro);

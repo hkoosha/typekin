@@ -8,7 +8,7 @@ mod forms {
     use crate::domain::int::ResolvedDomain;
     use crate::domain::syntax::Domain;
     use crate::domain::within::Form;
-    use crate::zmachinery::zz_values::{
+    use crate::zmachinery::values::{
         Int,
         N,
         Width,
@@ -259,7 +259,7 @@ mod escapes {
         resolved,
     };
     use crate::domain::within::refine_escapes;
-    use crate::zmachinery::zz_values::{
+    use crate::zmachinery::values::{
         Int,
         N,
         Width,
@@ -337,7 +337,7 @@ mod wide_forms {
         contains,
         resolved,
     };
-    use crate::zmachinery::zz_values::{
+    use crate::zmachinery::values::{
         Int,
         N,
         Width,
@@ -435,7 +435,7 @@ mod opaque {
     use super::forms::resolved;
     use crate::domain::within::Opaque;
     use crate::typ::integral::cfg::Cfg;
-    use crate::zmachinery::zz_values::{
+    use crate::zmachinery::values::{
         FnName,
         N,
         Width,
@@ -546,7 +546,7 @@ mod subset {
         Form,
         subset,
     };
-    use crate::zmachinery::zz_values::{
+    use crate::zmachinery::values::{
         Int,
         N,
         Width,

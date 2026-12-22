@@ -45,7 +45,7 @@ pub struct Unsorted(u32);
 #[typekin::integral(domain = 1..5 | 3..10, unsafe_code = deny)]
 pub struct Overlapping(u32);
 
-/// The wrapper stores `NonZeroU32` (the domain excludes zero), so the
+/// The type stores `NonZeroU32` (the domain excludes zero), so the
 /// hand-written equivalent builds the same storage.
 #[inline(always)]
 const fn raw_code_body(it: u32) -> Result<core::num::NonZeroU32, u32> {
@@ -89,7 +89,7 @@ pub extern "C" fn wrapped_code(raw: u32) -> bool {
     return Code::try_make(raw).is_ok();
 }
 
-/// The wrapper stores `NonZeroI64` (the domain excludes zero), so the
+/// The type stores `NonZeroI64` (the domain excludes zero), so the
 /// hand-written equivalent builds the same storage.
 #[inline(always)]
 const fn raw_code64_body(it: i64) -> Result<core::num::NonZeroI64, i64> {
@@ -167,7 +167,7 @@ pub extern "C" fn wrapped_even_or_band(raw: u8) -> bool {
     return EvenOrBand::try_make(raw).is_ok();
 }
 
-/// The wrapper stores `NonZeroI32` (the domain excludes zero), so the
+/// The type stores `NonZeroI32` (the domain excludes zero), so the
 /// hand-written equivalent builds the same storage.
 #[inline(always)]
 const fn raw_bounded_body(it: i32) -> Result<core::num::NonZeroI32, i32> {
@@ -209,7 +209,7 @@ pub extern "C" fn wrapped_bounded(raw: i32) -> bool {
     return Bounded::try_make(raw).is_ok();
 }
 
-/// The wrapper stores `NonZeroU32` (the domain excludes zero), so the
+/// The type stores `NonZeroU32` (the domain excludes zero), so the
 /// hand-written equivalent builds the same storage.
 #[inline(always)]
 const fn raw_bits_body(it: u32) -> Result<core::num::NonZeroU32, u32> {
@@ -249,7 +249,7 @@ pub extern "C" fn wrapped_bits(raw: u32) -> bool {
     return Bits::try_make(raw).is_ok();
 }
 
-/// The wrapper stores `NonZeroU32` (the domain excludes zero), so the
+/// The type stores `NonZeroU32` (the domain excludes zero), so the
 /// hand-written equivalent builds the same storage.
 #[inline(always)]
 const fn raw_unsorted_body(it: u32) -> Result<core::num::NonZeroU32, u32> {
@@ -289,7 +289,7 @@ pub extern "C" fn wrapped_unsorted(raw: u32) -> bool {
     return Unsorted::try_make(raw).is_ok();
 }
 
-/// The wrapper stores `NonZeroU32` (the domain excludes zero), so the
+/// The type stores `NonZeroU32` (the domain excludes zero), so the
 /// hand-written equivalent builds the same storage.
 #[inline(always)]
 const fn raw_overlapping_body(it: u32) -> Result<core::num::NonZeroU32, u32> {

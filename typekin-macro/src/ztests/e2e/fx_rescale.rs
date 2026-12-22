@@ -1,6 +1,6 @@
 use crate::*;
 
-/// A wrapper source over an even span: every odd value maps halfway
+/// A typekin source over an even span: every odd value maps halfway
 /// between two targets.
 #[typekin::integral(domain = ..=200)]
 pub(crate) struct Level(u8);
@@ -34,7 +34,7 @@ pub(crate) struct Floor(u8);
 )]
 pub(crate) struct Ceil(u8);
 
-/// A signed wrapper source over an even span, so that values map halfway
+/// A signed integer-backed source over an even span, so that values map halfway
 /// below zero too.
 #[typekin::integral(domain = -100..=100)]
 pub(crate) struct Swing(i8);

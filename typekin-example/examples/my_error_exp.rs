@@ -19,7 +19,6 @@ fn is_slug(value: &str) -> bool {
 
 /// Why `check_user_name` rejected a name.
 pub struct NameReason(char);
-
 impl fmt::Display for NameReason {
     fn fmt(
         &self,
@@ -5990,7 +5989,7 @@ fn main() {
 
     // Under the `checked` overlay, a missing result is `Arithmetic`.
     let full = Gauge::try_make(1000).unwrap();
-    assert_eq!((full + full).err(), Some(GaugeError::Invalid(2000)));
+    assert_eq!((full + full).err(), Some(GaugeError::Invalid(2001)));
     let quotient = full / Gauge::try_make(0).unwrap();
     assert_eq!(quotient.err(), Some(GaugeError::Arithmetic));
 

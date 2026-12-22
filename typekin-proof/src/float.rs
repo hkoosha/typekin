@@ -3,7 +3,7 @@ use crate::{
     Vouch,
 };
 
-/// The primitive type of a floating-point domain.
+/// The primitive type of floating-point domain.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum FloatKind {
     /// `f32`, with bit patterns zero-extended to `u64`.

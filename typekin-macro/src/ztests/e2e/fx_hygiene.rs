@@ -1,4 +1,4 @@
-//! Declarations whose names meet the names typekin generates: wrappers
+//! Declarations whose names meet the names typekin generates: types
 //! named like a generic parameter or a protocol trait;
 //! callbacks named like a local; lowercase constants, statics, and unit
 //! structs, and a primitive's alias, in scope, also where literal macros are
@@ -9,8 +9,8 @@
 
 #![allow(non_camel_case_types, non_upper_case_globals)]
 
-/// Wrappers named `T`.
-pub(crate) mod wrapper_t {
+/// Types named `T`.
+pub(crate) mod backed_t {
     pub(crate) mod integral {
         #[typekin::integral(
             domain = 1..=100,
@@ -87,8 +87,8 @@ pub(crate) mod wrapper_t {
     }
 }
 
-/// Wrappers named `I`.
-pub(crate) mod wrapper_i {
+/// Types named `I`.
+pub(crate) mod backed_i {
     pub(crate) mod integral {
         #[typekin::integral(
             domain = 1..=100,
@@ -165,8 +165,8 @@ pub(crate) mod wrapper_i {
     }
 }
 
-/// Wrappers named `E`.
-pub(crate) mod wrapper_e {
+/// Types named `E`.
+pub(crate) mod backed_e {
     pub(crate) mod integral {
         #[typekin::integral(
             domain = 1..=100,
@@ -243,8 +243,8 @@ pub(crate) mod wrapper_e {
     }
 }
 
-/// Wrappers named `A`.
-pub(crate) mod wrapper_a {
+/// Types named `A`.
+pub(crate) mod backed_a {
     pub(crate) mod integral {
         #[typekin::integral(
             domain = 1..=100,
@@ -321,8 +321,8 @@ pub(crate) mod wrapper_a {
     }
 }
 
-/// Wrappers named `F`.
-pub(crate) mod wrapper_f {
+/// Types named `F`.
+pub(crate) mod backed_f {
     pub(crate) mod integral {
         #[typekin::integral(
             domain = 1..=100,
@@ -399,8 +399,8 @@ pub(crate) mod wrapper_f {
     }
 }
 
-/// Wrappers named `Bit`.
-pub(crate) mod wrapper_bit {
+/// Types named `Bit`.
+pub(crate) mod backed_bit {
     pub(crate) mod integral {
         #[typekin::integral(
             domain = 1..=100,
@@ -477,8 +477,8 @@ pub(crate) mod wrapper_bit {
     }
 }
 
-/// Wrappers named `Make`.
-pub(crate) mod wrapper_make {
+/// Types named `Make`.
+pub(crate) mod backed_make {
     pub(crate) mod integral {
         #[typekin::integral(
             domain = 1..=100,
@@ -555,8 +555,8 @@ pub(crate) mod wrapper_make {
     }
 }
 
-/// Wrappers named `Math`.
-pub(crate) mod wrapper_math {
+/// Types named `Math`.
+pub(crate) mod backed_math {
     pub(crate) mod integral {
         #[typekin::integral(
             domain = 1..=100,
@@ -633,8 +633,8 @@ pub(crate) mod wrapper_math {
     }
 }
 
-/// Wrappers named `Rel`.
-pub(crate) mod wrapper_rel {
+/// Types named `Rel`.
+pub(crate) mod backed_rel {
     pub(crate) mod integral {
         #[typekin::integral(
             domain = 1..=100,
@@ -711,8 +711,8 @@ pub(crate) mod wrapper_rel {
     }
 }
 
-/// Wrappers named `Seal`.
-pub(crate) mod wrapper_seal {
+/// Types named `Seal`.
+pub(crate) mod backed_seal {
     pub(crate) mod integral {
         #[typekin::integral(
             domain = 1..=100,
@@ -789,8 +789,8 @@ pub(crate) mod wrapper_seal {
     }
 }
 
-/// Wrappers named `AddRhs`.
-pub(crate) mod wrapper_add_rhs {
+/// Types named `AddRhs`.
+pub(crate) mod backed_add_rhs {
     pub(crate) mod integral {
         #[typekin::integral(
             domain = 1..=100,
@@ -867,8 +867,8 @@ pub(crate) mod wrapper_add_rhs {
     }
 }
 
-/// Wrappers named `TextMake`.
-pub(crate) mod wrapper_text_make {
+/// Types named `TextMake`.
+pub(crate) mod backed_text_make {
     pub(crate) mod integral {
         #[typekin::integral(
             domain = 1..=100,
@@ -1898,7 +1898,7 @@ pub(crate) mod engine_scope {
 
 /// Caller items named like the names typekin writes without `__` inside the
 /// hidden module (`Seal`, `Make`, `Token`, `AddRhs`, `T`, the bindings
-/// `value` and `raw`, the proof engine's `Verdict`) beside wrappers whose
+/// `value` and `raw`, the proof engine's `Verdict`) beside typekin types whose
 /// attribute and item name none of them: no caller name reaches the module,
 /// so the generated names meet none of them.
 pub(crate) mod caller_items {

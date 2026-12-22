@@ -1,6 +1,6 @@
 use crate::*;
 
-/// The generated operators of `u8` and `i8` wrappers over every operand
+/// The generated operators of `u8` and `i8`-backed types over every operand
 /// pair, run by `test_asserted`: with debug assertions on, so `proven`'s
 /// `debug_assert!` sees every result a proof lets through, and overflow
 /// checks off, so `int` wraps as a release build does.
@@ -56,7 +56,7 @@ fn silence_operations() {
     });
 }
 
-/// The wrappers `make` accepts among `raws`.
+/// The types `make` accepts among `raws`.
 pub fn members<R, T>(
     make: impl Fn(R) -> Result<T, R>,
     raws: impl IntoIterator<Item = R>,

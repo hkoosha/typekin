@@ -10,19 +10,19 @@ reduce the comparison to `b > 0`. A false assurance, however, can cause undefine
 
 ## Decision
 
-The wrapper API stays safe. `unsafe_code = allow` permits generated code to rely on a proven fact when safe Rust cannot
+The type's API stays safe. `unsafe_code = allow` permits generated code to rely on a proven fact when safe Rust cannot
 express the same guarantee or optimization. `deny` means the expansion contains no unsafe code. The choice applies to
 the whole declaration, including a bitflag's value type. It changes neither the accepted values nor the proof needed to
 omit validation.
 
 There are two gaps between the constructor and the comparison above. After a load, the compiler may know only that an
 operand is an `i32`. Even if it knows the sum lies in `-2000..=2000`, that proves the addition fits in `i32`, not that
-it fits back into the wrapper. Communicating the first fact can improve the comparison. Bypassing validation on the
+it fits back into the type. Communicating the first fact can improve the comparison. Bypassing validation on the
 strength of the second would admit invalid values.
 
 ### Authority for an assumption
 
-Only a wrapper that controls construction can rely on validation of its stored operands (ADR 0013). A visible field can
+Only a type that controls construction can rely on validation of its stored operands (ADR 0013). A visible field can
 hold any raw value. The following distinctions determine what an operation can assume:
 
 - **Range and arithmetic (U1, U3).** A decoded integer read can assume the enclosing interval of the accepted domain
@@ -40,10 +40,10 @@ hold any raw value. The following distinctions determine what an operation can a
 
 ### Who accepts the cost of safe output
 
-A library can reasonably forbid unsafe expansions throughout its own wrappers. It cannot make that choice for unrelated
-libraries that happen to share a copy of the macro: safe output can change an option's size or require a check on a
-cross-crate conversion. The declaring crate's manifest is a useful default precisely because it belongs to that crate. A
-crate-root lint is not generally visible in the item presented to an attribute macro.
+A library can reasonably forbid unsafe expansions throughout its own typekin types. It cannot make that choice for
+unrelated libraries that happen to share a copy of the macro: safe output can change an option's size or require a check
+on a cross-crate conversion. The declaring crate's manifest is a useful default precisely because it belongs to that
+crate. A crate-root lint is not generally visible in the item presented to an attribute macro.
 
 The declaring crate's Cargo `unsafe_code` lint selects the default, including inherited workspace settings: `warn`,
 `deny` and `forbid` select safe output, otherwise the default is `allow`. A declaration can override the default. Only
@@ -74,6 +74,6 @@ for an explicitly requested one would change the contract rather than merely the
 Rust's lint sees generated unsafe code at the type name. A crate-root `#![forbid(unsafe_code)]` can therefore reject an
 expansion even though the macro cannot see that attribute when choosing the default.
 
-`deny` can change borrowing and `Option` layout. It also leaves the wrapper's own domain unvouched, but does not prevent
-the wrapper from relying on another type's promise. A false promise can carry an invalid value through safe code to an
+`deny` can change borrowing and `Option` layout. It also leaves the type's own domain unvouched, but does not prevent
+the type from relying on another type's promise. A false promise can carry an invalid value through safe code to an
 unchecked operation. Rust's validity rules apply under either setting, including to values received by FFI.

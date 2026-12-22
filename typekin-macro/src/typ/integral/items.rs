@@ -23,12 +23,12 @@ use crate::typ::integral::flags::{
 use crate::typ::integral::forward::Site;
 use crate::typ::integral::maker::Maker;
 use crate::zmachinery::facet::base::DomainConsts;
-use crate::zmachinery::zz_friend::{
+use crate::zmachinery::friend::{
     Capability,
     Friend,
     any_friend_has,
 };
-use crate::zmachinery::zz_lib::{
+use crate::zmachinery::lib::{
     CLAMP_VIOLATED,
     Check,
     Failure,
@@ -39,12 +39,12 @@ use crate::zmachinery::zz_lib::{
     Output,
     Validation,
 };
-use crate::zmachinery::zz_quote::{
+use crate::zmachinery::quote::{
     generated,
     quote,
     quote_into,
 };
-use crate::zmachinery::zz_values::{
+use crate::zmachinery::values::{
     Int,
     IntTy,
     N,
@@ -337,7 +337,7 @@ impl Maker {
     }
 
     /// Whether `make(raw)` exists, and with it the facet crate's `Construct`:
-    /// on an unvalidated wrapper whose primitive is a `Make` friend.
+    /// on an unvalidated type whose primitive is a `Make` friend.
     pub(crate) fn makes_raw(&self) -> bool {
         let el_makes = self
             .ctx
@@ -363,7 +363,7 @@ impl Maker {
     }
 
     /// `raw`: the value as its primitive, on every integral and float
-    /// wrapper, always `const` and always under this name; generated code
+    /// type, always `const` and always under this name; generated code
     /// and other typekin types read the value through it.
     pub(crate) fn make_fn_raw(&self) -> TokenStream {
         let el = &self.el;

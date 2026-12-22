@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""ADR 0038's compiler cost of how a wrapper opts into the facet crate's default
+"""ADR 0038's compiler cost of how a typekin type opts into the facet crate's default
 traits: one associated-type selection per family (`TypekinMath<Token>`,
 `TypekinCore`), one empty impl per trait, or one marker trait per common
 selection.
@@ -21,8 +21,8 @@ directory applied and the facet crate regenerated as `just facet-gen` does:
   keyed on two marker traits overlap (E0119), so a marker's impls are made
   disjoint by the token type. Other selections keep one impl per trait.
 
-Workloads, one library crate each with N wrappers and one function per
-wrapper that calls its facet methods:
+Workloads, one library crate each with N types and one function per
+type that calls its facet methods:
 
 - `default`: N `integral(with = rt)` over `u32`;
 - `mixed`: cycles `integral` `u32`, `integral` `i32`, a validated `f64`

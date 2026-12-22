@@ -47,7 +47,7 @@ mod base {
     }
 
     #[test]
-    fn float_wrapper_validates() {
+    fn float_backed_type_validates() {
         let inside = 0.5;
         let outside = 1.5;
         assert_eq!(rebuild::<Ratio>(inside).map(raw_of), Ok(inside));
@@ -55,19 +55,19 @@ mod base {
     }
 
     #[test]
-    fn fixed_overlay_wrapper_is_a_facet_type() {
+    fn fixed_overlay_type_is_a_facet_type() {
         let raw = 7;
         assert_eq!(rebuild::<EchoId>(raw).map(raw_of), Ok(raw));
     }
 
     #[test]
-    fn generic_wrapper_is_a_facet_type() {
+    fn generic_type_is_a_facet_type() {
         let raw = 7;
         assert_eq!(rebuild::<Tagged<String>>(raw).map(raw_of), Ok(raw));
     }
 
     #[test]
-    fn wrapper_without_facet_has_no_facet_traits() {
+    fn type_without_facet_has_no_facet_traits() {
         assert_not_impl!(WithoutFacet: Typekin);
     }
 }
@@ -146,7 +146,7 @@ mod construct {
     }
 
     #[test]
-    fn validated_wrapper_does_not_construct() {
+    fn validated_type_does_not_construct() {
         assert_not_impl!(Port: Construct);
     }
 }

@@ -20,13 +20,13 @@ mod tests {
         traits,
     };
     use crate::zmachinery::facet::rows::ROW_TRAITS;
-    use crate::zmachinery::zz_forward::{
+    use crate::zmachinery::forward::{
         CoreFwd,
         Gate,
         INT_TABLES,
         Table,
     };
-    use crate::zmachinery::zz_lib::Named as _;
+    use crate::zmachinery::lib::Named as _;
 
     /// The checked-in generated module `name` of `typekin-facet`.
     fn facet_file(name: &str) -> PathBuf {

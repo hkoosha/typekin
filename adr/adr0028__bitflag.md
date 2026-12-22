@@ -16,14 +16,14 @@ An argument of type `Permission` can require one declaration such as `Read`. The
 general have that type: a composite need not be a declared discriminant. Conversely, accepting any integer where the
 argument is required would lose the very restriction the enum gives the caller.
 
-`bitflag` pairs a nonempty unit enum for individual flags with a transparent integer wrapper for sets. The two types
+`bitflag` pairs a nonempty unit enum for individual flags with a transparent integer-backed type for sets. The two types
 share an explicit representation, visibility and compiler settings. The enum names patterns, which may overlap. The set
 has its own validation and can represent unnamed patterns. Its domain includes zero for the empty set. Each named flag
 is a set constant, so its validity is a declaration-time obligation even when callers cannot invoke constructors in
 constants (ADR 0010).
 
 The distinction matters even for a query that never returns a set. Suppose a device permits one of three modes at a
-time. Detecting unknown bits requires considering the union of all three modes. Constructing that union as a wrapper
+time. Detecting unknown bits requires considering the union of all three modes. Constructing that union as a value
 would make the query fail for every input, including a valid single mode.
 
 The **known mask** is the union of the patterns, not a set value. With flags `1`, `2` and `4` and valid sets
@@ -48,7 +48,7 @@ why an unrecognized bit is data to preserve rather than a failure to find an enu
 
 ## Rejected alternatives
 
-- **One integer wrapper with named constants.** It cannot express the requirement that an argument be exactly one
+- **One integer-backed type with named constants.** It cannot express the requirement that an argument be exactly one
   declared variant. Conversely, an enum alone cannot represent every combination safely.
 - **An implicit `isize` representation or two sources for `repr`.** The first makes width target-dependent; the second
   lets the enum and its set disagree.

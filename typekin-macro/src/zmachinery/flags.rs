@@ -10,8 +10,8 @@ use proc_macro2::{
 };
 use syn::parse::ParseStream;
 
-use crate::zmachinery::zz_lib::one_or_list;
-use crate::zmachinery::zz_runner::MkErr;
+use crate::zmachinery::lib::one_or_list;
+use crate::zmachinery::runner::MkErr;
 
 /// One flag of a family: its `with`/`without` name and whether a
 /// configuration starts with it.

@@ -72,7 +72,7 @@ mod unordered {
     use super::*;
 
     #[test]
-    fn wrapper_without_ord_takes_the_facet_ones() {
+    fn type_without_ord_takes_the_facet_ones() {
         let (low, high) = (Reading::make(1.0), Reading::make(2.0));
         is_unordered::<Reading>();
         assert_eq!(CoreFloatUnordered::max(low, high).raw(), 2.0);
@@ -80,7 +80,7 @@ mod unordered {
     }
 
     #[test]
-    fn wrapper_with_ord_takes_ord_ones() {
+    fn type_with_ord_takes_ord_ones() {
         let (low, high) = (
             Ratio::try_make(0.25).unwrap(),
             Ratio::try_make(0.75).unwrap(),

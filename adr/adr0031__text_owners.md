@@ -17,8 +17,8 @@ appear when the caller clones the name, retains it beyond a request, or tries to
 behind a single string-like API would make an apparently cheap operation depend on where this particular value came
 from.
 
-The field type fixes ownership for the whole wrapper type. All owners expose the same spelling as `str` (ADR 0030), but
-the wrapper offers only operations its owner can support without changing ownership implicitly.
+The field type fixes ownership for the whole type. All owners expose the same spelling as `str` (ADR 0030), but
+the type offers only operations its owner can support without changing ownership implicitly.
 
 A growable buffer can reuse spare capacity. A fixed slice need not carry that capacity, and copying a shared handle need
 not duplicate its bytes. Supporting a growable edit on a shared slice would require deciding when to detach it and who
@@ -26,7 +26,7 @@ pays for a new buffer. Even a unique allocation does not turn a fixed slice into
 
 Only `String` has a growable buffer for consuming edits. A `Box<str>` owns a fixed slice and an `Arc<str>` shares one.
 Neither supports edits, even under unique ownership. All three can acquire text from a short-lived input. A
-`&'static str` wrapper instead copies a reference and can return it independently of the wrapper's lifetime. An owned
+`&'static str`-backed type instead copies a reference and can return it independently of the value's lifetime. An owned
 string cannot supply that reference.
 
 ### Why ownership matters to a validator
@@ -36,8 +36,8 @@ lengthens the lifetime of the request. This is why a static name can be serializ
 cannot generally be obtained by deserializing a request. The same issue arises in conversions where the source type,
 rather than a borrowed slice, hides the lifetime of its contents.
 
-The owner is part of the published text domain (ADR 0026). A conversion between wrappers can therefore rule out an
-impossible lifetime at compile time even across a private field. It moves a matching owner and otherwise converts the
+The owner is part of the published text domain (ADR 0026). A conversion between text-backed types can therefore rule out
+an impossible lifetime at compile time even across a private field. It moves a matching owner and otherwise converts the
 storage, copying bytes when necessary.
 
 This is a proof about availability of the storage, separate from a proof about its contents. Once the storage conversion
@@ -47,11 +47,11 @@ characters remain useful (ADR 0025).
 ## Rejected alternatives
 
 - `Cow<'static, str>` would make ownership and its costs depend on the individual value.
-- A general `&'a str` would carry a lifetime parameter through the wrapper and its conversions.
+- A general `&'a str` would carry a lifetime parameter through the type and its conversions.
 - Leaking owned input for a static borrow would turn ordinary conversion into permanent allocation.
 - Serde's reference-counting support for `Arc<str>` would add a dependency feature without preserving sharing on the
   wire.
-- Per-wrapper numeric owner tags would require an agreement on numbering outside the shared domain type.
+- Per-type numeric owner tags would require an agreement on numbering outside the shared domain type.
 
 ## Consequences
 

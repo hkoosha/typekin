@@ -12,7 +12,7 @@ unchecked arithmetic or storage (ADR 0011).
 ## Decision
 
 Typekin treats closure and arithmetic safety as independent properties. Closure means that for every permitted operand
-pair, **if** the operation produces a value, that value satisfies the wrapper's validation. Closure justifies omitting
+pair, **if** the operation produces a value, that value satisfies the type's validation. Closure justifies omitting
 result validation. Only a separate argument that arithmetic cannot fail justifies omitting an arithmetic check.
 
 For `Percent / Percent`, every nonzero divisor is at least one, so the quotient cannot exceed the dividend. That

@@ -4,7 +4,7 @@
 
 ## Context
 
-Two wrappers over `u32` can interpret one sensor sample as different quantities. A global `Into<u32>` would give both
+Two `u32`-backed types can interpret one sensor sample as different quantities. A global `Into<u32>` would give both
 the same number. A threshold used to compare a reading need not even be a valid reading.
 
 ## Decision
@@ -13,7 +13,7 @@ the same number. A threshold used to compare a reading need not even be a valid 
 
 A sample could supply a calibrated reading to one type and a count of raw pulses to another. Both computations can
 return `u32`. Asking the sample for `Into<u32>` cannot distinguish them because the destination in both trait
-implementations would be exactly the same type. The missing information is which wrapper is asking.
+implementations would be exactly the same type. The missing information is which type is asking.
 
 Friendship belongs to the target. For each source the target chooses one conversion to its **relation** (for example, a
 raw integer or an owned string) and grants capabilities that use that conversion. The conversion consumes the source so
@@ -21,7 +21,7 @@ an owned buffer can move. An explicit conversion takes precedence over any impli
 
 The intermediate value lets the target retain the last word. Calibration may always produce a number even when that
 number is outside a particular instrument's operating range. Making the friend responsible for constructing the final
-wrapper would either expose its private representation or repeat the target's validation policy.
+value would either expose its private representation or repeat the target's validation policy.
 
 The conversion is infallible by contract; acceptance of the result belongs to the target. A `Make` friend can therefore
 supply an invalid reading. `try_of` reports the target's rejection in either error mode. Ordinary `of` panics on
@@ -36,7 +36,7 @@ separate validation result.
 
 A threshold outside the operating range can still answer a useful question about a reading. Letting it participate in a
 comparison need not allow construction. But allowing addition while forbidding construction would be a weak distinction:
-adding a sample to zero can reproduce its value. Basing permission on whether this particular wrapper admits zero would
+adding a sample to zero can reproduce its value. Basing permission on whether this particular type admits zero would
 make a change of domain silently alter the protocol.
 
 Operand rights reflect what the operation can express. `Rel` grants comparison alone and requires `Copy` because

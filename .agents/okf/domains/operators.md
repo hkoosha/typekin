@@ -12,9 +12,9 @@ sources:
 - Resolve each enabled operator's slots from the root declaration (ADR 0020). All operands share its arithmetic and
   `produce`. Arithmetic and bitwise slots take the enabled same-type operand and the `Math` or `Bit` friends respectively,
   including the primitive only where eligible. Shifts take a raw `u32` count. No friend enables a missing operator.
-- The wrapper crate owns the standard operator impls. Inline binary arithmetic and bitwise impls name each right-hand
+- The typekin type's crate owns the standard operator impls. Inline binary arithmetic and bitwise impls name each right-hand
   type and forward to its `{Op}Rhs` impl. Facet dispatch uses one covered impl per operator and likewise for assignment:
-  `facet_operand_sets` in `integral/friend.rs` keys local eligibility on the complete wrapper (`W<D>`, not `D`) and
+  `facet_operand_sets` in `integral/friend.rs` keys local eligibility on the complete type (`W<D>`, not `D`) and
   implies dispatch through its supertraits. A shared capability alone is not an eligibility bound. Keep shifts, unary
   operators and `Rel` comparisons concrete. A caller's `Sub<Other<D>> for W<D>` can then coexist with generated
   subtraction. Open families such as `Sub<E> where E: Extra` may need concrete inline dispatch (`without = external`).
@@ -26,7 +26,7 @@ sources:
   `with = assign` requires an eligible operator and is incompatible with `checked`.
 - `produce = callback(_) -> Type` calls the callback once on the operation's raw result (`fn(Raw) -> Type`), computed
   with the slot's arithmetic but never validated as `Self`: a point's difference is not a position, so only the target
-  validates. Under `checked` it fails only where there is no result. `produce = P`, the wrapper's own primitive, outputs
+  validates. Under `checked` it fails only where there is no result. `produce = P`, the type's own primitive, outputs
   that raw result without a callback (a different primitive is an error); no overlay defaults to it. A non-`Self` output
   disables incompatible assignment operators.
 - Signed integers and floats have `Neg` by default where the overlay permits it. Integer `Neg` follows the overlay's
@@ -49,7 +49,7 @@ sources:
 ## Five stages and placement
 
 - Every generated operation passes through five stages, each with one owner (ADR 0020): the operation is a row
-  (`OpSpec`, `CoreFwd`) or an ingress constructor; its right-hand side is a `Slot` of the wrapper's `Slots` (`RhsKind`,
+  (`OpSpec`, `CoreFwd`) or an ingress constructor; its right-hand side is a `Slot` of the type's `Slots` (`RhsKind`,
   arithmetic, `produce`), built once from the root; `Maker::compute(row)` alone writes the computation (overlay
   arithmetic, `checked`, `Step`, a forward's call, a fold) and says whether it can fail or panic (`Body`); construction
   goes through `Maker::construction`, and a computed result through `Maker::constructor`, whose `Constructor` names why

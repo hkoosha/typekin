@@ -559,7 +559,7 @@ pub(crate) struct Doubled(u16);
 pub(crate) struct Narrow(u8);
 
 /// Unlike the automatic friendship, an explicitly declared `usize` may
-/// construct this wrapper even when it is wider than `u32`.
+/// construct this type even when it is wider than `u32`.
 #[typekin::integral(with = external, friend = _(usize) -> Make)]
 pub(crate) struct Word(u32);
 

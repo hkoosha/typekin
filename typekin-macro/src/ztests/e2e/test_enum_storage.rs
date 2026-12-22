@@ -140,7 +140,7 @@ mod construction {
     }
 
     #[test]
-    fn generic_wrapper_constructs() {
+    fn generic_type_constructs() {
         let tagged = Tagged::<()>::try_make(100).map(Tagged::raw);
 
         assert_eq!(tagged, Ok(100));

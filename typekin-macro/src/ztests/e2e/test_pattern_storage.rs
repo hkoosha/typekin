@@ -97,7 +97,7 @@ mod round_trip {
     }
 
     #[test]
-    fn generic_wrapper_round_trips() {
+    fn generic_type_round_trips() {
         let tagged = Tagged::<()>::try_make(100).map(Tagged::raw);
         let zero = Tagged::<()>::try_make(0).map(Tagged::raw);
 

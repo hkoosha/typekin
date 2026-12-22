@@ -12,7 +12,7 @@
 //! every valid value, a target's only valid ones), so the differential
 //! tests compare forms with `ResolvedDomain::contains` value by value.
 //!
-//! Primitive sources are checked at expansion, wrapper sources during
+//! Primitive sources are checked at expansion, typekin sources during
 //! const evaluation, both by `typekin_proof::within`.
 
 use std::borrow::Cow;
@@ -40,16 +40,16 @@ use crate::domain::int::{
     eval,
     test_holds,
 };
-use crate::zmachinery::zz_lib::{
+use crate::zmachinery::lib::{
     Named as _,
     ValidationCfg,
 };
-use crate::zmachinery::zz_quote::quote;
-use crate::zmachinery::zz_runner::{
+use crate::zmachinery::quote::quote;
+use crate::zmachinery::runner::{
     MkErr,
     spelled,
 };
-use crate::zmachinery::zz_values::{
+use crate::zmachinery::values::{
     FnName,
     Int,
     IntTy,

@@ -6,7 +6,7 @@
 )]
 #![allow(
     clippy::wrong_self_convention,
-    reason = "a wrapper's `is_*` take `self` as its primitive's do"
+    reason = "a type's `is_*` take `self` as its primitive's do"
 )]
 #![allow(
     clippy::manual_map,
@@ -21,11 +21,11 @@
     reason = "an operator's output is its level's over its \
                 production's"
 )]
-/// A typekin wrapper: a raw value that construction validates.
+/// A typekin type: a raw value that construction validates.
 ///
 /// Every facet trait builds on it. typekin implements it unless `without = external` is set; a hand-written impl must validate in `try_construct` exactly what the type promises.
 pub const trait Typekin: Sized {
-    /// The value the wrapper holds: a primitive or a `String`.
+    /// The value the type holds: a primitive or a `String`.
     type Raw;
     /// What `try_construct` rejects with, as the type's `try_make` does.
     type Error;
@@ -43,21 +43,21 @@ pub const trait Typekin: Sized {
     const FAILURE_DIVISION_BY_ZERO: &'static ::core::primitive::str;
     /// A text did not have the type's form (Serde of a bitflag value): `PermValue: text not Perm names and hex bits`.
     const FAILURE_SYNTAX: &'static ::core::primitive::str;
-    /// `__raw` as the wrapper, or the rejection: the type's `try_make`.
+    /// `__raw` as `Self`, or the rejection: the type's `try_make`.
     fn try_construct(
         __raw: Self::Raw
     ) -> ::core::result::Result<Self, Self::Error>;
     /// The raw value: the type's `raw()`.
     fn raw(self) -> Self::Raw;
 }
-/// A wrapper whose every raw value is valid: the type's `make`.
+/// A type whose every raw value is valid: the type's `make`.
 ///
 /// A validated type has no public panicking constructor and does not implement it.
 pub const trait Construct: [const] Typekin {
-    /// `__raw` as the wrapper.
+    /// `__raw` as `Self`.
     fn construct(__raw: Self::Raw) -> Self;
 }
-/// A wrapper whose raw value maps through a function.
+/// A type whose raw value maps through a function.
 pub const trait TryMap: [const] Typekin {
     /// `function` of the raw value, validated: the type's `try_map`.
     #[inline(always)]
@@ -72,7 +72,7 @@ pub const trait TryMap: [const] Typekin {
         return Self::try_construct(__function(self.raw()));
     }
 }
-/// A wrapper whose `map` may panic on an invalid result.
+/// A type whose `map` may panic on an invalid result.
 ///
 /// Not implemented under the `checked` overlay.
 pub const trait Map: [const] TryMap {
@@ -123,7 +123,7 @@ impl<__T: Nominal + ::core::cmp::Ord + TryMap + ::core::str::FromStr> Limit
     for __T
 {
 }
-/// An integer wrapper's `core_bits` functions and `BITS`: the primitive's, with every `Self` result validated.
+/// An integer-backed type's `core_bits` functions and `BITS`: the primitive's, with every `Self` result validated.
 pub const trait CoreBits:
     [const] Typekin<Raw: [const] crate::num::Int>
 {
@@ -502,7 +502,7 @@ pub const trait CoreBits:
         };
     }
 }
-/// An integer wrapper's `core_bytes` functions: the primitive's, with every `Self` result validated.
+/// An integer-backed type's `core_bytes` functions: the primitive's, with every `Self` result validated.
 pub const trait CoreBytes:
     [const] Typekin<Raw: [const] crate::num::Int>
 {
@@ -649,7 +649,7 @@ pub const trait CoreBytes:
         };
     }
 }
-/// An integer wrapper's `core_math` functions: the primitive's, with every `Self` result validated.
+/// An integer-backed type's `core_math` functions: the primitive's, with every `Self` result validated.
 pub const trait CoreMath:
     [const] Typekin<Raw: [const] crate::num::Int>
 {
@@ -836,7 +836,7 @@ pub const trait CoreMath:
         };
     }
 }
-/// An integer wrapper's `core_wrapping` functions: the primitive's, with every `Self` result validated.
+/// An integer-backed type's `core_wrapping` functions: the primitive's, with every `Self` result validated.
 pub const trait CoreWrapping:
     [const] Typekin<Raw: [const] crate::num::Int>
 {
@@ -1306,7 +1306,7 @@ pub const trait CoreWrapping:
         };
     }
 }
-/// An integer wrapper's `core_saturating` functions: the primitive's, with every `Self` result validated.
+/// An integer-backed type's `core_saturating` functions: the primitive's, with every `Self` result validated.
 pub const trait CoreSaturating:
     [const] Typekin<Raw: [const] crate::num::Int>
 {
@@ -1527,7 +1527,7 @@ pub const trait CoreSaturating:
         };
     }
 }
-/// An integer wrapper's `core_overflowing` functions: the primitive's, with every `Self` result validated.
+/// An integer-backed type's `core_overflowing` functions: the primitive's, with every `Self` result validated.
 pub const trait CoreOverflowing:
     [const] Typekin<Raw: [const] crate::num::Int>
 {
@@ -1808,7 +1808,7 @@ pub const trait CoreOverflowing:
         );
     }
 }
-/// An integer wrapper's `core_strict` functions: the primitive's, with every `Self` result validated.
+/// An integer-backed type's `core_strict` functions: the primitive's, with every `Self` result validated.
 pub const trait CoreStrict:
     [const] Typekin<Raw: [const] crate::num::Int>
 {
@@ -2010,7 +2010,7 @@ pub const trait CoreStrict:
         };
     }
 }
-/// The `core_bits` functions of a signed integer wrapper.
+/// The `core_bits` functions of a signed integer-backed type.
 pub const trait SignedCoreBits:
     [const] CoreBits + [const] Typekin<Raw: [const] crate::num::SignedInt>
 {
@@ -2037,7 +2037,7 @@ pub const trait SignedCoreBits:
         };
     }
 }
-/// The `core_math` functions of a signed integer wrapper.
+/// The `core_math` functions of a signed integer-backed type.
 pub const trait SignedCoreMath:
     [const] CoreMath + [const] Typekin<Raw: [const] crate::num::SignedInt>
 {
@@ -2131,7 +2131,7 @@ pub const trait SignedCoreMath:
         };
     }
 }
-/// The `core_wrapping` functions of a signed integer wrapper.
+/// The `core_wrapping` functions of a signed integer-backed type.
 pub const trait SignedCoreWrapping:
     [const] CoreWrapping + [const] Typekin<Raw: [const] crate::num::SignedInt>
 {
@@ -2169,7 +2169,7 @@ pub const trait SignedCoreWrapping:
         };
     }
 }
-/// The `core_saturating` functions of a signed integer wrapper.
+/// The `core_saturating` functions of a signed integer-backed type.
 pub const trait SignedCoreSaturating:
     [const] CoreSaturating + [const] Typekin<Raw: [const] crate::num::SignedInt>
 {
@@ -2240,7 +2240,7 @@ pub const trait SignedCoreSaturating:
         };
     }
 }
-/// The `core_overflowing` functions of a signed integer wrapper.
+/// The `core_overflowing` functions of a signed integer-backed type.
 pub const trait SignedCoreOverflowing:
     [const] CoreOverflowing + [const] Typekin<Raw: [const] crate::num::SignedInt>
 {
@@ -2266,7 +2266,7 @@ pub const trait SignedCoreOverflowing:
         );
     }
 }
-/// The `core_strict` functions of a signed integer wrapper.
+/// The `core_strict` functions of a signed integer-backed type.
 pub const trait SignedCoreStrict:
     [const] CoreStrict + [const] Typekin<Raw: [const] crate::num::SignedInt>
 {
@@ -2287,7 +2287,7 @@ pub const trait SignedCoreStrict:
         };
     }
 }
-/// The `core_bits` functions of an unsigned integer wrapper.
+/// The `core_bits` functions of an unsigned integer-backed type.
 pub const trait UnsignedCoreBits:
     [const] CoreBits + [const] Typekin<Raw: [const] crate::num::UnsignedInt>
 {
@@ -2304,7 +2304,7 @@ pub const trait UnsignedCoreBits:
         );
     }
 }
-/// The `core_math` functions of an unsigned integer wrapper.
+/// The `core_math` functions of an unsigned integer-backed type.
 pub const trait UnsignedCoreMath:
     [const] CoreMath + [const] Typekin<Raw: [const] crate::num::UnsignedInt>
 {
@@ -2429,7 +2429,7 @@ pub const trait UnsignedCoreMath:
         return match < Self :: Raw as crate :: num :: UnsignedInt > :: checked_next_multiple_of (Typekin :: raw (self) , rhs) { :: core :: option :: Option :: Some (__value) => { match Self :: try_construct (__value) { :: core :: result :: Result :: Ok (__it) => :: core :: option :: Option :: Some (__it) , :: core :: result :: Result :: Err (_) => :: core :: option :: Option :: None , } } :: core :: option :: Option :: None => :: core :: option :: Option :: None , } ;
     }
 }
-/// The `core_math` functions of an unsigned integer wrapper that are not `const`.
+/// The `core_math` functions of an unsigned integer-backed type that are not `const`.
 pub trait UnsignedCoreMathNonConst:
     UnsignedCoreMath + Typekin<Raw: crate::num::UnsignedIntNonConst>
 {
@@ -2545,7 +2545,7 @@ pub trait UnsignedCoreMathNonConst:
         );
     }
 }
-/// A float wrapper's `core_float` functions: the primitive's, with every `Self` result validated.
+/// A float-backed type's `core_float` functions: the primitive's, with every `Self` result validated.
 pub const trait CoreFloat:
     [const] Typekin<Raw: [const] crate::num::Float>
 {
@@ -2957,7 +2957,7 @@ pub const trait CoreFloat:
         };
     }
 }
-/// `min`, `max`, and `clamp` of a float wrapper without `Ord`.
+/// `min`, `max`, and `clamp` of a float-backed type without `Ord`.
 pub const trait CoreFloatUnordered:
     [const] CoreFloat + [const] Typekin<Raw: [const] crate::num::FloatUnordered>
 {
@@ -3072,7 +3072,7 @@ pub const trait CoreFloatUnordered:
         };
     }
 }
-/// The `core_float` functions of a float wrapper that are not `const`.
+/// The `core_float` functions of a float-backed type that are not `const`.
 pub trait CoreFloatNonConst:
     CoreFloat + Typekin<Raw: crate::num::FloatNonConst>
 {
@@ -3091,7 +3091,7 @@ pub trait CoreFloatNonConst:
         );
     }
 }
-/// A float wrapper's `float_math` functions that are `const`, with every result validated.
+/// A float-backed type's `float_math` functions that are `const`, with every result validated.
 pub const trait FloatMath:
     [const] CoreFloat + [const] Typekin<Raw: [const] crate::num::FloatMath>
 {
@@ -3323,7 +3323,7 @@ pub const trait FloatMath:
         };
     }
 }
-/// A float wrapper's `float_math` functions that are not `const`.
+/// A float-backed type's `float_math` functions that are not `const`.
 pub trait FloatMathNonConst:
     FloatMath + Typekin<Raw: crate::num::FloatMathNonConst>
 {
@@ -3481,7 +3481,7 @@ pub trait FloatMathNonConst:
         };
     }
 }
-/// A float wrapper's `float_math` functions under `math = std`.
+/// A float-backed type's `float_math` functions under `math = std`.
 #[cfg(feature = "std")]
 pub trait FloatMathStd:
     FloatMath + Typekin<Raw: crate::num::FloatMathStd>
@@ -4041,7 +4041,7 @@ pub trait FloatMathStd:
         );
     }
 }
-/// A `u8` wrapper's `core_ascii` functions: the queries, and the case conversions validated.
+/// A `u8`-backed type's `core_ascii` functions: the queries, and the case conversions validated.
 pub const trait CoreAscii:
     [const] Typekin<Raw: [const] crate::num::Ascii>
 {
@@ -4190,7 +4190,7 @@ pub const trait CoreAscii:
         };
     }
 }
-/// The `core_ascii` functions of a `u8` wrapper that are not `const`.
+/// The `core_ascii` functions of a `u8`-backed type that are not `const`.
 pub trait CoreAsciiNonConst:
     CoreAscii + Typekin<Raw: crate::num::AsciiNonConst>
 {
@@ -5121,9 +5121,9 @@ pub mod conversions {
         true,
     >;
 }
-/// A wrapper that converts losslessly to `usize`.
+/// A type that converts losslessly to `usize`.
 ///
-/// Import `typekin::prelude::*` for `into_usize` on generic wrappers. Concrete wrappers keep the inherent const method on stable.
+/// Import `typekin::prelude::*` for `into_usize` on generic types. Concrete types keep the inherent const method on stable.
 /// Const trait calls require `facet_nightly` and `konst = nightly`.
 pub const trait IntoUsize:
     [const] Typekin + [const] ::core::convert::Into<usize>
@@ -5141,9 +5141,9 @@ where
     W::Conversions: Supports<usize>,
 {
 }
-/// A wrapper that converts losslessly to `isize`.
+/// A type that converts losslessly to `isize`.
 ///
-/// Import `typekin::prelude::*` for `into_isize` on generic wrappers. Concrete wrappers keep the inherent const method on stable.
+/// Import `typekin::prelude::*` for `into_isize` on generic types. Concrete types keep the inherent const method on stable.
 /// Const trait calls require `facet_nightly` and `konst = nightly`.
 pub const trait IntoIsize:
     [const] Typekin + [const] ::core::convert::Into<isize>
@@ -5161,9 +5161,9 @@ where
     W::Conversions: Supports<isize>,
 {
 }
-/// A wrapper that converts losslessly to `u8`.
+/// A type that converts losslessly to `u8`.
 ///
-/// Import `typekin::prelude::*` for `into_u8` on generic wrappers. Concrete wrappers keep the inherent const method on stable.
+/// Import `typekin::prelude::*` for `into_u8` on generic types. Concrete types keep the inherent const method on stable.
 /// Const trait calls require `facet_nightly` and `konst = nightly`.
 pub const trait IntoU8:
     [const] Typekin + [const] ::core::convert::Into<u8>
@@ -5181,9 +5181,9 @@ where
     W::Conversions: Supports<u8>,
 {
 }
-/// A wrapper that converts losslessly to `u16`.
+/// A type that converts losslessly to `u16`.
 ///
-/// Import `typekin::prelude::*` for `into_u16` on generic wrappers. Concrete wrappers keep the inherent const method on stable.
+/// Import `typekin::prelude::*` for `into_u16` on generic types. Concrete types keep the inherent const method on stable.
 /// Const trait calls require `facet_nightly` and `konst = nightly`.
 pub const trait IntoU16:
     [const] Typekin + [const] ::core::convert::Into<u16>
@@ -5201,9 +5201,9 @@ where
     W::Conversions: Supports<u16>,
 {
 }
-/// A wrapper that converts losslessly to `u32`.
+/// A type that converts losslessly to `u32`.
 ///
-/// Import `typekin::prelude::*` for `into_u32` on generic wrappers. Concrete wrappers keep the inherent const method on stable.
+/// Import `typekin::prelude::*` for `into_u32` on generic types. Concrete types keep the inherent const method on stable.
 /// Const trait calls require `facet_nightly` and `konst = nightly`.
 pub const trait IntoU32:
     [const] Typekin + [const] ::core::convert::Into<u32>
@@ -5221,9 +5221,9 @@ where
     W::Conversions: Supports<u32>,
 {
 }
-/// A wrapper that converts losslessly to `u64`.
+/// A type that converts losslessly to `u64`.
 ///
-/// Import `typekin::prelude::*` for `into_u64` on generic wrappers. Concrete wrappers keep the inherent const method on stable.
+/// Import `typekin::prelude::*` for `into_u64` on generic types. Concrete types keep the inherent const method on stable.
 /// Const trait calls require `facet_nightly` and `konst = nightly`.
 pub const trait IntoU64:
     [const] Typekin + [const] ::core::convert::Into<u64>
@@ -5241,9 +5241,9 @@ where
     W::Conversions: Supports<u64>,
 {
 }
-/// A wrapper that converts losslessly to `u128`.
+/// A type that converts losslessly to `u128`.
 ///
-/// Import `typekin::prelude::*` for `into_u128` on generic wrappers. Concrete wrappers keep the inherent const method on stable.
+/// Import `typekin::prelude::*` for `into_u128` on generic types. Concrete types keep the inherent const method on stable.
 /// Const trait calls require `facet_nightly` and `konst = nightly`.
 pub const trait IntoU128:
     [const] Typekin + [const] ::core::convert::Into<u128>
@@ -5261,9 +5261,9 @@ where
     W::Conversions: Supports<u128>,
 {
 }
-/// A wrapper that converts losslessly to `i8`.
+/// A type that converts losslessly to `i8`.
 ///
-/// Import `typekin::prelude::*` for `into_i8` on generic wrappers. Concrete wrappers keep the inherent const method on stable.
+/// Import `typekin::prelude::*` for `into_i8` on generic types. Concrete types keep the inherent const method on stable.
 /// Const trait calls require `facet_nightly` and `konst = nightly`.
 pub const trait IntoI8:
     [const] Typekin + [const] ::core::convert::Into<i8>
@@ -5281,9 +5281,9 @@ where
     W::Conversions: Supports<i8>,
 {
 }
-/// A wrapper that converts losslessly to `i16`.
+/// A type that converts losslessly to `i16`.
 ///
-/// Import `typekin::prelude::*` for `into_i16` on generic wrappers. Concrete wrappers keep the inherent const method on stable.
+/// Import `typekin::prelude::*` for `into_i16` on generic types. Concrete types keep the inherent const method on stable.
 /// Const trait calls require `facet_nightly` and `konst = nightly`.
 pub const trait IntoI16:
     [const] Typekin + [const] ::core::convert::Into<i16>
@@ -5301,9 +5301,9 @@ where
     W::Conversions: Supports<i16>,
 {
 }
-/// A wrapper that converts losslessly to `i32`.
+/// A type that converts losslessly to `i32`.
 ///
-/// Import `typekin::prelude::*` for `into_i32` on generic wrappers. Concrete wrappers keep the inherent const method on stable.
+/// Import `typekin::prelude::*` for `into_i32` on generic types. Concrete types keep the inherent const method on stable.
 /// Const trait calls require `facet_nightly` and `konst = nightly`.
 pub const trait IntoI32:
     [const] Typekin + [const] ::core::convert::Into<i32>
@@ -5321,9 +5321,9 @@ where
     W::Conversions: Supports<i32>,
 {
 }
-/// A wrapper that converts losslessly to `i64`.
+/// A type that converts losslessly to `i64`.
 ///
-/// Import `typekin::prelude::*` for `into_i64` on generic wrappers. Concrete wrappers keep the inherent const method on stable.
+/// Import `typekin::prelude::*` for `into_i64` on generic types. Concrete types keep the inherent const method on stable.
 /// Const trait calls require `facet_nightly` and `konst = nightly`.
 pub const trait IntoI64:
     [const] Typekin + [const] ::core::convert::Into<i64>
@@ -5341,9 +5341,9 @@ where
     W::Conversions: Supports<i64>,
 {
 }
-/// A wrapper that converts losslessly to `i128`.
+/// A type that converts losslessly to `i128`.
 ///
-/// Import `typekin::prelude::*` for `into_i128` on generic wrappers. Concrete wrappers keep the inherent const method on stable.
+/// Import `typekin::prelude::*` for `into_i128` on generic types. Concrete types keep the inherent const method on stable.
 /// Const trait calls require `facet_nightly` and `konst = nightly`.
 pub const trait IntoI128:
     [const] Typekin + [const] ::core::convert::Into<i128>
@@ -5361,9 +5361,9 @@ where
     W::Conversions: Supports<i128>,
 {
 }
-/// A wrapper that converts losslessly to `f32`.
+/// A type that converts losslessly to `f32`.
 ///
-/// Import `typekin::prelude::*` for `into_f32` on generic wrappers. Concrete wrappers keep the inherent const method on stable.
+/// Import `typekin::prelude::*` for `into_f32` on generic types. Concrete types keep the inherent const method on stable.
 /// Const trait calls require `facet_nightly` and `konst = nightly`.
 pub const trait IntoF32:
     [const] Typekin + [const] ::core::convert::Into<f32>
@@ -5381,9 +5381,9 @@ where
     W::Conversions: Supports<f32>,
 {
 }
-/// A wrapper that converts losslessly to `f64`.
+/// A type that converts losslessly to `f64`.
 ///
-/// Import `typekin::prelude::*` for `into_f64` on generic wrappers. Concrete wrappers keep the inherent const method on stable.
+/// Import `typekin::prelude::*` for `into_f64` on generic types. Concrete types keep the inherent const method on stable.
 /// Const trait calls require `facet_nightly` and `konst = nightly`.
 pub const trait IntoF64:
     [const] Typekin + [const] ::core::convert::Into<f64>
@@ -5401,10 +5401,10 @@ where
     W::Conversions: Supports<f64>,
 {
 }
-/// A wrapper as every primitive: `Ok` only where its value converts exactly, the type's `try_into_*`.
+/// A value as every primitive: `Ok` only where its value converts exactly, the type's `try_into_*`.
 #[allow(
     clippy::result_unit_err,
-    reason = "the wrappers' `try_into_*` reject with `()` as well"
+    reason = "the types' `try_into_*` reject with `()` as well"
 )]
 pub const trait TryIntoPrim:
     [const] Typekin<Raw: [const] crate::num::TryIntoPrim>
@@ -5674,9 +5674,9 @@ pub type ValidatedFloatStdOps = CoreOps<
     false,
     false,
 >;
-/// The default wrapper traits selected by this type.
+/// The default type traits selected by this type.
 pub trait TypekinCore: Typekin {
-    /// The wrapper's `CoreOps` selection.
+    /// The type's `CoreOps` selection.
     type Operations;
 }
 const impl<
@@ -7495,9 +7495,9 @@ pub const trait Counter:
         };
     }
 }
-/// A text wrapper of any owner: its text, read.
+/// A text-backed type of any owner: its text, read.
 pub const trait Text: [const] Typekin {
-    /// The text this wrapper holds.
+    /// The text this type holds.
     fn as_str(&self) -> &::core::primitive::str;
     #[must_use]
     #[inline(always)]
@@ -7515,7 +7515,7 @@ pub const trait Text: [const] Typekin {
         return (<Self as Text>::as_str(self)).is_empty();
     }
 }
-/// A text wrapper that holds a `String`: the `String`, read.
+/// A text-backed type that holds a `String`: the `String`, read.
 #[cfg(feature = "alloc")]
 pub const trait TextString:
     [const] Text + [const] Typekin<Raw = ::alloc::string::String>
@@ -7533,7 +7533,7 @@ pub const trait TextString:
         return <Self as TextString>::as_string(self).capacity();
     }
 }
-/// A text wrapper's checked edits: each takes the `String`, edits it, and validates the result through `try_construct`. A wrapper whose validation is only declarative constraints overrides `try_push` and `try_push_str` to check only the length and what they append.
+/// A text-backed type's checked edits: each takes the `String`, edits it, and validates the result through `try_construct`. A type whose validation is only declarative constraints overrides `try_push` and `try_push_str` to check only the length and what they append.
 #[cfg(feature = "alloc")]
 pub trait TextEdit: TextString {
     #[inline(always)]
@@ -8782,8 +8782,8 @@ pub struct Rights<
     const BIT: bool,
     const REL: bool,
 >;
-/// A wrapper's built-in friendship for `(Token, Source)`. The
-/// token belongs to the wrapper's private protocol.
+/// A type's built-in friendship for `(Token, Source)`. The
+/// token belongs to the type's private protocol.
 pub trait Grant<Pair>: Typekin {
     /// The `Rights` of this source. The grant itself supplies `Seal`.
     type Rights;
@@ -9546,7 +9546,7 @@ where
     P: Builtin<W, W::Raw> + [const] Seal<W, Token>,
 {
 }
-/// How an `external` wrapper's operators compute (ADR 0038): one facet
+/// How an `external` type's operators compute (ADR 0038): one facet
 /// type per arithmetic, per level, and per output, never per overlay.
 pub const trait Aspects: [const] Typekin {
     /// How the raw values combine: `Primitive`, `Wrapping`,
@@ -9596,7 +9596,7 @@ const impl<W: Typekin> Produce<W> for RawResult {
         return ::core::result::Result::Ok(__raw);
     }
 }
-/// A wrapper whose operators report failure (the `checked` overlay,
+/// A type whose operators report failure (the `checked` overlay,
 /// ADR 0008): the error a failing operator returns.
 pub const trait Reported: [const] Typekin {
     /// `Option<Raw>`, or the enum of `error = Name`.
@@ -9627,7 +9627,7 @@ pub const trait Level<W: Typekin> {
 /// Failures panic: with `W::FAILURE_VALUE` on a rejected result,
 /// `W::FAILURE_OVERFLOW` where there is none.
 pub struct Panics;
-/// Failures are an `Err` of the wrapper's `Reported::OpError`.
+/// Failures are an `Err` of the type's `Reported::OpError`.
 pub struct Reports;
 const impl<W: Typekin> Level<W> for Panics {
     type Out<__T> = __T;
@@ -9705,7 +9705,7 @@ where
         };
     }
 }
-/// The hull a `Saturating` wrapper clamps into (ADR 0016).
+/// The hull a `Saturating` type clamps into (ADR 0016).
 pub trait Saturation: Typekin {
     /// The least valid raw value.
     const FLOOR: Self::Raw;
@@ -11220,13 +11220,13 @@ where
         return ::core::option::Option::Some(-__lhs);
     }
 }
-/// Use the facet body selected by the wrapper's `Aspects`.
+/// Use the facet body selected by the type's `Aspects`.
 pub struct DefaultBody;
-/// The wrapper supplies its own body for this operator and operand.
+/// The type supplies its own body for this operator and operand.
 pub struct Override;
-/// The wrapper does not offer this operator for this operand.
+/// The type does not offer this operator for this operand.
 pub struct Disabled;
-/// The arithmetic operators of a wrapper with right-hand side `Rhs`. Each selects `DefaultBody`, `Override` or `Disabled`.
+/// The arithmetic operators of a type with right-hand side `Rhs`. Each selects `DefaultBody`, `Override` or `Disabled`.
 pub const trait MathSlots<Rhs, Token>: [const] Aspects {
     /// The body selection for `+`.
     type Add;
@@ -11239,7 +11239,7 @@ pub const trait MathSlots<Rhs, Token>: [const] Aspects {
     /// The body selection for `%`.
     type Rem;
 }
-/// The right-hand side `Rhs` of `+` on a wrapper, under its expansion's `Token`.
+/// The right-hand side `Rhs` of `+` on a type, under its expansion's `Token`.
 pub const trait AddRhs<Rhs, Token> {
     /// The operator's output.
     type Output;
@@ -11347,7 +11347,7 @@ where
         return AddRhs::<_, Token>::add(__lhs, __rhs);
     }
 }
-/// The right-hand side `Rhs` of `-` on a wrapper, under its expansion's `Token`.
+/// The right-hand side `Rhs` of `-` on a type, under its expansion's `Token`.
 pub const trait SubRhs<Rhs, Token> {
     /// The operator's output.
     type Output;
@@ -11455,7 +11455,7 @@ where
         return SubRhs::<_, Token>::sub(__lhs, __rhs);
     }
 }
-/// The right-hand side `Rhs` of `*` on a wrapper, under its expansion's `Token`.
+/// The right-hand side `Rhs` of `*` on a type, under its expansion's `Token`.
 pub const trait MulRhs<Rhs, Token> {
     /// The operator's output.
     type Output;
@@ -11563,7 +11563,7 @@ where
         return MulRhs::<_, Token>::mul(__lhs, __rhs);
     }
 }
-/// The right-hand side `Rhs` of `/` on a wrapper, under its expansion's `Token`.
+/// The right-hand side `Rhs` of `/` on a type, under its expansion's `Token`.
 pub const trait DivRhs<Rhs, Token> {
     /// The operator's output.
     type Output;
@@ -11671,7 +11671,7 @@ where
         return DivRhs::<_, Token>::div(__lhs, __rhs);
     }
 }
-/// The right-hand side `Rhs` of `%` on a wrapper, under its expansion's `Token`.
+/// The right-hand side `Rhs` of `%` on a type, under its expansion's `Token`.
 pub const trait RemRhs<Rhs, Token> {
     /// The operator's output.
     type Output;
@@ -11779,7 +11779,7 @@ where
         return RemRhs::<_, Token>::rem(__lhs, __rhs);
     }
 }
-/// The bitwise operators of a wrapper with right-hand side `Rhs`. Each selects `DefaultBody`, `Override` or `Disabled`.
+/// The bitwise operators of a type with right-hand side `Rhs`. Each selects `DefaultBody`, `Override` or `Disabled`.
 pub const trait BitSlots<Rhs, Token>: [const] Aspects {
     /// The body selection for `&`.
     type BitAnd;
@@ -11788,7 +11788,7 @@ pub const trait BitSlots<Rhs, Token>: [const] Aspects {
     /// The body selection for `^`.
     type BitXor;
 }
-/// The right-hand side `Rhs` of `&` on a wrapper, under its expansion's `Token`.
+/// The right-hand side `Rhs` of `&` on a type, under its expansion's `Token`.
 pub const trait BitAndRhs<Rhs, Token> {
     /// The operator's output.
     type Output;
@@ -11896,7 +11896,7 @@ where
         return BitAndRhs::<_, Token>::bitand(__lhs, __rhs);
     }
 }
-/// The right-hand side `Rhs` of `|` on a wrapper, under its expansion's `Token`.
+/// The right-hand side `Rhs` of `|` on a type, under its expansion's `Token`.
 pub const trait BitOrRhs<Rhs, Token> {
     /// The operator's output.
     type Output;
@@ -12004,7 +12004,7 @@ where
         return BitOrRhs::<_, Token>::bitor(__lhs, __rhs);
     }
 }
-/// The right-hand side `Rhs` of `^` on a wrapper, under its expansion's `Token`.
+/// The right-hand side `Rhs` of `^` on a type, under its expansion's `Token`.
 pub const trait BitXorRhs<Rhs, Token> {
     /// The operator's output.
     type Output;
@@ -12112,7 +12112,7 @@ where
         return BitXorRhs::<_, Token>::bitxor(__lhs, __rhs);
     }
 }
-/// The unary operators of a wrapper, under its expansion's `Token`.
+/// The unary operators of a type, under its expansion's `Token`.
 pub const trait Unary<Token>: [const] Aspects {
     /// `-`.
     #[inline(always)]
@@ -12239,7 +12239,7 @@ pub const trait Unary<Token>: [const] Aspects {
         };
     }
 }
-/// The shifts of a wrapper by a raw amount, under its expansion's `Token`.
+/// The shifts of a type by a raw amount, under its expansion's `Token`.
 pub const trait Shift<Token>: [const] Aspects {
     /// `<<`.
     #[inline(always)]
@@ -12679,9 +12679,9 @@ pub type ShiftOps = MathOps<
     false,
     false,
 >;
-/// The operator traits enabled under a wrapper's private token.
+/// The operator traits enabled under a type's private token.
 pub trait TypekinMath<Token>: Aspects {
-    /// The wrapper's `MathOps` selection.
+    /// The type's `MathOps` selection.
     type Operations;
 }
 const impl<
@@ -13244,12 +13244,12 @@ where
         >,
 {
 }
-/// The comparisons of a wrapper, under its expansion's `Token`: the
+/// The comparisons of a type, under its expansion's `Token`: the
 /// bodies its `PartialOrd` impls forward to.
 pub const trait Compare<Token>:
     [const] Typekin + ::core::marker::Copy
 {
-    /// `partial_cmp` with another value of the wrapper.
+    /// `partial_cmp` with another value of the type.
     #[inline(always)]
     fn compare(
         &self,
@@ -13298,7 +13298,7 @@ const impl<W: [const] Typekin + Copy, Token> Compare<Token> for W {}
 ///
 /// # Panics
 ///
-/// Panics on either mismatch. Generated wrappers call this in a constant.
+/// Panics on either mismatch. Generated types call this in a constant.
 #[track_caller]
 pub const fn assert_layout<W, Storage>() {
     if !(::core::mem::size_of::<W>() == ::core::mem::size_of::<Storage>()) {
@@ -13309,7 +13309,7 @@ pub const fn assert_layout<W, Storage>() {
     };
 }
 /// `__source` parsed as the raw value, then validated: the body of a
-/// wrapper's `FromStr`, `None` where either step fails.
+/// type's `FromStr`, `None` where either step fails.
 #[inline(always)]
 #[track_caller]
 pub fn parse<__T: Typekin>(

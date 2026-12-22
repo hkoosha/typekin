@@ -558,7 +558,7 @@ mod conversions {
     }
 
     #[test]
-    fn primitive_converts_from_the_float_wrapper() {
+    fn primitive_converts_from_the_float_backed_type() {
         let small = Small::make(0.5);
         let meters = Meters::make(3.0);
 
@@ -727,7 +727,7 @@ mod proofs {
     }
 
     #[test]
-    fn checked_within_uses_a_callback_on_primitive_and_wrapper_tables() {
+    fn checked_within_uses_a_callback_on_primitive_and_typekin_tables() {
         let raw = 10;
         let digit = Digit::try_make(raw);
         assert!(digit.is_ok(), "{raw}");

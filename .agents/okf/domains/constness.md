@@ -48,4 +48,4 @@ sources:
   (`Step`'s fold invariant), and `forward` fails as the overlay's arithmetic does (`saturating` clamps). It also selects
   `::core::fNN::math` for floats and permits `storage = pattern`.
 
-See [expansion modes](facets.md) for trait placement and [wrapper defaults](wrappers.md#derived-and-checked-defaults) for const Default.
+See [expansion modes](facets.md) for trait placement and [type defaults](backed-types.md#derived-and-checked-defaults) for const Default.

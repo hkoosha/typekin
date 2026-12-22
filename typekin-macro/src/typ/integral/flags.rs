@@ -4,21 +4,21 @@
 use proc_macro2::Ident;
 use syn::ext::IdentExt as _;
 
-use crate::zmachinery::zz_carrier::items_name;
-use crate::zmachinery::zz_flags::{
+use crate::zmachinery::carrier::items_name;
+use crate::zmachinery::flags::{
     Flag,
     FlagRow,
     Flags,
 };
-use crate::zmachinery::zz_forward::Table;
-use crate::zmachinery::zz_friend::Capability;
-use crate::zmachinery::zz_lib::{
+use crate::zmachinery::forward::Table;
+use crate::zmachinery::friend::Capability;
+use crate::zmachinery::lib::{
     Form,
     Named as _,
 };
-use crate::zmachinery::zz_names::NameKey;
-use crate::zmachinery::zz_runner::snake_case_of;
-use crate::zmachinery::zz_values::{
+use crate::zmachinery::names::NameKey;
+use crate::zmachinery::runner::snake_case_of;
+use crate::zmachinery::values::{
     FnName,
     N,
     Num,
@@ -317,7 +317,7 @@ pub(crate) enum IntegralName {
     /// `WITHIN_PROOF_{n}`: the `n`th `Within` friend's proof.
     WithinProof(usize),
     /// `raw`: the value as its primitive, under this name on every
-    /// wrapper.
+    /// type.
     RawFn,
     /// `{Type}Items`: the carrier, beside the item (ADR 0026).
     Items,

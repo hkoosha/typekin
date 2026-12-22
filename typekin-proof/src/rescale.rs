@@ -90,7 +90,7 @@ pub const fn hull(form: Option<Form<'_>>) -> Hull {
     return Hull::Interval(least, span);
 }
 
-/// A wrapper's source hull, with the friend's explanation if it cannot
+/// A typekin type's source hull, with the friend's explanation if it cannot
 /// be rescaled. Only the API form, never the accepted extremes, counts.
 pub const fn source_hull<T>(
     source: &IntDomain<T>,
@@ -114,8 +114,10 @@ pub const fn source_hull<T>(
 // Map
 
 /// How a rescaled value between two integers rounds.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub enum Round {
     /// To the nearer integer, a tie away from zero.
+    #[default]
     HalfAway,
     /// Down, toward negative infinity.
     Floor,

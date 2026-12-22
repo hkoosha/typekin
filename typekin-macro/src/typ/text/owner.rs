@@ -8,11 +8,11 @@ use syn::Type;
 
 use crate::typ::text::methods::TextGroup;
 use crate::zmachinery::facet::base::Facet;
-use crate::zmachinery::zz_lib::{
+use crate::zmachinery::lib::{
     Konst,
     Konsts,
 };
-use crate::zmachinery::zz_quote::quote;
+use crate::zmachinery::quote::quote;
 
 /// What a text holds its value in.
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
@@ -39,7 +39,7 @@ struct OwnerRow {
     shared: bool,
     /// Borrowing the owner as `&str`; `None` even on nightly for `Arc`.
     const_read: Option<Konsts>,
-    /// Taking a wrapper apart or dropping a rejected owner. `None` when
+    /// Taking a type apart or dropping a rejected owner. `None` when
     /// its destructor is unavailable even with nightly's `const_destruct`.
     const_take: Option<Konsts>,
     /// The empty value is a constant: `EMPTY`, and a `Default` that
@@ -105,7 +105,7 @@ impl TextOwner {
     /// The owner a field type names, unqualified as written: `String`,
     /// `Box<str>`, `Arc<str>`, or `&'static str`.
     pub(crate) fn of(ty: &Type) -> Option<Self> {
-        return match crate::zmachinery::zz_lib::peeled(ty) {
+        return match crate::zmachinery::lib::peeled(ty) {
             Type::Reference(reference)
                 if reference.mutability.is_none()
                     && reference
@@ -192,7 +192,7 @@ impl TextOwner {
         return !self.row().borrowed;
     }
 
-    /// Whether the wrapper is `Copy` beside `Clone`.
+    /// Whether the type is `Copy` beside `Clone`.
     pub(crate) fn is_copy(self) -> bool {
         return self.row().borrowed;
     }
@@ -343,7 +343,7 @@ const _: () = {
 
 /// Whether `ty` is the unqualified `str`.
 fn is_str(ty: &Type) -> bool {
-    return matches!(crate::zmachinery::zz_lib::peeled(ty), Type::Path(path) if path.qself.is_none() && path.path.is_ident("str"));
+    return matches!(crate::zmachinery::lib::peeled(ty), Type::Path(path) if path.qself.is_none() && path.path.is_ident("str"));
 }
 
 /// `::std::#path`, or `::alloc::#path` without `std`.

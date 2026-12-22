@@ -39,7 +39,7 @@ Test behavior at the layer where it is observable:
   instead.
 - For a [constness milestone](../domains/constness.md), check the claimed calls on the named compiler. Demonstrate a
   newly available constant call and preserve the preceding milestone's calls. The increase is across typekin, not per
-  wrapper. For cross-mode proofs, put producer and consumer in the same dependency graph.
+  typekin type. For cross-mode proofs, put producer and consumer in the same dependency graph.
 
 ## Fixtures and modules
 

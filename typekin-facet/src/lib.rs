@@ -10,15 +10,15 @@
 //! `AddRhs`, …) take a token only the expansion can name. An impl generic
 //! over the token can still provide a conversion for constructors and
 //! default checked methods. It does not grant binary operators on a
-//! numeric wrapper: the expansion selects their operands separately.
+//! number-backed type: the expansion selects their operands separately.
 //!
-//! The token decides which types a wrapper's protocol accepts, never
+//! The token decides which types a type's protocol accepts, never
 //! whether their published domain may be trusted: a proof over another
 //! type's values (`Within`, `Rescale`, `typekin` friends, packed fields)
 //! skips a check only where the source vouches for its published domain.
 //!
 //! [`num`] holds the primitives as traits, for facet code generic over a
-//! wrapper's raw type. [`proof`] holds the shared compile-time engines.
+//! type's raw type. [`proof`] holds the shared compile-time engines.
 //!
 //! Bring the traits' methods into scope with `use typekin::prelude::*`.
 //! Named lossless conversions and facet-backed checked operators use
@@ -28,9 +28,9 @@
 //! a [`conversions`] alias or [`Targets`] for a hand-written impl. A
 //! standard conversion alone does not add a named method.
 //!
-//! A facet wrapper's API is not the inline one under another name. A
+//! A facet type's API is not the inline one under another name. A
 //! forward group the facet crate provides carries every `checked_*` twin of
-//! its rows, where the inline wrapper has one only for a forward that can
+//! its rows, where the inline type has one only for a forward that can
 //! fail or under `checked_all`.
 //!
 //! Everything above needs the `traits` feature (on by default, and what

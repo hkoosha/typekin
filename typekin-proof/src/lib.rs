@@ -85,20 +85,20 @@ pub use text::{
     TextOwner,
 };
 
-/// An integer wrapper, bitflag value, or packed record.
+/// An integer-backed type, bitflag value, or packed record.
 #[cfg(not(feature = "nightly"))]
 pub trait IntKin: Sized {
     /// What the type can hold, as read through `raw()`.
     const DOMAIN: IntDomain<Self>;
 }
 
-/// A floating-point wrapper.
+/// A float-backed type.
 pub trait FloatKin: Sized {
     /// What the type can hold, as read through `raw()`.
     const DOMAIN: FloatDomain<Self>;
 }
 
-/// A text wrapper.
+/// A text-backed type.
 #[cfg(not(feature = "nightly"))]
 pub trait TextKin: Sized {
     /// What the type can hold, as read through `into_inner()`.

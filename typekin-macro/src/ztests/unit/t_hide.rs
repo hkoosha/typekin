@@ -12,7 +12,7 @@ mod tests {
 
     use crate::typ::integral::cfg::Cfg;
     use crate::typ::integral::maker::ekran;
-    use crate::zmachinery::zz_hide::{
+    use crate::zmachinery::hide::{
         Anchor,
         inner_visibility,
     };

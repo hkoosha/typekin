@@ -9,11 +9,11 @@ sources:
 
 ## Ownership and mutation
 
-- A text wrapper is non-generic. `try_make` takes its owner; input `From` conversions are for unrestricted text only.
+- A text-backed type is non-generic. `try_make` takes its owner; input `From` conversions are for unrestricted text only.
   For owners that accept short-lived inputs, `from_str` controls `FromStr` independently of the other conversions.
   A `Make` callback returns the target owner.
-- Never expose `DerefMut`, `AsMut<str>`, `&mut String`, or another alias that can leave a live wrapper invalid. Edits
-  consume a `String` wrapper, reuse its buffer and validate the result. On rejection, discard the candidate: `map`
+- Never expose `DerefMut`, `AsMut<str>`, `&mut String`, or another alias that can leave a live type invalid. Edits
+  consume a `String`-backed type, reuse its buffer and validate the result. On rejection, discard the candidate: `map`
   and `try_*` edits return the construction error, but `+` panics. Preserve the caller's location for `String` panics
   on invalid indices or UTF-8 boundaries.
 - A text's owner (`TextOwner`, ADR 0031) is decided once from the field type, and every capability that differs is a row
@@ -28,7 +28,7 @@ sources:
 ## Membership and failures
 
 - `domain = {"tcp", "udp"}` is a set of distinct strings; `{}` admits nothing. Without a domain, follow the
-  [shared validation order](wrappers.md#ingress-and-transformations) and stop at the first failure. Run `valid`
+  [shared validation order](backed-types.md#ingress-and-transformations) and stop at the first failure. Run `valid`
   callbacks on the original `&str` in declaration order. They return `bool` or, for `check -> Reason`,
   `Result<(), Reason>`; all callbacks naming a reason must name the same type.
 - `len` is one nonnegative UTF-8 byte range. Reject empty or unrestricted ranges; compare bounds as `u64` even on
@@ -42,7 +42,7 @@ sources:
   `chars`, `forbid`, `case` order. Named errors retain the actual length or the character and its byte offset.
   Display the character escaped. Serde reports the length or escaped character even with `error = ()`.
 - For a private `String` with only declarative constraints, `try_push`, `try_push_str` and `+` check total length
-  and scan only the suffix. Take the starting byte offset from the consumed wrapper, never the caller; report offsets
+  and scan only the suffix. Take the starting byte offset from the consumed type, never the caller; report offsets
   in the complete result. Other edits, visible fields and whole-string checks require full validation.
 - `parsed = T` validates with `T: FromStr` without caching `T`. `parsed()` reparses into an owned value; panic on
   rejection rather than assuming a parser cannot change its answer. A named error's `Parse(T::Err)` needs only
@@ -50,7 +50,7 @@ sources:
 
 ## Contracts shared with other families
 
-- [Validation order, allocation, Default and Serde](wrappers.md); [error payloads](../governance/errors.md).
+- [Validation order, allocation, Default and Serde](backed-types.md); [error payloads](../governance/errors.md).
 - [TextMake and comparisons](friends.md), [implied checks and owner conversion](within.md#typekin-friends).
 - [Text literals](hiding.md#numeric-and-text-literals), [const requirements](constness.md), [facet text methods](facets.md#family-specific-traits).
 - [Worked append check](project.md#example-a-forbidden-character-appended-to-a-string) for inline and facet paths.

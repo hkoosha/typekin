@@ -1,5 +1,5 @@
 //! Private generated helpers live on a zero-sized `{Type}Items` beside
-//! the item in its hidden module (ADR 0001). Only a stable text literal
+//! the item in its hidden module (ADR 0013). Only a stable text literal
 //! macro needs a public handle to that carrier (ADR 0026).
 //!
 //! The carrier has the item's generic parameters and bounds; a
@@ -18,7 +18,7 @@ use syn::{
     Generics,
 };
 
-use crate::zmachinery::zz_quote::quote;
+use crate::zmachinery::quote::quote;
 
 /// Stable text literal macros call the carrier through this handle.
 pub(crate) const HANDLE: &str = "__TYPEKIN";
@@ -116,7 +116,7 @@ impl Carrier {
         };
     }
 
-    /// Text wrappers are not generic: the carrier is a unit struct.
+    /// Text-backed types are not generic: the carrier is a unit struct.
     pub(crate) fn handle(
         &self,
         handle: &Ident,
