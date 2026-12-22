@@ -10,7 +10,10 @@ use proc_macro2::{
     TokenStream,
 };
 use quote::ToTokens;
-use typekin_proof::within::IntOp;
+use typekin_proof::within::{
+    self,
+    IntOp,
+};
 
 use crate::zmachinery::lib::{
     Konsts,
@@ -610,6 +613,21 @@ impl Int {
             Self::NonNegative(u128::MAX) => None,
             Self::NonNegative(value) => Some(Self::NonNegative(value + 1)),
         };
+    }
+}
+
+impl From<Int> for within::Value {
+    fn from(value: Int) -> Self {
+        return Self {
+            negative: value.is_negative(),
+            magnitude: value.magnitude(),
+        };
+    }
+}
+
+impl From<within::Value> for Int {
+    fn from(value: within::Value) -> Self {
+        return Self::from_sign_magnitude(value.negative, value.magnitude);
     }
 }
 

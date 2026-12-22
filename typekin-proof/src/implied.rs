@@ -5,6 +5,7 @@
 use core::fmt;
 
 use crate::within::{
+    self,
     Form,
     Piece,
     Text,
@@ -124,9 +125,9 @@ impl<T> SourceDomain<T> {
 
     /// Every signed or unsigned byte fits both i16 and either float kind.
     /// Return all admitted values for per-type const validation callbacks.
-    pub const fn table(&self) -> Option<crate::within::Table<'static>> {
+    pub const fn table(&self) -> Option<within::Table<'static>> {
         return match self {
-            Self::Int(domain) => crate::within::table(domain, (true, 16), None),
+            Self::Int(domain) => within::table(domain, (true, 16), None),
             Self::Float(_) => None,
         };
     }
@@ -174,7 +175,7 @@ impl<T> SourceDomain<T> {
                 .form()
                 .unwrap(),
         };
-        return match first_inexact(source.as_tuple(), kind) {
+        return match first_inexact(source.view(), kind) {
             None => FloatVerdict::Proven,
             Some(_) if domain.is_vouched() && form.is_none() => {
                 FloatVerdict::NoForm(domain.no_form())
@@ -214,13 +215,13 @@ impl<T> SourceDomain<T> {
                     return from_table(table, target);
                 }
                 if let Some(form) = domain.form() {
-                    return float_from_int(form.as_tuple(), target);
+                    return float_from_int(form.view(), target);
                 }
                 // For example, every i16 is exact in f32, even when a
                 // callback is the only thing known about the source.
                 let raw = IntDomain::<()>::new(domain.signed(), domain.bits());
                 let form = raw.form().unwrap();
-                if float_from_int(form.as_tuple(), target).is_proven() {
+                if float_from_int(form.view(), target).is_proven() {
                     FloatVerdict::Proven
                 }
                 else {
@@ -443,7 +444,10 @@ pub const fn float_from_int(
     source: Form<'_>,
     target: FloatSet<'_>,
 ) -> FloatVerdict {
-    let (step, pieces) = source;
+    let Form {
+        modulus: step,
+        pieces,
+    } = source;
     if let Some(value) = first_inexact(source, target.kind) {
         return FloatVerdict::Inexact(value);
     }
@@ -465,7 +469,10 @@ const fn first_inexact(
     source: Form<'_>,
     kind: FloatKind,
 ) -> Option<Value> {
-    let (step, pieces) = source;
+    let Form {
+        modulus: step,
+        pieces,
+    } = source;
     let precision = match kind {
         FloatKind::F32 => f32::MANTISSA_DIGITS,
         FloatKind::F64 => f64::MANTISSA_DIGITS,
@@ -496,38 +503,41 @@ const fn inexact(
     step: u128,
     precision: u32,
 ) -> Option<Value> {
-    let (residue, lo_neg, lo, hi_neg, hi) = piece;
-    let start = (lo_neg, lo);
-    let end = (hi_neg, hi);
-    if !exact(lo, precision) {
-        return Some(start);
+    let Piece { residue, lo, hi } = piece;
+    if !exact(lo.magnitude, precision) {
+        return Some(lo);
     }
     // Every member is divisible by 2^shift. Within ±2^(precision+shift)
     // all are exact. Outside, an exact member needs at least one more
     // factor of two, so its immediate neighbour cannot also have it.
-    let shift = (lo | step).trailing_zeros();
+    let shift = (lo.magnitude | step).trailing_zeros();
     let Some(limit) = 1u128.checked_shl(precision + shift)
     else {
         return None;
     };
-    if lo_neg
-        && lo > limit
-        && let Some(next) = after(start, start, step)
-        && !less(end, next)
-        && !exact(next.1, precision)
+    if lo.negative
+        && lo.magnitude > limit
+        && let Some(next) = after(lo, lo, step)
+        && !less(hi, next)
+        && !exact(next.magnitude, precision)
     {
         return Some(next);
     }
-    if hi_neg || hi <= limit {
+    if hi.negative || hi.magnitude <= limit {
         return None;
     }
-    let first = if lo_neg { (false, residue) } else { start };
-    let value = after(first, (false, limit), step).unwrap();
-    if !exact(value.1, precision) {
+    let first = if lo.negative {
+        Value::non_negative(residue)
+    }
+    else {
+        lo
+    };
+    let value = after(first, Value::non_negative(limit), step).unwrap();
+    if !exact(value.magnitude, precision) {
         return Some(value);
     }
-    if value.1 < hi {
-        return Some((false, value.1 + step));
+    if value.magnitude < hi.magnitude {
+        return Some(Value::non_negative(value.magnitude + step));
     }
     return None;
 }
@@ -540,20 +550,22 @@ const fn outside_piece(
     step: u128,
     target: &FloatSet<'_>,
 ) -> Option<Value> {
-    let (_, lo_neg, lo, hi_neg, hi) = piece;
-    let mut next = (lo_neg, lo);
-    let end = (hi_neg, hi);
+    let Piece {
+        lo: mut next,
+        hi: end,
+        ..
+    } = piece;
     let mut index = 0;
     while !less(end, next) {
-        let bound = if next.1 == 0 {
+        let bound = if next.magnitude == 0 {
             if !target.pos_zero {
                 return Some(next);
             }
             next
         }
         else {
-            let mut value = next.1 as f64;
-            if next.0 {
+            let mut value = next.magnitude as f64;
+            if next.negative {
                 value = -value;
             }
             let Some(last) = target.through(&mut index, value)
@@ -561,19 +573,23 @@ const fn outside_piece(
                 return Some(next);
             };
             let upper = target.value(last);
-            if next.0 {
+            if next.negative {
                 // Stop before zero even if the interval spans it. Round
                 // negative fractions away from zero for the floor.
-                if upper >= 0.0 {
-                    (true, 1)
+                let magnitude = if upper >= 0.0 {
+                    1
                 }
                 else {
                     let whole = -upper as u128;
-                    (true, whole + ((whole as f64) < -upper) as u128)
+                    whole + ((whole as f64) < -upper) as u128
+                };
+                Value {
+                    negative: true,
+                    magnitude,
                 }
             }
             else {
-                (false, upper as u128)
+                Value::non_negative(upper as u128)
             }
         };
         if !less(bound, end) {
@@ -585,7 +601,7 @@ const fn outside_piece(
 }
 
 const fn from_table(
-    mut table: crate::within::Table<'_>,
+    mut table: within::Table<'_>,
     target: FloatSet<'_>,
 ) -> FloatVerdict {
     let mut index = 0;
@@ -597,10 +613,7 @@ const fn from_table(
             target.through(&mut index, value as f64).is_some()
         };
         if !admitted {
-            return FloatVerdict::OutsideInt((
-                value < 0,
-                value.unsigned_abs() as u128,
-            ));
+            return FloatVerdict::OutsideInt(within::value(value as i32));
         }
     }
     return FloatVerdict::Proven;
@@ -688,7 +701,10 @@ const fn push_float(
     else if value.abs() as u128 != u128::MAX
         && value.abs() as u128 as f64 == value.abs()
     {
-        text.push_value((value < 0.0, value.abs() as u128));
+        text.push_value(Value {
+            negative: value < 0.0,
+            magnitude: value.abs() as u128,
+        });
         text.push(".0");
     }
     else {
@@ -696,7 +712,7 @@ const fn push_float(
             FloatKind::F32 => "f32::from_bits(",
             FloatKind::F64 => "f64::from_bits(",
         });
-        text.push_value((false, bits as u128));
+        text.push_value(Value::non_negative(bits as u128));
         text.push(")");
     }
 }

@@ -1,12 +1,5 @@
 //! The integer subset and closure checks for typekin expansions. The macro
 //! also checks primitive sources here before emitting code for typekin types.
-//!
-//! Values are sign and magnitude, `(negative, magnitude)`, and zero is never
-//! negative, so one implementation covers every integer type up to `u128`
-//! and `i128`. A form is a modulus and its pieces, sorted by
-//! `(residue, lo)`; a piece `(residue, lo_negative, lo, hi_negative, hi)`
-//! holds the members `lo, lo + modulus, …, hi`, which all leave `residue`
-//! modulo the modulus.
 
 use crate::IntDomain;
 pub use crate::implied::{
@@ -14,13 +7,58 @@ pub use crate::implied::{
     float_from_int,
 };
 
-pub type Value = (bool, u128);
-pub type Piece = (u128, bool, u128, bool, u128);
-pub type Form<'a> = (u128, &'a [Piece]);
+/// An integer in sign and magnitude, so that one type covers every primitive
+/// integer, from `i128::MIN` to `u128::MAX`. Zero is never negative.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct Value {
+    /// Whether the integer is below zero.
+    pub negative: bool,
+    /// Its distance from zero.
+    pub magnitude: u128,
+}
 
-/// A counterexample of an enumeration proof: the left operand, the right
-/// one (none for a unary operation), and the result validation rejects.
-pub type Pair = (Value, Option<Value>, Value);
+impl Value {
+    /// An integer of at least zero.
+    #[must_use]
+    pub const fn non_negative(magnitude: u128) -> Self {
+        return Self {
+            negative: false,
+            magnitude,
+        };
+    }
+}
+
+/// The integers `lo, lo + modulus, …, hi`, for the modulus of the form the
+/// piece belongs to.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct Piece {
+    /// What every member leaves when divided by the modulus, never negative:
+    /// `-1` leaves `2` modulo `3`.
+    pub residue: u128,
+    /// The least member.
+    pub lo: Value,
+    /// The greatest member.
+    pub hi: Value,
+}
+
+/// The borrowed counterpart of [`crate::Form`], with the same invariants but
+/// unchecked: its pieces are sorted by `(residue, lo)`.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct Form<'a> {
+    pub modulus: u128,
+    pub pieces: &'a [Piece],
+}
+
+/// A counterexample of an enumeration proof.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct Pair {
+    /// The left operand.
+    pub lhs: Value,
+    /// The right operand; `None` for a unary operation.
+    pub rhs: Option<Value>,
+    /// The result validation rejects.
+    pub result: Value,
+}
 
 // -----------------------------------------------------------------------------
 // Messages
@@ -85,12 +123,12 @@ impl Text {
         &mut self,
         value: Value,
     ) {
-        if value.0 {
+        if value.negative {
             self.push("-");
         }
         let mut digits = [0u8; 39];
         let mut count = 0;
-        let mut rest = value.1;
+        let mut rest = value.magnitude;
         loop {
             digits[count] = b'0' + (rest % 10) as u8;
             count += 1;
@@ -134,7 +172,7 @@ pub const fn refute_pair(
     pair: Pair,
 ) -> ! {
     let (before, between, after) = shape;
-    let (lhs, rhs, result) = pair;
+    let Pair { lhs, rhs, result } = pair;
     let mut text = Text::new();
     text.push(head);
     text.push(before);
@@ -171,12 +209,11 @@ pub const fn outside(
     min: Value,
     max: Value,
 ) -> Option<Value> {
-    let (modulus, pieces) = form;
+    let Form { modulus, pieces } = form;
     let mut least = None;
     let mut index = 0;
     while index < pieces.len() {
-        let (_, lo_negative, lo, hi_negative, hi) = pieces[index];
-        let (lo, hi) = ((lo_negative, lo), (hi_negative, hi));
+        let Piece { lo, hi, .. } = pieces[index];
         if less(lo, min) {
             least = lesser(least, lo);
         }
@@ -241,11 +278,11 @@ pub(crate) const fn less(
     left: Value,
     right: Value,
 ) -> bool {
-    return match (left.0, right.0) {
+    return match (left.negative, right.negative) {
         (true, false) => true,
         (false, true) => false,
-        (false, false) => left.1 < right.1,
-        (true, true) => left.1 > right.1,
+        (false, false) => left.magnitude < right.magnitude,
+        (true, true) => left.magnitude > right.magnitude,
     };
 }
 
@@ -254,16 +291,19 @@ const fn add(
     value: Value,
     delta: u128,
 ) -> Option<Value> {
-    if !value.0 {
-        return match value.1.checked_add(delta) {
-            Some(it) => Some((false, it)),
+    if !value.negative {
+        return match value.magnitude.checked_add(delta) {
+            Some(it) => Some(Value::non_negative(it)),
             None => None,
         };
     }
-    if delta >= value.1 {
-        return Some((false, delta - value.1));
+    if delta >= value.magnitude {
+        return Some(Value::non_negative(delta - value.magnitude));
     }
-    return Some((true, value.1 - delta));
+    return Some(Value {
+        negative: true,
+        magnitude: value.magnitude - delta,
+    });
 }
 
 /// `hi - lo` for `lo <= hi`; `None` otherwise or above `u128::MAX`.
@@ -271,10 +311,10 @@ const fn gap(
     lo: Value,
     hi: Value,
 ) -> Option<u128> {
-    return match (lo.0, hi.0) {
-        (false, false) => hi.1.checked_sub(lo.1),
-        (true, true) => lo.1.checked_sub(hi.1),
-        (true, false) => lo.1.checked_add(hi.1),
+    return match (lo.negative, hi.negative) {
+        (false, false) => hi.magnitude.checked_sub(lo.magnitude),
+        (true, true) => lo.magnitude.checked_sub(hi.magnitude),
+        (true, false) => lo.magnitude.checked_add(hi.magnitude),
         (false, true) => None,
     };
 }
@@ -286,9 +326,9 @@ const fn gap(
 pub enum Verdict {
     Proven,
     /// A source member outside the target's raw range.
-    Range(bool, u128),
+    Range(Value),
     /// A source member inside the raw range but outside the target's form.
-    Domain(bool, u128),
+    Domain(Value),
     /// The walk would take this many steps, above the budget.
     Budget(u128),
 }
@@ -305,29 +345,27 @@ pub const fn subset(
     max: Value,
 ) -> Verdict {
     if let Some(it) = outside(source, min, max) {
-        return Verdict::Range(it.0, it.1);
+        return Verdict::Range(it);
     }
 
     // With `step` the lcm of the moduli, each source piece splits into
-    // `step / source_modulus` progressions of stride `step`, and every
+    // `step / source.modulus` progressions of stride `step`, and every
     // point of one progression leaves the same residue modulo the target's.
-    let (source_modulus, source_pieces) = source;
-    let (target_modulus, target_pieces) = target;
-    let divisor = gcd(source_modulus, target_modulus);
-    let step = match (source_modulus / divisor).checked_mul(target_modulus) {
+    let divisor = gcd(source.modulus, target.modulus);
+    let step = match (source.modulus / divisor).checked_mul(target.modulus) {
         Some(it) => it,
         None => {
             return Verdict::Budget(u128::MAX);
         }
     };
-    let progressions = step / source_modulus;
-    let walks = match progressions.checked_mul(source_pieces.len() as u128) {
+    let progressions = step / source.modulus;
+    let walks = match progressions.checked_mul(source.pieces.len() as u128) {
         Some(it) => it,
         None => {
             return Verdict::Budget(u128::MAX);
         }
     };
-    let steps = match walks.checked_mul(target_pieces.len() as u128 + 1) {
+    let steps = match walks.checked_mul(target.pieces.len() as u128 + 1) {
         Some(it) => it,
         None => {
             return Verdict::Budget(u128::MAX);
@@ -339,17 +377,13 @@ pub const fn subset(
 
     let mut least = None;
     let mut index = 0;
-    while index < source_pieces.len() {
-        let (_, lo_negative, lo, hi_negative, hi) = source_pieces[index];
+    while index < source.pieces.len() {
+        let Piece { lo, hi, .. } = source.pieces[index];
         let mut offset = 0;
         while offset < progressions {
-            if let Some(point) = walk(
-                (lo_negative, lo),
-                offset * source_modulus,
-                (hi_negative, hi),
-                step,
-                target,
-            ) {
+            if let Some(point) =
+                walk(lo, offset * source.modulus, hi, step, target)
+            {
                 least = lesser(least, point);
             }
             offset += 1;
@@ -357,7 +391,7 @@ pub const fn subset(
         index += 1;
     }
     return match least {
-        Some(it) => Verdict::Domain(it.0, it.1),
+        Some(it) => Verdict::Domain(it),
         None => Verdict::Proven,
     };
 }
@@ -380,22 +414,22 @@ const fn walk(
     if less(end, point) {
         return None;
     }
-    let (target_modulus, pieces) = target;
-    let residue = residue(point, target_modulus);
+    let Form { modulus, pieces } = target;
+    let residue = residue(point, modulus);
     let mut index = 0;
-    while index < pieces.len() && pieces[index].0 < residue {
+    while index < pieces.len() && pieces[index].residue < residue {
         index += 1;
     }
     loop {
         while index < pieces.len()
-            && pieces[index].0 == residue
-            && less((pieces[index].3, pieces[index].4), point)
+            && pieces[index].residue == residue
+            && less(pieces[index].hi, point)
         {
             index += 1;
         }
         if index == pieces.len()
-            || pieces[index].0 != residue
-            || less(point, (pieces[index].1, pieces[index].2))
+            || pieces[index].residue != residue
+            || less(point, pieces[index].lo)
         {
             return Some(point);
         }
@@ -403,7 +437,7 @@ const fn walk(
         // The piece covers every point up to its end; jump past it. A gap
         // too large to measure is reported as uncovered, and a jump beyond
         // `u128::MAX` lands beyond every value of any type, so beyond `end`.
-        let gap = match gap(point, (pieces[index].3, pieces[index].4)) {
+        let gap = match gap(point, pieces[index].hi) {
             Some(it) => it,
             None => {
                 return Some(point);
@@ -426,8 +460,8 @@ pub(crate) const fn residue(
     value: Value,
     modulus: u128,
 ) -> u128 {
-    let rest = value.1 % modulus;
-    if value.0 && rest != 0 {
+    let rest = value.magnitude % modulus;
+    if value.negative && rest != 0 {
         return modulus - rest;
     }
     return rest;
@@ -451,15 +485,12 @@ pub const fn gcd(
 
 /// The raw type's single interval, including both ends of `i128`/`u128`.
 const fn full((signed, bits): (bool, u32)) -> Form<'static> {
-    return IntDomain::<()>::new(signed, bits)
-        .form()
-        .unwrap()
-        .as_tuple();
+    return IntDomain::<()>::new(signed, bits).form().unwrap().view();
 }
 
 const fn bounds(raw: (bool, u32)) -> (Value, Value) {
-    let (_, a, b, c, d) = full(raw).1[0];
-    return ((a, b), (c, d));
+    let Piece { lo, hi, .. } = full(raw).pieces[0];
+    return (lo, hi);
 }
 
 /// A form proof of `Within` against the target's accepted set. The source
@@ -479,11 +510,11 @@ pub const fn int_from_int<T>(
         Err(reason) => explain(cannot, reason),
     };
     let (min, max) = bounds(raw);
-    match subset(source_form.as_tuple(), target, min, max) {
+    match subset(source_form.view(), target, min, max) {
         Verdict::Proven => {}
-        Verdict::Range(a, b) => refute(range, (a, b)),
-        Verdict::Domain(a, b) => refute(domain, (a, b)),
-        Verdict::Budget(needed) => refute(budget, (false, needed)),
+        Verdict::Range(it) => refute(range, it),
+        Verdict::Domain(it) => refute(domain, it),
+        Verdict::Budget(needed) => refute(budget, Value::non_negative(needed)),
     }
 }
 
@@ -574,11 +605,13 @@ pub const fn int_implied<T>(
         }
         return;
     };
-    let form = form.as_tuple();
+    let form = form.view();
     if let Some((lossy, _, budget)) = exact {
         match subset(form, full(raw), min, max) {
-            Verdict::Range(a, b) => refute(lossy, (a, b)),
-            Verdict::Budget(needed) => refute(budget, (false, needed)),
+            Verdict::Range(it) => refute(lossy, it),
+            Verdict::Budget(needed) => {
+                refute(budget, Value::non_negative(needed))
+            }
             Verdict::Proven | Verdict::Domain(..) => {}
         }
     }
@@ -726,7 +759,11 @@ pub const fn closed(
                     Operand::Unary => None,
                     _ => Some(value(rhs)),
                 };
-                return Some((value(lhs), rhs, value(result)));
+                return Some(Pair {
+                    lhs: value(lhs),
+                    rhs,
+                    result: value(result),
+                });
             }
         }
         left += 1;
@@ -896,6 +933,9 @@ const fn wrap(
 }
 
 /// `value` in sign and magnitude.
-const fn value(value: i32) -> Value {
-    return (value < 0, value.unsigned_abs() as u128);
+pub(crate) const fn value(value: i32) -> Value {
+    return Value {
+        negative: value < 0,
+        magnitude: value.unsigned_abs() as u128,
+    };
 }

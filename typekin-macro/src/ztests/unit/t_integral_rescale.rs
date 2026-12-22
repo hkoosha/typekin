@@ -341,6 +341,30 @@ mod arithmetic {
         hull,
         muldiv,
     };
+    use typekin_proof::within::{
+        Form,
+        Piece,
+        Value,
+    };
+
+    fn form(
+        modulus: u128,
+        pieces: &[Piece],
+    ) -> Option<Form<'_>> {
+        return Some(Form { modulus, pieces });
+    }
+
+    fn piece(
+        residue: u128,
+        lo: u128,
+        hi: u128,
+    ) -> Piece {
+        return Piece {
+            residue,
+            lo: Value::non_negative(lo),
+            hi: Value::non_negative(hi),
+        };
+    }
 
     /// `left * right` as four 64-bit limbs, low first, by schoolbook
     /// multiplication: a reference independent of the map's own.
@@ -468,8 +492,9 @@ mod arithmetic {
 
     #[test]
     fn interval_form_has_a_hull() {
-        let form = (1u128, &[(0u128, true, 5u128, false, 7u128)][..]);
-        let hull = hull(Some(form));
+        let mut pieces = [piece(0, 5, 7)];
+        pieces[0].lo.negative = true;
+        let hull = hull(form(1, &pieces));
 
         assert!(matches!(
             hull,
@@ -480,26 +505,26 @@ mod arithmetic {
     #[test]
     fn interleaved_residues_form_one_interval() {
         let pieces = [
-            (0u128, false, 0u128, false, 10u128),
-            (1u128, false, 1u128, false, 9u128),
+            piece(0, 0, 10),
+            piece(1, 1, 9),
         ];
-        let hull = hull(Some((2, &pieces[..])));
+        let hull = hull(form(2, &pieces));
 
         assert!(matches!(hull, Hull::Interval(0, 10)));
     }
 
     #[test]
     fn missing_residue_leaves_holes() {
-        let pieces = [(0u128, false, 0u128, false, 10u128)];
-        let hull = hull(Some((2, &pieces[..])));
+        let pieces = [piece(0, 0, 10)];
+        let hull = hull(form(2, &pieces));
 
         assert!(matches!(hull, Hull::Holes));
     }
 
     #[test]
     fn single_member_is_a_point() {
-        let pieces = [(0u128, false, 7u128, false, 7u128)];
-        let hull = hull(Some((1, &pieces[..])));
+        let pieces = [piece(0, 7, 7)];
+        let hull = hull(form(1, &pieces));
 
         assert!(matches!(hull, Hull::Point));
     }
@@ -513,8 +538,8 @@ mod arithmetic {
 
     #[test]
     fn full_u128_is_one_interval() {
-        let pieces = [(0u128, false, 0u128, false, u128::MAX)];
-        let hull = hull(Some((1, &pieces[..])));
+        let pieces = [piece(0, 0, u128::MAX)];
+        let hull = hull(form(1, &pieces));
 
         assert!(matches!(hull, Hull::Interval(0, u128::MAX)));
     }

@@ -1,4 +1,8 @@
-use typekin::proof::IntKin;
+use typekin::proof::{
+    IntKin,
+    Piece,
+    Value,
+};
 
 use crate::fx_within::*;
 use crate::*;
@@ -14,7 +18,17 @@ mod publication {
         let form = domain.form().unwrap();
         let table = domain.table().unwrap();
 
-        assert_eq!(form.as_tuple(), (1, &[(0, false, 1, false, 100)][..]));
+        assert_eq!(form.modulus(), 1);
+        assert_eq!(
+            form.pieces(),
+            &[
+                Piece {
+                    residue: 0,
+                    lo: Value::non_negative(1),
+                    hi: Value::non_negative(100),
+                }
+            ]
+        );
         for raw in u8::MIN..=u8::MAX {
             assert_eq!(
                 table[usize::from(raw)],
@@ -32,7 +46,13 @@ mod publication {
 
         assert_eq!(
             domain.form().unwrap().pieces(),
-            &[(0, false, 0, false, 255)]
+            &[
+                Piece {
+                    residue: 0,
+                    lo: Value::non_negative(0),
+                    hi: Value::non_negative(255),
+                }
+            ]
         );
         assert_eq!(domain.table().unwrap(), &[true; 256]);
     }

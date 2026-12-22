@@ -577,11 +577,11 @@ mod proofs {
         let expansion = expanded(input);
 
         assert!(
-            expansion.contains("(0u128 , false , 0u128 , false , 100u128)"),
+            expansion.contains("hi : :: typekin :: proof :: Value { negative : false , magnitude : 100u128 }"),
             "{input}: {expansion}"
         );
         assert!(
-            !expansion.contains("(0u128 , false , 0u128 , false , 63u128)"),
+            !expansion.contains("magnitude : 63u128"),
             "{input}: {expansion}"
         );
     }
@@ -604,7 +604,7 @@ mod proofs {
         let expansion = expanded(input);
 
         assert!(
-            expansion.contains("(0u128 , false , 0u128 , false , 100u128)"),
+            expansion.contains("hi : :: typekin :: proof :: Value { negative : false , magnitude : 100u128 }"),
             "{input}: {expansion}"
         );
     }

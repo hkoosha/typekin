@@ -1,4 +1,4 @@
-use crate::{
+use crate::domain::{
     Extremes,
     Vouch,
 };

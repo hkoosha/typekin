@@ -1092,22 +1092,23 @@ impl Part {
                 return false;
             }
         }
-        let value = |it: Int| (it.is_negative(), it.magnitude());
-        let piece = [
-            (
-                residue,
-                self.lo.is_negative(),
-                self.lo.magnitude(),
-                self.hi.is_negative(),
-                self.hi.magnitude(),
-            ),
-        ];
+        let piece = within::Piece {
+            residue,
+            lo: self.lo.into(),
+            hi: self.hi.into(),
+        };
         return matches!(
             within::subset(
-                (source_modulus, &piece),
-                (form.modulus, target.get_or_init(|| form.data())),
-                value(ty.min),
-                value(ty.max),
+                within::Form {
+                    modulus: source_modulus,
+                    pieces: &[piece],
+                },
+                within::Form {
+                    modulus: form.modulus,
+                    pieces: target.get_or_init(|| form.data()),
+                },
+                ty.min.into(),
+                ty.max.into(),
             ),
             within::Verdict::Proven
         );

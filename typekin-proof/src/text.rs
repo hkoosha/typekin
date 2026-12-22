@@ -1,4 +1,4 @@
-use crate::Vouch;
+use crate::domain::Vouch;
 
 /// The storage returned by a text type's `into_inner()`.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

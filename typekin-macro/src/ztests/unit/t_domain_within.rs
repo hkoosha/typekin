@@ -568,17 +568,10 @@ mod subset {
 
     /// The verdict as text: `proven`, `range -5`, `domain 7`, `budget 9`.
     fn text(verdict: &Verdict) -> String {
-        let value = |negative: bool, magnitude: u128| {
-            return Int::from_sign_magnitude(negative, magnitude).to_string();
-        };
         return match verdict {
             Verdict::Proven => "proven".to_string(),
-            Verdict::Range(negative, magnitude) => {
-                format!("range {}", value(*negative, *magnitude))
-            }
-            Verdict::Domain(negative, magnitude) => {
-                format!("domain {}", value(*negative, *magnitude))
-            }
+            Verdict::Range(it) => format!("range {}", Int::from(*it)),
+            Verdict::Domain(it) => format!("domain {}", Int::from(*it)),
             Verdict::Budget(steps) => format!("budget {steps}"),
         };
     }

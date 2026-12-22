@@ -12,6 +12,7 @@
 use crate::IntDomain;
 use crate::within::{
     Form,
+    Piece,
     Value,
     explain,
     less,
@@ -35,17 +36,17 @@ pub enum Hull {
 
 /// The two's-complement bits of a sign-magnitude value.
 const fn bits(value: Value) -> u128 {
-    if value.0 {
-        return 0u128.wrapping_sub(value.1);
+    if value.negative {
+        return 0u128.wrapping_sub(value.magnitude);
     }
-    return value.1;
+    return value.magnitude;
 }
 
-/// The hull of a form (`(modulus, pieces)`, its pieces disjoint and ending
-/// in members) when its members are one interval: the pieces then hold
-/// exactly `span + 1` members.
+/// The hull of a form (its pieces disjoint and ending in members) when its
+/// members are one interval: the pieces then hold exactly `span + 1`
+/// members.
 pub const fn hull(form: Option<Form<'_>>) -> Hull {
-    let (modulus, pieces) = match form {
+    let Form { modulus, pieces } = match form {
         Some(it) => it,
         None => {
             return Hull::Opaque;
@@ -54,14 +55,16 @@ pub const fn hull(form: Option<Form<'_>>) -> Hull {
     if pieces.is_empty() {
         return Hull::Point;
     }
-    let mut least = (pieces[0].1, pieces[0].2);
-    let mut greatest = (pieces[0].3, pieces[0].4);
+    let Piece {
+        lo: mut least,
+        hi: mut greatest,
+        ..
+    } = pieces[0];
     // The members counted so far, less one.
     let mut steps = 0u128;
     let mut index = 0;
     while index < pieces.len() {
-        let lo = (pieces[index].1, pieces[index].2);
-        let hi = (pieces[index].3, pieces[index].4);
+        let Piece { lo, hi, .. } = pieces[index];
         if less(lo, least) {
             least = lo;
         }
@@ -99,7 +102,7 @@ pub const fn source_hull<T>(
     point: &str,
 ) -> (u128, u128) {
     let form = match source.form() {
-        Some(it) => Some(it.as_tuple()),
+        Some(it) => Some(it.view()),
         None => None,
     };
     return match hull(form) {

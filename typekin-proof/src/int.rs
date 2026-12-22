@@ -1,19 +1,41 @@
-use crate::within::{
-    self,
-    Piece,
-    less,
-    residue,
-};
-use crate::{
+//! What an integer-backed type publishes: [`IntDomain`], and [`Form`], the
+//! way it writes a set of integers.
+//!
+//! A type may hold 2^128 values, so the set cannot be a list. A [`Form`]
+//! writes it as a few ranges with a stride, which the proofs in `within`
+//! compare without visiting each value. An 8-bit type has only 256 values,
+//! so it can also publish a table with one `bool` per value. The table is
+//! exact even where a `valid` callback decides, which a form cannot
+//! describe, so checks prefer it.
+
+use crate::domain::{
     Extremes,
     Vouch,
 };
+use crate::within::{
+    self,
+    Piece,
+    Value,
+    less,
+    residue,
+};
 
-/// A union of integer progressions with one common modulus.
+/// A set of integers, written as ranges that share one stride.
 ///
-/// Each piece `(residue, lo_negative, lo, hi_negative, hi)` describes
-/// `lo, lo + modulus, …, hi` with both ends in sign and magnitude.
-/// The residue is Euclidean: for instance, `-1` has residue `2` modulo `3`.
+/// Each [`Piece`] holds `lo, lo + modulus, …, hi`. For example, with a piece
+/// written `residue: lo..=hi`:
+///
+/// | Set | Modulus | Pieces |
+/// |---|---|---|
+/// | `0..=100` | 1 | `0: 0..=100` |
+/// | `-5..=5` | 1 | `0: -5..=5` |
+/// | `1..=9` or `20..=29` | 1 | `0: 1..=9`, `0: 20..=29` |
+/// | even, `-4..=10` | 2 | `0: -4..=10` |
+/// | odd, `1..=9` | 2 | `1: 1..=9` |
+///
+/// The residue is what every member leaves when divided by the modulus, so
+/// with modulus 1 it is always 0. It repeats what `lo` already says, so that
+/// pieces can be sorted and matched by it.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Form {
     modulus: u128,
@@ -37,16 +59,17 @@ impl Form {
         assert!(modulus != 0, "typekin zero modulus");
         let mut index = 0;
         while index < pieces.len() {
-            let (r, lo_neg, lo, hi_neg, hi) = pieces[index];
-            let lo = (lo_neg, lo);
-            let hi = (hi_neg, hi);
+            let Piece { residue: r, lo, hi } = pieces[index];
             assert!(
-                !(lo.0 && lo.1 == 0 || hi.0 && hi.1 == 0),
+                !(lo.negative && lo.magnitude == 0
+                    || hi.negative && hi.magnitude == 0),
                 "typekin negative integer zero"
             );
             assert!(!less(hi, lo), "typekin empty piece");
             assert!(
-                !lo.0 || hi.0 || lo.1.checked_add(hi.1).is_some(),
+                !lo.negative
+                    || hi.negative
+                    || lo.magnitude.checked_add(hi.magnitude).is_some(),
                 "typekin piece span exceeds u128"
             );
             assert!(
@@ -54,9 +77,9 @@ impl Form {
                 "typekin piece residue violated"
             );
             if index > 0 {
-                let (prev, _, _, neg, end) = pieces[index - 1];
+                let prev = pieces[index - 1];
                 assert!(
-                    prev < r || prev == r && less((neg, end), lo),
+                    prev.residue < r || prev.residue == r && less(prev.hi, lo),
                     "typekin piece order violated"
                 );
             }
@@ -71,18 +94,27 @@ impl Form {
         let pieces: &'static [Piece] = if signed {
             const {
                 &[
-                    (
-                        0,
-                        true,
-                        1u128 << (BITS - 1),
-                        false,
-                        (1u128 << (BITS - 1)) - 1,
-                    ),
+                    Piece {
+                        residue: 0,
+                        lo: Value {
+                            negative: true,
+                            magnitude: 1u128 << (BITS - 1),
+                        },
+                        hi: Value::non_negative((1u128 << (BITS - 1)) - 1),
+                    },
                 ]
             }
         }
         else {
-            const { &[(0, false, 0, false, u128::MAX >> (128 - BITS))] }
+            const {
+                &[
+                    Piece {
+                        residue: 0,
+                        lo: Value::non_negative(0),
+                        hi: Value::non_negative(u128::MAX >> (128 - BITS)),
+                    },
+                ]
+            }
         };
         return Self { modulus: 1, pieces };
     }
@@ -99,19 +131,29 @@ impl Form {
         return self.pieces;
     }
 
-    /// The modulus and pieces together, for the proof engines.
+    /// The form as the proof engines borrow it.
     #[doc(hidden)]
     #[must_use]
-    pub const fn as_tuple(&self) -> (u128, &'static [Piece]) {
-        return (self.modulus, self.pieces);
+    pub const fn view(&self) -> within::Form<'static> {
+        return within::Form {
+            modulus: self.modulus,
+            pieces: self.pieces,
+        };
     }
 }
 
 /// The integers an [`IntKin`](crate::IntKin) type can hold.
 ///
-/// The form and table describe the API domain. The optional extremes and
-/// text describe the accepted domain, which may be narrower. Every `with_*`
-/// builder returns an unvouched domain, even when called on a vouched one.
+/// It answers two questions, which differ under `refine`:
+///
+/// - What may other types assume? The form and the table: the published
+///   values, which proofs use.
+/// - What does the type accept? `min`, `max`, and `text`: possibly fewer
+///   values, for callers to read.
+///
+/// [`IntDomain::new`] starts from every value of the raw type, and each
+/// `with_*` builder replaces one part. Each returns an unvouched domain, even
+/// when called on a vouched one, so [`vouched`](Self::vouched) comes last.
 pub struct IntDomain<T> {
     signed: bool,
     bits: u32,
@@ -238,7 +280,9 @@ impl<T> IntDomain<T> {
         return self.extremes.text;
     }
 
-    /// Record the declaration hash checked by the literal macro.
+    /// Record a hash of the type's name and source location. A literal macro
+    /// (`port!`) compares it with its own, to be sure that the `Port` it
+    /// finds is the type it was generated for.
     #[must_use]
     pub const fn with_declaration(
         mut self,
@@ -278,9 +322,10 @@ impl<T> IntDomain<T> {
         return self.vouch.is_some();
     }
 
-    /// Prove that the published values fit a packed field's window. The
-    /// check applies even to unvouched data; only a vouched field may skip
-    /// masking and validation when the record is built.
+    /// Prove that the published values fit a packed field's window, the bits
+    /// the record gives it: a 4-bit field must never hold 16. The check
+    /// applies even to unvouched data; only a vouched field may skip masking
+    /// and validation when the record is built.
     #[doc(hidden)]
     pub const fn assert_window(
         &self,
@@ -288,7 +333,7 @@ impl<T> IntDomain<T> {
         (head, wide, cannot): (&str, &str, &str),
     ) {
         if self.bits < width {
-            within::refute(wide, (false, self.bits as u128));
+            within::refute(wide, Value::non_negative(self.bits as u128));
         }
         if self.bits == width {
             return;
@@ -298,10 +343,15 @@ impl<T> IntDomain<T> {
         // upper bound fits without shifting by 128.
         let (min, max) = if self.signed {
             let half = 1u128 << (width - 1);
-            ((true, half), (false, half - 1))
+            let min = Value {
+                negative: true,
+                magnitude: half,
+            };
+            (min, Value::non_negative(half - 1))
         }
         else {
-            ((false, 0), (false, (1u128 << width) - 1))
+            let max = (1u128 << width) - 1;
+            (Value::non_negative(0), Value::non_negative(max))
         };
         // The exact table takes precedence over a conservative hull.
         if let Some(table) = self.table {
@@ -309,8 +359,7 @@ impl<T> IntDomain<T> {
             let mut index = 0;
             while index < table.len() {
                 if table[index] {
-                    let raw = index as i32 - bias;
-                    let value = (raw < 0, raw.unsigned_abs() as u128);
+                    let value = within::value(index as i32 - bias);
                     if less(value, min) || less(max, value) {
                         within::refute(head, value);
                     }
@@ -323,13 +372,14 @@ impl<T> IntDomain<T> {
             Ok(form) => form,
             Err(why) => within::explain(cannot, why),
         };
-        if let Some(value) = within::outside(form.as_tuple(), min, max) {
+        if let Some(value) = within::outside(form.view(), min, max) {
             within::refute(head, value);
         }
     }
 
-    /// Whether this field proves the packed record cannot be zero. Unlike
-    /// the fit check, this promise cannot come from an unvouched field.
+    /// Whether this field alone proves that the packed record is never zero,
+    /// because the field never is. Unlike the fit check, an unvouched field
+    /// cannot prove it: a wrong answer would put zero in a `NonZero`.
     #[doc(hidden)]
     #[must_use]
     pub const fn vouches_non_zero(&self) -> bool {
@@ -343,15 +393,15 @@ impl<T> IntDomain<T> {
         else {
             return false;
         };
-        // Zero belongs only to residue zero. Its pieces come first, so a
-        // single membership query needs no subset walk or stride budget.
+        // Only a piece of residue 0 can hold zero, and those come first. One
+        // that starts at or below zero and does not end below it does.
         let mut index = 0;
         while index < form.pieces.len() {
-            let (residue, negative, lo, hi_negative, _) = form.pieces[index];
-            if residue != 0 || (!negative && lo != 0) {
+            let Piece { residue, lo, hi } = form.pieces[index];
+            if residue != 0 || (!lo.negative && lo.magnitude != 0) {
                 break;
             }
-            if !hi_negative {
+            if !hi.negative {
                 return false;
             }
             index += 1;

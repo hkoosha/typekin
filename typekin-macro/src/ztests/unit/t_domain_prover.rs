@@ -2470,9 +2470,9 @@ mod enumeration {
         table: &[bool; 256],
         signed: bool,
     ) -> usize {
-        let signed_value = |(negative, magnitude): (bool, u128)| {
-            let magnitude = magnitude as i128;
-            return if negative { -magnitude } else { magnitude };
+        let signed_value = |it: within::Value| {
+            let magnitude = it.magnitude as i128;
+            return if it.negative { -magnitude } else { magnitude };
         };
         let mut closed = 0;
         for operation in operations() {
@@ -2480,11 +2480,11 @@ mod enumeration {
                 let (op, operand) = operation;
                 let expected = searched(table, signed, operation, policy);
                 let actual = within::closed(table, signed, op, policy, operand)
-                    .map(|(lhs, rhs, result)| {
+                    .map(|it| {
                         return (
-                            signed_value(lhs),
-                            rhs.map(signed_value),
-                            signed_value(result),
+                            signed_value(it.lhs),
+                            it.rhs.map(signed_value),
+                            signed_value(it.result),
                         );
                     });
                 closed += usize::from(expected.is_none());

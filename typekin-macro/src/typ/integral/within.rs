@@ -167,12 +167,13 @@ impl Maker {
         if !cfg.owns_value() {
             return TokenStream::new();
         }
-        let data = if let Some(form) = &cfg.source_form {
-            form.tokens()
+        let facet = cfg.facet.as_ref();
+        let form = if let Some(form) = &cfg.source_form {
+            form.published(facet)
         }
         else if cfg.validation.has_validation() {
             match cfg.validation.api_form(self.repr(), width) {
-                Ok(form) => form.tokens(),
+                Ok(form) => form.published(facet),
                 Err(reason) => {
                     let reason = cfg.opaque.as_ref().unwrap_or(&reason);
                     let ty = self.target.ident.unraw().to_string();
@@ -184,8 +185,7 @@ impl Maker {
         else {
             return TokenStream::new();
         };
-        let form = Facet::proof(cfg.facet.as_ref(), "Form");
-        return quote! { .with_form(#form::new #data) };
+        return quote! { .with_form(#form) };
     }
 
     /// What validation (the accepted domain) admits at `width`; a generated
@@ -387,16 +387,11 @@ impl Maker {
                 return Verdict::Unproven(format!("{}{reason}", texts.cannot));
             }
         };
-        let value = Int::from_sign_magnitude;
         let full = Form::full(source, width);
         return match subset(&full, &target, self.target_bounds(width)) {
             within::Verdict::Proven => Verdict::Proven,
-            within::Verdict::Range(negative, magnitude) => {
-                refuted(value(negative, magnitude), texts.range)
-            }
-            within::Verdict::Domain(negative, magnitude) => {
-                refuted(value(negative, magnitude), texts.domain)
-            }
+            within::Verdict::Range(it) => refuted(it.into(), texts.range),
+            within::Verdict::Domain(it) => refuted(it.into(), texts.domain),
             within::Verdict::Budget(steps) => {
                 Verdict::Unproven(format!("{}{steps}", texts.budget))
             }
@@ -742,13 +737,17 @@ impl Maker {
             validation.api_domain_text(),
             callback_names(callbacks),
         );
-        let counterexample = match self.repr().is_signed() {
-            true => {
-                quote! { (__value < 0, __value.unsigned_abs() as ::core::primitive::u128) }
-            }
-            false => quote! { (false, __value as ::core::primitive::u128) },
-        };
         let within = Facet::proof(self.ctx.cfg.facet.as_ref(), "within");
+        let (negative, magnitude) = match self.repr().is_signed() {
+            true => (quote! { __value < 0 }, quote! { __value.unsigned_abs() }),
+            false => (quote! { false }, quote! { __value }),
+        };
+        let counterexample = quote! {
+            #within::Value {
+                negative: #negative,
+                magnitude: #magnitude as ::core::primitive::u128,
+            }
+        };
         let checks = escapes.each_ref().map(|form| {
             if form.pieces.is_empty() {
                 return TokenStream::new();
@@ -853,8 +852,8 @@ impl Maker {
             let checks = Width::ALL.map(|width| {
                 let target = match self.validation_form(width) {
                     Ok(it) => {
-                        let data = it.tokens();
-                        quote! { ::core::result::Result::Ok(#data) }
+                        let form = it.borrowed(self.ctx.cfg.facet.as_ref());
+                        quote! { ::core::result::Result::Ok(#form) }
                     }
                     Err(it) => {
                         let ty = self.target.ident.unraw().to_string();
@@ -1156,7 +1155,7 @@ impl Maker {
             .map(|it| it.conjunct_values(width))
             .unwrap_or_default();
         let checks = forms.into_iter().enumerate().filter_map(|(i, form)| {
-            let target = form.ok()?.tokens();
+            let target = form.ok()?.borrowed(self.ctx.cfg.facet.as_ref());
             let index = callbacks + i;
             return Some(quote! { (#index, #target) });
         });
@@ -1324,7 +1323,7 @@ fn message(
 ) -> String {
     let mut text = within::Text::new();
     text.push(head);
-    text.push_value((value.is_negative(), value.magnitude()));
+    text.push_value(value.into());
     return text.as_str().to_string();
 }
 

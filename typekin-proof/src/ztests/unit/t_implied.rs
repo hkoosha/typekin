@@ -190,25 +190,52 @@ mod integers {
         Source,
         float_from_int,
     };
-    use crate::within::Piece;
+    use crate::within::{
+        Form,
+        Piece,
+        Value,
+    };
     use crate::{
         FloatKind,
         IntDomain,
         IntKin,
     };
 
+    fn value(value: i128) -> Value {
+        return Value {
+            negative: value < 0,
+            magnitude: value.unsigned_abs(),
+        };
+    }
+
     fn piece(
         first: i128,
         last: i128,
         step: i128,
     ) -> Piece {
-        return (
-            first.rem_euclid(step) as u128,
-            first < 0,
-            first.unsigned_abs(),
-            last < 0,
-            last.unsigned_abs(),
-        );
+        return Piece {
+            residue: first.rem_euclid(step) as u128,
+            lo: value(first),
+            hi: value(last),
+        };
+    }
+
+    fn unsigned_piece(
+        lo: u128,
+        hi: u128,
+    ) -> Piece {
+        return Piece {
+            residue: 0,
+            lo: Value::non_negative(lo),
+            hi: Value::non_negative(hi),
+        };
+    }
+
+    fn form(
+        modulus: u128,
+        pieces: &[Piece],
+    ) -> Form<'_> {
+        return Form { modulus, pieces };
     }
 
     // Cast and round-trip each member independently. Stay far enough
@@ -233,15 +260,13 @@ mod integers {
                                 F64 => value as f64 as i128,
                             };
                             if back != value {
-                                expected = FloatVerdict::Inexact((
-                                    value < 0,
-                                    value.unsigned_abs(),
-                                ));
+                                expected =
+                                    FloatVerdict::Inexact(self::value(value));
                                 break;
                             }
                         }
                         let result =
-                            float_from_int((step as u128, &input), target);
+                            float_from_int(form(step as u128, &input), target);
                         assert_eq!(result, expected, "{step}, {input:?}");
                     }
                 }
@@ -266,8 +291,8 @@ mod integers {
             piece(0, 1 << 28, 2),
             piece(-(1 << 24) - 1, -1, 2),
         ];
-        let verdict = float_from_int((2, &pieces), target);
-        assert_eq!(verdict, FloatVerdict::Inexact((true, (1 << 24) + 1)));
+        let verdict = float_from_int(form(2, &pieces), target);
+        assert_eq!(verdict, FloatVerdict::Inexact(value(-(1 << 24) - 1)));
         assert_eq!(
             verdict.message("within: ").as_str(),
             "within: value not exactly representable: -16777217",
@@ -279,15 +304,15 @@ mod integers {
         let target = FloatSet::full(F32);
         let stride = 1u128 << 104;
         let last = u128::MAX - (stride - 1);
-        let exact = [(0, false, 0, false, last)];
+        let exact = [unsigned_piece(0, last)];
         assert_eq!(
-            float_from_int((stride, &exact), target),
+            float_from_int(form(stride, &exact), target),
             FloatVerdict::Proven
         );
-        let too_wide = [(0, false, last, false, u128::MAX)];
+        let too_wide = [unsigned_piece(last, u128::MAX)];
         assert_eq!(
-            float_from_int((1, &too_wide), target),
-            FloatVerdict::Inexact((false, last + 1)),
+            float_from_int(form(1, &too_wide), target),
+            FloatVerdict::Inexact(Value::non_negative(last + 1)),
         );
     }
 
@@ -296,8 +321,8 @@ mod integers {
         let source = IntDomain::<()>::new(true, 128).form().unwrap();
         let target = FloatSet::full(F64);
         assert_eq!(
-            float_from_int(source.as_tuple(), target),
-            FloatVerdict::Inexact((true, (1 << 127) - 1)),
+            float_from_int(source.view(), target),
+            FloatVerdict::Inexact(value(i128::MIN + 1)),
         );
     }
 
@@ -322,14 +347,13 @@ mod integers {
                     let mut expected = FloatVerdict::Proven;
                     for value in (lo..=hi).step_by(step as usize) {
                         if matches!(value, -3 | 0 | 4 | 18..) {
-                            expected = FloatVerdict::OutsideInt((
-                                value < 0,
-                                value.unsigned_abs(),
-                            ));
+                            expected =
+                                FloatVerdict::OutsideInt(self::value(value));
                             break;
                         }
                     }
-                    let result = float_from_int((step as u128, &input), target);
+                    let result =
+                        float_from_int(form(step as u128, &input), target);
                     assert_eq!(result, expected, "{step}, {input:?}");
                 }
             }
@@ -367,7 +391,7 @@ mod integers {
                 false,
                 false,
             ));
-        assert_eq!(RESULT, FloatVerdict::OutsideInt((false, 3)));
+        assert_eq!(RESULT, FloatVerdict::OutsideInt(value(3)));
     }
 }
 
@@ -385,6 +409,8 @@ mod trust {
         Form,
         IntDomain,
         IntKin,
+        Piece,
+        Value,
     };
 
     #[test]
@@ -398,7 +424,16 @@ mod trust {
         }
         impl IntKin for Wide {
             const DOMAIN: IntDomain<Self> = IntDomain::new(false, 32)
-                .with_form(Form::new(1, &[(0, false, 0, false, 65535)]));
+                .with_form(Form::new(
+                    1,
+                    &[
+                        Piece {
+                            residue: 0,
+                            lo: Value::non_negative(0),
+                            hi: Value::non_negative(65535),
+                        },
+                    ],
+                ));
         }
         const RESULT: FloatVerdict = {
             let source = <Wide as Source<_>>::DOMAIN;
@@ -406,7 +441,10 @@ mod trust {
             source.prove_exact(F64).require("u32 into f64: ");
             source.prove_exact(F32)
         };
-        assert_eq!(RESULT, FloatVerdict::Inexact((false, 16777217)));
+        assert_eq!(
+            RESULT,
+            FloatVerdict::Inexact(Value::non_negative(16777217))
+        );
     }
 
     #[test]

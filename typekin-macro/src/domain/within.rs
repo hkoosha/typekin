@@ -40,6 +40,7 @@ use crate::domain::int::{
     eval,
     test_holds,
 };
+use crate::zmachinery::facet::base::Facet;
 use crate::zmachinery::lib::{
     Named as _,
     ValidationCfg,
@@ -219,26 +220,61 @@ impl Form {
             .pieces
             .iter()
             .map(|it| {
-                return (
-                    it.residue,
-                    it.lo.is_negative(),
-                    it.lo.magnitude(),
-                    it.hi.is_negative(),
-                    it.hi.magnitude(),
-                );
+                return within::Piece {
+                    residue: it.residue,
+                    lo: it.lo.into(),
+                    hi: it.hi.into(),
+                };
             })
             .collect();
     }
 
-    /// `(modulus, &[(residue, lo_negative, lo, hi_negative, hi), ...])`.
-    pub(crate) fn tokens(&self) -> TokenStream {
-        let modulus = Literal::u128_suffixed(self.modulus);
-        let pieces = self.data().into_iter().map(|(residue, a, b, c, d)| {
-            let residue = Literal::u128_suffixed(residue);
-            let (b, d) = (Literal::u128_suffixed(b), Literal::u128_suffixed(d));
-            return quote! { (#residue, #a, #b, #c, #d) };
+    /// The form a source publishes: `proof::Form::new(modulus, &[..])`.
+    pub(crate) fn published(
+        &self,
+        facet: Option<&Facet>,
+    ) -> TokenStream {
+        let form = Facet::proof(facet, "Form");
+        let (modulus, pieces) = self.parts(facet);
+        return quote! { #form::new(#modulus, #pieces) };
+    }
+
+    /// The form a proof checks against, unchecked:
+    /// `proof::within::Form { modulus, pieces: &[..] }`.
+    pub(crate) fn borrowed(
+        &self,
+        facet: Option<&Facet>,
+    ) -> TokenStream {
+        let within = Facet::proof(facet, "within");
+        let (modulus, pieces) = self.parts(facet);
+        return quote! {
+            #within::Form { modulus: #modulus, pieces: #pieces }
+        };
+    }
+
+    /// The modulus and `&[proof::Piece { .. }, ..]`.
+    fn parts(
+        &self,
+        facet: Option<&Facet>,
+    ) -> (Literal, TokenStream) {
+        let piece = Facet::proof(facet, "Piece");
+        let value = Facet::proof(facet, "Value");
+        let end = |it: Int| {
+            let negative = it.is_negative();
+            let magnitude = Literal::u128_suffixed(it.magnitude());
+            return quote! {
+                #value { negative: #negative, magnitude: #magnitude }
+            };
+        };
+        let pieces = self.pieces.iter().map(|it| {
+            let residue = Literal::u128_suffixed(it.residue);
+            let (lo, hi) = (end(it.lo), end(it.hi));
+            return quote! {
+                #piece { residue: #residue, lo: #lo, hi: #hi }
+            };
         });
-        return quote! { (#modulus, &[#(#pieces),*]) };
+        let pieces = quote! { &[#(#pieces),*] };
+        return (Literal::u128_suffixed(self.modulus), pieces);
     }
 
     /// How many members the form has, saturating.
@@ -311,12 +347,17 @@ pub(crate) fn subset(
     target: &Form,
     (min, max): (Int, Int),
 ) -> Verdict {
-    let value = |it: Int| (it.is_negative(), it.magnitude());
     return within::subset(
-        (source.modulus, &source.data()),
-        (target.modulus, &target.data()),
-        value(min),
-        value(max),
+        within::Form {
+            modulus: source.modulus,
+            pieces: &source.data(),
+        },
+        within::Form {
+            modulus: target.modulus,
+            pieces: &target.data(),
+        },
+        min.into(),
+        max.into(),
     );
 }
 
@@ -341,9 +382,8 @@ pub(crate) fn check_refines(
         let bounds = api.subject.bounds_for_pointer_width(width);
         return match subset(refine, domain, bounds) {
             Verdict::Proven => None,
-            Verdict::Range(negative, magnitude)
-            | Verdict::Domain(negative, magnitude) => {
-                let value = Int::from_sign_magnitude(negative, magnitude);
+            Verdict::Range(value) | Verdict::Domain(value) => {
+                let value = Int::from(value);
                 Some(format!(
                     "`refine` is not within `domain`: {value} is outside \
                     `{domain_text}`"
