@@ -941,7 +941,7 @@ mod port {
         impl typekin::proof::IntKin for Port {
             const DOMAIN: typekin::proof::IntDomain<Self> = {
                 let domain = typekin::proof::IntDomain::new(false, u16::BITS)
-                    .with_form(typekin::proof::IntForm::ranges(&[
+                    .with_form(typekin::proof::IntForm::new(&[
                         typekin::proof::IntPiece::new(1, 1023),
                         typekin::proof::IntPiece::new(49152, 65535),
                     ]))
@@ -2776,7 +2776,7 @@ mod packet {
         impl<D: Direction> typekin::proof::IntKin for Packet<D> {
             const DOMAIN: typekin::proof::IntDomain<Self> = {
                 let domain = typekin::proof::IntDomain::new(false, u32::BITS)
-                    .with_form(typekin::proof::IntForm::ranges(&[
+                    .with_form(typekin::proof::IntForm::new(&[
                         typekin::proof::IntPiece::new(1, 4294967295),
                     ]))
                     .with_extremes(

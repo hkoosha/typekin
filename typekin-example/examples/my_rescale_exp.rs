@@ -1262,7 +1262,7 @@ mod channel {
         impl typekin::proof::IntKin for Channel {
             const DOMAIN: typekin::proof::IntDomain<Self> = {
                 let domain = typekin::proof::IntDomain::new(false, u16::BITS)
-                    .with_form(typekin::proof::IntForm::ranges(&[
+                    .with_form(typekin::proof::IntForm::new(&[
                         typekin::proof::IntPiece::new(0, 255),
                     ]))
                     .with_extremes(
@@ -3554,7 +3554,7 @@ mod percent {
         impl typekin::proof::IntKin for Percent {
             const DOMAIN: typekin::proof::IntDomain<Self> = {
                 let domain = typekin::proof::IntDomain::new(false, u8::BITS)
-                    .with_form(typekin::proof::IntForm::ranges(&[
+                    .with_form(typekin::proof::IntForm::new(&[
                         typekin::proof::IntPiece::new(0, 100),
                     ]))
                     .with_table(
@@ -5577,7 +5577,7 @@ mod digit {
         impl typekin::proof::IntKin for Digit {
             const DOMAIN: typekin::proof::IntDomain<Self> = {
                 let domain = typekin::proof::IntDomain::new(false, u8::BITS)
-                    .with_form(typekin::proof::IntForm::ranges(&[
+                    .with_form(typekin::proof::IntForm::new(&[
                         typekin::proof::IntPiece::new(0, 9),
                     ]))
                     .with_table(

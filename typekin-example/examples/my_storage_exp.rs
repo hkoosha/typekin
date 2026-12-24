@@ -1116,7 +1116,7 @@ mod reading {
         impl typekin::proof::IntKin for Reading {
             const DOMAIN: typekin::proof::IntDomain<Self> = {
                 let domain = typekin::proof::IntDomain::new(false, u32::BITS)
-                    .with_form(typekin::proof::IntForm::ranges(&[
+                    .with_form(typekin::proof::IntForm::new(&[
                         typekin::proof::IntPiece::new(0, 4000000000),
                     ]))
                     .with_extremes(
@@ -3351,7 +3351,7 @@ mod sample {
         }
         impl typekin::proof::IntKin for Sample {
             const DOMAIN: typekin::proof::IntDomain<Self> = {
-                let domain =  typekin::proof::IntDomain::new(false, u32::BITS).with_form(typekin::proof::IntForm::ranges(&[typekin::proof::IntPiece::new(0, 4000000000)])).with_extremes(Self({
+                let domain =  typekin::proof::IntDomain::new(false, u32::BITS).with_form(typekin::proof::IntForm::new(&[typekin::proof::IntPiece::new(0, 4000000000)])).with_extremes(Self({
                     let value: u32 =  u32::MIN;
                     #[allow(unused_comparisons)]
                     let held = (0<=value)&(value<=4000000000);

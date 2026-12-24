@@ -404,7 +404,7 @@ mod reply_payload_limit {
             #[cfg(target_pointer_width = "16")]
             const DOMAIN: typekin::proof::IntDomain<Self> = {
                 let domain = typekin::proof::IntDomain::new(false, usize::BITS)
-                    .with_form(typekin::proof::IntForm::ranges(&[
+                    .with_form(typekin::proof::IntForm::new(&[
                         typekin::proof::IntPiece::new(1, 65535),
                     ]))
                     .with_extremes(
@@ -438,7 +438,7 @@ mod reply_payload_limit {
             #[cfg(target_pointer_width = "32")]
             const DOMAIN: typekin::proof::IntDomain<Self> = {
                 let domain = typekin::proof::IntDomain::new(false, usize::BITS)
-                    .with_form(typekin::proof::IntForm::ranges(&[
+                    .with_form(typekin::proof::IntForm::new(&[
                         typekin::proof::IntPiece::new(1, 65535),
                     ]))
                     .with_extremes(
@@ -472,7 +472,7 @@ mod reply_payload_limit {
             #[cfg(target_pointer_width = "64")]
             const DOMAIN: typekin::proof::IntDomain<Self> = {
                 let domain = typekin::proof::IntDomain::new(false, usize::BITS)
-                    .with_form(typekin::proof::IntForm::ranges(&[
+                    .with_form(typekin::proof::IntForm::new(&[
                         typekin::proof::IntPiece::new(1, 65535),
                     ]))
                     .with_extremes(

@@ -163,6 +163,23 @@ mod steps {
     }
 
     #[test]
+    fn pieces_beyond_the_cached_residues_count() {
+        // Every third value, one odd and one even piece per block of 60.
+        let pieces = core::array::from_fn::<_, 300, _>(|index| {
+            let lo = 60 * (index as i128 / 2) + 3 * (index as i128 % 2);
+            return IntPiece::new(lo, lo + 54).with_step(6);
+        });
+        let (min, max) = (IntValue::new(0), IntValue::new(1 << 20));
+        let all = [IntPiece::new(0, 60 * 149 + 57).with_step(3)];
+        assert!(matches!(subset(&all, &pieces, min, max), Verdict::Proven));
+        // The last piece starts at 8943.
+        assert!(matches!(
+            subset(&all, &pieces[..299], min, max),
+            Verdict::Domain(it) if it == IntValue::new(8943)
+        ));
+    }
+
+    #[test]
     fn too_many_steps_prove_nothing() {
         let pieces = [
             IntPiece::new(0, 1 << 40).with_step(1 << 20),

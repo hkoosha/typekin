@@ -1237,7 +1237,7 @@ mod page_id {
         impl typekin::proof::IntKin for PageId {
             const DOMAIN: typekin::proof::IntDomain<Self> = {
                 let domain = typekin::proof::IntDomain::new(false, u8::BITS)
-                    .with_form(typekin::proof::IntForm::ranges(&[
+                    .with_form(typekin::proof::IntForm::new(&[
                         typekin::proof::IntPiece::new(1, 255),
                     ]))
                     .with_table(
@@ -3028,7 +3028,7 @@ mod version {
         impl typekin::proof::IntKin for Version {
             const DOMAIN: typekin::proof::IntDomain<Self> = {
                 let domain = typekin::proof::IntDomain::new(false, u8::BITS)
-                    .with_form(typekin::proof::IntForm::ranges(&[
+                    .with_form(typekin::proof::IntForm::new(&[
                         typekin::proof::IntPiece::new(0, 63),
                     ]))
                     .with_table(
@@ -5392,7 +5392,7 @@ mod page_header {
         impl typekin::proof::IntKin for PageHeader {
             const DOMAIN: typekin::proof::IntDomain<Self> = {
                 let domain = typekin::proof::IntDomain::new(false, u32::BITS)
-                    .with_form(typekin::proof::IntForm::ranges(&[
+                    .with_form(typekin::proof::IntForm::new(&[
                         typekin::proof::IntPiece::new(0, 4294967039),
                     ]))
                     .with_declaration(6183793203498636504u64);

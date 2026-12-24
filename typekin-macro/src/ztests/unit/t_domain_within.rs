@@ -65,6 +65,35 @@ mod forms {
         }
     }
 
+    /// The pieces a proof takes hold each of the form's values once.
+    fn assert_joined(
+        source: &str,
+        form: &Form,
+        (min, max): (i128, i128),
+    ) {
+        let pieces = form.data();
+        let mut held = vec![0; (max - min + 1) as usize];
+        for piece in &pieces {
+            let (lo, hi) = (Int::from(piece.lo), Int::from(piece.hi));
+            let step = piece.step as usize;
+            for value in (lo.to_i128()..=hi.to_i128()).step_by(step) {
+                held[(value - min) as usize] += 1;
+            }
+        }
+        for (value, held) in (min..=max).zip(held) {
+            let expected = u8::from(contains(form, Int::from_i128(value)));
+            assert_eq!(held, expected, "{source}: {value} in {pieces:?}");
+        }
+        assert!(pieces.len() <= form.pieces.len(), "{source}: {pieces:?}");
+        assert!(
+            pieces
+                .iter()
+                .map(|it| Int::from(it.lo))
+                .is_sorted_by(|left, right| left < right),
+            "{source}: {pieces:?}"
+        );
+    }
+
     fn assert_exact(
         source: &str,
         subject: N,
@@ -76,6 +105,8 @@ mod forms {
             assert!(form.is_ok(), "{source}: {:?}", form.err());
             let form = form.unwrap();
             assert_invariants(source, form);
+            let bounds = (min.to_i128(), max.to_i128());
+            assert_joined(source, form, bounds);
             for value in min.to_i128()..=max.to_i128() {
                 let it = Int::from_i128(value);
                 assert_eq!(
@@ -190,6 +221,22 @@ mod forms {
     fn mixed_domain_is_exact() {
         assert_exact("(1..12 | 87..) & !{10} & !mul(3)", N::U008);
         assert_exact("(1..12 | 87..) & !{10} & !mul(3)", N::U016);
+    }
+
+    #[test]
+    fn interleaved_classes_are_exact() {
+        for subject in [
+            N::U008,
+            N::I008,
+            N::U016,
+            N::I016,
+        ] {
+            assert_exact("mul(2) | mul(3)", subject);
+            assert_exact("(mul(2) & ..=50) | mul(3)", subject);
+            assert_exact("(mul(4) | mul(6)) & !{12}", subject);
+            assert_exact("(rem_euclid(12) in ..7) & ..=100", subject);
+            assert_exact("mul(5) | 100..", subject);
+        }
     }
 
     #[test]
@@ -611,6 +658,83 @@ mod written {
             IntPiece::new(-9, -3).with_step(2),
             "proof :: IntPiece :: new (- 9 , - 3) . with_step (2)",
         );
+    }
+}
+
+/// Residue classes that interleave are written with the smaller step.
+#[cfg(test)]
+mod joined {
+    use typekin_proof::within::IntPiece;
+
+    use super::forms::resolved;
+    use crate::zmachinery::values::{
+        N,
+        Width,
+    };
+
+    fn assert_pieces(
+        source: &str,
+        subject: N,
+        expected: &[IntPiece],
+    ) {
+        let domain = resolved(source, subject);
+        let form = domain.values(Width::W16).unwrap();
+
+        assert_eq!(form.data(), expected, "{source}");
+    }
+
+    #[test]
+    fn multiples_of_two_or_three_are_two_pieces() {
+        assert_pieces(
+            "mul(2) | mul(3)",
+            N::U016,
+            &[
+                IntPiece::new(0, 65534).with_step(2),
+                IntPiece::new(3, 65535).with_step(6),
+            ],
+        );
+        assert_pieces(
+            "mul(2) | mul(3)",
+            N::I008,
+            &[
+                IntPiece::new(-128, 126).with_step(2),
+                IntPiece::new(-123, 123).with_step(6),
+            ],
+        );
+    }
+
+    #[test]
+    fn every_residue_is_a_range() {
+        assert_pieces(
+            "(rem_euclid(256) in ..256) & ..=65000",
+            N::U016,
+            &[IntPiece::new(0, 65000)],
+        );
+    }
+
+    #[test]
+    fn classes_with_other_ends_stay_apart() {
+        assert_pieces(
+            "mul(2) | 100..",
+            N::U016,
+            &[
+                IntPiece::new(0, 65534).with_step(2),
+                IntPiece::new(101, 65535).with_step(2),
+            ],
+        );
+        assert_pieces(
+            "!mul(3)",
+            N::U016,
+            &[
+                IntPiece::new(1, 65533).with_step(3),
+                IntPiece::new(2, 65534).with_step(3),
+            ],
+        );
+    }
+
+    #[test]
+    fn single_values_have_no_step() {
+        assert_pieces("mul(3) & ..=2", N::U016, &[IntPiece::new(0, 0)]);
     }
 }
 

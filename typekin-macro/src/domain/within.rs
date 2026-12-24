@@ -16,7 +16,10 @@
 //! const evaluation, both by `typekin_proof::within`.
 
 use std::borrow::Cow;
-use std::collections::BTreeSet;
+use std::collections::{
+    BTreeMap,
+    BTreeSet,
+};
 use std::fmt::Write as _;
 use std::ops::Bound as Limit;
 
@@ -214,25 +217,91 @@ impl Form {
         };
     }
 
-    /// The pieces as the shared check takes them, sorted by `lo`.
+    /// The pieces as the shared check takes them, sorted by `lo` and
+    /// disjoint. Classes that interleave into a smaller step are joined:
+    /// modulo 6, the classes 0, 2 and 4 are the even numbers. Since joined
+    /// pieces do not overlap, a proof walks no more progressions than the
+    /// classes would take.
     pub(crate) fn data(&self) -> Vec<within::IntPiece> {
-        return self
-            .ascending()
+        // A value has one class, so no two pieces start alike.
+        let mut rest = self
+            .pieces
+            .iter()
+            .map(|it| (it.lo, it.hi))
+            .collect::<BTreeMap<_, _>>();
+        let mut present = vec![false; self.modulus as usize];
+        for piece in &self.pieces {
+            present[piece.residue as usize] = true;
+        }
+        let mut pieces = Vec::new();
+        for step in 1..self.modulus {
+            if !self.modulus.is_multiple_of(step) {
+                continue;
+            }
+            // The values of one class modulo `step` can only be joined if
+            // each class of the modulus they fall into has some.
+            let whole = (0..step as usize)
+                .map(|it| {
+                    present[it..].iter().step_by(step as usize).all(|it| *it)
+                })
+                .collect::<Vec<_>>();
+            for piece in &self.pieces {
+                if !whole[(piece.residue % step) as usize] {
+                    continue;
+                }
+                let Some(hi) = self.joined(&rest, piece.lo, step)
+                else {
+                    continue;
+                };
+                for index in 0..self.modulus / step {
+                    let offset = Int::NonNegative(index * step);
+                    let lo = piece.lo.checked_add(offset);
+                    rest.remove(&lo.expect("a joined start"));
+                }
+                pieces.push((piece.lo, hi, step));
+            }
+        }
+        pieces.extend(rest.into_iter().map(|(lo, hi)| {
+            // A single value needs no step.
+            let step = if lo == hi { 1 } else { self.modulus };
+            return (lo, hi, step);
+        }));
+        pieces.sort_unstable_by_key(|it| it.0);
+        return pieces
             .into_iter()
-            .map(|it| {
+            .map(|(lo, hi, step)| {
                 return within::IntPiece {
-                    lo: it.lo.into(),
-                    hi: it.hi.into(),
-                    step: self.modulus,
+                    lo: lo.into(),
+                    hi: hi.into(),
+                    step,
                 };
             })
             .collect();
     }
 
-    fn ascending(&self) -> Vec<Piece> {
-        let mut pieces = self.pieces.clone();
-        pieces.sort_unstable_by_key(|it| it.lo);
-        return pieces;
+    /// The end of `lo, lo + step, …` where pieces of `rest` hold exactly
+    /// these values: one piece starts at each of the first `modulus / step`,
+    /// so that all classes are there, and all end within one period.
+    fn joined(
+        &self,
+        rest: &BTreeMap<Int, Int>,
+        lo: Int,
+        step: u128,
+    ) -> Option<Int> {
+        let count = self.modulus / step;
+        let end = |index| {
+            let lo = lo.checked_add(Int::NonNegative(index * step))?;
+            return rest.get(&lo).copied();
+        };
+        // Most candidates lack the last start: look there first.
+        let last = end(count - 1)?;
+        let (mut least, mut greatest) = (last, last);
+        for index in 0..count - 1 {
+            let hi = end(index)?;
+            (least, greatest) = (least.min(hi), greatest.max(hi));
+        }
+        let apart = greatest.checked_sub(least)?.magnitude();
+        return (apart < self.modulus).then_some(greatest);
     }
 
     /// The form a source publishes: `proof::IntForm::new(&[..])`.
@@ -251,20 +320,20 @@ impl Form {
         facet: Option<&Facet>,
     ) -> TokenStream {
         let ty = Facet::proof(facet, "IntPiece");
-        let end = |it: Int| {
-            let magnitude = Literal::u128_unsuffixed(it.magnitude());
-            return match it.is_negative() {
+        let end = |it: within::IntValue| {
+            let magnitude = Literal::u128_unsuffixed(it.magnitude);
+            return match it.negative {
                 true => quote! { -#magnitude },
                 false => quote! { #magnitude },
             };
         };
-        let step = (self.modulus != 1).then(|| {
-            let step = Literal::u128_unsuffixed(self.modulus);
-            return quote! { .with_step(#step) };
-        });
-        let pieces = self.ascending().into_iter().map(|it| {
+        let pieces = self.data().into_iter().map(|it| {
             let (lo, hi) = (end(it.lo), end(it.hi));
-            return match it.hi > Int::from_i128(i128::MAX) {
+            let step = (it.step != 1).then(|| {
+                let step = Literal::u128_unsuffixed(it.step);
+                return quote! { .with_step(#step) };
+            });
+            return match Int::from(it.hi) > Int::from_i128(i128::MAX) {
                 true => quote! { #ty::gte0(#lo, #hi) #step },
                 false => quote! { #ty::new(#lo, #hi) #step },
             };

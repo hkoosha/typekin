@@ -54,6 +54,8 @@ sources:
   subset decisions independently against membership, including the exhaustive sweeps in `ztests/unit/t_domain_within.rs`.
 - A published `IntPiece` carries its own step, and the pieces of an `IntForm` are sorted by `lo` and may overlap: never
   count members to decide coverage. A target's pieces are checked unvalidated, so their order is the expansion's duty.
+  `Form::data` joins residue classes that interleave into a smaller step, always into disjoint pieces: overlapping
+  ones would add walks to a proof.
 
 ## Rescale and rounding
 

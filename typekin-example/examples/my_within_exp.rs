@@ -1106,7 +1106,7 @@ mod percent {
         impl typekin::proof::IntKin for Percent {
             const DOMAIN: typekin::proof::IntDomain<Self> = {
                 let domain = typekin::proof::IntDomain::new(false, u8::BITS)
-                    .with_form(typekin::proof::IntForm::ranges(&[
+                    .with_form(typekin::proof::IntForm::new(&[
                         typekin::proof::IntPiece::new(0, 100),
                     ]))
                     .with_table(
@@ -3025,7 +3025,7 @@ mod port {
         impl typekin::proof::IntKin for Port {
             const DOMAIN: typekin::proof::IntDomain<Self> = {
                 let domain = typekin::proof::IntDomain::new(false, u16::BITS)
-                    .with_form(typekin::proof::IntForm::ranges(&[
+                    .with_form(typekin::proof::IntForm::new(&[
                         typekin::proof::IntPiece::new(1, 1023),
                         typekin::proof::IntPiece::new(49152, 65535),
                     ]))
@@ -5026,9 +5026,7 @@ mod byte {
                     typekin::proof::within::int_from_int(
                         source,
                         (false, u16::BITS),
-                        Ok(typekin::proof::within::IntSet::ranges(&[
-                            typekin::proof::IntPiece::new(0, 255),
-                        ])),
+                        Ok(&[typekin::proof::IntPiece::new(0, 255)]),
                         (
                             "Percent not within Byte: value outside u16: ",
                             "Percent not within Byte: value not in ..=255: ",
@@ -5063,9 +5061,7 @@ mod byte {
                     typekin::proof::within::int_from_int(
                         source,
                         (false, u16::BITS),
-                        Ok(typekin::proof::within::IntSet::ranges(&[
-                            typekin::proof::IntPiece::new(0, 255),
-                        ])),
+                        Ok(&[typekin::proof::IntPiece::new(0, 255)]),
                         (
                             "Reading via Percent not within Byte: value outside u16: ",
                             "Reading via Percent not within Byte: value not in ..=255: ",
@@ -5124,7 +5120,7 @@ mod byte {
         impl typekin::proof::IntKin for Byte {
             const DOMAIN: typekin::proof::IntDomain<Self> = {
                 let domain = typekin::proof::IntDomain::new(false, u16::BITS)
-                    .with_form(typekin::proof::IntForm::ranges(&[
+                    .with_form(typekin::proof::IntForm::new(&[
                         typekin::proof::IntPiece::new(0, 255),
                     ]))
                     .with_extremes(
@@ -7196,9 +7192,7 @@ mod positive {
                     typekin::proof::within::int_from_int(
                         source,
                         (false, u16::BITS),
-                        Ok(typekin::proof::within::IntSet::ranges(&[
-                            typekin::proof::IntPiece::new(1, 65535),
-                        ])),
+                        Ok(&[typekin::proof::IntPiece::new(1, 65535)]),
                         (
                             "Port not within Positive: value outside u16: ",
                             "Port not within Positive: value not in 1..: ",
@@ -7269,7 +7263,7 @@ mod positive {
         impl typekin::proof::IntKin for Positive {
             const DOMAIN: typekin::proof::IntDomain<Self> = {
                 let domain = typekin::proof::IntDomain::new(false, u16::BITS)
-                    .with_form(typekin::proof::IntForm::ranges(&[
+                    .with_form(typekin::proof::IntForm::new(&[
                         typekin::proof::IntPiece::new(1, 65535),
                     ]))
                     .with_extremes(
@@ -9193,14 +9187,7 @@ mod score {
                         source,
                         (false, u8::BITS),
                         None,
-                        &[
-                            (
-                                0usize,
-                                typekin::proof::within::IntSet::ranges(&[
-                                    typekin::proof::IntPiece::new(1, 100),
-                                ]),
-                            ),
-                        ],
+                        &[(0usize, &[typekin::proof::IntPiece::new(1, 100)])],
                         &mut implied,
                     );
                 }
@@ -9275,7 +9262,7 @@ mod score {
         impl typekin::proof::IntKin for Score {
             const DOMAIN: typekin::proof::IntDomain<Self> = {
                 let domain = typekin::proof::IntDomain::new(false, u8::BITS)
-                    .with_form(typekin::proof::IntForm::ranges(&[
+                    .with_form(typekin::proof::IntForm::new(&[
                         typekin::proof::IntPiece::new(1, 100),
                     ]))
                     .with_table(

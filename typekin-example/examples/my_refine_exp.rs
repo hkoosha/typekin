@@ -1064,7 +1064,7 @@ mod volume {
         impl typekin::proof::IntKin for Volume {
             const DOMAIN: typekin::proof::IntDomain<Self> = {
                 let domain = typekin::proof::IntDomain::new(false, u8::BITS)
-                    .with_form(typekin::proof::IntForm::ranges(&[
+                    .with_form(typekin::proof::IntForm::new(&[
                         typekin::proof::IntPiece::new(0, 100),
                     ]))
                     .with_table(
@@ -3095,7 +3095,7 @@ mod level {
         impl typekin::proof::IntKin for Level {
             const DOMAIN: typekin::proof::IntDomain<Self> = {
                 let domain = typekin::proof::IntDomain::new(false, u16::BITS)
-                    .with_form(typekin::proof::IntForm::ranges(&[
+                    .with_form(typekin::proof::IntForm::new(&[
                         typekin::proof::IntPiece::new(0, 1000),
                     ]))
                     .with_extremes(
@@ -4757,7 +4757,7 @@ mod prime {
         impl typekin::proof::IntKin for Prime {
             const DOMAIN: typekin::proof::IntDomain<Self> = {
                 let domain = typekin::proof::IntDomain::new(false, u8::BITS)
-                    .with_form(typekin::proof::IntForm::ranges(&[
+                    .with_form(typekin::proof::IntForm::new(&[
                         typekin::proof::IntPiece::new(2, 100),
                     ]))
                     .with_table(
@@ -6287,7 +6287,7 @@ mod small_prime {
         impl typekin::proof::IntKin for SmallPrime {
             const DOMAIN: typekin::proof::IntDomain<Self> = {
                 let domain = typekin::proof::IntDomain::new(false, u8::BITS)
-                    .with_form(typekin::proof::IntForm::ranges(&[
+                    .with_form(typekin::proof::IntForm::new(&[
                         typekin::proof::IntPiece::new(2, 100),
                     ]))
                     .with_table(
@@ -8039,9 +8039,7 @@ mod percent {
                     typekin::proof::within::int_from_int(
                         source,
                         (false, u8::BITS),
-                        Ok(typekin::proof::within::IntSet::ranges(&[
-                            typekin::proof::IntPiece::new(0, 100),
-                        ])),
+                        Ok(&[typekin::proof::IntPiece::new(0, 100)]),
                         (
                             "Prime not within Percent: value outside u8: ",
                             "Prime not within Percent: value not in ..=100: ",
@@ -8073,9 +8071,7 @@ mod percent {
                     typekin::proof::within::int_from_int(
                         source,
                         (false, u8::BITS),
-                        Ok(typekin::proof::within::IntSet::ranges(&[
-                            typekin::proof::IntPiece::new(0, 100),
-                        ])),
+                        Ok(&[typekin::proof::IntPiece::new(0, 100)]),
                         (
                             "Volume not within Percent: value outside u8: ",
                             "Volume not within Percent: value not in ..=100: ",
@@ -8124,7 +8120,7 @@ mod percent {
         impl typekin::proof::IntKin for Percent {
             const DOMAIN: typekin::proof::IntDomain<Self> = {
                 let domain = typekin::proof::IntDomain::new(false, u8::BITS)
-                    .with_form(typekin::proof::IntForm::ranges(&[
+                    .with_form(typekin::proof::IntForm::new(&[
                         typekin::proof::IntPiece::new(0, 100),
                     ]))
                     .with_table(

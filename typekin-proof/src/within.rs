@@ -115,22 +115,18 @@ impl IntPiece {
         return self.lo.residue(self.step);
     }
 
-    /// Whether the steps from `lo`, continued past both ends, meet `value`.
-    const fn meets(
-        self,
-        value: IntValue,
-    ) -> bool {
-        return self.step == 1 || value.residue(self.step) == self.residue();
-    }
-
     /// Whether `value` is a member.
     pub(crate) const fn contains(
         self,
         value: IntValue,
     ) -> bool {
-        return !less(value, self.lo)
-            && !less(self.hi, value)
-            && self.meets(value);
+        if less(self.hi, value) {
+            return false;
+        }
+        return match gap(self.lo, value) {
+            Some(gap) => gap % self.step == 0,
+            None => false,
+        };
     }
 }
 
@@ -472,6 +468,7 @@ pub(crate) const fn covered(
         return Verdict::Budget(steps);
     }
 
+    let residues = residues(target);
     let mut least = None;
     let mut index = 0;
     while index < source.len() {
@@ -480,9 +477,9 @@ pub(crate) const fn covered(
         let walks = progressions(piece, stride);
         let mut offset = 0;
         while offset < walks {
-            if let Some(point) =
-                walk(piece, offset * piece.step, stride, target)
-            {
+            let walked =
+                walk(piece, offset * piece.step, stride, target, &residues);
+            if let Some(point) = walked {
                 least = lesser(least, point);
             }
             offset += 1;
@@ -508,15 +505,31 @@ const fn progressions(
     };
 }
 
+/// The most pieces typekin publishes in a form.
+const CACHED: usize = 256;
+
+/// The residue of each piece, computed once per proof: every walk compares
+/// with them. Only a longer handwritten form has pieces beyond.
+const fn residues(pieces: &[IntPiece]) -> [u128; CACHED] {
+    let mut residues = [0; CACHED];
+    let mut index = 0;
+    while index < pieces.len() && index < CACHED {
+        residues[index] = pieces[index].residue();
+        index += 1;
+    }
+    return residues;
+}
+
 /// The first member of `piece` among `lo + offset, lo + offset + stride, …`
 /// that no target piece covers. A target piece meets all of these points or
-/// none. Those that meet them are in ascending order, so the walk never goes
-/// back.
+/// none, by its residue. Those that meet them are in ascending order, so the
+/// walk never goes back.
 const fn walk(
     piece: IntPiece,
     offset: u128,
     stride: u128,
     target: &[IntPiece],
+    residues: &[u128; CACHED],
 ) -> Option<IntValue> {
     let mut point = match add(piece.lo, offset) {
         Some(it) => it,
@@ -525,11 +538,25 @@ const fn walk(
     if less(piece.hi, point) {
         return None;
     }
+    // The points' residue by the step of the last piece looked at, which
+    // most pieces share.
+    let (mut step, mut met) = (1, 0);
     let mut index = 0;
     loop {
-        while index < target.len()
-            && (less(target[index].hi, point) || !target[index].meets(point))
-        {
+        while index < target.len() {
+            if target[index].step != step {
+                step = target[index].step;
+                met = point.residue(step);
+            }
+            let residue = if index < CACHED {
+                residues[index]
+            }
+            else {
+                target[index].residue()
+            };
+            if residue == met && !less(target[index].hi, point) {
+                break;
+            }
             index += 1;
         }
         if index == target.len() || less(point, target[index].lo) {
