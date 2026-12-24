@@ -295,14 +295,14 @@ impl<T> FloatDomain<T> {
         return self.flags.pos_zero;
     }
 
-    /// The accepted domain in typekin's syntax, such as
+    /// The domain in typekin's syntax, such as
     /// `(1..=9 | 20..=30) & self::is_even(_)`, for people to read; `None`
     /// where the type accepts every value. Proofs never use it.
     pub const fn domain_dsl(&self) -> Option<&'static str> {
         return self.domain_dsl;
     }
 
-    /// Publish the accepted domain as written.
+    /// Publish the domain as written.
     #[must_use]
     pub const fn with_domain_dsl(
         mut self,

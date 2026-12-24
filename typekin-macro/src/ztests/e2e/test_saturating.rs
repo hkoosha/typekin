@@ -75,16 +75,6 @@ mod operators {
     }
 
     #[test]
-    fn refine_is_what_arithmetic_saturates_into() {
-        let low = Gauge::try_make(20).unwrap();
-        let high = Gauge::try_make(80).unwrap();
-
-        assert_eq!((high + low).raw(), 90);
-        assert_eq!((low - Gauge::try_make(15).unwrap()).raw(), 10);
-        assert_eq!(high + low, Gauge::DOMAIN.max().unwrap());
-    }
-
-    #[test]
     fn primitive_friend_saturates() {
         assert_eq!((volume(50) + 200u8).raw(), 100);
         assert_eq!((volume(50) - 200u8).raw(), 1);

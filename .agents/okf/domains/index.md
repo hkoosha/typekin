@@ -16,7 +16,7 @@ Read the affected contracts, not the entire tree. Source paths beginning with `s
 
 Start with the affected operation. Integer and float declarations share configuration, operators and conversion machinery. For `float` and floating `point` check float membership, API restrictions, math provider and exact widening.
 
-- [Numeric domains](numeric-domains.md) — Integer sets, refinement, float membership and published extremes.
+- [Numeric domains](numeric-domains.md) — Integer sets, float membership and published extremes.
 - [Numeric methods and conversions](numeric-api.md) — Float restrictions, casts, losslessness, grouped forwards and bit access.
 - [Integral overlays](overlays.md) — Layer resolution, arithmetic, counter, clamping, limit and checked behavior.
 - [Operator generation](operators.md) — Slots, assignments, produce, computation, construction and placement.

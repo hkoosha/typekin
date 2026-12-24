@@ -111,20 +111,6 @@ mod rescale_diagnostics {
     }
 
     #[test]
-    fn refined_target_is_rejected() {
-        let config = "domain = ..=100, refine = ..=50, friend = _(u8) -> \
-            Rescale";
-        let error = error(config, SOURCE);
-
-        assert_eq!(
-            error,
-            "`Rescale` maps onto the hull of `domain`, but `refine` accepts \
-            only part of it, and rescaled values would change when `refine` \
-            widens; remove `refine` or this friend"
-        );
-    }
-
-    #[test]
     fn float_source_is_rejected() {
         let config = "friend = _(f32) -> Rescale";
         let error = error(config, SOURCE);

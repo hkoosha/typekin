@@ -58,7 +58,6 @@ pub(crate) static CHECKED: LazyLock<Checked> = LazyLock::new(|| {
             &FUNNEL_SHIFT_NOT_CONST,
             &SQRT_DOMAIN_NOT_CONST,
             &WITHIN_OUTSIDE_DOMAIN,
-            &WITHIN_REFINED_SOURCE,
             &WITHIN_OUTSIDE_RAW_RANGE,
             &WITHIN_FAILING_CALLBACK,
             &WITHIN_OPAQUE_SOURCE,
@@ -81,8 +80,6 @@ pub(crate) static CHECKED: LazyLock<Checked> = LazyLock::new(|| {
             &INTEGER_INEXACT,
             &FLOAT_OUTSIDE,
             &IMPLIED_INEXACT,
-            &REFINE_CALLBACK_OUTSIDE_DOMAIN,
-            &REFINE_NON_CONST_CALLBACK,
             &PROVE_ENUMERATION_REFUTED,
             &PROVE_ENUMERATION_FORWARD,
             &RESCALE_HOLEY_SOURCE,
@@ -123,7 +120,6 @@ pub(crate) static BUILT: LazyLock<Checked> = LazyLock::new(|| {
         &REJECTED_BUILT,
         &rejections(&[
             &WITHIN_GENERIC_TARGET,
-            &REFINE_GENERIC,
             &PROVE_ENUMERATION_GENERIC,
             &RESCALE_GENERIC_TARGET,
             &FACET_WITHIN_GENERIC_TARGET,
@@ -826,20 +822,6 @@ pub struct Positive(u16);
 "#,
 };
 
-/// A source publishes its API domain (`domain`), not its accepted one
-/// (`refine`): a target between the two is refuted.
-pub(crate) const WITHIN_REFINED_SOURCE: Rejection = Rejection {
-    name: "within_refutes_a_target_narrower_than_the_api_domain",
-    expected: "Load not within Normal: value not in ..=800: 801",
-    source: r#"
-#[typekin::integral(domain = ..=1000, refine = ..=600)]
-pub struct Load(u16);
-
-#[typekin::integral(domain = ..=800, friend = _(Load) -> Within)]
-pub struct Normal(u16);
-"#,
-};
-
 pub(crate) const WITHIN_OUTSIDE_RAW_RANGE: Rejection = Rejection {
     name: "within_refutes_a_value_outside_the_raw_range",
     expected: "Word not within Small: value outside u8: 256",
@@ -1207,74 +1189,6 @@ pub struct Stamp(u64);
 #[typekin::float(domain = 1.0.., friend = typekin _(Stamp) -> Make)]
 pub struct Time(f64);
 "#,
-};
-
-// -------------------------------------------------------------------------
-// refine
-
-/// `..=200` admits 101 to 200 outside `domain`; `is_even` must reject each
-/// and accepts 102.
-pub(crate) const REFINE_CALLBACK_OUTSIDE_DOMAIN: Rejection = Rejection {
-    name: "refine_refutes_a_callback_accepting_a_value_outside_the_domain",
-    expected: "Wide: refine not within domain: value not in ..=100 accepted by is_even: 102",
-    source: r#"
-const fn is_even(raw: u8) -> bool {
-    return raw % 2 == 0;
-}
-
-#[typekin::integral(
-    domain = ..=100,
-    refine = ..=200 & self::is_even(_),
-)]
-pub struct Wide(u8);
-"#,
-};
-
-/// The proof calls the callback in a constant, whatever `konst` says.
-pub(crate) const REFINE_NON_CONST_CALLBACK: Rejection = Rejection {
-    name: "refine_needs_a_const_callback_for_values_outside_the_domain",
-    expected: "is_odd_at_runtime` in constants",
-    source: r#"
-fn is_odd_at_runtime(raw: u8) -> bool {
-    return raw % 2 == 1;
-}
-
-#[typekin::integral(
-    konst = none,
-    domain = 2..=100,
-    refine = ..=50 & self::is_odd_at_runtime(_),
-)]
-pub struct Odd(u8);
-"#,
-};
-
-/// A generic type proves where a constructor is instantiated, which only a
-/// build reaches; `cargo check` accepts the same code
-/// (`test_compile_pass`). `no_mangle` makes `wide` a codegen root of the
-/// private case module.
-pub(crate) const REFINE_GENERIC_SOURCE: &str = r#"
-const fn is_negative(raw: i8) -> bool {
-    return raw < 0;
-}
-
-#[typekin::integral(
-    domain = -50..=50,
-    refine = -100..=0 & self::is_negative(_),
-)]
-pub struct Tagged<D>(i8);
-
-pub struct In;
-
-#[unsafe(no_mangle)]
-pub fn wide(raw: i8) -> Option<Tagged<In>> {
-    return Tagged::try_make(raw).ok();
-}
-"#;
-
-pub(crate) const REFINE_GENERIC: Rejection = Rejection {
-    name: "refine_refutes_a_generic_type_where_instantiated",
-    expected: "Tagged: refine not within domain: value not in -50..=50 accepted by is_negative: -100",
-    source: REFINE_GENERIC_SOURCE,
 };
 
 // prove by enumeration

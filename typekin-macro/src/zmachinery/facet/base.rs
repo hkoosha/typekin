@@ -156,7 +156,7 @@ pub(crate) struct BaseParts<'a> {
     pub(crate) raw_body: TokenStream,
 }
 
-/// The accepted domain's extremes (ADR 0023). A width with no accepted
+/// The domain's extremes (ADR 0023). A width with no accepted
 /// value contributes no builder call.
 pub(crate) struct DomainConsts {
     builders: [TokenStream; Width::COUNT],

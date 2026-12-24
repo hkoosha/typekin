@@ -3,18 +3,13 @@
 //!
 //! A source publishes its raw type, its form per pointer width (or why it
 //! has none), and for 8-bit raw types the table of its validation, all from
-//! its API domain (`domain`, not `refine`; ADR 0006), and whether it vouches
-//! for them. A target proves each typekin friend in a constant that rustc
-//! evaluates: the table against the target's own (accepted) validation when
-//! both are const-callable, else the source's form against the target's
-//! with the shared check. Primitive sources are decided here, at expansion.
-//! The same machinery proves that `refine`'s callbacks reject every value
-//! its set admits outside `domain`.
+//! its domain, and whether it vouches for them. A target proves each typekin
+//! friend in a constant that rustc evaluates: the table against the target's
+//! own validation when both are const-callable, else the source's form
+//! against the target's with the shared check. Primitive sources are decided
+//! here, at expansion.
 
-use proc_macro2::{
-    Literal,
-    TokenStream,
-};
+use proc_macro2::TokenStream;
 use quote::ToTokens;
 use syn::ext::IdentExt as _;
 use syn::parse_quote;
@@ -43,7 +38,6 @@ use crate::zmachinery::lib::{
     Failure,
     Konsts,
     OnInvalid,
-    callback_names,
     panic_with,
     unsafe_block,
 };
@@ -83,8 +77,8 @@ impl Maker {
     // -------------------------------------------------------------------------
     // Source side
 
-    /// A type's API domain. Publish the accepted extremes separately: a
-    /// `refine` can change them without changing the form or table.
+    /// A type's domain, with its extremes: a visible field widens the form
+    /// and the table to every raw value, not the extremes.
     pub(crate) fn make_within_source(
         &self,
         extremes: Option<&DomainConsts>,
@@ -160,7 +154,7 @@ impl Maker {
 
     /// `IntDomain::new` already covers every raw value. Narrow it only
     /// for an owned field: to a generated validation's own form (packed's)
-    /// or what the API domain admits (`domain`, not `refine`).
+    /// or what the domain admits.
     fn source_form(
         &self,
         width: Width,
@@ -174,10 +168,9 @@ impl Maker {
             form.published(facet)
         }
         else if cfg.validation.has_validation() {
-            match cfg.validation.api_form(self.repr(), width) {
+            match self.validation_form(width) {
                 Ok(form) => form.published(facet),
                 Err(reason) => {
-                    let reason = cfg.opaque.as_ref().unwrap_or(&reason);
                     let ty = self.target.ident.unraw().to_string();
                     let reason = reason.describe(&ty);
                     return quote! { .with_no_form(#reason) };
@@ -190,7 +183,7 @@ impl Maker {
         return quote! { .with_form(#form) };
     }
 
-    /// What validation (the accepted domain) admits at `width`; a generated
+    /// What validation admits at `width`; a generated
     /// validation (packed's) gives its own reason for having no form.
     fn validation_form(
         &self,
@@ -201,7 +194,7 @@ impl Maker {
         return form.map_err(|it| cfg.opaque.clone().unwrap_or(it));
     }
 
-    /// An 8-bit integer-backed type's API validation at every raw value, as
+    /// An 8-bit integer-backed type's validation at every raw value, as
     /// `source_form` publishes it, when it is const-callable: entry `i`
     /// holds raw `i` (`u8`) or `i - 128` (`i8`).
     fn within_table(&self) -> TokenStream {
@@ -216,16 +209,11 @@ impl Maker {
         if !cfg.owns_value() || !cfg.validation.has_validation() {
             return quote! { .with_table(&[true; 256]) };
         }
-        if !cfg.validation.api_view().callbacks.is_empty()
-            && !self.validation_konst()
-        {
+        if !self.validation_konst() {
             return TokenStream::new();
         }
         let el = &self.el;
-        let validation = match cfg.validation.refined() {
-            true => cfg.validation.api_emit(&quote! { __value }),
-            false => self.validate_call(&quote! { __value }),
-        };
+        let validation = self.validate_call(&quote! { __value });
         return quote! {
             .with_table(&const {
                 let mut __table = [false; 256];
@@ -658,9 +646,9 @@ impl Maker {
             .collect();
     }
 
-    /// Force a non-generic target's proofs, implied checks, `refine` proof,
-    /// and closure enumerations during `cargo check`. For a generic target
-    /// only the free proofs (`within_free`) can be forced here.
+    /// Force a non-generic target's proofs, implied checks, and closure
+    /// enumerations during `cargo check`. For a generic target only the free
+    /// proofs (`within_free`) can be forced here.
     pub(crate) fn ekran_within(&self) -> TokenStream {
         if self.target.has_generics() {
             return self
@@ -696,102 +684,16 @@ impl Maker {
         let implied = self
             .typekin_friends()
             .map(|(index, _)| names.get(IntegralName::TypekinImplied(index)));
-        let refine = self.ctx.cfg.validation.escapes().map(|_| {
-            let name = names.get(IntegralName::RefineProof);
-            return quote! { const _: () = #items::#name; };
-        });
         let closure = (0..self.enumerations.len())
             .map(|index| names.get(IntegralName::ClosureProof(index)));
         return quote! {
             #(const _: () = #items::#proofs;)*
             #(const _: &[::core::primitive::bool] = #items::#implied;)*
-            #refine
             #(const _: () = #items::#closure;)*
         };
     }
 
-    /// The proof that the accepted validation's callbacks reject every
-    /// value the `refine` set admits outside `domain` (ADR 0006), where it
-    /// admits some: an associated constant rustc evaluates, calling the
-    /// root's callbacks (where validation is const), then `refine`'s, on
-    /// each of those values (`ValidationCfg::escapes`) at the pointer width
-    /// compiled for, and failing with the first they all accept. A
-    /// non-generic type forces it during `cargo check` (`ekran_within`), a
-    /// generic one where a constructor is instantiated (`refine_force`).
-    pub(crate) fn make_refine_proof(&self) -> TokenStream {
-        let validation = &self.ctx.cfg.validation;
-        let Some(escapes) = validation.escapes()
-        else {
-            return TokenStream::new();
-        };
-        let el = &self.el;
-        let name = self.ctx.names.get(IntegralName::RefineProof);
-        // The root's callbacks run first, as the accepted validation runs
-        // them, where validation is const: they are then `const fn`.
-        let callbacks = match self.validation_konst() {
-            true => &validation.callbacks,
-            false => validation.refine_callbacks(),
-        };
-        let accepts = validation.calls(callbacks, &quote! { __value });
-        let head = format!(
-            "{}: refine not within domain: value not in {} accepted by {}: ",
-            self.target.ident.unraw(),
-            validation.api_domain_text(),
-            callback_names(callbacks),
-        );
-        let within = Facet::proof(self.ctx.cfg.facet.as_ref(), "within");
-        let counterexample = match self.repr().is_signed() {
-            true => quote! {
-                #within::IntValue::new(__value as ::core::primitive::i128)
-            },
-            false => quote! {
-                #within::IntValue::gte0(__value as ::core::primitive::u128)
-            },
-        };
-        let checks = escapes.each_ref().map(|form| {
-            if form.pieces.is_empty() {
-                return TokenStream::new();
-            }
-            let step = Literal::u128_suffixed(form.modulus);
-            let pieces = form.pieces.iter().map(|piece| {
-                let negative = piece.lo.is_negative();
-                let magnitude = Literal::u128_suffixed(piece.lo.magnitude());
-                let members = Literal::u128_suffixed(form.members(piece));
-                return quote! { (#negative, #magnitude, #members) };
-            });
-            return quote! {
-                let __pieces: &[(::core::primitive::bool, ::core::primitive::u128, ::core::primitive::u128)] = &[#(#pieces),*];
-                let __step = #step as #el;
-                let mut __piece = 0usize;
-                while __piece < __pieces.len() {
-                    let (__negative, __magnitude, __members) = __pieces[__piece];
-                    let mut __value = if __negative {
-                        (0 as #el).wrapping_sub(__magnitude as #el)
-                    }
-                    else {
-                        __magnitude as #el
-                    };
-                    let mut __member = 0u128;
-                    while __member < __members {
-                        if #accepts {
-                            #within::fail_with_value(#head, #counterexample);
-                        }
-                        __value = __value.wrapping_add(__step);
-                        __member += 1;
-                    }
-                    __piece += 1;
-                }
-            };
-        });
-        let check = per_width_statement(checks);
-        return quote! {
-            #[doc(hidden)]
-            const #name: () = { #check };
-        };
-    }
-
-    /// The statements that force a generic type's `refine` proof
-    /// (`make_refine_proof`) and closure enumerations
+    /// The statements that force a generic type's closure enumerations
     /// (`make_closure_proofs`) in a constructor, where it is instantiated.
     pub(crate) fn forced_proofs(&self) -> TokenStream {
         if !self.target.has_generics() {
@@ -799,14 +701,8 @@ impl Maker {
         }
         let items = &self.ctx.items;
         let names = &self.ctx.names;
-        let refine = self.ctx.cfg.validation.escapes().map(|_| {
-            return names.get(IntegralName::RefineProof);
-        });
-        let closure = (0..self.enumerations.len())
-            .map(|index| names.get(IntegralName::ClosureProof(index)));
-        return refine
-            .into_iter()
-            .chain(closure)
+        return (0..self.enumerations.len())
+            .map(|index| names.get(IntegralName::ClosureProof(index)))
             .map(|name| quote! { let () = #items::#name; })
             .collect();
     }

@@ -48,10 +48,10 @@
 //!
 //! # Published and accepted values
 //!
-//! With `refine`, a type can accept less than it publishes: it publishes
-//! `0..=100`, say, but accepts only `0..=63`. Proofs use the published
-//! values, so no other type comes to depend on the private restriction. The
-//! optional `min`, `max`, and `domain_dsl` describe the accepted values.
+//! A type whose value field callers can write publishes every raw value,
+//! though its constructors accept only its domain. Proofs use the published
+//! values. The optional `min`, `max`, and `domain_dsl` describe the accepted
+//! ones.
 //!
 //! # Versioning
 //!

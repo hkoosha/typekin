@@ -232,11 +232,6 @@ mod unvalidated {
 #[cfg(test)]
 mod absence {
     use super::*;
-    use crate::fx_refine::{
-        EvenPct,
-        Pct,
-        PositivePct,
-    };
 
     #[test]
     fn unwritten_domains_have_no_text() {
@@ -245,20 +240,11 @@ mod absence {
     }
 
     #[test]
-    fn refinement_uses_accepted_values_not_the_api_hull() {
-        assert_eq!(Pct::DOMAIN.max().unwrap().raw(), 63);
-        assert_eq!(Pct::DOMAIN.domain_dsl(), Some("..=63"));
-        assert_eq!(PositivePct::DOMAIN.min().unwrap().raw(), 1);
-    }
-
-    #[test]
     fn callbacks_and_opaque_forms_have_no_extremes() {
         assert!(Odd::DOMAIN.min().is_none());
         assert!(Odd::DOMAIN.max().is_none());
         assert!(PlainOdd::DOMAIN.min().is_none());
         assert!(PlainOdd::DOMAIN.max().is_none());
-        assert!(EvenPct::DOMAIN.min().is_none());
-        assert!(EvenPct::DOMAIN.max().is_none());
         assert!(Sparse::DOMAIN.min().is_none());
         assert!(Sparse::DOMAIN.max().is_none());
         assert!(Magnitude::DOMAIN.min().is_none());
@@ -273,14 +259,6 @@ mod absence {
     fn functions_are_part_of_the_domain_as_written() {
         assert_eq!(Odd::DOMAIN.domain_dsl(), Some("1..=9 & self::is_odd(_)"));
         assert_eq!(PlainOdd::DOMAIN.domain_dsl(), Some("self::is_odd(_)"));
-    }
-
-    #[test]
-    fn refinement_is_written_with_the_functions_of_both_domains() {
-        assert_eq!(
-            EvenPct::DOMAIN.domain_dsl(),
-            Some("..=50 & self::is_even(_)")
-        );
     }
 
     #[test]

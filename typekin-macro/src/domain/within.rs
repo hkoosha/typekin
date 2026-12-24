@@ -25,13 +25,11 @@ use std::ops::Bound as Limit;
 
 use proc_macro2::{
     Literal,
-    Span,
     TokenStream,
 };
 use typekin_proof::within::{
     self,
     Verdict,
-    WITHIN_BUDGET,
 };
 
 use crate::domain::closure::plain_intervals;
@@ -50,7 +48,6 @@ use crate::zmachinery::lib::{
     ValidationCfg,
 };
 use crate::zmachinery::quote::quote;
-use crate::zmachinery::runner::MkErr;
 use crate::zmachinery::values::{
     FnName,
     Int,
@@ -69,10 +66,6 @@ pub(crate) const MAX_EVALUATIONS: u128 = 65_536;
 /// Above this many pieces a domain has no form, which bounds the size of the
 /// published constant.
 pub(crate) const MAX_PIECES: usize = 256;
-/// Above this many values a `refine` set admits outside `domain` at one
-/// pointer width, its callbacks are not run on them: the proof constant
-/// stays well inside rustc's `long_running_const_eval` budget.
-pub(crate) const MAX_ESCAPES: u128 = 65_536;
 
 /// The members `lo, lo + modulus, …, hi` of one residue class.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -339,24 +332,6 @@ impl Form {
         return quote! { &[#(#pieces),*] };
     }
 
-    /// How many members the form has, saturating.
-    pub(crate) fn count(&self) -> u128 {
-        return self
-            .pieces
-            .iter()
-            .map(|it| self.members(it))
-            .fold(0, u128::saturating_add);
-    }
-
-    /// How many members `piece`, one of the form's, has, saturating.
-    pub(crate) fn members(
-        &self,
-        piece: &Piece,
-    ) -> u128 {
-        let span = piece.hi.checked_sub(piece.lo).expect("type values fit");
-        return (span.magnitude() / self.modulus).saturating_add(1);
-    }
-
     /// The least and the greatest member; `None` without members. Pieces
     /// end in members, so the least start and the greatest end are.
     pub(crate) fn hull(&self) -> Option<(Int, Int)> {
@@ -417,90 +392,6 @@ pub(crate) fn subset(
     );
 }
 
-/// `refine` lies in `domain` at every pointer width (ADR 0006): the shared
-/// check over their forms. Fails at `span` (the `refine` expression) with a
-/// counterexample outside `domain` (written `domain_text`), or where a form
-/// or the check's budget cannot decide it; a message that holds only at
-/// some widths names the first.
-pub(crate) fn check_refines(
-    accepted: &ResolvedDomain,
-    api: &ResolvedDomain,
-    (span, domain_text): (Span, &str),
-) -> syn::Result<()> {
-    let verdicts = Width::ALL.map(|width| {
-        let (refine, domain) = match (accepted.values(width), api.values(width))
-        {
-            (Ok(refine), Ok(domain)) => (refine, domain),
-            (Err(why), _) | (_, Err(why)) => {
-                return Some(format!("{CANNOT_REFINE}{}", why.cause()));
-            }
-        };
-        let bounds = api.subject.bounds_for_pointer_width(width);
-        return match subset(refine, domain, bounds) {
-            Verdict::Proven => None,
-            Verdict::Range(value) | Verdict::Domain(value) => {
-                let value = Int::from(value);
-                Some(format!(
-                    "`refine` is not within `domain`: {value} is outside \
-                    `{domain_text}`"
-                ))
-            }
-            Verdict::Budget(steps) => Some(format!(
-                "{CANNOT_REFINE}the check needs {steps} steps, above the \
-                subdomain proof budget of {WITHIN_BUDGET}"
-            )),
-        };
-    });
-    return match first_failure(&verdicts) {
-        Some(message) => span.fail(message),
-        None => Ok(()),
-    };
-}
-
-/// The head of a `refine` subset check that cannot run.
-const CANNOT_REFINE: &str = "cannot prove `refine` within `domain`: ";
-
-/// The values the `refine` set (`accepted`) admits outside `domain`
-/// (`api`) at every pointer width, as forms (ADR 0006): `refine`'s
-/// callbacks must reject each, which a constant rustc evaluates checks.
-/// `None` where there are none at any width. Fails at `span` (the `refine`
-/// set) where they have no form or more than `MAX_ESCAPES` members at some
-/// width.
-pub(crate) fn refine_escapes(
-    accepted: &ResolvedDomain,
-    api: &ResolvedDomain,
-    span: Span,
-) -> syn::Result<Option<[Form; Width::COUNT]>> {
-    let outside = ResolvedDomain::new(accepted.subject, |width| {
-        let index = width.index();
-        return RNode::And(vec![
-            accepted.per_width[index].clone(),
-            RNode::Not(Box::new(api.per_width[index].clone())),
-        ]);
-    });
-    let forms = Width::ALL.map(|width| outside.values(width));
-    let verdicts = forms.each_ref().map(|form| {
-        return match form {
-            Err(why) => Some(format!("{CANNOT_REFINE}{}", why.cause())),
-            Ok(form) if form.count() > MAX_ESCAPES => Some(format!(
-                "`refine` admits {} values outside `domain`, above the limit \
-                of {MAX_ESCAPES} that its functions are checked on; \
-                narrow the `refine` set",
-                form.count()
-            )),
-            Ok(_) => None,
-        };
-    });
-    if let Some(message) = first_failure(&verdicts) {
-        return span.fail(message);
-    }
-    let forms = forms.map(|it| it.expect("every width has a form").clone());
-    if forms.iter().all(|it| it.pieces.is_empty()) {
-        return Ok(None);
-    }
-    return Ok(Some(forms));
-}
-
 /// The message of the first width whose verdict fails, with that width
 /// named where the verdicts differ.
 fn first_failure(verdicts: &[Option<String>; Width::COUNT]) -> Option<String> {
@@ -544,16 +435,6 @@ impl ValidationCfg {
         };
     }
 
-    /// `form` of the API domain: what a source publishes, a sound
-    /// over-approximation of the values the accepted domain admits.
-    pub(crate) fn api_form(
-        &self,
-        subject: N,
-        width: Width,
-    ) -> Result<Form, Opaque> {
-        return self.api_view().form(subject, width);
-    }
-
     /// The least and the greatest value this validation admits at `width`;
     /// `None` where it admits none.
     pub(crate) fn hull(
@@ -564,7 +445,7 @@ impl ValidationCfg {
         return Ok(self.form_at(subject, width)?.hull());
     }
 
-    /// The hull `lo..=hi` this validation (the accepted domain) admits at
+    /// The hull `lo..=hi` this validation admits at
     /// each pointer width, every raw value without validation; or why it is
     /// not one interval at some width (the first such, named where others
     /// are). `opaque`, a generated validation's own reason, replaces why a

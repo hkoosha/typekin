@@ -40,13 +40,6 @@ mod integers {
     }
 
     #[test]
-    fn make_clamped_follows_refine() {
-        let accepted_only = 80u8;
-
-        assert_eq!(Refined::make_clamped(accepted_only).raw(), 63);
-    }
-
-    #[test]
     fn make_clamped_stays_under_checked() {
         let reporting: Reporting = Reporting::make_clamped(200);
 

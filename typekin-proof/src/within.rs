@@ -621,8 +621,8 @@ const fn bounds(raw: (bool, u32)) -> (IntValue, IntValue) {
     return (lo, hi);
 }
 
-/// A form proof of `Within` against the target's accepted set. The source
-/// publishes the API set instead; in particular, `refine` never shrinks it.
+/// A form proof of `Within`: every value the source publishes lies in the
+/// set the target accepts.
 pub const fn int_from_int<T>(
     source: &IntDomain<T>,
     raw: (bool, u32),

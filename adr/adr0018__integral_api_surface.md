@@ -46,9 +46,8 @@ supplies `Into` through the standard blanket implementation.
 
 **Conversion out** uses `From<W>` on the destination primitive when exact representation is guaranteed, otherwise
 `TryFrom<W>` with rejection rather than truncation. The guarantee depends on the target pointer width and the published
-domain, not a private refinement (ADR 0006). If callers can write the field directly or the bounds are unknown, only the
-full primitive range justifies an infallible conversion. Conversion *into* another typekin type is a decision of that
-target (ADR 0024).
+domain. If callers can write the field directly or the bounds are unknown, only the full primitive range justifies an
+infallible conversion. Conversion *into* another typekin type is a decision of that target (ADR 0024).
 
 ## Rejected alternatives
 

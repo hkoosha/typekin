@@ -29,7 +29,7 @@ sources:
 
 ## Saturation and clamping
 
-- `saturating` (ADR 0016; integers only) saturates `+`, `-`, `*`, `/`, their assignments, and `Neg` at the accepted
+- `saturating` (ADR 0016; integers only) saturates `+`, `-`, `*`, `/`, their assignments, and `Neg` at the
   domain's bounds: `Maker::compute` writes the primitive's `saturating_*`, then a clamp to the hull per pointer width
   (`Maker::saturation`, `clamped_to_domain`; the test of an end that is the raw type's own is left out), and the result
   builds through `_proven` with and without `checked`, so the form is never a `Result` except for a division whose
@@ -40,12 +40,12 @@ sources:
   (`SATURATING_OFF`). `checked_*` forms keep core's checked arithmetic and validate;
   `Step` (the `step` overlay) stops at the domain's ends.
 - `make_clamped` and `from_f64_clamped` are overlay-only (ADR 0027). Require one known linear interval at every pointer
-  width, using the accepted bounds including `refine`. Nominal and circular roles, bitflag values and packed records
+  width. Nominal and circular roles, bitflag values and packed records
   have neither. Preserve members, clip out-of-range inputs to the corresponding endpoint, and build without a second
   validation behind a `debug_assert!`. Float `make_clamped` needs a NaN-free `ResolvedFloatDomain::interval` and uses
   its representable endpoints. It panics on a NaN input, so `checked` omits it.
 - Integer `from_f64_clamped` rounds to nearest with ties away from zero regardless of the rescaling `round` setting,
-  saturates to the raw integer type, then clips to the accepted interval. Infinities reach the corresponding endpoints.
+  saturates to the raw integer type, then clips to the domain's interval. Infinities reach the corresponding endpoints.
   Only NaN returns `None`.
 
 ## Counter and limit

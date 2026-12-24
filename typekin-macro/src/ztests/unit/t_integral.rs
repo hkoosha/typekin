@@ -798,18 +798,6 @@ mod tests {
     }
 
     #[test]
-    fn domain_doc_names_only_the_accepted_set_with_refine() {
-        let input = "domain = ..=100, refine = 1..=50";
-        let source = "struct Code(u32);";
-        let expansion = item_expansion(input, source).to_string();
-
-        assert!(
-            expansion.contains("domain = `1..=50`, storage = "),
-            "{input}"
-        );
-    }
-
-    #[test]
     fn domain_doc_is_absent_without_validation() {
         let input = "";
         let source = "struct Code(u32);";
@@ -2447,20 +2435,6 @@ mod tests {
             "`saturating` clamps into the domain, but the domain calls `self::is_odd`",
         );
         assert_fails_at(&failure, input, "self");
-    }
-
-    #[test]
-    fn saturating_rejects_a_refine_with_holes_at_the_refine() {
-        let input =
-            "overlay = saturating, domain = 0..=100, refine = 1..=10 | 20..=30";
-        let failure = item_failure(input, "struct Level(u8);");
-
-        assert_eq!(
-            failure.to_string(),
-            "`saturating` clamps into the domain, but the domain is not one \
-            interval",
-        );
-        assert_fails_at(&failure, input, "1..=10");
     }
 
     #[test]

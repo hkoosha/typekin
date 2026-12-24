@@ -1,9 +1,9 @@
 ---
 type: domain
 title: "Numeric domains"
-description: "Integer sets, refinement, float membership and published extremes."
+description: "Integer sets, float membership and published extremes."
 sources:
-  - resource: "typekin domain syntax and resolution, pointer widths, validation views, ADRs 0002–0004, 0006 and 0023"
+  - resource: "typekin domain syntax and resolution, pointer widths, validation, ADRs 0002–0004 and 0023"
 ---
 # Numeric domains
 
@@ -29,22 +29,14 @@ sources:
   operand depends on pointer width. Use `by_width`, `by_width_grouped` or `pointer_width_cfg` to share equal results
   and select differences by `cfg(target_pointer_width)` in the consuming crate, not on the macro host.
 
-## Accepted and API domains
+## Published and accepted values
 
-- `refine = SET` (integral, fixed-overlay entry points, bitflag's `integral = [..]`; it needs a `domain`) is the
-  accepted domain, and `domain` is then the API domain (ADR 0006). Expansion checks that `refine` lies in `domain` at
-  every pointer width with the shared `Form` subset check (`check_refines`) and fails with a counterexample.
-  Functions in `refine` (`refine = SET & self::check(_)`) run for the accepted domain only, after those of `domain`
-  (without a set, that of `domain` stays): its set may then reach outside `domain`, and a hidden constant rustc evaluates (non-generic:
-  `cargo check`; generic: in each constructor) calls the accepted validation's callbacks on each such value
-  (`refine_escapes`, at most 65536 per width), the root's first where validation is const and then `refine`'s, and fails
-  with the first they all accept. Private callbacks needed for this proof must be const-callable even with
-  `konst = none`. An unavailable exact form or an excessive difference is a proof failure, not permission to sample.
-  `ValidationCfg`'s accessors (`callbacks` included) describe the accepted domain:
-  validation, failure messages, closure proofs and `check_free`, storage, `FIRST`, `next`, and the domain's extremes
-  follow it. `api_view` and the `api_*` accessors describe the API domain: the published domain, `Maker::held`,
-  `prove`'s first check, and the "Cannot fail validation" doc lines follow it. Every proof query takes the view it
-  proves over as an argument (`Proving::Accepted` or `Proving::Api`); there is no ambient selection.
+- A type has one `domain`. Validation, failure messages, closure proofs and `check_free`, `prove`, storage, `FIRST`,
+  `next`, the domain's extremes and the lossless conversions (`Maker::held`) all read it through `ValidationCfg`'s
+  accessors. Its functions run after the set, in the order written, and are opaque to proofs and storage.
+- What a type publishes for other types can be wider than what it accepts: a visible field publishes every raw value,
+  and a packed record a conservative hull. Use [published facts](within.md) as a source bound, never as a target's
+  acceptance test.
 
 ## Float membership and totality
 
@@ -80,7 +72,7 @@ sources:
   ends and without a domain, `+0.0` over `-0.0`, never NaN), as one `facet::base::DomainConsts` that `with_extremes` is
   written from. Where they cannot be found (callbacks, no form, a float lens or `mul`, NaN only) both are `None`,
   and nothing is an error: a consumer unwraps in a constant (`const { Port::DOMAIN.min().unwrap() }`) and fails there.
-- `DOMAIN.domain_dsl()` (`ValidationCfg::domain_dsl()`, builder `with_domain_dsl`) is the accepted domain in the domain
+- `DOMAIN.domain_dsl()` (`ValidationCfg::domain_dsl()`, builder `with_domain_dsl`) is the domain in the domain
   language, the set and then the callbacks, whether or not the extremes are known; `None` without validation and for
   packed. It must parse again as a `domain`. Paths are the caller's spelling (`hide::as_written`), not the re-anchored one.
 - For float extremes, test breakpoints and their adjacent representable values only where membership is constant

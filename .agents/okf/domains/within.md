@@ -10,13 +10,13 @@ sources:
 ## Within and domain publication
 
 - `Within` friends (`_(Source) -> Within`, `domain::within`) require a proof of exact conversion from the published
-  source set into the target's accepted domain, including `refine`.
+  source set into the target's domain.
 - Every integer-backed type, fixed-overlay entry point, bitflag value type and packed record implements
   `typekin::proof::IntKin`, a float-backed type `FloatKin` (ADR 0026), in every mode (ADR 0041): its
   `const DOMAIN` is an `IntDomain<Self>` (`FloatDomain<Self>`) built by `const fn` builders (`new(signed, bits)`,
   per-width `with_form` or `with_no_form` why it has none, an 8-bit `with_table`, `with_extremes`, `with_declaration`,
-  and under `unsafe_code = allow` the `unsafe` `vouched()`). Forms and tables describe the API domain, never the
-  refinement. The [extremes](numeric-domains.md#published-extremes) describe accepted values. No flag withdraws
+  and under `unsafe_code = allow` the `unsafe` `vouched()`). Forms and tables cover every value the type can
+  hold. The [extremes](numeric-domains.md#published-extremes) describe accepted values. No flag withdraws
   publication. Generated code reads a source fully qualified, `<Src as ::typekin::proof::IntKin>::DOMAIN`
   (`{external_path}::proof` under `external_path`), so no import is needed and no user inherent item collides, and reads the raw
   value through `raw()`. A target proves each type source in a constant that rustc evaluates by calling the engines
@@ -65,9 +65,9 @@ sources:
   associated constant rustc evaluates with `typekin-proof`'s `rescale` engine (forced like a `Within` proof). Rounding
   is the type-wide `round` (`half_away` by default); the map is exact for every integer type up to `u128`/`i128` (a
   256-bit product where a span exceeds 64 bits). Floats have no `Rescale`: a float target or source is an error. A
-  target with `refine`, callbacks, or holes is an error. An unvouched type source's mapped value is clamped to the
+  target with callbacks or holes is an error. An unvouched type source's mapped value is clamped to the
   target's hull, so it never panics. `Rescale` grants no `Make`.
-- The source scale is its API form (full range for a primitive), not its accepted extremes. A source needs two
+- The source scale is its published form (full range for a primitive), not its accepted extremes. A source needs two
   distinct endpoints; a singleton target is a constant map. Round only the final coordinate: `half_away` takes
   `-1.5` to `-2`, `floor` toward negative infinity and `ceil` toward positive infinity. Keep the exhaustive signed
   and unsigned comparisons for every rounding mode in `ztests/e2e/test_rescale.rs` and the wide division boundary
@@ -76,7 +76,7 @@ sources:
 ## Typekin friends
 
 - `typekin` requires `Make` (explicit or implied), a typekin type as the domain source and no explicit conversion or
-  `Within`. Test implications against accepted validation, including refinements. `via` is for nonprimitive
+  `Within`. Test implications against the target's validation. `via` is for nonprimitive
   friends of a numeric target using `Within`, `Rescale` or `typekin`; the intermediate differs from the friend.
   Every granted operation uses the converted intermediate's value, never facts about the original input.
 - Integral `typekin` friends (`friend = typekin _(Source) -> Make`, also with `Math` or `Bit`) take a typekin integral

@@ -25,10 +25,10 @@ This difference persists even when a particular version of the source happens to
 can require more work at run time, but the caller has already agreed to handle rejection. A `Within` caller made no such
 agreement.
 
-Each omitted check requires an implication from vouched source facts to that part of the target's accepted validation,
-including refinements. Unknown implications leave checks in place; unvouched inputs undergo full validation. Both
-reporting and panicking construction apply this rule. An implication for a callback is conditional on the checks
-preceding it: a callback that indexes an array may only be defined for values inside an earlier range.
+Each omitted check requires an implication from vouched source facts to that part of the target's validation. Unknown
+implications leave checks in place; unvouched inputs undergo full validation. Both reporting and panicking construction
+apply this rule. An implication for a callback is conditional on the checks preceding it: a callback that indexes an
+array may only be defined for values inside an earlier range.
 
 For instance, a lookup defined only for indices below 10 can follow a range check. Trying the lookup on 12 to decide
 whether it always succeeds would panic in the proof even though the constructor would reject 12 before calling it.

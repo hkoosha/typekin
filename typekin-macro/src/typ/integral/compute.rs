@@ -18,7 +18,6 @@ use crate::typ::integral::overlay::{
     OverlayKind,
     Slot,
 };
-use crate::typ::integral::proof::Proving;
 use crate::zmachinery::forward::{
     CoreFwd,
     Panics,
@@ -109,7 +108,7 @@ pub(crate) enum Placement {
     FacetOverride,
 }
 
-/// What proofs over the accepted domain decided for one slot: the evidence
+/// What proofs over the domain decided for one slot: the evidence
 /// behind every check its forms skip.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct SlotProofs {
@@ -169,9 +168,7 @@ impl Maker {
         {
             return Placement::Inline;
         }
-        if self.ctx.cfg.validation.has_validation()
-            && self.next_proven(Proving::Accepted)
-        {
+        if self.ctx.cfg.validation.has_validation() && self.next_proven() {
             return Placement::FacetOverride;
         }
         return Placement::FacetDefault;
@@ -184,12 +181,8 @@ impl Maker {
         slot: &Slot,
     ) -> SlotPlan {
         let proofs = SlotProofs {
-            regular: self.slot_proven(operator, slot, Proving::Accepted),
-            checked: self.checked_slot_proven(
-                operator,
-                slot,
-                Proving::Accepted,
-            ),
+            regular: self.slot_proven(operator, slot),
+            checked: self.checked_slot_proven(operator, slot),
             check_free: self.has_check_free(operator, slot),
         };
         let placement = if !self.facet_operators() {
@@ -294,8 +287,7 @@ impl Maker {
             }
             OpRef::CheckedForward { row, flag } => Body {
                 tokens: self.checked_forward_call(row, flag),
-                fails: validated
-                    && !self.core_fwd_closed(row, Proving::Accepted),
+                fails: validated && !self.core_fwd_closed(row),
                 panics: false,
             },
             OpRef::Fold { spec, items } => {
@@ -352,7 +344,7 @@ impl Maker {
             }
             OpRef::Next { saturating } => {
                 let spec = Op::Add.spec();
-                let proven = self.next_proven(Proving::Accepted);
+                let proven = self.next_proven();
                 let reports = saturating || level.fallible();
                 let tokens = match reports {
                     true => checked(spec),
@@ -401,7 +393,7 @@ impl Maker {
             Ret::Raw(_) => false,
             Ret::Wrap | Ret::Opt | Ret::Pair(..) => {
                 self.ctx.cfg.validation.has_validation()
-                    && !self.core_fwd_closed(row, Proving::Accepted)
+                    && !self.core_fwd_closed(row)
             }
         };
         return invalid || (level.fallible() && row.panics != Panics::Never);
@@ -435,7 +427,7 @@ impl Maker {
         };
     }
 
-    /// `spec` saturating at the accepted domain's bounds (ADR 0016): the
+    /// `spec` saturating at the domain's bounds (ADR 0016): the
     /// primitive's `saturating_*`, then clamped to the domain's hull, so
     /// every result is valid at with and without `checked`. Only a division
     /// can fail, on a zero divisor the domain does not exclude for `rhs`:
@@ -483,7 +475,7 @@ impl Maker {
         };
     }
 
-    /// The hull of the accepted domain at each pointer width that
+    /// The hull of the domain at each pointer width that
     /// saturating arithmetic clamps into (ADR 0016); `None` where no slot
     /// saturates or there is no domain. The domain must be one interval at
     /// every width, without callbacks: else an error at the first

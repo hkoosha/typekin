@@ -223,15 +223,6 @@ mod conversions {
     }
 
     #[test]
-    fn refinement_does_not_grant_a_lossless_conversion() {
-        #[typekin::integral(domain = ..=256, refine = ..=255, with = external)]
-        struct Refined(u16);
-
-        assert_no_method!(Refined, into_u8);
-        assert_not_impl!(Refined: Into<u8>);
-    }
-
-    #[test]
     fn a_user_conversion_does_not_opt_in_to_the_method() {
         #[typekin::integral(with = external, without = into)]
         struct Manual(u16);

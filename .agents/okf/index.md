@@ -5,7 +5,7 @@ description: Find the source of a generated Rust API, the rules for changing it,
 ---
 # typekin knowledge
 
-The [upstream OKF specification](https://github.com/open-knowledge-format/open-knowledge-format/blob/main/SPEC.md) defines the bundle format only. The [agent contract](governance/agents.md), [policies](governance/index.md) and [domain contracts](domains/index.md) are typekin's repository rules. Use the accepted decisions in `adr/` and the project sources as evidence. Never silently bypass a decision to resolve a discrepancy.
+The [upstream OKF specification](https://github.com/open-knowledge-format/open-knowledge-format/blob/main/SPEC.md) defines the bundle format only. The [agent contract](governance/agents.md), [policies](governance/index.md) and [domain contracts](domains/index.md) are typekin's repository rules. Use the accepted decisions in `adr/` and the project sources as evidence; the records in `adr/rejected/` are not rules. Never silently bypass a decision to resolve a discrepancy.
 
 ## Start a task
 

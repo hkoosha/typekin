@@ -43,8 +43,6 @@ mod t_proof;
 #[cfg(test)]
 mod t_quote;
 #[cfg(test)]
-mod t_refine;
-#[cfg(test)]
 mod t_text;
 #[cfg(test)]
 mod t_text_constraints;

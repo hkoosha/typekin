@@ -25,9 +25,9 @@ strength of the second would admit invalid values.
 Only a type that controls construction can rely on validation of its stored operands (ADR 0013). A visible field can
 hold any raw value. The following distinctions determine what an operation can assume:
 
-- **Range and arithmetic (U1, U3).** A decoded integer read can assume the enclosing interval of the accepted domain
-  when the representation does not already express it (U1). Unchecked addition, subtraction or multiplication needs a
-  stronger fact: the mathematical result fits the primitive before any wrapping (U3, ADR 0005, E13).
+- **Range and arithmetic (U1, U3).** A decoded integer read can assume the enclosing interval of the domain when the
+  representation does not already express it (U1). Unchecked addition, subtraction or multiplication needs a stronger
+  fact: the mathematical result fits the primitive before any wrapping (U3, ADR 0005, E13).
 - **Representation (U2, U5, U6).** The stored bits have to be valid at every target width. For `NonZero` the *encoded*
   value excludes zero (U2). For an enum every integer in the interval is a discriminant, so a range check suffices for
   reinterpretation; narrowing also requires proof of fit before conversion (U5). A pattern type has the same range

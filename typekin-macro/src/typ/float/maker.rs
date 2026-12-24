@@ -268,7 +268,7 @@ impl Maker {
         };
     }
 
-    /// `FloatKin` publishes the API domain in every mode (ADR 0026).
+    /// `FloatKin` publishes the domain in every mode (ADR 0026).
     pub(crate) fn make_float_source(
         &self,
         extremes: Option<&DomainConsts>,

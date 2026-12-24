@@ -10,9 +10,6 @@ pub(crate) struct Offset(i16);
 #[typekin::integral(domain = 1..)]
 pub(crate) struct Count(u64);
 
-#[typekin::integral(domain = ..=100, refine = ..=63)]
-pub(crate) struct Refined(u8);
-
 #[typekin::integral(domain = ..=100, overlay = checked)]
 pub(crate) struct Reporting(u8);
 

@@ -4,23 +4,23 @@
 
 ## Context
 
-A port type can advertise `1..=1023` but accept only `80` and `443` under a refinement. A caller choosing the lowest
-usable port needs a value the type accepts, not the lower bound of its public range. A callback could even reject both
-endpoints without revealing which values remain.
+A port type stored as `u16` can accept only `80` and `443`. A caller choosing the lowest usable port needs a value the
+type accepts, not the lower bound of `u16`. A callback could even reject both endpoints of a range without revealing
+which values remain.
 
 ## Decision
 
 ### A bound a caller can use
 
-Returning the public lower bound as a `Port` would construct a value the producer rejects. Returning it as a bare
+Returning the primitive's lower bound as a `Port` would construct a value the producer rejects. Returning it as a bare
 integer instead would leave callers to rediscover the first usable port. The question a default or a diagnostic needs
-answered is about actual members, not about an enclosing interval. The public upper bound used by another crate's fit
-proof answers a different question.
+answered is about actual members, not about an enclosing interval. The upper bound used by another crate's fit proof
+answers a different question.
 
 `DOMAIN.min()` and `DOMAIN.max()` return the least and greatest **accepted** values as values of the type. Both are
-optional and available in constant expressions in every mode. `DOMAIN.domain_dsl()` gives the accepted domain as
-written. The same domain object carries public facts for proofs (ADR 0026), but those facts can describe a broader set
-under `refine` (ADR 0006).
+optional and available in constant expressions in every mode. `DOMAIN.domain_dsl()` gives the domain as written. The
+same domain object carries public facts for proofs (ADR 0026), which cover every raw value where callers can write the
+field directly.
 
 Publishing the expression lets a diagnostic explain the restriction without restating it. A message derived just from 80
 and 443 would misleadingly suggest that every intervening port is usable. Boundaries alone also do not identify a member

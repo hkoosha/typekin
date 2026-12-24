@@ -5,7 +5,7 @@
 ## Context
 
 A channel reading of `128` on a `0..=255` scale represents about `50` percent. Clipping `128` to the percentage range
-instead gives `100`. The distinction matters when a refinement changes which percentages the target accepts.
+instead gives `100`. Both are valid percentages, so validation cannot tell which conversion the caller meant.
 
 ## Decision
 
@@ -28,8 +28,7 @@ can require 256 bits.
 
 Both scales are provably contiguous integer intervals at every pointer width. The source scale is its published domain,
 or the full primitive range. It needs two distinct endpoints; a singleton destination gives a constant map. The
-destination accepts its entire scale. A refined destination would either reject some outputs or change the map whenever
-its private acceptance changed, so it cannot offer `Rescale`.
+destination accepts its entire scale, so no mapped value can be rejected.
 
 The same reasoning explains the asymmetric singleton rule. There is no fraction of a zero-length source span, whereas
 every fraction of a zero-length destination span leads to its sole value. A hole inside the destination would leave no
@@ -42,15 +41,14 @@ infallible under `checked`.
 
 ### When only the endpoints matter
 
-Clamping needs no source scale. Changing the private upper bound from 100 to 90 leaves an input of 80 untouched, whereas
-rescaling to that new bound could move every interior value. A refinement can therefore legitimately affect a clamping
-constructor.
+Clamping needs no source scale. Lowering the upper bound from 100 to 90 leaves an input of 80 untouched, whereas
+rescaling to that new bound could move every interior value.
 
-**Clamping preserves members.** `make_clamped` clips to the **accepted** interval, including any refinement. It requires
-a declared, provably contiguous domain with linear order, excluding nominal and circular types, flag sets and packed
-records. A float interval has representable endpoints and excludes NaN. A NaN input causes a panic, so checked floats
-have no such constructor. For an integer destination, `from_f64_clamped` rounds ties away from zero independently of the
-rescale policy. Infinities reach the endpoints and only NaN has no result.
+**Clamping preserves members.** `make_clamped` clips to the domain's interval. It requires a declared, provably
+contiguous domain with linear order, excluding nominal and circular types, flag sets and packed records. A float
+interval has representable endpoints and excludes NaN. A NaN input causes a panic, so checked floats have no such
+constructor. For an integer destination, `from_f64_clamped` rounds ties away from zero independently of the rescale
+policy. Infinities reach the endpoints and only NaN has no result.
 
 ## Rejected alternatives
 
@@ -65,5 +63,5 @@ rescale policy. Infinities reach the endpoints and only NaN has no result.
 
 ## Consequences
 
-A source refinement can leave part of the scale unused without changing other readings. Distinct readings can round to
-the same result. Exact wide maps can require a product twice the width of either input.
+Widening either scale can change the result of every interior reading. Distinct readings can round to the same result.
+Exact wide maps can require a product twice the width of either input.

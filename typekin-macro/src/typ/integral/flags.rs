@@ -329,9 +329,6 @@ pub(crate) enum IntegralName {
     /// `friend_try_{n}`: its constructor reporting a rejection, where
     /// `friend_{n}` panics on it.
     TypekinTryFn(usize),
-    /// `REFINE_PROOF`: the proof that `refine`'s callbacks reject
-    /// every value its set admits outside `domain`.
-    RefineProof,
     /// `CLOSURE_PROOF_{n}`: the `n`th enumerated `prove` entry's
     /// proof.
     ClosureProof(usize),
@@ -421,7 +418,6 @@ impl NameKey for IntegralName {
             }
             Self::TypekinFn(index) => format!("friend_{index}"),
             Self::TypekinTryFn(index) => format!("friend_try_{index}"),
-            Self::RefineProof => "REFINE_PROOF".to_string(),
             Self::ClosureProof(index) => {
                 format!("CLOSURE_PROOF_{index}")
             }

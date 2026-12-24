@@ -72,8 +72,6 @@ mod ztests;
 ///   `ilog2 in 3..=5`, `is_power_of_two`) with `!`, `&`, `|`, and parentheses:
 ///   `domain = (1..12 | 87..) & !{10} & !mul(3)`. `FUNCTIONS` are your own,
 ///   called on the value and joined by `&`: `self::is_even(_)` (below).
-/// - `refine`, written like `domain` and beside it: the accepted domain, a subset of `domain` that validation
-///   checks while other types see `domain`
 /// - `friend = SPEC | [SPEC, ...]`, where `SPEC` is
 ///   `conversion(Source) -> CAPABILITY | [CAPABILITY, ...]`, or
 ///   `[typekin] _(Source) [via Type] -> ...`
@@ -300,7 +298,7 @@ mod ztests;
 /// NaN), both are `None`. `const { T::DOMAIN.min().unwrap() }` makes their
 /// absence a compile error where a value is needed.
 ///
-/// `DOMAIN.domain_dsl()` is the accepted domain as you would write it, for
+/// `DOMAIN.domain_dsl()` is the domain as you would write it, for
 /// people to read: the set, then the functions,
 /// `(2..=4 | 8..10) & self::is_even(_)`. It is `None` only where the type
 /// accepts every value.
@@ -356,7 +354,7 @@ mod ztests;
 /// }
 /// ```
 ///
-/// Where the domain (`refine`, if written) is one interval at every pointer
+/// Where the domain is one interval at every pointer
 /// width, the type also gets the clamping constructors:
 /// `make_clamped(raw) -> Self`, the valid value nearest to `raw`, and
 /// `from_f64_clamped(f64) -> Option<Self>`, which rounds half away from
@@ -412,9 +410,8 @@ mod ztests;
 ///
 /// Proofs read a source as `<Source as ::typekin::proof::IntKin>::DOMAIN`,
 /// however it was imported, and run engines that `typekin-proof` compiles
-/// once. The domain describes the API domain (`domain`, never `refine`), or
-/// every raw value where the value field is visible or nothing is
-/// validated:
+/// once. The published domain is `domain`, or every raw value where the
+/// value field is visible or nothing is validated:
 ///
 /// - `signed()` and `bits()` describe the raw integer.
 /// - `form()` is `Some(IntForm)` for a representable domain: the union
@@ -513,7 +510,7 @@ mod ztests;
 /// `((v * 100 + 127) / 255)` and an `expect`. The hull is the least and the
 /// greatest value of a domain that must be one interval at every pointer
 /// width on both sides: a primitive source's whole type (decided at
-/// expansion), a typekin type's API domain from the domain it publishes
+/// expansion), a typekin type's from the domain it publishes
 /// (proven by rustc, which reports a source with holes or a single value as
 /// a compile error), and the target's domain, or its raw type without one.
 /// A float source (`f32`, `f64`, or a float-backed type) is an error: a linear
@@ -525,8 +522,8 @@ mod ztests;
 /// typekin source's result is clamped to the target's hull. `Rescale`
 /// grants no `Make` (`of` would cast, not scale), converts through the
 /// source's raw value (no explicit conversion), takes `via`, and keeps
-/// `rescale` under `checked`. A target with `refine` (whose scale would
-/// change as `refine` widens), functions in its domain, or holes rejects it.
+/// `rescale` under `checked`. A target with functions in its domain or
+/// holes rejects it.
 ///
 /// ```
 /// #[typekin::integral(domain = ..=255)]
@@ -561,8 +558,8 @@ mod ztests;
 /// Under `checked` nothing is proven.
 ///
 /// The functions of a domain are opaque to typekin's proofs, but on a `u8` or `i8`
-/// type whose validation runs in constants (the default or `nightly`,
-/// without `refine`), rustc proves the operations `prove` lists: a hidden
+/// type whose validation runs in constants (the default or `nightly`),
+/// rustc proves the operations `prove` lists: a hidden
 /// constant that `cargo check` evaluates runs the validation on every result
 /// of valid operands and fails the build with the first one it rejects
 /// (`Small + Small not closed: result rejected by is_small: 1 + 100 = 101`).
@@ -582,83 +579,6 @@ mod ztests;
 ///     let six = Even::try_make(6).unwrap();
 ///     assert_eq!((six + six).raw(), 12);
 ///     assert_eq!((six & 0b11).raw(), 2);
-/// }
-/// ```
-///
-/// `refine` narrows what a type accepts without changing what other types
-/// see. `domain` stays the API domain: what `Within` targets and `typekin`
-/// friends prove against, the bounds `into_*` conversions follow, what
-/// `prove` checks, and what the "Cannot fail validation" doc lines promise.
-/// `refine` is the accepted domain, which must lie in `domain` at every
-/// pointer width (expansion fails with a counterexample otherwise): every
-/// ingress and operation result validates against it, failure messages name
-/// it (`Pct: value not in ..=63`), and proofs, `FIRST`, `next`, and storage
-/// follow it. The functions of `domain` run beside both. The catch, the consumer's
-/// decision: values `domain` admits but `refine` rejects are no longer
-/// accepted (`try_make` returns `Err`, `of` panics, deserializing fails), and
-/// because storage follows `refine`, narrowing it can change layout
-/// (`size_of::<Option<T>>()` once `refine` excludes zero). Floats, `text`,
-/// and `packed` reject `refine`; bitflag's `integral = [..]` takes it.
-///
-/// ```
-/// #[typekin::integral(domain = ..=100, refine = ..=63)]
-/// struct Pct(u8);
-///
-/// #[typekin::integral(domain = ..=100, friend = _(Pct) -> Within)]
-/// struct Percent(u8);
-///
-/// fn main() {
-///     assert_eq!(Pct::try_make(64).map(Pct::raw), Err(64));
-///     // `|` stays inside `..=63`: proven, so not validated.
-///     let low = Pct::try_make(42).unwrap() | Pct::try_make(21).unwrap();
-///     assert_eq!(low.raw(), 63);
-///     assert_eq!(Percent::of(low).raw(), 63);
-/// }
-/// ```
-///
-/// The functions of `refine` run only for the accepted domain, after those
-/// of `domain`; without a set beside them, the set of `domain` stays. Other
-/// types still see `domain` without them, so `Within` targets keep proving
-/// the type, which a function in `domain` would prevent. As one in `domain`
-/// does, they block proofs, `FIRST`, and the extremes, and failure messages
-/// name them (`Prime: value not in ..=50 or rejected by is_prime`). The set
-/// of `refine` may reach outside `domain` where its functions reject
-/// every value there: `cargo check` evaluates a constant that calls them
-/// on each such value (at most 65536 per pointer width, else expansion
-/// fails) and fails with the first they accept
-/// (`Prime: refine not within domain: value not in 2..=100 accepted by
-/// is_odd: 1`). Those functions must then be `const fn` whatever `konst`
-/// says; rustc reports a non-const one. A generic type evaluates the
-/// constant where a constructor is instantiated, so `cargo build`, not
-/// `cargo check`, reports it.
-///
-/// ```
-/// const fn is_prime(raw: u8) -> bool {
-///     let mut divisor = 2;
-///     while divisor <= raw / divisor {
-///         if raw % divisor == 0 {
-///             return false;
-///         }
-///         divisor += 1;
-///     }
-///     return raw >= 2;
-/// }
-///
-/// // `..=50` reaches outside `domain` at 0 and 1, which `is_prime` rejects.
-/// #[typekin::integral(
-///     domain = 2..=100,
-///     refine = ..=50 & self::is_prime(_),
-/// )]
-/// struct Prime(u8);
-///
-/// // Proven against the published `2..=100`.
-/// #[typekin::integral(domain = 2..=100, friend = _(Prime) -> Within)]
-/// struct Factor(u8);
-///
-/// fn main() {
-///     assert_eq!(Prime::try_make(4).map(Prime::raw), Err(4));
-///     assert_eq!(Prime::try_make(53).map(Prime::raw), Err(53));
-///     assert_eq!(Factor::of(Prime::try_make(7).unwrap()).raw(), 7);
 /// }
 /// ```
 ///
@@ -1283,7 +1203,7 @@ pub fn limit(
 /// `overlay`.
 ///
 /// `+`, `-`, `*`, `/`, their assignments, and signed `Neg` saturate at the
-/// bounds of the accepted domain (`refine` where given), not the primitive's:
+/// bounds of the domain, not the primitive's:
 /// the primitive's `saturating_*` result clamped into the domain, which is
 /// the exact result clamped. No result fails validation, with or without
 /// `checked`, so only division by zero can fail, as division does; a domain
@@ -1421,8 +1341,8 @@ pub fn tree(
 ///   word as in [`integral`])
 ///
 /// `SPEC` uses the friend conversion grammar. The bracketed `integral`
-/// configuration accepts default-overlay integral validation (`refine`
-/// included), friend, flag, and accessor settings; it rejects `overlay`,
+/// configuration accepts default-overlay integral validation, friend,
+/// flag, and accessor settings; it rejects `overlay`,
 /// `produce`, `tree`, and nonzero storage: the value type has no `Neg`,
 /// since the complement of a set of flags is `!`, no `+`, `-`, `*`, `/`, or
 /// `%` (nor their assignments), no conversions to `f32` or `f64`, and of

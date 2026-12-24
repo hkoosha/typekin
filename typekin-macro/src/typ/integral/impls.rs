@@ -167,7 +167,7 @@ impl Maker {
     }
 
     /// The hull of a validated `step` type at each pointer width: its
-    /// accepted domain must be one interval at every width, so the raw
+    /// domain must be one interval at every width, so the raw
     /// steps between two valid values are all valid and the primitive's
     /// `steps_between` counts them.
     pub(crate) fn plan_step(
@@ -1095,10 +1095,8 @@ impl Maker {
         let parameter = (operator.kind == OpKind::Shift)
             .then(|| quote! { __rhs: ::core::primitive::u32, });
         let konst = Konst::konst(is_konst);
-        let doc = self.proof_doc(
-            self.ctx.cfg.validation.has_validation() && !body.fails,
-            |view| self.checked_slot_proven(operator, slot, view),
-        );
+        let doc = self
+            .proof_doc(self.ctx.cfg.validation.has_validation() && !body.fails);
         let FnAttrs {
             must_use,
             track_caller,

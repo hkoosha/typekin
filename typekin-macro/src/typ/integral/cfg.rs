@@ -926,12 +926,6 @@ impl Cfg {
                 }
             }
             Kind::Float | Kind::TotalFloat | Kind::NormalizedFloat => {
-                if let Some(refine) = &self.validation.refine {
-                    return refine.span.fail(
-                        "`refine` requires an integer type; narrow the float \
-                        `domain` itself",
-                    );
-                }
                 if let Some(overlay) =
                     self.overlay.iter().find(|it| !it.accepts_float())
                 {

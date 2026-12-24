@@ -28,8 +28,8 @@ sources:
   because `MAX` can round up and saturate back. Bounds are emitted as exact decimal literals (`f32::INFINITY` for
   `2^128`).
 - Lossless conversions (`into_*`, `From`, the lossless `try_into_*`) are decided per pointer width against every value
-  the type can hold: the raw type's range, or with a private value field the bounds of the API domain's `Within` form
-  (`Maker::held`; `refine` does not narrow them). A visible field or a domain without a form keeps the raw type's
+  the type can hold: the raw type's range, or with a private value field the bounds of the domain's `Within` form
+  (`Maker::held`). A visible field or a domain without a form keeps the raw type's
   conversions. The trait impls sit on the primitive (`From<W> for u8`, `TryFrom<W> for u8`; ADR 0018), and core's
   blanket impls give the type `Into` and `TryInto`; there is no ingress `TryFrom<u8> for W` (`try_make` is that API).
   Fallible target impls and named `try_into_*` methods use error `()`. The named methods include lossless targets;

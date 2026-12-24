@@ -192,14 +192,6 @@ impl Phone {
     }
 }
 
-/// The accepted functions come from both domains.
-#[typekin::integral(
-    domain = ..=100 & self::is_quiet(_),
-    refine = ..=60 & self::is_even(_),
-    error = GainError,
-)]
-pub(crate) struct Gain(u8);
-
 /// The same rejections under `checked`, which adds a variant.
 #[typekin::integral(
     overlay = checked,

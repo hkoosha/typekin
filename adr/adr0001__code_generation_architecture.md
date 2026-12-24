@@ -15,15 +15,15 @@ NOTE -> DO NOT REMOVE THE README ABOVE, ONLY AUTHOR OF IT CAN REMOVE IT.
 
 ### Where the meaning of a declaration lives
 
-Consider three questions about a percentage: can a caller construct it from `80`, can it be stored in six bits, and can
+Consider three questions about a percentage: can a caller construct it from `80`, can its storage rule out zero, and can
 another type accept it without validation? It is tempting to answer all three by inspecting the declared range. But a
-declaration can publish `0..=100` and accept only `0..=63` (ADR 0006). It rejects `80` and can use six bits. A different
-type that accepts only six-bit values still cannot rely on that private restriction.
+declaration can also call a function, as in `1..=100 & self::is_step(_)` (ADR 0002). The function may reject `80`, while
+the range alone still rules out zero. Another type cannot tell from the range which values the function admits.
 
-The distinction between what the type accepts and what it promises belongs to one model of the declaration, shared by
-every use of those facts. The model is specific to the family: reasoning about a numeric interval requires knowing the
-primitive and its width, while reasoning about a string's alphabet does not. What construction and conversion share
-across families is the obligation to establish membership, not a way of describing every possible set.
+The distinction between what the type accepts and what can be deduced about it belongs to one model of the declaration,
+shared by every use of those facts. The model is specific to the family: reasoning about a numeric interval requires
+knowing the primitive and its width, while reasoning about a string's alphabet does not. What construction and
+conversion share across families is the obligation to establish membership, not a way of describing every possible set.
 
 This matters even where the generated functions have nothing in common syntactically. A parser can return an error, a
 literal can fail compilation and an operator can panic. All three are capable of introducing a value. If each interprets

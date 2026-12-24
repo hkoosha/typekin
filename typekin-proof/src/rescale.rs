@@ -90,7 +90,7 @@ pub const fn hull(form: Option<&[IntPiece]>) -> Hull {
 }
 
 /// A typekin type's source hull, with the friend's explanation if it cannot
-/// be rescaled. Only the API form, never the accepted extremes, counts.
+/// be rescaled. Only the published form, never the accepted extremes, counts.
 pub const fn source_hull<T>(
     source: &IntDomain<T>,
     cannot: &str,

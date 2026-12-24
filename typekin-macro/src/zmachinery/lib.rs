@@ -36,11 +36,6 @@ use crate::domain::syntax::{
     Domain,
     Function,
 };
-use crate::domain::within::{
-    Form as Values,
-    check_refines,
-    refine_escapes,
-};
 use crate::zmachinery::flags::{
     Flag,
     Flags,
@@ -1484,58 +1479,21 @@ impl Resolved {
     }
 }
 
-/// A type's validation: up to two domains (ADR 0006), each a set, the
-/// consumer's functions (callbacks) that narrow it, or both. `domain` is
-/// the API domain, what other types see; `refine`, a subset of it, is the
-/// accepted domain, what validation checks. Every accessor describes the
-/// accepted domain (`refine` when present, else `domain`); `api_view` and
-/// the `api_*` accessors describe the API domain.
+/// A type's validation: a set, the consumer's functions (callbacks) that
+/// narrow it, or both.
 #[derive(Default, Clone)]
 pub(crate) struct ValidationCfg {
-    /// The accepted validation's callbacks: `domain`'s, then `refine`'s.
-    /// `api_view` has `domain`'s alone.
+    /// The functions of `domain`, in the order written.
     pub(crate) callbacks: Vec<Function>,
     /// The annotated type, which `Self` names in a callback's path.
     owner: Option<TokenStream>,
-    /// The set of `domain`: the API domain without its callbacks.
+    /// The set of `domain`, without its callbacks.
     pub(crate) domain: Option<Domain>,
-    /// `refine`: the accepted domain, which narrows `domain`.
-    pub(crate) refine: Option<Refine>,
-    /// The accepted domain, resolved.
+    /// The set, resolved.
     resolved: Option<Resolved>,
-    /// The validation as the API domain alone decides it, where `refine`
-    /// narrows `domain`; set by `resolve`.
-    api: Option<Box<ValidationCfg>>,
-    /// Per pointer width, the values the `refine` set admits outside
-    /// `domain`, which `refine`'s callbacks must reject; set by `resolve`
-    /// where there are some.
-    escapes: Option<[Values; Width::COUNT]>,
     non_zero: bool,
-    /// The value type `resolve` typed the domains for, once it has.
+    /// The value type `resolve` typed the domain for, once it has.
     subject: Option<Num>,
-}
-
-/// `refine`: the accepted domain (ADR 0006). Its callbacks run after
-/// `domain`'s, for the accepted validation only.
-#[derive(Clone)]
-pub(crate) struct Refine {
-    /// The accepted set; `None` keeps `domain`'s.
-    pub(crate) set: Option<Domain>,
-    /// The callbacks only the accepted validation runs.
-    pub(crate) callbacks: Vec<Function>,
-    /// The value after `refine =`, for diagnostics.
-    pub(crate) span: Span,
-}
-
-impl Parse for Refine {
-    fn parse(input: ParseStream) -> syn::Result<Self> {
-        let condition = input.parse::<Condition>()?;
-        return Ok(Self {
-            set: condition.set,
-            callbacks: condition.functions,
-            span: condition.span,
-        });
-    }
 }
 
 /// The call of `callback`, a function a domain names, on `value`. The path
@@ -1565,9 +1523,6 @@ impl ValidationCfg {
         &mut self,
         owner: TokenStream,
     ) {
-        if let Some(api) = &mut self.api {
-            api.bind_owner(owner.clone());
-        }
         self.owner = Some(owner);
     }
 
@@ -1593,16 +1548,6 @@ impl ValidationCfg {
             return (self.call(it, value), rejected_by([it]));
         });
         return set.into_iter().chain(callbacks).collect();
-    }
-
-    /// `callbacks` as a validation of `value` without a domain.
-    pub(crate) fn calls(
-        &self,
-        callbacks: &[Function],
-        value: &TokenStream,
-    ) -> Validation {
-        let calls = callbacks.iter().map(|it| self.call(it, value));
-        return Validation::calls(calls.collect());
     }
 
     /// The validation of `value`: the domain first, then callbacks in
@@ -1662,64 +1607,15 @@ impl ValidationCfg {
         };
     }
 
-    /// Types the domains (and `non_zero`) for the value type, once, where
+    /// Types the domain (and `non_zero`) for the value type, once, where
     /// the type is first known (`Cfg::resolve_domain`); every later step
-    /// reads the result (`resolved_for`). With `refine`,
-    /// both domains resolve, and the `refine` set must lie in `domain` at
-    /// every pointer width (`domain::within::check_refines`); beside
-    /// `refine`'s callbacks, the values it admits outside `domain` are
-    /// kept for the proof that those callbacks reject them
-    /// (`domain::within::refine_escapes`).
+    /// reads the result (`resolved_for`).
     pub(crate) fn resolve(
         &mut self,
         subject: Num,
         math: MathProvider,
     ) -> syn::Result<()> {
-        self.api = None;
-        self.escapes = None;
         self.subject = Some(subject);
-        if let Some(refine) = self.refine.clone() {
-            if self.domain.is_none() {
-                return refine.span.fail(
-                    "`refine` narrows the set of `domain`; declare a \
-                    `domain` with a set beside it",
-                );
-            }
-            let Num::Int(int) = subject
-            else {
-                return refine.span.fail("`refine` requires an integer type");
-            };
-            let mut api = Self {
-                callbacks: self.api_callbacks(),
-                refine: None,
-                ..self.clone()
-            };
-            api.resolve(subject, math)?;
-            let domain = api.resolved().expect("the API domain is resolved");
-            self.resolved = match &refine.set {
-                None => api.resolved.clone(),
-                Some(set) => {
-                    let accepted = set.resolve(int, self.non_zero)?;
-                    let text = api.domain_text();
-                    match refine.callbacks.is_empty() {
-                        true => {
-                            check_refines(
-                                &accepted,
-                                domain,
-                                (set.span, &text),
-                            )?;
-                        }
-                        false => {
-                            self.escapes =
-                                refine_escapes(&accepted, domain, set.span)?;
-                        }
-                    }
-                    Some(Resolved::Int(accepted))
-                }
-            };
-            self.api = Some(Box::new(api));
-            return Ok(());
-        }
         self.resolved = match (subject, &self.domain, self.non_zero) {
             (Num::Int(subject), Some(domain), non_zero) => {
                 Some(Resolved::Int(domain.resolve(subject, non_zero)?))
@@ -1735,65 +1631,10 @@ impl ValidationCfg {
         return Ok(());
     }
 
-    /// The value type the domains were resolved for, `None` before
+    /// The value type the domain was resolved for, `None` before
     /// `resolve`.
     pub(crate) fn resolved_for(&self) -> Option<Num> {
         return self.subject;
-    }
-
-    /// The validation as the API domain decides it: what other types see
-    /// (the published `Within` constants, the "Cannot fail validation"
-    /// doc lines, `prove`). Itself without `refine`.
-    pub(crate) fn api_view(&self) -> &Self {
-        return self.api.as_deref().unwrap_or(self);
-    }
-
-    /// The resolved integer API domain, if any.
-    pub(crate) fn api_resolved(&self) -> Option<&ResolvedDomain> {
-        return self.api_view().resolved();
-    }
-
-    /// The API domain as written, for generated documentation.
-    pub(crate) fn api_domain_text(&self) -> String {
-        return self.api_view().domain_text();
-    }
-
-    /// The API domain's validation of `value`: callbacks included, as
-    /// `emit` writes it.
-    pub(crate) fn api_emit(
-        &self,
-        value: &TokenStream,
-    ) -> Validation {
-        return self.api_view().emit(value);
-    }
-
-    /// `refine` narrows `domain`.
-    pub(crate) fn refined(&self) -> bool {
-        return self.api.is_some();
-    }
-
-    /// The callbacks only the accepted validation runs: `refine`'s.
-    pub(crate) fn refine_callbacks(&self) -> &[Function] {
-        return self.refine.as_ref().map_or(&[], |it| &it.callbacks);
-    }
-
-    /// The API validation's callbacks: `domain`'s, without `refine`'s.
-    fn api_callbacks(&self) -> Vec<Function> {
-        let kept = self.callbacks.len() - self.refine_callbacks().len();
-        return self.callbacks[..kept].to_vec();
-    }
-
-    /// Per pointer width, the values the `refine` set admits outside
-    /// `domain`, which `refine`'s callbacks must reject in a constant rustc
-    /// evaluates (ADR 0006); `None` where there are none at any width.
-    pub(crate) fn escapes(&self) -> Option<&[Values; Width::COUNT]> {
-        return self.escapes.as_ref();
-    }
-
-    /// The accepted domain as written: the `refine` set, else `domain`.
-    pub(crate) fn accepted_domain(&self) -> Option<&Domain> {
-        let set = self.refine.as_ref().and_then(|it| it.set.as_ref());
-        return set.or(self.domain.as_ref());
     }
 
     /// The resolved integer domain, if any.
@@ -1815,9 +1656,7 @@ impl ValidationCfg {
     /// Some NaN passes the domain (exact before the float width is known).
     /// No domain admits every value, NaN included.
     pub(crate) fn admits_nan(&self) -> bool {
-        return self
-            .accepted_domain()
-            .is_none_or(Domain::admits_nan_untyped);
+        return self.domain.as_ref().is_none_or(Domain::admits_nan_untyped);
     }
 
     /// Negating a valid value always gives a valid value, so `Neg` needs no
@@ -1861,10 +1700,10 @@ impl ValidationCfg {
                 .is_some_and(ResolvedDomain::successor_closed);
     }
 
-    /// The accepted set as written (with `with = non_zero` folded in), for
+    /// The set as written (with `with = non_zero` folded in), for
     /// generated documentation and failure messages.
     pub(crate) fn domain_text(&self) -> String {
-        let text = self.accepted_domain().map(|it| it.text().to_string());
+        let text = self.domain.as_ref().map(|it| it.text().to_string());
         return match (text, self.non_zero) {
             (Some(text), false) => text,
             (Some(text), true) => format!("({text}) & !{{0}}"),
@@ -1873,11 +1712,11 @@ impl ValidationCfg {
         };
     }
 
-    /// The accepted domain as a domain expression, callbacks included:
+    /// The domain as a domain expression, callbacks included:
     /// `(1..=9 | 20..) & self::is_even(_)`. The set comes first, as
     /// validation checks it. `None` without validation.
     pub(crate) fn domain_dsl(&self) -> Option<String> {
-        let set = match self.accepted_domain() {
+        let set = match &self.domain {
             Some(set) if !self.callbacks.is_empty() && !self.non_zero => {
                 set.operand()
             }
@@ -1890,8 +1729,7 @@ impl ValidationCfg {
         return (!parts.is_empty()).then(|| parts.join(" & "));
     }
 
-    /// What validation demands, for failure messages: `not in {domain}`
-    /// (the accepted domain, so the message names what is checked),
+    /// What validation demands, for failure messages: `not in {domain}`,
     /// `rejected by {callbacks}` (each by its last segment), or both;
     /// `None` without validation.
     pub(crate) fn verdict(&self) -> Option<String> {
@@ -1980,7 +1818,7 @@ impl ValidationCfg {
     }
 
     /// Fails with `message` about the validation: at its first callback,
-    /// else at the accepted domain.
+    /// else at the domain's set.
     pub(crate) fn fail_at<T>(
         &self,
         message: String,
@@ -1988,7 +1826,7 @@ impl ValidationCfg {
         if let Some(callback) = self.callbacks.first() {
             return callback.path.fail(message);
         }
-        return match self.accepted_domain() {
+        return match &self.domain {
             Some(domain) => domain.span.fail(message),
             None => Span::call_site().fail(message),
         };
@@ -2041,22 +1879,12 @@ impl ValidationCfg {
         attr: Key,
         input: ParseStream,
     ) -> syn::Result<bool> {
-        match attr {
-            Key::Domain => {
-                let domain = input.parse::<Condition>()?;
-                let refine = self.refine_callbacks().to_vec();
-                self.domain = domain.set;
-                self.callbacks = domain.functions;
-                self.callbacks.extend(refine);
-            }
-            Key::Refine => {
-                let refine: Refine = input.parse()?;
-                self.callbacks.extend_from_slice(&refine.callbacks);
-                self.refine = Some(refine);
-            }
-            _ => return Ok(false),
-        };
-
+        if attr != Key::Domain {
+            return Ok(false);
+        }
+        let domain = input.parse::<Condition>()?;
+        self.domain = domain.set;
+        self.callbacks = domain.functions;
         return Ok(true);
     }
 }
@@ -2433,7 +2261,6 @@ pub(crate) enum Key {
     Produce,
     Overlay,
     Prove,
-    Refine,
     Relation,
     Repr,
     Round,
@@ -2473,7 +2300,6 @@ impl Named for Key {
         (Self::Produce, "produce"),
         (Self::Overlay, "overlay"),
         (Self::Prove, "prove"),
-        (Self::Refine, "refine"),
         (Self::Relation, "relation"),
         (Self::Repr, "repr"),
         (Self::Round, "round"),
@@ -2549,11 +2375,6 @@ const REJECTIONS: &[(Site, Key, &str)] = &[
         Site::Nested,
         Key::UnsafeCode,
         "unsafe_code belongs on the bitflag root, not in integral = [..]",
-    ),
-    (
-        Site::Text,
-        Key::Refine,
-        "`text` does not support `refine`; narrow its `domain` itself",
     ),
     (
         Site::Nested,

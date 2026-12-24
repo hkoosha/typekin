@@ -873,10 +873,8 @@ impl Maker {
         let raw_fn = self.target.qualify_path(&self.ctx.raw_fn);
         let value_ty =
             self.output_of(slot, true, false, Translation::Pass).ty();
-        let doc = self.proof_doc(
-            self.ctx.cfg.validation.has_validation() && !body.fails,
-            |view| self.checked_slot_proven(operator, slot, view),
-        );
+        let doc = self
+            .proof_doc(self.ctx.cfg.validation.has_validation() && !body.fails);
         let result = self.checked_result(operator, slot, &body, true, helpers);
         let FnAttrs { track_caller, .. } =
             FnAttrs::of(self.storage.write_panics(), Output::Unmarked);

@@ -3,7 +3,6 @@ use std::sync::LazyLock;
 
 use crate::fx_compile_fail::{
     FACET_WITHIN_GENERIC_SOURCE,
-    REFINE_GENERIC_SOURCE,
     WITHIN_GENERIC_SOURCE,
 };
 use crate::*;
@@ -525,7 +524,6 @@ pub(crate) static LITERAL: LazyLock<Checked> = LazyLock::new(|| {
             &WITHIN_OTHER_CRATE_SOURCE,
             &WITHIN_GENERIC_UNINSTANTIATED,
             &FACET_WITHIN_GENERIC_UNINSTANTIATED,
-            &REFINE_GENERIC_UNINSTANTIATED,
             &FORBIDDEN_UNSAFE_CONSUMER,
             &FACET_CONST,
             &FACET_PRIMITIVES_CONST,
@@ -797,14 +795,6 @@ pub(crate) const WITHIN_GENERIC_UNINSTANTIATED: Case = Case {
 pub(crate) const FACET_WITHIN_GENERIC_UNINSTANTIATED: Case = Case {
     name: "facet_within_generic_target_proves_only_where_instantiated",
     source: FACET_WITHIN_GENERIC_SOURCE,
-};
-
-/// The negative control of `test_compile_fail`'s built `refine` case:
-/// `cargo check` never instantiates the generic type's constructors, so it
-/// accepts a callback that admits values outside `domain`.
-pub(crate) const REFINE_GENERIC_UNINSTANTIATED: Case = Case {
-    name: "refine_generic_type_proves_only_where_instantiated",
-    source: REFINE_GENERIC_SOURCE,
 };
 
 /// `generic_const_parameter_types` is incomplete; it stays out of the

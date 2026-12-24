@@ -14,11 +14,10 @@ An integer-backed type has one representation, independent of arithmetic. Its lo
 primitive, including in operations, `raw()` and serialization. Its transparent layout is that of the stored type. Only a
 private field under the type's control can have a different representation (ADR 0013).
 
-The accepted domain determines what storage has to hold, even when the published domain is wider (ADR 0006). The
-evidence has to hold at every supported pointer width and cannot come from an opaque callback. The *hull* is the
-smallest interval containing the domain. For example, `1..=10` excluding `5` still needs ten discriminants to represent
-the hull. A range check then suffices to establish a valid discriminant (ADR 0011, U5), but not to accept `5` as a
-value of the type.
+The domain determines what storage has to hold. The evidence has to hold at every supported pointer width and cannot
+come from an opaque callback. The *hull* is the smallest interval containing the domain. For example, `1..=10` excluding
+`5` still needs ten discriminants to represent the hull. A range check then suffices to establish a valid discriminant
+(ADR 0011, U5), but not to accept `5` as a value of the type.
 
 ### Automatic layout preserves width and bits
 

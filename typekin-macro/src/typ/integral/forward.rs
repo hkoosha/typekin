@@ -21,7 +21,6 @@ use crate::typ::integral::flags::{
     IntegralName,
 };
 use crate::typ::integral::maker::Maker;
-use crate::typ::integral::proof::Proving;
 use crate::zmachinery::facet::rows::{
     CORE_ALIASES,
     CoreOps,
@@ -384,17 +383,16 @@ impl Maker {
     pub(crate) fn core_fwd_closed(
         &self,
         row: &CoreFwd,
-        view: Proving,
     ) -> bool {
         let cfg = &self.ctx.cfg;
         let proven = row.proof.is_some_and(|(op, policy)| {
-            return self.proven(op, row.rhs(), policy, view);
+            return self.proven(op, row.rhs(), policy);
         });
         return proven
             || row.structural.is_some_and(|it| {
                 return cfg.validation.has_validation()
                     && cfg.owns_value()
-                    && it.closed(self.proof_validation(view));
+                    && it.closed(&cfg.validation);
             });
     }
 
@@ -446,7 +444,6 @@ impl Maker {
             row.proof.is_some()
                 && self.ctx.cfg.validation.has_validation()
                 && !body.fails,
-            |view| self.core_fwd_closed(row, view),
         );
         let constructed = |value: TokenStream| {
             return self.result_constructed(body.fails, translation, value);
@@ -688,14 +685,14 @@ impl Maker {
         return Placement::FacetDefault;
     }
 
-    /// Whether validation exists and `row` is closed over the accepted
-    /// domain, so its result skips validation.
+    /// Whether validation exists and `row` is closed over the domain, so
+    /// its result skips validation.
     fn forward_closed(
         &self,
         row: &CoreFwd,
     ) -> bool {
         return self.ctx.cfg.validation.has_validation()
-            && self.core_fwd_closed(row, Proving::Accepted);
+            && self.core_fwd_closed(row);
     }
 
     /// The overrides of `row`'s method, a `FacetOverride`
@@ -766,7 +763,6 @@ impl Maker {
             row.proof.is_some()
                 && self.ctx.cfg.validation.has_validation()
                 && !body.fails,
-            |view| self.core_fwd_closed(row, view),
         );
         let constructor =
             self.option_constructor(body.fails, is_konst, out.helpers);

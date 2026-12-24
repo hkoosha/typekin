@@ -18,10 +18,9 @@ that path through aliases and crate boundaries. Publishing facts as associated c
 the two descriptions together after name resolution.
 
 `Within` is a target-owned proof of exact conversion and containment. It grants `Make` only if the compiler can
-establish that the source's entire published set converts without loss into values accepted by the target. The source
-contributes its public domain, not a private refinement. The target accounts for its own refinement (ADR 0006). A
-primitive contributes its full range. The proof applies to the raw value of that source, including an intermediate
-selected by `via` (ADR 0025).
+establish that the source's entire published set converts without loss into values accepted by the target. A primitive
+contributes its full range. The proof applies to the raw value of that source, including an intermediate selected by
+`via` (ADR 0025).
 
 For a concrete percentage and byte, the compiler already knows both types when checking the declaration. If the source
 depends on a generic parameter, the answer can differ between instantiations. In that case the obligation travels with
@@ -77,9 +76,10 @@ release change an older macro's proofs without a compile error.
 
 ## Rejected alternatives
 
-- **Source-side `Within`.** The published set is safe as a source bound, not as a target acceptance test. Publishing
-  exact acceptance would expose private refinements. A public unchecked constructor would be unsound if safe; even an
-  unsafe one would move responsibility for the target's invariant to other crates and macro versions.
+- **Source-side `Within`.** The published set can be wider than what a type accepts, as where callers can write its
+  field directly. It is safe as a source bound, not as a target acceptance test. A public unchecked constructor would be
+  unsound if safe; even an unsafe one would move responsibility for the target's invariant to other crates and macro
+  versions.
 - **Copied declarations, companion modules or inherent proof items.** Copies drift, aliases hide module paths, and even
   hidden inherent names can collide. A handle to a collection of methods or tuples still reserves a name and makes
   readers responsible for associating data with the right owner.

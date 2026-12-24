@@ -43,7 +43,7 @@ sources:
   The `step` overlay (a modifier like
   `checked`; it needs `with = nightly`) emits unstable `Step` (the overlay-only flag `range`, even with `konst = none`),
   and nothing else does. `Cfg::settle_step` rejects it beside a circular overlay, callbacks, or `checked` where a step
-  can fail, and on floats; `Maker::plan_step` where the accepted domain is not one interval at every pointer width. Over
+  can fail, and on floats; `Maker::plan_step` where the domain is not one interval at every pointer width. Over
   a domain, `forward_checked` validates (`None` past it), `forward_overflowing` clamps to the hull with the flag set
   (`Step`'s fold invariant), and `forward` fails as the overlay's arithmetic does (`saturating` clamps). It also selects
   `::core::fNN::math` for floats and permits `storage = pattern`.

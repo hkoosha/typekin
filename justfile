@@ -43,7 +43,7 @@ words-import:
 [group("fmt")]
 fmt-markdown:
   rumdl fmt --deny-config-warnings --no-cache *.md
-  rumdl fmt --deny-config-warnings --no-cache adr/*.md &>/dev/null
+  rumdl fmt --deny-config-warnings --no-cache adr/*.md adr/rejected/*.md &>/dev/null
 
 [group("fmt")]
 fmt-arena:

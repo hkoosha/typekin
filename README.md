@@ -202,8 +202,7 @@ validation; either failure returns `Err(())`, or the zero-sized `{Type}ParseErro
 
 An unvalidated integral has raw `make`. Configuring `domain` suppresses that constructor and exposes
 `try_make(raw) -> Result<Self, Raw>` instead. The rustdoc of every validated integral or float type ends with a
-generated `# Domain` paragraph: the valid values as written, `refine`'s domain, your functions, and what a failing
-operation does.
+generated `# Domain` paragraph: the valid values as written, your functions, and what a failing operation does.
 
 `domain` is the set of accepted raw values, written as a set expression. Its parts are ranges (`2..=4`, `87..`, `..10`),
 listed values (`{5}`, `{1, 3, 7}`), multiples (`mul(3)`), predicates (`is_power_of_two`, `is_positive`, `is_negative`),
@@ -240,38 +239,14 @@ at every pointer width, decided on the exact set (`{1} | !{1}`, `mul(2) & !mul(2
 functions; all must accept the value. Generated construction and enabled mathematical or bitwise operations reject
 values that fail them.
 
-`refine` narrows what a type accepts without changing what other types see. `domain` stays the published API domain:
-what `Within` targets and `typekin` friends prove against, and what `into_*` conversions and `prove` follow. `refine`
-must lie inside it at every pointer width; every ingress and operation result validates against it, and proofs, storage,
-and failure messages follow it.
-
-```rust
-#[typekin::integral(domain = ..=100, refine = ..=63)]
-pub struct Pct(u8);
-
-#[typekin::integral(domain = ..=100, friend = _(Pct) -> Within)]
-pub struct Percent(u8);
-
-fn main() {
-    assert_eq!(Pct::try_make(64).map(Pct::raw), Err(64));
-    assert_eq!(Percent::of(Pct::try_make(42).unwrap()).raw(), 42);
-}
-```
-
-The catch: values `domain` admits but `refine` rejects are no longer accepted (`try_make` fails, `of` panics,
-deserializing fails), and since storage follows `refine`, narrowing it can change the layout. The functions of `refine`,
-as in `refine = ..=50 & self::is_prime(_)`, run only for the accepted domain, so `Within` targets can still prove
-against `domain`.
-
 Every integer-backed type, bitflag value type, and packed record publishes its domain as `<T as IntKin>::DOMAIN`
 (`FloatKin` for floats); with `use typekin::prelude::*;` it reads as `T::DOMAIN`. `DOMAIN.min()` and `DOMAIN.max()`
 return the least and greatest valid value as `Self`; a type without a `domain` has the raw type's extremes. Both are
 `Option`, absent where typekin cannot compute them: beside functions, for a domain it cannot bound
-(`count_ones in {3}`), and for a float domain under `mul` or holding only NaN. `DOMAIN.domain_dsl()` is the accepted
-domain as written, functions included, and `None` only where every value is accepted.
-`const { T::DOMAIN.min().unwrap() }` turns that absence into a compile error. Where the accepted domain is one interval,
-`make_clamped(raw)` returns the nearest valid value and `from_f64_clamped(f64)` rounds half away from zero first,
-returning `None` only for NaN:
+(`count_ones in {3}`), and for a float domain under `mul` or holding only NaN. `DOMAIN.domain_dsl()` is the domain as
+written, functions included, and `None` only where every value is accepted. `const { T::DOMAIN.min().unwrap() }` turns
+that absence into a compile error. Where the domain is one interval, `make_clamped(raw)` returns the nearest valid value
+and `from_f64_clamped(f64)` rounds half away from zero first, returning `None` only for NaN:
 
 ```rust
 use typekin::prelude::*;
@@ -367,9 +342,9 @@ nearest parts of larger domains; `with = max_proof_budget` (or any `prove` list)
 to it (8-bit types can have `prove` enumerate them, below). Proven operations compile without validation and document
 "Cannot fail validation"; a proof also drops the overflow or division-by-zero test the domain rules out. The rest keep
 their check. Under `checked` nothing is proven. `prove` lists operations that must be proven and fails expansion with a
-counterexample. It checks `domain`, then that the generated operation really skips validation over the accepted domain
-(`refine` and its functions included); naming a right-hand side the type has no operator for (`div(u64)` on a
-`u8`-backed type without a `u64` `Math` friend) is an error too:
+counterexample. It checks that the operation is closed over `domain`, then that the generated operation really skips
+validation; naming a right-hand side the type has no operator for (`div(u64)` on a `u8`-backed type without a `u64`
+`Math` friend) is an error too:
 
 ```rust
 #[typekin::integral(domain = ..=100, prove = [div, rem, midpoint])]
@@ -388,10 +363,10 @@ error: `Percent + Percent` is not closed: 1 + 100 = 101 is outside `..=100`
 [proofs example](typekin-example/examples/my_proven.rs) uses both types.
 
 The functions of a domain are code typekin cannot read, so over them `prove` asks rustc instead: on a `u8` or `i8` type
-whose validation runs in constants (`konst = stable`, the default, or `nightly`; no `refine`), each listed operation
-gets a hidden constant that `cargo check` evaluates on every valid operand. The build fails with the first result the
-validation rejects; otherwise the operation skips validation like a proven one, and the type's other operations keep
-their check. Each entry costs some 30 ms of const evaluation.
+whose validation runs in constants (`konst = stable`, the default, or `nightly`), each listed operation gets a hidden
+constant that `cargo check` evaluates on every valid operand. The build fails with the first result the validation
+rejects; otherwise the operation skips validation like a proven one, and the type's other operations keep their check.
+Each entry costs some 30 ms of const evaluation.
 
 ```rust
 const fn is_even(value: u8) -> bool {
@@ -562,9 +537,9 @@ A primitive source spans its whole type, a typekin source its published domain, 
 type without one). The value rounds half away from zero (`round = floor | ceil` changes that for every `Rescale` friend
 of the type), is computed exactly in 128 bits (256 where a span exceeds 64), and is built without a runtime check. The
 catches: both sides must be one interval at every pointer width, so a source with holes or a single value is a compile
-error, and a target with `refine`, functions in its domain, or holes, and floats on either side, reject it. `Rescale`
-grants no `Make`: `of` would cast, not scale. A source that does not vouch for its domain has its result clamped to the
-target's domain, so it never panics and never builds an invalid value.
+error, and a target with functions in its domain or holes, and floats on either side, reject it. `Rescale` grants no
+`Make`: `of` would cast, not scale. A source that does not vouch for its domain has its result clamped to the target's
+domain, so it never panics and never builds an invalid value.
 
 ### Proofs between types
 
@@ -801,7 +776,7 @@ Overlays select the ordinary arithmetic policy and default API surface:
 | `nominal`    | None; no operators                              | No ordering; `Eq` and `Hash`               |
 | `counter`    | `next()`, checked; no operators                 | Ordinary linear ordering                   |
 | `limit`      | None; no operators                              | Linear; compares with its primitive        |
-| `saturating` | Saturates at the accepted domain's bounds       | Ordinary linear ordering                   |
+| `saturating` | Saturates at the domain's bounds                | Ordinary linear ordering                   |
 
 Each overlay except `int` also has a fixed-overlay attribute macro: `#[typekin::sequential(...)]`,
 `#[typekin::wrapping(...)]`, `#[typekin::circular(...)]`, `#[typekin::delta(...)]`, `#[typekin::point(...)]`,
@@ -841,9 +816,9 @@ fn main() {
 - `limit` keeps comparison with its primitive (`limit < len`; `len > limit` with `with = primitive_left`) and the
   lossless `into_*`. It drops every operator, so no `limit * 2` can leave the domain at run time, and the fallible
   conversions (`with = try_into`).
-- `saturating` clamps `+`, `-`, `*`, `/`, their assignments, and signed `Neg` at the bounds of the accepted domain
-  (`refine` where given), not the primitive's; only division by zero can fail. The domain must be one interval without
-  functions, and `%` and the bitwise operators are errors.
+- `saturating` clamps `+`, `-`, `*`, `/`, their assignments, and signed `Neg` at the bounds of the domain, not the
+  primitive's; only division by zero can fail. The domain must be one interval without functions, and `%` and the
+  bitwise operators are errors.
 
 For `circular`, `delta`, and `sequential`, same-type `+`, `-`, and their assignments remain enabled. Primitive
 arithmetic, bitwise operators, shifts, the `core_*` groups, and a bit of access are disabled by default. `wrapping`

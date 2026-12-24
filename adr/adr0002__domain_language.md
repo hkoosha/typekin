@@ -52,8 +52,8 @@ and answer none of the questions the set exists for.
 
 ## Rejected alternatives
 
-- **A separate `valid = PATH` key.** One rule is then split between two keys, `refine` needs a list to hold both, and
-  the domain published for people to read (ADR 0023) leaves half of the rule out.
+- **A separate `valid = PATH` key.** One rule is then split between two keys, and the domain published for people to
+  read (ADR 0023) leaves half of the rule out.
 - **Functions anywhere in the set algebra.** Replacing each with "anything" keeps the analysis sound, but a union then
   proves nothing, and the simplifications would have to preserve the order in which functions run.
 - **Bare function names.** `is_even(_)` could be typekin's or the author's, and the answer could change with a release.

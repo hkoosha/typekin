@@ -308,11 +308,6 @@ mod within {
     }
 
     #[test]
-    fn within_refutes_a_target_narrower_than_the_api_domain() {
-        assert_rejected(&CHECKED, &WITHIN_REFINED_SOURCE);
-    }
-
-    #[test]
     fn within_refutes_a_value_outside_the_raw_range() {
         assert_rejected(&CHECKED, &WITHIN_OUTSIDE_RAW_RANGE);
     }
@@ -425,26 +420,6 @@ mod within {
     #[test]
     fn implied_checks_do_not_allow_rounding() {
         assert_rejected(&CHECKED, &IMPLIED_INEXACT);
-    }
-}
-
-#[cfg(test)]
-mod refine {
-    use super::*;
-
-    #[test]
-    fn refine_refutes_a_callback_accepting_a_value_outside_the_domain() {
-        assert_rejected(&CHECKED, &REFINE_CALLBACK_OUTSIDE_DOMAIN);
-    }
-
-    #[test]
-    fn refine_needs_a_const_callback_for_values_outside_the_domain() {
-        assert_rejected(&CHECKED, &REFINE_NON_CONST_CALLBACK);
-    }
-
-    #[test]
-    fn refine_refutes_a_generic_type_where_instantiated() {
-        assert_rejected(&BUILT, &REFINE_GENERIC);
     }
 }
 

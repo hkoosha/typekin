@@ -2,9 +2,7 @@
 //!
 //! A domain is a set of values of the field's type, written as a set
 //! expression: `domain = (1..12 | 87..) & !{10} & !mul(3)`. The consumer's
-//! own functions can narrow it: `domain = 1.. & self::is_prime(_)`. An
-//! integral `refine` (the accepted domain, ADR 0006) is written in the same
-//! grammar.
+//! own functions can narrow it: `domain = 1.. & self::is_prime(_)`.
 //!
 //! Parsing is syntax only; the value type is known later, in `resolve`, which
 //! types constants, folds them per pointer width, normalizes (never adding
@@ -352,13 +350,12 @@ impl Parse for Domain {
     }
 }
 
-/// The value of `domain` or `refine`: a set, the consumer's functions that
+/// The value of `domain`: a set, the consumer's functions that
 /// narrow it, or both.
 pub(crate) struct Condition {
     pub(crate) set: Option<Domain>,
     /// In the order written.
     pub(crate) functions: Vec<Function>,
-    pub(crate) span: Span,
 }
 
 /// A function of the consumer's that a domain calls: `self::is_even(_)`.
@@ -447,7 +444,6 @@ impl Parse for Condition {
         return Ok(Self {
             set: intersection(sets),
             functions,
-            span,
         });
     }
 }

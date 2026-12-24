@@ -7,11 +7,11 @@ sources:
 ---
 # Proof and storage safety
 
-A false proof can make safe generated code unsound. State what permits skipping each check. Distinguish the accepted domain from the published API domain under `refine`. A visible field can hold any raw value. Keep exact forms, tables and membership in agreement; over-approximate possible operation results, never the valid target set.
+A false proof can make safe generated code unsound. State what permits skipping each check. Distinguish the values a type accepts from the values it publishes: a visible field can hold any raw value. Keep exact forms, tables and membership in agreement; over-approximate possible operation results, never the valid target set.
 
 ## What justifies skipping validation
 
-- Establish both [domain views](../domains/numeric-domains.md) and the [closure evidence](../domains/closure.md) before removing checks.
+- Establish the [domain](../domains/numeric-domains.md) and the [closure evidence](../domains/closure.md) before removing checks.
 - Follow [published-domain trust](../domains/within.md) for each capability and [packed window proofs](../domains/packed.md) for record fields. A trait implementation alone is not a vouch.
 - Use [StoragePlan](../domains/storage.md) for every read and write. Check the hull and zero membership at every pointer width.
 - Justify unchecked operations independently of debug checks. For U1 assume only the decoded integer hull, not a

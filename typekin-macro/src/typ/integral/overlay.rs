@@ -35,7 +35,7 @@ pub(crate) enum Arithmetic {
     PrimitiveWrapping,
     Checked,
     /// The primitive's `saturating_*`, then clamped to the hull of the
-    /// accepted domain: every result is valid (ADR 0016).
+    /// domain: every result is valid (ADR 0016).
     Saturating,
 }
 

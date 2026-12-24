@@ -628,7 +628,7 @@ impl Maker {
         };
     }
 
-    /// The builder call that publishes the accepted domain as written
+    /// The builder call that publishes the domain as written
     /// (ADR 0023): none without validation, or where it is packed's own.
     pub(crate) fn domain_dsl(&self) -> Option<TokenStream> {
         let cfg = &self.ctx.cfg;
@@ -700,10 +700,8 @@ impl Maker {
             self.form_panics(body.panics, body.fails, translation),
             returned,
         );
-        let doc = self.proof_doc(
-            self.ctx.cfg.validation.has_validation() && !body.fails,
-            |view| self.next_proven(view),
-        );
+        let doc = self
+            .proof_doc(self.ctx.cfg.validation.has_validation() && !body.fails);
         let konst = Konst::konst(self.ctx.cfg.konst_for(&[Konsts::Value]));
         let (visibility, konst, must_use) = site.decorations(konst, must_use);
         let raw_fn = &self.ctx.raw_fn;
@@ -754,10 +752,8 @@ impl Maker {
             self.form_panics(body.panics, body.fails, Translation::Pass),
             Output::Value,
         );
-        let doc = self.proof_doc(
-            self.ctx.cfg.validation.has_validation() && !body.fails,
-            |view| self.next_proven(view),
-        );
+        let doc = self
+            .proof_doc(self.ctx.cfg.validation.has_validation() && !body.fails);
         let konst = Konst::konst(self.ctx.cfg.konst_for(&[Konsts::Value]));
         let (visibility, konst, must_use) = site.decorations(konst, must_use);
         // `saturating_next` reads the field, so `self` stays whole for its
@@ -898,7 +894,7 @@ impl Maker {
         ));
     }
 
-    /// The hull of the accepted domain at each pointer width, where it is
+    /// The hull of the domain at each pointer width, where it is
     /// one interval; else what a clamping constructor lacks.
     fn clamp_hulls(&self) -> Result<[(Int, Int); Width::COUNT], String> {
         if !self.ctx.cfg.validation.has_validation() {
@@ -944,7 +940,7 @@ impl Maker {
             .collect::<TokenStream>();
     }
 
-    /// `value`, a raw result, saturated into the accepted domain (ADR
+    /// `value`, a raw result, saturated into the domain (ADR
     /// 0016): clamped to its hull at each pointer width (`saturation`);
     /// `value` itself without a domain, whose hull is the raw type's.
     pub(crate) fn clamped_to_domain(

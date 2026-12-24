@@ -442,21 +442,6 @@ mod functions {
     }
 
     #[test]
-    fn numeric_error_names_a_refining_function() {
-        let raw = 31;
-        let error = Gain::try_make(raw).unwrap_err();
-        assert_eq!(error.rejected_by(), Some("is_even"));
-        assert_eq!(error.to_string(), "Gain: value rejected by is_even: 31");
-    }
-
-    #[test]
-    fn numeric_error_names_the_function_of_a_refined_domain() {
-        let raw = 60;
-        let error = Gain::try_make(raw).unwrap_err();
-        assert_eq!(error.rejected_by(), Some("is_quiet"));
-    }
-
-    #[test]
     fn arithmetic_failure_names_no_function() {
         assert_eq!(LevelError::Arithmetic.rejected_by(), None);
     }

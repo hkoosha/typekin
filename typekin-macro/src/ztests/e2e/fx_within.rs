@@ -329,9 +329,6 @@ pub(crate) struct OpaqueBits(u64);
 #[typekin::integral(konst = none, domain = self::is_odd(_))]
 pub(crate) struct RuntimeOdd(i8);
 
-#[typekin::integral(domain = 1..=100, refine = 10..=20)]
-pub(crate) struct Refined(u8);
-
 /// The domain `LookAlike` copies.
 #[typekin::integral(domain = 1..=100)]
 pub(crate) struct Centile(u8);

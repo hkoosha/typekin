@@ -12,8 +12,8 @@ mod publication {
     use super::*;
 
     #[test]
-    fn refine_changes_extremes_but_not_the_published_set() {
-        let domain = Refined::DOMAIN;
+    fn owned_domain_publishes_its_form_table_and_extremes() {
+        let domain = Centile::DOMAIN;
         let form = domain.form().unwrap();
         let table = domain.table().unwrap();
 
@@ -25,8 +25,8 @@ mod publication {
                 "{raw}"
             );
         }
-        assert_eq!(domain.min().unwrap().raw(), 10);
-        assert_eq!(domain.max().unwrap().raw(), 20);
+        assert_eq!(domain.min().unwrap().raw(), 1);
+        assert_eq!(domain.max().unwrap().raw(), 100);
     }
 
     #[test]

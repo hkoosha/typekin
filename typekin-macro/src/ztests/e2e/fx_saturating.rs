@@ -24,10 +24,6 @@ pub(crate) struct Slots(usize);
 #[typekin::saturating(domain = 1..=4_294_967_295)]
 pub(crate) struct WideSlots(usize);
 
-/// `refine` narrows what arithmetic saturates into.
-#[typekin::saturating(domain = 0..=100, refine = 10..=90)]
-pub(crate) struct Gauge(u8);
-
 /// A quotient below the domain clamps to its least value.
 #[typekin::saturating(domain = 10..=100)]
 pub(crate) struct Tenths(u8);

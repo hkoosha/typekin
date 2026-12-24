@@ -1,6 +1,15 @@
-# ADR 0006: Public and accepted integer domains
+# ADR 0999: Public and accepted integer domains
 
-- Status: Accepted
+- Status: Rejected
+
+## Reason for rejection
+
+The split between the two domains was meant to omit runtime checks without publishing the narrower set. It is harder to
+get right than a single domain: every proof has to say which of the two sets it covers. The private set did not stay
+private either. It also selected the storage and what a read may assume (ADR 0011, ADR 0012), so a change to it could
+alter the size of an `Option` or make previously valid bits invalid while the public domain stayed the same.
+
+An integer type has one `domain`. The rest of this record is the proposal as it stood.
 
 ## Context
 

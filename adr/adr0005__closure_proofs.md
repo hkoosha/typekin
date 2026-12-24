@@ -29,9 +29,8 @@ The argument about addition relies on **both** operands being multiples of four.
 instead of `8`. Sharing the arithmetic with that friend does not extend the proof to it. The permitted operands,
 overflow behavior and pointer width are all part of the claim.
 
-A proof over accepted values is enough to omit a local check. A public guarantee also needs to hold over the API domain:
-callers cannot be expected to know that a private refinement excluded a counterexample (ADR 0006). Optional proofs
-change neither the operation's signature nor the reporting policy of `checked` (ADR 0008).
+A proof over the type's domain is enough to omit the check. Optional proofs change neither the operation's signature nor
+the reporting policy of `checked` (ADR 0008).
 
 ### What counts as a proof
 

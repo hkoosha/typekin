@@ -4,7 +4,7 @@
 //! Both hulls must be one interval at every pointer width. The target's is
 //! decided here, at expansion, from its validation's form. A primitive
 //! source's hull is its whole type; a typekin source's comes from the form
-//! it publishes for `Within` (its API domain), read in a constant that
+//! it publishes for `Within`, read in a constant that
 //! rustc evaluates and that fails to compile where the form is missing or
 //! not one interval. The map and hull live in `typekin_proof::rescale`.
 
@@ -54,8 +54,7 @@ impl Maker {
 
     /// The `Rescale` friends, once the target and every source are known
     /// to have a hull: the target's validation one interval at every
-    /// pointer width, without `refine` (rescaled values would follow it and
-    /// change when it widens), and integer sources other than the target.
+    /// pointer width, and integer sources other than the target.
     /// `round` without a `Rescale` friend is an error.
     pub(crate) fn plan_rescale(&self) -> syn::Result<Vec<Friend>> {
         let friends = self
@@ -82,13 +81,6 @@ impl Maker {
         let capability = first
             .capability(Capability::Rescale)
             .expect("a `Rescale` friend");
-        if self.ctx.cfg.validation.refined() {
-            return capability.fail(
-                "`Rescale` maps onto the hull of `domain`, but `refine` \
-                accepts only part of it, and rescaled values would change \
-                when `refine` widens; remove `refine` or this friend",
-            );
-        }
         if let Err(cause) = self.interval_hulls() {
             return capability.fail(format!(
                 "`Rescale` maps onto one interval, but {cause}"
@@ -120,7 +112,7 @@ impl Maker {
         return Ok(());
     }
 
-    /// The hull `lo..=hi` validation (the accepted domain) admits at each
+    /// The hull `lo..=hi` validation admits at each
     /// pointer width, every raw value without validation; or why it is not
     /// one interval at some width (the first such, named where others are).
     pub(crate) fn interval_hulls(

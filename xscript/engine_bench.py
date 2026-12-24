@@ -18,9 +18,6 @@ Shapes, N targets each beside one shared source `Src(u8)` with
 `domain = 1..=50`:
 - `within_backed`: `T(u16)`, `domain = ..=100`, `friend = _(Src) -> Within`
   (the subset check);
-- `within_refine`: `T(u16)`, `domain = ..=100`,
-  `refine = ..=200 & self::small(_)`, no friend (a `refine` proof:
-  the message helpers only);
 - `rescale_backed`: `T(u8)`, `domain = ..=100`, `friend = _(Src) -> Rescale`
   (the hull and the map, and the message helpers);
 - `rescale_primitive`: `T(u8)`, `domain = ..=100`,
@@ -43,24 +40,11 @@ ROOT = Path(__file__).resolve().parents[1]
 
 SOURCE = """#[typekin::integral(domain = 1..=50)]
 pub struct Src(u8);
-
-pub const fn small(value: u16) -> bool {
-    return value <= 100;
-}
 """
 
 
 def within_backed(index: int) -> str:
     return f"""#[typekin::integral(domain = ..=100, friend = _(Src) -> Within)]
-pub struct T{index}(u16);
-"""
-
-
-def within_refine(index: int) -> str:
-    return f"""#[typekin::integral(
-    domain = ..=100,
-    refine = ..=200 & self::small(_),
-)]
 pub struct T{index}(u16);
 """
 
@@ -90,7 +74,6 @@ pub struct T{index} {{
 
 SHAPES = {
     "within_backed": within_backed,
-    "within_refine": within_refine,
     "rescale_backed": rescale_backed,
     "rescale_primitive": rescale_primitive,
     "packed": packed,

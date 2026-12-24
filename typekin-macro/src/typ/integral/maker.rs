@@ -1527,8 +1527,8 @@ impl Maker {
     /// a `typekin` friend's, which skips what its domain implies. Where the
     /// storage may refuse the value (`StoragePlan::refusable`) and the
     /// check runs in every build, the refusal fails as `on_invalid` says,
-    /// with the values validation rejects. A generic type's `refine` proof
-    /// and closure enumerations are forced here (`forced_proofs`).
+    /// with the values validation rejects. A generic type's closure
+    /// enumerations are forced here (`forced_proofs`).
     pub(crate) fn construction_by(
         &self,
         validation: Validation,
@@ -1628,12 +1628,10 @@ impl Maker {
     }
 
     /// The least and the greatest value an integer-backed type can hold at each
-    /// width, from its API domain: `None` where the type does not own its
+    /// width, from its domain: `None` where the type does not own its
     /// value field (`Cfg::owns_value`: any raw value can be stored), without
     /// a domain, or where the domain has no form. callbacks only
-    /// reject more, so the domain's bounds hold beside them, and so does
-    /// `refine` (ADR 0006): the generated conversions are API and do not
-    /// follow it.
+    /// reject more, so the domain's bounds hold beside them.
     fn held(
         raw: Num,
         cfg: &Cfg,
@@ -1642,7 +1640,7 @@ impl Maker {
             if !cfg.owns_value() || raw.int().is_none() {
                 return None;
             }
-            let domain = cfg.validation.api_resolved()?;
+            let domain = cfg.validation.resolved()?;
             return domain.values(width).ok()?.hull();
         });
     }
@@ -1699,7 +1697,6 @@ impl Maker {
             self.make_rescaled(),
             self.make_typekin_friends(),
             self.make_within_proofs(),
-            self.make_refine_proof(),
             self.make_closure_proofs(),
             self.make_rescale_hulls(),
             self.forward_items(helpers),

@@ -245,21 +245,6 @@ mod tokens {
     }
 
     #[test]
-    fn refine_proof_needs_no_subset_check() {
-        let config = "domain = ..=100, refine = ..=200 & self::odd(_)";
-        let expansion = expanded(config, "pub struct Byte(u16);");
-
-        assert!(
-            expansion.contains("proof :: within :: fail_with_value"),
-            "{config}: {expansion}"
-        );
-        assert!(
-            !expansion.contains("proof :: within :: int_from_int"),
-            "{config}: {expansion}"
-        );
-    }
-
-    #[test]
     fn make_is_documented_as_proven() {
         let config = "domain = ..=255, friend = _(Percent) -> Within";
         let expansion = expanded(config, "pub struct Byte(u16);");

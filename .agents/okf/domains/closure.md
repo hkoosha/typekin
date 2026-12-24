@@ -18,8 +18,8 @@ sources:
   `MAX_WORK` (256) with `with = max_proof_budget` or `prove = [...]`, widening larger operands by merging their nearest
   parts (E27) and checking results against the exact domain; a form of more than `MAX_PIECES` pieces gets no proof.
   `prove = [...]` lists operations that must be proven (beside `without = proven` it is an error): expansion fails with
-  a counterexample when one is not closed over the API domain, or when the emitters still validate it (`slot_proven`,
-  `core_fwd_closed`, over the accepted domain); a right-hand side type (`div(u8)`) must be a friend holding the
+  a counterexample when one is not closed over the domain, or when the emitters still validate it (`slot_proven`,
+  `core_fwd_closed`); a right-hand side type (`div(u8)`) must be a friend holding the
   operator's capability, the type's own primitive by default. `Neg`/`abs`'s structural proofs don't depend on the
   flag. Proven results construct through `_proven`, which skips validation in release builds, and a proof also removes
   checks the domain makes impossible (`check_free`: `sequential`'s overflow tests and its `Neg` test), so a wrong proof
@@ -28,17 +28,17 @@ sources:
   `src/ztests/unit/t_domain_prover.rs` (every domain of one and two intervals of narrow types against a reference
   evaluator on Rust's own arithmetic, sampled wide types; ADR 0005), and keep `_proven`'s `debug_assert!`. A proof for
   same-type operands applies only to the same-type impls. Proven items carry a generated "Cannot fail validation" doc
-  line, only where the proof also holds over the API domain (`domain`), which it names.
+  line.
 
 ## Enumeration over callbacks
 
 - `prove` entries over callbacks are proven by enumeration (E28–E29 below) where the type is `u8` or `i8`,
-  owns its value field, and validates in constants (`validation_konst`: a stable milestone or `nightly`), without `refine`
-  or the `checked` overlay (`Maker::enumerable`). Each listed entry becomes a hidden constant of the carrier
+  owns its value field, and validates in constants (`validation_konst`: a stable milestone or `nightly`), without
+  the `checked` overlay (`Maker::enumerable`). Each listed entry becomes a hidden constant of the carrier
   (`make_closure_proofs`) that calls `typekin-proof`'s closure engine (`within`) over the type's 8-bit table, in every
   mode, and fails with the first valid operand whose result validation rejects
-  (`Small + Small not closed: result rejected by is_small: 1 + 100 = 101`), forced as a `refine` proof is (non-generic:
-  `cargo check`; generic: every constructor, `forced_proofs`). The entry then builds through `_proven` (`Maker::proven`
+  (`Small + Small not closed: result rejected by is_small: 1 + 100 = 101`), forced for a non-generic type by
+  `cargo check` and for a generic one by every constructor (`forced_proofs`). The entry then builds through `_proven` (`Maker::proven`
   asks `Enumeration::covers`); only listed entries do, since a constant that fails fails the build. Keep the engine's
   verification in `t_domain_prover.rs` (`enumeration`: every 8-bit operand against the reference evaluator).
 
@@ -48,7 +48,7 @@ sources:
   additionally non-negative intervals and positive predicates for `abs`, with no callbacks and the generated
   `_or_panic`. The proof is structural per atom and must stay conservative.
 
-Check both [domain views](numeric-domains.md#accepted-and-api-domains), the [operator implementation](operators.md) and the [safety policy](../governance/proof-safety.md).
+Check the [numeric domain](numeric-domains.md#published-and-accepted-values), the [operator implementation](operators.md) and the [safety policy](../governance/proof-safety.md).
 
 ## Soundness arguments
 
@@ -106,8 +106,7 @@ truncate it.
 - **E11 — Inclusion.** Check representable bounds, then split each source progression at the common multiple of source
   and target strides. Each resulting progression has a single target residue. A matching target interval covers every
   point from the first unverified member through its end. Advance to the next member beyond it; a gap supplies a
-  witness. Only exhaustion proves inclusion, never a work limit. This also justifies `Within` (ADR 0026) and refinement
-  (ADR 0006).
+  witness. Only exhaustion proves inclusion, never a work limit. This also justifies `Within` (ADR 0026).
 - **E12 — Successor.** On `[l, M]`, increment stays in the interval except at `M`, where there is no successor.
 - **E13 — No overflow.** If every *exact*, pre-policy hull for `+`, `-` or `*` lies in `T`, E2–E3 exclude overflow for
   every pair. Checked, wrapping and unchecked arithmetic then agree. Closure after wrapping alone cannot establish this

@@ -22,9 +22,9 @@ is a mathematical constraint, not a value to truncate before interpreting the se
 
 ### When a difference between targets is acceptable
 
-The distinction is between a fact the declaration relies on and a capability a target can offer. A refinement asserts
-containment without qualification. If that failed at one width, another declaration could rely on a false promise there.
-Likewise, an unconditional nonzero representation needs exclusion of zero at every supported width.
+The distinction is between a fact the declaration relies on and a capability a target can offer. A `prove` request
+asserts closure without qualification (ADR 0005). If that failed at one width, an invalid result could escape validation
+there. Likewise, an unconditional nonzero representation needs exclusion of zero at every supported width.
 
 A conversion, by contrast, can be available only where it is lossless. Every `u32` fits in a 64-bit `isize`, but the
 upper half of the same range does not fit on a 32-bit target. Restricting that conversion to 64 bits preserves useful

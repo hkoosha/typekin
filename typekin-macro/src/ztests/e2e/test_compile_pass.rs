@@ -139,13 +139,3 @@ mod within {
         assert_compiles(&LITERAL, &FACET_WITHIN_GENERIC_UNINSTANTIATED);
     }
 }
-
-#[cfg(test)]
-mod refine {
-    use super::*;
-
-    #[test]
-    fn refine_generic_type_proves_only_where_instantiated() {
-        assert_compiles(&LITERAL, &REFINE_GENERIC_UNINSTANTIATED);
-    }
-}
