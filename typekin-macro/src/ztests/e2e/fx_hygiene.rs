@@ -79,7 +79,7 @@ pub(crate) mod backed_t {
         }
 
         #[typekin::text(
-            valid = is_slug,
+            domain = self::is_slug(_),
             with = serde,
             friend = source_text(Source) -> Make,
         )]
@@ -157,7 +157,7 @@ pub(crate) mod backed_i {
         }
 
         #[typekin::text(
-            valid = is_slug,
+            domain = self::is_slug(_),
             with = serde,
             friend = source_text(Source) -> Make,
         )]
@@ -235,7 +235,7 @@ pub(crate) mod backed_e {
         }
 
         #[typekin::text(
-            valid = is_slug,
+            domain = self::is_slug(_),
             with = serde,
             friend = source_text(Source) -> Make,
         )]
@@ -313,7 +313,7 @@ pub(crate) mod backed_a {
         }
 
         #[typekin::text(
-            valid = is_slug,
+            domain = self::is_slug(_),
             with = serde,
             friend = source_text(Source) -> Make,
         )]
@@ -391,7 +391,7 @@ pub(crate) mod backed_f {
         }
 
         #[typekin::text(
-            valid = is_slug,
+            domain = self::is_slug(_),
             with = serde,
             friend = source_text(Source) -> Make,
         )]
@@ -469,7 +469,7 @@ pub(crate) mod backed_bit {
         }
 
         #[typekin::text(
-            valid = is_slug,
+            domain = self::is_slug(_),
             with = serde,
             friend = source_text(Source) -> Make,
         )]
@@ -547,7 +547,7 @@ pub(crate) mod backed_make {
         }
 
         #[typekin::text(
-            valid = is_slug,
+            domain = self::is_slug(_),
             with = serde,
             friend = source_text(Source) -> Make,
         )]
@@ -625,7 +625,7 @@ pub(crate) mod backed_math {
         }
 
         #[typekin::text(
-            valid = is_slug,
+            domain = self::is_slug(_),
             with = serde,
             friend = source_text(Source) -> Make,
         )]
@@ -703,7 +703,7 @@ pub(crate) mod backed_rel {
         }
 
         #[typekin::text(
-            valid = is_slug,
+            domain = self::is_slug(_),
             with = serde,
             friend = source_text(Source) -> Make,
         )]
@@ -781,7 +781,7 @@ pub(crate) mod backed_seal {
         }
 
         #[typekin::text(
-            valid = is_slug,
+            domain = self::is_slug(_),
             with = serde,
             friend = source_text(Source) -> Make,
         )]
@@ -859,7 +859,7 @@ pub(crate) mod backed_add_rhs {
         }
 
         #[typekin::text(
-            valid = is_slug,
+            domain = self::is_slug(_),
             with = serde,
             friend = source_text(Source) -> Make,
         )]
@@ -937,7 +937,7 @@ pub(crate) mod backed_text_make {
         }
 
         #[typekin::text(
-            valid = is_slug,
+            domain = self::is_slug(_),
             with = serde,
             friend = source_text(Source) -> Make,
         )]
@@ -953,8 +953,7 @@ pub(crate) mod callback_value {
         }
 
         #[typekin::integral(
-            domain = 1..=100,
-            valid = value, with = serde,
+            domain = 1..=100 & self::value(_), with = serde,
             friend = _(u16) -> Make,
         )]
         pub(crate) struct Level(u8);
@@ -967,8 +966,7 @@ pub(crate) mod callback_value {
 
         #[typekin::integral(
             overlay = checked,
-            domain = 1..=100,
-            valid = value, with = serde,
+            domain = 1..=100 & self::value(_), with = serde,
             friend = _(u16) -> Make,
         )]
         pub(crate) struct Level(u8);
@@ -980,8 +978,7 @@ pub(crate) mod callback_value {
         }
 
         #[typekin::float(
-            domain = 0.0..=1.0,
-            valid = value, with = serde,
+            domain = 0.0..=1.0 & self::value(_), with = serde,
             friend = _(f32) -> Math,
         )]
         pub(crate) struct Level(f64);
@@ -994,8 +991,7 @@ pub(crate) mod callback_value {
 
         #[typekin::float(
             overlay = checked,
-            domain = 0.0..=1.0,
-            valid = value, with = serde,
+            domain = 0.0..=1.0 & self::value(_), with = serde,
             friend = _(f32) -> Math,
         )]
         pub(crate) struct Level(f64);
@@ -1010,7 +1006,7 @@ pub(crate) mod callback_value {
             repr = u8,
             serde = auto,
             friend = self(u8) -> Bit,
-            integral = [valid = value],
+            integral = [domain = self::value(_)],
         )]
         pub(crate) enum Level {
             Read = 1,
@@ -1031,7 +1027,7 @@ pub(crate) mod callback_value {
         }
 
         #[typekin::text(
-            valid = value,
+            domain = self::value(_),
             with = serde,
             friend = source_text(Source) -> Make,
         )]
@@ -1047,8 +1043,7 @@ pub(crate) mod callback_bits {
         }
 
         #[typekin::integral(
-            domain = 1..=100,
-            valid = bits, with = serde,
+            domain = 1..=100 & self::bits(_), with = serde,
             friend = _(u16) -> Make,
         )]
         pub(crate) struct Level(u8);
@@ -1061,8 +1056,7 @@ pub(crate) mod callback_bits {
 
         #[typekin::integral(
             overlay = checked,
-            domain = 1..=100,
-            valid = bits, with = serde,
+            domain = 1..=100 & self::bits(_), with = serde,
             friend = _(u16) -> Make,
         )]
         pub(crate) struct Level(u8);
@@ -1074,8 +1068,7 @@ pub(crate) mod callback_bits {
         }
 
         #[typekin::float(
-            domain = 0.0..=1.0,
-            valid = bits, with = serde,
+            domain = 0.0..=1.0 & self::bits(_), with = serde,
             friend = _(f32) -> Math,
         )]
         pub(crate) struct Level(f64);
@@ -1088,8 +1081,7 @@ pub(crate) mod callback_bits {
 
         #[typekin::float(
             overlay = checked,
-            domain = 0.0..=1.0,
-            valid = bits, with = serde,
+            domain = 0.0..=1.0 & self::bits(_), with = serde,
             friend = _(f32) -> Math,
         )]
         pub(crate) struct Level(f64);
@@ -1104,7 +1096,7 @@ pub(crate) mod callback_bits {
             repr = u8,
             serde = auto,
             friend = self(u8) -> Bit,
-            integral = [valid = bits],
+            integral = [domain = self::bits(_)],
         )]
         pub(crate) enum Level {
             Read = 1,
@@ -1125,7 +1117,7 @@ pub(crate) mod callback_bits {
         }
 
         #[typekin::text(
-            valid = bits,
+            domain = self::bits(_),
             with = serde,
             friend = source_text(Source) -> Make,
         )]
@@ -1217,7 +1209,7 @@ pub(crate) mod const_raw {
         }
 
         #[typekin::text(
-            valid = is_slug,
+            domain = self::is_slug(_),
             with = serde,
             friend = source_text(Source) -> Make,
         )]
@@ -1309,7 +1301,7 @@ pub(crate) mod const_it {
         }
 
         #[typekin::text(
-            valid = is_slug,
+            domain = self::is_slug(_),
             with = serde,
             friend = source_text(Source) -> Make,
         )]
@@ -1401,7 +1393,7 @@ pub(crate) mod static_raw {
         }
 
         #[typekin::text(
-            valid = is_slug,
+            domain = self::is_slug(_),
             with = serde,
             friend = source_text(Source) -> Make,
         )]
@@ -1493,7 +1485,7 @@ pub(crate) mod struct_value {
         }
 
         #[typekin::text(
-            valid = is_slug,
+            domain = self::is_slug(_),
             with = serde,
             friend = source_text(Source) -> Make,
         )]
@@ -1585,7 +1577,7 @@ pub(crate) mod type_u8 {
         }
 
         #[typekin::text(
-            valid = is_slug,
+            domain = self::is_slug(_),
             with = serde,
             friend = source_text(Source) -> Make,
         )]
@@ -1645,7 +1637,7 @@ pub(crate) mod error_f {
         }
 
         #[typekin::text(
-            valid = is_slug, error = F,
+            domain = self::is_slug(_), error = F,
             with = serde,
             friend = source_text(Source) -> Make,
         )]
@@ -1705,7 +1697,7 @@ pub(crate) mod error_t {
         }
 
         #[typekin::text(
-            valid = is_slug, error = T,
+            domain = self::is_slug(_), error = T,
             with = serde,
             friend = source_text(Source) -> Make,
         )]
@@ -1765,7 +1757,7 @@ pub(crate) mod error_seal {
         }
 
         #[typekin::text(
-            valid = is_slug, error = Seal,
+            domain = self::is_slug(_), error = Seal,
             with = serde,
             friend = source_text(Source) -> Make,
         )]
@@ -2030,7 +2022,7 @@ pub(crate) mod caller_items {
                 && text.bytes().all(|byte| byte.is_ascii_lowercase());
         }
 
-        #[typekin::text(valid = is_slug, with = serde)]
+        #[typekin::text(domain = self::is_slug(_), with = serde)]
         pub(crate) struct Level(String);
     }
 }

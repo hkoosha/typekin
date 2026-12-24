@@ -997,7 +997,7 @@ impl Cfg {
         zz::reject_needless_error(
             &self.wide.error,
             rejects,
-            "a `domain`, a `valid` callback, or the `checked` overlay",
+            "a `domain` or the `checked` overlay",
         )?;
         return Ok(());
     }
@@ -1030,7 +1030,7 @@ impl Cfg {
             }
             if !callbacks {
                 return span.fail(format!(
-                    "`default_or_panic` is for `valid` callbacks; the domain \
+                    "`default_or_panic` is for functions in the domain; it \
                     admits {zero}, so use `#[derive(Default)]`"
                 ));
             }
@@ -1048,8 +1048,8 @@ impl Cfg {
         }
         if callbacks {
             return derive.fail(format!(
-                "`Default` cannot be derived with a `valid` callback; use \
-                `with = default_or_panic` for a `Default` that panics when \
+                "`Default` cannot be derived with a function in the \
+                domain; use `with = default_or_panic` for a `Default` that panics when \
                 validation rejects {zero}, or implement `Default` by hand"
             ));
         }
@@ -1354,9 +1354,9 @@ impl Cfg {
             );
         }
         if let Some(callback) = self.validation.callbacks.first() {
-            return callback.fail(
+            return callback.path.fail(
                 "the `step` overlay steps through the domain, which a \
-                `valid` callback leaves unknown",
+                function leaves unknown",
             );
         }
         let arithmetic = self.overlay.arithmetic();

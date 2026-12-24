@@ -10,7 +10,10 @@ sources:
 ## Integer set language
 
 - The integral `domain` is a set expression (`(1..12 | 87..) & !{10} & !mul(3)`) with no comparisons and no arithmetic;
-  its EBNF grammar, the source of truth, is the module doc of `domain/syntax.rs`. Typekin parses it untyped, resolves it
+  its EBNF grammar, the source of truth, is the module doc of `domain/syntax.rs`. The consumer's own functions narrow it
+  by a top-level `&` (`1.. & self::is_prime(_)`): `domain::syntax::Condition` splits them from the set, and the rest of
+  the code calls them callbacks. Their path needs a `::`; reject them in a union, a complement, parentheses, or after
+  `in`. `Self` in a path is the annotated type (`call_callback`), wherever the call stands. Typekin parses the set untyped, resolves it
   where the value type is known (`integral::maker::ekran`, `ekran_with`, `bitflag::Maker::ekran`) and normalizes
   without adding comparisons. Merge ranges only on the same operand and absorb excluded endpoints where possible.
   Reject a domain proven empty or universal across all supported widths.
@@ -31,8 +34,8 @@ sources:
 - `refine = SET` (integral, fixed-overlay entry points, bitflag's `integral = [..]`; it needs a `domain`) is the
   accepted domain, and `domain` is then the API domain (ADR 0006). Expansion checks that `refine` lies in `domain` at
   every pointer width with the shared `Form` subset check (`check_refines`) and fails with a counterexample.
-  `refine = [domain = SET, valid = CALLBACKS]` adds callbacks only the accepted domain runs, after the root's (`SET`
-  defaults to `domain`): its set may then reach outside `domain`, and a hidden constant rustc evaluates (non-generic:
+  Functions in `refine` (`refine = SET & self::check(_)`) run for the accepted domain only, after those of `domain`
+  (without a set, that of `domain` stays): its set may then reach outside `domain`, and a hidden constant rustc evaluates (non-generic:
   `cargo check`; generic: in each constructor) calls the accepted validation's callbacks on each such value
   (`refine_escapes`, at most 65536 per width), the root's first where validation is const and then `refine`'s, and fails
   with the first they all accept. Private callbacks needed for this proof must be const-callable even with
@@ -71,14 +74,15 @@ sources:
 
 - The domain's extremes (ADR 0023; no flag): `DOMAIN.min()` and `DOMAIN.max()` of the published domain, the smallest and
   largest valid value, on every integer- and float-backed type (`nominal` and bitflag value types included) where they are
-  found, and `DOMAIN.text()` (`ValidationCfg::domain_text()`) beside them where a domain is written, in every mode;
-  there are no inherent `MIN`, `MAX`, or `DOMAIN` constants and no facet `Bounded` trait. They are built without
+  found, in every mode; there are no inherent `MIN`, `MAX`, or `DOMAIN` constants and no facet `Bounded` trait. They are built without
   validation like `FIRST` (integers from the `Within` form per pointer width, the raw type's extremes without a domain;
   floats from `ResolvedFloatDomain::extremes`: the next representable value at an exclusive bound, infinities at open
   ends and without a domain, `+0.0` over `-0.0`, never NaN), as one `facet::base::DomainConsts` that `with_extremes` is
-  written from. Where they cannot be found (callbacks, no form, a float lens or `mul`, NaN only) all three are `None`,
+  written from. Where they cannot be found (callbacks, no form, a float lens or `mul`, NaN only) both are `None`,
   and nothing is an error: a consumer unwraps in a constant (`const { Port::DOMAIN.min().unwrap() }`) and fails there.
-  `text()` never stands without `min()` and `max()`.
+- `DOMAIN.domain_dsl()` (`ValidationCfg::domain_dsl()`, builder `with_domain_dsl`) is the accepted domain in the domain
+  language, the set and then the callbacks, whether or not the extremes are known; `None` without validation and for
+  packed. It must parse again as a `domain`. Paths are the caller's spelling (`hide::as_written`), not the re-anchored one.
 - For float extremes, test breakpoints and their adjacent representable values only where membership is constant
   between consecutive breakpoints. Include range endpoints, exclusions and sign and category boundaries. Step and
   classify in the subject's precision: `0.0..1.0` on `f32` ends at `1.0_f32.next_down()`, and an `f32` subnormal

@@ -996,10 +996,11 @@ pub(crate) struct Ctx {
 impl Ctx {
     fn new(
         target: &IntegralTarget,
-        cfg: Box<Cfg>,
+        mut cfg: Box<Cfg>,
         storage: &StoragePlan,
         el: Num,
     ) -> Self {
+        cfg.validation.bind_owner(target.ty());
         let mut names = Names::<IntegralName>::default();
         if let Some(name) = cfg.wide.error.named() {
             names.choose(IntegralName::Error, name.clone());
@@ -1629,7 +1630,7 @@ impl Maker {
     /// The least and the greatest value an integer-backed type can hold at each
     /// width, from its API domain: `None` where the type does not own its
     /// value field (`Cfg::owns_value`: any raw value can be stored), without
-    /// a domain, or where the domain has no form. `valid` callbacks only
+    /// a domain, or where the domain has no form. callbacks only
     /// reject more, so the domain's bounds hold beside them, and so does
     /// `refine` (ADR 0006): the generated conversions are API and do not
     /// follow it.

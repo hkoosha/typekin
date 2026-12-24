@@ -22,7 +22,7 @@ const fn is_valid_generic_point(_: u16) -> bool {
 /// `point - point` is generated and gives an offset; `point ± offset` keeps
 /// the point, so it is written by hand below.
 #[typekin::integral(
-    valid = is_valid_generic_point,
+    domain = self::is_valid_generic_point(_),
     overlay = [circular {}, point {}],
     produce = Self::into_offset(_) -> GenericOffset<D>,
 )]

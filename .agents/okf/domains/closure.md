@@ -11,7 +11,7 @@ sources:
 
 - Closure proofs (`domain::closure`) decide at expansion time that an operation on valid operands always yields a valid
   result, at every pointer width. Only integer domains with an exact form at every width (`closure_form`: plain
-  intervals, holes, lenses, and periodic atoms such as `mul`), without `valid` callbacks, qualify; results carry a
+  intervals, holes, lenses, and periodic atoms such as `mul`), without callbacks, qualify; results carry a
   congruence (`+`, `-`, `*`) and known bits (`&`, `|`, `^`, `>>`, `<<`) beside their interval (E16–E26 below). Every
   proof step needs written evidence (`EVIDENCE` rows by `Rule`, which a unit test shows complete). The `proven` flag is
   on by default for every integer; a proof evaluates at most `DEFAULT_WORK` (64) operand part pairs per width, or
@@ -32,7 +32,7 @@ sources:
 
 ## Enumeration over callbacks
 
-- `prove` entries over `valid` callbacks are proven by enumeration (E28–E29 below) where the type is `u8` or `i8`,
+- `prove` entries over callbacks are proven by enumeration (E28–E29 below) where the type is `u8` or `i8`,
   owns its value field, and validates in constants (`validation_konst`: a stable milestone or `nightly`), without `refine`
   or the `checked` overlay (`Maker::enumerable`). Each listed entry becomes a hidden constant of the carrier
   (`make_closure_proofs`) that calls `typekin-proof`'s closure engine (`within`) over the type's 8-bit table, in every

@@ -101,13 +101,12 @@ mod rescale_diagnostics {
 
     #[test]
     fn target_with_callbacks_is_rejected() {
-        let config = "valid = is_small, friend = _(u8) -> Rescale";
+        let config = "domain = self::is_small(_), friend = _(u8) -> Rescale";
         let error = error(config, SOURCE);
 
         assert_eq!(
             error,
-            "`Rescale` maps onto one interval, but `valid = is_small` is \
-            opaque"
+            "`Rescale` maps onto one interval, but the domain calls `self::is_small`"
         );
     }
 

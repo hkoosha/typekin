@@ -14,7 +14,10 @@
 //! ([`Envelope::emission`]), and `zmachinery::quote` writes each name with its
 //! final spelling.
 
-use std::cell::RefCell;
+use std::cell::{
+    Cell,
+    RefCell,
+};
 use std::collections::BTreeSet;
 
 use proc_macro2::{
@@ -75,6 +78,7 @@ use crate::zmachinery::runner::{
     MkErr,
     ToCollection,
     snake_case_of,
+    spelled,
 };
 use crate::zmachinery::values::Num;
 
@@ -144,11 +148,10 @@ pub(crate) trait HideCfg {
 pub(crate) struct Written(BTreeSet<String>);
 
 /// The keys whose values are typekin's words, strings, or numbers.
-const VOCABULARY: [Key; 20] = [
+const VOCABULARY: [Key; 19] = [
     Key::Allow,
     Key::Case,
     Key::Chars,
-    Key::Domain,
     Key::Forbid,
     Key::Konst,
     Key::Len,
@@ -195,10 +198,39 @@ impl Written {
                 self.values(entry);
                 continue;
             }
-            let vocabulary = Key::of(&key.to_string())
-                .is_some_and(|key| VOCABULARY.contains(&key));
-            if !vocabulary {
-                self.values(value);
+            match Key::of(&key.to_string()) {
+                Some(Key::Domain) => self.paths(value),
+                Some(key) if VOCABULARY.contains(&key) => {}
+                _ => self.values(value),
+            }
+        }
+    }
+
+    /// The first name of each path in a domain, whose other words are
+    /// typekin's: `check` of `self::check(_)`, which the module writes
+    /// `super::check`, and `checks` of `checks::odd(_)`.
+    fn paths(
+        &mut self,
+        tokens: &[TokenTree],
+    ) {
+        for (index, token) in tokens.iter().enumerate() {
+            let TokenTree::Ident(ident) = token
+            else {
+                continue;
+            };
+            let anchored = index
+                .checked_sub(2)
+                .is_some_and(|it| is_path_separator(tokens, it))
+                && matches!(
+                    index.checked_sub(3).map(|it| &tokens[it]),
+                    Some(TokenTree::Ident(it)) if it == "self" || it == "super"
+                );
+            let head = is_path_separator(tokens, index + 1)
+                && !index
+                    .checked_sub(2)
+                    .is_some_and(|it| is_path_separator(tokens, it));
+            if anchored || head {
+                self.0.insert(ident.to_string());
             }
         }
     }
@@ -232,6 +264,7 @@ impl Written {
                 TokenTree::Punct(_) | TokenTree::Literal(_) => {}
             }
         }
+        self.paths(tokens);
     }
 
     /// Every identifier of `tokens`, at every depth: an item's.
@@ -1142,7 +1175,34 @@ pub(crate) fn reparse<A, I>(
 where
     I: Parse,
 {
-    let attr = parse_attr(rewrite_child_paths(attr))?;
+    REWRITTEN.set(true);
+    let attr = parse_attr(rewrite_child_paths(attr));
+    REWRITTEN.set(false);
     let item = syn::parse2::<I>(rewrite_child_paths(item))?;
-    return Ok((attr, item));
+    return Ok((attr?, item));
+}
+
+thread_local! {
+    /// Whether [`reparse`] is parsing an attribute it rewrote.
+    static REWRITTEN: Cell<bool> = const { Cell::new(false) };
+}
+
+/// `path`, just parsed from the attribute, as the caller spelled it: undoes
+/// [`rewrite_child_paths`].
+pub(crate) fn as_written(path: &Path) -> String {
+    let is_super = |index: usize| {
+        return path
+            .segments
+            .iter()
+            .nth(index)
+            .is_some_and(|it| it.ident == "super");
+    };
+    if !REWRITTEN.get() || path.leading_colon.is_some() || !is_super(0) {
+        return spelled(path);
+    }
+    let rest = path.segments.iter().skip(1).map(spelled).vec().join("::");
+    return match is_super(1) {
+        true => rest,
+        false => format!("self::{rest}"),
+    };
 }

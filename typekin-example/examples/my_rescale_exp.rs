@@ -1282,8 +1282,8 @@ mod channel {
                                 )
                             }
                         }),
-                        "..=255",
                     )
+                    .with_domain_dsl("..=255")
                     .with_declaration(6686598981742540849u64);
                 unsafe { domain.vouched() }
             };
@@ -3586,8 +3586,8 @@ mod percent {
                                 )
                             }
                         }),
-                        "..=100",
                     )
+                    .with_domain_dsl("..=100")
                     .with_declaration(8048746846592446175u64);
                 unsafe { domain.vouched() }
             };
@@ -5609,8 +5609,8 @@ mod digit {
                                 )
                             }
                         }),
-                        "..=9",
                     )
+                    .with_domain_dsl("..=9")
                     .with_declaration(7460134490940684307u64);
                 unsafe { domain.vouched() }
             };
@@ -7216,7 +7216,8 @@ mod unit {
                     true,
                     true,
                 ))
-                .with_extremes(Self(0.0), Self(1.0), "0.0..=1.0")
+                .with_extremes(Self(0.0), Self(1.0))
+                .with_domain_dsl("0.0..=1.0")
                 .with_declaration(12426357073713091400u64);
                 unsafe { domain.vouched() }
             };

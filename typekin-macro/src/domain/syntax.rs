@@ -1,7 +1,8 @@
 //! The `domain` expression language (integral and float subjects).
 //!
 //! A domain is a set of values of the field's type, written as a set
-//! expression: `domain = (1..12 | 87..) & !{10} & !mul(3)`. The set of an
+//! expression: `domain = (1..12 | 87..) & !{10} & !mul(3)`. The consumer's
+//! own functions can narrow it: `domain = 1.. & self::is_prime(_)`. An
 //! integral `refine` (the accepted domain, ADR 0006) is written in the same
 //! grammar.
 //!
@@ -17,7 +18,11 @@
 //! implements it rule by rule.
 //!
 //! ```text
-//! domain        = union ;
+//! domain        = union | condition , { "&" , condition } ;
+//! condition     = unary | function ;
+//! function      = path , "(" , "_" , ")" ;
+//! path          = [ "::" ] , PATH_IDENT , { "::" , PATH_IDENT } ;
+//!
 //! union         = { closed_inter , "|" } , inter ;
 //! inter         = { closed , "&" } , unary ;
 //! closed_inter  = closed , { "&" , closed } ;
@@ -46,6 +51,12 @@
 //!                 "consts" , "::" , IDENT ;
 //! ```
 //!
+//! - `function` is a function of the consumer's that takes the value and
+//!   returns `bool`. Its path has at least one `::`, so it never meets a name
+//!   of typekin's; PATH_IDENT includes `crate`, `self`, `super`, and `Self`,
+//!   the annotated type. Typekin cannot see what it admits, so it stands only
+//!   beside the top-level `&`, never in a union, a complement, parentheses,
+//!   or after `in`. An image beside `&` needs parentheses here too.
 //! - `|` is union, `&` intersection, and `!` complement within the type (NaN
 //!   included for floats). `!` applies to the unary right after it, and `&`
 //!   binds tighter than `|`, as in Rust; that is the grammar's only precedence
@@ -111,6 +122,11 @@
 //! computed: `1..10 - 2` is an error, not `1..8`. A lone value is not a set;
 //! write `{5}`, not `5`.
 //!
+//! A function of your own is called on the value, `_`, by a path:
+//! `self::is_prime(_)`, `Self::is_known(_)`, `::other::check(_)`. It only
+//! narrows the whole domain: `(1..12 | 87..) & self::is_prime(_)`. The set is
+//! checked first, wherever it is written, then each function in order.
+//!
 //! For floats, ranges, `{…}`, and `mul(…)` never contain NaN, while
 //! complements do: `!{0.5}` accepts NaN, `0.0..` rejects it. There is no `>`;
 //! `0.0.. & !{0.0}` reads "positive" and compiles to the single comparison
@@ -134,10 +150,12 @@ use syn::parse::{
 use syn::{
     LitFloat,
     LitInt,
+    Path,
     Token,
     token,
 };
 
+use crate::zmachinery::hide::as_written;
 use crate::zmachinery::lib::Named as _;
 use crate::zmachinery::quote::quote;
 use crate::zmachinery::runner::MkErr;
@@ -334,6 +352,161 @@ impl Parse for Domain {
     }
 }
 
+/// The value of `domain` or `refine`: a set, the consumer's functions that
+/// narrow it, or both.
+pub(crate) struct Condition {
+    pub(crate) set: Option<Domain>,
+    /// In the order written.
+    pub(crate) functions: Vec<Function>,
+    pub(crate) span: Span,
+}
+
+/// A function of the consumer's that a domain calls: `self::is_even(_)`.
+#[derive(Clone)]
+pub(crate) struct Function {
+    pub(crate) path: Path,
+    /// The path as the caller spelled it; `path` may be anchored where the
+    /// code is hidden.
+    pub(crate) written: String,
+}
+
+impl Function {
+    pub(crate) fn new(path: Path) -> Self {
+        let written = as_written(&path);
+        return Self { path, written };
+    }
+
+    /// The function's own name: `is_even`.
+    pub(crate) fn name(&self) -> &Ident {
+        return &self.path.segments.last().expect("a path has a name").ident;
+    }
+}
+
+impl Parse for Condition {
+    fn parse(input: ParseStream) -> syn::Result<Self> {
+        let span = input.span();
+        let begin = input.cursor();
+        let mut functions = Vec::new();
+        let mut sets = Vec::<Domain>::new();
+        // The set inside a lone pair of parentheses, which only the
+        // functions beside it need.
+        let mut inner = None;
+        loop {
+            if starts_function(input) {
+                functions.push(parse_function(input)?);
+            }
+            else {
+                let (span, begin) = (input.span(), input.cursor());
+                let root = parse_unary(input, Scope::Domain, 0)?;
+                let text = spelled(begin, input.cursor());
+                inner = match begin.token_tree() {
+                    Some((TokenTree::Group(group), end))
+                        if group.delimiter() == Delimiter::Parenthesis
+                            && end == input.cursor() =>
+                    {
+                        let mut text = String::new();
+                        spell(group.stream(), &mut text);
+                        Some(text)
+                    }
+                    _ => None,
+                };
+                sets.push(Domain { root, span, text });
+            }
+            match SetOp::peek(input) {
+                Some(SetOp::Inter) => SetOp::Inter.parse(input)?,
+                Some(SetOp::Union) => {
+                    if let Some(function) = functions.first() {
+                        return Err(misplaced(function));
+                    }
+                    SetOp::Union.parse(input)?;
+                    let first = intersection(sets).expect("a set before `|`");
+                    let rest = parse_set(input, Scope::Domain, SetOp::Union, 0);
+                    sets = vec![
+                        Domain {
+                            root: Node::Or(vec![
+                                first.root,
+                                rest?,
+                            ]),
+                            span,
+                            text: spelled(begin, input.cursor()),
+                        },
+                    ];
+                    break;
+                }
+                None => break,
+            }
+        }
+        if !input.is_empty() && !input.peek(Token![,]) {
+            return Err(stray(input));
+        }
+        if let ([set], Some(inner), false) =
+            (&mut sets[..], inner, functions.is_empty())
+        {
+            set.text = inner;
+        }
+        return Ok(Self {
+            set: intersection(sets),
+            functions,
+            span,
+        });
+    }
+}
+
+/// The intersection of `sets`, `None` without one.
+fn intersection(mut sets: Vec<Domain>) -> Option<Domain> {
+    if sets.len() < 2 {
+        return sets.pop();
+    }
+    let texts = sets.iter().map(Domain::text).collect::<Vec<_>>();
+    let text = texts.join(" & ");
+    let span = sets[0].span;
+    let root = Node::And(sets.into_iter().map(|it| it.root).collect());
+    return Some(Domain { root, span, text });
+}
+
+/// `path(_)` with a `::` in the path, or a path from `self`, `super`,
+/// `crate`, or `Self`, which can only be a function's.
+pub(crate) fn starts_function(input: ParseStream) -> bool {
+    if input.peek(Token![self])
+        || input.peek(Token![super])
+        || input.peek(Token![crate])
+        || input.peek(Token![Self])
+    {
+        return true;
+    }
+    let fork = input.fork();
+    return fork.call(Path::parse_mod_style).is_ok_and(|it| {
+        return it.leading_colon.is_some() || it.segments.len() > 1;
+    }) && fork.peek(token::Paren);
+}
+
+/// `self::is_even(_)`.
+pub(crate) fn parse_function(input: ParseStream) -> syn::Result<Function> {
+    let function = Function::new(input.call(Path::parse_mod_style)?);
+    let shape = format!(
+        "a function takes the value and nothing else: `{}(_)`",
+        function.written
+    );
+    if !input.peek(token::Paren) {
+        return function.path.fail(shape);
+    }
+    let content;
+    let parentheses = syn::parenthesized!(content in input);
+    if content.parse::<Token![_]>().is_err() || !content.is_empty() {
+        return parentheses.span.join().fail(shape);
+    }
+    return Ok(function);
+}
+
+/// `function` stands where it would not narrow the whole domain.
+fn misplaced(function: &Function) -> syn::Error {
+    let name = &function.written;
+    return function.path.errorful(format!(
+        "typekin cannot see what `{name}` admits, so a function only narrows \
+        the whole domain: write `(..) & {name}(_)`"
+    ));
+}
+
 /// The tokens from `begin` up to `end`, a later cursor of the same buffer.
 fn tokens_between(
     begin: Cursor,
@@ -366,6 +539,24 @@ impl Domain {
     /// The expression as written.
     pub(crate) fn text(&self) -> &str {
         return &self.text;
+    }
+
+    /// The expression as an operand of `&`: in parentheses where `&` would
+    /// split it or read into an image.
+    pub(crate) fn operand(&self) -> String {
+        fn image(node: &Node) -> bool {
+            return match node {
+                Node::Or(items) | Node::And(items) => items.iter().any(image),
+                Node::Not(inner) => image(inner),
+                Node::Atom(atom) => {
+                    atom.lens.is_some() && !matches!(atom.test, Test::Predicate)
+                }
+            };
+        }
+        return match matches!(self.root, Node::Or(_)) || image(&self.root) {
+            true => format!("({})", self.text),
+            false => self.text.clone(),
+        };
     }
 
     /// `domain` without NaN: unchanged where it already rejects every NaN,
@@ -715,6 +906,9 @@ fn parse_primary(
     depth: usize,
 ) -> syn::Result<Node> {
     let span = input.span();
+    if starts_function(input) {
+        return Err(misplaced(&parse_function(input)?));
+    }
     if starts_range(input) {
         return parse_range(input);
     }
@@ -851,6 +1045,12 @@ fn parse_lens(
     if input.peek(token::Paren) {
         let content;
         syn::parenthesized!(content in input);
+        if content.peek(Token![_]) {
+            return name.fail(format!(
+                "`{name}` is no function of typekin's; name your own by a \
+                path: `self::{name}(_)`"
+            ));
+        }
         while !content.is_empty() {
             args.push(content.parse::<Const>()?);
             if content.is_empty() {

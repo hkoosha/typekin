@@ -41,6 +41,7 @@ use syn::{
     parse_quote,
 };
 
+use crate::domain::syntax::Function;
 use crate::domain::within::{
     Form,
     Opaque,
@@ -1367,7 +1368,7 @@ fn integral_cfg(
     claimed: u128,
 ) -> syn::Result<Box<integral::cfg::Cfg>> {
     let mut int = integral::cfg::Cfg::without_konst();
-    int.validation.callbacks = vec![parse_quote! { #valid }];
+    int.validation.callbacks = vec![Function::new(valid.clone())];
     int.resolve()?;
     int.flags = IntegralFlags::of(&[]);
     // The record's raw integer is no friend: it is no field value.

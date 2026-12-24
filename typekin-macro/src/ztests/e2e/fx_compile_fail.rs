@@ -181,7 +181,7 @@ pub(crate) const HIDDEN_FN_LOCAL_VALIDATOR: Rejection = Rejection {
 pub fn local() {
     const fn is_valid(raw: u8) -> bool { raw != 0 }
 
-    #[typekin::integral(konst = none, valid = is_valid)]
+    #[typekin::integral(konst = none, domain = self::is_valid(_))]
     struct Local(u8);
 }
 "#,
@@ -330,7 +330,7 @@ fn even_at_runtime(bits: u8) -> bool {
     return bits % 2 == 0;
 }
 
-#[typekin::bitflag(repr = u8, konst = none, integral = [valid = even_at_runtime])]
+#[typekin::bitflag(repr = u8, konst = none, integral = [domain = self::even_at_runtime(_)])]
 pub enum Flag {
     Read = 2,
     Write = 4,
@@ -641,7 +641,7 @@ const fn is_even(raw: u8) -> bool {
     return raw % 2 == 0;
 }
 
-#[typekin::integral(valid = is_even)]
+#[typekin::integral(domain = self::is_even(_))]
 pub struct Even(u8);
 
 pub const THREE: Even = even!(3);
@@ -707,7 +707,7 @@ const fn even_len(value: &str) -> bool {
     return value.len() % 2 == 0;
 }
 
-#[typekin::text(valid = even_len, with = lit_macro)]
+#[typekin::text(domain = self::even_len(_), with = lit_macro)]
 pub struct EvenText(String);
 
 pub fn unused() -> EvenText {
@@ -725,7 +725,7 @@ fn is_short_at_runtime(value: &str) -> bool {
     return value.len() < 4;
 }
 
-#[typekin::text(valid = is_short_at_runtime, with = lit_macro)]
+#[typekin::text(domain = self::is_short_at_runtime(_), with = lit_macro)]
 pub struct Short(String);
 "#,
 };
@@ -741,7 +741,7 @@ fn even_at_runtime(value: u32) -> bool {
     return value % 2 == 0;
 }
 
-#[typekin::integral(konst = stable_1_97, valid = even_at_runtime)]
+#[typekin::integral(konst = stable_1_97, domain = self::even_at_runtime(_))]
 pub struct Even(u32);
 "#,
 };
@@ -754,7 +754,7 @@ fn short_at_runtime(value: &str) -> bool {
     return value.len() < 10;
 }
 
-#[typekin::text(valid = short_at_runtime)]
+#[typekin::text(domain = self::short_at_runtime(_))]
 pub struct Short(&'static str);
 "#,
 };
@@ -778,7 +778,7 @@ fn even_at_runtime(value: u32) -> bool {
     return value % 2 == 0;
 }
 
-#[typekin::integral(konst = none, valid = even_at_runtime, without = external)]
+#[typekin::integral(konst = none, domain = self::even_at_runtime(_), without = external)]
 pub struct Even(u32);
 
 pub const fn width(value: Even) -> u32 {
@@ -862,7 +862,7 @@ const fn is_odd(raw: i8) -> bool {
     return raw % 2 != 0;
 }
 
-#[typekin::integral(domain = -50..=50, valid = is_odd)]
+#[typekin::integral(domain = -50..=50 & self::is_odd(_))]
 pub struct Odd(i8);
 
 const fn not_seven(raw: i16) -> bool {
@@ -871,7 +871,7 @@ const fn not_seven(raw: i16) -> bool {
 
 #[typekin::integral(
     konst = stable_1_97,
-    valid = not_seven,
+    domain = self::not_seven(_),
     friend = _(Odd) -> Within,
 )]
 pub struct NotSeven(i16);
@@ -1224,7 +1224,7 @@ const fn is_even(raw: u8) -> bool {
 
 #[typekin::integral(
     domain = ..=100,
-    refine = [domain = ..=200, valid = is_even],
+    refine = ..=200 & self::is_even(_),
 )]
 pub struct Wide(u8);
 "#,
@@ -1242,7 +1242,7 @@ fn is_odd_at_runtime(raw: u8) -> bool {
 #[typekin::integral(
     konst = none,
     domain = 2..=100,
-    refine = [domain = ..=50, valid = is_odd_at_runtime],
+    refine = ..=50 & self::is_odd_at_runtime(_),
 )]
 pub struct Odd(u8);
 "#,
@@ -1259,7 +1259,7 @@ const fn is_negative(raw: i8) -> bool {
 
 #[typekin::integral(
     domain = -50..=50,
-    refine = [domain = -100..=0, valid = is_negative],
+    refine = -100..=0 & self::is_negative(_),
 )]
 pub struct Tagged<D>(i8);
 
@@ -1289,7 +1289,7 @@ const fn is_small(raw: u8) -> bool {
     return raw <= 100;
 }
 
-#[typekin::integral(valid = is_small, prove = add)]
+#[typekin::integral(domain = self::is_small(_), prove = add)]
 pub struct Small(u8);
 "#,
 };
@@ -1303,7 +1303,7 @@ const fn is_odd(raw: i8) -> bool {
     return raw % 2 != 0;
 }
 
-#[typekin::integral(valid = is_odd, prove = midpoint)]
+#[typekin::integral(domain = self::is_odd(_), prove = midpoint)]
 pub struct Odd(i8);
 "#,
 };
@@ -1317,7 +1317,7 @@ const fn is_small(raw: u8) -> bool {
     return raw <= 100;
 }
 
-#[typekin::integral(valid = is_small, prove = bitor(u8))]
+#[typekin::integral(domain = self::is_small(_), prove = bitor(u8))]
 pub struct Tagged<D>(u8);
 
 pub struct In;

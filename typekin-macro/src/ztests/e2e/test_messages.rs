@@ -306,8 +306,9 @@ mod wording {
     }
 }
 
+/// The domain's functions: errors name the one that rejects.
 #[cfg(test)]
-mod reasons {
+mod functions {
     use serde_test::{
         Token,
         assert_de_tokens_error,
@@ -316,48 +317,36 @@ mod reasons {
     use super::*;
 
     #[test]
-    fn try_make_error_carries_the_reason() {
-        let value = "ada§".to_string();
-        let error = Username::try_make(value).unwrap_err();
-        assert!(
-            matches!(error, UsernameError::Rejected(NameReason('§'))),
-            "{error:?}",
-        );
-    }
-
-    #[test]
-    fn display_appends_the_reason() {
+    fn single_text_function_has_a_zero_sized_error() {
         let value = "ada§";
         let error = Username::try_from_str(value).unwrap_err();
-        assert_eq!(error.message(), "Username: value rejected by user_name");
+        assert_eq!(error, UsernameError);
+        assert_eq!(size_of::<UsernameError>(), 0);
         assert_eq!(
             error.to_string(),
-            "Username: value rejected by user_name: contains §, which is not \
-            allowed",
+            "Username: value rejected by user_name",
             "{value}",
         );
     }
 
     #[test]
-    fn serde_rejection_appends_the_value_then_the_reason() {
+    fn serde_rejection_appends_the_text() {
         assert_de_tokens_error::<Username>(
             &[Token::Str("ada§")],
-            "Username: value rejected by user_name: ada§: contains §, which \
-            is not allowed",
+            "Username: value rejected by user_name: ada§",
         );
     }
 
     #[test]
-    fn serde_rejection_appends_the_reason_without_a_generated_error() {
+    fn serde_rejection_names_the_function_without_a_generated_error() {
         assert_de_tokens_error::<Login>(
             &[Token::Str("ada§")],
-            "Login: value rejected by user_name: ada§: contains §, which is \
-            not allowed",
+            "Login: value rejected by user_name: ada§",
         );
     }
 
     #[test]
-    fn of_panic_is_the_static_part_without_the_reason() {
+    fn of_panic_names_every_function() {
         let source = UserSource("ada§".to_string());
         let message = panic_message(|| {
             let _ = Username::of(source);
@@ -366,70 +355,139 @@ mod reasons {
     }
 
     #[test]
-    fn mutation_carries_the_reason() {
-        let name = Username::try_from_str("ada").unwrap();
-        let pushed = name.try_push('§');
-        let error = pushed.unwrap_err();
-        assert!(
-            matches!(error, UsernameError::Rejected(NameReason('§'))),
-            "{error:?}",
-        );
-    }
-
-    #[test]
-    fn bool_callback_rejects_without_a_reason() {
-        let value = "adalovelace";
-        let error = ShortName::try_from_str(value).unwrap_err();
-        assert!(matches!(error, ShortNameError::Invalid), "{error:?}");
-        assert_eq!(
-            error.to_string(),
-            "ShortName: value rejected by is_short, user_name",
-            "{value}",
-        );
-    }
-
-    #[test]
-    fn callbacks_run_in_declaration_order() {
+    fn text_error_names_the_first_function() {
         let value = "adalovelace§";
         let error = ShortName::try_from_str(value).unwrap_err();
-        assert!(matches!(error, ShortNameError::Invalid), "{error:?}");
-    }
-
-    #[test]
-    fn reason_callback_beside_a_bool_one_carries_its_reason() {
-        let value = "ada§";
-        let error = ShortName::try_from_str(value).unwrap_err();
-        assert!(
-            matches!(error, ShortNameError::Rejected(NameReason('§'))),
-            "{error:?}",
-        );
-    }
-
-    #[test]
-    fn unit_error_drops_the_reason() {
-        let value = "ada§";
-        let made = Login::try_from_str(value);
-        assert_eq!(made.err(), Some(()), "{value}");
-    }
-
-    #[test]
-    fn noun_words_the_reason_error() {
-        let value = "ada§";
-        let error = Handle::try_from_str(value).unwrap_err();
+        assert_eq!(error, ShortNameError::IsShort);
         assert_eq!(
             error.to_string(),
-            "user name rejected by user_name: contains §, which is not \
-            allowed",
+            "ShortName: value rejected by is_short",
             "{value}",
         );
     }
 
     #[test]
-    fn debug_writes_the_reason() {
-        let error = UsernameError::Rejected(NameReason('§'));
+    fn text_error_names_a_later_function() {
+        let value = "ada§";
+        let error = ShortName::try_from_str(value).unwrap_err();
+        assert_eq!(error, ShortNameError::UserName);
+        assert_eq!(error.message(), "ShortName: value rejected by user_name");
+    }
+
+    #[test]
+    fn text_mutation_names_the_function() {
+        let name = ShortName::try_from_str("ada").unwrap();
+        let error = name.try_push('§').unwrap_err();
+        assert_eq!(error, ShortNameError::UserName);
+    }
+
+    #[test]
+    fn function_beside_a_constraint_is_a_variant() {
+        let value = "ada§";
+        let error = Handle::try_from_str(value).unwrap_err();
+        assert_eq!(error, HandleError::UserName);
         assert_eq!(
-            format!("{error:?}"),
-            "Rejected(contains §, which is not allowed)",
+            error.to_string(),
+            "user name rejected by user_name",
+            "{value}",
+        );
+    }
+
+    #[test]
+    fn numeric_error_names_the_set() {
+        let raw = 200;
+        let error = Phone::try_make(raw).unwrap_err();
+        assert_eq!(error.rejected_by(), None);
+        assert_eq!(
+            error.to_string(),
+            "Phone: value not in 100..=199 | 300..=399: 200",
+        );
+    }
+
+    #[test]
+    fn numeric_error_names_a_function_of_the_module() {
+        let raw = 150;
+        let error = Phone::try_make(raw).unwrap_err();
+        assert_eq!(error.rejected_by(), Some("has_prefix"));
+        assert_eq!(
+            error.to_string(),
+            "Phone: value rejected by has_prefix: 150",
+        );
+    }
+
+    #[test]
+    fn numeric_error_names_a_function_of_the_type() {
+        let raw = 333;
+        let error = Phone::try_make(raw).unwrap_err();
+        assert_eq!(error.rejected_by(), Some("is_known"));
+        assert_eq!(error.to_string(), "Phone: value rejected by is_known: 333");
+    }
+
+    #[test]
+    fn numeric_message_stays_whole_and_the_error_small() {
+        let error = Phone::try_make(333).unwrap_err();
+        assert_eq!(
+            error.message(),
+            "Phone: value not in 100..=199 | 300..=399 or rejected by \
+            has_prefix, is_known",
+        );
+        assert_eq!(size_of::<Result<Phone, PhoneError>>(), 8);
+    }
+
+    #[test]
+    fn valid_number_passes_every_check() {
+        let raw = 334;
+        let made = Phone::try_make(raw);
+        assert!(made.is_ok(), "{raw}");
+    }
+
+    #[test]
+    fn numeric_error_names_a_refining_function() {
+        let raw = 31;
+        let error = Gain::try_make(raw).unwrap_err();
+        assert_eq!(error.rejected_by(), Some("is_even"));
+        assert_eq!(error.to_string(), "Gain: value rejected by is_even: 31");
+    }
+
+    #[test]
+    fn numeric_error_names_the_function_of_a_refined_domain() {
+        let raw = 60;
+        let error = Gain::try_make(raw).unwrap_err();
+        assert_eq!(error.rejected_by(), Some("is_quiet"));
+    }
+
+    #[test]
+    fn arithmetic_failure_names_no_function() {
+        assert_eq!(LevelError::Arithmetic.rejected_by(), None);
+    }
+
+    #[test]
+    fn noun_words_the_named_function() {
+        let raw = 70;
+        let error = Level::try_make(raw).unwrap_err();
+        assert_eq!(error.to_string(), "level rejected by is_quiet: 70");
+    }
+
+    #[test]
+    fn function_that_changes_its_answer_leaves_the_whole_message() {
+        let raw = 7;
+        let error = Fickle::try_make(raw).unwrap_err();
+        assert_eq!(error.rejected_by(), None);
+        assert_eq!(
+            error.to_string(),
+            "Fickle: value not in ..=9 or rejected by refuses_once: 7",
+        );
+    }
+
+    #[test]
+    fn function_of_a_generic_type_sees_its_parameter() {
+        let raw = 50;
+        let narrow = Slot::<50>::try_make(raw);
+        let wide = Slot::<51>::try_make(raw);
+        assert!(wide.is_ok(), "{raw}");
+        assert_eq!(
+            narrow.unwrap_err().to_string(),
+            "Slot: value not in 1..=100 or rejected by fits: 50",
         );
     }
 }

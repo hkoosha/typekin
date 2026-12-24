@@ -571,35 +571,34 @@ mod tests {
 
     #[test]
     fn prove_rejects_callbacks_of_a_wider_type() {
-        let input = "valid = crate::is_valid, prove = div";
+        let input = "domain = crate::is_valid(_), prove = div";
         let expansion = expansion_of(input, N::U016);
         assert!(expansion.is_err(), "{input}");
 
         assert_eq!(
             expansion.unwrap_err().to_string(),
-            "`prove` needs an interval domain; `valid` callbacks are opaque \
-            to closure proofs; enumeration proves them on `u8` and `i8` types \
+            "`prove` needs an interval domain; the functions in `domain` are opaque to closure proofs; enumeration proves them on `u8` and `i8` types \
             only"
         );
     }
 
     #[test]
     fn prove_rejects_callbacks_outside_constants() {
-        let input = "konst = none, valid = crate::is_valid, prove = div";
+        let input = "konst = none, domain = crate::is_valid(_), prove = div";
         let expansion = expansion_of(input, N::U008);
         assert!(expansion.is_err(), "{input}");
 
         assert_eq!(
             expansion.unwrap_err().to_string(),
-            "`prove` needs an interval domain; `valid` callbacks are opaque \
-            to closure proofs; enumeration needs const validation; omit \
+            "`prove` needs an interval domain; the functions in `domain` are opaque to closure proofs; enumeration needs const validation; omit \
             `konst = none`"
         );
     }
 
     #[test]
     fn prove_enumerates_callbacks_of_an_eight_bit_type() {
-        let input = "without = external, valid = crate::is_valid, prove = div";
+        let input =
+            "without = external, domain = crate::is_valid(_), prove = div";
         let expansion = proven_expansion_of(input, N::I008);
         let body = impl_body(&expansion, "DivRhs for Percent");
 
@@ -615,7 +614,8 @@ mod tests {
 
     #[test]
     fn enumeration_covers_only_the_listed_right_hand_side() {
-        let input = "without = external, valid = crate::is_valid, prove = div";
+        let input =
+            "without = external, domain = crate::is_valid(_), prove = div";
         let expansion = proven_expansion_of(input, N::U008);
         let friend = impl_body(&expansion, "DivRhs for __T");
 
@@ -628,7 +628,7 @@ mod tests {
     #[test]
     fn enumeration_of_a_primitive_right_hand_side_covers_the_same_type() {
         let input =
-            "without = external, valid = crate::is_valid, prove = div(u8)";
+            "without = external, domain = crate::is_valid(_), prove = div(u8)";
         let expansion = proven_expansion_of(input, N::U008);
         let same = impl_body(&expansion, "DivRhs for Percent");
 
@@ -640,7 +640,7 @@ mod tests {
 
     #[test]
     fn enumerated_operator_is_documented() {
-        let input = "domain = ..=100, valid = crate::is_valid, prove = div";
+        let input = "domain = ..=100 & crate::is_valid(_), prove = div";
         let expansion = proven_expansion_of(input, N::U008);
 
         assert!(expansion.contains(PROOF_DOC), "{input}: {expansion}");
@@ -648,7 +648,8 @@ mod tests {
 
     #[test]
     fn unlisted_operations_of_an_enumerable_type_validate() {
-        let input = "without = external, valid = crate::is_valid, prove = div";
+        let input =
+            "without = external, domain = crate::is_valid(_), prove = div";
         let expansion = proven_expansion_of(input, N::U008);
         let body = impl_body(&expansion, "RemRhs for Percent");
 

@@ -19,7 +19,7 @@ Shapes, N targets each beside one shared source `Src(u8)` with
 - `within_backed`: `T(u16)`, `domain = ..=100`, `friend = _(Src) -> Within`
   (the subset check);
 - `within_refine`: `T(u16)`, `domain = ..=100`,
-  `refine = [domain = ..=200, valid = small]`, no friend (a `refine` proof:
+  `refine = ..=200 & self::small(_)`, no friend (a `refine` proof:
   the message helpers only);
 - `rescale_backed`: `T(u8)`, `domain = ..=100`, `friend = _(Src) -> Rescale`
   (the hull and the map, and the message helpers);
@@ -59,7 +59,7 @@ pub struct T{index}(u16);
 def within_refine(index: int) -> str:
     return f"""#[typekin::integral(
     domain = ..=100,
-    refine = [domain = ..=200, valid = small],
+    refine = ..=200 & self::small(_),
 )]
 pub struct T{index}(u16);
 """

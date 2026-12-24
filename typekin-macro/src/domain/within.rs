@@ -43,16 +43,14 @@ use crate::domain::int::{
     eval,
     test_holds,
 };
+use crate::domain::syntax::Function;
 use crate::zmachinery::facet::base::Facet;
 use crate::zmachinery::lib::{
     Named as _,
     ValidationCfg,
 };
 use crate::zmachinery::quote::quote;
-use crate::zmachinery::runner::{
-    MkErr,
-    spelled,
-};
+use crate::zmachinery::runner::MkErr;
 use crate::zmachinery::values::{
     FnName,
     Int,
@@ -97,7 +95,7 @@ pub(crate) struct Form {
 /// Why a validation has no form.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) enum Opaque {
-    /// `valid` callbacks, as written.
+    /// The functions a domain calls, as written.
     Callbacks(String),
     /// A lens whose results follow no interval or period: `count_ones`.
     Lens(FnName),
@@ -115,13 +113,13 @@ pub(crate) enum Opaque {
 }
 
 impl Opaque {
-    /// `valid` callbacks as written: `is_odd`, `[is_odd, is_small]`.
-    pub(crate) fn callbacks(callbacks: &[syn::Path]) -> Self {
-        let callbacks = callbacks.iter().map(spelled).collect::<Vec<_>>();
-        return Self::Callbacks(match callbacks.as_slice() {
-            [callback] => callback.clone(),
-            _ => format!("[{}]", callbacks.join(", ")),
-        });
+    /// The functions a domain calls: `self::is_odd, self::is_small`.
+    pub(crate) fn callbacks(callbacks: &[Function]) -> Self {
+        let callbacks = callbacks
+            .iter()
+            .map(|it| it.written.as_str())
+            .collect::<Vec<_>>();
+        return Self::Callbacks(callbacks.join(", "));
     }
 
     /// Why `ty`'s validation has no form, for diagnostics.
@@ -131,7 +129,7 @@ impl Opaque {
     ) -> String {
         return match self {
             Self::Callbacks(callbacks) => format!(
-                "{ty} has valid = {callbacks}, which is opaque to subdomain \
+                "the domain of {ty} calls {callbacks}, opaque to subdomain \
                 proofs"
             ),
             Self::Lens(function) => format!(
@@ -166,7 +164,7 @@ impl Opaque {
     pub(crate) fn cause(&self) -> String {
         return match self {
             Self::Callbacks(callbacks) => {
-                format!("`valid = {callbacks}` is opaque")
+                format!("the domain calls `{callbacks}`")
             }
             Self::Lens(function) => {
                 format!("the domain uses `{}`", function.name())
@@ -486,7 +484,7 @@ pub(crate) fn refine_escapes(
             Err(why) => Some(format!("{CANNOT_REFINE}{}", why.cause())),
             Ok(form) if form.count() > MAX_ESCAPES => Some(format!(
                 "`refine` admits {} values outside `domain`, above the limit \
-                of {MAX_ESCAPES} that its `valid` callbacks are checked on; \
+                of {MAX_ESCAPES} that its functions are checked on; \
                 narrow the `refine` set",
                 form.count()
             )),

@@ -2,7 +2,7 @@
 """Instruction counts of assembly probes in the host fixture crates (ADR
 0040), for the counts the ADRs cite beside a comparison: ADR 0027 (the
 inline `Rescale` map against hand-written arithmetic), ADR 0028 (a
-bitflag's `|` under a `valid` callback, with the callback's calls), and ADR
+bitflag's `|` under a function of its domain, with the callback's calls), and ADR
 0032 (the text character scan).
 
 The e2e assembly tests build one host crate per opt-level under

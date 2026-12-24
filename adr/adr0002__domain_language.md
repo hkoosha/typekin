@@ -15,7 +15,8 @@ question about membership arises in validation, storage selection and proofs.
 A Rust predicate would suffice for a constructor. It would not answer the question the macro has to settle before the
 constructor exists: is zero a possible stored value? Running arbitrary user code at expansion is not an option, and
 recognizing a few familiar spellings would give equivalent predicates different storage guarantees. Typekin therefore
-separates a set it can reason about, `domain`, from code it can only call, `valid`.
+separates the set it can reason about from code it can only call. Both are written in `domain`, but never mixed:
+`domain = (1..=9 | 20..) & self::is_known(_)` is a set and one function.
 
 The set is relative to the type of the value. In `abs_diff(5) in !mul(3)`, the set on the right describes **distances**.
 Zero is not in that set, but the input zero has distance five and so passes the test. This is why a function test
@@ -34,12 +35,28 @@ at the signed minimum. Unsigned `ilog2 in 3..=5` denotes `8..=63`. Zero fails th
 neither test needs to evaluate a logarithm at zero. Qualified primitive constants and functions with defined membership
 rules keep such deductions possible without evaluating user code.
 
-A `valid` callback runs after the set test, in declaration order. It may rely on the bounds established so far. Since it
-can only reject more inputs, a set that excludes zero still justifies nonzero storage. The reverse inference is
-unavailable: a callback can reject zero without giving the macro evidence of that fact.
+### Where the language ends
+
+Some rules have no set the macro can know: a checksum, a table of assigned numbers. The author's own function decides
+them. It takes the value and nothing else, `self::is_known(_)`, so the call says all there is to say, and the argument
+of a function typekin knows, as in `mul(3)`, stays a constant. The author names it by a path with a `::`. A bare name is
+always typekin's, so a function added to the language later cannot capture a name already in use.
+
+A function runs after the set test, and several run in the order written. It may rely on the bounds established so far.
+Since it can only reject more inputs, a set that excludes zero still justifies nonzero storage. The reverse inference is
+unavailable: a function can reject zero without giving the macro evidence of that fact.
+
+That is also why a function stands only beside the outermost `&`. In `mul(2) | self::is_known(_)` any value might be a
+member, and in `!self::is_known(_)` nothing is known about the complement either. The expression would look like a set
+and answer none of the questions the set exists for.
 
 ## Rejected alternatives
 
+- **A separate `valid = PATH` key.** One rule is then split between two keys, `refine` needs a list to hold both, and
+  the domain published for people to read (ADR 0023) leaves half of the rule out.
+- **Functions anywhere in the set algebra.** Replacing each with "anything" keeps the analysis sound, but a union then
+  proves nothing, and the simplifications would have to preserve the order in which functions run.
+- **Bare function names.** `is_even(_)` could be typekin's or the author's, and the answer could change with a release.
 - **Range lists joined by `+`.** Lists express unions but not intersections and exclusions directly.
 - **Implicit comparisons, `%3` and set builders.** Bare operators leave the operand or the test implicit. A bound
   variable makes it explicit but adds a name to expressions about a single value.

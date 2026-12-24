@@ -964,8 +964,8 @@ mod port {
                                 core::num::NonZeroU16::new_unchecked(value)
                             }
                         }),
-                        "1..=1023 | 49_152..=65_535",
                     )
+                    .with_domain_dsl("1..=1023 | 49_152..=65_535")
                     .with_declaration(4295581389822167235u64);
                 unsafe { domain.vouched() }
             };
@@ -2818,8 +2818,8 @@ mod packet {
                                 core::marker::PhantomData,
                             )
                         },
-                        "1..",
                     )
+                    .with_domain_dsl("1..")
                     .with_declaration(10047990487888933914u64);
                 unsafe { domain.vouched() }
             };

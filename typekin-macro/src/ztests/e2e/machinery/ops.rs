@@ -1094,7 +1094,7 @@ pub const FACET_OPS_SELECTED_OPERATIONS: &[Operation] = &[
     ),
 ];
 
-/// A bitflag's `|` under a `valid` callback validates once, on the result:
+/// A bitflag's `|` under a function of its domain validates once, on the result:
 /// the enum's (enum on the left) and the value type's (value on the left).
 pub const FLAG_OPS_OPERATIONS: &[Operation] = &[
     Operation::new(

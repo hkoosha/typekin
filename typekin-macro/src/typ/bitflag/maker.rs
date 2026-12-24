@@ -453,6 +453,8 @@ impl Maker {
         self.cfg
             .int
             .resolve_domain(crate::zmachinery::values::Num::Int(self.repr))?;
+        let vl = &self.vl;
+        self.cfg.int.validation.bind_owner(quote! { #vl });
         // Exact on the resolved domain, before any storage is settled.
         if self.cfg.int.validation.domain_excludes_zero() {
             return self.ty.fail("bitflag integral domain must include zero");

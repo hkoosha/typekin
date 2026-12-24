@@ -163,19 +163,18 @@ mod primitives {
 
     #[test]
     fn callback_target_cannot_prove_a_wide_source() {
-        let config = "valid = is_even, friend = _(u16) -> Within";
+        let config = "domain = self::is_even(_), friend = _(u16) -> Within";
         let error = error(config, "pub struct Even(u16);");
 
         assert_eq!(
             error,
-            "cannot prove u16 within Even: Even has valid = is_even, which is \
-            opaque to subdomain proofs"
+            "cannot prove u16 within Even: the domain of Even calls self::is_even, opaque to subdomain proofs"
         );
     }
 
     #[test]
     fn callback_target_proves_an_eight_bit_source_from_its_table() {
-        let config = "valid = is_odd, friend = _(u8) -> Within";
+        let config = "domain = self::is_odd(_), friend = _(u8) -> Within";
         let expansion = expanded(config, "pub struct Odd(u16);");
 
         assert!(
@@ -186,13 +185,13 @@ mod primitives {
 
     #[test]
     fn non_const_callback_target_cannot_prove_an_eight_bit_source() {
-        let config = "konst = none, valid = is_odd, friend = _(u8) -> Within";
+        let config =
+            "konst = none, domain = self::is_odd(_), friend = _(u8) -> Within";
         let error = error(config, "pub struct Odd(u16);");
 
         assert_eq!(
             error,
-            "cannot prove u8 within Odd: Odd has valid = is_odd, which is \
-            opaque to subdomain proofs"
+            "cannot prove u8 within Odd: the domain of Odd calls self::is_odd, opaque to subdomain proofs"
         );
     }
 
@@ -247,7 +246,7 @@ mod tokens {
 
     #[test]
     fn refine_proof_needs_no_subset_check() {
-        let config = "domain = ..=100, refine = [domain = ..=200, valid = odd]";
+        let config = "domain = ..=100, refine = ..=200 & self::odd(_)";
         let expansion = expanded(config, "pub struct Byte(u16);");
 
         assert!(

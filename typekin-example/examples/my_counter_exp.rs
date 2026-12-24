@@ -438,8 +438,8 @@ mod control_revision {
                                 core::num::NonZeroU64::new_unchecked(value)
                             }
                         }),
-                        "1..",
                     )
+                    .with_domain_dsl("1..")
                     .with_declaration(6326317685203395224u64);
                 unsafe { domain.vouched() }
             };
@@ -1236,8 +1236,8 @@ mod retry {
                                 )
                             }
                         }),
-                        "..=3",
                     )
+                    .with_domain_dsl("..=3")
                     .with_declaration(9577126522767923714u64);
                 unsafe { domain.vouched() }
             };

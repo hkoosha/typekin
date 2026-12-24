@@ -28,9 +28,8 @@ sources:
 ## Membership and failures
 
 - `domain = {"tcp", "udp"}` is a set of distinct strings; `{}` admits nothing. Without a domain, follow the
-  [shared validation order](backed-types.md#ingress-and-transformations) and stop at the first failure. Run `valid`
-  callbacks on the original `&str` in declaration order. They return `bool` or, for `check -> Reason`,
-  `Result<(), Reason>`; all callbacks naming a reason must name the same type.
+  [shared validation order](backed-types.md#ingress-and-transformations) and stop at the first failure. Run callbacks
+  (`domain = self::is_slug(_) & self::is_free(_)`, each a `fn(&str) -> bool`) on the original `&str` in the order written.
 - `len` is one nonnegative UTF-8 byte range. Reject empty or unrestricted ranges; compare bounds as `u64` even on
   narrower targets. Character lists combine character literals and Rust ASCII classes by union. Start with `chars`
   (all scalars by default), remove `forbid` except its `allow` members, then apply `case`: `lower` excludes ASCII

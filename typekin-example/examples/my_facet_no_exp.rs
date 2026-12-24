@@ -1015,7 +1015,7 @@ mod my_u32_without_facet {
         impl typekin::proof::IntKin for MyU32WithoutFacet {
             const DOMAIN: typekin::proof::IntDomain<Self> = {
                 let domain = typekin::proof::IntDomain::new(false, u32::BITS)
-                    .with_extremes(Self(u32::MIN), Self(u32::MAX), "")
+                    .with_extremes(Self(u32::MIN), Self(u32::MAX))
                     .with_declaration(38324425676587765u64);
                 unsafe { domain.vouched() }
             };

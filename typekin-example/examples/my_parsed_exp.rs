@@ -22,7 +22,7 @@ mod bind_address {
     #[doc = " Why a [`BindAddress`] could not be built."]
     pub enum BindAddressError {
         Parse(<std::net::SocketAddr as core::str::FromStr>::Err),
-        Invalid,
+        NonzeroPort,
     }
     impl BindAddressError {
         #[must_use]
@@ -30,7 +30,7 @@ mod bind_address {
         pub const fn message(&self) -> &'static str {
             return match self {
                 Self::Parse { .. } => "BindAddress: text not a SocketAddr",
-                Self::Invalid { .. } => {
+                Self::NonzeroPort { .. } => {
                     "BindAddress: value rejected by nonzero_port"
                 }
             };
@@ -47,7 +47,7 @@ mod bind_address {
                     .debug_tuple("Parse")
                     .field(&format_args!("{}", inner))
                     .finish(),
-                Self::Invalid => formatter.write_str("Invalid"),
+                Self::NonzeroPort => formatter.write_str("NonzeroPort"),
             };
         }
     }
@@ -63,7 +63,7 @@ mod bind_address {
                         .write_str("BindAddress: text not a SocketAddr: ")?;
                     write!(formatter, "{}", inner)
                 }
-                Self::Invalid => formatter
+                Self::NonzeroPort => formatter
                     .write_str("BindAddress: value rejected by nonzero_port"),
             };
         }
@@ -90,7 +90,7 @@ mod bind_address {
                     return Err(BindAddressError::Parse(error));
                 }
                 if !super::nonzero_port(value) {
-                    return Err(BindAddressError::Invalid);
+                    return Err(BindAddressError::NonzeroPort);
                 }
                 return Ok(());
             }

@@ -619,21 +619,24 @@ impl Maker {
             return None;
         }
         return match self.num {
-            Num::Int(_) => Some(DomainConsts::new(
-                self.written_domain(),
-                self.extremes().ok()?,
-                |value| self.construct_self(self.extreme_tokens(value)),
-            )),
+            Num::Int(_) => {
+                Some(DomainConsts::new(self.extremes().ok()?, |value| {
+                    self.construct_self(self.extreme_tokens(value))
+                }))
+            }
             Num::Float(_) => self.float_bounds().ok(),
         };
     }
 
-    /// The domain as written, `None` without one.
-    pub(crate) fn written_domain(&self) -> Option<String> {
-        let validation = &self.ctx.cfg.validation;
-        return (validation.resolved().is_some()
-            || validation.float_domain().is_some())
-        .then(|| validation.domain_text());
+    /// The builder call that publishes the accepted domain as written
+    /// (ADR 0023): none without validation, or where it is packed's own.
+    pub(crate) fn domain_dsl(&self) -> Option<TokenStream> {
+        let cfg = &self.ctx.cfg;
+        if cfg.verdict.is_some() {
+            return None;
+        }
+        let dsl = cfg.validation.domain_dsl()?;
+        return Some(quote! { .with_domain_dsl(#dsl) });
     }
 
     /// `next`, `saturating_next`, and `checked_next` as inherent functions,

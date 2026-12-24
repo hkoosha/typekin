@@ -317,7 +317,7 @@ pub(crate) mod shadowed {
         return raw % 2 == 0;
     }
 
-    #[typekin::integral(valid = is_even, with = default_or_panic)]
+    #[typekin::integral(domain = self::is_even(_), with = default_or_panic)]
     pub(crate) struct Even(u8);
 
     #[typekin::integral(
@@ -539,7 +539,7 @@ pub(crate) mod shadowed_text {
     pub(crate) struct Tag(String);
 
     #[typekin::text(
-        valid = is_slug,
+        domain = self::is_slug(_),
         error = SlugError,
         with = [serde, default_or_panic],
         friend = typekin _(Tag) -> Make,
@@ -557,7 +557,7 @@ pub(crate) mod shadowed_text {
     #[typekin::text(
         konst = nightly,
         without = external,
-        valid = is_short,
+        domain = self::is_short(_),
         with = default_or_panic,
     )]
     pub(crate) struct Short(String);
@@ -566,6 +566,6 @@ pub(crate) mod shadowed_text {
     #[derive(Default)]
     pub(crate) struct Plain(String);
 
-    #[typekin::text(std = false, valid = is_slug, with = serde)]
+    #[typekin::text(std = false, domain = self::is_slug(_), with = serde)]
     pub(crate) struct AllocSlug(String);
 }

@@ -7,7 +7,7 @@ fn nonzero_port(value: &str) -> bool {
 #[typekin::text(
     with = human_readable,
     parsed = std::net::SocketAddr,
-    valid = nonzero_port,
+    domain = self::nonzero_port(_),
     error = BindAddressError,
 )]
 pub struct BindAddress(String);

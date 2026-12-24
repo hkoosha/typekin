@@ -120,13 +120,6 @@ mod configuration {
     }
 
     #[test]
-    fn rejects_valid() {
-        let it = "repr = u32, valid = is_valid";
-        let error = error(it, RECORD);
-        assert_eq!(error, "`packed` does not support `valid`", "{it}");
-    }
-
-    #[test]
     fn error_rejects_a_path() {
         let it = "repr = u32, error = errors::HeaderError";
         let error = error(it, RECORD);

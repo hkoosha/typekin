@@ -1135,8 +1135,8 @@ mod percent {
                                 )
                             }
                         }),
-                        "..=100",
                     )
+                    .with_domain_dsl("..=100")
                     .with_declaration(8048746846592446175u64);
                 unsafe { domain.vouched() }
             };
@@ -3025,8 +3025,8 @@ mod port {
                                 core::num::NonZeroU16::new_unchecked(value)
                             }
                         }),
-                        "1..=1023 | 49_152..=65_535",
                     )
+                    .with_domain_dsl("1..=1023 | 49_152..=65_535")
                     .with_declaration(4295581389822167235u64);
                 unsafe { domain.vouched() }
             };
@@ -4561,7 +4561,8 @@ mod spread {
                     .with_form(typekin::proof::IntForm::new(&[
                         typekin::proof::IntPiece::new(-1000, 1000),
                     ]))
-                    .with_extremes(Self(-1000), Self(1000), "abs in ..=1000")
+                    .with_extremes(Self(-1000), Self(1000))
+                    .with_domain_dsl("abs in ..=1000")
                     .with_declaration(13670710673394907595u64);
                 unsafe { domain.vouched() }
             };
@@ -5513,7 +5514,7 @@ pub use spread::Spread;
 #[allow(unused_imports)]
 pub use spread::spread;
 
-// `valid` callbacks are opaque to typekin's proofs; on a `u8` or `i8`, rustc
+// Functions of yours are opaque to typekin's proofs; on a `u8` or `i8`, rustc
 // proves the listed operations by checking every valid operand.
 const fn is_even(value: u8) -> bool {
     return value % 2 == 0;
@@ -6411,7 +6412,7 @@ mod even {
         }
         impl typekin::proof::IntKin for Even {
             const DOMAIN: typekin::proof::IntDomain<Self> = {
-                let domain =  typekin::proof::IntDomain::new(false, u8::BITS).with_no_form("Even has valid = is_even, which is opaque to subdomain proofs").with_table(&const {
+                let domain =  typekin::proof::IntDomain::new(false, u8::BITS).with_no_form("the domain of Even calls self::is_even, opaque to subdomain proofs").with_table(&const {
                     let mut table = [false;
                     256];
                     let mut index = 0;
@@ -6421,7 +6422,7 @@ mod even {
                         index+=1;
                     }
                     table
-                }).with_declaration(7121427637229955866u64);
+                }).with_domain_dsl("self::is_even(_)").with_declaration(7121427637229955866u64);
                 unsafe { domain.vouched() }
             };
         }

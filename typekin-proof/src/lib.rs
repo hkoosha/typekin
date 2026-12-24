@@ -31,7 +31,8 @@
 //! impl IntKin for Port {
 //!     const DOMAIN: IntDomain<Self> = IntDomain::new(false, u16::BITS)
 //!         .with_form(IntForm::new(&[IntPiece::new(1, 1023)]))
-//!         .with_extremes(Self(1), Self(1023), "1..=1023");
+//!         .with_extremes(Self(1), Self(1023))
+//!         .with_domain_dsl("1..=1023");
 //! }
 //!
 //! const LOW: Port = Port::DOMAIN.min().unwrap();
@@ -50,7 +51,7 @@
 //! With `refine`, a type can accept less than it publishes: it publishes
 //! `0..=100`, say, but accepts only `0..=63`. Proofs use the published
 //! values, so no other type comes to depend on the private restriction. The
-//! optional `min`, `max`, and `text` describe the accepted values.
+//! optional `min`, `max`, and `domain_dsl` describe the accepted values.
 //!
 //! # Versioning
 //!

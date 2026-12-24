@@ -1148,8 +1148,8 @@ mod reading {
                                 core::num::NonZeroU32::new_unchecked(value)
                             }
                         }),
-                        "..=4_000_000_000",
                     )
+                    .with_domain_dsl("..=4_000_000_000")
                     .with_declaration(3851194062834027524u64);
                 unsafe { domain.vouched() }
             };
@@ -3371,7 +3371,7 @@ mod sample {
                     unsafe {
                         core::mem::transmute:: < u32, pattern_type!(::core::primitive::u32 is 0..=4000000000)>(value)
                     }
-                }), "..=4_000_000_000").with_declaration(3316902568644471784u64);
+                })).with_domain_dsl("..=4_000_000_000").with_declaration(3316902568644471784u64);
                 unsafe { domain.vouched() }
             };
         }

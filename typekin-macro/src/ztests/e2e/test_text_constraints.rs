@@ -409,7 +409,7 @@ mod messages {
 
         let error = User::try_from_str(text).unwrap_err();
 
-        assert_eq!(error, UserError::Invalid, "{text}");
+        assert_eq!(error, UserError::NotAdmin, "{text}");
         assert_eq!(error.to_string(), "User: value rejected by not_admin");
     }
 

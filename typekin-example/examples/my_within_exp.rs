@@ -1138,8 +1138,8 @@ mod percent {
                                 )
                             }
                         }),
-                        "..=100",
                     )
+                    .with_domain_dsl("..=100")
                     .with_declaration(8048746846592446175u64);
                 unsafe { domain.vouched() }
             };
@@ -3048,8 +3048,8 @@ mod port {
                                 core::num::NonZeroU16::new_unchecked(value)
                             }
                         }),
-                        "1..=1023 | 49_152..",
                     )
+                    .with_domain_dsl("1..=1023 | 49_152..")
                     .with_declaration(4295581389822167235u64);
                 unsafe { domain.vouched() }
             };
@@ -5140,8 +5140,8 @@ mod byte {
                                 )
                             }
                         }),
-                        "..=255",
                     )
+                    .with_domain_dsl("..=255")
                     .with_declaration(15533274502725663808u64);
                 unsafe { domain.vouched() }
             };
@@ -7285,8 +7285,8 @@ mod positive {
                                 core::num::NonZeroU16::new_unchecked(value)
                             }
                         }),
-                        "1..",
                     )
+                    .with_domain_dsl("1..")
                     .with_declaration(3185055066088522687u64);
                 unsafe { domain.vouched() }
             };
@@ -9294,8 +9294,8 @@ mod score {
                                 )
                             }
                         }),
-                        "1..=100",
                     )
+                    .with_domain_dsl("1..=100")
                     .with_declaration(6564303654715614406u64);
                 unsafe { domain.vouched() }
             };

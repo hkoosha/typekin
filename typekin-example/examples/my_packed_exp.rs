@@ -1269,8 +1269,8 @@ mod page_id {
                                 )
                             }
                         }),
-                        "1..",
                     )
+                    .with_domain_dsl("1..")
                     .with_declaration(3532588336205730228u64);
                 unsafe { domain.vouched() }
             };
@@ -3060,8 +3060,8 @@ mod version {
                                 )
                             }
                         }),
-                        "..64",
                     )
+                    .with_domain_dsl("..64")
                     .with_declaration(12319811215677755160u64);
                 unsafe { domain.vouched() }
             };
@@ -4472,7 +4472,7 @@ mod page_state {
             const DOMAIN: typekin::proof::IntDomain<Self> = {
                 let domain = typekin::proof::IntDomain::new(false, u8::BITS)
                     .with_table(&[true; 256])
-                    .with_extremes(Self(u8::MIN), Self(u8::MAX), "")
+                    .with_extremes(Self(u8::MIN), Self(u8::MAX))
                     .with_declaration(1864311207834952269u64);
                 unsafe { domain.vouched() }
             };

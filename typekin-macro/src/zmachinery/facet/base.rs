@@ -156,8 +156,8 @@ pub(crate) struct BaseParts<'a> {
     pub(crate) raw_body: TokenStream,
 }
 
-/// The accepted domain's extremes and text (ADR 0023). A width with
-/// no accepted value contributes no builder call.
+/// The accepted domain's extremes (ADR 0023). A width with no accepted
+/// value contributes no builder call.
 pub(crate) struct DomainConsts {
     builders: [TokenStream; Width::COUNT],
 }
@@ -165,11 +165,9 @@ pub(crate) struct DomainConsts {
 impl DomainConsts {
     /// Build each distinct pair only once, without validation.
     pub(crate) fn new<T: Copy + PartialEq>(
-        domain: Option<String>,
         hulls: [Option<(T, T)>; Width::COUNT],
         build: impl Fn(T) -> TokenStream,
     ) -> Self {
-        let text = domain.as_deref().unwrap_or_default();
         let mut builders = Width::ALL.map(|_| TokenStream::new());
         for (index, hull) in hulls.iter().enumerate() {
             let Some((least, greatest)) = *hull
@@ -182,7 +180,7 @@ impl DomainConsts {
                     None => {
                         let min = build(least);
                         let max = build(greatest);
-                        quote! { .with_extremes(#min, #max, #text) }
+                        quote! { .with_extremes(#min, #max) }
                     }
                 };
         }

@@ -367,7 +367,7 @@ mod extremes {
 
         assert_eq!(domain.min().unwrap().raw(), 1);
         assert_eq!(domain.max().unwrap().raw(), 1000);
-        assert_eq!(domain.text(), Some("1..=1000"));
+        assert_eq!(domain.domain_dsl(), Some("1..=1000"));
     }
 }
 

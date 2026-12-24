@@ -767,7 +767,7 @@ mod tests {
 
     #[test]
     fn broken_release_fails_the_oracle() {
-        let attr = "valid = value".parse::<TokenStream>().unwrap();
+        let attr = "domain = self::value(_)".parse::<TokenStream>().unwrap();
         let item = "struct Level(u8);".parse::<TokenStream>().unwrap();
         let broken = with_mode(Mode::Release, || {
             return expansion("integral", attr.clone(), item.clone());
@@ -780,12 +780,16 @@ mod tests {
 
     #[test]
     fn caller_name_equal_to_a_binding_keeps_it_reserved() {
-        assert_agrees("integral", "valid = value", "struct Level(u8);");
+        assert_agrees(
+            "integral",
+            "domain = self::value(_)",
+            "struct Level(u8);",
+        );
     }
 
     #[test]
     fn callback_named_like_a_binding_keeps_it_reserved() {
-        assert_agrees("integral", "valid = raw", "struct Level(u8);");
+        assert_agrees("integral", "domain = self::raw(_)", "struct Level(u8);");
     }
 
     #[test]
@@ -969,7 +973,7 @@ mod tests {
     #[test]
     fn readable_names_preserve_caller_tokens() {
         let attr = quote! {
-            with = human_readable, valid = __accept, message = "__message",
+            with = human_readable, domain = self::__accept(_), message = "__message",
         };
         let item = quote! { struct Number<__Marker>(u8); };
         let result = expansion("integral", attr, item);

@@ -34,20 +34,19 @@ pub(crate) enum Access {
     Write = 2,
 }
 
-/// `valid` callbacks belong to `domain`; every value passes them.
+/// Functions beside the set of `domain`; every value passes them.
 pub(crate) const fn is_even(raw: u8) -> bool {
     return raw % 2 == 0;
 }
 
 #[typekin::integral(
-    domain = ..=100,
+    domain = ..=100 & self::is_even(_),
     refine = ..=50,
-    valid = is_even,
 )]
 pub(crate) struct EvenPct(u8);
 
 // -------------------------------------------------------------------------
-// `refine = [domain = SET, valid = CALLBACKS]`
+// `refine = SET & self::check(_)`
 
 pub(crate) const fn is_prime(raw: u8) -> bool {
     let mut divisor = 2;
@@ -64,7 +63,7 @@ pub(crate) const fn is_prime(raw: u8) -> bool {
 /// `2..=100`, which `Factor` proves against.
 #[typekin::integral(
     domain = 2..=100,
-    refine = [valid = is_prime],
+    refine = self::is_prime(_),
 )]
 pub(crate) struct Prime(u8);
 
@@ -72,11 +71,11 @@ pub(crate) struct Prime(u8);
 /// `cargo check` evaluates the proof.
 #[typekin::integral(
     domain = 2..=100,
-    refine = [domain = ..=50, valid = is_prime],
+    refine = ..=50 & self::is_prime(_),
 )]
 pub(crate) struct SmallPrime(u8);
 
-/// Proven against the published `2..=100` of both: a root `valid` would
+/// Proven against the published `2..=100` of both: a function there would
 /// publish no form.
 #[typekin::integral(
     domain = 2..=100,
@@ -91,7 +90,7 @@ pub(crate) const fn below_ten(raw: u8) -> bool {
 /// `|` is closed over `..=63`, but the callback blocks the proof.
 #[typekin::integral(
     domain = ..=63,
-    refine = [valid = below_ten],
+    refine = self::below_ten(_),
 )]
 pub(crate) struct Digit(u8);
 
@@ -99,7 +98,7 @@ pub(crate) struct Digit(u8);
 /// off here, would give `..=100` a niche of its own.
 #[typekin::integral(
     domain = ..=100,
-    refine = [domain = 1..=100, valid = is_prime],
+    refine = 1..=100 & self::is_prime(_),
     storage = default,
 )]
 pub(crate) struct NonZeroPrime(u8);
@@ -111,7 +110,7 @@ pub(crate) const fn is_natural(raw: i16) -> bool {
 /// Negative values outside `domain`, which the proof walks.
 #[typekin::integral(
     domain = 0..=100,
-    refine = [domain = -300..=50, valid = is_natural],
+    refine = -300..=50 & self::is_natural(_),
 )]
 pub(crate) struct Natural(i16);
 
@@ -122,14 +121,14 @@ pub(crate) const fn is_small(raw: u32) -> bool {
 /// At the limit: the set admits 65536 values outside `domain`.
 #[typekin::integral(
     domain = ..=100,
-    refine = [domain = ..=65_636, valid = is_small],
+    refine = ..=65_636 & self::is_small(_),
 )]
 pub(crate) struct Bounded(u32);
 
 /// A generic type proves where a constructor is instantiated.
 #[typekin::integral(
     domain = 2..=100,
-    refine = [domain = ..=50, valid = is_prime],
+    refine = ..=50 & self::is_prime(_),
 )]
 pub(crate) struct TaggedPrime<T>(u8);
 
@@ -142,7 +141,7 @@ pub(crate) fn is_even_at_runtime(raw: u8) -> bool {
 #[typekin::integral(
     konst = none,
     domain = ..=100,
-    refine = [domain = ..=50, valid = is_even_at_runtime],
+    refine = ..=50 & self::is_even_at_runtime(_),
 )]
 pub(crate) struct RuntimeEven(u8);
 
@@ -153,7 +152,7 @@ pub(crate) const fn at_most_one_bit(raw: u8) -> bool {
 /// A bitflag value type narrows its accepted bits by a callback.
 #[typekin::bitflag(repr = u8, integral = [
     domain = ..=0b111,
-    refine = [valid = at_most_one_bit],
+    refine = self::at_most_one_bit(_),
 ])]
 pub(crate) enum Mode {
     Read = 1,
@@ -168,8 +167,7 @@ pub(crate) const fn at_most_fifty(raw: u8) -> bool {
 /// `domain` (`101..=200`), though `refine`'s accepts half of them: the
 /// proof runs the root's callbacks first, as validation does.
 #[typekin::integral(
-    domain = ..=100,
-    valid = at_most_fifty,
-    refine = [domain = ..=200, valid = is_even],
+    domain = ..=100 & self::at_most_fifty(_),
+    refine = ..=200 & self::is_even(_),
 )]
 pub(crate) struct EvenFifty(u8);

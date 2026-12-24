@@ -382,7 +382,7 @@ mod tests {
 
         assert_eq!(
             error.to_string(),
-            "`domain` lists every value; it cannot be combined with `len`, \
+            "this `domain` lists every value; it cannot be combined with `len`, \
             `chars`, `forbid`, `allow`, `case`, or `parsed`",
         );
         assert_eq!(error.span().start().column, column(input, "1..", 0));
@@ -395,7 +395,7 @@ mod tests {
 
         assert_eq!(
             error.to_string(),
-            "`domain` lists every value; it cannot be combined with `len`, \
+            "this `domain` lists every value; it cannot be combined with `len`, \
             `chars`, `forbid`, `allow`, `case`, or `parsed`",
         );
         assert_eq!(error.span().start().column, column(input, "{", 0));
@@ -460,7 +460,7 @@ mod tests {
 
         assert_eq!(
             error.to_string(),
-            "`default_or_panic` is for `valid` callbacks and `parsed`; the \
+            "`default_or_panic` is for functions in the `domain` and for `parsed`; the \
             validation admits \"\", so use `#[derive(Default)]`",
         );
     }

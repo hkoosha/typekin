@@ -1287,13 +1287,12 @@ mod tests {
 
     #[test]
     fn within_cannot_call_a_non_const_callback_on_a_table() {
-        let input = "konst = none, valid = positive, friend = _(u8) -> Within";
+        let input = "konst = none, domain = self::positive(_), friend = _(u8) -> Within";
         let error = expansion_error(input, F::F032);
 
         assert_eq!(
             error,
-            "cannot prove u8 within Value: Value has valid = positive, which \
-             is opaque to subdomain proofs",
+            "cannot prove u8 within Value: the domain of Value calls self::positive, opaque to subdomain proofs",
             "{input}",
         );
     }

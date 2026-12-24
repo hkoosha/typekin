@@ -36,7 +36,7 @@ pub(crate) const fn is_odd(raw: i8) -> bool {
 }
 
 /// An 8-bit source whose callback only its table captures.
-#[typekin::integral(domain = -50..=50, valid = is_odd)]
+#[typekin::integral(domain = -50..=50 & self::is_odd(_))]
 pub(crate) struct Odd(i8);
 
 pub(crate) const fn is_wide_odd(raw: i32) -> bool {
@@ -45,8 +45,7 @@ pub(crate) const fn is_wide_odd(raw: i32) -> bool {
 
 #[typekin::integral(
     konst = stable_1_97,
-    domain = -60..=60,
-    valid = is_wide_odd,
+    domain = -60..=60 & self::is_wide_odd(_),
     friend = _(Odd) -> Within,
 )]
 pub(crate) struct WideOdd(i32);
@@ -315,8 +314,7 @@ pub(crate) struct Reach(u8);
 /// The implied-check proof calls `admitted` only on values the domain
 /// admits, as validation does; on `8..=20` it would index out of bounds.
 #[typekin::integral(
-    domain = ..=7,
-    valid = admitted,
+    domain = ..=7 & self::admitted(_),
     friend = typekin _(Reach) -> Make,
 )]
 pub(crate) struct Indexed(u8);
@@ -328,7 +326,7 @@ pub(crate) struct Open(pub u8);
 #[typekin::integral(domain = count_ones in {3})]
 pub(crate) struct OpaqueBits(u64);
 
-#[typekin::integral(konst = none, valid = is_odd)]
+#[typekin::integral(konst = none, domain = self::is_odd(_))]
 pub(crate) struct RuntimeOdd(i8);
 
 #[typekin::integral(domain = 1..=100, refine = 10..=20)]

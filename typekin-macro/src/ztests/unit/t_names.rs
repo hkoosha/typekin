@@ -267,7 +267,7 @@ mod text {
 
     #[test]
     fn error_named_like_the_type_fails_at_the_name() {
-        let config = "valid = is_slug, error = Slug";
+        let config = "domain = self::is_slug(_), error = Slug";
         let message = rejected(
             config,
             "struct Slug(String);",

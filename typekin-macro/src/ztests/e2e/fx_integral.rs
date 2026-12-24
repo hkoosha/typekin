@@ -80,7 +80,7 @@ pub(crate) const fn accepts_final_mapping(value: u8) -> bool {
     return value == 0 || value >= 3;
 }
 
-#[typekin::integral(valid = accepts_final_mapping)]
+#[typekin::integral(domain = self::accepts_final_mapping(_))]
 pub(crate) struct Mapped(u8);
 
 #[typekin::integral(konst = none)]
@@ -153,7 +153,7 @@ pub(crate) const fn is_not_fifty(value: u8) -> bool {
 }
 
 #[typekin::integral(
-    valid = is_even,
+    domain = self::is_even(_),
     with = serde,
 )]
 pub(crate) struct SerdeIntegral(u8);
@@ -166,8 +166,7 @@ pub(crate) const fn accepts_ranged(_: u8) -> bool {
     konst = nightly,
     without = external,
     friend = self(u8) -> [Math, Rel],
-    valid = [is_even, is_not_fifty],
-    domain = 2..=100,
+    domain = 2..=100 & self::is_even(_) & self::is_not_fifty(_),
     with = [core_saturating, core_overflowing],
 )]
 pub(crate) struct Even(u8);
@@ -176,8 +175,7 @@ pub(crate) struct Even(u8);
     konst = nightly,
     without = external,
     friend = [self(u8) -> [Math, Rel]],
-    domain = 2..=4 | 8..10,
-    valid = accepts_ranged,
+    domain = (2..=4 | 8..10) & self::accepts_ranged(_),
 )]
 pub(crate) struct Ranged(u8);
 
@@ -255,8 +253,7 @@ pub(crate) const fn is_even_i8(value: i8) -> bool {
 #[typekin::integral(
     konst = nightly,
     without = external,
-    valid = is_even_i8,
-    domain = ..=-6 | 4..,
+    domain = (..=-6 | 4..) & self::is_even_i8(_),
 )]
 pub(crate) struct SplitEven(i8);
 
@@ -291,7 +288,7 @@ pub(crate) fn is_odd_runtime(raw: u8) -> bool {
     return raw % 2 == 1;
 }
 
-#[typekin::integral(konst = none, valid = is_odd_runtime)]
+#[typekin::integral(konst = none, domain = self::is_odd_runtime(_))]
 pub(crate) struct OddAtRuntime(u8);
 
 pub(crate) fn even_step(value: i32) -> bool {
@@ -300,8 +297,7 @@ pub(crate) fn even_step(value: i32) -> bool {
 
 #[typekin::sequential(
     konst = none,
-    valid = even_step,
-    domain = -50..=50,
+    domain = -50..=50 & self::even_step(_),
     with = core_bits,
 )]
 pub(crate) struct EvenStep(i32);
@@ -337,8 +333,7 @@ pub(crate) fn bit_only_raw(source: BitOnlySource) -> u8 {
         bit_only_raw(BitOnlySource) -> Bit,
         self(u8) -> Rel,
     ],
-    valid = is_even,
-    domain = 2..=10,
+    domain = 2..=10 & self::is_even(_),
 )]
 pub(crate) struct Number(u8);
 
@@ -403,7 +398,7 @@ pub(crate) const fn is_at_most_ten(value: u8) -> bool {
 
 #[typekin::integral(
     konst = none,
-    valid = is_at_most_ten,
+    domain = self::is_at_most_ten(_),
     produce = CheckedOutputSource::into_output(_) -> OperatorOutput,
 )]
 pub(crate) struct CheckedOutputSource(u8);
@@ -633,7 +628,7 @@ pub(crate) struct SelfRelated(u8);
 
 pub(crate) const SELF_RELATED_ONE: SelfRelated = SelfRelated::make(1);
 
-#[typekin::integral(konst = none, valid = is_even)]
+#[typekin::integral(konst = none, domain = self::is_even(_))]
 pub(crate) struct ValidatedWithoutMake(u8);
 
 /// Validated, with its own primitive declared a `Math` friend.
@@ -933,7 +928,7 @@ pub fn qualified_raw(source: QualifiedSource) -> u8 {
     friend = crate::fx_integral::qualified_raw(
         crate::fx_integral::QualifiedSource
     ) -> Make,
-    valid = is_even,
+    domain = self::is_even(_),
 )]
 pub(crate) struct QualifiedFriend(u8);
 
@@ -946,7 +941,7 @@ pub(crate) fn trailing_raw(source: TrailingSource) -> u8 {
 #[typekin::integral(
     konst = none,
     friend = trailing_raw(TrailingSource) -> [Make,],
-    valid = is_even,
+    domain = self::is_even(_),
 )]
 pub(crate) struct TrailingCommaCapabilities(u8);
 
@@ -960,7 +955,7 @@ pub(crate) fn rel_raw(source: RelSource) -> u8 {
 #[typekin::integral(
     konst = none,
     friend = rel_raw(RelSource) -> [Make, Bit, Rel],
-    valid = is_even,
+    domain = self::is_even(_),
 )]
 pub(crate) struct BitRel(u8);
 
@@ -975,7 +970,7 @@ impl From<ImplicitSource> for u8 {
 #[typekin::integral(
     konst = none,
     friend = _(ImplicitSource,) -> [Make,],
-    valid = is_even,
+    domain = self::is_even(_),
 )]
 pub(crate) struct ImplicitTrailingComma(u8);
 
@@ -1021,8 +1016,7 @@ pub(crate) const fn is_not_minus_fifty(value: i32) -> bool {
 
 #[typekin::integral(
     konst = none,
-    valid = [is_even_i32, is_not_minus_fifty],
-    domain = 1..=4 | 8..10 | ..=0,
+    domain = (1..=4 | 8..10 | ..=0) & self::is_even_i32(_) & self::is_not_minus_fifty(_),
 )]
 pub(crate) struct ValidationLists(i32);
 
@@ -1077,7 +1071,7 @@ pub(crate) const fn opaque(_: u32) -> bool {
     return true;
 }
 
-#[typekin::integral(konst = none, valid = opaque)]
+#[typekin::integral(konst = none, domain = self::opaque(_))]
 pub(crate) struct CallbackOnly(u32);
 
 #[typekin::integral(konst = none, domain = 2..10 | 100..123)]
@@ -1134,14 +1128,14 @@ pub(crate) const fn is_odd(raw: u8) -> bool {
 }
 
 /// A callback admitting zero: `Default` validates it at runtime.
-#[typekin::integral(valid = is_single_digit, with = default_or_panic)]
+#[typekin::integral(domain = self::is_single_digit(_), with = default_or_panic)]
 pub(crate) struct DefaultOrPanicSmall(u8);
 
 /// A callback rejecting zero: `Default` panics.
-#[typekin::integral(valid = is_odd, with = default_or_panic)]
+#[typekin::integral(domain = self::is_odd(_), with = default_or_panic)]
 pub(crate) struct DefaultOrPanicOdd(u8);
 
-#[typekin::integral(valid = is_single_digit)]
+#[typekin::integral(domain = self::is_single_digit(_))]
 pub(crate) struct CallbackWithoutDefault(u8);
 
 /// `konst = nightly`: a `const impl Default`.
@@ -1157,7 +1151,7 @@ pub(crate) const NIGHTLY_DEFAULT_COUNT: NightlyDefaultCount =
 #[typekin::integral(
     konst = nightly,
     without = external,
-    valid = is_single_digit,
+    domain = self::is_single_digit(_),
     with = default_or_panic,
 )]
 pub(crate) struct ConstDefaultOrPanicSmall(u8);

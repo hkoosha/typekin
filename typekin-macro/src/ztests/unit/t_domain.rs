@@ -1048,3 +1048,135 @@ mod lens_values {
         assert_exact(lens, N::U016, |it| i128::from((it as u16).isqrt()));
     }
 }
+
+/// The consumer's functions beside the set.
+#[cfg(test)]
+mod functions {
+    use crate::typ::integral::cfg::Cfg;
+
+    fn config(domain: &str) -> Cfg {
+        let input = format!("domain = {domain}");
+        let this = syn::parse_str::<Cfg>(&input);
+        assert!(this.is_ok(), "{input}: {:?}", this.err());
+        return this.unwrap();
+    }
+
+    fn error(domain: &str) -> String {
+        let input = format!("domain = {domain}");
+        let this = syn::parse_str::<Cfg>(&input);
+        assert!(this.is_err(), "{input}");
+        return this.err().unwrap().to_string();
+    }
+
+    /// `domain` is published as `expected`, which can be written back.
+    fn assert_dsl(
+        domain: &str,
+        expected: &str,
+    ) {
+        let dsl = config(domain).validation.domain_dsl();
+        assert_eq!(dsl.as_deref(), Some(expected), "{domain}");
+        let again = config(expected).validation.domain_dsl();
+        assert_eq!(again.as_deref(), Some(expected), "{domain}");
+    }
+
+    #[test]
+    fn dsl_keeps_the_parentheses_of_a_union() {
+        assert_dsl("(1..5|{9})&self::f(_)", "(1..5 | {9}) & self::f(_)");
+    }
+
+    #[test]
+    fn dsl_keeps_the_parentheses_of_an_image() {
+        assert_dsl("(abs in ..5) & self::f(_)", "(abs in ..5) & self::f(_)");
+    }
+
+    #[test]
+    fn dsl_writes_the_set_before_the_functions() {
+        assert_dsl(
+            "self::f(_) & 1.. & Self::g(_) & !{7}",
+            "1.. & !{7} & self::f(_) & Self::g(_)",
+        );
+    }
+
+    #[test]
+    fn dsl_of_a_union_is_as_written() {
+        assert_dsl("1..5 & !{2} | 7..9", "1..5 & !{2} | 7..9");
+    }
+
+    #[test]
+    fn dsl_of_functions_alone() {
+        let domain = "::a::b(_) & super::c(_) & crate::d(_) & e::f(_)";
+        assert_dsl(domain, domain);
+    }
+
+    #[test]
+    fn constant_path_stays_a_bound() {
+        let domain = "..=u8::MAX & self::f(_)";
+        assert_dsl(domain, domain);
+    }
+
+    #[test]
+    fn unqualified_function_names_the_path_to_write() {
+        assert_eq!(
+            error("is_even(_)"),
+            "`is_even` is no function of typekin's; name your own by a path: \
+            `self::is_even(_)`",
+        );
+    }
+
+    #[test]
+    fn argument_other_than_the_value_is_rejected() {
+        assert_eq!(
+            error("::foo::bar::baz(_ * 21)"),
+            "a function takes the value and nothing else: `::foo::bar::baz(_)`",
+        );
+    }
+
+    #[test]
+    fn second_argument_is_rejected() {
+        assert_eq!(
+            error("self::f(_, 2)"),
+            "a function takes the value and nothing else: `self::f(_)`",
+        );
+    }
+
+    #[test]
+    fn path_without_a_call_is_rejected() {
+        assert_eq!(
+            error("self::f"),
+            "a function takes the value and nothing else: `self::f(_)`",
+        );
+    }
+
+    const MISPLACED: &str = "typekin cannot see what `self::f` admits, so a \
+        function only narrows the whole domain: write `(..) & self::f(_)`";
+
+    #[test]
+    fn function_in_a_union_is_rejected() {
+        assert_eq!(error("1..5 | self::f(_)"), MISPLACED);
+    }
+
+    #[test]
+    fn function_before_a_union_is_rejected() {
+        assert_eq!(error("self::f(_) | 1..5"), MISPLACED);
+    }
+
+    #[test]
+    fn function_inside_a_term_of_a_union_is_rejected() {
+        assert_eq!(error("1..5 | 7..9 & self::f(_)"), MISPLACED);
+    }
+
+    #[test]
+    fn complemented_function_is_rejected() {
+        assert_eq!(error("!self::f(_)"), MISPLACED);
+    }
+
+    #[test]
+    fn parenthesized_function_is_rejected() {
+        assert_eq!(error("1..5 & (self::f(_))"), MISPLACED);
+    }
+
+    #[test]
+    fn function_after_in_is_rejected() {
+        assert_eq!(error("abs in self::f(_)"), MISPLACED);
+    }
+}

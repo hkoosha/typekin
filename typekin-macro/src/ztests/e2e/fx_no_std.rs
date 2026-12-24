@@ -77,7 +77,7 @@ const fn is_even(value: u8) -> bool {
     return value % 2 == 0;
 }
 
-#[typekin::integral(valid = is_even)]
+#[typekin::integral(domain = self::is_even(_))]
 pub struct Even(u8);
 
 pub fn build_even(value: u8) -> Result<Even, u8> {
@@ -314,7 +314,7 @@ fn is_slug(value: &str) -> bool {
             .all(|byte| byte.is_ascii_lowercase() || byte == b'-');
 }
 
-#[typekin::text(std = false, valid = is_slug)]
+#[typekin::text(std = false, domain = self::is_slug(_))]
 pub struct Slug(String);
 
 pub fn build_slug(value: &str) -> Result<Slug, ()> {
@@ -479,7 +479,7 @@ const fn is_even(value: u8) -> bool {
     return value % 2 == 0;
 }
 
-#[typekin::integral(valid = is_even, with = serde)]
+#[typekin::integral(domain = self::is_even(_), with = serde)]
 pub struct Even(u8);
 
 #[typekin::text(std = false, with = serde)]

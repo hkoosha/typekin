@@ -56,12 +56,12 @@ pub(crate) const fn is_odd(raw: u8) -> bool {
     return raw % 2 == 1;
 }
 
-/// A `valid` callback hides the extremes.
-#[typekin::integral(domain = 1..=9, valid = is_odd)]
+/// A function hides the extremes.
+#[typekin::integral(domain = 1..=9 & self::is_odd(_))]
 pub(crate) struct Odd(u8);
 
-/// A callback without a domain hides them too.
-#[typekin::integral(valid = is_odd)]
+/// A function without a set hides them too.
+#[typekin::integral(domain = self::is_odd(_))]
 pub(crate) struct PlainOdd(u8);
 
 /// A domain without a form: the extremes are absent.
@@ -115,4 +115,30 @@ pub(crate) enum Mode {
     MIN = 1,
     MAX = 2,
     DOMAIN = 4,
+}
+
+pub(crate) const fn is_odd_u32(raw: u32) -> bool {
+    return raw % 2 == 1;
+}
+
+/// Functions by every kind of path.
+pub(crate) mod paths {
+    const fn small(raw: u32) -> bool {
+        return raw < 9;
+    }
+
+    #[typekin::integral(
+        domain = 1..=9
+            & super::is_odd_u32(_)
+            & self::small(_)
+            & crate::fx_domain_consts::is_odd_u32(_)
+            & Self::not_seven(_),
+    )]
+    pub(crate) struct Digit(u32);
+
+    impl Digit {
+        const fn not_seven(raw: u32) -> bool {
+            return raw != 7;
+        }
+    }
 }

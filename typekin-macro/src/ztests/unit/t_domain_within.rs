@@ -526,17 +526,21 @@ mod opaque {
 
     #[test]
     fn callback_is_opaque() {
-        let it = "valid = is_even";
+        let it = "domain = self::is_even(_)";
         let cfg = syn::parse_str::<Cfg>(it);
         assert!(cfg.is_ok(), "{it}");
         let form = cfg.unwrap().validation.form(N::U016, Width::W16);
         assert!(form.is_err(), "{it}: {form:?}");
         let reason = form.unwrap_err();
 
-        assert_eq!(reason, Opaque::Callbacks("is_even".to_string()), "{it}");
+        assert_eq!(
+            reason,
+            Opaque::Callbacks("self::is_even".to_string()),
+            "{it}"
+        );
         assert_eq!(
             reason.describe("Even"),
-            "Even has valid = is_even, which is opaque to subdomain proofs"
+            "the domain of Even calls self::is_even, opaque to subdomain proofs"
         );
     }
 

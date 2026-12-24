@@ -17,8 +17,8 @@ later would then break the record even though the advertised quantity has always
 keeps the seven-bit requirement visible. The producer can still use six bits in its own storage while its actual values
 fit. These are different promises about the same numbers.
 
-For an integer-backed type, including a bitflag value, the **API domain** consists of `domain` and the root `valid`
-callbacks. The **accepted domain** coincides with it unless `refine` says otherwise. In
+For an integer-backed type, including a bitflag value, the **API domain** is `domain`, a set and the functions that
+narrow it (ADR 0002). The **accepted domain** coincides with it unless `refine` says otherwise. In
 `domain = ..=100, refine = ..=63` the refinement restricts construction, not what other types may assume. This
 distinction is especially useful for an opaque condition such as primality: a private check can restrict inputs to
 primes without depriving a consumer of a usable upper bound.
@@ -27,8 +27,8 @@ primes without depriving a consumer of a usable upper bound.
 
 Merely testing both sets would ensure containment, but it would silently give a mistaken refinement a different meaning.
 A refinement specifies the set the author intends to accept. Its set therefore replaces the public set in validation,
-retaining the root callbacks and adding any private ones. The substitution requires proof at every pointer width that
-nothing accepted escapes the public bound.
+retaining the functions of `domain` and adding any private ones. The substitution requires proof at every pointer width
+that nothing accepted escapes the public bound.
 
 A set alone needs exact inclusion. With a private predicate, the question can be smaller than analyzing the predicate
 itself. If the proposed range ends at 101 and the public range ends at 100, the only disputed value is 101. Proving that
@@ -49,7 +49,6 @@ therefore needs both arguments (ADR 0005).
 - **An implicit full-range API domain.** It gives consumers no bound beyond the primitive type.
 - **Set inclusion alone, or sampled callback results.** The former duplicates restrictions already imposed by callbacks.
   A single exception missed by sampling can invalidate a consumer's unchecked construction.
-- **Callbacks inside the set algebra.** Union and complement would need evaluation rules for opaque calls.
 - **Float refinement.** Interval containment does not provide bounded enumeration of callback exceptions across signed
   zeros and NaNs, and floats lack the same integer storage benefits.
 

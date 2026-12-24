@@ -486,7 +486,7 @@ impl Maker {
     /// The hull of the accepted domain at each pointer width that
     /// saturating arithmetic clamps into (ADR 0016); `None` where no slot
     /// saturates or there is no domain. The domain must be one interval at
-    /// every width, without `valid` callbacks: else an error at the first
+    /// every width, without callbacks: else an error at the first
     /// callback, or at the domain.
     pub(crate) fn plan_saturation(
         &self

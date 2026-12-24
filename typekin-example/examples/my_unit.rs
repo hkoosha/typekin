@@ -32,7 +32,7 @@ fn main() {
     // The domain as constants: its smallest and largest valid values.
     assert_eq!(Unit::DOMAIN.min().unwrap().raw(), 0.0);
     assert_eq!(Unit::DOMAIN.max().unwrap().raw(), 1.0);
-    assert_eq!(Unit::DOMAIN.text().unwrap(), "0.0..=1.0");
+    assert_eq!(Unit::DOMAIN.domain_dsl().unwrap(), "0.0..=1.0");
 
     println!("{half:.2} {quarter}");
 }

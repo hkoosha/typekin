@@ -262,7 +262,7 @@ const fn even(value: u8) -> bool {
 }
 
 #[typekin::integral(
-    valid = even,
+    domain = self::even(_),
     prove = [add, bitand(u8)],
     konst = nightly,
     with = external,

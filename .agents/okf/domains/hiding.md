@@ -62,10 +62,9 @@ sources:
   plus `__{module}` per module of the path (ADR 0034). Names, derived or `lit_name`, that are keywords or shadow prelude
   macros are rejected.
 - Text defaults to a literal macro for a literal `domain` or declarative constraints without callbacks or `parsed`,
-  at `stable_1_97` or later, including `nightly`. With `valid` callbacks an explicit request leaves the const-call
+  at `stable_1_97` or later, including `nightly`. With callbacks an explicit request leaves the const-call
   check to rustc. Reject a request with `parsed` or `konst = none`.
-- Check the static slice independently of building the owner (ADR 0031). The check follows `try_make` (a callback's
-  reason is forgotten rather than dropped) and returns `Option<__{Type}Literal>`, a proof with a private field.
+- Check the static slice independently of building the owner (ADR 0031). The check follows `try_make` and returns `Option<__{Type}Literal>`, a proof with a private field.
   `name!("lit")` checks it in a `const _` item for `cargo check` as well as the inline `const` block that produces it;
   `name!(const v)` uses only the inline block. Construction from the proof keeps a debug assertion for validated text.
   Owned text is built at runtime; a `&'static str`-backed type can be a constant. Inline and stable facet modes reach

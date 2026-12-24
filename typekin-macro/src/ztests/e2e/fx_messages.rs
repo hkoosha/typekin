@@ -1,5 +1,10 @@
 //! Failure messages: one type per verdict shape and failure kind.
 
+use core::sync::atomic::{
+    AtomicU32,
+    Ordering,
+};
+
 use crate::*;
 
 pub(crate) const fn is_even(raw: u8) -> bool {
@@ -24,11 +29,11 @@ pub(crate) fn is_name(value: &str) -> bool {
 pub(crate) struct IntervalMs(u32);
 
 /// A callback verdict, each callback by its last segment.
-#[typekin::integral(valid = [crate::fx_messages::is_even, is_small])]
+#[typekin::integral(domain = crate::fx_messages::is_even(_) & self::is_small(_))]
 pub(crate) struct EvenSmall(u8);
 
 /// A domain and a callback.
-#[typekin::integral(domain = ..=50, valid = is_even)]
+#[typekin::integral(domain = ..=50 & self::is_even(_))]
 pub(crate) struct EvenUpTo50(u8);
 
 /// `sequential`'s checked arithmetic.
@@ -36,7 +41,7 @@ pub(crate) struct EvenUpTo50(u8);
 pub(crate) struct Ticket(u8);
 
 /// A default that validation rejects.
-#[typekin::integral(valid = is_odd, with = default_or_panic)]
+#[typekin::integral(domain = self::is_odd(_), with = default_or_panic)]
 pub(crate) struct Odd(u8);
 
 pub(crate) struct NameSource(pub(crate) String);
@@ -49,7 +54,7 @@ impl NameSource {
 
 /// Text with a callback and an untrusted friend.
 #[typekin::text(
-    valid = is_name,
+    domain = self::is_name(_),
     friend = NameSource::into_string(NameSource) -> Make,
 )]
 pub(crate) struct Name(String);
@@ -59,7 +64,7 @@ pub(crate) struct Name(String);
 pub(crate) struct Proto(String);
 
 /// A text default that validation rejects.
-#[typekin::text(valid = is_name, with = default_or_panic)]
+#[typekin::text(domain = self::is_name(_), with = default_or_panic)]
 pub(crate) struct Word(String);
 
 /// A bitflag value type with a nested domain.
@@ -120,30 +125,13 @@ pub(crate) const fn is_quiet(raw: u8) -> bool {
 
 /// A domain and a callback, for the Serde rejection's wording.
 #[typekin::integral(
-    domain = 1..=100,
-    valid = is_quiet,
+    domain = 1..=100 & self::is_quiet(_),
     with = serde,
 )]
 pub(crate) struct Volume(u8);
 
-/// The rejection of `user_name`: the offending character.
-#[derive(Debug, PartialEq)]
-pub(crate) struct NameReason(pub(crate) char);
-
-impl core::fmt::Display for NameReason {
-    fn fmt(
-        &self,
-        formatter: &mut core::fmt::Formatter<'_>,
-    ) -> core::fmt::Result {
-        return write!(formatter, "contains {}, which is not allowed", self.0);
-    }
-}
-
-pub(crate) fn user_name(value: &str) -> Result<(), NameReason> {
-    return match value.chars().find(|it| !it.is_ascii_alphanumeric()) {
-        Some(character) => Err(NameReason(character)),
-        None => Ok(()),
-    };
+pub(crate) fn user_name(value: &str) -> bool {
+    return value.chars().all(|it| it.is_ascii_alphanumeric());
 }
 
 pub(crate) fn is_short(value: &str) -> bool {
@@ -158,33 +146,92 @@ impl UserSource {
     }
 }
 
-/// A callback that names its reason, with a generated error.
+/// One function, with a generated error.
 #[typekin::text(
-    valid = user_name -> NameReason,
+    domain = self::user_name(_),
     error = UsernameError,
     friend = UserSource::into_string(UserSource) -> Make,
     with = serde,
 )]
 pub(crate) struct Username(String);
 
-/// A reason callback beside a `bool` one.
+/// Two functions, which the error tells apart.
 #[typekin::text(
-    valid = [is_short, user_name -> NameReason],
+    domain = self::is_short(_) & self::user_name(_),
     error = ShortNameError,
 )]
 pub(crate) struct ShortName(String);
 
-/// A reason callback with `error = ()`.
-#[typekin::text(valid = user_name -> NameReason, with = serde)]
+/// Two functions with `error = ()`.
+#[typekin::text(domain = self::is_short(_) & self::user_name(_), with = serde)]
 pub(crate) struct Login(String);
 
-/// A reason callback under `noun`.
+/// A function beside a constraint, under `noun`.
 #[typekin::text(
-    valid = user_name -> NameReason,
+    len = 1..,
+    domain = self::user_name(_),
     noun = "user name",
     error = HandleError,
 )]
 pub(crate) struct Handle(String);
+
+pub(crate) const fn has_prefix(raw: u32) -> bool {
+    return raw / 100 == 3;
+}
+
+/// A set, a function of the module, and one of the type.
+#[typekin::integral(
+    domain = (100..=199 | 300..=399) & self::has_prefix(_) & Self::is_known(_),
+    error = PhoneError,
+)]
+pub(crate) struct Phone(u32);
+
+impl Phone {
+    const fn is_known(raw: u32) -> bool {
+        return raw != 333;
+    }
+}
+
+/// The accepted functions come from both domains.
+#[typekin::integral(
+    domain = ..=100 & self::is_quiet(_),
+    refine = ..=60 & self::is_even(_),
+    error = GainError,
+)]
+pub(crate) struct Gain(u8);
+
+/// The same rejections under `checked`, which adds a variant.
+#[typekin::integral(
+    overlay = checked,
+    domain = ..=100 & self::is_quiet(_),
+    noun = "level",
+    error = LevelError,
+)]
+pub(crate) struct Level(u8);
+
+static REFUSALS: AtomicU32 = AtomicU32::new(0);
+
+/// Rejects 7 once, then never again.
+pub(crate) fn refuses_once(raw: u32) -> bool {
+    return raw != 7 || REFUSALS.fetch_add(1, Ordering::Relaxed) != 0;
+}
+
+#[typekin::integral(
+    konst = none,
+    domain = ..=9 & self::refuses_once(_),
+    error = FickleError,
+)]
+pub(crate) struct Fickle(u32);
+
+/// `Self` with a parameter, which the error does not have.
+#[typekin::integral(domain = 1..=100 & Self::fits(_), error = SlotError)]
+pub(crate) struct Slot<const LIMIT: u32>(u32);
+
+impl<const LIMIT: u32> Slot<LIMIT> {
+    const fn fits(raw: u32) -> bool {
+        return raw < LIMIT;
+    }
+}
 
 /// Members holding a quote, a comma, braces, and a backslash (a raw
 /// string).

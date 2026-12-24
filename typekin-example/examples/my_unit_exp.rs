@@ -622,7 +622,8 @@ mod unit {
                     true,
                     true,
                 ))
-                .with_extremes(Self(0.0 + 0.0), Self(1.0 + 0.0), "0.0..=1.0")
+                .with_extremes(Self(0.0 + 0.0), Self(1.0 + 0.0))
+                .with_domain_dsl("0.0..=1.0")
                 .with_declaration(12426357073713091400u64);
                 unsafe { domain.vouched() }
             };
@@ -1258,7 +1259,7 @@ fn main() {
     // The domain as constants: its smallest and largest valid values.
     assert_eq!(Unit::DOMAIN.min().unwrap().raw(), 0.0);
     assert_eq!(Unit::DOMAIN.max().unwrap().raw(), 1.0);
-    assert_eq!(Unit::DOMAIN.text().unwrap(), "0.0..=1.0");
+    assert_eq!(Unit::DOMAIN.domain_dsl().unwrap(), "0.0..=1.0");
 
     println!("{half:.2} {quarter}");
 }

@@ -93,7 +93,7 @@ sources:
   a `&'static str` target fails a `const` check on the owner of its `TextKin` domain), and skip the implied part of
   validation when every literal of the source's domain (`values()`) lies in the target's literal domain, or when the
   source's published length and characters (`length()`, `chars()`) or literals satisfy the target's declarative
-  constraints (hidden constants evaluated by `cargo check`); `parsed` and `valid` callbacks are never implied and still
+  constraints (hidden constants evaluated by `cargo check`); `parsed` and callbacks are never implied and still
   run. A source with a visible field publishes no literals, every length, and every character. Implied checks are
   skipped only where the source's domain is vouched (`DOMAIN.is_vouched() && implied[n]`, ADR 0025); an unvouched source
   is fully validated.

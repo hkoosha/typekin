@@ -36,9 +36,9 @@ sources:
 - Generated constructors and transformations must not produce an invalid value through their ordinary safe API.
   Validate ordinary ingress and value-changing results, including friend construction, operators, parsing, and
   deserialization. An unchanged clone of a valid value need not revalidate.
-- Integral ANDs its `domain` expression (checked first) with its `valid` callbacks; text treats `valid` callbacks and
-  literal `domain` membership as alternatives, and ANDs its declarative constraints (`len`, `chars`, `forbid`/`allow`,
-  `case`; ADR 0032) and `parsed = T` (ADR 0033) with the callbacks, in that order; `domain` excludes them all.
+- Integral ANDs the set of its `domain` (checked first) with the functions beside it; the `domain` of a text is either
+  literals or functions, and text ANDs its declarative constraints (`len`, `chars`, `forbid`/`allow`,
+  `case`; ADR 0032) and `parsed = T` (ADR 0033) with the functions, in that order; literals exclude them all.
 - Infallible operators and untrusted friend construction panic on invalid results. Integral `try_make`, `try_map`, and
   `try_of` return the rejected raw value; `try_map` validates only the final mapped value, while `map` panics on
   failure.
@@ -57,7 +57,7 @@ sources:
   empty text without a runtime check only when the declaration admits `""`: no validation, a literal domain containing
   it, or declarative constraints whose `len` admits zero. Only `String` and `&'static str` also get `pub const EMPTY:
   Self`.
-- Reject the derive with `valid` or `parsed`. For these checks, `with = default_or_panic` is available instead if
+- Reject the derive with callbacks or `parsed`. For these checks, `with = default_or_panic` is available instead if
   `len` admits zero. Run the parser and callbacks as applicable on `""` before building the owner; rejection panics.
   There is no `EMPTY`. Reject the flag beside the derive, without either opaque check or if `len` excludes zero.
 - An integral or float item's own `#[derive(Default)]` is consumed the same way (`Cfg::derived_default`, checked in

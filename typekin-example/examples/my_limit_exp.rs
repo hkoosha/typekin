@@ -430,8 +430,8 @@ mod reply_payload_limit {
                                 core::num::NonZeroUsize::new_unchecked(value)
                             }
                         }),
-                        "1..=65535",
                     )
+                    .with_domain_dsl("1..=65535")
                     .with_declaration(17237114750354605367u64);
                 unsafe { domain.vouched() }
             };
@@ -464,8 +464,8 @@ mod reply_payload_limit {
                                 core::num::NonZeroUsize::new_unchecked(value)
                             }
                         }),
-                        "1..=65535",
                     )
+                    .with_domain_dsl("1..=65535")
                     .with_declaration(17237114750354605367u64);
                 unsafe { domain.vouched() }
             };
@@ -498,8 +498,8 @@ mod reply_payload_limit {
                                 core::num::NonZeroUsize::new_unchecked(value)
                             }
                         }),
-                        "1..=65535",
                     )
+                    .with_domain_dsl("1..=65535")
                     .with_declaration(17237114750354605367u64);
                 unsafe { domain.vouched() }
             };
@@ -836,6 +836,6 @@ fn main() {
     assert_eq!(ReplyPayloadLimit::DOMAIN.min().unwrap().raw(), 1);
     println!(
         "payload limit in {}",
-        ReplyPayloadLimit::DOMAIN.text().unwrap()
+        ReplyPayloadLimit::DOMAIN.domain_dsl().unwrap()
     );
 }

@@ -23,14 +23,14 @@ pub struct Port(u16);
 )]
 pub struct Spread(i32);
 
-// `valid` callbacks are opaque to typekin's proofs; on a `u8` or `i8`, rustc
+// Functions of yours are opaque to typekin's proofs; on a `u8` or `i8`, rustc
 // proves the listed operations by checking every valid operand.
 const fn is_even(value: u8) -> bool {
     return value % 2 == 0;
 }
 
 #[typekin::integral(
-    valid = is_even,
+    domain = self::is_even(_),
     prove = [add, bitand(u8)],
     with = human_readable,
 )]

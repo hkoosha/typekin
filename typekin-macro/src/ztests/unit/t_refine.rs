@@ -105,7 +105,7 @@ mod subset {
 
     #[test]
     fn verdict_names_refine_and_callbacks() {
-        let input = "valid = crate::is_even, domain = ..=100, refine = ..=50";
+        let input = "domain = ..=100 & crate::is_even(_), refine = ..=50";
         let resolved = resolution(input, N::U008);
         assert!(resolved.is_ok(), "{input}: {:?}", resolved.err());
         let config = resolved.unwrap();
@@ -124,8 +124,7 @@ mod subset {
 
         assert_eq!(
             error.to_string(),
-            "`refine` narrows a `domain`; declare the `domain` it narrows \
-            beside it"
+            "`refine` narrows the set of `domain`; declare a `domain` with a set beside it"
         );
     }
 
@@ -143,8 +142,8 @@ mod subset {
     }
 }
 
-/// `refine = [domain = SET, valid = CALLBACKS]`: its grammar, the values its
-/// set admits outside `domain`, and the limit on them.
+/// `refine = SET & self::check(_)`: the functions it adds, the values its set
+/// admits outside `domain`, and the limit on them.
 #[cfg(test)]
 mod callbacks {
     use super::subset::{
@@ -166,99 +165,26 @@ mod callbacks {
         return resolved.unwrap();
     }
 
-    fn parse_error(input: &str) -> syn::Error {
-        let this = syn::parse_str::<Cfg>(input);
-        assert!(this.is_err(), "{input}");
-        return this.err().unwrap();
-    }
-
-    #[test]
-    fn rejects_a_list_without_valid() {
-        let input = "domain = ..=100, refine = [domain = ..=50]";
-        let error = parse_error(input);
-
-        assert_eq!(
-            error.to_string(),
-            "`refine = [..]` adds `valid` callbacks; narrow the set alone \
-            with `refine = SET`"
-        );
-        assert_eq!(
-            error.span().start().column,
-            input.find('[').unwrap(),
-            "{input}"
-        );
-    }
-
-    #[test]
-    fn rejects_an_empty_list() {
-        let input = "domain = ..=100, refine = []";
-        let error = parse_error(input);
-
-        assert_eq!(
-            error.to_string(),
-            "`refine = [..]` adds `valid` callbacks; narrow the set alone \
-            with `refine = SET`"
-        );
-    }
-
-    #[test]
-    fn rejects_another_key_in_the_list() {
-        let input =
-            "domain = ..=100, refine = [valid = is_even, with = proven]";
-        let error = parse_error(input);
-
-        assert_eq!(
-            error.to_string(),
-            "`refine = [..]` takes `domain` and `valid`, not `with`"
-        );
-        assert_eq!(
-            error.span().start().column,
-            input.find("with").unwrap(),
-            "{input}"
-        );
-    }
-
-    #[test]
-    fn rejects_a_duplicated_key_in_the_list() {
-        let input = "domain = ..=100, refine = [valid = a, valid = b]";
-        let error = parse_error(input);
-
-        assert_eq!(error.to_string(), "duplicated arg");
-    }
-
-    #[test]
-    fn rejects_a_callback_with_a_reason() {
-        let input = "domain = ..=100, refine = [valid = check -> Reason]";
-        let error = parse_error(input);
-
-        assert_eq!(
-            error.to_string(),
-            "only `text` callbacks name a reason (`check -> Reason`); \
-            integral `valid` callbacks return `bool`"
-        );
-    }
-
     #[test]
     fn rejects_callbacks_without_domain() {
-        let input = "refine = [valid = is_even]";
+        let input = "refine = self::is_even(_)";
         let error = resolve_error(input, N::U008);
 
         assert_eq!(
             error.to_string(),
-            "`refine` narrows a `domain`; declare the `domain` it narrows \
-            beside it"
+            "`refine` narrows the set of `domain`; declare a `domain` with a set beside it"
         );
         assert_eq!(
             error.span().start().column,
-            input.find('[').unwrap(),
+            input.find("self").unwrap(),
             "{input}"
         );
     }
 
     #[test]
-    fn callbacks_follow_valid_in_either_order() {
-        let input = "refine = [valid = crate::is_small], valid = crate::is_even, \
-            domain = ..=100";
+    fn callbacks_follow_those_of_domain_in_either_order() {
+        let input = "refine = crate::is_small(_), \
+            domain = ..=100 & crate::is_even(_)";
         let config = resolved(input, N::U008);
 
         assert_eq!(
@@ -268,9 +194,9 @@ mod callbacks {
     }
 
     #[test]
-    fn api_view_keeps_valid_alone() {
-        let input = "valid = crate::is_even, domain = ..=100, \
-            refine = [domain = ..=50, valid = crate::is_small]";
+    fn api_view_keeps_the_callbacks_of_domain() {
+        let input = "domain = ..=100 & crate::is_even(_), \
+            refine = ..=50 & crate::is_small(_)";
         let config = resolved(input, N::U008);
         let api = config.validation.api_view();
 
@@ -282,7 +208,7 @@ mod callbacks {
 
     #[test]
     fn callbacks_alone_keep_the_domain() {
-        let input = "domain = 1..=100, refine = [valid = crate::is_even]";
+        let input = "domain = 1..=100, refine = crate::is_even(_)";
         let config = resolved(input, N::U008);
 
         assert_eq!(config.validation.domain_text(), "1..=100");
@@ -292,7 +218,7 @@ mod callbacks {
 
     #[test]
     fn keeps_nothing_for_a_set_inside_domain() {
-        let input = "domain = ..=100, refine = [domain = ..=50, valid = f]";
+        let input = "domain = ..=100, refine = ..=50 & self::f(_)";
         let config = resolved(input, N::U008);
 
         assert!(config.validation.escapes().is_none(), "{input}");
@@ -300,7 +226,7 @@ mod callbacks {
 
     #[test]
     fn keeps_the_values_outside_domain() {
-        let input = "domain = 2..=100, refine = [domain = ..=50, valid = f]";
+        let input = "domain = 2..=100, refine = ..=50 & self::f(_)";
         let config = resolved(input, N::U008);
         let escapes = config.validation.escapes();
         assert!(escapes.is_some(), "{input}");
@@ -312,7 +238,7 @@ mod callbacks {
 
     #[test]
     fn accepts_values_outside_domain_at_the_limit() {
-        let input = "domain = ..=100, refine = [domain = ..=65_636, valid = f]";
+        let input = "domain = ..=100, refine = ..=65_636 & self::f(_)";
         let config = resolved(input, N::U032);
         let escapes = config.validation.escapes();
         assert!(escapes.is_some(), "{input}");
@@ -322,13 +248,13 @@ mod callbacks {
 
     #[test]
     fn rejects_values_outside_domain_above_the_limit() {
-        let input = "domain = ..=100, refine = [domain = ..=65_637, valid = f]";
+        let input = "domain = ..=100, refine = ..=65_637 & self::f(_)";
         let error = resolve_error(input, N::U032);
 
         assert_eq!(
             error.to_string(),
             "`refine` admits 65537 values outside `domain`, above the limit \
-            of 65536 that its `valid` callbacks are checked on; narrow the \
+            of 65536 that its functions are checked on; narrow the \
             `refine` set"
         );
         assert_eq!(
@@ -340,20 +266,21 @@ mod callbacks {
 
     #[test]
     fn reports_a_width_specific_limit() {
-        let input = "domain = ..=100, refine = [domain = ..=70_000, valid = f]";
+        let input = "domain = ..=100, refine = ..=70_000 & self::f(_)";
         let error = resolve_error(input, N::USIZ);
 
         assert_eq!(
             error.to_string(),
             "`refine` admits 69900 values outside `domain`, above the limit \
-            of 65536 that its `valid` callbacks are checked on; narrow the \
+            of 65536 that its functions are checked on; narrow the \
             `refine` set at 32-bit pointer width"
         );
     }
 
     #[test]
     fn rejects_values_outside_domain_without_a_form() {
-        let input = "domain = ..=200, refine = [domain = count_ones in ..=3, valid = f]";
+        let input =
+            "domain = ..=200, refine = (count_ones in ..=3) & self::f(_)";
         let error = resolve_error(input, N::U008);
 
         assert_eq!(
@@ -367,7 +294,7 @@ mod callbacks {
     fn rejects_a_list_on_a_float() {
         use syn::parse::Parser;
 
-        let input = "domain = 0.0..=1.0, refine = [valid = is_small]";
+        let input = "domain = 0.0..=1.0, refine = self::is_small(_)";
         let this = Cfg::parse_float.parse_str(input);
         assert!(this.is_err(), "{input}");
 
@@ -417,8 +344,7 @@ mod sites {
 
         assert_eq!(
             this.err().unwrap().to_string(),
-            "`text` does not support `refine`; its `domain` is a set of \
-            literals"
+            "`text` does not support `refine`; narrow its `domain` itself"
         );
     }
 
@@ -559,15 +485,14 @@ mod proofs {
 
     #[test]
     fn prove_rejects_refine_callbacks() {
-        let input = "domain = ..=100, refine = [valid = crate::is_even], \
+        let input = "domain = ..=100, refine = crate::is_even(_), \
             prove = bitand";
         let expansion = expansion_of(input);
         assert!(expansion.is_err(), "{input}");
 
         assert_eq!(
             expansion.unwrap_err().to_string(),
-            "`prove` needs an interval domain; `refine`'s `valid` callbacks \
-            are opaque to closure proofs"
+            "`prove` needs an interval domain; the functions in `refine` are opaque to closure proofs"
         );
     }
 
@@ -588,7 +513,8 @@ mod proofs {
 
     #[test]
     fn refine_callbacks_block_a_proof_closed_over_both_domains() {
-        let input = "without = external, domain = ..=100, refine = [valid = crate::is_even]";
+        let input =
+            "without = external, domain = ..=100, refine = crate::is_even(_)";
         let expansion = expanded(input);
         let body = impl_body(&expansion, "BitAndRhs for Pct");
 
@@ -598,7 +524,7 @@ mod proofs {
 
     #[test]
     fn refine_callbacks_leave_the_published_form() {
-        let input = "domain = ..=100, refine = [valid = crate::is_even]";
+        let input = "domain = ..=100, refine = crate::is_even(_)";
         let expansion = expanded(input);
 
         assert!(
@@ -610,7 +536,7 @@ mod proofs {
 
     #[test]
     fn proof_runs_for_values_outside_domain() {
-        let input = "domain = 2..=100, refine = [domain = ..=50, valid = f]";
+        let input = "domain = 2..=100, refine = ..=50 & self::f(_)";
         let expansion = expanded(input);
 
         assert!(expansion.contains(PROOF), "{input}: {expansion}");
@@ -625,7 +551,7 @@ mod proofs {
 
     #[test]
     fn no_proof_for_a_set_inside_domain() {
-        let input = "domain = ..=100, refine = [domain = ..=50, valid = f]";
+        let input = "domain = ..=100, refine = ..=50 & self::f(_)";
         let expansion = expanded(input);
 
         assert!(!expansion.contains(PROOF), "{input}: {expansion}");

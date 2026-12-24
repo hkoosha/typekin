@@ -153,8 +153,7 @@ pub(crate) const fn is_not_one(value: f64) -> bool {
 
 #[typekin::float(
     konst = none,
-    valid = is_not_one,
-    domain = 0.0..=2.0,
+    domain = 0.0..=2.0 & self::is_not_one(_),
 )]
 pub struct Checked(f64);
 
@@ -218,7 +217,7 @@ pub(crate) fn is_not_two(value: f64) -> bool {
     return value != 2.0;
 }
 
-#[typekin::float(konst = none, valid = is_not_two)]
+#[typekin::float(konst = none, domain = self::is_not_two(_))]
 pub struct CallbackOnly(f64);
 
 #[typekin::normalized_float(konst = none, without = ord)]
@@ -340,7 +339,7 @@ pub(crate) const fn is_non_negative(value: f32) -> bool {
 }
 
 /// A callback admitting `0.0`: `Default` validates it at runtime.
-#[typekin::float(valid = is_non_negative, with = default_or_panic)]
+#[typekin::float(domain = self::is_non_negative(_), with = default_or_panic)]
 pub(crate) struct DefaultOrPanicLength(f32);
 
 pub(crate) const fn is_positive(value: f32) -> bool {
@@ -348,7 +347,7 @@ pub(crate) const fn is_positive(value: f32) -> bool {
 }
 
 /// A callback rejecting `0.0`: `Default` panics.
-#[typekin::float(valid = is_positive, with = default_or_panic)]
+#[typekin::float(domain = self::is_positive(_), with = default_or_panic)]
 pub(crate) struct DefaultOrPanicScale(f32);
 
 /// `konst = nightly`: a `const impl Default`.
@@ -427,8 +426,7 @@ pub(crate) struct Digit(i8);
 
 #[typekin::float(
     overlay = checked,
-    domain = 0.0..=255.0,
-    valid = is_non_negative,
+    domain = 0.0..=255.0 & self::is_non_negative(_),
     friend = [_(u8) -> Within, _(Digit) -> Within],
 )]
 pub(crate) struct ByteValue(f32);
@@ -442,8 +440,7 @@ pub(crate) fn not_quarter(value: f64) -> bool {
     konst = none,
     overlay = checked,
     with = external,
-    domain = 0.0..=1.0 & !{0.5} & mul(0.125),
-    valid = not_quarter,
+    domain = 0.0..=1.0 & !{0.5} & mul(0.125) & self::not_quarter(_),
     friend = [
         typekin _(Packet) via Sample -> Make,
         typekin _(Report) -> Make,

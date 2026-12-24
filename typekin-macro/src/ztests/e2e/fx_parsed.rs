@@ -13,7 +13,7 @@ pub(crate) fn nonzero_port(value: &str) -> bool {
 /// A socket address with a non-zero port.
 #[typekin::text(
     parsed = std::net::SocketAddr,
-    valid = nonzero_port,
+    domain = self::nonzero_port(_),
     error = BindAddressError,
     with = serde,
     friend = typekin _(Endpoint) -> Make,

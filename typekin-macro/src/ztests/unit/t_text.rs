@@ -37,13 +37,13 @@ mod tests {
 
     #[test]
     fn default_rejects_a_validation_callback_at_the_derive() {
-        let input = "valid = is_slug";
+        let input = "domain = self::is_slug(_)";
         let source = "#[derive(Clone, Default)] struct Slug(String);";
         let error = expansion_error(input, source);
 
         assert_eq!(
             error.to_string(),
-            "`Default` cannot be derived with a `valid` callback; use \
+            "`Default` cannot be derived with a function in the domain; use \
             `with = default_or_panic` for a `Default` that panics when \
             validation rejects \"\", or implement `Default` by hand",
         );
@@ -74,7 +74,7 @@ mod tests {
 
     #[test]
     fn default_or_panic_rejects_a_derived_default_at_the_derive() {
-        let input = "valid = is_slug, with = default_or_panic";
+        let input = "domain = self::is_slug(_), with = default_or_panic";
         let source = "#[derive(Default)] struct Slug(String);";
         let error = expansion_error(input, source);
 
@@ -98,7 +98,7 @@ mod tests {
 
         assert_eq!(
             error.to_string(),
-            "`default_or_panic` is for `valid` callbacks and `parsed`; the \
+            "`default_or_panic` is for functions in the `domain` and for `parsed`; the \
             validation admits \"\", so use `#[derive(Default)]`",
         );
         assert_eq!(
@@ -116,7 +116,7 @@ mod tests {
 
         assert_eq!(
             error.to_string(),
-            "`default_or_panic` is for `valid` callbacks and `parsed`; the \
+            "`default_or_panic` is for functions in the `domain` and for `parsed`; the \
             validation admits \"\", so use `#[derive(Default)]`",
         );
     }
@@ -172,7 +172,7 @@ mod tests {
     fn rejects_missing_single_friend_before_validation() {
         let input = "
             friend =,
-            valid = is_slug
+            domain = self::is_slug(_)
         ";
         let this = syn::parse_str::<Cfg>(input);
         assert!(this.is_err(), "{input}");
@@ -254,7 +254,7 @@ mod tests {
 
     #[test]
     fn error_rejects_a_path() {
-        let it = "konst = none, valid = is_slug, error = errors::SlugError";
+        let it = "konst = none, domain = self::is_slug(_), error = errors::SlugError";
         let this = syn::parse_str::<Cfg>(it);
         assert!(this.is_err(), "{it}");
         let error = this.unwrap_err();
@@ -280,7 +280,7 @@ mod tests {
         assert_eq!(
             error.to_string(),
             "`error = NameError` needs something to reject: a `domain`, \
-            `len`, `chars`, `forbid`, `case`, `parsed`, or a `valid` callback",
+            `len`, `chars`, `forbid`, `case`, or `parsed`",
         );
         assert_eq!(
             error.span().start().column,
@@ -327,26 +327,8 @@ mod tests {
 
     #[test]
     fn rejects_callbacks_and_literal_membership() {
-        let input = r#"konst = none, valid = is_slug, domain = {"draft"}"#;
-        assert!(
-            syn::parse_str::<Cfg>(input)
-                .expect_err("validation modes must be exclusive")
-                .to_string()
-                .contains("`valid` and `domain` cannot be used together"),
-            "{input}",
-        );
-    }
-
-    #[test]
-    fn rejects_literal_membership_and_callbacks() {
-        let input = r#"konst = none, domain = {"draft"}, valid = is_slug"#;
-        assert!(
-            syn::parse_str::<Cfg>(input)
-                .expect_err("validation modes must be exclusive")
-                .to_string()
-                .contains("`valid` and `domain` cannot be used together"),
-            "{input}",
-        );
+        let input = r#"domain = {"draft"} & self::is_slug(_)"#;
+        assert!(syn::parse_str::<Cfg>(input).is_err(), "{input}");
     }
 
     #[test]
@@ -364,24 +346,6 @@ mod tests {
     #[test]
     fn rejects_non_string_literal_membership() {
         let input = r#"domain = {"draft", 1}"#;
-        assert!(syn::parse_str::<Cfg>(input).is_err(), "{input}");
-    }
-
-    #[test]
-    fn rejects_string_validation_callback() {
-        let input = r#"valid = "is_slug""#;
-        assert!(syn::parse_str::<Cfg>(input).is_err(), "{input}");
-    }
-
-    #[test]
-    fn rejects_non_path_validation_callback_in_list() {
-        let input = r#"valid = [is_slug, "is_not_reserved"]"#;
-        assert!(syn::parse_str::<Cfg>(input).is_err(), "{input}");
-    }
-
-    #[test]
-    fn rejects_closure_validation_callback() {
-        let input = "valid = |value| true";
         assert!(syn::parse_str::<Cfg>(input).is_err(), "{input}");
     }
 
@@ -653,37 +617,60 @@ mod typekin_friends {
 }
 
 #[cfg(test)]
-mod reasons {
+mod functions {
     use crate::typ::text::cfg::Cfg;
 
-    #[test]
-    fn reason_callbacks_name_the_same_reason_type() {
-        let input = "valid = [a -> Reason, b -> Other]";
+    fn error(input: &str) -> String {
         let parsed = syn::parse_str::<Cfg>(input);
         assert!(parsed.is_err(), "{input}");
-        let error = parsed.unwrap_err();
+        return parsed.unwrap_err().to_string();
+    }
+
+    #[test]
+    fn unqualified_function_is_no_text_domain() {
         assert_eq!(
-            error.to_string(),
-            "every reason callback of a text type names the same reason \
-            type, which its error carries; the first names `Reason`",
-        );
-        assert_eq!(
-            error.span().start().column,
-            input.find("Other").unwrap(),
-            "{input}",
+            error("domain = is_slug(_)"),
+            "a text `domain` is a set of literals, `{\"tcp\", \"udp\"}`, or \
+            functions joined by `&`, `self::is_slug(_)`",
         );
     }
 
     #[test]
-    fn reason_callbacks_may_share_the_reason_type() {
-        let input = "valid = [a -> Reason, b, c -> Reason]";
-        let parsed = syn::parse_str::<Cfg>(input);
-        assert!(parsed.is_ok(), "{input}");
+    fn functions_join_by_intersection_alone() {
+        assert_eq!(
+            error("domain = self::a(_) | self::b(_)"),
+            "expected `&` between functions",
+        );
+    }
+
+    #[test]
+    fn function_argument_is_the_value_alone() {
+        assert_eq!(
+            error("domain = self::a(_, 1)"),
+            "a function takes the value and nothing else: `self::a(_)`",
+        );
+    }
+
+    #[test]
+    fn named_error_rejects_two_functions_of_one_name() {
+        let input = "domain = self::is_short(_) & other::is_short(_), \
+            error = NameError";
+        let config = syn::parse_str::<Cfg>(input);
+        assert!(config.is_ok(), "{input}");
+        let item = syn::parse_quote! { struct Name(String); };
+        let expansion = crate::typ::text::maker::ekran(config.unwrap(), item);
+        assert!(expansion.is_err(), "{input}");
+
+        assert_eq!(
+            expansion.unwrap_err().to_string(),
+            "the error has a variant named after each function, and \
+            `IsShort` would be there twice; rename the function",
+        );
     }
 
     #[test]
     fn message_rejects_a_backtick_at_the_key() {
-        let input = r#"valid = a, message = "not a `name`""#;
+        let input = r#"domain = self::a(_), message = "not a `name`""#;
         let parsed = syn::parse_str::<Cfg>(input);
         assert!(parsed.is_err(), "{input}");
         let error = parsed.unwrap_err();
@@ -751,7 +738,7 @@ mod literal_macro {
 
     #[test]
     fn lit_name_needs_the_macro_beside_a_callback() {
-        let input = "valid = is_tag, lit_name = tag_lit";
+        let input = "domain = self::is_tag(_), lit_name = tag_lit";
         let error = expansion_error(input);
 
         assert_eq!(error.to_string(), "`lit_name` needs the literal macro");

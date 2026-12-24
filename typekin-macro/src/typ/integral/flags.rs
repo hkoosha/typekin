@@ -468,7 +468,7 @@ pub(crate) enum IntegralFlag {
     BitAccess,
     Debug,
     /// `Default` through validation, panicking when it rejects zero: for
-    /// `valid` callbacks, which typekin cannot decide.
+    /// callbacks, which typekin cannot decide.
     DefaultOrPanic,
     Display,
     Hash,

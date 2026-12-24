@@ -1,5 +1,5 @@
 //! A text's configuration as parsed and validated: its flags (`TextFlag`),
-//! `valid` callbacks, validation, `Cfg`, and the names it generates
+//! validation, `Cfg`, and the names it generates
 //! (`TextName`).
 
 use std::collections::BTreeSet;
@@ -13,7 +13,6 @@ use proc_macro2::{
     Span,
     TokenStream,
 };
-use quote::ToTokens as _;
 use syn::ext::IdentExt as _;
 use syn::parse::{
     Parse,
@@ -24,9 +23,14 @@ use syn::{
     LitBool,
     LitStr,
     Path,
-    Type,
+    Token,
 };
 
+use crate::domain::syntax::{
+    Function,
+    parse_function,
+    starts_function,
+};
 use crate::typ::integral::cfg::UnsafeCode;
 use crate::typ::text::constraints::Constraints;
 use crate::typ::text::owner::alloc_path;
@@ -52,7 +56,6 @@ use crate::zmachinery::hide::{
     HideCfg,
     HideIn,
     Written,
-    anchor_path,
 };
 use crate::zmachinery::lib as zz;
 use crate::zmachinery::lib::{
@@ -64,7 +67,6 @@ use crate::zmachinery::lib::{
 };
 use crate::zmachinery::lit::LitCfg;
 use crate::zmachinery::names::NameKey;
-use crate::zmachinery::quote::quote;
 use crate::zmachinery::runner::{
     MkErr,
     ToCollection,
@@ -79,7 +81,7 @@ pub(crate) enum TextFlag {
     Clone,
     Debug,
     /// `Default` through `try_make`, panicking when validation rejects
-    /// `""`: for `valid` callbacks, which typekin cannot decide.
+    /// `""`: for callbacks, which typekin cannot decide.
     DefaultOrPanic,
     Display,
     /// `FromStr` through `try_make`, for an owner built from a `&str`.
@@ -124,94 +126,13 @@ const _: () = {
     }
 };
 
-/// A text `valid` callback: `check`, a `fn(&str) -> bool`, or
-/// `check -> Reason`, a `fn(&str) -> Result<(), Reason>` with `Reason:
-/// Display`, whose reason the generated error carries and typekin's Serde
-/// rejection appends (ADR 0007, G4). Typekin cannot see a callback's
-/// signature, so the reason type is written here.
-#[derive(Clone)]
-pub(crate) struct TextCallback {
-    pub(crate) path: Path,
-    pub(crate) reason: Option<Type>,
-}
-
-impl Parse for TextCallback {
-    fn parse(input: ParseStream) -> syn::Result<Self> {
-        let path = input.parse()?;
-        let reason = match input.peek(syn::Token![->]) {
-            true => {
-                input.parse::<syn::Token![->]>()?;
-                Some(input.parse()?)
-            }
-            false => None,
-        };
-        return Ok(Self { path, reason });
-    }
-}
-
-impl TextCallback {
-    /// Whether the callback admits `value`, a `&str`.
-    pub(crate) fn condition(
-        &self,
-        value: &TokenStream,
-    ) -> TokenStream {
-        let path = anchor_path(&self.path);
-        return match self.reason {
-            None => quote! { #path(#value) },
-            Some(_) => {
-                quote! { ::core::result::Result::is_ok(&#path(#value)) }
-            }
-        };
-    }
-
-    /// [`Self::condition`] in a `const fn`, which cannot drop a reason
-    /// that needs a destructor: the result is forgotten instead (it holds
-    /// nothing on success).
-    pub(crate) fn const_condition(
-        &self,
-        value: &TokenStream,
-    ) -> TokenStream {
-        let path = anchor_path(&self.path);
-        return match self.reason {
-            None => quote! { #path(#value) },
-            Some(_) => quote! {
-                {
-                    let __result = #path(#value);
-                    let __admitted = ::core::result::Result::is_ok(&__result);
-                    ::core::mem::forget(__result);
-                    __admitted
-                }
-            },
-        };
-    }
-}
-
-/// `valid = check` or `valid = [a, check -> Reason]`. Every callback that
-/// names a reason names the same type: the generated error carries one.
-fn parse_callbacks(input: ParseStream) -> syn::Result<Vec<TextCallback>> {
-    let callbacks = zz::one_or_list::<TextCallback>(input)?.vec();
-    let mut reasons = callbacks.iter().filter_map(|it| it.reason.as_ref());
-    if let Some(first) = reasons.next() {
-        let first_text = first.to_token_stream().to_string();
-        if let Some(other) =
-            reasons.find(|it| it.to_token_stream().to_string() != first_text)
-        {
-            return other.fail(format!(
-                "every reason callback of a text type names the same reason \
-                type, which its error carries; the first names `{}`",
-                first_text.replace(' ', ""),
-            ));
-        }
-    }
-    return Ok(callbacks);
-}
-
-/// What a text value must satisfy: `valid = [..]` callbacks or a
-/// `domain = {..}` of literals. `Parse` rejects both together.
+/// What the `domain` of a text demands: one of its literals, or that each
+/// of the consumer's functions (callbacks) admits the value.
 #[derive(Clone)]
 pub(crate) enum TextValidation {
     None,
-    Callbacks(Vec<TextCallback>),
+    /// `self::is_slug(_) & self::is_free(_)`, each a `fn(&str) -> bool`.
+    Callbacks(Vec<Function>),
     /// `domain = {}` stays valid: it admits no value.
     Values(Vec<LitStr>),
 }
@@ -224,9 +145,7 @@ impl TextValidation {
     fn verdict(&self) -> Option<String> {
         return match self {
             Self::None => None,
-            Self::Callbacks(callbacks) => {
-                Some(zz::rejected_by(callbacks.iter().map(|it| &it.path)))
-            }
+            Self::Callbacks(callbacks) => Some(zz::rejected_by(callbacks)),
             Self::Values(values) => {
                 let values = values
                     .iter()
@@ -237,13 +156,8 @@ impl TextValidation {
         };
     }
 
-    /// The reason type the callbacks name, if any does.
-    pub(crate) fn reason(&self) -> Option<&Type> {
-        return self.callbacks().iter().find_map(|it| it.reason.as_ref());
-    }
-
-    /// The `valid` callbacks, in declaration order.
-    pub(crate) fn callbacks(&self) -> &[TextCallback] {
+    /// The callbacks, in the order written.
+    pub(crate) fn callbacks(&self) -> &[Function] {
         return match self {
             Self::Callbacks(callbacks) => callbacks,
             Self::None | Self::Values(_) => &[],
@@ -260,15 +174,16 @@ pub(crate) struct Cfg {
     pub(crate) tree: Option<marker_tree::Cfg>,
     pub(crate) validation: TextValidation,
     /// `len`, `chars`, `forbid`, `allow`, `case`, and `parsed`, which
-    /// combine with `valid` and exclude `domain` (ADR 0032, ADR 0033).
+    /// combine with a `domain` of functions and exclude one of literals
+    /// (ADR 0032, ADR 0033).
     pub(crate) constraints: Constraints,
     pub(crate) friends: BTreeSet<Friend>,
     pub(crate) flags: TextFlags,
     pub(crate) hide_in: crate::zmachinery::hide::HideIn,
     /// The attribute's identifiers as written ([`HideCfg::written`]).
     pub(crate) written: Written,
-    /// `error = Name`: the error of fallible results, zero-sized unless a
-    /// callback names a reason.
+    /// `error = Name`: the error of fallible results, zero-sized where the
+    /// validation has one part.
     pub(crate) error: zz::ErrorChoice,
     /// `noun = "..."` and `message = "..."`.
     pub(crate) wording: zz::Wording,
@@ -295,6 +210,31 @@ impl Cfg {
         path: TokenStream,
     ) -> TokenStream {
         return alloc_path(self.std, path);
+    }
+
+    fn parse_domain(input: ParseStream) -> syn::Result<TextValidation> {
+        if input.peek(syn::token::Brace) {
+            return Ok(TextValidation::Values(Self::parse_values(input)?));
+        }
+        let mut callbacks = Vec::new();
+        loop {
+            if !starts_function(input) {
+                return input.span().fail(
+                    "a text `domain` is a set of literals, `{\"tcp\", \
+                    \"udp\"}`, or functions joined by `&`, \
+                    `self::is_slug(_)`",
+                );
+            }
+            callbacks.push(parse_function(input)?);
+            if !input.peek(Token![&]) || input.peek(Token![&&]) {
+                break;
+            }
+            input.parse::<Token![&]>()?;
+        }
+        if !input.is_empty() && !input.peek(Token![,]) {
+            return input.span().fail("expected `&` between functions");
+        }
+        return Ok(TextValidation::Callbacks(callbacks));
     }
 
     fn parse_values(input: ParseStream) -> syn::Result<Vec<LitStr>> {
@@ -337,18 +277,6 @@ impl Cfg {
         return Ok(());
     }
 
-    /// Fails at `rest` when a `valid` or `domain` is already set.
-    fn check_no_validation(
-        &self,
-        rest: ParseStream,
-    ) -> syn::Result<()> {
-        if !matches!(self.validation, TextValidation::None) {
-            rest.span()
-                .fail("`valid` and `domain` cannot be used together")?;
-        }
-        return Ok(());
-    }
-
     /// Fails at `span`, a key's value, when `domain` meets a constraint
     /// key: a literal domain already decides every value.
     fn check_domain_alone(
@@ -359,7 +287,7 @@ impl Cfg {
             && self.constraints.any()
         {
             span.fail(
-                "`domain` lists every value; it cannot be combined with \
+                "this `domain` lists every value; it cannot be combined with \
                 `len`, `chars`, `forbid`, `allow`, `case`, or `parsed`",
             )?;
         }
@@ -372,11 +300,11 @@ impl Cfg {
     }
 
     /// Whether a rejection reports more than one static message or carries
-    /// context beyond the value: declarative constraints, `parsed`, or a
-    /// callback's reason. Such a type's `error = Name` is an enum, and its
+    /// context beyond the value: declarative constraints, `parsed`, or
+    /// several callbacks. Such a type's `error = Name` is an enum, and its
     /// Serde rejection names the part that failed.
     pub(crate) fn reports_parts(&self) -> bool {
-        return self.constraints.any() || self.validation.reason().is_some();
+        return self.constraints.any() || self.validation.callbacks().len() > 1;
     }
 
     /// What validation demands, for the messages of panics and of the
@@ -396,8 +324,7 @@ impl Cfg {
             .collect::<Vec<_>>();
         let callbacks = self.validation.callbacks();
         if !callbacks.is_empty() {
-            rejecting
-                .push(zz::callback_names(callbacks.iter().map(|it| &it.path)));
+            rejecting.push(zz::callback_names(callbacks));
         }
         let rejecting = (!rejecting.is_empty())
             .then(|| format!("rejected by {}", rejecting.join(", ")));
@@ -418,7 +345,7 @@ impl Cfg {
     /// a `const fn` by `konst_text_access`; by default it is generated exactly
     /// when the whole validation is typekin's own const code (a literal
     /// `domain` or declarative constraints): typekin cannot know whether a
-    /// `valid` callback is `const`, and `parsed` calls `FromStr`, which is not.
+    /// callback is `const`, and `parsed` calls `FromStr`, which is not.
     pub(crate) fn lit_macro(&self) -> syn::Result<bool> {
         let konst = self.konst_for(&[Konsts::TextAccess]);
         let explicit = self.settings.flag(TextFlag::LitMacro);
@@ -448,7 +375,7 @@ impl Cfg {
     /// without a runtime check, so the validation must admit it: no
     /// validation, a domain holding `""`, or declarative constraints whose
     /// `len` admits it. `with = default_or_panic` validates `""` at
-    /// runtime instead, which only `valid` callbacks and `parsed` need:
+    /// runtime instead, which only callbacks and `parsed` need:
     /// typekin decides every other validation here.
     pub(crate) fn check_default(
         &self,
@@ -479,8 +406,8 @@ impl Cfg {
                 ),
                 _ if opaque => Ok(()),
                 _ => span.fail(
-                    "`default_or_panic` is for `valid` callbacks and \
-                    `parsed`; the validation admits \"\", so use \
+                    "`default_or_panic` is for functions in the `domain` \
+                    and for `parsed`; the validation admits \"\", so use \
                     `#[derive(Default)]`",
                 ),
             };
@@ -501,8 +428,8 @@ impl Cfg {
                 add \"\" to the domain or remove `Default`",
             ),
             TextValidation::Callbacks(_) => derive.fail(
-                "`Default` cannot be derived with a `valid` callback; use \
-                `with = default_or_panic` for a `Default` that panics when \
+                "`Default` cannot be derived with a function in the \
+                domain; use `with = default_or_panic` for a `Default` that panics when \
                 validation rejects \"\", or implement `Default` by hand",
             ),
             TextValidation::None if self.constraints.parsed.is_some() => derive
@@ -584,19 +511,9 @@ impl Parse for Cfg {
                 Key::Noun | Key::Message => {
                     return this.wording.parse_attr(attr, rest);
                 }
-                Key::Valid => {
-                    this.check_no_validation(rest)?;
-                    // `valid = []` validates nothing, as no `valid`.
-                    let callbacks = parse_callbacks(rest)?;
-                    if !callbacks.is_empty() {
-                        this.validation = TextValidation::Callbacks(callbacks);
-                    }
-                }
                 Key::Domain => {
-                    this.check_no_validation(rest)?;
                     let span = rest.span();
-                    this.validation =
-                        TextValidation::Values(Self::parse_values(rest)?);
+                    this.validation = Self::parse_domain(rest)?;
                     this.check_domain_alone(span)?;
                 }
                 key if Constraints::takes(key) => {

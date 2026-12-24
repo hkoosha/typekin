@@ -66,13 +66,13 @@ mod ztests;
 ///     and unsigned carry/borrow methods with `const_unsigned_bigint_helpers`).
 ///     Enable the corresponding Rust feature gates and, in facet mode,
 ///     `typekin/facet_nightly`. This does not enable `with = nightly`.
-/// - `valid = PATH | [PATH, ...]`, `domain = SET`, and `error = () | Name`.
-///   `SET` combines ranges, rosters (`{1, 3}`), multiples (`mul(3)`), and
+/// - `domain = SET`, `domain = FUNCTIONS`, or `domain = SET & FUNCTIONS`, and
+///   `error = () | Name`. `SET` combines ranges, rosters (`{1, 3}`), multiples (`mul(3)`), and
 ///   integer functions (`abs in ..=3`, `abs !in ..=3`, `count_ones in {1}`,
 ///   `ilog2 in 3..=5`, `is_power_of_two`) with `!`, `&`, `|`, and parentheses:
-///   `domain = (1..12 | 87..) & !{10} & !mul(3)`.
-/// - `refine = SET | [domain = SET, valid = PATH | [PATH, ...]]` beside
-///   `domain`: the accepted domain, a subset of `domain` that validation
+///   `domain = (1..12 | 87..) & !{10} & !mul(3)`. `FUNCTIONS` are your own,
+///   called on the value and joined by `&`: `self::is_even(_)` (below).
+/// - `refine`, written like `domain` and beside it: the accepted domain, a subset of `domain` that validation
 ///   checks while other types see `domain`
 /// - `friend = SPEC | [SPEC, ...]`, where `SPEC` is
 ///   `conversion(Source) -> CAPABILITY | [CAPABILITY, ...]`, or
@@ -101,7 +101,7 @@ mod ztests;
 ///   value field holds (below)
 /// - `round = half_away | floor | ceil`: how `Rescale` friends round
 /// - `prove = OP | [OP, ...]`: operations that must be proven closed over the
-///   domain (or, by enumeration, over `valid` callbacks of a `u8` or `i8`),
+///   domain (or, by enumeration, over the functions of a `u8` or `i8`),
 ///   each an operator by its `core::ops` method (`add`, `div(Rhs)`,
 ///   `bitand`, `neg`) or an integer `core_*` method (`abs`)
 /// - `lit_name = IDENT` and `lit_path = crate::PATH::Type` for the literal
@@ -175,7 +175,7 @@ mod ztests;
 /// pointer width: a step past it is `None` from `forward_checked`, the end
 /// with the overflow flag from `forward_overflowing`, and from `forward`
 /// what the overlay's arithmetic gives (a panic, or the end when
-/// saturating). Holes, `valid` callbacks, circular overlays, and floats are
+/// saturating). Holes, functions in the domain, circular overlays, and floats are
 /// errors.
 ///
 /// Validation always runs, in every build. Arithmetic overflow and shifts
@@ -196,6 +196,8 @@ mod ztests;
 /// method (`pow()`, `ilog2()`), which keeps its own value type.
 ///
 /// ```
+/// use typekin::prelude::*;
+///
 /// #[typekin::integral(domain = ..=100)]
 /// struct Percent(u8);
 ///
@@ -290,13 +292,18 @@ mod ztests;
 /// `typekin::proof::IntKin`, `DOMAIN: IntDomain<Self>`, in every mode. Its
 /// extremes `DOMAIN.min()` and `DOMAIN.max()` are the smallest and the
 /// largest valid value (per pointer width for `usize` and `isize`), built
-/// without a runtime check, and `DOMAIN.text()` is the `domain` as written.
-/// A type without a domain has the raw type's extremes and no text.
+/// without a runtime check. A type without a domain has the raw type's
+/// extremes.
 /// Typekin finds the extremes at expansion, for every type including
-/// `nominal` and bitflag value types; beside `valid` callbacks, or for a
-/// domain it cannot bound (`count_ones in {3}`, a float domain admitting
-/// only NaN), all three are `None`. `const { T::DOMAIN.min().unwrap() }`
-/// makes their absence a compile error where a value is needed.
+/// `nominal` and bitflag value types; beside functions in the domain, or for
+/// one it cannot bound (`count_ones in {3}`, a float domain admitting only
+/// NaN), both are `None`. `const { T::DOMAIN.min().unwrap() }` makes their
+/// absence a compile error where a value is needed.
+///
+/// `DOMAIN.domain_dsl()` is the accepted domain as you would write it, for
+/// people to read: the set, then the functions,
+/// `(2..=4 | 8..10) & self::is_even(_)`. It is `None` only where the type
+/// accepts every value.
 ///
 /// ```
 /// use typekin::prelude::*;
@@ -306,7 +313,47 @@ mod ztests;
 ///
 /// assert_eq!(Retries::DOMAIN.min().map(Retries::raw), Some(1));
 /// assert_eq!(Retries::DOMAIN.max().map(Retries::raw), Some(30));
-/// assert_eq!(Retries::DOMAIN.text(), Some("1..=10 | 20..=30"));
+/// assert_eq!(Retries::DOMAIN.domain_dsl(), Some("1..=10 | 20..=30"));
+/// ```
+///
+/// What the set language cannot express, a function of your own can: a
+/// `fn(Raw) -> bool`, called on the value, `_`. Its path needs a `::`
+/// (`self::check(_)`, `Self::check(_)`, `super::check(_)`, `::other::check(_)`),
+/// so it never meets a function of typekin's. A function only narrows the
+/// whole domain, by `&`: typekin cannot see what it accepts, so
+/// `1..9 | self::check(_)` and `!self::check(_)` are errors. The set is
+/// checked first, wherever it is written, then the functions in order.
+///
+/// With `error = Name`, `rejected_by()` and `Display` name the first check
+/// that rejects the value. They run the checks again to find it, so
+/// validation itself pays nothing. For a function that has changed its
+/// answer since, `Display` lists every check, as `message()` always does.
+///
+/// ```
+/// const fn has_known_prefix(value: u32) -> bool {
+///     return matches!(value / 100, 1 | 3);
+/// }
+///
+/// #[typekin::integral(
+///     domain = 100..=999 & self::has_known_prefix(_) & Self::is_assigned(_),
+///     error = ExtensionError,
+/// )]
+/// struct Extension(u32);
+///
+/// impl Extension {
+///     const fn is_assigned(value: u32) -> bool {
+///         return value != 113;
+///     }
+/// }
+///
+/// fn main() {
+///     let rejected = Extension::try_make(113).unwrap_err();
+///     assert_eq!(rejected.rejected_by(), Some("is_assigned"));
+///     assert_eq!(
+///         rejected.to_string(),
+///         "Extension: value rejected by is_assigned: 113",
+///     );
+/// }
 /// ```
 ///
 /// Where the domain (`refine`, if written) is one interval at every pointer
@@ -315,7 +362,7 @@ mod ztests;
 /// `from_f64_clamped(f64) -> Option<Self>`, which rounds half away from
 /// zero first and returns `None` only for NaN (the infinities clamp to the
 /// ends). Both build without a runtime check and are const like `next`.
-/// A domain with holes, `valid` callbacks, no domain, the
+/// A domain with holes or functions, no domain, the
 /// `nominal` and circular overlays, and bitflag value types get neither.
 ///
 /// ```
@@ -479,7 +526,7 @@ mod ztests;
 /// grants no `Make` (`of` would cast, not scale), converts through the
 /// source's raw value (no explicit conversion), takes `via`, and keeps
 /// `rescale` under `checked`. A target with `refine` (whose scale would
-/// change as `refine` widens), `valid` callbacks, or holes rejects it.
+/// change as `refine` widens), functions in its domain, or holes rejects it.
 ///
 /// ```
 /// #[typekin::integral(domain = ..=255)]
@@ -513,7 +560,7 @@ mod ztests;
 /// counterexample otherwise.
 /// Under `checked` nothing is proven.
 ///
-/// `valid` callbacks are opaque to typekin's proofs, but on a `u8` or `i8`
+/// The functions of a domain are opaque to typekin's proofs, but on a `u8` or `i8`
 /// type whose validation runs in constants (the default or `nightly`,
 /// without `refine`), rustc proves the operations `prove` lists: a hidden
 /// constant that `cargo check` evaluates runs the validation on every result
@@ -528,7 +575,7 @@ mod ztests;
 ///     return value % 2 == 0;
 /// }
 ///
-/// #[typekin::integral(valid = is_even, prove = [add, mul, bitand(u8)])]
+/// #[typekin::integral(domain = self::is_even(_), prove = [add, mul, bitand(u8)])]
 /// struct Even(u8);
 ///
 /// fn main() {
@@ -546,7 +593,7 @@ mod ztests;
 /// pointer width (expansion fails with a counterexample otherwise): every
 /// ingress and operation result validates against it, failure messages name
 /// it (`Pct: value not in ..=63`), and proofs, `FIRST`, `next`, and storage
-/// follow it. `valid` callbacks run beside both. The catch, the consumer's
+/// follow it. The functions of `domain` run beside both. The catch, the consumer's
 /// decision: values `domain` admits but `refine` rejects are no longer
 /// accepted (`try_make` returns `Err`, `of` panics, deserializing fails), and
 /// because storage follows `refine`, narrowing it can change layout
@@ -569,18 +616,18 @@ mod ztests;
 /// }
 /// ```
 ///
-/// The list form `refine = [domain = SET, valid = PATH]` adds callbacks
-/// that only the accepted domain runs, after `valid`'s; its `SET` defaults
-/// to `domain`. Other types still see `domain` without them, so `Within`
-/// targets keep proving the type, which a root `valid` would prevent. As a
-/// root `valid` does, they block proofs, `FIRST`, and the extremes, and
-/// failure messages name them (`Prime: value not in ..=50 or rejected by
-/// is_prime`). `SET` may reach outside `domain` where the callbacks reject
+/// The functions of `refine` run only for the accepted domain, after those
+/// of `domain`; without a set beside them, the set of `domain` stays. Other
+/// types still see `domain` without them, so `Within` targets keep proving
+/// the type, which a function in `domain` would prevent. As one in `domain`
+/// does, they block proofs, `FIRST`, and the extremes, and failure messages
+/// name them (`Prime: value not in ..=50 or rejected by is_prime`). The set
+/// of `refine` may reach outside `domain` where its functions reject
 /// every value there: `cargo check` evaluates a constant that calls them
 /// on each such value (at most 65536 per pointer width, else expansion
 /// fails) and fails with the first they accept
 /// (`Prime: refine not within domain: value not in 2..=100 accepted by
-/// is_odd: 1`). Those callbacks must then be `const fn` whatever `konst`
+/// is_odd: 1`). Those functions must then be `const fn` whatever `konst`
 /// says; rustc reports a non-const one. A generic type evaluates the
 /// constant where a constructor is instantiated, so `cargo build`, not
 /// `cargo check`, reports it.
@@ -600,7 +647,7 @@ mod ztests;
 /// // `..=50` reaches outside `domain` at 0 and 1, which `is_prime` rejects.
 /// #[typekin::integral(
 ///     domain = 2..=100,
-///     refine = [domain = ..=50, valid = is_prime],
+///     refine = ..=50 & self::is_prime(_),
 /// )]
 /// struct Prime(u8);
 ///
@@ -752,11 +799,11 @@ mod ztests;
 /// `#[derive(Default)]` written below the attribute is consumed: typekin
 /// generates `Default` itself as the primitive's default (`0`), built without
 /// a runtime check and without bounds on generic parameters. It is accepted
-/// when the domain admits zero at every pointer width and there are no
-/// `valid` callbacks; otherwise it is an error. With callbacks, opt in with
+/// when the domain admits zero at every pointer width and calls no function;
+/// otherwise it is an error. With functions, opt in with
 /// `with = default_or_panic` (instead of the derive): `Default` validates
 /// zero at runtime and **panics** when validation rejects it. Without
-/// callbacks, or under `checked`, the flag is an error. Both are
+/// functions, or under `checked`, the flag is an error. Both are
 /// a `const impl` under `konst = nightly`, like the
 /// other trait impls; the caller then needs
 /// `#![feature(const_trait_impl, const_default)]`.
@@ -770,7 +817,7 @@ mod ztests;
 ///     return raw < 10;
 /// }
 ///
-/// #[typekin::integral(valid = is_small, with = default_or_panic)]
+/// #[typekin::integral(domain = self::is_small(_), with = default_or_panic)]
 /// struct Small(u8);
 ///
 /// fn main() {
@@ -1173,7 +1220,7 @@ pub fn nominal(
 /// and `checked_next()` returns `None` there, with or without `checked`;
 /// it never panics.
 ///
-/// `FIRST` is found at expansion, so `valid` callbacks are an error.
+/// `FIRST` is found at expansion, so functions in the domain are an error.
 ///
 /// ```
 /// #[typekin::counter(domain = 1..)]
@@ -1241,7 +1288,7 @@ pub fn limit(
 /// the exact result clamped. No result fails validation, with or without
 /// `checked`, so only division by zero can fail, as division does; a domain
 /// without zero leaves no check. The domain must be one interval at every
-/// pointer width, without `valid` callbacks. `%` and the bitwise operators
+/// pointer width, without functions. `%` and the bitwise operators
 /// have no saturating form: requesting one is an error. The `checked_*`
 /// forms keep `core`'s meaning: `None` on overflow or an invalid result.
 ///
@@ -1355,8 +1402,8 @@ pub fn tree(
 /// # Configuration
 ///
 /// - `konst = none | stable_1_97 | nightly`, as in [`integral`], also
-///   applies to the value type. Even under `none`, nested `valid` callbacks
-///   must be `const fn` to validate the named flag constants.
+///   applies to the value type. Even under `none`, functions in the nested
+///   `domain` must be `const fn` to validate the named flag constants.
 /// - `value_name = Ident` (default `{Enum}Value`)
 /// - `serde = auto | name | value`: `Serialize` and `Deserialize` for the
 ///   enum and the value type, as names, hexadecimal unknown bits included,
@@ -1477,7 +1524,7 @@ pub fn packed(
 /// `String`. It is not `Copy`, matches compare strings, and a typo in a match
 /// arm compiles. An enum names each value in the type system, matches
 /// exhaustively, and costs no allocation; Serde can still read and write it
-/// as a string. Use `text` for open-ended strings checked by rules (`valid`),
+/// as a string. Use `text` for open-ended strings checked by rules,
 /// not as a stringly-typed enum.
 ///
 /// # Inputs
@@ -1522,7 +1569,7 @@ pub fn packed(
 /// can. At `stable_1_97`, unvalidated `try_make` can move any owner. A
 /// validated owned text may have to drop a rejected value, so construction
 /// is not const on stable even when a literal is checked at compile time.
-/// Where `try_make` is const, `valid` callbacks must be `const fn` and
+/// Where `try_make` is const, functions in the `domain` must be `const fn` and
 /// `parsed` is an error. Use `konst = none` for runtime validation. A `typekin`
 /// friend converts the source's value to the target's owner: moved for the
 /// same owner, else copied or converted by `From`; a `&'static str` target
@@ -1562,8 +1609,8 @@ pub fn packed(
 ///
 /// - `std = bool` and `konst = none | stable_1_97 | nightly`, as in
 ///   [`integral`]. `none` also turns off the literal macro.
-/// - `valid = CALLBACK | [CALLBACK, ...]` or `domain = {"literal", ...}`,
-///   where `CALLBACK` is `PATH` or `PATH -> Reason`
+/// - `domain = {"literal", ...}`, or your own functions joined by `&`:
+///   `domain = self::is_slug(_) & self::is_free(_)`
 /// - `len = RANGE`, `chars = MEMBERS`, `forbid = MEMBERS`,
 ///   `allow = MEMBERS`, and `case = lower | upper`: declarative constraints
 /// - `parsed = Type`: the text parses as `Type` by `FromStr`
@@ -1582,8 +1629,8 @@ pub fn packed(
 /// - `lit_name = IDENT` and `lit_path = crate::PATH::Type` for the literal
 ///   macro (below)
 ///
-/// `valid` and `domain` are mutually exclusive, and `domain`, which lists
-/// every value, excludes the declarative constraints and `parsed` too.
+/// A `domain` of literals lists every value, so it excludes functions, the
+/// declarative constraints, and `parsed`.
 /// Text friends accept `Make` only; `Make` needs a conversion callback or
 /// the `typekin` marker. `of` panics on a rejected friend value and
 /// `try_of` returns `try_make`'s error. Text compares with itself and
@@ -1611,11 +1658,11 @@ pub fn packed(
 ///   lower-case ones; other letters pass.
 ///
 /// Every key must reject something the others admit, and no member may
-/// repeat another. They combine with each other and with `valid` (all must
-/// hold): the length first, then the characters in one pass over the bytes
+/// repeat another. They combine with each other and with functions in the
+/// `domain` (all must hold): the length first, then the characters in one pass over the bytes
 /// (a 256-entry byte table; characters above ASCII are decoded only where
 /// the accepted set admits some of them and not others), then `parsed`, then
-/// the callbacks. A
+/// the functions. A
 /// rejected character is attributed to `chars`, else `forbid`, else
 /// `case`. Validation allocates nothing.
 ///
@@ -1665,8 +1712,8 @@ pub fn packed(
 /// `cargo check` evaluates (`ChipName: literal rejected by len, chars:
 /// "SMC"`), and builds the `String` at runtime without checking it again:
 /// it is an expression, not a constant. `chip_name!(const "smc")` checks in
-/// an inline `const` block instead, which only a build evaluates. `valid`
-/// callbacks leave it off: `with = lit_macro` turns it on, and each callback
+/// an inline `const` block instead, which only a build evaluates. Functions
+/// in the `domain` leave it off: `with = lit_macro` turns it on, and each
 /// must then be a `const fn`. With `parsed` (`FromStr` is not `const`) or
 /// `konst = none` the flag is an error.
 ///
@@ -1688,7 +1735,7 @@ pub fn packed(
 /// (`BindAddress: text not a SocketAddr`); `Display` of the error and the
 /// Serde rejection append the `FromStr` error's `Display`, which `T::Err`
 /// must implement; panics do not. With `error = Name`, `Name::Parse`
-/// carries the `FromStr` error. Callbacks still take `&str`. A `FromStr`
+/// carries the `FromStr` error. Functions still take `&str`. A `FromStr`
 /// that is not deterministic is the consumer's problem: `parsed()` panics
 /// with `typekin parsed text invariant violated` when the text it once
 /// accepted no longer parses.
@@ -1712,43 +1759,37 @@ pub fn packed(
 /// }
 /// ```
 ///
-/// A callback is `fn(&str) -> bool`, or with `PATH -> Reason` a
-/// `fn(&str) -> Result<(), Reason>` whose `Reason: Display` says why:
-/// typekin cannot see a callback's signature, so the reason type is written
-/// in the configuration, the same for every such callback of a type. With
-/// `error = Name`, `Name` is then an enum that carries the reason,
-/// `Rejected(Reason)`, beside `Invalid` for a `bool` callback's rejection,
-/// and `Display` appends it: `Username: value rejected by check: contains
-/// §, which is not allowed`. Such an error is as large as the reason and
-/// implements only `Debug`, `Display`, and `core::error::Error`. Every
-/// fallible result carries it (`try_make`, `try_push`, …), and the Serde
-/// rejection appends the string, then the reason, even with `error = ()`.
-/// Panics (`of`, `+`) keep the static message without the reason.
+/// # Functions of your own
+///
+/// A function in the `domain` is a `fn(&str) -> bool`, called by a path as in
+/// [`integral`]. It says only yes or no, so write one function per rule: the
+/// error names the one that rejects. With `error = Name` and more than one
+/// check, `Name` is an enum with a variant per function, named after it. The
+/// Serde rejection names the function too, and appends the string, even with
+/// `error = ()`. Panics (`of`, `+`) keep one static message that lists every
+/// function.
 ///
 /// ```
-/// struct NameReason(char);
-///
-/// impl core::fmt::Display for NameReason {
-///     fn fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-///         return write!(formatter, "contains {}, which is not allowed", self.0);
-///     }
+/// fn is_short(value: &str) -> bool {
+///     return value.len() <= 16;
 /// }
 ///
-/// fn check(value: &str) -> Result<(), NameReason> {
-///     return match value.chars().find(|it| !it.is_ascii_alphanumeric()) {
-///         Some(character) => Err(NameReason(character)),
-///         None => Ok(()),
-///     };
+/// fn starts_with_a_letter(value: &str) -> bool {
+///     return value.starts_with(|it: char| it.is_ascii_alphabetic());
 /// }
 ///
-/// #[typekin::text(valid = check -> NameReason, error = UsernameError)]
+/// #[typekin::text(
+///     domain = self::is_short(_) & self::starts_with_a_letter(_),
+///     error = UsernameError,
+/// )]
 /// struct Username(String);
 ///
 /// fn main() {
-///     let rejected = Username::try_from_str("ada§").unwrap_err();
+///     let rejected = Username::try_from_str("1st").unwrap_err();
+///     assert_eq!(rejected, UsernameError::StartsWithALetter);
 ///     assert_eq!(
 ///         rejected.to_string(),
-///         "Username: value rejected by check: contains §, which is not allowed",
+///         "Username: value rejected by starts_with_a_letter",
 ///     );
 /// }
 /// ```
@@ -1763,7 +1804,7 @@ pub fn packed(
 /// validates. For a target with declarative constraints it skips them when
 /// the source's `len` range and allowed characters lie within the
 /// target's, or when every literal of the source's `domain` passes them;
-/// `parsed` and `valid` callbacks are always checked. It skips only what a
+/// `parsed` and functions are always checked. It skips only what a
 /// source under `unsafe_code = allow` vouches for: a source under `deny`,
 /// or any type whose published domain is not vouched, is validated in
 /// full. `Self`, an explicit conversion, and a friend without
@@ -1777,7 +1818,7 @@ pub fn packed(
 /// for a `String` or `&'static str`, `pub const EMPTY: Self` itself, both
 /// the empty text without a runtime check. It is accepted without validation, with a `domain` that holds
 /// `""`, or with declarative constraints whose `len` admits it; a domain
-/// without `""`, such a `len`, `parsed`, and a `valid` callback are errors.
+/// without `""`, such a `len`, `parsed`, and a function are errors.
 /// Written above the attribute, the derive runs before typekin sees the
 /// item and cannot reach the hidden field.
 ///
@@ -1790,9 +1831,9 @@ pub fn packed(
 /// assert_eq!(Note::default(), BLANK);
 /// ```
 ///
-/// With `valid` callbacks, opt in with `with = default_or_panic` (instead of
-/// the derive): `Default` runs the callbacks on `""` and **panics** when they
-/// reject it. There is no `EMPTY`. Without callbacks the flag is an error:
+/// With functions in the `domain`, opt in with `with = default_or_panic` (instead of
+/// the derive): `Default` runs them on `""` and **panics** when they
+/// reject it. There is no `EMPTY`. Without functions the flag is an error:
 /// typekin decides `""` at expansion there. Both `Default` impls are
 /// `const` under `konst = nightly` (nightly:
 /// `#![feature(const_trait_impl, const_default)]`).
@@ -1802,7 +1843,7 @@ pub fn packed(
 ///     return value.len() < 4;
 /// }
 ///
-/// #[typekin::text(valid = is_short, with = default_or_panic)]
+/// #[typekin::text(domain = self::is_short(_), with = default_or_panic)]
 /// struct Code(String);
 ///
 /// fn main() {

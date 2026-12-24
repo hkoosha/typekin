@@ -84,11 +84,11 @@ pub(crate) fn not_admin(value: &str) -> bool {
     return value != "admin";
 }
 
-/// Constraints beside a `valid` callback.
+/// Constraints beside a function.
 #[typekin::text(
     len = 3..=10,
     chars = ascii_lowercase,
-    valid = not_admin,
+    domain = self::not_admin(_),
     error = UserError,
     with = serde,
 )]
@@ -147,7 +147,7 @@ pub(crate) fn not_stop(value: &str) -> bool {
 #[typekin::text(
     len = 1..=64,
     chars = [ascii_lowercase, ' '],
-    valid = not_stop,
+    domain = self::not_stop(_),
     friend = typekin _(Word) -> Make,
 )]
 pub(crate) struct Command(String);

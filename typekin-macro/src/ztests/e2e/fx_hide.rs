@@ -15,7 +15,7 @@ impl Source {
 
 #[typekin::integral(
     konst = none,
-    valid = is_even,
+    domain = self::is_even(_),
     friend = Source::into_raw(Source) -> Make,
 )]
 pub struct Even(u8);
@@ -76,10 +76,10 @@ pub(crate) fn type_in_default_module(raw: &str) -> Result<r#Type, ()> {
     return __type::Type::try_from_str(raw);
 }
 
-#[typekin::integral(konst = none, valid = self::is_even)]
+#[typekin::integral(konst = none, domain = self::is_even(_))]
 pub(crate) struct SelfChecked(u8);
 
-#[typekin::integral(konst = none, valid = crate::fx_hide::is_even)]
+#[typekin::integral(konst = none, domain = crate::fx_hide::is_even(_))]
 pub(crate) struct CrateChecked(u8);
 
 #[typekin::bitflag(repr = u8)]
@@ -96,7 +96,7 @@ pub(crate) mod nested {
         return raw < 10;
     }
 
-    #[typekin::integral(konst = none, valid = super::nested::is_small)]
+    #[typekin::integral(konst = none, domain = super::nested::is_small(_))]
     pub(super) struct Small(u8);
 
     /// Validates `raw` as a `Small`, which is visible only in the parent.

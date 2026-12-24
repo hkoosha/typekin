@@ -156,7 +156,7 @@ mod dependents {
     }
 }
 
-/// `refine = [domain = SET, valid = CALLBACKS]`: callbacks only the
+/// `refine = SET & self::check(_)`: functions only the
 /// accepted domain runs, and a set they may carry outside `domain`.
 #[cfg(test)]
 mod callbacks {

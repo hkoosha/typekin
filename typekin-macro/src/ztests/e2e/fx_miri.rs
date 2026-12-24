@@ -319,7 +319,7 @@ const fn is_odd(raw: u8) -> bool {
     return raw % 2 == 1;
 }
 
-#[typekin::integral(domain = 1.., valid = is_odd, prove = [mul, bitor(u8)])]
+#[typekin::integral(domain = 1.. & self::is_odd(_), prove = [mul, bitor(u8)])]
 pub struct Odd(u8);
 
 #[test]

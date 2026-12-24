@@ -35,7 +35,7 @@ sources:
   builds through `_proven` with and without `checked`, so the form is never a `Result` except for a division whose
   divisor may be 0, which fails as division does. Exclude zero only for a same-domain divisor when the type controls
   construction and every width excludes zero, never on that basis for arbitrary friends. Require one interval at every
-  width without `valid` callbacks. Report an error at the first callback, otherwise at the domain. The overlay enables
+  width without callbacks. Report an error at the first callback, otherwise at the domain. The overlay enables
   `+`, `-`, `*`, `/` and disables `%`, bitwise operators (`UNSATURATED`) and the same groups as `sequential`
   (`SATURATING_OFF`). `checked_*` forms keep core's checked arithmetic and validate;
   `Step` (the `step` overlay) stops at the domain's ends.

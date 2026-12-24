@@ -19,7 +19,7 @@ mod integer {
 
         assert_eq!(min, 1);
         assert_eq!(max, 10);
-        assert_eq!(Retries::DOMAIN.text().unwrap(), "1..=10");
+        assert_eq!(Retries::DOMAIN.domain_dsl().unwrap(), "1..=10");
     }
 
     #[test]
@@ -29,7 +29,7 @@ mod integer {
 
         assert_eq!(min, 2);
         assert_eq!(max, 9);
-        assert_eq!(Gear::DOMAIN.text().unwrap(), "2..=4 | 8..10");
+        assert_eq!(Gear::DOMAIN.domain_dsl().unwrap(), "2..=4 | 8..10");
     }
 
     #[test]
@@ -40,7 +40,7 @@ mod integer {
         assert_eq!(min, 1);
         assert_eq!(max, 99);
         assert_eq!(
-            Holey::DOMAIN.text().unwrap(),
+            Holey::DOMAIN.domain_dsl().unwrap(),
             "0..=100 & !{0} & !{100} & !mul(7)"
         );
     }
@@ -52,7 +52,7 @@ mod integer {
 
         assert_eq!(min, -40);
         assert_eq!(max, 125);
-        assert_eq!(Celsius::DOMAIN.text().unwrap(), "-40..=125");
+        assert_eq!(Celsius::DOMAIN.domain_dsl().unwrap(), "-40..=125");
     }
 
     #[test]
@@ -105,7 +105,7 @@ mod integer {
     #[test]
     fn constants_are_usable_in_const_items() {
         const LOW: Retries = Retries::DOMAIN.min().unwrap();
-        const TEXT: &str = Retries::DOMAIN.text().unwrap();
+        const TEXT: &str = Retries::DOMAIN.domain_dsl().unwrap();
 
         assert_eq!(LOW, Retries::DOMAIN.min().unwrap());
         assert_eq!(TEXT.len(), 6);
@@ -118,7 +118,7 @@ mod integer {
 
         assert_eq!(min, 1);
         assert_eq!(max, 9);
-        assert_eq!(Tagged::<str>::DOMAIN.text().unwrap(), "1..=9");
+        assert_eq!(Tagged::<str>::DOMAIN.domain_dsl().unwrap(), "1..=9");
     }
 
     #[test]
@@ -155,7 +155,7 @@ mod integer {
 
         assert_eq!(min, Port::try_make(1).unwrap());
         assert_eq!(max, Port::try_make(1023).unwrap());
-        assert_eq!(Port::DOMAIN.text().unwrap(), "1..=1023");
+        assert_eq!(Port::DOMAIN.domain_dsl().unwrap(), "1..=1023");
     }
 
     #[test]
@@ -165,7 +165,7 @@ mod integer {
 
         assert_eq!(min, 0);
         assert_eq!(max, 7);
-        assert_eq!(<ModeValue as IntKin>::DOMAIN.text(), Some("0..=7"));
+        assert_eq!(<ModeValue as IntKin>::DOMAIN.domain_dsl(), Some("0..=7"));
         assert_eq!(ModeValue::MIN.raw(), 1);
         assert_eq!(ModeValue::MAX.raw(), 2);
         assert_eq!(ModeValue::DOMAIN.raw(), 4);
@@ -240,40 +240,73 @@ mod absence {
 
     #[test]
     fn unwritten_domains_have_no_text() {
-        assert_eq!(Plain::DOMAIN.text(), None);
-        assert_eq!(PlainFloat::DOMAIN.text(), None);
+        assert_eq!(Plain::DOMAIN.domain_dsl(), None);
+        assert_eq!(PlainFloat::DOMAIN.domain_dsl(), None);
     }
 
     #[test]
     fn refinement_uses_accepted_values_not_the_api_hull() {
         assert_eq!(Pct::DOMAIN.max().unwrap().raw(), 63);
-        assert_eq!(Pct::DOMAIN.text(), Some("..=63"));
+        assert_eq!(Pct::DOMAIN.domain_dsl(), Some("..=63"));
         assert_eq!(PositivePct::DOMAIN.min().unwrap().raw(), 1);
     }
 
     #[test]
-    fn callbacks_and_opaque_forms_have_no_extremes_or_text() {
+    fn callbacks_and_opaque_forms_have_no_extremes() {
         assert!(Odd::DOMAIN.min().is_none());
         assert!(Odd::DOMAIN.max().is_none());
-        assert_eq!(Odd::DOMAIN.text(), None);
         assert!(PlainOdd::DOMAIN.min().is_none());
         assert!(PlainOdd::DOMAIN.max().is_none());
-        assert_eq!(PlainOdd::DOMAIN.text(), None);
         assert!(EvenPct::DOMAIN.min().is_none());
         assert!(EvenPct::DOMAIN.max().is_none());
-        assert_eq!(EvenPct::DOMAIN.text(), None);
         assert!(Sparse::DOMAIN.min().is_none());
         assert!(Sparse::DOMAIN.max().is_none());
-        assert_eq!(Sparse::DOMAIN.text(), None);
         assert!(Magnitude::DOMAIN.min().is_none());
         assert!(Magnitude::DOMAIN.max().is_none());
-        assert_eq!(Magnitude::DOMAIN.text(), None);
         assert!(HalfSteps::DOMAIN.min().is_none());
         assert!(HalfSteps::DOMAIN.max().is_none());
-        assert_eq!(HalfSteps::DOMAIN.text(), None);
         assert!(Missing::DOMAIN.min().is_none());
         assert!(Missing::DOMAIN.max().is_none());
-        assert_eq!(Missing::DOMAIN.text(), None);
+    }
+
+    #[test]
+    fn functions_are_part_of_the_domain_as_written() {
+        assert_eq!(Odd::DOMAIN.domain_dsl(), Some("1..=9 & self::is_odd(_)"));
+        assert_eq!(PlainOdd::DOMAIN.domain_dsl(), Some("self::is_odd(_)"));
+    }
+
+    #[test]
+    fn refinement_is_written_with_the_functions_of_both_domains() {
+        assert_eq!(
+            EvenPct::DOMAIN.domain_dsl(),
+            Some("..=50 & self::is_even(_)")
+        );
+    }
+
+    #[test]
+    fn domain_without_known_extremes_is_still_written() {
+        assert_eq!(Sparse::DOMAIN.domain_dsl(), Some("count_ones in {3}"));
+        assert_eq!(Magnitude::DOMAIN.domain_dsl(), Some("abs in ..=1.0"));
+        assert_eq!(
+            HalfSteps::DOMAIN.domain_dsl(),
+            Some("mul(0.5) & 0.0..=4.0")
+        );
+        assert_eq!(Missing::DOMAIN.domain_dsl(), Some("is_nan"));
+    }
+
+    #[test]
+    fn functions_keep_the_path_as_written() {
+        assert_eq!(
+            paths::Digit::DOMAIN.domain_dsl(),
+            Some(
+                "1..=9 & super::is_odd_u32(_) & self::small(_) & \
+                crate::fx_domain_consts::is_odd_u32(_) & Self::not_seven(_)"
+            )
+        );
+        assert!(paths::Digit::try_make(5).is_ok());
+        assert_eq!(paths::Digit::try_make(4).err(), Some(4));
+        assert_eq!(paths::Digit::try_make(7).err(), Some(7));
+        assert_eq!(paths::Digit::try_make(9).err(), Some(9));
     }
 }
 
@@ -289,7 +322,7 @@ mod float {
         assert_eq!(min, 0.0);
         assert!(min.is_sign_positive(), "{min}");
         assert_eq!(max, 1.0);
-        assert_eq!(Ratio::DOMAIN.text().unwrap(), "0.0..=1.0");
+        assert_eq!(Ratio::DOMAIN.domain_dsl().unwrap(), "0.0..=1.0");
     }
 
     #[test]
@@ -299,7 +332,7 @@ mod float {
         assert_eq!(Fraction::DOMAIN.min().unwrap().raw(), 0.0);
         assert_eq!(max, 1.0_f64.next_down());
         assert!(Fraction::try_make(max).is_ok(), "{max}");
-        assert_eq!(Fraction::DOMAIN.text().unwrap(), "0.0..1.0");
+        assert_eq!(Fraction::DOMAIN.domain_dsl().unwrap(), "0.0..1.0");
     }
 
     #[test]

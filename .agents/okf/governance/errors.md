@@ -19,8 +19,7 @@ sources:
   `zmachinery::lib::panic_with` (braces escaped, typekin's edition), not `panic!("{}", ..)`, which keeps a formatting
   argument in the code. Code in `typekin-facet` panics with `facet::fail(Self::FAILURE_VALUE)` (and the other
   `FAILURE_*` constants), an `Option::expect` on `None`: core prints the `&str` in its cold `expect_failed`, and the
-  call site holds no `Display` (ADR 0038). Context is only appended after `:` (`Messages::head`): the value, then a text
-  callback's reason. The error's `Display` and typekin's Serde rejection append it, and the literal macro appends the
+  call site holds no `Display` (ADR 0038). Context is only appended after `:` (`Messages::head`): the value. The error's `Display` and typekin's Serde rejection append it, and the literal macro appends the
   literal's tokens (`{Type}: literal {verdict}: {tokens}`, a `concat!`). Typekin's words never contain `'`, `"`, or a
   backtick (text set members excepted); a `noun` or `message` holding one is rejected at the key. Proof failures at
   const evaluation (`Within`, packed fit and `non_zero`) follow the same format (`Byte not within Positive: value not in
@@ -32,19 +31,19 @@ sources:
   bitflag's `integral = [..]`) generates the error: an enum with `Invalid(Raw)` where there is validation and
   `Arithmetic` under `checked` (variants follow the configuration), replacing `Raw` in `try_make`, `try_map`, `try_of`
   and the friend `Make::try_make`, and `Option<Raw>` in operator results; a zero-sized `{Type}ParseError` as
-  `FromStr::Err`; text's own `Name` is zero-sized, except beside a `valid = check -> Reason` callback
-  (`fn(&str) -> Result<(), Reason>`, `Reason: Display`), declarative constraints, or `parsed`: then an enum of what
-  failed (`Length`, `Chars`/`Forbid`/`Case` with the character and its offset, `Parse(T::Err)`, `Invalid` beside a
-  `bool` callback, `Rejected(Reason)`), and carrying a reason or `T::Err` is the one exception to "no `Result` may
-  grow". `try_into_*` and `TryInto` keep `()`. No `Result` may grow: a payload is never wider than the raw type, and a
+  `FromStr::Err`; text's own `Name` is zero-sized, except beside several callbacks, declarative constraints, or `parsed`: then an enum
+  of what failed (`Length`, `Chars`/`Forbid`/`Case` with the character and its offset, `Parse(T::Err)`, and one variant
+  per callback, named after it: `IsShort`), and carrying `T::Err` is the one exception to "no `Result` may grow". `try_into_*` and `TryInto` keep `()`. No `Result` may grow: a payload is never wider than the raw type, and a
   payload-free error is zero-sized. Each error has `message()` (const by `konst_try_make`), `Display` (`message()`, then
-  `:` and the value or reason), and `core::error::Error`, derives `Clone`, `Copy`, `Debug`, `PartialEq`, and `Eq` as far
+  `:` and the value), and `core::error::Error`, derives `Clone`, `Copy`, `Debug`, `PartialEq`, and `Eq` as far
   as its payload allows (a float drops `Eq`, a foreign payload drops them all) and never `Hash`, and is declared beside
   the item (outside the lint scope) and re-exported from the hidden module. A path, another type, or a configuration
   that rejects nothing is an error.
-- For text callbacks with reasons (ADR 0007, G4), require the same explicit reason type on all reason-bearing
-  callbacks. Preserve the first failure in validation order, not the rejected text buffer. Even without a named
-  error, Serde reports the reason while ordinary fallible construction returns `Err(())`.
+- Name the check that failed without slowing validation down (ADR 0007). A numeric error holds the value, so `Display`
+  and `rejected_by()` run the checks again (`Maker::failed_part`, `ValidationCfg::parts`); keep the validation itself one
+  condition. They fall back to the whole verdict where every check passes the second time and for a callback naming a
+  parameter of a generic type. Text drops the value, so it records the first failure in validation order. Even without a
+  named error, Serde names the check while ordinary fallible construction returns `Err(())`.
 
 ## Failure channels
 

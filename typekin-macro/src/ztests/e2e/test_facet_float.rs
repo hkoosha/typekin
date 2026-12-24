@@ -150,7 +150,7 @@ mod extremes {
 
         assert_eq!(domain.min().unwrap().raw(), 0.0);
         assert_eq!(domain.max().unwrap().raw(), 1.0);
-        assert_eq!(domain.text(), Some("0.0..=1.0"));
+        assert_eq!(domain.domain_dsl(), Some("0.0..=1.0"));
     }
 }
 

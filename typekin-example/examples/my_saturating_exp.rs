@@ -541,8 +541,8 @@ mod volume {
                                 )
                             }
                         }),
-                        "1..=100",
                     )
+                    .with_domain_dsl("1..=100")
                     .with_declaration(1759162449706186192u64);
                 unsafe { domain.vouched() }
             };
@@ -1566,8 +1566,8 @@ mod balance {
                                 )
                             }
                         }),
-                        "-50..=50",
                     )
+                    .with_domain_dsl("-50..=50")
                     .with_declaration(13467292304261562676u64);
                 unsafe { domain.vouched() }
             };
@@ -2125,7 +2125,7 @@ fn main() {
     assert_eq!(-left + right, Balance::DOMAIN.max().unwrap());
     println!(
         "volume in {}, balance in {}",
-        Volume::DOMAIN.text().unwrap(),
-        Balance::DOMAIN.text().unwrap()
+        Volume::DOMAIN.domain_dsl().unwrap(),
+        Balance::DOMAIN.domain_dsl().unwrap()
     );
 }

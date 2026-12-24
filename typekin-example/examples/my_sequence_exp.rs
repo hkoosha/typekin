@@ -373,7 +373,6 @@ mod seq_point {
                             let () = SeqPointItems::<D>::LAYOUT_ASSERT;
                             Self(u32::MAX, core::marker::PhantomData)
                         },
-                        "",
                     )
                     .with_declaration(4460828817182919031u64);
                 unsafe { domain.vouched() }
@@ -973,7 +972,6 @@ mod seq_offset {
                             let () = SeqOffsetItems::<D>::LAYOUT_ASSERT;
                             Self(i32::MAX, core::marker::PhantomData)
                         },
-                        "",
                     )
                     .with_declaration(4025682913712692392u64);
                 unsafe { domain.vouched() }
@@ -1736,7 +1734,7 @@ mod wrapping_counter {
         impl typekin::proof::IntKin for WrappingCounter {
             const DOMAIN: typekin::proof::IntDomain<Self> = {
                 let domain = typekin::proof::IntDomain::new(false, u32::BITS)
-                    .with_extremes(Self(u32::MIN), Self(u32::MAX), "")
+                    .with_extremes(Self(u32::MIN), Self(u32::MAX))
                     .with_declaration(13129889466707959080u64);
                 unsafe { domain.vouched() }
             };
@@ -2803,8 +2801,8 @@ mod non_zero_serial {
                                 core::num::NonZeroU32::new_unchecked(value)
                             }
                         }),
-                        "1..",
                     )
+                    .with_domain_dsl("1..")
                     .with_declaration(641868962773829479u64);
                 unsafe { domain.vouched() }
             };

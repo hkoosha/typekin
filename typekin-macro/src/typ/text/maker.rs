@@ -1,3 +1,5 @@
+use std::collections::BTreeSet;
+
 use proc_macro2::{
     Ident,
     TokenStream,
@@ -12,6 +14,7 @@ use syn::{
     Path,
 };
 
+use crate::domain::syntax::Function;
 use crate::typ::integral::cfg::UnsafeCode;
 use crate::typ::integral::maker::is_private;
 use crate::typ::text::cfg::{
@@ -44,7 +47,6 @@ use crate::zmachinery::friend::{
 use crate::zmachinery::hide::{
     Envelope,
     anchor_path,
-    anchor_type,
 };
 use crate::zmachinery::lib as zz;
 use crate::zmachinery::lib::{
@@ -98,11 +100,22 @@ const ITEM_ATTRS: [(zz::ItemAttr, TextFlag); 4] = [
     (zz::ItemAttr::Derive(zz::StdTrait::Hash), TextFlag::Hash),
 ];
 
-/// What failed, for the code that reports it: a constraint, or a `valid`
-/// callback with its reason (`None` for a `bool` one).
-enum Part {
+/// What failed, for the code that reports it: a constraint, or a callback.
+enum Part<'a> {
     Constraint(Rejection),
-    Callback(Option<TokenStream>),
+    Callback(&'a Function),
+}
+
+/// The error variant of `callback`: `IsShort` for `self::is_short(_)`.
+fn callback_variant(callback: &Function) -> Ident {
+    let name = callback.name();
+    let text = name.unraw().to_string();
+    let words = text.split('_').map(|word| {
+        let mut letters = word.chars();
+        let first = letters.next().map(|it| it.to_ascii_uppercase());
+        return first.into_iter().chain(letters).collect::<String>();
+    });
+    return Ident::new(&words.collect::<String>(), name.span());
 }
 
 /// What a variant of the generated error carries.
@@ -112,7 +125,7 @@ enum Payload {
     /// `{ character: char, offset: usize }`.
     Character,
     /// A value of the consumer's type, written by its `Display`: a
-    /// `FromStr` error or a callback's reason.
+    /// `FromStr` error.
     Foreign(TokenStream),
     None,
 }
@@ -175,6 +188,7 @@ impl ErrorVariant {
             message: self.message.clone(),
             display,
             context,
+            head: None,
         };
     }
 
@@ -271,8 +285,7 @@ impl TextMaker {
         zz::reject_needless_error(
             &cfg.error,
             cfg.has_validation(),
-            "a `domain`, `len`, `chars`, `forbid`, `case`, `parsed`, or a \
-            `valid` callback",
+            "a `domain`, `len`, `chars`, `forbid`, `case`, or `parsed`",
         )?;
         let lit_macro = cfg.lit_macro()?;
         cfg.flags.set(TextFlag::LitMacro, lit_macro);
@@ -292,7 +305,7 @@ impl TextMaker {
             &cfg.wording,
         );
 
-        return Ok(Self {
+        let this = Self {
             ty: item.ident.clone(),
             owner,
             raw: owner.raw(cfg.std),
@@ -304,7 +317,9 @@ impl TextMaker {
             messages,
             error,
             visible_value,
-        });
+        };
+        this.check_variants()?;
+        return Ok(this);
     }
 
     /// What the owner cannot have (ADR 0031): an explicit `from_str` is
@@ -375,9 +390,8 @@ impl TextMaker {
 
     /// The variants of the enum `error = Name` generates, in check order:
     /// `Length`, one per character constraint (`Chars`, `Forbid`, `Case`),
-    /// `Parse`, then `Invalid` for a `bool` callback's rejection and
-    /// `Rejected` for a callback's reason, each present only where the
-    /// configuration can fail that way.
+    /// `Parse`, then one per callback, named after it (`IsShort`), each
+    /// present only where the configuration can fail that way.
     fn error_variants(&self) -> Vec<ErrorVariant> {
         let constraints = &self.cfg.constraints;
         let mut variants = Vec::new();
@@ -402,24 +416,33 @@ impl TextMaker {
                 message: self.parsed_message(),
             });
         }
-        let callbacks = self.cfg.validation.callbacks();
-        if callbacks.iter().any(|it| it.reason.is_none()) {
+        for callback in self.cfg.validation.callbacks() {
             variants.push(ErrorVariant {
-                name: format_ident!("Invalid"),
+                name: callback_variant(callback),
                 payload: Payload::None,
-                message: self.callbacks_message(),
-            });
-        }
-        if let Some(reason) = self.cfg.validation.reason() {
-            variants.push(ErrorVariant {
-                name: format_ident!("Rejected"),
-                payload: Payload::Foreign(
-                    anchor_type(reason).to_token_stream(),
-                ),
-                message: self.callbacks_message(),
+                message: self.callback_message(callback),
             });
         }
         return variants;
+    }
+
+    /// The variants of a named error have distinct names, which are those
+    /// of the callbacks: else an error at the later one.
+    fn check_variants(&self) -> syn::Result<()> {
+        if self.parts_error_name().is_none() {
+            return Ok(());
+        }
+        let mut seen = BTreeSet::new();
+        for variant in self.error_variants() {
+            if !seen.insert(variant.name.to_string()) {
+                return variant.name.fail(format!(
+                    "the error has a variant named after each function, and \
+                    `{}` would be there twice; rename the function",
+                    variant.name,
+                ));
+            }
+        }
+        return Ok(());
     }
 
     /// `DisplayName: length not in 3..=30`.
@@ -449,11 +472,13 @@ impl TextMaker {
         return self.messages.rejection(Failure::TextParsed, &verdict);
     }
 
-    /// `Username: value rejected by check`: the callbacks' own message,
+    /// `Username: value rejected by is_short`: the message of one callback,
     /// beside the other parts of a validation.
-    fn callbacks_message(&self) -> String {
-        let callbacks = self.cfg.validation.callbacks();
-        let verdict = zz::rejected_by(callbacks.iter().map(|it| &it.path));
+    fn callback_message(
+        &self,
+        callback: &Function,
+    ) -> String {
+        let verdict = zz::rejected_by([callback]);
         return self.messages.rejection(Failure::Value, &verdict);
     }
 
@@ -546,8 +571,10 @@ impl TextMaker {
             Part::Constraint(Rejection::Parsed { error }) => {
                 quote! { #name::Parse(#error) }
             }
-            Part::Callback(None) => quote! { #name::Invalid },
-            Part::Callback(Some(reason)) => quote! { #name::Rejected(#reason) },
+            Part::Callback(callback) => {
+                let variant = callback_variant(callback);
+                quote! { #name::#variant }
+            }
         };
         return quote! { ::core::result::Result::Err(#error) };
     }
@@ -781,7 +808,7 @@ impl TextMaker {
     }
 
     /// The conjuncts on `value`, a `&str`, that only a call decides:
-    /// `parsed`, then each `valid` callback in declaration order.
+    /// `parsed`, then each callback in the order written.
     fn rest_conditions(
         &self,
         value: &TokenStream,
@@ -792,19 +819,28 @@ impl TextMaker {
             .validation
             .callbacks()
             .iter()
-            .map(|it| it.condition(value));
+            .map(|it| self.callback_call(it, value));
         return parsed.into_iter().chain(callbacks).collect();
     }
 
-    /// Each `valid` callback on `text`, a `&str`, in declaration order, as
-    /// statements that return `fail(reason)` at the first rejection:
-    /// `reason` is bound to the reason of a callback that names one, and
-    /// `None` for a `bool` callback. For the ingress that keeps the reason
-    /// (`try_make` with its error, Serde), which a `bool` condition cannot.
-    fn reason_checks(
+    /// The call of `callback` on `value`, a `&str`.
+    fn callback_call(
+        &self,
+        callback: &Function,
+        value: &TokenStream,
+    ) -> TokenStream {
+        let owner = self.ty.to_token_stream();
+        return zz::call_callback(callback, Some(&owner), value);
+    }
+
+    /// Each callback on `text`, a `&str`, in the order written, as
+    /// statements that return `fail(callback)` at the first rejection: for
+    /// the ingress that names it (`try_make` with its error, Serde), which
+    /// one condition cannot.
+    fn callback_checks(
         &self,
         text: &TokenStream,
-        fail: impl Fn(Option<TokenStream>) -> TokenStream,
+        fail: impl Fn(&Function) -> TokenStream,
     ) -> TokenStream {
         return self
             .cfg
@@ -812,23 +848,11 @@ impl TextMaker {
             .callbacks()
             .iter()
             .map(|it| {
-                let path = anchor_path(&it.path);
-                return match it.reason {
-                    None => {
-                        let fail = fail(None);
-                        quote! {
-                            if !#path(#text) {
-                                return #fail;
-                            }
-                        }
-                    }
-                    Some(_) => {
-                        let fail = fail(Some(quote! { __reason }));
-                        quote! {
-                            if let ::core::result::Result::Err(__reason @ _) = #path(#text) {
-                                return #fail;
-                            }
-                        }
+                let call = self.callback_call(it, text);
+                let fail = fail(it);
+                return quote! {
+                    if !#call {
+                        return #fail;
                     }
                 };
             })
@@ -852,7 +876,7 @@ impl TextMaker {
             |it| fail(Part::Constraint(it)),
         );
         let callbacks =
-            self.reason_checks(text, |reason| fail(Part::Callback(reason)));
+            self.callback_checks(text, |it| fail(Part::Callback(it)));
         return quote! {
             #constraints
             #callbacks
@@ -1111,7 +1135,7 @@ impl TextMaker {
     }
 
     /// A literal's check constructs the private proof. `parsed` is never
-    /// present, and a callback's reason cannot be dropped in a constant.
+    /// present.
     fn literal_check(
         &self,
         proof: &Ident,
@@ -1128,7 +1152,7 @@ impl TextMaker {
                         .validation
                         .callbacks()
                         .iter()
-                        .map(|it| it.const_condition(&value)),
+                        .map(|it| self.callback_call(it, &value)),
                 );
                 conjuncts
             }
@@ -1870,7 +1894,7 @@ impl TextMaker {
 
     /// `IMPLIED_{n}`, on the carrier: whether what `typekin` friend `n`
     /// publishes implies this validation's literal domain or declarative
-    /// constraints and the source vouches for them. `parsed` and `valid`
+    /// constraints and the source vouches for them. `parsed` and
     /// callbacks still run even when the whole shape is implied. `const _`
     /// items evaluate the implications during `cargo check`.
     fn typekin_implied(&self) -> TokenStream {
@@ -2201,11 +2225,8 @@ impl TextMaker {
                                 Part::Constraint(it),
                             );
                         });
-                    let callbacks = self.reason_checks(&text, |reason| {
-                        return Self::part_error(
-                            &error,
-                            Part::Callback(reason),
-                        );
+                    let callbacks = self.callback_checks(&text, |it| {
+                        return Self::part_error(&error, Part::Callback(it));
                     });
                     quote! {
                         #parsed
@@ -2268,8 +2289,8 @@ impl TextMaker {
 
     /// Where there is validation, the private check `Deserialize` runs on
     /// the `&str` it reads, before it builds the owner. A rejection by a
-    /// `valid` callback or a literal domain is the type's `Value` message,
-    /// the text, and a callback's reason, in that order (ADR 0007); one by
+    /// callback or a literal domain is its message, then the text (ADR
+    /// 0007); one by
     /// a declarative constraint or `parsed` is the error's `Display`: that
     /// part's message, then the length, the character, or the `FromStr`
     /// error (ADR 0032, ADR 0033).
@@ -2282,7 +2303,6 @@ impl TextMaker {
         let text = quote! { __value };
         let body = match self.cfg.reports_parts() {
             true => {
-                let head = format!("{}: ", self.callbacks_message());
                 let checks = self.part_checks(&text, |part| {
                     let error = match part {
                         Part::Constraint(Rejection::Length { length }) => {
@@ -2312,17 +2332,15 @@ impl TextMaker {
                                 #custom(::core::format_args!("{}{}", #head, #error))
                             }
                         }
-                        Part::Callback(None) => quote! {
-                            #custom(::core::format_args!("{}{}", #head, __value))
-                        },
-                        Part::Callback(Some(reason)) => quote! {
-                            #custom(::core::format_args!(
-                                "{}{}: {}",
-                                #head,
-                                __value,
-                                #reason,
-                            ))
-                        },
+                        Part::Callback(callback) => {
+                            let head = format!(
+                                "{}: ",
+                                self.callback_message(callback)
+                            );
+                            quote! {
+                                #custom(::core::format_args!("{}{}", #head, __value))
+                            }
+                        }
                     };
                     return quote! { ::core::result::Result::Err(#error) };
                 });

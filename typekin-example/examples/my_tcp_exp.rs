@@ -366,7 +366,6 @@ mod seq_point {
                             let () = SeqPointItems::<D>::LAYOUT_ASSERT;
                             Self(u32::MAX, core::marker::PhantomData)
                         },
-                        "",
                     )
                     .with_declaration(4460828817182919031u64);
                 unsafe { domain.vouched() }
@@ -972,7 +971,6 @@ mod seq_offset {
                             let () = SeqOffsetItems::<D>::LAYOUT_ASSERT;
                             Self(i32::MAX, core::marker::PhantomData)
                         },
-                        "",
                     )
                     .with_declaration(4025682913712692392u64);
                 unsafe { domain.vouched() }

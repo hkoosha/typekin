@@ -37,7 +37,7 @@ fn main() {
     assert_eq!(-left + right, Balance::DOMAIN.max().unwrap());
     println!(
         "volume in {}, balance in {}",
-        Volume::DOMAIN.text().unwrap(),
-        Balance::DOMAIN.text().unwrap()
+        Volume::DOMAIN.domain_dsl().unwrap(),
+        Balance::DOMAIN.domain_dsl().unwrap()
     );
 }

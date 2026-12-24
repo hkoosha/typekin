@@ -18,19 +18,26 @@ answered is about actual members, not about an enclosing interval. The public up
 proof answers a different question.
 
 `DOMAIN.min()` and `DOMAIN.max()` return the least and greatest **accepted** values as values of the type. Both are
-optional and available in constant expressions in every mode. When the pair is known, `DOMAIN.text()` gives the accepted
-set expression as written, if any. The same domain object carries public facts for proofs (ADR 0026), but those facts
-can describe a broader set under `refine` (ADR 0006).
+optional and available in constant expressions in every mode. `DOMAIN.domain_dsl()` gives the accepted domain as
+written. The same domain object carries public facts for proofs (ADR 0026), but those facts can describe a broader set
+under `refine` (ADR 0006).
 
-Publishing the expression alongside the pair lets a diagnostic explain the restriction without restating it. A message
-derived just from 80 and 443 would misleadingly suggest that every intervening port is usable. Boundaries alone also do
-not identify a member on the open side of a floating-point interval.
+Publishing the expression lets a diagnostic explain the restriction without restating it. A message derived just from 80
+and 443 would misleadingly suggest that every intervening port is usable. Boundaries alone also do not identify a member
+on the open side of a floating-point interval.
 
 The ordering is over representable values of the declared type. Integer bounds are the outermost members at the target
 pointer width, even across holes. For `0.0..1.0` on `f32`, the greatest member is `1.0_f32.next_down()`. NaN is not a
 numeric extreme, and `+0.0` represents zero when both signs qualify. Unrestricted types have the primitive integer
-bounds or both float infinities and no expression. If either extreme is unknown, including for a NaN-only set, all three
-answers are absent.
+bounds or both float infinities and no expression. If either extreme is unknown, including for a NaN-only set, both are
+absent.
+
+### An expression without bounds
+
+`count_ones in {3}` has no bounds typekin computes, and a function hides them. That is when a reader needs the
+expression most, and it is no less true: it names the functions too, `1..=9 & self::is_odd(_)`. It therefore does not
+depend on the bounds, and is absent only where every value is accepted. It comes back in the domain language, the set
+first and then the functions, with each path as the author wrote it.
 
 ### What to do when a bound is unknown
 
@@ -45,8 +52,9 @@ there; generic code can handle absence without requiring a second trait or an ex
   facet trait makes access depend on the expansion mode.
 - **A `domain_consts` switch or a declaration error for unknown bounds.** Both make the author decide whether callers
   can do without the bounds.
-- **Text alone or estimated endpoints.** A partial expression can omit a callback. Samples can miss changes in a float
-  lens or multiple test and cannot justify constructing a value of the type.
+- **Estimated endpoints.** Samples can miss changes in a float lens or multiple test and cannot justify constructing a
+  value of the type.
+- **An expression only beside known bounds.** This hides it exactly where the pair cannot help.
 
 ## Consequences
 

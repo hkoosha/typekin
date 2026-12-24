@@ -302,7 +302,7 @@ mod meters {
                 let domain = typekin::proof::FloatDomain::new(
                     typekin::proof::FloatKind::F64,
                 )
-                .with_extremes(Self(-f64::INFINITY), Self(f64::INFINITY), "")
+                .with_extremes(Self(-f64::INFINITY), Self(f64::INFINITY))
                 .with_declaration(13240656231621316972u64);
                 unsafe { domain.vouched() }
             };
@@ -1273,7 +1273,7 @@ mod __key {
                 let domain = typekin::proof::FloatDomain::new(
                     typekin::proof::FloatKind::F64,
                 )
-                .with_extremes(Self(-f64::INFINITY), Self(f64::INFINITY), "")
+                .with_extremes(Self(-f64::INFINITY), Self(f64::INFINITY))
                 .with_declaration(7476398981927485017u64);
                 unsafe { domain.vouched() }
             };

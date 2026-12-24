@@ -1096,8 +1096,8 @@ mod volume {
                                 )
                             }
                         }),
-                        "..=63",
                     )
+                    .with_domain_dsl("..=63")
                     .with_declaration(1759162449706186192u64);
                 unsafe { domain.vouched() }
             };
@@ -3117,8 +3117,8 @@ mod level {
                                 core::num::NonZeroU16::new_unchecked(value)
                             }
                         }),
-                        "1..=1000",
                     )
+                    .with_domain_dsl("1..=1000")
                     .with_declaration(462865674536956974u64);
                 unsafe { domain.vouched() }
             };
@@ -4772,6 +4772,7 @@ mod prime {
                             table
                         },
                     )
+                    .with_domain_dsl("2..=100 & self::is_prime(_)")
                     .with_declaration(7940511567048311141u64);
                 unsafe { domain.vouched() }
             };
@@ -6302,6 +6303,7 @@ mod small_prime {
                             table
                         },
                     )
+                    .with_domain_dsl("..=50 & self::is_prime(_)")
                     .with_declaration(5959477977227795900u64);
                 unsafe { domain.vouched() }
             };
@@ -8152,8 +8154,8 @@ mod percent {
                                 )
                             }
                         }),
-                        "..=100",
                     )
+                    .with_domain_dsl("..=100")
                     .with_declaration(8048746846592446175u64);
                 unsafe { domain.vouched() }
             };

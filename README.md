@@ -8,8 +8,8 @@ the validated graph through an ordinary safe path, generated construction and tr
 invariant. Friendship is an infallible contract, not an expected-failure conversion mechanism. If conversion failure is
 expected, Rust's `TryFrom` or `TryInto` is likely better suited.
 
-By default, generated types implement the traits in `typekin::facet` (see [Facet traits](#facet-traits))
-and publishes its domain through `typekin::proof`, the compile-time-only crate every expansion names (see
+By default, generated types implement the traits in `typekin::facet` (see [Facet traits](#facet-traits)) and publishes
+its domain through `typekin::proof`, the compile-time-only crate every expansion names (see
 [Proofs between types](#proofs-between-types)); `without = external` makes an expansion self-contained beyond
 `typekin::proof`. Optimized assembly comparisons for covered integral and float operations verify that typekin code
 matches primitive equivalents after inlining. The annotated type is re-exported where it is declared, so additional
@@ -40,12 +40,12 @@ backward-compatibility guarantees before version 1.0.0.
 
 Add `typekin` to your `Cargo.toml`. You don't need to depend on the other workspace crates directly.
 
-| Crate              | Role                                                                                    |
-| ------------------ | --------------------------------------------------------------------------------------- |
-| `typekin`          | Re-exports the macros, `typekin::proof`, and, by default, `typekin::facet`.             |
+| Crate             | Role                                                                                    |
+| ----------------- | --------------------------------------------------------------------------------------- |
+| `typekin`         | Re-exports the macros, `typekin::proof`, and, by default, `typekin::facet`.             |
 | `typekin-macro`   | Implements the procedural macros that turn annotated Rust items into types and APIs.    |
-| `typekin-proof`    | Defines domains and checks proofs at compile time, even with `without = external`.      |
-| `typekin-facet`    | Provides shared traits and methods for generated types. The `facet` feature enables it. |
+| `typekin-proof`   | Defines domains and checks proofs at compile time, even with `without = external`.      |
+| `typekin-facet`   | Provides shared traits and methods for generated types. The `facet` feature enables it. |
 | `typekin-example` | Holds runnable examples and their macro expansions. It cannot be used as a dependency.  |
 
 ## Examples
@@ -177,13 +177,15 @@ The supported public attribute macros are:
 
 ### Validation
 
-Place each constraint at the macro root. `valid` accepts either one callback path or a comma-separated list in brackets;
-every listed callback must return `true` for the value to be considered valid.
+Place each constraint at the macro root. `domain` takes a set of values, functions of your own, or both. A function is
+called on the value, `_`, by a path with a `::`: `self::check(_)`, `Self::check(_)`, `::other::check(_)`. It returns
+`bool` and only narrows the whole domain, by `&`: `domain = (1..=9 | 20..) & self::a(_) & self::b(_)`. The set is
+checked first, then each function in order.
 
 ```rust
 const fn is_valid_port(it: u16) -> bool { it != 0 }
 
-#[typekin::integral(valid = is_valid_port)]
+#[typekin::integral(domain = self::is_valid_port(_))]
 struct Port(u16);
 
 fn main() {
@@ -198,10 +200,10 @@ Integral types also implement `FromStr`. Parsing first uses the wrapped primitiv
 validation; either failure returns `Err(())`, or the zero-sized `{Type}ParseError` with `error = Name`. Use
 `without = [from_str]` to omit this implementation.
 
-An unvalidated integral has raw `make`. Configuring `domain` or `valid` suppresses that constructor and exposes
+An unvalidated integral has raw `make`. Configuring `domain` suppresses that constructor and exposes
 `try_make(raw) -> Result<Self, Raw>` instead. The rustdoc of every validated integral or float type ends with a
-generated `# Domain` paragraph: the valid values as written, `refine`'s domain, the `valid` callbacks, and what a
-failing operation does.
+generated `# Domain` paragraph: the valid values as written, `refine`'s domain, your functions, and what a failing
+operation does.
 
 `domain` is the set of accepted raw values, written as a set expression. Its parts are ranges (`2..=4`, `87..`, `..10`),
 listed values (`{5}`, `{1, 3, 7}`), multiples (`mul(3)`), predicates (`is_power_of_two`, `is_positive`, `is_negative`),
@@ -234,9 +236,9 @@ error, not `1..8`. A single value is a set only in braces: `{5}`. A function's r
 constant (`-5..10` on `u8`); only `usize` and `isize` fold a constant that fits at some pointer widths and not at
 others, so `..=70_000` on `usize` admits every value at 16 bits. Typekin merges and sorts overlapping or adjacent ranges
 and drops redundant exclusions (`!{c}`), never adding a comparison, and rejects a domain that admits every value or none
-at every pointer width, decided on the exact set (`{1} | !{1}`, `mul(2) & !mul(2)`). The domain is checked before
-`valid` callbacks; both must accept the value. Generated construction and enabled mathematical or bitwise operations
-reject values that fail them.
+at every pointer width, decided on the exact set (`{1} | !{1}`, `mul(2) & !mul(2)`). The set is checked before your
+functions; all must accept the value. Generated construction and enabled mathematical or bitwise operations reject
+values that fail them.
 
 `refine` narrows what a type accepts without changing what other types see. `domain` stays the published API domain:
 what `Within` targets and `typekin` friends prove against, and what `into_*` conversions and `prove` follow. `refine`
@@ -257,18 +259,19 @@ fn main() {
 ```
 
 The catch: values `domain` admits but `refine` rejects are no longer accepted (`try_make` fails, `of` panics,
-deserializing fails), and since storage follows `refine`, narrowing it can change the layout. The list form
-`refine = [domain = SET, valid = PATH]` adds callbacks that only the accepted domain runs, so `Within` targets can still
-prove against `domain`.
+deserializing fails), and since storage follows `refine`, narrowing it can change the layout. The functions of `refine`,
+as in `refine = ..=50 & self::is_prime(_)`, run only for the accepted domain, so `Within` targets can still prove
+against `domain`.
 
 Every integer-backed type, bitflag value type, and packed record publishes its domain as `<T as IntKin>::DOMAIN`
 (`FloatKin` for floats); with `use typekin::prelude::*;` it reads as `T::DOMAIN`. `DOMAIN.min()` and `DOMAIN.max()`
-return the least and greatest valid value as `Self` and `DOMAIN.text()` the domain as written; a type without a
-`domain` has the raw type's extremes. All three are `Option`, absent where typekin cannot compute the extremes: beside
-`valid` callbacks, for a domain it cannot bound (`count_ones in {3}`), and for a float domain under `mul` or holding
-only NaN. `const { T::DOMAIN.min().unwrap() }` turns that absence into a compile error. Where the accepted domain is one
-interval, `make_clamped(raw)` returns the nearest valid value and `from_f64_clamped(f64)` rounds half away from zero
-first, returning `None` only for NaN:
+return the least and greatest valid value as `Self`; a type without a `domain` has the raw type's extremes. Both are
+`Option`, absent where typekin cannot compute them: beside functions, for a domain it cannot bound
+(`count_ones in {3}`), and for a float domain under `mul` or holding only NaN. `DOMAIN.domain_dsl()` is the accepted
+domain as written, functions included, and `None` only where every value is accepted.
+`const { T::DOMAIN.min().unwrap() }` turns that absence into a compile error. Where the accepted domain is one interval,
+`make_clamped(raw)` returns the nearest valid value and `from_f64_clamped(f64)` rounds half away from zero first,
+returning `None` only for NaN:
 
 ```rust
 use typekin::prelude::*;
@@ -279,7 +282,7 @@ pub struct Offset(i16);
 fn main() {
     const LOW: Offset = const { Offset::DOMAIN.min().unwrap() };
     assert_eq!((LOW.raw(), Offset::DOMAIN.max().map(Offset::raw)), (-50, Some(50)));
-    assert_eq!(Offset::DOMAIN.text(), Some("-50..=50"));
+    assert_eq!(Offset::DOMAIN.domain_dsl(), Some("-50..=50"));
     assert_eq!(Offset::make_clamped(80).raw(), 50);
     assert_eq!(Offset::from_f64_clamped(-2.5).map(Offset::raw), Some(-3));
     assert_eq!(Offset::from_f64_clamped(f64::INFINITY).map(Offset::raw), Some(50));
@@ -287,8 +290,8 @@ fn main() {
 }
 ```
 
-A domain with holes, `valid` callbacks, no domain, the `nominal` and circular overlays, and bitflag value types get
-neither clamping constructor. Floats have only `make_clamped`, which panics on NaN.
+A domain with holes or functions, no domain, the `nominal` and circular overlays, and bitflag value types get neither
+clamping constructor. Floats have only `make_clamped`, which panics on NaN.
 
 ## Error types
 
@@ -297,6 +300,10 @@ neither clamping constructor. Floats have only `make_clamped`, which panics on N
 zero-sized `{Type}ParseError` for `FromStr`. Each has `message()`, `Display`, and `core::error::Error`, and no `Result`
 grows. `noun = "retry limit"` words the messages for your users (`retry limit not in 1..=10`); `message = "..."`
 replaces the ingress message.
+
+Where several checks can fail, the error names the one that did. A numeric error finds it when asked, by running the
+checks again: `Display` and `rejected_by()`, which returns the function's name. Text has a variant per function, named
+after it: `UsernameError::IsShort` for `self::is_short(_)`.
 
 ```rust
 #[typekin::integral(domain = 200..=60000, error = IntervalMsError)]
@@ -317,10 +324,10 @@ on them, and reconstruct the value through checked construction.
 
 These validation panics affect types that reject part of their underlying domain; ordinary integer failures such as
 division by zero can also panic. Validation occurs after every generated operator call, not only after a whole
-expression. Rust evaluates `foo + 1 + 2` as `(foo + 1) + 2`, and each `+` must produce a validated value.
-Consequently, an intermediate result rejected by the validator panics even if a later operation would produce an
-accepted final value. To validate only a final result, extract the raw value, do the primitive operations (using checked
-arithmetic when overflow must be handled), and reconstruct with `try_make`.
+expression. Rust evaluates `foo + 1 + 2` as `(foo + 1) + 2`, and each `+` must produce a validated value. Consequently,
+an intermediate result rejected by the validator panics even if a later operation would produce an accepted final value.
+To validate only a final result, extract the raw value, do the primitive operations (using checked arithmetic when
+overflow must be handled), and reconstruct with `try_make`.
 
 Validation has a runtime cost on every checked construction and generated operation. When the invariant is a
 development-time diagnostic rather than a release guarantee, the validator can compile to a no-op outside debug builds,
@@ -336,7 +343,7 @@ const fn is_div_by_3(raw: usize) -> bool {
     #[cfg(not(debug_assertions))] return true;
 }
 
-#[typekin::integral(valid = is_div_by_3)]
+#[typekin::integral(domain = self::is_div_by_3(_))]
 struct Foo(usize);
 
 fn main() {
@@ -356,13 +363,13 @@ Operations that cannot leave the domain skip the check. For every integer, typek
 and right-hand-side type and at every pointer width, whether every result is valid. A proof needs written evidence for
 the operation and evaluates at most 64 operand part pairs per width (8 parts of a same-type operand), merging the
 nearest parts of larger domains; `with = max_proof_budget` (or any `prove` list) raises that to 256 (16 parts) and
-`without = [proven]` turns proofs off. Intervals, holes, lenses and multiples (`mul`) qualify. `valid` callbacks are
-opaque to it (8-bit types can have `prove` enumerate them, below). Proven operations compile without validation and
-document "Cannot fail validation"; a proof also drops the overflow or division-by-zero test the domain rules out. The
-rest keep their check. Under `checked` nothing is proven. `prove` lists operations that must be proven and fails
-expansion with a counterexample. It checks `domain`, then that the generated operation really skips validation over the
-accepted domain (`refine` and its callbacks included); naming a right-hand side the type has no operator for (`div(u64)`
-on a `u8`-backed type without a `u64` `Math` friend) is an error too:
+`without = [proven]` turns proofs off. Intervals, holes, lenses and multiples (`mul`) qualify. Your functions are opaque
+to it (8-bit types can have `prove` enumerate them, below). Proven operations compile without validation and document
+"Cannot fail validation"; a proof also drops the overflow or division-by-zero test the domain rules out. The rest keep
+their check. Under `checked` nothing is proven. `prove` lists operations that must be proven and fails expansion with a
+counterexample. It checks `domain`, then that the generated operation really skips validation over the accepted domain
+(`refine` and its functions included); naming a right-hand side the type has no operator for (`div(u64)` on a
+`u8`-backed type without a `u64` `Math` friend) is an error too:
 
 ```rust
 #[typekin::integral(domain = ..=100, prove = [div, rem, midpoint])]
@@ -380,9 +387,9 @@ error: `Percent + Percent` is not closed: 1 + 100 = 101 is outside `..=100`
 `Port | Port` is proven here, but `Port | u16` is not, so it keeps its check. The runnable
 [proofs example](typekin-example/examples/my_proven.rs) uses both types.
 
-`valid` callbacks are code typekin cannot read, so over them `prove` asks rustc instead: on a `u8` or `i8` type whose
-validation runs in constants (`konst = stable`, the default, or `nightly`; no `refine`), each listed operation gets a
-hidden constant that `cargo check` evaluates on every valid operand. The build fails with the first result the
+The functions of a domain are code typekin cannot read, so over them `prove` asks rustc instead: on a `u8` or `i8` type
+whose validation runs in constants (`konst = stable`, the default, or `nightly`; no `refine`), each listed operation
+gets a hidden constant that `cargo check` evaluates on every valid operand. The build fails with the first result the
 validation rejects; otherwise the operation skips validation like a proven one, and the type's other operations keep
 their check. Each entry costs some 30 ms of const evaluation.
 
@@ -391,12 +398,12 @@ const fn is_even(value: u8) -> bool {
     return value % 2 == 0;
 }
 
-#[typekin::integral(valid = is_even, prove = [add, mul, bitand(u8)])]
+#[typekin::integral(domain = self::is_even(_), prove = [add, mul, bitand(u8)])]
 pub struct Even(u8);
 ```
 
 ```text
-// with `valid = is_small` (`value <= 100`) and `prove = [add]`:
+// with `domain = self::is_small(_)` (`value <= 100`) and `prove = [add]`:
 error[E0080]: evaluation panicked: Small + Small not closed: result rejected by is_small: 1 + 100 = 101
 ```
 
@@ -411,7 +418,7 @@ Validation always runs, in every build. Arithmetic overflow and shifts past the 
 type's generated API cannot panic:
 
 | Overlay           | Validation | `sequential` overflow | `/ 0`, `MIN / -1` | Overflow, shift ≥ BITS    |
-|-------------------|------------|-----------------------|-------------------|---------------------------|
+| ----------------- | ---------- | --------------------- | ----------------- | ------------------------- |
 | without `checked` | panics     | panics                | panics            | as `overflow-checks` says |
 | with `checked`    | `Err`      | `Err`                 | `Err`             | `Err`                     |
 
@@ -475,15 +482,15 @@ fn main() {
 An integral `typekin` friend converts through the source's `raw()`, never through a `From` impl that could change the
 value. A source whose raw type is wider than the target's is range-tested before the cast, so a value that does not fit
 fails like an invalid one; with `Rel`, `Math`, or `Bit` the source's domain must fit the target's raw type, which rustc
-checks at compile time. Checks are skipped only where the source vouches for its domain (see [Proofs between
-types](#proofs-between-types)); any other source is validated in full. Primitive sources are errors. A float `typekin`
-friend takes a float-backed type of the same primitive kind, an `f32`-backed type into an `f64` target, or an
-integer-backed type whose every value is exactly representable in the target's kind; its checks are skipped by domain
-subset, and an `f64` source into an `f32` target or a float source into an integer target is an error at the capability.
-For text, `typekin _(Source) -> Make` converts through `Source::into_inner` and skips validation when every literal of
-the source's `domain` is in the target's, or its published length and characters satisfy the target's constraints, again
-only where the source vouches; a target with `valid` callbacks always validates, and a source with a public field
-publishes nothing to skip, since any value can be written into it.
+checks at compile time. Checks are skipped only where the source vouches for its domain (see
+[Proofs between types](#proofs-between-types)); any other source is validated in full. Primitive sources are errors. A
+float `typekin` friend takes a float-backed type of the same primitive kind, an `f32`-backed type into an `f64` target,
+or an integer-backed type whose every value is exactly representable in the target's kind; its checks are skipped by
+domain subset, and an `f64` source into an `f32` target or a float source into an integer target is an error at the
+capability. For text, `typekin _(Source) -> Make` converts through `Source::into_inner` and skips validation when every
+literal of the source's `domain` is in the target's, or its published length and characters satisfy the target's
+constraints, again only where the source vouches; a target with functions in its `domain` always calls them, and a
+source with a public field publishes nothing to skip, since any value can be written into it.
 
 Standalone `friends` generates `Self::of` for the relationship and every declared friend; targets provide
 `fn of_parts(relation) -> Self`, and `scope` controls where the generated protocol is placed. It has no generated
@@ -514,20 +521,20 @@ pub struct Byte(u16);
 
 Sources are integer-backed types, bitflag value types, packed records, or primitive integers. A float target takes only
 exact sources: float sources of its own primitive kind, whose bits move unchanged, `f32` into `f64`, which is always
-exact (±0, infinities, and NaN included), and integer sources who's every value the target represents exactly
-(magnitude up to 2^24 for `f32` and 2^53 for `f64`, or larger values the source's domain proves are multiples of a
-sufficient power of two; `u16`/`i16` into `f32`, `u32`/`i32` into `f64`). The refutation names the first inexact value.
-A proof never rounds, so `f64` into `f32` and a float source into an integer target are errors at the capability.
-Typekin types publish their domain as `<T as IntKin>::DOMAIN` (`FloatKin` for floats), and the proofreads the value
-through `raw()`, which every typekin type has. `Within` converts through the raw value, so it takes no explicit
-conversion. It is the `typekin` marker plus the requirement that nothing is left to check. `valid` callbacks are opaque
-to the proof except for 8-bit sources, whose validation table rustc checks against the target's own validation. A
-generic target whose proof does not depend on its parameters (the source type and the target's callbacks name none of
-them) proves during `cargo check`, as a non-generic one does. Otherwise, it proves where it is instantiated, so `cargo
-build`, not `cargo check`, reports its failures; `Rescale` follows the same rule. A source that does not vouch for its
-domain (see [Proofs between types](#proofs-between-types)) is validated: `of` panics on an invalid value, and under the
-`checked` overlay, where `of` may not panic, such a source is a compile error (`Level not within Whole: published domain
-not vouched for`).
+exact (±0, infinities, and NaN included), and integer sources who's every value the target represents exactly (magnitude
+up to 2^24 for `f32` and 2^53 for `f64`, or larger values the source's domain proves are multiples of a sufficient power
+of two; `u16`/`i16` into `f32`, `u32`/`i32` into `f64`). The refutation names the first inexact value. A proof never
+rounds, so `f64` into `f32` and a float source into an integer target are errors at the capability. Typekin types
+publish their domain as `<T as IntKin>::DOMAIN` (`FloatKin` for floats), and the proofreads the value through `raw()`,
+which every typekin type has. `Within` converts through the raw value, so it takes no explicit conversion. It is the
+`typekin` marker plus the requirement that nothing is left to check. Functions are opaque to the proof except for 8-bit
+sources, whose validation table rustc checks against the target's own validation. A generic target whose proof does not
+depend on its parameters (the source type and the target's functions name none of them) proves during `cargo check`, as
+a non-generic one does. Otherwise, it proves where it is instantiated, so `cargo build`, not `cargo check`, reports its
+failures; `Rescale` follows the same rule. A source that does not vouch for its domain (see
+[Proofs between types](#proofs-between-types)) is validated: `of` panics on an invalid value, and under the `checked`
+overlay, where `of` may not panic, such a source is a compile error
+(`Level not within Whole: published domain not vouched for`).
 
 ### Rescaling friends (`Rescale`)
 
@@ -555,8 +562,8 @@ A primitive source spans its whole type, a typekin source its published domain, 
 type without one). The value rounds half away from zero (`round = floor | ceil` changes that for every `Rescale` friend
 of the type), is computed exactly in 128 bits (256 where a span exceeds 64), and is built without a runtime check. The
 catches: both sides must be one interval at every pointer width, so a source with holes or a single value is a compile
-error, and a target with `refine`, `valid` callbacks, or holes, and floats on either side, reject it. `Rescale` grants
-no `Make`: `of` would cast, not scale. A source that does not vouch for its domain has its result clamped to the
+error, and a target with `refine`, functions in its domain, or holes, and floats on either side, reject it. `Rescale`
+grants no `Make`: `of` would cast, not scale. A source that does not vouch for its domain has its result clamped to the
 target's domain, so it never panics and never builds an invalid value.
 
 ### Proofs between types
@@ -697,8 +704,8 @@ error[E0080]: evaluation panicked: Port: literal not in 1..=1023 | 49_152..=65_5
 ### Conversions and ASCII
 
 `into_*` and `From` on the primitive (`u8::from(digit)`, `digit.into()`) exist for every primitive that holds all values
-the type can hold; the other targets get a checked `try_into_*` and `TryFrom` (`u8::try_from(wide)`,
-`wide.try_into()`, `Error = ()`). With a private value field the domain decides, not just the raw type:
+the type can hold; the other targets get a checked `try_into_*` and `TryFrom` (`u8::try_from(wide)`, `wide.try_into()`,
+`Error = ()`). With a private value field the domain decides, not just the raw type:
 
 ```rust
 #[typekin::integral(domain = 0..=9)]
@@ -714,17 +721,17 @@ fn main() {
 ```
 
 A public value field can hold any raw value, so it keeps the raw type's conversions. So does a domain typekin cannot
-bound, such as one using `count_ones`; `valid` callbacks only reject more and do not widen the bounds.
+bound, such as one using `count_ones`; functions only reject more and do not widen the bounds.
 
-An integer-backed type forwards the primitive's methods in groups: `core_bits` (`count_ones`, `rotate_left`, `ilog2`,
-…, and `BITS`), `core_bytes` (`to_be_bytes`, `from_le`, …), and `core_math` (`abs`, `pow`, `div_euclid`, `midpoint`,
-…) are on by default; `with = [core_wrapping, core_saturating, core_overflowing, core_strict]` adds the `wrapping_*`,
+An integer-backed type forwards the primitive's methods in groups: `core_bits` (`count_ones`, `rotate_left`, `ilog2`, …,
+and `BITS`), `core_bytes` (`to_be_bytes`, `from_le`, …), and `core_math` (`abs`, `pow`, `div_euclid`, `midpoint`, …) are
+on by default; `with = [core_wrapping, core_saturating, core_overflowing, core_strict]` adds the `wrapping_*`,
 `saturating_*`, `overflowing_*`, and `strict_*` methods. Unsigned integer-backed types also read their raw value in
 parts (`byte0`, `word1`, …; `without = bit_access` removes them). `funnel_shl` and `funnel_shr` need `with = nightly`.
 
 `with = core_ascii` forwards `u8`'s ASCII methods: the `is_ascii*` queries, `eq_ignore_ascii_case`, `escape_ascii`, and
-`to_ascii_uppercase` and `to_ascii_lowercase`, which return `Self` and validate it. It is off by default and an
-error on any type other than `u8`.
+`to_ascii_uppercase` and `to_ascii_lowercase`, which return `Self` and validate it. It is off by default and an error on
+any type other than `u8`.
 
 ### Integral production and overlays
 
@@ -757,11 +764,11 @@ a friend. Constructors, raw access, comparisons, conversions, `map`, `try_map`, 
 keep their normal result types. Assignment operators are unavailable because they must leave `Self` in place.
 
 The raw result is computed with the type's arithmetic (wrapping, checked, or primitive), but it is never validated as
-the source type: neither its `domain`, its `valid` callbacks, nor `NonZero` storage reject it. A point's difference
-is not a position, so `Row(i32)` with `domain = 0..144` produces the offset `-40` from `10 - 50`. Validation is the
-target's job, typically in the callback's `make` or `try_make`. Under `checked` the output is `Result<Type, _>` and
-fails only where the operation has no result (overflow, division by zero). Rust checks the callback's visibility,
-signature, and constness. In a const operator, the callback must itself be const-callable.
+the source type: neither its `domain`, functions included, nor `NonZero` storage reject it. A point's difference is not
+a position, so `Row(i32)` with `domain = 0..144` produces the offset `-40` from `10 - 50`. Validation is the target's
+job, typically in the callback's `make` or `try_make`. Under `checked` the output is `Result<Type, _>` and fails only
+where the operation has no result (overflow, division by zero). Rust checks the callback's visibility, signature, and
+constness. In a const operator, the callback must itself be const-callable.
 
 When the raw result is the output, name the type's primitive instead of a callback:
 
@@ -784,7 +791,7 @@ defaults to it: an unsigned point such as `Row(u32)` would underflow on `10 - 50
 Overlays select the ordinary arithmetic policy and default API surface:
 
 | Overlay      | Arithmetic                                      | Ordering                                   |
-|--------------|-------------------------------------------------|--------------------------------------------|
+| ------------ | ----------------------------------------------- | ------------------------------------------ |
 | `int`        | Primitive Rust arithmetic                       | Default `Ord` / `PartialOrd` behavior      |
 | `sequential` | Checked; panics on overflow or underflow        | Ordinary linear ordering                   |
 | `wrapping`   | Primitive `wrapping_*` arithmetic               | Ordinary linear ordering                   |
@@ -830,30 +837,30 @@ fn main() {
 - `nominal` values are only told apart: they keep construction, `raw()`, `Eq`, `Hash`, `Debug`, `Copy`, and `Clone`, and
   drop every operator, ordering, conversion, radix formatting, `AsRef`, the `core_*` groups, `FromStr`, and `map`.
 - `counter` adds `FIRST` (the lowest valid value), `next()`, which panics past the domain, `saturating_next()`, and
-  `checked_next()`, and drops every operator. `FIRST` is found at expansion, so `valid` callbacks are an error.
+  `checked_next()`, and drops every operator. `FIRST` is found at expansion, so functions in the domain are an error.
 - `limit` keeps comparison with its primitive (`limit < len`; `len > limit` with `with = primitive_left`) and the
   lossless `into_*`. It drops every operator, so no `limit * 2` can leave the domain at run time, and the fallible
   conversions (`with = try_into`).
 - `saturating` clamps `+`, `-`, `*`, `/`, their assignments, and signed `Neg` at the bounds of the accepted domain
   (`refine` where given), not the primitive's; only division by zero can fail. The domain must be one interval without
-  `valid` callbacks, and `%` and the bitwise operators are errors.
+  functions, and `%` and the bitwise operators are errors.
 
 For `circular`, `delta`, and `sequential`, same-type `+`, `-`, and their assignments remain enabled. Primitive
 arithmetic, bitwise operators, shifts, the `core_*` groups, and a bit of access are disabled by default. `wrapping`
-retains
-the normal integral API surface. An overlay body can use `with` and `without` to change its operation set; re-enabled
-arithmetic uses that overlay's wrapping or checked policy. Bitwise operations retain ordinary bitwise semantics.
+retains the normal integral API surface. An overlay body can use `with` and `without` to change its operation set;
+re-enabled arithmetic uses that overlay's wrapping or checked policy. Bitwise operations retain ordinary bitwise
+semantics.
 
 `point` models positions rather than offsets. It uses the same restricted API as `circular`, `delta`, and `sequential`,
 additionally disables `+` and `+=`, and leaves subtraction enabled. Compose it with an arithmetic overlay, such as
 `[circular, point]` or `[sequential, point]`. It preserves that overlay's arithmetic, storage, ordering, and `precedes`
 setting. Configure `produce` for point differences; the offset type and conversions are not inferred.
 
-`produce` and the overlay's arithmetic apply to every right-hand side: the type, its own primitive, and every `Math`
-or `Bit` friend. A right-hand type with an output or arithmetic of its own, such as point-plus-offset beside a generated
+`produce` and the overlay's arithmetic apply to every right-hand side: the type, its own primitive, and every `Math` or
+`Bit` friend. A right-hand type with an output or arithmetic of its own, such as point-plus-offset beside a generated
 point-minus-point, or `Current * Voltage = Power`, is an ordinary `impl Add<Offset> for Point` you write. Typekin
-generates one concrete impl per right-hand type, so yours compiles beside them, also on generic types. Build the
-result with `make` or `try_make` so it is validated like a generated one.
+generates one concrete impl per right-hand type, so yours compiles beside them, also on generic types. Build the result
+with `make` or `try_make` so it is validated like a generated one.
 
 `delta` inherits `circular` and fixes `precedes = false`. Use it for signed or unsigned relative changes, where serial
 precedence is meaningless. It keeps circular's primitive storage and wrapping arithmetic while omitting the `precedes`
@@ -874,20 +881,20 @@ about them. A later overlay can bring back what an earlier one removed where it 
 resolved result: a counter API with circular arithmetic is an error at the overlay that set the latter of the two. An
 overlay listed twice is an error. Each overlay's say (on, off, or a value; — is no say):
 
-| Overlay      | Arithmetic, ordering                  | `+` `-` `Neg`         | `*` `/` `%`, bitwise, shifts, `core_*`, bit access | Other                                       |
-|--------------|---------------------------------------|-----------------------|----------------------------------------------------|---------------------------------------------|
-| `int`        | primitive, linear, ordered            | on                    | on                                                 | primitive caps Math, Bit, Rel               |
-| `wrapping`   | `wrapping_*`, linear, ordered         | on                    | on                                                 | primitive caps Math, Bit, Rel               |
-| `sequential` | checked, linear, ordered              | on                    | off                                                | no primitive caps                           |
-| `saturating` | saturating, linear, ordered           | on                    | `*` `/` on; the rest off                           | no primitive caps                           |
-| `circular`   | `wrapping_*`, circular, `precedes`    | on                    | off                                                | no ordering; no primitive caps              |
-| `delta`      | `wrapping_*`, circular, no `precedes` | on                    | off                                                | no ordering; no primitive caps              |
-| `point`      | —                                     | `+`, `Neg` off; `-` — | off                                                | no primitive caps                           |
-| `counter`    | checked, linear, ordered              | off                   | off                                                | counter API on; no primitive caps           |
-| `limit`      | —                                     | off                   | off                                                | fallible conversions off; primitive cap Rel |
-| `nominal`    | no ordering                           | off                   | off                                                | conversions, formatting, `map`, counter off |
-| `checked`    | —                                     | —                     | —                                                  | failures are reported; nothing else         |
-| `step`       | —                                     | —                     | —                                                  | `Step` on; nothing else                     |
+| Overlay | Arithmetic, ordering | `+` `-` `Neg` | `*` `/` `%`, bitwise, shifts, `core_*`, bit access | Other |
+| -------------- | --------------------------------------- | ----------------------- | ---------------------------------------------------- | --------------------------------------------- |
+| `int` | primitive, linear, ordered | on | on | primitive caps Math, Bit, Rel |
+| `wrapping` | `wrapping_*`, linear, ordered | on | on | primitive caps Math, Bit, Rel |
+| `sequential` | checked, linear, ordered | on | off | no primitive caps |
+| `saturating` | saturating, linear, ordered | on | `*` `/` on; the rest off | no primitive caps |
+| `circular` | `wrapping_*`, circular, `precedes` | on | off | no ordering; no primitive caps |
+| `delta` | `wrapping_*`, circular, no `precedes` | on | off | no ordering; no primitive caps |
+| `point` | — | `+`, `Neg` off; `-` — | off | no primitive caps |
+| `counter` | checked, linear, ordered | off | off | counter API on; no primitive caps |
+| `limit` | — | off | off | fallible conversions off; primitive cap Rel |
+| `nominal` | no ordering | off | off | conversions, formatting, `map`, counter off |
+| `checked` | — | — | — | failures are reported; nothing else |
+| `step` | — | — | — | `Step` on; nothing else |
 
 So `[circular, point]` wraps, is circular, and keeps only `-`; `[point, circular]` is plain `circular`;
 `[counter, sequential]` is `sequential` with the counter API; `[nominal, int]` has int's operators and ordering but
@@ -966,11 +973,11 @@ to generated bitflag value types; nested bitflag integral configuration supports
 `with = nightly` permits every nightly-only item that is not constness: the `step` overlay, `storage = pattern`,
 `funnel_shl`/`funnel_shr`, and for floats `core::fNN::math`. `konst = nightly` stays separate and also makes the `Step`
 implementation const. The `step` overlay implements `core::iter::Step`, so ordinary ranges of the type iterate values
-(the crate needs `#![feature(step_trait)]`); like `checked` it stands beside any other overlay (`overlay = [sequential,
-step]`). A domain must be one interval: a step past it is `None` from `forward_checked`, a panic from `forward` (a
-saturating type stops at the end), and the end with the overflow flag from `forward_overflowing`. `Step` cannot
-represent holes or report overflow, so `step` with a domain with holes, a `valid` callback, a circular overlay, or a
-`checked` step that can fail is an error.
+(the crate needs `#![feature(step_trait)]`); like `checked` it stands beside any other overlay
+(`overlay = [sequential, step]`). A domain must be one interval: a step past it is `None` from `forward_checked`, a
+panic from `forward` (a saturating type stops at the end), and the end with the overflow flag from
+`forward_overflowing`. `Step` cannot represent holes or report overflow, so `step` with a domain with holes, a function,
+a circular overlay, or a `checked` step that can fail is an error.
 
 ```rust
 #![feature(step_trait)]
@@ -1007,7 +1014,7 @@ const fn is_valid(value: u32) -> bool { value != 0 }
     self(u16) -> Bit,      // Only bitwise operations, converting with `as`
     Foo::to_u32(Foo),      // Omitted capabilities default to Math
   ],
-  valid = is_valid,        // Reject invalid raw values in checked construction
+  domain = self::is_valid(_), // Reject invalid raw values in checked construction
 )]
 struct Example(u32);
 ```
@@ -1049,8 +1056,8 @@ pub struct PacketNumber<D: Direction>(u32);
 
 ## Floats - `#[typekin::float]`
 
-`float` takes the integral configuration (`konst`, `valid`, `domain`, `error`, `friend`, `with`, `without`, `produce`,
-`tree`, and the `int`, `point`, or `checked` overlay), adds `math`, and applies float semantics:
+`float` takes the integral configuration (`konst`, `domain`, `error`, `friend`, `with`, `without`, `produce`, `tree`,
+and the `int`, `point`, or `checked` overlay), adds `math`, and applies float semantics:
 
 ```rust
 use typekin::prelude::*;
@@ -1145,7 +1152,7 @@ use typekin::prelude::*;
 #[typekin::text(
     std = false,
     domain = {"draft", "news", "medical-news"},
-    // `valid = some_fn` is the alternative to literal membership.
+    // `domain = self::some_fn(_)` is the alternative to literal membership.
 )]
 struct Tag(String);
 
@@ -1167,12 +1174,12 @@ fn main() {
 }
 ```
 
-Besides `domain` and `valid`, text takes declarative constraints: `len = RANGE` bounds the byte length, `chars = [..]`
-lists the only characters allowed, `forbid = [..]` the characters never allowed except those `allow = [..]` lists, and
+Besides `domain`, text takes declarative constraints: `len = RANGE` bounds the byte length, `chars = [..]` lists the
+only characters allowed, `forbid = [..]` the characters never allowed except those `allow = [..]` lists, and
 `case = lower | upper` rejects ASCII letters of the other case. A member is a `char` literal or a `char::is_ascii_*`
-class without `is_` (`ascii_alphanumeric`). They combine with `valid`, check in one pass without allocating, and, unlike
-callbacks, keep the literal macro. `parsed = T` validates with `T::from_str` and generates `parsed()`, which parses
-again: the layout stays the owner.
+class without `is_` (`ascii_alphanumeric`). They combine with functions in the `domain`, check in one pass without
+allocating, and, unlike functions, keep the literal macro. `parsed = T` validates with `T::from_str` and generates
+`parsed()`, which parses again: the layout stays the owner.
 
 ```rust
 use std::net::SocketAddr;
@@ -1203,7 +1210,7 @@ The catches:
 
 - Prefer an enum for a known set of values: `domain = {"draft", "final"}` on a `String` still allocates, and a typo in a
   match arm compiles.
-- `domain`, which lists every value, excludes the declarative constraints, `parsed`, and `valid`.
+- A `domain` of literals lists every value and excludes functions, the declarative constraints, and `parsed`.
 - A failure message names the key, never its characters (`DisplayName: character not allowed by chars`); with
   `error = Name`, the error's `Display` appends the first rejected character or the length found.
 - `parsed()` panics when a text its `FromStr` once accepted no longer parses, so `T::from_str` must be deterministic.
@@ -1394,8 +1401,8 @@ proc macro and its dependencies are optimized once.
 
 ## Reference: type-wide keys
 
-These keys set policy for a whole type rather than its values: whether generated code may use `unsafe`, how the value
-is stored, which generated items are `const`, and whether the shared facet traits are implemented.
+These keys set policy for a whole type rather than its values: whether generated code may use `unsafe`, how the value is
+stored, which generated items are `const`, and whether the shared facet traits are implemented.
 
 ### Generated `unsafe` code
 
@@ -1482,20 +1489,20 @@ fn main() {
 
 `raw()` always returns the declared primitive. `AsRef<raw>` exists on primitive storage, and on `NonZero` storage unless
 `unsafe_code = deny`; `with = as_ref` beside any other storage is an error. The catch of niche and pattern storage: the
-stored bits are no longer the value, so a `#[repr(transparent)]` type read through FFI, `transmute`, or `bytemuck`
-sees `!raw`, and a stored 0 (niche) or a value past the hull (pattern) is undefined behavior. Bitflag value types take
+stored bits are no longer the value, so a `#[repr(transparent)]` type read through FFI, `transmute`, or `bytemuck` sees
+`!raw`, and a stored 0 (niche) or a value past the hull (pattern) is undefined behavior. Bitflag value types take
 `storage = enum` or `storage = niche` through `integral = [..]`; `narrow` and `pattern` are errors there.
 
 ### Const mode
 
 `integral`, `float`, `bitflag`, `packed`, and `text` default to `konst = stable`. Set `konst = none` to make nothing
-optional const, `konst = read` to keep everything but what calls a `valid` callback, or `konst = nightly` to enable
-const trait implementations and nightly-only integer operations as well. For integral, float, and bitflag, `stable`
-makes checked construction, raw value access, and core integer and float methods const. A `checked_op` form is `const`
-exactly when its operator is, so it needs `konst = nightly`. For packed records, it also makes `make`, `fields`, the
-getters, and the setters const. For text, it enables const read-only accessors; `nightly` additionally enables supported
-owned construction and conversion. `konst` is the only constness setting. Beside the facet crate (the default),
-`konst = nightly` selects the nightly mode and needs `typekin`'s `facet_nightly` feature (see
+optional const, `konst = read` to keep everything but what calls a function of a `domain`, or `konst = nightly` to
+enable const trait implementations and nightly-only integer operations as well. For integral, float, and bitflag,
+`stable` makes checked construction, raw value access, and core integer and float methods const. A `checked_op` form is
+`const` exactly when its operator is, so it needs `konst = nightly`. For packed records, it also makes `make`, `fields`,
+the getters, and the setters const. For text, it enables const read-only accessors; `nightly` additionally enables
+supported owned construction and conversion. `konst` is the only constness setting. Beside the facet crate (the
+default), `konst = nightly` selects the nightly mode and needs `typekin`'s `facet_nightly` feature (see
 [Facet traits](#facet-traits)).
 
 Full integral const generation requires `konst = nightly`. Until the relevant const features stabilize, it remains
@@ -1538,10 +1545,10 @@ enum Permission {
 }
 ```
 
-A `valid` callback that is not a `const fn` needs `konst = read`: `try_make`, `next`, and the methods that validate
-their result are then plain functions, while `raw`, `count_ones`, and the other reads stay `const`. Without callbacks
-`read` equals `stable`. `packed` rejects it, as does a `bitflag` whose `integral = [valid = ..]` checks the flag
-constants. Use `konst = none` to make nothing const.
+A function in a `domain` that is not a `const fn` needs `konst = read`: `try_make`, `next`, and the methods that
+validate their result are then plain functions, while `raw`, `count_ones`, and the other reads stay `const`. Without
+functions `read` equals `stable`. `packed` rejects it, as does a `bitflag` whose `integral = [domain = ..]` calls one to
+check the flag constants. Use `konst = none` to make nothing const.
 
 ```rust
 // Not a const fn:
@@ -1549,7 +1556,7 @@ fn is_valid(it: u32) -> bool {
     return it % 2 == 0;
 }
 
-#[typekin::integral(konst = read, valid = is_valid)]
+#[typekin::integral(konst = read, domain = self::is_valid(_))]
 struct Even(u32);
 
 const fn ones(it: Even) -> u32 {
@@ -1560,8 +1567,8 @@ const fn ones(it: Even) -> u32 {
 ### Facet traits
 
 The `external` macro flag tells Typekin to implement shared traits from `typekin::facet`. It is on by default. These
-traits use static dispatch and can inline into the caller. The `facet` Cargo feature makes the traits available; it
-does not select a declaration's mode.
+traits use static dispatch and can inline into the caller. The `facet` Cargo feature makes the traits available; it does
+not select a declaration's mode.
 
 | Mode                    | Selected by          | What it is                                                        |
 | ----------------------- | -------------------- | ----------------------------------------------------------------- |
@@ -1570,11 +1577,10 @@ does not select a declaration's mode.
 | Inline                  | `without = external` | Generates methods locally without referring to `typekin::facet`.  |
 
 With `external`, `integral` (and its entry points), `float`, `text`, `bitflag`, and `packed` implement shared traits.
-Generic code can build and read any of these types. The `facet` Cargo feature is enabled by default. Enable
-`facet_std` for float math, `facet_alloc` for `String` text, `facet_serde` beside `with = serde`, and `facet_nightly`
-for the nightly mode. With `default-features = false` and no `facet` feature, use `without = external` on each
-declaration. This mode still uses `typekin::proof`.
-Types in every mode prove from and befriend each other.
+Generic code can build and read any of these types. The `facet` Cargo feature is enabled by default. Enable `facet_std`
+for float math, `facet_alloc` for `String` text, `facet_serde` beside `with = serde`, and `facet_nightly` for the
+nightly mode. With `default-features = false` and no `facet` feature, use `without = external` on each declaration. This
+mode still uses `typekin::proof`. Types in every mode prove from and befriend each other.
 
 ```rust
 use typekin::prelude::*;

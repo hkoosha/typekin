@@ -89,7 +89,7 @@ pub(crate) struct Slot128(u128);
 pub(crate) struct PlainSlot128(u128);
 
 /// A callback, generic.
-#[typekin::integral(valid = is_even, error = TaggedError)]
+#[typekin::integral(domain = self::is_even(_), error = TaggedError)]
 pub(crate) struct Tagged<D>(u8);
 
 // -----------------------------------------------------------------------------
@@ -268,10 +268,10 @@ impl PlainSuccessor {
 // -----------------------------------------------------------------------------
 // Text, bitflag, packed
 
-#[typekin::text(valid = is_slug, error = SlugError)]
+#[typekin::text(domain = self::is_slug(_), error = SlugError)]
 pub(crate) struct Slug(String);
 
-#[typekin::text(valid = is_slug)]
+#[typekin::text(domain = self::is_slug(_))]
 pub(crate) struct PlainSlug(String);
 
 #[typekin::text(domain = {"tcp", "udp"}, error = ProtoError)]

@@ -23,7 +23,7 @@ pub(crate) const fn is_small(raw: u8) -> bool {
     return raw < 10;
 }
 
-#[typekin::integral(domain = ..=100, valid = is_small)]
+#[typekin::integral(domain = ..=100 & self::is_small(_))]
 pub(crate) struct Called(u8);
 
 #[typekin::integral]

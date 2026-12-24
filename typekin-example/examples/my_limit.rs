@@ -22,6 +22,6 @@ fn main() {
     assert_eq!(ReplyPayloadLimit::DOMAIN.min().unwrap().raw(), 1);
     println!(
         "payload limit in {}",
-        ReplyPayloadLimit::DOMAIN.text().unwrap()
+        ReplyPayloadLimit::DOMAIN.domain_dsl().unwrap()
     );
 }

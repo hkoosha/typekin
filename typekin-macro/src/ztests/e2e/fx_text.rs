@@ -14,7 +14,7 @@ pub(crate) fn valid_owned_text(value: &str) -> bool {
     return value == "safe" || value == MY_WORD;
 }
 
-#[typekin::text(valid = valid_owned_text)]
+#[typekin::text(domain = self::valid_owned_text(_))]
 pub(crate) struct OwnedText(String);
 
 pub(crate) fn tracked_text(value: &str) -> (OwnedText, AllocationWatch) {
@@ -92,11 +92,11 @@ pub(crate) struct ManuallyDerivedText(String);
 
 #[typekin::text(
     friend = SlugSource::into_string(SlugSource) -> Make,
-    valid = is_slug,
+    domain = self::is_slug(_),
 )]
 pub(crate) struct CallbackText(String);
 
-#[typekin::text(valid = [is_slug, is_not_reserved])]
+#[typekin::text(domain = self::is_slug(_) & self::is_not_reserved(_))]
 pub(crate) struct CallbackChainText(String);
 
 #[typekin::text(domain = {"", "é"})]
@@ -132,11 +132,11 @@ pub(crate) const fn is_short(value: &str) -> bool {
 }
 
 /// A callback admitting `""`: `Default` validates it at runtime.
-#[typekin::text(valid = is_short, with = default_or_panic)]
+#[typekin::text(domain = self::is_short(_), with = default_or_panic)]
 pub(crate) struct DefaultOrPanicShort(String);
 
 /// A callback rejecting `""`: `Default` panics.
-#[typekin::text(valid = is_slug, with = default_or_panic)]
+#[typekin::text(domain = self::is_slug(_), with = default_or_panic)]
 pub(crate) struct DefaultOrPanicSlug(String);
 
 /// `konst = nightly`: a `const impl Default`.
@@ -151,7 +151,7 @@ pub(crate) const NIGHTLY_DEFAULT_TEXT: NightlyDefaultText =
 #[typekin::text(
     konst = nightly,
     without = external,
-    valid = is_short,
+    domain = self::is_short(_),
     with = default_or_panic,
 )]
 pub(crate) struct ConstDefaultOrPanicShort(String);
@@ -190,7 +190,7 @@ pub(crate) fn validate_mutation(value: &str) -> bool {
     return !value.is_empty() && value != "b" && !value.contains('!');
 }
 
-#[typekin::text(valid = validate_mutation)]
+#[typekin::text(domain = self::validate_mutation(_))]
 pub(crate) struct CheckedMutationText(String);
 
 pub(crate) fn validate_empty_mutation(value: &str) -> bool {
@@ -198,13 +198,13 @@ pub(crate) fn validate_empty_mutation(value: &str) -> bool {
     return value.is_empty();
 }
 
-#[typekin::text(valid = validate_empty_mutation)]
+#[typekin::text(domain = self::validate_empty_mutation(_))]
 pub(crate) struct CheckedEmptyText(String);
 
 #[typekin::text(domain = {"a", "ab", "abc"})]
 pub(crate) struct MemberMutationText(String);
 
-#[typekin::text(valid = is_not_reserved)]
+#[typekin::text(domain = self::is_not_reserved(_))]
 pub(crate) struct MutationAllocationText(String);
 
 pub(crate) fn is_serde_text_valid(value: &str) -> bool {
@@ -212,12 +212,12 @@ pub(crate) fn is_serde_text_valid(value: &str) -> bool {
 }
 
 #[typekin::text(
-    valid = is_serde_text_valid,
+    domain = self::is_serde_text_valid(_),
     with = serde,
 )]
 pub(crate) struct SerdeText(String);
 
-#[typekin::text(valid = is_slug)]
+#[typekin::text(domain = self::is_slug(_))]
 pub(crate) struct OrderedText(String);
 
 pub(crate) struct CheckedSource(pub(crate) String);
@@ -240,10 +240,10 @@ pub(crate) struct CallbackEmptyDomain(String);
 #[typekin::text(domain = {""})]
 pub(crate) struct EmptyStringOnly(String);
 
-#[typekin::text(konst = none, valid = is_slug)]
+#[typekin::text(konst = none, domain = self::is_slug(_))]
 pub(crate) struct ValidatedSlug(String);
 
-#[typekin::text(friend = [], valid = is_slug)]
+#[typekin::text(friend = [], domain = self::is_slug(_))]
 pub(crate) struct NoFriendText(String);
 
 pub(crate) fn self_make_text(text: SelfMakeText) -> String {
@@ -251,12 +251,12 @@ pub(crate) fn self_make_text(text: SelfMakeText) -> String {
 }
 
 #[typekin::text(
-    valid = is_slug,
+    domain = self::is_slug(_),
     friend = self_make_text(Self,) -> Make,
 )]
 pub(crate) struct SelfMakeText(String);
 
-#[typekin::text(error = (), valid = is_slug)]
+#[typekin::text(error = (), domain = self::is_slug(_))]
 pub(crate) struct UnitErrorText(String);
 
 #[typekin::text(without = [serde])]
@@ -275,7 +275,7 @@ pub(crate) fn short_at_runtime(text: &str) -> bool {
     return text.len() < 10;
 }
 
-#[typekin::text(konst = none, valid = short_at_runtime)]
+#[typekin::text(konst = none, domain = self::short_at_runtime(_))]
 pub(crate) struct ShortStatic(&'static str);
 
 #[typekin::text(konst = stable_1_97)]

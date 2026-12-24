@@ -219,8 +219,8 @@ mod port {
                                 core::num::NonZeroU16::new_unchecked(value)
                             }
                         }),
-                        "1..=1023",
                     )
+                    .with_domain_dsl("1..=1023")
                     .with_declaration(4295581389822167235u64);
                 unsafe { domain.vouched() }
             };
@@ -1043,7 +1043,7 @@ mod count {
         impl typekin::proof::IntKin for Count {
             const DOMAIN: typekin::proof::IntDomain<Self> = {
                 let domain = typekin::proof::IntDomain::new(false, u32::BITS)
-                    .with_extremes(Self(u32::MIN), Self(u32::MAX), "")
+                    .with_extremes(Self(u32::MIN), Self(u32::MAX))
                     .with_declaration(16837323079156721857u64);
                 unsafe { domain.vouched() }
             };
@@ -1884,8 +1884,8 @@ mod retries {
                                 )
                             }
                         }),
-                        "1..=10",
                     )
+                    .with_domain_dsl("1..=10")
                     .with_declaration(16640952476397635270u64);
                 unsafe { domain.vouched() }
             };
@@ -2594,8 +2594,8 @@ mod ticket {
                                 )
                             }
                         }),
-                        "1..=3",
                     )
+                    .with_domain_dsl("1..=3")
                     .with_declaration(4479229200555504854u64);
                 unsafe { domain.vouched() }
             };
@@ -3582,7 +3582,8 @@ mod share {
                     true,
                     true,
                 ))
-                .with_extremes(Self(0.0), Self(1.0), "0.0..=1.0")
+                .with_extremes(Self(0.0), Self(1.0))
+                .with_domain_dsl("0.0..=1.0")
                 .with_declaration(2009848546910293533u64);
                 unsafe { domain.vouched() }
             };
@@ -5043,7 +5044,7 @@ mod perm {
             const DOMAIN: typekin::proof::IntDomain<Self> = {
                 let domain = typekin::proof::IntDomain::new(false, u8::BITS)
                     .with_table(&[true; 256])
-                    .with_extremes(Self(u8::MIN), Self(u8::MAX), "")
+                    .with_extremes(Self(u8::MIN), Self(u8::MAX))
                     .with_declaration(5506781018415847341u64);
                 unsafe { domain.vouched() }
             };

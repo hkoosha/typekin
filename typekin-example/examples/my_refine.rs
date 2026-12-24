@@ -16,13 +16,13 @@ pub struct Volume(u8);
 #[typekin::integral(domain = ..=1000, refine = 1..=1000, with = human_readable)]
 pub struct Level(u16);
 
-// A `valid` callback in `refine` narrows what the type accepts, not what it
-// publishes: unlike a root `valid`, it leaves `Within` targets the form of
+// A function in `refine` narrows what the type accepts, not what it
+// publishes: unlike one in `domain`, it leaves `Within` targets the form of
 // `2..=100`. The callback prevents computing the domain's extremes.
 #[typekin::integral(
     with = human_readable,
     domain = 2..=100,
-    refine = [valid = is_prime],
+    refine = self::is_prime(_),
 )]
 pub struct Prime(u8);
 // The `refine` set may reach outside `domain` where its callbacks reject
@@ -33,7 +33,7 @@ pub struct Prime(u8);
 #[typekin::integral(
     with = human_readable,
     domain = 2..=100,
-    refine = [domain = ..=50, valid = is_prime],
+    refine = ..=50 & self::is_prime(_),
 )]
 pub struct SmallPrime(u8);
 

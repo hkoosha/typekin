@@ -279,9 +279,10 @@ impl Maker {
         let kind = self.float_kind_tokens();
         let shape = self.float_source_shape();
         let extremes = extremes.map(|it| it.builder(Width::ALL[0]));
+        let dsl = self.domain_dsl();
         let declaration = lit::declaration(&self.target.ident);
         let builder = quote! {
-            #domain::new(#kind) #shape #extremes .with_declaration(#declaration)
+            #domain::new(#kind) #shape #extremes #dsl .with_declaration(#declaration)
         };
         let value = match cfg.wide.unsafe_code {
             UnsafeCode::Deny => builder,
@@ -522,7 +523,6 @@ impl Maker {
             None => (f64::NEG_INFINITY, f64::INFINITY),
         };
         return Ok(DomainConsts::new(
-            self.written_domain(),
             [Some((least, greatest)); Width::COUNT],
             |value| self.construct_self(self.float_value(value, float)),
         ));

@@ -16,11 +16,11 @@ otherwise usable with `core` alone.
 The same bad retry limit can occur in a constant, in a configuration file or in an expression whose author assumed the
 limit was valid. The rule being broken is identical. The audience and the cost of explaining it are not.
 
-Each failure has a static explanation independent of the failing value. By default it identifies the type, subject
-and rule as declared: `RetryLimit: value not in 1..=10`. A declaration can change the wording without introducing a
-format string. A typekin runtime panic carries only that explanation. When context is available, it follows the same
-prefix, as in `RetryLimit: value not in 1..=10: 50`. This lets an error's `Display`, a Serde rejection or a compile-time
-diagnostic add detail without changing the identity of the failure.
+Each failure has a static explanation independent of the failing value. By default it identifies the type, subject and
+rule as declared: `RetryLimit: value not in 1..=10`. A declaration can change the wording without introducing a format
+string. A typekin runtime panic carries only that explanation. When context is available, it follows the same prefix, as
+in `RetryLimit: value not in 1..=10: 50`. This lets an error's `Display`, a Serde rejection or a compile-time diagnostic
+add detail without changing the identity of the failure.
 
 A panic already points to the caller. Even formatting an unchanging string through `Display` can leave a formatting
 argument at every panic site. A literal needs no such machinery and can be used during constant evaluation. A
@@ -42,11 +42,23 @@ The distinction between retaining data and collecting a report is measurable. In
 backtrace turned an eight-byte result into a 56-byte result returned through memory. Even a caller that immediately took
 `.ok()` paid for capture: a call with side effects cannot be discarded with its return value.
 
-**Text rejection reasons (G4).** Retaining an input buffer can cost more than explaining its rejection. A named text
-error instead identifies the first failed constraint and its location where applicable, or carries a parser's error or a
-callback's reason. Reason-bearing callbacks declare one common type requiring only `Display`. This keeps the reason
-available as data without boxing it or imposing unrelated traits. Such a payload can enlarge the result. Without a named
-error the caller gets `()` even when a deserializer can present the reason.
+### Which check failed
+
+`domain = 100..=999 & self::has_prefix(_) & self::is_assigned(_)` can fail in three ways. A message listing all three
+leaves the reader to find out. The author's functions answer only yes or no, so the name of the one that rejects is the
+explanation, and a rule that needs a finer one is written as several functions.
+
+A branch per function would record the name at the failure, but it also keeps the compiler from joining the checks into
+one condition. For three small checks on a `u32`, that took 20 instructions with two jumps instead of 13 without any,
+and a loop over many values was no longer vectorized. A numeric error already holds the rejected number. Its `Display`
+and `rejected_by()` therefore run the checks again, one by one, when somebody asks. Validation pays nothing and no
+result grows. A function may answer differently the second time; then the whole rule is reported, as `message()` and
+panics always do.
+
+**Text (G4).** Retaining an input buffer can cost more than explaining its rejection, so a text error cannot ask again.
+It records the failure instead: a named error identifies the first failed constraint and its location where applicable,
+the function by a variant of its name, or carries a parser's error, which can enlarge the result. Checks of text are
+mostly loops, which seldom join. Without a named error the caller gets `()` even when a deserializer can name the check.
 
 ## Rejected alternatives
 
@@ -58,8 +70,10 @@ error the caller gets `()` even when a deserializer can present the reason.
   error. The application knows which context matters.
 - **One caller-supplied or crate-wide error.** Unrelated payloads can enlarge small results, and generic conversions
   introduce bounds into constant construction.
-- **Boxed or stringified callback failures, or inferred per-callback reason types.** The first two can allocate. A macro
-  cannot infer a function's return type from its path.
+- **Reasons returned by the author's functions**, `check(_) -> Reason`. The macro cannot see what a function returns, so
+  the type has to be written beside it, one for the whole declaration; boxed or stringified reasons can allocate. A
+  number has no less need of a reason than a text, so offering it to text alone has no justification, and offering it to
+  both would put a branch and a payload into every validation.
 
 ## Consequences
 

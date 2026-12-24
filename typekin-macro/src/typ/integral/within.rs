@@ -97,6 +97,7 @@ impl Maker {
         let table = self.within_table();
         let ty = &self.target.ident;
         let hash = declaration(ty);
+        let dsl = self.domain_dsl();
         let values = Width::ALL.map(|width| {
             let source = self.source_form(width);
             let extremes = extremes.map(|it| it.builder(width));
@@ -105,6 +106,7 @@ impl Maker {
                     #source
                     #table
                     #extremes
+                    #dsl
                     .with_declaration(#hash)
             };
             if !cfg.generates_unsafe(self.num) {

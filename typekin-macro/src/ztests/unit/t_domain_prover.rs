@@ -2312,7 +2312,7 @@ mod full_wide {
     }
 }
 
-/// The enumeration engine that proves `prove` entries over `valid`
+/// The enumeration engine that proves `prove` entries over
 /// callbacks: one operation of `within::row` against the reference on
 /// every operand of `u8` and `i8`, and `within::closed` against a search of every
 /// operand pair over fixed and sampled validation tables.

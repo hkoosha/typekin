@@ -74,7 +74,7 @@ mod validation {
 
         let error = BindAddress::try_from_str(text).unwrap_err();
 
-        assert!(matches!(error, BindAddressError::Invalid), "{text}");
+        assert!(matches!(error, BindAddressError::NonzeroPort), "{text}");
         assert_eq!(
             error.to_string(),
             "BindAddress: value rejected by nonzero_port"
@@ -202,7 +202,7 @@ mod panics {
         let bind = BindAddress::try_of(endpoint);
 
         let error = bind.unwrap_err();
-        assert!(matches!(error, BindAddressError::Invalid), "{text}");
+        assert!(matches!(error, BindAddressError::NonzeroPort), "{text}");
     }
 
     #[test]

@@ -49,8 +49,7 @@ pub(crate) const fn is_even(value: u32) -> bool {
 }
 
 #[typekin::integral(
-    domain = 2..=100,
-    valid = is_even,
+    domain = 2..=100 & self::is_even(_),
     overlay = wrapping {},
     friend = [
         Self::checked_raw(CheckedFriend<T>) -> Make,

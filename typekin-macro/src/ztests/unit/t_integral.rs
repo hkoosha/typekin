@@ -169,7 +169,7 @@ mod tests {
 
     #[test]
     fn counter_rejects_a_callback_at_the_callback() {
-        let input = "overlay = counter, valid = is_odd";
+        let input = "overlay = counter, domain = self::is_odd(_)";
         let config = parse_test_config(input);
         let item = syn::parse_str::<syn::ItemStruct>("struct Odd(u8);");
         assert!(item.is_ok(), "{input}");
@@ -179,11 +179,11 @@ mod tests {
         assert_eq!(
             error.to_string(),
             "`counter` needs the lowest valid value (`FIRST`) at expansion \
-            time, but `valid = is_odd` is opaque",
+            time, but the domain calls `self::is_odd`",
         );
         assert_eq!(
             error.span().start().column,
-            input.find("is_odd").unwrap(),
+            input.find("self").unwrap(),
             "{input}",
         );
     }
@@ -790,7 +790,7 @@ mod tests {
 
     #[test]
     fn domain_doc_names_the_callbacks() {
-        let input = "domain = 1.., valid = is_even";
+        let input = "domain = 1.. & self::is_even(_)";
         let source = "struct Code(u32);";
         let expansion = item_expansion(input, source).to_string();
 
@@ -931,7 +931,7 @@ mod tests {
         let input = "
             konst = none,
             friend =,
-            valid = is_valid
+            domain = self::is_valid(_)
         ";
         let this = syn::parse_str::<Cfg>(input);
         assert!(this.is_err(), "{input}");
@@ -1535,19 +1535,18 @@ mod tests {
     }
     #[test]
     fn step_overlay_rejects_a_callback_at_the_callback() {
-        let input = "overlay = step, with = nightly, valid = is_even";
+        let input = "overlay = step, with = nightly, domain = self::is_even(_)";
         let this = syn::parse_str::<Cfg>(input);
         assert!(this.is_err(), "{input}");
         let error = this.unwrap_err();
 
         assert_eq!(
             error.to_string(),
-            "the `step` overlay steps through the domain, which a `valid` \
-            callback leaves unknown",
+            "the `step` overlay steps through the domain, which a function leaves unknown",
         );
         assert_eq!(
             error.span().start().column,
-            input.find("is_even").unwrap(),
+            input.find("self").unwrap(),
             "{input}",
         );
     }
@@ -1758,8 +1757,7 @@ mod tests {
 
         assert_eq!(
             error,
-            "`error = PlainError` needs something to reject: a `domain`, a \
-            `valid` callback, or the `checked` overlay",
+            "`error = PlainError` needs something to reject: a `domain` or the `checked` overlay",
         );
     }
 
@@ -2279,13 +2277,13 @@ mod tests {
 
     #[test]
     fn default_rejects_a_validation_callback_at_the_derive() {
-        let input = "valid = is_small";
+        let input = "domain = self::is_small(_)";
         let source = "#[derive(Default)] struct Small(u8);";
         let error = item_failure(input, source);
 
         assert_eq!(
             error.to_string(),
-            "`Default` cannot be derived with a `valid` callback; use \
+            "`Default` cannot be derived with a function in the domain; use \
             `with = default_or_panic` for a `Default` that panics when \
             validation rejects 0, or implement `Default` by hand",
         );
@@ -2311,7 +2309,7 @@ mod tests {
 
     #[test]
     fn default_or_panic_rejects_a_derived_default_at_the_derive() {
-        let input = "valid = is_small, with = default_or_panic";
+        let input = "domain = self::is_small(_), with = default_or_panic";
         let source = "#[derive(Default)] struct Small(u8);";
         let error = item_failure(input, source);
 
@@ -2335,7 +2333,7 @@ mod tests {
 
         assert_eq!(
             error.to_string(),
-            "`default_or_panic` is for `valid` callbacks; the domain admits \
+            "`default_or_panic` is for functions in the domain; it admits \
             0, so use `#[derive(Default)]`",
         );
         assert_eq!(
@@ -2347,7 +2345,7 @@ mod tests {
 
     #[test]
     fn default_or_panic_rejects_a_domain_without_zero() {
-        let input = "domain = 1.., valid = is_small, with = default_or_panic";
+        let input = "domain = 1.. & self::is_small(_), with = default_or_panic";
         let source = "struct Small(u8);";
         let error = item_error(input, source);
 
@@ -2360,7 +2358,7 @@ mod tests {
 
     #[test]
     fn default_or_panic_rejects_the_checked_overlay() {
-        let input = "konst = none, overlay = checked, valid = is_small, \
+        let input = "konst = none, overlay = checked, domain = self::is_small(_), \
             with = default_or_panic";
         let parsed = syn::parse_str::<Cfg>(input);
         let error = parsed.unwrap_err();
@@ -2441,15 +2439,14 @@ mod tests {
 
     #[test]
     fn saturating_rejects_a_callback_at_the_callback() {
-        let input = "overlay = saturating, domain = 1..=100, valid = is_odd";
+        let input = "overlay = saturating, domain = 1..=100 & self::is_odd(_)";
         let failure = item_failure(input, "struct Level(u8);");
 
         assert_eq!(
             failure.to_string(),
-            "`saturating` clamps into the domain, but `valid = is_odd` is \
-            opaque",
+            "`saturating` clamps into the domain, but the domain calls `self::is_odd`",
         );
-        assert_fails_at(&failure, input, "is_odd");
+        assert_fails_at(&failure, input, "self");
     }
 
     #[test]
@@ -2652,17 +2649,6 @@ mod wording {
         let input = r#"noun = "a", noun = "b""#;
         let error = error_at(input, r#"noun = "b""#);
         assert_eq!(error, "duplicated arg");
-    }
-
-    #[test]
-    fn rejects_a_reason_callback() {
-        let input = "valid = is_even -> Reason";
-        let error = error_at(input, "->");
-        assert_eq!(
-            error,
-            "only `text` callbacks name a reason (`check -> Reason`); \
-            integral `valid` callbacks return `bool`",
-        );
     }
 }
 

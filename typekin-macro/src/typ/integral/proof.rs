@@ -90,7 +90,7 @@ pub(crate) const DEFAULT_WORK: usize = 64;
 pub(crate) const MAX_WORK: usize = 256;
 
 /// A `prove` entry rustc proves by enumeration (ADR 0005): on an 8-bit
-/// type whose `valid` callbacks, opaque to typekin's proofs, run in
+/// type whose callbacks, opaque to typekin's proofs, run in
 /// constants, a constant checks the result of every valid operand
 /// (`Maker::make_closure_proofs`).
 pub(crate) struct Enumeration {
@@ -204,7 +204,7 @@ impl Maker {
     }
 
     /// Whether `prove` entries are proven by enumeration: an 8-bit integer
-    /// owning its value field (`Cfg::owns_value`), validated with `valid`
+    /// owning its value field (`Cfg::owns_value`), validated with
     /// callbacks that run in constants (`validation_konst`, so it publishes
     /// a table in `IntKin::DOMAIN`), without `refine` or the `checked` overlay, with
     /// proofs on. A domain alone is typekin's to prove.
@@ -406,7 +406,7 @@ impl Maker {
     /// Whether a §4.1 obligation `holds` of the domain within the proof's
     /// work, so a check typekin adds (`sequential`'s) can go: without
     /// `checked`, with proofs on, over a value field the type owns
-    /// (`Cfg::owns_value`). `valid` callbacks only reject more values, so
+    /// (`Cfg::owns_value`). callbacks only reject more values, so
     /// the domain alone decides.
     pub(crate) fn obligation(
         &self,
@@ -659,12 +659,12 @@ impl Maker {
         if !validation.callbacks.is_empty() {
             let (whose, hint) = match validation.api_view().callbacks.is_empty()
             {
-                true => ("`refine`'s `valid`", ""),
-                false => ("`valid`", self.enumeration_hint()),
+                true => ("`refine`", ""),
+                false => ("`domain`", self.enumeration_hint()),
             };
             return name.fail(format!(
-                "`prove` needs an interval domain; {whose} callbacks are \
-                opaque to closure proofs{hint}",
+                "`prove` needs an interval domain; the functions in \
+                {whose} are opaque to closure proofs{hint}",
             ));
         }
         let question = Question {
@@ -823,7 +823,7 @@ impl Maker {
         return Ok(());
     }
 
-    /// Why `prove` does not enumerate an entry over `valid` callbacks, for
+    /// Why `prove` does not enumerate an entry over callbacks, for
     /// its diagnostic: the width or the constness; empty for any other
     /// reason, which the diagnostic names itself.
     fn enumeration_hint(&self) -> &'static str {

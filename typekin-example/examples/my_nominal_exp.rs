@@ -94,7 +94,7 @@ mod port {
         impl typekin::proof::IntKin for Port {
             const DOMAIN: typekin::proof::IntDomain<Self> = {
                 let domain = typekin::proof::IntDomain::new(false, u16::BITS)
-                    .with_extremes(Self(u16::MIN), Self(u16::MAX), "")
+                    .with_extremes(Self(u16::MIN), Self(u16::MAX))
                     .with_declaration(4295581389822167235u64);
                 unsafe { domain.vouched() }
             };
@@ -251,7 +251,7 @@ mod echo_id {
         impl typekin::proof::IntKin for EchoId {
             const DOMAIN: typekin::proof::IntDomain<Self> = {
                 let domain = typekin::proof::IntDomain::new(false, u16::BITS)
-                    .with_extremes(Self(u16::MIN), Self(u16::MAX), "")
+                    .with_extremes(Self(u16::MIN), Self(u16::MAX))
                     .with_declaration(533457084692602290u64);
                 unsafe { domain.vouched() }
             };
@@ -502,7 +502,7 @@ mod header_words {
                     None => {
                         core::panic!("HeaderWords: value outside the stored range")
                     }
-                }), "5..=15").with_declaration(1249122733470799586u64);
+                })).with_domain_dsl("5..=15").with_declaration(1249122733470799586u64);
                 unsafe { domain.vouched() }
             };
         }

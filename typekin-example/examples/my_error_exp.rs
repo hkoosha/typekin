@@ -3,10 +3,8 @@
 #![allow(clippy::all, unused, non_shorthand_field_patterns)]
 //! `error = Name`: generated error types instead of the raw value and `()`,
 //! each with a fixed message that names the type and its validation. The
-//! message is static; `Display` appends the rejected value, or a callback's
-//! reason, after `: `. `noun` words the messages for your users.
-
-use std::fmt;
+//! message is static; `Display` appends the rejected value after `: ` and
+//! names the function that rejects it. `noun` words the messages for your users.
 
 use typekin::prelude::*;
 
@@ -17,22 +15,16 @@ fn is_slug(value: &str) -> bool {
             .all(|it| it.is_ascii_lowercase() || it == b'-');
 }
 
-/// Why `check_user_name` rejected a name.
-pub struct NameReason(char);
-impl fmt::Display for NameReason {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
-        return write!(formatter, "contains {}, which is not allowed", self.0);
-    }
+fn is_short(value: &str) -> bool {
+    return value.len() <= 16;
 }
 
-fn check_user_name(value: &str) -> Result<(), NameReason> {
-    return match value.chars().find(|it| !it.is_ascii_alphanumeric()) {
-        Some(character) => Err(NameReason(character)),
-        None => Ok(()),
-    };
+fn is_alphanumeric(value: &str) -> bool {
+    return value.chars().all(|it| it.is_ascii_alphanumeric());
+}
+
+const fn is_multiple_of_five(value: u32) -> bool {
+    return value.is_multiple_of(5);
 }
 
 #[doc(hidden)]
@@ -1193,8 +1185,8 @@ mod interval_ms {
                                 core::num::NonZeroU32::new_unchecked(value)
                             }
                         }),
-                        "200..=60000",
                     )
+                    .with_domain_dsl("200..=60000")
                     .with_declaration(6493039584930004417u64);
                 unsafe { domain.vouched() }
             };
@@ -2998,7 +2990,7 @@ mod retry_limit {
                     None => {
                         core::panic!("retry limit: value outside the stored range")
                     }
-                }), "1..=10").with_declaration(15519800922835425261u64);
+                })).with_domain_dsl("1..=10").with_declaration(15519800922835425261u64);
                 unsafe { domain.vouched() }
             };
         }
@@ -4333,7 +4325,8 @@ mod gauge {
                     .with_form(typekin::proof::IntForm::new(&[
                         typekin::proof::IntPiece::new(0, 1000),
                     ]))
-                    .with_extremes(Self(u32::MIN), Self(1000), "..=1000")
+                    .with_extremes(Self(u32::MIN), Self(1000))
+                    .with_domain_dsl("..=1000")
                     .with_declaration(5940779059524678965u64);
                 unsafe { domain.vouched() }
             };
@@ -5639,31 +5632,26 @@ mod username {
     pub struct Username(String);
 
     #[doc = " Why a [`Username`] could not be built."]
+    #[derive(
+        ::core::clone::Clone,
+        ::core::marker::Copy,
+        ::core::fmt::Debug,
+        ::core::cmp::PartialEq,
+        ::core::cmp::Eq,
+    )]
     pub enum UsernameError {
-        Rejected(super::NameReason),
+        IsShort,
+        IsAlphanumeric,
     }
     impl UsernameError {
         #[must_use]
         #[inline(always)]
         pub const fn message(&self) -> &'static str {
             return match self {
-                Self::Rejected { .. } => {
-                    "Username: value rejected by check_user_name"
+                Self::IsShort { .. } => "Username: value rejected by is_short",
+                Self::IsAlphanumeric { .. } => {
+                    "Username: value rejected by is_alphanumeric"
                 }
-            };
-        }
-    }
-    impl core::fmt::Debug for UsernameError {
-        #[inline(always)]
-        fn fmt(
-            &self,
-            formatter: &mut core::fmt::Formatter<'_>,
-        ) -> core::fmt::Result {
-            return match self {
-                Self::Rejected(inner) => formatter
-                    .debug_tuple("Rejected")
-                    .field(&format_args!("{}", inner))
-                    .finish(),
             };
         }
     }
@@ -5674,12 +5662,11 @@ mod username {
             formatter: &mut core::fmt::Formatter<'_>,
         ) -> core::fmt::Result {
             return match self {
-                Self::Rejected(inner) => {
-                    formatter.write_str(
-                        "Username: value rejected by check_user_name: ",
-                    )?;
-                    write!(formatter, "{}", inner)
+                Self::IsShort => {
+                    formatter.write_str("Username: value rejected by is_short")
                 }
+                Self::IsAlphanumeric => formatter
+                    .write_str("Username: value rejected by is_alphanumeric"),
             };
         }
     }
@@ -5697,8 +5684,11 @@ mod username {
         impl UsernameItems {
             #[inline]
             fn check(value: &str) -> Result<(), UsernameError> {
-                if let Err(reason) = super::check_user_name(value) {
-                    return Err(UsernameError::Rejected(reason));
+                if !super::is_short(value) {
+                    return Err(UsernameError::IsShort);
+                }
+                if !super::is_alphanumeric(value) {
+                    return Err(UsernameError::IsAlphanumeric);
                 }
                 return Ok(());
             }
@@ -5773,11 +5763,10 @@ mod username {
             type Error = UsernameError;
             type Conversions = typekin::facet::conversions::None;
             const FAILURE_VALUE: &'static str =
-                "Username: value rejected by check_user_name";
-            const FAILURE_RESULT: &'static str =
-                "Username: operation result rejected by check_user_name";
+                "Username: value rejected by is_short, is_alphanumeric";
+            const FAILURE_RESULT: &'static str = "Username: operation result rejected by is_short, is_alphanumeric";
             const FAILURE_MAP: &'static str =
-                "Username: map result rejected by check_user_name";
+                "Username: map result rejected by is_short, is_alphanumeric";
             const FAILURE_OVERFLOW: &'static str =
                 "Username: arithmetic overflow";
             const FAILURE_DIVISION_BY_ZERO: &'static str =
@@ -5821,7 +5810,7 @@ mod username {
                     Ok(value) => value,
                     Err(_) => {
                         core::panic!(
-                            "Username: text addition result rejected by check_user_name"
+                            "Username: text addition result rejected by is_short, is_alphanumeric"
                         )
                     }
                 };
@@ -5955,6 +5944,1728 @@ pub use username::Username;
 pub use username::UsernameError;
 const _: fn(Username) -> String = Username::into_inner;
 
+#[doc(hidden)]
+mod step {
+    #[repr(transparent)]
+    #[derive(
+        ::core::marker::Copy,
+        ::core::clone::Clone,
+        ::core::cmp::PartialEq,
+        ::core::cmp::Eq,
+        ::core::cmp::PartialOrd,
+        ::core::cmp::Ord,
+    )]
+    #[doc = "\n\ndomain = `1..=100` ∩ `is_multiple_of_five`, storage = `#[repr(u32)]` enum"]
+    pub struct Step(StepStorage);
+
+    #[doc(hidden)]
+    pub struct StepItems;
+
+    #[doc(hidden)]
+    #[allow(dead_code)]
+    #[derive(
+        ::core::marker::Copy,
+        ::core::clone::Clone,
+        ::core::cmp::PartialEq,
+        ::core::cmp::Eq,
+        ::core::cmp::PartialOrd,
+        ::core::cmp::Ord,
+    )]
+    #[repr(u32)]
+    enum StepStorage {
+        V1 = 1,
+        V2 = 2,
+        V3 = 3,
+        V4 = 4,
+        V5 = 5,
+        V6 = 6,
+        V7 = 7,
+        V8 = 8,
+        V9 = 9,
+        V10 = 10,
+        V11 = 11,
+        V12 = 12,
+        V13 = 13,
+        V14 = 14,
+        V15 = 15,
+        V16 = 16,
+        V17 = 17,
+        V18 = 18,
+        V19 = 19,
+        V20 = 20,
+        V21 = 21,
+        V22 = 22,
+        V23 = 23,
+        V24 = 24,
+        V25 = 25,
+        V26 = 26,
+        V27 = 27,
+        V28 = 28,
+        V29 = 29,
+        V30 = 30,
+        V31 = 31,
+        V32 = 32,
+        V33 = 33,
+        V34 = 34,
+        V35 = 35,
+        V36 = 36,
+        V37 = 37,
+        V38 = 38,
+        V39 = 39,
+        V40 = 40,
+        V41 = 41,
+        V42 = 42,
+        V43 = 43,
+        V44 = 44,
+        V45 = 45,
+        V46 = 46,
+        V47 = 47,
+        V48 = 48,
+        V49 = 49,
+        V50 = 50,
+        V51 = 51,
+        V52 = 52,
+        V53 = 53,
+        V54 = 54,
+        V55 = 55,
+        V56 = 56,
+        V57 = 57,
+        V58 = 58,
+        V59 = 59,
+        V60 = 60,
+        V61 = 61,
+        V62 = 62,
+        V63 = 63,
+        V64 = 64,
+        V65 = 65,
+        V66 = 66,
+        V67 = 67,
+        V68 = 68,
+        V69 = 69,
+        V70 = 70,
+        V71 = 71,
+        V72 = 72,
+        V73 = 73,
+        V74 = 74,
+        V75 = 75,
+        V76 = 76,
+        V77 = 77,
+        V78 = 78,
+        V79 = 79,
+        V80 = 80,
+        V81 = 81,
+        V82 = 82,
+        V83 = 83,
+        V84 = 84,
+        V85 = 85,
+        V86 = 86,
+        V87 = 87,
+        V88 = 88,
+        V89 = 89,
+        V90 = 90,
+        V91 = 91,
+        V92 = 92,
+        V93 = 93,
+        V94 = 94,
+        V95 = 95,
+        V96 = 96,
+        V97 = 97,
+        V98 = 98,
+        V99 = 99,
+        V100 = 100,
+    }
+    impl StepStorage {
+        #[inline(always)]
+        #[allow(unused_comparisons)]
+        const fn store(raw: u32) -> Option<Self> {
+            if (1 <= raw) & (raw <= 100) {
+                return Some(unsafe { core::mem::transmute::<u32, Self>(raw) });
+            }
+            return None;
+        }
+    }
+    #[doc = " Why a [`Step`] could not be built."]
+    #[derive(
+        ::core::clone::Clone,
+        ::core::marker::Copy,
+        ::core::fmt::Debug,
+        ::core::cmp::PartialEq,
+        ::core::cmp::Eq,
+    )]
+    pub enum StepError {
+        Invalid(u32),
+    }
+    impl StepError {
+        #[must_use]
+        #[inline(always)]
+        pub const fn message(&self) -> &'static str {
+            return match self {
+                Self::Invalid(_) => {
+                    "Step: value not in 1..=100 or rejected by is_multiple_of_five"
+                }
+            };
+        }
+    }
+    impl core::fmt::Display for StepError {
+        #[inline(always)]
+        fn fmt(
+            &self,
+            formatter: &mut core::fmt::Formatter<'_>,
+        ) -> core::fmt::Result {
+            return match self {
+                Self::Invalid(value) => {
+                    formatter.write_str(if!((*value>=1)&(*value<=100)){
+                        "Step: value not in 1..=100: "
+                    }else if!super::is_multiple_of_five(*value){
+                        "Step: value rejected by is_multiple_of_five: "
+                    }else {
+                        "Step: value not in 1..=100 or rejected by is_multiple_of_five: "
+                    })? ;
+                    write!(formatter, "{}", value)
+                }
+            };
+        }
+    }
+    impl core::error::Error for StepError {}
+    impl StepError {
+        #[doc = r" The name of the first function in the domain that"]
+        #[doc = r" rejects the value; `None` where another check does. The"]
+        #[doc = r" functions run again, so one that changes its answer can"]
+        #[doc = r" hide the failure."]
+        #[must_use]
+        pub fn rejected_by(&self) -> Option<&'static str> {
+            return match self {
+                Self::Invalid(value) => {
+                    if !((*value >= 1) & (*value <= 100)) {
+                        None
+                    }
+                    else if !super::is_multiple_of_five(*value) {
+                        Some("is_multiple_of_five")
+                    }
+                    else {
+                        None
+                    }
+                }
+            };
+        }
+    }
+    #[doc = " Why text did not parse as a [`Step`]."]
+    #[derive(
+        ::core::clone::Clone,
+        ::core::marker::Copy,
+        ::core::fmt::Debug,
+        ::core::cmp::PartialEq,
+        ::core::cmp::Eq,
+    )]
+    pub struct StepParseError;
+
+    impl StepParseError {
+        #[must_use]
+        #[inline(always)]
+        pub const fn message(&self) -> &'static str {
+            return "Step: text not a u32 or value not in 1..=100 or rejected by is_multiple_of_five";
+        }
+    }
+    impl core::fmt::Display for StepParseError {
+        #[inline(always)]
+        fn fmt(
+            &self,
+            formatter: &mut core::fmt::Formatter<'_>,
+        ) -> core::fmt::Result {
+            return formatter.write_str("Step: text not a u32 or value not in 1..=100 or rejected by is_multiple_of_five");
+        }
+    }
+    impl core::error::Error for StepParseError {}
+    #[doc(hidden)]
+    #[macro_export]
+    macro_rules! typekin_step_27ff7355cccb4770 {
+        (const $value: expr) => {
+            const {
+                {
+                    #[allow(clippy::redundant_pattern)]let value = match Step::try_make($value){
+                        ::core::result::Result::Ok(value@_) => {
+                            const _: () =  ::core::assert!(<Step as ::typekin::proof::IntKin> ::DOMAIN.declaration()==2882149098885695344u64);
+                            value
+                        }::core::result::Result::Err(_) =>  ::core::panic!("{}", ::core::concat!("Step: literal not in 1..=100 or rejected by is_multiple_of_five: ", ::core::stringify!($value)),),
+                    };
+                    value
+                }
+            }
+        };
+        ($value: expr) => {
+            {
+                const TYPEKIN_LIT_27FF7355CCCB4770: Step = {
+                    #[allow(clippy::redundant_pattern)]let value = match Step::try_make($value){
+                        ::core::result::Result::Ok(value@_) => {
+                            const _: () =  ::core::assert!(<Step as ::typekin::proof::IntKin> ::DOMAIN.declaration()==2882149098885695344u64);
+                            value
+                        }::core::result::Result::Err(_) =>  ::core::panic!("{}", ::core::concat!("Step: literal not in 1..=100 or rejected by is_multiple_of_five: ", ::core::stringify!($value)),),
+                    };
+                    value
+                };
+                TYPEKIN_LIT_27FF7355CCCB4770
+            }
+        };
+    }
+    #[doc = " A compile-time checked [`Step`] literal."]
+    #[doc(inline)]
+    #[allow(unused_imports)]
+    pub use typekin_step_27ff7355cccb4770 as step;
+    #[allow(dead_code)]
+    #[allow(unused_qualifications)]
+    #[allow(private_bounds)]
+    #[allow(clippy::unnecessary_cast)]
+    #[allow(clippy::manual_range_contains)]
+    #[allow(clippy::redundant_pattern)]
+    #[allow(clippy::question_mark)]
+    #[allow(clippy::self_named_constructors)]
+    #[allow(clippy::incompatible_msrv)]
+    #[allow(clippy::diverging_sub_expression)]
+    #[allow(clippy::multiple_bound_locations)]
+    #[allow(clippy::derive_ord_xor_partial_ord)]
+    const _: () = {
+        typekin::facet::assert_layout::<Step, u32>();
+        pub struct Token;
+
+        impl typekin::facet::Grant<(Token, Self)> for Step {
+            type Rights =
+                typekin::facet::Rights<true, true, false, false, false>;
+        }
+        impl typekin::facet::Grant<(Token, u32)> for Step {
+            type Rights =
+                typekin::facet::Rights<false, false, true, true, true>;
+        }
+        trait MathRhs<W: typekin::facet::Aspects>:
+            typekin::facet::ApplyAdd<W, Token>
+            + typekin::facet::ApplySub<W, Token>
+            + typekin::facet::ApplyMul<W, Token>
+            + typekin::facet::ApplyDiv<W, Token>
+            + typekin::facet::ApplyRem<W, Token>
+        {
+        }
+        impl MathRhs<Step> for Step {}
+        impl typekin::facet::MathSlots<Step, Token> for Step {
+            type Add = typekin::facet::Override;
+            type Sub = typekin::facet::DefaultBody;
+            type Mul = typekin::facet::Override;
+            type Div = typekin::facet::DefaultBody;
+            type Rem = typekin::facet::DefaultBody;
+        }
+        impl MathRhs<Step> for u32 {}
+        impl<T> typekin::facet::MathSlots<T, Token> for Step
+        where
+            T: typekin::facet::Math<Step, Token>,
+        {
+            type Add = typekin::facet::DefaultBody;
+            type Sub = typekin::facet::DefaultBody;
+            type Mul = typekin::facet::DefaultBody;
+            type Div = typekin::facet::DefaultBody;
+            type Rem = typekin::facet::DefaultBody;
+        }
+        trait BitRhs<W: typekin::facet::Aspects>:
+            typekin::facet::ApplyBitAnd<W, Token>
+            + typekin::facet::ApplyBitOr<W, Token>
+            + typekin::facet::ApplyBitXor<W, Token>
+        {
+        }
+        impl BitRhs<Step> for Step {}
+        impl typekin::facet::BitSlots<Step, Token> for Step {
+            type BitAnd = typekin::facet::DefaultBody;
+            type BitOr = typekin::facet::DefaultBody;
+            type BitXor = typekin::facet::DefaultBody;
+        }
+        impl BitRhs<Step> for u32 {}
+        impl<T> typekin::facet::BitSlots<T, Token> for Step
+        where
+            T: typekin::facet::Bit<Step, Token>,
+        {
+            type BitAnd = typekin::facet::DefaultBody;
+            type BitOr = typekin::facet::DefaultBody;
+            type BitXor = typekin::facet::DefaultBody;
+        }
+        impl Step {
+            pub const BITS: u32 = u32::BITS;
+        }
+        impl Step {
+            #[must_use]
+            #[inline(always)]
+            pub const fn count_ones(self) -> u32 {
+                return Self::raw(self).count_ones();
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn count_zeros(self) -> u32 {
+                return Self::raw(self).count_zeros();
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn leading_zeros(self) -> u32 {
+                return Self::raw(self).leading_zeros();
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn trailing_zeros(self) -> u32 {
+                return Self::raw(self).trailing_zeros();
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn leading_ones(self) -> u32 {
+                return Self::raw(self).leading_ones();
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn trailing_ones(self) -> u32 {
+                return Self::raw(self).trailing_ones();
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn isqrt(self) -> Self {
+                return StepItems::result_or_panic(Self::raw(self).isqrt());
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn is_power_of_two(self) -> bool {
+                return Self::raw(self).is_power_of_two();
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn highest_one(self) -> Option<u32> {
+                return Self::raw(self).highest_one();
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn lowest_one(self) -> Option<u32> {
+                return Self::raw(self).lowest_one();
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn ilog(
+                self,
+                base: Self,
+            ) -> u32 {
+                return Self::raw(self).ilog(Self::raw(base));
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn ilog2(self) -> u32 {
+                return Self::raw(self).ilog2();
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn ilog10(self) -> u32 {
+                return Self::raw(self).ilog10();
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn checked_ilog(
+                self,
+                base: Self,
+            ) -> Option<u32> {
+                return Self::raw(self).checked_ilog(Self::raw(base));
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn checked_ilog2(self) -> Option<u32> {
+                return Self::raw(self).checked_ilog2();
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn checked_ilog10(self) -> Option<u32> {
+                return Self::raw(self).checked_ilog10();
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn rotate_left(
+                self,
+                n: u32,
+            ) -> Self {
+                return StepItems::result_or_panic(
+                    Self::raw(self).rotate_left(n),
+                );
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn checked_rotate_left(
+                self,
+                n: u32,
+            ) -> Option<Self> {
+                return match Some(Self::raw(self).rotate_left(n)) {
+                    Some(value) => StepItems::make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn rotate_right(
+                self,
+                n: u32,
+            ) -> Self {
+                return StepItems::result_or_panic(
+                    Self::raw(self).rotate_right(n),
+                );
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn checked_rotate_right(
+                self,
+                n: u32,
+            ) -> Option<Self> {
+                return match Some(Self::raw(self).rotate_right(n)) {
+                    Some(value) => StepItems::make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn swap_bytes(self) -> Self {
+                return StepItems::result_or_panic(
+                    Self::raw(self).swap_bytes(),
+                );
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn checked_swap_bytes(self) -> Option<Self> {
+                return match Some(Self::raw(self).swap_bytes()) {
+                    Some(value) => StepItems::make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn reverse_bits(self) -> Self {
+                return StepItems::result_or_panic(
+                    Self::raw(self).reverse_bits(),
+                );
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn checked_reverse_bits(self) -> Option<Self> {
+                return match Some(Self::raw(self).reverse_bits()) {
+                    Some(value) => StepItems::make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn isolate_highest_one(self) -> Self {
+                return StepItems::result_or_panic(
+                    Self::raw(self).isolate_highest_one(),
+                );
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn checked_isolate_highest_one(self) -> Option<Self> {
+                return match Some(Self::raw(self).isolate_highest_one()) {
+                    Some(value) => StepItems::make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn isolate_lowest_one(self) -> Self {
+                return StepItems::result_or_panic(
+                    Self::raw(self).isolate_lowest_one(),
+                );
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn checked_isolate_lowest_one(self) -> Option<Self> {
+                return match Some(Self::raw(self).isolate_lowest_one()) {
+                    Some(value) => StepItems::make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn unbounded_shl(
+                self,
+                rhs: u32,
+            ) -> Self {
+                return StepItems::result_or_panic(
+                    Self::raw(self).unbounded_shl(rhs),
+                );
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn checked_unbounded_shl(
+                self,
+                rhs: u32,
+            ) -> Option<Self> {
+                return match Some(Self::raw(self).unbounded_shl(rhs)) {
+                    Some(value) => StepItems::make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn unbounded_shr(
+                self,
+                rhs: u32,
+            ) -> Self {
+                return StepItems::result_or_panic(
+                    Self::raw(self).unbounded_shr(rhs),
+                );
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn checked_unbounded_shr(
+                self,
+                rhs: u32,
+            ) -> Option<Self> {
+                return match Some(Self::raw(self).unbounded_shr(rhs)) {
+                    Some(value) => StepItems::make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn bit_width(self) -> u32 {
+                return Self::raw(self).bit_width();
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn to_be_bytes(self) -> [u8; size_of::<u32>()] {
+                return Self::raw(self).to_be_bytes();
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn to_le_bytes(self) -> [u8; size_of::<u32>()] {
+                return Self::raw(self).to_le_bytes();
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn to_ne_bytes(self) -> [u8; size_of::<u32>()] {
+                return Self::raw(self).to_ne_bytes();
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn to_be(self) -> Self {
+                return StepItems::result_or_panic(Self::raw(self).to_be());
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn checked_to_be(self) -> Option<Self> {
+                return match Some(Self::raw(self).to_be()) {
+                    Some(value) => StepItems::make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn to_le(self) -> Self {
+                return StepItems::result_or_panic(Self::raw(self).to_le());
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn checked_to_le(self) -> Option<Self> {
+                return match Some(Self::raw(self).to_le()) {
+                    Some(value) => StepItems::make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn from_be(value: Self) -> Self {
+                return StepItems::result_or_panic(u32::from_be(Self::raw(
+                    value,
+                )));
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn from_le(value: Self) -> Self {
+                return StepItems::result_or_panic(u32::from_le(Self::raw(
+                    value,
+                )));
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn from_ne_bytes(bytes: [u8; size_of::<u32>()]) -> Self {
+                return StepItems::result_or_panic(u32::from_ne_bytes(bytes));
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn from_be_bytes(bytes: [u8; size_of::<u32>()]) -> Self {
+                return StepItems::result_or_panic(u32::from_be_bytes(bytes));
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn from_le_bytes(bytes: [u8; size_of::<u32>()]) -> Self {
+                return StepItems::result_or_panic(u32::from_le_bytes(bytes));
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn abs_diff(
+                self,
+                rhs: Self,
+            ) -> u32 {
+                return Self::raw(self).abs_diff(Self::raw(rhs));
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn rem_euclid(
+                self,
+                rhs: Self,
+            ) -> Self {
+                return StepItems::result_or_panic(
+                    Self::raw(self).rem_euclid(Self::raw(rhs)),
+                );
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn div_euclid(
+                self,
+                rhs: Self,
+            ) -> Self {
+                return StepItems::result_or_panic(
+                    Self::raw(self).div_euclid(Self::raw(rhs)),
+                );
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn checked_div_euclid(
+                self,
+                rhs: Self,
+            ) -> Option<Self> {
+                return match Self::raw(self).checked_div_euclid(Self::raw(rhs))
+                {
+                    Some(value) => StepItems::make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn checked_rem_euclid(
+                self,
+                rhs: Self,
+            ) -> Option<Self> {
+                return match Self::raw(self).checked_rem_euclid(Self::raw(rhs))
+                {
+                    Some(value) => StepItems::make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn checked_pow(
+                self,
+                exp: u32,
+            ) -> Option<Self> {
+                return match Self::raw(self).checked_pow(exp) {
+                    Some(value) => StepItems::make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn midpoint(
+                self,
+                rhs: Self,
+            ) -> Self {
+                return StepItems::result_or_panic(
+                    Self::raw(self).midpoint(Self::raw(rhs)),
+                );
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn checked_midpoint(
+                self,
+                rhs: Self,
+            ) -> Option<Self> {
+                return match Some(Self::raw(self).midpoint(Self::raw(rhs))) {
+                    Some(value) => StepItems::make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn pow(
+                self,
+                exp: u32,
+            ) -> Self {
+                return StepItems::result_or_panic(Self::raw(self).pow(exp));
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn cast_signed(self) -> i32 {
+                return Self::raw(self).cast_signed();
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn is_multiple_of(
+                self,
+                rhs: Self,
+            ) -> bool {
+                return Self::raw(self).is_multiple_of(Self::raw(rhs));
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn next_power_of_two(self) -> Self {
+                return StepItems::result_or_panic(
+                    Self::raw(self).next_power_of_two(),
+                );
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn checked_next_power_of_two(self) -> Option<Self> {
+                return match Self::raw(self).checked_next_power_of_two() {
+                    Some(value) => StepItems::make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn div_ceil(
+                self,
+                rhs: Self,
+            ) -> Self {
+                return StepItems::result_or_panic(
+                    Self::raw(self).div_ceil(Self::raw(rhs)),
+                );
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn checked_div_ceil(
+                self,
+                rhs: Self,
+            ) -> Option<Self> {
+                return match if Self::raw(rhs) == 0 {
+                    None
+                }
+                else {
+                    Some(Self::raw(self).div_ceil(Self::raw(rhs)))
+                } {
+                    Some(value) => StepItems::make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn next_multiple_of(
+                self,
+                rhs: Self,
+            ) -> Self {
+                return StepItems::result_or_panic(
+                    Self::raw(self).next_multiple_of(Self::raw(rhs)),
+                );
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn checked_next_multiple_of(
+                self,
+                rhs: Self,
+            ) -> Option<Self> {
+                return match Self::raw(self)
+                    .checked_next_multiple_of(Self::raw(rhs))
+                {
+                    Some(value) => StepItems::make(value),
+                    None => None,
+                };
+            }
+        }
+        impl Step {
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub fn of<T>(it: T) -> Step
+            where
+                T: typekin::facet::Make<Step, Token>,
+            {
+                return <T as typekin::facet::Make<Step, Token>>::make(it);
+            }
+            #[inline(always)]
+            pub fn try_of<T>(it: T) -> Result<Step, StepError>
+            where
+                T: typekin::facet::TryMake<Step, Token>,
+            {
+                return <T as typekin::facet::TryMake<Step, Token>>::try_make(
+                    it,
+                );
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn raw(self) -> u32 {
+                return self.0 as u32;
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn into_usize(self) -> usize {
+                return Self::raw(self) as usize;
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn into_isize(self) -> isize {
+                return Self::raw(self) as isize;
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn into_u8(self) -> u8 {
+                return Self::raw(self) as u8;
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn into_u16(self) -> u16 {
+                return Self::raw(self) as u16;
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn into_u32(self) -> u32 {
+                return Self::raw(self) as u32;
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn into_u64(self) -> u64 {
+                return Self::raw(self) as u64;
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn into_u128(self) -> u128 {
+                return Self::raw(self) as u128;
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn into_i8(self) -> i8 {
+                return Self::raw(self) as i8;
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn into_i16(self) -> i16 {
+                return Self::raw(self) as i16;
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn into_i32(self) -> i32 {
+                return Self::raw(self) as i32;
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn into_i64(self) -> i64 {
+                return Self::raw(self) as i64;
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn into_i128(self) -> i128 {
+                return Self::raw(self) as i128;
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn into_f32(self) -> f32 {
+                return Self::raw(self) as f32;
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn into_f64(self) -> f64 {
+                return Self::raw(self) as f64;
+            }
+            #[inline(always)]
+            pub const fn try_into_usize(self) -> Result<usize, ()> {
+                return Ok(Self::raw(self) as usize);
+            }
+            #[inline(always)]
+            pub const fn try_into_isize(self) -> Result<isize, ()> {
+                return Ok(Self::raw(self) as isize);
+            }
+            #[inline(always)]
+            pub const fn try_into_u8(self) -> Result<u8, ()> {
+                return Ok(Self::raw(self) as u8);
+            }
+            #[inline(always)]
+            pub const fn try_into_u16(self) -> Result<u16, ()> {
+                return Ok(Self::raw(self) as u16);
+            }
+            #[inline(always)]
+            pub const fn try_into_u32(self) -> Result<u32, ()> {
+                return Ok(Self::raw(self) as u32);
+            }
+            #[inline(always)]
+            pub const fn try_into_u64(self) -> Result<u64, ()> {
+                return Ok(Self::raw(self) as u64);
+            }
+            #[inline(always)]
+            pub const fn try_into_u128(self) -> Result<u128, ()> {
+                return Ok(Self::raw(self) as u128);
+            }
+            #[inline(always)]
+            pub const fn try_into_i8(self) -> Result<i8, ()> {
+                return Ok(Self::raw(self) as i8);
+            }
+            #[inline(always)]
+            pub const fn try_into_i16(self) -> Result<i16, ()> {
+                return Ok(Self::raw(self) as i16);
+            }
+            #[inline(always)]
+            pub const fn try_into_i32(self) -> Result<i32, ()> {
+                return Ok(Self::raw(self) as i32);
+            }
+            #[inline(always)]
+            pub const fn try_into_i64(self) -> Result<i64, ()> {
+                return Ok(Self::raw(self) as i64);
+            }
+            #[inline(always)]
+            pub const fn try_into_i128(self) -> Result<i128, ()> {
+                return Ok(Self::raw(self) as i128);
+            }
+            #[inline(always)]
+            pub const fn try_into_f32(self) -> Result<f32, ()> {
+                return Ok(Self::raw(self) as f32);
+            }
+            #[inline(always)]
+            pub const fn try_into_f64(self) -> Result<f64, ()> {
+                return Ok(Self::raw(self) as f64);
+            }
+            #[inline(always)]
+            pub const fn try_make(it: u32) -> Result<Self, StepError> {
+                if (it >= 1) & (it <= 100) && super::is_multiple_of_five(it) {
+                    if let Some(value) = StepStorage::store(it) {
+                        return Ok(Self(value));
+                    }
+                }
+                return Err(StepError::Invalid(it));
+            }
+        }
+        impl StepItems {
+            #[must_use]
+            #[inline(always)]
+            const fn is_valid(value: u32) -> bool {
+                return (value >= 1) & (value <= 100)
+                    && super::is_multiple_of_five(value);
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub(self) fn or_panic(it: u32) -> Step {
+                if (it >= 1) & (it <= 100) && super::is_multiple_of_five(it) {
+                    if let Some(value) = StepStorage::store(it) {
+                        return Step(value);
+                    }
+                }
+                core::panic!(
+                    "Step: value not in 1..=100 or rejected by is_multiple_of_five"
+                )
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub(self) const fn result_or_panic(value: u32) -> Step {
+                if (value >= 1) & (value <= 100)
+                    && super::is_multiple_of_five(value)
+                {
+                    if let Some(value) = StepStorage::store(value) {
+                        return Step(value);
+                    }
+                }
+                core::panic!(
+                    "Step: operation result not in 1..=100 or rejected by is_multiple_of_five"
+                )
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub(self) const fn make(value: u32) -> Option<Step> {
+                if (value >= 1) & (value <= 100)
+                    && super::is_multiple_of_five(value)
+                {
+                    if let Some(value) = StepStorage::store(value) {
+                        return Some(Step(value));
+                    }
+                }
+                return None;
+            }
+        }
+        impl Step {
+            #[must_use]
+            #[inline(always)]
+            pub const fn byte0(self) -> u8 {
+                return (Self::raw(self) >> 8 * 0usize & 0xFF as u32) as u8;
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn byte1(self) -> u8 {
+                return (Self::raw(self) >> 8 * 1usize & 0xFF as u32) as u8;
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn byte2(self) -> u8 {
+                return (Self::raw(self) >> 8 * 2usize & 0xFF as u32) as u8;
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn byte3(self) -> u8 {
+                return (Self::raw(self) >> 8 * 3usize & 0xFF as u32) as u8;
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn word0(self) -> u16 {
+                return (Self::raw(self) >> 16 * 0usize & 0xFFFF as u32) as u16;
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn word1(self) -> u16 {
+                return (Self::raw(self) >> 16 * 1usize & 0xFFFF as u32) as u16;
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn dword0(self) -> u32 {
+                return (Self::raw(self) >> 32 * 0usize & 0xFFFFFFFF as u32)
+                    as u32;
+            }
+        }
+        impl typekin::proof::IntKin for Step {
+            const DOMAIN: typekin::proof::IntDomain<Self> = {
+                let domain =  typekin::proof::IntDomain::new(false, u32::BITS).with_no_form("the domain of Step calls self::is_multiple_of_five, opaque to subdomain proofs").with_domain_dsl("1..=100 & self::is_multiple_of_five(_)").with_declaration(2882149098885695344u64);
+                unsafe { domain.vouched() }
+            };
+        }
+        impl core::str::FromStr for Step {
+            type Err = StepParseError;
+            #[inline(always)]
+            #[track_caller]
+            fn from_str(source: &str) -> Result<Self, Self::Err> {
+                let value = match <u32 as core::str::FromStr>::from_str(source)
+                {
+                    Ok(value) => value,
+                    Err(_) => {
+                        return Err(StepParseError);
+                    }
+                };
+                if (value >= 1) & (value <= 100)
+                    && super::is_multiple_of_five(value)
+                {
+                    if let Some(value) = StepStorage::store(value) {
+                        return Ok(Self(value));
+                    }
+                }
+                return Err(StepParseError);
+            }
+        }
+        impl From<Step> for usize {
+            #[inline(always)]
+            fn from(value: Step) -> Self {
+                return value.raw() as Self;
+            }
+        }
+        impl From<Step> for isize {
+            #[inline(always)]
+            fn from(value: Step) -> Self {
+                return value.raw() as Self;
+            }
+        }
+        impl From<Step> for u8 {
+            #[inline(always)]
+            fn from(value: Step) -> Self {
+                return value.raw() as Self;
+            }
+        }
+        impl From<Step> for u16 {
+            #[inline(always)]
+            fn from(value: Step) -> Self {
+                return value.raw() as Self;
+            }
+        }
+        impl From<Step> for u32 {
+            #[inline(always)]
+            fn from(value: Step) -> Self {
+                return value.raw() as Self;
+            }
+        }
+        impl From<Step> for u64 {
+            #[inline(always)]
+            fn from(value: Step) -> Self {
+                return value.raw() as Self;
+            }
+        }
+        impl From<Step> for u128 {
+            #[inline(always)]
+            fn from(value: Step) -> Self {
+                return value.raw() as Self;
+            }
+        }
+        impl From<Step> for i8 {
+            #[inline(always)]
+            fn from(value: Step) -> Self {
+                return value.raw() as Self;
+            }
+        }
+        impl From<Step> for i16 {
+            #[inline(always)]
+            fn from(value: Step) -> Self {
+                return value.raw() as Self;
+            }
+        }
+        impl From<Step> for i32 {
+            #[inline(always)]
+            fn from(value: Step) -> Self {
+                return value.raw() as Self;
+            }
+        }
+        impl From<Step> for i64 {
+            #[inline(always)]
+            fn from(value: Step) -> Self {
+                return value.raw() as Self;
+            }
+        }
+        impl From<Step> for i128 {
+            #[inline(always)]
+            fn from(value: Step) -> Self {
+                return value.raw() as Self;
+            }
+        }
+        impl From<Step> for f32 {
+            #[inline(always)]
+            fn from(value: Step) -> Self {
+                return value.raw() as Self;
+            }
+        }
+        impl From<Step> for f64 {
+            #[inline(always)]
+            fn from(value: Step) -> Self {
+                return value.raw() as Self;
+            }
+        }
+        impl core::fmt::Debug for Step {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                return f.debug_tuple("Step").field(&(self.0 as u32)).finish();
+            }
+        }
+        impl core::hash::Hash for Step {
+            #[inline(always)]
+            fn hash<H>(
+                &self,
+                state: &mut H,
+            ) where
+                H: core::hash::Hasher,
+            {
+                return core::hash::Hash::hash(&(self.0 as u32), state);
+            }
+        }
+        impl typekin::facet::AddRhs<Step, Token> for Step {
+            type Output = Step;
+            #[inline(always)]
+            #[track_caller]
+            fn add(
+                self,
+                rhs: Step,
+            ) -> Self::Output {
+                let lhs = Step::raw(self);
+                let rhs = Step::raw(rhs);
+                let value = {
+                    debug_assert!(
+                        lhs.checked_add(rhs).is_some(),
+                        "typekin proof violated"
+                    );
+                    unsafe { lhs.unchecked_add(rhs) }
+                };
+                let value = StepItems::or_panic(value);
+                return value;
+            }
+            type Value = Step;
+            #[inline(always)]
+            #[track_caller]
+            fn checked_add(
+                self,
+                rhs: Step,
+            ) -> Option<Self::Value> {
+                let lhs = Step::raw(self);
+                let rhs = Step::raw(rhs);
+                return match lhs.checked_add(rhs) {
+                    Some(value) => StepItems::make(value),
+                    None => None,
+                };
+            }
+        }
+        impl<T: MathRhs<Self>> core::ops::Add<T> for Step {
+            type Output = Self;
+            #[inline(always)]
+            #[track_caller]
+            fn add(
+                self,
+                rhs: T,
+            ) -> Self::Output {
+                return T::apply_add(self, rhs);
+            }
+        }
+        impl<T: MathRhs<Self>> core::ops::AddAssign<T> for Step {
+            #[inline(always)]
+            #[track_caller]
+            fn add_assign(
+                &mut self,
+                rhs: T,
+            ) {
+                *self = *self + rhs;
+            }
+        }
+        impl<T: MathRhs<Self>> core::ops::Sub<T> for Step {
+            type Output = Self;
+            #[inline(always)]
+            #[track_caller]
+            fn sub(
+                self,
+                rhs: T,
+            ) -> Self::Output {
+                return T::apply_sub(self, rhs);
+            }
+        }
+        impl<T: MathRhs<Self>> core::ops::SubAssign<T> for Step {
+            #[inline(always)]
+            #[track_caller]
+            fn sub_assign(
+                &mut self,
+                rhs: T,
+            ) {
+                *self = *self - rhs;
+            }
+        }
+        impl typekin::facet::MulRhs<Step, Token> for Step {
+            type Output = Step;
+            #[inline(always)]
+            #[track_caller]
+            fn mul(
+                self,
+                rhs: Step,
+            ) -> Self::Output {
+                let lhs = Step::raw(self);
+                let rhs = Step::raw(rhs);
+                let value = {
+                    debug_assert!(
+                        lhs.checked_mul(rhs).is_some(),
+                        "typekin proof violated"
+                    );
+                    unsafe { lhs.unchecked_mul(rhs) }
+                };
+                let value = StepItems::or_panic(value);
+                return value;
+            }
+            type Value = Step;
+            #[inline(always)]
+            #[track_caller]
+            fn checked_mul(
+                self,
+                rhs: Step,
+            ) -> Option<Self::Value> {
+                let lhs = Step::raw(self);
+                let rhs = Step::raw(rhs);
+                return match lhs.checked_mul(rhs) {
+                    Some(value) => StepItems::make(value),
+                    None => None,
+                };
+            }
+        }
+        impl<T: MathRhs<Self>> core::ops::Mul<T> for Step {
+            type Output = Self;
+            #[inline(always)]
+            #[track_caller]
+            fn mul(
+                self,
+                rhs: T,
+            ) -> Self::Output {
+                return T::apply_mul(self, rhs);
+            }
+        }
+        impl<T: MathRhs<Self>> core::ops::MulAssign<T> for Step {
+            #[inline(always)]
+            #[track_caller]
+            fn mul_assign(
+                &mut self,
+                rhs: T,
+            ) {
+                *self = *self * rhs;
+            }
+        }
+        impl<T: MathRhs<Self>> core::ops::Div<T> for Step {
+            type Output = Self;
+            #[inline(always)]
+            #[track_caller]
+            fn div(
+                self,
+                rhs: T,
+            ) -> Self::Output {
+                return T::apply_div(self, rhs);
+            }
+        }
+        impl<T: MathRhs<Self>> core::ops::DivAssign<T> for Step {
+            #[inline(always)]
+            #[track_caller]
+            fn div_assign(
+                &mut self,
+                rhs: T,
+            ) {
+                *self = *self / rhs;
+            }
+        }
+        impl<T: MathRhs<Self>> core::ops::Rem<T> for Step {
+            type Output = Self;
+            #[inline(always)]
+            #[track_caller]
+            fn rem(
+                self,
+                rhs: T,
+            ) -> Self::Output {
+                return T::apply_rem(self, rhs);
+            }
+        }
+        impl<T: MathRhs<Self>> core::ops::RemAssign<T> for Step {
+            #[inline(always)]
+            #[track_caller]
+            fn rem_assign(
+                &mut self,
+                rhs: T,
+            ) {
+                *self = *self % rhs;
+            }
+        }
+        impl<T: BitRhs<Self>> core::ops::BitAnd<T> for Step {
+            type Output = Self;
+            #[inline(always)]
+            #[track_caller]
+            fn bitand(
+                self,
+                rhs: T,
+            ) -> Self::Output {
+                return T::apply_bitand(self, rhs);
+            }
+        }
+        impl<T: BitRhs<Self>> core::ops::BitAndAssign<T> for Step {
+            #[inline(always)]
+            #[track_caller]
+            fn bitand_assign(
+                &mut self,
+                rhs: T,
+            ) {
+                *self = *self & rhs;
+            }
+        }
+        impl<T: BitRhs<Self>> core::ops::BitOr<T> for Step {
+            type Output = Self;
+            #[inline(always)]
+            #[track_caller]
+            fn bitor(
+                self,
+                rhs: T,
+            ) -> Self::Output {
+                return T::apply_bitor(self, rhs);
+            }
+        }
+        impl<T: BitRhs<Self>> core::ops::BitOrAssign<T> for Step {
+            #[inline(always)]
+            #[track_caller]
+            fn bitor_assign(
+                &mut self,
+                rhs: T,
+            ) {
+                *self = *self | rhs;
+            }
+        }
+        impl<T: BitRhs<Self>> core::ops::BitXor<T> for Step {
+            type Output = Self;
+            #[inline(always)]
+            #[track_caller]
+            fn bitxor(
+                self,
+                rhs: T,
+            ) -> Self::Output {
+                return T::apply_bitxor(self, rhs);
+            }
+        }
+        impl<T: BitRhs<Self>> core::ops::BitXorAssign<T> for Step {
+            #[inline(always)]
+            #[track_caller]
+            fn bitxor_assign(
+                &mut self,
+                rhs: T,
+            ) {
+                *self = *self ^ rhs;
+            }
+        }
+        impl core::ops::Shl<u32> for Step {
+            type Output = Self;
+            #[inline(always)]
+            #[track_caller]
+            fn shl(
+                self,
+                rhs: u32,
+            ) -> Self::Output {
+                return typekin::facet::Shift::<Token>::shl(self, rhs);
+            }
+        }
+        impl core::ops::ShlAssign<u32> for Step {
+            #[inline(always)]
+            #[track_caller]
+            fn shl_assign(
+                &mut self,
+                rhs: u32,
+            ) {
+                *self = *self << rhs;
+            }
+        }
+        impl core::ops::Shr<u32> for Step {
+            type Output = Self;
+            #[inline(always)]
+            #[track_caller]
+            fn shr(
+                self,
+                rhs: u32,
+            ) -> Self::Output {
+                return typekin::facet::Shift::<Token>::shr(self, rhs);
+            }
+        }
+        impl core::ops::ShrAssign<u32> for Step {
+            #[inline(always)]
+            #[track_caller]
+            fn shr_assign(
+                &mut self,
+                rhs: u32,
+            ) {
+                *self = *self >> rhs;
+            }
+        }
+        impl core::ops::Not for Step {
+            type Output = Self;
+            #[inline(always)]
+            #[track_caller]
+            fn not(self) -> Self::Output {
+                return typekin::facet::Unary::<Token>::not(self);
+            }
+        }
+        impl core::fmt::Binary for Step {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                let raw = Self::raw(*self);
+                return core::fmt::Binary::fmt(&raw, f);
+            }
+        }
+        impl core::fmt::Octal for Step {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                let raw = Self::raw(*self);
+                return core::fmt::Octal::fmt(&raw, f);
+            }
+        }
+        impl core::fmt::LowerHex for Step {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                let raw = Self::raw(*self);
+                return core::fmt::LowerHex::fmt(&raw, f);
+            }
+        }
+        impl core::fmt::UpperHex for Step {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                let raw = Self::raw(*self);
+                return core::fmt::UpperHex::fmt(&raw, f);
+            }
+        }
+        impl PartialEq<u32> for Step
+        where
+            u32: Copy,
+        {
+            #[inline(always)]
+            fn eq(
+                &self,
+                rhs: &u32,
+            ) -> bool {
+                let lhs = Self::raw(*self);
+                let rhs =
+                    <u32 as typekin::facet::Seal<Step, Token>>::conversion(
+                        *rhs,
+                    );
+                return lhs == rhs;
+            }
+        }
+        impl PartialOrd<u32> for Step
+        where
+            u32: Copy,
+        {
+            #[inline(always)]
+            fn partial_cmp(
+                &self,
+                rhs: &u32,
+            ) -> Option<core::cmp::Ordering> {
+                return<Self as typekin::facet::Compare<Token> > ::compare_friend(self, rhs);
+            }
+        }
+        impl typekin::facet::Typekin for Step {
+            type Raw = u32;
+            type Error = StepError;
+            type Conversions = typekin::facet::conversions::All;
+            const FAILURE_VALUE: &'static str =
+                "Step: value not in 1..=100 or rejected by is_multiple_of_five";
+            const FAILURE_RESULT: &'static str = "Step: operation result not in 1..=100 or rejected by is_multiple_of_five";
+            const FAILURE_MAP: &'static str = "Step: map result not in 1..=100 or rejected by is_multiple_of_five";
+            const FAILURE_OVERFLOW: &'static str = "Step: arithmetic overflow";
+            const FAILURE_DIVISION_BY_ZERO: &'static str =
+                "Step: division by zero";
+            const FAILURE_SYNTAX: &'static str = "Step: text not a u32";
+            #[inline(always)]
+            fn try_construct(it: u32) -> Result<Self, StepError> {
+                if (it >= 1) & (it <= 100) && super::is_multiple_of_five(it) {
+                    if let Some(value) = StepStorage::store(it) {
+                        return Ok(Self(value));
+                    }
+                }
+                return Err(StepError::Invalid(it));
+            }
+            #[inline(always)]
+            fn raw(self) -> u32 {
+                return self.0 as u32;
+            }
+        }
+        impl typekin::facet::TryIntoPrim for Step {
+            #[cfg(target_pointer_width = "16")]
+            #[inline(always)]
+            fn try_into_usize(self) -> Result<usize, ()> {
+                return Ok(Self::raw(self) as usize);
+            }
+            #[cfg(any(
+                target_pointer_width = "16",
+                target_pointer_width = "32"
+            ))]
+            #[inline(always)]
+            fn try_into_isize(self) -> Result<isize, ()> {
+                return Ok(Self::raw(self) as isize);
+            }
+            #[inline(always)]
+            fn try_into_u8(self) -> Result<u8, ()> {
+                return Ok(Self::raw(self) as u8);
+            }
+            #[inline(always)]
+            fn try_into_u16(self) -> Result<u16, ()> {
+                return Ok(Self::raw(self) as u16);
+            }
+            #[inline(always)]
+            fn try_into_i8(self) -> Result<i8, ()> {
+                return Ok(Self::raw(self) as i8);
+            }
+            #[inline(always)]
+            fn try_into_i16(self) -> Result<i16, ()> {
+                return Ok(Self::raw(self) as i16);
+            }
+            #[inline(always)]
+            fn try_into_i32(self) -> Result<i32, ()> {
+                return Ok(Self::raw(self) as i32);
+            }
+            #[inline(always)]
+            fn try_into_f32(self) -> Result<f32, ()> {
+                return Ok(Self::raw(self) as f32);
+            }
+        }
+        impl typekin::facet::TypekinCore for Step {
+            type Operations = typekin::facet::CoreOps<
+                true,
+                true,
+                false,
+                true,
+                true,
+                true,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                true,
+                true,
+                true,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+            >;
+        }
+        impl typekin::facet::Aspects for Step {
+            type Arith = typekin::facet::Primitive;
+            type Level = typekin::facet::Panics;
+            type Produce = typekin::facet::Validated;
+        }
+        impl typekin::facet::TypekinMath<Token> for Step {
+            type Operations = typekin::facet::MathOps<
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                false,
+                true,
+            >;
+        }
+    };
+}
+#[allow(unused_imports)]
+pub use step::Step;
+#[allow(unused_imports)]
+pub use step::StepError;
+#[allow(unused_imports)]
+pub use step::StepParseError;
+#[allow(unused_imports)]
+pub use step::step;
+
 fn interval(raw: u32) -> Result<IntervalMs, Box<dyn std::error::Error>> {
     // Every generated error is a `core::error::Error`.
     return Ok(IntervalMs::try_make(raw)?);
@@ -5987,7 +7698,7 @@ fn main() {
 
     // Under the `checked` overlay, a missing result is `Arithmetic`.
     let full = Gauge::try_make(1000).unwrap();
-    assert_eq!((full + full).err(), Some(GaugeError::Invalid(2001)));
+    assert_eq!((full + full).err(), Some(GaugeError::Invalid(2000)));
     let quotient = full / Gauge::try_make(0).unwrap();
     assert_eq!(quotient.err(), Some(GaugeError::Arithmetic));
 
@@ -5995,12 +7706,20 @@ fn main() {
     let slug = Slug::try_from_str("kebab-case").unwrap();
     assert_eq!(slug.try_push('!').err(), Some(SlugError));
 
-    // A callback that names its reason: the error carries it.
+    // Several functions: the error has a variant for each.
     let name = Username::try_from_str("ada§").unwrap_err();
+    assert_eq!(name, UsernameError::IsAlphanumeric);
     assert_eq!(
         name.to_string(),
-        "Username: value rejected by check_user_name: contains §, which is \
-         not allowed",
+        "Username: value rejected by is_alphanumeric",
+    );
+
+    // A numeric error finds the check that failed when it is asked.
+    let step = Step::try_make(12).unwrap_err();
+    assert_eq!(step.rejected_by(), Some("is_multiple_of_five"));
+    assert_eq!(
+        step.to_string(),
+        "Step: value rejected by is_multiple_of_five: 12",
     );
 
     let error = interval(10).unwrap_err();

@@ -63,7 +63,7 @@ The closure-proof shapes of ADR 0005:
 
     python3 xscript/macro_cost_bench.py --cases closure20 closure20prove intervals200
 
-- `enum20`, `enum20prove`: 20 `u8` `integral(valid = is_even)` with a
+- `enum20`, `enum20prove`: 20 `u8` `integral(domain = self::is_even(_))` with a
   `const fn` callback, without and with `prove = [add, sub, mul, bitand,
   bitor, bitxor, shl]`, which rustc proves by enumeration.
 """
@@ -227,13 +227,13 @@ CASES = {
     "enum20": lambda mode: ENUM_CALLBACK
     + repeat(
         20,
-        lambda it: f"#[typekin::integral({mode}, valid = is_even)]\n"
+        lambda it: f"#[typekin::integral({mode}, domain = self::is_even(_))]\n"
         f"pub struct E{it}(u8);\n",
     ),
     "enum20prove": lambda mode: ENUM_CALLBACK
     + repeat(
         20,
-        lambda it: f"#[typekin::integral({mode}, valid = is_even, prove = [add, sub, "
+        lambda it: f"#[typekin::integral({mode}, domain = self::is_even(_), prove = [add, sub, "
         "mul, bitand, bitor, bitxor, shl])]\n"
         f"pub struct E{it}(u8);\n",
     ),

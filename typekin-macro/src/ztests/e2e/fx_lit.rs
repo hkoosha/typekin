@@ -159,23 +159,23 @@ pub(crate) const fn even_len(value: &str) -> bool {
     return value.len() % 2 == 0;
 }
 
-/// Rejects a space, with a reason that needs a destructor.
-pub(crate) const fn no_space(value: &str) -> Result<(), String> {
+/// Rejects a space.
+pub(crate) const fn no_space(value: &str) -> bool {
     let bytes = value.as_bytes();
     let mut index = 0;
     while index < bytes.len() {
         if bytes[index] == b' ' {
-            return Err(String::new());
+            return false;
         }
         index += 1;
     }
-    return Ok(());
+    return true;
 }
 
-#[typekin::text(valid = even_len, with = lit_macro)]
+#[typekin::text(domain = self::even_len(_), with = lit_macro)]
 pub struct EvenText(String);
 
-#[typekin::text(valid = no_space -> String, with = lit_macro)]
+#[typekin::text(domain = self::no_space(_), with = lit_macro)]
 pub struct Word(String);
 
 #[typekin::text(domain = {"on", "off"}, lit_name = switch_state)]
@@ -189,7 +189,7 @@ pub struct Note(String);
 
 // Each `macro_rules!` below takes its text type's literal macro name, which
 // fails to compile if typekin also generated that macro.
-#[typekin::text(valid = even_len)]
+#[typekin::text(domain = self::even_len(_))]
 pub struct EvenRuntime(String);
 
 macro_rules! even_runtime {

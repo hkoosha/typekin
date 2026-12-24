@@ -109,7 +109,7 @@ mod tests {
         let it = "
             integral = [
                 friend =,
-                valid = is_valid
+                domain = self::is_valid(_)
             ]
         ";
         let this = syn::parse_str::<Cfg>(it);
@@ -621,8 +621,7 @@ mod tests {
 
         assert_eq!(
             error.to_string(),
-            "`error = PermError` needs something to reject: a `domain`, a \
-            `valid` callback, or the `checked` overlay",
+            "`error = PermError` needs something to reject: a `domain` or the `checked` overlay",
         );
     }
 

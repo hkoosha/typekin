@@ -803,8 +803,8 @@ mod percent {
                                 )
                             }
                         }),
-                        "1..=100",
                     )
+                    .with_domain_dsl("1..=100")
                     .with_declaration(8048746846592446175u64);
                 unsafe { domain.vouched() }
             };
@@ -1837,7 +1837,7 @@ mod count {
             const DOMAIN: typekin::proof::IntDomain<Self> = {
                 let domain = typekin::proof::IntDomain::new(false, u8::BITS)
                     .with_table(&[true; 256])
-                    .with_extremes(Self(u8::MIN), Self(u8::MAX), "")
+                    .with_extremes(Self(u8::MIN), Self(u8::MAX))
                     .with_declaration(16837323079156721857u64);
                 unsafe { domain.vouched() }
             };
@@ -2913,7 +2913,8 @@ mod permille {
                     .with_form(typekin::proof::IntForm::new(&[
                         typekin::proof::IntPiece::new(0, 1000),
                     ]))
-                    .with_extremes(Self(u16::MIN), Self(1000), "..=1000")
+                    .with_extremes(Self(u16::MIN), Self(1000))
+                    .with_domain_dsl("..=1000")
                     .with_declaration(6393540344410172786u64);
                 unsafe { domain.vouched() }
             };

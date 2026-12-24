@@ -5,7 +5,7 @@
 //! writes it as a few ranges, each with a step, which the proofs in `within`
 //! compare without visiting each value. An 8-bit type has only 256 values,
 //! so it can also publish a table with one `bool` per value. The table is
-//! exact even where a `valid` callback decides, which a form cannot
+//! exact even where a function decides, which a form cannot
 //! describe, so checks prefer it.
 
 use crate::domain::{
@@ -113,7 +113,7 @@ impl IntForm {
 ///
 /// - What may other types assume? The form and the table: the published
 ///   values, which proofs use.
-/// - What does the type accept? `min`, `max`, and `text`: possibly fewer
+/// - What does the type accept? `min`, `max`, and `domain_dsl`: possibly fewer
 ///   values, for callers to read.
 ///
 /// [`IntDomain::new`] starts from every value of the raw type, and each
@@ -125,6 +125,7 @@ pub struct IntDomain<T> {
     form: Result<IntForm, &'static str>,
     table: Option<&'static [bool; 256]>,
     extremes: Extremes<T>,
+    domain_dsl: Option<&'static str>,
     declaration: u64,
     vouch: Vouch<T>,
 }
@@ -162,6 +163,7 @@ impl<T> IntDomain<T> {
             form: Ok(form),
             table: None,
             extremes: Extremes::NONE,
+            domain_dsl: None,
             declaration: 0,
             vouch: None,
         };
@@ -240,9 +242,22 @@ impl<T> IntDomain<T> {
         return self.table;
     }
 
-    /// The accepted domain as written, if published beside the extremes.
-    pub const fn text(&self) -> Option<&'static str> {
-        return self.extremes.text;
+    /// The accepted domain in typekin's syntax, such as
+    /// `(1..=9 | 20..=30) & self::is_even(_)`, for people to read; `None`
+    /// where the type accepts every value. Proofs never use it.
+    pub const fn domain_dsl(&self) -> Option<&'static str> {
+        return self.domain_dsl;
+    }
+
+    /// Publish the accepted domain as written.
+    #[must_use]
+    pub const fn with_domain_dsl(
+        mut self,
+        domain_dsl: &'static str,
+    ) -> Self {
+        self.domain_dsl = Some(domain_dsl);
+        self.vouch = None;
+        return self;
     }
 
     /// Record a hash of the type's name and source location. A literal macro
@@ -365,16 +380,14 @@ impl<T> IntDomain<T> {
 }
 
 impl<T: Copy> IntDomain<T> {
-    /// Publish the least and greatest accepted values and the domain as
-    /// written. Use `""` when there is no written domain.
+    /// Publish the least and greatest accepted values.
     #[must_use]
     pub const fn with_extremes(
         mut self,
         min: T,
         max: T,
-        text: &'static str,
     ) -> Self {
-        self.extremes = Extremes::new(min, max, text);
+        self.extremes = Extremes::new(min, max);
         self.vouch = None;
         return self;
     }

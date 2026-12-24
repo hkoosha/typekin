@@ -1,4 +1,4 @@
-//! Bitflag operators under a nested `valid` callback: the enum's `|` (enum
+//! Bitflag operators under a nested function of the domain: the enum's `|` (enum
 //! or value on the left) validates once, on the result, so it compiles to
 //! hand-written code that calls the callback once on the combined bits. The
 //! callback stays out of line and opaque (`black_box`), so every validation
@@ -15,7 +15,7 @@ pub const fn grant_valid(bits: u8) -> bool {
 #[typekin::bitflag(
     repr = u8,
     unsafe_code = deny,
-    integral = [valid = grant_valid],
+    integral = [domain = self::grant_valid(_)],
 )]
 pub enum Grant {
     Read = 0b001,

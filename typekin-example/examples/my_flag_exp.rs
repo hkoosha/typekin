@@ -636,7 +636,7 @@ mod my_flag {
         impl typekin::proof::IntKin for MyFlags {
             const DOMAIN: typekin::proof::IntDomain<Self> = {
                 let domain = typekin::proof::IntDomain::new(false, u128::BITS)
-                    .with_extremes(Self(u128::MIN), Self(u128::MAX), "")
+                    .with_extremes(Self(u128::MIN), Self(u128::MAX))
                     .with_declaration(17425367814309081903u64);
                 unsafe { domain.vouched() }
             };

@@ -100,7 +100,7 @@ pub(crate) const fn is_even(value: u8) -> bool {
     return value % 2 == 0;
 }
 
-#[typekin::integral(domain = ..=100, valid = is_even)]
+#[typekin::integral(domain = ..=100 & self::is_even(_))]
 pub struct EvenPercent(u8);
 
 #[typekin::integral(
@@ -167,25 +167,25 @@ pub(crate) const fn is_large(value: u8) -> bool {
 /// differences, products, `&` with any `u8`, and `<<` stay even, which
 /// rustc proves by enumeration (ADR 0005).
 #[typekin::integral(
-    valid = is_even,
+    domain = self::is_even(_),
     prove = [add, sub, mul, bitand(u8), shl],
     without = external,
 )]
 pub struct EnumeratedEven(u8);
 
 /// Odd values: products and negations stay odd.
-#[typekin::integral(valid = is_odd, prove = [mul, neg])]
+#[typekin::integral(domain = self::is_odd(_), prove = [mul, neg])]
 pub struct EnumeratedOdd(i8);
 
 /// Checked arithmetic under a callback: sums of values from 100 stay there
 /// where they do not overflow, which has no result.
-#[typekin::sequential(valid = is_large, prove = add)]
+#[typekin::sequential(domain = self::is_large(_), prove = add)]
 pub struct EnumeratedLarge(u8);
 
 /// A generic type, proven where a constructor is instantiated.
-#[typekin::integral(valid = is_even, prove = bitand(u8))]
+#[typekin::integral(domain = self::is_even(_), prove = bitand(u8))]
 pub struct EnumeratedTagged<T>(u8);
 
 /// The same enumeration with facet operator dispatch.
-#[typekin::integral(valid = is_even, prove = [add, bitand(u8)])]
+#[typekin::integral(domain = self::is_even(_), prove = [add, bitand(u8)])]
 pub struct EnumeratedEvenFacet(u8);

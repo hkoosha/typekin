@@ -130,22 +130,25 @@ mod tests {
 
     #[test]
     fn callback_is_anchored_at_the_parent() {
-        let expansion = expand("valid = check", "struct Level(u8);");
+        let expansion = expand("domain = checks::odd(_)", "struct Level(u8);");
         assert!(expansion.is_ok(), "{expansion:?}");
         let expansion = expansion.unwrap();
 
-        assert!(expansion.contains("super :: check (value)"), "{expansion}");
+        assert!(
+            expansion.contains("super :: checks :: odd (value)"),
+            "{expansion}"
+        );
         assert!(!expansion.contains("use super :: *"), "{expansion}");
     }
 
     #[test]
     fn binding_named_like_another_token_stays_reserved() {
-        let expansion = expand("valid = value", "struct Level(u8);");
+        let expansion = expand("domain = value::odd(_)", "struct Level(u8);");
         assert!(expansion.is_ok(), "{expansion:?}");
         let expansion = expansion.unwrap();
 
         assert!(
-            expansion.contains("super :: value (__value)"),
+            expansion.contains("super :: value :: odd (__value)"),
             "{expansion}"
         );
     }
