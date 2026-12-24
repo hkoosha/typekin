@@ -407,8 +407,6 @@ impl Table<'_> {
         return None;
     }
 }
-
-/// Check the target's validation on a value yielded by the table tier.
 pub const fn table_check(
     raw: i16,
     valid: bool,
