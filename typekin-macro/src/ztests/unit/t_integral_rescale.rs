@@ -341,10 +341,7 @@ mod arithmetic {
         hull,
         muldiv,
     };
-    use typekin_proof::within::{
-        IntPiece,
-        IntSet,
-    };
+    use typekin_proof::within::IntPiece;
 
     /// `left * right` as four 64-bit limbs, low first, by schoolbook
     /// multiplication: a reference independent of the map's own.
@@ -472,7 +469,7 @@ mod arithmetic {
 
     #[test]
     fn interval_form_has_a_hull() {
-        let hull = hull(Some(IntSet::ranges(&[IntPiece::new(-5, 7)])));
+        let hull = hull(Some(&[IntPiece::new(-5, 7)]));
 
         assert!(matches!(
             hull,
@@ -483,24 +480,24 @@ mod arithmetic {
     #[test]
     fn interleaved_residues_form_one_interval() {
         let pieces = [
-            IntPiece::new(0, 10),
-            IntPiece::new(1, 9).with_residue(1),
+            IntPiece::new(0, 10).with_step(2),
+            IntPiece::new(1, 9).with_step(2),
         ];
-        let hull = hull(Some(IntSet::new(2, &pieces)));
+        let hull = hull(Some(&pieces));
 
         assert!(matches!(hull, Hull::Interval(0, 10)));
     }
 
     #[test]
     fn missing_residue_leaves_holes() {
-        let hull = hull(Some(IntSet::new(2, &[IntPiece::new(0, 10)])));
+        let hull = hull(Some(&[IntPiece::new(0, 10).with_step(2)]));
 
         assert!(matches!(hull, Hull::Holes));
     }
 
     #[test]
     fn single_member_is_a_point() {
-        let hull = hull(Some(IntSet::ranges(&[IntPiece::new(7, 7)])));
+        let hull = hull(Some(&[IntPiece::new(7, 7)]));
 
         assert!(matches!(hull, Hull::Point));
     }
@@ -514,7 +511,7 @@ mod arithmetic {
 
     #[test]
     fn full_u128_is_one_interval() {
-        let hull = hull(Some(IntSet::ranges(&[IntPiece::gte0(0, u128::MAX)])));
+        let hull = hull(Some(&[IntPiece::gte0(0, u128::MAX)]));
 
         assert!(matches!(hull, Hull::Interval(0, u128::MAX)));
     }

@@ -52,6 +52,8 @@ sources:
   `MAX_PIECES` in `domain/within.rs` and the shared subset work budget distinct from refutations: an exceeded limit
   supplies no proof, not a counterexample. Report an offending value when known. Check exact forms, tables and
   subset decisions independently against membership, including the exhaustive sweeps in `ztests/unit/t_domain_within.rs`.
+- A published `IntPiece` carries its own step, and the pieces of an `IntForm` are sorted by `lo` and may overlap: never
+  count members to decide coverage. A target's pieces are checked unvalidated, so their order is the expansion's duty.
 
 ## Rescale and rounding
 

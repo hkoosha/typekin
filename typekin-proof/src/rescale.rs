@@ -12,8 +12,10 @@
 use crate::IntDomain;
 use crate::within::{
     IntPiece,
-    IntSet,
     IntValue,
+    Verdict,
+    WITHIN_BUDGET,
+    covered,
     fail_with_reason,
     less,
 };
@@ -32,6 +34,8 @@ pub enum Hull {
     Holes,
     /// Fewer than two members: there is no scale.
     Point,
+    /// Looking for a missing value would take too many steps.
+    Unknown,
 }
 
 /// The two's-complement bits of a sign-magnitude value.
@@ -42,55 +46,47 @@ const fn bits(value: IntValue) -> u128 {
     return value.magnitude;
 }
 
-/// The hull of a form (its pieces disjoint and ending in members) when its
-/// members are one interval: the pieces then hold exactly `span + 1`
-/// members.
-pub const fn hull(form: Option<IntSet<'_>>) -> Hull {
-    let IntSet { modulus, pieces } = match form {
-        Some(it) => it,
-        None => {
-            return Hull::Opaque;
-        }
+/// The hull of a form, its pieces sorted by `lo`: whether they cover every
+/// value from the least member to the greatest. Counting members would not
+/// do, since pieces may overlap.
+pub const fn hull(form: Option<&[IntPiece]>) -> Hull {
+    let Some(pieces) = form
+    else {
+        return Hull::Opaque;
     };
-    if pieces.is_empty() {
+    let Some(first) = pieces.first()
+    else {
         return Hull::Point;
-    }
-    let IntPiece {
-        lo: mut least,
-        hi: mut greatest,
-        ..
-    } = pieces[0];
-    // The members counted so far, less one.
-    let mut steps = 0u128;
-    let mut index = 0;
+    };
+    let least = first.lo;
+    let mut greatest = first.hi;
+    let mut index = 1;
     while index < pieces.len() {
-        let IntPiece { lo, hi, .. } = pieces[index];
-        if less(lo, least) {
-            least = lo;
+        if less(greatest, pieces[index].hi) {
+            greatest = pieces[index].hi;
         }
-        if less(greatest, hi) {
-            greatest = hi;
-        }
-        let gap = bits(hi).wrapping_sub(bits(lo));
-        let piece = match index {
-            0 => gap / modulus,
-            _ => gap / modulus + 1,
-        };
-        steps = match steps.checked_add(piece) {
-            Some(it) => it,
-            None => return Hull::Holes,
-        };
         index += 1;
     }
-    let least = bits(least);
-    let span = bits(greatest).wrapping_sub(least);
-    if span == 0 {
+    if !less(least, greatest) {
         return Hull::Point;
     }
-    if steps != span {
-        return Hull::Holes;
-    }
-    return Hull::Interval(least, span);
+    let range = [
+        IntPiece {
+            lo: least,
+            hi: greatest,
+            step: 1,
+        },
+    ];
+    // The largest form typekin publishes, 256 pieces of step 256, takes just
+    // over one budget.
+    return match covered(&range, pieces, 2 * WITHIN_BUDGET) {
+        Verdict::Proven => {
+            let span = bits(greatest).wrapping_sub(bits(least));
+            Hull::Interval(bits(least), span)
+        }
+        Verdict::Range(_) | Verdict::Domain(_) => Hull::Holes,
+        Verdict::Budget(_) => Hull::Unknown,
+    };
 }
 
 /// A typekin type's source hull, with the friend's explanation if it cannot
@@ -102,7 +98,7 @@ pub const fn source_hull<T>(
     point: &str,
 ) -> (u128, u128) {
     let form = match source.form() {
-        Some(it) => Some(it.view()),
+        Some(it) => Some(it.pieces()),
         None => None,
     };
     return match hull(form) {
@@ -110,6 +106,10 @@ pub const fn source_hull<T>(
         Hull::Opaque => fail_with_reason(cannot, source.no_form()),
         Hull::Holes => fail_with_reason(cannot, holes),
         Hull::Point => fail_with_reason(cannot, point),
+        Hull::Unknown => fail_with_reason(
+            cannot,
+            "its form takes too many steps to check for holes",
+        ),
     };
 }
 

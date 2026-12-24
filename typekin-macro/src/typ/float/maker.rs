@@ -148,7 +148,7 @@ fn primitive_verdict(
         let bits = int.bits_for_pointer_width(width) as u32;
         let raw = IntDomain::<()>::new(int.is_signed(), bits);
         let form = raw.form().expect("a primitive has its full form");
-        return float_from_int(form.view(), target);
+        return float_from_int(form.pieces(), target);
     };
     if !matches!(int, N::USIZ | N::ISIZ) {
         return (verdict(Width::W16), None);

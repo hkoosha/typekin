@@ -192,7 +192,6 @@ mod integers {
     };
     use crate::within::{
         IntPiece,
-        IntSet,
         IntValue,
     };
     use crate::{
@@ -200,15 +199,6 @@ mod integers {
         IntDomain,
         IntKin,
     };
-
-    fn piece(
-        first: i128,
-        last: i128,
-        step: i128,
-    ) -> IntPiece {
-        let residue = first.rem_euclid(step) as u128;
-        return IntPiece::new(first, last).with_residue(residue);
-    }
 
     // Cast and round-trip each member independently. Stay far enough
     // inside i128 for the return cast never to saturate.
@@ -224,7 +214,8 @@ mod integers {
                     for direction in 0..2 {
                         let lo = if direction == 0 { start } else { -start };
                         let hi = lo + step * 10;
-                        let input = [piece(lo, hi, step)];
+                        let input =
+                            [IntPiece::new(lo, hi).with_step(step as u128)];
                         let mut expected = FloatVerdict::Proven;
                         for value in (lo..=hi).step_by(step as usize) {
                             let back = match kind {
@@ -237,11 +228,8 @@ mod integers {
                                 break;
                             }
                         }
-                        let result = float_from_int(
-                            IntSet::new(step as u128, &input),
-                            target,
-                        );
-                        assert_eq!(result, expected, "{step}, {input:?}");
+                        let result = float_from_int(&input, target);
+                        assert_eq!(result, expected, "{input:?}");
                     }
                 }
             }
@@ -249,12 +237,12 @@ mod integers {
     }
 
     #[test]
-    fn f32_exactness_at_stride_boundaries() {
+    fn f32_exactness_at_step_boundaries() {
         exactness(F32, f32::MANTISSA_DIGITS);
     }
 
     #[test]
-    fn f64_exactness_at_stride_boundaries() {
+    fn f64_exactness_at_step_boundaries() {
         exactness(F64, f64::MANTISSA_DIGITS);
     }
 
@@ -262,10 +250,10 @@ mod integers {
     fn first_inexact_precedes_target_rejection_in_value_order() {
         let target = FloatSet::new(F32, &[], false, false, false);
         let pieces = [
-            piece(0, 1 << 28, 2),
-            piece(-(1 << 24) - 1, -1, 2),
+            IntPiece::new(-(1 << 24) - 1, -1).with_step(2),
+            IntPiece::new(0, 1 << 28).with_step(2),
         ];
-        let verdict = float_from_int(IntSet::new(2, &pieces), target);
+        let verdict = float_from_int(&pieces, target);
         let first = IntValue::new(-(1 << 24) - 1);
         assert_eq!(verdict, FloatVerdict::Inexact(first));
         assert_eq!(
@@ -277,16 +265,13 @@ mod integers {
     #[test]
     fn u128_at_the_f32_ceiling() {
         let target = FloatSet::full(F32);
-        let stride = 1u128 << 104;
-        let last = u128::MAX - (stride - 1);
-        let exact = [IntPiece::gte0(0, last)];
-        assert_eq!(
-            float_from_int(IntSet::new(stride, &exact), target),
-            FloatVerdict::Proven
-        );
+        let step = 1u128 << 104;
+        let last = u128::MAX - (step - 1);
+        let exact = [IntPiece::gte0(0, last).with_step(step)];
+        assert_eq!(float_from_int(&exact, target), FloatVerdict::Proven);
         let too_wide = [IntPiece::gte0(last, u128::MAX)];
         assert_eq!(
-            float_from_int(IntSet::ranges(&too_wide), target),
+            float_from_int(&too_wide, target),
             FloatVerdict::Inexact(IntValue::gte0(last + 1)),
         );
     }
@@ -296,7 +281,7 @@ mod integers {
         let source = IntDomain::<()>::new(true, 128).form().unwrap();
         let target = FloatSet::full(F64);
         assert_eq!(
-            float_from_int(source.view(), target),
+            float_from_int(source.pieces(), target),
             FloatVerdict::Inexact(IntValue::new(i128::MIN + 1)),
         );
     }
@@ -318,7 +303,7 @@ mod integers {
             for lo in -32..=16 {
                 for count in 0..=9 {
                     let hi = lo + step * count;
-                    let input = [piece(lo, hi, step)];
+                    let input = [IntPiece::new(lo, hi).with_step(step as u128)];
                     let mut expected = FloatVerdict::Proven;
                     for value in (lo..=hi).step_by(step as usize) {
                         if matches!(value, -3 | 0 | 4 | 18..) {
@@ -327,11 +312,8 @@ mod integers {
                             break;
                         }
                     }
-                    let result = float_from_int(
-                        IntSet::new(step as u128, &input),
-                        target,
-                    );
-                    assert_eq!(result, expected, "{step}, {input:?}");
+                    let result = float_from_int(&input, target);
+                    assert_eq!(result, expected, "{input:?}");
                 }
             }
         }
@@ -401,7 +383,7 @@ mod trust {
         }
         impl IntKin for Wide {
             const DOMAIN: IntDomain<Self> = IntDomain::new(false, 32)
-                .with_form(IntForm::ranges(&[IntPiece::new(0, 65535)]));
+                .with_form(IntForm::new(&[IntPiece::new(0, 65535)]));
         }
         const RESULT: FloatVerdict = {
             let source = <Wide as Source<_>>::DOMAIN;

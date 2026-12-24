@@ -7,7 +7,6 @@ use core::fmt;
 use crate::within::{
     self,
     IntPiece,
-    IntSet,
     IntValue,
     Message,
     after,
@@ -175,7 +174,7 @@ impl<T> SourceDomain<T> {
                 .form()
                 .unwrap(),
         };
-        return match first_inexact(source.view(), kind) {
+        return match first_inexact(source.pieces(), kind) {
             None => FloatVerdict::Proven,
             Some(_) if domain.is_vouched() && form.is_none() => {
                 FloatVerdict::NoForm(domain.no_form())
@@ -215,13 +214,13 @@ impl<T> SourceDomain<T> {
                     return from_table(table, target);
                 }
                 if let Some(form) = domain.form() {
-                    return float_from_int(form.view(), target);
+                    return float_from_int(form.pieces(), target);
                 }
                 // For example, every i16 is exact in f32, even when a
                 // callback is the only thing known about the source.
                 let raw = IntDomain::<()>::new(domain.signed(), domain.bits());
                 let form = raw.form().unwrap();
-                if float_from_int(form.view(), target).is_proven() {
+                if float_from_int(form.pieces(), target).is_proven() {
                     FloatVerdict::Proven
                 }
                 else {
@@ -439,22 +438,19 @@ const fn outside_nonzero(
 }
 
 /// Check exact representability first, even when an earlier exact value
-/// fails the target's validation. Pieces are ordered by residue, not value.
+/// fails the target's validation. Pieces may overlap, so the least such value
+/// can be in any of them.
 pub const fn float_from_int(
-    source: IntSet<'_>,
+    pieces: &[IntPiece],
     target: FloatSet<'_>,
 ) -> FloatVerdict {
-    let IntSet {
-        modulus: step,
-        pieces,
-    } = source;
-    if let Some(value) = first_inexact(source, target.kind) {
+    if let Some(value) = first_inexact(pieces, target.kind) {
         return FloatVerdict::Inexact(value);
     }
     let mut least = None;
     let mut index = 0;
     while index < pieces.len() {
-        if let Some(value) = outside_piece(pieces[index], step, &target) {
+        if let Some(value) = outside_piece(pieces[index], &target) {
             least = lesser(least, value);
         }
         index += 1;
@@ -466,13 +462,9 @@ pub const fn float_from_int(
 }
 
 const fn first_inexact(
-    source: IntSet<'_>,
+    pieces: &[IntPiece],
     kind: FloatKind,
 ) -> Option<IntValue> {
-    let IntSet {
-        modulus: step,
-        pieces,
-    } = source;
     let precision = match kind {
         FloatKind::F32 => f32::MANTISSA_DIGITS,
         FloatKind::F64 => f64::MANTISSA_DIGITS,
@@ -480,7 +472,7 @@ const fn first_inexact(
     let mut least = None;
     let mut index = 0;
     while index < pieces.len() {
-        if let Some(value) = inexact(pieces[index], step, precision) {
+        if let Some(value) = inexact(pieces[index], precision) {
             least = lesser(least, value);
         }
         index += 1;
@@ -500,10 +492,9 @@ const fn exact(
 
 const fn inexact(
     piece: IntPiece,
-    step: u128,
     precision: u32,
 ) -> Option<IntValue> {
-    let IntPiece { residue, lo, hi } = piece;
+    let IntPiece { lo, hi, step } = piece;
     if !exact(lo.magnitude, precision) {
         return Some(lo);
     }
@@ -527,7 +518,7 @@ const fn inexact(
         return None;
     }
     let first = if lo.negative {
-        IntValue::gte0(residue)
+        IntValue::gte0(piece.residue())
     }
     else {
         lo
@@ -547,13 +538,12 @@ const fn inexact(
 // members of the progression does not refute the proof.
 const fn outside_piece(
     piece: IntPiece,
-    step: u128,
     target: &FloatSet<'_>,
 ) -> Option<IntValue> {
     let IntPiece {
         lo: mut next,
         hi: end,
-        ..
+        step,
     } = piece;
     let mut index = 0;
     while !less(end, next) {

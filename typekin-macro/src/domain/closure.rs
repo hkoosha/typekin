@@ -1058,9 +1058,9 @@ impl Part {
         if !form.contains(self.lo) || !form.contains(self.hi) {
             return false;
         }
-        let (source_modulus, residue) = match self.congruence {
+        let source_modulus = match self.congruence {
             Congruence::Exact(_) => return true,
-            Congruence::Class { modulus, residue } => (modulus, residue),
+            Congruence::Class { modulus, .. } => modulus,
         };
         // Members inside the part that are no members of the form refute
         // it before the walk.
@@ -1093,17 +1093,14 @@ impl Part {
             }
         }
         let piece = within::IntPiece {
-            residue,
             lo: self.lo.into(),
             hi: self.hi.into(),
+            step: source_modulus,
         };
         return matches!(
             within::subset(
-                within::IntSet::new(source_modulus, &[piece]),
-                within::IntSet::new(
-                    form.modulus,
-                    target.get_or_init(|| form.data()),
-                ),
+                &[piece],
+                target.get_or_init(|| form.data()),
                 ty.min.into(),
                 ty.max.into(),
             ),

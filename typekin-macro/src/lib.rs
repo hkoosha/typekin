@@ -370,10 +370,10 @@ mod ztests;
 /// validated:
 ///
 /// - `signed()` and `bits()` describe the raw integer.
-/// - `form()` is `Some(IntForm)` for a representable domain: a modulus and
-///   pieces, each an `IntPiece { residue, lo, hi }` holding
-///   `lo, lo + modulus, …, hi`, with ends in sign and magnitude (`IntValue`),
-///   sorted by `(residue, lo)`. `no_form()` explains `None`.
+/// - `form()` is `Some(IntForm)` for a representable domain: the union
+///   of its pieces, each an `IntPiece { lo, hi, step }` holding
+///   `lo, lo + step, …, hi`, with ends in sign and magnitude (`IntValue`),
+///   sorted by `lo`. `no_form()` explains `None`.
 /// - `table()` gives membership for each 8-bit value (index `i + 128` for
 ///   signed values), or `None` for wider types or non-const validation.
 /// - `min()`, `max()`, and `text()` are the extremes (above).

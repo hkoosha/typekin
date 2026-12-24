@@ -43,85 +43,94 @@ impl IntValue {
             magnitude,
         };
     }
+
+    /// What the integer leaves when divided by `step`, never negative: `-1`
+    /// leaves `2` with step `3`.
+    pub(crate) const fn residue(
+        self,
+        step: u128,
+    ) -> u128 {
+        let rest = self.magnitude % step;
+        if self.negative && rest != 0 {
+            return step - rest;
+        }
+        return rest;
+    }
 }
 
-/// The integers `lo, lo + modulus, …, hi`, for the modulus of the form the
-/// piece belongs to.
-///
-/// The constructors set the residue to 0, which every range has (its modulus
-/// is 1), and every run of multiples of the modulus;
-/// [`with_residue`](Self::with_residue) sets another.
+/// The integers `lo, lo + step, …, hi`.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct IntPiece {
-    /// What every member leaves when divided by the modulus, never negative:
-    /// `-1` leaves `2` modulo `3`.
-    pub residue: u128,
     /// The least member.
     pub lo: IntValue,
     /// The greatest member.
     pub hi: IntValue,
+    /// The distance between neighbouring members, at least 1.
+    pub step: u128,
 }
 
 impl IntPiece {
-    /// `lo..=hi`. Only a `u128` type holds values above `i128::MAX`, for
-    /// which there is [`gte0`](Self::gte0).
+    /// Every integer in `lo..=hi`. Only a `u128` type holds values above
+    /// `i128::MAX`, for which there is [`gte0`](Self::gte0).
     #[must_use]
     pub const fn new(
         lo: i128,
         hi: i128,
     ) -> Self {
         return Self {
-            residue: 0,
             lo: IntValue::new(lo),
             hi: IntValue::new(hi),
+            step: 1,
         };
     }
 
-    /// `lo..=hi`, both at least zero, which may exceed `i128::MAX`.
+    /// Every integer in `lo..=hi`, both at least zero, which may exceed
+    /// `i128::MAX`.
     #[must_use]
     pub const fn gte0(
         lo: u128,
         hi: u128,
     ) -> Self {
         return Self {
-            residue: 0,
             lo: IntValue::gte0(lo),
             hi: IntValue::gte0(hi),
+            step: 1,
         };
     }
 
-    /// The same ends with another residue, for a form with a stride.
+    /// Only every `step`-th integer from `lo`. The step must lead to `hi`.
     #[must_use]
-    pub const fn with_residue(
+    pub const fn with_step(
         mut self,
-        residue: u128,
+        step: u128,
     ) -> Self {
-        self.residue = residue;
+        self.step = step;
         return self;
     }
-}
 
-/// The borrowed counterpart of [`crate::IntForm`], with the same invariants but
-/// unchecked: its pieces are sorted by `(residue, lo)`.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct IntSet<'a> {
-    pub modulus: u128,
-    pub pieces: &'a [IntPiece],
-}
-
-impl<'a> IntSet<'a> {
+    /// What every member leaves when divided by the step, never negative:
+    /// `-1` leaves `2` with step `3`. With step 1 it is always 0.
     #[must_use]
-    pub const fn new(
-        modulus: u128,
-        pieces: &'a [IntPiece],
-    ) -> Self {
-        return Self { modulus, pieces };
+    pub const fn residue(self) -> u128 {
+        return self.lo.residue(self.step);
     }
 
-    /// Plain ranges: modulus 1.
-    #[must_use]
-    pub const fn ranges(pieces: &'a [IntPiece]) -> Self {
-        return Self::new(1, pieces);
+    /// Whether the steps from `lo`, continued past both ends, meet `value`.
+    const fn meets(
+        self,
+        value: IntValue,
+    ) -> bool {
+        return self.step == 1 || value.residue(self.step) == self.residue();
+    }
+
+    /// Whether `value` is a member.
+    pub(crate) const fn contains(
+        self,
+        value: IntValue,
+    ) -> bool {
+        return !less(value, self.lo)
+            && !less(self.hi, value)
+            && self.meets(value);
     }
 }
 
@@ -278,24 +287,23 @@ pub const fn fail_with_reason(
 // -----------------------------------------------------------------------------
 // Outside the range
 
-/// The least member of `form` outside `min..=max`. Piece ends are
+/// The least member of `pieces` outside `min..=max`. Piece ends are
 /// members: a piece starting below `min` starts with one, and a piece
 /// ending above `max` holds a first member past it.
 pub const fn outside(
-    form: IntSet,
+    pieces: &[IntPiece],
     min: IntValue,
     max: IntValue,
 ) -> Option<IntValue> {
-    let IntSet { modulus, pieces } = form;
     let mut least = None;
     let mut index = 0;
     while index < pieces.len() {
-        let IntPiece { lo, hi, .. } = pieces[index];
+        let IntPiece { lo, hi, step } = pieces[index];
         if less(lo, min) {
             least = lesser(least, lo);
         }
         else if less(max, hi) {
-            let past = match after(lo, max, modulus) {
+            let past = match after(lo, max, step) {
                 Some(it) => it,
                 None => hi,
             };
@@ -411,52 +419,69 @@ pub enum Verdict {
 pub const WITHIN_BUDGET: u128 = 65_536;
 
 /// Whether every member of `source` lies in `min..=max` and in
-/// `target`; a counterexample is the least member that does not.
+/// `target`; a counterexample is the least member that does not. The pieces
+/// of `target` are sorted by `lo`.
 pub const fn subset(
-    source: IntSet,
-    target: IntSet,
+    source: &[IntPiece],
+    target: &[IntPiece],
     min: IntValue,
     max: IntValue,
 ) -> Verdict {
     if let Some(it) = outside(source, min, max) {
         return Verdict::Range(it);
     }
+    return covered(source, target, WITHIN_BUDGET);
+}
 
-    // With `step` the lcm of the moduli, each source piece splits into
-    // `step / source.modulus` progressions of stride `step`, and every
-    // point of one progression leaves the same residue modulo the target's.
-    let divisor = gcd(source.modulus, target.modulus);
-    let step = match (source.modulus / divisor).checked_mul(target.modulus) {
-        Some(it) => it,
-        None => {
+/// [`subset`] without a range, in at most `budget` steps.
+pub(crate) const fn covered(
+    source: &[IntPiece],
+    target: &[IntPiece],
+    budget: u128,
+) -> Verdict {
+    // Moving by a common multiple of the target's steps never changes which
+    // of its pieces meet a point.
+    let mut period = 1;
+    let mut index = 0;
+    while index < target.len() {
+        period = match lcm(period, target[index].step) {
+            Some(it) => it,
+            None => return Verdict::Budget(u128::MAX),
+        };
+        index += 1;
+    }
+
+    // Each source piece therefore splits into progressions of the common
+    // multiple of that period and its own step, one walk each.
+    let mut steps = 0u128;
+    let mut index = 0;
+    while index < source.len() {
+        let Some(stride) = lcm(source[index].step, period)
+        else {
             return Verdict::Budget(u128::MAX);
-        }
-    };
-    let progressions = step / source.modulus;
-    let walks = match progressions.checked_mul(source.pieces.len() as u128) {
-        Some(it) => it,
-        None => {
-            return Verdict::Budget(u128::MAX);
-        }
-    };
-    let steps = match walks.checked_mul(target.pieces.len() as u128 + 1) {
-        Some(it) => it,
-        None => {
-            return Verdict::Budget(u128::MAX);
-        }
-    };
-    if steps > WITHIN_BUDGET {
+        };
+        let walks = progressions(source[index], stride);
+        let added = walks.checked_mul(target.len() as u128 + 1);
+        steps = match added {
+            Some(added) => steps.saturating_add(added),
+            None => return Verdict::Budget(u128::MAX),
+        };
+        index += 1;
+    }
+    if steps > budget {
         return Verdict::Budget(steps);
     }
 
     let mut least = None;
     let mut index = 0;
-    while index < source.pieces.len() {
-        let IntPiece { lo, hi, .. } = source.pieces[index];
+    while index < source.len() {
+        let piece = source[index];
+        let stride = lcm(piece.step, period).unwrap();
+        let walks = progressions(piece, stride);
         let mut offset = 0;
-        while offset < progressions {
+        while offset < walks {
             if let Some(point) =
-                walk(lo, offset * source.modulus, hi, step, target)
+                walk(piece, offset * piece.step, stride, target)
             {
                 least = lesser(least, point);
             }
@@ -470,75 +495,77 @@ pub const fn subset(
     };
 }
 
-/// The first point of `lo + offset, lo + offset + step, …` up to
-/// `end` that no target piece covers. The points share one residue modulo
-/// the target's modulus, so the walk only visits that residue's pieces, in
-/// order.
+/// How many progressions of `stride`, a multiple of its step, `piece` splits
+/// into: no more than it has members.
+const fn progressions(
+    piece: IntPiece,
+    stride: u128,
+) -> u128 {
+    let all = stride / piece.step;
+    return match gap(piece.lo, piece.hi) {
+        Some(gap) if gap / piece.step < all => gap / piece.step + 1,
+        _ => all,
+    };
+}
+
+/// The first member of `piece` among `lo + offset, lo + offset + stride, …`
+/// that no target piece covers. A target piece meets all of these points or
+/// none. Those that meet them are in ascending order, so the walk never goes
+/// back.
 const fn walk(
-    lo: IntValue,
+    piece: IntPiece,
     offset: u128,
-    end: IntValue,
-    step: u128,
-    target: IntSet,
+    stride: u128,
+    target: &[IntPiece],
 ) -> Option<IntValue> {
-    let mut point = match add(lo, offset) {
+    let mut point = match add(piece.lo, offset) {
         Some(it) => it,
         None => return None,
     };
-    if less(end, point) {
+    if less(piece.hi, point) {
         return None;
     }
-    let IntSet { modulus, pieces } = target;
-    let residue = residue(point, modulus);
     let mut index = 0;
-    while index < pieces.len() && pieces[index].residue < residue {
-        index += 1;
-    }
     loop {
-        while index < pieces.len()
-            && pieces[index].residue == residue
-            && less(pieces[index].hi, point)
+        while index < target.len()
+            && (less(target[index].hi, point) || !target[index].meets(point))
         {
             index += 1;
         }
-        if index == pieces.len()
-            || pieces[index].residue != residue
-            || less(point, pieces[index].lo)
-        {
+        if index == target.len() || less(point, target[index].lo) {
             return Some(point);
         }
 
         // The piece covers every point up to its end; jump past it. A gap
         // too large to measure is reported as uncovered, and a jump beyond
-        // `u128::MAX` lands beyond every value of any type, so beyond `end`.
-        let gap = match gap(point, pieces[index].hi) {
+        // `u128::MAX` lands beyond every value of any type, so beyond `hi`.
+        let gap = match gap(point, target[index].hi) {
             Some(it) => it,
             None => {
                 return Some(point);
             }
         };
-        point = match jump(point, gap, step) {
+        point = match jump(point, gap, stride) {
             Some(it) => it,
             None => {
                 return None;
             }
         };
-        if less(end, point) {
+        if less(piece.hi, point) {
             return None;
         }
     }
 }
 
-/// The Euclidean residue of `value` modulo `modulus`.
-pub(crate) const fn residue(
-    value: IntValue,
-    modulus: u128,
-) -> u128 {
-    let rest = value.magnitude % modulus;
-    if value.negative && rest != 0 {
-        return modulus - rest;
+/// The least common multiple; `None` above `u128::MAX`.
+const fn lcm(
+    left: u128,
+    right: u128,
+) -> Option<u128> {
+    if left == right || right == 1 {
+        return Some(left);
     }
-    return rest;
+    return (left / gcd(left, right)).checked_mul(right);
 }
 
 pub const fn gcd(
@@ -558,12 +585,12 @@ pub const fn gcd(
 // Integer domains
 
 /// The raw type's single interval, including both ends of `i128`/`u128`.
-const fn full((signed, bits): (bool, u32)) -> IntSet<'static> {
-    return IntDomain::<()>::new(signed, bits).form().unwrap().view();
+const fn full((signed, bits): (bool, u32)) -> &'static [IntPiece] {
+    return IntDomain::<()>::new(signed, bits).form().unwrap().pieces();
 }
 
 const fn bounds(raw: (bool, u32)) -> (IntValue, IntValue) {
-    let IntPiece { lo, hi, .. } = full(raw).pieces[0];
+    let IntPiece { lo, hi, .. } = full(raw)[0];
     return (lo, hi);
 }
 
@@ -572,7 +599,7 @@ const fn bounds(raw: (bool, u32)) -> (IntValue, IntValue) {
 pub const fn int_from_int<T>(
     source: &IntDomain<T>,
     raw: (bool, u32),
-    target: Result<IntSet<'_>, &str>,
+    target: Result<&[IntPiece], &str>,
     (range, domain, cannot, budget): (&str, &str, &str, &str),
 ) {
     let Some(source_form) = source.form()
@@ -584,7 +611,7 @@ pub const fn int_from_int<T>(
         Err(reason) => fail_with_reason(cannot, reason),
     };
     let (min, max) = bounds(raw);
-    match subset(source_form.view(), target, min, max) {
+    match subset(source_form.pieces(), target, min, max) {
         Verdict::Proven => {}
         Verdict::Range(it) => fail_with_value(range, it),
         Verdict::Domain(it) => fail_with_value(domain, it),
@@ -667,7 +694,7 @@ pub const fn int_implied<T>(
     source: &IntDomain<T>,
     raw: (bool, u32),
     exact: Option<(&str, &str, &str)>,
-    checks: &[(usize, IntSet<'_>)],
+    checks: &[(usize, &[IntPiece])],
     implied: &mut [bool],
 ) {
     let (min, max) = bounds(raw);
@@ -681,7 +708,7 @@ pub const fn int_implied<T>(
         }
         return;
     };
-    let form = form.view();
+    let form = form.pieces();
     if let Some((lossy, _, budget)) = exact {
         match subset(form, full(raw), min, max) {
             Verdict::Range(it) => fail_with_value(lossy, it),

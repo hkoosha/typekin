@@ -236,7 +236,6 @@ mod domain {
 
         assert_eq!(domain.bits(), u16::BITS);
         assert!(!domain.signed());
-        assert_eq!(form.modulus(), 1);
         assert_eq!(form.pieces(), &[IntPiece::new(0, i128::from(claimed))]);
         assert!(domain.table().is_none());
     }

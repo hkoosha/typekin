@@ -30,7 +30,7 @@
 //!
 //! impl IntKin for Port {
 //!     const DOMAIN: IntDomain<Self> = IntDomain::new(false, u16::BITS)
-//!         .with_form(IntForm::ranges(&[IntPiece::new(1, 1023)]))
+//!         .with_form(IntForm::new(&[IntPiece::new(1, 1023)]))
 //!         .with_extremes(Self(1), Self(1023), "1..=1023");
 //! }
 //!

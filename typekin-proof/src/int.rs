@@ -1,8 +1,8 @@
 //! What an integer-backed type publishes: [`IntDomain`], and [`IntForm`], the
 //! way it writes a set of integers.
 //!
-//! A type may hold 2^128 values, so the set cannot be a list. A [`IntForm`]
-//! writes it as a few ranges with a stride, which the proofs in `within`
+//! A type may hold 2^128 values, so the set cannot be a list. An [`IntForm`]
+//! writes it as a few ranges, each with a step, which the proofs in `within`
 //! compare without visiting each value. An 8-bit type has only 256 values,
 //! so it can also publish a table with one `bool` per value. The table is
 //! exact even where a `valid` callback decides, which a form cannot
@@ -17,12 +17,13 @@ use crate::within::{
     IntPiece,
     IntValue,
     less,
-    residue,
 };
 
-/// A set of integers, written as ranges that share one stride.
+/// A set of integers, written as the union of its pieces.
 ///
-/// Each [`IntPiece`] holds `lo, lo + modulus, …, hi`. Build a form in a
+/// Each [`IntPiece`] holds `lo, lo + step, …, hi`. Any set can be written
+/// this way, if need be with one piece per value: a step above 1 only
+/// shortens a periodic set, such as the odd numbers. Build a form in a
 /// constant, where the borrowed pieces are `'static`:
 ///
 /// ```
@@ -30,45 +31,38 @@ use crate::within::{
 ///
 /// // 1..=9 or 20..=29
 /// const TWO: IntForm =
-///     IntForm::ranges(&[IntPiece::new(1, 9), IntPiece::new(20, 29)]);
+///     IntForm::new(&[IntPiece::new(1, 9), IntPiece::new(20, 29)]);
 /// // -9..=-3 or -1..=5
 /// const SIGNED: IntForm =
-///     IntForm::ranges(&[IntPiece::new(-9, -3), IntPiece::new(-1, 5)]);
-/// // The even numbers in -4..=10
-/// const EVEN: IntForm = IntForm::new(2, &[IntPiece::new(-4, 10)]);
+///     IntForm::new(&[IntPiece::new(-9, -3), IntPiece::new(-1, 5)]);
 /// // The odd numbers in 1..=9
-/// const ODD: IntForm =
-///     IntForm::new(2, &[IntPiece::new(1, 9).with_residue(1)]);
-/// # let _ = (TWO, SIGNED, EVEN, ODD);
+/// const ODD: IntForm = IntForm::new(&[IntPiece::new(1, 9).with_step(2)]);
+/// // The multiples of 2 or 3 in 0..=12
+/// const EITHER: IntForm = IntForm::new(&[
+///     IntPiece::new(0, 12).with_step(2),
+///     IntPiece::new(0, 12).with_step(3),
+/// ]);
+/// # let _ = (TWO, SIGNED, ODD, EITHER);
 /// ```
-///
-/// The residue is what every member leaves when divided by the modulus, so
-/// with modulus 1 it is always 0. It repeats what `lo` already says, so that
-/// pieces can be sorted and matched by it.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct IntForm {
-    modulus: u128,
     pieces: &'static [IntPiece],
 }
 
 impl IntForm {
-    /// Build a form from disjoint pieces sorted by `(residue, lo)`.
+    /// Build a form from pieces sorted by `lo`. They may overlap.
     ///
     /// # Panics
     ///
-    /// The modulus must be positive. Each piece must be nonempty, both ends
-    /// must have the stated residue, and zero must never be negative. Pieces
-    /// must span at most `u128::MAX`, as all primitive integers do. Pieces
-    /// with the same residue must not overlap or be out of order.
+    /// The pieces must be sorted. Each step must be positive, and lead from
+    /// `lo` to `hi`. Zero must never be negative. Pieces must span at most
+    /// `u128::MAX`, as all primitive integers do.
     #[must_use]
-    pub const fn new(
-        modulus: u128,
-        pieces: &'static [IntPiece],
-    ) -> Self {
-        assert!(modulus != 0, "typekin zero modulus");
+    pub const fn new(pieces: &'static [IntPiece]) -> Self {
         let mut index = 0;
         while index < pieces.len() {
-            let IntPiece { residue: r, lo, hi } = pieces[index];
+            let IntPiece { lo, hi, step } = pieces[index];
+            assert!(step != 0, "typekin zero step");
             assert!(
                 !(lo.negative && lo.magnitude == 0
                     || hi.negative && hi.magnitude == 0),
@@ -81,30 +75,14 @@ impl IntForm {
                     || lo.magnitude.checked_add(hi.magnitude).is_some(),
                 "typekin piece span exceeds u128"
             );
+            assert!(pieces[index].contains(hi), "typekin piece step violated");
             assert!(
-                residue(lo, modulus) == r && residue(hi, modulus) == r,
-                "typekin piece residue violated"
+                index == 0 || !less(lo, pieces[index - 1].lo),
+                "typekin piece order violated"
             );
-            if index > 0 {
-                let prev = pieces[index - 1];
-                assert!(
-                    prev.residue < r || prev.residue == r && less(prev.hi, lo),
-                    "typekin piece order violated"
-                );
-            }
             index += 1;
         }
-        return Self { modulus, pieces };
-    }
-
-    /// Build a form of plain ranges, sorted and disjoint: modulus 1.
-    ///
-    /// # Panics
-    ///
-    /// As [`new`](Self::new) does.
-    #[must_use]
-    pub const fn ranges(pieces: &'static [IntPiece]) -> Self {
-        return Self::new(1, pieces);
+        return Self { pieces };
     }
 
     // The const parameter gives each raw type a static piece, including
@@ -119,26 +97,13 @@ impl IntForm {
         else {
             const { &[IntPiece::gte0(0, u128::MAX >> (128 - BITS))] }
         };
-        return Self { modulus: 1, pieces };
+        return Self { pieces };
     }
 
-    /// The positive stride of every piece.
-    #[must_use]
-    pub const fn modulus(&self) -> u128 {
-        return self.modulus;
-    }
-
-    /// The pieces, in `(residue, lo)` order.
+    /// The pieces, sorted by `lo`.
     #[must_use]
     pub const fn pieces(&self) -> &'static [IntPiece] {
         return self.pieces;
-    }
-
-    /// The form as the proof engines borrow it.
-    #[doc(hidden)]
-    #[must_use]
-    pub const fn view(&self) -> within::IntSet<'static> {
-        return within::IntSet::new(self.modulus, self.pieces);
     }
 }
 
@@ -367,7 +332,7 @@ impl<T> IntDomain<T> {
             Ok(form) => form,
             Err(why) => within::fail_with_reason(cannot, why),
         };
-        if let Some(value) = within::outside(form.view(), min, max) {
+        if let Some(value) = within::outside(form.pieces, min, max) {
             within::fail_with_value(head, value);
         }
     }
@@ -388,15 +353,9 @@ impl<T> IntDomain<T> {
         else {
             return false;
         };
-        // Only a piece of residue 0 can hold zero, and those come first. One
-        // that starts at or below zero and does not end below it does.
         let mut index = 0;
         while index < form.pieces.len() {
-            let IntPiece { residue, lo, hi } = form.pieces[index];
-            if residue != 0 || (!lo.negative && lo.magnitude != 0) {
-                break;
-            }
-            if !hi.negative {
+            if form.pieces[index].contains(IntValue::new(0)) {
                 return false;
             }
             index += 1;

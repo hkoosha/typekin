@@ -17,7 +17,6 @@ mod publication {
         let form = domain.form().unwrap();
         let table = domain.table().unwrap();
 
-        assert_eq!(form.modulus(), 1);
         assert_eq!(form.pieces(), &[IntPiece::new(1, 100)]);
         for raw in u8::MIN..=u8::MAX {
             assert_eq!(

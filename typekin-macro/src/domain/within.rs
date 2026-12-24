@@ -214,44 +214,41 @@ impl Form {
         };
     }
 
-    /// The pieces as the shared check takes them.
+    /// The pieces as the shared check takes them, sorted by `lo`.
     pub(crate) fn data(&self) -> Vec<within::IntPiece> {
         return self
-            .pieces
-            .iter()
+            .ascending()
+            .into_iter()
             .map(|it| {
                 return within::IntPiece {
-                    residue: it.residue,
                     lo: it.lo.into(),
                     hi: it.hi.into(),
+                    step: self.modulus,
                 };
             })
             .collect();
     }
 
-    /// The form a source publishes: `proof::IntForm::ranges(&[..])`, or
-    /// `new(modulus, &[..])` with a stride.
+    fn ascending(&self) -> Vec<Piece> {
+        let mut pieces = self.pieces.clone();
+        pieces.sort_unstable_by_key(|it| it.lo);
+        return pieces;
+    }
+
+    /// The form a source publishes: `proof::IntForm::new(&[..])`.
     pub(crate) fn published(
         &self,
         facet: Option<&Facet>,
     ) -> TokenStream {
-        return self.construct(facet, Facet::proof(facet, "IntForm"));
+        let form = Facet::proof(facet, "IntForm");
+        let pieces = self.borrowed(facet);
+        return quote! { #form::new(#pieces) };
     }
 
-    /// The form a proof checks against, written alike but unchecked:
-    /// `proof::within::IntSet::ranges(&[..])`.
+    /// The pieces a proof checks against, unchecked: `&[..]`.
     pub(crate) fn borrowed(
         &self,
         facet: Option<&Facet>,
-    ) -> TokenStream {
-        let within = Facet::proof(facet, "within");
-        return self.construct(facet, quote! { #within::IntSet });
-    }
-
-    fn construct(
-        &self,
-        facet: Option<&Facet>,
-        form: TokenStream,
     ) -> TokenStream {
         let ty = Facet::proof(facet, "IntPiece");
         let end = |it: Int| {
@@ -261,23 +258,18 @@ impl Form {
                 false => quote! { #magnitude },
             };
         };
-        let pieces = self.pieces.iter().map(|it| {
-            let (lo, hi) = (end(it.lo), end(it.hi));
-            let piece = match it.hi > Int::from_i128(i128::MAX) {
-                true => quote! { #ty::gte0(#lo, #hi) },
-                false => quote! { #ty::new(#lo, #hi) },
-            };
-            if it.residue == 0 {
-                return piece;
-            }
-            let residue = Literal::u128_unsuffixed(it.residue);
-            return quote! { #piece.with_residue(#residue) };
+        let step = (self.modulus != 1).then(|| {
+            let step = Literal::u128_unsuffixed(self.modulus);
+            return quote! { .with_step(#step) };
         });
-        if self.modulus == 1 {
-            return quote! { #form::ranges(&[#(#pieces),*]) };
-        }
-        let modulus = Literal::u128_unsuffixed(self.modulus);
-        return quote! { #form::new(#modulus, &[#(#pieces),*]) };
+        let pieces = self.ascending().into_iter().map(|it| {
+            let (lo, hi) = (end(it.lo), end(it.hi));
+            return match it.hi > Int::from_i128(i128::MAX) {
+                true => quote! { #ty::gte0(#lo, #hi) #step },
+                false => quote! { #ty::new(#lo, #hi) #step },
+            };
+        });
+        return quote! { &[#(#pieces),*] };
     }
 
     /// How many members the form has, saturating.
@@ -351,8 +343,8 @@ pub(crate) fn subset(
     (min, max): (Int, Int),
 ) -> Verdict {
     return within::subset(
-        within::IntSet::new(source.modulus, &source.data()),
-        within::IntSet::new(target.modulus, &target.data()),
+        &source.data(),
+        &target.data(),
         min.into(),
         max.into(),
     );

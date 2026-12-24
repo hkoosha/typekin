@@ -555,12 +555,12 @@ mod written {
         assert_eq!(form.data(), [piece], "{source}");
         assert_eq!(
             form.published(None).to_string().replace(path, "proof ::"),
-            format!("proof :: IntForm :: {expected}"),
+            format!("proof :: IntForm :: new (& [{expected}])"),
             "{source}"
         );
         assert_eq!(
             form.borrowed(None).to_string().replace(path, "proof ::"),
-            format!("proof :: within :: IntSet :: {expected}"),
+            format!("& [{expected}]"),
             "{source}"
         );
     }
@@ -570,7 +570,7 @@ mod written {
         assert_written(
             ("-5..=7", N::I016),
             IntPiece::new(-5, 7),
-            "ranges (& [proof :: IntPiece :: new (- 5 , 7)])",
+            "proof :: IntPiece :: new (- 5 , 7)",
         );
     }
 
@@ -579,8 +579,8 @@ mod written {
         assert_written(
             ("..=-3", N::I128),
             IntPiece::new(i128::MIN, -3),
-            "ranges (& [proof :: IntPiece :: new \
-            (- 170141183460469231731687303715884105728 , - 3)])",
+            "proof :: IntPiece :: new \
+            (- 170141183460469231731687303715884105728 , - 3)",
         );
     }
 
@@ -589,8 +589,8 @@ mod written {
         assert_written(
             ("1..=170141183460469231731687303715884105727", N::U128),
             IntPiece::new(1, i128::MAX),
-            "ranges (& [proof :: IntPiece :: new \
-            (1 , 170141183460469231731687303715884105727)])",
+            "proof :: IntPiece :: new \
+            (1 , 170141183460469231731687303715884105727)",
         );
     }
 
@@ -599,17 +599,17 @@ mod written {
         assert_written(
             ("1..=170141183460469231731687303715884105728", N::U128),
             IntPiece::gte0(1, 1 << 127),
-            "ranges (& [proof :: IntPiece :: gte0 \
-            (1 , 170141183460469231731687303715884105728)])",
+            "proof :: IntPiece :: gte0 \
+            (1 , 170141183460469231731687303715884105728)",
         );
     }
 
     #[test]
-    fn stride_with_a_residue() {
+    fn range_with_a_step() {
         assert_written(
             ("-9..=-3 & !mul(2)", N::I016),
-            IntPiece::new(-9, -3).with_residue(1),
-            "new (2 , & [proof :: IntPiece :: new (- 9 , - 3) . with_residue (1)])",
+            IntPiece::new(-9, -3).with_step(2),
+            "proof :: IntPiece :: new (- 9 , - 3) . with_step (2)",
         );
     }
 }
