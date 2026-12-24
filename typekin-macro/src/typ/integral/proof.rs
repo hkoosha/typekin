@@ -17,7 +17,7 @@ use syn::parse::{
     Parse,
     ParseStream,
 };
-use typekin_proof::within::{
+use typekin_proof::closure::{
     IntOp,
     Operand,
     Policy,
@@ -248,7 +248,7 @@ impl Maker {
     /// One constant per enumerated `prove` entry (`enumerations`), which
     /// fails with the first valid operand whose result validation rejects,
     /// read from `IntKin::DOMAIN` by the engine's enumeration
-    /// (`within::prove_closed`). A non-generic type forces them during
+    /// (`closure::prove_closed`). A non-generic type forces them during
     /// `cargo check` (`ekran_within`), a generic one where a constructor is
     /// instantiated (`forced_proofs`).
     pub(crate) fn make_closure_proofs(&self) -> TokenStream {
@@ -256,7 +256,7 @@ impl Maker {
             return TokenStream::new();
         }
         let names = &self.ctx.names;
-        let within = Facet::proof(self.ctx.cfg.facet.as_ref(), "within");
+        let closure = Facet::proof(self.ctx.cfg.facet.as_ref(), "closure");
         let source = self.int_domain(quote! { Self });
         let verdict = self.ctx.cfg.validation.verdict().unwrap_or_default();
         let proofs = self.enumerations.iter().enumerate().map(|(index, it)| {
@@ -274,11 +274,11 @@ impl Maker {
             ] = &it.shape;
             return quote! {
                 #[doc(hidden)]
-                const #name: () = #within::prove_closed(
+                const #name: () = #closure::prove_closed(
                     &#source,
-                    #within::IntOp::#op,
-                    #within::Policy::#policy,
-                    #within::Operand::#operand,
+                    #closure::IntOp::#op,
+                    #closure::Policy::#policy,
+                    #closure::Operand::#operand,
                     #head,
                     (#before, #between, #after),
                 );

@@ -190,14 +190,12 @@ mod integers {
         Source,
         float_from_int,
     };
-    use crate::within::{
-        IntPiece,
-        IntValue,
-    };
     use crate::{
         FloatKind,
         IntDomain,
         IntKin,
+        IntPiece,
+        IntValue,
     };
 
     // Cast and round-trip each member independently. Stay far enough

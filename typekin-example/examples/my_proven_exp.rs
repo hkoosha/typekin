@@ -6359,20 +6359,20 @@ mod even {
                 return Even(raw);
             }
             #[doc(hidden)]
-            const CLOSURE_PROOF_0: () = typekin::proof::within::prove_closed(
+            const CLOSURE_PROOF_0: () = typekin::proof::closure::prove_closed(
                 &<Even as typekin::proof::IntKin>::DOMAIN,
-                typekin::proof::within::IntOp::Add,
-                typekin::proof::within::Policy::Wrapping,
-                typekin::proof::within::Operand::Valid,
+                typekin::proof::closure::IntOp::Add,
+                typekin::proof::closure::Policy::Wrapping,
+                typekin::proof::closure::Operand::Valid,
                 "Even + Even not closed: result rejected by is_even: ",
                 ("", " + ", ""),
             );
             #[doc(hidden)]
-            const CLOSURE_PROOF_1: () = typekin::proof::within::prove_closed(
+            const CLOSURE_PROOF_1: () = typekin::proof::closure::prove_closed(
                 &<Even as typekin::proof::IntKin>::DOMAIN,
-                typekin::proof::within::IntOp::BitAnd,
-                typekin::proof::within::Policy::Wrapping,
-                typekin::proof::within::Operand::Every,
+                typekin::proof::closure::IntOp::BitAnd,
+                typekin::proof::closure::Policy::Wrapping,
+                typekin::proof::closure::Operand::Every,
                 "Even & u8 not closed: result rejected by is_even: ",
                 ("", " & ", ""),
             );

@@ -505,7 +505,7 @@ mod opaque {
 /// a proof takes its target's form unchecked.
 #[cfg(test)]
 mod written {
-    use typekin_proof::within::IntPiece;
+    use typekin_proof::IntPiece;
 
     use super::forms::resolved;
     use crate::zmachinery::values::{
@@ -587,7 +587,7 @@ mod written {
 /// Residue classes that interleave are written with the smaller step.
 #[cfg(test)]
 mod joined {
-    use typekin_proof::within::IntPiece;
+    use typekin_proof::IntPiece;
 
     use super::forms::resolved;
     use crate::zmachinery::values::{

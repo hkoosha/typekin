@@ -1,4 +1,4 @@
-//! The parts the integer, float, and text domains share.
+//! The promise that integer, float, and text domains can carry.
 
 use core::marker::PhantomData;
 
@@ -14,27 +14,3 @@ type Invariant<T> = fn(T) -> T;
 // It is invariant because a promise about `Foo<'static>` says nothing about
 // `Foo<'a>`.
 pub(crate) type Vouch<T> = Option<PhantomData<Invariant<T>>>;
-
-// The least and greatest value a type accepts, `None` if unknown.
-#[derive(Clone, Copy)]
-pub(crate) struct Extremes<T> {
-    pub(crate) min: Option<T>,
-    pub(crate) max: Option<T>,
-}
-
-impl<T> Extremes<T> {
-    pub(crate) const NONE: Self = Self {
-        min: None,
-        max: None,
-    };
-
-    pub(crate) const fn new(
-        min: T,
-        max: T,
-    ) -> Self {
-        return Self {
-            min: Some(min),
-            max: Some(max),
-        };
-    }
-}

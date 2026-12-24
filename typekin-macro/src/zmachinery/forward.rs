@@ -8,7 +8,7 @@ use proc_macro2::{
     TokenStream,
 };
 use quote::format_ident;
-use typekin_proof::within::{
+use typekin_proof::closure::{
     IntOp,
     Operand,
     Policy,

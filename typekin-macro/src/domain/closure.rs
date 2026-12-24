@@ -21,11 +21,14 @@ use std::cell::{
 };
 
 use proc_macro2::TokenStream;
-use typekin_proof::within::{
-    self,
+use typekin_proof::IntPiece;
+use typekin_proof::closure::{
     IntOp,
     Operand,
     Policy,
+};
+use typekin_proof::within::{
+    self,
     gcd,
 };
 
@@ -1052,7 +1055,7 @@ impl Part {
     fn within(
         self,
         form: &Form,
-        target: &OnceCell<Vec<within::IntPiece>>,
+        target: &OnceCell<Vec<IntPiece>>,
         ty: IntTy,
     ) -> bool {
         if !form.contains(self.lo) || !form.contains(self.hi) {
@@ -1092,7 +1095,7 @@ impl Part {
                 return false;
             }
         }
-        let piece = within::IntPiece {
+        let piece = IntPiece {
             lo: self.lo.into(),
             hi: self.hi.into(),
             step: source_modulus,

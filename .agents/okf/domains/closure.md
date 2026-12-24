@@ -35,7 +35,7 @@ sources:
 - `prove` entries over callbacks are proven by enumeration (E28–E29 below) where the type is `u8` or `i8`,
   owns its value field, and validates in constants (`validation_konst`: a stable milestone or `nightly`), without
   the `checked` overlay (`Maker::enumerable`). Each listed entry becomes a hidden constant of the carrier
-  (`make_closure_proofs`) that calls `typekin-proof`'s closure engine (`within`) over the type's 8-bit table, in every
+  (`make_closure_proofs`) that calls `typekin-proof`'s engine (`closure`) over the type's 8-bit table, in every
   mode, and fails with the first valid operand whose result validation rejects
   (`Small + Small not closed: result rejected by is_small: 1 + 100 = 101`), forced for a non-generic type by
   `cargo check` and for a generic one by every constructor (`forced_proofs`). The entry then builds through `_proven` (`Maker::proven`

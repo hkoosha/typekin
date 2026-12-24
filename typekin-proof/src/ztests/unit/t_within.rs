@@ -3,16 +3,18 @@
 
 #[cfg(test)]
 mod steps {
+    use crate::int::less;
     use crate::rescale::{
         Hull,
         hull,
     };
     use crate::within::{
+        Verdict,
+        subset,
+    };
+    use crate::{
         IntPiece,
         IntValue,
-        Verdict,
-        less,
-        subset,
     };
 
     /// `lo, lo + step, …`, `count` steps long.

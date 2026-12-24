@@ -4,15 +4,12 @@
 
 use core::fmt;
 
-use crate::within::{
-    self,
-    IntPiece,
-    IntValue,
-    Message,
+use crate::int::{
     after,
     less,
     lesser,
 };
+use crate::message::Message;
 use crate::{
     FloatDomain,
     FloatForm,
@@ -21,6 +18,9 @@ use crate::{
     FloatKind,
     IntDomain,
     IntKin,
+    IntPiece,
+    IntValue,
+    within,
 };
 
 // The marker is inferred, never named by the expansion. Seal the *pair*:

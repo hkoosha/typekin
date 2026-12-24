@@ -70,20 +70,31 @@
 
 // The domains, one module per kind of type. Read `int` first: its `IntForm` is
 // how a set of integers is written, and every integer proof builds on it.
-mod domain;
+// `vouch` is the promise that any of them can carry.
 mod float;
 mod int;
 #[cfg(feature = "nightly")]
 mod nightly;
 mod text;
+mod vouch;
 
-// The proofs over them: `within` for integers, then `implied`, which adds
-// floats, and `rescale`. They are `pub` only because the code typekin
+// The proofs over them: `within` asks whether one integer domain fits into
+// another, `implied` adds floats, `rescale` maps one onto another, and
+// `closure` asks whether an operator stays inside its domain. `message`
+// words their failures. They are `pub` only because the code typekin
 // generates in other crates calls them; nothing handwritten should.
+
+/// Typekin expansions' interface for closure proofs.
+#[doc(hidden)]
+pub mod closure;
 
 /// Typekin expansions' interface for exact numeric conversion proofs.
 #[doc(hidden)]
 pub mod implied;
+
+/// The failure messages of proofs, which the macro words the same way.
+#[doc(hidden)]
+pub mod message;
 
 /// Typekin expansions' interface for integer rescaling.
 #[doc(hidden)]
@@ -104,6 +115,8 @@ pub use float::{
 pub use int::{
     IntDomain,
     IntForm,
+    IntPiece,
+    IntValue,
 };
 #[cfg(feature = "nightly")]
 pub use nightly::{
@@ -114,10 +127,6 @@ pub use nightly::{
 pub use text::{
     TextDomain,
     TextOwner,
-};
-pub use within::{
-    IntPiece,
-    IntValue,
 };
 
 /// An integer-backed type, bitflag value, or packed record.

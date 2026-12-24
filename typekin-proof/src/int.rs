@@ -1,5 +1,5 @@
 //! What an integer-backed type publishes: [`IntDomain`], and [`IntForm`], the
-//! way it writes a set of integers.
+//! way it writes a set of integers, piece by piece ([`IntPiece`]).
 //!
 //! A type may hold 2^128 values, so the set cannot be a list. An [`IntForm`]
 //! writes it as a few ranges, each with a step, which the proofs in `within`
@@ -8,16 +8,130 @@
 //! exact even where a function decides, which a form cannot
 //! describe, so checks prefer it.
 
-use crate::domain::{
-    Extremes,
-    Vouch,
-};
-use crate::within::{
-    self,
-    IntPiece,
-    IntValue,
-    less,
-};
+use crate::vouch::Vouch;
+
+/// An integer in sign and magnitude, so that one type covers every primitive
+/// integer, from `i128::MIN` to `u128::MAX`. Zero is never negative.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct IntValue {
+    /// Whether the integer is below zero.
+    pub negative: bool,
+    /// Its distance from zero.
+    pub magnitude: u128,
+}
+
+impl IntValue {
+    #[must_use]
+    pub const fn new(value: i128) -> Self {
+        return Self {
+            negative: value < 0,
+            magnitude: value.unsigned_abs(),
+        };
+    }
+
+    /// An integer of at least zero, which may exceed `i128::MAX`.
+    #[must_use]
+    pub const fn gte0(magnitude: u128) -> Self {
+        return Self {
+            negative: false,
+            magnitude,
+        };
+    }
+
+    /// `-magnitude`, for a positive magnitude: zero is never negative.
+    pub(crate) const fn lt0(magnitude: u128) -> Self {
+        assert!(magnitude != 0, "typekin negative integer zero");
+        return Self {
+            negative: true,
+            magnitude,
+        };
+    }
+
+    /// What the integer leaves when divided by `step`, never negative: `-1`
+    /// leaves `2` with step `3`.
+    pub(crate) const fn residue(
+        self,
+        step: u128,
+    ) -> u128 {
+        let rest = self.magnitude % step;
+        if self.negative && rest != 0 {
+            return step - rest;
+        }
+        return rest;
+    }
+}
+
+/// The integers `lo, lo + step, …, hi`.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct IntPiece {
+    /// The least member.
+    pub lo: IntValue,
+    /// The greatest member.
+    pub hi: IntValue,
+    /// The distance between neighbouring members, at least 1.
+    pub step: u128,
+}
+
+impl IntPiece {
+    /// Every integer in `lo..=hi`. Only a `u128` type holds values above
+    /// `i128::MAX`, for which there is [`gte0`](Self::gte0).
+    #[must_use]
+    pub const fn new(
+        lo: i128,
+        hi: i128,
+    ) -> Self {
+        return Self {
+            lo: IntValue::new(lo),
+            hi: IntValue::new(hi),
+            step: 1,
+        };
+    }
+
+    /// Every integer in `lo..=hi`, both at least zero, which may exceed
+    /// `i128::MAX`.
+    #[must_use]
+    pub const fn gte0(
+        lo: u128,
+        hi: u128,
+    ) -> Self {
+        return Self {
+            lo: IntValue::gte0(lo),
+            hi: IntValue::gte0(hi),
+            step: 1,
+        };
+    }
+
+    /// Only every `step`-th integer from `lo`. The step must lead to `hi`.
+    #[must_use]
+    pub const fn with_step(
+        mut self,
+        step: u128,
+    ) -> Self {
+        self.step = step;
+        return self;
+    }
+
+    /// What every member leaves when divided by the step, never negative:
+    /// `-1` leaves `2` with step `3`. With step 1 it is always 0.
+    #[must_use]
+    pub const fn residue(self) -> u128 {
+        return self.lo.residue(self.step);
+    }
+
+    /// Whether `value` is a member.
+    pub(crate) const fn contains(
+        self,
+        value: IntValue,
+    ) -> bool {
+        if less(self.hi, value) {
+            return false;
+        }
+        return match gap(self.lo, value) {
+            Some(gap) => gap % self.step == 0,
+            None => false,
+        };
+    }
+}
 
 /// A set of integers, written as the union of its pieces.
 ///
@@ -125,7 +239,8 @@ pub struct IntDomain<T> {
     bits: u32,
     form: Result<IntForm, &'static str>,
     table: Option<&'static [bool; 256]>,
-    extremes: Extremes<T>,
+    /// The least and greatest accepted value, `None` if unknown.
+    extremes: Option<(T, T)>,
     domain_dsl: Option<&'static str>,
     declaration: u64,
     vouch: Vouch<T>,
@@ -163,7 +278,7 @@ impl<T> IntDomain<T> {
             bits,
             form: Ok(form),
             table: None,
-            extremes: Extremes::NONE,
+            extremes: None,
             domain_dsl: None,
             declaration: 0,
             vouch: None,
@@ -303,56 +418,6 @@ impl<T> IntDomain<T> {
         return self.vouch.is_some();
     }
 
-    /// Prove that the published values fit a packed field's window, the bits
-    /// the record gives it: a 4-bit field must never hold 16. The check
-    /// applies even to unvouched data; only a vouched field may skip masking
-    /// and validation when the record is built.
-    #[doc(hidden)]
-    pub const fn assert_window(
-        &self,
-        width: u32,
-        (head, wide, cannot): (&str, &str, &str),
-    ) {
-        if self.bits < width {
-            within::fail_with_value(wide, IntValue::gte0(self.bits as u128));
-        }
-        if self.bits == width {
-            return;
-        }
-
-        // The window is narrower than the raw type, so even the unsigned
-        // upper bound fits without shifting by 128.
-        let (min, max) = if self.signed {
-            let half = 1i128 << (width - 1);
-            (IntValue::new(-half), IntValue::new(half - 1))
-        }
-        else {
-            (IntValue::new(0), IntValue::gte0((1u128 << width) - 1))
-        };
-        // The exact table takes precedence over a conservative hull.
-        if let Some(table) = self.table {
-            let bias = if self.signed { 128 } else { 0 };
-            let mut index = 0;
-            while index < table.len() {
-                if table[index] {
-                    let value = IntValue::new(index as i128 - bias);
-                    if less(value, min) || less(max, value) {
-                        within::fail_with_value(head, value);
-                    }
-                }
-                index += 1;
-            }
-            return;
-        }
-        let form = match self.form {
-            Ok(form) => form,
-            Err(why) => within::fail_with_reason(cannot, why),
-        };
-        if let Some(value) = within::outside(form.pieces, min, max) {
-            within::fail_with_value(head, value);
-        }
-    }
-
     /// Whether this field alone proves that the packed record is never zero,
     /// because the field never is. Unlike the fit check, an unvouched field
     /// cannot prove it: a wrong answer would put zero in a `NonZero`.
@@ -388,18 +453,114 @@ impl<T: Copy> IntDomain<T> {
         min: T,
         max: T,
     ) -> Self {
-        self.extremes = Extremes::new(min, max);
+        self.extremes = Some((min, max));
         self.vouch = None;
         return self;
     }
 
     /// The least accepted value, if known.
     pub const fn min(&self) -> Option<T> {
-        return self.extremes.min;
+        return match self.extremes {
+            Some((min, _)) => Some(min),
+            None => None,
+        };
     }
 
     /// The greatest accepted value, if known.
     pub const fn max(&self) -> Option<T> {
-        return self.extremes.max;
+        return match self.extremes {
+            Some((_, max)) => Some(max),
+            None => None,
+        };
     }
+}
+
+// -----------------------------------------------------------------------------
+// Arithmetic of `IntValue`
+
+/// The least of `start, start + step, …` above `bound`; `None`
+/// beyond `u128::MAX`.
+pub(crate) const fn after(
+    start: IntValue,
+    bound: IntValue,
+    step: u128,
+) -> Option<IntValue> {
+    if less(bound, start) {
+        return Some(start);
+    }
+    return match gap(start, bound) {
+        Some(gap) => jump(start, gap, step),
+        None => None,
+    };
+}
+
+/// The least of `start + step, start + 2 * step, …` above
+/// `start + gap`; `None` beyond `u128::MAX`.
+pub(crate) const fn jump(
+    start: IntValue,
+    gap: u128,
+    step: u128,
+) -> Option<IntValue> {
+    let jumps = match (gap / step).checked_add(1) {
+        Some(it) => it,
+        None => return None,
+    };
+    return match jumps.checked_mul(step) {
+        Some(jump) => add(start, jump),
+        None => None,
+    };
+}
+
+/// The lesser of `least`, if any, and `value`.
+pub(crate) const fn lesser(
+    least: Option<IntValue>,
+    value: IntValue,
+) -> Option<IntValue> {
+    return match least {
+        Some(it) if !less(value, it) => Some(it),
+        _ => Some(value),
+    };
+}
+
+/// `left < right`.
+pub(crate) const fn less(
+    left: IntValue,
+    right: IntValue,
+) -> bool {
+    return match (left.negative, right.negative) {
+        (true, false) => true,
+        (false, true) => false,
+        (false, false) => left.magnitude < right.magnitude,
+        (true, true) => left.magnitude > right.magnitude,
+    };
+}
+
+/// `value + delta`; `None` above `u128::MAX`.
+pub(crate) const fn add(
+    value: IntValue,
+    delta: u128,
+) -> Option<IntValue> {
+    if !value.negative {
+        return match value.magnitude.checked_add(delta) {
+            Some(it) => Some(IntValue::gte0(it)),
+            None => None,
+        };
+    }
+    if delta >= value.magnitude {
+        return Some(IntValue::gte0(delta - value.magnitude));
+    }
+    return Some(IntValue::lt0(value.magnitude - delta));
+}
+
+/// `hi - lo` for `lo <= hi`; `None` otherwise or above `u128::MAX`.
+pub(crate) const fn gap(
+    lo: IntValue,
+    hi: IntValue,
+) -> Option<u128> {
+    return match (lo.negative, hi.negative) {
+        (false, false) => hi.magnitude.checked_sub(lo.magnitude),
+        (true, true) => lo.magnitude.checked_sub(hi.magnitude),
+        (true, false) => lo.magnitude.checked_add(hi.magnitude),
+        (false, true) => None,
+    };
 }

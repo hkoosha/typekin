@@ -1,7 +1,4 @@
-use crate::domain::{
-    Extremes,
-    Vouch,
-};
+use crate::vouch::Vouch;
 
 /// The primitive type of floating-point domain.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -171,7 +168,8 @@ pub struct FloatDomain<T> {
     kind: FloatKind,
     intervals: Result<&'static [FloatInterval], &'static str>,
     flags: Flags,
-    extremes: Extremes<T>,
+    /// The least and greatest accepted value, `None` if unknown.
+    extremes: Option<(T, T)>,
     domain_dsl: Option<&'static str>,
     declaration: u64,
     vouch: Vouch<T>,
@@ -193,7 +191,7 @@ impl<T> FloatDomain<T> {
             kind,
             intervals: Ok(kind.full()),
             flags: Flags::ALL,
-            extremes: Extremes::NONE,
+            extremes: None,
             domain_dsl: None,
             declaration: 0,
             vouch: None,
@@ -362,18 +360,24 @@ impl<T: Copy> FloatDomain<T> {
         min: T,
         max: T,
     ) -> Self {
-        self.extremes = Extremes::new(min, max);
+        self.extremes = Some((min, max));
         self.vouch = None;
         return self;
     }
 
     /// The least accepted non-NaN value, if known.
     pub const fn min(&self) -> Option<T> {
-        return self.extremes.min;
+        return match self.extremes {
+            Some((min, _)) => Some(min),
+            None => None,
+        };
     }
 
     /// The greatest accepted non-NaN value, if known.
     pub const fn max(&self) -> Option<T> {
-        return self.extremes.max;
+        return match self.extremes {
+            Some((_, max)) => Some(max),
+            None => None,
+        };
     }
 }

@@ -13,6 +13,7 @@ use proc_macro2::TokenStream;
 use quote::ToTokens;
 use syn::ext::IdentExt as _;
 use syn::parse_quote;
+use typekin_proof::message::Message;
 use typekin_proof::within::{
     self,
     WITHIN_BUDGET,
@@ -1217,7 +1218,7 @@ fn message(
     head: &str,
     value: Int,
 ) -> String {
-    let mut text = within::Message::new();
+    let mut text = Message::new();
     text.push(head);
     text.push_value(value.into());
     return text.as_str().to_string();

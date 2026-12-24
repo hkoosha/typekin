@@ -9,15 +9,17 @@
 //! only by its divisor, the source hull's span, a constant the proof shows
 //! nonzero, and by that divisor's high half once its top bit is set.
 
-use crate::IntDomain;
+use crate::int::less;
+use crate::message::fail_with_reason;
 use crate::within::{
-    IntPiece,
-    IntValue,
     Verdict,
     WITHIN_BUDGET,
     covered,
-    fail_with_reason,
-    less,
+};
+use crate::{
+    IntDomain,
+    IntPiece,
+    IntValue,
 };
 
 // -----------------------------------------------------------------------------

@@ -10,10 +10,8 @@ use proc_macro2::{
     TokenStream,
 };
 use quote::ToTokens;
-use typekin_proof::within::{
-    self,
-    IntOp,
-};
+use typekin_proof::IntValue;
+use typekin_proof::closure::IntOp;
 
 use crate::zmachinery::lib::{
     Konsts,
@@ -616,7 +614,7 @@ impl Int {
     }
 }
 
-impl From<Int> for within::IntValue {
+impl From<Int> for IntValue {
     fn from(value: Int) -> Self {
         return Self {
             negative: value.is_negative(),
@@ -625,8 +623,8 @@ impl From<Int> for within::IntValue {
     }
 }
 
-impl From<within::IntValue> for Int {
-    fn from(value: within::IntValue) -> Self {
+impl From<IntValue> for Int {
+    fn from(value: IntValue) -> Self {
         return Self::from_sign_magnitude(value.negative, value.magnitude);
     }
 }

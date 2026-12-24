@@ -31,6 +31,10 @@ use typekin_proof::within::{
     self,
     Verdict,
 };
+use typekin_proof::{
+    IntPiece,
+    IntValue,
+};
 
 use crate::domain::closure::plain_intervals;
 use crate::domain::int::{
@@ -213,7 +217,7 @@ impl Form {
     /// modulo 6, the classes 0, 2 and 4 are the even numbers. Since joined
     /// pieces do not overlap, a proof walks no more progressions than the
     /// classes would take.
-    pub(crate) fn data(&self) -> Vec<within::IntPiece> {
+    pub(crate) fn data(&self) -> Vec<IntPiece> {
         // A value has one class, so no two pieces start alike.
         let mut rest = self
             .pieces
@@ -261,7 +265,7 @@ impl Form {
         return pieces
             .into_iter()
             .map(|(lo, hi, step)| {
-                return within::IntPiece {
+                return IntPiece {
                     lo: lo.into(),
                     hi: hi.into(),
                     step,
@@ -311,7 +315,7 @@ impl Form {
         facet: Option<&Facet>,
     ) -> TokenStream {
         let ty = Facet::proof(facet, "IntPiece");
-        let end = |it: within::IntValue| {
+        let end = |it: IntValue| {
             let magnitude = Literal::u128_unsuffixed(it.magnitude);
             return match it.negative {
                 true => quote! { -#magnitude },

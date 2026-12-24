@@ -17,7 +17,7 @@ mod machinery {
         Ordering,
     };
 
-    use typekin_proof::within::{
+    use typekin_proof::closure::{
         IntOp,
         Operand,
         Policy,
@@ -915,7 +915,7 @@ mod machinery {
 /// every narrow width and on samples of wide ones.
 #[cfg(test)]
 mod reference {
-    use typekin_proof::within::{
+    use typekin_proof::closure::{
         IntOp,
         Policy,
     };
@@ -1435,7 +1435,7 @@ mod full_sweeps {
 /// and pattern storage) holds every accepted value.
 #[cfg(test)]
 mod facts {
-    use typekin_proof::within::{
+    use typekin_proof::closure::{
         IntOp,
         Operand,
     };
@@ -2314,11 +2314,12 @@ mod full_wide {
 
 /// The enumeration engine that proves `prove` entries over
 /// callbacks: one operation of `within::row` against the reference on
-/// every operand of `u8` and `i8`, and `within::closed` against a search of every
+/// every operand of `u8` and `i8`, and `closure::closed` against a search of every
 /// operand pair over fixed and sampled validation tables.
 #[cfg(test)]
 mod enumeration {
-    use typekin_proof::within::{
+    use typekin_proof::IntValue;
+    use typekin_proof::closure::{
         self,
         IntOp,
         Operand,
@@ -2342,7 +2343,7 @@ mod enumeration {
         rhs: i32,
     ) -> Option<i32> {
         let rejected = [false; 256];
-        return within::row(&op, &policy, signed, lhs, &[rhs], &rejected)
+        return closure::row(&op, &policy, signed, lhs, &[rhs], &rejected)
             .map(|(_, result)| result);
     }
 
@@ -2470,7 +2471,7 @@ mod enumeration {
         table: &[bool; 256],
         signed: bool,
     ) -> usize {
-        let signed_value = |it: within::IntValue| {
+        let signed_value = |it: IntValue| {
             let magnitude = it.magnitude as i128;
             return if it.negative { -magnitude } else { magnitude };
         };
@@ -2479,14 +2480,16 @@ mod enumeration {
             for policy in POLICIES {
                 let (op, operand) = operation;
                 let expected = searched(table, signed, operation, policy);
-                let actual = within::closed(table, signed, op, policy, operand)
-                    .map(|it| {
-                        return (
-                            signed_value(it.lhs),
-                            it.rhs.map(signed_value),
-                            signed_value(it.result),
-                        );
-                    });
+                let actual =
+                    closure::closed(table, signed, op, policy, operand).map(
+                        |it| {
+                            return (
+                                signed_value(it.lhs),
+                                it.rhs.map(signed_value),
+                                signed_value(it.result),
+                            );
+                        },
+                    );
                 closed += usize::from(expected.is_none());
 
                 assert_eq!(

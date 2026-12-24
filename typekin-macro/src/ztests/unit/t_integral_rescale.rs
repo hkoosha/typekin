@@ -321,12 +321,12 @@ mod tokens {
 /// reaches.
 #[cfg(test)]
 mod arithmetic {
+    use typekin_proof::IntPiece;
     use typekin_proof::rescale::{
         Hull,
         hull,
         muldiv,
     };
-    use typekin_proof::within::IntPiece;
 
     /// `left * right` as four 64-bit limbs, low first, by schoolbook
     /// multiplication: a reference independent of the map's own.
