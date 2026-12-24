@@ -38,17 +38,17 @@ impl IntValue {
         };
     }
 
-    /// `-magnitude`, for a positive magnitude: zero is never negative.
+    #[must_use]
     pub(crate) const fn lt0(magnitude: u128) -> Self {
-        assert!(magnitude != 0, "typekin negative integer zero");
+        assert!(magnitude != 0, "negative integer zero is not valid");
         return Self {
             negative: true,
             magnitude,
         };
     }
 
-    /// What the integer leaves when divided by `step`, never negative: `-1`
-    /// leaves `2` with step `3`.
+    /// What the integer leaves when divided by `step`.
+    #[must_use]
     pub(crate) const fn residue(
         self,
         step: u128,
@@ -58,6 +58,102 @@ impl IntValue {
             return step - rest;
         }
         return rest;
+    }
+
+    // FIXME for following methods use std::ops when const traits are stable.
+
+    /// `self < other`.
+    #[must_use]
+    pub(crate) const fn is_below(
+        self,
+        other: Self,
+    ) -> bool {
+        return match (self.negative, other.negative) {
+            (true, false) => true,
+            (false, true) => false,
+            (false, false) => self.magnitude < other.magnitude,
+            (true, true) => self.magnitude > other.magnitude,
+        };
+    }
+
+    /// `self + distance`; `None` above `u128::MAX`.
+    #[must_use]
+    pub(crate) const fn checked_add(
+        self,
+        distance: u128,
+    ) -> Option<Self> {
+        if !self.negative {
+            return match self.magnitude.checked_add(distance) {
+                Some(it) => Some(Self::gte0(it)),
+                None => None,
+            };
+        }
+        if distance >= self.magnitude {
+            return Some(Self::gte0(distance - self.magnitude));
+        }
+        return Some(Self::lt0(self.magnitude - distance));
+    }
+
+    /// `other - self`; `None` if `other` is below `self`, or if the distance
+    /// is above `u128::MAX`.
+    #[must_use]
+    pub(crate) const fn distance_to(
+        self,
+        other: Self,
+    ) -> Option<u128> {
+        return match (self.negative, other.negative) {
+            (false, false) => other.magnitude.checked_sub(self.magnitude),
+            (true, true) => self.magnitude.checked_sub(other.magnitude),
+            (true, false) => self.magnitude.checked_add(other.magnitude),
+            (false, true) => None,
+        };
+    }
+
+    /// The least of `self, self + step, …` above `bound`; `None` beyond
+    /// `u128::MAX`.
+    #[must_use]
+    pub(crate) const fn first_above(
+        self,
+        bound: Self,
+        step: u128,
+    ) -> Option<Self> {
+        if bound.is_below(self) {
+            return Some(self);
+        }
+        return match self.distance_to(bound) {
+            Some(distance) => self.step_past(distance, step),
+            None => None,
+        };
+    }
+
+    /// The least of `self + step, self + 2 * step, …` above
+    /// `self + distance`; `None` beyond `u128::MAX`.
+    #[must_use]
+    pub(crate) const fn step_past(
+        self,
+        distance: u128,
+        step: u128,
+    ) -> Option<Self> {
+        let steps = match (distance / step).checked_add(1) {
+            Some(it) => it,
+            None => return None,
+        };
+        return match steps.checked_mul(step) {
+            Some(it) => self.checked_add(it),
+            None => None,
+        };
+    }
+
+    /// The lesser of `least`, if any, and `value`.
+    #[must_use]
+    pub(crate) const fn lesser(
+        least: Option<Self>,
+        value: Self,
+    ) -> Option<Self> {
+        return match least {
+            Some(it) if !value.is_below(it) => Some(it),
+            _ => Some(value),
+        };
     }
 }
 
@@ -111,22 +207,22 @@ impl IntPiece {
         return self;
     }
 
-    /// What every member leaves when divided by the step, never negative:
-    /// `-1` leaves `2` with step `3`. With step 1 it is always 0.
+    /// What every member leaves when divided by the step.
     #[must_use]
     pub const fn residue(self) -> u128 {
         return self.lo.residue(self.step);
     }
 
-    /// Whether `value` is a member.
+    #[must_use]
     pub(crate) const fn contains(
         self,
         value: IntValue,
     ) -> bool {
-        if less(self.hi, value) {
+        if self.hi.is_below(value) {
             return false;
         }
-        return match gap(self.lo, value) {
+
+        return match self.lo.distance_to(value) {
             Some(gap) => gap % self.step == 0,
             None => false,
         };
@@ -144,13 +240,19 @@ impl IntPiece {
 /// use typekin_proof::{IntForm, IntPiece};
 ///
 /// // 1..=9 or 20..=29
-/// const TWO: IntForm =
-///     IntForm::new(&[IntPiece::new(1, 9), IntPiece::new(20, 29)]);
+/// const TWO: IntForm = IntForm::new(&[
+///     IntPiece::new(1, 9),
+///     IntPiece::new(20, 29),
+/// ]);
 /// // -9..=-3 or -1..=5
-/// const SIGNED: IntForm =
-///     IntForm::new(&[IntPiece::new(-9, -3), IntPiece::new(-1, 5)]);
+/// const SIGNED: IntForm = IntForm::new(&[
+///     IntPiece::new(-9, -3),
+///     IntPiece::new(-1, 5),
+/// ]);
 /// // The odd numbers in 1..=9
-/// const ODD: IntForm = IntForm::new(&[IntPiece::new(1, 9).with_step(2)]);
+/// const ODD: IntForm = IntForm::new(&[
+///     IntPiece::new(1, 9).with_step(2),
+/// ]);
 /// // The multiples of 2 or 3 in 0..=12
 /// const EITHER: IntForm = IntForm::new(&[
 ///     IntPiece::new(0, 12).with_step(2),
@@ -182,7 +284,7 @@ impl IntForm {
                     || hi.negative && hi.magnitude == 0),
                 "typekin negative integer zero"
             );
-            assert!(!less(hi, lo), "typekin empty piece");
+            assert!(!hi.is_below(lo), "typekin empty piece");
             assert!(
                 !lo.negative
                     || hi.negative
@@ -191,7 +293,7 @@ impl IntForm {
             );
             assert!(pieces[index].contains(hi), "typekin piece step violated");
             assert!(
-                index == 0 || !less(lo, pieces[index - 1].lo),
+                index == 0 || !lo.is_below(pieces[index - 1].lo),
                 "typekin piece order violated"
             );
             index += 1;
@@ -201,6 +303,7 @@ impl IntForm {
 
     // The const parameter gives each raw type a static piece, including
     // the full u128 range without ever computing 2^128.
+    #[must_use]
     const fn full<const BITS: u32>(signed: bool) -> Self {
         let pieces: &'static [IntPiece] = if signed {
             const {
@@ -320,6 +423,7 @@ impl<T> IntDomain<T> {
     }
 
     /// The published progressions, if available.
+    #[must_use]
     pub const fn form(&self) -> Option<IntForm> {
         return match self.form {
             Ok(form) => Some(form),
@@ -354,6 +458,7 @@ impl<T> IntDomain<T> {
 
     /// The membership table, indexed by the value plus 128 when signed,
     /// or by the value itself when unsigned.
+    #[must_use]
     pub const fn table(&self) -> Option<&'static [bool; 256]> {
         return self.table;
     }
@@ -361,6 +466,7 @@ impl<T> IntDomain<T> {
     /// The domain in typekin's syntax, such as
     /// `(1..=9 | 20..=30) & self::is_even(_)`, for people to read; `None`
     /// where the type accepts every value. Proofs never use it.
+    #[must_use]
     pub const fn domain_dsl(&self) -> Option<&'static str> {
         return self.domain_dsl;
     }
@@ -459,6 +565,7 @@ impl<T: Copy> IntDomain<T> {
     }
 
     /// The least accepted value, if known.
+    #[must_use]
     pub const fn min(&self) -> Option<T> {
         return match self.extremes {
             Some((min, _)) => Some(min),
@@ -467,100 +574,11 @@ impl<T: Copy> IntDomain<T> {
     }
 
     /// The greatest accepted value, if known.
+    #[must_use]
     pub const fn max(&self) -> Option<T> {
         return match self.extremes {
             Some((_, max)) => Some(max),
             None => None,
         };
     }
-}
-
-// -----------------------------------------------------------------------------
-// Arithmetic of `IntValue`
-
-/// The least of `start, start + step, …` above `bound`; `None`
-/// beyond `u128::MAX`.
-pub(crate) const fn after(
-    start: IntValue,
-    bound: IntValue,
-    step: u128,
-) -> Option<IntValue> {
-    if less(bound, start) {
-        return Some(start);
-    }
-    return match gap(start, bound) {
-        Some(gap) => jump(start, gap, step),
-        None => None,
-    };
-}
-
-/// The least of `start + step, start + 2 * step, …` above
-/// `start + gap`; `None` beyond `u128::MAX`.
-pub(crate) const fn jump(
-    start: IntValue,
-    gap: u128,
-    step: u128,
-) -> Option<IntValue> {
-    let jumps = match (gap / step).checked_add(1) {
-        Some(it) => it,
-        None => return None,
-    };
-    return match jumps.checked_mul(step) {
-        Some(jump) => add(start, jump),
-        None => None,
-    };
-}
-
-/// The lesser of `least`, if any, and `value`.
-pub(crate) const fn lesser(
-    least: Option<IntValue>,
-    value: IntValue,
-) -> Option<IntValue> {
-    return match least {
-        Some(it) if !less(value, it) => Some(it),
-        _ => Some(value),
-    };
-}
-
-/// `left < right`.
-pub(crate) const fn less(
-    left: IntValue,
-    right: IntValue,
-) -> bool {
-    return match (left.negative, right.negative) {
-        (true, false) => true,
-        (false, true) => false,
-        (false, false) => left.magnitude < right.magnitude,
-        (true, true) => left.magnitude > right.magnitude,
-    };
-}
-
-/// `value + delta`; `None` above `u128::MAX`.
-pub(crate) const fn add(
-    value: IntValue,
-    delta: u128,
-) -> Option<IntValue> {
-    if !value.negative {
-        return match value.magnitude.checked_add(delta) {
-            Some(it) => Some(IntValue::gte0(it)),
-            None => None,
-        };
-    }
-    if delta >= value.magnitude {
-        return Some(IntValue::gte0(delta - value.magnitude));
-    }
-    return Some(IntValue::lt0(value.magnitude - delta));
-}
-
-/// `hi - lo` for `lo <= hi`; `None` otherwise or above `u128::MAX`.
-pub(crate) const fn gap(
-    lo: IntValue,
-    hi: IntValue,
-) -> Option<u128> {
-    return match (lo.negative, hi.negative) {
-        (false, false) => hi.magnitude.checked_sub(lo.magnitude),
-        (true, true) => lo.magnitude.checked_sub(hi.magnitude),
-        (true, false) => lo.magnitude.checked_add(hi.magnitude),
-        (false, true) => None,
-    };
 }

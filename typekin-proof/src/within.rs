@@ -2,14 +2,6 @@
 //! or value by value over the table of an 8-bit type. The macro runs the same
 //! check for primitive sources, before it writes code for typekin types.
 
-use crate::int::{
-    add,
-    after,
-    gap,
-    jump,
-    less,
-    lesser,
-};
 use crate::message::{
     fail_with_reason,
     fail_with_value,
@@ -26,6 +18,7 @@ use crate::{
 /// The least member of `pieces` outside `min..=max`. Piece ends are
 /// members: a piece starting below `min` starts with one, and a piece
 /// ending above `max` holds a first member past it.
+#[must_use]
 pub const fn outside(
     pieces: &[IntPiece],
     min: IntValue,
@@ -35,15 +28,15 @@ pub const fn outside(
     let mut index = 0;
     while index < pieces.len() {
         let IntPiece { lo, hi, step } = pieces[index];
-        if less(lo, min) {
-            least = lesser(least, lo);
+        if lo.is_below(min) {
+            least = IntValue::lesser(least, lo);
         }
-        else if less(max, hi) {
-            let past = match after(lo, max, step) {
+        else if max.is_below(hi) {
+            let past = match lo.first_above(max, step) {
                 Some(it) => it,
                 None => hi,
             };
-            least = lesser(least, past);
+            least = IntValue::lesser(least, past);
         }
         index += 1;
     }
@@ -54,6 +47,7 @@ pub const fn outside(
 // Subset check
 
 /// The verdict of `subset`.
+#[must_use]
 pub enum Verdict {
     Proven,
     /// A source member outside the target's raw range.
@@ -133,7 +127,7 @@ pub(crate) const fn covered(
             let walked =
                 walk(piece, offset * piece.step, stride, target, &residues);
             if let Some(point) = walked {
-                least = lesser(least, point);
+                least = IntValue::lesser(least, point);
             }
             offset += 1;
         }
@@ -147,12 +141,13 @@ pub(crate) const fn covered(
 
 /// How many progressions of `stride`, a multiple of its step, `piece` splits
 /// into: no more than it has members.
+#[must_use]
 const fn progressions(
     piece: IntPiece,
     stride: u128,
 ) -> u128 {
     let all = stride / piece.step;
-    return match gap(piece.lo, piece.hi) {
+    return match piece.lo.distance_to(piece.hi) {
         Some(gap) if gap / piece.step < all => gap / piece.step + 1,
         _ => all,
     };
@@ -163,6 +158,7 @@ const CACHED: usize = 256;
 
 /// The residue of each piece, computed once per proof: every walk compares
 /// with them. Only a longer handwritten form has pieces beyond.
+#[must_use]
 const fn residues(pieces: &[IntPiece]) -> [u128; CACHED] {
     let mut residues = [0; CACHED];
     let mut index = 0;
@@ -177,6 +173,7 @@ const fn residues(pieces: &[IntPiece]) -> [u128; CACHED] {
 /// that no target piece covers. A target piece meets all of these points or
 /// none, by its residue. Those that meet them are in ascending order, so the
 /// walk never goes back.
+#[must_use]
 const fn walk(
     piece: IntPiece,
     offset: u128,
@@ -184,11 +181,11 @@ const fn walk(
     target: &[IntPiece],
     residues: &[u128; CACHED],
 ) -> Option<IntValue> {
-    let mut point = match add(piece.lo, offset) {
+    let mut point = match piece.lo.checked_add(offset) {
         Some(it) => it,
         None => return None,
     };
-    if less(piece.hi, point) {
+    if piece.hi.is_below(point) {
         return None;
     }
     // The points' residue by the step of the last piece looked at, which
@@ -207,37 +204,38 @@ const fn walk(
             else {
                 target[index].residue()
             };
-            if residue == met && !less(target[index].hi, point) {
+            if residue == met && !target[index].hi.is_below(point) {
                 break;
             }
             index += 1;
         }
-        if index == target.len() || less(point, target[index].lo) {
+        if index == target.len() || point.is_below(target[index].lo) {
             return Some(point);
         }
 
         // The piece covers every point up to its end; jump past it. A gap
         // too large to measure is reported as uncovered, and a jump beyond
         // `u128::MAX` lands beyond every value of any type, so beyond `hi`.
-        let gap = match gap(point, target[index].hi) {
+        let gap = match point.distance_to(target[index].hi) {
             Some(it) => it,
             None => {
                 return Some(point);
             }
         };
-        point = match jump(point, gap, stride) {
+        point = match point.step_past(gap, stride) {
             Some(it) => it,
             None => {
                 return None;
             }
         };
-        if less(piece.hi, point) {
+        if piece.hi.is_below(point) {
             return None;
         }
     }
 }
 
 /// The least common multiple; `None` above `u128::MAX`.
+#[must_use]
 const fn lcm(
     left: u128,
     right: u128,
@@ -248,6 +246,7 @@ const fn lcm(
     return (left / gcd(left, right)).checked_mul(right);
 }
 
+#[must_use]
 pub const fn gcd(
     left: u128,
     right: u128,
@@ -265,10 +264,12 @@ pub const fn gcd(
 // Integer domains
 
 /// The raw type's single interval, including both ends of `i128`/`u128`.
+#[must_use]
 const fn full((signed, bits): (bool, u32)) -> &'static [IntPiece] {
     return IntDomain::<()>::new(signed, bits).form().unwrap().pieces();
 }
 
+#[must_use]
 const fn bounds(raw: (bool, u32)) -> (IntValue, IntValue) {
     let IntPiece { lo, hi, .. } = full(raw)[0];
     return (lo, hi);
@@ -335,7 +336,7 @@ impl<T> IntDomain<T> {
             while index < table.len() {
                 if table[index] {
                     let value = IntValue::new(index as i128 - bias);
-                    if less(value, min) || less(max, value) {
+                    if value.is_below(min) || max.is_below(value) {
                         fail_with_value(head, value);
                     }
                 }
@@ -366,6 +367,7 @@ pub struct Table<'a> {
 
 /// `loss` names a failed exact conversion. Without it, skip out-of-range
 /// values: a `Make` friend rejects those before running any checks.
+#[must_use]
 pub const fn table<'a, T>(
     source: &IntDomain<T>,
     raw: (bool, u32),
@@ -397,7 +399,7 @@ impl Table<'_> {
             }
             let raw = index as i16 - self.offset;
             let point = IntValue::new(raw as i128);
-            if !(less(point, self.min) || less(self.max, point)) {
+            if !(point.is_below(self.min) || self.max.is_below(point)) {
                 return Some(raw);
             }
             if let Some(head) = self.loss {

@@ -4,11 +4,6 @@
 
 use core::fmt;
 
-use crate::int::{
-    after,
-    less,
-    lesser,
-};
 use crate::message::Message;
 use crate::{
     FloatDomain,
@@ -115,6 +110,7 @@ impl<T: Copy> Clone for SourceDomain<T> {
 }
 
 impl<T> SourceDomain<T> {
+    #[must_use]
     pub const fn is_vouched(&self) -> bool {
         return match self {
             Self::Int(domain) => domain.is_vouched(),
@@ -124,6 +120,7 @@ impl<T> SourceDomain<T> {
 
     /// Every signed or unsigned byte fits both i16 and either float kind.
     /// Return all admitted values for per-type const validation callbacks.
+    #[must_use]
     pub const fn table(&self) -> Option<within::Table<'static>> {
         return match self {
             Self::Int(domain) => within::table(domain, (true, 16), None),
@@ -243,6 +240,7 @@ pub struct FloatSet<'a> {
 }
 
 impl<'a> FloatSet<'a> {
+    #[must_use]
     pub const fn new(
         kind: FloatKind,
         intervals: &'a [FloatInterval],
@@ -259,6 +257,7 @@ impl<'a> FloatSet<'a> {
         };
     }
 
+    #[must_use]
     pub const fn from_form(form: FloatForm) -> Self {
         return Self::new(
             form.kind(),
@@ -269,12 +268,14 @@ impl<'a> FloatSet<'a> {
         );
     }
 
+    #[must_use]
     pub const fn full(kind: FloatKind) -> Self {
         return Self::from_form(FloatDomain::<()>::new(kind).form().unwrap());
     }
 
     // Ordered ranks make open ends exact even at subnormal and infinities.
     // Both zeros have rank 0; we skip it and check their flags separately.
+    #[must_use]
     const fn rank(
         &self,
         bits: u64,
@@ -286,6 +287,7 @@ impl<'a> FloatSet<'a> {
         return bits as i64;
     }
 
+    #[must_use]
     const fn bits(
         &self,
         rank: i64,
@@ -296,6 +298,7 @@ impl<'a> FloatSet<'a> {
         return rank as u64;
     }
 
+    #[must_use]
     const fn value(
         &self,
         rank: i64,
@@ -303,6 +306,7 @@ impl<'a> FloatSet<'a> {
         return self.kind.value(self.bits(rank));
     }
 
+    #[must_use]
     const fn closed(
         &self,
         index: usize,
@@ -335,6 +339,7 @@ impl<'a> FloatSet<'a> {
     }
 }
 
+#[must_use]
 const fn sign_bit(kind: FloatKind) -> u64 {
     return match kind {
         FloatKind::F32 => 1 << 31,
@@ -388,6 +393,7 @@ pub const fn float_from_float(
     return FloatVerdict::Proven;
 }
 
+#[must_use]
 const fn outside_nonzero(
     source: &FloatSet<'_>,
     target: &FloatSet<'_>,
@@ -451,7 +457,7 @@ pub const fn float_from_int(
     let mut index = 0;
     while index < pieces.len() {
         if let Some(value) = outside_piece(pieces[index], &target) {
-            least = lesser(least, value);
+            least = IntValue::lesser(least, value);
         }
         index += 1;
     }
@@ -461,6 +467,7 @@ pub const fn float_from_int(
     };
 }
 
+#[must_use]
 const fn first_inexact(
     pieces: &[IntPiece],
     kind: FloatKind,
@@ -473,7 +480,7 @@ const fn first_inexact(
     let mut index = 0;
     while index < pieces.len() {
         if let Some(value) = inexact(pieces[index], precision) {
-            least = lesser(least, value);
+            least = IntValue::lesser(least, value);
         }
         index += 1;
     }
@@ -482,6 +489,7 @@ const fn first_inexact(
 
 // Both formats have enough exponent bits for every u128 with a short
 // enough significand. Zero also satisfies this inequality.
+#[must_use]
 const fn exact(
     magnitude: u128,
     precision: u32,
@@ -490,6 +498,7 @@ const fn exact(
         >= u128::BITS;
 }
 
+#[must_use]
 const fn inexact(
     piece: IntPiece,
     precision: u32,
@@ -508,8 +517,8 @@ const fn inexact(
     };
     if lo.negative
         && lo.magnitude > limit
-        && let Some(next) = after(lo, lo, step)
-        && !less(hi, next)
+        && let Some(next) = lo.first_above(lo, step)
+        && !hi.is_below(next)
         && !exact(next.magnitude, precision)
     {
         return Some(next);
@@ -523,7 +532,7 @@ const fn inexact(
     else {
         lo
     };
-    let value = after(first, IntValue::gte0(limit), step).unwrap();
+    let value = first.first_above(IntValue::gte0(limit), step).unwrap();
     if !exact(value.magnitude, precision) {
         return Some(value);
     }
@@ -536,6 +545,7 @@ const fn inexact(
 // Cast only after the exactness proof. A whole accepted run can be skipped
 // by jumping past the floor of its upper bound; a hole between successive
 // members of the progression does not refute the proof.
+#[must_use]
 const fn outside_piece(
     piece: IntPiece,
     target: &FloatSet<'_>,
@@ -546,7 +556,7 @@ const fn outside_piece(
         step,
     } = piece;
     let mut index = 0;
-    while !less(end, next) {
+    while !end.is_below(next) {
         let bound = if next.magnitude == 0 {
             if !target.pos_zero {
                 return Some(next);
@@ -578,10 +588,10 @@ const fn outside_piece(
                 IntValue::gte0(upper as u128)
             }
         };
-        if !less(bound, end) {
+        if !bound.is_below(end) {
             break;
         }
-        next = after(next, bound, step).unwrap();
+        next = next.first_above(bound, step).unwrap();
     }
     return None;
 }
@@ -617,6 +627,7 @@ pub enum FloatVerdict {
 }
 
 impl FloatVerdict {
+    #[must_use]
     pub const fn is_proven(self) -> bool {
         return matches!(self, Self::Proven);
     }
@@ -631,6 +642,7 @@ impl FloatVerdict {
         }
     }
 
+    #[must_use]
     pub const fn message(
         self,
         head: &str,

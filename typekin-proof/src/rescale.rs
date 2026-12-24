@@ -9,7 +9,6 @@
 //! only by its divisor, the source hull's span, a constant the proof shows
 //! nonzero, and by that divisor's high half once its top bit is set.
 
-use crate::int::less;
 use crate::message::fail_with_reason;
 use crate::within::{
     Verdict,
@@ -41,6 +40,7 @@ pub enum Hull {
 }
 
 /// The two's-complement bits of a sign-magnitude value.
+#[must_use]
 const fn bits(value: IntValue) -> u128 {
     if value.negative {
         return 0u128.wrapping_sub(value.magnitude);
@@ -51,6 +51,7 @@ const fn bits(value: IntValue) -> u128 {
 /// The hull of a form, its pieces sorted by `lo`: whether they cover every
 /// value from the least member to the greatest. Counting members would not
 /// do, since pieces may overlap.
+#[must_use]
 pub const fn hull(form: Option<&[IntPiece]>) -> Hull {
     let Some(pieces) = form
     else {
@@ -64,12 +65,12 @@ pub const fn hull(form: Option<&[IntPiece]>) -> Hull {
     let mut greatest = first.hi;
     let mut index = 1;
     while index < pieces.len() {
-        if less(greatest, pieces[index].hi) {
+        if greatest.is_below(pieces[index].hi) {
             greatest = pieces[index].hi;
         }
         index += 1;
     }
-    if !less(least, greatest) {
+    if !least.is_below(greatest) {
         return Hull::Point;
     }
     let range = [
@@ -93,6 +94,7 @@ pub const fn hull(form: Option<&[IntPiece]>) -> Hull {
 
 /// A typekin type's source hull, with the friend's explanation if it cannot
 /// be rescaled. Only the published form, never the accepted extremes, counts.
+#[must_use]
 pub const fn source_hull<T>(
     source: &IntDomain<T>,
     cannot: &str,
@@ -132,6 +134,7 @@ pub enum Round {
 
 /// `left * right` as 256 bits: `(high, low)`.
 #[inline(always)]
+#[must_use]
 const fn wide(
     left: u128,
     right: u128,
@@ -159,6 +162,7 @@ const fn wide(
 /// is at most two above the digit, and the test against its low half takes
 /// it down to the digit (Knuth's algorithm D, two-digit divisor).
 #[inline(always)]
+#[must_use]
 const fn digit(
     top: u128,
     next: u128,
@@ -190,6 +194,7 @@ const fn digit(
 /// `high < divisor`: the quotient fits a `u128`. Long division in two
 /// 64-bit digits, the operands shifted so that the divisor's top bit is set.
 #[inline(always)]
+#[must_use]
 const fn divide(
     high: u128,
     low: u128,
@@ -214,6 +219,7 @@ const fn divide(
 /// the target's callers, which pass `divisor` and `right` as
 /// constants, so only one branch remains.
 #[inline(always)]
+#[must_use]
 pub const fn muldiv(
     left: u128,
     right: u128,
@@ -233,6 +239,7 @@ pub const fn muldiv(
 /// value's bits. `signed`: the target type is signed, so a tie below zero
 /// rounds down, away from zero.
 #[inline(always)]
+#[must_use]
 pub const fn map(
     value: u128,
     source: (u128, u128),

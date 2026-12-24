@@ -135,6 +135,7 @@ pub const fn prove_closed<T>(
 /// without a result (a zero divisor, overflow under `Checked`) is no
 /// counterexample.
 /// `None` proves every result of valid operands valid.
+#[must_use]
 pub const fn closed(
     valid: &[bool; 256],
     signed: bool,
@@ -194,6 +195,7 @@ pub const fn closed(
 /// operand is a shift amount, at least 0, for shifts, and ignored for unary
 /// operations. Each result is computed exactly in `i32`, then settled by the
 /// policy where it leaves the type.
+#[must_use]
 pub const fn row(
     op: &IntOp,
     policy: &Policy,
@@ -308,6 +310,7 @@ pub const fn row(
 }
 
 /// A shift of `lhs` by `amount`, which `Wrapping` takes modulo the width.
+#[must_use]
 const fn shift(
     op: &IntOp,
     policy: &Policy,
@@ -339,6 +342,7 @@ const fn shift(
 }
 
 /// `value` modulo `2^8`, as the 8-bit type reads it.
+#[must_use]
 const fn wrap(
     value: i32,
     signed: bool,

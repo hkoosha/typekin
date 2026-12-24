@@ -62,6 +62,7 @@
 //! silently trust a domain of a different version.
 
 #![no_std]
+#![warn(clippy::must_use_candidate)]
 #![deny(unsafe_code)]
 #![cfg_attr(
     feature = "nightly",

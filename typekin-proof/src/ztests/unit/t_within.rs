@@ -3,7 +3,6 @@
 
 #[cfg(test)]
 mod steps {
-    use crate::int::less;
     use crate::rescale::{
         Hull,
         hull,
@@ -150,7 +149,7 @@ mod steps {
                 let actual = pieces.iter().any(|it| it.contains(value));
                 assert_eq!(actual, expected, "{value:?} in {pieces:?}");
             }
-            assert!(!less(pieces[1].lo, pieces[0].lo));
+            assert!(!pieces[1].lo.is_below(pieces[0].lo));
         });
     }
 

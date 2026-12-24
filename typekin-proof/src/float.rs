@@ -32,6 +32,7 @@ impl FloatKind {
         };
     }
 
+    #[must_use]
     const fn full(self) -> &'static [FloatInterval] {
         const F32: &[FloatInterval] = &[
             (
@@ -238,6 +239,7 @@ impl<T> FloatDomain<T> {
     }
 
     /// The published intervals and flags, if a form is available.
+    #[must_use]
     pub const fn form(&self) -> Option<FloatForm> {
         return match self.intervals {
             Ok(intervals) => Some(FloatForm {
@@ -296,6 +298,7 @@ impl<T> FloatDomain<T> {
     /// The domain in typekin's syntax, such as
     /// `(1..=9 | 20..=30) & self::is_even(_)`, for people to read; `None`
     /// where the type accepts every value. Proofs never use it.
+    #[must_use]
     pub const fn domain_dsl(&self) -> Option<&'static str> {
         return self.domain_dsl;
     }
@@ -366,6 +369,7 @@ impl<T: Copy> FloatDomain<T> {
     }
 
     /// The least accepted non-NaN value, if known.
+    #[must_use]
     pub const fn min(&self) -> Option<T> {
         return match self.extremes {
             Some((min, _)) => Some(min),
@@ -374,6 +378,7 @@ impl<T: Copy> FloatDomain<T> {
     }
 
     /// The greatest accepted non-NaN value, if known.
+    #[must_use]
     pub const fn max(&self) -> Option<T> {
         return match self.extremes {
             Some((_, max)) => Some(max),

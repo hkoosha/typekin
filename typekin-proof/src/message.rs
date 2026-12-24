@@ -17,6 +17,7 @@ impl Default for Message {
 }
 
 impl Message {
+    #[must_use]
     pub const fn new() -> Self {
         return Self {
             bytes: [0; 512],
@@ -84,6 +85,7 @@ impl Message {
         }
     }
 
+    #[must_use]
     pub const fn as_str(&self) -> &str {
         let (text, _) = self.bytes.split_at(self.len);
         return match core::str::from_utf8(text) {

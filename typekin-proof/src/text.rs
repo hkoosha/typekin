@@ -67,6 +67,7 @@ impl<T> TextDomain<T> {
     }
 
     /// The literal set, or `None` if no such restriction is published.
+    #[must_use]
     pub const fn values(&self) -> Option<&'static [&'static str]> {
         return self.values;
     }
@@ -199,6 +200,7 @@ impl<T> TextDomain<T> {
 
     /// Check a source literal, including its byte length and each Unicode
     /// scalar. `str::chars` is not const; `str` guarantees valid UTF-8.
+    #[must_use]
     const fn admits(
         &self,
         value: &str,

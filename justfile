@@ -171,7 +171,7 @@ z-expand it:
 # rustfmt can leave expandem's trailing blanks in long match expressions.
 [group("z")]
 z-expand-files out sources:
-  expandem --fix --out-dir '{{ out }}' {{ sources }} 'typekin::**'
+  time expandem --daemon --fix --out-dir '{{ out }}' {{ sources }} 'typekin::**'
   for file in '{{ out }}/{{ dir-examples }}/'*'.rs'; do \
     name="$(basename "$file")"; \
     { printf '%s\n' \

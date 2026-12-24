@@ -23,6 +23,7 @@ pub const trait IntKin: Sized {
 
     /// Validate a decoded field, returning no value on rejection. A type
     /// publishing only its domain accepts no input (`Raw = Infallible`).
+    #[must_use]
     fn read(_: Self::Raw) -> Option<Self> {
         return None;
     }
@@ -54,12 +55,14 @@ pub const trait TextKin: Sized {
     type Proof = Infallible;
 
     /// Check a literal. A type with no literal constructor issues no proof.
+    #[must_use]
     fn literal(_: &'static str) -> Option<Self::Proof> {
         return None;
     }
 
     /// Build the owner. Only an owner requiring no allocation can supply
     /// the const conversion; the literal check itself is always const.
+    #[must_use]
     fn literal_proven(proof: Self::Proof) -> Self
     where
         Self::Proof: [const] Into<Self>,
