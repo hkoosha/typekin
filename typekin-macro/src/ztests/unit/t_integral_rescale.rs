@@ -240,7 +240,7 @@ mod tokens {
         let expansion = expanded(config, "pub struct Percent(u8);");
 
         assert!(
-            expansion.contains("proof :: internal :: rescale :: map ("),
+            expansion.contains("proof :: internal :: hot :: map ("),
             "{config}: {expansion}"
         );
         assert!(
@@ -323,10 +323,10 @@ mod tokens {
 #[cfg(test)]
 mod arithmetic {
     use typekin_proof::IntPiece;
+    use typekin_proof::internal::hot::muldiv;
     use typekin_proof::internal::rescale::{
         Hull,
         hull,
-        muldiv,
     };
 
     /// `left * right` as four 64-bit limbs, low first, by schoolbook

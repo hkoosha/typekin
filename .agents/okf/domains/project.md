@@ -48,12 +48,15 @@ The repository is a Cargo workspace of five crates:
   separately and slowly, so every typekin version in a graph shares its domain types and traits): the domain types
   `IntDomain`, `FloatDomain`, and `TextDomain` with `IntForm` and `FloatForm`, the traits `IntKin`, `FloatKin`, and
   `TextKin`, and, in the `#[doc(hidden)]` module `internal`, which only expansions call, the engines (`int_within`: subset
-  checks, table walks, budgets; `implied`: the same with floats; `text_within`: the same for text, and constant `str`
-  equality; `rescale`: the hull and map; `closure`: the enumeration of operators; `message`: refutation messages). The
-  domain modules (`int`, `float`, `text`) import `vouch` and no engine.
+  checks, table walks, budgets; `implied`: the same with floats; `text_within`: the same for text; `rescale`: the hull;
+  `closure`: the enumeration of operators; `message`: refutation messages). The domain modules (`int`, `float`, `text`)
+  import `vouch` and no engine.
   `typekin-macro` calls the same functions at expansion and in its unit sweeps, so each engine has one compiled source
   and no expansion carries engine text. Its operation vocabulary is the macro's too: `closure::IntOp`, `closure::Policy`,
-  and `closure::Operand` (what closure proofs ask), and `rescale::Round`.
+  and `closure::Operand` (what closure proofs ask), and `hot::Round`.
+  `internal::hot` holds the only functions that generated code runs at runtime (`map` of `Rescale`, `same` for text
+  lists, `FieldReader`). `test_hot` checks it against the functions rustc emits for a consumer (`fx_hot`): extend that
+  consumer with a new kind of generated code. Evaluate every other proof call, domain accessors included, in a `const`.
 - `typekin-facet/`: the facet traits that the facet modes implement (`no_std`; behind its default feature `traits`); it
   re-exports `typekin-proof` as `proof`, so `{external_path}::proof` resolves.
 

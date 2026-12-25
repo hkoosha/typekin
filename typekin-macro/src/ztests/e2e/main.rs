@@ -75,6 +75,7 @@ mod fx_facet_within;
 mod fx_float;
 mod fx_friendship;
 mod fx_hide;
+mod fx_hot;
 mod fx_hygiene;
 mod fx_integral;
 mod fx_integral_generic;
@@ -165,6 +166,8 @@ mod test_facet_asm;
 mod test_flag_ops_asm;
 #[cfg(feature = "default")]
 mod test_float_asm;
+#[cfg(feature = "default")]
+mod test_hot;
 #[cfg(feature = "default")]
 mod test_integral_asm;
 #[cfg(feature = "default")]

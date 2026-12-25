@@ -17,7 +17,7 @@ use quote::{
     format_ident,
 };
 use syn::ext::IdentExt as _;
-use typekin_proof::internal::rescale::Round;
+use typekin_proof::internal::hot::Round;
 
 use crate::typ::integral::flags::IntegralName;
 use crate::typ::integral::maker::Maker;
@@ -268,16 +268,16 @@ impl Maker {
         let value =
             self.domain_source_raw(friend, quote! { ::core::primitive::u128 });
         let signed = self.repr().is_signed();
-        let rescale = Facet::internal(self.ctx.cfg.facet.as_ref(), "rescale");
+        let hot = Facet::internal(self.ctx.cfg.facet.as_ref(), "hot");
         let round = match self.round() {
-            Round::HalfAway => quote! { #rescale::Round::HalfAway },
-            Round::Floor => quote! { #rescale::Round::Floor },
-            Round::Ceil => quote! { #rescale::Round::Ceil },
+            Round::HalfAway => quote! { #hot::Round::HalfAway },
+            Round::Floor => quote! { #hot::Round::Floor },
+            Round::Ceil => quote! { #hot::Round::Ceil },
         };
         let rescaled = names.get(IntegralName::RescaledFn);
         let constructor = quote! { #items::#rescaled };
         let map = quote! {
-            #rescale::map(
+            #hot::map(
                 #value,
                 (__hulls.0, __hulls.1),
                 (__hulls.2, __hulls.3),

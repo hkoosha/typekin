@@ -2601,12 +2601,12 @@ mod percent {
                 return {
                     let hulls = PercentItems::RESCALE_0;
                     let bits: u128 = {
-                        let steps = typekin::proof::internal::rescale::map(
+                        let steps = typekin::proof::internal::hot::map(
                             <super::Channel>::raw(self) as u128,
                             (hulls.0, hulls.1),
                             (hulls.2, hulls.3),
                             false,
-                            typekin::proof::internal::rescale::Round::HalfAway,
+                            typekin::proof::internal::hot::Round::HalfAway,
                         )
                         .wrapping_sub(hulls.2);
                         let steps =
@@ -2625,12 +2625,12 @@ mod percent {
                 let raw = {
                     let hulls = PercentItems::RESCALE_0;
                     let bits: u128 = {
-                        let steps = typekin::proof::internal::rescale::map(
+                        let steps = typekin::proof::internal::hot::map(
                             <super::Channel>::raw(self) as u128,
                             (hulls.0, hulls.1),
                             (hulls.2, hulls.3),
                             false,
-                            typekin::proof::internal::rescale::Round::HalfAway,
+                            typekin::proof::internal::hot::Round::HalfAway,
                         )
                         .wrapping_sub(hulls.2);
                         let steps =
@@ -2648,12 +2648,12 @@ mod percent {
                 return {
                     let hulls = PercentItems::RESCALE_1;
                     let bits: u128 = {
-                        let steps = typekin::proof::internal::rescale::map(
+                        let steps = typekin::proof::internal::hot::map(
                             self as u128,
                             (hulls.0, hulls.1),
                             (hulls.2, hulls.3),
                             false,
-                            typekin::proof::internal::rescale::Round::HalfAway,
+                            typekin::proof::internal::hot::Round::HalfAway,
                         )
                         .wrapping_sub(hulls.2);
                         let steps =
@@ -2672,12 +2672,12 @@ mod percent {
                 let raw = {
                     let hulls = PercentItems::RESCALE_1;
                     let bits: u128 = {
-                        let steps = typekin::proof::internal::rescale::map(
+                        let steps = typekin::proof::internal::hot::map(
                             self as u128,
                             (hulls.0, hulls.1),
                             (hulls.2, hulls.3),
                             false,
-                            typekin::proof::internal::rescale::Round::HalfAway,
+                            typekin::proof::internal::hot::Round::HalfAway,
                         )
                         .wrapping_sub(hulls.2);
                         let steps =
@@ -4777,12 +4777,12 @@ mod digit {
                 let raw = {
                     let hulls = DigitItems::RESCALE_0;
                     let bits: u128 = {
-                        let steps = typekin::proof::internal::rescale::map(
+                        let steps = typekin::proof::internal::hot::map(
                             self as u128,
                             (hulls.0, hulls.1),
                             (hulls.2, hulls.3),
                             false,
-                            typekin::proof::internal::rescale::Round::Floor,
+                            typekin::proof::internal::hot::Round::Floor,
                         )
                         .wrapping_sub(hulls.2);
                         let steps =

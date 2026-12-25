@@ -855,7 +855,7 @@ impl Maker {
         let signed = self.repr.signed();
         let kin = self.field_kin(field);
         return quote! {
-            if #kin::DOMAIN.signed() {
+            if const { #kin::DOMAIN.signed() } {
                 (((#bits << #pad) as #signed) >> #pad) as _
             }
             else {

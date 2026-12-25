@@ -1,3 +1,8 @@
+use core::{
+    ops,
+    range,
+};
+
 use crate::vouch::Vouch;
 
 /// The type that holds the text, as returned by an `into_inner()` on a Text
@@ -34,11 +39,11 @@ pub struct TextDomain<T> {
     values: Option<&'static [&'static str]>,
 
     /// The least and greatest length in bytes.
-    length: (u64, u64),
+    length: range::RangeInclusive<u64>,
 
     /// The characters the text can contain, as sorted ranges of code points
-    /// (e.g. `(0x61, 0x7A)` for `a` to `z`).
-    chars: &'static [(u32, u32)],
+    /// (e.g. `0x61..=0x7A` for `a` to `z`).
+    chars: &'static [ops::RangeInclusive<u32>],
 
     /// The accepted domain in typekin's syntax, such as
     /// `len = 1..=8, chars = ascii_lowercase`.
@@ -66,14 +71,20 @@ impl<T> Clone for TextDomain<T> {
 }
 
 impl<T> TextDomain<T> {
+    const ALL_CHARS: &'static [ops::RangeInclusive<u32>] =
+        &[0..=char::MAX as u32];
+
     /// Every text, as published for a visible field.
     #[must_use]
     pub const fn new(owner: TextOwner) -> Self {
         return Self {
             owner,
             values: None,
-            length: (0, usize::MAX as u64),
-            chars: &[(0, char::MAX as u32)],
+            length: range::RangeInclusive {
+                start: 0,
+                last: usize::MAX as u64,
+            },
+            chars: Self::ALL_CHARS,
             domain_dsl: None,
             declaration: 0,
             vouch: None,
@@ -111,14 +122,17 @@ impl<T> TextDomain<T> {
         lo: u64,
         hi: u64,
     ) -> Self {
-        self.length = (lo, hi);
+        self.length = range::RangeInclusive {
+            start: lo,
+            last: hi,
+        };
         self.vouch = None;
         return self;
     }
 
     /// The least and greatest length in bytes.
     #[must_use]
-    pub const fn length(&self) -> (u64, u64) {
+    pub const fn length(&self) -> range::RangeInclusive<u64> {
         return self.length;
     }
 
@@ -127,7 +141,7 @@ impl<T> TextDomain<T> {
     #[must_use]
     pub const fn with_chars(
         mut self,
-        chars: &'static [(u32, u32)],
+        chars: &'static [ops::RangeInclusive<u32>],
     ) -> Self {
         self.chars = chars;
         self.vouch = None;
@@ -136,7 +150,7 @@ impl<T> TextDomain<T> {
 
     /// The characters the text can contain, as sorted ranges of code points.
     #[must_use]
-    pub const fn chars(&self) -> &'static [(u32, u32)] {
+    pub const fn chars(&self) -> &'static [ops::RangeInclusive<u32>] {
         return self.chars;
     }
 

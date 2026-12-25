@@ -4172,9 +4172,10 @@ mod byte {
             #[track_caller]
             fn conversion(self) -> u16 {
                 let raw = <super::Percent>::raw(self) as u16;
-                if !<super::Percent as typekin::proof::IntKin>::DOMAIN
-                    .is_vouched()
-                    && !ByteItems::is_valid(raw)
+                if !const {
+                    <super::Percent as typekin::proof::IntKin>::DOMAIN
+                        .is_vouched()
+                } && !ByteItems::is_valid(raw)
                 {
                     core::panic!("Byte: value not in ..=255")
                 }
@@ -4212,9 +4213,10 @@ mod byte {
                 let raw = <super::Percent>::raw(<Self as Into<
                     super::Percent,
                 >>::into(self)) as u16;
-                if !<super::Percent as typekin::proof::IntKin>::DOMAIN
-                    .is_vouched()
-                    && !ByteItems::is_valid(raw)
+                if !const {
+                    <super::Percent as typekin::proof::IntKin>::DOMAIN
+                        .is_vouched()
+                } && !ByteItems::is_valid(raw)
                 {
                     core::panic!("Byte: value not in ..=255")
                 }
@@ -6431,8 +6433,9 @@ mod positive {
             #[track_caller]
             fn conversion(self) -> u16 {
                 let raw = <super::Port>::raw(self) as u16;
-                if !<super::Port as typekin::proof::IntKin>::DOMAIN.is_vouched()
-                    && !PositiveItems::is_valid(raw)
+                if !const {
+                    <super::Port as typekin::proof::IntKin>::DOMAIN.is_vouched()
+                } && !PositiveItems::is_valid(raw)
                 {
                     core::panic!("Positive: value not in 1..")
                 }
@@ -8528,9 +8531,9 @@ mod score {
             fn try_make(self) -> Result<Score, u8> {
                 let wide = <super::Percent>::raw(self);
                 let raw = wide as u8;
-                if !if <super::Percent as typekin::proof::IntKin>::DOMAIN
-                    .signed()
-                    && (wide as i128) < 0
+                if !if const {
+                    <super::Percent as typekin::proof::IntKin>::DOMAIN.signed()
+                } && (wide as i128) < 0
                 {
                     false
                 }
@@ -8549,9 +8552,9 @@ mod score {
             fn make(self) -> Score {
                 let wide = <super::Percent>::raw(self);
                 let raw = wide as u8;
-                if !if <super::Percent as typekin::proof::IntKin>::DOMAIN
-                    .signed()
-                    && (wide as i128) < 0
+                if !if const {
+                    <super::Percent as typekin::proof::IntKin>::DOMAIN.signed()
+                } && (wide as i128) < 0
                 {
                     false
                 }
@@ -9498,9 +9501,10 @@ mod score {
             #[inline(always)]
             #[track_caller]
             pub(self) fn friend_0(it: u8) -> Score {
-                if <super::Percent as typekin::proof::IntKin>::DOMAIN
-                    .is_vouched()
-                    && ScoreItems::IMPLIED_0[0usize]
+                if const {
+                    <super::Percent as typekin::proof::IntKin>::DOMAIN
+                        .is_vouched()
+                } && ScoreItems::IMPLIED_0[0usize]
                     || (it >= 1) & (it <= 100)
                 {
                     if let Some(value) = ScoreStorage::store(it) {
@@ -9512,9 +9516,10 @@ mod score {
             #[doc(hidden)]
             #[inline(always)]
             pub(self) fn friend_try_0(it: u8) -> Result<Score, u8> {
-                if <super::Percent as typekin::proof::IntKin>::DOMAIN
-                    .is_vouched()
-                    && ScoreItems::IMPLIED_0[0usize]
+                if const {
+                    <super::Percent as typekin::proof::IntKin>::DOMAIN
+                        .is_vouched()
+                } && ScoreItems::IMPLIED_0[0usize]
                     || (it >= 1) & (it <= 100)
                 {
                     if let Some(value) = ScoreStorage::store(it) {

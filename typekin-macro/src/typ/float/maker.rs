@@ -431,7 +431,7 @@ impl Maker {
         friend: &Friend,
     ) -> TokenStream {
         let domain = self.float_friend_domain(friend);
-        return quote! { #domain.is_vouched() };
+        return quote! { const { #domain.is_vouched() } };
     }
 
     /// Neither an unvouched form nor a lie about the primitive type can

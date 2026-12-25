@@ -46,7 +46,7 @@ pub struct Tag(&'static str);
 pub struct Label(&'static str);
 
 const _: () = assert!(Code::DOMAIN.max().unwrap().raw() == 127);
-const _: () = assert!(Tag::DOMAIN.length().1 == 5);
+const _: () = assert!(Tag::DOMAIN.length().last == 5);
 const _: () = assert!(Amount::DOMAIN.min().unwrap().raw() == 0.0);
 
 pub fn convert(h: Header) -> (Byte, Share, Positive, Amount, Label) {

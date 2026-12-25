@@ -5625,9 +5625,10 @@ mod page_header {
                     return false;
                 }
                 if <super::PageId>::try_make(
-                    if <super::PageId as typekin::proof::IntKin>::DOMAIN
-                        .signed()
-                    {
+                    if const {
+                        <super::PageId as typekin::proof::IntKin>::DOMAIN
+                            .signed()
+                    } {
                         (((raw >> 24 & 0xff) << 24) as i32 >> 24) as _
                     }
                     else {
@@ -5638,24 +5639,20 @@ mod page_header {
                 {
                     return false;
                 }
-                if <super::PageStateValue>::try_make(
-                    if <super::PageStateValue as typekin::proof::IntKin>::DOMAIN
-                        .signed()
-                    {
-                        (((raw >> 16 & 0xff) << 24) as i32 >> 24) as _
-                    }
-                    else {
-                        (raw >> 16 & 0xff) as _
-                    },
-                )
-                .is_err()
-                {
+                if<super::PageStateValue> ::try_make(if const {
+                    <super::PageStateValue as typekin::proof::IntKin> ::DOMAIN.signed()
+                }{
+                    (((raw>>16&0xff)<<24)as i32>>24)as _
+                }else {
+                    (raw>>16&0xff)as _
+                }).is_err(){
                     return false;
                 }
                 if <super::Version>::try_make(
-                    if <super::Version as typekin::proof::IntKin>::DOMAIN
-                        .signed()
-                    {
+                    if const {
+                        <super::Version as typekin::proof::IntKin>::DOMAIN
+                            .signed()
+                    } {
                         (((raw >> 10 & 0x3f) << 26) as i32 >> 26) as _
                     }
                     else {
@@ -5749,9 +5746,10 @@ mod page_header {
             pub const fn id(self) -> super::PageId {
                 let raw: u32 = self.0.get();
                 return match <super::PageId>::try_make(
-                    if <super::PageId as typekin::proof::IntKin>::DOMAIN
-                        .signed()
-                    {
+                    if const {
+                        <super::PageId as typekin::proof::IntKin>::DOMAIN
+                            .signed()
+                    } {
                         (((raw >> 24 & 0xff) << 24) as i32 >> 24) as _
                     }
                     else {
@@ -5809,9 +5807,9 @@ mod page_header {
             pub const fn state(self) -> super::PageStateValue {
                 let raw: u32 = self.0.get();
                 return match <super::PageStateValue>::try_make(
-                    if <super::PageStateValue as typekin::proof::IntKin>::DOMAIN
-                        .signed()
-                    {
+                    if const {
+                        <super::PageStateValue as typekin::proof::IntKin> ::DOMAIN.signed()
+                    } {
                         (((raw >> 16 & 0xff) << 24) as i32 >> 24) as _
                     }
                     else {
@@ -5869,9 +5867,10 @@ mod page_header {
             pub const fn version(self) -> super::Version {
                 let raw: u32 = self.0.get();
                 return match <super::Version>::try_make(
-                    if <super::Version as typekin::proof::IntKin>::DOMAIN
-                        .signed()
-                    {
+                    if const {
+                        <super::Version as typekin::proof::IntKin>::DOMAIN
+                            .signed()
+                    } {
                         (((raw >> 10 & 0x3f) << 26) as i32 >> 26) as _
                     }
                     else {

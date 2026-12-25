@@ -588,10 +588,10 @@ impl TextMaker {
         if values.is_empty() {
             return quote! { false };
         }
-        let within = stable
-            .then(|| Facet::internal(self.cfg.facet.as_ref(), "text_within"));
-        let members = values.iter().map(|value| match &within {
-            Some(within) => quote! { #within::same(__value, #value) },
+        let hot =
+            stable.then(|| Facet::internal(self.cfg.facet.as_ref(), "hot"));
+        let members = values.iter().map(|value| match &hot {
+            Some(hot) => quote! { #hot::same(__value, #value) },
             None => quote! { __value == #value },
         });
         return quote! { #(#members)||* };

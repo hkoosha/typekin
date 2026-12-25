@@ -9,6 +9,7 @@ baseline := "nightly-2026-12-14"
 nightly := env("TYPEKIN_NIGHTLY", "nightly")
 targets := "wasm32-unknown-unknown aarch64-unknown-linux-gnu armv7-unknown-linux-gnueabihf i686-unknown-linux-gnu"
 dir-examples := "typekin-example/examples"
+time := '' # = 'time'
 export RUST_BACKTRACE := 'full'
 # export RUSTFLAGS := '-Zmacro-backtrace'
 
@@ -63,15 +64,15 @@ fmt: fmt-arena fmt-markdown fmt-rust
 # ==============================================================================
 [group("test")]
 test *what:
-  time cargo +{{ nightly }} fmt -- --check
-  time cargo +{{ nightly }} clippy --locked --workspace --all-targets -- -D warnings
-  time TYPEKIN_NIGHTLY={{ nightly }} cargo +{{ nightly }} test --locked {{ what }}
+  {{ time }} cargo +{{ nightly }} fmt -- --check
+  {{ time }} cargo +{{ nightly }} clippy --locked --workspace --all-targets -- -D warnings
+  {{ time }} TYPEKIN_NIGHTLY={{ nightly }} cargo +{{ nightly }} test --locked {{ what }}
 
 [group("test")]
 test-nextest *what:
-  time cargo +{{ nightly }} fmt -- --check
-  time cargo +{{ nightly }} clippy --locked --workspace --all-targets -- -D warnings
-  time TYPEKIN_NIGHTLY={{ nightly }} cargo +{{ nightly }} nextest run --locked {{ what }}
+  {{ time }} cargo +{{ nightly }} fmt -- --check
+  {{ time }} cargo +{{ nightly }} clippy --locked --workspace --all-targets -- -D warnings
+  {{ time }} TYPEKIN_NIGHTLY={{ nightly }} cargo +{{ nightly }} nextest run --locked {{ what }}
 
 [group("test")]
 test-baseline *what:
@@ -88,7 +89,7 @@ test-fast:
 # that can move what it checks, rather than waiting for `just test`.
 [group("test")]
 test-fixtures *what:
-  TYPEKIN_NIGHTLY={{ nightly }} cargo +{{ nightly }} test --locked --test e2e -- test_compile_fail:: test_compile_pass:: test_no_std:: test_pointer_width_compile:: test_vendored_quote:: {{ what }}
+  TYPEKIN_NIGHTLY={{ nightly }} cargo +{{ nightly }} test --locked --test e2e -- test_compile_fail:: test_compile_pass:: test_hot:: test_no_std:: test_pointer_width_compile:: test_vendored_quote:: {{ what }}
 
 [group("test")]
 test-asm *what:
@@ -171,7 +172,7 @@ z-expand it:
 # rustfmt can leave expandem's trailing blanks in long match expressions.
 [group("z")]
 z-expand-files out sources:
-  time expandem --daemon --fix --out-dir '{{ out }}' {{ sources }} 'typekin::**'
+  {{ time }} expandem --daemon --fix --out-dir '{{ out }}' {{ sources }} 'typekin::**'
   for file in '{{ out }}/{{ dir-examples }}/'*'.rs'; do \
     name="$(basename "$file")"; \
     { printf '%s\n' \

@@ -2946,9 +2946,10 @@ mod permille {
             }
             #[doc(hidden)]
             const WITHIN_PROOF_0: () = {
-                if !<super::Percent as typekin::proof::IntKin>::DOMAIN
-                    .is_vouched()
-                {
+                if !const {
+                    <super::Percent as typekin::proof::IntKin>::DOMAIN
+                        .is_vouched()
+                } {
                     core::panic!(
                         "Percent not within Permille: published domain not vouched for"
                     )

@@ -268,7 +268,7 @@ mod my_u32 {
                 unsafe { domain.vouched() }
             };
             type Raw = u32;
-            type Reader = typekin::proof::internal::FieldReader<Self>;
+            type Reader = typekin::proof::internal::hot::FieldReader<Self>;
             #[inline(always)]
             fn read(value: u32) -> Option<Self> {
                 return Some(Self(value));

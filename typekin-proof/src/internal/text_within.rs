@@ -1,66 +1,35 @@
-//! Whether one text domain fits into another, and the comparison of texts that
-//! this and generated code need in constants.
+//! Whether one text domain fits into another.
+
+use core::ops::RangeInclusive;
 
 use crate::TextDomain;
+use crate::internal::hot::same;
 
-/// Whether every text of `source` passes the checks of `target`. Only a vouched
-/// source can justify skipping a check. The target describes the checks
-/// at ingress, not necessarily what a visible field publishes. Neither
-/// `parsed` nor callbacks are part of this implication.
+/// Whether one of *sorted* `ranges` holds all of `lo..=hi`.
 #[must_use]
-pub const fn implies<T, U>(
-    source: &TextDomain<T>,
-    target: &TextDomain<U>,
+const fn holds(
+    ranges: &[RangeInclusive<u32>],
+    lo: u32,
+    hi: u32,
 ) -> bool {
-    if !source.is_vouched() {
-        return false;
-    }
-    if let Some(values) = source.values() {
-        let mut index = 0;
-        while index < values.len() {
-            if !admits(target, values[index]) {
-                return false;
-            }
-            index += 1;
-        }
-        return true;
-    }
-    if target.values().is_some()
-        || source.length().0 < target.length().0
-        || source.length().1 > target.length().1
-    {
-        return false;
-    }
-
-    // Generated target ranges are maximal, so each source range must
-    // fit in one. The ranges on both sides are sorted.
-    let (from, into) = (source.chars(), target.chars());
     let mut index = 0;
-    let mut dest = 0;
-    while index < from.len() {
-        let (lo, hi) = from[index];
-        while dest < into.len() && into[dest].1 < lo {
-            dest += 1;
-        }
-        if dest == into.len() || into[dest].0 > lo || into[dest].1 < hi {
-            return false;
-        }
+    while index < ranges.len() && *ranges[index].end() < hi {
         index += 1;
     }
-    return true;
+    return index < ranges.len() && *ranges[index].start() <= lo;
 }
 
-/// Check a source literal, including its byte length and each Unicode
-/// scalar. `str::chars` is not const; `str` guarantees valid UTF-8.
+/// Whether `value` passes the length, characters and list of `target`.
 #[must_use]
 const fn admits<T>(
     target: &TextDomain<T>,
     value: &str,
 ) -> bool {
     let len = value.len() as u64;
-    if len < target.length().0 || len > target.length().1 {
+    if len < target.length().start || len > target.length().last {
         return false;
     }
+
     if let Some(values) = target.values() {
         let mut index = 0;
         while index < values.len() && !same(value, values[index]) {
@@ -70,14 +39,14 @@ const fn admits<T>(
             return false;
         }
     }
-    if matches!(target.chars(), [(0, hi)] if *hi == char::MAX as u32) {
-        return true;
-    }
+
+    // Decoded by hand, as `str::chars` is not const. A `str` is valid UTF-8.
     let bytes = value.as_bytes();
     let mut offset = 0;
     while offset < bytes.len() {
         let byte = bytes[offset];
         offset += 1;
+
         let mut code = byte as u32;
         if !byte.is_ascii() {
             let width = byte.leading_ones() as usize;
@@ -88,34 +57,53 @@ const fn admits<T>(
                 offset += 1;
             }
         }
-        let mut index = 0;
-        while index < target.chars().len() && target.chars()[index].1 < code {
-            index += 1;
-        }
-        if index == target.chars().len() || target.chars()[index].0 > code {
+        if !holds(target.chars(), code, code) {
             return false;
         }
     }
+
     return true;
 }
 
-/// `lhs == rhs`, which stable Rust does not allow in constants.
+/// Whether every text that `source` can hold passes the length, characters and
+/// list of `target`, so that converting can skip those checks. The target's
+/// functions and `parsed` type always run. An unvouched `source` never passes,
+/// since nobody promised that its domain is right.
 #[must_use]
-#[inline(always)]
-pub const fn same(
-    lhs: &str,
-    rhs: &str,
+pub const fn implies<T, U>(
+    source: &TextDomain<T>,
+    target: &TextDomain<U>,
 ) -> bool {
-    let (lhs, rhs) = (lhs.as_bytes(), rhs.as_bytes());
-    if lhs.len() != rhs.len() {
+    if !source.is_vouched() {
         return false;
     }
-    // Without an early exit, LLVM can optimize to compare many bytes at once.
-    let mut difference = 0;
+
+    if let Some(values) = source.values() {
+        let mut index = 0;
+        while index < values.len() {
+            if !admits(target, values[index]) {
+                return false;
+            }
+            index += 1;
+        }
+        return true;
+    }
+
+    if target.values().is_some()
+        || source.length().start < target.length().start
+        || source.length().last > target.length().last
+    {
+        return false;
+    }
+
+    // The target's ranges never touch, so each source range must fit into one.
+    let chars = source.chars();
     let mut index = 0;
-    while index < rhs.len() {
-        difference |= lhs[index] ^ rhs[index];
+    while index < chars.len() {
+        if !holds(target.chars(), *chars[index].start(), *chars[index].end()) {
+            return false;
+        }
         index += 1;
     }
-    return difference == 0;
+    return true;
 }

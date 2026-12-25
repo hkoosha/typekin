@@ -1073,7 +1073,7 @@ mod domains {
     fn length_domain_normalizes_exclusive_ends() {
         let length = Pair::DOMAIN.length();
 
-        assert_eq!(length, (2, 3));
+        assert_eq!(length, (2..=3).into());
     }
 
     #[test]
@@ -1083,9 +1083,9 @@ mod domains {
         assert_eq!(
             chars,
             &[
-                (45, 45),
-                (48, 57),
-                (97, 122)
+                45..=45,
+                48..=57,
+                97..=122
             ]
         );
     }
@@ -1097,9 +1097,9 @@ mod domains {
         assert_eq!(
             chars,
             &[
-                (97, 122),
-                (0xe9, 0xe9),
-                (0x20ac, 0x20ac)
+                97..=122,
+                0xe9..=0xe9,
+                0x20ac..=0x20ac
             ]
         );
     }
@@ -1108,8 +1108,8 @@ mod domains {
     fn callbacks_preserve_the_declared_shape() {
         let domain = User::DOMAIN;
 
-        assert_eq!(domain.length(), (3, 10));
-        assert_eq!(domain.chars(), &[(97, 122)]);
+        assert_eq!(domain.length(), (3..=10).into());
+        assert_eq!(domain.chars(), &[97..=122]);
         assert_eq!(domain.values(), None);
     }
 }
@@ -1316,8 +1316,8 @@ mod unvouched_sources {
         let domain = DeniedWord::DOMAIN;
 
         assert!(!domain.is_vouched());
-        assert_eq!(domain.length(), (1, 8));
-        assert_eq!(domain.chars(), &[(97, 122)]);
+        assert_eq!(domain.length(), (1..=8).into());
+        assert_eq!(domain.chars(), &[97..=122]);
     }
 
     #[test]
@@ -1325,8 +1325,8 @@ mod unvouched_sources {
         let domain = Word::DOMAIN;
 
         assert_eq!(domain.is_vouched(), !cfg!(typekin_no_unsafe));
-        assert_eq!(domain.length(), (1, 8));
-        assert_eq!(domain.chars(), &[(97, 122)]);
+        assert_eq!(domain.length(), (1..=8).into());
+        assert_eq!(domain.chars(), &[97..=122]);
     }
 }
 
@@ -1340,8 +1340,8 @@ mod visible_field_sources {
         let length = OpenWord::DOMAIN.length();
         let chars = OpenWord::DOMAIN.chars();
 
-        assert_eq!(length, (0, usize::MAX as u64));
-        assert_eq!(chars, &[(0, 0x10_FFFF)]);
+        assert_eq!(length, (0..=usize::MAX as u64).into());
+        assert_eq!(chars, &[0..=0x10_FFFF]);
     }
 
     #[test]

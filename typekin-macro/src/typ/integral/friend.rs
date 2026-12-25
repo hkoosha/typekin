@@ -497,7 +497,7 @@ impl Maker {
                 (
                     self.domain_source_value(friend),
                     Some(
-                        quote! { #domain.signed() && (__wide as ::core::primitive::i128) < 0 },
+                        quote! { const { #domain.signed() } && (__wide as ::core::primitive::i128) < 0 },
                     ),
                 )
             }

@@ -5,12 +5,15 @@
 /// Asks whether an operator stays inside its domain.
 pub mod closure;
 
+/// The only functions that can run in a finished program.
+pub mod hot;
+
 pub mod implied;
 
 /// Error messages.
 pub mod message;
 
-/// Maps one domain onto another.
+/// Finds the range a domain is rescaled from.
 pub mod rescale;
 
 /// Asks whether one text domain fits into another.
@@ -18,9 +21,3 @@ pub mod text_within;
 
 /// Asks whether one integer domain fits into another.
 pub mod int_within;
-
-#[cfg(feature = "nightly")]
-pub use field_reader::FieldReader;
-
-#[cfg(feature = "nightly")]
-mod field_reader;

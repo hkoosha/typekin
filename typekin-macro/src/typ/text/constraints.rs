@@ -288,11 +288,11 @@ impl CharSet {
         return quote! { ::core::matches!(#code, #(#ranges)|*) };
     }
 
-    /// `&[(lo, hi), ...]`: the ranges as a `&'static [(u32, u32)]`.
+    /// `&[lo..=hi, ...]`: the ranges as `TextDomain::with_chars` takes them.
     fn published(&self) -> TokenStream {
         let ranges = self.0.iter().map(|&(lo, hi)| {
             let (lo, hi) = (hex(lo), hex(hi));
-            return quote! { (#lo, #hi) };
+            return quote! { #lo..=#hi };
         });
         return quote! { &[#(#ranges),*] };
     }

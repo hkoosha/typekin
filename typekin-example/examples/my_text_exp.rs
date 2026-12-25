@@ -442,22 +442,15 @@ mod my_tag {
                 &self,
                 value: &'static str,
             ) -> Option<MyTagLiteral> {
-                return if typekin::proof::internal::text_within::same(
-                    value,
-                    "draft",
-                ) || typekin::proof::internal::text_within::same(
-                    value,
-                    "published",
-                ) || typekin::proof::internal::text_within::same(
-                    value,
-                    "published-new",
-                ) || typekin::proof::internal::text_within::same(
-                    value,
-                    "archive",
-                ) || typekin::proof::internal::text_within::same(
-                    value,
-                    "-",
-                ) {
+                return if typekin::proof::internal::hot::same(value, "draft")
+                    || typekin::proof::internal::hot::same(value, "published")
+                    || typekin::proof::internal::hot::same(
+                        value,
+                        "published-new",
+                    )
+                    || typekin::proof::internal::hot::same(value, "archive")
+                    || typekin::proof::internal::hot::same(value, "-")
+                {
                     Some(MyTagLiteral(value))
                 }
                 else {
@@ -584,11 +577,8 @@ mod my_stage {
             #[must_use]
             #[inline(always)]
             const fn is_valid(value: &str) -> bool {
-                typekin::proof::internal::text_within::same(value, "draft")
-                    || typekin::proof::internal::text_within::same(
-                        value,
-                        "published",
-                    )
+                typekin::proof::internal::hot::same(value, "draft")
+                    || typekin::proof::internal::hot::same(value, "published")
             }
         }
         impl MyStage {
@@ -772,13 +762,9 @@ mod my_stage {
                 &self,
                 value: &'static str,
             ) -> Option<MyStageLiteral> {
-                return if typekin::proof::internal::text_within::same(
-                    value,
-                    "draft",
-                ) || typekin::proof::internal::text_within::same(
-                    value,
-                    "published",
-                ) {
+                return if typekin::proof::internal::hot::same(value, "draft")
+                    || typekin::proof::internal::hot::same(value, "published")
+                {
                     Some(MyStageLiteral(value))
                 }
                 else {

@@ -15,7 +15,7 @@ use syn::parse::{
     Parse,
     ParseStream,
 };
-use typekin_proof::internal::rescale::Round;
+use typekin_proof::internal::hot::Round;
 
 use crate::domain::float::MathProvider;
 use crate::domain::syntax::Domain;

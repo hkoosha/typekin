@@ -490,12 +490,12 @@ mod display_name {
                 )
                 .with_length(3u64, 30u64)
                 .with_chars(&[
-                    (0x20, 0x20),
-                    (0x2D, 0x2D),
-                    (0x30, 0x39),
-                    (0x41, 0x5A),
-                    (0x5F, 0x5F),
-                    (0x61, 0x7A),
+                    0x20..=0x20,
+                    0x2D..=0x2D,
+                    0x30..=0x39,
+                    0x41..=0x5A,
+                    0x5F..=0x5F,
+                    0x61..=0x7A,
                 ])
                 .with_domain_dsl(
                     "len = 3..=30, chars = [ascii_alphanumeric, ' ', '-', '_']",
@@ -985,9 +985,9 @@ mod tool_id {
                 )
                 .with_length(1u64, usize::MAX as u64)
                 .with_chars(&[
-                    (0x21, 0x21),
-                    (0x23, 0x2E),
-                    (0x30, 0x7E),
+                    0x21..=0x21,
+                    0x23..=0x2E,
+                    0x30..=0x7E,
                 ])
                 .with_domain_dsl(
                     "len = 1.., chars = ascii_graphic, forbid = ['/', '\"']",
@@ -1453,10 +1453,10 @@ mod field_value {
                     typekin::proof::TextOwner::String,
                 )
                 .with_chars(&[
-                    (0x9, 0x9),
-                    (0x20, 0x40),
-                    (0x5B, 0x7E),
-                    (0x80, 0x10FFFF),
+                    0x9..=0x9,
+                    0x20..=0x40,
+                    0x5B..=0x7E,
+                    0x80..=0x10FFFF,
                 ])
                 .with_domain_dsl(
                     "forbid = ascii_control, allow = '\\t', case = lower",
@@ -2059,7 +2059,7 @@ mod label {
         }
         impl typekin::proof::TextKin for Label {
             const DOMAIN: typekin::proof::TextDomain<Self> = unsafe {
-                typekin::proof::TextDomain:: <Label> ::new(typekin::proof::TextOwner::String).with_length(0u64, 64u64).with_chars(&[(0x20, 0x20), (0x2D, 0x2E), (0x30, 0x39), (0x41, 0x5A), (0x5F, 0x5F), (0x61, 0x7A)]).with_domain_dsl("len = ..=64, chars = [ascii_alphanumeric, ' ', '-', '_', '.']").with_declaration(5839730662651912782u64).vouched()
+                typekin::proof::TextDomain:: <Label> ::new(typekin::proof::TextOwner::String).with_length(0u64, 64u64).with_chars(&[0x20..=0x20, 0x2D..=0x2E, 0x30..=0x39, 0x41..=0x5A, 0x5F..=0x5F, 0x61..=0x7A]).with_domain_dsl("len = ..=64, chars = [ascii_alphanumeric, ' ', '-', '_', '.']").with_declaration(5839730662651912782u64).vouched()
             };
         }
         impl Label {

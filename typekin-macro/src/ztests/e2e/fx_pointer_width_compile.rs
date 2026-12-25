@@ -425,9 +425,9 @@ pub struct Long(&'static str);
 const _: () = assert!(Short::try_make("text").is_ok());
 const _: () = assert!(Long::try_make("text").is_err());
 use typekin::proof::TextKin;
-const _: () = assert!(Short::DOMAIN.length().1 == 4_294_967_297);
-const _: () = assert!(Long::DOMAIN.length().0 == 4_294_967_296);
-const _: () = assert!(Plain::DOMAIN.length().1 == u32::MAX as u64);
+const _: () = assert!(Short::DOMAIN.length().last == 4_294_967_297);
+const _: () = assert!(Long::DOMAIN.length().start == 4_294_967_296);
+const _: () = assert!(Plain::DOMAIN.length().last == u32::MAX as u64);
 
 pub fn short(plain: Plain) -> Short {
     return Short::of(plain);

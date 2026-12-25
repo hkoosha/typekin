@@ -953,7 +953,7 @@ pub const FACET_INT_OPERATIONS: &[Operation] = &[
     ),
 ];
 
-/// `Rescale`: calling `proof::internal::rescale::map` with and without `facet` gives
+/// `Rescale`: calling `proof::internal::hot::map` with and without `facet` gives
 /// the same code, and an enum-storage target's map equals a
 /// primitive-storage target's with the steps clamped to the target's span,
 /// its storage range test folded away.

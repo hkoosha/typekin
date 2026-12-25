@@ -117,7 +117,7 @@ impl Maker {
         });
         let nightly = facet.is_some() && cfg.konst_for(&[Konsts::Facet]);
         let read = nightly.then(|| {
-            let reader = Facet::internal(facet, "FieldReader");
+            let hot = Facet::internal(facet, "hot");
             let body = self.construction(
                 quote! { __value },
                 Check::Validate,
@@ -125,7 +125,7 @@ impl Maker {
             );
             quote! {
                 type Raw = #el;
-                type Reader = #reader<Self>;
+                type Reader = #hot::FieldReader<Self>;
 
                 #[inline(always)]
                 fn read(__value: #el) -> ::core::option::Option<Self> {
@@ -496,7 +496,8 @@ impl Maker {
         let path = friend.domain_source_path();
         let source = self.target.external_type(&parse_quote! { #path });
         let domain = self.int_domain(source);
-        return quote! { #domain.is_vouched() };
+        // Constant, so that a debug build does not call it either.
+        return quote! { const { #domain.is_vouched() } };
     }
 
     /// Where a `Within` friend's typekin source may not vouch for its
