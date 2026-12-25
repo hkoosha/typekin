@@ -13,11 +13,11 @@ use proc_macro2::TokenStream;
 use quote::ToTokens;
 use syn::ext::IdentExt as _;
 use syn::parse_quote;
-use typekin_proof::internal::message::Message;
-use typekin_proof::internal::within::{
+use typekin_proof::internal::int_within::{
     self,
     WITHIN_BUDGET,
 };
+use typekin_proof::internal::message::Message;
 
 use crate::domain::within::{
     Form,
@@ -380,10 +380,10 @@ impl Maker {
         };
         let full = Form::full(source, width);
         return match subset(&full, &target, self.target_bounds(width)) {
-            within::Verdict::Proven => Verdict::Proven,
-            within::Verdict::Range(it) => refuted(it.into(), texts.range),
-            within::Verdict::Domain(it) => refuted(it.into(), texts.domain),
-            within::Verdict::Budget(steps) => {
+            int_within::Verdict::Proven => Verdict::Proven,
+            int_within::Verdict::Range(it) => refuted(it.into(), texts.range),
+            int_within::Verdict::Domain(it) => refuted(it.into(), texts.domain),
+            int_within::Verdict::Budget(steps) => {
                 Verdict::Unproven(format!("{}{steps}", texts.budget))
             }
         };
@@ -738,7 +738,7 @@ impl Maker {
         }
         let source = self.int_within_source(friend, primitive);
         let raw = self.int_raw();
-        let within = Facet::internal(self.ctx.cfg.facet.as_ref(), "within");
+        let within = Facet::internal(self.ctx.cfg.facet.as_ref(), "int_within");
         let ProofTexts {
             range,
             domain,
@@ -799,7 +799,7 @@ impl Maker {
         else {
             self.validate_call(&quote! { __value }).into_token_stream()
         };
-        let within = Facet::internal(self.ctx.cfg.facet.as_ref(), "within");
+        let within = Facet::internal(self.ctx.cfg.facet.as_ref(), "int_within");
         let el = &self.el;
         return quote! {
             let mut __values = __table;
@@ -1009,7 +1009,7 @@ impl Maker {
     ) -> TokenStream {
         let source = self.int_domain(friend.domain_source_path());
         let raw = self.int_raw();
-        let within = Facet::internal(self.ctx.cfg.facet.as_ref(), "within");
+        let within = Facet::internal(self.ctx.cfg.facet.as_ref(), "int_within");
         let validation = &self.ctx.cfg.validation;
         let callbacks = validation.callbacks.len();
         let conjuncts = validation

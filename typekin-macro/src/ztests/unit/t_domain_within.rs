@@ -666,7 +666,7 @@ mod joined {
 /// does not.
 #[cfg(test)]
 mod subset {
-    use typekin_proof::internal::within::Verdict;
+    use typekin_proof::internal::int_within::Verdict;
 
     use super::forms::{
         contains,

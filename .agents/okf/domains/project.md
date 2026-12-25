@@ -47,7 +47,7 @@ The repository is a Cargo workspace of five crates:
   const trait methods via `facet_nightly`, `#![deny(unsafe_code)]` except the three `vouched` declarations, versioned
   separately and slowly, so every typekin version in a graph shares its domain types and traits): the domain types
   `IntDomain`, `FloatDomain`, and `TextDomain` with `IntForm` and `FloatForm`, the traits `IntKin`, `FloatKin`, and
-  `TextKin`, and, in the `#[doc(hidden)]` module `internal`, which only expansions call, the engines (`within`: subset
+  `TextKin`, and, in the `#[doc(hidden)]` module `internal`, which only expansions call, the engines (`int_within`: subset
   checks, table walks, budgets; `implied`: the same with floats; `text_within`: the same for text, and constant `str`
   equality; `rescale`: the hull and map; `closure`: the enumeration of operators; `message`: refutation messages). The
   domain modules (`int`, `float`, `text`) import `vouch` and no engine.

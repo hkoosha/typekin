@@ -20,7 +20,7 @@ sources:
   publication. Generated code reads a source fully qualified, `<Src as ::typekin::proof::IntKin>::DOMAIN`
   (`{external_path}::proof` under `external_path`), so no import is needed and no user inherent item collides, and reads the raw
   value through `raw()`. A target proves each type source in a constant that rustc evaluates by calling the engines
-  of `typekin-proof` (`within::int_from_int`, `implied::float_from_float`, `implied::float_from_int`): the source's table against the
+  of `typekin-proof` (`int_within::int_from_int`, `implied::float_from_float`, `implied::float_from_int`): the source's table against the
   target's own validation when both are const-callable, else the two forms with the shared subset check. Non-generic
   targets force it during `cargo check`, and so do generic ones whose proof names none of their parameters (a free
   `const _`; `Rescale` hulls alike); other generic ones force it in the friend's conversion, so where it is

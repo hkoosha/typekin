@@ -2,11 +2,11 @@
 //! way it writes a set of integers, piece by piece ([`IntPiece`]).
 //!
 //! A type may hold 2^128 values, so the set cannot be a list. An [`IntForm`]
-//! writes it as a few ranges, each with a step, which the proofs in `within`
-//! compare without visiting each value. An 8-bit type has only 256 values,
-//! so it can also publish a table with one `bool` per value. The table is
-//! exact even where a function decides, which a form cannot
-//! describe, so checks prefer it.
+//! writes it as a few ranges, each with a step, which the proofs in
+//! `int_within` compare without visiting each value. An 8-bit type has only 256
+//! values, so it can also publish a table with one `bool` per value. The table
+//! is exact even where a function decides, which a form cannot describe, so
+//! checks prefer it.
 
 use crate::vouch::Vouch;
 

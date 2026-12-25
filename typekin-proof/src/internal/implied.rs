@@ -4,8 +4,8 @@
 
 use core::fmt;
 
+use crate::internal::int_within;
 use crate::internal::message::Message;
-use crate::internal::within;
 use crate::{
     FloatDomain,
     FloatFlags,
@@ -113,9 +113,9 @@ impl<T> SourceDomain<T> {
     /// Every signed or unsigned byte fits both i16 and either float kind.
     /// Return all admitted values for per-type const validation callbacks.
     #[must_use]
-    pub const fn table(&self) -> Option<within::Table<'static>> {
+    pub const fn table(&self) -> Option<int_within::Table<'static>> {
         return match self {
-            Self::Int(domain) => within::table(domain, (true, 16), None),
+            Self::Int(domain) => int_within::table(domain, (true, 16), None),
             Self::Float(_) => None,
         };
     }
@@ -563,7 +563,7 @@ const fn outside_piece(
 }
 
 const fn from_table(
-    mut table: within::Table<'_>,
+    mut table: int_within::Table<'_>,
     target: FloatSet<'_>,
 ) -> FloatVerdict {
     let mut index = 0;

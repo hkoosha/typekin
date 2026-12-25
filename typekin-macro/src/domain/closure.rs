@@ -27,7 +27,7 @@ use typekin_proof::internal::closure::{
     Operand,
     Policy,
 };
-use typekin_proof::internal::within::{
+use typekin_proof::internal::int_within::{
     self,
     gcd,
 };
@@ -1101,13 +1101,13 @@ impl Part {
             step: source_modulus,
         };
         return matches!(
-            within::subset(
+            int_within::subset(
                 &[piece],
                 target.get_or_init(|| form.data()),
                 ty.min.into(),
                 ty.max.into(),
             ),
-            within::Verdict::Proven
+            int_within::Verdict::Proven
         );
     }
 

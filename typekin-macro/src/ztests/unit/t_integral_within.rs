@@ -239,7 +239,8 @@ mod tokens {
         let expansion = expanded(config, "pub struct Byte(u16);");
 
         assert!(
-            expansion.contains("proof :: internal :: within :: int_from_int"),
+            expansion
+                .contains("proof :: internal :: int_within :: int_from_int"),
             "{config}: {expansion}"
         );
     }

@@ -3,13 +3,13 @@
 
 #[cfg(test)]
 mod steps {
+    use crate::internal::int_within::{
+        Verdict,
+        subset,
+    };
     use crate::internal::rescale::{
         Hull,
         hull,
-    };
-    use crate::internal::within::{
-        Verdict,
-        subset,
     };
     use crate::{
         IntPiece,

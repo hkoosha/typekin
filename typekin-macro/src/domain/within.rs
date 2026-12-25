@@ -13,7 +13,7 @@
 //! tests compare forms with `ResolvedDomain::contains` value by value.
 //!
 //! Primitive sources are checked at expansion, typekin sources during
-//! const evaluation, both by `typekin_proof::internal::within`.
+//! const evaluation, both by `typekin_proof::internal::int_within`.
 
 use std::borrow::Cow;
 use std::collections::{
@@ -27,7 +27,7 @@ use proc_macro2::{
     Literal,
     TokenStream,
 };
-use typekin_proof::internal::within::{
+use typekin_proof::internal::int_within::{
     self,
     Verdict,
 };
@@ -388,7 +388,7 @@ pub(crate) fn subset(
     target: &Form,
     (min, max): (Int, Int),
 ) -> Verdict {
-    return within::subset(
+    return int_within::subset(
         &source.data(),
         &target.data(),
         min.into(),
@@ -635,7 +635,7 @@ impl Shape {
         if period > MAX_MODULUS {
             return Err(Opaque::Modulus(period));
         }
-        let divisor = within::gcd(self.period, period);
+        let divisor = int_within::gcd(self.period, period);
         self.period = self.period / divisor * period;
         if self.period > MAX_MODULUS {
             return Err(Opaque::Modulus(self.period));
