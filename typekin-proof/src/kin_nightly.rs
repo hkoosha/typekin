@@ -20,6 +20,7 @@ pub const trait IntKin: Sized {
     /// Ordinary implementations use the type's inherent `try_make`.
     #[doc(hidden)]
     type Reader = Self;
+
     /// The input of the nightly packed-field constructor, when available.
     type Raw: Copy = Infallible;
 
