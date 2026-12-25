@@ -47,16 +47,18 @@ pub enum IntOp {
 /// What an operation yields where its exact result does not fit the type.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 #[repr(u8)]
-pub enum Policy {
+pub enum OverflowPolicy {
     /// No value (panic or `None`). Also: division and remainder by zero,
     /// signed `MIN / -1`, `MIN % -1` and `MIN.rem_euclid(-1)`, `isqrt` of a
     /// negative, `abs` and `neg` of `MIN`, shift amounts of at least the
     /// width.
     Checked = 0,
+
     /// The result modulo `2^BITS` (`wrapping_*`, and plain operators, which
     /// may wrap in release). Division by zero still yields no value;
     /// `MIN / -1` is `MIN`, `MIN % -1` is 0; shift amounts are masked.
     Wrapping = 1,
+
     /// The nearest bound of the type (`saturating_*`). Division by zero
     /// yields no value. Shifts behave as under `Checked`.
     Saturating = 2,
@@ -67,10 +69,13 @@ pub enum Policy {
 pub enum Operand {
     /// Every valid value: another value of the type.
     Valid,
+
     /// Every value of the type: its primitive, or a friend.
     Every,
+
     /// Every shift amount (any non-negative amount); only for shifts.
-    Amount,
+    ShiftAmount,
+
     /// None: a unary operation (`Neg`, `Not`, `Abs`, `Isqrt`).
     Unary,
 }
@@ -80,8 +85,10 @@ pub enum Operand {
 pub struct Counterexample {
     /// The left operand.
     pub lhs: IntValue,
+
     /// The right operand; `None` for a unary operation.
     pub rhs: Option<IntValue>,
+
     /// The result validation rejects.
     pub result: IntValue,
 }
@@ -89,7 +96,7 @@ pub struct Counterexample {
 /// Fails the proof with `head`, then the operation and its rejected result.
 /// `shape` is the text before, between, and after the operands; a unary
 /// operation has nothing between.
-pub const fn fail_with_counterexample(
+const fn fail_with_counterexample(
     head: &str,
     shape: (&str, &str, &str),
     counterexample: Counterexample,
@@ -114,7 +121,7 @@ pub const fn fail_with_counterexample(
 pub const fn prove_closed<T>(
     source: &IntDomain<T>,
     op: IntOp,
-    policy: Policy,
+    policy: OverflowPolicy,
     operand: Operand,
     head: &str,
     shape: (&str, &str, &str),
@@ -142,7 +149,7 @@ pub const fn closed(
     valid: &[bool; 256],
     signed: bool,
     op: IntOp,
-    policy: Policy,
+    policy: OverflowPolicy,
     operand: Operand,
 ) -> Option<Counterexample> {
     let offset: i32 = if signed { 128 } else { 0 };
@@ -155,7 +162,7 @@ pub const fn closed(
         let taken = match operand {
             Operand::Valid => valid[right as usize],
             Operand::Every => true,
-            Operand::Amount => right <= 8,
+            Operand::ShiftAmount => right <= 8,
             Operand::Unary => right == 0,
         };
         if taken {
@@ -200,7 +207,7 @@ pub const fn closed(
 #[must_use]
 pub const fn row(
     op: &IntOp,
-    policy: &Policy,
+    policy: &OverflowPolicy,
     signed: bool,
     lhs: i32,
     rights: &[i32],
@@ -217,7 +224,7 @@ pub const fn row(
         && lhs == min
         && matches!(
             (op, policy),
-            (IntOp::Rem | IntOp::RemEuclid, Policy::Checked,)
+            (IntOp::Rem | IntOp::RemEuclid, OverflowPolicy::Checked,)
         );
     let mut index = 0;
     while index < rights.len() {
@@ -289,9 +296,9 @@ pub const fn row(
         // Inside the type, every policy yields the exact result.
         let result = if exact < min || exact > max {
             match policy {
-                Policy::Checked => continue,
-                Policy::Wrapping => wrap(exact, signed),
-                Policy::Saturating => {
+                OverflowPolicy::Checked => continue,
+                OverflowPolicy::Wrapping => wrap(exact, signed),
+                OverflowPolicy::Saturating => {
                     if exact < min {
                         min
                     }
@@ -315,7 +322,7 @@ pub const fn row(
 #[must_use]
 const fn shift(
     op: &IntOp,
-    policy: &Policy,
+    policy: &OverflowPolicy,
     signed: bool,
     lhs: i32,
     amount: i32,
@@ -328,7 +335,7 @@ const fn shift(
     };
     let amount = match (unbounded, policy) {
         (true, _) if amount >= 8 => 8,
-        (false, Policy::Wrapping) => amount % 8,
+        (false, OverflowPolicy::Wrapping) => amount % 8,
         (false, _) if amount >= 8 => return None,
         _ => amount,
     };

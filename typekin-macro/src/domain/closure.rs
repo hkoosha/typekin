@@ -25,7 +25,7 @@ use typekin_proof::IntPiece;
 use typekin_proof::internal::closure::{
     IntOp,
     Operand,
-    Policy,
+    OverflowPolicy,
 };
 use typekin_proof::internal::int_within::{
     self,
@@ -62,7 +62,7 @@ fn parts(
 ) -> usize {
     return match rhs {
         Operand::Valid => work.isqrt(),
-        Operand::Every | Operand::Amount | Operand::Unary => work,
+        Operand::Every | Operand::ShiftAmount | Operand::Unary => work,
     }
     .max(1);
 }
@@ -107,7 +107,7 @@ pub(crate) enum Rule {
 struct Evidence {
     rule: Rule,
     ops: &'static [IntOp],
-    policies: &'static [Policy],
+    policies: &'static [OverflowPolicy],
     rhs: &'static [Operand],
 }
 
@@ -118,9 +118,9 @@ struct Evidence {
 const EVIDENCE: &[Evidence] = {
     use IntOp::*;
     use Operand::*;
-    use Policy::*;
+    use OverflowPolicy::*;
     use Rule::*;
-    const EVERY: &[Policy] = &[
+    const EVERY: &[OverflowPolicy] = &[
         Checked,
         Wrapping,
         Saturating,
@@ -173,7 +173,7 @@ const EVIDENCE: &[Evidence] = {
                 UnboundedShr,
             ],
             policies: EVERY,
-            rhs: &[Amount],
+            rhs: &[ShiftAmount],
         },
         // E1, E2, E6, E8, E16, E21, E25: the left-shift hull.
         Evidence {
@@ -183,7 +183,7 @@ const EVIDENCE: &[Evidence] = {
                 UnboundedShl,
             ],
             policies: EVERY,
-            rhs: &[Amount],
+            rhs: &[ShiftAmount],
         },
         // E1, E2, E7, E8, E16, E21.
         Evidence {
@@ -235,7 +235,7 @@ const EVIDENCE: &[Evidence] = {
                 UnboundedShl,
             ],
             policies: EVERY,
-            rhs: &[Amount],
+            rhs: &[ShiftAmount],
         },
     ]
 };
@@ -245,7 +245,7 @@ const EVIDENCE: &[Evidence] = {
 pub(crate) fn evidenced(
     rule: Rule,
     op: IntOp,
-    policy: Policy,
+    policy: OverflowPolicy,
     rhs: Operand,
 ) -> bool {
     return EVIDENCE.iter().any(|it| {
@@ -396,7 +396,7 @@ fn exact(
 
 fn shift(
     op: IntOp,
-    policy: Policy,
+    policy: OverflowPolicy,
     ty: IntTy,
     lhs: Int,
     amount: Int,
@@ -404,7 +404,7 @@ fn shift(
     let bits = Int::NonNegative(ty.bits as u128);
     let in_range = !amount.is_negative() && amount < bits;
     let amount = match (unbounded(op), policy) {
-        (false, Policy::Wrapping) => amount
+        (false, OverflowPolicy::Wrapping) => amount
             .checked_rem_euclid(bits)
             .expect("nonzero width")
             .magnitude() as u32,
@@ -429,7 +429,7 @@ fn shift(
 /// `None` for unary operations and the amount for shifts.
 pub(crate) fn eval(
     op: IntOp,
-    policy: Policy,
+    policy: OverflowPolicy,
     ty: IntTy,
     lhs: Int,
     rhs: Option<Int>,
@@ -437,7 +437,7 @@ pub(crate) fn eval(
     if is_shift(op) {
         return shift(op, policy, ty, lhs, rhs.expect("shift amount"));
     }
-    if policy == Policy::Wrapping {
+    if policy == OverflowPolicy::Wrapping {
         let (left, right) = (lhs.pattern(), rhs.map(Int::pattern));
         let wrapped = match op {
             IntOp::Add => right.map(|it| left.wrapping_add(it)),
@@ -451,7 +451,7 @@ pub(crate) fn eval(
     }
 
     let value = exact(op, ty, lhs, rhs)?;
-    if policy == Policy::Checked
+    if policy == OverflowPolicy::Checked
         && matches!(op, IntOp::Rem | IntOp::RemEuclid)
         && ty.signed
         && lhs == ty.min
@@ -460,12 +460,12 @@ pub(crate) fn eval(
         return None;
     }
     return match policy {
-        Policy::Checked => match value {
+        OverflowPolicy::Checked => match value {
             Ext::Exact(it) if ty.contains(it) => Some(it),
             _ => None,
         },
-        Policy::Wrapping => Some(ty.wrap(value.exact().pattern())),
-        Policy::Saturating => Some(value.clamped(ty)),
+        OverflowPolicy::Wrapping => Some(ty.wrap(value.exact().pattern())),
+        OverflowPolicy::Saturating => Some(value.clamped(ty)),
     };
 }
 
@@ -482,12 +482,14 @@ impl ResolvedDomain {
         &self,
         op: IntOp,
         rhs: Operand,
-        policy: Policy,
+        policy: OverflowPolicy,
         work: usize,
     ) -> Closure {
         match rhs {
             Operand::Unary => assert!(is_unary(op), "{op:?} is binary"),
-            Operand::Amount => assert!(is_shift(op), "{op:?} is not a shift"),
+            Operand::ShiftAmount => {
+                assert!(is_shift(op), "{op:?} is not a shift")
+            }
             Operand::Valid | Operand::Every => {
                 assert!(!is_unary(op), "{op:?} is unary");
             }
@@ -636,7 +638,7 @@ impl ResolvedDomain {
 pub(crate) fn analyze(
     op: IntOp,
     rhs: Operand,
-    policy: Policy,
+    policy: OverflowPolicy,
     types: [IntTy; Width::COUNT],
     forms: [&Form; Width::COUNT],
     work: usize,
@@ -710,7 +712,7 @@ pub(crate) fn fits_in(
             full = split(&[Part::full(ty)]);
             &full
         }
-        Operand::Amount | Operand::Unary => &[],
+        Operand::ShiftAmount | Operand::Unary => &[],
     };
     let inside = |hull: Option<(Ext, Ext)>| {
         return hull.is_none_or(|(lo, hi)| {
@@ -1422,7 +1424,7 @@ fn shl_hull(
 struct Analysis<'a> {
     op: IntOp,
     rhs: Operand,
-    policy: Policy,
+    policy: OverflowPolicy,
     /// The subject's type at each pointer width.
     types: [IntTy; Width::COUNT],
     /// The domain's exact form per pointer width: the operands' values and
@@ -1453,7 +1455,7 @@ impl Analysis<'_> {
                 });
                 (full.as_slice(), &parts.full_divisors)
             }
-            Operand::Amount => {
+            Operand::ShiftAmount => {
                 return &[
                     Part {
                         lo: Int::NonNegative(0),
@@ -1617,7 +1619,8 @@ impl Analysis<'_> {
         let small = |it: Int| it.magnitude() as u32;
         let ranges = match (unbounded(self.op), self.policy) {
             // Masked: any amount below the width unless all are already.
-            (false, Policy::Wrapping) => match rhs.iter().all(in_range) {
+            (false, OverflowPolicy::Wrapping) => match rhs.iter().all(in_range)
+            {
                 true => rhs.to_vec(),
                 false => vec![(Int::NonNegative(0), last)],
             },
@@ -1671,7 +1674,7 @@ impl Analysis<'_> {
         let (inner_lo, inner_hi) = (lo.max(min), hi.min(max));
         let inner = inner_lo <= inner_hi;
         if !overflows(self.op)
-            || self.policy == Policy::Checked
+            || self.policy == OverflowPolicy::Checked
             || (min <= lo && hi <= max)
         {
             if inner {
@@ -1679,7 +1682,7 @@ impl Analysis<'_> {
             }
             return;
         }
-        if self.policy == Policy::Saturating {
+        if self.policy == OverflowPolicy::Saturating {
             if inner {
                 push(inner_lo.exact(), inner_hi.exact(), congruence);
             }
@@ -1768,7 +1771,7 @@ impl Analysis<'_> {
         let lhs = self.candidates(width, ty, false, member);
         let rhs = match self.rhs {
             Operand::Unary => vec![None],
-            Operand::Amount => (0..=ty.bits as u128 + 1)
+            Operand::ShiftAmount => (0..=ty.bits as u128 + 1)
                 .map(|it| Some(Int::NonNegative(it)))
                 .collect(),
             Operand::Valid => self
@@ -1822,7 +1825,7 @@ impl Analysis<'_> {
             let rhs_valid = match (self.rhs, rhs) {
                 (Operand::Valid, Some(it)) => form.contains(it),
                 (Operand::Every, Some(it)) => ty.contains(it),
-                (Operand::Amount, Some(it)) => !it.is_negative(),
+                (Operand::ShiftAmount, Some(it)) => !it.is_negative(),
                 (Operand::Unary, None) => true,
                 _ => false,
             };

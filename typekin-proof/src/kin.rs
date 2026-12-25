@@ -1,5 +1,4 @@
-//! The traits that publish a type's domain. `kin_nightly.rs` holds the versions
-//! for the `nightly` feature.
+//! The traits that publish a type's domain.
 
 use crate::{
     FloatDomain,
@@ -7,7 +6,7 @@ use crate::{
     TextDomain,
 };
 
-/// An integer-backed type, bitflag value, or packed record.
+/// An integer-backed type.
 pub trait IntKin: Sized {
     /// What the type can hold, as read through `raw()`.
     const DOMAIN: IntDomain<Self>;
@@ -21,6 +20,6 @@ pub trait FloatKin: Sized {
 
 /// A text-backed type.
 pub trait TextKin: Sized {
-    /// What the type can hold, as read through `into_inner()`.
+    /// What the type can hold, as taken out by `into_inner()`.
     const DOMAIN: TextDomain<Self>;
 }

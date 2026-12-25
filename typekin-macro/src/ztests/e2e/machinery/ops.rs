@@ -566,7 +566,8 @@ pub const WITHIN_OPERATIONS: &[Operation] = &[
 ];
 
 /// Same-kind float `Within` is an identity; both exact widenings are
-/// bare casts. Give these their own level-0 negative control.
+/// bare casts, even at level 0. The integer operations of the same case are
+/// the negative control there.
 pub const WITHIN_FLOAT_OPERATIONS: &[Operation] = &[
     Operation::new(
         "within f32 to f32",

@@ -20,7 +20,7 @@ mod machinery {
     use typekin_proof::internal::closure::{
         IntOp,
         Operand,
-        Policy,
+        OverflowPolicy,
     };
 
     use crate::domain::closure::{
@@ -39,10 +39,10 @@ mod machinery {
         Width,
     };
 
-    pub(crate) const POLICIES: [Policy; 3] = [
-        Policy::Checked,
-        Policy::Wrapping,
-        Policy::Saturating,
+    pub(crate) const POLICIES: [OverflowPolicy; 3] = [
+        OverflowPolicy::Checked,
+        OverflowPolicy::Wrapping,
+        OverflowPolicy::Saturating,
     ];
 
     pub(crate) const BINARY: [IntOp; 11] = [
@@ -74,7 +74,7 @@ mod machinery {
     ];
 
     /// Every operation, right-hand side, and policy the prover decides.
-    pub(crate) fn combos() -> Vec<(IntOp, Operand, Policy)> {
+    pub(crate) fn combos() -> Vec<(IntOp, Operand, OverflowPolicy)> {
         let mut result = Vec::new();
         for policy in POLICIES {
             for op in BINARY {
@@ -82,7 +82,7 @@ mod machinery {
                 result.push((op, Operand::Every, policy));
             }
             for op in SHIFTS {
-                result.push((op, Operand::Amount, policy));
+                result.push((op, Operand::ShiftAmount, policy));
                 result.push((op, Operand::Valid, policy));
                 result.push((op, Operand::Every, policy));
             }
@@ -311,7 +311,7 @@ mod machinery {
     /// past the width.
     fn shift(
         op: IntOp,
-        policy: Policy,
+        policy: OverflowPolicy,
         ty: IntTy,
         lhs: Int,
         amount: Int,
@@ -320,7 +320,7 @@ mod machinery {
         let in_range = !amount.is_negative() && amount.magnitude() < bits;
         let unbounded = matches!(op, IntOp::UnboundedShr | IntOp::UnboundedShl);
         let by = match (unbounded, policy) {
-            (false, Policy::Wrapping) => {
+            (false, OverflowPolicy::Wrapping) => {
                 let rest = amount.magnitude() % bits;
                 match amount.is_negative() && rest != 0 {
                     true => bits - rest,
@@ -356,7 +356,7 @@ mod machinery {
     /// a shift and `None` for unary operations.
     pub(crate) fn reference(
         op: IntOp,
-        policy: Policy,
+        policy: OverflowPolicy,
         ty: IntTy,
         lhs: Int,
         rhs: Option<Int>,
@@ -367,7 +367,7 @@ mod machinery {
         }
         let exact = exact(op, ty, lhs, rhs)?;
         // Rust's `checked_rem` and `checked_rem_euclid` refuse `MIN % -1`.
-        if policy == Policy::Checked
+        if policy == OverflowPolicy::Checked
             && matches!(op, IntOp::Rem | IntOp::RemEuclid)
             && ty.signed
             && lhs == ty.min
@@ -376,16 +376,16 @@ mod machinery {
             return None;
         }
         return match policy {
-            Policy::Checked => match exact {
+            OverflowPolicy::Checked => match exact {
                 Exact::Value(it) if in_type(ty, it) => Some(it),
                 _ => None,
             },
-            Policy::Saturating => Some(match exact {
+            OverflowPolicy::Saturating => Some(match exact {
                 Exact::Below => ty.min,
                 Exact::Above => ty.max,
                 Exact::Value(it) => it.clamp(ty.min, ty.max),
             }),
-            Policy::Wrapping => Some(wrapped(op, ty, lhs, rhs, exact)),
+            OverflowPolicy::Wrapping => Some(wrapped(op, ty, lhs, rhs, exact)),
         };
     }
 
@@ -591,7 +591,7 @@ mod machinery {
         return match rhs {
             Operand::Valid => members(domain).into_iter().map(Some).collect(),
             Operand::Every => values(ty).into_iter().map(Some).collect(),
-            Operand::Amount => (0..=2 * ty.bits as u128 + 1)
+            Operand::ShiftAmount => (0..=2 * ty.bits as u128 + 1)
                 .map(|it| Some(Int::NonNegative(it)))
                 .collect(),
             Operand::Unary => vec![None],
@@ -629,7 +629,7 @@ mod machinery {
         return match (rhs, operand) {
             (Operand::Valid, Some(it)) => holds(domain, it),
             (Operand::Every, Some(it)) => in_type(ty, it),
-            (Operand::Amount, Some(it)) => !it.is_negative(),
+            (Operand::ShiftAmount, Some(it)) => !it.is_negative(),
             (Operand::Unary, None) => true,
             _ => false,
         };
@@ -641,7 +641,7 @@ mod machinery {
         case: &str,
         ty: IntTy,
         domain: &Form,
-        (op, rhs, policy): (IntOp, Operand, Policy),
+        (op, rhs, policy): (IntOp, Operand, OverflowPolicy),
         (lhs, operand, result): (Int, Option<Int>, Int),
     ) {
         let produced = reference(op, policy, ty, lhs, operand);
@@ -689,7 +689,8 @@ mod machinery {
                 (Self::Sampled, Operand::Every) => {
                     pool(ty).into_iter().map(Some).collect()
                 }
-                (Self::Sampled, Operand::Amount) => (0..=ty.bits as u128 + 1)
+                (Self::Sampled, Operand::ShiftAmount) => (0..=ty.bits as u128
+                    + 1)
                     .chain([
                         2 * ty.bits as u128,
                         2 * ty.bits as u128 + 1,
@@ -790,7 +791,7 @@ mod machinery {
     pub(crate) fn verify(
         types: [IntTy; Width::COUNT],
         domain: &Form,
-        combo: (IntOp, Operand, Policy),
+        combo: (IntOp, Operand, OverflowPolicy),
         (operands, work): (Operands, usize),
         tally: &Tally,
     ) {
@@ -917,7 +918,7 @@ mod machinery {
 mod reference {
     use typekin_proof::internal::closure::{
         IntOp,
-        Policy,
+        OverflowPolicy,
     };
 
     use super::machinery::*;
@@ -931,14 +932,14 @@ mod reference {
     /// policy; the shift amount is `rhs as u32`, as a cast in Rust gives.
     fn native_u8(
         op: IntOp,
-        policy: Policy,
+        policy: OverflowPolicy,
         a: u8,
         rhs: i128,
     ) -> Option<Option<u8>> {
         let (b, amount) = (rhs as u8, rhs as u32);
         let divides = b != 0;
         use IntOp::*;
-        use Policy::*;
+        use OverflowPolicy::*;
         return Some(match (op, policy) {
             (Add, Checked) => a.checked_add(b),
             (Add, Wrapping) => Some(a.wrapping_add(b)),
@@ -980,14 +981,14 @@ mod reference {
     /// Rust's own result for `i8`, as `native_u8`.
     fn native_i8(
         op: IntOp,
-        policy: Policy,
+        policy: OverflowPolicy,
         a: i8,
         rhs: i128,
     ) -> Option<Option<i8>> {
         let (b, amount) = (rhs as i8, rhs as u32);
         let divides = b != 0;
         use IntOp::*;
-        use Policy::*;
+        use OverflowPolicy::*;
         return Some(match (op, policy) {
             (Add, Checked) => a.checked_add(b),
             (Add, Wrapping) => Some(a.wrapping_add(b)),
@@ -1050,7 +1051,7 @@ mod reference {
 
     fn assert_native(
         signed: bool,
-        native: impl Fn(IntOp, Policy, Int, i128) -> Option<Option<i128>>,
+        native: impl Fn(IntOp, OverflowPolicy, Int, i128) -> Option<Option<i128>>,
     ) {
         let ty = IntTy::of(signed, 8);
         let mut compared = 0;
@@ -2312,10 +2313,10 @@ mod full_wide {
     }
 }
 
-/// The enumeration engine that proves `prove` entries over
-/// callbacks: one operation of `within::row` against the reference on
-/// every operand of `u8` and `i8`, and `closure::closed` against a search of every
-/// operand pair over fixed and sampled validation tables.
+/// The enumeration engine that proves `prove` entries over callbacks: one
+/// operation of `closure::row` against the reference on every operand of `u8`
+/// and `i8`, and `closure::closed` against a search of every operand pair over
+/// fixed and sampled validation tables.
 #[cfg(test)]
 mod enumeration {
     use typekin_proof::IntValue;
@@ -2323,7 +2324,7 @@ mod enumeration {
         self,
         IntOp,
         Operand,
-        Policy,
+        OverflowPolicy,
     };
 
     use super::machinery::*;
@@ -2337,7 +2338,7 @@ mod enumeration {
     /// result is reported.
     fn apply(
         op: IntOp,
-        policy: Policy,
+        policy: OverflowPolicy,
         signed: bool,
         lhs: i32,
         rhs: i32,
@@ -2355,7 +2356,7 @@ mod enumeration {
                 (op, Operand::Every),
             ];
         });
-        let shifts = SHIFTS.into_iter().map(|op| (op, Operand::Amount));
+        let shifts = SHIFTS.into_iter().map(|op| (op, Operand::ShiftAmount));
         let unary = UNARY.into_iter().map(|op| (op, Operand::Unary));
         return binary.chain(shifts).chain(unary).collect();
     }
@@ -2369,7 +2370,7 @@ mod enumeration {
             let rights = match operand {
                 Operand::Valid => continue,
                 Operand::Every => values(ty).into_iter().map(Some).collect(),
-                Operand::Amount => {
+                Operand::ShiftAmount => {
                     (0..=40).map(Int::NonNegative).map(Some).collect()
                 }
                 Operand::Unary => vec![None],
@@ -2428,7 +2429,7 @@ mod enumeration {
         table: &[bool; 256],
         signed: bool,
         (op, operand): (IntOp, Operand),
-        policy: Policy,
+        policy: OverflowPolicy,
     ) -> Option<(i128, Option<i128>, i128)> {
         let rights = match operand {
             Operand::Valid => (0..256)
@@ -2438,7 +2439,7 @@ mod enumeration {
             Operand::Every => {
                 (0..256).map(|it| Some(value_at(it, signed))).collect()
             }
-            Operand::Amount => (0..=8).map(Some).collect(),
+            Operand::ShiftAmount => (0..=8).map(Some).collect(),
             Operand::Unary => vec![None],
         };
         for left in (0..256).filter(|it| table[*it as usize]) {

@@ -1119,12 +1119,6 @@ impl TextMaker {
         };
     }
 
-    /// The literal proof checks a `&str`, independently of the owner.
-    fn literal_facet(&self) -> bool {
-        return self.cfg.facet.is_some()
-            && self.cfg.konst_for(&[Konsts::Facet]);
-    }
-
     /// A `const Text` impl also needs `const Typekin`: reading the owner
     /// alone does not suffice for `raw` and `try_construct`.
     fn facet_konst(&self) -> bool {
@@ -1164,13 +1158,12 @@ impl TextMaker {
         );
     }
 
-    /// The literal items in `TextKin` and the impls beside it. The same
-    /// validated proof feeds either a stable carrier constructor or the
-    /// nightly trait's `literal_proven`, via `From`. Only a borrowed owner
-    /// can be built in a constant (ADR 0031).
-    fn make_literal(&self) -> (TokenStream, TokenStream) {
+    /// What the literal macro calls, through the type's handle: the check
+    /// that returns a proof, and the constructor from it. Only a borrowed
+    /// owner can be built in a constant (ADR 0031).
+    fn make_literal(&self) -> TokenStream {
         if !self.cfg.flags.has(TextFlag::LitMacro) {
-            return (TokenStream::new(), TokenStream::new());
+            return TokenStream::new();
         }
         let ty = &self.ty;
         let check = self.names.get(TextName::LiteralCheck);
@@ -1191,29 +1184,6 @@ impl TextMaker {
                 quote! { Self(#built) },
             );
         let construct = self.owner.is_copy() && self.ingress_konst();
-        if self.literal_facet() {
-            let konst =
-                Konst::konst(construct && self.cfg.konst_for(&[Konsts::From]));
-            let literal = quote! {
-                type Proof = #proof;
-
-                #[inline(always)]
-                fn #check(
-                    __value: &'static ::core::primitive::str,
-                ) -> ::core::option::Option<Self::Proof> {
-                    #checked
-                }
-            };
-            let build = quote! {
-                #konst impl ::core::convert::From<#proof> for #ty {
-                    #[inline(always)]
-                    fn from(__proof: #proof) -> Self {
-                        #made
-                    }
-                }
-            };
-            return (literal, build);
-        }
         let konst = Konst::konst(construct);
         let proven = self.names.get(TextName::LiteralProven);
         let FnAttrs { must_use, .. } = FnAttrs::of(false, Output::Value);
@@ -1235,14 +1205,13 @@ impl TextMaker {
                 #made
             }
         }));
-        let build = quote! {
+        return quote! {
             impl #ty {
                 #handle
             }
 
             #items
         };
-        return (TokenStream::new(), build);
     }
 
     /// The proof the literal macro's check returns, declared with
@@ -1285,7 +1254,6 @@ impl TextMaker {
         return Ok(Some(lit.building_with(
             self.names.get(TextName::LiteralCheck),
             self.names.get(TextName::LiteralProven),
-            self.literal_facet(),
         )));
     }
 
@@ -1977,7 +1945,7 @@ impl TextMaker {
     }
 
     /// Every text publishes its owner and guaranteed facts through
-    /// `TextKin`. Only nightly literals need a const trait impl.
+    /// `TextKin`.
     fn make_typekin_source(&self) -> TokenStream {
         let ty = &self.ty;
         let facet = self.cfg.facet.as_ref();
@@ -1998,16 +1966,13 @@ impl TextMaker {
             }
             UnsafeCode::Deny => value,
         };
-        let (literal, build) = self.make_literal();
-        let konst = Konst::konst(!literal.is_empty());
+        let literal = self.make_literal();
         return quote! {
-            #konst impl #kin for #ty {
+            impl #kin for #ty {
                 const DOMAIN: #domain<Self> = #value;
-
-                #literal
             }
 
-            #build
+            #literal
         };
     }
 

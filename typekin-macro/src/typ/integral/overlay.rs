@@ -569,7 +569,7 @@ pub(crate) enum RhsKind {
     /// The type itself: `Add for Ty`.
     Same,
     /// A raw `u32` amount: a shift's bits.
-    Amount,
+    ShiftAmount,
     /// Any friend holding the capability, converted by the seal. Facet
     /// operators admit these operands through a local eligibility trait.
     Friend(Capability),

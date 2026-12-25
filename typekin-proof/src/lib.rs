@@ -63,10 +63,6 @@
 
 #![no_std]
 #![deny(unsafe_code)]
-#![cfg_attr(
-    feature = "nightly",
-    feature(associated_type_defaults, const_trait_impl, const_convert)
-)]
 
 // The domains, one module per kind of type. Read `int` first: its `IntForm` is
 // how a set of integers is written, and every integer proof builds on it.
@@ -76,12 +72,8 @@ mod int;
 mod text;
 mod vouch;
 
-// The traits that publish a domain. Two files, as stable Rust rejects a
-// `const trait` even where a `cfg` removes it.
-#[cfg(feature = "nightly")]
-mod kin_nightly;
-#[cfg(not(feature = "nightly"))]
-mod kin_stable;
+// The traits that publish a domain.
+mod kin;
 
 // The proofs over them.
 #[doc(hidden)]
@@ -103,14 +95,7 @@ pub use int::{
     IntPiece,
     IntValue,
 };
-#[cfg(feature = "nightly")]
-pub use kin_nightly::{
-    FloatKin,
-    IntKin,
-    TextKin,
-};
-#[cfg(not(feature = "nightly"))]
-pub use kin_stable::{
+pub use kin::{
     FloatKin,
     IntKin,
     TextKin,

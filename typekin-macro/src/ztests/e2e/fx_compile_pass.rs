@@ -492,7 +492,7 @@ pub struct PackedCode {
     pub channel: Channel,
 }
 
-const _: () = assert!(<Code as typekin::proof::IntKin>::read(0).is_none());
+const _: () = assert!(PackedCode::try_make(0).is_err());
 const _: () = match PackedCode::try_make(38) {
     Ok(value) => assert!(value.code().raw() == 3 && value.channel().raw() == 2),
     Err(_) => panic!("valid code rejected"),

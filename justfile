@@ -139,7 +139,7 @@ expand-one *args:
   python3 xscript/expand_one.py "$@"
 
 [group("build")]
-expand it='': (z-expand it) fmt-rust
+expand: z-expand fmt-rust
 
 [group("build")]
 clean:
@@ -166,13 +166,15 @@ facet-gen:
 # ==============================================================================
 
 [group("z")]
-z-expand it:
-  just z-expand-files "$(mktemp -d)" "$(just z-expand-get-paths '{{ it }}')"
+z-expand:
+  just z-expand-files "$(mktemp -d)"
 
 # rustfmt can leave expandem's trailing blanks in long match expressions.
 [group("z")]
-z-expand-files out sources:
-  {{ time }} expandem --daemon --fix --out-dir '{{ out }}' {{ sources }} 'typekin::**'
+z-expand-files out:
+  sources=''; for file in '{{ dir-examples }}/'*'.rs'; do \
+    case "$file" in *_exp.rs) ;; *) sources="$sources --file $file" ;; esac done; \
+  {{ time }} expandem --daemon --fix --out-dir '{{ out }}' $sources 'typekin::**'
   for file in '{{ out }}/{{ dir-examples }}/'*'.rs'; do \
     name="$(basename "$file")"; \
     { printf '%s\n' \
@@ -181,16 +183,6 @@ z-expand-files out sources:
         '#![allow(clippy::all, unused, non_shorthand_field_patterns)]'; \
       sed -E 's/[[:blank:]]+$//' "$file"; } > "{{ dir-examples }}/${name%.rs}_exp.rs"; \
     rm "$file"; done
-
-[group("z")]
-z-expand-get-paths it:
-  if [[ -z '{{ it }}' ]]; then \
-      sources=''; for file in '{{ dir-examples }}/'*'.rs'; do \
-        case "$file" in *_exp.rs) ;; *) sources="$sources --file $file" ;; esac done; \
-  else \
-      sources=''; for file in '{{ dir-examples }}/'*'{{ it }}'*'.rs' ; do \
-        case "$file" in *_exp.rs) ;; *) sources="$sources --file $file" ;; esac done; fi; \
-  printf '%s' "$sources"
 
 [group("z")]
 z-new it:

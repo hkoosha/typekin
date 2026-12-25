@@ -6541,7 +6541,7 @@ mod even {
                 typekin::proof::internal::closure::prove_closed(
                     &<Even as typekin::proof::IntKin>::DOMAIN,
                     typekin::proof::internal::closure::IntOp::Add,
-                    typekin::proof::internal::closure::Policy::Wrapping,
+                    typekin::proof::internal::closure::OverflowPolicy::Wrapping,
                     typekin::proof::internal::closure::Operand::Valid,
                     "Even + Even not closed: result rejected by is_even: ",
                     ("", " + ", ""),
@@ -6551,7 +6551,7 @@ mod even {
                 typekin::proof::internal::closure::prove_closed(
                     &<Even as typekin::proof::IntKin>::DOMAIN,
                     typekin::proof::internal::closure::IntOp::BitAnd,
-                    typekin::proof::internal::closure::Policy::Wrapping,
+                    typekin::proof::internal::closure::OverflowPolicy::Wrapping,
                     typekin::proof::internal::closure::Operand::Every,
                     "Even & u8 not closed: result rejected by is_even: ",
                     ("", " & ", ""),

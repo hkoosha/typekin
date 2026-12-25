@@ -16,7 +16,7 @@ use crate::{
 };
 
 /// What a published form gives a `Rescale` target to scale from.
-pub enum Hull {
+pub(crate) enum Hull {
     /// Every value from the least member to the greatest is a member: the
     /// least member's bits and the span to the greatest.
     Interval(u128, u128),
@@ -41,7 +41,7 @@ const fn bits(value: IntValue) -> u128 {
 /// value from the least member to the greatest. Counting members would not
 /// do, since pieces may overlap.
 #[must_use]
-pub const fn hull(pieces: &[IntPiece]) -> Hull {
+pub(crate) const fn hull(pieces: &[IntPiece]) -> Hull {
     let Some(first) = pieces.first()
     else {
         return Hull::Point;

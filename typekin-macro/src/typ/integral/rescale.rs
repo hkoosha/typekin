@@ -6,7 +6,8 @@
 //! source's hull is its whole type; a typekin source's comes from the form
 //! it publishes for `Within`, read in a constant that
 //! rustc evaluates and that fails to compile where the form is missing or
-//! not one interval. The map and hull live in `typekin_proof::internal::rescale`.
+//! not one interval. In `typekin_proof::internal`, `rescale` finds the hull
+//! and `hot` maps the value.
 
 use proc_macro2::{
     Literal,

@@ -96,7 +96,7 @@ impl Message {
 }
 
 /// Fails the proof with `head`, then the value that does not fit.
-pub const fn fail_with_value(
+pub(crate) const fn fail_with_value(
     head: &str,
     value: IntValue,
 ) -> ! {
@@ -107,7 +107,7 @@ pub const fn fail_with_value(
 }
 
 /// Fails the proof with `head`, then why it could not run.
-pub const fn fail_with_reason(
+pub(crate) const fn fail_with_reason(
     head: &str,
     reason: &str,
 ) -> ! {

@@ -19,22 +19,25 @@ use crate::{
     IntValue,
 };
 
-pub enum Integer {}
-pub enum Float {}
-trait Sealed<K> {}
-impl<T: IntKin> Sealed<Integer> for T {}
-impl<T: FloatKin> Sealed<Float> for T {}
-
-#[expect(private_bounds, reason = "only the two Kin impls may dispatch")]
-pub trait Source<K>: Sized + Sealed<K> {
+/// A type that a float type can take values from: an integer or a float type.
+///
+/// `D` is the type's own domain, found by inference (`Source<_>`). It keeps the
+/// two impls apart: rustc does not know that no type is both an [`IntKin`] and
+/// a [`FloatKin`].
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` publishes no numeric domain",
+    label = "not an integer or float type of typekin",
+    note = "implement `typekin::proof::IntKin` or `FloatKin` for `{Self}`"
+)]
+pub trait Source<D>: Sized {
     const DOMAIN: SourceDomain<Self>;
 }
 
-impl<T: IntKin> Source<Integer> for T {
+impl<T: IntKin> Source<IntDomain<T>> for T {
     const DOMAIN: SourceDomain<Self> = SourceDomain::Int(<T as IntKin>::DOMAIN);
 }
 
-impl<T: FloatKin> Source<Float> for T {
+impl<T: FloatKin> Source<FloatDomain<T>> for T {
     const DOMAIN: SourceDomain<Self> =
         SourceDomain::Float(<T as FloatKin>::DOMAIN);
 }
@@ -232,7 +235,7 @@ impl<'a> FloatSet<'a> {
     }
 
     #[must_use]
-    pub const fn from_form(form: FloatForm) -> Self {
+    const fn from_form(form: FloatForm) -> Self {
         return Self::new(form.kind(), form.intervals(), form.flags());
     }
 

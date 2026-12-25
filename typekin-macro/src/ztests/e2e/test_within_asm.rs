@@ -49,7 +49,7 @@ mod floats {
         assert_ok(
             &WITHIN,
             OptLevel::O0,
-            Expect::DiffAny,
+            Expect::Match,
             WITHIN_FLOAT_OPERATIONS,
         );
     }

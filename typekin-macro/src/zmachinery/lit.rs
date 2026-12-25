@@ -187,9 +187,8 @@ pub(crate) struct LitMacro {
     konst: Ident,
     /// The const constructor the expansion calls.
     constructor: Ident,
-    /// A text literal's proof-to-owner constructor and whether the
-    /// checker and constructor are reached through the nightly trait.
-    build: Option<(Ident, bool)>,
+    /// A text literal's proof-to-owner constructor.
+    build: Option<Ident>,
 }
 
 /// What ties the expansion to the annotated type.
@@ -353,16 +352,15 @@ impl LitMacro {
     }
 
     /// Check a text literal in a constant, then build its owner from the
-    /// proof through the stable handle or the nightly `TextKin` methods.
+    /// proof, both through the type's handle.
     pub(crate) fn building_with(
         mut self,
         check: Ident,
         build: Ident,
-        nightly: bool,
     ) -> Self {
         assert!(!self.generic, "a built literal's type is not generic");
         self.constructor = check;
-        self.build = Some((build, nightly));
+        self.build = Some(build);
         return self;
     }
 
@@ -467,8 +465,8 @@ impl LitMacro {
     fn arms(&self) -> TokenStream {
         let ty = &self.path;
         let constructor = &self.constructor;
-        if let Some((build, nightly)) = &self.build {
-            return self.built_arms(build, *nightly);
+        if let Some(build) = &self.build {
+            return self.built_arms(build);
         }
         let konst = &self.konst;
         let item = |ty_tokens: TokenStream, call: TokenStream| {
@@ -533,24 +531,12 @@ impl LitMacro {
     fn built_arms(
         &self,
         build: &Ident,
-        nightly: bool,
     ) -> TokenStream {
         let ty = &self.path;
         let constructor = &self.constructor;
-        let (check, build) = if nightly {
-            let kin = &self.kin;
-            (
-                quote! { <#ty as #kin>::#constructor },
-                quote! { <#ty as #kin>::#build },
-            )
-        }
-        else {
-            let handle = generated(HANDLE);
-            (
-                quote! { #ty::#handle.#constructor },
-                quote! { #ty::#handle.#build },
-            )
-        };
+        let handle = generated(HANDLE);
+        let check = quote! { #ty::#handle.#constructor };
+        let build = quote! { #ty::#handle.#build };
         let guard = self.guard_call();
         let failure = self.failure();
         let allow = lint_allows(&[ScopeLint::RedundantPattern]);

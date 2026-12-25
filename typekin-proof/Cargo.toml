@@ -11,8 +11,5 @@ repository.workspace = true
 keywords.workspace = true
 categories.workspace = true
 
-[features]
-nightly = []
-
 [lints]
 workspace = true

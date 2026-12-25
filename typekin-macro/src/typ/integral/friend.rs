@@ -670,7 +670,7 @@ impl Maker {
                     raw: quote! { #conversion(__rhs) },
                 }
             }
-            RhsKind::Amount | RhsKind::Unary => {
+            RhsKind::ShiftAmount | RhsKind::Unary => {
                 unreachable!("only binary operators with operands dispatch")
             }
         };
@@ -960,7 +960,7 @@ impl Maker {
                     return self.target.external_type(&parse_quote! { #ty });
                 })
                 .vec(),
-            RhsKind::Amount | RhsKind::Unary => {
+            RhsKind::ShiftAmount | RhsKind::Unary => {
                 unreachable!("only binary operators with operands dispatch")
             }
         };

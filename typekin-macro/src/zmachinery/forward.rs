@@ -11,7 +11,7 @@ use quote::format_ident;
 use typekin_proof::internal::closure::{
     IntOp,
     Operand,
-    Policy,
+    OverflowPolicy,
 };
 
 use crate::domain::closure::is_shift;
@@ -72,7 +72,7 @@ pub(crate) struct CoreFwd {
     pub(crate) konst: FwdKonst,
     pub(crate) when: When,
     /// The closure-proof question; `None`: never proven.
-    pub(crate) proof: Option<(IntOp, Policy)>,
+    pub(crate) proof: Option<(IntOp, OverflowPolicy)>,
     /// The domain shape that makes the result valid without a proof.
     pub(crate) structural: Option<Structural>,
     pub(crate) panics: Panics,
@@ -96,11 +96,11 @@ impl CoreFwd {
         let rhs = match self.args {
             [] => Operand::Unary,
             [Arg::Wrapped(_)] => Operand::Valid,
-            _ => Operand::Amount,
+            _ => Operand::ShiftAmount,
         };
         // Shifts have evidence for an amount only (`domain::closure`).
         debug_assert!(
-            rhs == Operand::Amount
+            rhs == Operand::ShiftAmount
                 || self.proof.is_none_or(|(op, _)| !is_shift(op)),
             "a shift row takes an amount",
         );
@@ -465,7 +465,7 @@ const fn proven(
     ret: Ret,
     args: &'static [Arg],
     op: IntOp,
-    policy: Policy,
+    policy: OverflowPolicy,
 ) -> CoreFwd {
     return CoreFwd {
         proof: Some((op, policy)),
@@ -629,11 +629,11 @@ const OVERFLOWING: Ret =
 const CARRIED: Ret = Ret::Pair(RetEl::Wrap("value"), RetEl::Bool("carry"));
 const BORROWED: Ret = Ret::Pair(RetEl::Wrap("value"), RetEl::Bool("borrow"));
 const WIDE: Ret = Ret::Pair(RetEl::Wrap("low"), RetEl::Wrap("high"));
-const C: Policy = Policy::Checked;
-const S: Policy = Policy::Saturating;
+const C: OverflowPolicy = OverflowPolicy::Checked;
+const S: OverflowPolicy = OverflowPolicy::Saturating;
 // Overflow panics with overflow checks and wraps without: wrapped results
 // cover both.
-const W: Policy = Policy::Wrapping;
+const W: OverflowPolicy = OverflowPolicy::Wrapping;
 
 /// The integer forward tables, one per group flag, in emission order.
 pub(crate) const INT_TABLES: [Table; 7] = [

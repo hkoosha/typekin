@@ -823,7 +823,7 @@ impl Cfg {
                 OpKind::Bitwise => bit,
                 OpKind::Shift => [
                     None,
-                    Some(RhsKind::Amount),
+                    Some(RhsKind::ShiftAmount),
                 ],
                 OpKind::Unary => [
                     None,

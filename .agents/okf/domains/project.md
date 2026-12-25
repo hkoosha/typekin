@@ -43,8 +43,8 @@ The repository is a Cargo workspace of five crates:
 - `typekin-example/`: the unpublished package that owns `examples/` and rejects use as a dependency.
 - `typekin-macro/`: the `typekin-macro` proc-macro crate and its tests. Its `build.rs` tracks the
   [unsafe-code kill switch](../governance/configuration.md#unsafe-code-precedence).
-- `typekin-proof/`: the compile-time proof crate every expansion mode depends on (ADR 0026; `no_std`, `nightly` for
-  const trait methods via `facet_nightly`, `#![deny(unsafe_code)]` except the three `vouched` declarations, versioned
+- `typekin-proof/`: the compile-time proof crate every expansion mode depends on (ADR 0026; `no_std`, stable Rust in every
+  mode, `#![deny(unsafe_code)]` except the three `vouched` declarations, versioned
   separately and slowly, so every typekin version in a graph shares its domain types and traits): the domain types
   `IntDomain`, `FloatDomain`, and `TextDomain` with `IntForm` and `FloatForm`, the traits `IntKin`, `FloatKin`, and
   `TextKin`, and, in the `#[doc(hidden)]` module `internal`, which only expansions call, the engines (`int_within`: subset
@@ -52,8 +52,8 @@ The repository is a Cargo workspace of five crates:
   `closure`: the enumeration of operators; `message`: refutation messages). The domain modules (`int`, `float`, `text`)
   import `vouch` and no engine.
   `typekin-macro` calls the same functions at expansion and in its unit sweeps, so each engine has one compiled source
-  and no expansion carries engine text. Its operation vocabulary is the macro's too: `closure::IntOp`, `closure::Policy`,
-  and `closure::Operand` (what closure proofs ask), and `hot::Round`.
+  and no expansion carries engine text. Its operation vocabulary is the macro's too: `closure::IntOp`,
+  `closure::OverflowPolicy`, and `closure::Operand` (what closure proofs ask), and `hot::Round`.
   `internal::hot` holds the only functions that generated code runs at runtime (`map` of `Rescale`, `same` for text
   lists). `test_hot` checks it against the functions rustc emits for a consumer (`fx_hot`): extend that
   consumer with a new kind of generated code. Evaluate every other proof call, domain accessors included, in a `const`.

@@ -3,7 +3,7 @@ mod tests {
     use typekin_proof::internal::closure::{
         IntOp,
         Operand,
-        Policy,
+        OverflowPolicy,
     };
 
     use crate::domain::closure::{
@@ -51,7 +51,7 @@ mod tests {
         subject: N,
         op: IntOp,
         rhs: Operand,
-        policy: Policy,
+        policy: OverflowPolicy,
     ) -> Closure {
         return resolved(source, subject).closure(
             op,
@@ -78,9 +78,9 @@ mod tests {
         let mut asked = Vec::new();
         for spec in OPS {
             for policy in [
-                Policy::Checked,
-                Policy::Wrapping,
-                Policy::Saturating,
+                OverflowPolicy::Checked,
+                OverflowPolicy::Wrapping,
+                OverflowPolicy::Saturating,
             ] {
                 let Some((op, policy, rhs)) = op_closure(spec, policy)
                 else {
@@ -117,7 +117,7 @@ mod tests {
             N::U008,
             IntOp::Div,
             Operand::Valid,
-            Policy::Checked,
+            OverflowPolicy::Checked,
         );
 
         assert_eq!(closure, Closure::Proven, "{source}");
@@ -131,7 +131,7 @@ mod tests {
             N::U008,
             IntOp::BitOr,
             Operand::Valid,
-            Policy::Checked,
+            OverflowPolicy::Checked,
         );
 
         assert_eq!(closure, Closure::Proven, "{source}");
@@ -145,7 +145,7 @@ mod tests {
             N::U008,
             IntOp::Add,
             Operand::Valid,
-            Policy::Saturating,
+            OverflowPolicy::Saturating,
         );
 
         assert_eq!(closure, Closure::Proven, "{source}");
@@ -159,7 +159,7 @@ mod tests {
             N::U008,
             IntOp::Div,
             Operand::Valid,
-            Policy::Checked,
+            OverflowPolicy::Checked,
         );
 
         assert!(
@@ -179,7 +179,7 @@ mod tests {
             N::U008,
             IntOp::Add,
             Operand::Valid,
-            Policy::Checked,
+            OverflowPolicy::Checked,
         );
 
         assert_eq!(closure, Closure::Proven, "{source}");
@@ -193,7 +193,7 @@ mod tests {
             N::I016,
             IntOp::Mul,
             Operand::Valid,
-            Policy::Checked,
+            OverflowPolicy::Checked,
         );
 
         assert_eq!(closure, Closure::Proven, "{source}");
@@ -207,7 +207,7 @@ mod tests {
             N::U008,
             IntOp::Add,
             Operand::Every,
-            Policy::Checked,
+            OverflowPolicy::Checked,
         );
 
         assert_eq!(
@@ -231,7 +231,7 @@ mod tests {
             N::U008,
             IntOp::Add,
             Operand::Valid,
-            Policy::Wrapping,
+            OverflowPolicy::Wrapping,
         );
 
         assert_eq!(closure, Closure::Proven, "{source}");
@@ -245,7 +245,7 @@ mod tests {
             N::U008,
             IntOp::Add,
             Operand::Valid,
-            Policy::Wrapping,
+            OverflowPolicy::Wrapping,
         );
 
         assert_eq!(
@@ -269,7 +269,7 @@ mod tests {
             N::U008,
             IntOp::Mul,
             Operand::Valid,
-            Policy::Checked,
+            OverflowPolicy::Checked,
         );
 
         assert_eq!(closure, Closure::Proven, "{source}");
@@ -283,7 +283,7 @@ mod tests {
             N::U008,
             IntOp::Add,
             Operand::Valid,
-            Policy::Checked,
+            OverflowPolicy::Checked,
         );
 
         assert_eq!(
@@ -307,7 +307,7 @@ mod tests {
             N::I032,
             IntOp::Mul,
             Operand::Valid,
-            Policy::Checked,
+            OverflowPolicy::Checked,
         );
 
         assert_eq!(closure, Closure::Proven, "{source}");
@@ -321,7 +321,7 @@ mod tests {
             N::I032,
             IntOp::Div,
             Operand::Valid,
-            Policy::Checked,
+            OverflowPolicy::Checked,
         );
 
         assert_eq!(closure, Closure::Proven, "{source}");
@@ -335,7 +335,7 @@ mod tests {
             N::U032,
             IntOp::Div,
             Operand::Valid,
-            Policy::Checked,
+            OverflowPolicy::Checked,
         );
 
         assert_eq!(
@@ -353,7 +353,7 @@ mod tests {
             N::U032,
             IntOp::Div,
             Operand::Valid,
-            Policy::Checked,
+            OverflowPolicy::Checked,
         );
 
         assert_eq!(
@@ -371,7 +371,7 @@ mod tests {
             N::U032,
             IntOp::Div,
             Operand::Valid,
-            Policy::Checked,
+            OverflowPolicy::Checked,
         );
 
         assert_eq!(
@@ -388,8 +388,8 @@ mod tests {
             source,
             N::U032,
             IntOp::Shr,
-            Operand::Amount,
-            Policy::Checked,
+            Operand::ShiftAmount,
+            OverflowPolicy::Checked,
         );
 
         assert!(
@@ -408,7 +408,7 @@ mod tests {
         let closure = resolved.unwrap().closure(
             IntOp::Midpoint,
             Operand::Valid,
-            Policy::Checked,
+            OverflowPolicy::Checked,
             DEFAULT_WORK,
         );
 
@@ -426,7 +426,7 @@ mod tests {
             N::U008,
             IntOp::Div,
             Operand::Valid,
-            Policy::Checked,
+            OverflowPolicy::Checked,
         );
 
         assert_eq!(closure, Closure::Proven, "{source}");
@@ -440,7 +440,7 @@ mod tests {
             N::U008,
             IntOp::Div,
             Operand::Every,
-            Policy::Checked,
+            OverflowPolicy::Checked,
         );
 
         assert_eq!(closure, Closure::Proven, "{source}");
@@ -454,7 +454,7 @@ mod tests {
             N::U008,
             IntOp::Div,
             Operand::Valid,
-            Policy::Checked,
+            OverflowPolicy::Checked,
         );
 
         assert_eq!(
@@ -478,7 +478,7 @@ mod tests {
             N::I008,
             IntOp::Div,
             Operand::Valid,
-            Policy::Checked,
+            OverflowPolicy::Checked,
         );
 
         assert_eq!(closure, Closure::Proven, "{source}");
@@ -492,7 +492,7 @@ mod tests {
             N::U008,
             IntOp::Rem,
             Operand::Every,
-            Policy::Checked,
+            OverflowPolicy::Checked,
         );
 
         assert_eq!(closure, Closure::Proven, "{source}");
@@ -506,7 +506,7 @@ mod tests {
             N::U032,
             IntOp::Add,
             Operand::Valid,
-            Policy::Checked,
+            OverflowPolicy::Checked,
         );
 
         assert_eq!(closure, Closure::Proven, "{source}");
@@ -520,7 +520,7 @@ mod tests {
             N::U032,
             IntOp::Add,
             Operand::Valid,
-            Policy::Wrapping,
+            OverflowPolicy::Wrapping,
         );
 
         assert_eq!(
@@ -544,7 +544,7 @@ mod tests {
             N::U008,
             IntOp::Add,
             Operand::Valid,
-            Policy::Saturating,
+            OverflowPolicy::Saturating,
         );
 
         assert_eq!(closure, Closure::Proven, "{source}");
@@ -558,7 +558,7 @@ mod tests {
             N::U016,
             IntOp::Mul,
             Operand::Valid,
-            Policy::Checked,
+            OverflowPolicy::Checked,
         );
 
         assert_eq!(closure, Closure::Proven, "{source}");
@@ -572,7 +572,7 @@ mod tests {
             N::U008,
             IntOp::BitOr,
             Operand::Valid,
-            Policy::Checked,
+            OverflowPolicy::Checked,
         );
 
         assert_eq!(closure, Closure::Proven, "{source}");
@@ -586,7 +586,7 @@ mod tests {
             N::U008,
             IntOp::BitOr,
             Operand::Valid,
-            Policy::Checked,
+            OverflowPolicy::Checked,
         );
 
         assert_eq!(
@@ -610,7 +610,7 @@ mod tests {
             N::U008,
             IntOp::BitOr,
             Operand::Valid,
-            Policy::Wrapping,
+            OverflowPolicy::Wrapping,
         );
 
         assert_eq!(closure, Closure::Proven, "{source}");
@@ -624,7 +624,7 @@ mod tests {
             N::U008,
             IntOp::BitAnd,
             Operand::Every,
-            Policy::Wrapping,
+            OverflowPolicy::Wrapping,
         );
 
         assert!(
@@ -641,7 +641,7 @@ mod tests {
             N::I008,
             IntOp::BitXor,
             Operand::Valid,
-            Policy::Wrapping,
+            OverflowPolicy::Wrapping,
         );
 
         assert_eq!(closure, Closure::Proven, "{source}");
@@ -654,8 +654,8 @@ mod tests {
             source,
             N::U008,
             IntOp::Shl,
-            Operand::Amount,
-            Policy::Wrapping,
+            Operand::ShiftAmount,
+            OverflowPolicy::Wrapping,
         );
 
         assert_eq!(closure, Closure::Proven, "{source}");
@@ -668,8 +668,8 @@ mod tests {
             source,
             N::U008,
             IntOp::Shl,
-            Operand::Amount,
-            Policy::Checked,
+            Operand::ShiftAmount,
+            OverflowPolicy::Checked,
         );
 
         assert_eq!(
@@ -692,8 +692,8 @@ mod tests {
             source,
             N::U008,
             IntOp::Shr,
-            Operand::Amount,
-            Policy::Checked,
+            Operand::ShiftAmount,
+            OverflowPolicy::Checked,
         );
 
         assert_eq!(
@@ -717,7 +717,7 @@ mod tests {
             N::U008,
             IntOp::BitAnd,
             Operand::Every,
-            Policy::Checked,
+            OverflowPolicy::Checked,
         );
 
         assert_eq!(closure, Closure::Proven, "{source}");
@@ -731,7 +731,7 @@ mod tests {
             N::U008,
             IntOp::BitAnd,
             Operand::Valid,
-            Policy::Checked,
+            OverflowPolicy::Checked,
         );
 
         assert_eq!(
@@ -752,8 +752,8 @@ mod tests {
             source,
             N::U008,
             IntOp::Shr,
-            Operand::Amount,
-            Policy::Checked,
+            Operand::ShiftAmount,
+            OverflowPolicy::Checked,
         );
 
         assert_eq!(closure, Closure::Proven, "{source}");
@@ -766,8 +766,8 @@ mod tests {
             source,
             N::U008,
             IntOp::UnboundedShr,
-            Operand::Amount,
-            Policy::Checked,
+            Operand::ShiftAmount,
+            OverflowPolicy::Checked,
         );
 
         assert_eq!(
@@ -791,7 +791,7 @@ mod tests {
             N::I008,
             IntOp::Neg,
             Operand::Unary,
-            Policy::Checked,
+            OverflowPolicy::Checked,
         );
 
         assert_eq!(closure, Closure::Proven, "{source}");
@@ -805,7 +805,7 @@ mod tests {
             N::I008,
             IntOp::Neg,
             Operand::Unary,
-            Policy::Wrapping,
+            OverflowPolicy::Wrapping,
         );
 
         assert_eq!(closure, Closure::Proven, "{source}");
@@ -819,7 +819,7 @@ mod tests {
             N::U008,
             IntOp::Neg,
             Operand::Unary,
-            Policy::Wrapping,
+            OverflowPolicy::Wrapping,
         );
 
         assert_eq!(
@@ -843,7 +843,7 @@ mod tests {
             N::I008,
             IntOp::Not,
             Operand::Unary,
-            Policy::Checked,
+            OverflowPolicy::Checked,
         );
 
         assert_eq!(closure, Closure::Proven, "{source}");
@@ -857,7 +857,7 @@ mod tests {
             N::I008,
             IntOp::Abs,
             Operand::Unary,
-            Policy::Checked,
+            OverflowPolicy::Checked,
         );
 
         assert_eq!(closure, Closure::Proven, "{source}");
@@ -871,7 +871,7 @@ mod tests {
             N::U016,
             IntOp::Isqrt,
             Operand::Unary,
-            Policy::Checked,
+            OverflowPolicy::Checked,
         );
 
         assert_eq!(closure, Closure::Proven, "{source}");
@@ -885,7 +885,7 @@ mod tests {
             N::U008,
             IntOp::Midpoint,
             Operand::Valid,
-            Policy::Checked,
+            OverflowPolicy::Checked,
         );
 
         assert_eq!(closure, Closure::Proven, "{source}");
@@ -899,7 +899,7 @@ mod tests {
             N::U008,
             IntOp::Midpoint,
             Operand::Valid,
-            Policy::Checked,
+            OverflowPolicy::Checked,
         );
 
         assert_eq!(
@@ -929,7 +929,7 @@ mod tests {
             N::U008,
             IntOp::Mul,
             Operand::Valid,
-            Policy::Checked,
+            OverflowPolicy::Checked,
         );
 
         assert_eq!(closure, Closure::Proven, "{source}");
@@ -947,7 +947,7 @@ mod tests {
             N::U016,
             IntOp::BitAnd,
             Operand::Valid,
-            Policy::Wrapping,
+            OverflowPolicy::Wrapping,
         );
 
         assert!(
@@ -962,7 +962,7 @@ mod tests {
         let closure = resolved(source, N::U016).closure(
             IntOp::BitAnd,
             Operand::Valid,
-            Policy::Wrapping,
+            OverflowPolicy::Wrapping,
             MAX_WORK,
         );
 
@@ -976,7 +976,7 @@ mod tests {
             return domain.closure(
                 IntOp::BitAnd,
                 Operand::Valid,
-                Policy::Wrapping,
+                OverflowPolicy::Wrapping,
                 work,
             );
         };
@@ -994,7 +994,7 @@ mod tests {
         let closure = domain.closure(
             IntOp::Add,
             Operand::Valid,
-            Policy::Checked,
+            OverflowPolicy::Checked,
             DEFAULT_WORK,
         );
         let Closure::Refuted {
@@ -1030,7 +1030,7 @@ mod tests {
             N::USIZ,
             IntOp::Not,
             Operand::Unary,
-            Policy::Checked,
+            OverflowPolicy::Checked,
         );
 
         assert_eq!(
@@ -1054,7 +1054,7 @@ mod tests {
             N::U064,
             IntOp::Not,
             Operand::Unary,
-            Policy::Checked,
+            OverflowPolicy::Checked,
         );
 
         assert_eq!(closure, Closure::Proven, "{source}");
@@ -1068,7 +1068,7 @@ mod tests {
             N::U128,
             IntOp::Mul,
             Operand::Valid,
-            Policy::Checked,
+            OverflowPolicy::Checked,
         );
 
         assert_eq!(closure, Closure::Proven, "{source}");
@@ -1082,7 +1082,7 @@ mod tests {
             N::U128,
             IntOp::Add,
             Operand::Valid,
-            Policy::Wrapping,
+            OverflowPolicy::Wrapping,
         );
 
         assert_eq!(
@@ -1106,7 +1106,7 @@ mod tests {
             N::U128,
             IntOp::Mul,
             Operand::Valid,
-            Policy::Saturating,
+            OverflowPolicy::Saturating,
         );
 
         assert_eq!(closure, Closure::Proven, "{source}");
@@ -1119,8 +1119,8 @@ mod tests {
             source,
             N::U128,
             IntOp::UnboundedShr,
-            Operand::Amount,
-            Policy::Checked,
+            Operand::ShiftAmount,
+            OverflowPolicy::Checked,
         );
 
         assert_eq!(
@@ -1144,7 +1144,7 @@ mod tests {
             N::I128,
             IntOp::Add,
             Operand::Valid,
-            Policy::Saturating,
+            OverflowPolicy::Saturating,
         );
 
         assert_eq!(closure, Closure::Proven, "{source}");
@@ -1158,7 +1158,7 @@ mod tests {
             N::I128,
             IntOp::Div,
             Operand::Valid,
-            Policy::Checked,
+            OverflowPolicy::Checked,
         );
 
         assert_eq!(
@@ -1182,7 +1182,7 @@ mod tests {
             N::I128,
             IntOp::Neg,
             Operand::Unary,
-            Policy::Wrapping,
+            OverflowPolicy::Wrapping,
         );
 
         assert_eq!(
@@ -1206,7 +1206,7 @@ mod tests {
             N::I128,
             IntOp::Mul,
             Operand::Valid,
-            Policy::Checked,
+            OverflowPolicy::Checked,
         );
 
         assert_eq!(
@@ -1563,7 +1563,7 @@ mod tests {
     fn assert_sound<T: Prim>(
         op: IntOp,
         rhs: Operand,
-        policy: Policy,
+        policy: OverflowPolicy,
         rhs_values: Vec<Option<Int>>,
         real: impl Fn(T, Option<Int>) -> Option<T>,
     ) {
@@ -1606,7 +1606,7 @@ mod tests {
                     let rhs_valid = match (rhs, amount) {
                         (Operand::Valid, Some(it)) => case.valid(it),
                         (Operand::Every, Some(_)) => true,
-                        (Operand::Amount, Some(it)) => !it.is_negative(),
+                        (Operand::ShiftAmount, Some(it)) => !it.is_negative(),
                         (Operand::Unary, None) => true,
                         _ => false,
                     };
@@ -1641,7 +1641,7 @@ mod tests {
     fn assert_binary_sound<T: Prim>(
         op: IntOp,
         rhs: Operand,
-        policy: Policy,
+        policy: OverflowPolicy,
         real: impl Fn(T, T) -> Option<T>,
     ) {
         let rhs_values =
@@ -1653,21 +1653,21 @@ mod tests {
 
     fn assert_shift_sound<T: Prim>(
         op: IntOp,
-        policy: Policy,
+        policy: OverflowPolicy,
         real: impl Fn(T, u32) -> Option<T>,
     ) {
         let rhs_values = shift_amounts()
             .into_iter()
             .map(|it| Some(Int::NonNegative(it as u128)))
             .collect();
-        assert_sound(op, Operand::Amount, policy, rhs_values, |a, b| {
+        assert_sound(op, Operand::ShiftAmount, policy, rhs_values, |a, b| {
             return real(a, b.unwrap().magnitude() as u32);
         });
     }
 
     fn assert_unary_sound<T: Prim>(
         op: IntOp,
-        policy: Policy,
+        policy: OverflowPolicy,
         real: impl Fn(T) -> Option<T>,
     ) {
         assert_sound(op, Operand::Unary, policy, vec![None], |a, _| real(a));
@@ -1676,7 +1676,7 @@ mod tests {
     /// `eval` agrees with Rust on every enumerated operand pair.
     fn assert_eval<T: Prim>(
         op: IntOp,
-        policy: Policy,
+        policy: OverflowPolicy,
         rhs_values: Vec<Option<Int>>,
         real: impl Fn(T, Option<Int>) -> Option<T>,
     ) {
@@ -1696,7 +1696,7 @@ mod tests {
 
     fn assert_binary_eval<T: Prim>(
         op: IntOp,
-        policy: Policy,
+        policy: OverflowPolicy,
         real: impl Fn(T, T) -> Option<T>,
     ) {
         let rhs_values =
@@ -1706,7 +1706,7 @@ mod tests {
 
     fn assert_shift_eval<T: Prim>(
         op: IntOp,
-        policy: Policy,
+        policy: OverflowPolicy,
         real: impl Fn(T, u32) -> Option<T>,
     ) {
         let rhs_values = shift_amounts()
@@ -1720,7 +1720,7 @@ mod tests {
 
     fn assert_unary_eval<T: Prim>(
         op: IntOp,
-        policy: Policy,
+        policy: OverflowPolicy,
         real: impl Fn(T) -> Option<T>,
     ) {
         assert_eval(op, policy, vec![None], |a, _| real(a));
@@ -1770,7 +1770,7 @@ mod tests {
         assert_binary_sound(
             IntOp::Add,
             Operand::Valid,
-            Policy::Checked,
+            OverflowPolicy::Checked,
             |a: u8, b| a.checked_add(b),
         );
     }
@@ -1780,7 +1780,7 @@ mod tests {
         assert_binary_sound(
             IntOp::Add,
             Operand::Every,
-            Policy::Checked,
+            OverflowPolicy::Checked,
             |a: u8, b| a.checked_add(b),
         );
     }
@@ -1790,7 +1790,7 @@ mod tests {
         assert_binary_sound(
             IntOp::Add,
             Operand::Valid,
-            Policy::Wrapping,
+            OverflowPolicy::Wrapping,
             |a: u8, b| Some(a.wrapping_add(b)),
         );
     }
@@ -1800,7 +1800,7 @@ mod tests {
         assert_binary_sound(
             IntOp::Add,
             Operand::Every,
-            Policy::Wrapping,
+            OverflowPolicy::Wrapping,
             |a: u8, b| Some(a.wrapping_add(b)),
         );
     }
@@ -1810,7 +1810,7 @@ mod tests {
         assert_binary_sound(
             IntOp::Add,
             Operand::Valid,
-            Policy::Saturating,
+            OverflowPolicy::Saturating,
             |a: u8, b| Some(a.saturating_add(b)),
         );
     }
@@ -1820,7 +1820,7 @@ mod tests {
         assert_binary_sound(
             IntOp::Add,
             Operand::Every,
-            Policy::Saturating,
+            OverflowPolicy::Saturating,
             |a: u8, b| Some(a.saturating_add(b)),
         );
     }
@@ -1830,7 +1830,7 @@ mod tests {
         assert_binary_sound(
             IntOp::Sub,
             Operand::Valid,
-            Policy::Checked,
+            OverflowPolicy::Checked,
             |a: u8, b| a.checked_sub(b),
         );
     }
@@ -1840,7 +1840,7 @@ mod tests {
         assert_binary_sound(
             IntOp::Sub,
             Operand::Every,
-            Policy::Checked,
+            OverflowPolicy::Checked,
             |a: u8, b| a.checked_sub(b),
         );
     }
@@ -1850,7 +1850,7 @@ mod tests {
         assert_binary_sound(
             IntOp::Sub,
             Operand::Valid,
-            Policy::Wrapping,
+            OverflowPolicy::Wrapping,
             |a: u8, b| Some(a.wrapping_sub(b)),
         );
     }
@@ -1860,7 +1860,7 @@ mod tests {
         assert_binary_sound(
             IntOp::Sub,
             Operand::Every,
-            Policy::Wrapping,
+            OverflowPolicy::Wrapping,
             |a: u8, b| Some(a.wrapping_sub(b)),
         );
     }
@@ -1870,7 +1870,7 @@ mod tests {
         assert_binary_sound(
             IntOp::Sub,
             Operand::Valid,
-            Policy::Saturating,
+            OverflowPolicy::Saturating,
             |a: u8, b| Some(a.saturating_sub(b)),
         );
     }
@@ -1880,7 +1880,7 @@ mod tests {
         assert_binary_sound(
             IntOp::Sub,
             Operand::Every,
-            Policy::Saturating,
+            OverflowPolicy::Saturating,
             |a: u8, b| Some(a.saturating_sub(b)),
         );
     }
@@ -1890,7 +1890,7 @@ mod tests {
         assert_binary_sound(
             IntOp::Mul,
             Operand::Valid,
-            Policy::Checked,
+            OverflowPolicy::Checked,
             |a: u8, b| a.checked_mul(b),
         );
     }
@@ -1900,7 +1900,7 @@ mod tests {
         assert_binary_sound(
             IntOp::Mul,
             Operand::Every,
-            Policy::Checked,
+            OverflowPolicy::Checked,
             |a: u8, b| a.checked_mul(b),
         );
     }
@@ -1910,7 +1910,7 @@ mod tests {
         assert_binary_sound(
             IntOp::Mul,
             Operand::Valid,
-            Policy::Wrapping,
+            OverflowPolicy::Wrapping,
             |a: u8, b| Some(a.wrapping_mul(b)),
         );
     }
@@ -1920,7 +1920,7 @@ mod tests {
         assert_binary_sound(
             IntOp::Mul,
             Operand::Every,
-            Policy::Wrapping,
+            OverflowPolicy::Wrapping,
             |a: u8, b| Some(a.wrapping_mul(b)),
         );
     }
@@ -1930,7 +1930,7 @@ mod tests {
         assert_binary_sound(
             IntOp::Mul,
             Operand::Valid,
-            Policy::Saturating,
+            OverflowPolicy::Saturating,
             |a: u8, b| Some(a.saturating_mul(b)),
         );
     }
@@ -1940,7 +1940,7 @@ mod tests {
         assert_binary_sound(
             IntOp::Mul,
             Operand::Every,
-            Policy::Saturating,
+            OverflowPolicy::Saturating,
             |a: u8, b| Some(a.saturating_mul(b)),
         );
     }
@@ -1950,7 +1950,7 @@ mod tests {
         assert_binary_sound(
             IntOp::Div,
             Operand::Valid,
-            Policy::Checked,
+            OverflowPolicy::Checked,
             |a: u8, b| a.checked_div(b),
         );
     }
@@ -1960,7 +1960,7 @@ mod tests {
         assert_binary_sound(
             IntOp::Div,
             Operand::Every,
-            Policy::Checked,
+            OverflowPolicy::Checked,
             |a: u8, b| a.checked_div(b),
         );
     }
@@ -1970,7 +1970,7 @@ mod tests {
         assert_binary_sound(
             IntOp::Div,
             Operand::Valid,
-            Policy::Wrapping,
+            OverflowPolicy::Wrapping,
             |a: u8, b| (b != 0).then(|| a.wrapping_div(b)),
         );
     }
@@ -1980,7 +1980,7 @@ mod tests {
         assert_binary_sound(
             IntOp::Div,
             Operand::Every,
-            Policy::Wrapping,
+            OverflowPolicy::Wrapping,
             |a: u8, b| (b != 0).then(|| a.wrapping_div(b)),
         );
     }
@@ -1990,7 +1990,7 @@ mod tests {
         assert_binary_sound(
             IntOp::Div,
             Operand::Valid,
-            Policy::Saturating,
+            OverflowPolicy::Saturating,
             |a: u8, b| (b != 0).then(|| a.saturating_div(b)),
         );
     }
@@ -2000,7 +2000,7 @@ mod tests {
         assert_binary_sound(
             IntOp::Div,
             Operand::Every,
-            Policy::Saturating,
+            OverflowPolicy::Saturating,
             |a: u8, b| (b != 0).then(|| a.saturating_div(b)),
         );
     }
@@ -2010,7 +2010,7 @@ mod tests {
         assert_binary_sound(
             IntOp::Rem,
             Operand::Valid,
-            Policy::Checked,
+            OverflowPolicy::Checked,
             |a: u8, b| a.checked_rem(b),
         );
     }
@@ -2020,7 +2020,7 @@ mod tests {
         assert_binary_sound(
             IntOp::Rem,
             Operand::Every,
-            Policy::Checked,
+            OverflowPolicy::Checked,
             |a: u8, b| a.checked_rem(b),
         );
     }
@@ -2030,7 +2030,7 @@ mod tests {
         assert_binary_sound(
             IntOp::Rem,
             Operand::Valid,
-            Policy::Wrapping,
+            OverflowPolicy::Wrapping,
             |a: u8, b| (b != 0).then(|| a.wrapping_rem(b)),
         );
     }
@@ -2040,7 +2040,7 @@ mod tests {
         assert_binary_sound(
             IntOp::Rem,
             Operand::Every,
-            Policy::Wrapping,
+            OverflowPolicy::Wrapping,
             |a: u8, b| (b != 0).then(|| a.wrapping_rem(b)),
         );
     }
@@ -2050,7 +2050,7 @@ mod tests {
         assert_binary_sound(
             IntOp::DivEuclid,
             Operand::Valid,
-            Policy::Checked,
+            OverflowPolicy::Checked,
             |a: u8, b| a.checked_div_euclid(b),
         );
     }
@@ -2060,7 +2060,7 @@ mod tests {
         assert_binary_sound(
             IntOp::DivEuclid,
             Operand::Every,
-            Policy::Checked,
+            OverflowPolicy::Checked,
             |a: u8, b| a.checked_div_euclid(b),
         );
     }
@@ -2070,7 +2070,7 @@ mod tests {
         assert_binary_sound(
             IntOp::DivEuclid,
             Operand::Valid,
-            Policy::Wrapping,
+            OverflowPolicy::Wrapping,
             |a: u8, b| (b != 0).then(|| a.wrapping_div_euclid(b)),
         );
     }
@@ -2080,7 +2080,7 @@ mod tests {
         assert_binary_sound(
             IntOp::DivEuclid,
             Operand::Every,
-            Policy::Wrapping,
+            OverflowPolicy::Wrapping,
             |a: u8, b| (b != 0).then(|| a.wrapping_div_euclid(b)),
         );
     }
@@ -2090,7 +2090,7 @@ mod tests {
         assert_binary_sound(
             IntOp::RemEuclid,
             Operand::Valid,
-            Policy::Checked,
+            OverflowPolicy::Checked,
             |a: u8, b| a.checked_rem_euclid(b),
         );
     }
@@ -2100,7 +2100,7 @@ mod tests {
         assert_binary_sound(
             IntOp::RemEuclid,
             Operand::Every,
-            Policy::Checked,
+            OverflowPolicy::Checked,
             |a: u8, b| a.checked_rem_euclid(b),
         );
     }
@@ -2110,7 +2110,7 @@ mod tests {
         assert_binary_sound(
             IntOp::RemEuclid,
             Operand::Valid,
-            Policy::Wrapping,
+            OverflowPolicy::Wrapping,
             |a: u8, b| (b != 0).then(|| a.wrapping_rem_euclid(b)),
         );
     }
@@ -2120,7 +2120,7 @@ mod tests {
         assert_binary_sound(
             IntOp::RemEuclid,
             Operand::Every,
-            Policy::Wrapping,
+            OverflowPolicy::Wrapping,
             |a: u8, b| (b != 0).then(|| a.wrapping_rem_euclid(b)),
         );
     }
@@ -2130,7 +2130,7 @@ mod tests {
         assert_binary_sound(
             IntOp::BitAnd,
             Operand::Valid,
-            Policy::Checked,
+            OverflowPolicy::Checked,
             |a: u8, b| Some(a & b),
         );
     }
@@ -2140,7 +2140,7 @@ mod tests {
         assert_binary_sound(
             IntOp::BitAnd,
             Operand::Every,
-            Policy::Checked,
+            OverflowPolicy::Checked,
             |a: u8, b| Some(a & b),
         );
     }
@@ -2150,7 +2150,7 @@ mod tests {
         assert_binary_sound(
             IntOp::BitAnd,
             Operand::Valid,
-            Policy::Wrapping,
+            OverflowPolicy::Wrapping,
             |a: u8, b| Some(a & b),
         );
     }
@@ -2160,7 +2160,7 @@ mod tests {
         assert_binary_sound(
             IntOp::BitAnd,
             Operand::Every,
-            Policy::Wrapping,
+            OverflowPolicy::Wrapping,
             |a: u8, b| Some(a & b),
         );
     }
@@ -2170,7 +2170,7 @@ mod tests {
         assert_binary_sound(
             IntOp::BitOr,
             Operand::Valid,
-            Policy::Checked,
+            OverflowPolicy::Checked,
             |a: u8, b| Some(a | b),
         );
     }
@@ -2180,7 +2180,7 @@ mod tests {
         assert_binary_sound(
             IntOp::BitOr,
             Operand::Every,
-            Policy::Checked,
+            OverflowPolicy::Checked,
             |a: u8, b| Some(a | b),
         );
     }
@@ -2190,7 +2190,7 @@ mod tests {
         assert_binary_sound(
             IntOp::BitOr,
             Operand::Valid,
-            Policy::Wrapping,
+            OverflowPolicy::Wrapping,
             |a: u8, b| Some(a | b),
         );
     }
@@ -2200,7 +2200,7 @@ mod tests {
         assert_binary_sound(
             IntOp::BitOr,
             Operand::Every,
-            Policy::Wrapping,
+            OverflowPolicy::Wrapping,
             |a: u8, b| Some(a | b),
         );
     }
@@ -2210,7 +2210,7 @@ mod tests {
         assert_binary_sound(
             IntOp::BitXor,
             Operand::Valid,
-            Policy::Checked,
+            OverflowPolicy::Checked,
             |a: u8, b| Some(a ^ b),
         );
     }
@@ -2220,7 +2220,7 @@ mod tests {
         assert_binary_sound(
             IntOp::BitXor,
             Operand::Every,
-            Policy::Checked,
+            OverflowPolicy::Checked,
             |a: u8, b| Some(a ^ b),
         );
     }
@@ -2230,7 +2230,7 @@ mod tests {
         assert_binary_sound(
             IntOp::BitXor,
             Operand::Valid,
-            Policy::Wrapping,
+            OverflowPolicy::Wrapping,
             |a: u8, b| Some(a ^ b),
         );
     }
@@ -2240,7 +2240,7 @@ mod tests {
         assert_binary_sound(
             IntOp::BitXor,
             Operand::Every,
-            Policy::Wrapping,
+            OverflowPolicy::Wrapping,
             |a: u8, b| Some(a ^ b),
         );
     }
@@ -2250,7 +2250,7 @@ mod tests {
         assert_binary_sound(
             IntOp::Midpoint,
             Operand::Valid,
-            Policy::Checked,
+            OverflowPolicy::Checked,
             |a: u8, b| Some(a.midpoint(b)),
         );
     }
@@ -2260,7 +2260,7 @@ mod tests {
         assert_binary_sound(
             IntOp::Midpoint,
             Operand::Every,
-            Policy::Checked,
+            OverflowPolicy::Checked,
             |a: u8, b| Some(a.midpoint(b)),
         );
     }
@@ -2270,7 +2270,7 @@ mod tests {
         assert_binary_sound(
             IntOp::Midpoint,
             Operand::Valid,
-            Policy::Wrapping,
+            OverflowPolicy::Wrapping,
             |a: u8, b| Some(a.midpoint(b)),
         );
     }
@@ -2280,110 +2280,120 @@ mod tests {
         assert_binary_sound(
             IntOp::Midpoint,
             Operand::Every,
-            Policy::Wrapping,
+            OverflowPolicy::Wrapping,
             |a: u8, b| Some(a.midpoint(b)),
         );
     }
 
     #[test]
     fn u8_checked_shr_amount_is_sound() {
-        assert_shift_sound(IntOp::Shr, Policy::Checked, |a: u8, s| {
+        assert_shift_sound(IntOp::Shr, OverflowPolicy::Checked, |a: u8, s| {
             a.checked_shr(s)
         });
     }
 
     #[test]
     fn u8_wrapping_shr_amount_is_sound() {
-        assert_shift_sound(IntOp::Shr, Policy::Wrapping, |a: u8, s| {
+        assert_shift_sound(IntOp::Shr, OverflowPolicy::Wrapping, |a: u8, s| {
             Some(a.wrapping_shr(s))
         });
     }
 
     #[test]
     fn u8_checked_unbounded_shr_amount_is_sound() {
-        assert_shift_sound(IntOp::UnboundedShr, Policy::Checked, |a: u8, s| {
-            Some(a.unbounded_shr(s))
-        });
+        assert_shift_sound(
+            IntOp::UnboundedShr,
+            OverflowPolicy::Checked,
+            |a: u8, s| Some(a.unbounded_shr(s)),
+        );
     }
 
     #[test]
     fn u8_wrapping_unbounded_shr_amount_is_sound() {
         assert_shift_sound(
             IntOp::UnboundedShr,
-            Policy::Wrapping,
+            OverflowPolicy::Wrapping,
             |a: u8, s| Some(a.unbounded_shr(s)),
         );
     }
 
     #[test]
     fn u8_checked_shl_amount_is_sound() {
-        assert_shift_sound(IntOp::Shl, Policy::Checked, |a: u8, s| {
+        assert_shift_sound(IntOp::Shl, OverflowPolicy::Checked, |a: u8, s| {
             a.checked_shl(s)
         });
     }
 
     #[test]
     fn u8_wrapping_shl_amount_is_sound() {
-        assert_shift_sound(IntOp::Shl, Policy::Wrapping, |a: u8, s| {
+        assert_shift_sound(IntOp::Shl, OverflowPolicy::Wrapping, |a: u8, s| {
             Some(a.wrapping_shl(s))
         });
     }
 
     #[test]
     fn u8_unbounded_shl_amount_is_sound() {
-        assert_shift_sound(IntOp::UnboundedShl, Policy::Checked, |a: u8, s| {
-            Some(a.unbounded_shl(s))
-        });
+        assert_shift_sound(
+            IntOp::UnboundedShl,
+            OverflowPolicy::Checked,
+            |a: u8, s| Some(a.unbounded_shl(s)),
+        );
     }
 
     #[test]
     fn u8_eval_matches_checked_shl() {
-        assert_shift_eval(IntOp::Shl, Policy::Checked, |a: u8, s| {
+        assert_shift_eval(IntOp::Shl, OverflowPolicy::Checked, |a: u8, s| {
             a.checked_shl(s)
         });
     }
 
     #[test]
     fn u8_eval_matches_wrapping_shl() {
-        assert_shift_eval(IntOp::Shl, Policy::Wrapping, |a: u8, s| {
+        assert_shift_eval(IntOp::Shl, OverflowPolicy::Wrapping, |a: u8, s| {
             Some(a.wrapping_shl(s))
         });
     }
 
     #[test]
     fn u8_eval_matches_unbounded_shl() {
-        assert_shift_eval(IntOp::UnboundedShl, Policy::Checked, |a: u8, s| {
-            Some(a.unbounded_shl(s))
-        });
+        assert_shift_eval(
+            IntOp::UnboundedShl,
+            OverflowPolicy::Checked,
+            |a: u8, s| Some(a.unbounded_shl(s)),
+        );
     }
 
     #[test]
     fn u8_checked_neg_is_sound() {
-        assert_unary_sound(IntOp::Neg, Policy::Checked, |a: u8| {
+        assert_unary_sound(IntOp::Neg, OverflowPolicy::Checked, |a: u8| {
             a.checked_neg()
         });
     }
 
     #[test]
     fn u8_wrapping_neg_is_sound() {
-        assert_unary_sound(IntOp::Neg, Policy::Wrapping, |a: u8| {
+        assert_unary_sound(IntOp::Neg, OverflowPolicy::Wrapping, |a: u8| {
             Some(a.wrapping_neg())
         });
     }
 
     #[test]
     fn u8_checked_not_is_sound() {
-        assert_unary_sound(IntOp::Not, Policy::Checked, |a: u8| Some(!a));
+        assert_unary_sound(IntOp::Not, OverflowPolicy::Checked, |a: u8| {
+            Some(!a)
+        });
     }
 
     #[test]
     fn u8_wrapping_not_is_sound() {
-        assert_unary_sound(IntOp::Not, Policy::Wrapping, |a: u8| Some(!a));
+        assert_unary_sound(IntOp::Not, OverflowPolicy::Wrapping, |a: u8| {
+            Some(!a)
+        });
     }
 
     #[test]
     fn u8_checked_isqrt_is_sound() {
-        assert_unary_sound(IntOp::Isqrt, Policy::Checked, |a: u8| {
+        assert_unary_sound(IntOp::Isqrt, OverflowPolicy::Checked, |a: u8| {
             Some(a.isqrt())
         });
     }
@@ -2393,239 +2403,281 @@ mod tests {
 
     #[test]
     fn u8_eval_matches_checked_add() {
-        assert_binary_eval(IntOp::Add, Policy::Checked, |a: u8, b| {
+        assert_binary_eval(IntOp::Add, OverflowPolicy::Checked, |a: u8, b| {
             a.checked_add(b)
         });
     }
 
     #[test]
     fn u8_eval_matches_wrapping_add() {
-        assert_binary_eval(IntOp::Add, Policy::Wrapping, |a: u8, b| {
+        assert_binary_eval(IntOp::Add, OverflowPolicy::Wrapping, |a: u8, b| {
             Some(a.wrapping_add(b))
         });
     }
 
     #[test]
     fn u8_eval_matches_saturating_add() {
-        assert_binary_eval(IntOp::Add, Policy::Saturating, |a: u8, b| {
-            Some(a.saturating_add(b))
-        });
+        assert_binary_eval(
+            IntOp::Add,
+            OverflowPolicy::Saturating,
+            |a: u8, b| Some(a.saturating_add(b)),
+        );
     }
 
     #[test]
     fn u8_eval_matches_checked_sub() {
-        assert_binary_eval(IntOp::Sub, Policy::Checked, |a: u8, b| {
+        assert_binary_eval(IntOp::Sub, OverflowPolicy::Checked, |a: u8, b| {
             a.checked_sub(b)
         });
     }
 
     #[test]
     fn u8_eval_matches_wrapping_sub() {
-        assert_binary_eval(IntOp::Sub, Policy::Wrapping, |a: u8, b| {
+        assert_binary_eval(IntOp::Sub, OverflowPolicy::Wrapping, |a: u8, b| {
             Some(a.wrapping_sub(b))
         });
     }
 
     #[test]
     fn u8_eval_matches_saturating_sub() {
-        assert_binary_eval(IntOp::Sub, Policy::Saturating, |a: u8, b| {
-            Some(a.saturating_sub(b))
-        });
+        assert_binary_eval(
+            IntOp::Sub,
+            OverflowPolicy::Saturating,
+            |a: u8, b| Some(a.saturating_sub(b)),
+        );
     }
 
     #[test]
     fn u8_eval_matches_checked_mul() {
-        assert_binary_eval(IntOp::Mul, Policy::Checked, |a: u8, b| {
+        assert_binary_eval(IntOp::Mul, OverflowPolicy::Checked, |a: u8, b| {
             a.checked_mul(b)
         });
     }
 
     #[test]
     fn u8_eval_matches_wrapping_mul() {
-        assert_binary_eval(IntOp::Mul, Policy::Wrapping, |a: u8, b| {
+        assert_binary_eval(IntOp::Mul, OverflowPolicy::Wrapping, |a: u8, b| {
             Some(a.wrapping_mul(b))
         });
     }
 
     #[test]
     fn u8_eval_matches_saturating_mul() {
-        assert_binary_eval(IntOp::Mul, Policy::Saturating, |a: u8, b| {
-            Some(a.saturating_mul(b))
-        });
+        assert_binary_eval(
+            IntOp::Mul,
+            OverflowPolicy::Saturating,
+            |a: u8, b| Some(a.saturating_mul(b)),
+        );
     }
 
     #[test]
     fn u8_eval_matches_checked_div() {
-        assert_binary_eval(IntOp::Div, Policy::Checked, |a: u8, b| {
+        assert_binary_eval(IntOp::Div, OverflowPolicy::Checked, |a: u8, b| {
             a.checked_div(b)
         });
     }
 
     #[test]
     fn u8_eval_matches_wrapping_div() {
-        assert_binary_eval(IntOp::Div, Policy::Wrapping, |a: u8, b| {
+        assert_binary_eval(IntOp::Div, OverflowPolicy::Wrapping, |a: u8, b| {
             (b != 0).then(|| a.wrapping_div(b))
         });
     }
 
     #[test]
     fn u8_eval_matches_saturating_div() {
-        assert_binary_eval(IntOp::Div, Policy::Saturating, |a: u8, b| {
-            (b != 0).then(|| a.saturating_div(b))
-        });
+        assert_binary_eval(
+            IntOp::Div,
+            OverflowPolicy::Saturating,
+            |a: u8, b| (b != 0).then(|| a.saturating_div(b)),
+        );
     }
 
     #[test]
     fn u8_eval_matches_checked_rem() {
-        assert_binary_eval(IntOp::Rem, Policy::Checked, |a: u8, b| {
+        assert_binary_eval(IntOp::Rem, OverflowPolicy::Checked, |a: u8, b| {
             a.checked_rem(b)
         });
     }
 
     #[test]
     fn u8_eval_matches_wrapping_rem() {
-        assert_binary_eval(IntOp::Rem, Policy::Wrapping, |a: u8, b| {
+        assert_binary_eval(IntOp::Rem, OverflowPolicy::Wrapping, |a: u8, b| {
             (b != 0).then(|| a.wrapping_rem(b))
         });
     }
 
     #[test]
     fn u8_eval_matches_checked_div_euclid() {
-        assert_binary_eval(IntOp::DivEuclid, Policy::Checked, |a: u8, b| {
-            a.checked_div_euclid(b)
-        });
+        assert_binary_eval(
+            IntOp::DivEuclid,
+            OverflowPolicy::Checked,
+            |a: u8, b| a.checked_div_euclid(b),
+        );
     }
 
     #[test]
     fn u8_eval_matches_wrapping_div_euclid() {
-        assert_binary_eval(IntOp::DivEuclid, Policy::Wrapping, |a: u8, b| {
-            (b != 0).then(|| a.wrapping_div_euclid(b))
-        });
+        assert_binary_eval(
+            IntOp::DivEuclid,
+            OverflowPolicy::Wrapping,
+            |a: u8, b| (b != 0).then(|| a.wrapping_div_euclid(b)),
+        );
     }
 
     #[test]
     fn u8_eval_matches_checked_rem_euclid() {
-        assert_binary_eval(IntOp::RemEuclid, Policy::Checked, |a: u8, b| {
-            a.checked_rem_euclid(b)
-        });
+        assert_binary_eval(
+            IntOp::RemEuclid,
+            OverflowPolicy::Checked,
+            |a: u8, b| a.checked_rem_euclid(b),
+        );
     }
 
     #[test]
     fn u8_eval_matches_wrapping_rem_euclid() {
-        assert_binary_eval(IntOp::RemEuclid, Policy::Wrapping, |a: u8, b| {
-            (b != 0).then(|| a.wrapping_rem_euclid(b))
-        });
+        assert_binary_eval(
+            IntOp::RemEuclid,
+            OverflowPolicy::Wrapping,
+            |a: u8, b| (b != 0).then(|| a.wrapping_rem_euclid(b)),
+        );
     }
 
     #[test]
     fn u8_eval_matches_checked_bit_and() {
-        assert_binary_eval(IntOp::BitAnd, Policy::Checked, |a: u8, b| {
-            Some(a & b)
-        });
+        assert_binary_eval(
+            IntOp::BitAnd,
+            OverflowPolicy::Checked,
+            |a: u8, b| Some(a & b),
+        );
     }
 
     #[test]
     fn u8_eval_matches_wrapping_bit_and() {
-        assert_binary_eval(IntOp::BitAnd, Policy::Wrapping, |a: u8, b| {
-            Some(a & b)
-        });
+        assert_binary_eval(
+            IntOp::BitAnd,
+            OverflowPolicy::Wrapping,
+            |a: u8, b| Some(a & b),
+        );
     }
 
     #[test]
     fn u8_eval_matches_checked_bit_or() {
-        assert_binary_eval(IntOp::BitOr, Policy::Checked, |a: u8, b| {
-            Some(a | b)
-        });
+        assert_binary_eval(
+            IntOp::BitOr,
+            OverflowPolicy::Checked,
+            |a: u8, b| Some(a | b),
+        );
     }
 
     #[test]
     fn u8_eval_matches_wrapping_bit_or() {
-        assert_binary_eval(IntOp::BitOr, Policy::Wrapping, |a: u8, b| {
-            Some(a | b)
-        });
+        assert_binary_eval(
+            IntOp::BitOr,
+            OverflowPolicy::Wrapping,
+            |a: u8, b| Some(a | b),
+        );
     }
 
     #[test]
     fn u8_eval_matches_checked_bit_xor() {
-        assert_binary_eval(IntOp::BitXor, Policy::Checked, |a: u8, b| {
-            Some(a ^ b)
-        });
+        assert_binary_eval(
+            IntOp::BitXor,
+            OverflowPolicy::Checked,
+            |a: u8, b| Some(a ^ b),
+        );
     }
 
     #[test]
     fn u8_eval_matches_wrapping_bit_xor() {
-        assert_binary_eval(IntOp::BitXor, Policy::Wrapping, |a: u8, b| {
-            Some(a ^ b)
-        });
+        assert_binary_eval(
+            IntOp::BitXor,
+            OverflowPolicy::Wrapping,
+            |a: u8, b| Some(a ^ b),
+        );
     }
 
     #[test]
     fn u8_eval_matches_checked_midpoint() {
-        assert_binary_eval(IntOp::Midpoint, Policy::Checked, |a: u8, b| {
-            Some(a.midpoint(b))
-        });
+        assert_binary_eval(
+            IntOp::Midpoint,
+            OverflowPolicy::Checked,
+            |a: u8, b| Some(a.midpoint(b)),
+        );
     }
 
     #[test]
     fn u8_eval_matches_wrapping_midpoint() {
-        assert_binary_eval(IntOp::Midpoint, Policy::Wrapping, |a: u8, b| {
-            Some(a.midpoint(b))
-        });
+        assert_binary_eval(
+            IntOp::Midpoint,
+            OverflowPolicy::Wrapping,
+            |a: u8, b| Some(a.midpoint(b)),
+        );
     }
 
     #[test]
     fn u8_eval_matches_checked_shr() {
-        assert_shift_eval(IntOp::Shr, Policy::Checked, |a: u8, s| {
+        assert_shift_eval(IntOp::Shr, OverflowPolicy::Checked, |a: u8, s| {
             a.checked_shr(s)
         });
     }
 
     #[test]
     fn u8_eval_matches_wrapping_shr() {
-        assert_shift_eval(IntOp::Shr, Policy::Wrapping, |a: u8, s| {
+        assert_shift_eval(IntOp::Shr, OverflowPolicy::Wrapping, |a: u8, s| {
             Some(a.wrapping_shr(s))
         });
     }
 
     #[test]
     fn u8_eval_matches_checked_unbounded_shr() {
-        assert_shift_eval(IntOp::UnboundedShr, Policy::Checked, |a: u8, s| {
-            Some(a.unbounded_shr(s))
-        });
+        assert_shift_eval(
+            IntOp::UnboundedShr,
+            OverflowPolicy::Checked,
+            |a: u8, s| Some(a.unbounded_shr(s)),
+        );
     }
 
     #[test]
     fn u8_eval_matches_wrapping_unbounded_shr() {
-        assert_shift_eval(IntOp::UnboundedShr, Policy::Wrapping, |a: u8, s| {
-            Some(a.unbounded_shr(s))
-        });
+        assert_shift_eval(
+            IntOp::UnboundedShr,
+            OverflowPolicy::Wrapping,
+            |a: u8, s| Some(a.unbounded_shr(s)),
+        );
     }
 
     #[test]
     fn u8_eval_matches_checked_neg() {
-        assert_unary_eval(IntOp::Neg, Policy::Checked, |a: u8| a.checked_neg());
+        assert_unary_eval(IntOp::Neg, OverflowPolicy::Checked, |a: u8| {
+            a.checked_neg()
+        });
     }
 
     #[test]
     fn u8_eval_matches_wrapping_neg() {
-        assert_unary_eval(IntOp::Neg, Policy::Wrapping, |a: u8| {
+        assert_unary_eval(IntOp::Neg, OverflowPolicy::Wrapping, |a: u8| {
             Some(a.wrapping_neg())
         });
     }
 
     #[test]
     fn u8_eval_matches_checked_not() {
-        assert_unary_eval(IntOp::Not, Policy::Checked, |a: u8| Some(!a));
+        assert_unary_eval(IntOp::Not, OverflowPolicy::Checked, |a: u8| {
+            Some(!a)
+        });
     }
 
     #[test]
     fn u8_eval_matches_wrapping_not() {
-        assert_unary_eval(IntOp::Not, Policy::Wrapping, |a: u8| Some(!a));
+        assert_unary_eval(IntOp::Not, OverflowPolicy::Wrapping, |a: u8| {
+            Some(!a)
+        });
     }
 
     #[test]
     fn u8_eval_matches_checked_isqrt() {
-        assert_unary_eval(IntOp::Isqrt, Policy::Checked, |a: u8| {
+        assert_unary_eval(IntOp::Isqrt, OverflowPolicy::Checked, |a: u8| {
             Some(a.isqrt())
         });
     }
@@ -2638,7 +2690,7 @@ mod tests {
         assert_binary_sound(
             IntOp::Add,
             Operand::Valid,
-            Policy::Checked,
+            OverflowPolicy::Checked,
             |a: i8, b| a.checked_add(b),
         );
     }
@@ -2648,7 +2700,7 @@ mod tests {
         assert_binary_sound(
             IntOp::Add,
             Operand::Every,
-            Policy::Checked,
+            OverflowPolicy::Checked,
             |a: i8, b| a.checked_add(b),
         );
     }
@@ -2658,7 +2710,7 @@ mod tests {
         assert_binary_sound(
             IntOp::Add,
             Operand::Valid,
-            Policy::Wrapping,
+            OverflowPolicy::Wrapping,
             |a: i8, b| Some(a.wrapping_add(b)),
         );
     }
@@ -2668,7 +2720,7 @@ mod tests {
         assert_binary_sound(
             IntOp::Add,
             Operand::Every,
-            Policy::Wrapping,
+            OverflowPolicy::Wrapping,
             |a: i8, b| Some(a.wrapping_add(b)),
         );
     }
@@ -2678,7 +2730,7 @@ mod tests {
         assert_binary_sound(
             IntOp::Add,
             Operand::Valid,
-            Policy::Saturating,
+            OverflowPolicy::Saturating,
             |a: i8, b| Some(a.saturating_add(b)),
         );
     }
@@ -2688,7 +2740,7 @@ mod tests {
         assert_binary_sound(
             IntOp::Add,
             Operand::Every,
-            Policy::Saturating,
+            OverflowPolicy::Saturating,
             |a: i8, b| Some(a.saturating_add(b)),
         );
     }
@@ -2698,7 +2750,7 @@ mod tests {
         assert_binary_sound(
             IntOp::Sub,
             Operand::Valid,
-            Policy::Checked,
+            OverflowPolicy::Checked,
             |a: i8, b| a.checked_sub(b),
         );
     }
@@ -2708,7 +2760,7 @@ mod tests {
         assert_binary_sound(
             IntOp::Sub,
             Operand::Every,
-            Policy::Checked,
+            OverflowPolicy::Checked,
             |a: i8, b| a.checked_sub(b),
         );
     }
@@ -2718,7 +2770,7 @@ mod tests {
         assert_binary_sound(
             IntOp::Sub,
             Operand::Valid,
-            Policy::Wrapping,
+            OverflowPolicy::Wrapping,
             |a: i8, b| Some(a.wrapping_sub(b)),
         );
     }
@@ -2728,7 +2780,7 @@ mod tests {
         assert_binary_sound(
             IntOp::Sub,
             Operand::Every,
-            Policy::Wrapping,
+            OverflowPolicy::Wrapping,
             |a: i8, b| Some(a.wrapping_sub(b)),
         );
     }
@@ -2738,7 +2790,7 @@ mod tests {
         assert_binary_sound(
             IntOp::Sub,
             Operand::Valid,
-            Policy::Saturating,
+            OverflowPolicy::Saturating,
             |a: i8, b| Some(a.saturating_sub(b)),
         );
     }
@@ -2748,7 +2800,7 @@ mod tests {
         assert_binary_sound(
             IntOp::Sub,
             Operand::Every,
-            Policy::Saturating,
+            OverflowPolicy::Saturating,
             |a: i8, b| Some(a.saturating_sub(b)),
         );
     }
@@ -2758,7 +2810,7 @@ mod tests {
         assert_binary_sound(
             IntOp::Mul,
             Operand::Valid,
-            Policy::Checked,
+            OverflowPolicy::Checked,
             |a: i8, b| a.checked_mul(b),
         );
     }
@@ -2768,7 +2820,7 @@ mod tests {
         assert_binary_sound(
             IntOp::Mul,
             Operand::Every,
-            Policy::Checked,
+            OverflowPolicy::Checked,
             |a: i8, b| a.checked_mul(b),
         );
     }
@@ -2778,7 +2830,7 @@ mod tests {
         assert_binary_sound(
             IntOp::Mul,
             Operand::Valid,
-            Policy::Wrapping,
+            OverflowPolicy::Wrapping,
             |a: i8, b| Some(a.wrapping_mul(b)),
         );
     }
@@ -2788,7 +2840,7 @@ mod tests {
         assert_binary_sound(
             IntOp::Mul,
             Operand::Every,
-            Policy::Wrapping,
+            OverflowPolicy::Wrapping,
             |a: i8, b| Some(a.wrapping_mul(b)),
         );
     }
@@ -2798,7 +2850,7 @@ mod tests {
         assert_binary_sound(
             IntOp::Mul,
             Operand::Valid,
-            Policy::Saturating,
+            OverflowPolicy::Saturating,
             |a: i8, b| Some(a.saturating_mul(b)),
         );
     }
@@ -2808,7 +2860,7 @@ mod tests {
         assert_binary_sound(
             IntOp::Mul,
             Operand::Every,
-            Policy::Saturating,
+            OverflowPolicy::Saturating,
             |a: i8, b| Some(a.saturating_mul(b)),
         );
     }
@@ -2818,7 +2870,7 @@ mod tests {
         assert_binary_sound(
             IntOp::Div,
             Operand::Valid,
-            Policy::Checked,
+            OverflowPolicy::Checked,
             |a: i8, b| a.checked_div(b),
         );
     }
@@ -2828,7 +2880,7 @@ mod tests {
         assert_binary_sound(
             IntOp::Div,
             Operand::Every,
-            Policy::Checked,
+            OverflowPolicy::Checked,
             |a: i8, b| a.checked_div(b),
         );
     }
@@ -2838,7 +2890,7 @@ mod tests {
         assert_binary_sound(
             IntOp::Div,
             Operand::Valid,
-            Policy::Wrapping,
+            OverflowPolicy::Wrapping,
             |a: i8, b| (b != 0).then(|| a.wrapping_div(b)),
         );
     }
@@ -2848,7 +2900,7 @@ mod tests {
         assert_binary_sound(
             IntOp::Div,
             Operand::Every,
-            Policy::Wrapping,
+            OverflowPolicy::Wrapping,
             |a: i8, b| (b != 0).then(|| a.wrapping_div(b)),
         );
     }
@@ -2858,7 +2910,7 @@ mod tests {
         assert_binary_sound(
             IntOp::Div,
             Operand::Valid,
-            Policy::Saturating,
+            OverflowPolicy::Saturating,
             |a: i8, b| (b != 0).then(|| a.saturating_div(b)),
         );
     }
@@ -2868,7 +2920,7 @@ mod tests {
         assert_binary_sound(
             IntOp::Div,
             Operand::Every,
-            Policy::Saturating,
+            OverflowPolicy::Saturating,
             |a: i8, b| (b != 0).then(|| a.saturating_div(b)),
         );
     }
@@ -2878,7 +2930,7 @@ mod tests {
         assert_binary_sound(
             IntOp::Rem,
             Operand::Valid,
-            Policy::Checked,
+            OverflowPolicy::Checked,
             |a: i8, b| a.checked_rem(b),
         );
     }
@@ -2888,7 +2940,7 @@ mod tests {
         assert_binary_sound(
             IntOp::Rem,
             Operand::Every,
-            Policy::Checked,
+            OverflowPolicy::Checked,
             |a: i8, b| a.checked_rem(b),
         );
     }
@@ -2898,7 +2950,7 @@ mod tests {
         assert_binary_sound(
             IntOp::Rem,
             Operand::Valid,
-            Policy::Wrapping,
+            OverflowPolicy::Wrapping,
             |a: i8, b| (b != 0).then(|| a.wrapping_rem(b)),
         );
     }
@@ -2908,7 +2960,7 @@ mod tests {
         assert_binary_sound(
             IntOp::Rem,
             Operand::Every,
-            Policy::Wrapping,
+            OverflowPolicy::Wrapping,
             |a: i8, b| (b != 0).then(|| a.wrapping_rem(b)),
         );
     }
@@ -2918,7 +2970,7 @@ mod tests {
         assert_binary_sound(
             IntOp::DivEuclid,
             Operand::Valid,
-            Policy::Checked,
+            OverflowPolicy::Checked,
             |a: i8, b| a.checked_div_euclid(b),
         );
     }
@@ -2928,7 +2980,7 @@ mod tests {
         assert_binary_sound(
             IntOp::DivEuclid,
             Operand::Every,
-            Policy::Checked,
+            OverflowPolicy::Checked,
             |a: i8, b| a.checked_div_euclid(b),
         );
     }
@@ -2938,7 +2990,7 @@ mod tests {
         assert_binary_sound(
             IntOp::DivEuclid,
             Operand::Valid,
-            Policy::Wrapping,
+            OverflowPolicy::Wrapping,
             |a: i8, b| (b != 0).then(|| a.wrapping_div_euclid(b)),
         );
     }
@@ -2948,7 +3000,7 @@ mod tests {
         assert_binary_sound(
             IntOp::DivEuclid,
             Operand::Every,
-            Policy::Wrapping,
+            OverflowPolicy::Wrapping,
             |a: i8, b| (b != 0).then(|| a.wrapping_div_euclid(b)),
         );
     }
@@ -2958,7 +3010,7 @@ mod tests {
         assert_binary_sound(
             IntOp::RemEuclid,
             Operand::Valid,
-            Policy::Checked,
+            OverflowPolicy::Checked,
             |a: i8, b| a.checked_rem_euclid(b),
         );
     }
@@ -2968,7 +3020,7 @@ mod tests {
         assert_binary_sound(
             IntOp::RemEuclid,
             Operand::Every,
-            Policy::Checked,
+            OverflowPolicy::Checked,
             |a: i8, b| a.checked_rem_euclid(b),
         );
     }
@@ -2978,7 +3030,7 @@ mod tests {
         assert_binary_sound(
             IntOp::RemEuclid,
             Operand::Valid,
-            Policy::Wrapping,
+            OverflowPolicy::Wrapping,
             |a: i8, b| (b != 0).then(|| a.wrapping_rem_euclid(b)),
         );
     }
@@ -2988,7 +3040,7 @@ mod tests {
         assert_binary_sound(
             IntOp::RemEuclid,
             Operand::Every,
-            Policy::Wrapping,
+            OverflowPolicy::Wrapping,
             |a: i8, b| (b != 0).then(|| a.wrapping_rem_euclid(b)),
         );
     }
@@ -2998,7 +3050,7 @@ mod tests {
         assert_binary_sound(
             IntOp::BitAnd,
             Operand::Valid,
-            Policy::Checked,
+            OverflowPolicy::Checked,
             |a: i8, b| Some(a & b),
         );
     }
@@ -3008,7 +3060,7 @@ mod tests {
         assert_binary_sound(
             IntOp::BitAnd,
             Operand::Every,
-            Policy::Checked,
+            OverflowPolicy::Checked,
             |a: i8, b| Some(a & b),
         );
     }
@@ -3018,7 +3070,7 @@ mod tests {
         assert_binary_sound(
             IntOp::BitAnd,
             Operand::Valid,
-            Policy::Wrapping,
+            OverflowPolicy::Wrapping,
             |a: i8, b| Some(a & b),
         );
     }
@@ -3028,7 +3080,7 @@ mod tests {
         assert_binary_sound(
             IntOp::BitAnd,
             Operand::Every,
-            Policy::Wrapping,
+            OverflowPolicy::Wrapping,
             |a: i8, b| Some(a & b),
         );
     }
@@ -3038,7 +3090,7 @@ mod tests {
         assert_binary_sound(
             IntOp::BitOr,
             Operand::Valid,
-            Policy::Checked,
+            OverflowPolicy::Checked,
             |a: i8, b| Some(a | b),
         );
     }
@@ -3048,7 +3100,7 @@ mod tests {
         assert_binary_sound(
             IntOp::BitOr,
             Operand::Every,
-            Policy::Checked,
+            OverflowPolicy::Checked,
             |a: i8, b| Some(a | b),
         );
     }
@@ -3058,7 +3110,7 @@ mod tests {
         assert_binary_sound(
             IntOp::BitOr,
             Operand::Valid,
-            Policy::Wrapping,
+            OverflowPolicy::Wrapping,
             |a: i8, b| Some(a | b),
         );
     }
@@ -3068,7 +3120,7 @@ mod tests {
         assert_binary_sound(
             IntOp::BitOr,
             Operand::Every,
-            Policy::Wrapping,
+            OverflowPolicy::Wrapping,
             |a: i8, b| Some(a | b),
         );
     }
@@ -3078,7 +3130,7 @@ mod tests {
         assert_binary_sound(
             IntOp::BitXor,
             Operand::Valid,
-            Policy::Checked,
+            OverflowPolicy::Checked,
             |a: i8, b| Some(a ^ b),
         );
     }
@@ -3088,7 +3140,7 @@ mod tests {
         assert_binary_sound(
             IntOp::BitXor,
             Operand::Every,
-            Policy::Checked,
+            OverflowPolicy::Checked,
             |a: i8, b| Some(a ^ b),
         );
     }
@@ -3098,7 +3150,7 @@ mod tests {
         assert_binary_sound(
             IntOp::BitXor,
             Operand::Valid,
-            Policy::Wrapping,
+            OverflowPolicy::Wrapping,
             |a: i8, b| Some(a ^ b),
         );
     }
@@ -3108,7 +3160,7 @@ mod tests {
         assert_binary_sound(
             IntOp::BitXor,
             Operand::Every,
-            Policy::Wrapping,
+            OverflowPolicy::Wrapping,
             |a: i8, b| Some(a ^ b),
         );
     }
@@ -3118,7 +3170,7 @@ mod tests {
         assert_binary_sound(
             IntOp::Midpoint,
             Operand::Valid,
-            Policy::Checked,
+            OverflowPolicy::Checked,
             |a: i8, b| Some(a.midpoint(b)),
         );
     }
@@ -3128,7 +3180,7 @@ mod tests {
         assert_binary_sound(
             IntOp::Midpoint,
             Operand::Every,
-            Policy::Checked,
+            OverflowPolicy::Checked,
             |a: i8, b| Some(a.midpoint(b)),
         );
     }
@@ -3138,7 +3190,7 @@ mod tests {
         assert_binary_sound(
             IntOp::Midpoint,
             Operand::Valid,
-            Policy::Wrapping,
+            OverflowPolicy::Wrapping,
             |a: i8, b| Some(a.midpoint(b)),
         );
     }
@@ -3148,138 +3200,148 @@ mod tests {
         assert_binary_sound(
             IntOp::Midpoint,
             Operand::Every,
-            Policy::Wrapping,
+            OverflowPolicy::Wrapping,
             |a: i8, b| Some(a.midpoint(b)),
         );
     }
 
     #[test]
     fn i8_checked_shr_amount_is_sound() {
-        assert_shift_sound(IntOp::Shr, Policy::Checked, |a: i8, s| {
+        assert_shift_sound(IntOp::Shr, OverflowPolicy::Checked, |a: i8, s| {
             a.checked_shr(s)
         });
     }
 
     #[test]
     fn i8_wrapping_shr_amount_is_sound() {
-        assert_shift_sound(IntOp::Shr, Policy::Wrapping, |a: i8, s| {
+        assert_shift_sound(IntOp::Shr, OverflowPolicy::Wrapping, |a: i8, s| {
             Some(a.wrapping_shr(s))
         });
     }
 
     #[test]
     fn i8_checked_unbounded_shr_amount_is_sound() {
-        assert_shift_sound(IntOp::UnboundedShr, Policy::Checked, |a: i8, s| {
-            Some(a.unbounded_shr(s))
-        });
+        assert_shift_sound(
+            IntOp::UnboundedShr,
+            OverflowPolicy::Checked,
+            |a: i8, s| Some(a.unbounded_shr(s)),
+        );
     }
 
     #[test]
     fn i8_wrapping_unbounded_shr_amount_is_sound() {
         assert_shift_sound(
             IntOp::UnboundedShr,
-            Policy::Wrapping,
+            OverflowPolicy::Wrapping,
             |a: i8, s| Some(a.unbounded_shr(s)),
         );
     }
 
     #[test]
     fn i8_checked_shl_amount_is_sound() {
-        assert_shift_sound(IntOp::Shl, Policy::Checked, |a: i8, s| {
+        assert_shift_sound(IntOp::Shl, OverflowPolicy::Checked, |a: i8, s| {
             a.checked_shl(s)
         });
     }
 
     #[test]
     fn i8_wrapping_shl_amount_is_sound() {
-        assert_shift_sound(IntOp::Shl, Policy::Wrapping, |a: i8, s| {
+        assert_shift_sound(IntOp::Shl, OverflowPolicy::Wrapping, |a: i8, s| {
             Some(a.wrapping_shl(s))
         });
     }
 
     #[test]
     fn i8_unbounded_shl_amount_is_sound() {
-        assert_shift_sound(IntOp::UnboundedShl, Policy::Checked, |a: i8, s| {
-            Some(a.unbounded_shl(s))
-        });
+        assert_shift_sound(
+            IntOp::UnboundedShl,
+            OverflowPolicy::Checked,
+            |a: i8, s| Some(a.unbounded_shl(s)),
+        );
     }
 
     #[test]
     fn i8_eval_matches_checked_shl() {
-        assert_shift_eval(IntOp::Shl, Policy::Checked, |a: i8, s| {
+        assert_shift_eval(IntOp::Shl, OverflowPolicy::Checked, |a: i8, s| {
             a.checked_shl(s)
         });
     }
 
     #[test]
     fn i8_eval_matches_wrapping_shl() {
-        assert_shift_eval(IntOp::Shl, Policy::Wrapping, |a: i8, s| {
+        assert_shift_eval(IntOp::Shl, OverflowPolicy::Wrapping, |a: i8, s| {
             Some(a.wrapping_shl(s))
         });
     }
 
     #[test]
     fn i8_eval_matches_unbounded_shl() {
-        assert_shift_eval(IntOp::UnboundedShl, Policy::Checked, |a: i8, s| {
-            Some(a.unbounded_shl(s))
-        });
+        assert_shift_eval(
+            IntOp::UnboundedShl,
+            OverflowPolicy::Checked,
+            |a: i8, s| Some(a.unbounded_shl(s)),
+        );
     }
 
     #[test]
     fn i8_checked_neg_is_sound() {
-        assert_unary_sound(IntOp::Neg, Policy::Checked, |a: i8| {
+        assert_unary_sound(IntOp::Neg, OverflowPolicy::Checked, |a: i8| {
             a.checked_neg()
         });
     }
 
     #[test]
     fn i8_wrapping_neg_is_sound() {
-        assert_unary_sound(IntOp::Neg, Policy::Wrapping, |a: i8| {
+        assert_unary_sound(IntOp::Neg, OverflowPolicy::Wrapping, |a: i8| {
             Some(a.wrapping_neg())
         });
     }
 
     #[test]
     fn i8_checked_not_is_sound() {
-        assert_unary_sound(IntOp::Not, Policy::Checked, |a: i8| Some(!a));
+        assert_unary_sound(IntOp::Not, OverflowPolicy::Checked, |a: i8| {
+            Some(!a)
+        });
     }
 
     #[test]
     fn i8_wrapping_not_is_sound() {
-        assert_unary_sound(IntOp::Not, Policy::Wrapping, |a: i8| Some(!a));
+        assert_unary_sound(IntOp::Not, OverflowPolicy::Wrapping, |a: i8| {
+            Some(!a)
+        });
     }
 
     #[test]
     fn i8_saturating_neg_is_sound() {
-        assert_unary_sound(IntOp::Neg, Policy::Saturating, |a: i8| {
+        assert_unary_sound(IntOp::Neg, OverflowPolicy::Saturating, |a: i8| {
             Some(a.saturating_neg())
         });
     }
 
     #[test]
     fn i8_checked_abs_is_sound() {
-        assert_unary_sound(IntOp::Abs, Policy::Checked, |a: i8| {
+        assert_unary_sound(IntOp::Abs, OverflowPolicy::Checked, |a: i8| {
             a.checked_abs()
         });
     }
 
     #[test]
     fn i8_wrapping_abs_is_sound() {
-        assert_unary_sound(IntOp::Abs, Policy::Wrapping, |a: i8| {
+        assert_unary_sound(IntOp::Abs, OverflowPolicy::Wrapping, |a: i8| {
             Some(a.wrapping_abs())
         });
     }
 
     #[test]
     fn i8_saturating_abs_is_sound() {
-        assert_unary_sound(IntOp::Abs, Policy::Saturating, |a: i8| {
+        assert_unary_sound(IntOp::Abs, OverflowPolicy::Saturating, |a: i8| {
             Some(a.saturating_abs())
         });
     }
 
     #[test]
     fn i8_checked_isqrt_is_sound() {
-        assert_unary_sound(IntOp::Isqrt, Policy::Checked, |a: i8| {
+        assert_unary_sound(IntOp::Isqrt, OverflowPolicy::Checked, |a: i8| {
             a.checked_isqrt()
         });
     }
@@ -3289,265 +3351,309 @@ mod tests {
 
     #[test]
     fn i8_eval_matches_checked_add() {
-        assert_binary_eval(IntOp::Add, Policy::Checked, |a: i8, b| {
+        assert_binary_eval(IntOp::Add, OverflowPolicy::Checked, |a: i8, b| {
             a.checked_add(b)
         });
     }
 
     #[test]
     fn i8_eval_matches_wrapping_add() {
-        assert_binary_eval(IntOp::Add, Policy::Wrapping, |a: i8, b| {
+        assert_binary_eval(IntOp::Add, OverflowPolicy::Wrapping, |a: i8, b| {
             Some(a.wrapping_add(b))
         });
     }
 
     #[test]
     fn i8_eval_matches_saturating_add() {
-        assert_binary_eval(IntOp::Add, Policy::Saturating, |a: i8, b| {
-            Some(a.saturating_add(b))
-        });
+        assert_binary_eval(
+            IntOp::Add,
+            OverflowPolicy::Saturating,
+            |a: i8, b| Some(a.saturating_add(b)),
+        );
     }
 
     #[test]
     fn i8_eval_matches_checked_sub() {
-        assert_binary_eval(IntOp::Sub, Policy::Checked, |a: i8, b| {
+        assert_binary_eval(IntOp::Sub, OverflowPolicy::Checked, |a: i8, b| {
             a.checked_sub(b)
         });
     }
 
     #[test]
     fn i8_eval_matches_wrapping_sub() {
-        assert_binary_eval(IntOp::Sub, Policy::Wrapping, |a: i8, b| {
+        assert_binary_eval(IntOp::Sub, OverflowPolicy::Wrapping, |a: i8, b| {
             Some(a.wrapping_sub(b))
         });
     }
 
     #[test]
     fn i8_eval_matches_saturating_sub() {
-        assert_binary_eval(IntOp::Sub, Policy::Saturating, |a: i8, b| {
-            Some(a.saturating_sub(b))
-        });
+        assert_binary_eval(
+            IntOp::Sub,
+            OverflowPolicy::Saturating,
+            |a: i8, b| Some(a.saturating_sub(b)),
+        );
     }
 
     #[test]
     fn i8_eval_matches_checked_mul() {
-        assert_binary_eval(IntOp::Mul, Policy::Checked, |a: i8, b| {
+        assert_binary_eval(IntOp::Mul, OverflowPolicy::Checked, |a: i8, b| {
             a.checked_mul(b)
         });
     }
 
     #[test]
     fn i8_eval_matches_wrapping_mul() {
-        assert_binary_eval(IntOp::Mul, Policy::Wrapping, |a: i8, b| {
+        assert_binary_eval(IntOp::Mul, OverflowPolicy::Wrapping, |a: i8, b| {
             Some(a.wrapping_mul(b))
         });
     }
 
     #[test]
     fn i8_eval_matches_saturating_mul() {
-        assert_binary_eval(IntOp::Mul, Policy::Saturating, |a: i8, b| {
-            Some(a.saturating_mul(b))
-        });
+        assert_binary_eval(
+            IntOp::Mul,
+            OverflowPolicy::Saturating,
+            |a: i8, b| Some(a.saturating_mul(b)),
+        );
     }
 
     #[test]
     fn i8_eval_matches_checked_div() {
-        assert_binary_eval(IntOp::Div, Policy::Checked, |a: i8, b| {
+        assert_binary_eval(IntOp::Div, OverflowPolicy::Checked, |a: i8, b| {
             a.checked_div(b)
         });
     }
 
     #[test]
     fn i8_eval_matches_wrapping_div() {
-        assert_binary_eval(IntOp::Div, Policy::Wrapping, |a: i8, b| {
+        assert_binary_eval(IntOp::Div, OverflowPolicy::Wrapping, |a: i8, b| {
             (b != 0).then(|| a.wrapping_div(b))
         });
     }
 
     #[test]
     fn i8_eval_matches_saturating_div() {
-        assert_binary_eval(IntOp::Div, Policy::Saturating, |a: i8, b| {
-            (b != 0).then(|| a.saturating_div(b))
-        });
+        assert_binary_eval(
+            IntOp::Div,
+            OverflowPolicy::Saturating,
+            |a: i8, b| (b != 0).then(|| a.saturating_div(b)),
+        );
     }
 
     #[test]
     fn i8_eval_matches_checked_rem() {
-        assert_binary_eval(IntOp::Rem, Policy::Checked, |a: i8, b| {
+        assert_binary_eval(IntOp::Rem, OverflowPolicy::Checked, |a: i8, b| {
             a.checked_rem(b)
         });
     }
 
     #[test]
     fn i8_eval_matches_wrapping_rem() {
-        assert_binary_eval(IntOp::Rem, Policy::Wrapping, |a: i8, b| {
+        assert_binary_eval(IntOp::Rem, OverflowPolicy::Wrapping, |a: i8, b| {
             (b != 0).then(|| a.wrapping_rem(b))
         });
     }
 
     #[test]
     fn i8_eval_matches_checked_div_euclid() {
-        assert_binary_eval(IntOp::DivEuclid, Policy::Checked, |a: i8, b| {
-            a.checked_div_euclid(b)
-        });
+        assert_binary_eval(
+            IntOp::DivEuclid,
+            OverflowPolicy::Checked,
+            |a: i8, b| a.checked_div_euclid(b),
+        );
     }
 
     #[test]
     fn i8_eval_matches_wrapping_div_euclid() {
-        assert_binary_eval(IntOp::DivEuclid, Policy::Wrapping, |a: i8, b| {
-            (b != 0).then(|| a.wrapping_div_euclid(b))
-        });
+        assert_binary_eval(
+            IntOp::DivEuclid,
+            OverflowPolicy::Wrapping,
+            |a: i8, b| (b != 0).then(|| a.wrapping_div_euclid(b)),
+        );
     }
 
     #[test]
     fn i8_eval_matches_checked_rem_euclid() {
-        assert_binary_eval(IntOp::RemEuclid, Policy::Checked, |a: i8, b| {
-            a.checked_rem_euclid(b)
-        });
+        assert_binary_eval(
+            IntOp::RemEuclid,
+            OverflowPolicy::Checked,
+            |a: i8, b| a.checked_rem_euclid(b),
+        );
     }
 
     #[test]
     fn i8_eval_matches_wrapping_rem_euclid() {
-        assert_binary_eval(IntOp::RemEuclid, Policy::Wrapping, |a: i8, b| {
-            (b != 0).then(|| a.wrapping_rem_euclid(b))
-        });
+        assert_binary_eval(
+            IntOp::RemEuclid,
+            OverflowPolicy::Wrapping,
+            |a: i8, b| (b != 0).then(|| a.wrapping_rem_euclid(b)),
+        );
     }
 
     #[test]
     fn i8_eval_matches_checked_bit_and() {
-        assert_binary_eval(IntOp::BitAnd, Policy::Checked, |a: i8, b| {
-            Some(a & b)
-        });
+        assert_binary_eval(
+            IntOp::BitAnd,
+            OverflowPolicy::Checked,
+            |a: i8, b| Some(a & b),
+        );
     }
 
     #[test]
     fn i8_eval_matches_wrapping_bit_and() {
-        assert_binary_eval(IntOp::BitAnd, Policy::Wrapping, |a: i8, b| {
-            Some(a & b)
-        });
+        assert_binary_eval(
+            IntOp::BitAnd,
+            OverflowPolicy::Wrapping,
+            |a: i8, b| Some(a & b),
+        );
     }
 
     #[test]
     fn i8_eval_matches_checked_bit_or() {
-        assert_binary_eval(IntOp::BitOr, Policy::Checked, |a: i8, b| {
-            Some(a | b)
-        });
+        assert_binary_eval(
+            IntOp::BitOr,
+            OverflowPolicy::Checked,
+            |a: i8, b| Some(a | b),
+        );
     }
 
     #[test]
     fn i8_eval_matches_wrapping_bit_or() {
-        assert_binary_eval(IntOp::BitOr, Policy::Wrapping, |a: i8, b| {
-            Some(a | b)
-        });
+        assert_binary_eval(
+            IntOp::BitOr,
+            OverflowPolicy::Wrapping,
+            |a: i8, b| Some(a | b),
+        );
     }
 
     #[test]
     fn i8_eval_matches_checked_bit_xor() {
-        assert_binary_eval(IntOp::BitXor, Policy::Checked, |a: i8, b| {
-            Some(a ^ b)
-        });
+        assert_binary_eval(
+            IntOp::BitXor,
+            OverflowPolicy::Checked,
+            |a: i8, b| Some(a ^ b),
+        );
     }
 
     #[test]
     fn i8_eval_matches_wrapping_bit_xor() {
-        assert_binary_eval(IntOp::BitXor, Policy::Wrapping, |a: i8, b| {
-            Some(a ^ b)
-        });
+        assert_binary_eval(
+            IntOp::BitXor,
+            OverflowPolicy::Wrapping,
+            |a: i8, b| Some(a ^ b),
+        );
     }
 
     #[test]
     fn i8_eval_matches_checked_midpoint() {
-        assert_binary_eval(IntOp::Midpoint, Policy::Checked, |a: i8, b| {
-            Some(a.midpoint(b))
-        });
+        assert_binary_eval(
+            IntOp::Midpoint,
+            OverflowPolicy::Checked,
+            |a: i8, b| Some(a.midpoint(b)),
+        );
     }
 
     #[test]
     fn i8_eval_matches_wrapping_midpoint() {
-        assert_binary_eval(IntOp::Midpoint, Policy::Wrapping, |a: i8, b| {
-            Some(a.midpoint(b))
-        });
+        assert_binary_eval(
+            IntOp::Midpoint,
+            OverflowPolicy::Wrapping,
+            |a: i8, b| Some(a.midpoint(b)),
+        );
     }
 
     #[test]
     fn i8_eval_matches_checked_shr() {
-        assert_shift_eval(IntOp::Shr, Policy::Checked, |a: i8, s| {
+        assert_shift_eval(IntOp::Shr, OverflowPolicy::Checked, |a: i8, s| {
             a.checked_shr(s)
         });
     }
 
     #[test]
     fn i8_eval_matches_wrapping_shr() {
-        assert_shift_eval(IntOp::Shr, Policy::Wrapping, |a: i8, s| {
+        assert_shift_eval(IntOp::Shr, OverflowPolicy::Wrapping, |a: i8, s| {
             Some(a.wrapping_shr(s))
         });
     }
 
     #[test]
     fn i8_eval_matches_checked_unbounded_shr() {
-        assert_shift_eval(IntOp::UnboundedShr, Policy::Checked, |a: i8, s| {
-            Some(a.unbounded_shr(s))
-        });
+        assert_shift_eval(
+            IntOp::UnboundedShr,
+            OverflowPolicy::Checked,
+            |a: i8, s| Some(a.unbounded_shr(s)),
+        );
     }
 
     #[test]
     fn i8_eval_matches_wrapping_unbounded_shr() {
-        assert_shift_eval(IntOp::UnboundedShr, Policy::Wrapping, |a: i8, s| {
-            Some(a.unbounded_shr(s))
-        });
+        assert_shift_eval(
+            IntOp::UnboundedShr,
+            OverflowPolicy::Wrapping,
+            |a: i8, s| Some(a.unbounded_shr(s)),
+        );
     }
 
     #[test]
     fn i8_eval_matches_checked_neg() {
-        assert_unary_eval(IntOp::Neg, Policy::Checked, |a: i8| a.checked_neg());
+        assert_unary_eval(IntOp::Neg, OverflowPolicy::Checked, |a: i8| {
+            a.checked_neg()
+        });
     }
 
     #[test]
     fn i8_eval_matches_wrapping_neg() {
-        assert_unary_eval(IntOp::Neg, Policy::Wrapping, |a: i8| {
+        assert_unary_eval(IntOp::Neg, OverflowPolicy::Wrapping, |a: i8| {
             Some(a.wrapping_neg())
         });
     }
 
     #[test]
     fn i8_eval_matches_checked_not() {
-        assert_unary_eval(IntOp::Not, Policy::Checked, |a: i8| Some(!a));
+        assert_unary_eval(IntOp::Not, OverflowPolicy::Checked, |a: i8| {
+            Some(!a)
+        });
     }
 
     #[test]
     fn i8_eval_matches_wrapping_not() {
-        assert_unary_eval(IntOp::Not, Policy::Wrapping, |a: i8| Some(!a));
+        assert_unary_eval(IntOp::Not, OverflowPolicy::Wrapping, |a: i8| {
+            Some(!a)
+        });
     }
 
     #[test]
     fn i8_eval_matches_saturating_neg() {
-        assert_unary_eval(IntOp::Neg, Policy::Saturating, |a: i8| {
+        assert_unary_eval(IntOp::Neg, OverflowPolicy::Saturating, |a: i8| {
             Some(a.saturating_neg())
         });
     }
 
     #[test]
     fn i8_eval_matches_checked_abs() {
-        assert_unary_eval(IntOp::Abs, Policy::Checked, |a: i8| a.checked_abs());
+        assert_unary_eval(IntOp::Abs, OverflowPolicy::Checked, |a: i8| {
+            a.checked_abs()
+        });
     }
 
     #[test]
     fn i8_eval_matches_wrapping_abs() {
-        assert_unary_eval(IntOp::Abs, Policy::Wrapping, |a: i8| {
+        assert_unary_eval(IntOp::Abs, OverflowPolicy::Wrapping, |a: i8| {
             Some(a.wrapping_abs())
         });
     }
 
     #[test]
     fn i8_eval_matches_saturating_abs() {
-        assert_unary_eval(IntOp::Abs, Policy::Saturating, |a: i8| {
+        assert_unary_eval(IntOp::Abs, OverflowPolicy::Saturating, |a: i8| {
             Some(a.saturating_abs())
         });
     }
 
     #[test]
     fn i8_eval_matches_checked_isqrt() {
-        assert_unary_eval(IntOp::Isqrt, Policy::Checked, |a: i8| {
+        assert_unary_eval(IntOp::Isqrt, OverflowPolicy::Checked, |a: i8| {
             a.checked_isqrt()
         });
     }
@@ -3560,7 +3666,7 @@ mod tests {
         assert_binary_sound(
             IntOp::Add,
             Operand::Valid,
-            Policy::Checked,
+            OverflowPolicy::Checked,
             |a: u128, b| a.checked_add(b),
         );
     }
@@ -3570,7 +3676,7 @@ mod tests {
         assert_binary_sound(
             IntOp::Add,
             Operand::Every,
-            Policy::Checked,
+            OverflowPolicy::Checked,
             |a: u128, b| a.checked_add(b),
         );
     }
@@ -3580,7 +3686,7 @@ mod tests {
         assert_binary_sound(
             IntOp::Add,
             Operand::Valid,
-            Policy::Wrapping,
+            OverflowPolicy::Wrapping,
             |a: u128, b| Some(a.wrapping_add(b)),
         );
     }
@@ -3590,7 +3696,7 @@ mod tests {
         assert_binary_sound(
             IntOp::Add,
             Operand::Every,
-            Policy::Wrapping,
+            OverflowPolicy::Wrapping,
             |a: u128, b| Some(a.wrapping_add(b)),
         );
     }
@@ -3600,7 +3706,7 @@ mod tests {
         assert_binary_sound(
             IntOp::Add,
             Operand::Valid,
-            Policy::Saturating,
+            OverflowPolicy::Saturating,
             |a: u128, b| Some(a.saturating_add(b)),
         );
     }
@@ -3610,7 +3716,7 @@ mod tests {
         assert_binary_sound(
             IntOp::Add,
             Operand::Every,
-            Policy::Saturating,
+            OverflowPolicy::Saturating,
             |a: u128, b| Some(a.saturating_add(b)),
         );
     }
@@ -3620,7 +3726,7 @@ mod tests {
         assert_binary_sound(
             IntOp::Sub,
             Operand::Valid,
-            Policy::Checked,
+            OverflowPolicy::Checked,
             |a: u128, b| a.checked_sub(b),
         );
     }
@@ -3630,7 +3736,7 @@ mod tests {
         assert_binary_sound(
             IntOp::Sub,
             Operand::Every,
-            Policy::Checked,
+            OverflowPolicy::Checked,
             |a: u128, b| a.checked_sub(b),
         );
     }
@@ -3640,7 +3746,7 @@ mod tests {
         assert_binary_sound(
             IntOp::Sub,
             Operand::Valid,
-            Policy::Wrapping,
+            OverflowPolicy::Wrapping,
             |a: u128, b| Some(a.wrapping_sub(b)),
         );
     }
@@ -3650,7 +3756,7 @@ mod tests {
         assert_binary_sound(
             IntOp::Sub,
             Operand::Every,
-            Policy::Wrapping,
+            OverflowPolicy::Wrapping,
             |a: u128, b| Some(a.wrapping_sub(b)),
         );
     }
@@ -3660,7 +3766,7 @@ mod tests {
         assert_binary_sound(
             IntOp::Sub,
             Operand::Valid,
-            Policy::Saturating,
+            OverflowPolicy::Saturating,
             |a: u128, b| Some(a.saturating_sub(b)),
         );
     }
@@ -3670,7 +3776,7 @@ mod tests {
         assert_binary_sound(
             IntOp::Sub,
             Operand::Every,
-            Policy::Saturating,
+            OverflowPolicy::Saturating,
             |a: u128, b| Some(a.saturating_sub(b)),
         );
     }
@@ -3680,7 +3786,7 @@ mod tests {
         assert_binary_sound(
             IntOp::Mul,
             Operand::Valid,
-            Policy::Checked,
+            OverflowPolicy::Checked,
             |a: u128, b| a.checked_mul(b),
         );
     }
@@ -3690,7 +3796,7 @@ mod tests {
         assert_binary_sound(
             IntOp::Mul,
             Operand::Every,
-            Policy::Checked,
+            OverflowPolicy::Checked,
             |a: u128, b| a.checked_mul(b),
         );
     }
@@ -3700,7 +3806,7 @@ mod tests {
         assert_binary_sound(
             IntOp::Mul,
             Operand::Valid,
-            Policy::Wrapping,
+            OverflowPolicy::Wrapping,
             |a: u128, b| Some(a.wrapping_mul(b)),
         );
     }
@@ -3710,7 +3816,7 @@ mod tests {
         assert_binary_sound(
             IntOp::Mul,
             Operand::Every,
-            Policy::Wrapping,
+            OverflowPolicy::Wrapping,
             |a: u128, b| Some(a.wrapping_mul(b)),
         );
     }
@@ -3720,7 +3826,7 @@ mod tests {
         assert_binary_sound(
             IntOp::Mul,
             Operand::Valid,
-            Policy::Saturating,
+            OverflowPolicy::Saturating,
             |a: u128, b| Some(a.saturating_mul(b)),
         );
     }
@@ -3730,7 +3836,7 @@ mod tests {
         assert_binary_sound(
             IntOp::Mul,
             Operand::Every,
-            Policy::Saturating,
+            OverflowPolicy::Saturating,
             |a: u128, b| Some(a.saturating_mul(b)),
         );
     }
@@ -3740,7 +3846,7 @@ mod tests {
         assert_binary_sound(
             IntOp::Div,
             Operand::Valid,
-            Policy::Checked,
+            OverflowPolicy::Checked,
             |a: u128, b| a.checked_div(b),
         );
     }
@@ -3750,7 +3856,7 @@ mod tests {
         assert_binary_sound(
             IntOp::Div,
             Operand::Every,
-            Policy::Checked,
+            OverflowPolicy::Checked,
             |a: u128, b| a.checked_div(b),
         );
     }
@@ -3760,7 +3866,7 @@ mod tests {
         assert_binary_sound(
             IntOp::Div,
             Operand::Valid,
-            Policy::Wrapping,
+            OverflowPolicy::Wrapping,
             |a: u128, b| (b != 0).then(|| a.wrapping_div(b)),
         );
     }
@@ -3770,7 +3876,7 @@ mod tests {
         assert_binary_sound(
             IntOp::Div,
             Operand::Every,
-            Policy::Wrapping,
+            OverflowPolicy::Wrapping,
             |a: u128, b| (b != 0).then(|| a.wrapping_div(b)),
         );
     }
@@ -3780,7 +3886,7 @@ mod tests {
         assert_binary_sound(
             IntOp::Div,
             Operand::Valid,
-            Policy::Saturating,
+            OverflowPolicy::Saturating,
             |a: u128, b| (b != 0).then(|| a.saturating_div(b)),
         );
     }
@@ -3790,7 +3896,7 @@ mod tests {
         assert_binary_sound(
             IntOp::Div,
             Operand::Every,
-            Policy::Saturating,
+            OverflowPolicy::Saturating,
             |a: u128, b| (b != 0).then(|| a.saturating_div(b)),
         );
     }
@@ -3800,7 +3906,7 @@ mod tests {
         assert_binary_sound(
             IntOp::Rem,
             Operand::Valid,
-            Policy::Checked,
+            OverflowPolicy::Checked,
             |a: u128, b| a.checked_rem(b),
         );
     }
@@ -3810,7 +3916,7 @@ mod tests {
         assert_binary_sound(
             IntOp::Rem,
             Operand::Every,
-            Policy::Checked,
+            OverflowPolicy::Checked,
             |a: u128, b| a.checked_rem(b),
         );
     }
@@ -3820,7 +3926,7 @@ mod tests {
         assert_binary_sound(
             IntOp::Rem,
             Operand::Valid,
-            Policy::Wrapping,
+            OverflowPolicy::Wrapping,
             |a: u128, b| (b != 0).then(|| a.wrapping_rem(b)),
         );
     }
@@ -3830,7 +3936,7 @@ mod tests {
         assert_binary_sound(
             IntOp::Rem,
             Operand::Every,
-            Policy::Wrapping,
+            OverflowPolicy::Wrapping,
             |a: u128, b| (b != 0).then(|| a.wrapping_rem(b)),
         );
     }
@@ -3840,7 +3946,7 @@ mod tests {
         assert_binary_sound(
             IntOp::DivEuclid,
             Operand::Valid,
-            Policy::Checked,
+            OverflowPolicy::Checked,
             |a: u128, b| a.checked_div_euclid(b),
         );
     }
@@ -3850,7 +3956,7 @@ mod tests {
         assert_binary_sound(
             IntOp::DivEuclid,
             Operand::Every,
-            Policy::Checked,
+            OverflowPolicy::Checked,
             |a: u128, b| a.checked_div_euclid(b),
         );
     }
@@ -3860,7 +3966,7 @@ mod tests {
         assert_binary_sound(
             IntOp::DivEuclid,
             Operand::Valid,
-            Policy::Wrapping,
+            OverflowPolicy::Wrapping,
             |a: u128, b| (b != 0).then(|| a.wrapping_div_euclid(b)),
         );
     }
@@ -3870,7 +3976,7 @@ mod tests {
         assert_binary_sound(
             IntOp::DivEuclid,
             Operand::Every,
-            Policy::Wrapping,
+            OverflowPolicy::Wrapping,
             |a: u128, b| (b != 0).then(|| a.wrapping_div_euclid(b)),
         );
     }
@@ -3880,7 +3986,7 @@ mod tests {
         assert_binary_sound(
             IntOp::RemEuclid,
             Operand::Valid,
-            Policy::Checked,
+            OverflowPolicy::Checked,
             |a: u128, b| a.checked_rem_euclid(b),
         );
     }
@@ -3890,7 +3996,7 @@ mod tests {
         assert_binary_sound(
             IntOp::RemEuclid,
             Operand::Every,
-            Policy::Checked,
+            OverflowPolicy::Checked,
             |a: u128, b| a.checked_rem_euclid(b),
         );
     }
@@ -3900,7 +4006,7 @@ mod tests {
         assert_binary_sound(
             IntOp::RemEuclid,
             Operand::Valid,
-            Policy::Wrapping,
+            OverflowPolicy::Wrapping,
             |a: u128, b| (b != 0).then(|| a.wrapping_rem_euclid(b)),
         );
     }
@@ -3910,7 +4016,7 @@ mod tests {
         assert_binary_sound(
             IntOp::RemEuclid,
             Operand::Every,
-            Policy::Wrapping,
+            OverflowPolicy::Wrapping,
             |a: u128, b| (b != 0).then(|| a.wrapping_rem_euclid(b)),
         );
     }
@@ -3920,7 +4026,7 @@ mod tests {
         assert_binary_sound(
             IntOp::BitAnd,
             Operand::Valid,
-            Policy::Checked,
+            OverflowPolicy::Checked,
             |a: u128, b| Some(a & b),
         );
     }
@@ -3930,7 +4036,7 @@ mod tests {
         assert_binary_sound(
             IntOp::BitAnd,
             Operand::Every,
-            Policy::Checked,
+            OverflowPolicy::Checked,
             |a: u128, b| Some(a & b),
         );
     }
@@ -3940,7 +4046,7 @@ mod tests {
         assert_binary_sound(
             IntOp::BitAnd,
             Operand::Valid,
-            Policy::Wrapping,
+            OverflowPolicy::Wrapping,
             |a: u128, b| Some(a & b),
         );
     }
@@ -3950,7 +4056,7 @@ mod tests {
         assert_binary_sound(
             IntOp::BitAnd,
             Operand::Every,
-            Policy::Wrapping,
+            OverflowPolicy::Wrapping,
             |a: u128, b| Some(a & b),
         );
     }
@@ -3960,7 +4066,7 @@ mod tests {
         assert_binary_sound(
             IntOp::BitOr,
             Operand::Valid,
-            Policy::Checked,
+            OverflowPolicy::Checked,
             |a: u128, b| Some(a | b),
         );
     }
@@ -3970,7 +4076,7 @@ mod tests {
         assert_binary_sound(
             IntOp::BitOr,
             Operand::Every,
-            Policy::Checked,
+            OverflowPolicy::Checked,
             |a: u128, b| Some(a | b),
         );
     }
@@ -3980,7 +4086,7 @@ mod tests {
         assert_binary_sound(
             IntOp::BitOr,
             Operand::Valid,
-            Policy::Wrapping,
+            OverflowPolicy::Wrapping,
             |a: u128, b| Some(a | b),
         );
     }
@@ -3990,7 +4096,7 @@ mod tests {
         assert_binary_sound(
             IntOp::BitOr,
             Operand::Every,
-            Policy::Wrapping,
+            OverflowPolicy::Wrapping,
             |a: u128, b| Some(a | b),
         );
     }
@@ -4000,7 +4106,7 @@ mod tests {
         assert_binary_sound(
             IntOp::BitXor,
             Operand::Valid,
-            Policy::Checked,
+            OverflowPolicy::Checked,
             |a: u128, b| Some(a ^ b),
         );
     }
@@ -4010,7 +4116,7 @@ mod tests {
         assert_binary_sound(
             IntOp::BitXor,
             Operand::Every,
-            Policy::Checked,
+            OverflowPolicy::Checked,
             |a: u128, b| Some(a ^ b),
         );
     }
@@ -4020,7 +4126,7 @@ mod tests {
         assert_binary_sound(
             IntOp::BitXor,
             Operand::Valid,
-            Policy::Wrapping,
+            OverflowPolicy::Wrapping,
             |a: u128, b| Some(a ^ b),
         );
     }
@@ -4030,7 +4136,7 @@ mod tests {
         assert_binary_sound(
             IntOp::BitXor,
             Operand::Every,
-            Policy::Wrapping,
+            OverflowPolicy::Wrapping,
             |a: u128, b| Some(a ^ b),
         );
     }
@@ -4040,7 +4146,7 @@ mod tests {
         assert_binary_sound(
             IntOp::Midpoint,
             Operand::Valid,
-            Policy::Checked,
+            OverflowPolicy::Checked,
             |a: u128, b| Some(a.midpoint(b)),
         );
     }
@@ -4050,7 +4156,7 @@ mod tests {
         assert_binary_sound(
             IntOp::Midpoint,
             Operand::Every,
-            Policy::Checked,
+            OverflowPolicy::Checked,
             |a: u128, b| Some(a.midpoint(b)),
         );
     }
@@ -4060,7 +4166,7 @@ mod tests {
         assert_binary_sound(
             IntOp::Midpoint,
             Operand::Valid,
-            Policy::Wrapping,
+            OverflowPolicy::Wrapping,
             |a: u128, b| Some(a.midpoint(b)),
         );
     }
@@ -4070,30 +4176,34 @@ mod tests {
         assert_binary_sound(
             IntOp::Midpoint,
             Operand::Every,
-            Policy::Wrapping,
+            OverflowPolicy::Wrapping,
             |a: u128, b| Some(a.midpoint(b)),
         );
     }
 
     #[test]
     fn u128_checked_shr_amount_is_sound() {
-        assert_shift_sound(IntOp::Shr, Policy::Checked, |a: u128, s| {
-            a.checked_shr(s)
-        });
+        assert_shift_sound(
+            IntOp::Shr,
+            OverflowPolicy::Checked,
+            |a: u128, s| a.checked_shr(s),
+        );
     }
 
     #[test]
     fn u128_wrapping_shr_amount_is_sound() {
-        assert_shift_sound(IntOp::Shr, Policy::Wrapping, |a: u128, s| {
-            Some(a.wrapping_shr(s))
-        });
+        assert_shift_sound(
+            IntOp::Shr,
+            OverflowPolicy::Wrapping,
+            |a: u128, s| Some(a.wrapping_shr(s)),
+        );
     }
 
     #[test]
     fn u128_checked_unbounded_shr_amount_is_sound() {
         assert_shift_sound(
             IntOp::UnboundedShr,
-            Policy::Checked,
+            OverflowPolicy::Checked,
             |a: u128, s| Some(a.unbounded_shr(s)),
         );
     }
@@ -4102,30 +4212,34 @@ mod tests {
     fn u128_wrapping_unbounded_shr_amount_is_sound() {
         assert_shift_sound(
             IntOp::UnboundedShr,
-            Policy::Wrapping,
+            OverflowPolicy::Wrapping,
             |a: u128, s| Some(a.unbounded_shr(s)),
         );
     }
 
     #[test]
     fn u128_checked_shl_amount_is_sound() {
-        assert_shift_sound(IntOp::Shl, Policy::Checked, |a: u128, s| {
-            a.checked_shl(s)
-        });
+        assert_shift_sound(
+            IntOp::Shl,
+            OverflowPolicy::Checked,
+            |a: u128, s| a.checked_shl(s),
+        );
     }
 
     #[test]
     fn u128_wrapping_shl_amount_is_sound() {
-        assert_shift_sound(IntOp::Shl, Policy::Wrapping, |a: u128, s| {
-            Some(a.wrapping_shl(s))
-        });
+        assert_shift_sound(
+            IntOp::Shl,
+            OverflowPolicy::Wrapping,
+            |a: u128, s| Some(a.wrapping_shl(s)),
+        );
     }
 
     #[test]
     fn u128_unbounded_shl_amount_is_sound() {
         assert_shift_sound(
             IntOp::UnboundedShl,
-            Policy::Checked,
+            OverflowPolicy::Checked,
             |a: u128, s| Some(a.unbounded_shl(s)),
         );
     }
@@ -4134,38 +4248,42 @@ mod tests {
     fn u128_eval_matches_unbounded_shl() {
         assert_shift_eval(
             IntOp::UnboundedShl,
-            Policy::Checked,
+            OverflowPolicy::Checked,
             |a: u128, s| Some(a.unbounded_shl(s)),
         );
     }
 
     #[test]
     fn u128_checked_neg_is_sound() {
-        assert_unary_sound(IntOp::Neg, Policy::Checked, |a: u128| {
+        assert_unary_sound(IntOp::Neg, OverflowPolicy::Checked, |a: u128| {
             a.checked_neg()
         });
     }
 
     #[test]
     fn u128_wrapping_neg_is_sound() {
-        assert_unary_sound(IntOp::Neg, Policy::Wrapping, |a: u128| {
+        assert_unary_sound(IntOp::Neg, OverflowPolicy::Wrapping, |a: u128| {
             Some(a.wrapping_neg())
         });
     }
 
     #[test]
     fn u128_checked_not_is_sound() {
-        assert_unary_sound(IntOp::Not, Policy::Checked, |a: u128| Some(!a));
+        assert_unary_sound(IntOp::Not, OverflowPolicy::Checked, |a: u128| {
+            Some(!a)
+        });
     }
 
     #[test]
     fn u128_wrapping_not_is_sound() {
-        assert_unary_sound(IntOp::Not, Policy::Wrapping, |a: u128| Some(!a));
+        assert_unary_sound(IntOp::Not, OverflowPolicy::Wrapping, |a: u128| {
+            Some(!a)
+        });
     }
 
     #[test]
     fn u128_checked_isqrt_is_sound() {
-        assert_unary_sound(IntOp::Isqrt, Policy::Checked, |a: u128| {
+        assert_unary_sound(IntOp::Isqrt, OverflowPolicy::Checked, |a: u128| {
             Some(a.isqrt())
         });
     }
@@ -4175,205 +4293,259 @@ mod tests {
 
     #[test]
     fn u128_eval_matches_checked_add() {
-        assert_binary_eval(IntOp::Add, Policy::Checked, |a: u128, b| {
-            a.checked_add(b)
-        });
+        assert_binary_eval(
+            IntOp::Add,
+            OverflowPolicy::Checked,
+            |a: u128, b| a.checked_add(b),
+        );
     }
 
     #[test]
     fn u128_eval_matches_wrapping_add() {
-        assert_binary_eval(IntOp::Add, Policy::Wrapping, |a: u128, b| {
-            Some(a.wrapping_add(b))
-        });
+        assert_binary_eval(
+            IntOp::Add,
+            OverflowPolicy::Wrapping,
+            |a: u128, b| Some(a.wrapping_add(b)),
+        );
     }
 
     #[test]
     fn u128_eval_matches_saturating_add() {
-        assert_binary_eval(IntOp::Add, Policy::Saturating, |a: u128, b| {
-            Some(a.saturating_add(b))
-        });
+        assert_binary_eval(
+            IntOp::Add,
+            OverflowPolicy::Saturating,
+            |a: u128, b| Some(a.saturating_add(b)),
+        );
     }
 
     #[test]
     fn u128_eval_matches_checked_sub() {
-        assert_binary_eval(IntOp::Sub, Policy::Checked, |a: u128, b| {
-            a.checked_sub(b)
-        });
+        assert_binary_eval(
+            IntOp::Sub,
+            OverflowPolicy::Checked,
+            |a: u128, b| a.checked_sub(b),
+        );
     }
 
     #[test]
     fn u128_eval_matches_wrapping_sub() {
-        assert_binary_eval(IntOp::Sub, Policy::Wrapping, |a: u128, b| {
-            Some(a.wrapping_sub(b))
-        });
+        assert_binary_eval(
+            IntOp::Sub,
+            OverflowPolicy::Wrapping,
+            |a: u128, b| Some(a.wrapping_sub(b)),
+        );
     }
 
     #[test]
     fn u128_eval_matches_saturating_sub() {
-        assert_binary_eval(IntOp::Sub, Policy::Saturating, |a: u128, b| {
-            Some(a.saturating_sub(b))
-        });
+        assert_binary_eval(
+            IntOp::Sub,
+            OverflowPolicy::Saturating,
+            |a: u128, b| Some(a.saturating_sub(b)),
+        );
     }
 
     #[test]
     fn u128_eval_matches_checked_mul() {
-        assert_binary_eval(IntOp::Mul, Policy::Checked, |a: u128, b| {
-            a.checked_mul(b)
-        });
+        assert_binary_eval(
+            IntOp::Mul,
+            OverflowPolicy::Checked,
+            |a: u128, b| a.checked_mul(b),
+        );
     }
 
     #[test]
     fn u128_eval_matches_wrapping_mul() {
-        assert_binary_eval(IntOp::Mul, Policy::Wrapping, |a: u128, b| {
-            Some(a.wrapping_mul(b))
-        });
+        assert_binary_eval(
+            IntOp::Mul,
+            OverflowPolicy::Wrapping,
+            |a: u128, b| Some(a.wrapping_mul(b)),
+        );
     }
 
     #[test]
     fn u128_eval_matches_saturating_mul() {
-        assert_binary_eval(IntOp::Mul, Policy::Saturating, |a: u128, b| {
-            Some(a.saturating_mul(b))
-        });
+        assert_binary_eval(
+            IntOp::Mul,
+            OverflowPolicy::Saturating,
+            |a: u128, b| Some(a.saturating_mul(b)),
+        );
     }
 
     #[test]
     fn u128_eval_matches_checked_div() {
-        assert_binary_eval(IntOp::Div, Policy::Checked, |a: u128, b| {
-            a.checked_div(b)
-        });
+        assert_binary_eval(
+            IntOp::Div,
+            OverflowPolicy::Checked,
+            |a: u128, b| a.checked_div(b),
+        );
     }
 
     #[test]
     fn u128_eval_matches_wrapping_div() {
-        assert_binary_eval(IntOp::Div, Policy::Wrapping, |a: u128, b| {
-            (b != 0).then(|| a.wrapping_div(b))
-        });
+        assert_binary_eval(
+            IntOp::Div,
+            OverflowPolicy::Wrapping,
+            |a: u128, b| (b != 0).then(|| a.wrapping_div(b)),
+        );
     }
 
     #[test]
     fn u128_eval_matches_saturating_div() {
-        assert_binary_eval(IntOp::Div, Policy::Saturating, |a: u128, b| {
-            (b != 0).then(|| a.saturating_div(b))
-        });
+        assert_binary_eval(
+            IntOp::Div,
+            OverflowPolicy::Saturating,
+            |a: u128, b| (b != 0).then(|| a.saturating_div(b)),
+        );
     }
 
     #[test]
     fn u128_eval_matches_checked_rem() {
-        assert_binary_eval(IntOp::Rem, Policy::Checked, |a: u128, b| {
-            a.checked_rem(b)
-        });
+        assert_binary_eval(
+            IntOp::Rem,
+            OverflowPolicy::Checked,
+            |a: u128, b| a.checked_rem(b),
+        );
     }
 
     #[test]
     fn u128_eval_matches_wrapping_rem() {
-        assert_binary_eval(IntOp::Rem, Policy::Wrapping, |a: u128, b| {
-            (b != 0).then(|| a.wrapping_rem(b))
-        });
+        assert_binary_eval(
+            IntOp::Rem,
+            OverflowPolicy::Wrapping,
+            |a: u128, b| (b != 0).then(|| a.wrapping_rem(b)),
+        );
     }
 
     #[test]
     fn u128_eval_matches_checked_div_euclid() {
-        assert_binary_eval(IntOp::DivEuclid, Policy::Checked, |a: u128, b| {
-            a.checked_div_euclid(b)
-        });
+        assert_binary_eval(
+            IntOp::DivEuclid,
+            OverflowPolicy::Checked,
+            |a: u128, b| a.checked_div_euclid(b),
+        );
     }
 
     #[test]
     fn u128_eval_matches_wrapping_div_euclid() {
-        assert_binary_eval(IntOp::DivEuclid, Policy::Wrapping, |a: u128, b| {
-            (b != 0).then(|| a.wrapping_div_euclid(b))
-        });
+        assert_binary_eval(
+            IntOp::DivEuclid,
+            OverflowPolicy::Wrapping,
+            |a: u128, b| (b != 0).then(|| a.wrapping_div_euclid(b)),
+        );
     }
 
     #[test]
     fn u128_eval_matches_checked_rem_euclid() {
-        assert_binary_eval(IntOp::RemEuclid, Policy::Checked, |a: u128, b| {
-            a.checked_rem_euclid(b)
-        });
+        assert_binary_eval(
+            IntOp::RemEuclid,
+            OverflowPolicy::Checked,
+            |a: u128, b| a.checked_rem_euclid(b),
+        );
     }
 
     #[test]
     fn u128_eval_matches_wrapping_rem_euclid() {
-        assert_binary_eval(IntOp::RemEuclid, Policy::Wrapping, |a: u128, b| {
-            (b != 0).then(|| a.wrapping_rem_euclid(b))
-        });
+        assert_binary_eval(
+            IntOp::RemEuclid,
+            OverflowPolicy::Wrapping,
+            |a: u128, b| (b != 0).then(|| a.wrapping_rem_euclid(b)),
+        );
     }
 
     #[test]
     fn u128_eval_matches_checked_bit_and() {
-        assert_binary_eval(IntOp::BitAnd, Policy::Checked, |a: u128, b| {
-            Some(a & b)
-        });
+        assert_binary_eval(
+            IntOp::BitAnd,
+            OverflowPolicy::Checked,
+            |a: u128, b| Some(a & b),
+        );
     }
 
     #[test]
     fn u128_eval_matches_wrapping_bit_and() {
-        assert_binary_eval(IntOp::BitAnd, Policy::Wrapping, |a: u128, b| {
-            Some(a & b)
-        });
+        assert_binary_eval(
+            IntOp::BitAnd,
+            OverflowPolicy::Wrapping,
+            |a: u128, b| Some(a & b),
+        );
     }
 
     #[test]
     fn u128_eval_matches_checked_bit_or() {
-        assert_binary_eval(IntOp::BitOr, Policy::Checked, |a: u128, b| {
-            Some(a | b)
-        });
+        assert_binary_eval(
+            IntOp::BitOr,
+            OverflowPolicy::Checked,
+            |a: u128, b| Some(a | b),
+        );
     }
 
     #[test]
     fn u128_eval_matches_wrapping_bit_or() {
-        assert_binary_eval(IntOp::BitOr, Policy::Wrapping, |a: u128, b| {
-            Some(a | b)
-        });
+        assert_binary_eval(
+            IntOp::BitOr,
+            OverflowPolicy::Wrapping,
+            |a: u128, b| Some(a | b),
+        );
     }
 
     #[test]
     fn u128_eval_matches_checked_bit_xor() {
-        assert_binary_eval(IntOp::BitXor, Policy::Checked, |a: u128, b| {
-            Some(a ^ b)
-        });
+        assert_binary_eval(
+            IntOp::BitXor,
+            OverflowPolicy::Checked,
+            |a: u128, b| Some(a ^ b),
+        );
     }
 
     #[test]
     fn u128_eval_matches_wrapping_bit_xor() {
-        assert_binary_eval(IntOp::BitXor, Policy::Wrapping, |a: u128, b| {
-            Some(a ^ b)
-        });
+        assert_binary_eval(
+            IntOp::BitXor,
+            OverflowPolicy::Wrapping,
+            |a: u128, b| Some(a ^ b),
+        );
     }
 
     #[test]
     fn u128_eval_matches_checked_midpoint() {
-        assert_binary_eval(IntOp::Midpoint, Policy::Checked, |a: u128, b| {
-            Some(a.midpoint(b))
-        });
+        assert_binary_eval(
+            IntOp::Midpoint,
+            OverflowPolicy::Checked,
+            |a: u128, b| Some(a.midpoint(b)),
+        );
     }
 
     #[test]
     fn u128_eval_matches_wrapping_midpoint() {
-        assert_binary_eval(IntOp::Midpoint, Policy::Wrapping, |a: u128, b| {
-            Some(a.midpoint(b))
-        });
+        assert_binary_eval(
+            IntOp::Midpoint,
+            OverflowPolicy::Wrapping,
+            |a: u128, b| Some(a.midpoint(b)),
+        );
     }
 
     #[test]
     fn u128_eval_matches_checked_shr() {
-        assert_shift_eval(IntOp::Shr, Policy::Checked, |a: u128, s| {
+        assert_shift_eval(IntOp::Shr, OverflowPolicy::Checked, |a: u128, s| {
             a.checked_shr(s)
         });
     }
 
     #[test]
     fn u128_eval_matches_wrapping_shr() {
-        assert_shift_eval(IntOp::Shr, Policy::Wrapping, |a: u128, s| {
-            Some(a.wrapping_shr(s))
-        });
+        assert_shift_eval(
+            IntOp::Shr,
+            OverflowPolicy::Wrapping,
+            |a: u128, s| Some(a.wrapping_shr(s)),
+        );
     }
 
     #[test]
     fn u128_eval_matches_checked_unbounded_shr() {
         assert_shift_eval(
             IntOp::UnboundedShr,
-            Policy::Checked,
+            OverflowPolicy::Checked,
             |a: u128, s| Some(a.unbounded_shr(s)),
         );
     }
@@ -4382,38 +4554,42 @@ mod tests {
     fn u128_eval_matches_wrapping_unbounded_shr() {
         assert_shift_eval(
             IntOp::UnboundedShr,
-            Policy::Wrapping,
+            OverflowPolicy::Wrapping,
             |a: u128, s| Some(a.unbounded_shr(s)),
         );
     }
 
     #[test]
     fn u128_eval_matches_checked_neg() {
-        assert_unary_eval(IntOp::Neg, Policy::Checked, |a: u128| {
+        assert_unary_eval(IntOp::Neg, OverflowPolicy::Checked, |a: u128| {
             a.checked_neg()
         });
     }
 
     #[test]
     fn u128_eval_matches_wrapping_neg() {
-        assert_unary_eval(IntOp::Neg, Policy::Wrapping, |a: u128| {
+        assert_unary_eval(IntOp::Neg, OverflowPolicy::Wrapping, |a: u128| {
             Some(a.wrapping_neg())
         });
     }
 
     #[test]
     fn u128_eval_matches_checked_not() {
-        assert_unary_eval(IntOp::Not, Policy::Checked, |a: u128| Some(!a));
+        assert_unary_eval(IntOp::Not, OverflowPolicy::Checked, |a: u128| {
+            Some(!a)
+        });
     }
 
     #[test]
     fn u128_eval_matches_wrapping_not() {
-        assert_unary_eval(IntOp::Not, Policy::Wrapping, |a: u128| Some(!a));
+        assert_unary_eval(IntOp::Not, OverflowPolicy::Wrapping, |a: u128| {
+            Some(!a)
+        });
     }
 
     #[test]
     fn u128_eval_matches_checked_isqrt() {
-        assert_unary_eval(IntOp::Isqrt, Policy::Checked, |a: u128| {
+        assert_unary_eval(IntOp::Isqrt, OverflowPolicy::Checked, |a: u128| {
             Some(a.isqrt())
         });
     }
@@ -4426,7 +4602,7 @@ mod tests {
         assert_binary_sound(
             IntOp::Add,
             Operand::Valid,
-            Policy::Checked,
+            OverflowPolicy::Checked,
             |a: i128, b| a.checked_add(b),
         );
     }
@@ -4436,7 +4612,7 @@ mod tests {
         assert_binary_sound(
             IntOp::Add,
             Operand::Every,
-            Policy::Checked,
+            OverflowPolicy::Checked,
             |a: i128, b| a.checked_add(b),
         );
     }
@@ -4446,7 +4622,7 @@ mod tests {
         assert_binary_sound(
             IntOp::Add,
             Operand::Valid,
-            Policy::Wrapping,
+            OverflowPolicy::Wrapping,
             |a: i128, b| Some(a.wrapping_add(b)),
         );
     }
@@ -4456,7 +4632,7 @@ mod tests {
         assert_binary_sound(
             IntOp::Add,
             Operand::Every,
-            Policy::Wrapping,
+            OverflowPolicy::Wrapping,
             |a: i128, b| Some(a.wrapping_add(b)),
         );
     }
@@ -4466,7 +4642,7 @@ mod tests {
         assert_binary_sound(
             IntOp::Add,
             Operand::Valid,
-            Policy::Saturating,
+            OverflowPolicy::Saturating,
             |a: i128, b| Some(a.saturating_add(b)),
         );
     }
@@ -4476,7 +4652,7 @@ mod tests {
         assert_binary_sound(
             IntOp::Add,
             Operand::Every,
-            Policy::Saturating,
+            OverflowPolicy::Saturating,
             |a: i128, b| Some(a.saturating_add(b)),
         );
     }
@@ -4486,7 +4662,7 @@ mod tests {
         assert_binary_sound(
             IntOp::Sub,
             Operand::Valid,
-            Policy::Checked,
+            OverflowPolicy::Checked,
             |a: i128, b| a.checked_sub(b),
         );
     }
@@ -4496,7 +4672,7 @@ mod tests {
         assert_binary_sound(
             IntOp::Sub,
             Operand::Every,
-            Policy::Checked,
+            OverflowPolicy::Checked,
             |a: i128, b| a.checked_sub(b),
         );
     }
@@ -4506,7 +4682,7 @@ mod tests {
         assert_binary_sound(
             IntOp::Sub,
             Operand::Valid,
-            Policy::Wrapping,
+            OverflowPolicy::Wrapping,
             |a: i128, b| Some(a.wrapping_sub(b)),
         );
     }
@@ -4516,7 +4692,7 @@ mod tests {
         assert_binary_sound(
             IntOp::Sub,
             Operand::Every,
-            Policy::Wrapping,
+            OverflowPolicy::Wrapping,
             |a: i128, b| Some(a.wrapping_sub(b)),
         );
     }
@@ -4526,7 +4702,7 @@ mod tests {
         assert_binary_sound(
             IntOp::Sub,
             Operand::Valid,
-            Policy::Saturating,
+            OverflowPolicy::Saturating,
             |a: i128, b| Some(a.saturating_sub(b)),
         );
     }
@@ -4536,7 +4712,7 @@ mod tests {
         assert_binary_sound(
             IntOp::Sub,
             Operand::Every,
-            Policy::Saturating,
+            OverflowPolicy::Saturating,
             |a: i128, b| Some(a.saturating_sub(b)),
         );
     }
@@ -4546,7 +4722,7 @@ mod tests {
         assert_binary_sound(
             IntOp::Mul,
             Operand::Valid,
-            Policy::Checked,
+            OverflowPolicy::Checked,
             |a: i128, b| a.checked_mul(b),
         );
     }
@@ -4556,7 +4732,7 @@ mod tests {
         assert_binary_sound(
             IntOp::Mul,
             Operand::Every,
-            Policy::Checked,
+            OverflowPolicy::Checked,
             |a: i128, b| a.checked_mul(b),
         );
     }
@@ -4566,7 +4742,7 @@ mod tests {
         assert_binary_sound(
             IntOp::Mul,
             Operand::Valid,
-            Policy::Wrapping,
+            OverflowPolicy::Wrapping,
             |a: i128, b| Some(a.wrapping_mul(b)),
         );
     }
@@ -4576,7 +4752,7 @@ mod tests {
         assert_binary_sound(
             IntOp::Mul,
             Operand::Every,
-            Policy::Wrapping,
+            OverflowPolicy::Wrapping,
             |a: i128, b| Some(a.wrapping_mul(b)),
         );
     }
@@ -4586,7 +4762,7 @@ mod tests {
         assert_binary_sound(
             IntOp::Mul,
             Operand::Valid,
-            Policy::Saturating,
+            OverflowPolicy::Saturating,
             |a: i128, b| Some(a.saturating_mul(b)),
         );
     }
@@ -4596,7 +4772,7 @@ mod tests {
         assert_binary_sound(
             IntOp::Mul,
             Operand::Every,
-            Policy::Saturating,
+            OverflowPolicy::Saturating,
             |a: i128, b| Some(a.saturating_mul(b)),
         );
     }
@@ -4606,7 +4782,7 @@ mod tests {
         assert_binary_sound(
             IntOp::Div,
             Operand::Valid,
-            Policy::Checked,
+            OverflowPolicy::Checked,
             |a: i128, b| a.checked_div(b),
         );
     }
@@ -4616,7 +4792,7 @@ mod tests {
         assert_binary_sound(
             IntOp::Div,
             Operand::Every,
-            Policy::Checked,
+            OverflowPolicy::Checked,
             |a: i128, b| a.checked_div(b),
         );
     }
@@ -4626,7 +4802,7 @@ mod tests {
         assert_binary_sound(
             IntOp::Div,
             Operand::Valid,
-            Policy::Wrapping,
+            OverflowPolicy::Wrapping,
             |a: i128, b| (b != 0).then(|| a.wrapping_div(b)),
         );
     }
@@ -4636,7 +4812,7 @@ mod tests {
         assert_binary_sound(
             IntOp::Div,
             Operand::Every,
-            Policy::Wrapping,
+            OverflowPolicy::Wrapping,
             |a: i128, b| (b != 0).then(|| a.wrapping_div(b)),
         );
     }
@@ -4646,7 +4822,7 @@ mod tests {
         assert_binary_sound(
             IntOp::Div,
             Operand::Valid,
-            Policy::Saturating,
+            OverflowPolicy::Saturating,
             |a: i128, b| (b != 0).then(|| a.saturating_div(b)),
         );
     }
@@ -4656,7 +4832,7 @@ mod tests {
         assert_binary_sound(
             IntOp::Div,
             Operand::Every,
-            Policy::Saturating,
+            OverflowPolicy::Saturating,
             |a: i128, b| (b != 0).then(|| a.saturating_div(b)),
         );
     }
@@ -4666,7 +4842,7 @@ mod tests {
         assert_binary_sound(
             IntOp::Rem,
             Operand::Valid,
-            Policy::Checked,
+            OverflowPolicy::Checked,
             |a: i128, b| a.checked_rem(b),
         );
     }
@@ -4676,7 +4852,7 @@ mod tests {
         assert_binary_sound(
             IntOp::Rem,
             Operand::Every,
-            Policy::Checked,
+            OverflowPolicy::Checked,
             |a: i128, b| a.checked_rem(b),
         );
     }
@@ -4686,7 +4862,7 @@ mod tests {
         assert_binary_sound(
             IntOp::Rem,
             Operand::Valid,
-            Policy::Wrapping,
+            OverflowPolicy::Wrapping,
             |a: i128, b| (b != 0).then(|| a.wrapping_rem(b)),
         );
     }
@@ -4696,7 +4872,7 @@ mod tests {
         assert_binary_sound(
             IntOp::Rem,
             Operand::Every,
-            Policy::Wrapping,
+            OverflowPolicy::Wrapping,
             |a: i128, b| (b != 0).then(|| a.wrapping_rem(b)),
         );
     }
@@ -4706,7 +4882,7 @@ mod tests {
         assert_binary_sound(
             IntOp::DivEuclid,
             Operand::Valid,
-            Policy::Checked,
+            OverflowPolicy::Checked,
             |a: i128, b| a.checked_div_euclid(b),
         );
     }
@@ -4716,7 +4892,7 @@ mod tests {
         assert_binary_sound(
             IntOp::DivEuclid,
             Operand::Every,
-            Policy::Checked,
+            OverflowPolicy::Checked,
             |a: i128, b| a.checked_div_euclid(b),
         );
     }
@@ -4726,7 +4902,7 @@ mod tests {
         assert_binary_sound(
             IntOp::DivEuclid,
             Operand::Valid,
-            Policy::Wrapping,
+            OverflowPolicy::Wrapping,
             |a: i128, b| (b != 0).then(|| a.wrapping_div_euclid(b)),
         );
     }
@@ -4736,7 +4912,7 @@ mod tests {
         assert_binary_sound(
             IntOp::DivEuclid,
             Operand::Every,
-            Policy::Wrapping,
+            OverflowPolicy::Wrapping,
             |a: i128, b| (b != 0).then(|| a.wrapping_div_euclid(b)),
         );
     }
@@ -4746,7 +4922,7 @@ mod tests {
         assert_binary_sound(
             IntOp::RemEuclid,
             Operand::Valid,
-            Policy::Checked,
+            OverflowPolicy::Checked,
             |a: i128, b| a.checked_rem_euclid(b),
         );
     }
@@ -4756,7 +4932,7 @@ mod tests {
         assert_binary_sound(
             IntOp::RemEuclid,
             Operand::Every,
-            Policy::Checked,
+            OverflowPolicy::Checked,
             |a: i128, b| a.checked_rem_euclid(b),
         );
     }
@@ -4766,7 +4942,7 @@ mod tests {
         assert_binary_sound(
             IntOp::RemEuclid,
             Operand::Valid,
-            Policy::Wrapping,
+            OverflowPolicy::Wrapping,
             |a: i128, b| (b != 0).then(|| a.wrapping_rem_euclid(b)),
         );
     }
@@ -4776,7 +4952,7 @@ mod tests {
         assert_binary_sound(
             IntOp::RemEuclid,
             Operand::Every,
-            Policy::Wrapping,
+            OverflowPolicy::Wrapping,
             |a: i128, b| (b != 0).then(|| a.wrapping_rem_euclid(b)),
         );
     }
@@ -4786,7 +4962,7 @@ mod tests {
         assert_binary_sound(
             IntOp::BitAnd,
             Operand::Valid,
-            Policy::Checked,
+            OverflowPolicy::Checked,
             |a: i128, b| Some(a & b),
         );
     }
@@ -4796,7 +4972,7 @@ mod tests {
         assert_binary_sound(
             IntOp::BitAnd,
             Operand::Every,
-            Policy::Checked,
+            OverflowPolicy::Checked,
             |a: i128, b| Some(a & b),
         );
     }
@@ -4806,7 +4982,7 @@ mod tests {
         assert_binary_sound(
             IntOp::BitAnd,
             Operand::Valid,
-            Policy::Wrapping,
+            OverflowPolicy::Wrapping,
             |a: i128, b| Some(a & b),
         );
     }
@@ -4816,7 +4992,7 @@ mod tests {
         assert_binary_sound(
             IntOp::BitAnd,
             Operand::Every,
-            Policy::Wrapping,
+            OverflowPolicy::Wrapping,
             |a: i128, b| Some(a & b),
         );
     }
@@ -4826,7 +5002,7 @@ mod tests {
         assert_binary_sound(
             IntOp::BitOr,
             Operand::Valid,
-            Policy::Checked,
+            OverflowPolicy::Checked,
             |a: i128, b| Some(a | b),
         );
     }
@@ -4836,7 +5012,7 @@ mod tests {
         assert_binary_sound(
             IntOp::BitOr,
             Operand::Every,
-            Policy::Checked,
+            OverflowPolicy::Checked,
             |a: i128, b| Some(a | b),
         );
     }
@@ -4846,7 +5022,7 @@ mod tests {
         assert_binary_sound(
             IntOp::BitOr,
             Operand::Valid,
-            Policy::Wrapping,
+            OverflowPolicy::Wrapping,
             |a: i128, b| Some(a | b),
         );
     }
@@ -4856,7 +5032,7 @@ mod tests {
         assert_binary_sound(
             IntOp::BitOr,
             Operand::Every,
-            Policy::Wrapping,
+            OverflowPolicy::Wrapping,
             |a: i128, b| Some(a | b),
         );
     }
@@ -4866,7 +5042,7 @@ mod tests {
         assert_binary_sound(
             IntOp::BitXor,
             Operand::Valid,
-            Policy::Checked,
+            OverflowPolicy::Checked,
             |a: i128, b| Some(a ^ b),
         );
     }
@@ -4876,7 +5052,7 @@ mod tests {
         assert_binary_sound(
             IntOp::BitXor,
             Operand::Every,
-            Policy::Checked,
+            OverflowPolicy::Checked,
             |a: i128, b| Some(a ^ b),
         );
     }
@@ -4886,7 +5062,7 @@ mod tests {
         assert_binary_sound(
             IntOp::BitXor,
             Operand::Valid,
-            Policy::Wrapping,
+            OverflowPolicy::Wrapping,
             |a: i128, b| Some(a ^ b),
         );
     }
@@ -4896,7 +5072,7 @@ mod tests {
         assert_binary_sound(
             IntOp::BitXor,
             Operand::Every,
-            Policy::Wrapping,
+            OverflowPolicy::Wrapping,
             |a: i128, b| Some(a ^ b),
         );
     }
@@ -4906,7 +5082,7 @@ mod tests {
         assert_binary_sound(
             IntOp::Midpoint,
             Operand::Valid,
-            Policy::Checked,
+            OverflowPolicy::Checked,
             |a: i128, b| Some(a.midpoint(b)),
         );
     }
@@ -4916,7 +5092,7 @@ mod tests {
         assert_binary_sound(
             IntOp::Midpoint,
             Operand::Every,
-            Policy::Checked,
+            OverflowPolicy::Checked,
             |a: i128, b| Some(a.midpoint(b)),
         );
     }
@@ -4926,7 +5102,7 @@ mod tests {
         assert_binary_sound(
             IntOp::Midpoint,
             Operand::Valid,
-            Policy::Wrapping,
+            OverflowPolicy::Wrapping,
             |a: i128, b| Some(a.midpoint(b)),
         );
     }
@@ -4936,30 +5112,34 @@ mod tests {
         assert_binary_sound(
             IntOp::Midpoint,
             Operand::Every,
-            Policy::Wrapping,
+            OverflowPolicy::Wrapping,
             |a: i128, b| Some(a.midpoint(b)),
         );
     }
 
     #[test]
     fn i128_checked_shr_amount_is_sound() {
-        assert_shift_sound(IntOp::Shr, Policy::Checked, |a: i128, s| {
-            a.checked_shr(s)
-        });
+        assert_shift_sound(
+            IntOp::Shr,
+            OverflowPolicy::Checked,
+            |a: i128, s| a.checked_shr(s),
+        );
     }
 
     #[test]
     fn i128_wrapping_shr_amount_is_sound() {
-        assert_shift_sound(IntOp::Shr, Policy::Wrapping, |a: i128, s| {
-            Some(a.wrapping_shr(s))
-        });
+        assert_shift_sound(
+            IntOp::Shr,
+            OverflowPolicy::Wrapping,
+            |a: i128, s| Some(a.wrapping_shr(s)),
+        );
     }
 
     #[test]
     fn i128_checked_unbounded_shr_amount_is_sound() {
         assert_shift_sound(
             IntOp::UnboundedShr,
-            Policy::Checked,
+            OverflowPolicy::Checked,
             |a: i128, s| Some(a.unbounded_shr(s)),
         );
     }
@@ -4968,30 +5148,34 @@ mod tests {
     fn i128_wrapping_unbounded_shr_amount_is_sound() {
         assert_shift_sound(
             IntOp::UnboundedShr,
-            Policy::Wrapping,
+            OverflowPolicy::Wrapping,
             |a: i128, s| Some(a.unbounded_shr(s)),
         );
     }
 
     #[test]
     fn i128_checked_shl_amount_is_sound() {
-        assert_shift_sound(IntOp::Shl, Policy::Checked, |a: i128, s| {
-            a.checked_shl(s)
-        });
+        assert_shift_sound(
+            IntOp::Shl,
+            OverflowPolicy::Checked,
+            |a: i128, s| a.checked_shl(s),
+        );
     }
 
     #[test]
     fn i128_wrapping_shl_amount_is_sound() {
-        assert_shift_sound(IntOp::Shl, Policy::Wrapping, |a: i128, s| {
-            Some(a.wrapping_shl(s))
-        });
+        assert_shift_sound(
+            IntOp::Shl,
+            OverflowPolicy::Wrapping,
+            |a: i128, s| Some(a.wrapping_shl(s)),
+        );
     }
 
     #[test]
     fn i128_unbounded_shl_amount_is_sound() {
         assert_shift_sound(
             IntOp::UnboundedShl,
-            Policy::Checked,
+            OverflowPolicy::Checked,
             |a: i128, s| Some(a.unbounded_shl(s)),
         );
     }
@@ -5000,66 +5184,74 @@ mod tests {
     fn i128_eval_matches_unbounded_shl() {
         assert_shift_eval(
             IntOp::UnboundedShl,
-            Policy::Checked,
+            OverflowPolicy::Checked,
             |a: i128, s| Some(a.unbounded_shl(s)),
         );
     }
 
     #[test]
     fn i128_checked_neg_is_sound() {
-        assert_unary_sound(IntOp::Neg, Policy::Checked, |a: i128| {
+        assert_unary_sound(IntOp::Neg, OverflowPolicy::Checked, |a: i128| {
             a.checked_neg()
         });
     }
 
     #[test]
     fn i128_wrapping_neg_is_sound() {
-        assert_unary_sound(IntOp::Neg, Policy::Wrapping, |a: i128| {
+        assert_unary_sound(IntOp::Neg, OverflowPolicy::Wrapping, |a: i128| {
             Some(a.wrapping_neg())
         });
     }
 
     #[test]
     fn i128_checked_not_is_sound() {
-        assert_unary_sound(IntOp::Not, Policy::Checked, |a: i128| Some(!a));
-    }
-
-    #[test]
-    fn i128_wrapping_not_is_sound() {
-        assert_unary_sound(IntOp::Not, Policy::Wrapping, |a: i128| Some(!a));
-    }
-
-    #[test]
-    fn i128_saturating_neg_is_sound() {
-        assert_unary_sound(IntOp::Neg, Policy::Saturating, |a: i128| {
-            Some(a.saturating_neg())
+        assert_unary_sound(IntOp::Not, OverflowPolicy::Checked, |a: i128| {
+            Some(!a)
         });
     }
 
     #[test]
+    fn i128_wrapping_not_is_sound() {
+        assert_unary_sound(IntOp::Not, OverflowPolicy::Wrapping, |a: i128| {
+            Some(!a)
+        });
+    }
+
+    #[test]
+    fn i128_saturating_neg_is_sound() {
+        assert_unary_sound(
+            IntOp::Neg,
+            OverflowPolicy::Saturating,
+            |a: i128| Some(a.saturating_neg()),
+        );
+    }
+
+    #[test]
     fn i128_checked_abs_is_sound() {
-        assert_unary_sound(IntOp::Abs, Policy::Checked, |a: i128| {
+        assert_unary_sound(IntOp::Abs, OverflowPolicy::Checked, |a: i128| {
             a.checked_abs()
         });
     }
 
     #[test]
     fn i128_wrapping_abs_is_sound() {
-        assert_unary_sound(IntOp::Abs, Policy::Wrapping, |a: i128| {
+        assert_unary_sound(IntOp::Abs, OverflowPolicy::Wrapping, |a: i128| {
             Some(a.wrapping_abs())
         });
     }
 
     #[test]
     fn i128_saturating_abs_is_sound() {
-        assert_unary_sound(IntOp::Abs, Policy::Saturating, |a: i128| {
-            Some(a.saturating_abs())
-        });
+        assert_unary_sound(
+            IntOp::Abs,
+            OverflowPolicy::Saturating,
+            |a: i128| Some(a.saturating_abs()),
+        );
     }
 
     #[test]
     fn i128_checked_isqrt_is_sound() {
-        assert_unary_sound(IntOp::Isqrt, Policy::Checked, |a: i128| {
+        assert_unary_sound(IntOp::Isqrt, OverflowPolicy::Checked, |a: i128| {
             a.checked_isqrt()
         });
     }
@@ -5069,205 +5261,259 @@ mod tests {
 
     #[test]
     fn i128_eval_matches_checked_add() {
-        assert_binary_eval(IntOp::Add, Policy::Checked, |a: i128, b| {
-            a.checked_add(b)
-        });
+        assert_binary_eval(
+            IntOp::Add,
+            OverflowPolicy::Checked,
+            |a: i128, b| a.checked_add(b),
+        );
     }
 
     #[test]
     fn i128_eval_matches_wrapping_add() {
-        assert_binary_eval(IntOp::Add, Policy::Wrapping, |a: i128, b| {
-            Some(a.wrapping_add(b))
-        });
+        assert_binary_eval(
+            IntOp::Add,
+            OverflowPolicy::Wrapping,
+            |a: i128, b| Some(a.wrapping_add(b)),
+        );
     }
 
     #[test]
     fn i128_eval_matches_saturating_add() {
-        assert_binary_eval(IntOp::Add, Policy::Saturating, |a: i128, b| {
-            Some(a.saturating_add(b))
-        });
+        assert_binary_eval(
+            IntOp::Add,
+            OverflowPolicy::Saturating,
+            |a: i128, b| Some(a.saturating_add(b)),
+        );
     }
 
     #[test]
     fn i128_eval_matches_checked_sub() {
-        assert_binary_eval(IntOp::Sub, Policy::Checked, |a: i128, b| {
-            a.checked_sub(b)
-        });
+        assert_binary_eval(
+            IntOp::Sub,
+            OverflowPolicy::Checked,
+            |a: i128, b| a.checked_sub(b),
+        );
     }
 
     #[test]
     fn i128_eval_matches_wrapping_sub() {
-        assert_binary_eval(IntOp::Sub, Policy::Wrapping, |a: i128, b| {
-            Some(a.wrapping_sub(b))
-        });
+        assert_binary_eval(
+            IntOp::Sub,
+            OverflowPolicy::Wrapping,
+            |a: i128, b| Some(a.wrapping_sub(b)),
+        );
     }
 
     #[test]
     fn i128_eval_matches_saturating_sub() {
-        assert_binary_eval(IntOp::Sub, Policy::Saturating, |a: i128, b| {
-            Some(a.saturating_sub(b))
-        });
+        assert_binary_eval(
+            IntOp::Sub,
+            OverflowPolicy::Saturating,
+            |a: i128, b| Some(a.saturating_sub(b)),
+        );
     }
 
     #[test]
     fn i128_eval_matches_checked_mul() {
-        assert_binary_eval(IntOp::Mul, Policy::Checked, |a: i128, b| {
-            a.checked_mul(b)
-        });
+        assert_binary_eval(
+            IntOp::Mul,
+            OverflowPolicy::Checked,
+            |a: i128, b| a.checked_mul(b),
+        );
     }
 
     #[test]
     fn i128_eval_matches_wrapping_mul() {
-        assert_binary_eval(IntOp::Mul, Policy::Wrapping, |a: i128, b| {
-            Some(a.wrapping_mul(b))
-        });
+        assert_binary_eval(
+            IntOp::Mul,
+            OverflowPolicy::Wrapping,
+            |a: i128, b| Some(a.wrapping_mul(b)),
+        );
     }
 
     #[test]
     fn i128_eval_matches_saturating_mul() {
-        assert_binary_eval(IntOp::Mul, Policy::Saturating, |a: i128, b| {
-            Some(a.saturating_mul(b))
-        });
+        assert_binary_eval(
+            IntOp::Mul,
+            OverflowPolicy::Saturating,
+            |a: i128, b| Some(a.saturating_mul(b)),
+        );
     }
 
     #[test]
     fn i128_eval_matches_checked_div() {
-        assert_binary_eval(IntOp::Div, Policy::Checked, |a: i128, b| {
-            a.checked_div(b)
-        });
+        assert_binary_eval(
+            IntOp::Div,
+            OverflowPolicy::Checked,
+            |a: i128, b| a.checked_div(b),
+        );
     }
 
     #[test]
     fn i128_eval_matches_wrapping_div() {
-        assert_binary_eval(IntOp::Div, Policy::Wrapping, |a: i128, b| {
-            (b != 0).then(|| a.wrapping_div(b))
-        });
+        assert_binary_eval(
+            IntOp::Div,
+            OverflowPolicy::Wrapping,
+            |a: i128, b| (b != 0).then(|| a.wrapping_div(b)),
+        );
     }
 
     #[test]
     fn i128_eval_matches_saturating_div() {
-        assert_binary_eval(IntOp::Div, Policy::Saturating, |a: i128, b| {
-            (b != 0).then(|| a.saturating_div(b))
-        });
+        assert_binary_eval(
+            IntOp::Div,
+            OverflowPolicy::Saturating,
+            |a: i128, b| (b != 0).then(|| a.saturating_div(b)),
+        );
     }
 
     #[test]
     fn i128_eval_matches_checked_rem() {
-        assert_binary_eval(IntOp::Rem, Policy::Checked, |a: i128, b| {
-            a.checked_rem(b)
-        });
+        assert_binary_eval(
+            IntOp::Rem,
+            OverflowPolicy::Checked,
+            |a: i128, b| a.checked_rem(b),
+        );
     }
 
     #[test]
     fn i128_eval_matches_wrapping_rem() {
-        assert_binary_eval(IntOp::Rem, Policy::Wrapping, |a: i128, b| {
-            (b != 0).then(|| a.wrapping_rem(b))
-        });
+        assert_binary_eval(
+            IntOp::Rem,
+            OverflowPolicy::Wrapping,
+            |a: i128, b| (b != 0).then(|| a.wrapping_rem(b)),
+        );
     }
 
     #[test]
     fn i128_eval_matches_checked_div_euclid() {
-        assert_binary_eval(IntOp::DivEuclid, Policy::Checked, |a: i128, b| {
-            a.checked_div_euclid(b)
-        });
+        assert_binary_eval(
+            IntOp::DivEuclid,
+            OverflowPolicy::Checked,
+            |a: i128, b| a.checked_div_euclid(b),
+        );
     }
 
     #[test]
     fn i128_eval_matches_wrapping_div_euclid() {
-        assert_binary_eval(IntOp::DivEuclid, Policy::Wrapping, |a: i128, b| {
-            (b != 0).then(|| a.wrapping_div_euclid(b))
-        });
+        assert_binary_eval(
+            IntOp::DivEuclid,
+            OverflowPolicy::Wrapping,
+            |a: i128, b| (b != 0).then(|| a.wrapping_div_euclid(b)),
+        );
     }
 
     #[test]
     fn i128_eval_matches_checked_rem_euclid() {
-        assert_binary_eval(IntOp::RemEuclid, Policy::Checked, |a: i128, b| {
-            a.checked_rem_euclid(b)
-        });
+        assert_binary_eval(
+            IntOp::RemEuclid,
+            OverflowPolicy::Checked,
+            |a: i128, b| a.checked_rem_euclid(b),
+        );
     }
 
     #[test]
     fn i128_eval_matches_wrapping_rem_euclid() {
-        assert_binary_eval(IntOp::RemEuclid, Policy::Wrapping, |a: i128, b| {
-            (b != 0).then(|| a.wrapping_rem_euclid(b))
-        });
+        assert_binary_eval(
+            IntOp::RemEuclid,
+            OverflowPolicy::Wrapping,
+            |a: i128, b| (b != 0).then(|| a.wrapping_rem_euclid(b)),
+        );
     }
 
     #[test]
     fn i128_eval_matches_checked_bit_and() {
-        assert_binary_eval(IntOp::BitAnd, Policy::Checked, |a: i128, b| {
-            Some(a & b)
-        });
+        assert_binary_eval(
+            IntOp::BitAnd,
+            OverflowPolicy::Checked,
+            |a: i128, b| Some(a & b),
+        );
     }
 
     #[test]
     fn i128_eval_matches_wrapping_bit_and() {
-        assert_binary_eval(IntOp::BitAnd, Policy::Wrapping, |a: i128, b| {
-            Some(a & b)
-        });
+        assert_binary_eval(
+            IntOp::BitAnd,
+            OverflowPolicy::Wrapping,
+            |a: i128, b| Some(a & b),
+        );
     }
 
     #[test]
     fn i128_eval_matches_checked_bit_or() {
-        assert_binary_eval(IntOp::BitOr, Policy::Checked, |a: i128, b| {
-            Some(a | b)
-        });
+        assert_binary_eval(
+            IntOp::BitOr,
+            OverflowPolicy::Checked,
+            |a: i128, b| Some(a | b),
+        );
     }
 
     #[test]
     fn i128_eval_matches_wrapping_bit_or() {
-        assert_binary_eval(IntOp::BitOr, Policy::Wrapping, |a: i128, b| {
-            Some(a | b)
-        });
+        assert_binary_eval(
+            IntOp::BitOr,
+            OverflowPolicy::Wrapping,
+            |a: i128, b| Some(a | b),
+        );
     }
 
     #[test]
     fn i128_eval_matches_checked_bit_xor() {
-        assert_binary_eval(IntOp::BitXor, Policy::Checked, |a: i128, b| {
-            Some(a ^ b)
-        });
+        assert_binary_eval(
+            IntOp::BitXor,
+            OverflowPolicy::Checked,
+            |a: i128, b| Some(a ^ b),
+        );
     }
 
     #[test]
     fn i128_eval_matches_wrapping_bit_xor() {
-        assert_binary_eval(IntOp::BitXor, Policy::Wrapping, |a: i128, b| {
-            Some(a ^ b)
-        });
+        assert_binary_eval(
+            IntOp::BitXor,
+            OverflowPolicy::Wrapping,
+            |a: i128, b| Some(a ^ b),
+        );
     }
 
     #[test]
     fn i128_eval_matches_checked_midpoint() {
-        assert_binary_eval(IntOp::Midpoint, Policy::Checked, |a: i128, b| {
-            Some(a.midpoint(b))
-        });
+        assert_binary_eval(
+            IntOp::Midpoint,
+            OverflowPolicy::Checked,
+            |a: i128, b| Some(a.midpoint(b)),
+        );
     }
 
     #[test]
     fn i128_eval_matches_wrapping_midpoint() {
-        assert_binary_eval(IntOp::Midpoint, Policy::Wrapping, |a: i128, b| {
-            Some(a.midpoint(b))
-        });
+        assert_binary_eval(
+            IntOp::Midpoint,
+            OverflowPolicy::Wrapping,
+            |a: i128, b| Some(a.midpoint(b)),
+        );
     }
 
     #[test]
     fn i128_eval_matches_checked_shr() {
-        assert_shift_eval(IntOp::Shr, Policy::Checked, |a: i128, s| {
+        assert_shift_eval(IntOp::Shr, OverflowPolicy::Checked, |a: i128, s| {
             a.checked_shr(s)
         });
     }
 
     #[test]
     fn i128_eval_matches_wrapping_shr() {
-        assert_shift_eval(IntOp::Shr, Policy::Wrapping, |a: i128, s| {
-            Some(a.wrapping_shr(s))
-        });
+        assert_shift_eval(
+            IntOp::Shr,
+            OverflowPolicy::Wrapping,
+            |a: i128, s| Some(a.wrapping_shr(s)),
+        );
     }
 
     #[test]
     fn i128_eval_matches_checked_unbounded_shr() {
         assert_shift_eval(
             IntOp::UnboundedShr,
-            Policy::Checked,
+            OverflowPolicy::Checked,
             |a: i128, s| Some(a.unbounded_shr(s)),
         );
     }
@@ -5276,66 +5522,70 @@ mod tests {
     fn i128_eval_matches_wrapping_unbounded_shr() {
         assert_shift_eval(
             IntOp::UnboundedShr,
-            Policy::Wrapping,
+            OverflowPolicy::Wrapping,
             |a: i128, s| Some(a.unbounded_shr(s)),
         );
     }
 
     #[test]
     fn i128_eval_matches_checked_neg() {
-        assert_unary_eval(IntOp::Neg, Policy::Checked, |a: i128| {
+        assert_unary_eval(IntOp::Neg, OverflowPolicy::Checked, |a: i128| {
             a.checked_neg()
         });
     }
 
     #[test]
     fn i128_eval_matches_wrapping_neg() {
-        assert_unary_eval(IntOp::Neg, Policy::Wrapping, |a: i128| {
+        assert_unary_eval(IntOp::Neg, OverflowPolicy::Wrapping, |a: i128| {
             Some(a.wrapping_neg())
         });
     }
 
     #[test]
     fn i128_eval_matches_checked_not() {
-        assert_unary_eval(IntOp::Not, Policy::Checked, |a: i128| Some(!a));
+        assert_unary_eval(IntOp::Not, OverflowPolicy::Checked, |a: i128| {
+            Some(!a)
+        });
     }
 
     #[test]
     fn i128_eval_matches_wrapping_not() {
-        assert_unary_eval(IntOp::Not, Policy::Wrapping, |a: i128| Some(!a));
+        assert_unary_eval(IntOp::Not, OverflowPolicy::Wrapping, |a: i128| {
+            Some(!a)
+        });
     }
 
     #[test]
     fn i128_eval_matches_saturating_neg() {
-        assert_unary_eval(IntOp::Neg, Policy::Saturating, |a: i128| {
+        assert_unary_eval(IntOp::Neg, OverflowPolicy::Saturating, |a: i128| {
             Some(a.saturating_neg())
         });
     }
 
     #[test]
     fn i128_eval_matches_checked_abs() {
-        assert_unary_eval(IntOp::Abs, Policy::Checked, |a: i128| {
+        assert_unary_eval(IntOp::Abs, OverflowPolicy::Checked, |a: i128| {
             a.checked_abs()
         });
     }
 
     #[test]
     fn i128_eval_matches_wrapping_abs() {
-        assert_unary_eval(IntOp::Abs, Policy::Wrapping, |a: i128| {
+        assert_unary_eval(IntOp::Abs, OverflowPolicy::Wrapping, |a: i128| {
             Some(a.wrapping_abs())
         });
     }
 
     #[test]
     fn i128_eval_matches_saturating_abs() {
-        assert_unary_eval(IntOp::Abs, Policy::Saturating, |a: i128| {
+        assert_unary_eval(IntOp::Abs, OverflowPolicy::Saturating, |a: i128| {
             Some(a.saturating_abs())
         });
     }
 
     #[test]
     fn i128_eval_matches_checked_isqrt() {
-        assert_unary_eval(IntOp::Isqrt, Policy::Checked, |a: i128| {
+        assert_unary_eval(IntOp::Isqrt, OverflowPolicy::Checked, |a: i128| {
             a.checked_isqrt()
         });
     }

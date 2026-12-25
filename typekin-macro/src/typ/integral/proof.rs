@@ -20,7 +20,7 @@ use syn::parse::{
 use typekin_proof::internal::closure::{
     IntOp,
     Operand,
-    Policy,
+    OverflowPolicy,
 };
 
 use crate::domain::closure::Closure;
@@ -92,7 +92,7 @@ pub(crate) struct Enumeration {
 struct Question {
     op: IntOp,
     rhs: Operand,
-    policy: Policy,
+    policy: OverflowPolicy,
 }
 
 impl Question {
@@ -106,8 +106,8 @@ impl Question {
         let rhs = self.rhs == other.rhs
             || (self.rhs == Operand::Every && other.rhs == Operand::Valid);
         let policy = self.policy == other.policy
-            || (self.policy == Policy::Wrapping
-                && other.policy == Policy::Checked);
+            || (self.policy == OverflowPolicy::Wrapping
+                && other.policy == OverflowPolicy::Checked);
         return self.op == other.op && rhs && policy;
     }
 }
@@ -138,7 +138,7 @@ impl Maker {
         &self,
         structural: bool,
         op: IntOp,
-        policy: Policy,
+        policy: OverflowPolicy,
     ) -> bool {
         let cfg = &self.ctx.cfg;
         return cfg.validation.has_validation()
@@ -277,7 +277,7 @@ impl Maker {
                 const #name: () = #closure::prove_closed(
                     &#source,
                     #closure::IntOp::#op,
-                    #closure::Policy::#policy,
+                    #closure::OverflowPolicy::#policy,
                     #closure::Operand::#operand,
                     #head,
                     (#before, #between, #after),
@@ -303,7 +303,7 @@ impl Maker {
         &self,
         op: IntOp,
         rhs: Operand,
-        policy: Policy,
+        policy: OverflowPolicy,
     ) -> bool {
         if !self.ctx.cfg.flags.has(IntegralFlag::Proven) {
             return false;
@@ -392,7 +392,7 @@ impl Maker {
     ) -> Operand {
         return match (operator.kind, &slot.rhs) {
             (OpKind::Unary, _) => Operand::Unary,
-            (OpKind::Shift, _) => Operand::Amount,
+            (OpKind::Shift, _) => Operand::ShiftAmount,
             (_, RhsKind::Same) => Operand::Valid,
             _ => Operand::Every,
         };
@@ -404,17 +404,19 @@ impl Maker {
     fn closure_policy(
         &self,
         arithmetic: Arithmetic,
-    ) -> Policy {
+    ) -> OverflowPolicy {
         return match arithmetic {
-            Arithmetic::Checked | Arithmetic::Saturating => Policy::Checked,
+            Arithmetic::Checked | Arithmetic::Saturating => {
+                OverflowPolicy::Checked
+            }
             Arithmetic::Primitive | Arithmetic::PrimitiveWrapping => {
-                Policy::Wrapping
+                OverflowPolicy::Wrapping
             }
         };
     }
 
     /// `closure_policy` of the root overlay's arithmetic.
-    fn arithmetic_policy(&self) -> Policy {
+    fn arithmetic_policy(&self) -> OverflowPolicy {
         return self.closure_policy(self.ctx.cfg.overlay.arithmetic());
     }
 
@@ -455,8 +457,8 @@ impl Maker {
         let policy = match slot.arithmetic {
             Arithmetic::Primitive
             | Arithmetic::Checked
-            | Arithmetic::Saturating => Policy::Checked,
-            Arithmetic::PrimitiveWrapping => Policy::Wrapping,
+            | Arithmetic::Saturating => OverflowPolicy::Checked,
+            Arithmetic::PrimitiveWrapping => OverflowPolicy::Wrapping,
         };
         if operator.kind == OpKind::Unary {
             let Some((op, policy, _)) = op_closure(operator, policy)
@@ -476,7 +478,7 @@ impl Maker {
         &self,
         operator: &OpSpec,
         slot: &Slot,
-        policy: Policy,
+        policy: OverflowPolicy,
     ) -> bool {
         let Some((op, policy, rhs)) = op_closure(operator, policy)
         else {
@@ -700,7 +702,7 @@ impl Maker {
         else {
             let slot = match target.rhs {
                 Operand::Unary => RhsKind::Unary,
-                Operand::Amount => RhsKind::Amount,
+                Operand::ShiftAmount => RhsKind::ShiftAmount,
                 Operand::Valid | Operand::Every => RhsKind::Same,
             };
             return Ok((target.rhs, ty.to_string(), slot));
@@ -776,15 +778,15 @@ impl Maker {
 /// asked as wrapping.
 pub(crate) fn op_closure(
     operator: &OpSpec,
-    arithmetic: Policy,
-) -> Option<(IntOp, Policy, Operand)> {
+    arithmetic: OverflowPolicy,
+) -> Option<(IntOp, OverflowPolicy, Operand)> {
     let policy = match operator.family == Konsts::Bit {
-        true => Policy::Wrapping,
+        true => OverflowPolicy::Wrapping,
         false => arithmetic,
     };
     let rhs = match operator.kind {
         OpKind::Arith | OpKind::Bitwise => Operand::Valid,
-        OpKind::Shift => Operand::Amount,
+        OpKind::Shift => Operand::ShiftAmount,
         OpKind::Unary => Operand::Unary,
     };
     return Some((operator.closure?, policy, rhs));
@@ -793,7 +795,7 @@ pub(crate) fn op_closure(
 /// What `prove` checks for one entry.
 struct ProveTarget {
     op: IntOp,
-    policy: Policy,
+    policy: OverflowPolicy,
     rhs: Operand,
     /// The configuration generates the operation.
     enabled: bool,
@@ -835,7 +837,7 @@ fn prove_expression(
     let ty = ty.unraw();
     return match (target.symbol, target.rhs) {
         (Some(symbol), Operand::Unary) => format!("{symbol}{ty}"),
-        (Some(symbol), Operand::Amount) => format!("{ty} {symbol} u32"),
+        (Some(symbol), Operand::ShiftAmount) => format!("{ty} {symbol} u32"),
         (Some(symbol), Operand::Valid | Operand::Every) => {
             format!("{ty} {symbol} {rhs}")
         }

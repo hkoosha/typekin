@@ -36,7 +36,7 @@ sources:
   unprefixed associated item of the carrier, never of the type (`or_panic`, `proven`, `within`, `is_valid`, proof
   constants, …), since a caller's inherent item of the name anywhere in the crate would collide with one on the type.
   The type's own expansion names the carrier directly; other expansions read what a type publishes only through its
-  `Kin` trait. The one exception is a text literal macro in inline or stable facet mode: the type gets
+  `Kin` trait. The one exception is a text literal macro: the type gets
   `#[doc(hidden)] pub const __TYPEKIN`, the carrier, through which its literal macro reaches the literal functions.
   Carrier bodies write the type as `Type::<Args>` where its own impls write `Self`.
 
@@ -67,8 +67,7 @@ sources:
 - Check the static slice independently of building the owner (ADR 0031). The check follows `try_make` and returns `Option<__{Type}Literal>`, a proof with a private field.
   `name!("lit")` checks it in a `const _` item for `cargo check` as well as the inline `const` block that produces it;
   `name!(const v)` uses only the inline block. Construction from the proof keeps a debug assertion for validated text.
-  Owned text is built at runtime; a `&'static str`-backed type can be a constant. Inline and stable facet modes reach
-  `__typekin_literal` and `__typekin_literal_proven` through `__TYPEKIN`; nightly facet mode uses `TextKin::literal`
-  and `TextKin::literal_proven` (ADR 0026).
+  Owned text is built at runtime; a `&'static str`-backed type can be a constant. Every mode reaches the
+  carrier's `literal` and `literal_proven` through `__TYPEKIN`.
 
 Follow the [generated name conventions](../governance/emission.md) and [constness rules](constness.md).
