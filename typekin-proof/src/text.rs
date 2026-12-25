@@ -1,6 +1,6 @@
 use crate::vouch::Vouch;
 
-/// The type that holds the text, as returned by a `into_inner()` on a Text
+/// The type that holds the text, as returned by an `into_inner()` on a Text
 /// type.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 #[repr(u8)]
@@ -21,20 +21,37 @@ pub enum TextOwner {
 /// The text that a [`TextKin`](crate::TextKin) can hold.
 ///
 /// Every `with_*` builder returns an unvouched domain, even when called on
-/// a vouched one. A text domain stores no `T`, even for an owning type.
+/// a vouched one, so [`vouched`](Self::vouched) comes last. A text domain
+/// stores no `T`, even for an owning type.
+///
+/// The fields are private so that no safe code can change a domain after its
+/// author vouched for it.
 pub struct TextDomain<T> {
+    /// The type that holds the text.
     owner: TextOwner,
 
+    /// The only texts the type can hold, `None` if it is not limited to a list.
     values: Option<&'static [&'static str]>,
 
+    /// The least and greatest length in bytes.
     length: (u64, u64),
 
+    /// The characters the text can contain, as sorted ranges of code points
+    /// (e.g. `(0x61, 0x7A)` for `a` to `z`).
     chars: &'static [(u32, u32)],
 
+    /// The accepted domain in typekin's syntax, such as
+    /// `len = 1..=8, chars = ascii_lowercase`.
     domain_dsl: Option<&'static str>,
 
+    /// A hash of the type's name and source location, by which a literal
+    /// macro (e.g. `tag!`) recognizes the type it was generated for; 0 if
+    /// unset.
     declaration: u64,
 
+    /// The author's promise that the owner, values, length and characters are
+    /// right. Without it, other types still validate the values they get from
+    /// this one.
     vouch: Vouch<T>,
 }
 
@@ -63,7 +80,7 @@ impl<T> TextDomain<T> {
         };
     }
 
-    /// The storage returned by `into_inner()`.
+    /// The type that holds the text.
     #[must_use]
     pub const fn owner(&self) -> TextOwner {
         return self.owner;
@@ -80,7 +97,7 @@ impl<T> TextDomain<T> {
         return self;
     }
 
-    /// The literal set, or `None` if no such restriction is published.
+    /// The only texts the type can hold, `None` if it is not limited to a list.
     #[must_use]
     pub const fn values(&self) -> Option<&'static [&'static str]> {
         return self.values;
@@ -99,7 +116,7 @@ impl<T> TextDomain<T> {
         return self;
     }
 
-    /// The inclusive byte length bounds.
+    /// The least and greatest length in bytes.
     #[must_use]
     pub const fn length(&self) -> (u64, u64) {
         return self.length;
@@ -117,16 +134,16 @@ impl<T> TextDomain<T> {
         return self;
     }
 
-    /// The inclusive ranges of allowed code points.
+    /// The characters the text can contain, as sorted ranges of code points.
     #[must_use]
     pub const fn chars(&self) -> &'static [(u32, u32)] {
         return self.chars;
     }
 
-    /// The arguments that restrict the type, as `#[typekin::text]` takes
-    /// them, such as `len = 1..=8, chars = ascii_lowercase`; `domain = _` if
-    /// nothing does. `None` only where a handwritten type omits it. Proofs
-    /// never use it.
+    /// The domain in typekin's syntax, such as
+    /// `len = 1..=8, chars = ascii_lowercase`; `domain = _` if the type accepts
+    /// every text. `None` only where a handwritten type omits it. Proofs never
+    /// use it.
     #[must_use]
     pub const fn domain_dsl(&self) -> Option<&'static str> {
         return self.domain_dsl;
@@ -180,130 +197,5 @@ impl<T> TextDomain<T> {
     #[must_use]
     pub const fn is_vouched(&self) -> bool {
         return self.vouch.is_some();
-    }
-
-    /// Typekin expansions' interface for `typekin` friends. Only a vouched
-    /// source can justify skipping a check. The target describes the checks
-    /// at ingress, not necessarily what a visible field publishes. Neither
-    /// `parsed` nor callbacks are part of this implication.
-    #[doc(hidden)]
-    #[must_use]
-    pub const fn implies<U>(
-        &self,
-        target: &TextDomain<U>,
-    ) -> bool {
-        if !self.is_vouched() {
-            return false;
-        }
-        if let Some(values) = self.values {
-            let mut index = 0;
-            while index < values.len() {
-                if !target.admits(values[index]) {
-                    return false;
-                }
-                index += 1;
-            }
-            return true;
-        }
-        if target.values.is_some()
-            || self.length.0 < target.length.0
-            || self.length.1 > target.length.1
-        {
-            return false;
-        }
-
-        // Generated target ranges are maximal, so each source range must
-        // fit in one. The ranges on both sides are sorted.
-        let mut source = 0;
-        let mut dest = 0;
-        while source < self.chars.len() {
-            let (lo, hi) = self.chars[source];
-            while dest < target.chars.len() && target.chars[dest].1 < lo {
-                dest += 1;
-            }
-            if dest == target.chars.len()
-                || target.chars[dest].0 > lo
-                || target.chars[dest].1 < hi
-            {
-                return false;
-            }
-            source += 1;
-        }
-        return true;
-    }
-
-    /// Check a source literal, including its byte length and each Unicode
-    /// scalar. `str::chars` is not const; `str` guarantees valid UTF-8.
-    #[must_use]
-    const fn admits(
-        &self,
-        value: &str,
-    ) -> bool {
-        let len = value.len() as u64;
-        if len < self.length.0 || len > self.length.1 {
-            return false;
-        }
-        if let Some(values) = self.values {
-            let mut index = 0;
-            while index < values.len()
-                && !TextDomain::same(value, values[index])
-            {
-                index += 1;
-            }
-            if index == values.len() {
-                return false;
-            }
-        }
-        if matches!(self.chars, [(0, hi)] if *hi == char::MAX as u32) {
-            return true;
-        }
-        let bytes = value.as_bytes();
-        let mut offset = 0;
-        while offset < bytes.len() {
-            let byte = bytes[offset];
-            offset += 1;
-            let mut code = byte as u32;
-            if !byte.is_ascii() {
-                let width = byte.leading_ones() as usize;
-                code &= 0x7f >> width;
-                let end = offset + width - 1;
-                while offset < end {
-                    code = (code << 6) | (bytes[offset] as u32 & 0x3f);
-                    offset += 1;
-                }
-            }
-            let mut index = 0;
-            while index < self.chars.len() && self.chars[index].1 < code {
-                index += 1;
-            }
-            if index == self.chars.len() || self.chars[index].0 > code {
-                return false;
-            }
-        }
-        return true;
-    }
-}
-
-impl TextDomain<()> {
-    /// Typekin expansions' const `str` equality on stable.
-    #[doc(hidden)]
-    #[must_use]
-    #[inline(always)]
-    pub const fn same(
-        lhs: &str,
-        rhs: &str,
-    ) -> bool {
-        let (lhs, rhs) = (lhs.as_bytes(), rhs.as_bytes());
-        if lhs.len() != rhs.len() {
-            return false;
-        }
-        let mut index = 0;
-        while index < lhs.len() {
-            if lhs[index] != rhs[index] {
-                return false;
-            }
-            index += 1;
-        }
-        return true;
     }
 }

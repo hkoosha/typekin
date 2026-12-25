@@ -81,7 +81,8 @@ mod vouch;
 
 // The proofs over them: `within` asks whether one integer domain fits into
 // another, `implied` adds floats, `rescale` maps one onto another, and
-// `closure` asks whether an operator stays inside its domain. `message`
+// `closure` asks whether an operator stays inside its domain. `text_within` is
+// `within` for text domains. `message`
 // words their failures. They are `pub` only because the code typekin
 // generates in other crates calls them; nothing handwritten should.
 
@@ -100,6 +101,11 @@ pub mod message;
 /// Typekin expansions' interface for integer rescaling.
 #[doc(hidden)]
 pub mod rescale;
+
+/// Typekin expansions' interface for text domain proofs.
+#[doc(hidden)]
+pub mod text_within;
+
 /// Typekin expansions' interface for domain proofs.
 #[doc(hidden)]
 pub mod within;

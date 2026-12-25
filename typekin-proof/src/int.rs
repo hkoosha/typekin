@@ -541,32 +541,6 @@ impl<T> IntDomain<T> {
     pub const fn is_vouched(&self) -> bool {
         return self.vouch.is_some();
     }
-
-    /// Whether this field alone proves that the packed record is never zero,
-    /// because the field never is. Unlike the fit check, an unvouched field
-    /// cannot prove it: a wrong answer would put zero in a `NonZero`.
-    #[doc(hidden)]
-    #[must_use]
-    pub const fn vouches_non_zero(&self) -> bool {
-        if !self.is_vouched() {
-            return false;
-        }
-        if let Some(table) = self.table {
-            return !table[if self.signed { 128 } else { 0 }];
-        }
-        let Ok(form) = self.form
-        else {
-            return false;
-        };
-        let mut index = 0;
-        while index < form.pieces.len() {
-            if form.pieces[index].contains(IntValue::new(0)) {
-                return false;
-            }
-            index += 1;
-        }
-        return true;
-    }
 }
 
 impl<T: Copy> IntDomain<T> {

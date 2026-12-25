@@ -1299,9 +1299,10 @@ impl Maker {
         let kin = self.field_kin(field);
         let width = Self::amount(field.window.width());
         let FitTexts { head, wide, cannot } = FitTexts::new(self, field);
+        let within = Facet::proof(self.int.facet.as_ref(), "within");
         return quote! {
-            const _: () = #kin::DOMAIN.assert_window(
-                #width, (#head, #wide, #cannot),
+            const _: () = #within::assert_window(
+                &#kin::DOMAIN, #width, (#head, #wide, #cannot),
             );
         };
     }
@@ -1314,13 +1315,14 @@ impl Maker {
             return None;
         }
 
+        let within = Facet::proof(self.int.facet.as_ref(), "within");
         let excludes = self
             .fields
             .iter()
             .filter(|it| matches!(it.shape, Shape::Backed))
             .map(|field| {
                 let kin = self.field_kin(field);
-                return quote! { #kin::DOMAIN.vouches_non_zero() };
+                return quote! { #within::vouches_non_zero(&#kin::DOMAIN) };
             });
         let message = format!(
             "cannot prove non_zero for {}: no field vouched for excludes zero",

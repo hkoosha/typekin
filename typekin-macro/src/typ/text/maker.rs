@@ -588,10 +588,10 @@ impl TextMaker {
         if values.is_empty() {
             return quote! { false };
         }
-        let domain =
-            stable.then(|| Facet::proof(self.cfg.facet.as_ref(), "TextDomain"));
-        let members = values.iter().map(|value| match &domain {
-            Some(domain) => quote! { #domain::same(__value, #value) },
+        let within = stable
+            .then(|| Facet::proof(self.cfg.facet.as_ref(), "text_within"));
+        let members = values.iter().map(|value| match &within {
+            Some(within) => quote! { #within::same(__value, #value) },
             None => quote! { __value == #value },
         });
         return quote! { #(#members)||* };
@@ -1936,12 +1936,15 @@ impl TextMaker {
     ) -> TokenStream {
         let source = self.friend_type(friend);
         let kin = Facet::proof(self.cfg.facet.as_ref(), "TextKin");
+        let within = Facet::proof(self.cfg.facet.as_ref(), "text_within");
         let ty = &self.ty;
         let target = match self.visible_value {
             true => self.text_domain(true),
             false => quote! { <#ty as #kin>::DOMAIN },
         };
-        return quote! { <#source as #kin>::DOMAIN.implies(&#target) };
+        return quote! {
+            #within::implies(&<#source as #kin>::DOMAIN, &#target)
+        };
     }
 
     /// The shape the type checks on ingress, or just the owner where a

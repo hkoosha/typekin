@@ -442,11 +442,11 @@ mod my_tag {
                 &self,
                 value: &'static str,
             ) -> Option<MyTagLiteral> {
-                return if typekin::proof::TextDomain::same(value, "draft")
-                    || typekin::proof::TextDomain::same(value, "published")
-                    || typekin::proof::TextDomain::same(value, "published-new")
-                    || typekin::proof::TextDomain::same(value, "archive")
-                    || typekin::proof::TextDomain::same(value, "-")
+                return if typekin::proof::text_within::same(value, "draft")
+                    || typekin::proof::text_within::same(value, "published")
+                    || typekin::proof::text_within::same(value, "published-new")
+                    || typekin::proof::text_within::same(value, "archive")
+                    || typekin::proof::text_within::same(value, "-")
                 {
                     Some(MyTagLiteral(value))
                 }
@@ -574,8 +574,8 @@ mod my_stage {
             #[must_use]
             #[inline(always)]
             const fn is_valid(value: &str) -> bool {
-                typekin::proof::TextDomain::same(value, "draft")
-                    || typekin::proof::TextDomain::same(value, "published")
+                typekin::proof::text_within::same(value, "draft")
+                    || typekin::proof::text_within::same(value, "published")
             }
         }
         impl MyStage {
@@ -759,8 +759,8 @@ mod my_stage {
                 &self,
                 value: &'static str,
             ) -> Option<MyStageLiteral> {
-                return if typekin::proof::TextDomain::same(value, "draft")
-                    || typekin::proof::TextDomain::same(value, "published")
+                return if typekin::proof::text_within::same(value, "draft")
+                    || typekin::proof::text_within::same(value, "published")
                 {
                     Some(MyStageLiteral(value))
                 }
@@ -1098,9 +1098,10 @@ mod my_label {
 
         impl MyLabelItems {
             #[doc(hidden)]
-            const IMPLIED_0: bool =
-                <super::MyStage as typekin::proof::TextKin>::DOMAIN
-                    .implies(&<MyLabel as typekin::proof::TextKin>::DOMAIN);
+            const IMPLIED_0: bool = typekin::proof::text_within::implies(
+                &<super::MyStage as typekin::proof::TextKin>::DOMAIN,
+                &<MyLabel as typekin::proof::TextKin>::DOMAIN,
+            );
         }
         const _: bool = MyLabelItems::IMPLIED_0;
         trait TextOwnerInto {

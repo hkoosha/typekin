@@ -224,7 +224,7 @@ impl FloatForm {
 /// The values that a [`FloatKin`](crate::FloatKin) can hold.
 ///
 /// Every `with_*` builder returns an unvouched domain, even when called on
-/// a vouched one.
+/// a vouched one, so [`vouched`](Self::vouched) comes last.
 ///
 /// The fields are private so that no safe code can change a domain after its
 /// author vouched for it.

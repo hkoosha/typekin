@@ -48,7 +48,7 @@ The repository is a Cargo workspace of five crates:
   separately and slowly, so every typekin version in a graph shares its domain types and traits): the domain types
   `IntDomain`, `FloatDomain`, and `TextDomain` with `IntForm` and `FloatForm`, the traits `IntKin`, `FloatKin`, and
   `TextKin`, and, `#[doc(hidden)]` as the expansions' interface, the engines (`within`: subset checks,
-  table walks, budgets; `implied`: the same with floats; `rescale`: the hull and map; `closure`: the enumeration of
+  table walks, budgets; `implied`: the same with floats; `text_within`: the same for text, and constant `str` equality; `rescale`: the hull and map; `closure`: the enumeration of
   operators; `message`: refutation messages). The domain modules (`int`, `float`, `text`) import `vouch` and no engine.
   `typekin-macro` calls the same functions at expansion and in its unit sweeps, so each engine has one compiled source
   and no expansion carries engine text. Its operation vocabulary is the macro's too: `closure::IntOp`, `closure::Policy`,

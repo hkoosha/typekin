@@ -296,56 +296,78 @@ pub const fn int_from_int<T>(
     }
 }
 
-impl<T> IntDomain<T> {
-    /// Prove that the published values fit a packed field's window, the bits
-    /// the record gives it: a 4-bit field must never hold 16. The check
-    /// applies even to unvouched data; only a vouched field may skip masking
-    /// and validation when the record is built.
-    #[doc(hidden)]
-    pub const fn assert_window(
-        &self,
-        width: u32,
-        (head, wide, cannot): (&str, &str, &str),
-    ) {
-        if self.bits() < width {
-            fail_with_value(wide, IntValue::gte0(self.bits() as u128));
-        }
-        if self.bits() == width {
-            return;
-        }
-
-        // The window is narrower than the raw type, so even the unsigned
-        // upper bound fits without shifting by 128.
-        let (min, max) = if self.signed() {
-            let half = 1i128 << (width - 1);
-            (IntValue::new(-half), IntValue::new(half - 1))
-        }
-        else {
-            (IntValue::new(0), IntValue::gte0((1u128 << width) - 1))
-        };
-        // The exact table takes precedence over a conservative hull.
-        if let Some(table) = self.table() {
-            let bias = if self.signed() { 128 } else { 0 };
-            let mut index = 0;
-            while index < table.len() {
-                if table[index] {
-                    let value = IntValue::new(index as i128 - bias);
-                    if value.is_below(min) || max.is_below(value) {
-                        fail_with_value(head, value);
-                    }
-                }
-                index += 1;
-            }
-            return;
-        }
-        let form = match self.form() {
-            Ok(form) => form,
-            Err(reason) => fail_with_reason(cannot, reason),
-        };
-        if let Some(value) = outside(form.pieces(), min, max) {
-            fail_with_value(head, value);
-        }
+/// Prove that the published values fit a packed field's window, the bits
+/// the record gives it: a 4-bit field must never hold 16. The check
+/// applies even to unvouched data; only a vouched field may skip masking
+/// and validation when the record is built.
+pub const fn assert_window<T>(
+    domain: &IntDomain<T>,
+    width: u32,
+    (head, wide, cannot): (&str, &str, &str),
+) {
+    if domain.bits() < width {
+        fail_with_value(wide, IntValue::gte0(domain.bits() as u128));
     }
+    if domain.bits() == width {
+        return;
+    }
+
+    // The window is narrower than the raw type, so even the unsigned
+    // upper bound fits without shifting by 128.
+    let (min, max) = if domain.signed() {
+        let half = 1i128 << (width - 1);
+        (IntValue::new(-half), IntValue::new(half - 1))
+    }
+    else {
+        (IntValue::new(0), IntValue::gte0((1u128 << width) - 1))
+    };
+    // The exact table takes precedence over a conservative hull.
+    if let Some(table) = domain.table() {
+        let bias = if domain.signed() { 128 } else { 0 };
+        let mut index = 0;
+        while index < table.len() {
+            if table[index] {
+                let value = IntValue::new(index as i128 - bias);
+                if value.is_below(min) || max.is_below(value) {
+                    fail_with_value(head, value);
+                }
+            }
+            index += 1;
+        }
+        return;
+    }
+    let form = match domain.form() {
+        Ok(form) => form,
+        Err(reason) => fail_with_reason(cannot, reason),
+    };
+    if let Some(value) = outside(form.pieces(), min, max) {
+        fail_with_value(head, value);
+    }
+}
+
+/// Whether this field alone proves that the packed record is never zero,
+/// because the field never is. Unlike the fit check, an unvouched field
+/// cannot prove it: a wrong answer would put zero in a `NonZero`.
+#[must_use]
+pub const fn vouches_non_zero<T>(domain: &IntDomain<T>) -> bool {
+    if !domain.is_vouched() {
+        return false;
+    }
+    if let Some(table) = domain.table() {
+        return !table[if domain.signed() { 128 } else { 0 }];
+    }
+    let Ok(form) = domain.form()
+    else {
+        return false;
+    };
+    let mut index = 0;
+    while index < form.pieces().len() {
+        if form.pieces()[index].contains(IntValue::new(0)) {
+            return false;
+        }
+        index += 1;
+    }
+    return true;
 }
 
 /// The table tier of `Within` and `typekin` friends. The caller supplies

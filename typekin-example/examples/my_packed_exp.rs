@@ -6008,17 +6008,44 @@ mod page_header {
                     .finish();
             }
         }
-        const _: () =  <super::PageId as typekin::proof::IntKin> ::DOMAIN.assert_window(8, ("PageId does not fit bits 24..32 of PageHeader: value needs more than 8 bits: ", "PageId does not fit bits 24..32 of PageHeader: window wider than the bits of PageId: ", "cannot prove PageId fits bits 24..32 of PageHeader: "),);
-        const _: () =  <super::PageStateValue as typekin::proof::IntKin> ::DOMAIN.assert_window(8, ("PageStateValue does not fit bits 16..24 of PageHeader: value needs more than 8 bits: ", "PageStateValue does not fit bits 16..24 of PageHeader: window wider than the bits of PageStateValue: ", "cannot prove PageStateValue fits bits 16..24 of PageHeader: "),);
-        const _: () =  <super::Version as typekin::proof::IntKin> ::DOMAIN.assert_window(6, ("Version does not fit bits 10..16 of PageHeader: value needs more than 6 bits: ", "Version does not fit bits 10..16 of PageHeader: window wider than the bits of Version: ", "cannot prove Version fits bits 10..16 of PageHeader: "),);
+        const _: () = typekin::proof::within::assert_window(
+            &<super::PageId as typekin::proof::IntKin>::DOMAIN,
+            8,
+            (
+                "PageId does not fit bits 24..32 of PageHeader: value needs more than 8 bits: ",
+                "PageId does not fit bits 24..32 of PageHeader: window wider than the bits of PageId: ",
+                "cannot prove PageId fits bits 24..32 of PageHeader: ",
+            ),
+        );
+        const _: () = typekin::proof::within::assert_window(
+            &<super::PageStateValue as typekin::proof::IntKin>::DOMAIN,
+            8,
+            (
+                "PageStateValue does not fit bits 16..24 of PageHeader: value needs more than 8 bits: ",
+                "PageStateValue does not fit bits 16..24 of PageHeader: window wider than the bits of PageStateValue: ",
+                "cannot prove PageStateValue fits bits 16..24 of PageHeader: ",
+            ),
+        );
+        const _: () = typekin::proof::within::assert_window(
+            &<super::Version as typekin::proof::IntKin>::DOMAIN,
+            6,
+            (
+                "Version does not fit bits 10..16 of PageHeader: value needs more than 6 bits: ",
+                "Version does not fit bits 10..16 of PageHeader: window wider than the bits of Version: ",
+                "cannot prove Version fits bits 10..16 of PageHeader: ",
+            ),
+        );
         const _: () = {
             if !(false
-                || <super::PageId as typekin::proof::IntKin>::DOMAIN
-                    .vouches_non_zero()
-                || <super::PageStateValue as typekin::proof::IntKin>::DOMAIN
-                    .vouches_non_zero()
-                || <super::Version as typekin::proof::IntKin>::DOMAIN
-                    .vouches_non_zero())
+                || typekin::proof::within::vouches_non_zero(
+                    &<super::PageId as typekin::proof::IntKin>::DOMAIN,
+                )
+                || typekin::proof::within::vouches_non_zero(
+                    &<super::PageStateValue as typekin::proof::IntKin>::DOMAIN,
+                )
+                || typekin::proof::within::vouches_non_zero(
+                    &<super::Version as typekin::proof::IntKin>::DOMAIN,
+                ))
             {
                 core::panic!(
                     "cannot prove non_zero for PageHeader: no field vouched for excludes zero"

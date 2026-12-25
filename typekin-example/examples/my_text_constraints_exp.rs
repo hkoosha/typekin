@@ -1961,9 +1961,10 @@ mod label {
 
         impl LabelItems {
             #[doc(hidden)]
-            const IMPLIED_0: bool =
-                <super::DisplayName as typekin::proof::TextKin>::DOMAIN
-                    .implies(&<Label as typekin::proof::TextKin>::DOMAIN);
+            const IMPLIED_0: bool = typekin::proof::text_within::implies(
+                &<super::DisplayName as typekin::proof::TextKin>::DOMAIN,
+                &<Label as typekin::proof::TextKin>::DOMAIN,
+            );
         }
         const _: bool = LabelItems::IMPLIED_0;
         trait TextOwnerInto {
