@@ -74,6 +74,7 @@ mod ztests;
 ///   `ilog2 in 3..=5`, `is_power_of_two`) with `!`, `&`, `|`, and parentheses:
 ///   `domain = (1..12 | 87..) & !{10} & !mul(3)`. `FUNCTIONS` are your own,
 ///   called on the value and joined by `&`: `self::is_even(_)` (below).
+///   `domain = _` is every value, the same as no `domain`.
 /// - `friend = SPEC | [SPEC, ...]`, where `SPEC` is
 ///   `conversion(Source) -> CAPABILITY | [CAPABILITY, ...]`, or
 ///   `[typekin] _(Source) [via Type] -> ...`
@@ -301,9 +302,9 @@ mod ztests;
 ///
 /// `DOMAIN.domain_dsl()` is the domain as you would write it, for
 /// people to read: the set, then the functions,
-/// `(2..=4 | 8..10) & self::is_even(_)`. It is `None` where no domain is
-/// written: the type accepts every value or, like a [`macro@packed`] record,
-/// checks it in its own way.
+/// `(2..=4 | 8..10) & self::is_even(_)`. It is `_` where the type accepts
+/// every value. A [`macro@packed`] record gives its fields,
+/// `#[bits(0..8)] id: PageId`. Only a handwritten type can lack it (`None`).
 ///
 /// ```
 /// use typekin::prelude::*;
@@ -1504,6 +1505,8 @@ pub fn packed(
 /// the literal domain, if any; `length()` gives inclusive byte-length bounds
 /// and `chars()` sorted inclusive code-point ranges. A visible field
 /// publishes no literals and permits every length and character.
+/// `domain_dsl()` gives the arguments that restrict the type, as written:
+/// `len = 1..=8, domain = self::is_slug(_)`, or `domain = _` without any.
 ///
 /// ```
 /// use std::sync::Arc;
@@ -1533,7 +1536,8 @@ pub fn packed(
 /// - `std = bool` and `konst = none | stable_1_97 | stable_1_101 | nightly`, as in
 ///   [`integral`]. `none` also turns off the literal macro.
 /// - `domain = {"literal", ...}`, or your own functions joined by `&`:
-///   `domain = self::is_slug(_) & self::is_free(_)`
+///   `domain = self::is_slug(_) & self::is_free(_)`; `domain = _` is every
+///   text, the same as no `domain`
 /// - `len = RANGE`, `chars = MEMBERS`, `forbid = MEMBERS`,
 ///   `allow = MEMBERS`, and `case = lower | upper`: declarative constraints
 /// - `parsed = Type`: the text parses as `Type` by `FromStr`

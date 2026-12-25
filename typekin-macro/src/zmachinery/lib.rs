@@ -34,6 +34,7 @@ use crate::domain::int::ResolvedDomain;
 use crate::domain::syntax::{
     Condition,
     Domain,
+    EVERY,
     Function,
 };
 use crate::zmachinery::flags::{
@@ -1716,8 +1717,8 @@ impl ValidationCfg {
 
     /// The domain as a domain expression, callbacks included:
     /// `(1..=9 | 20..) & self::is_even(_)`. The set comes first, as
-    /// validation checks it. `None` without validation.
-    pub(crate) fn domain_dsl(&self) -> Option<String> {
+    /// validation checks it. `_` without validation.
+    pub(crate) fn domain_dsl(&self) -> String {
         let set = match &self.domain {
             Some(set) if !self.callbacks.is_empty() && !self.non_zero => {
                 set.operand()
@@ -1728,7 +1729,10 @@ impl ValidationCfg {
         let callbacks =
             self.callbacks.iter().map(|it| format!("{}(_)", it.written));
         let parts = set.into_iter().chain(callbacks).vec();
-        return (!parts.is_empty()).then(|| parts.join(" & "));
+        if parts.is_empty() {
+            return EVERY.to_string();
+        }
+        return parts.join(" & ");
     }
 
     /// What validation demands, for failure messages: `not in {domain}`,

@@ -244,10 +244,9 @@ Every integer-backed type, bitflag value type, and packed record publishes its d
 return the least and greatest valid value as `Self`; a type without a `domain` has the raw type's extremes. Both are
 `Option`, absent where typekin cannot compute them: beside functions, for a domain it cannot bound
 (`count_ones in {3}`), and for a float domain under `mul` or holding only NaN. `const { T::DOMAIN.min().unwrap() }`
-turns that absence into a compile error. `DOMAIN.domain_dsl()` is the domain as written, functions included, and `None`
-where none is written: every value is accepted or, in a packed record, checked field by field. Where the domain is one
-interval, `make_clamped(raw)` returns the nearest valid value and `from_f64_clamped(f64)` rounds half away from zero
-first, returning `None` only for NaN:
+turns that absence into a compile error. `DOMAIN.domain_dsl()` is the domain as written, functions included: `_` if
+every value is accepted, and a packed record's fields. Where the domain is one interval, `make_clamped(raw)` returns the
+nearest valid value and `from_f64_clamped(f64)` rounds half away from zero first, returning `None` only for NaN:
 
 ```rust
 use typekin::prelude::*;

@@ -1074,9 +1074,22 @@ mod functions {
         expected: &str,
     ) {
         let dsl = config(domain).validation.domain_dsl();
-        assert_eq!(dsl.as_deref(), Some(expected), "{domain}");
+        assert_eq!(dsl, expected, "{domain}");
         let again = config(expected).validation.domain_dsl();
-        assert_eq!(again.as_deref(), Some(expected), "{domain}");
+        assert_eq!(again, expected, "{domain}");
+    }
+
+    #[test]
+    fn underscore_is_every_value() {
+        assert_dsl("_", "_");
+    }
+
+    #[test]
+    fn underscore_stands_alone() {
+        let message = "`_` is every value and stands alone; remove it to \
+            restrict the type";
+        assert_eq!(error("_ & 1.."), message);
+        assert_eq!(error("_ & self::f(_)"), message);
     }
 
     #[test]

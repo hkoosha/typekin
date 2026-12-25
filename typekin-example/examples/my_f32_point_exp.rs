@@ -295,6 +295,7 @@ mod position {
                     typekin::proof::FloatKind::F32,
                 )
                 .with_extremes(Self(-f32::INFINITY), Self(f32::INFINITY))
+                .with_domain_dsl("_")
                 .with_declaration(10595397438388322159u64);
                 unsafe { domain.vouched() }
             };

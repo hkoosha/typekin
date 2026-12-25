@@ -890,6 +890,7 @@ mod my_u128 {
             const DOMAIN: typekin::proof::IntDomain<Self> = {
                 let domain = typekin::proof::IntDomain::new(true, i128::BITS)
                     .with_extremes(Self(i128::MIN), Self(i128::MAX))
+                    .with_domain_dsl("_")
                     .with_declaration(6127944033222478676u64);
                 unsafe { domain.vouched() }
             };

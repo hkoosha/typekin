@@ -347,6 +347,20 @@ fn claimed(fields: &[Field]) -> u128 {
     return fields.iter().fold(0, |it, field| it | field.window.mask());
 }
 
+/// The fields as written, which decide what a record accepts:
+/// `#[bits(0..8)] data: u8, #[bit(9)] sealed: bool`.
+fn fields_dsl(fields: &[Field]) -> String {
+    let fields = fields.iter().map(|it| {
+        let Window { lo, hi, single } = it.window;
+        let window = match single {
+            true => format!("{BIT}({lo})"),
+            false => format!("{BITS}({lo}..{hi})"),
+        };
+        return format!("#[{window}] {}: {}", it.name, spelled(&it.written));
+    });
+    return fields.collect::<Vec<_>>().join(", ");
+}
+
 /// `n bit` or `n bits`.
 fn bit_count(bits: u32) -> String {
     return match bits {
@@ -673,7 +687,7 @@ impl Maker {
             &cfg,
             repr,
             &parse_quote! { #items::#valid },
-            claimed(&fields),
+            &fields,
         )?;
         let konst = Konst::konst(int.konst_for(&[Konsts::Value]));
         let valid_konst = Konst::konst(
@@ -1365,7 +1379,7 @@ fn integral_cfg(
     cfg: &Cfg,
     repr: N,
     valid: &Path,
-    claimed: u128,
+    fields: &[Field],
 ) -> syn::Result<Box<integral::cfg::Cfg>> {
     let mut int = integral::cfg::Cfg::without_konst();
     int.validation.callbacks = vec![Function::new(valid.clone())];
@@ -1388,6 +1402,7 @@ fn integral_cfg(
     int.wide.embed(&cfg.wide);
     int.wide.error = cfg.wide.error.clone();
     int.verdict = Some("has unclaimed bits set or an invalid field".into());
+    int.domain_dsl = Some(fields_dsl(fields));
     int.opaque = Some(Opaque::Packed);
     int.source_form = Some(Form {
         modulus: 1,
@@ -1395,7 +1410,7 @@ fn integral_cfg(
             Piece {
                 residue: 0,
                 lo: Int::NonNegative(0),
-                hi: Int::NonNegative(claimed),
+                hi: Int::NonNegative(claimed(fields)),
             },
         ],
     });

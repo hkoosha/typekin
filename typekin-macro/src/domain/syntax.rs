@@ -16,7 +16,7 @@
 //! implements it rule by rule.
 //!
 //! ```text
-//! domain        = union | condition , { "&" , condition } ;
+//! domain        = "_" | union | condition , { "&" , condition } ;
 //! condition     = unary | function ;
 //! function      = path , "(" , "_" , ")" ;
 //! path          = [ "::" ] , PATH_IDENT , { "::" , PATH_IDENT } ;
@@ -80,6 +80,7 @@
 //! A domain is the set of values a type accepts, and you write that set
 //! directly:
 //!
+//! - `_`: every value, the same as no `domain`. It stands alone.
 //! - `1..12`, `87..`, `..=100`: Rust ranges.
 //! - `{10}`, `{1, 3, 7}`: exactly these values.
 //! - `mul(3)`: the multiples of 3.
@@ -351,7 +352,7 @@ impl Parse for Domain {
 }
 
 /// The value of `domain`: a set, the consumer's functions that
-/// narrow it, or both.
+/// narrow it, or both; neither for `_`, every value.
 pub(crate) struct Condition {
     pub(crate) set: Option<Domain>,
     /// In the order written.
@@ -381,6 +382,12 @@ impl Function {
 
 impl Parse for Condition {
     fn parse(input: ParseStream) -> syn::Result<Self> {
+        if parse_every(input)? {
+            return Ok(Self {
+                set: None,
+                functions: Vec::new(),
+            });
+        }
         let span = input.span();
         let begin = input.cursor();
         let mut functions = Vec::new();
@@ -446,6 +453,24 @@ impl Parse for Condition {
             functions,
         });
     }
+}
+
+/// How a published domain writes that nothing restricts the type.
+pub(crate) const EVERY: &str = "_";
+
+/// `_`, every value, which stands alone; `false` where something else does.
+pub(crate) fn parse_every(input: ParseStream) -> syn::Result<bool> {
+    if !input.peek(Token![_]) {
+        return Ok(false);
+    }
+    let every = input.parse::<Token![_]>()?;
+    if !input.is_empty() && !input.peek(Token![,]) {
+        return every.span.fail(
+            "`_` is every value and stands alone; remove it to restrict the \
+            type",
+        );
+    }
+    return Ok(true);
 }
 
 /// The intersection of `sets`, `None` without one.

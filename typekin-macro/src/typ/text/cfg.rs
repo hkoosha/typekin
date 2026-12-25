@@ -27,7 +27,9 @@ use syn::{
 };
 
 use crate::domain::syntax::{
+    EVERY,
     Function,
+    parse_every,
     parse_function,
     starts_function,
 };
@@ -156,6 +158,23 @@ impl TextValidation {
         };
     }
 
+    /// The `domain` as written; `None` without one.
+    fn written(&self) -> Option<String> {
+        return match self {
+            Self::None => None,
+            Self::Callbacks(callbacks) => {
+                let calls = callbacks.iter().map(|it| {
+                    return format!("{}(_)", it.written);
+                });
+                Some(calls.vec().join(" & "))
+            }
+            Self::Values(values) => {
+                let values = values.iter().map(|it| it.token().to_string());
+                Some(format!("{{{}}}", values.vec().join(", ")))
+            }
+        };
+    }
+
     /// The callbacks, in the order written.
     pub(crate) fn callbacks(&self) -> &[Function] {
         return match self {
@@ -213,6 +232,9 @@ impl Cfg {
     }
 
     fn parse_domain(input: ParseStream) -> syn::Result<TextValidation> {
+        if parse_every(input)? {
+            return Ok(TextValidation::None);
+        }
         if input.peek(syn::token::Brace) {
             return Ok(TextValidation::Values(Self::parse_values(input)?));
         }
@@ -330,6 +352,19 @@ impl Cfg {
             .then(|| format!("rejected by {}", rejecting.join(", ")));
         let parts = parsed.into_iter().chain(rejecting).collect::<Vec<_>>();
         return (!parts.is_empty()).then(|| parts.join(" or "));
+    }
+
+    /// The published text (ADR 0023): the arguments that restrict the type,
+    /// as `text` takes them, `len = 1..=8, domain = self::is_slug(_)`;
+    /// `domain = _` without any.
+    pub(crate) fn domain_dsl(&self) -> String {
+        let mut arguments = self.constraints.written();
+        let domain = match self.validation.written() {
+            None if arguments.is_empty() => Some(EVERY.to_string()),
+            domain => domain,
+        };
+        arguments.extend(domain.map(|it| format!("domain = {it}")));
+        return arguments.join(", ");
     }
 
     /// `external_path` selects a path; `without = external` disables it.

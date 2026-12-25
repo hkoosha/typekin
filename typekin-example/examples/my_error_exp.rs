@@ -5761,6 +5761,7 @@ mod slug {
                 typekin::proof::TextDomain::<Slug>::new(
                     typekin::proof::TextOwner::String,
                 )
+                .with_domain_dsl("domain = self::is_slug(_)")
                 .with_declaration(15130790333964311067u64)
                 .vouched()
             };
@@ -6085,6 +6086,9 @@ mod username {
             const DOMAIN: typekin::proof::TextDomain<Self> = unsafe {
                 typekin::proof::TextDomain::<Username>::new(
                     typekin::proof::TextOwner::String,
+                )
+                .with_domain_dsl(
+                    "domain = self::is_short(_) & self::is_alphanumeric(_)",
                 )
                 .with_declaration(8510109815976066786u64)
                 .vouched()

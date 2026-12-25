@@ -1908,6 +1908,7 @@ mod count {
                 let domain = typekin::proof::IntDomain::new(false, u8::BITS)
                     .with_table(&[true; 256])
                     .with_extremes(Self(u8::MIN), Self(u8::MAX))
+                    .with_domain_dsl("_")
                     .with_declaration(16837323079156721857u64);
                 unsafe { domain.vouched() }
             };

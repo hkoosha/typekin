@@ -234,9 +234,9 @@ mod absence {
     use super::*;
 
     #[test]
-    fn unwritten_domains_have_no_text() {
-        assert_eq!(Plain::DOMAIN.domain_dsl(), None);
-        assert_eq!(PlainFloat::DOMAIN.domain_dsl(), None);
+    fn unwritten_domains_read_as_every_value() {
+        assert_eq!(Plain::DOMAIN.domain_dsl(), Some("_"));
+        assert_eq!(PlainFloat::DOMAIN.domain_dsl(), Some("_"));
     }
 
     #[test]

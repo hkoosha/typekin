@@ -343,7 +343,7 @@ impl IntForm {
     }
 }
 
-/// The integers an [`IntKin`](crate::IntKin) type can hold.
+/// The integers that an [`IntKin`](crate::IntKin) can hold.
 ///
 /// It answers two questions, which differ where callers can write the value
 /// field directly:
@@ -481,9 +481,9 @@ impl<T> IntDomain<T> {
     }
 
     /// The domain in typekin's syntax, such as
-    /// `(1..=9 | 20..=30) & self::is_even(_)`, for people to read; `None`
-    /// where no domain is written: the type accepts every value or, like a
-    /// packed record, checks it in its own way. Proofs never use it.
+    /// `(1..=9 | 20..=30) & self::is_even(_)`; `_` if the type accepts every
+    /// value. A packed record gives its fields: `#[bits(0..8)] id: PageId`.
+    /// `None` only where a handwritten type omits it. Proofs never use it.
     #[must_use]
     pub const fn domain_dsl(&self) -> Option<&'static str> {
         return self.domain_dsl;

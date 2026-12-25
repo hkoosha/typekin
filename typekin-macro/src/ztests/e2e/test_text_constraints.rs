@@ -1043,6 +1043,33 @@ mod domains {
     }
 
     #[test]
+    fn literal_domain_is_published_as_written() {
+        assert_eq!(
+            Hue::DOMAIN.domain_dsl(),
+            Some("domain = {\"red\", \"green\"}")
+        );
+    }
+
+    #[test]
+    fn constraints_are_published_beside_the_functions() {
+        assert_eq!(
+            User::DOMAIN.domain_dsl(),
+            Some(
+                "len = 3..=10, chars = ascii_lowercase, \
+                domain = self::not_admin(_)"
+            )
+        );
+    }
+
+    #[test]
+    fn a_visible_field_still_publishes_what_validation_accepts() {
+        assert_eq!(
+            OpenWord::DOMAIN.domain_dsl(),
+            Some("len = 1..=8, chars = ascii_lowercase")
+        );
+    }
+
+    #[test]
     fn length_domain_normalizes_exclusive_ends() {
         let length = Pair::DOMAIN.length();
 

@@ -497,6 +497,9 @@ mod display_name {
                     (0x5F, 0x5F),
                     (0x61, 0x7A),
                 ])
+                .with_domain_dsl(
+                    "len = 3..=30, chars = [ascii_alphanumeric, ' ', '-', '_']",
+                )
                 .with_declaration(12431704338020390707u64)
                 .vouched()
             };
@@ -986,6 +989,9 @@ mod tool_id {
                     (0x23, 0x2E),
                     (0x30, 0x7E),
                 ])
+                .with_domain_dsl(
+                    "len = 1.., chars = ascii_graphic, forbid = ['/', '\"']",
+                )
                 .with_declaration(7502154888672590095u64)
                 .vouched()
             };
@@ -1452,6 +1458,9 @@ mod field_value {
                     (0x5B, 0x7E),
                     (0x80, 0x10FFFF),
                 ])
+                .with_domain_dsl(
+                    "forbid = ascii_control, allow = '\\t', case = lower",
+                )
                 .with_declaration(2471311711810724649u64)
                 .vouched()
             };
@@ -2048,20 +2057,7 @@ mod label {
         }
         impl typekin::proof::TextKin for Label {
             const DOMAIN: typekin::proof::TextDomain<Self> = unsafe {
-                typekin::proof::TextDomain::<Label>::new(
-                    typekin::proof::TextOwner::String,
-                )
-                .with_length(0u64, 64u64)
-                .with_chars(&[
-                    (0x20, 0x20),
-                    (0x2D, 0x2E),
-                    (0x30, 0x39),
-                    (0x41, 0x5A),
-                    (0x5F, 0x5F),
-                    (0x61, 0x7A),
-                ])
-                .with_declaration(5839730662651912782u64)
-                .vouched()
+                typekin::proof::TextDomain:: <Label> ::new(typekin::proof::TextOwner::String).with_length(0u64, 64u64).with_chars(&[(0x20, 0x20), (0x2D, 0x2E), (0x30, 0x39), (0x41, 0x5A), (0x5F, 0x5F), (0x61, 0x7A)]).with_domain_dsl("len = ..=64, chars = [ascii_alphanumeric, ' ', '-', '_', '.']").with_declaration(5839730662651912782u64).vouched()
             };
         }
         impl Label {

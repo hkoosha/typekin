@@ -1102,6 +1102,7 @@ mod count {
             const DOMAIN: typekin::proof::IntDomain<Self> = {
                 let domain = typekin::proof::IntDomain::new(false, u32::BITS)
                     .with_extremes(Self(u32::MIN), Self(u32::MAX))
+                    .with_domain_dsl("_")
                     .with_declaration(16837323079156721857u64);
                 unsafe { domain.vouched() }
             };
@@ -4630,6 +4631,7 @@ mod tag {
                     typekin::proof::TextOwner::String,
                 )
                 .with_length(1u64, 8u64)
+                .with_domain_dsl("len = 1..=8")
                 .with_declaration(14044575622528162972u64)
                 .vouched()
             };
@@ -5163,6 +5165,7 @@ mod perm {
                 let domain = typekin::proof::IntDomain::new(false, u8::BITS)
                     .with_table(&[true; 256])
                     .with_extremes(Self(u8::MIN), Self(u8::MAX))
+                    .with_domain_dsl("_")
                     .with_declaration(5506781018415847341u64);
                 unsafe { domain.vouched() }
             };
@@ -6104,6 +6107,7 @@ mod frame {
                             table
                         },
                     )
+                    .with_domain_dsl("#[bit(0)] on: bool")
                     .with_declaration(12835024685248607683u64);
                 unsafe { domain.vouched() }
             };

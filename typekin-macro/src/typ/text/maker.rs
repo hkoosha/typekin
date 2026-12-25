@@ -1973,8 +1973,11 @@ impl TextMaker {
         let kin = Facet::proof(facet, "TextKin");
         let domain = Facet::proof(facet, "TextDomain");
         let shape = self.text_domain(!self.visible_value);
+        let dsl = self.cfg.domain_dsl();
         let hash = declaration(ty);
-        let value = quote! { #shape.with_declaration(#hash) };
+        let value = quote! {
+            #shape.with_domain_dsl(#dsl).with_declaration(#hash)
+        };
         let value = match self.cfg.unsafe_code {
             // SAFETY (U8): every ingress checks the declared facts or
             // proves them from a vouched source. A visible field publishes

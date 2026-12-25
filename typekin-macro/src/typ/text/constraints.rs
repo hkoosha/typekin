@@ -41,7 +41,10 @@ use crate::domain::syntax::{
     Node,
     Test,
 };
-use crate::zmachinery::hide::anchor_type;
+use crate::zmachinery::hide::{
+    anchor_type,
+    as_written,
+};
 use crate::zmachinery::lib::{
     self as zz,
     Key,
@@ -387,6 +390,15 @@ impl CharList {
         return Ok(Self { span, members, set });
     }
 
+    /// The members as written: one, or a list.
+    fn spelled(&self) -> String {
+        let members = self.members.iter().map(Member::spelled).vec();
+        return match &members[..] {
+            [member] => member.clone(),
+            _ => format!("[{}]", members.join(", ")),
+        };
+    }
+
     /// The first member another one holds, and the first member holding
     /// it, by index: `j` holds `i` when `sets[i] ⊆ sets[j]`, an equal set
     /// only when `j` comes first. A character is held by a class with it
@@ -578,24 +590,27 @@ pub(crate) struct Parsed {
     pub(crate) ty: Type,
     /// `T`'s last segment, which messages name.
     name: String,
+    /// `T` as the caller spelled it.
+    written: String,
 }
 
 impl Parse for Parsed {
     fn parse(input: ParseStream) -> syn::Result<Self> {
         let ty = input.parse::<Type>()?;
-        let name = match zz::peeled(&ty) {
-            Type::Path(path) if path.qself.is_none() => path
-                .path
-                .segments
-                .last()
-                .map(|it| it.ident.unraw().to_string()),
+        let names = match zz::peeled(&ty) {
+            Type::Path(path) if path.qself.is_none() => {
+                path.path.segments.last().map(|it| {
+                    let name = it.ident.unraw().to_string();
+                    return (name, as_written(&path.path));
+                })
+            }
             _ => None,
         };
-        let Some(name) = name
+        let Some((name, written)) = names
         else {
             return ty.fail("`parsed` takes the path of a `FromStr` type");
         };
-        return Ok(Self { ty, name });
+        return Ok(Self { ty, name, written });
     }
 }
 
@@ -692,6 +707,29 @@ impl Constraints {
         self.rules.take();
         self.accepted.take();
         return Ok(true);
+    }
+
+    /// The keys present as written, `key = value` each.
+    pub(crate) fn written(&self) -> Vec<String> {
+        let list = |it: &Option<CharList>| it.as_ref().map(CharList::spelled);
+        let case = self.case.as_ref().map(|(it, _)| it.name().to_string());
+        let values = [
+            (Key::Len, self.len.as_ref().map(|it| it.text.clone())),
+            (Key::Chars, list(&self.chars)),
+            (Key::Forbid, list(&self.forbid)),
+            (Key::Allow, list(&self.allow)),
+            (Key::Case, case),
+            (
+                Key::Parsed,
+                self.parsed.as_ref().map(|it| it.written.clone()),
+            ),
+        ];
+        return values
+            .into_iter()
+            .filter_map(|(key, value)| {
+                return value.map(|it| format!("{} = {it}", key.name()));
+            })
+            .collect();
     }
 
     /// Whether `key` is one of the keys.

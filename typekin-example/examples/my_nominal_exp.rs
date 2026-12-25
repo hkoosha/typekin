@@ -95,6 +95,7 @@ mod port {
             const DOMAIN: typekin::proof::IntDomain<Self> = {
                 let domain = typekin::proof::IntDomain::new(false, u16::BITS)
                     .with_extremes(Self(u16::MIN), Self(u16::MAX))
+                    .with_domain_dsl("_")
                     .with_declaration(4295581389822167235u64);
                 unsafe { domain.vouched() }
             };
@@ -252,6 +253,7 @@ mod echo_id {
             const DOMAIN: typekin::proof::IntDomain<Self> = {
                 let domain = typekin::proof::IntDomain::new(false, u16::BITS)
                     .with_extremes(Self(u16::MIN), Self(u16::MAX))
+                    .with_domain_dsl("_")
                     .with_declaration(533457084692602290u64);
                 unsafe { domain.vouched() }
             };

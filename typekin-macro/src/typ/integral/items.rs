@@ -629,14 +629,12 @@ impl Maker {
     }
 
     /// The builder call that publishes the domain as written
-    /// (ADR 0023): none without validation, or where it is packed's own.
-    pub(crate) fn domain_dsl(&self) -> Option<TokenStream> {
+    /// (ADR 0023): the override, else validation's.
+    pub(crate) fn domain_dsl(&self) -> TokenStream {
         let cfg = &self.ctx.cfg;
-        if cfg.verdict.is_some() {
-            return None;
-        }
-        let dsl = cfg.validation.domain_dsl()?;
-        return Some(quote! { .with_domain_dsl(#dsl) });
+        let dsl = cfg.domain_dsl.clone();
+        let dsl = dsl.unwrap_or_else(|| cfg.validation.domain_dsl());
+        return quote! { .with_domain_dsl(#dsl) };
     }
 
     /// `next`, `saturating_next`, and `checked_next` as inherent functions,

@@ -29,16 +29,30 @@ on the open side of a floating-point interval.
 The ordering is over representable values of the declared type. Integer bounds are the outermost members at the target
 pointer width, even across holes. For `0.0..1.0` on `f32`, the greatest member is `1.0_f32.next_down()`. NaN is not a
 numeric extreme, and `+0.0` represents zero when both signs qualify. Unrestricted types have the primitive integer
-bounds or both float infinities and no expression. If either extreme is unknown, including for a NaN-only set, both are
-absent.
+bounds or both float infinities, and the expression `_`. If either extreme is unknown, including for a NaN-only set,
+both are absent.
 
 ### An expression without bounds
 
 `count_ones in {3}` has no bounds typekin computes, and a function hides them. That is when a reader needs the
 expression most, and it is no less true: it names the functions too, `1..=9 & self::is_odd(_)`. It therefore does not
-depend on the bounds, and is absent only where no domain is written: where every value is accepted, and for a packed
-record, whose fields decide. It comes back in the domain language, the set first and then the functions, with each path
-as the author wrote it.
+depend on the bounds. It comes back in the domain language, the set first and then the functions, with each path as the
+author wrote it.
+
+### An expression for every type
+
+A reader should be able to reconstruct what a type accepts from its published expression. An absent expression cannot
+say whether the type accepts everything or merely does not tell. Every generated type therefore has one, in the syntax
+of its own declaration:
+
+- `_` for a numeric type that accepts every value, which `domain = _` also declares. `..` would not do: for a float it
+  excludes NaN.
+- A packed record's fields, `#[bits(0..8)] id: PageId`. The record cannot see the domain of a field's type, but names
+  the type, which publishes its own.
+- The arguments that restrict a text, `len = 1..=8, domain = self::is_slug(_)`, or `domain = _`.
+
+Only a handwritten type can lack the expression, because nobody else knows its rule. A function appears by name, not by
+what it does, and settings that do not restrict values, such as friends, are not part of the domain.
 
 ### What to do when a bound is unknown
 
@@ -56,6 +70,9 @@ there; generic code can handle absence without requiring a second trait or an ex
 - **Estimated endpoints.** Samples can miss changes in a float lens or multiple test and cannot justify constructing a
   value of the type.
 - **An expression only beside known bounds.** This hides it exactly where the pair cannot help.
+- **No expression where no domain is written.** It would mean both "every value" and "unknown".
+- **Bit ranges in the domain language, for packed records.** Validation, proofs and diagnostics would all have to
+  support a second way to declare a field.
 
 ## Consequences
 

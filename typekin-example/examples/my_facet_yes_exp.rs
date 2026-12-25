@@ -809,6 +809,7 @@ mod my_u32_with_facet {
             const DOMAIN: typekin::proof::IntDomain<Self> = {
                 let domain = typekin::proof::IntDomain::new(false, u32::BITS)
                     .with_extremes(Self(u32::MIN), Self(u32::MAX))
+                    .with_domain_dsl("_")
                     .with_declaration(320831774750430007u64);
                 unsafe { domain.vouched() }
             };

@@ -367,6 +367,7 @@ mod seq_point {
                             Self(u32::MAX, core::marker::PhantomData)
                         },
                     )
+                    .with_domain_dsl("_")
                     .with_declaration(4460828817182919031u64);
                 unsafe { domain.vouched() }
             };
@@ -972,6 +973,7 @@ mod seq_offset {
                             Self(i32::MAX, core::marker::PhantomData)
                         },
                     )
+                    .with_domain_dsl("_")
                     .with_declaration(4025682913712692392u64);
                 unsafe { domain.vouched() }
             };

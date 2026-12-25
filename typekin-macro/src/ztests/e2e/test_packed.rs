@@ -241,6 +241,17 @@ mod domain {
     }
 
     #[test]
+    fn a_record_publishes_its_fields_as_written() {
+        assert_eq!(
+            Gapped::DOMAIN.domain_dsl(),
+            Some(
+                "#[bits(0..3)] level: Level, #[bits(3..7)] offset: Offset, \
+                #[bit(7)] flag: bool, #[bits(10..16)] tag: Tag"
+            )
+        );
+    }
+
+    #[test]
     fn the_hull_is_not_published_as_accepted_extremes() {
         let domain = Gapped::DOMAIN;
 

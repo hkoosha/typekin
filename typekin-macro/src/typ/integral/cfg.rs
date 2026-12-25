@@ -527,6 +527,9 @@ pub(crate) struct Cfg {
     /// The verdict of failure messages when the validation's own would
     /// show a generated callback: packed sets it.
     pub(crate) verdict: Option<String>,
+    /// The published domain text when the validation's own would show a
+    /// generated callback: packed's fields.
+    pub(crate) domain_dsl: Option<String>,
     /// What the type's text holds when it is no raw number: bitflag's
     /// `{Enum} names and hex bits`, which its value type's messages name.
     pub(crate) syntax: Option<String>,

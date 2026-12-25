@@ -73,8 +73,9 @@ sources:
   written from. Where they cannot be found (callbacks, no form, a float lens or `mul`, NaN only) both are `None`,
   and nothing is an error: a consumer unwraps in a constant (`const { Port::DOMAIN.min().unwrap() }`) and fails there.
 - `DOMAIN.domain_dsl()` (`ValidationCfg::domain_dsl()`, builder `with_domain_dsl`) is the domain in the domain
-  language, the set and then the callbacks, whether or not the extremes are known; `None` without validation and for
-  packed. It must parse again as a `domain`. Paths are the caller's spelling (`hide::as_written`), not the re-anchored one.
+  language, the set and then the callbacks, whether or not the extremes are known. It must parse again as a
+  `domain`: `_` without validation. Packed publishes its fields (`#[bits(0..8)] id: PageId`, `fields_dsl`) and text its
+  restricting arguments (`len = 1..=8, domain = ..`, `Cfg::domain_dsl()`). `None` is left to handwritten types. Paths are the caller's spelling (`hide::as_written`), not the re-anchored one.
 - For float extremes, test breakpoints and their adjacent representable values only where membership is constant
   between consecutive breakpoints. Include range endpoints, exclusions and sign and category boundaries. Step and
   classify in the subject's precision: `0.0..1.0` on `f32` ends at `1.0_f32.next_down()`, and an `f32` subnormal

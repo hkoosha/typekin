@@ -221,7 +221,7 @@ impl FloatForm {
     }
 }
 
-/// The values a [`FloatKin`](crate::FloatKin) type can hold.
+/// The values that a [`FloatKin`](crate::FloatKin) can hold.
 ///
 /// Every `with_*` builder returns an unvouched domain, even when called on
 /// a vouched one.
@@ -340,8 +340,8 @@ impl<T> FloatDomain<T> {
     }
 
     /// The domain in typekin's syntax, such as
-    /// `0.0..=1.0 & self::is_step(_)`, for people to read; `None` where the
-    /// type accepts every value. Proofs never use it.
+    /// `0.0..=1.0 & self::is_step(_)`; `_` if the type accepts every value.
+    /// `None` only where a handwritten type omits it. Proofs never use it.
     #[must_use]
     pub const fn domain_dsl(&self) -> Option<&'static str> {
         return self.domain_dsl;

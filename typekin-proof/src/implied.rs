@@ -19,8 +19,6 @@ use crate::{
     within,
 };
 
-// The marker is inferred, never named by the expansion. Seal the *pair*:
-// even a Kin type cannot supply another implementation with its own marker.
 pub enum Integer {}
 pub enum Float {}
 trait Sealed<K> {}

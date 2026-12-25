@@ -889,6 +889,7 @@ mod my_plain {
             const DOMAIN: typekin::proof::IntDomain<Self> = {
                 let domain = typekin::proof::IntDomain::new(true, i64::BITS)
                     .with_extremes(Self(i64::MIN), Self(i64::MAX))
+                    .with_domain_dsl("_")
                     .with_declaration(5110497814803456454u64);
                 unsafe { domain.vouched() }
             };

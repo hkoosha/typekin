@@ -428,18 +428,7 @@ mod my_tag {
         }
         impl typekin::proof::TextKin for MyTag {
             const DOMAIN: typekin::proof::TextDomain<Self> = unsafe {
-                typekin::proof::TextDomain::<MyTag>::new(
-                    typekin::proof::TextOwner::String,
-                )
-                .with_values(&[
-                    "draft",
-                    "published",
-                    "published-new",
-                    "archive",
-                    "-",
-                ])
-                .with_declaration(15497530753596367386u64)
-                .vouched()
+                typekin::proof::TextDomain:: <MyTag> ::new(typekin::proof::TextOwner::String).with_values(&["draft", "published", "published-new", "archive", "-"]).with_domain_dsl("domain = {\"draft\", \"published\", \"published-new\", \"archive\", \"-\"}").with_declaration(15497530753596367386u64).vouched()
             };
         }
         impl MyTag {
@@ -754,6 +743,7 @@ mod my_stage {
                     "draft",
                     "published",
                 ])
+                .with_domain_dsl("domain = {\"draft\", \"published\"}")
                 .with_declaration(13550333550932364128u64)
                 .vouched()
             };
@@ -1206,6 +1196,7 @@ mod my_label {
                     typekin::proof::TextOwner::ArcStr,
                 )
                 .with_length(1u64, 64u64)
+                .with_domain_dsl("len = 1..=64")
                 .with_declaration(3288417327356729604u64)
                 .vouched()
             };
