@@ -4,7 +4,8 @@
 
 use core::fmt;
 
-use crate::message::Message;
+use crate::internal::message::Message;
+use crate::internal::within;
 use crate::{
     FloatDomain,
     FloatFlags,
@@ -16,7 +17,6 @@ use crate::{
     IntKin,
     IntPiece,
     IntValue,
-    within,
 };
 
 pub enum Integer {}

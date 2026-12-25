@@ -2955,7 +2955,7 @@ mod permille {
                 }
                 let source =
                     &<super::Percent as typekin::proof::IntKin>::DOMAIN;
-                if let Some(table) = typekin::proof::within::table(
+                if let Some(table) = typekin::proof::internal::within::table(
                     source,
                     (false, u16::BITS),
                     Some("Percent not within Permille: value outside u16: "),
@@ -2963,7 +2963,7 @@ mod permille {
                     let mut values = table;
                     while let Some(raw) = values.next_value() {
                         let value = raw as u16;
-                        typekin::proof::within::table_check(
+                        typekin::proof::internal::within::table_check(
                             raw,
                             PermilleItems::is_valid(value),
                             "Percent not within Permille: value not in ..=1000: ",
@@ -2971,7 +2971,7 @@ mod permille {
                     }
                 }
                 else {
-                    typekin::proof::within::int_from_int(
+                    typekin::proof::internal::within::int_from_int(
                         source,
                         (false, u16::BITS),
                         Ok(&[typekin::proof::IntPiece::new(0, 1000)]),

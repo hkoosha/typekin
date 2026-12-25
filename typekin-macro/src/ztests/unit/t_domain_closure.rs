@@ -1,6 +1,6 @@
 #[cfg(test)]
 mod tests {
-    use typekin_proof::closure::{
+    use typekin_proof::internal::closure::{
         IntOp,
         Operand,
         Policy,

@@ -2,7 +2,7 @@
 //! or value by value over the table of an 8-bit type. The macro runs the same
 //! check for primitive sources, before it writes code for typekin types.
 
-use crate::message::{
+use crate::internal::message::{
     fail_with_reason,
     fail_with_value,
 };

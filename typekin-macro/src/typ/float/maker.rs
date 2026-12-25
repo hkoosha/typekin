@@ -11,7 +11,7 @@ use syn::{
     LifetimeParam,
     Path,
 };
-use typekin_proof::implied::{
+use typekin_proof::internal::implied::{
     FloatSet,
     FloatVerdict,
     float_from_float,
@@ -228,7 +228,7 @@ impl Maker {
         &self,
         form: &FloatForm,
     ) -> TokenStream {
-        let implied = Facet::proof(self.ctx.cfg.facet.as_ref(), "implied");
+        let implied = Facet::internal(self.ctx.cfg.facet.as_ref(), "implied");
         let kind = self.float_kind_tokens();
         let (_, set) = self.float_set_tokens(form);
         return quote! { #implied::FloatSet::new(#kind, #set) };
@@ -421,7 +421,7 @@ impl Maker {
         &self,
         friend: &Friend,
     ) -> TokenStream {
-        let implied = Facet::proof(self.ctx.cfg.facet.as_ref(), "implied");
+        let implied = Facet::internal(self.ctx.cfg.facet.as_ref(), "implied");
         let path = friend.domain_source_path();
         return quote! { <#path as #implied::Source<_>>::DOMAIN };
     }
@@ -441,7 +441,8 @@ impl Maker {
         friend: &Friend,
     ) -> TokenStream {
         if let Some(Num::Int(primitive)) = friend.domain_primitive() {
-            let implied = Facet::proof(self.ctx.cfg.facet.as_ref(), "implied");
+            let implied =
+                Facet::internal(self.ctx.cfg.facet.as_ref(), "implied");
             let source = self.int_within_source(friend, Some(primitive));
             return quote! {
                 let __source = &#implied::SourceDomain::Int(#source);
@@ -465,7 +466,7 @@ impl Maker {
         let source = self.float_proof_source(friend);
         let kind = self.float_kind_tokens();
         let head = self.float_within_head(friend);
-        let implied = Facet::proof(self.ctx.cfg.facet.as_ref(), "implied");
+        let implied = Facet::internal(self.ctx.cfg.facet.as_ref(), "implied");
         let target = match self.float_form() {
             Ok(None) => quote! { #implied::FloatSet::full(#kind) },
             Ok(Some(form)) => self.float_target_set(&form),

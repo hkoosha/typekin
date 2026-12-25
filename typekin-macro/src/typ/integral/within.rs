@@ -13,8 +13,8 @@ use proc_macro2::TokenStream;
 use quote::ToTokens;
 use syn::ext::IdentExt as _;
 use syn::parse_quote;
-use typekin_proof::message::Message;
-use typekin_proof::within::{
+use typekin_proof::internal::message::Message;
+use typekin_proof::internal::within::{
     self,
     WITHIN_BUDGET,
 };
@@ -117,7 +117,7 @@ impl Maker {
         });
         let nightly = facet.is_some() && cfg.konst_for(&[Konsts::Facet]);
         let read = nightly.then(|| {
-            let reader = Facet::proof(facet, "FieldReader");
+            let reader = Facet::internal(facet, "FieldReader");
             let body = self.construction(
                 quote! { __value },
                 Check::Validate,
@@ -738,7 +738,7 @@ impl Maker {
         }
         let source = self.int_within_source(friend, primitive);
         let raw = self.int_raw();
-        let within = Facet::proof(self.ctx.cfg.facet.as_ref(), "within");
+        let within = Facet::internal(self.ctx.cfg.facet.as_ref(), "within");
         let ProofTexts {
             range,
             domain,
@@ -799,7 +799,7 @@ impl Maker {
         else {
             self.validate_call(&quote! { __value }).into_token_stream()
         };
-        let within = Facet::proof(self.ctx.cfg.facet.as_ref(), "within");
+        let within = Facet::internal(self.ctx.cfg.facet.as_ref(), "within");
         let el = &self.el;
         return quote! {
             let mut __values = __table;
@@ -1009,7 +1009,7 @@ impl Maker {
     ) -> TokenStream {
         let source = self.int_domain(friend.domain_source_path());
         let raw = self.int_raw();
-        let within = Facet::proof(self.ctx.cfg.facet.as_ref(), "within");
+        let within = Facet::internal(self.ctx.cfg.facet.as_ref(), "within");
         let validation = &self.ctx.cfg.validation;
         let callbacks = validation.callbacks.len();
         let conjuncts = validation

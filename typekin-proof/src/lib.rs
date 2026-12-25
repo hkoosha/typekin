@@ -79,36 +79,9 @@ mod nightly;
 mod text;
 mod vouch;
 
-// The proofs over them: `within` asks whether one integer domain fits into
-// another, `implied` adds floats, `rescale` maps one onto another, and
-// `closure` asks whether an operator stays inside its domain. `text_within` is
-// `within` for text domains. `message`
-// words their failures. They are `pub` only because the code typekin
-// generates in other crates calls them; nothing handwritten should.
-
-/// Typekin expansions' interface for closure proofs.
+// The proofs over them.
 #[doc(hidden)]
-pub mod closure;
-
-/// Typekin expansions' interface for exact numeric conversion proofs.
-#[doc(hidden)]
-pub mod implied;
-
-/// The failure messages of proofs, which the macro words the same way.
-#[doc(hidden)]
-pub mod message;
-
-/// Typekin expansions' interface for integer rescaling.
-#[doc(hidden)]
-pub mod rescale;
-
-/// Typekin expansions' interface for text domain proofs.
-#[doc(hidden)]
-pub mod text_within;
-
-/// Typekin expansions' interface for domain proofs.
-#[doc(hidden)]
-pub mod within;
+pub mod internal;
 
 #[cfg(test)]
 mod ztests;
@@ -128,7 +101,6 @@ pub use int::{
 };
 #[cfg(feature = "nightly")]
 pub use nightly::{
-    FieldReader,
     IntKin,
     TextKin,
 };

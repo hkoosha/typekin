@@ -13,7 +13,7 @@
 //! tests compare forms with `ResolvedDomain::contains` value by value.
 //!
 //! Primitive sources are checked at expansion, typekin sources during
-//! const evaluation, both by `typekin_proof::within`.
+//! const evaluation, both by `typekin_proof::internal::within`.
 
 use std::borrow::Cow;
 use std::collections::{
@@ -27,7 +27,7 @@ use proc_macro2::{
     Literal,
     TokenStream,
 };
-use typekin_proof::within::{
+use typekin_proof::internal::within::{
     self,
     Verdict,
 };

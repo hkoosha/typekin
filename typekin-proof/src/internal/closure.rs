@@ -2,7 +2,7 @@
 //! closure proof asks about, and the proof for 8-bit types, which tries every
 //! pair of operands. The macro proves wider types itself, on their intervals.
 
-use crate::message::Message;
+use crate::internal::message::Message;
 use crate::{
     IntDomain,
     IntValue,

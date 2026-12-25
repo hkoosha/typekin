@@ -9,8 +9,8 @@
 //! only by its divisor, the source hull's span, a constant the proof shows
 //! nonzero, and by that divisor's high half once its top bit is set.
 
-use crate::message::fail_with_reason;
-use crate::within::{
+use crate::internal::message::fail_with_reason;
+use crate::internal::within::{
     Verdict,
     WITHIN_BUDGET,
     covered,

@@ -3,7 +3,7 @@ use proc_macro2::{
     TokenStream,
 };
 use quote::format_ident;
-use typekin_proof::closure::Operand;
+use typekin_proof::internal::closure::Operand;
 
 use crate::domain::within::Opaque;
 use crate::typ::integral::cfg::{

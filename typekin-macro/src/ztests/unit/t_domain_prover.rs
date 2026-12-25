@@ -17,7 +17,7 @@ mod machinery {
         Ordering,
     };
 
-    use typekin_proof::closure::{
+    use typekin_proof::internal::closure::{
         IntOp,
         Operand,
         Policy,
@@ -915,7 +915,7 @@ mod machinery {
 /// every narrow width and on samples of wide ones.
 #[cfg(test)]
 mod reference {
-    use typekin_proof::closure::{
+    use typekin_proof::internal::closure::{
         IntOp,
         Policy,
     };
@@ -1435,7 +1435,7 @@ mod full_sweeps {
 /// and pattern storage) holds every accepted value.
 #[cfg(test)]
 mod facts {
-    use typekin_proof::closure::{
+    use typekin_proof::internal::closure::{
         IntOp,
         Operand,
     };
@@ -2319,7 +2319,7 @@ mod full_wide {
 #[cfg(test)]
 mod enumeration {
     use typekin_proof::IntValue;
-    use typekin_proof::closure::{
+    use typekin_proof::internal::closure::{
         self,
         IntOp,
         Operand,

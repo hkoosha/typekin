@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Runtime of `typekin_proof::text_within::same` against other ways to compare a
+"""Runtime of `typekin_proof::internal::text_within::same` against other ways to compare a
 text with a fixed one. `README.md` beside this file explains the question and
 the results.
 

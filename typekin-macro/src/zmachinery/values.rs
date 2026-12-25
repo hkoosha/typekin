@@ -11,7 +11,7 @@ use proc_macro2::{
 };
 use quote::ToTokens;
 use typekin_proof::IntValue;
-use typekin_proof::closure::IntOp;
+use typekin_proof::internal::closure::IntOp;
 
 use crate::zmachinery::lib::{
     Konsts,

@@ -6,7 +6,7 @@
 //! source's hull is its whole type; a typekin source's comes from the form
 //! it publishes for `Within`, read in a constant that
 //! rustc evaluates and that fails to compile where the form is missing or
-//! not one interval. The map and hull live in `typekin_proof::rescale`.
+//! not one interval. The map and hull live in `typekin_proof::internal::rescale`.
 
 use proc_macro2::{
     Literal,
@@ -17,7 +17,7 @@ use quote::{
     format_ident,
 };
 use syn::ext::IdentExt as _;
-use typekin_proof::rescale::Round;
+use typekin_proof::internal::rescale::Round;
 
 use crate::typ::integral::flags::IntegralName;
 use crate::typ::integral::maker::Maker;
@@ -239,7 +239,7 @@ impl Maker {
         let cannot = format!("cannot rescale {} onto {ty}: ", friend.spelled());
         let holes = format!("the domain of {domain} is not one interval");
         let point = format!("the domain of {domain} holds a single value");
-        let rescale = Facet::proof(self.ctx.cfg.facet.as_ref(), "rescale");
+        let rescale = Facet::internal(self.ctx.cfg.facet.as_ref(), "rescale");
         return quote! {
             #rescale::source_hull(&#source, #cannot, #holes, #point)
         };
@@ -268,7 +268,7 @@ impl Maker {
         let value =
             self.domain_source_raw(friend, quote! { ::core::primitive::u128 });
         let signed = self.repr().is_signed();
-        let rescale = Facet::proof(self.ctx.cfg.facet.as_ref(), "rescale");
+        let rescale = Facet::internal(self.ctx.cfg.facet.as_ref(), "rescale");
         let round = match self.round() {
             Round::HalfAway => quote! { #rescale::Round::HalfAway },
             Round::Floor => quote! { #rescale::Round::Floor },

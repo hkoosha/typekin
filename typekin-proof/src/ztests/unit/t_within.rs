@@ -3,11 +3,11 @@
 
 #[cfg(test)]
 mod steps {
-    use crate::rescale::{
+    use crate::internal::rescale::{
         Hull,
         hull,
     };
-    use crate::within::{
+    use crate::internal::within::{
         Verdict,
         subset,
     };
@@ -228,7 +228,7 @@ mod forms {
 #[cfg(test)]
 mod missing_form {
     use crate::IntDomain;
-    use crate::rescale::source_hull;
+    use crate::internal::rescale::source_hull;
 
     #[test]
     #[should_panic(expected = "cannot rescale: custom validation")]

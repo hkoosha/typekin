@@ -589,7 +589,7 @@ impl TextMaker {
             return quote! { false };
         }
         let within = stable
-            .then(|| Facet::proof(self.cfg.facet.as_ref(), "text_within"));
+            .then(|| Facet::internal(self.cfg.facet.as_ref(), "text_within"));
         let members = values.iter().map(|value| match &within {
             Some(within) => quote! { #within::same(__value, #value) },
             None => quote! { __value == #value },
@@ -1936,7 +1936,7 @@ impl TextMaker {
     ) -> TokenStream {
         let source = self.friend_type(friend);
         let kin = Facet::proof(self.cfg.facet.as_ref(), "TextKin");
-        let within = Facet::proof(self.cfg.facet.as_ref(), "text_within");
+        let within = Facet::internal(self.cfg.facet.as_ref(), "text_within");
         let ty = &self.ty;
         let target = match self.visible_value {
             true => self.text_domain(true),

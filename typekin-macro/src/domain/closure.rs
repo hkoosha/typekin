@@ -22,12 +22,12 @@ use std::cell::{
 
 use proc_macro2::TokenStream;
 use typekin_proof::IntPiece;
-use typekin_proof::closure::{
+use typekin_proof::internal::closure::{
     IntOp,
     Operand,
     Policy,
 };
-use typekin_proof::within::{
+use typekin_proof::internal::within::{
     self,
     gcd,
 };

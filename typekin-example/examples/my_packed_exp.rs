@@ -6008,7 +6008,7 @@ mod page_header {
                     .finish();
             }
         }
-        const _: () = typekin::proof::within::assert_window(
+        const _: () = typekin::proof::internal::within::assert_window(
             &<super::PageId as typekin::proof::IntKin>::DOMAIN,
             8,
             (
@@ -6017,7 +6017,7 @@ mod page_header {
                 "cannot prove PageId fits bits 24..32 of PageHeader: ",
             ),
         );
-        const _: () = typekin::proof::within::assert_window(
+        const _: () = typekin::proof::internal::within::assert_window(
             &<super::PageStateValue as typekin::proof::IntKin>::DOMAIN,
             8,
             (
@@ -6026,7 +6026,7 @@ mod page_header {
                 "cannot prove PageStateValue fits bits 16..24 of PageHeader: ",
             ),
         );
-        const _: () = typekin::proof::within::assert_window(
+        const _: () = typekin::proof::internal::within::assert_window(
             &<super::Version as typekin::proof::IntKin>::DOMAIN,
             6,
             (
@@ -6037,13 +6037,13 @@ mod page_header {
         );
         const _: () = {
             if !(false
-                || typekin::proof::within::vouches_non_zero(
+                || typekin::proof::internal::within::vouches_non_zero(
                     &<super::PageId as typekin::proof::IntKin>::DOMAIN,
                 )
-                || typekin::proof::within::vouches_non_zero(
+                || typekin::proof::internal::within::vouches_non_zero(
                     &<super::PageStateValue as typekin::proof::IntKin>::DOMAIN,
                 )
-                || typekin::proof::within::vouches_non_zero(
+                || typekin::proof::internal::within::vouches_non_zero(
                     &<super::Version as typekin::proof::IntKin>::DOMAIN,
                 ))
             {

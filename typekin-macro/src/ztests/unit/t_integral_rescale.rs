@@ -240,11 +240,11 @@ mod tokens {
         let expansion = expanded(config, "pub struct Percent(u8);");
 
         assert!(
-            expansion.contains("proof :: rescale :: map ("),
+            expansion.contains("proof :: internal :: rescale :: map ("),
             "{config}: {expansion}"
         );
         assert!(
-            !expansion.contains("proof :: rescale :: source_hull"),
+            !expansion.contains("proof :: internal :: rescale :: source_hull"),
             "{config}: {expansion}"
         );
     }
@@ -255,11 +255,11 @@ mod tokens {
         let expansion = expanded(config, "pub struct Percent(u8);");
 
         assert!(
-            expansion.contains("proof :: rescale :: source_hull"),
+            expansion.contains("proof :: internal :: rescale :: source_hull"),
             "{config}: {expansion}"
         );
         assert!(
-            !expansion.contains("proof :: within :: int_from_int"),
+            !expansion.contains("proof :: internal :: within :: int_from_int"),
             "{config}: {expansion}"
         );
     }
@@ -322,7 +322,7 @@ mod tokens {
 #[cfg(test)]
 mod arithmetic {
     use typekin_proof::IntPiece;
-    use typekin_proof::rescale::{
+    use typekin_proof::internal::rescale::{
         Hull,
         hull,
         muldiv,

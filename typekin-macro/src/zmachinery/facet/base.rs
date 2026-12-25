@@ -234,6 +234,16 @@ impl Facet {
         };
     }
 
+    /// A module of `typekin-proof` that only expansions use, or an item in it.
+    pub(crate) fn internal(
+        facet: Option<&Self>,
+        name: &str,
+    ) -> TokenStream {
+        let internal = Self::proof(facet, "internal");
+        let name = format_ident!("{name}");
+        return quote! { #internal::#name };
+    }
+
     /// `{path}::{name}`, a relative `external_path` anchored where the code is
     /// hidden ([`anchor_path`]).
     pub(crate) fn item(

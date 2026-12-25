@@ -4,7 +4,7 @@ mod floats {
         F32,
         F64,
     };
-    use crate::implied::{
+    use crate::internal::implied::{
         FloatSet,
         FloatVerdict,
         Source,
@@ -175,7 +175,7 @@ mod floats {
             const DOMAIN: FloatDomain<Self> =
                 FloatDomain::new(F64).without_form("custom validation");
         }
-        const SOURCE: crate::implied::SourceDomain<Opaque> =
+        const SOURCE: crate::internal::implied::SourceDomain<Opaque> =
             <Opaque as Source<_>>::DOMAIN;
         const _: () = SOURCE.prove(FloatSet::full(F64)).require("identity: ");
         assert_eq!(SOURCE.prove(FloatSet::full(F32)), FloatVerdict::Narrowing);
@@ -193,7 +193,7 @@ mod integers {
         F32,
         F64,
     };
-    use crate::implied::{
+    use crate::internal::implied::{
         FloatSet,
         FloatVerdict,
         Source,
@@ -362,7 +362,7 @@ mod trust {
         F32,
         F64,
     };
-    use crate::implied::{
+    use crate::internal::implied::{
         FloatVerdict,
         Source,
     };

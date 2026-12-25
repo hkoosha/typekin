@@ -5187,7 +5187,7 @@ mod byte {
             const WITHIN_PROOF_0: () = {
                 let source =
                     &<super::Percent as typekin::proof::IntKin>::DOMAIN;
-                if let Some(table) = typekin::proof::within::table(
+                if let Some(table) = typekin::proof::internal::within::table(
                     source,
                     (false, u16::BITS),
                     Some("Percent not within Byte: value outside u16: "),
@@ -5195,7 +5195,7 @@ mod byte {
                     let mut values = table;
                     while let Some(raw) = values.next_value() {
                         let value = raw as u16;
-                        typekin::proof::within::table_check(
+                        typekin::proof::internal::within::table_check(
                             raw,
                             ByteItems::is_valid(value),
                             "Percent not within Byte: value not in ..=255: ",
@@ -5203,7 +5203,7 @@ mod byte {
                     }
                 }
                 else {
-                    typekin::proof::within::int_from_int(
+                    typekin::proof::internal::within::int_from_int(
                         source,
                         (false, u16::BITS),
                         Ok(&[typekin::proof::IntPiece::new(0, 255)]),
@@ -5220,7 +5220,7 @@ mod byte {
             const WITHIN_PROOF_1: () = {
                 let source =
                     &<super::Percent as typekin::proof::IntKin>::DOMAIN;
-                if let Some(table) = typekin::proof::within::table(
+                if let Some(table) = typekin::proof::internal::within::table(
                     source,
                     (false, u16::BITS),
                     Some(
@@ -5230,7 +5230,7 @@ mod byte {
                     let mut values = table;
                     while let Some(raw) = values.next_value() {
                         let value = raw as u16;
-                        typekin::proof::within::table_check(
+                        typekin::proof::internal::within::table_check(
                             raw,
                             ByteItems::is_valid(value),
                             "Reading via Percent not within Byte: value not in ..=255: ",
@@ -5238,7 +5238,7 @@ mod byte {
                     }
                 }
                 else {
-                    typekin::proof::within::int_from_int(
+                    typekin::proof::internal::within::int_from_int(
                         source,
                         (false, u16::BITS),
                         Ok(&[typekin::proof::IntPiece::new(0, 255)]),
@@ -7413,7 +7413,7 @@ mod positive {
             #[doc(hidden)]
             const WITHIN_PROOF_0: () = {
                 let source = &<super::Port as typekin::proof::IntKin>::DOMAIN;
-                if let Some(table) = typekin::proof::within::table(
+                if let Some(table) = typekin::proof::internal::within::table(
                     source,
                     (false, u16::BITS),
                     Some("Port not within Positive: value outside u16: "),
@@ -7421,7 +7421,7 @@ mod positive {
                     let mut values = table;
                     while let Some(raw) = values.next_value() {
                         let value = raw as u16;
-                        typekin::proof::within::table_check(
+                        typekin::proof::internal::within::table_check(
                             raw,
                             PositiveItems::is_valid(value),
                             "Port not within Positive: value not in 1..: ",
@@ -7429,7 +7429,7 @@ mod positive {
                     }
                 }
                 else {
-                    typekin::proof::within::int_from_int(
+                    typekin::proof::internal::within::int_from_int(
                         source,
                         (false, u16::BITS),
                         Ok(&[typekin::proof::IntPiece::new(1, 65535)]),
@@ -9468,7 +9468,7 @@ mod score {
                 let source =
                     &<super::Percent as typekin::proof::IntKin>::DOMAIN;
                 let mut implied = [false; 1usize];
-                if let Some(table) = typekin::proof::within::table(
+                if let Some(table) = typekin::proof::internal::within::table(
                     source,
                     (false, u8::BITS),
                     None,
@@ -9483,7 +9483,7 @@ mod score {
                     }
                 }
                 else {
-                    typekin::proof::within::int_implied(
+                    typekin::proof::internal::within::int_implied(
                         source,
                         (false, u8::BITS),
                         None,

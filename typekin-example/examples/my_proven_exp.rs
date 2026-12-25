@@ -6537,23 +6537,25 @@ mod even {
                 return Even(raw);
             }
             #[doc(hidden)]
-            const CLOSURE_PROOF_0: () = typekin::proof::closure::prove_closed(
-                &<Even as typekin::proof::IntKin>::DOMAIN,
-                typekin::proof::closure::IntOp::Add,
-                typekin::proof::closure::Policy::Wrapping,
-                typekin::proof::closure::Operand::Valid,
-                "Even + Even not closed: result rejected by is_even: ",
-                ("", " + ", ""),
-            );
+            const CLOSURE_PROOF_0: () =
+                typekin::proof::internal::closure::prove_closed(
+                    &<Even as typekin::proof::IntKin>::DOMAIN,
+                    typekin::proof::internal::closure::IntOp::Add,
+                    typekin::proof::internal::closure::Policy::Wrapping,
+                    typekin::proof::internal::closure::Operand::Valid,
+                    "Even + Even not closed: result rejected by is_even: ",
+                    ("", " + ", ""),
+                );
             #[doc(hidden)]
-            const CLOSURE_PROOF_1: () = typekin::proof::closure::prove_closed(
-                &<Even as typekin::proof::IntKin>::DOMAIN,
-                typekin::proof::closure::IntOp::BitAnd,
-                typekin::proof::closure::Policy::Wrapping,
-                typekin::proof::closure::Operand::Every,
-                "Even & u8 not closed: result rejected by is_even: ",
-                ("", " & ", ""),
-            );
+            const CLOSURE_PROOF_1: () =
+                typekin::proof::internal::closure::prove_closed(
+                    &<Even as typekin::proof::IntKin>::DOMAIN,
+                    typekin::proof::internal::closure::IntOp::BitAnd,
+                    typekin::proof::internal::closure::Policy::Wrapping,
+                    typekin::proof::internal::closure::Operand::Every,
+                    "Even & u8 not closed: result rejected by is_even: ",
+                    ("", " & ", ""),
+                );
             #[must_use]
             #[inline(always)]
             #[track_caller]

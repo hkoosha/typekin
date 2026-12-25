@@ -2,7 +2,7 @@
 
 A text type with a list of values, `domain = {"draft", "published"}`, checks a value against each text of the list. In a
 constant it cannot use `==`, which stable Rust does not allow there, so generated code calls
-`typekin_proof::text_within::same`. For a `&'static str` type the same code also runs at runtime, in `try_make`.
+`typekin_proof::internal::text_within::same`. For a `&'static str` type the same code also runs at runtime, in `try_make`.
 
 This benchmark asks how `same` should compare, and backs the comment in its body:
 

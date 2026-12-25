@@ -233,7 +233,7 @@ pub struct FloatDomain<T> {
     /// The primitive type of the raw value.
     kind: FloatKind,
 
-    /// The nonzero numbers the type can hold -infinities included- otherwise
+    /// The nonzero numbers the type can hold (infinities included) otherwise
     /// the reason the set cannot be defined at compile time.
     intervals: Result<&'static [FloatInterval], &'static str>,
 

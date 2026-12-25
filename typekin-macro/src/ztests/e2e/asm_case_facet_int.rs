@@ -1,7 +1,7 @@
 //! Exercise the default facet's methods explicitly: method syntax could
 //! instead pick a stable-const inherent method. They must inline into the
 //! hand-written check, and a proven override into the bare operation. `Rescale`
-//! calls `proof::rescale` in both modes; the same code should result, and
+//! calls `proof::internal::rescale` in both modes; the same code should result, and
 //! match the hand-written arithmetic of the same map. The
 //! facet panics through `Option::expect` with the type's message
 //! (the facet crate's `fail`), written out here; the probes that panic take their

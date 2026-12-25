@@ -1299,7 +1299,7 @@ impl Maker {
         let kin = self.field_kin(field);
         let width = Self::amount(field.window.width());
         let FitTexts { head, wide, cannot } = FitTexts::new(self, field);
-        let within = Facet::proof(self.int.facet.as_ref(), "within");
+        let within = Facet::internal(self.int.facet.as_ref(), "within");
         return quote! {
             const _: () = #within::assert_window(
                 &#kin::DOMAIN, #width, (#head, #wide, #cannot),
@@ -1315,7 +1315,7 @@ impl Maker {
             return None;
         }
 
-        let within = Facet::proof(self.int.facet.as_ref(), "within");
+        let within = Facet::internal(self.int.facet.as_ref(), "within");
         let excludes = self
             .fields
             .iter()

@@ -17,7 +17,7 @@ use syn::parse::{
     Parse,
     ParseStream,
 };
-use typekin_proof::closure::{
+use typekin_proof::internal::closure::{
     IntOp,
     Operand,
     Policy,
@@ -256,7 +256,7 @@ impl Maker {
             return TokenStream::new();
         }
         let names = &self.ctx.names;
-        let closure = Facet::proof(self.ctx.cfg.facet.as_ref(), "closure");
+        let closure = Facet::internal(self.ctx.cfg.facet.as_ref(), "closure");
         let source = self.int_domain(quote! { Self });
         let verdict = self.ctx.cfg.validation.verdict().unwrap_or_default();
         let proofs = self.enumerations.iter().enumerate().map(|(index, it)| {

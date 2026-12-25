@@ -5,7 +5,7 @@
 use std::hint::black_box;
 use std::time::Instant;
 
-use typekin_proof::text_within::same;
+use typekin_proof::internal::text_within::same;
 
 /// `same` as it was: it leaves at the first difference.
 #[inline(always)]
