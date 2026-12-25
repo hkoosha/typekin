@@ -11,53 +11,55 @@ use crate::{
 /// An integer operation a closure proof checks: by the macro's interval
 /// proofs, and by enumeration over an 8-bit table (`prove_closed`).
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[repr(u8)]
 pub enum IntOp {
-    Add,
-    Sub,
-    Mul,
-    Div,
-    Rem,
-    DivEuclid,
-    RemEuclid,
-    BitAnd,
-    BitOr,
-    BitXor,
+    Add = 0,
+    Sub = 1,
+    Mul = 2,
+    Div = 3,
+    Rem = 4,
+    DivEuclid = 5,
+    RemEuclid = 6,
+    BitAnd = 7,
+    BitOr = 8,
+    BitXor = 9,
     /// Any shift amount: `>>`, `checked_shr`, `wrapping_shr`, `strict_shr`,
     /// `overflowing_shr`. Amounts of at least the width yield nothing, or
     /// wrap under `Wrapping`.
-    Shr,
+    Shr = 10,
     /// Amounts of at least the width give 0 (non-negative) or -1
     /// (negative).
-    UnboundedShr,
+    UnboundedShr = 11,
     /// Any shift amount: `<<`, `checked_shl`, `wrapping_shl`, `strict_shl`,
     /// `overflowing_shl`. Amounts of at least the width yield nothing, or
     /// wrap under `Wrapping`; bits shifted past the width are lost.
-    Shl,
+    Shl = 12,
     /// Amounts of at least the width give 0.
-    UnboundedShl,
-    Neg,
-    Not,
-    Abs,
+    UnboundedShl = 13,
+    Neg = 14,
+    Not = 15,
+    Abs = 16,
     /// Signed rounds towards zero, unsigned down.
-    Midpoint,
-    Isqrt,
+    Midpoint = 17,
+    Isqrt = 18,
 }
 
 /// What an operation yields where its exact result does not fit the type.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[repr(u8)]
 pub enum Policy {
     /// No value (panic or `None`). Also: division and remainder by zero,
     /// signed `MIN / -1`, `MIN % -1` and `MIN.rem_euclid(-1)`, `isqrt` of a
     /// negative, `abs` and `neg` of `MIN`, shift amounts of at least the
     /// width.
-    Checked,
+    Checked = 0,
     /// The result modulo `2^BITS` (`wrapping_*`, and plain operators, which
     /// may wrap in release). Division by zero still yields no value;
     /// `MIN / -1` is `MIN`, `MIN % -1` is 0; shift amounts are masked.
-    Wrapping,
+    Wrapping = 1,
     /// The nearest bound of the type (`saturating_*`). Division by zero
     /// yields no value. Shifts behave as under `Checked`.
-    Saturating,
+    Saturating = 2,
 }
 
 /// The right operands a closure proof takes.

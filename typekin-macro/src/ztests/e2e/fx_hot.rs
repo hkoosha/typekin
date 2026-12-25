@@ -236,7 +236,8 @@ pub(crate) fn hot_functions() -> BTreeSet<&'static str> {
     ];
     return sources
         .iter()
-        .flat_map(|it| it.lines())
+        // Without the tests at the end of `hot.rs`.
+        .flat_map(|it| it.lines().take_while(|it| *it != "#[cfg(test)]"))
         .filter(|it| !it.trim_start().starts_with("//"))
         .filter_map(|it| it.split_once("fn "))
         .filter_map(|(_, it)| {

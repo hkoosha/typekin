@@ -3,12 +3,12 @@
 text with a fixed one. `README.md` beside this file explains the question and
 the results.
 
-    python3 xscript/benchmarks/text_same/bench.py
-    python3 xscript/benchmarks/text_same/bench.py --toolchain nightly --levels 2
-    python3 xscript/benchmarks/text_same/bench.py --asm same_16 early_exit_16
+    python3 xscript/hot_same/bench.py
+    python3 xscript/hot_same/bench.py --toolchain nightly --levels 2
+    python3 xscript/hot_same/bench.py --asm same_16 early_exit_16
 
 It builds `typekin-proof` of this checkout and `bench.rs` with plain `rustc`,
-under `target/text_same_bench/`. `--asm` prints the machine code of the named
+under `target/hot_same/`. `--asm` prints the machine code of the named
 functions instead of timing them.
 """
 
@@ -18,8 +18,8 @@ import subprocess
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-ROOT = HERE.parents[2]
-WORK = ROOT / "target" / "text_same_bench"
+ROOT = HERE.parents[1]
+WORK = ROOT / "target" / "hot_same"
 VARIANTS = ("early_exit", "same", "bytes", "eq")
 LISTS = {"5 short texts": "short", "2 long texts": "long"}
 

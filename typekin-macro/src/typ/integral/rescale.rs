@@ -328,7 +328,7 @@ impl Maker {
 
     /// `round`, `half_away` by default.
     fn round(&self) -> Round {
-        return self.ctx.cfg.wide.round.map_or(Round::default(), |it| it.0);
+        return self.ctx.cfg.wide.round.map_or(Round::HalfAway, |it| it.0);
     }
 
     /// The doc line on a `Rescale` friend's `make`.

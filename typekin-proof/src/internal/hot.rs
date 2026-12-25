@@ -18,6 +18,8 @@ mod field_reader;
 pub use field_reader::FieldReader;
 
 /// `lhs == rhs`, which stable Rust does not allow in constants.
+///
+/// ref: ./xscript/hot_same/README.md
 #[must_use]
 #[inline(always)]
 pub const fn same(
@@ -28,53 +30,33 @@ pub const fn same(
     if lhs.len() != rhs.len() {
         return false;
     }
-    // Without an early exit, LLVM can optimize to compare many bytes at once.
+
+    // No early exit, so LLVM can do loop unrolling and/or auto-vectorization.
     let mut difference = 0;
     let mut index = 0;
     while index < rhs.len() {
         difference |= lhs[index] ^ rhs[index];
         index += 1;
     }
+
     return difference == 0;
 }
 
 /// How a rescaled value between two integers rounds.
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[repr(u8)]
 pub enum Round {
     /// To the nearer integer, a tie away from zero.
-    #[default]
-    HalfAway,
+    HalfAway = 0,
+
     /// Down, toward negative infinity.
-    Floor,
+    Floor = 1,
+
     /// Up, toward positive infinity.
-    Ceil,
+    Ceil = 2,
 }
 
-/// `left * right` as 256 bits: `(high, low)`.
-#[inline(always)]
-#[must_use]
-const fn wide(
-    left: u128,
-    right: u128,
-) -> (u128, u128) {
-    let half = u64::MAX as u128;
-    let (left_high, left_low) = (left >> 64, left & half);
-    let (right_high, right_low) = (right >> 64, right & half);
-    let low = left_low.wrapping_mul(right_low);
-    let cross = left_low.wrapping_mul(right_high);
-    let other = left_high.wrapping_mul(right_low);
-    let high = left_high.wrapping_mul(right_high);
-    let middle = (low >> 64)
-        .wrapping_add(cross & half)
-        .wrapping_add(other & half);
-    let high = high
-        .wrapping_add(cross >> 64)
-        .wrapping_add(other >> 64)
-        .wrapping_add(middle >> 64);
-    return (high, (middle << 64) | (low & half));
-}
-
-/// One digit of `divide`: `(top * 2^64 + next) /
+/// One digit of the division in `muldiv_wide`: `(top * 2^64 + next) /
 /// divisor` and its remainder, for `top < divisor`, `next < 2^64`,
 /// and the divisor's top bit set. The estimate from the divisor's high half
 /// is at most two above the digit, and the test against its low half takes
@@ -108,16 +90,40 @@ const fn digit(
     return (digit, remainder);
 }
 
-/// `(high * 2^128 + low) / divisor` and its remainder, exact, for
-/// `high < divisor`: the quotient fits a `u128`. Long division in two
-/// 64-bit digits, the operands shifted so that the divisor's top bit is set.
+/// `muldiv` for operands of any size: divides the 256-bit product in 64-bit
+/// digits.
+///
+/// Always inlined: with constants, LLVM turns the divisions into
+/// multiplications.
+///
+/// ref: ./xscript/hot_map/README.md
 #[inline(always)]
 #[must_use]
-const fn divide(
-    high: u128,
-    low: u128,
+const fn muldiv_wide(
+    left: u128,
+    right: u128,
     divisor: u128,
 ) -> (u128, u128) {
+    // The product as `high * 2^128 + low`, from the operands' 64-bit halves.
+    let half = u64::MAX as u128;
+    let (left_high, left_low) = (left >> 64, left & half);
+    let (right_high, right_low) = (right >> 64, right & half);
+    let low = left_low.wrapping_mul(right_low);
+    let cross = left_low.wrapping_mul(right_high);
+    let other = left_high.wrapping_mul(right_low);
+    let high = left_high.wrapping_mul(right_high);
+    let middle = (low >> 64)
+        .wrapping_add(cross & half)
+        .wrapping_add(other & half);
+    let high = high
+        .wrapping_add(cross >> 64)
+        .wrapping_add(other >> 64)
+        .wrapping_add(middle >> 64);
+    let low = (middle << 64) | (low & half);
+
+    // Long division in two 64-bit digits, the operands shifted so that the
+    // divisor's top bit is set. `left <= divisor` puts `high` below `divisor`,
+    // so the quotient fits a `u128`.
     let shift = divisor.leading_zeros();
     let divisor = divisor << shift;
     let top = match shift {
@@ -132,13 +138,15 @@ const fn divide(
 
 /// `left * right / divisor` and its remainder, exact, for
 /// `left <= divisor` and `divisor > 0`: the quotient is at most
-/// `right`. Both operands below `2^64` multiply in a `u128`; otherwise the
-/// 256-bit product is divided in 64-bit digits. It is always inlined, into
-/// the target's callers, which pass `divisor` and `right` as
-/// constants, so only one branch remains.
+/// `right`.
+///
+/// Always inlined: the callers pass `right` and `divisor` as constants, so
+/// only one branch remains.
+///
+/// ref: ./xscript/hot_map/README.md
 #[inline(always)]
 #[must_use]
-pub const fn muldiv(
+const fn muldiv(
     left: u128,
     right: u128,
     divisor: u128,
@@ -147,15 +155,15 @@ pub const fn muldiv(
         let product = left.wrapping_mul(right);
         return (product / divisor, product % divisor);
     }
-    // `left <= divisor` puts `high` below `divisor`.
-    let (high, low) = wide(left, right);
-    return divide(high, low, divisor);
+    return muldiv_wide(left, right, divisor);
 }
 
 /// `value`, a member of the source hull `(least bits, span)`, mapped
 /// linearly onto the target hull, rounded as `round` says: the target
 /// value's bits. `signed`: the target type is signed, so a tie below zero
 /// rounds down, away from zero.
+///
+/// ref: ./xscript/hot_map/README.md
 #[inline(always)]
 #[must_use]
 pub const fn map(
@@ -188,4 +196,137 @@ pub const fn map(
         false => quotient,
     };
     return target.0.wrapping_add(steps);
+}
+
+// An exception: tests belong in `ztests`, but these are here for easier access
+// to the code and for benchmarking.
+#[cfg(test)]
+mod arithmetic {
+    use super::muldiv;
+
+    // The map's arithmetic, typekin's own code, on operands no 8-bit sweep
+    // reaches.
+
+    /// `left * right` as four 64-bit limbs, low first, by schoolbook
+    /// multiplication: a reference independent of the map's own.
+    fn product(
+        left: u128,
+        right: u128,
+    ) -> [u64; 4] {
+        let left = [
+            left as u64,
+            (left >> 64) as u64,
+        ];
+        let right = [
+            right as u64,
+            (right >> 64) as u64,
+        ];
+        let mut limbs = [0u64; 4];
+        for (i, l) in left.into_iter().enumerate() {
+            let mut carry = 0u128;
+            for (j, r) in right.into_iter().enumerate() {
+                let sum = u128::from(l) * u128::from(r)
+                    + u128::from(limbs[i + j])
+                    + carry;
+                limbs[i + j] = sum as u64;
+                carry = sum >> 64;
+            }
+            limbs[i + 2] = carry as u64;
+        }
+        return limbs;
+    }
+
+    /// `quotient * divisor + remainder` as four limbs.
+    fn recombined(
+        quotient: u128,
+        divisor: u128,
+        remainder: u128,
+    ) -> [u64; 4] {
+        let mut limbs = product(quotient, divisor);
+        let mut carry = remainder;
+        for limb in &mut limbs {
+            let sum = u128::from(*limb) + (carry & u128::from(u64::MAX));
+            *limb = sum as u64;
+            carry = (carry >> 64) + (sum >> 64);
+        }
+        return limbs;
+    }
+
+    #[test]
+    fn wide_division_is_exact() {
+        let mut state = 0x9e37_79b9_7f4a_7c15_u128;
+        let mut next = || {
+            state ^= state << 13;
+            state ^= state >> 7;
+            state ^= state << 17;
+            return state;
+        };
+        for _ in 0..10_000 {
+            // Divisors of every width; a wide product either way.
+            let divisor = (next() >> (next() % 128)) | 1;
+            let left = next() % divisor;
+            let right = next();
+            let (quotient, remainder) = muldiv(left, right, divisor);
+
+            assert!(remainder < divisor, "{left} {right} {divisor}");
+            assert_eq!(
+                recombined(quotient, divisor, remainder),
+                product(left, right),
+                "{left} {right} {divisor}"
+            );
+        }
+    }
+
+    #[test]
+    fn wide_division_at_the_extremes() {
+        let max = u128::MAX;
+        let (quotient, remainder) = muldiv(max, max, max);
+
+        assert_eq!((quotient, remainder), (max, 0));
+        assert_eq!(muldiv(max - 1, max, max), (max - 1, 0));
+        assert_eq!(muldiv(0, max, max), (0, 0));
+        assert_eq!(muldiv(1, max, max), (1, 0));
+    }
+
+    /// Divisors at the 64-bit digit boundaries, and with all-ones low
+    /// halves, where the estimate of a quotient digit from the divisor's
+    /// high half overshoots most.
+    #[test]
+    fn wide_division_at_digit_boundaries() {
+        let divisors = (0..128).flat_map(|shift| {
+            let power = 1u128 << shift;
+            return [
+                power,
+                power | (power - 1),
+                power | 1,
+                power | u128::from(u64::MAX),
+            ];
+        });
+        let rights = [
+            u128::MAX,
+            u128::MAX - 1,
+            1 << 64,
+            (1 << 64) + 1,
+            u128::from(u64::MAX) << 64,
+        ];
+        for divisor in divisors {
+            for right in rights {
+                for left in [
+                    divisor,
+                    divisor - 1,
+                    divisor / 2,
+                    1,
+                ] {
+                    let (quotient, remainder) = muldiv(left, right, divisor);
+
+                    assert!(remainder < divisor, "{left} {right} {divisor}");
+                    assert_eq!(
+                        recombined(quotient, divisor, remainder),
+                        product(left, right),
+                        "{left} {right} {divisor}"
+                    );
+                }
+            }
+        }
+    }
 }

@@ -2,9 +2,10 @@ use crate::vouch::Vouch;
 
 /// The primitive type of floating-point domain.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[repr(u8)]
 pub enum FloatKind {
-    F32,
-    F64,
+    F32 = 0,
+    F64 = 1,
 }
 
 impl FloatKind {
