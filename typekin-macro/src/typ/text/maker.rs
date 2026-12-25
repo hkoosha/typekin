@@ -1728,6 +1728,14 @@ impl TextMaker {
                 || self.cfg.konst_for(&[Konsts::Facet]));
     }
 
+    /// Whether a `typekin` friend's impl is `const`. The macro sees the
+    /// source's name, not its owner, and no constant can copy a text into a
+    /// `String`; only a `&'static str` target is sure of its source.
+    fn is_typekin_konst(&self) -> bool {
+        return self.is_friendship_konst()
+            && self.owner == TextOwner::StaticStr;
+    }
+
     /// The `TextMake` trait, its impls for the `Make` friends, `of`, and
     /// `try_of`.
     fn make_friendship(&self) -> TokenStream {
@@ -2014,7 +2022,7 @@ impl TextMaker {
 
     /// `TextOwnerInto`: a `typekin` friend's value, of the source's owner,
     /// as this text's owner, implemented for every owner: moved for the
-    /// same owner (`const` with the friendship), else converted. An owner
+    /// same owner (`const` where the friends are), else converted. An owner
     /// that cannot become a `&'static str` gets an impl that panics, so the
     /// friend type-checks and its owner check (`typekin_owner_checks`)
     /// fails compilation before the panic can run.
@@ -2024,7 +2032,7 @@ impl TextMaker {
         }
         let trait_name = self.names.get(TextName::OwnerTrait);
         let raw = &self.raw;
-        let is_konst = self.is_friendship_konst();
+        let is_konst = self.is_typekin_konst();
         let konst = Konst::konst(is_konst);
         let mut out = quote! {
             #konst trait #trait_name {
@@ -2063,7 +2071,10 @@ impl TextMaker {
     ) {
         let ty = &self.ty;
         let error = &self.error;
-        let konst = Konst::konst(self.is_friendship_konst());
+        let konst = Konst::konst(match friend.typekin {
+            Some(_) => self.is_typekin_konst(),
+            None => self.is_friendship_konst(),
+        });
         let friend_ty = self.friend_type(friend);
         let (value, implied) = self.friend_value(friend, &friend_ty);
         let make = self.make_friend_body(&value, implied.as_ref());

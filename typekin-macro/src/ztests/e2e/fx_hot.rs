@@ -110,10 +110,7 @@ pub struct Stage(&'static str);
     friend = typekin _(Stage) -> Make,
     SETTING
 )]
-pub struct Label(&'static str);
-
-#[typekin::text(domain = {"yes", "no"}, SETTING)]
-pub struct Answer(String);
+pub struct Label(String);
 
 #[typekin::bitflag(repr = u8, SETTING)]
 pub enum Mode {

@@ -340,6 +340,9 @@ mod constness {
         let source = StaticTag::try_make("abc").unwrap();
         assert_eq!(NightlyBox::of(source).as_str(), "abc");
         assert_eq!(NightlyBox::default().as_str(), "");
+        assert_eq!(NightlyString::of(source).as_str(), "abc");
+        let moved = StringTag::try_from_str("abc").unwrap();
+        assert_eq!(NightlyString::of(moved).as_str(), "abc");
         assert_eq!(NightlyArc::try_from_str("abc").unwrap().len(), 3);
     }
 

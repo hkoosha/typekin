@@ -140,6 +140,14 @@ pub(crate) fn facet_length<T: typekin::facet::Text>(it: &T) -> usize {
 #[derive(Default)]
 pub(crate) struct NightlyBox(Box<str>);
 
+#[typekin::text(
+    len = ..=8,
+    konst = nightly,
+    without = external,
+    friend = [typekin _(StringTag) -> Make, typekin _(StaticTag) -> Make],
+)]
+pub(crate) struct NightlyString(String);
+
 #[typekin::text(len = 1..=8, konst = nightly, with = serde, without = external)]
 pub(crate) struct NightlyArc(Arc<str>);
 
