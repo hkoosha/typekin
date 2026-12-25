@@ -12577,6 +12577,7 @@ pub const fn assert_layout<W, Storage>() {
 }
 /// `__source` parsed as the raw value, then validated: the body of a
 /// type's `FromStr`, `None` where either step fails.
+#[must_use]
 #[inline(always)]
 #[track_caller]
 pub fn parse<__T: Typekin>(

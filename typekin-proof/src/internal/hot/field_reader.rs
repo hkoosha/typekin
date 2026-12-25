@@ -5,7 +5,7 @@ use crate::IntKin;
 pub struct FieldReader<T>(core::marker::PhantomData<T>);
 
 impl<T: IntKin + Copy> FieldReader<T> {
-    /// ref: ./xscript/hot_try_make/README.md
+    /// ref: xscript/hot_try_make/README.md
     #[inline(always)]
     pub const fn try_make(value: T::Raw) -> Result<T, T::Raw>
     where

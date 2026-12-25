@@ -19,7 +19,7 @@ pub use field_reader::FieldReader;
 
 /// `lhs == rhs`, which stable Rust does not allow in constants.
 ///
-/// ref: ./xscript/hot_same/README.md
+/// ref: xscript/hot_same/README.md
 #[must_use]
 #[inline(always)]
 pub const fn same(
@@ -96,7 +96,7 @@ const fn digit(
 /// Always inlined: with constants, LLVM turns the divisions into
 /// multiplications.
 ///
-/// ref: ./xscript/hot_map/README.md
+/// ref: xscript/hot_map/README.md
 #[inline(always)]
 #[must_use]
 const fn muldiv_wide(
@@ -143,7 +143,7 @@ const fn muldiv_wide(
 /// Always inlined: the callers pass `right` and `divisor` as constants, so
 /// only one branch remains.
 ///
-/// ref: ./xscript/hot_map/README.md
+/// ref: xscript/hot_map/README.md
 #[inline(always)]
 #[must_use]
 const fn muldiv(
@@ -163,7 +163,7 @@ const fn muldiv(
 /// value's bits. `signed`: the target type is signed, so a tie below zero
 /// rounds down, away from zero.
 ///
-/// ref: ./xscript/hot_map/README.md
+/// ref: xscript/hot_map/README.md
 #[inline(always)]
 #[must_use]
 pub const fn map(

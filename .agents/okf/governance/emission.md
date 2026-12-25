@@ -82,7 +82,7 @@ sources:
 - In `typekin-proof`, which is written by hand, every function whose only effect is its result is `#[must_use]`, private
   ones included, unless its return type already is. Put it on a verdict type (`Verdict`, `FloatVerdict`), not on the
   functions that return one: a verdict nobody reads is a proof that silently passes. Clippy's `must_use_candidate` is on
-  there, but it sees public functions only and not all of them.
+  for the whole workspace, but it sees public functions only and not all of them.
 - Generated code is clippy-clean in the consumer's crate. A lint that a deliberate generated shape triggers
   (`__name @ _` bindings, explicit bound comparisons, `let ... else` in `const fn`, the caller's generics repeated as
   written) is a `zmachinery::lib::ScopeLint` allowed on the type's lint scope; a generated item outside that scope

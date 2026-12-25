@@ -1733,6 +1733,7 @@ pub use __key::Key;
 
 impl Meters {
     /// `0.0` for either zero, unlike `f64::signum`.
+    #[must_use]
     pub fn signum(self) -> Self {
         let raw = self.raw();
         return match raw == 0.0 {

@@ -24,6 +24,7 @@ impl OptLevel {
     }
 }
 
+#[must_use]
 pub fn exe(
     context: &str,
     mut command: Command,
@@ -65,6 +66,7 @@ pub fn render_command(command: &Command) -> String {
     return result;
 }
 
+#[must_use]
 pub fn has_slow() -> bool {
     return match std::env::var("TYPEKIN_DISABLE_SLOW_TESTS") {
         Ok(it) => !it.is_empty() && it != "0" && it != "false",

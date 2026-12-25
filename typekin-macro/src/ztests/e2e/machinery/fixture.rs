@@ -186,6 +186,7 @@ impl Checked {
 /// The directory holding fixture crates and their target directories:
 /// `$TYPEKIN_FIXTURE_ROOT` when set and not empty, else
 /// `target/typekin-fixtures/` of the workspace.
+#[must_use]
 pub fn fixture_root() -> PathBuf {
     if let Some(root) = std::env::var_os("TYPEKIN_FIXTURE_ROOT")
         && !root.is_empty()
@@ -198,6 +199,7 @@ pub fn fixture_root() -> PathBuf {
 }
 
 /// The `typekin` crate fixture crates depend on, as a downstream crate does.
+#[must_use]
 pub fn typekin_crate() -> PathBuf {
     return workspace().join("typekin");
 }
@@ -212,6 +214,7 @@ fn workspace() -> PathBuf {
 /// The `+<toolchain>` argument of nightly `cargo`, `rustc` and `rustup`
 /// commands: `$TYPEKIN_NIGHTLY` when set, so a run can pin a dated nightly,
 /// else `nightly`.
+#[must_use]
 pub fn nightly_toolchain() -> String {
     let toolchain = std::env::var("TYPEKIN_NIGHTLY")
         .unwrap_or_else(|_| String::from("nightly"));
@@ -220,6 +223,7 @@ pub fn nightly_toolchain() -> String {
 
 /// Strip caller flags: `-Zmacro-backtrace` moves a const panic's diagnostic
 /// into `core`, and other flags could change the code under comparison.
+#[must_use]
 pub fn fixture_cargo() -> Command {
     let mut command = Command::new("cargo");
     command
@@ -232,6 +236,7 @@ pub fn fixture_cargo() -> Command {
 /// Writes a crate depending on `typekin` with `features` and returns its
 /// directory. Its `[workspace]` table keeps it out of the typekin workspace
 /// it lies in.
+#[must_use]
 pub fn write_crate(
     name: &str,
     features: &[&str],
@@ -318,6 +323,7 @@ pub fn seed_lock(directory: &Path) {
 }
 
 /// Checks one crate holding every case of `fixture`.
+#[must_use]
 pub fn check(
     fixture: &Fixture,
     cases: &[(&'static str, &'static str)],
@@ -328,6 +334,7 @@ pub fn check(
 /// Like [`check`], with variables set or removed on this Cargo invocation
 /// only. In particular, changing a build switch must invalidate the same
 /// target directory without changing the fixture's files.
+#[must_use]
 pub fn check_with_env(
     fixture: &Fixture,
     cases: &[(&'static str, &'static str)],
@@ -338,6 +345,7 @@ pub fn check_with_env(
 
 /// Builds one crate holding every case of `fixture`: unlike [`check`], this
 /// instantiates generic code and evaluates the constants it uses.
+#[must_use]
 pub fn compile(
     fixture: &Fixture,
     cases: &[(&'static str, &'static str)],
@@ -363,6 +371,7 @@ static MIRI_TARGET: LazyLock<String> = LazyLock::new(|| {
 
 /// Runs the tests of every case of `fixture` under Miri (nightly), in a
 /// release build: no `debug_assert!` stands before what Miri checks.
+#[must_use]
 pub fn miri(
     fixture: &Fixture,
     cases: &[(&'static str, &'static str)],
@@ -386,6 +395,7 @@ pub fn miri(
 /// Runs the tests of every case of `fixture` in a release build with debug
 /// assertions on and overflow checks off: every `debug_assert!` runs, and
 /// arithmetic wraps where a release build's does.
+#[must_use]
 pub fn test_asserted(
     fixture: &Fixture,
     cases: &[(&'static str, &'static str)],

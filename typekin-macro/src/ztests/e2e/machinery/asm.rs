@@ -665,6 +665,7 @@ impl Build {
 
     /// Reads the function symbols and disassembly of `binary`, a linked
     /// executable or a relocatable `.o` object of the crate `crate_name`.
+    #[must_use]
     pub fn read(
         label: String,
         crate_name: &str,

@@ -30,4 +30,7 @@ typekin-proof = { version = "0.1.0", path = "typekin-proof" }
 typekin-facet = { version = "=0.18.0", path = "typekin-facet", default-features = false }
 
 [workspace.lints.clippy]
+must_use_candidate = "warn"
 needless_return = "allow"
+# The characters of a text domain are a slice of ranges, often a single one.
+single_range_in_vec_init = "allow"

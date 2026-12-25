@@ -1,10 +1,12 @@
-//! Const-callable extensions selected by the facade's `facet_nightly` feature.
+//! The traits of `kin_stable.rs` with const-callable extensions, selected by the
+//! facade's `facet_nightly` feature.
 //! An ordinary impl in the same graph publishes data without providing a
 //! const constructor. The default argument and proof types are uninhabited.
 
 use core::convert::Infallible;
 
 use crate::{
+    FloatDomain,
     IntDomain,
     TextDomain,
 };
@@ -27,6 +29,12 @@ pub const trait IntKin: Sized {
     fn read(_: Self::Raw) -> Option<Self> {
         return None;
     }
+}
+
+/// A float-backed type.
+pub trait FloatKin: Sized {
+    /// What the type can hold, as read through `raw()`.
+    const DOMAIN: FloatDomain<Self>;
 }
 
 /// A text-backed type.

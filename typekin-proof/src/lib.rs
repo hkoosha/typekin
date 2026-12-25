@@ -62,7 +62,6 @@
 //! silently trust a domain of a different version.
 
 #![no_std]
-#![warn(clippy::must_use_candidate)]
 #![deny(unsafe_code)]
 #![cfg_attr(
     feature = "nightly",
@@ -74,10 +73,15 @@
 // `vouch` is the promise that any of them can carry.
 mod float;
 mod int;
-#[cfg(feature = "nightly")]
-mod nightly;
 mod text;
 mod vouch;
+
+// The traits that publish a domain. Two files, as stable Rust rejects a
+// `const trait` even where a `cfg` removes it.
+#[cfg(feature = "nightly")]
+mod kin_nightly;
+#[cfg(not(feature = "nightly"))]
+mod kin_stable;
 
 // The proofs over them.
 #[doc(hidden)]
@@ -100,7 +104,14 @@ pub use int::{
     IntValue,
 };
 #[cfg(feature = "nightly")]
-pub use nightly::{
+pub use kin_nightly::{
+    FloatKin,
+    IntKin,
+    TextKin,
+};
+#[cfg(not(feature = "nightly"))]
+pub use kin_stable::{
+    FloatKin,
     IntKin,
     TextKin,
 };
@@ -108,23 +119,3 @@ pub use text::{
     TextDomain,
     TextOwner,
 };
-
-/// An integer-backed type, bitflag value, or packed record.
-#[cfg(not(feature = "nightly"))]
-pub trait IntKin: Sized {
-    /// What the type can hold, as read through `raw()`.
-    const DOMAIN: IntDomain<Self>;
-}
-
-/// A float-backed type.
-pub trait FloatKin: Sized {
-    /// What the type can hold, as read through `raw()`.
-    const DOMAIN: FloatDomain<Self>;
-}
-
-/// A text-backed type.
-#[cfg(not(feature = "nightly"))]
-pub trait TextKin: Sized {
-    /// What the type can hold, as read through `into_inner()`.
-    const DOMAIN: TextDomain<Self>;
-}

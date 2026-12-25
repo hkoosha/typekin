@@ -236,6 +236,7 @@ pub(crate) fn traits(variant: Variant) -> TokenStream {
 
         /// `__source` parsed as the raw value, then validated: the body of a
         /// type's `FromStr`, `None` where either step fails.
+        #[must_use]
         #[inline(always)]
         #[track_caller]
         pub fn parse<__T: Typekin>(__source: &::core::primitive::str) -> ::core::option::Option<__T>
