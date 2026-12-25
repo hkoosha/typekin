@@ -104,6 +104,7 @@ pub enum Operand {
 }
 
 /// A counterexample of an enumeration proof.
+// FIXME: public only because `closed` returns it. Narrow both together.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Counterexample {
     /// The left operand.
@@ -119,6 +120,7 @@ pub struct Counterexample {
 /// Fails the proof with `head`, then the operation and its rejected result.
 /// `before`, `between`, and `after` are the text around the operands; a unary
 /// operation has nothing between.
+// FIXME: format in `panic!` directly once it can in constants.
 const fn fail_with_counterexample(
     head: &str,
     (before, between, after): (&str, &str, &str),
@@ -169,6 +171,9 @@ pub const fn prove_closed<T>(
 /// without a result (a zero divisor, overflow under `Checked`) is no
 /// counterexample.
 /// `None` proves every result of valid operands valid.
+// FIXME: public only for the tests in `t_domain_prover` of `typekin-macro`,
+// which need the evaluator there to compare with. Narrow it to `pub(crate)`
+// once they are in this crate.
 #[must_use]
 pub const fn closed(
     valid: &[bool; 256],
@@ -229,6 +234,8 @@ pub const fn closed(
 /// operand is a shift amount, at least 0, for shifts, and ignored for unary
 /// operations. Each result is computed exactly in `i32`, then settled by the
 /// policy where it leaves the type.
+// FIXME: public only for the tests in `t_domain_prover` of `typekin-macro`, as
+// `closed` is. Narrow it to `pub(crate)` once they are in this crate.
 #[must_use]
 pub const fn row(
     op: &IntOp,

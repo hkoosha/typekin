@@ -16,6 +16,8 @@ use crate::{
 };
 
 /// What a published form gives a `Rescale` target to scale from.
+// FIXME: `pub(crate)` only because `hull` returns it. Make both private
+// together.
 pub(crate) enum Hull {
     /// Every value from the least member to the greatest is a member: the
     /// least member's bits and the span to the greatest.
@@ -40,6 +42,8 @@ const fn bits(value: IntValue) -> u128 {
 /// The hull of a form, its pieces sorted by `lo`: whether they cover every
 /// value from the least member to the greatest. Counting members would not
 /// do, since pieces may overlap.
+// FIXME: `pub(crate)` only for the tests in `t_rescale`. Make it private once
+// they check it through `source_hull`.
 #[must_use]
 pub(crate) const fn hull(pieces: &[IntPiece]) -> Hull {
     let Some(first) = pieces.first()

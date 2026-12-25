@@ -75,6 +75,7 @@ impl Message {
 }
 
 /// Fails the proof with `head`, then the value that does not fit.
+// FIXME: drop for `panic!("{head}{value}")` once it can format in constants.
 pub(crate) const fn fail_with_value(
     head: &str,
     value: IntValue,
@@ -86,6 +87,7 @@ pub(crate) const fn fail_with_value(
 }
 
 /// Fails the proof with `head`, then why it could not run.
+// FIXME: drop for `panic!("{head}{reason}")` once it can format in constants.
 pub(crate) const fn fail_with_reason(
     head: &str,
     reason: &str,

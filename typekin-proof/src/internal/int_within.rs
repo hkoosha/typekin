@@ -19,7 +19,7 @@ use crate::{
 /// members: a piece starting below `min` starts with one, and a piece
 /// ending above `max` holds a first member past it.
 #[must_use]
-pub const fn outside(
+const fn outside(
     pieces: &[IntPiece],
     min: IntValue,
     max: IntValue,
