@@ -13,54 +13,77 @@ use crate::{
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 #[repr(u8)]
 pub enum IntOp {
-    Add = 0,
-    Sub = 1,
-    Mul = 2,
-    Div = 3,
-    Rem = 4,
-    DivEuclid = 5,
-    RemEuclid = 6,
-    BitAnd = 7,
-    BitOr = 8,
-    BitXor = 9,
-    /// Any shift amount: `>>`, `checked_shr`, `wrapping_shr`, `strict_shr`,
-    /// `overflowing_shr`. Amounts of at least the width yield nothing, or
-    /// wrap under `Wrapping`.
-    Shr = 10,
-    /// Amounts of at least the width give 0 (non-negative) or -1
-    /// (negative).
-    UnboundedShr = 11,
-    /// Any shift amount: `<<`, `checked_shl`, `wrapping_shl`, `strict_shl`,
-    /// `overflowing_shl`. Amounts of at least the width yield nothing, or
-    /// wrap under `Wrapping`; bits shifted past the width are lost.
-    Shl = 12,
-    /// Amounts of at least the width give 0.
-    UnboundedShl = 13,
-    Neg = 14,
-    Not = 15,
-    Abs = 16,
+    Add = 1,
+    Sub = 2,
+    Mul = 3,
+    Div = 4,
+    Rem = 5,
+    DivEuclid = 6,
+    RemEuclid = 7,
+    BitAnd = 8,
+    BitOr = 9,
+    BitXor = 10,
+    Neg = 11,
+    Not = 12,
+    Abs = 13,
+    Isqrt = 14,
+
     /// Signed rounds towards zero, unsigned down.
-    Midpoint = 17,
-    Isqrt = 18,
+    Midpoint = 15,
+
+    /// Any shift amount:
+    /// - `>>`
+    /// - `checked_shr`
+    /// - `wrapping_shr`
+    /// - `strict_shr`
+    /// - `overflowing_shr`
+    ///
+    /// Amounts of at least the width yield nothing, or wrap under `Wrapping`.
+    Shr = 16,
+
+    /// Amounts of at least the width give 0 (non-negative) or -1 (negative).
+    UnboundedShr = 17,
+
+    /// Any shift amount:
+    /// - <<
+    /// - checked_shl
+    /// - wrapping_shl
+    /// - strict_shl`
+    /// overflowing_shl
+    ///
+    /// Amounts of at least the width yield nothing, or wrap under `Wrapping`.
+    /// bits shifted past the width are lost.
+    Shl = 18,
+
+    /// Amounts of at least the width give 0.
+    UnboundedShl = 19,
 }
 
 /// What an operation yields where its exact result does not fit the type.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 #[repr(u8)]
 pub enum OverflowPolicy {
-    /// No value (panic or `None`). Also: division and remainder by zero,
-    /// signed `MIN / -1`, `MIN % -1` and `MIN.rem_euclid(-1)`, `isqrt` of a
-    /// negative, `abs` and `neg` of `MIN`, shift amounts of at least the
-    /// width.
+    /// Overflow not allowed (panics or produces `None`).
+    /// Also:
+    /// - Division and remainder by zero
+    /// - Signed `MIN / -1`
+    /// - Signed `MIN % -1`
+    /// - Signed `MIN.rem_euclid(-1)`
+    /// - `abs` and `neg` of `MIN`
+    /// - `isqrt` of a negative
+    /// - shift amounts of at least the width.
     Checked = 0,
 
     /// The result modulo `2^BITS` (`wrapping_*`, and plain operators, which
-    /// may wrap in release). Division by zero still yields no value;
-    /// `MIN / -1` is `MIN`, `MIN % -1` is 0; shift amounts are masked.
+    /// may wrap in release).
+    ///
+    /// Division by zero still yields no value;
+    /// `MIN / -1` is `MIN`, `MIN % -1` is 0;
+    /// shift amounts are masked.
     Wrapping = 1,
 
-    /// The nearest bound of the type (`saturating_*`). Division by zero
-    /// yields no value. Shifts behave as under `Checked`.
+    /// The nearest bound of the type (`saturating_*`).
+    /// Division by zero yields no value. Shifts behave as under `Checked`.
     Saturating = 2,
 }
 
@@ -94,15 +117,13 @@ pub struct Counterexample {
 }
 
 /// Fails the proof with `head`, then the operation and its rejected result.
-/// `shape` is the text before, between, and after the operands; a unary
+/// `before`, `between`, and `after` are the text around the operands; a unary
 /// operation has nothing between.
 const fn fail_with_counterexample(
     head: &str,
-    shape: (&str, &str, &str),
-    counterexample: Counterexample,
+    (before, between, after): (&str, &str, &str),
+    Counterexample { lhs, rhs, result }: Counterexample,
 ) -> ! {
-    let (before, between, after) = shape;
-    let Counterexample { lhs, rhs, result } = counterexample;
     let mut message = Message::new();
     message.push(head);
     message.push(before);
@@ -124,7 +145,7 @@ pub const fn prove_closed<T>(
     policy: OverflowPolicy,
     operand: Operand,
     head: &str,
-    shape: (&str, &str, &str),
+    (before, between, after): (&str, &str, &str),
 ) {
     let Some(table) = source.table()
     else {
@@ -133,7 +154,11 @@ pub const fn prove_closed<T>(
     if let Some(counterexample) =
         closed(table, source.signed(), op, policy, operand)
     {
-        fail_with_counterexample(head, shape, counterexample);
+        fail_with_counterexample(
+            head,
+            (before, between, after),
+            counterexample,
+        );
     }
 }
 

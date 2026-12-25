@@ -20,6 +20,7 @@ const fn holds(
 }
 
 /// Whether `value` passes the length, characters and list of `target`.
+// FIXME: decode with `str::chars` once constants can iterate.
 #[must_use]
 const fn admits<T>(
     target: &TextDomain<T>,

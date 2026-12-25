@@ -652,6 +652,7 @@ impl fmt::Display for FloatVerdict {
 
 // `Display` for floats is not const. Spell special values and common
 // integers directly, and give a lossless Rust expression for other values.
+// FIXME: drop once floats can be formatted in constants.
 const fn push_float(
     message: &mut Message,
     kind: FloatKind,

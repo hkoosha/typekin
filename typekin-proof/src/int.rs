@@ -60,9 +60,8 @@ impl IntValue {
         return rest;
     }
 
-    // FIXME for following methods use std::ops when const traits are stable.
-
     /// `self < other`.
+    // FIXME: implement `Ord` instead once constants can call it.
     #[must_use]
     pub(crate) const fn is_below(
         self,
@@ -145,6 +144,7 @@ impl IntValue {
     }
 
     /// The lesser of `least`, if any, and `value`.
+    // FIXME: use `Ord::min` once constants can call it.
     #[must_use]
     pub(crate) const fn lesser(
         least: Option<Self>,

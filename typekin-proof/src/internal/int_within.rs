@@ -372,6 +372,8 @@ pub const fn vouches_non_zero<T>(domain: &IntDomain<T>) -> bool {
 
 /// The table tier of `Within` and `typekin` friends. The caller supplies
 /// only the validation, which can call per-type `const fn`s.
+// FIXME: implement `Iterator` in place of `next_value` once constants can
+// iterate.
 pub struct Table<'a> {
     valid: &'static [bool; 256],
     offset: i16,

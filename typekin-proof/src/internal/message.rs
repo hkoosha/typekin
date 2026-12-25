@@ -5,6 +5,7 @@ use crate::IntValue;
 
 /// A message built without `format!`, which constants cannot call. A proof
 /// panics with it; the macro reports it as a compile error.
+// FIXME: drop once `panic!` can format its arguments in constants.
 pub struct Message {
     bytes: [u8; 512],
     len: usize,
@@ -30,33 +31,11 @@ impl Message {
         &mut self,
         text: &str,
     ) {
-        let bytes = text.as_bytes();
-        let mut index = 0;
-        while index < bytes.len() {
-            let lead = bytes[index];
-            let width = if lead < 0x80 {
-                1
-            }
-            else if lead >= 0xf0 {
-                4
-            }
-            else if lead >= 0xe0 {
-                3
-            }
-            else {
-                2
-            };
-            if self.len + width > self.bytes.len() {
-                return;
-            }
-            let mut offset = 0;
-            while offset < width {
-                self.bytes[self.len] = bytes[index + offset];
-                self.len += 1;
-                offset += 1;
-            }
-            index += width;
-        }
+        let (_, free) = self.bytes.split_at_mut(self.len);
+        let (text, _) = text.split_at(text.floor_char_boundary(free.len()));
+        let (used, _) = free.split_at_mut(text.len());
+        used.copy_from_slice(text.as_bytes());
+        self.len += text.len();
     }
 
     /// Appends `value` in decimal.

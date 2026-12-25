@@ -13,6 +13,7 @@
 /// `lhs == rhs`, which stable Rust does not allow in constants.
 ///
 /// ref: xscript/hot_same/README.md
+// FIXME: drop once `str` can be compared with `==` in constants.
 #[must_use]
 #[inline(always)]
 pub const fn same(
@@ -90,6 +91,7 @@ const fn digit(
 /// multiplications.
 ///
 /// ref: xscript/hot_map/README.md
+// FIXME: multiply with `u128::carrying_mul` once it is stable in constants.
 #[inline(always)]
 #[must_use]
 const fn muldiv_wide(
