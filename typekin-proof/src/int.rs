@@ -367,8 +367,8 @@ pub struct IntDomain<T> {
     /// The width of the raw type (e.g. 16 for `u16` and `i16`).
     bits: u32,
 
-    /// Every value the type can hold, otherwise the reason why typekin cannot
-    /// create that set.
+    /// Every value the type can hold, otherwise the reason that set cannot be
+    /// defined at compile time
     form: Result<IntForm, &'static str>,
 
     /// Every value the type can hold, by specifying every individual value.
@@ -380,7 +380,7 @@ pub struct IntDomain<T> {
     extremes: Option<(T, T)>,
 
     /// The accepted domain in typekin's syntax, such as
-    /// `1..=9 & self::is_odd(_)`, for people to read.
+    /// `1..=9 & self::is_odd(_)`.
     domain_dsl: Option<&'static str>,
 
     /// A hash of the type's name and source location, by which a literal

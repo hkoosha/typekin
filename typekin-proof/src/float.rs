@@ -122,6 +122,10 @@ impl FloatFlags {
 /// The three flags alone decide membership for NaN and the two zeros, even
 /// for an empty interval list or an interval spanning zero.
 ///
+/// NaN and the zeros have flags because no interval can describe them: NaN has
+/// no place in the order, and `-0.0` equals `+0.0`. The infinities are
+/// ordinary ends.
+///
 /// ```
 /// use typekin_proof::{FloatFlags, FloatForm, FloatInterval};
 ///
@@ -143,8 +147,8 @@ impl FloatFlags {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct FloatForm {
     kind: FloatKind,
-    intervals: &'static [FloatInterval],
     flags: FloatFlags,
+    intervals: &'static [FloatInterval],
 }
 
 impl FloatForm {
@@ -210,31 +214,14 @@ impl FloatForm {
         return self.intervals;
     }
 
+    /// Whether the form holds NaN and each of the two zeros.
     #[must_use]
-    pub(crate) const fn flags(&self) -> FloatFlags {
+    pub const fn flags(&self) -> FloatFlags {
         return self.flags;
-    }
-
-    /// Whether the form admits NaN.
-    #[must_use]
-    pub const fn admits_nan(&self) -> bool {
-        return self.flags.nan;
-    }
-
-    /// Whether the form admits negative zero.
-    #[must_use]
-    pub const fn admits_neg_zero(&self) -> bool {
-        return self.flags.neg_zero;
-    }
-
-    /// Whether the form admits positive zero.
-    #[must_use]
-    pub const fn admits_pos_zero(&self) -> bool {
-        return self.flags.pos_zero;
     }
 }
 
-/// The floats a [`FloatKin`](crate::FloatKin) type can hold.
+/// The values a [`FloatKin`](crate::FloatKin) type can hold.
 ///
 /// Every `with_*` builder returns an unvouched domain, even when called on
 /// a vouched one.
@@ -245,22 +232,24 @@ impl FloatForm {
 pub struct FloatDomain<T> {
     /// The primitive type of the raw value.
     kind: FloatKind,
-    /// The nonzero numbers the type can hold, infinities included, or why
-    /// typekin cannot write that set, for error messages.
+
+    /// The nonzero numbers the type can hold -infinities included- otherwise
+    /// the reason the set cannot be defined at compile time.
     intervals: Result<&'static [FloatInterval], &'static str>,
-    /// Whether the type can hold NaN and each of the two zeros, which is
-    /// often known even without intervals.
+
     flags: FloatFlags,
-    /// The least and greatest accepted value, `None` if unknown. They are
-    /// values of the type itself, so callers can use them without a check.
+
+    /// The least and greatest accepted value, `None` if unknown.
     extremes: Option<(T, T)>,
+
     /// The accepted domain in typekin's syntax, such as
-    /// `0.0..=1.0 & self::is_step(_)`, for people to read. `None` where no
-    /// domain is written.
+    /// `0.0..=1.0 & self::is_step(_)`.
     domain_dsl: Option<&'static str>,
+
     /// A hash of the type's name and source location, by which a literal
     /// macro (`unit!`) recognizes the type it was generated for; 0 if unset.
     declaration: u64,
+
     /// The author's promise that the intervals and flags are right. Without
     /// it, other types still validate the values they get from this one.
     vouch: Vouch<T>,
@@ -343,27 +332,11 @@ impl<T> FloatDomain<T> {
         return self;
     }
 
+    /// Whether the type can hold NaN and each of the two zeros, known even
+    /// where no form is available.
     #[must_use]
-    pub(crate) const fn flags(&self) -> FloatFlags {
+    pub const fn flags(&self) -> FloatFlags {
         return self.flags;
-    }
-
-    /// Whether a value may be NaN.
-    #[must_use]
-    pub const fn admits_nan(&self) -> bool {
-        return self.flags.nan;
-    }
-
-    /// Whether a value may be negative zero.
-    #[must_use]
-    pub const fn admits_neg_zero(&self) -> bool {
-        return self.flags.neg_zero;
-    }
-
-    /// Whether a value may be positive zero.
-    #[must_use]
-    pub const fn admits_pos_zero(&self) -> bool {
-        return self.flags.pos_zero;
     }
 
     /// The domain in typekin's syntax, such as

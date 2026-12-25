@@ -632,6 +632,7 @@ mod parsing_formatting_serde {
 #[cfg(test)]
 mod proofs {
     use typekin::proof::{
+        FloatFlags,
         FloatInterval,
         FloatKin,
         FloatKind,
@@ -649,9 +650,7 @@ mod proofs {
             form.intervals(),
             &[FloatInterval::f32(0.0, 1.0_f32.next_down())]
         );
-        assert!(domain.admits_neg_zero());
-        assert!(domain.admits_pos_zero());
-        assert!(!domain.admits_nan());
+        assert_eq!(domain.flags(), FloatFlags::ZEROS);
     }
 
     #[test]
@@ -668,9 +667,9 @@ mod proofs {
         let multiple = Quarters::DOMAIN;
 
         assert!(callback.form().unwrap_err().contains("is_not_one"));
-        assert!(!callback.admits_nan());
+        assert!(!callback.flags().nan);
         assert!(multiple.form().unwrap_err().contains("mul"));
-        assert!(!multiple.admits_nan());
+        assert!(!multiple.flags().nan);
     }
 
     #[test]
