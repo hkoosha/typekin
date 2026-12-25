@@ -55,7 +55,7 @@ The repository is a Cargo workspace of five crates:
   and no expansion carries engine text. Its operation vocabulary is the macro's too: `closure::IntOp`, `closure::Policy`,
   and `closure::Operand` (what closure proofs ask), and `hot::Round`.
   `internal::hot` holds the only functions that generated code runs at runtime (`map` of `Rescale`, `same` for text
-  lists, `FieldReader`). `test_hot` checks it against the functions rustc emits for a consumer (`fx_hot`): extend that
+  lists). `test_hot` checks it against the functions rustc emits for a consumer (`fx_hot`): extend that
   consumer with a new kind of generated code. Evaluate every other proof call, domain accessors included, in a `const`.
 - `typekin-facet/`: the facet traits that the facet modes implement (`no_std`; behind its default feature `traits`); it
   re-exports `typekin-proof` as `proof`, so `{external_path}::proof` resolves.

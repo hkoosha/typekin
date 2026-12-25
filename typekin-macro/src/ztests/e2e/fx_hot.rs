@@ -228,16 +228,10 @@ pub(crate) const HOT: &str = "internal::hot::";
 
 /// The names of the functions that module defines.
 pub(crate) fn hot_functions() -> BTreeSet<&'static str> {
-    let sources = [
-        include_str!("../../../../typekin-proof/src/internal/hot.rs"),
-        include_str!(
-            "../../../../typekin-proof/src/internal/hot/field_reader.rs"
-        ),
-    ];
-    return sources
-        .iter()
-        // Without the tests at the end of `hot.rs`.
-        .flat_map(|it| it.lines().take_while(|it| *it != "#[cfg(test)]"))
+    return include_str!("../../../../typekin-proof/src/internal/hot.rs")
+        .lines()
+        // Without the tests at the end.
+        .take_while(|it| *it != "#[cfg(test)]")
         .filter(|it| !it.trim_start().starts_with("//"))
         .filter_map(|it| it.split_once("fn "))
         .filter_map(|(_, it)| {

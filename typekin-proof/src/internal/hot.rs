@@ -10,13 +10,6 @@
 //! source hull's span, a constant the proof shows nonzero, and by that divisor's
 //! high half once its top bit is set.
 
-// Its own file, as stable Rust cannot parse it.
-#[cfg(feature = "nightly")]
-mod field_reader;
-
-#[cfg(feature = "nightly")]
-pub use field_reader::FieldReader;
-
 /// `lhs == rhs`, which stable Rust does not allow in constants.
 ///
 /// ref: xscript/hot_same/README.md

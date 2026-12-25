@@ -35,10 +35,8 @@ use crate::zmachinery::friend::{
     Friend,
 };
 use crate::zmachinery::lib::{
-    Check,
     Failure,
     Konsts,
-    OnInvalid,
     panic_with,
     unsafe_block,
 };
@@ -115,31 +113,10 @@ impl Maker {
         let constants = by_width(values).into_iter().map(|(cfg, value)| {
             quote! { #cfg const DOMAIN: #domain<Self> = #value; }
         });
-        let nightly = facet.is_some() && cfg.konst_for(&[Konsts::Facet]);
-        let read = nightly.then(|| {
-            let hot = Facet::internal(facet, "hot");
-            let body = self.construction(
-                quote! { __value },
-                Check::Validate,
-                OnInvalid::None,
-            );
-            quote! {
-                type Raw = #el;
-                type Reader = #hot::FieldReader<Self>;
-
-                #[inline(always)]
-                fn read(__value: #el) -> ::core::option::Option<Self> {
-                    #body
-                }
-            }
-        });
         return self.impl_trait(
-            nightly,
+            false,
             Facet::proof(facet, "IntKin"),
-            quote! {
-                #(#constants)*
-                #read
-            },
+            quote! { #(#constants)* },
         );
     }
 

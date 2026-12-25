@@ -1,7 +1,7 @@
 //! The traits of `kin_stable.rs` with const-callable extensions, selected by the
 //! facade's `facet_nightly` feature.
 //! An ordinary impl in the same graph publishes data without providing a
-//! const constructor. The default argument and proof types are uninhabited.
+//! const constructor. The default proof type is uninhabited.
 
 use core::convert::Infallible;
 
@@ -12,24 +12,9 @@ use crate::{
 };
 
 /// An integer-backed type, bitflag value, or packed record.
-pub const trait IntKin: Sized {
+pub trait IntKin: Sized {
     /// What the type can hold, as read through `raw()`.
     const DOMAIN: IntDomain<Self>;
-
-    /// The constructor a nightly packed record can call in constants.
-    /// Ordinary implementations use the type's inherent `try_make`.
-    #[doc(hidden)]
-    type Reader = Self;
-
-    /// The input of the nightly packed-field constructor, when available.
-    type Raw: Copy = Infallible;
-
-    /// Validate a decoded field, returning no value on rejection. A type
-    /// publishing only its domain accepts no input (`Raw = Infallible`).
-    #[must_use]
-    fn read(_: Self::Raw) -> Option<Self> {
-        return None;
-    }
 }
 
 /// A float-backed type.

@@ -34,16 +34,15 @@ def instructions(assembly: str) -> dict[str, int]:
     return counts
 
 
-def build(cases: Path, level: str, toolchain: str, nightly: bool) -> dict[str, tuple[Path, dict[str, int]]]:
+def build(cases: Path, level: str, toolchain: str) -> dict[str, tuple[Path, dict[str, int]]]:
     """For each way, the cases' executable and instruction counts."""
     out = ROOT / "target/hot_inline" / f"{cases.parent.name}-{level}"
     out.mkdir(parents=True, exist_ok=True)
     rustc = ["rustc", f"+{toolchain}", "--edition=2024", f"-Copt-level={level}", "-Ccodegen-units=1"]
     library = out / "libtypekin_proof.rlib"
-    features = ['--cfg=feature="nightly"'] if nightly else []
     source = ROOT / "typekin-proof/src/lib.rs"
     subprocess.run(
-        [*rustc, *features, "--crate-type=rlib", "--crate-name=typekin_proof", f"-o{library}", source],
+        [*rustc, "--crate-type=rlib", "--crate-name=typekin_proof", f"-o{library}", source],
         check=True,
     )
     built = {}
@@ -69,8 +68,8 @@ def build(cases: Path, level: str, toolchain: str, nightly: bool) -> dict[str, t
     return built
 
 
-def measure(cases: Path, level: str, toolchain: str, nightly: bool) -> None:
-    built = build(cases, level, toolchain, nightly)
+def measure(cases: Path, level: str, toolchain: str) -> None:
+    built = build(cases, level, toolchain)
     times: dict[str, dict[str, float]] = {}
     symbols = {}
     for _ in range(RUNS):
@@ -93,11 +92,11 @@ def measure(cases: Path, level: str, toolchain: str, nightly: bool) -> None:
     print("| Shared by all cases | " + " | ".join(cells) + " |")
 
 
-def main(here: str, nightly: bool = False) -> None:
+def main(here: str) -> None:
     """Measure the `inline.rs` beside `here`."""
     parser = argparse.ArgumentParser()
-    parser.add_argument("--toolchain", default="nightly" if nightly else "stable")
+    parser.add_argument("--toolchain", default="stable")
     parser.add_argument("--levels", nargs="+", default=["3", "s"])
     arguments = parser.parse_args()
     for level in arguments.levels:
-        measure(Path(here).resolve().with_suffix(".rs"), level, arguments.toolchain, nightly)
+        measure(Path(here).resolve().with_suffix(".rs"), level, arguments.toolchain)

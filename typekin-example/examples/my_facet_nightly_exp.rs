@@ -259,7 +259,7 @@ mod my_u32 {
                     as u32;
             }
         }
-        const impl typekin::proof::IntKin for MyU32 {
+        impl typekin::proof::IntKin for MyU32 {
             const DOMAIN: typekin::proof::IntDomain<Self> = {
                 let domain = typekin::proof::IntDomain::new(false, u32::BITS)
                     .with_extremes(Self(u32::MIN), Self(u32::MAX))
@@ -267,12 +267,6 @@ mod my_u32 {
                     .with_declaration(11458384485217820892u64);
                 unsafe { domain.vouched() }
             };
-            type Raw = u32;
-            type Reader = typekin::proof::internal::hot::FieldReader<Self>;
-            #[inline(always)]
-            fn read(value: u32) -> Option<Self> {
-                return Some(Self(value));
-            }
         }
         impl AsRef<u32> for MyU32 {
             #[inline(always)]

@@ -22,9 +22,8 @@ sources:
   the record in release (panicking with its ingress message). Raw ingress (`try_make`, Serde) validates through one
   generated callback: unclaimed bits, then each type field's `try_make`.
 - Getters re-check through the field's `try_make` with an unreachable `Err`, which LLVM folds when the window
-  implies validity. Constant getters require const-callable field checks; stable baselines match on `try_make`,
-  `konst = nightly` calls the const trait method `IntKin::read`. `konst = none` permits runtime getters without
-  relaxing the fit proof.
+  implies validity. Constant getters require a `const` `try_make` of every field type; `konst = none` permits runtime
+  getters without relaxing the fit proof.
 - `with = non_zero` is opt-in: validation also rejects zero, and a constant proves some vouched field excludes
   zero, so packing valid fields cannot produce zero. Only the natural low-bit encoding is supported; no user codecs
   or cross-field predicates. `unsafe_code` decides only whether the record vouches for its published domain (U8):

@@ -51,7 +51,7 @@ Use `just` and Bash from the root. `TYPEKIN_NIGHTLY` selects the nightly for tes
 - `python3 xscript/benchmarks/proof_forms/bench.py` compares the compile time of `Within` and `Rescale` proofs across
   revisions. Its `README.md` holds the cases and results. A full run takes minutes: narrow it with `--revs`, `--cases`.
 - `python3 xscript/hot_FN/inline.py` measures what inlining `hot::FN` of `typekin-proof` is worth (`same`,
-  `map`, `try_make`), and `xscript/hot_same/bench.py` ways to compare texts. The `README.md` beside each holds
+  `map`), and `xscript/hot_same/bench.py` ways to compare texts. The `README.md` beside each holds
   the results: measure again when changing the function.
 - Run the affected slow module instead of the whole suite: `just test-fixtures`
   (compile-fail and compile-pass cases, which proof functions run at runtime (`test_hot`), `no_std`, pointer widths, vendored `quote`; tens of seconds warm),

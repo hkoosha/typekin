@@ -832,7 +832,7 @@ impl Maker {
         return quote_spanned! {span=> <#ty>::#item };
     }
 
-    /// Bind a published domain or nightly reader to the field's own type.
+    /// Bind a published domain to the field's own type.
     /// A missing `IntKin` implementation is reported at that type.
     fn field_kin(
         &self,
@@ -878,23 +878,11 @@ impl Maker {
     /// A getter rechecks the field's bits. Match the stable `Result`
     /// directly rather than converting it to an `Option` first.
     fn read_field(
-        &self,
         field: &Field,
         value: TokenStream,
     ) -> TokenStream {
         let message = "typekin packed field invariant violated";
-        let read = if self.int.facet.is_some()
-            && self.int.konst_for(&[Konsts::Facet])
-        {
-            // A field from a stable expansion in the same graph has no
-            // const impl. Its Reader is the field type itself; a nightly
-            // field's Reader forwards to the const IntKin method.
-            let kin = self.field_kin(field);
-            quote! { <#kin::Reader>::try_make(#value) }
-        }
-        else {
-            Self::try_field(field, value)
-        };
+        let read = Self::try_field(field, value);
         return crate::zmachinery::lib::unwrap_or_panic(read, message);
     }
 
@@ -1191,7 +1179,7 @@ impl Maker {
             Shape::Primitive(_) => quote! { return (__raw >> #lo) as #ty; },
             Shape::Backed => {
                 let value = self.backed_raw(field, &raw);
-                let read = self.read_field(field, value);
+                let read = Self::read_field(field, value);
                 quote! { return #read; }
             }
         };
