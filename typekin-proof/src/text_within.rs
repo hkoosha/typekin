@@ -110,7 +110,7 @@ pub const fn same(
     if lhs.len() != rhs.len() {
         return false;
     }
-    // Without an early exit, LLVM compares many bytes at once.
+    // Without an early exit, LLVM can optimize to compare many bytes at once.
     let mut difference = 0;
     let mut index = 0;
     while index < rhs.len() {
