@@ -19,11 +19,29 @@ use crate::{
     IntValue,
 };
 
-/// A type that a float type can take values from: an integer or a float type.
+/// A type that a float type can take values from (int or float).
 ///
-/// `D` is the type's own domain, found by inference (`Source<_>`). It keeps the
-/// two impls apart: rustc does not know that no type is both an [`IntKin`] and
-/// a [`FloatKin`].
+/// The typekin's macro can't tell which type the value is being taken from:
+///
+/// ```rust
+/// #[typekin::float(domain = 0.0..=1000.0, friend = _(Percent) -> Within)]
+/// pub struct Ratio(f64);
+/// ```
+///
+///  Here the macro sees only the name Percent. If it's an integer type, the
+/// domain is <Percent as IntKin>::DOMAIN. If it's a float type, it's
+/// <Percent as FloatKin>::DOMAIN. The macro has to write one of them, and a
+/// wrong guess wouldn't compile.
+///
+/// With Source it writes the same thing for both, and the compiler picks the
+/// right impl:
+///
+/// ```rust
+/// <Percent as Source<_>>::DOMAIN
+/// ```
+///
+/// The result is a SourceDomain, an enum with Int(…) or Float(…). The proof
+/// then looks at which one it is and compares the values accordingly.
 #[diagnostic::on_unimplemented(
     message = "`{Self}` publishes no numeric domain",
     label = "not an integer or float type of typekin",
