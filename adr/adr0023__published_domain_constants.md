@@ -36,8 +36,9 @@ absent.
 
 `count_ones in {3}` has no bounds typekin computes, and a function hides them. That is when a reader needs the
 expression most, and it is no less true: it names the functions too, `1..=9 & self::is_odd(_)`. It therefore does not
-depend on the bounds, and is absent only where every value is accepted. It comes back in the domain language, the set
-first and then the functions, with each path as the author wrote it.
+depend on the bounds, and is absent only where no domain is written: where every value is accepted, and for a packed
+record, whose fields decide. It comes back in the domain language, the set first and then the functions, with each path
+as the author wrote it.
 
 ### What to do when a bound is unknown
 

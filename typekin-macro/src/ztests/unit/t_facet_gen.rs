@@ -21,8 +21,6 @@ mod tests {
     };
     use crate::zmachinery::facet::rows::ROW_TRAITS;
     use crate::zmachinery::forward::{
-        CoreFwd,
-        Gate,
         INT_TABLES,
         Table,
     };
@@ -224,24 +222,12 @@ mod tests {
         assert_current("zz_gen_num_nightly.rs", num(Variant::Nightly));
     }
 
-    /// Every row of `table` is a method of exactly one row trait in the
-    /// nightly module, and in the stable one unless only nightly has its
-    /// function.
+    /// Every row of `table` is a method of exactly one row trait.
     fn assert_one_trait_per_row(table: Table) {
-        let holding = |row: &CoreFwd, nightly: bool| {
-            return ROW_TRAITS
-                .iter()
-                .filter(|it| it.includes(table, row, nightly))
-                .count();
-        };
         for row in table.rows() {
-            let name = row.name.name();
-            let stable = match row.when.gate {
-                Gate::Nightly => 0,
-                _ => 1,
-            };
-            assert_eq!(holding(row, true), 1, "{name}");
-            assert_eq!(holding(row, false), stable, "{name}");
+            let holding =
+                ROW_TRAITS.iter().filter(|it| it.includes(table, row));
+            assert_eq!(holding.count(), 1, "{}", row.name.name());
         }
     }
 

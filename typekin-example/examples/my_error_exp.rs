@@ -501,6 +501,66 @@ mod interval_ms {
             }
             #[must_use]
             #[inline(always)]
+            #[track_caller]
+            pub const fn funnel_shl(
+                self,
+                right: Self,
+                n: u32,
+            ) -> Self {
+                return IntervalMsItems::result_or_panic(
+                    Self::raw(self).funnel_shl(Self::raw(right), n),
+                );
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn checked_funnel_shl(
+                self,
+                right: Self,
+                n: u32,
+            ) -> Option<Self> {
+                return match if n >= u32::BITS {
+                    None
+                }
+                else {
+                    Some(Self::raw(self).funnel_shl(Self::raw(right), n))
+                } {
+                    Some(value) => IntervalMsItems::make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn funnel_shr(
+                self,
+                right: Self,
+                n: u32,
+            ) -> Self {
+                return IntervalMsItems::result_or_panic(
+                    Self::raw(self).funnel_shr(Self::raw(right), n),
+                );
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn checked_funnel_shr(
+                self,
+                right: Self,
+                n: u32,
+            ) -> Option<Self> {
+                return match if n >= u32::BITS {
+                    None
+                }
+                else {
+                    Some(Self::raw(self).funnel_shr(Self::raw(right), n))
+                } {
+                    Some(value) => IntervalMsItems::make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
             pub const fn to_be_bytes(self) -> [u8; size_of::<u32>()] {
                 return Self::raw(self).to_be_bytes();
             }
@@ -2391,6 +2451,66 @@ mod retry_limit {
             }
             #[must_use]
             #[inline(always)]
+            #[track_caller]
+            pub const fn funnel_shl(
+                self,
+                right: Self,
+                n: u32,
+            ) -> Self {
+                return RetryLimitItems::result_or_panic(
+                    Self::raw(self).funnel_shl(Self::raw(right), n),
+                );
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn checked_funnel_shl(
+                self,
+                right: Self,
+                n: u32,
+            ) -> Option<Self> {
+                return match if n >= u8::BITS {
+                    None
+                }
+                else {
+                    Some(Self::raw(self).funnel_shl(Self::raw(right), n))
+                } {
+                    Some(value) => RetryLimitItems::make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn funnel_shr(
+                self,
+                right: Self,
+                n: u32,
+            ) -> Self {
+                return RetryLimitItems::result_or_panic(
+                    Self::raw(self).funnel_shr(Self::raw(right), n),
+                );
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn checked_funnel_shr(
+                self,
+                right: Self,
+                n: u32,
+            ) -> Option<Self> {
+                return match if n >= u8::BITS {
+                    None
+                }
+                else {
+                    Some(Self::raw(self).funnel_shr(Self::raw(right), n))
+                } {
+                    Some(value) => RetryLimitItems::make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
             pub const fn to_be_bytes(self) -> [u8; size_of::<u8>()] {
                 return Self::raw(self).to_be_bytes();
             }
@@ -3883,6 +4003,40 @@ mod gauge {
             #[inline(always)]
             pub fn bit_width(self) -> u32 {
                 return Self::raw(self).bit_width();
+            }
+            #[must_use]
+            #[inline(always)]
+            pub fn checked_funnel_shl(
+                self,
+                right: Self,
+                n: u32,
+            ) -> Option<Self> {
+                return match if n >= u32::BITS {
+                    None
+                }
+                else {
+                    Some(Self::raw(self).funnel_shl(Self::raw(right), n))
+                } {
+                    Some(value) => GaugeItems::make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            pub fn checked_funnel_shr(
+                self,
+                right: Self,
+                n: u32,
+            ) -> Option<Self> {
+                return match if n >= u32::BITS {
+                    None
+                }
+                else {
+                    Some(Self::raw(self).funnel_shr(Self::raw(right), n))
+                } {
+                    Some(value) => GaugeItems::make(value),
+                    None => None,
+                };
             }
             #[must_use]
             #[inline(always)]
@@ -6544,6 +6698,66 @@ mod step {
             }
             #[must_use]
             #[inline(always)]
+            #[track_caller]
+            pub const fn funnel_shl(
+                self,
+                right: Self,
+                n: u32,
+            ) -> Self {
+                return StepItems::result_or_panic(
+                    Self::raw(self).funnel_shl(Self::raw(right), n),
+                );
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn checked_funnel_shl(
+                self,
+                right: Self,
+                n: u32,
+            ) -> Option<Self> {
+                return match if n >= u32::BITS {
+                    None
+                }
+                else {
+                    Some(Self::raw(self).funnel_shl(Self::raw(right), n))
+                } {
+                    Some(value) => StepItems::make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn funnel_shr(
+                self,
+                right: Self,
+                n: u32,
+            ) -> Self {
+                return StepItems::result_or_panic(
+                    Self::raw(self).funnel_shr(Self::raw(right), n),
+                );
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn checked_funnel_shr(
+                self,
+                right: Self,
+                n: u32,
+            ) -> Option<Self> {
+                return match if n >= u32::BITS {
+                    None
+                }
+                else {
+                    Some(Self::raw(self).funnel_shr(Self::raw(right), n))
+                } {
+                    Some(value) => StepItems::make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
             pub const fn to_be_bytes(self) -> [u8; size_of::<u32>()] {
                 return Self::raw(self).to_be_bytes();
             }
@@ -7049,7 +7263,7 @@ mod step {
         }
         impl typekin::proof::IntKin for Step {
             const DOMAIN: typekin::proof::IntDomain<Self> = {
-                let domain =  typekin::proof::IntDomain::new(false, u32::BITS).with_no_form("the domain of Step calls self::is_multiple_of_five, opaque to subdomain proofs").with_domain_dsl("1..=100 & self::is_multiple_of_five(_)").with_declaration(2882149098885695344u64);
+                let domain =  typekin::proof::IntDomain::new(false, u32::BITS).without_form("the domain of Step calls self::is_multiple_of_five, opaque to subdomain proofs").with_domain_dsl("1..=100 & self::is_multiple_of_five(_)").with_declaration(2882149098885695344u64);
                 unsafe { domain.vouched() }
             };
         }

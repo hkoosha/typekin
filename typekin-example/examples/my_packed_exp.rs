@@ -693,6 +693,66 @@ mod page_id {
             }
             #[must_use]
             #[inline(always)]
+            #[track_caller]
+            pub const fn funnel_shl(
+                self,
+                right: Self,
+                n: u32,
+            ) -> Self {
+                return PageIdItems::result_or_panic(
+                    Self::raw(self).funnel_shl(Self::raw(right), n),
+                );
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn checked_funnel_shl(
+                self,
+                right: Self,
+                n: u32,
+            ) -> Option<Self> {
+                return match if n >= u8::BITS {
+                    None
+                }
+                else {
+                    Some(Self::raw(self).funnel_shl(Self::raw(right), n))
+                } {
+                    Some(value) => PageIdItems::make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn funnel_shr(
+                self,
+                right: Self,
+                n: u32,
+            ) -> Self {
+                return PageIdItems::result_or_panic(
+                    Self::raw(self).funnel_shr(Self::raw(right), n),
+                );
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn checked_funnel_shr(
+                self,
+                right: Self,
+                n: u32,
+            ) -> Option<Self> {
+                return match if n >= u8::BITS {
+                    None
+                }
+                else {
+                    Some(Self::raw(self).funnel_shr(Self::raw(right), n))
+                } {
+                    Some(value) => PageIdItems::make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
             pub const fn to_be_bytes(self) -> [u8; size_of::<u8>()] {
                 return Self::raw(self).to_be_bytes();
             }
@@ -2461,6 +2521,66 @@ mod version {
             #[inline(always)]
             pub const fn bit_width(self) -> u32 {
                 return Self::raw(self).bit_width();
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn funnel_shl(
+                self,
+                right: Self,
+                n: u32,
+            ) -> Self {
+                return VersionItems::result_or_panic(
+                    Self::raw(self).funnel_shl(Self::raw(right), n),
+                );
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn checked_funnel_shl(
+                self,
+                right: Self,
+                n: u32,
+            ) -> Option<Self> {
+                return match if n >= u8::BITS {
+                    None
+                }
+                else {
+                    Some(Self::raw(self).funnel_shl(Self::raw(right), n))
+                } {
+                    Some(value) => VersionItems::make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn funnel_shr(
+                self,
+                right: Self,
+                n: u32,
+            ) -> Self {
+                return VersionItems::result_or_panic(
+                    Self::raw(self).funnel_shr(Self::raw(right), n),
+                );
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn checked_funnel_shr(
+                self,
+                right: Self,
+                n: u32,
+            ) -> Option<Self> {
+                return match if n >= u8::BITS {
+                    None
+                }
+                else {
+                    Some(Self::raw(self).funnel_shr(Self::raw(right), n))
+                } {
+                    Some(value) => VersionItems::make(value),
+                    None => None,
+                };
             }
             #[must_use]
             #[inline(always)]
@@ -4311,6 +4431,64 @@ mod page_state {
             pub const fn bit_width(self) -> u32 {
                 return Self::raw(self).bit_width();
             }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn funnel_shl(
+                self,
+                right: Self,
+                n: u32,
+            ) -> Self {
+                return PageStateValueItems::result_or_panic(
+                    Self::raw(self).funnel_shl(Self::raw(right), n),
+                );
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn checked_funnel_shl(
+                self,
+                right: Self,
+                n: u32,
+            ) -> Option<Self> {
+                return match if n >= u8::BITS {
+                    None
+                }
+                else {
+                    Some(Self::raw(self).funnel_shl(Self::raw(right), n))
+                } {
+                    Some(value) => PageStateValueItems::make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn funnel_shr(
+                self,
+                right: Self,
+                n: u32,
+            ) -> Self {
+                return PageStateValueItems::result_or_panic(
+                    Self::raw(self).funnel_shr(Self::raw(right), n),
+                );
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn checked_funnel_shr(
+                self,
+                right: Self,
+                n: u32,
+            ) -> Option<Self> {
+                return match if n >= u8::BITS {
+                    None
+                }
+                else {
+                    Some(Self::raw(self).funnel_shr(Self::raw(right), n))
+                } {
+                    Some(value) => PageStateValueItems::make(value),
+                    None => None,
+                };
+            }
         }
         impl PageStateValue {
             #[must_use]
@@ -4459,6 +4637,11 @@ mod page_state {
             #[inline(always)]
             pub(self) const fn result_or_panic(value: u8) -> PageStateValue {
                 return PageStateValue(value);
+            }
+            #[must_use]
+            #[inline(always)]
+            pub(self) const fn make(value: u8) -> Option<PageStateValue> {
+                return Some(PageStateValue(value));
             }
         }
         impl PageStateValue {

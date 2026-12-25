@@ -23,4 +23,4 @@ Use manifest package names. Keep the dated baseline deliberate and propagate `TY
 
 ## Check versus regenerate
 
-Keep [facet freshness and regeneration](../domains/sources.md#facet-generation) separate. Preserve fixture isolation, locked dependencies and [assembly negative controls](assembly.md). See [commands](../commands.md) for effects and [documentation](documentation.md) for the expansion gate.
+Keep [facet freshness and regeneration](../domains/sources.md#facet-generation) separate. Preserve fixture isolation, locked dependencies and [assembly negative controls](assembly.md). See [commands](../commands.md) for effects and [documentation](documentation.md#examples-and-expansions) for example expansions.

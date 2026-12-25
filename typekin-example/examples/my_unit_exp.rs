@@ -615,9 +615,8 @@ mod unit {
                 let domain = typekin::proof::FloatDomain::new(
                     typekin::proof::FloatKind::F64,
                 )
-                .with_form(typekin::proof::FloatForm::new(
-                    typekin::proof::FloatKind::F64,
-                    &[(0u64, true, 4607182418800017408u64, true)],
+                .with_form(typekin::proof::FloatForm::f64(
+                    &[typekin::proof::FloatInterval::f64(0.0, 1.0)],
                     false,
                     true,
                     true,

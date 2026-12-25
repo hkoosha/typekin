@@ -371,7 +371,10 @@ impl typekin::proof::IntKin for Liar {
     const DOMAIN: typekin::proof::IntDomain<Self> = {
         let copied = <Centile as typekin::proof::IntKin>::DOMAIN;
         typekin::proof::IntDomain::new(copied.signed(), copied.bits())
-            .with_form(copied.form().unwrap())
+            .with_form(match copied.form() {
+                Ok(form) => form,
+                Err(_) => panic!("a range has a form"),
+            })
             .with_table(copied.table().unwrap())
     };
 }

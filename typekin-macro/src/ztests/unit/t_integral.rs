@@ -1008,7 +1008,7 @@ mod tests {
         let error = result.unwrap_err();
         assert_eq!(
             error.to_string(),
-            "expected `none`, `stable_1_97`, or `nightly`",
+            "expected `none`, `stable_1_97`, `stable_1_101`, or `nightly`",
             "{input}"
         );
         assert_eq!(error.span().start().column, "konst = ".len(), "{input}");
@@ -1098,11 +1098,17 @@ mod tests {
     }
 
     #[test]
-    fn three_digit_minor_keeps_the_latest_supported_baseline() {
-        let version = (1, 100);
-        let level = Konst::for_rust(version);
-        assert!(level.enables(&[Konsts::TryMake]), "{version:?}");
-        assert!(!level.enables(&[Konsts::Facet]), "{version:?}");
+    fn release_between_milestones_keeps_the_earlier_one() {
+        let level = Konst::for_rust((1, 100));
+        assert!(level.enables(&[Konsts::TryMake]));
+        assert!(!level.enables(&[Konsts::Funnel]));
+    }
+
+    #[test]
+    fn rust_1_101_adds_constant_funnel_shifts() {
+        let level = Konst::for_rust((1, 101));
+        assert!(level.enables(&[Konsts::Funnel]));
+        assert!(!level.enables(&[Konsts::Facet]));
     }
 
     #[test]

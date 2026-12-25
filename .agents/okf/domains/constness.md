@@ -11,9 +11,11 @@ sources:
 
 - `integral`, `float`, `bitflag`, `packed`, and `text` take one compiler baseline per declaration, including embedded
   types (ADR 0010). Omission selects the highest registered stable milestone supported by the macro crate's inherited
-  `rust-version`, currently `stable_1_97`. An explicit milestone does not follow the MSRV, build compiler, consumer
+  `rust-version`, currently `stable_1_101`. An explicit milestone does not follow the MSRV, build compiler, consumer
   manifest or unified features. Register a new `stable_<major>_<minor>` only for a strict increase in usable constant
   calls, verified on that release. Keep bare `stable` for complete stable support.
+- `stable_1_101` adds constant `funnel_shl` and `funnel_shr` (`Konsts::Funnel`); at an earlier level both stay
+  callable at runtime.
 - `none` opts out of configurable constness, not domain publication, proofs or named flag validation. Use it where a
   constant call would need a runtime callback or parser. `nightly` permits const traits and unstable const operations
   (`const_unsigned_bigint_helpers` for unsigned carry and borrow methods, `const_cmp` for `total_cmp`). It also selects
@@ -32,14 +34,12 @@ sources:
 
 - `math = core | std` selects float domain functions and the `float_math` API: `std` calls inherent methods;
   `with = nightly` selects `::core::fNN::math` instead (no_std, `core_float_math`; `MathProvider::Nightly`, which no
-  `math` names) and turns `float_math` on, and `math` beside it is an error. `rust-version` is 1.97, the oldest stable
-  that compiles the default integral output; float constness (rounding family and `mul_add` const, `sqrt` and friends
+  `math` names) and turns `float_math` on, and `math` beside it is an error. `rust-version` is 1.101; float constness (rounding family and `mul_add` const, `sqrt` and friends
   not) follows it.
 
 ## Nightly gates and Step
 
 - `with = nightly` (ADR 0010) permits every nightly-only item that is no constness; `konst = nightly` stays separate.
-  `funnel_shl`/`funnel_shr` (`core_bits`) require it (`Gate::Nightly`), and `konst = nightly` for constant calls.
   The `step` overlay (a modifier like
   `checked`; it needs `with = nightly`) emits unstable `Step` (the overlay-only flag `range`, even with `konst = none`),
   and nothing else does. `Cfg::settle_step` rejects it beside a circular overlay, callbacks, or `checked` where a step

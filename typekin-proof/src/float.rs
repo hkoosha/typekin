@@ -3,14 +3,9 @@ use crate::vouch::Vouch;
 /// The primitive type of floating-point domain.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum FloatKind {
-    /// `f32`, with bit patterns zero-extended to `u64`.
     F32,
-    /// `f64`.
     F64,
 }
-
-/// `(lo_bits, lo_inclusive, hi_bits, hi_inclusive)` in a [`FloatForm`].
-pub type FloatInterval = (u64, bool, u64, bool);
 
 impl FloatKind {
     /// Decode a bit pattern for comparison, widening `f32` exactly.
@@ -31,102 +26,175 @@ impl FloatKind {
             Self::F64 => f64::from_bits(bits),
         };
     }
+}
 
+/// The floats `lo..=hi`. Both ends are members: where a domain leaves an end
+/// out, the interval ends at the next float, so `0.0..1.0` ends at the greatest
+/// `f32` or `f64` below 1.
+///
+/// The ends are kept as `to_bits()` of the form's own kind. An `f32` has its
+/// 32 bits in the lower half; it is not converted to `f64`, whose bits differ.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct FloatInterval {
+    /// The bits of the least member.
+    pub lo: u64,
+    /// The bits of the greatest member.
+    pub hi: u64,
+}
+
+impl FloatInterval {
+    const ALL_F32: &'static [Self] =
+        &[Self::f32(f32::NEG_INFINITY, f32::INFINITY)];
+    const ALL_F64: &'static [Self] =
+        &[Self::f64(f64::NEG_INFINITY, f64::INFINITY)];
+
+    /// Every number of a primitive float type, as one interval.
     #[must_use]
-    const fn full(self) -> &'static [FloatInterval] {
-        const F32: &[FloatInterval] = &[
-            (
-                f32::NEG_INFINITY.to_bits() as u64,
-                true,
-                f32::INFINITY.to_bits() as u64,
-                true,
-            ),
-        ];
-        const F64: &[FloatInterval] = &[
-            (
-                f64::NEG_INFINITY.to_bits(),
-                true,
-                f64::INFINITY.to_bits(),
-                true,
-            ),
-        ];
-        return match self {
-            Self::F32 => F32,
-            Self::F64 => F64,
+    pub(crate) const fn full(kind: FloatKind) -> &'static [Self] {
+        return match kind {
+            FloatKind::F32 => Self::ALL_F32,
+            FloatKind::F64 => Self::ALL_F64,
+        };
+    }
+
+    /// Every `f32` in `lo..=hi`.
+    #[must_use]
+    pub const fn f32(
+        lo: f32,
+        hi: f32,
+    ) -> Self {
+        return Self {
+            lo: lo.to_bits() as u64,
+            hi: hi.to_bits() as u64,
+        };
+    }
+
+    /// Every `f64` in `lo..=hi`.
+    #[must_use]
+    pub const fn f64(
+        lo: f64,
+        hi: f64,
+    ) -> Self {
+        return Self {
+            lo: lo.to_bits(),
+            hi: hi.to_bits(),
         };
     }
 }
 
+/// Whether a set of floats holds NaN and each of the two zeros.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-struct Flags {
-    nan: bool,
-    neg_zero: bool,
-    pos_zero: bool,
+pub struct FloatFlags {
+    /// Any NaN, whatever its sign and payload.
+    pub nan: bool,
+    /// `-0.0`.
+    pub neg_zero: bool,
+    /// `+0.0`.
+    pub pos_zero: bool,
 }
 
-impl Flags {
-    const ALL: Self = Self {
+impl FloatFlags {
+    /// Neither NaN nor a zero.
+    pub const NONE: Self = Self {
+        nan: false,
+        neg_zero: false,
+        pos_zero: false,
+    };
+
+    /// Both zeros, but no NaN.
+    pub const ZEROS: Self = Self {
+        nan: false,
+        neg_zero: true,
+        pos_zero: true,
+    };
+
+    /// NaN and both zeros.
+    pub const ALL: Self = Self {
         nan: true,
         neg_zero: true,
         pos_zero: true,
     };
 }
 
-/// A union of intervals with exact bit-pattern endpoints.
+/// A union of float intervals.
 ///
 /// The intervals decide membership for nonzero numbers, infinities included.
 /// The three flags alone decide membership for NaN and the two zeros, even
 /// for an empty interval list or an interval spanning zero.
+///
+/// ```
+/// use typekin_proof::{FloatFlags, FloatForm, FloatInterval};
+///
+/// // 0.0..=1.0 or 2.0..=3.0, with both zeros and without NaN
+/// const TWO: FloatForm = FloatForm::f32(
+///     &[
+///         FloatInterval::f32(0.0, 1.0),
+///         FloatInterval::f32(2.0, 3.0),
+///     ],
+///     FloatFlags::ZEROS,
+/// );
+/// // 0.0..1.0
+/// const OPEN: FloatForm = FloatForm::f64(
+///     &[FloatInterval::f64(0.0, 1.0_f64.next_down())],
+///     FloatFlags::ZEROS,
+/// );
+/// # let _ = (TWO, OPEN);
+/// ```
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct FloatForm {
     kind: FloatKind,
     intervals: &'static [FloatInterval],
-    flags: Flags,
+    flags: FloatFlags,
 }
 
 impl FloatForm {
-    /// Build a form from `(lo_bits, lo_inclusive, hi_bits, hi_inclusive)`
-    /// intervals of the given kind. For `f32` use `value.to_bits() as u64`.
+    /// A set of `f32`s, its intervals built by [`FloatInterval::f32`].
     ///
     /// # Panics
     ///
-    /// Endpoints must be non-NaN patterns of the given kind. Intervals must
-    /// be nonempty, disjoint and sorted in increasing numeric order.
+    /// No end may be NaN. The intervals must be nonempty, disjoint and sorted.
     #[must_use]
-    pub const fn new(
+    pub const fn f32(
+        intervals: &'static [FloatInterval],
+        flags: FloatFlags,
+    ) -> Self {
+        return Self::new(FloatKind::F32, intervals, flags);
+    }
+
+    /// A set of `f64`s, its intervals built by [`FloatInterval::f64`].
+    ///
+    /// # Panics
+    ///
+    /// No end may be NaN. The intervals must be nonempty, disjoint and sorted.
+    #[must_use]
+    pub const fn f64(
+        intervals: &'static [FloatInterval],
+        flags: FloatFlags,
+    ) -> Self {
+        return Self::new(FloatKind::F64, intervals, flags);
+    }
+
+    #[must_use]
+    const fn new(
         kind: FloatKind,
         intervals: &'static [FloatInterval],
-        nan: bool,
-        neg_zero: bool,
-        pos_zero: bool,
+        flags: FloatFlags,
     ) -> Self {
-        let mut prev = f64::NEG_INFINITY;
-        let mut inclusive = false;
         let mut index = 0;
         while index < intervals.len() {
-            let (lo, left, hi, right) = intervals[index];
+            let FloatInterval { lo, hi } = intervals[index];
             let lo = kind.value(lo);
-            let hi = kind.value(hi);
+            assert!(lo <= kind.value(hi), "typekin invalid float interval");
             assert!(
-                lo < hi || lo == hi && left && right,
-                "typekin invalid float interval"
-            );
-            assert!(
-                prev < lo || prev == lo && !(inclusive && left),
+                index == 0 || kind.value(intervals[index - 1].hi) < lo,
                 "typekin float interval order violated"
             );
-            prev = hi;
-            inclusive = right;
             index += 1;
         }
         return Self {
             kind,
             intervals,
-            flags: Flags {
-                nan,
-                neg_zero,
-                pos_zero,
-            },
+            flags,
         };
     }
 
@@ -136,10 +204,15 @@ impl FloatForm {
         return self.kind;
     }
 
-    /// Sorted intervals as `(lo_bits, lo_inclusive, hi_bits, hi_inclusive)`.
+    /// The intervals, sorted.
     #[must_use]
     pub const fn intervals(&self) -> &'static [FloatInterval] {
         return self.intervals;
+    }
+
+    #[must_use]
+    pub(crate) const fn flags(&self) -> FloatFlags {
+        return self.flags;
     }
 
     /// Whether the form admits NaN.
@@ -165,23 +238,32 @@ impl FloatForm {
 ///
 /// Every `with_*` builder returns an unvouched domain, even when called on
 /// a vouched one.
+///
+/// The fields are private so that no safe code can change a domain after its
+/// author vouched for it.
+#[derive(Clone, Copy)]
 pub struct FloatDomain<T> {
+    /// The primitive type of the raw value.
     kind: FloatKind,
+    /// The nonzero numbers the type can hold, infinities included, or why
+    /// typekin cannot write that set, for error messages.
     intervals: Result<&'static [FloatInterval], &'static str>,
-    flags: Flags,
-    /// The least and greatest accepted value, `None` if unknown.
+    /// Whether the type can hold NaN and each of the two zeros, which is
+    /// often known even without intervals.
+    flags: FloatFlags,
+    /// The least and greatest accepted value, `None` if unknown. They are
+    /// values of the type itself, so callers can use them without a check.
     extremes: Option<(T, T)>,
+    /// The accepted domain in typekin's syntax, such as
+    /// `0.0..=1.0 & self::is_step(_)`, for people to read. `None` where no
+    /// domain is written.
     domain_dsl: Option<&'static str>,
+    /// A hash of the type's name and source location, by which a literal
+    /// macro (`unit!`) recognizes the type it was generated for; 0 if unset.
     declaration: u64,
+    /// The author's promise that the intervals and flags are right. Without
+    /// it, other types still validate the values they get from this one.
     vouch: Vouch<T>,
-}
-
-impl<T: Copy> Copy for FloatDomain<T> {}
-
-impl<T: Copy> Clone for FloatDomain<T> {
-    fn clone(&self) -> Self {
-        *self
-    }
 }
 
 impl<T> FloatDomain<T> {
@@ -190,8 +272,8 @@ impl<T> FloatDomain<T> {
     pub const fn new(kind: FloatKind) -> Self {
         return Self {
             kind,
-            intervals: Ok(kind.full()),
-            flags: Flags::ALL,
+            intervals: Ok(FloatInterval::full(kind)),
+            flags: FloatFlags::ALL,
             extremes: None,
             domain_dsl: None,
             declaration: 0,
@@ -228,35 +310,25 @@ impl<T> FloatDomain<T> {
     /// Publish why the set has no form. This admits NaN and both zeros
     /// unless narrowed afterwards with [`Self::with_flags`].
     #[must_use]
-    pub const fn with_no_form(
+    pub const fn without_form(
         mut self,
         reason: &'static str,
     ) -> Self {
         self.intervals = Err(reason);
-        self.flags = Flags::ALL;
+        self.flags = FloatFlags::ALL;
         self.vouch = None;
         return self;
     }
 
-    /// The published intervals and flags, if a form is available.
-    #[must_use]
-    pub const fn form(&self) -> Option<FloatForm> {
+    /// Every value the type can hold, or why typekin cannot write that set.
+    pub const fn form(&self) -> Result<FloatForm, &'static str> {
         return match self.intervals {
-            Ok(intervals) => Some(FloatForm {
+            Ok(intervals) => Ok(FloatForm {
                 kind: self.kind,
                 intervals,
                 flags: self.flags,
             }),
-            Err(_) => None,
-        };
-    }
-
-    /// Why the domain has no form, or the empty string if it has one.
-    #[must_use]
-    pub const fn no_form(&self) -> &'static str {
-        return match self.intervals {
-            Ok(_) => "",
-            Err(reason) => reason,
+            Err(reason) => Err(reason),
         };
     }
 
@@ -264,17 +336,16 @@ impl<T> FloatDomain<T> {
     #[must_use]
     pub const fn with_flags(
         mut self,
-        nan: bool,
-        neg_zero: bool,
-        pos_zero: bool,
+        flags: FloatFlags,
     ) -> Self {
-        self.flags = Flags {
-            nan,
-            neg_zero,
-            pos_zero,
-        };
+        self.flags = flags;
         self.vouch = None;
         return self;
+    }
+
+    #[must_use]
+    pub(crate) const fn flags(&self) -> FloatFlags {
+        return self.flags;
     }
 
     /// Whether a value may be NaN.
@@ -296,8 +367,8 @@ impl<T> FloatDomain<T> {
     }
 
     /// The domain in typekin's syntax, such as
-    /// `(1..=9 | 20..=30) & self::is_even(_)`, for people to read; `None`
-    /// where the type accepts every value. Proofs never use it.
+    /// `0.0..=1.0 & self::is_step(_)`, for people to read; `None` where the
+    /// type accepts every value. Proofs never use it.
     #[must_use]
     pub const fn domain_dsl(&self) -> Option<&'static str> {
         return self.domain_dsl;

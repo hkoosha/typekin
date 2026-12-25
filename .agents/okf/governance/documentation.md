@@ -15,18 +15,17 @@ sources:
   toolchain requirements, and unavailable mutable text APIs.
 - Keep configuration examples explicit and compilable.
 - Public generated-API changes require coordinated updates to implementation, parser and consumer tests, and source
-  examples and expansions as applicable (expansions only once the user confirms further development is done). Modify
-  `README.md` only when the user explicitly asks to change that README.
+  examples and expansions as applicable. Modify `README.md` only when the user explicitly asks to change that README.
 
 ## Examples and expansions
 
-- User-facing API changes: update a compact source example and its checked-in expansion when applicable (expansions only
-  once the user confirms further development is done; see `typekin-example/examples/`).
+- User-facing API changes: update a compact source example and its checked-in expansion when applicable
+  (see `typekin-example/examples/`).
 - `typekin-example/examples/`: small source examples and checked-in `_exp.rs` expansions. Do not edit `_exp.rs` files directly;
-  regenerate them all with `just expand` (`expandem --fix` over every example in one run, then `cargo +nightly fmt`,
-  because the checked-in files are rustfmt-formatted). Regenerating expansions is slow: do not run `expandem` or
-  `just expand` to update `_exp.rs` files until the user confirms that further development is done; until then, list the
-  expansions a change makes stale.
+  regenerate them with `just expand`, or `just expand NAME` for the examples whose file name contains `NAME`. It runs
+  `expandem --daemon --fix` over them in one run, then `cargo +nightly fmt`, because the checked-in files are
+  rustfmt-formatted. Prefer it to calling `expandem` yourself; where you do call it, pass `--daemon`, which keeps the
+  analysis in a background process and makes later runs much faster.
 
 ## Decision records
 

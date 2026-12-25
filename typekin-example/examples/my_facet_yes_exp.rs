@@ -285,6 +285,64 @@ mod my_u32_with_facet {
             }
             #[must_use]
             #[inline(always)]
+            #[track_caller]
+            pub const fn funnel_shl(
+                self,
+                right: Self,
+                n: u32,
+            ) -> Self {
+                return MyU32WithFacetItems::result_or_panic(
+                    Self::raw(self).funnel_shl(Self::raw(right), n),
+                );
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn checked_funnel_shl(
+                self,
+                right: Self,
+                n: u32,
+            ) -> Option<Self> {
+                return match if n >= u32::BITS {
+                    None
+                }
+                else {
+                    Some(Self::raw(self).funnel_shl(Self::raw(right), n))
+                } {
+                    Some(value) => MyU32WithFacetItems::make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn funnel_shr(
+                self,
+                right: Self,
+                n: u32,
+            ) -> Self {
+                return MyU32WithFacetItems::result_or_panic(
+                    Self::raw(self).funnel_shr(Self::raw(right), n),
+                );
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn checked_funnel_shr(
+                self,
+                right: Self,
+                n: u32,
+            ) -> Option<Self> {
+                return match if n >= u32::BITS {
+                    None
+                }
+                else {
+                    Some(Self::raw(self).funnel_shr(Self::raw(right), n))
+                } {
+                    Some(value) => MyU32WithFacetItems::make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
             pub const fn to_be_bytes(self) -> [u8; size_of::<u32>()] {
                 return Self::raw(self).to_be_bytes();
             }

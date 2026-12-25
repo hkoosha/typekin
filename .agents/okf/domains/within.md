@@ -14,7 +14,7 @@ sources:
 - Every integer-backed type, fixed-overlay entry point, bitflag value type and packed record implements
   `typekin::proof::IntKin`, a float-backed type `FloatKin` (ADR 0026), in every mode (ADR 0041): its
   `const DOMAIN` is an `IntDomain<Self>` (`FloatDomain<Self>`) built by `const fn` builders (`new(signed, bits)`,
-  per-width `with_form` or `with_no_form` why it has none, an 8-bit `with_table`, `with_extremes`, `with_declaration`,
+  per-width `with_form` or `without_form` why it has none, an 8-bit `with_table`, `with_extremes`, `with_declaration`,
   and under `unsafe_code = allow` the `unsafe` `vouched()`). Forms and tables cover every value the type can
   hold. The [extremes](numeric-domains.md#published-extremes) describe accepted values. No flag withdraws
   publication. Generated code reads a source fully qualified, `<Src as ::typekin::proof::IntKin>::DOMAIN`
@@ -36,8 +36,8 @@ sources:
   `within`, which keeps a `debug_assert!`, so a wrong proof can break the domain invariant; an unvouched source's raw
   value is validated in the seal conversion (panicking with the target's ingress message), or, under `checked`, the
   proof constant rejects it ("published domain not vouched for"). A source without the trait does not compile. Floats
-  (F1): a float target takes a float source of the same primitive kind whose `FloatForm` (sorted intervals as exact bit
-  patterns, NaN and zero flags) lies in its own; lenses and `mul` without an exact form are opaque, with a reason. Exact
+  (F1): a float target takes a float source of the same primitive kind whose `FloatForm` (sorted intervals whose ends are
+  members, NaN and zero flags) lies in its own; lenses and `mul` without an exact form are opaque, with a reason. Exact
   widenings (F2): `f32 → f64` (every `f32`, ±0, ±inf, and NaN included, is an `f64`; the form widens exactly), and
   integer → float where every value the source can hold is exact (|v| ≤ 2^24 for `f32`, 2^53 for `f64`, or larger values
   provably multiples of a sufficient power of two from the form's residues; decided at expansion for primitives, from

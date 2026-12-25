@@ -40,12 +40,9 @@ use crate::zmachinery::values::{
 impl RowTrait {
     /// The associated types this trait's rows use that no supertrait
     /// declares.
-    pub(crate) fn assoc_types(
-        &self,
-        variant: Variant,
-    ) -> Vec<Assoc> {
+    pub(crate) fn assoc_types(&self) -> Vec<Assoc> {
         let mut used = Vec::new();
-        for row in self.rows(variant.nightly()) {
+        for row in self.rows() {
             for assoc in row_assocs(row) {
                 if !used.contains(&assoc) {
                     used.push(assoc);
@@ -54,7 +51,7 @@ impl RowTrait {
         }
         let mut above = self.supertrait();
         while let Some(it) = above {
-            used.retain(|assoc| !it.assoc_types(variant).contains(assoc));
+            used.retain(|assoc| !it.assoc_types().contains(assoc));
             above = it.supertrait();
         }
         used.sort_by_key(|it| *it as u8);
@@ -65,11 +62,10 @@ impl RowTrait {
     pub(crate) fn assoc_owner(
         &'static self,
         assoc: Assoc,
-        variant: Variant,
     ) -> &'static str {
         let mut it = Some(self);
         while let Some(trait_) = it {
-            if trait_.assoc_types(variant).contains(&assoc) {
+            if trait_.assoc_types().contains(&assoc) {
                 return trait_.name;
             }
             it = trait_.supertrait();
@@ -412,13 +408,13 @@ fn prim_trait(
         }
         None => quote! { ::core::marker::Copy },
     };
-    let assocs = it.assoc_types(variant);
+    let assocs = it.assoc_types();
     let assoc_decls = assocs.iter().map(|it| {
         let ident = it.ident();
         return quote! { type #ident; };
     });
     let methods = it
-        .rows(variant.nightly())
+        .rows()
         .map(Method::of_row)
         .chain(extra_methods(it.extras))
         .collect::<Vec<_>>();

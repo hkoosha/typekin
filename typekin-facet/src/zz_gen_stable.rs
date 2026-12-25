@@ -1875,6 +1875,90 @@ pub trait UnsignedCoreBits:
             Typekin::raw(self),
         );
     }
+    #[inline(always)]
+    #[track_caller]
+    fn funnel_shl(
+        self,
+        right: Self,
+        n: ::core::primitive::u32,
+    ) -> Self {
+        let right = Typekin::raw(right);
+        return match Self::try_construct(
+            <Self::Raw as crate::num::UnsignedInt>::funnel_shl(
+                Typekin::raw(self),
+                right,
+                n,
+            ),
+        ) {
+            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
+        };
+    }
+    #[inline(always)]
+    fn checked_funnel_shl(
+        self,
+        right: Self,
+        n: ::core::primitive::u32,
+    ) -> ::core::option::Option<Self> {
+        let right = Typekin::raw(right);
+        if n >= <Self::Raw as crate::num::Int>::BITS {
+            return ::core::option::Option::None;
+        }
+        return match Self::try_construct(
+            <Self::Raw as crate::num::UnsignedInt>::funnel_shl(
+                Typekin::raw(self),
+                right,
+                n,
+            ),
+        ) {
+            ::core::result::Result::Ok(__it) => {
+                ::core::option::Option::Some(__it)
+            }
+            ::core::result::Result::Err(_) => ::core::option::Option::None,
+        };
+    }
+    #[inline(always)]
+    #[track_caller]
+    fn funnel_shr(
+        self,
+        right: Self,
+        n: ::core::primitive::u32,
+    ) -> Self {
+        let right = Typekin::raw(right);
+        return match Self::try_construct(
+            <Self::Raw as crate::num::UnsignedInt>::funnel_shr(
+                Typekin::raw(self),
+                right,
+                n,
+            ),
+        ) {
+            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
+        };
+    }
+    #[inline(always)]
+    fn checked_funnel_shr(
+        self,
+        right: Self,
+        n: ::core::primitive::u32,
+    ) -> ::core::option::Option<Self> {
+        let right = Typekin::raw(right);
+        if n >= <Self::Raw as crate::num::Int>::BITS {
+            return ::core::option::Option::None;
+        }
+        return match Self::try_construct(
+            <Self::Raw as crate::num::UnsignedInt>::funnel_shr(
+                Typekin::raw(self),
+                right,
+                n,
+            ),
+        ) {
+            ::core::result::Result::Ok(__it) => {
+                ::core::option::Option::Some(__it)
+            }
+            ::core::result::Result::Err(_) => ::core::option::Option::None,
+        };
+    }
 }
 /// The `core_math` functions of an unsigned integer-backed type.
 pub trait UnsignedCoreMath:

@@ -15,7 +15,7 @@ x-agent-optional-skills:
 ---
 # Generated code inspection
 
-Start in the workspace root. Locate the [emitter](../domains/sources.md) and the relevant [domain contract](../domains/index.md). Inspection is not permission to [regenerate checked-in expansions](../governance/documentation.md).
+Start in the workspace root. Locate the [emitter](../domains/sources.md) and the relevant [domain contract](../domains/index.md).
 
 ## Choose a probe
 
@@ -41,17 +41,17 @@ Start in the workspace root. Locate the [emitter](../domains/sources.md) and the
 ## Inspect or compare generated Rust
 
 - Inspect generated code with `expandem` (from the `expandem` crate; `just init` installs it), not `cargo expand`.
-  `expandem <file> 'typekin::**'` expands only typekin's macros in that source file and leaves Rust's, serde's, and
-  every other macro as written, so the output shows exactly what typekin generates; `--fix` simplifies it for reading,
-  as `just expand` does. Items declared inside function bodies stay unexpanded. `expandem` is much slower than rustc:
-  where a comparison does not need typekin's expansion isolated, use rustc's
+  `expandem --daemon <file> 'typekin::**'` expands only typekin's macros in that source file and leaves Rust's, serde's,
+  and every other macro as written, so the output shows exactly what typekin generates; `--fix` simplifies it for reading,
+  as `just expand` does. Items declared inside function bodies stay unexpanded. Always pass `--daemon`: the first run
+  loads the workspace, later ones reuse it. Where a comparison does not need typekin's expansion isolated, use rustc's
   (`cargo +nightly rustc --locked -p typekin-macro --test e2e -- -Zunpretty=expanded`), which expands every macro, and
   fall back to `expandem` only where that does not serve, such as when other macros' output differs between the two
   sides. To show that a change leaves generated code alone, diff rustc's expansion of the `e2e` target before and after
   (both sides share every other macro, so a difference is typekin's); if it is noisy, diff the `expandem` output of
   every `src/ztests/e2e` file with a typekin attribute instead, in one run per side
-  (`expandem --out-dir DIR --file a.rs --file b.rs … 'typekin::**'`): sources sharing a workspace load it once, so one
-  run over many files is much faster than one run per file. Differences in trailing commas and spacing don't count. Use
+  (`expandem --daemon --out-dir DIR --file a.rs --file b.rs … 'typekin::**'`): sources sharing a workspace load it once, so
+  one run over many files is much faster than one run per file. Differences in trailing commas and spacing don't count. Use
   `cargo expand` only when another macro's expansion matters.
 
 ## Report the evidence

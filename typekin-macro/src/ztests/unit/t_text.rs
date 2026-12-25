@@ -307,7 +307,7 @@ mod tests {
             .expect_err("boolean konst values are no longer accepted");
         assert_eq!(
             error.to_string(),
-            "expected `none`, `stable_1_97`, or `nightly`",
+            "expected `none`, `stable_1_97`, `stable_1_101`, or `nightly`",
         );
     }
 

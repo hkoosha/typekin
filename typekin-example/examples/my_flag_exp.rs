@@ -335,6 +335,64 @@ mod my_flag {
             pub const fn bit_width(self) -> u32 {
                 return Self::raw(self).bit_width();
             }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn funnel_shl(
+                self,
+                right: Self,
+                n: u32,
+            ) -> Self {
+                return MyFlagsItems::result_or_panic(
+                    Self::raw(self).funnel_shl(Self::raw(right), n),
+                );
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn checked_funnel_shl(
+                self,
+                right: Self,
+                n: u32,
+            ) -> Option<Self> {
+                return match if n >= u128::BITS {
+                    None
+                }
+                else {
+                    Some(Self::raw(self).funnel_shl(Self::raw(right), n))
+                } {
+                    Some(value) => MyFlagsItems::make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn funnel_shr(
+                self,
+                right: Self,
+                n: u32,
+            ) -> Self {
+                return MyFlagsItems::result_or_panic(
+                    Self::raw(self).funnel_shr(Self::raw(right), n),
+                );
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn checked_funnel_shr(
+                self,
+                right: Self,
+                n: u32,
+            ) -> Option<Self> {
+                return match if n >= u128::BITS {
+                    None
+                }
+                else {
+                    Some(Self::raw(self).funnel_shr(Self::raw(right), n))
+                } {
+                    Some(value) => MyFlagsItems::make(value),
+                    None => None,
+                };
+            }
         }
         impl MyFlags {
             #[must_use]
@@ -463,6 +521,11 @@ mod my_flag {
             #[inline(always)]
             pub(self) const fn result_or_panic(value: u128) -> MyFlags {
                 return MyFlags(value);
+            }
+            #[must_use]
+            #[inline(always)]
+            pub(self) const fn make(value: u128) -> Option<MyFlags> {
+                return Some(MyFlags(value));
             }
         }
         impl MyFlags {

@@ -18,6 +18,7 @@ use typekin_proof::implied::{
     float_from_int,
 };
 use typekin_proof::{
+    FloatFlags,
     FloatKind,
     IntDomain,
 };
@@ -211,25 +212,72 @@ impl Maker {
         };
     }
 
-    /// The same exact endpoints, including open ends, for a published form
-    /// and for the target of a proof.
-    fn float_form_tokens(
+    /// The form a source publishes: `proof::FloatForm::f64(&[..], ..)`.
+    fn published_float_form(
         &self,
         form: &FloatForm,
     ) -> TokenStream {
         let ty = Facet::proof(self.ctx.cfg.facet.as_ref(), "FloatForm");
+        let (constructor, set) = self.float_set_tokens(form);
+        return quote! { #ty::#constructor(#set) };
+    }
+
+    /// The set a proof checks against, unchecked: its intervals are only
+    /// borrowed, since a proof may stand where no constant can be promoted.
+    fn float_target_set(
+        &self,
+        form: &FloatForm,
+    ) -> TokenStream {
+        let implied = Facet::proof(self.ctx.cfg.facet.as_ref(), "implied");
         let kind = self.float_kind_tokens();
-        let FloatForm {
-            intervals,
+        let (_, set) = self.float_set_tokens(form);
+        return quote! { #implied::FloatSet::new(#kind, #set) };
+    }
+
+    /// The constructor of the type's kind, and the intervals and flags of
+    /// `form`: `&[..], flags`.
+    fn float_set_tokens(
+        &self,
+        form: &FloatForm,
+    ) -> (TokenStream, TokenStream) {
+        let interval =
+            Facet::proof(self.ctx.cfg.facet.as_ref(), "FloatInterval");
+        let kind = self.float_kind();
+        let (float, constructor) = match kind {
+            FloatKind::F32 => (F::F032, quote! { f32 }),
+            FloatKind::F64 => (F::F064, quote! { f64 }),
+        };
+        let FloatForm { intervals, flags } = form;
+        let intervals = intervals.iter().map(|it| {
+            let end = |bits| self.float_value(kind.value(bits), float);
+            let (lo, hi) = (end(it.lo), end(it.hi));
+            return quote! { #interval::#constructor(#lo, #hi) };
+        });
+        let flags = self.float_flags_tokens(*flags);
+        let set = quote! {
+            &[#(#intervals),*], #flags
+        };
+        return (constructor, set);
+    }
+
+    /// The constant for the usual flags; else each one by name.
+    fn float_flags_tokens(
+        &self,
+        flags: FloatFlags,
+    ) -> TokenStream {
+        let ty = Facet::proof(self.ctx.cfg.facet.as_ref(), "FloatFlags");
+        let FloatFlags {
             nan,
             neg_zero,
             pos_zero,
-        } = form;
-        let intervals = intervals.iter().map(|(lo, left, hi, right)| {
-            return quote! { (#lo, #left, #hi, #right) };
-        });
-        return quote! {
-            #ty::new(#kind, &[#(#intervals),*], #nan, #neg_zero, #pos_zero)
+        } = flags;
+        return match flags {
+            FloatFlags::NONE => quote! { #ty::NONE },
+            FloatFlags::ZEROS => quote! { #ty::ZEROS },
+            FloatFlags::ALL => quote! { #ty::ALL },
+            _ => quote! {
+                #ty { nan: #nan, neg_zero: #neg_zero, pos_zero: #pos_zero }
+            },
         };
     }
 
@@ -253,17 +301,19 @@ impl Maker {
         return match self.float_form() {
             Ok(None) => TokenStream::new(),
             Ok(Some(form)) => {
-                let form = self.float_form_tokens(&form);
+                let form = self.published_float_form(&form);
                 quote! { .with_form(#form) }
             }
             Err(why) => {
                 let flags = cfg.validation.float_domain().map(|domain| {
-                    let nan = domain.admits_nan();
-                    let negative = domain.admits_zero(true);
-                    let positive = domain.admits_zero(false);
-                    quote! { .with_flags(#nan, #negative, #positive) }
+                    let flags = self.float_flags_tokens(FloatFlags {
+                        nan: domain.admits_nan(),
+                        neg_zero: domain.admits_zero(true),
+                        pos_zero: domain.admits_zero(false),
+                    });
+                    quote! { .with_flags(#flags) }
                 });
-                quote! { .with_no_form(#why) #flags }
+                quote! { .without_form(#why) #flags }
             }
         };
     }
@@ -334,13 +384,7 @@ impl Maker {
         let kind = self.float_kind();
         let form = self.float_form();
         let target = match &form {
-            Ok(Some(form)) => FloatSet::new(
-                kind,
-                &form.intervals,
-                form.nan,
-                form.neg_zero,
-                form.pos_zero,
-            ),
+            Ok(Some(form)) => FloatSet::new(kind, &form.intervals, form.flags),
             _ => FloatSet::full(kind),
         };
         let (verdict, width) = primitive_verdict(source, target);
@@ -424,10 +468,7 @@ impl Maker {
         let implied = Facet::proof(self.ctx.cfg.facet.as_ref(), "implied");
         let target = match self.float_form() {
             Ok(None) => quote! { #implied::FloatSet::full(#kind) },
-            Ok(Some(form)) => {
-                let form = self.float_form_tokens(&form);
-                quote! { #implied::FloatSet::from_form(#form) }
-            }
+            Ok(Some(form)) => self.float_target_set(&form),
             Err(why) => {
                 let table = self.float_table_proof(friend, &head, &why);
                 return quote! {
@@ -482,7 +523,6 @@ impl Maker {
             friend.spelled(),
             self.target.ident.unraw(),
         );
-        let implied = Facet::proof(self.ctx.cfg.facet.as_ref(), "implied");
         let validation = &self.ctx.cfg.validation;
         let callbacks = validation.callbacks.iter().map(|_| quote! { false });
         let checks = validation
@@ -494,10 +534,8 @@ impl Maker {
                 else {
                     return quote! { false };
                 };
-                let form = self.float_form_tokens(&form);
-                return quote! {
-                    __source.prove(#implied::FloatSet::from_form(#form)).is_proven()
-                };
+                let target = self.float_target_set(&form);
+                return quote! { __source.prove(#target).is_proven() };
             });
         return quote! {
             const #name: &'static [::core::primitive::bool] = &{
@@ -547,10 +585,12 @@ impl Maker {
             }
             it if it == max => quote! { #el::MAX },
             it => {
+                // `Literal::f64_unsuffixed` writes out every zero of 5e-324.
                 let literal = match float {
-                    F::F032 => Literal::f32_unsuffixed(it as f32),
-                    F::F064 => Literal::f64_unsuffixed(it),
+                    F::F032 => format!("{:?}", it as f32),
+                    F::F064 => format!("{it:?}"),
                 };
+                let literal = literal.parse::<Literal>().unwrap();
                 quote! { #literal }
             }
         };

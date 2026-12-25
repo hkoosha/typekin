@@ -29,8 +29,6 @@ pub enum Hull {
     /// Every value from the least member to the greatest is a member: the
     /// least member's bits and the span to the greatest.
     Interval(u128, u128),
-    /// The source publishes no form, and its reason instead.
-    Opaque,
     /// A value between the least and the greatest member is missing.
     Holes,
     /// Fewer than two members: there is no scale.
@@ -52,11 +50,7 @@ const fn bits(value: IntValue) -> u128 {
 /// value from the least member to the greatest. Counting members would not
 /// do, since pieces may overlap.
 #[must_use]
-pub const fn hull(form: Option<&[IntPiece]>) -> Hull {
-    let Some(pieces) = form
-    else {
-        return Hull::Opaque;
-    };
+pub const fn hull(pieces: &[IntPiece]) -> Hull {
     let Some(first) = pieces.first()
     else {
         return Hull::Point;
@@ -102,12 +96,11 @@ pub const fn source_hull<T>(
     point: &str,
 ) -> (u128, u128) {
     let form = match source.form() {
-        Some(it) => Some(it.pieces()),
-        None => None,
+        Ok(form) => form,
+        Err(reason) => fail_with_reason(cannot, reason),
     };
-    return match hull(form) {
+    return match hull(form.pieces()) {
         Hull::Interval(lo, span) => (lo, span),
-        Hull::Opaque => fail_with_reason(cannot, source.no_form()),
         Hull::Holes => fail_with_reason(cannot, holes),
         Hull::Point => fail_with_reason(cannot, point),
         Hull::Unknown => fail_with_reason(

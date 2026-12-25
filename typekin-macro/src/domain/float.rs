@@ -21,6 +21,10 @@ use syn::parse::{
     Parse,
     ParseStream,
 };
+use typekin_proof::{
+    FloatFlags,
+    FloatInterval,
+};
 
 use crate::domain::syntax::{
     Atom,
@@ -557,10 +561,8 @@ pub(crate) struct ResolvedFloatDomain {
 /// three flags decide membership independently of the intervals.
 #[derive(Debug)]
 pub(crate) struct FloatForm {
-    pub(crate) intervals: Vec<(u64, bool, u64, bool)>,
-    pub(crate) nan: bool,
-    pub(crate) neg_zero: bool,
-    pub(crate) pos_zero: bool,
+    pub(crate) intervals: Vec<FloatInterval>,
+    pub(crate) flags: FloatFlags,
 }
 
 impl Domain {
@@ -1345,9 +1347,10 @@ impl ResolvedFloatDomain {
         };
         let mut intervals = Vec::new();
         if let Some(ranges) = value_intervals(node) {
-            // Normalization sorted and merged these. Preserve their exact
-            // bounds, dropping empty gaps between adjacent floats and
-            // beyond the infinities, even inside a nonempty union.
+            // Normalization sorted and merged these. End each at its least
+            // and greatest member, dropping empty gaps between adjacent
+            // floats and beyond the infinities, even inside a nonempty
+            // union.
             for (lo, hi) in ranges {
                 let (lo, left) = lo.map_or((f64::NEG_INFINITY, true), |it| {
                     (it.value, it.inclusive)
@@ -1372,7 +1375,10 @@ impl ResolvedFloatDomain {
                     && (right || last < hi)
                     && (first != 0.0 || last != 0.0)
                 {
-                    intervals.push((bits(lo), left, bits(hi), right));
+                    intervals.push(FloatInterval {
+                        lo: bits(first),
+                        hi: bits(last),
+                    });
                 }
             }
         }
@@ -1388,7 +1394,8 @@ impl ResolvedFloatDomain {
                 }
                 if passes(value) {
                     let end = bits(value);
-                    run.get_or_insert((end, true, end, true)).2 = end;
+                    run.get_or_insert(FloatInterval { lo: end, hi: end }).hi =
+                        end;
                 }
                 else {
                     intervals.extend(run.take());
@@ -1398,9 +1405,11 @@ impl ResolvedFloatDomain {
         }
         return Ok(FloatForm {
             intervals,
-            nan,
-            neg_zero: passes(-0.0),
-            pos_zero: passes(0.0),
+            flags: FloatFlags {
+                nan,
+                neg_zero: passes(-0.0),
+                pos_zero: passes(0.0),
+            },
         });
     }
 

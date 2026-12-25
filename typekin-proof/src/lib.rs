@@ -109,6 +109,7 @@ mod ztests;
 
 pub use float::{
     FloatDomain,
+    FloatFlags,
     FloatForm,
     FloatInterval,
     FloatKind,

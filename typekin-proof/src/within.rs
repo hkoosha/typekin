@@ -263,15 +263,9 @@ pub const fn gcd(
 // -----------------------------------------------------------------------------
 // Integer domains
 
-/// The raw type's single interval, including both ends of `i128`/`u128`.
 #[must_use]
-const fn full((signed, bits): (bool, u32)) -> &'static [IntPiece] {
-    return IntDomain::<()>::new(signed, bits).form().unwrap().pieces();
-}
-
-#[must_use]
-const fn bounds(raw: (bool, u32)) -> (IntValue, IntValue) {
-    let IntPiece { lo, hi, .. } = full(raw)[0];
+const fn bounds((signed, bits): (bool, u32)) -> (IntValue, IntValue) {
+    let IntPiece { lo, hi, .. } = IntPiece::full(signed, bits)[0];
     return (lo, hi);
 }
 
@@ -283,9 +277,9 @@ pub const fn int_from_int<T>(
     target: Result<&[IntPiece], &str>,
     (range, domain, cannot, budget): (&str, &str, &str, &str),
 ) {
-    let Some(source_form) = source.form()
-    else {
-        fail_with_reason(cannot, source.no_form());
+    let source_form = match source.form() {
+        Ok(form) => form,
+        Err(reason) => fail_with_reason(cannot, reason),
     };
     let target = match target {
         Ok(form) => form,
@@ -344,9 +338,9 @@ impl<T> IntDomain<T> {
             }
             return;
         }
-        let Some(form) = self.form()
-        else {
-            fail_with_reason(cannot, self.no_form());
+        let form = match self.form() {
+            Ok(form) => form,
+            Err(reason) => fail_with_reason(cannot, reason),
         };
         if let Some(value) = outside(form.pieces(), min, max) {
             fail_with_value(head, value);
@@ -430,19 +424,21 @@ pub const fn int_implied<T>(
     implied: &mut [bool],
 ) {
     let (min, max) = bounds(raw);
-    let Some(form) = source.form()
-    else {
-        if let Some((_, cannot, _)) = exact {
-            let all = full((source.signed(), source.bits()));
-            if outside(all, min, max).is_some() {
-                fail_with_reason(cannot, source.no_form());
+    let form = match source.form() {
+        Ok(form) => form,
+        Err(reason) => {
+            if let Some((_, cannot, _)) = exact {
+                let all = IntPiece::full(source.signed(), source.bits());
+                if outside(all, min, max).is_some() {
+                    fail_with_reason(cannot, reason);
+                }
             }
+            return;
         }
-        return;
     };
     let form = form.pieces();
     if let Some((lossy, _, budget)) = exact {
-        match subset(form, full(raw), min, max) {
+        match subset(form, IntPiece::full(raw.0, raw.1), min, max) {
             Verdict::Range(it) => fail_with_value(lossy, it),
             Verdict::Budget(needed) => {
                 fail_with_value(budget, IntValue::gte0(needed))

@@ -7533,6 +7533,16 @@ pub trait UnsignedInt: Int {
     type Signed;
     fn is_power_of_two(self) -> ::core::primitive::bool;
     fn bit_width(self) -> ::core::primitive::u32;
+    fn funnel_shl(
+        self,
+        right: Self,
+        n: ::core::primitive::u32,
+    ) -> Self;
+    fn funnel_shr(
+        self,
+        right: Self,
+        n: ::core::primitive::u32,
+    ) -> Self;
     fn cast_signed(self) -> Self::Signed;
     fn is_multiple_of(
         self,
@@ -7562,6 +7572,22 @@ impl UnsignedInt for usize {
     #[inline(always)]
     fn bit_width(self) -> ::core::primitive::u32 {
         return (&self).bit_width();
+    }
+    #[inline(always)]
+    fn funnel_shl(
+        self,
+        right: Self,
+        n: ::core::primitive::u32,
+    ) -> Self {
+        return (&self).funnel_shl(right, n);
+    }
+    #[inline(always)]
+    fn funnel_shr(
+        self,
+        right: Self,
+        n: ::core::primitive::u32,
+    ) -> Self {
+        return (&self).funnel_shr(right, n);
     }
     #[inline(always)]
     fn cast_signed(self) -> Self::Signed {
@@ -7615,6 +7641,22 @@ impl UnsignedInt for u8 {
         return (&self).bit_width();
     }
     #[inline(always)]
+    fn funnel_shl(
+        self,
+        right: Self,
+        n: ::core::primitive::u32,
+    ) -> Self {
+        return (&self).funnel_shl(right, n);
+    }
+    #[inline(always)]
+    fn funnel_shr(
+        self,
+        right: Self,
+        n: ::core::primitive::u32,
+    ) -> Self {
+        return (&self).funnel_shr(right, n);
+    }
+    #[inline(always)]
     fn cast_signed(self) -> Self::Signed {
         return (&self).cast_signed();
     }
@@ -7664,6 +7706,22 @@ impl UnsignedInt for u16 {
     #[inline(always)]
     fn bit_width(self) -> ::core::primitive::u32 {
         return (&self).bit_width();
+    }
+    #[inline(always)]
+    fn funnel_shl(
+        self,
+        right: Self,
+        n: ::core::primitive::u32,
+    ) -> Self {
+        return (&self).funnel_shl(right, n);
+    }
+    #[inline(always)]
+    fn funnel_shr(
+        self,
+        right: Self,
+        n: ::core::primitive::u32,
+    ) -> Self {
+        return (&self).funnel_shr(right, n);
     }
     #[inline(always)]
     fn cast_signed(self) -> Self::Signed {
@@ -7717,6 +7775,22 @@ impl UnsignedInt for u32 {
         return (&self).bit_width();
     }
     #[inline(always)]
+    fn funnel_shl(
+        self,
+        right: Self,
+        n: ::core::primitive::u32,
+    ) -> Self {
+        return (&self).funnel_shl(right, n);
+    }
+    #[inline(always)]
+    fn funnel_shr(
+        self,
+        right: Self,
+        n: ::core::primitive::u32,
+    ) -> Self {
+        return (&self).funnel_shr(right, n);
+    }
+    #[inline(always)]
     fn cast_signed(self) -> Self::Signed {
         return (&self).cast_signed();
     }
@@ -7768,6 +7842,22 @@ impl UnsignedInt for u64 {
         return (&self).bit_width();
     }
     #[inline(always)]
+    fn funnel_shl(
+        self,
+        right: Self,
+        n: ::core::primitive::u32,
+    ) -> Self {
+        return (&self).funnel_shl(right, n);
+    }
+    #[inline(always)]
+    fn funnel_shr(
+        self,
+        right: Self,
+        n: ::core::primitive::u32,
+    ) -> Self {
+        return (&self).funnel_shr(right, n);
+    }
+    #[inline(always)]
     fn cast_signed(self) -> Self::Signed {
         return (&self).cast_signed();
     }
@@ -7817,6 +7907,22 @@ impl UnsignedInt for u128 {
     #[inline(always)]
     fn bit_width(self) -> ::core::primitive::u32 {
         return (&self).bit_width();
+    }
+    #[inline(always)]
+    fn funnel_shl(
+        self,
+        right: Self,
+        n: ::core::primitive::u32,
+    ) -> Self {
+        return (&self).funnel_shl(right, n);
+    }
+    #[inline(always)]
+    fn funnel_shr(
+        self,
+        right: Self,
+        n: ::core::primitive::u32,
+    ) -> Self {
+        return (&self).funnel_shr(right, n);
     }
     #[inline(always)]
     fn cast_signed(self) -> Self::Signed {

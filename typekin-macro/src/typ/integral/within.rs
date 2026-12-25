@@ -174,7 +174,7 @@ impl Maker {
                 Err(reason) => {
                     let ty = self.target.ident.unraw().to_string();
                     let reason = reason.describe(&ty);
-                    return quote! { .with_no_form(#reason) };
+                    return quote! { .without_form(#reason) };
                 }
             }
         }

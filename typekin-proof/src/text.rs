@@ -27,6 +27,8 @@ pub struct TextDomain<T> {
     vouch: Vouch<T>,
 }
 
+// Not derived: a derive would ask for `T: Copy`, but no `T` is stored here,
+// and most text types own a `String`.
 impl<T> Copy for TextDomain<T> {}
 
 impl<T> Clone for TextDomain<T> {

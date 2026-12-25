@@ -288,7 +288,7 @@ mod constness {
     }
 
     #[test]
-    fn with_nightly_alone_does_not_make_funnel_shifts_const() {
+    fn stable_1_97_does_not_make_funnel_shifts_const() {
         assert_rejected(&CHECKED, &FUNNEL_SHIFT_NOT_CONST);
     }
 

@@ -200,7 +200,6 @@ impl Maker {
         let cfg = &self.ctx.cfg;
         let gate = match when.gate {
             Gate::Always => true,
-            Gate::Nightly => cfg.flags.has(IntegralFlag::Nightly),
             Gate::Std => cfg.math == MathProvider::Std,
             Gate::Unordered => !cfg.flags.has(IntegralFlag::Ord),
         };
@@ -613,7 +612,7 @@ impl Maker {
                         continue;
                     }
                     let mut overrides = helpers.section();
-                    for row in it.rows_of(type_trait.table, false) {
+                    for row in it.rows_of(type_trait.table) {
                         let placement = self.forward_placement(
                             type_trait.table,
                             row,
@@ -657,8 +656,7 @@ impl Maker {
     }
 
     /// An inherent forward and its checked twin stay inline if the group
-    /// has no facet impl, the row requires `with = nightly`, or a move
-    /// would cost constness. The facet trait still serves generic code:
+    /// has no facet impl or a move would cost constness. The facet trait still serves generic code:
     /// proofs and domain-decided float queries override its defaults.
     pub(crate) fn forward_placement(
         &self,
@@ -668,9 +666,7 @@ impl Maker {
     ) -> Placement {
         let cfg = &self.ctx.cfg;
         if site == Site::Inherent {
-            if cfg.facet_forwards(table).is_none()
-                || matches!(row.when.gate, Gate::Nightly)
-            {
+            if cfg.facet_forwards(table).is_none() {
                 return Placement::Inline;
             }
             if self.fwd_konst(row) && !(cfg.const_facet() && row.const_trait())

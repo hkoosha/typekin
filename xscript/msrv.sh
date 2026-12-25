@@ -8,7 +8,7 @@
 # consumer's own `serde`.
 #
 # Usage: xscript/msrv.sh [--install]   (--install only installs the toolchain)
-# Needs the toolchain installed (`rustup toolchain install 1.97.0`) and the
+# Needs the toolchain installed (`rustup toolchain install 1.101.0`) and the
 # registry cache filled (it runs offline); it fails, never skips, otherwise.
 set -euo pipefail
 unset RUSTFLAGS CARGO_ENCODED_RUSTFLAGS CARGO_BUILD_RUSTFLAGS
@@ -82,6 +82,10 @@ pub fn use_them(port: Port, percent: Percent) -> (u16, u16, f64) {
     return (port.raw(), byte.raw(), ratio.raw());
 }
 '
+# What the default level has over the pinned one.
+latest='
+pub const SHIFTED: Port = port!(3).funnel_shl(port!(1), 1);
+'
 pinned="${common// FACET/, konst = stable_1_97 FACET}"
 alloc='
 #[typekin::text(len = 1..=8, chars = ascii_lowercase FACET)]
@@ -135,9 +139,9 @@ EOF
         CARGO_TARGET_DIR="$target" cargo "+$toolchain" check --offline --locked --quiet)
 }
 
-consumer inline '' '' "$common" inline
+consumer inline '' '' "$common$latest" inline
 consumer inline_pinned '' '' "$pinned$alloc" inline
-consumer facet '' '' "$common"
+consumer facet '' '' "$common$latest"
 consumer facet_pinned '' '' "$pinned"
 consumer facet_alloc_std '"facet_alloc", "facet_std"' '' "$common$alloc"
 consumer facet_serde '"facet_serde"' \

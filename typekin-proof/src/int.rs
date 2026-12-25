@@ -169,6 +169,46 @@ pub struct IntPiece {
 }
 
 impl IntPiece {
+    const ALL_U8: &'static [Self] = &[Self::gte0(0, u8::MAX as u128)];
+    const ALL_U16: &'static [Self] = &[Self::gte0(0, u16::MAX as u128)];
+    const ALL_U32: &'static [Self] = &[Self::gte0(0, u32::MAX as u128)];
+    const ALL_U64: &'static [Self] = &[Self::gte0(0, u64::MAX as u128)];
+    const ALL_U128: &'static [Self] = &[Self::gte0(0, u128::MAX)];
+    const ALL_I8: &'static [Self] =
+        &[Self::new(i8::MIN as i128, i8::MAX as i128)];
+    const ALL_I16: &'static [Self] =
+        &[Self::new(i16::MIN as i128, i16::MAX as i128)];
+    const ALL_I32: &'static [Self] =
+        &[Self::new(i32::MIN as i128, i32::MAX as i128)];
+    const ALL_I64: &'static [Self] =
+        &[Self::new(i64::MIN as i128, i64::MAX as i128)];
+    const ALL_I128: &'static [Self] = &[Self::new(i128::MIN, i128::MAX)];
+
+    /// Every value of a primitive integer type, as one piece.
+    ///
+    /// # Panics
+    ///
+    /// `bits` must be a primitive integer width (8, 16, 32, 64 or 128).
+    #[must_use]
+    pub(crate) const fn full(
+        signed: bool,
+        bits: u32,
+    ) -> &'static [Self] {
+        return match (signed, bits) {
+            (false, 8) => Self::ALL_U8,
+            (true, 8) => Self::ALL_I8,
+            (false, 16) => Self::ALL_U16,
+            (true, 16) => Self::ALL_I16,
+            (false, 32) => Self::ALL_U32,
+            (true, 32) => Self::ALL_I32,
+            (false, 64) => Self::ALL_U64,
+            (true, 64) => Self::ALL_I64,
+            (false, 128) => Self::ALL_U128,
+            (true, 128) => Self::ALL_I128,
+            _ => panic!("typekin invalid integer width"),
+        };
+    }
+
     /// Every integer in `lo..=hi`. Only a `u128` type holds values above
     /// `i128::MAX`, for which there is [`gte0`](Self::gte0).
     #[must_use]
@@ -229,12 +269,7 @@ impl IntPiece {
     }
 }
 
-/// A set of integers, written as the union of its pieces.
-///
-/// Each [`IntPiece`] holds `lo, lo + step, …, hi`. Any set can be written
-/// this way, if need be with one piece per value: a step above 1 only
-/// shortens a periodic set, such as the odd numbers. Build a form in a
-/// constant, where the borrowed pieces are `'static`:
+/// A union of integer intervals.
 ///
 /// ```
 /// use typekin_proof::{IntForm, IntPiece};
@@ -301,22 +336,6 @@ impl IntForm {
         return Self { pieces };
     }
 
-    // The const parameter gives each raw type a static piece, including
-    // the full u128 range without ever computing 2^128.
-    #[must_use]
-    const fn full<const BITS: u32>(signed: bool) -> Self {
-        let pieces: &'static [IntPiece] = if signed {
-            const {
-                let shift = 128 - BITS;
-                &[IntPiece::new(i128::MIN >> shift, i128::MAX >> shift)]
-            }
-        }
-        else {
-            const { &[IntPiece::gte0(0, u128::MAX >> (128 - BITS))] }
-        };
-        return Self { pieces };
-    }
-
     /// The pieces, sorted by `lo`.
     #[must_use]
     pub const fn pieces(&self) -> &'static [IntPiece] {
@@ -337,24 +356,41 @@ impl IntForm {
 /// [`IntDomain::new`] starts from every value of the raw type, and each
 /// `with_*` builder replaces one part. Each returns an unvouched domain, even
 /// when called on a vouched one, so [`vouched`](Self::vouched) comes last.
+///
+/// The fields are private so that no safe code can change a domain after its
+/// author vouched for it.
+#[derive(Clone, Copy)]
 pub struct IntDomain<T> {
+    /// Whether the raw type is signed (e.g. `true` for `i16`).
     signed: bool,
+
+    /// The width of the raw type (e.g. 16 for `u16` and `i16`).
     bits: u32,
+
+    /// Every value the type can hold, otherwise the reason why typekin cannot
+    /// create that set.
     form: Result<IntForm, &'static str>,
+
+    /// Every value the type can hold, by specifying every individual value.
+    /// Only 8-bit types can afford this or when domain doesn't have too many
+    /// values. Preferred over `self.form`.
     table: Option<&'static [bool; 256]>,
-    /// The least and greatest accepted value, `None` if unknown.
+
+    /// The least and greatest accepted value.
     extremes: Option<(T, T)>,
+
+    /// The accepted domain in typekin's syntax, such as
+    /// `1..=9 & self::is_odd(_)`, for people to read.
     domain_dsl: Option<&'static str>,
+
+    /// A hash of the type's name and source location, by which a literal
+    /// macro (e.g. `network_port!`) recognizes the type it was generated
+    /// for; 0 if unset.
     declaration: u64,
+
+    /// The author's promise that the form and the table are right. Without
+    /// it, other types still validate the values they get from this one.
     vouch: Vouch<T>,
-}
-
-impl<T: Copy> Copy for IntDomain<T> {}
-
-impl<T: Copy> Clone for IntDomain<T> {
-    fn clone(&self) -> Self {
-        *self
-    }
 }
 
 impl<T> IntDomain<T> {
@@ -368,18 +404,12 @@ impl<T> IntDomain<T> {
         signed: bool,
         bits: u32,
     ) -> Self {
-        let form = match bits {
-            8 => IntForm::full::<8>(signed),
-            16 => IntForm::full::<16>(signed),
-            32 => IntForm::full::<32>(signed),
-            64 => IntForm::full::<64>(signed),
-            128 => IntForm::full::<128>(signed),
-            _ => panic!("typekin invalid integer width"),
-        };
         return Self {
             signed,
             bits,
-            form: Ok(form),
+            form: Ok(IntForm {
+                pieces: IntPiece::full(signed, bits),
+            }),
             table: None,
             extremes: None,
             domain_dsl: None,
@@ -413,7 +443,7 @@ impl<T> IntDomain<T> {
 
     /// Publish why the set has no form, for diagnostics.
     #[must_use]
-    pub const fn with_no_form(
+    pub const fn without_form(
         mut self,
         reason: &'static str,
     ) -> Self {
@@ -422,22 +452,9 @@ impl<T> IntDomain<T> {
         return self;
     }
 
-    /// The published progressions, if available.
-    #[must_use]
-    pub const fn form(&self) -> Option<IntForm> {
-        return match self.form {
-            Ok(form) => Some(form),
-            Err(_) => None,
-        };
-    }
-
-    /// Why the domain has no form, or the empty string if it has one.
-    #[must_use]
-    pub const fn no_form(&self) -> &'static str {
-        return match self.form {
-            Ok(_) => "",
-            Err(reason) => reason,
-        };
+    /// Every value the type can hold, or why typekin cannot write that set.
+    pub const fn form(&self) -> Result<IntForm, &'static str> {
+        return self.form;
     }
 
     /// Publish membership for every raw value in ascending order.
@@ -465,7 +482,8 @@ impl<T> IntDomain<T> {
 
     /// The domain in typekin's syntax, such as
     /// `(1..=9 | 20..=30) & self::is_even(_)`, for people to read; `None`
-    /// where the type accepts every value. Proofs never use it.
+    /// where no domain is written: the type accepts every value or, like a
+    /// packed record, checks it in its own way. Proofs never use it.
     #[must_use]
     pub const fn domain_dsl(&self) -> Option<&'static str> {
         return self.domain_dsl;
@@ -483,7 +501,7 @@ impl<T> IntDomain<T> {
     }
 
     /// Record a hash of the type's name and source location. A literal macro
-    /// (`port!`) compares it with its own, to be sure that the `Port` it
+    /// (`network_port!`) compares it with its own, to be sure that the `Port` it
     /// finds is the type it was generated for.
     #[must_use]
     pub const fn with_declaration(

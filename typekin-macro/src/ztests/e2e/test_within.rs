@@ -41,9 +41,8 @@ mod publication {
     fn opaque_form_explains_the_missing_proof() {
         let domain = OpaqueBits::DOMAIN;
 
-        assert!(domain.form().is_none());
         assert_eq!(
-            domain.no_form(),
+            domain.form().unwrap_err(),
             "the domain of OpaqueBits uses count_ones, which is opaque to subdomain proofs"
         );
     }

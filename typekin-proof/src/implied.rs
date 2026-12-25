@@ -7,6 +7,7 @@ use core::fmt;
 use crate::message::Message;
 use crate::{
     FloatDomain,
+    FloatFlags,
     FloatForm,
     FloatInterval,
     FloatKin,
@@ -96,17 +97,10 @@ impl Raw for f64 {
     const KIND: RawKind = RawKind::Float(FloatKind::F64);
 }
 
+#[derive(Clone, Copy)]
 pub enum SourceDomain<T> {
     Int(IntDomain<T>),
     Float(FloatDomain<T>),
-}
-
-impl<T: Copy> Copy for SourceDomain<T> {}
-
-impl<T: Copy> Clone for SourceDomain<T> {
-    fn clone(&self) -> Self {
-        *self
-    }
 }
 
 impl<T> SourceDomain<T> {
@@ -159,24 +153,16 @@ impl<T> SourceDomain<T> {
             }
             Self::Int(domain) => domain,
         };
-        let form = if domain.is_vouched() {
-            domain.form()
-        }
-        else {
-            None
+        let raw = IntPiece::full(domain.signed(), domain.bits());
+        let (pieces, no_form) = match domain.form() {
+            _ if !domain.is_vouched() => (raw, None),
+            Ok(form) => (form.pieces(), None),
+            Err(reason) => (raw, Some(reason)),
         };
-        let source = match form {
-            Some(form) => form,
-            None => IntDomain::<()>::new(domain.signed(), domain.bits())
-                .form()
-                .unwrap(),
-        };
-        return match first_inexact(source.pieces(), kind) {
-            None => FloatVerdict::Proven,
-            Some(_) if domain.is_vouched() && form.is_none() => {
-                FloatVerdict::NoForm(domain.no_form())
-            }
-            Some(value) => FloatVerdict::Inexact(value),
+        return match (first_inexact(pieces, kind), no_form) {
+            (None, _) => FloatVerdict::Proven,
+            (Some(_), Some(reason)) => FloatVerdict::NoForm(reason),
+            (Some(value), None) => FloatVerdict::Inexact(value),
         };
     }
 
@@ -189,18 +175,14 @@ impl<T> SourceDomain<T> {
     ) -> FloatVerdict {
         return match self {
             Self::Float(domain) => match domain.form() {
-                Some(form) => {
-                    float_from_float(FloatSet::from_form(form), target)
-                }
-                None => {
+                Ok(form) => float_from_float(FloatSet::from_form(form), target),
+                Err(reason) => {
                     // The validation is opaque, not the kind or flags.
                     let mut raw = FloatSet::full(domain.kind());
-                    raw.nan = domain.admits_nan();
-                    raw.neg_zero = domain.admits_neg_zero();
-                    raw.pos_zero = domain.admits_pos_zero();
+                    raw.flags = domain.flags();
                     match float_from_float(raw, target) {
                         FloatVerdict::OutsideFloat(..) => {
-                            FloatVerdict::NoForm(domain.no_form())
+                            FloatVerdict::NoForm(reason)
                         }
                         verdict => verdict,
                     }
@@ -210,18 +192,18 @@ impl<T> SourceDomain<T> {
                 if let Some(table) = self.table() {
                     return from_table(table, target);
                 }
-                if let Some(form) = domain.form() {
-                    return float_from_int(form.pieces(), target);
-                }
+                let reason = match domain.form() {
+                    Ok(form) => return float_from_int(form.pieces(), target),
+                    Err(reason) => reason,
+                };
                 // For example, every i16 is exact in f32, even when a
                 // callback is the only thing known about the source.
-                let raw = IntDomain::<()>::new(domain.signed(), domain.bits());
-                let form = raw.form().unwrap();
-                if float_from_int(form.pieces(), target).is_proven() {
+                let raw = IntPiece::full(domain.signed(), domain.bits());
+                if float_from_int(raw, target).is_proven() {
                     FloatVerdict::Proven
                 }
                 else {
-                    FloatVerdict::NoForm(domain.no_form())
+                    FloatVerdict::NoForm(reason)
                 }
             }
         };
@@ -234,9 +216,7 @@ impl<T> SourceDomain<T> {
 pub struct FloatSet<'a> {
     kind: FloatKind,
     intervals: &'a [FloatInterval],
-    nan: bool,
-    neg_zero: bool,
-    pos_zero: bool,
+    flags: FloatFlags,
 }
 
 impl<'a> FloatSet<'a> {
@@ -244,37 +224,28 @@ impl<'a> FloatSet<'a> {
     pub const fn new(
         kind: FloatKind,
         intervals: &'a [FloatInterval],
-        nan: bool,
-        neg_zero: bool,
-        pos_zero: bool,
+        flags: FloatFlags,
     ) -> Self {
         return Self {
             kind,
             intervals,
-            nan,
-            neg_zero,
-            pos_zero,
+            flags,
         };
     }
 
     #[must_use]
     pub const fn from_form(form: FloatForm) -> Self {
-        return Self::new(
-            form.kind(),
-            form.intervals(),
-            form.admits_nan(),
-            form.admits_neg_zero(),
-            form.admits_pos_zero(),
-        );
+        return Self::new(form.kind(), form.intervals(), form.flags());
     }
 
     #[must_use]
     pub const fn full(kind: FloatKind) -> Self {
-        return Self::from_form(FloatDomain::<()>::new(kind).form().unwrap());
+        return Self::new(kind, FloatInterval::full(kind), FloatFlags::ALL);
     }
 
-    // Ordered ranks make open ends exact even at subnormal and infinities.
-    // Both zeros have rank 0; we skip it and check their flags separately.
+    // Ranks number the floats in order, so that a walk can step from one to
+    // the next. Both zeros have rank 0; we skip it and check their flags
+    // separately.
     #[must_use]
     const fn rank(
         &self,
@@ -307,15 +278,12 @@ impl<'a> FloatSet<'a> {
     }
 
     #[must_use]
-    const fn closed(
+    const fn ends(
         &self,
         index: usize,
     ) -> (i64, i64) {
-        let (lo, take_lo, hi, take_hi) = self.intervals[index];
-        return (
-            self.rank(lo) + !take_lo as i64,
-            self.rank(hi) - !take_hi as i64,
-        );
+        let FloatInterval { lo, hi } = self.intervals[index];
+        return (self.rank(lo), self.rank(hi));
     }
 
     // Last target rank covered from a nonzero value. The caller visits
@@ -326,8 +294,8 @@ impl<'a> FloatSet<'a> {
         value: f64,
     ) -> Option<i64> {
         while *index < self.intervals.len() {
-            let (lo, hi) = self.closed(*index);
-            if lo <= hi && value <= self.value(hi) {
+            let (lo, hi) = self.ends(*index);
+            if value <= self.value(hi) {
                 if self.value(lo) <= value {
                     return Some(hi);
                 }
@@ -374,16 +342,16 @@ pub const fn float_from_float(
     {
         return FloatVerdict::OutsideFloat(kind, source.bits(rank));
     }
-    if source.neg_zero && !target.neg_zero {
+    if source.flags.neg_zero && !target.flags.neg_zero {
         return FloatVerdict::OutsideFloat(kind, sign_bit(kind));
     }
-    if source.pos_zero && !target.pos_zero {
+    if source.flags.pos_zero && !target.flags.pos_zero {
         return FloatVerdict::OutsideFloat(kind, 0);
     }
     if let Some(rank) = outside {
         return FloatVerdict::OutsideFloat(kind, source.bits(rank));
     }
-    if source.nan && !target.nan {
+    if source.flags.nan && !target.flags.nan {
         let bits = match kind {
             FloatKind::F32 => f32::NAN.to_bits() as u64,
             FloatKind::F64 => f64::NAN.to_bits(),
@@ -401,7 +369,7 @@ const fn outside_nonzero(
     let mut interval = 0;
     let mut index = 0;
     while interval < source.intervals.len() {
-        let (mut next, end) = source.closed(interval);
+        let (mut next, end) = source.ends(interval);
         interval += 1;
         while next <= end {
             if next == 0 {
@@ -558,7 +526,7 @@ const fn outside_piece(
     let mut index = 0;
     while !end.is_below(next) {
         let bound = if next.magnitude == 0 {
-            if !target.pos_zero {
+            if !target.flags.pos_zero {
                 return Some(next);
             }
             next
@@ -603,7 +571,7 @@ const fn from_table(
     let mut index = 0;
     while let Some(value) = table.next_value() {
         let admitted = if value == 0 {
-            target.pos_zero
+            target.flags.pos_zero
         }
         else {
             target.through(&mut index, value as f64).is_some()

@@ -384,7 +384,10 @@ impl typekin::proof::FloatKin for Report {
     const DOMAIN: typekin::proof::FloatDomain<Self> =
         typekin::proof::FloatDomain::new(typekin::proof::FloatKind::F32)
             .with_form(
-                <Sample as typekin::proof::FloatKin>::DOMAIN.form().unwrap(),
+                match <Sample as typekin::proof::FloatKin>::DOMAIN.form() {
+                    Ok(form) => form,
+                    Err(_) => panic!("a range has a form"),
+                },
             );
 }
 

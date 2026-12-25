@@ -253,7 +253,7 @@ mod configuration {
 
         assert_eq!(
             error.to_string(),
-            "expected `none`, `stable_1_97`, or `nightly`",
+            "expected `none`, `stable_1_97`, `stable_1_101`, or `nightly`",
             "{it}",
         );
         assert_eq!(

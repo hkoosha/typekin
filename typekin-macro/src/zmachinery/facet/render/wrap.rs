@@ -119,8 +119,7 @@ impl RowMethod<'_> {
         else {
             return crate::zmachinery::facet::render::num::plain(it);
         };
-        let owner =
-            format_ident!("{}", self.owner.assoc_owner(assoc, self.variant));
+        let owner = format_ident!("{}", self.owner.assoc_owner(assoc));
         let assoc = assoc.ident();
         return quote! { <Self::Raw as crate::num::#owner>::#assoc };
     }
@@ -359,9 +358,7 @@ fn row_type_trait(
         .then(|| quote! { #[cfg(feature = "std")] });
     let bounds = type_trait_bounds(it, type_trait, variant);
     let consts = type_trait_consts(it, type_trait);
-    // Nightly-only rows belong to `with = nightly` declarations, not
-    // every type in a graph that enables the nightly facet.
-    let methods = it.rows_of(type_trait.table, false).flat_map(|row| {
+    let methods = it.rows_of(type_trait.table).flat_map(|row| {
         let method = RowMethod {
             row,
             owner: it,

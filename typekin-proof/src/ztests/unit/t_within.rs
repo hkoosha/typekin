@@ -127,13 +127,13 @@ mod steps {
             let span = bits.ilog2() - bits.trailing_zeros();
             let holes = bits.count_ones() != span + 1;
             let least = bits.trailing_zeros() as i128 - 32;
-            let agrees = match hull(Some(&pieces)) {
+            let agrees = match hull(&pieces) {
                 Hull::Interval(lo, width) => {
                     !holes && lo == least as u128 && width == span as u128
                 }
                 Hull::Holes => holes,
                 Hull::Point => span == 0,
-                Hull::Opaque | Hull::Unknown => false,
+                Hull::Unknown => false,
             };
             assert!(agrees && (span != 0 || !holes), "{pieces:?}");
         });
@@ -159,8 +159,8 @@ mod steps {
             let lo = residue as i128;
             return IntPiece::new(lo, lo + 256 * 255).with_step(256);
         });
-        assert!(matches!(hull(Some(&pieces)), Hull::Interval(0, 65535)));
-        assert!(matches!(hull(Some(&pieces[..255])), Hull::Holes));
+        assert!(matches!(hull(&pieces), Hull::Interval(0, 65535)));
+        assert!(matches!(hull(&pieces[..255]), Hull::Holes));
     }
 
     #[test]
@@ -186,7 +186,7 @@ mod steps {
             IntPiece::new(0, 1 << 40).with_step(1 << 20),
             IntPiece::new(0, 3 << 40).with_step(3),
         ];
-        assert!(matches!(hull(Some(&pieces)), Hull::Unknown));
+        assert!(matches!(hull(&pieces), Hull::Unknown));
     }
 }
 
@@ -222,5 +222,19 @@ mod forms {
     #[should_panic(expected = "typekin zero step")]
     fn zero_step_is_rejected() {
         let _ = IntForm::new(const { &[IntPiece::new(0, 9).with_step(0)] });
+    }
+}
+
+#[cfg(test)]
+mod missing_form {
+    use crate::IntDomain;
+    use crate::rescale::source_hull;
+
+    #[test]
+    #[should_panic(expected = "cannot rescale: custom validation")]
+    fn rescale_reports_why_the_source_has_no_form() {
+        let source =
+            IntDomain::<()>::new(false, 8).without_form("custom validation");
+        let _ = source_hull(&source, "cannot rescale: ", "holes", "point");
     }
 }

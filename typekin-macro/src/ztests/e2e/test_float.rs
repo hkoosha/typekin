@@ -632,6 +632,7 @@ mod parsing_formatting_serde {
 #[cfg(test)]
 mod proofs {
     use typekin::proof::{
+        FloatInterval,
         FloatKin,
         FloatKind,
     };
@@ -639,13 +640,15 @@ mod proofs {
     use super::*;
 
     #[test]
-    fn published_bounds_keep_the_f32_endpoint_open() {
+    fn published_interval_ends_below_an_excluded_f32() {
         let domain = Sample::DOMAIN;
         let form = domain.form().unwrap();
-        let one = u64::from(1.0_f32.to_bits());
 
         assert_eq!(domain.kind(), FloatKind::F32);
-        assert_eq!(form.intervals(), &[(0, true, one, false)]);
+        assert_eq!(
+            form.intervals(),
+            &[FloatInterval::f32(0.0, 1.0_f32.next_down())]
+        );
         assert!(domain.admits_neg_zero());
         assert!(domain.admits_pos_zero());
         assert!(!domain.admits_nan());
@@ -664,11 +667,9 @@ mod proofs {
         let callback = Checked::DOMAIN;
         let multiple = Quarters::DOMAIN;
 
-        assert!(callback.form().is_none());
-        assert!(callback.no_form().contains("is_not_one"));
+        assert!(callback.form().unwrap_err().contains("is_not_one"));
         assert!(!callback.admits_nan());
-        assert!(multiple.form().is_none());
-        assert!(multiple.no_form().contains("mul"));
+        assert!(multiple.form().unwrap_err().contains("mul"));
         assert!(!multiple.admits_nan());
     }
 

@@ -260,7 +260,7 @@ impl Konsts {
         KonstRow::nightly(Self::Eq),
         KonstRow::nightly(Self::Friendship),
         KonstRow::nightly(Self::From),
-        KonstRow::nightly(Self::Funnel),
+        KonstRow::since(Self::Funnel, Konst::Stable1_101),
         KonstRow::nightly(Self::Into),
         KonstRow::nightly(Self::Iterator),
         KonstRow::nightly(Self::Map),
@@ -305,6 +305,7 @@ const _: () = {
 pub(crate) enum Konst {
     None,
     Stable1_97,
+    Stable1_101,
     Nightly,
 }
 
@@ -312,6 +313,7 @@ impl Named for Konst {
     const TABLE: &'static [(Self, &'static str)] = &[
         (Self::None, "none"),
         (Self::Stable1_97, "stable_1_97"),
+        (Self::Stable1_101, "stable_1_101"),
         (Self::Nightly, "nightly"),
     ];
 

@@ -1107,13 +1107,28 @@ mod tests {
     }
 
     #[test]
-    fn funnel_shifts_need_with_nightly() {
-        assert_no_method!(MyAuto64, funnel_shl);
-        assert_no_method!(MyAuto64, funnel_shr);
+    fn default_level_validates_constant_funnel_shifts() {
+        const LEFT: ConstShifts = const_shifts!(3);
+        const RIGHT: ConstShifts = const_shifts!(1);
+        const SHL: ConstShifts = LEFT.funnel_shl(RIGHT, 1);
+        const SHR: ConstShifts = RIGHT.funnel_shr(LEFT, 8);
+        assert_eq!(SHL.raw(), 6);
+        assert_eq!(SHR.raw(), 256);
     }
 
     #[test]
-    fn with_nightly_enables_runtime_funnel_shifts() {
+    #[should_panic]
+    fn funnel_shift_outside_the_domain_panics() {
+        let _ = const_shifts!(1000).funnel_shl(const_shifts!(1), 1);
+    }
+
+    #[test]
+    fn signed_types_have_no_funnel_shifts() {
+        assert_no_method!(MyI32, funnel_shl);
+    }
+
+    #[test]
+    fn earlier_level_keeps_runtime_funnel_shifts() {
         let left = RuntimeShifts::make(0x12_34_56_78);
         let right = RuntimeShifts::make(0x9a_bc_de_f0);
         assert_eq!(left.funnel_shl(right, 4).raw(), 0x23_45_67_89);
@@ -1121,7 +1136,7 @@ mod tests {
     }
 
     #[test]
-    fn both_nightly_choices_enable_const_funnel_shifts() {
+    fn nightly_enables_const_funnel_shifts() {
         const LEFT: My32 = My32::make(0x12_34_56_78);
         const RIGHT: My32 = My32::make(0x9a_bc_de_f0);
         const SHL: My32 = LEFT.funnel_shl(RIGHT, 4);

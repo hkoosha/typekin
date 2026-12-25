@@ -559,8 +559,7 @@ pub(crate) enum IntegralFlag {
     External,
     /// Every nightly-only item that is no constness (ADR 0010): `Step`
     /// where a step cannot fail, `::core::fNN::math` as the float math
-    /// provider, `storage = pattern`, and `funnel_shl`/`funnel_shr`.
-    /// `konst = nightly` stays separate.
+    /// provider, and `storage = pattern`. `konst = nightly` stays separate.
     Nightly,
     HumanReadable,
 }

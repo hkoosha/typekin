@@ -18,8 +18,11 @@ pub(crate) const PRIMITIVE_BELOW_MY32: bool = 4u32 < My32::make(5);
 #[typekin::integral(konst = nightly, without = external)]
 pub(crate) struct MyAuto64(u64);
 
-#[typekin::integral(with = nightly, without = external)]
+#[typekin::integral(konst = stable_1_97)]
 pub(crate) struct RuntimeShifts(u32);
+
+#[typekin::integral(domain = 1..=1000)]
+pub(crate) struct ConstShifts(u16);
 
 #[typekin::integral(konst = none)]
 pub(crate) struct PointerUnsigned(usize);

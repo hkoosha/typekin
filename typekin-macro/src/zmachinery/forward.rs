@@ -17,6 +17,7 @@ use typekin_proof::closure::{
 use crate::domain::closure::is_shift;
 use crate::domain::int::LensKind;
 use crate::zmachinery::lib::{
+    Konst,
     Konsts,
     ValidationCfg,
 };
@@ -306,14 +307,14 @@ pub(crate) enum FwdKonst {
 }
 
 impl CoreFwd {
-    /// The facet's const row traits cover the baseline primitives. Gated
-    /// primitives exist only in its nightly module. For a stable method
-    /// with a later const requirement, keep the trait callable at runtime
-    /// and provide the constant call inherently.
+    /// The facet's const row traits cover the primitives that are `const` at
+    /// typekin's minimum Rust version. For a stable method with a later
+    /// const requirement, keep the trait callable at runtime and provide
+    /// the constant call inherently.
     pub(crate) fn const_trait(&self) -> bool {
         return match self.konst {
             FwdKonst::Always | FwdKonst::Setting => true,
-            FwdKonst::Requires(_) => matches!(self.when.gate, Gate::Nightly),
+            FwdKonst::Requires(it) => Konst::default().enables(&[it]),
             FwdKonst::Never => false,
         };
     }
@@ -338,9 +339,6 @@ pub(crate) enum Sign {
 #[derive(Clone, Copy)]
 pub(crate) enum Gate {
     Always,
-    /// Only with `with = nightly`: the primitive function is newer than
-    /// `rust-version`.
-    Nightly,
     /// Only with `math = std`: `::core::fNN::math` lacks the function.
     Std,
     /// Only without `Ord`, whose `min`, `max`, and `clamp` select valid
@@ -701,19 +699,13 @@ pub(crate) const CORE_BITS: &[CoreFwd] = {
         proven(FnName::UnboundedShr, Wrap, RHS, UnboundedShr, C),
         signed(proven(FnName::CheckedIsqrt, Opt, UNARY, Isqrt, C)),
         unsigned(row(FnName::BitWidth, Raw(U32), UNARY)),
-        unsigned(gated(
-            Gate::Nightly,
-            requires(
-                Konsts::Funnel,
-                past_bits(row(FnName::FunnelShl, Wrap, FUNNEL)),
-            ),
+        unsigned(requires(
+            Konsts::Funnel,
+            past_bits(row(FnName::FunnelShl, Wrap, FUNNEL)),
         )),
-        unsigned(gated(
-            Gate::Nightly,
-            requires(
-                Konsts::Funnel,
-                past_bits(row(FnName::FunnelShr, Wrap, FUNNEL)),
-            ),
+        unsigned(requires(
+            Konsts::Funnel,
+            past_bits(row(FnName::FunnelShr, Wrap, FUNNEL)),
         )),
     ]
 };

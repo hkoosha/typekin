@@ -8,6 +8,7 @@ mod tests {
         Parse,
         ParseStream,
     };
+    use typekin_proof::FloatInterval;
 
     use crate::domain::float::{
         FloatForm,
@@ -763,25 +764,24 @@ mod tests {
         value: f64,
     ) -> bool {
         if value.is_nan() {
-            return form.nan;
+            return form.flags.nan;
         }
         if value == 0.0 {
             return if value.is_sign_negative() {
-                form.neg_zero
+                form.flags.neg_zero
             }
             else {
-                form.pos_zero
+                form.flags.pos_zero
             };
         }
         let decode = |bits| match subject {
             F::F032 => f64::from(f32::from_bits(u32::try_from(bits).unwrap())),
             F::F064 => f64::from_bits(bits),
         };
-        return form.intervals.iter().any(|&(lo, left, hi, right)| {
-            let (lo, hi) = (decode(lo), decode(hi));
-            return (lo < value || (left && lo == value))
-                && (value < hi || (right && value == hi));
-        });
+        return form
+            .intervals
+            .iter()
+            .any(|it| decode(it.lo) <= value && value <= decode(it.hi));
     }
 
     /// Every endpoint of the generated domains, its neighbours and both
@@ -817,19 +817,18 @@ mod tests {
     }
 
     #[test]
-    fn form_omits_empty_gaps_and_orders_open_intervals() {
+    fn form_omits_empty_gaps_and_ends_at_members() {
         let input = "domain = 1.0.. & !{1.0} | ..1.0 | ..f32::NEG_INFINITY";
         let config = resolved(input, F::F032);
         let domain = config.validation.float_domain().unwrap();
         let form = domain.form();
         assert!(form.is_ok(), "{input}: {form:?}");
         let form = form.unwrap();
-        let one = u64::from(1.0_f32.to_bits());
         assert_eq!(
             form.intervals,
             [
-                (u64::from(f32::NEG_INFINITY.to_bits()), true, one, false),
-                (one, false, u64::from(f32::INFINITY.to_bits()), true),
+                FloatInterval::f32(f32::NEG_INFINITY, 1.0_f32.next_down()),
+                FloatInterval::f32(1.0_f32.next_up(), f32::INFINITY),
             ],
             "{input}"
         );
@@ -873,10 +872,9 @@ mod tests {
         let domain = config.validation.float_domain().unwrap();
         let form = domain.form();
         assert!(form.is_ok(), "{input}: {form:?}");
-        let two = u64::from(2.0_f32.to_bits());
         assert_eq!(
             form.unwrap().intervals,
-            [(two, true, two, true)],
+            [FloatInterval::f32(2.0, 2.0)],
             "{input}"
         );
     }

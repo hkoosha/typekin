@@ -18,7 +18,7 @@ x-agent-compatible-skills:
 
 Read the [agent contract](../governance/agents.md) and [applicable policies](../governance/index.md). Locate the [owner and consumers](../domains/project.md), select the [affected contracts](../domains/index.md) and choose the [narrowest workflow](../recipes/index.md). Distinguish implementation evidence from design intent.
 
-Use [skill composition](../composability.md), not every available procedure. Report the result, changed locations, actual [checks](../commands.md), any stale expansions and unresolved questions.
+Use [skill composition](../composability.md), not every available procedure. Report the result, changed locations, actual [checks](../commands.md) and unresolved questions.
 
 ## Compatible procedures
 

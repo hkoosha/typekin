@@ -14,7 +14,7 @@ Use this procedure to change typekin build scripts, generators, check recipes or
 
 1. Trace the command from the root recipe into its script and nested Cargo commands. Identify toolchain selection, targets, features, lockfiles, outputs and cleanup.
 2. Keep checks read-only with respect to tracked files. Keep regeneration separate, preserve failures and propagate toolchains to fixtures. Do not enable CI.
-3. Update dependent recipes, the disabled pipeline and catalog when their inputs change. Respect the confirmation gate for example regeneration.
+3. Update dependent recipes, the disabled pipeline and catalog when their inputs change.
 
 ## Verify
 

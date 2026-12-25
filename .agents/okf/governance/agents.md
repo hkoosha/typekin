@@ -49,4 +49,4 @@ These are typekin's project rules. Apply the [other policies in scope](index.md)
   compatibility aliases or parallel legacy syntax; remove obsolete parsing and generated paths once callers and tests
   have moved.
 
-This rule applies without invoking a skill. Report the result, affected paths, [checks actually run](testing.md), stale expansions and any limits.
+This rule applies without invoking a skill. Report the result, affected paths, [checks actually run](testing.md) and any limits.

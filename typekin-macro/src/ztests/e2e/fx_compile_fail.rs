@@ -784,10 +784,10 @@ pub const fn width(value: Even) -> u32 {
 };
 
 pub(crate) const FUNNEL_SHIFT_NOT_CONST: Rejection = Rejection {
-    name: "with_nightly_alone_does_not_make_funnel_shifts_const",
+    name: "stable_1_97_does_not_make_funnel_shifts_const",
     expected: "funnel_shl` in constants",
     source: r#"
-#[typekin::integral(with = nightly, without = external)]
+#[typekin::integral(konst = stable_1_97, without = external)]
 pub struct Word(u32);
 
 pub const SHIFT: Word = Word::make(1).funnel_shl(Word::make(2), 4);

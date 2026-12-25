@@ -243,10 +243,11 @@ Every integer-backed type, bitflag value type, and packed record publishes its d
 (`FloatKin` for floats); with `use typekin::prelude::*;` it reads as `T::DOMAIN`. `DOMAIN.min()` and `DOMAIN.max()`
 return the least and greatest valid value as `Self`; a type without a `domain` has the raw type's extremes. Both are
 `Option`, absent where typekin cannot compute them: beside functions, for a domain it cannot bound
-(`count_ones in {3}`), and for a float domain under `mul` or holding only NaN. `DOMAIN.domain_dsl()` is the domain as
-written, functions included, and `None` only where every value is accepted. `const { T::DOMAIN.min().unwrap() }` turns
-that absence into a compile error. Where the domain is one interval, `make_clamped(raw)` returns the nearest valid value
-and `from_f64_clamped(f64)` rounds half away from zero first, returning `None` only for NaN:
+(`count_ones in {3}`), and for a float domain under `mul` or holding only NaN. `const { T::DOMAIN.min().unwrap() }`
+turns that absence into a compile error. `DOMAIN.domain_dsl()` is the domain as written, functions included, and `None`
+where none is written: every value is accepted or, in a packed record, checked field by field. Where the domain is one
+interval, `make_clamped(raw)` returns the nearest valid value and `from_f64_clamped(f64)` rounds half away from zero
+first, returning `None` only for NaN:
 
 ```rust
 use typekin::prelude::*;
@@ -363,10 +364,10 @@ error: `Percent + Percent` is not closed: 1 + 100 = 101 is outside `..=100`
 [proofs example](typekin-example/examples/my_proven.rs) uses both types.
 
 The functions of a domain are code typekin cannot read, so over them `prove` asks rustc instead: on a `u8` or `i8` type
-whose validation runs in constants (`konst = stable`, the default, or `nightly`), each listed operation gets a hidden
-constant that `cargo check` evaluates on every valid operand. The build fails with the first result the validation
-rejects; otherwise the operation skips validation like a proven one, and the type's other operations keep their check.
-Each entry costs some 30 ms of const evaluation.
+whose validation runs in constants (any `konst` but `none`), each listed operation gets a hidden constant that
+`cargo check` evaluates on every valid operand. The build fails with the first result the validation rejects; otherwise
+the operation skips validation like a proven one, and the type's other operations keep their check. Each entry costs
+some 30 ms of const evaluation.
 
 ```rust
 const fn is_even(value: u8) -> bool {
@@ -702,7 +703,8 @@ An integer-backed type forwards the primitive's methods in groups: `core_bits` (
 and `BITS`), `core_bytes` (`to_be_bytes`, `from_le`, …), and `core_math` (`abs`, `pow`, `div_euclid`, `midpoint`, …) are
 on by default; `with = [core_wrapping, core_saturating, core_overflowing, core_strict]` adds the `wrapping_*`,
 `saturating_*`, `overflowing_*`, and `strict_*` methods. Unsigned integer-backed types also read their raw value in
-parts (`byte0`, `word1`, …; `without = bit_access` removes them). `funnel_shl` and `funnel_shr` need `with = nightly`.
+parts (`byte0`, `word1`, …; `without = bit_access` removes them). Only unsigned types have `funnel_shl` and
+`funnel_shr`; calling them in a constant needs `konst = stable_1_101`, the default, or later.
 
 `with = core_ascii` forwards `u8`'s ASCII methods: the `is_ascii*` queries, `eq_ignore_ascii_case`, `escape_ascii`, and
 `to_ascii_uppercase` and `to_ascii_lowercase`, which return `Self` and validate it. It is off by default and an error on
@@ -945,14 +947,14 @@ and `wrapping` reject it. Circular and delta overlays also reject explicit `ord`
 to generated bitflag value types; nested bitflag integral configuration supports only the default overlay and no
 `produce`. Bitflag domains must include zero, and nested bitflag configuration cannot enable `non_zero`.
 
-`with = nightly` permits every nightly-only item that is not constness: the `step` overlay, `storage = pattern`,
-`funnel_shl`/`funnel_shr`, and for floats `core::fNN::math`. `konst = nightly` stays separate and also makes the `Step`
-implementation const. The `step` overlay implements `core::iter::Step`, so ordinary ranges of the type iterate values
-(the crate needs `#![feature(step_trait)]`); like `checked` it stands beside any other overlay
-(`overlay = [sequential, step]`). A domain must be one interval: a step past it is `None` from `forward_checked`, a
-panic from `forward` (a saturating type stops at the end), and the end with the overflow flag from
-`forward_overflowing`. `Step` cannot represent holes or report overflow, so `step` with a domain with holes, a function,
-a circular overlay, or a `checked` step that can fail is an error.
+`with = nightly` permits every nightly-only item that is not constness: the `step` overlay, `storage = pattern`, and for
+floats `core::fNN::math`. `konst = nightly` stays separate and also makes the `Step` implementation const. The `step`
+overlay implements `core::iter::Step`, so ordinary ranges of the type iterate values (the crate needs
+`#![feature(step_trait)]`); like `checked` it stands beside any other overlay (`overlay = [sequential, step]`). A domain
+must be one interval: a step past it is `None` from `forward_checked`, a panic from `forward` (a saturating type stops
+at the end), and the end with the overflow flag from `forward_overflowing`. `Step` cannot represent holes or report
+overflow, so `step` with a domain with holes, a function, a circular overlay, or a `checked` step that can fail is an
+error.
 
 ```rust
 #![feature(step_trait)]
@@ -1335,8 +1337,8 @@ may not overlap, and field docs and visibility carry over to the accessors.
   `values_struct` remove those items.
 - There are no operators or conversions besides `raw`. `unsafe_code = deny` only stops the record from vouching for its
   published domain (see [Proofs between types](#proofs-between-types)), its one `unsafe`.
-- Under the default `konst = stable`, the accessors are `const`, so each typekin field type needs a const `try_make`; a
-  field declared with `konst = none` needs `konst = none` on the record too.
+- Unless `konst = none`, the accessors are `const`, so each typekin field type needs a const `try_make`; a field
+  declared with `konst = none` needs `konst = none` on the record too.
 
 ## Serde
 
@@ -1470,14 +1472,22 @@ stored bits are no longer the value, so a `#[repr(transparent)]` type read throu
 
 ### Const mode
 
-`integral`, `float`, `bitflag`, `packed`, and `text` default to `konst = stable`. Set `konst = none` to make nothing
-optional const, `konst = read` to keep everything but what calls a function of a `domain`, or `konst = nightly` to
-enable const trait implementations and nightly-only integer operations as well. For integral, float, and bitflag,
-`stable` makes checked construction, raw value access, and core integer and float methods const. A `checked_op` form is
-`const` exactly when its operator is, so it needs `konst = nightly`. For packed records, it also makes `make`, `fields`,
-the getters, and the setters const. For text, it enables const read-only accessors; `nightly` additionally enables
-supported owned construction and conversion. `konst` is the only constness setting. Beside the facet crate (the
-default), `konst = nightly` selects the nightly mode and needs `typekin`'s `facet_nightly` feature (see
+`integral`, `float`, `bitflag`, `packed`, and `text` take one `konst` level, which says what the generated code may do
+in constants:
+
+| `konst`        | Compiler            | What is `const`                                                         |
+| -------------- | ------------------- | ----------------------------------------------------------------------- |
+| `none`         | Rust 1.101 or newer | Reads such as `raw` and `count_ones`, and `make` without a domain.      |
+| `stable_1_97`  | Rust 1.101 or newer | What Rust 1.97 allows. Pin it to keep a later default from adding more. |
+| `stable_1_101` | Rust 1.101 or newer | Also `funnel_shl` and `funnel_shr`. The default.                        |
+| `nightly`      | Nightly             | Also trait implementations, operators and nightly-only integer methods. |
+
+The default follows typekin's minimum Rust version, not your compiler. For integral, float, and bitflag, it makes
+checked construction, raw value access, and core integer and float methods const. A `checked_op` form is `const` exactly
+when its operator is, so it needs `konst = nightly`. For packed records, the default also makes `make`, `fields`, the
+getters, and the setters const. For text, it enables const read-only accessors; `nightly` additionally enables supported
+owned construction and conversion. `konst` is the only constness setting. Beside the facet crate (the default),
+`konst = nightly` selects the nightly mode and needs `typekin`'s `facet_nightly` feature (see
 [Facet traits](#facet-traits)).
 
 Full integral const generation requires `konst = nightly`. Until the relevant const features stabilize, it remains
@@ -1520,10 +1530,10 @@ enum Permission {
 }
 ```
 
-A function in a `domain` that is not a `const fn` needs `konst = read`: `try_make`, `next`, and the methods that
-validate their result are then plain functions, while `raw`, `count_ones`, and the other reads stay `const`. Without
-functions `read` equals `stable`. `packed` rejects it, as does a `bitflag` whose `integral = [domain = ..]` calls one to
-check the flag constants. Use `konst = none` to make nothing const.
+A function in a `domain` that is not a `const fn` needs `konst = none`. `try_make`, `next`, and the methods that
+validate their result are then plain functions, while `raw`, `count_ones`, and most other reads stay `const`. A
+`bitflag` always checks its named flags at compile time, so a function in its domain must be a `const fn` at every
+level.
 
 ```rust
 // Not a const fn:
@@ -1531,7 +1541,7 @@ fn is_valid(it: u32) -> bool {
     return it % 2 == 0;
 }
 
-#[typekin::integral(konst = read, domain = self::is_valid(_))]
+#[typekin::integral(konst = none, domain = self::is_valid(_))]
 struct Even(u32);
 
 const fn ones(it: Even) -> u32 {
@@ -1588,10 +1598,10 @@ fn main() {
 }
 ```
 
-The catch, and the rule that limits it: in the default mode every function that `konst = stable` makes `const` stays an
-inherent `const fn`, so the default mode is as `const` on stable as `without = external`. `make`, `try_make`, `raw`, the
-`core_*` forwards, the lossless conversions, bit-part access, and a counter's `next` stay where they are. What is not
-`const` on stable anyway (`map`, the `checked_*` forms, a text's edits, a bitflag's set algebra) becomes trait methods,
-which callers bring into scope with `use typekin::prelude::*`; operators keep their syntax and need no import. The
-nightly mode moves everything to `const` facet traits. `typekin::prelude` also brings `IntKin`, `FloatKin`, and
+The catch, and the rule that limits it: in the default mode every function that the default `konst` makes `const` stays
+an inherent `const fn`, so the default mode is as `const` on stable as `without = external`. `make`, `try_make`, `raw`,
+the `core_*` forwards, the lossless conversions, bit-part access, and a counter's `next` stay where they are. What is
+not `const` on stable anyway (`map`, the `checked_*` forms, a text's edits, a bitflag's set algebra) becomes trait
+methods, which callers bring into scope with `use typekin::prelude::*`; operators keep their syntax and need no import.
+The nightly mode moves everything to `const` facet traits. `typekin::prelude` also brings `IntKin`, `FloatKin`, and
 `TextKin`. `external_path = PATH` overrides `::typekin::facet`. It cannot be combined with `without = external`.

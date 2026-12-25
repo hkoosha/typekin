@@ -12,53 +12,48 @@ mod floats {
     };
     use crate::{
         FloatDomain,
+        FloatFlags,
+        FloatInterval,
         FloatKin,
         FloatKind,
     };
 
-    // Every choice of open/closed source ends against every subset of
-    // six consecutive nonzero values. The oracle just visits the values
+    // Every run of six consecutive nonzero values as the source against
+    // every subset of them. The oracle just visits the values
     // in order; no rank arithmetic or interval walk.
     fn sweep(
         kind: FloatKind,
         points: [u64; 6],
     ) {
         for mask in 0..1 << points.len() {
-            let mut intervals = [(0, true, 0, true); 6];
+            let mut intervals = [FloatInterval { lo: 0, hi: 0 }; 6];
             let mut len = 0;
             for (index, &bits) in points.iter().enumerate() {
                 if mask & (1 << index) != 0 {
-                    intervals[len] = (bits, true, bits, true);
+                    intervals[len] = FloatInterval { lo: bits, hi: bits };
                     len += 1;
                 }
             }
             let target =
-                FloatSet::new(kind, &intervals[..len], false, false, false);
+                FloatSet::new(kind, &intervals[..len], FloatFlags::NONE);
             for lo in 0..points.len() {
-                for hi in lo + 1..points.len() {
-                    for ends in 0..4 {
-                        let left = ends & 1 != 0;
-                        let right = ends & 2 != 0;
-                        let run = [(points[lo], left, points[hi], right)];
-                        let source =
-                            FloatSet::new(kind, &run, false, false, false);
-                        let mut expected = FloatVerdict::Proven;
-                        let start = lo + !left as usize;
-                        let end = hi + right as usize;
-                        for (i, &bits) in points[start..end].iter().enumerate()
-                        {
-                            if mask & (1 << (start + i)) == 0 {
-                                expected =
-                                    FloatVerdict::OutsideFloat(kind, bits);
-                                break;
-                            }
+                for hi in lo..points.len() {
+                    let run = [
+                        FloatInterval {
+                            lo: points[lo],
+                            hi: points[hi],
+                        },
+                    ];
+                    let source = FloatSet::new(kind, &run, FloatFlags::NONE);
+                    let mut expected = FloatVerdict::Proven;
+                    for (i, &bits) in points[lo..=hi].iter().enumerate() {
+                        if mask & (1 << (lo + i)) == 0 {
+                            expected = FloatVerdict::OutsideFloat(kind, bits);
+                            break;
                         }
-                        let result = float_from_float(source, target);
-                        assert_eq!(
-                            result, expected,
-                            "{run:?} against {mask:b}"
-                        );
                     }
+                    let result = float_from_float(source, target);
+                    assert_eq!(result, expected, "{run:?} against {mask:b}");
                 }
             }
         }
@@ -109,13 +104,13 @@ mod floats {
         let left = (first as f64).next_up();
         let right = second as f64;
         let mut intervals = [
-            (f64::NEG_INFINITY.to_bits(), true, left.to_bits(), true),
-            (right.to_bits(), true, f64::INFINITY.to_bits(), true),
+            FloatInterval::f64(f64::NEG_INFINITY, left),
+            FloatInterval::f64(right, f64::INFINITY),
         ];
-        let target = FloatSet::new(F64, &intervals, true, true, true);
+        let target = FloatSet::new(F64, &intervals, FloatFlags::ALL);
         assert_eq!(float_from_float(source, target), FloatVerdict::Proven);
-        intervals[1].1 = false;
-        let target = FloatSet::new(F64, &intervals, true, true, true);
+        intervals[1] = FloatInterval::f64(right.next_up(), f64::INFINITY);
+        let target = FloatSet::new(F64, &intervals, FloatFlags::ALL);
         assert_eq!(
             float_from_float(source, target),
             FloatVerdict::OutsideFloat(F32, second.to_bits() as u64),
@@ -124,19 +119,26 @@ mod floats {
 
     #[test]
     fn zero_flags_are_independent_of_numeric_intervals() {
-        let run = [((-1.0_f64).to_bits(), true, 1.0_f64.to_bits(), true)];
-        let no_zeros = FloatSet::new(F64, &run, false, false, false);
+        let run = [FloatInterval::f64(-1.0, 1.0)];
+        let no_zeros = FloatSet::new(F64, &run, FloatFlags::NONE);
         let split = [
-            ((-1.0_f64).to_bits(), true, 0, false),
-            (0, false, 1.0_f64.to_bits(), true),
+            FloatInterval::f64(-1.0, (-0.0_f64).next_down()),
+            FloatInterval::f64(0.0_f64.next_up(), 1.0),
         ];
-        let both = FloatSet::new(F64, &split, false, true, true);
+        let both = FloatSet::new(F64, &split, FloatFlags::ZEROS);
         assert_eq!(float_from_float(no_zeros, both), FloatVerdict::Proven);
         assert_eq!(
             float_from_float(both, no_zeros),
             FloatVerdict::OutsideFloat(F64, (-0.0_f64).to_bits()),
         );
-        let negative = FloatSet::new(F64, &run, false, true, false);
+        let negative = FloatSet::new(
+            F64,
+            &run,
+            FloatFlags {
+                neg_zero: true,
+                ..FloatFlags::NONE
+            },
+        );
         assert_eq!(
             float_from_float(both, negative),
             FloatVerdict::OutsideFloat(F64, 0),
@@ -145,8 +147,15 @@ mod floats {
 
     #[test]
     fn widening_preserves_nan_membership() {
-        let nan = FloatSet::new(F32, &[], true, false, false);
-        let not_nan = FloatSet::new(F64, &[], false, true, true);
+        let nan = FloatSet::new(
+            F32,
+            &[],
+            FloatFlags {
+                nan: true,
+                ..FloatFlags::NONE
+            },
+        );
+        let not_nan = FloatSet::new(F64, &[], FloatFlags::ZEROS);
         let verdict = float_from_float(nan, not_nan);
         assert_eq!(
             verdict,
@@ -164,13 +173,13 @@ mod floats {
         struct Opaque;
         impl FloatKin for Opaque {
             const DOMAIN: FloatDomain<Self> =
-                FloatDomain::new(F64).with_no_form("custom validation");
+                FloatDomain::new(F64).without_form("custom validation");
         }
         const SOURCE: crate::implied::SourceDomain<Opaque> =
             <Opaque as Source<_>>::DOMAIN;
         const _: () = SOURCE.prove(FloatSet::full(F64)).require("identity: ");
         assert_eq!(SOURCE.prove(FloatSet::full(F32)), FloatVerdict::Narrowing);
-        let empty = FloatSet::new(F64, &[], false, false, false);
+        let empty = FloatSet::new(F64, &[], FloatFlags::NONE);
         assert_eq!(
             SOURCE.prove(empty),
             FloatVerdict::NoForm("custom validation")
@@ -191,6 +200,8 @@ mod integers {
         float_from_int,
     };
     use crate::{
+        FloatFlags,
+        FloatInterval,
         FloatKind,
         IntDomain,
         IntKin,
@@ -246,7 +257,7 @@ mod integers {
 
     #[test]
     fn first_inexact_precedes_target_rejection_in_value_order() {
-        let target = FloatSet::new(F32, &[], false, false, false);
+        let target = FloatSet::new(F32, &[], FloatFlags::NONE);
         let pieces = [
             IntPiece::new(-(1 << 24) - 1, -1).with_step(2),
             IntPiece::new(0, 1 << 28).with_step(2),
@@ -287,16 +298,18 @@ mod integers {
     #[test]
     fn progressions_skip_only_covered_members() {
         let intervals = [
-            (
-                f64::NEG_INFINITY.to_bits(),
-                true,
-                (-3.5_f64).to_bits(),
-                true,
-            ),
-            ((-3.0_f64).to_bits(), false, 4.0_f64.to_bits(), false),
-            (4.5_f64.to_bits(), true, 17.0_f64.to_bits(), true),
+            FloatInterval::f64(f64::NEG_INFINITY, -3.5),
+            FloatInterval::f64((-3.0_f64).next_up(), 4.0_f64.next_down()),
+            FloatInterval::f64(4.5, 17.0),
         ];
-        let target = FloatSet::new(F64, &intervals, false, true, false);
+        let target = FloatSet::new(
+            F64,
+            &intervals,
+            FloatFlags {
+                neg_zero: true,
+                ..FloatFlags::NONE
+            },
+        );
         for step in 1..=19 {
             for lo in -32..=16 {
                 for count in 0..=9 {
@@ -323,7 +336,7 @@ mod integers {
         struct Byte;
         impl IntKin for Byte {
             const DOMAIN: IntDomain<Self> = IntDomain::new(true, 8)
-                .with_no_form("custom validation")
+                .without_form("custom validation")
                 .with_table(
                     &const {
                         let mut table = [false; 256];
@@ -336,17 +349,8 @@ mod integers {
         const RESULT: FloatVerdict =
             <Byte as Source<_>>::DOMAIN.prove(FloatSet::new(
                 F32,
-                &[
-                    (
-                        (-127.0_f32).to_bits() as u64,
-                        true,
-                        (-127.0_f32).to_bits() as u64,
-                        true,
-                    ),
-                ],
-                false,
-                false,
-                false,
+                &[FloatInterval::f32(-127.0, -127.0)],
+                FloatFlags::NONE,
             ));
         assert_eq!(RESULT, FloatVerdict::OutsideInt(IntValue::new(3)));
     }

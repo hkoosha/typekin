@@ -32,7 +32,7 @@ implementations, ownership, layout, constness, and runtime cost as API behavior.
 
 ## Workspace
 
-`Cargo.toml` is a virtual workspace. All members inherit Rust 2024 and `rust-version` 1.97. Use the [command catalog](../commands.md) from the workspace root.
+`Cargo.toml` is a virtual workspace. All members inherit Rust 2024 and `rust-version` 1.101. Use the [command catalog](../commands.md) from the workspace root.
 
 The repository is a Cargo workspace of five crates:
 

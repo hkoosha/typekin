@@ -454,7 +454,7 @@ mod arithmetic {
 
     #[test]
     fn interval_form_has_a_hull() {
-        let hull = hull(Some(&[IntPiece::new(-5, 7)]));
+        let hull = hull(&[IntPiece::new(-5, 7)]);
 
         assert!(matches!(
             hull,
@@ -468,35 +468,28 @@ mod arithmetic {
             IntPiece::new(0, 10).with_step(2),
             IntPiece::new(1, 9).with_step(2),
         ];
-        let hull = hull(Some(&pieces));
+        let hull = hull(&pieces);
 
         assert!(matches!(hull, Hull::Interval(0, 10)));
     }
 
     #[test]
     fn missing_residue_leaves_holes() {
-        let hull = hull(Some(&[IntPiece::new(0, 10).with_step(2)]));
+        let hull = hull(&[IntPiece::new(0, 10).with_step(2)]);
 
         assert!(matches!(hull, Hull::Holes));
     }
 
     #[test]
     fn single_member_is_a_point() {
-        let hull = hull(Some(&[IntPiece::new(7, 7)]));
+        let hull = hull(&[IntPiece::new(7, 7)]);
 
         assert!(matches!(hull, Hull::Point));
     }
 
     #[test]
-    fn missing_form_is_opaque() {
-        let hull = hull(None);
-
-        assert!(matches!(hull, Hull::Opaque));
-    }
-
-    #[test]
     fn full_u128_is_one_interval() {
-        let hull = hull(Some(&[IntPiece::gte0(0, u128::MAX)]));
+        let hull = hull(&[IntPiece::gte0(0, u128::MAX)]);
 
         assert!(matches!(hull, Hull::Interval(0, u128::MAX)));
     }

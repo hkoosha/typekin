@@ -28,7 +28,7 @@ cargo +nightly clippy --locked --workspace --all-targets -- -D warnings
 cargo +nightly test --locked --no-default-features
 cargo +nightly test --locked
 cargo +stable run --locked --example my_text
-cargo +1.97.0 check --locked -p typekin-proof
+cargo +1.101.0 check --locked -p typekin-proof
 ```
 
 ## Example smoke tests
@@ -94,7 +94,7 @@ under `target/typekin-scratch/`.
 ## Commands that rewrite files
 
 - `just facet-gen` renders and checks in a disposable copy before updating changed `typekin-facet/src/zz_gen_*.rs`. Use only when the defining inputs change.
-- `just expand` uses `expandem` and nightly formatting for all example expansions. Wait for [explicit confirmation](governance/documentation.md); list stale files until then.
+- `just expand [NAME]` regenerates the example expansions with `expandem --daemon` and nightly formatting. It is the preferred way to [expand](governance/documentation.md#examples-and-expansions).
 - `just fmt` formats Rust and Markdown, including `arena/` via `just fmt-arena`. Both `just fmt` and `just fmt-markdown`
   format the root and `adr/`, including README: do not run them unless that README change is explicitly requested.
 - `just fmt-rust`, `just fix`, `just fix-all` and `just expand` rewrite Rust sources only.

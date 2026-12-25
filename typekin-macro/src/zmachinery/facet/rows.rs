@@ -169,8 +169,7 @@ pub(crate) struct RowTrait {
     /// The primitive trait it extends; `Copy` for a root.
     pub(crate) supertrait: Option<&'static str>,
     pub(crate) sign: Sign,
-    /// The gate of its rows: `Always` (with `Nightly` rows in the nightly
-    /// module), `Unordered`, or `Std`.
+    /// The gate of its rows: `Always`, `Unordered`, or `Std`.
     pub(crate) gate: Gate,
     pub(crate) konst: bool,
     pub(crate) provider: Provider,
@@ -652,24 +651,20 @@ pub(crate) static CORE_ALIASES: LazyLock<[(&str, CoreOps); 5]> =
     });
 
 impl RowTrait {
-    /// Whether `row` of `table` is a method of this trait in the facet crate's
-    /// `nightly` module or its stable one: a table one of its type traits
-    /// holds, and the row's sign, gate, and constness; a `Nightly` row only
-    /// in the nightly module.
+    /// Whether `row` of `table` is a method of this trait: a table one of its
+    /// type traits holds, and the row's sign, gate, and constness.
     pub(crate) fn includes(
         &self,
         table: Table,
         row: &CoreFwd,
-        nightly: bool,
     ) -> bool {
         let konst = row.const_trait();
-        let gated = match (row.when.gate, self.gate) {
+        let gated = matches!(
+            (row.when.gate, self.gate),
             (Gate::Always, Gate::Always)
-            | (Gate::Unordered, Gate::Unordered)
-            | (Gate::Std, Gate::Std) => true,
-            (Gate::Nightly, Gate::Always) => nightly,
-            _ => false,
-        };
+                | (Gate::Unordered, Gate::Unordered)
+                | (Gate::Std, Gate::Std)
+        );
         return self.type_trait(table).is_some()
             && row.when.sign == self.sign
             && konst == self.konst
@@ -694,24 +689,20 @@ impl RowTrait {
     pub(crate) fn rows_of(
         &self,
         table: Table,
-        nightly: bool,
     ) -> impl Iterator<Item = &'static CoreFwd> {
         return table
             .rows()
             .iter()
-            .filter(move |row| self.includes(table, row, nightly));
+            .filter(move |row| self.includes(table, row));
     }
 
     /// Every row this trait holds, its type traits' tables in order.
     #[cfg_attr(not(test), allow(dead_code))]
-    pub(crate) fn rows(
-        &self,
-        nightly: bool,
-    ) -> impl Iterator<Item = &'static CoreFwd> {
+    pub(crate) fn rows(&self) -> impl Iterator<Item = &'static CoreFwd> {
         return self
             .type_traits
             .iter()
-            .flat_map(move |it| self.rows_of(it.table, nightly));
+            .flat_map(move |it| self.rows_of(it.table));
     }
 
     /// The facet feature its stable or nightly module needs for it:

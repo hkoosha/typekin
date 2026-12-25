@@ -48,15 +48,17 @@ mod ztests;
 ///
 /// # Configuration
 ///
-/// - `konst = none | stable_1_97 | nightly` selects a compiler baseline for
-///   the whole declaration. Omit it for the highest supported stable level
-///   at typekin's minimum Rust version (currently 1.97). An explicit pin
-///   stays fixed when that minimum rises. Neither the build toolchain nor
-///   Cargo features advance the selection.
+/// - `konst = none | stable_1_97 | stable_1_101 | nightly` selects a
+///   compiler baseline for the whole declaration. Omit it for the highest
+///   supported stable level at typekin's minimum Rust version (currently
+///   1.101). An explicit pin stays fixed when that minimum rises. Neither the
+///   build toolchain nor Cargo features advance the selection.
 ///   - `stable_1_97` (Rust 1.97 or newer): constant validation, `try_make`,
 ///     counter successors and primitive forwards such as `rotate_left` and
 ///     `pow`. Operators and friend construction remain runtime calls.
 ///     Rust 1.98 through 1.100 add no further supported constant calls.
+///   - `stable_1_101` (Rust 1.101 or newer): also `funnel_shl` and
+///     `funnel_shr`.
 ///   - `none`: disable configurable constness, including configurable reads,
 ///     for example when validation calls a runtime function. Numeric `raw`,
 ///     unvalidated `make` and `try_make`, required constants, and compile-time
@@ -78,8 +80,7 @@ mod ztests;
 /// - `with = FLAG | [FLAG, ...]` and `without = FLAG | [FLAG, ...]`;
 ///   `with = nightly` permits every nightly-only item that is no constness
 ///   (`konst = nightly` stays separate): the `step` overlay,
-///   `storage = pattern`, `funnel_shl`/`funnel_shr`, and for floats
-///   `core::fNN::math`
+///   `storage = pattern`, and for floats `core::fNN::math`
 /// - `without = external` and `external_path = PATH`: the expansion mode (below)
 /// - `with = human_readable`: omit the reserved `__` prefix where generated
 ///   names keep it: the private module, and names the declaration's own
@@ -300,8 +301,9 @@ mod ztests;
 ///
 /// `DOMAIN.domain_dsl()` is the domain as you would write it, for
 /// people to read: the set, then the functions,
-/// `(2..=4 | 8..10) & self::is_even(_)`. It is `None` only where the type
-/// accepts every value.
+/// `(2..=4 | 8..10) & self::is_even(_)`. It is `None` where no domain is
+/// written: the type accepts every value or, like a [`macro@packed`] record,
+/// checks it in its own way.
 ///
 /// ```
 /// use typekin::prelude::*;
@@ -414,13 +416,14 @@ mod ztests;
 /// value field is visible or nothing is validated:
 ///
 /// - `signed()` and `bits()` describe the raw integer.
-/// - `form()` is `Some(IntForm)` for a representable domain: the union
+/// - `form()` is `Ok(IntForm)` for a representable domain: the union
 ///   of its pieces, each an `IntPiece { lo, hi, step }` holding
 ///   `lo, lo + step, …, hi`, with ends in sign and magnitude (`IntValue`),
-///   sorted by `lo`. `no_form()` explains `None`.
+///   sorted by `lo`. An `Err` says why there is none.
 /// - `table()` gives membership for each 8-bit value (index `i + 128` for
 ///   signed values), or `None` for wider types or non-const validation.
-/// - `min()`, `max()`, and `text()` are the extremes (above).
+/// - `min()` and `max()` are the extremes, and `domain_dsl()` is the domain
+///   as written (above).
 /// - `declaration()` identifies the declaration for its literal macro.
 /// - `is_vouched()` says whether the type vouches for all of it.
 ///
@@ -702,8 +705,8 @@ mod ztests;
 /// their own `count_ones` writes `without = core_bits` and defines the
 /// methods they need. The bit-access methods (`bit_access`; unsigned only)
 /// read the raw value in parts: `byte{i}`, `word{i}`, `dword{i}`, and
-/// `qword{i}`. `funnel_shl` and `funnel_shr` need `with = nightly`;
-/// calling them in a constant also requires `konst = nightly`.
+/// `qword{i}`. Calling `funnel_shl` or `funnel_shr` (unsigned
+/// only) in a constant requires `konst = stable_1_101` or later.
 ///
 /// The item and its field take doc comments and lint attributes (`allow`,
 /// `expect`, `warn`, `deny`, `forbid`). `#[derive]` of `Debug`, `PartialEq`,
@@ -1321,7 +1324,7 @@ pub fn tree(
 ///
 /// # Configuration
 ///
-/// - `konst = none | stable_1_97 | nightly`, as in [`integral`], also
+/// - `konst = none | stable_1_97 | stable_1_101 | nightly`, as in [`integral`], also
 ///   applies to the value type. Even under `none`, functions in the nested
 ///   `domain` must be `const fn` to validate the named flag constants.
 /// - `value_name = Ident` (default `{Enum}Value`)
@@ -1391,7 +1394,7 @@ pub fn bitflag(
 ///
 /// # Configuration
 ///
-/// - `konst = none | stable_1_97 | nightly`, as in [`integral`]. `none`
+/// - `konst = none | stable_1_97 | stable_1_101 | nightly`, as in [`integral`]. `none`
 ///   allows runtime field validation but does not disable field fit proofs.
 /// - `value_name = Ident` (default `{Type}Values`)
 /// - `error = () | Name`: `Name` replaces the raw value in `try_make`'s error
@@ -1527,7 +1530,7 @@ pub fn packed(
 ///
 /// # Configuration
 ///
-/// - `std = bool` and `konst = none | stable_1_97 | nightly`, as in
+/// - `std = bool` and `konst = none | stable_1_97 | stable_1_101 | nightly`, as in
 ///   [`integral`]. `none` also turns off the literal macro.
 /// - `domain = {"literal", ...}`, or your own functions joined by `&`:
 ///   `domain = self::is_slug(_) & self::is_free(_)`
