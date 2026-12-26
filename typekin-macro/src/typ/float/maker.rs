@@ -40,6 +40,7 @@ use crate::typ::integral::flags::{
     IntegralName,
 };
 use crate::typ::integral::friend_proofs::WithinProof;
+use crate::typ::integral::items::CLAMPED_DOC;
 use crate::typ::integral::maker::Maker;
 use crate::zmachinery::facet::base::{
     DomainConsts,
@@ -611,35 +612,18 @@ impl Maker {
         };
     }
 
-    /// The float `make_clamped`: `raw` clamped into a domain that is one
-    /// interval of numbers (`ResolvedFloatDomain::interval`), built without
-    /// validation in release builds, except for NaN, which has no nearest
-    /// member and panics with the ingress message in every build. It can
-    /// panic, so `checked` leaves it out; or what it
-    /// lacks.
-    pub(crate) fn float_make_clamped(&self) -> Result<TokenStream, String> {
+    /// `make_clamped` for a float. `None` if the domain is not a single range,
+    /// or if nothing may panic: NaN has no nearest value, so it panics.
+    pub(crate) fn float_make_clamped(&self) -> Option<TokenStream> {
         let Num::Float(float) = self.el
         else {
             unreachable!("float clamping is a float's");
         };
-        if self.fixed_form().is_none() {
-            return Err(
-                "panics on NaN, which the `checked` overlay leaves out"
-                    .to_string(),
-            );
-        }
         let validation = &self.ctx.cfg.validation;
-        let domain = validation
-            .float_domain()
-            .ok_or("clamps into the domain, but there is none")?;
-        let interval = "clamps into a domain that is one interval of numbers";
-        if !validation.callbacks.is_empty() {
-            let cause = Opaque::callbacks(&validation.callbacks).cause();
-            return Err(format!("{interval}, but {cause}"));
+        if self.fixed_form().is_none() || !validation.callbacks.is_empty() {
+            return None;
         }
-        let (least, greatest) = domain.interval().ok_or_else(|| {
-            return format!("{interval}, but the domain is not one");
-        })?;
+        let (least, greatest) = validation.float_domain()?.interval()?;
         let below = (least != f64::NEG_INFINITY).then(|| {
             let least = self.float_value(least, float);
             quote! {
@@ -670,9 +654,8 @@ impl Maker {
             track_caller,
         } = FnAttrs::of(true, Output::Value);
         let konst = Konst::konst(self.ctx.cfg.konst_for(&[Konsts::Value]));
-        let doc = self.clamped_doc();
-        return Ok(quote! {
-            #[doc = #doc]
+        return Some(quote! {
+            #[doc = #CLAMPED_DOC]
             #must_use
             #[inline(always)]
             #track_caller

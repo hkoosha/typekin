@@ -187,7 +187,7 @@ fn storage_enum_name(target: &IntegralTarget) -> Ident {
 }
 
 /// `value` as it is written in code, such as `-5`.
-fn int_literal(value: Int) -> TokenStream {
+pub(crate) fn int_literal(value: Int) -> TokenStream {
     let magnitude = Literal::u128_unsuffixed(value.magnitude());
     return match value.is_negative() {
         true => quote! { -#magnitude },

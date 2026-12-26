@@ -162,7 +162,7 @@ impl Maker {
 
     /// Whether the type has `proven`: where some result is proven valid
     /// (`closure_proofs`), and where saturating arithmetic clamps results
-    /// into the domain (ADR 0016), which holds at with and without
+    /// into the domain (ADR 0016), which holds with and without
     /// `checked`.
     pub(crate) fn has_proven(&self) -> bool {
         return self.closure_proofs() || self.saturation.is_some();

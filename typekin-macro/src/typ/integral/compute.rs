@@ -429,7 +429,7 @@ impl Maker {
 
     /// `spec` saturating at the domain's bounds (ADR 0016): the
     /// primitive's `saturating_*`, then clamped to the domain's hull, so
-    /// every result is valid at with and without `checked`. Only a division
+    /// every result is valid, with and without `checked`. Only a division
     /// can fail, on a zero divisor the domain does not exclude for `rhs`:
     /// it panics as division does, or reports no result where the level
     /// checks division. Signed `MIN / -1` is `saturating_div`'s.

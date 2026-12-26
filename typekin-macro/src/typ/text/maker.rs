@@ -481,8 +481,8 @@ impl TextMaker {
         return self.messages.rejection(Failure::Value, &verdict);
     }
 
-    /// The error of a validation with parts (ADR 0007, G4; ADR 0032, ADR
-    /// 0046): an enum with a variant per way to fail. Each variant has its
+    /// The error of a validation with parts (ADR 0007, G4; ADR 0032):
+    /// an enum with a variant per way to fail. Each variant has its
     /// own `message()`, and `Display` appends its context: the length, the
     /// character (escaped as `char::escape_debug` does), the `FromStr`
     /// error, or the reason. Without a foreign payload it derives what the

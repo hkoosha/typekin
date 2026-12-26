@@ -1,3 +1,9 @@
+//! The methods of an integer or float type: `of`, `raw`, `try_make`, `next`,
+//! `make_clamped` and so on, and the private helpers behind them.
+//!
+//! Methods copied from the primitive, such as `count_ones`, are in `forward`.
+//! Trait impls are in `impls`.
+
 use proc_macro2::{
     Ident,
     Literal,
@@ -22,6 +28,7 @@ use crate::typ::integral::flags::{
 };
 use crate::typ::integral::forward::Site;
 use crate::typ::integral::maker::Maker;
+use crate::typ::integral::storage::int_literal;
 use crate::zmachinery::facet::base::DomainConsts;
 use crate::zmachinery::friend::{
     Capability,
@@ -53,7 +60,7 @@ use crate::zmachinery::values::{
     pointer_width_cfg,
 };
 
-/// Bit-access part types, in output order.
+/// The sizes that a value can be split into, such as the four `u8` of a `u32`.
 const BIT_PARTS: [N; 4] = [
     N::U008,
     N::U016,
@@ -61,9 +68,9 @@ const BIT_PARTS: [N; 4] = [
     N::U064,
 ];
 
-/// A lowest or highest value as `FIRST`, `MIN`, and `MAX` spell it: the raw
-/// type's `MIN` or `MAX`, which read the same at every pointer width, or a
-/// literal.
+/// A smallest or largest value, as it is written in the generated code. The
+/// ends of the primitive are written as `MIN` and `MAX`, because `usize::MAX`
+/// differs between targets.
 #[derive(Clone, Copy, PartialEq)]
 enum Extreme {
     Min,
@@ -72,7 +79,7 @@ enum Extreme {
 }
 
 impl Extreme {
-    /// `value` of a type ranging over `ty`.
+    /// How to write `value` for a primitive with the range `ty`.
     fn of(
         value: Int,
         ty: IntTy,
@@ -85,17 +92,20 @@ impl Extreme {
     }
 }
 
-/// What `saturating_next` and `checked_next` return where `next` fails.
+/// The doc line of `make_clamped`.
+pub(crate) const CLAMPED_DOC: &str = " Clamps the value to the type's domain.";
+
+/// What `saturating_next` and `checked_next` return if there is no next value.
 #[derive(Clone, Copy)]
 pub(crate) enum Miss {
-    /// `saturating_next`: `self`.
+    /// `saturating_next` returns the value itself.
     Saturate,
-    /// `checked_next`: `None`.
+    /// `checked_next` returns `None`.
     Check,
 }
 
 impl Miss {
-    /// What an invalid successor gives.
+    /// What to do if the next number is not in the domain.
     fn invalid(self) -> OnInvalid {
         return match self {
             Self::Saturate => OnInvalid::Else(quote! { self }),
@@ -103,7 +113,7 @@ impl Miss {
         };
     }
 
-    /// The statement that returns the successor, `constructed`.
+    /// Returns the next value, `constructed`.
     fn found(
         self,
         constructed: TokenStream,
@@ -116,7 +126,7 @@ impl Miss {
         };
     }
 
-    /// The form's output and what a miss returns.
+    /// The return type, and what to return if there is no next value.
     fn parts(self) -> (TokenStream, TokenStream) {
         return match self {
             Self::Saturate => (quote! { Self }, quote! { self }),
@@ -129,8 +139,8 @@ impl Miss {
 }
 
 impl Maker {
-    /// A form's `Self` output: in a `Result` with `or_err`'s error when
-    /// its body `fails` and `translation` passes the failure on.
+    /// The return type of a method that gives a `Self`. It is a `Result` if the
+    /// method can fail and `checked` reports that.
     fn self_output(
         &self,
         fails: bool,
@@ -145,8 +155,8 @@ impl Maker {
         };
     }
 
-    /// The bit-access block, which `Cfg::settle` leaves on only for an
-    /// unsigned value; none where it would be empty.
+    /// The methods that split the value into smaller parts. Only unsigned types
+    /// have them, and only if they are larger than a `u8`.
     pub(crate) fn ekran_bit_access_items(&self) -> TokenStream {
         if !self.ctx.cfg.flags.has(IntegralFlag::BitAccess) {
             return TokenStream::new();
@@ -169,8 +179,9 @@ impl Maker {
         };
     }
 
-    /// Every `part`-sized slice of the raw value, low to high, each behind
-    /// the pointer widths that have it.
+    /// One method per part of the size `part`, from the lowest bits to the
+    /// highest. A `usize` has fewer parts on some targets, so those methods get
+    /// a `cfg`.
     fn bit_access_parts(
         &self,
         part: N,
@@ -205,11 +216,11 @@ impl Maker {
         }
     }
 
-    /// `of` and `try_of`. `of` takes the friends whose `make` cannot fail
-    /// where a failure may not panic: every `Make` friend at
-    /// no `checked`, else only the `Within` friends, through their
-    /// own trait. `try_of` takes every `Make` friend at every level (ADR
-    /// 0052).
+    /// `of` and `try_of`, which make the type from a friend.
+    ///
+    /// `try_of` takes every `Make` friend and returns an error for an invalid
+    /// value. `of` panics instead. Under `checked` nothing may panic, so there
+    /// `of` takes only `Within` friends, whose values are always valid.
     pub(crate) fn make_fn_conv_of(&self) -> TokenStream {
         if self.ctx.cfg.without_of {
             return TokenStream::new();
@@ -217,8 +228,7 @@ impl Maker {
 
         let of = match self.fixed_form() {
             Some(_) => Some(Capability::Make),
-            None => self
-                .has_friend_with(Capability::Within)
+            None => any_friend_has(&self.ctx.cfg.friends, Capability::Within)
                 .then_some(Capability::Within),
         };
         let of = of.map(|capability| {
@@ -236,9 +246,9 @@ impl Maker {
         };
     }
 
-    /// `of<T>(it: T) -> Self`, named `name` and documented by `docs`, over
-    /// the friends of `capability`'s trait, whose `make` it calls and may
-    /// panic where `panics`: `of`, and `rescale` over `Rescale`.
+    /// A function that makes the type from every friend with `capability`:
+    /// `of`, or `rescale` for `Rescale` friends. `panics` says whether it can
+    /// panic.
     pub(crate) fn fn_conv_of(
         &self,
         capability: Capability,
@@ -273,9 +283,8 @@ impl Maker {
         };
     }
 
-    /// `try_of<T>(it: T) -> Result<Self, Raw>` over every `Make` friend,
-    /// whose `try_make` reports the rejected raw value (`error = Name`: the
-    /// enum).
+    /// `try_of`: like `of`, but returns an error for an invalid value. The
+    /// error is the value itself, or the enum of `error = Name`.
     fn fn_conv_try_of(&self) -> TokenStream {
         let ty = &self.ctx.ty;
         let rejection = self.rejection();
@@ -309,11 +318,9 @@ impl Maker {
         ]);
     }
 
-    /// `make(raw)`, which exists only for unvalidated types, where the
-    /// primitive is a `Make` friend. It skips the friend protocol: the friend
-    /// only casts the primitive to itself and builds through an unvalidated
-    /// constructor, so `make` calls `or_panic` directly, `const` like
-    /// unvalidated `try_make`.
+    /// `make`: makes the type from its primitive. Only a type without
+    /// validation has it, because it can't fail then. It is always `const`,
+    /// while `of` needs a friend trait and so a nightly compiler for that.
     pub(crate) fn make_fn_make(&self) -> TokenStream {
         if !self.makes_raw() {
             return TokenStream::new();
@@ -335,8 +342,7 @@ impl Maker {
         };
     }
 
-    /// Whether `make(raw)` exists, and with it the facet crate's `Construct`:
-    /// on an unvalidated type whose primitive is a `Make` friend.
+    /// Whether the type has `make`, and with it the facet crate's `Construct`.
     pub(crate) fn makes_raw(&self) -> bool {
         let el_makes = self
             .ctx
@@ -347,8 +353,8 @@ impl Maker {
         return el_makes && !self.ctx.cfg.validation.has_validation();
     }
 
-    /// `make(it)`'s `#[track_caller]` and body, which the facet crate's
-    /// `Construct::construct` shares.
+    /// The body of `make`, and its `#[track_caller]`. The facet crate's
+    /// `Construct` uses the same one.
     pub(crate) fn make_body(&self) -> (Option<TokenStream>, TokenStream) {
         let fp_or_panic = &self.ctx.fp_or_panic;
         let FnAttrs { track_caller, .. } =
@@ -361,12 +367,11 @@ impl Maker {
         );
     }
 
-    /// `raw`: the value as its primitive, on every integral and float
-    /// type, always `const` and always under this name; generated code
-    /// and other typekin types read the value through it.
+    /// `raw`: the value as its primitive. Every type has it under this name,
+    /// and it is always `const`, so other generated code can rely on it.
     pub(crate) fn make_fn_raw(&self) -> TokenStream {
         let el = &self.el;
-        let raw = &self.self_raw();
+        let raw = self.self_raw();
         let name = self.ctx.names.get(IntegralName::RawFn);
         return quote! {
             #[must_use]
@@ -377,6 +382,8 @@ impl Maker {
         };
     }
 
+    /// `into_u32` and so on, for every primitive that can hold all values of
+    /// the type.
     pub(crate) fn make_fn_conv_into(&self) -> TokenStream {
         let cfg = &self.ctx.cfg;
         if cfg.const_facet() || !cfg.flags.has(IntegralFlag::Into) {
@@ -399,9 +406,9 @@ impl Maker {
         return methods;
     }
 
-    /// `try_map`, and `map` where an invalid mapped value may panic: `map`
-    /// returns `Self`, and ingress keeps its own panic message. Under `external`
-    /// the facet crate's `TryMap` and `Map` provide them (`make_facet_forwards`).
+    /// `map` and `try_map`, which apply a function to the raw value and check
+    /// the result. Under `checked` there is only `try_map`. With `external`,
+    /// both come from the facet crate.
     pub(crate) fn make_map(&self) -> TokenStream {
         if !self.ctx.cfg.flags.has(IntegralFlag::Map) {
             return TokenStream::new();
@@ -471,12 +478,13 @@ impl Maker {
         };
     }
 
-    /// Whether the facet crate's `Map` provides `map` under `external`: where `map`
-    /// exists.
+    /// Whether the facet crate provides `map`: only if the type may panic.
     pub(crate) fn facet_map(&self) -> bool {
         return self.fixed_form().is_some();
     }
 
+    /// `try_into_u32` and so on, for the primitives that can hold every value.
+    /// These always return `Ok`.
     pub(crate) fn make_fn_conv_try_into_lossless(&self) -> TokenStream {
         if !self.ctx.cfg.inherent_try_into() {
             return TokenStream::new();
@@ -499,6 +507,8 @@ impl Maker {
         return methods;
     }
 
+    /// `try_into_u8` and so on, for the primitives that can't hold every value.
+    /// They return an error if the value doesn't fit.
     pub(crate) fn make_fn_conv_try_into_lossy(&self) -> TokenStream {
         if !self.ctx.cfg.inherent_try_into() {
             return TokenStream::new();
@@ -525,6 +535,9 @@ impl Maker {
         return methods;
     }
 
+    /// `precedes`, for sequence numbers that start again at 0. A number comes
+    /// before another one if the way forward to it is shorter than half of all
+    /// numbers. So 250 precedes 3 in a `u8`.
     pub(crate) fn make_precedes(&self) -> TokenStream {
         if !self.ctx.cfg.overlay.emits_precedes() {
             return TokenStream::new();
@@ -546,9 +559,8 @@ impl Maker {
         };
     }
 
-    /// `FIRST`, the lowest value validation admits, at each pointer width
-    /// that has one. It lies in the domain, so it is built without
-    /// validation.
+    /// `FIRST`: the smallest valid value. It needs no check, because it was
+    /// calculated from the domain.
     pub(crate) fn make_first(&self) -> syn::Result<TokenStream> {
         if !self.ctx.cfg.flags.has(IntegralFlag::First) {
             return Ok(TokenStream::new());
@@ -562,8 +574,8 @@ impl Maker {
         return Ok(self.per_width_self_const(&name, lowest));
     }
 
-    /// The lowest and the highest value validation admits at each pointer
-    /// width, `None` where it admits none; or why it has no form.
+    /// The smallest and the largest valid value at each pointer width. `None`
+    /// if no value is valid, `Err` if the domain can't be described as ranges.
     fn extremes(
         &self
     ) -> Result<[Option<(Extreme, Extreme)>; Width::COUNT], Opaque> {
@@ -579,8 +591,8 @@ impl Maker {
         return Ok(extremes);
     }
 
-    /// `pub const {name}: Self`, one per distinct value of `values`, behind
-    /// the pointer widths that have it, built without validation.
+    /// A constant called `name`. It gets a `cfg` where its value depends on the
+    /// pointer width.
     fn per_width_self_const(
         &self,
         name: &Ident,
@@ -599,8 +611,8 @@ impl Maker {
             .collect::<TokenStream>();
     }
 
-    /// `FIRST` cannot be found where validation has no form: at the first
-    /// callback, else at the domain.
+    /// The error if `FIRST` can't be calculated. It points at your function, or
+    /// else at the domain.
     fn first_error<T>(
         &self,
         why: &Opaque,
@@ -612,7 +624,9 @@ impl Maker {
         ));
     }
 
-    /// The least and greatest accepted values, where known at expansion.
+    /// The smallest and the largest valid value, for `DOMAIN.min()` and
+    /// `DOMAIN.max()`. `None` if they are not known, for example because of
+    /// your own functions.
     pub(crate) fn domain_consts(&self) -> Option<DomainConsts> {
         if !self.ctx.cfg.validation.callbacks.is_empty() {
             return None;
@@ -627,8 +641,7 @@ impl Maker {
         };
     }
 
-    /// The builder call that publishes the domain as written
-    /// (ADR 0023): the override, else validation's.
+    /// The call that publishes the domain as you wrote it (ADR 0023).
     pub(crate) fn domain_dsl(&self) -> TokenStream {
         let cfg = &self.ctx.cfg;
         let dsl = cfg.domain_dsl.clone();
@@ -636,8 +649,8 @@ impl Maker {
         return quote! { .with_domain_dsl(#dsl) };
     }
 
-    /// `next`, `saturating_next`, and `checked_next` as inherent functions,
-    /// except where `Counter` provides them without losing constness.
+    /// `next`, `saturating_next` and `checked_next`, unless the facet crate
+    /// provides them.
     pub(crate) fn make_counter(&self) -> TokenStream {
         let cfg = &self.ctx.cfg;
         match self.counter_placement(Site::Inherent) {
@@ -675,9 +688,8 @@ impl Maker {
         };
     }
 
-    /// `next`, named `name`: `self + 1` with checked arithmetic, validated
-    /// unless the domain's shape proves the sum valid. Where a failure may
-    /// not panic it returns `or_err`'s `Result`.
+    /// `next`: the value plus 1. It fails if that is not valid: by a panic, or
+    /// by a `Result` under `checked`.
     pub(crate) fn next_tokens(
         &self,
         name: &Ident,
@@ -719,10 +731,8 @@ impl Maker {
         };
     }
 
-    /// `saturating_next` or `checked_next` (`miss`), named `name`: `next`,
-    /// else what `miss` returns where `next` would fail. Its sum is checked
-    /// at with and without `checked` and an invalid successor is a miss, so it
-    /// never panics on either.
+    /// `saturating_next` or `checked_next`. They never panic: if there is no
+    /// next value, they return what `miss` says.
     pub(crate) fn bounded_next_tokens(
         &self,
         name: &Ident,
@@ -753,10 +763,10 @@ impl Maker {
             .proof_doc(self.ctx.cfg.validation.has_validation() && !body.fails);
         let konst = Konst::konst(self.ctx.cfg.konst_for(&[Konsts::Value]));
         let (visibility, konst, must_use) = site.decorations(konst, must_use);
-        // `saturating_next` reads the field, so `self` stays whole for its
-        // miss.
+        // Read the field directly: `saturating_next` may still have to return
+        // `self`.
         let lhs = match miss {
-            Miss::Saturate => self.self_raw().clone(),
+            Miss::Saturate => self.self_raw(),
             Miss::Check => {
                 let raw_fn = &self.ctx.raw_fn;
                 quote! { #raw_fn(self) }
@@ -782,9 +792,9 @@ impl Maker {
         };
     }
 
-    /// `make_clamped(raw) -> Self`: `raw` clamped into a domain that is one
-    /// interval at every pointer width, built without validation (a float's
-    /// NaN panics). Where it cannot be generated, there is none.
+    /// `make_clamped`: makes the type from its primitive. An invalid value
+    /// becomes the nearest valid one. Only a domain that is a single range has
+    /// it.
     pub(crate) fn make_make_clamped(&self) -> TokenStream {
         if !self.ctx.cfg.flags.has(IntegralFlag::FnMakeClamped) {
             return TokenStream::new();
@@ -796,13 +806,9 @@ impl Maker {
         return made.unwrap_or_default();
     }
 
-    pub(crate) fn clamped_doc(&self) -> &'static str {
-        return " Clamps the value to the type's domain.";
-    }
-
-    /// `from_f64_clamped(value) -> Option<Self>` on integers: `value`
-    /// rounded half away from zero and clamped as `make_clamped` clamps,
-    /// `None` only for NaN. Generated where `make_clamped` can be.
+    /// `from_f64_clamped`: rounds a float to the nearest integer, a half away
+    /// from zero, and then clamps it like `make_clamped`. Only NaN gives
+    /// `None`.
     pub(crate) fn make_from_f64_clamped(&self) -> TokenStream {
         if !self.ctx.cfg.flags.has(IntegralFlag::FnFromF64Clamped) {
             return TokenStream::new();
@@ -820,8 +826,8 @@ impl Maker {
                     Konst::konst(self.ctx.cfg.konst_for(&[Konsts::Value]));
                 let doc = " Rounds half away from zero, then clamps to the \
                            type's domain. Returns `None` only for NaN.";
-                // Below 2^52 in magnitude the whole part converts exactly
-                // through `i64`; above, every `f64` is whole already.
+                // Up to 2^52, `i64` holds the whole part exactly. Beyond that,
+                // every `f64` is a whole number anyway.
                 quote! {
                     #[doc = #doc]
                     #must_use
@@ -861,10 +867,10 @@ impl Maker {
         return made.unwrap_or_default();
     }
 
-    /// The integer `make_clamped`.
-    fn int_make_clamped(&self) -> Result<TokenStream, String> {
+    /// `make_clamped` for an integer.
+    fn int_make_clamped(&self) -> Option<TokenStream> {
         let hulls = self.clamp_hulls()?;
-        return Ok(self.clamped_items(
+        return Some(self.clamped_items(
             &hulls,
             |clamp, construct| {
                 let el = &self.el;
@@ -875,9 +881,8 @@ impl Maker {
                 } = FnAttrs::of(self.storage.write_panics(), Output::Value);
                 let konst =
                     Konst::konst(self.ctx.cfg.konst_for(&[Konsts::Value]));
-                let doc = self.clamped_doc();
                 quote! {
-                    #[doc = #doc]
+                    #[doc = #CLAMPED_DOC]
                     #must_use
                     #[inline(always)]
                     #track_caller
@@ -891,24 +896,19 @@ impl Maker {
         ));
     }
 
-    /// The hull of the domain at each pointer width, where it is
-    /// one interval; else what a clamping constructor lacks.
-    fn clamp_hulls(&self) -> Result<[(Int, Int); Width::COUNT], String> {
+    /// The range to clamp to at each pointer width. `None` if there is no
+    /// domain, or if it is not a single range.
+    fn clamp_hulls(&self) -> Option<[(Int, Int); Width::COUNT]> {
         if !self.ctx.cfg.validation.has_validation() {
-            return Err("clamps into the domain, but there is none".to_string());
+            return None;
         }
-        return self.interval_hulls().map_err(|cause| {
-            return format!(
-                "clamps into a domain that is one interval at every pointer \
-                width, but {cause}"
-            );
-        });
+        return self.interval_hulls().ok();
     }
 
-    /// One item per distinct hull of `hulls`, behind the pointer widths
-    /// that have it: `item(clamp, construct)` with the statements that
-    /// clamp `raw` into the hull and build `Self` from it without
-    /// validation, returned in `Some` where `optional`.
+    /// Writes `item` once for each different range, with a `cfg` if the ranges
+    /// depend on the pointer width. It gets the code that clamps the raw value
+    /// and the code that makes the type from it. `optional` wraps the result in
+    /// `Some`.
     fn clamped_items(
         &self,
         hulls: &[(Int, Int); Width::COUNT],
@@ -937,9 +937,8 @@ impl Maker {
             .collect::<TokenStream>();
     }
 
-    /// `value`, a raw result, saturated into the domain (ADR
-    /// 0016): clamped to its hull at each pointer width (`saturation`);
-    /// `value` itself without a domain, whose hull is the raw type's.
+    /// Limits the result of a saturating operation to the domain (ADR 0016).
+    /// Without a domain, the primitive's own limits are enough.
     pub(crate) fn clamped_to_domain(
         &self,
         value: TokenStream,
@@ -951,10 +950,8 @@ impl Maker {
         return self.clamped_into(hulls, value);
     }
 
-    /// The facet crate's `Saturation` constants (ADR 0038): the hull the
-    /// saturating arithmetic clamps into, `FLOOR` and `CEILING` at each
-    /// pointer width, as `clamped_to_domain` clamps; the raw type's ends
-    /// without a domain.
+    /// The limits of saturating arithmetic, as constants for the facet crate
+    /// (ADR 0038).
     pub(crate) fn saturation_consts(&self) -> TokenStream {
         let el = &self.el;
         let Some(hulls) = &self.saturation
@@ -979,8 +976,7 @@ impl Maker {
             .collect();
     }
 
-    /// `value` clamped into `hulls`, the domain's hull at each pointer
-    /// width.
+    /// `value`, limited to the range in `hulls`.
     pub(crate) fn clamped_into(
         &self,
         hulls: &[(Int, Int); Width::COUNT],
@@ -1004,8 +1000,7 @@ impl Maker {
         };
     }
 
-    /// The ends of `hulls` at each pointer width, as the raw type spells
-    /// them there.
+    /// Both ends of each range, as they are written in the generated code.
     fn hull_ends(
         &self,
         hulls: &[(Int, Int); Width::COUNT],
@@ -1018,8 +1013,8 @@ impl Maker {
         });
     }
 
-    /// `let raw = ..;`: `raw` clamped into `lo..=hi`, without the test of
-    /// an end that is the raw type's own, so it stays `const`.
+    /// The code that limits the raw value to `lo..=hi`. An end that is the end
+    /// of the primitive needs no comparison.
     fn clamp_statement(
         &self,
         (lo, hi): (Extreme, Extreme),
@@ -1049,7 +1044,7 @@ impl Maker {
         };
     }
 
-    /// An extreme as `FIRST`, `MIN`, and `MAX` spell it.
+    /// How `value` is written in the generated code.
     fn extreme_tokens(
         &self,
         value: Extreme,
@@ -1058,20 +1053,12 @@ impl Maker {
         return match value {
             Extreme::Min => quote! { #el::MIN },
             Extreme::Max => quote! { #el::MAX },
-            Extreme::Value(it) => {
-                let magnitude = Literal::u128_unsuffixed(it.magnitude());
-                match it.is_negative() {
-                    true => quote! { -#magnitude },
-                    false => quote! { #magnitude },
-                }
-            }
+            Extreme::Value(it) => int_literal(it),
         };
     }
 
-    /// `is_valid`: the type's validation of a raw value, which every
-    /// constructor that checks it calls (`Maker::validate`) rather than
-    /// repeating the condition; none without validation. `const` wherever
-    /// a const item may run validation (`is_valid_konst`).
+    /// `is_valid`: whether a raw value is valid. Larger checks are not repeated
+    /// in every constructor; they call this instead.
     pub(crate) fn make_is_valid(&self) -> TokenStream {
         if !self.ctx.cfg.validation.has_validation() {
             return TokenStream::new();
@@ -1090,10 +1077,9 @@ impl Maker {
         };
     }
 
-    /// Whether `is_valid` is `const`: an integer's where validation runs
-    /// in const items (`validation_konst`); a float domain's functions need
-    /// not be const (`math`), so a float's only where a const item runs it:
-    /// a const validating function, or `proven`.
+    /// Whether `is_valid` is `const`. A float's domain can call functions that
+    /// are not `const`, such as `sqrt`. So for floats it is `const` only if
+    /// something else needs that.
     pub(crate) fn is_valid_konst(&self) -> bool {
         let cfg = &self.ctx.cfg;
         return match self.el {
@@ -1104,6 +1090,8 @@ impl Maker {
         };
     }
 
+    /// `try_make`: makes the type from its primitive, or returns an error if
+    /// the value is not valid.
     pub(crate) fn make_fn_make_try(&self) -> TokenStream {
         let el = &self.el;
         let rejection = self.rejection();
@@ -1120,8 +1108,8 @@ impl Maker {
         };
     }
 
-    /// `try_make(it)`'s `#[track_caller]` and body, which the facet crate's
-    /// `Typekin::try_construct` shares.
+    /// The body of `try_make`, and its `#[track_caller]`. The facet crate's
+    /// `try_construct` uses the same one.
     pub(crate) fn try_make_body(&self) -> (Option<TokenStream>, TokenStream) {
         if !self.ctx.cfg.validation.has_validation() {
             let fp_or_panic = &self.ctx.fp_or_panic;
@@ -1143,19 +1131,8 @@ impl Maker {
         return (self.track_rejecting_write(), body);
     }
 
-    /// Whether any friend holds `capability`.
-    fn has_friend_with(
-        &self,
-        capability: Capability,
-    ) -> bool {
-        return any_friend_has(&self.ctx.cfg.friends, capability);
-    }
-
-    /// The constructor a failure panics in (`or_panic`): it validates and
-    /// panics with the type's `Value` message, or just constructs where
-    /// there is nothing to validate. Its output is fixed, so a validated
-    /// type has none where a failure may not panic: `or_err` validates
-    /// instead.
+    /// `or_panic`: makes the type and panics if the value is not valid. Under
+    /// `checked`, a type with validation has `or_err` instead.
     pub(crate) fn make_or_panic(&self) -> TokenStream {
         let el = &self.el;
         let name = self.ctx.names.get(IntegralName::OrPanic);
@@ -1194,10 +1171,8 @@ impl Maker {
         };
     }
 
-    /// `try_make_friend`: a friend's raw value, validated, its rejection reported
-    /// as `try_make` reports it (the raw value, or `error = Name`), for the
-    /// `Make::try_make` beside a `make` that panics on it. Emit it only
-    /// when a protocol body calls this reporting path (not `or_err`).
+    /// `try_make_friend`: checks the value of a friend and reports an invalid
+    /// one like `try_make`. Written only if some friend needs it.
     pub(crate) fn make_try_make_friend(
         &self,
         needed: bool,
@@ -1221,10 +1196,10 @@ impl Maker {
         };
     }
 
-    /// `or_err`: an operation's `Option` of a raw result, validated. Its
-    /// error is `Some(raw)` for an invalid result and `None` when there is
-    /// none (`error = Name`: `Invalid(raw)` and `Arithmetic`). Only emitted
-    /// where a failing operator passes its `Result` on.
+    /// `or_err`: makes the type from the result of an operation, for types
+    /// under `checked`. The error says whether the result was not valid
+    /// (`Some(raw)`) or whether there was none, such as after an overflow
+    /// (`None`). With `error = Name` it is that enum.
     pub(crate) fn make_or_err(&self) -> TokenStream {
         let Some(failure) = &self.ctx.failure
         else {
@@ -1259,8 +1234,8 @@ impl Maker {
         };
     }
 
-    /// The constructor of results a closure proof, or saturation into the
-    /// domain, shows valid (`proven`).
+    /// `proven`: makes the type from a result that is known to be valid. Only
+    /// debug builds check it.
     pub(crate) fn make_proven(&self) -> TokenStream {
         if !self.has_proven() {
             return TokenStream::new();
