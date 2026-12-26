@@ -258,7 +258,7 @@ impl Maker {
         let receiver = row.recv.receiver();
         let declared = self.core_fwd_parameters(row);
         let parameters = receiver.into_iter().chain(declared);
-        let output = row.ret.output(|it| it.concrete(self.num));
+        let output = row.ret.output(|it| it.concrete(self.el));
         let konst = Konst::konst(self.fwd_konst(row));
         let panics = match row.ret {
             Ret::Raw(_) => body.panics,
@@ -311,7 +311,7 @@ impl Maker {
         &self,
         row: &CoreFwd,
     ) -> impl Iterator<Item = TokenStream> {
-        let params = row.params(|it| it.concrete(self.num));
+        let params = row.params(|it| it.concrete(self.el));
         return params.into_iter().map(|(name, ty)| {
             let name = binding(&format!("__{name}"));
             return quote! { #name: #ty };

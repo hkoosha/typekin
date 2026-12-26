@@ -48,7 +48,7 @@ use crate::{
 #[diagnostic::on_unimplemented(
     message = "`{Self}` publishes no numeric domain",
     label = "not an integer or float type of typekin",
-    note = "a `friend` proves its values: declare `{Self}` with `#[typekin::integral]` or `#[typekin::float]`, or implement `typekin::proof::IntKin` or `FloatKin` for it",
+    note = "a `friend` publishes its values: declare `{Self}` with `#[typekin::integral]` or `#[typekin::float]`, or implement `typekin::proof::IntKin` or `FloatKin` for it",
     note = "for any other type, use `mapped = function({Self})`, which checks every value"
 )]
 pub trait Source<D>: Sized {

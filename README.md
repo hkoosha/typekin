@@ -436,7 +436,7 @@ Two keys declare which other types may take part, and what they may do. Both rea
 
 | Key | Accepts | Checks |
 | --------------------------------------------- | ----------------------------------------------- | ------------------------------ |
-| `friend = Make for Percent` | primitives and types that prove their values | skipped only where proven |
+| `friend = Make for Percent` | primitives and types that publish their values | skipped only where proven |
 | `mapped = Make for self::minutes(Duration)` | any type, through your own function | always run |
 
 ```rust

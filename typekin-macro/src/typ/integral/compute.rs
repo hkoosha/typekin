@@ -410,7 +410,7 @@ impl Maker {
         check_free: bool,
     ) -> (TokenStream, bool) {
         let plain =
-            spec.family == Konsts::Bit || matches!(self.num, Num::Float(_));
+            spec.family == Konsts::Bit || matches!(self.el, Num::Float(_));
         if plain {
             let value = raw_operator(spec);
             return match level.fallible() {
@@ -552,12 +552,12 @@ impl Maker {
     ) -> bool {
         return match slot.arithmetic {
             Arithmetic::Checked if spec.op == Op::Neg => {
-                matches!(self.num, Num::Int(it) if it.is_signed())
+                matches!(self.el, Num::Int(it) if it.is_signed())
                     && self.obligation(|it, _| it.excludes_in(|ty| ty.min))
             }
             Arithmetic::Checked => self.fits(spec, Self::slot_rhs(spec, slot)),
             Arithmetic::Primitive => {
-                self.ctx.cfg.generates_unsafe(self.num)
+                self.ctx.cfg.generates_unsafe(self.el)
                     && self.fits(spec, Self::slot_rhs(spec, slot))
             }
             Arithmetic::PrimitiveWrapping | Arithmetic::Saturating => false,
@@ -589,7 +589,7 @@ impl Maker {
         spec: &OpSpec,
     ) -> Option<TokenStream> {
         let cfg = &self.ctx.cfg;
-        if !cfg.generates_unsafe(self.num) || !cfg.owns_value() {
+        if !cfg.generates_unsafe(self.el) || !cfg.owns_value() {
             return None;
         }
         let checked = format_ident!("{}", spec.checked.name());

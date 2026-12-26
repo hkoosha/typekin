@@ -76,7 +76,7 @@ mod ztests;
 ///   called on the value and joined by `&`: `self::is_even(_)` (below).
 ///   `domain = _` is every value, the same as no `domain`.
 /// - `friend = SPEC | [SPEC, ...]`, where `SPEC` is
-///   `[CAPABILITY + ... for] Type`: types that prove their values (below)
+///   `[CAPABILITY + ... for] Type`: types that publish their values (below)
 /// - `mapped = SPEC | [SPEC, ...]`, where `SPEC` is
 ///   `[CAPABILITY + ... for] function(Type)`: any other type, whose values
 ///   are always checked (below)

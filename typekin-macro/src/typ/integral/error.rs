@@ -109,7 +109,7 @@ impl Maker {
                 " Why a [`{}`] could not be built.",
                 self.target.ident.unraw()
             ),
-            derive: Some(error_derive(matches!(self.num, Num::Int(_)))),
+            derive: Some(error_derive(matches!(self.el, Num::Int(_)))),
             konst: self.ctx.cfg.konst_for(&[Konsts::TryMake]),
             debug: None,
             deref: false,

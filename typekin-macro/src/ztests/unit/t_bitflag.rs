@@ -180,6 +180,12 @@ mod tests {
     }
 
     #[test]
+    fn rejects_root_rel_capability_at_its_span() {
+        let it = "friend = Rel for u8";
+        assert_root_capability_rejected(it, "Rel");
+    }
+
+    #[test]
     fn rejects_a_root_friend_without_capabilities() {
         let it = "mapped = convert(Source)";
         let this = syn::parse_str::<Cfg>(it);

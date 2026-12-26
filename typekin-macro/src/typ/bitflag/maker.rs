@@ -39,7 +39,7 @@ use crate::typ::integral::flags::{
     IntegralFlag,
     IntegralName,
 };
-use crate::typ::integral::within::{
+use crate::typ::integral::friend_proofs::{
     exact_int,
     outside_published,
     published_fits,

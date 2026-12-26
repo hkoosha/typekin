@@ -153,7 +153,7 @@ impl Maker {
     /// operations that report failure validate every result instead.
     pub(crate) fn proofs_available(&self) -> bool {
         let cfg = &self.ctx.cfg;
-        return matches!(self.num, Num::Int(_))
+        return matches!(self.el, Num::Int(_))
             && cfg.owns_value()
             && cfg.validation.has_validation()
             && cfg.validation.callbacks.is_empty()
@@ -181,7 +181,7 @@ impl Maker {
     /// proofs on. A domain alone is typekin's to prove.
     pub(crate) fn enumerable(&self) -> bool {
         let cfg = &self.ctx.cfg;
-        return matches!(self.num, Num::Int(N::U008 | N::I008))
+        return matches!(self.el, Num::Int(N::U008 | N::I008))
             && cfg.owns_value()
             && !cfg.validation.callbacks.is_empty()
             && !cfg.wide.panic_at.fallible()
@@ -373,7 +373,7 @@ impl Maker {
         holds: impl FnOnce(&ResolvedDomain, usize) -> bool,
     ) -> bool {
         let cfg = &self.ctx.cfg;
-        return matches!(self.num, Num::Int(_))
+        return matches!(self.el, Num::Int(_))
             && cfg.owns_value()
             && !cfg.wide.panic_at.fallible()
             && cfg.flags.has(IntegralFlag::Proven)
@@ -532,7 +532,7 @@ impl Maker {
         item: &ProveItem,
     ) -> syn::Result<()> {
         let name = &item.name;
-        if !matches!(self.num, Num::Int(_)) {
+        if !matches!(self.el, Num::Int(_)) {
             return name
                 .fail("closure proofs support integer-backed types only");
         }
@@ -760,7 +760,7 @@ impl Maker {
     /// its diagnostic: the width or the constness; empty for any other
     /// reason, which the diagnostic names itself.
     fn enumeration_hint(&self) -> &'static str {
-        if !matches!(self.num, Num::Int(N::U008 | N::I008)) {
+        if !matches!(self.el, Num::Int(N::U008 | N::I008)) {
             return "; enumeration proves them on `u8` and `i8` types only";
         }
         if !self.validation_konst() {

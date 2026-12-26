@@ -1,3 +1,10 @@
+//! The integer- and float-backed types: from the annotated struct to the
+//! finished expansion.
+//!
+//! `ekran` checks the struct, chooses its storage and puts the parts together.
+//! `Maker` holds what every part needs and what they planned; the other files of
+//! this folder add the methods that write one part each.
+
 use std::collections::{
     BTreeMap,
     BTreeSet,
@@ -40,6 +47,7 @@ use crate::typ::integral::flags::{
     IntegralName,
 };
 use crate::typ::integral::forward::OptionHelpers;
+use crate::typ::integral::friend_proofs::WithinProof;
 use crate::typ::integral::overlay::Slot;
 use crate::typ::integral::proof::{
     Enumeration,
@@ -50,7 +58,6 @@ use crate::typ::integral::storage::{
     StoragePlan,
     storage_plan,
 };
-use crate::typ::integral::within::WithinProof;
 use crate::zmachinery::carrier::{
     Carrier,
     path_of,
@@ -81,6 +88,7 @@ use crate::zmachinery::lib::{
     LINT_ATTRIBUTES,
     Messages,
     NUMERIC_LINTS,
+    Named as _,
     OnInvalid,
     Output,
     StdTrait,
@@ -231,8 +239,8 @@ fn value_field(item: &ItemStruct) -> syn::Result<&Field> {
     let Fields::Unnamed(fields) = &item.fields
     else {
         return item.ident.fail(
-            "expected a tuple struct with exactly one field \
-            of primitive integral type",
+            "expected a tuple struct with exactly one primitive field, \
+            such as `struct Percent(u8);`",
         );
     };
     if fields.unnamed.len() != 1 {
@@ -242,8 +250,8 @@ fn value_field(item: &ItemStruct) -> syn::Result<&Field> {
             .nth(1)
             .map_or_else(|| item.ident.span(), syn::spanned::Spanned::span);
         return span.fail(
-            "integral source declarations require exactly one primitive \
-            value field; phantom fields are generated automatically",
+            "expected exactly one primitive value field; phantom fields \
+            are generated automatically",
         );
     }
     return Ok(fields.unnamed.first().unwrap());
@@ -847,17 +855,16 @@ impl FriendTraits {
         has_generics: bool,
         facet: Option<(FacetProtocol, TokenStream)>,
     ) -> Self {
-        let (seal, conversion, conversion_path) = match &facet {
+        let seal = names.get(IntegralName::SealTrait);
+        let (conversion, conversion_path) = match &facet {
             Some((protocol, ty)) => {
                 let seal = protocol.path("Seal", ty);
                 (
-                    names.get(IntegralName::SealTrait),
                     Ident::new("conversion", Span::call_site()),
                     quote! { <#rhs_ty as #seal>::conversion },
                 )
             }
             None => {
-                let seal = names.get(IntegralName::SealTrait);
                 let conversion = names.get(IntegralName::Conversion);
                 let path = match has_generics {
                     true => {
@@ -865,7 +872,7 @@ impl FriendTraits {
                     }
                     false => quote! { #seal #arguments::#conversion },
                 };
-                (seal, conversion, path)
+                (conversion, path)
             }
         };
         return Self {
@@ -945,9 +952,7 @@ impl FriendTraits {
         &self,
         capability: Capability,
     ) -> TokenStream {
-        if let Some(path) = self
-            .external_trait_path(FacetProtocol::capability_trait(capability))
-        {
+        if let Some(path) = self.external_trait_path(capability.name()) {
             return path;
         }
         let name = self.of(capability);
@@ -997,7 +1002,6 @@ impl Ctx {
     fn new(
         target: &IntegralTarget,
         mut cfg: Box<Cfg>,
-        storage: &StoragePlan,
         el: Num,
     ) -> Self {
         cfg.validation.bind_owner(target.ty());
@@ -1047,7 +1051,7 @@ impl Ctx {
             }),
             Some(Translation::Unwrap) | None => None,
         };
-        let messages = cfg.messages(&target.ident, storage.raw);
+        let messages = cfg.messages(&target.ident, el);
 
         return Self {
             cfg,
@@ -1069,7 +1073,6 @@ impl Ctx {
 }
 
 pub(crate) struct Maker {
-    pub(crate) num: Num,
     pub(crate) storage: StoragePlan,
     /// The raw type, as generated code names it.
     pub(crate) el: Num,
@@ -1106,14 +1109,13 @@ impl Maker {
     ) -> syn::Result<Self> {
         cfg.check_denied()?;
         let el = storage.raw;
-        let ctx = Ctx::new(&target, cfg, &storage, el);
+        let ctx = Ctx::new(&target, cfg, el);
         let carrier = Carrier::new(
             ctx.names.get(IntegralName::Items),
             target.ident.clone(),
             target.external_generics(),
         );
         let mut this = Self {
-            num: storage.raw,
             storage,
             el,
             target,
@@ -1541,10 +1543,7 @@ impl Maker {
     /// The integer value type, for integer-only emitters (their flags are
     /// off for floats).
     pub(crate) fn repr(&self) -> N {
-        return self
-            .num
-            .int()
-            .expect("integer-only emitter on a float type");
+        return self.el.int().expect("integer-only emitter on a float type");
     }
 
     fn cast_enabled(
@@ -1617,7 +1616,7 @@ impl Maker {
     /// The least and the greatest value an integer-backed type can hold at each
     /// width, from its domain: `None` where the type does not own its
     /// value field (`Cfg::owns_value`: any raw value can be stored), without
-    /// a domain, or where the domain has no form. callbacks only
+    /// a domain, or where the domain has no form. Callbacks only
     /// reject more, so the domain's bounds hold beside them.
     fn held(
         raw: Num,
@@ -1722,9 +1721,9 @@ impl Maker {
         helpers: &mut OptionHelpers,
     ) -> TokenStream {
         return [
-            match self.num {
-                Num::Int(_) => self.make_within_source(domain_consts),
-                Num::Float(_) => self.make_float_source(domain_consts),
+            match self.el {
+                Num::Int(_) => self.make_int_kin(domain_consts),
+                Num::Float(_) => self.make_float_kin(domain_consts),
             },
             self.make_as_ref(),
             self.make_from_str(),

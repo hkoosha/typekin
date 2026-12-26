@@ -1,3 +1,7 @@
+//! Friends as every type family uses them: the grammar of `friend` and
+//! `mapped`, what each family accepts (`CapabilityPolicy`), and the traits and
+//! impls that carry it out (`Protocol`, ADR 0024).
+
 use std::cmp::Ordering;
 use std::collections::{
     BTreeMap,
@@ -52,7 +56,7 @@ use crate::zmachinery::runner::{
 use crate::zmachinery::values::Num;
 
 /// A type that may take part in the annotated type's operations. `friend`
-/// declares one that proves its values, `mapped` one that a function
+/// declares one that publishes its values, `mapped` one that a function
 /// converts.
 #[derive(Clone)]
 pub(crate) struct Friend {
@@ -72,15 +76,16 @@ pub(crate) enum Declaration {
 }
 
 /// A capability name with a fixed meaning. Friend capability sets stay
-/// `Ident`s because standalone `friends` accepts any capability name.
+/// `Ident`s because standalone `friend` accepts any capability name.
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub(crate) enum Capability {
     Make,
     Math,
     Bit,
     Rel,
-    /// `Make` without validation, after rustc has proven at compile time
-    /// that every source value lies in the target's domain.
+    /// `Make` from a source whose every value is proven, at compile time, to
+    /// lie in the target's domain. Only a source that does not vouch for its
+    /// values is still validated.
     Within,
     /// The source's hull mapped linearly onto the target's, proven at
     /// expansion or at compile time to be one interval on both sides.
@@ -142,8 +147,9 @@ pub(crate) struct CapabilityPolicy {
     pub(crate) unknown: &'static str,
 }
 
-/// The capabilities an integral friend can name.
-const INTEGRAL_ACCEPTS: &[Capability] = &[
+/// Every capability: a site that supports fewer rejects the others with a
+/// reason.
+const EVERY_CAPABILITY: &[Capability] = &[
     Capability::Make,
     Capability::Math,
     Capability::Bit,
@@ -156,7 +162,7 @@ const INTEGRAL_ACCEPTS: &[Capability] = &[
 /// `Make`, since `0 | friend` already builds the friend's value; and
 /// `Within` constructs, so it implies `Make`. `Make` validates either way.
 pub(crate) const INTEGRAL: CapabilityPolicy = CapabilityPolicy {
-    accepts: INTEGRAL_ACCEPTS,
+    accepts: EVERY_CAPABILITY,
     defaults: Ok(&[Capability::Math]),
     implies: &[
         (
@@ -176,7 +182,7 @@ pub(crate) const INTEGRAL: CapabilityPolicy = CapabilityPolicy {
 /// Float root friends: `Math` and `Within` imply `Make`. Floats have no
 /// bitwise operations or exact `Rescale`.
 pub(crate) const FLOAT: CapabilityPolicy = CapabilityPolicy {
-    accepts: INTEGRAL_ACCEPTS,
+    accepts: EVERY_CAPABILITY,
     defaults: Ok(&[Capability::Math]),
     implies: &[
         (Capability::Math, &[Capability::Make]),
@@ -220,13 +226,7 @@ const BITFLAG_ROOT_VALUE: &str = "bitflag root friends only support `Bit`; \
 /// Bitflag root friends bound the enum's bit operators only: every other
 /// capability would be accepted without generating anything.
 pub(crate) const BITFLAG_ROOT: CapabilityPolicy = CapabilityPolicy {
-    accepts: &[
-        Capability::Make,
-        Capability::Math,
-        Capability::Bit,
-        Capability::Within,
-        Capability::Rescale,
-    ],
+    accepts: EVERY_CAPABILITY,
     defaults: Err(
         "a bitflag root friend needs its capability: write `Bit for Type`",
     ),
@@ -242,6 +242,7 @@ pub(crate) const BITFLAG_ROOT: CapabilityPolicy = CapabilityPolicy {
         ),
         (Capability::Make, BITFLAG_ROOT_VALUE),
         (Capability::Math, BITFLAG_ROOT_VALUE),
+        (Capability::Rel, BITFLAG_ROOT_VALUE),
     ],
     unknown: "unknown capability",
 };
@@ -385,6 +386,9 @@ fn parse_grant(input: ParseStream) -> syn::Result<Option<BTreeSet<Ident>>> {
     let mut capabilities = BTreeSet::new();
     loop {
         let CapabilityName(capability) = input.parse()?;
+        if capabilities.contains(&capability) {
+            return capability.fail("duplicated capability");
+        }
         capabilities.insert(capability);
         if !input.peek(Token![+]) {
             break;
@@ -491,8 +495,8 @@ impl Friend {
                 let ty = spelled(&path);
                 return path.fail(format!(
                     "`mapped` needs a conversion: `mapped = \
-                    {granted}function({ty})`; a type that proves its own \
-                    values is for `friend`: `friend = {granted}{ty}`"
+                    {granted}function({ty})`; a type that publishes its \
+                    own values is for `friend`: `friend = {granted}{ty}`"
                 ));
             }
             (Declaration::Mapped, Some(mut types)) => {
@@ -645,10 +649,10 @@ pub(crate) struct ProtocolFriend {
     pub(crate) make_with: Option<TokenStream>,
     /// What `Make`'s `try_make` builds through.
     pub(crate) try_make_with: TryMakeWith,
-    /// Whether the friend's `make` can panic: the constructor it calls
-    /// can.
+    /// Whether the friend's `make` can panic: its conversion or the
+    /// constructor it calls can.
     pub(crate) make_panics: bool,
-    /// Whether its `try_make` can panic: the constructor it calls can.
+    /// Whether its `try_make` can panic, likewise.
     pub(crate) try_make_panics: bool,
     /// The `make` of a `Rescale` friend's own trait, which does not convert
     /// through the seal.
@@ -725,7 +729,7 @@ pub(crate) struct RescaleMake {
     pub(crate) constructor: TokenStream,
     /// The doc line saying why it cannot fail.
     pub(crate) doc: TokenStream,
-    /// Whether the constructor can panic.
+    /// Whether `make` can panic: `raw` or the constructor can.
     pub(crate) panics: bool,
 }
 
@@ -786,7 +790,7 @@ impl Grant {
     pub(crate) fn name(self) -> &'static str {
         return match self {
             Self::TryMake => "TryMake",
-            Self::Direct(it) => FacetProtocol::capability_trait(it),
+            Self::Direct(it) => it.name(),
         };
     }
 }
@@ -826,18 +830,6 @@ impl FacetProtocol {
         let path = self.facet.item(name);
         let token = &self.token;
         return quote! { #path<#token> };
-    }
-
-    /// The facet crate's trait of `capability`; `Make` is `TryMake` and `Make`.
-    pub(crate) fn capability_trait(capability: Capability) -> &'static str {
-        return match capability {
-            Capability::Make => "Make",
-            Capability::Math => "Math",
-            Capability::Bit => "Bit",
-            Capability::Rel => "Rel",
-            Capability::Within => "Within",
-            Capability::Rescale => "Rescale",
-        };
     }
 }
 
@@ -1218,7 +1210,7 @@ fn emit_facet_capability(
     };
     let Some(construction) = &protocol.construction
     else {
-        let name = FacetProtocol::capability_trait(capability);
+        let name = capability.name();
         return implementation(name, None);
     };
     match capability {
@@ -1260,11 +1252,11 @@ fn emit_facet_capability(
                     capability,
                 );
             });
-            let name = FacetProtocol::capability_trait(capability);
+            let name = capability.name();
             implementation(name, make)
         }
         _ => {
-            let name = FacetProtocol::capability_trait(capability);
+            let name = capability.name();
             implementation(name, None)
         }
     };

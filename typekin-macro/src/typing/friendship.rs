@@ -1,3 +1,6 @@
+//! The standalone `#[typekin::friend]` macro: the friend protocol for a type
+//! that is no typekin type, built through its own `of_parts`.
+
 use std::collections::BTreeSet;
 use std::fmt::{
     Debug,
@@ -380,7 +383,7 @@ impl FriendshipTypes {
         in_module: bool,
     ) -> Self {
         let relation = anchored(
-            cfg.relation.as_ref().expect("friendship relation is empty"),
+            cfg.relation.as_ref().expect("`ekran` requires a relation"),
             in_module,
             Anchor::ty,
         );
@@ -584,7 +587,10 @@ fn emit_friend(
     };
     let value = &types.value;
     let callback = anchored(
-        friend.conv.as_ref().expect("friend conversion missing"),
+        friend
+            .conv
+            .as_ref()
+            .expect("a `mapped` entry has a function"),
         types.in_module,
         Anchor::path,
     );

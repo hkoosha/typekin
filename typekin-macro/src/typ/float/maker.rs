@@ -38,8 +38,8 @@ use crate::typ::integral::flags::{
     IntegralFlag,
     IntegralName,
 };
+use crate::typ::integral::friend_proofs::WithinProof;
 use crate::typ::integral::maker::Maker;
-use crate::typ::integral::within::WithinProof;
 use crate::zmachinery::facet::base::{
     DomainConsts,
     Facet,
@@ -197,7 +197,7 @@ impl Maker {
     }
 
     fn float_kind(&self) -> FloatKind {
-        let Num::Float(float) = self.num
+        let Num::Float(float) = self.el
         else {
             unreachable!("a float proof has a float target");
         };
@@ -320,7 +320,7 @@ impl Maker {
     }
 
     /// `FloatKin` publishes the domain in every mode (ADR 0026).
-    pub(crate) fn make_float_source(
+    pub(crate) fn make_float_kin(
         &self,
         extremes: Option<&DomainConsts>,
     ) -> TokenStream {
@@ -542,7 +542,7 @@ impl Maker {
     /// number (the infinities without a domain), built without validation;
     /// or why they are not found at expansion.
     pub(crate) fn float_bounds(&self) -> Result<DomainConsts, String> {
-        let Num::Float(float) = self.num
+        let Num::Float(float) = self.el
         else {
             unreachable!("float bounds are a float's");
         };
@@ -597,7 +597,7 @@ impl Maker {
     /// panic, so `checked` leaves it out; or what it
     /// lacks.
     pub(crate) fn float_make_clamped(&self) -> Result<TokenStream, String> {
-        let Num::Float(float) = self.num
+        let Num::Float(float) = self.el
         else {
             unreachable!("float clamping is a float's");
         };

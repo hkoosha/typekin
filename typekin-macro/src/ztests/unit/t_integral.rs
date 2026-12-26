@@ -2563,6 +2563,7 @@ mod friend_grammar {
         for input in [
             "friend = Make for",
             "friend = Make + for u8",
+            "friend = Make + Make for u8",
             "friend = Make for 1",
             "friend = [Make for u8 Make for u16]",
             "friend = Make for u8, Make for u16",
@@ -2595,7 +2596,7 @@ mod friend_grammar {
         assert_eq!(
             error.to_string(),
             "`mapped` needs a conversion: `mapped = function(Percent)`; a \
-            type that proves its own values is for `friend`: `friend = \
+            type that publishes its own values is for `friend`: `friend = \
             Percent`",
         );
     }

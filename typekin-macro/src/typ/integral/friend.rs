@@ -1,3 +1,7 @@
+//! The friends of an integral type: which ones there are, and what its
+//! operators and protocol traits do for each. `friend_proofs` decides what is
+//! proven about their values, `zmachinery::friend` writes the protocol.
+
 use std::collections::BTreeMap;
 
 use proc_macro2::{
@@ -30,6 +34,10 @@ use crate::typ::integral::forward::{
     CheckedItems,
     OptionHelpers,
 };
+use crate::typ::integral::friend_proofs::{
+    fits_raw,
+    published_fits,
+};
 use crate::typ::integral::impls::{
     RhsForms,
     SlotForm,
@@ -43,10 +51,6 @@ use crate::typ::integral::overlay::{
     FacetArith,
     RhsKind,
     Slot,
-};
-use crate::typ::integral::within::{
-    fits_raw,
-    published_fits,
 };
 use crate::zmachinery::facet::base::Facet;
 use crate::zmachinery::facet::rows::MathOps;
@@ -65,7 +69,6 @@ use crate::zmachinery::friend::{
     TryMakeWith,
     any_friend_has,
     emit_protocol,
-    primitive,
     upsert_friend,
 };
 use crate::zmachinery::hide::anchor_path;
@@ -98,9 +101,6 @@ use crate::zmachinery::values::{
     Width,
     pointer_width_cfg,
 };
-
-/// Integral friend capabilities are validated: each has a protocol trait.
-const TRAITS: &str = "integral friend capabilities are validated";
 
 /// The friend protocol's capability traits that integral declares where
 /// something uses them, in declaration order; then `Within` and `Rescale`.
@@ -218,9 +218,12 @@ impl Maker {
         return self.published_conversion(friend);
     }
 
+    /// Rejects the declared friends that cannot work, then adds the ones every
+    /// type has: itself, its primitive (`BUILTIN_RULES`) and, without
+    /// validation, each primitive that fits.
     pub(crate) fn fix_friendship(&mut self) -> syn::Result<()> {
         let target: Path = syn::parse2(self.target.ty())
-            .expect("integral targets does not emit valid type paths");
+            .expect("integral targets emit valid type paths");
 
         self.reject_mapped_self()?;
         self.reject_lossy_relations()?;
@@ -261,7 +264,7 @@ impl Maker {
                     it.capabilities.insert(capability.ident());
                 }
                 // A declared `Rel for Self` says what the derive does;
-                // its impls would overlap to derive.
+                // its impls would overlap the derived ones.
                 if builtin.is_target && builtin.structural_eq {
                     it.capabilities.retain(|capability| {
                         return Capability::of(capability)
@@ -342,20 +345,19 @@ impl Maker {
         }
 
         for source in Num::items() {
-            if source == self.num {
+            if source == self.el {
                 continue;
             }
             let Some(cfg) = pointer_width_cfg(|width| {
-                source.can_safe_cast_to(self.num, width)
+                source.can_safe_cast_to(self.el, width)
             })
             else {
                 continue;
             };
-            let ty = format_ident!("{}", source.name());
             let mut newly_added = false;
             upsert_friend(
                 &mut self.ctx.cfg.friends,
-                Friend::from(&ty),
+                Friend::from(source),
                 |friend| {
                     newly_added =
                         friend.capabilities.insert(Capability::Make.ident());
@@ -367,15 +369,15 @@ impl Maker {
         }
     }
 
-    /// A primitive `friend` converts with `as`, which
-    /// may round into a float or truncate into an integer. That is the
-    /// meaning of a `Make` friend, whose integers are range-checked first
-    /// (`friend_narrow`); comparisons, arithmetic, and bit operations must
-    /// not silently change a value, so `Rel`, `Math`, and `Bit` need a
-    /// source the raw type holds exactly at every pointer width.
+    /// A primitive `friend` converts with `as`, which may round into a float
+    /// or truncate into an integer. `Make` allows that: a float rounds, and an
+    /// integer is range-checked first (`friend_narrow`). Comparisons,
+    /// arithmetic, and bit operations must not silently change a value, so
+    /// `Rel`, `Math`, and `Bit` need a source that the raw type holds exactly
+    /// at every pointer width.
     fn reject_lossy_relations(&self) -> syn::Result<()> {
         for friend in &self.ctx.cfg.friends {
-            let Some(source) = primitive(friend.ty.path())
+            let Some(source) = friend.source_primitive()
             else {
                 continue;
             };
@@ -392,7 +394,7 @@ impl Maker {
                 );
             }
             let exact = Width::ALL.map(|width| {
-                return source.can_safe_cast_to(self.num, width);
+                return source.can_safe_cast_to(self.el, width);
             });
             let Some(lossy) = exact.iter().position(|it| !it)
             else {
@@ -407,7 +409,7 @@ impl Maker {
             .find_map(|it| friend.capability(it));
             let Some(capability) = relation
             else {
-                if let (Num::Float(_), Num::Int(_)) = (source, self.num)
+                if let (Num::Float(_), Num::Int(_)) = (source, self.el)
                     && !friend.has(Capability::Within)
                     && !friend.has(Capability::Rescale)
                 {
@@ -427,7 +429,7 @@ impl Maker {
                 "{} -> {} is lossy{at}; primitive `{capability}` friends must \
                 convert exactly",
                 source.name(),
-                self.num.name(),
+                self.el.name(),
             ));
         }
         return Ok(());
@@ -466,7 +468,7 @@ impl Maker {
         &self,
         friend: &Friend,
     ) -> Option<NarrowSource> {
-        if !matches!(self.num, Num::Int(_))
+        if !matches!(self.el, Num::Int(_))
             || !friend.has(Capability::Make)
             || friend.has(Capability::Within)
             || friend.conv.is_some()
@@ -479,13 +481,13 @@ impl Maker {
                 .narrows_published(friend)
                 .then_some(NarrowSource::Published);
         }
-        let source @ Num::Int(integer) = primitive(friend.ty.path())?
+        let source @ Num::Int(integer) = friend.source_primitive()?
         else {
             return None;
         };
         if self.conditional_make.contains_key(&source)
             || Width::ALL.into_iter().all(|width| {
-                return source.can_safe_cast_to(self.num, width);
+                return source.can_safe_cast_to(self.el, width);
             })
         {
             return None;
@@ -1247,7 +1249,7 @@ impl Maker {
             quote! { Self }
         }
         else {
-            let Some(source) = primitive(friend.ty.path())
+            let Some(source) = friend.source_primitive()
             else {
                 return false;
             };
@@ -1266,7 +1268,7 @@ impl Maker {
             }
             else if !Width::ALL
                 .into_iter()
-                .all(|width| source.can_safe_cast_to(self.num, width))
+                .all(|width| source.can_safe_cast_to(self.el, width))
             {
                 return false;
             }
@@ -1317,9 +1319,7 @@ impl Maker {
             .iter()
             .filter(|it| self.target.is_target(it.ty.path()))
             .any(|it| {
-                return !self
-                    .emitted_capabilities(it.capabilities.iter())
-                    .is_empty();
+                return !self.emitted_capabilities(it).is_empty();
             });
     }
 
@@ -1348,34 +1348,37 @@ impl Maker {
         return Some(self.ctx.friends.of(capability).clone());
     }
 
-    /// The written capabilities that get a protocol impl, with their
-    /// traits.
-    fn emitted_capabilities<'a>(
+    /// The capabilities of `friend` that get a protocol impl, with their
+    /// traits, in the order of the capabilities' names.
+    fn emitted_capabilities(
         &self,
-        written: impl Iterator<Item = &'a Ident>,
+        friend: &Friend,
     ) -> Vec<(Ident, Capability)> {
-        let mut emitted = written
+        return friend
+            .capabilities
+            .iter()
             .filter_map(|written| {
-                let capability = Capability::of(written).expect(TRAITS);
+                let capability = Capability::of(written)
+                    .expect("integral friend capabilities are validated");
                 let name = self.emitted_trait(capability)?;
                 return Some((name, capability));
             })
-            .collect::<Vec<_>>();
-        emitted.sort_by_key(|(_, it)| it.name());
-        return emitted;
+            .vec();
     }
 
+    /// What the protocol emits for `friend`: its conversion and its
+    /// constructors. `None`: it has no capability with a trait.
     fn protocol_friend(
         &self,
         friend: &Friend,
     ) -> Option<ProtocolFriend> {
-        let capabilities =
-            self.emitted_capabilities(friend.capabilities.iter());
+        let capabilities = self.emitted_capabilities(friend);
         if capabilities.is_empty() {
             return None;
         }
 
-        let make_cfg = primitive(friend.ty.path())
+        let make_cfg = friend
+            .source_primitive()
             .and_then(|source| self.conditional_make.get(&source));
         let seal_cfg = if capabilities.len() == 1 {
             make_cfg.cloned().unwrap_or_default()
@@ -1571,7 +1574,7 @@ impl Maker {
     ) -> TokenStream {
         let facet = &protocol.facet;
         let is_konst = self.ctx.cfg.konst_for(&[Konsts::Facet]);
-        let arithmetic = match self.num {
+        let arithmetic = match self.el {
             Num::Float(_) => None,
             Num::Int(_) => Some(self.ctx.cfg.overlay.arithmetic()),
         };

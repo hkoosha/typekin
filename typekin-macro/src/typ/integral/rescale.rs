@@ -21,8 +21,8 @@ use syn::ext::IdentExt as _;
 use typekin_proof::internal::hot::Round;
 
 use crate::typ::integral::flags::IntegralName;
+use crate::typ::integral::friend_proofs::per_width_const;
 use crate::typ::integral::maker::Maker;
-use crate::typ::integral::within::per_width_const;
 use crate::zmachinery::facet::base::Facet;
 use crate::zmachinery::friend::{
     Capability,

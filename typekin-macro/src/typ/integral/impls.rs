@@ -779,7 +779,7 @@ impl Maker {
         for target in Num::items() {
             let Some(cfg) = pointer_width_cfg(|width| {
                 return self.casts.has(target, width)
-                    && !self.num.can_safe_cast_to(target, width);
+                    && !self.el.can_safe_cast_to(target, width);
             })
             else {
                 continue;
@@ -1014,7 +1014,7 @@ impl Maker {
         slot: &Slot,
     ) -> bool {
         let plain =
-            operator.family == Konsts::Bit || matches!(self.num, Num::Float(_));
+            operator.family == Konsts::Bit || matches!(self.el, Num::Float(_));
         return (self.ctx.cfg.validation.has_validation()
             && slot.produce.is_self())
             || (!plain && arithmetic_panics(slot.arithmetic, operator));
@@ -1549,7 +1549,7 @@ impl Maker {
         let structural = self.ctx.cfg.structural_eq(self.target.has_generics());
         let same = match (structural, self.derived(IntegralFlag::PartialOrd)) {
             (false, _) => Vec::new(),
-            (true, true) => match self.num {
+            (true, true) => match self.el {
                 Num::Int(_) => Vec::new(),
                 Num::Float(_) => {
                     let targets = explicit_float_order();
@@ -1603,7 +1603,7 @@ impl Maker {
                 return #call;
             }
         };
-        return match self.num {
+        return match self.el {
             Num::Int(_) => vec![(TokenStream::new(), forwarded)],
             Num::Float(_) => {
                 let targets = explicit_float_order();

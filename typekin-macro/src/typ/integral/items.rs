@@ -508,7 +508,7 @@ impl Maker {
         let mut methods = TokenStream::new();
         for (target, cfg) in self.cast_targets(false) {
             let name = self.ctx.names.get(IntegralName::TryInto(target));
-            let bodies = cast::lossy_bodies(self.num, target, cfg, |width| {
+            let bodies = cast::lossy_bodies(self.el, target, cfg, |width| {
                 return self.casts.has(target, width);
             });
             for (cfg, body) in bodies {
@@ -617,7 +617,7 @@ impl Maker {
         if !self.ctx.cfg.validation.callbacks.is_empty() {
             return None;
         }
-        return match self.num {
+        return match self.el {
             Num::Int(_) => {
                 Some(DomainConsts::new(self.extremes().ok()?, |value| {
                     self.construct_self(self.extreme_tokens(value))
@@ -789,7 +789,7 @@ impl Maker {
         if !self.ctx.cfg.flags.has(IntegralFlag::FnMakeClamped) {
             return TokenStream::new();
         }
-        let made = match self.num {
+        let made = match self.el {
             Num::Int(_) => self.int_make_clamped(),
             Num::Float(_) => self.float_make_clamped(),
         };
@@ -1096,7 +1096,7 @@ impl Maker {
     /// a const validating function, or `proven`.
     pub(crate) fn is_valid_konst(&self) -> bool {
         let cfg = &self.ctx.cfg;
-        return match self.num {
+        return match self.el {
             Num::Int(_) => self.validation_konst(),
             Num::Float(_) => {
                 cfg.try_make_konst() || cfg.helper_konst() || self.has_proven()

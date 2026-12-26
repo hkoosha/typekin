@@ -1,13 +1,10 @@
-//! `Within` friends of integral targets, and what every integral source
-//! publishes through `IntKin` (`domain::within`, ADR 0026).
+//! What an integral type proves about its friends (ADR 0026).
 //!
-//! A source publishes its raw type, its form per pointer width (or why it
-//! has none), and for 8-bit raw types the table of its validation, all from
-//! its domain, and whether it vouches for them. A target proves each typekin
-//! friend in a constant that rustc evaluates: the table against the target's
-//! own validation when both are const-callable, else the source's form
-//! against the target's with the shared check. Primitive sources are decided
-//! here, at expansion.
+//! A constant that rustc evaluates proves each typekin friend: the table it
+//! publishes against this type's own validation when both are const-callable,
+//! else its form against this type's with the shared check. Primitive friends
+//! are decided here, at expansion. What such a friend publishes is `publish`'s
+//! part.
 
 use proc_macro2::TokenStream;
 use quote::ToTokens;
@@ -21,15 +18,11 @@ use typekin_proof::internal::message::Message;
 
 use crate::domain::within::{
     Form,
-    Opaque,
     subset,
 };
 use crate::typ::integral::flags::IntegralName;
 use crate::typ::integral::maker::Maker;
-use crate::zmachinery::facet::base::{
-    DomainConsts,
-    Facet,
-};
+use crate::zmachinery::facet::base::Facet;
 use crate::zmachinery::friend::{
     Capability,
     Friend,
@@ -38,9 +31,7 @@ use crate::zmachinery::lib::{
     Failure,
     Konsts,
     panic_with,
-    unsafe_block,
 };
-use crate::zmachinery::lit::declaration;
 use crate::zmachinery::quote::quote;
 use crate::zmachinery::runner::MkErr;
 use crate::zmachinery::values::{
@@ -71,151 +62,7 @@ enum Verdict {
 
 impl Maker {
     // -------------------------------------------------------------------------
-    // Source side
-
-    /// A type's domain, with its extremes: a visible field widens the form
-    /// and the table to every raw value, not the extremes.
-    pub(crate) fn make_within_source(
-        &self,
-        extremes: Option<&DomainConsts>,
-    ) -> TokenStream {
-        let cfg = &self.ctx.cfg;
-        let facet = cfg.facet.as_ref();
-        let el = &self.el;
-        let signed = self.repr().is_signed();
-        let domain = Facet::proof(facet, "IntDomain");
-        let table = self.within_table();
-        let ty = &self.target.ident;
-        let hash = declaration(ty);
-        let dsl = self.domain_dsl();
-        let values = Width::ALL.map(|width| {
-            let source = self.source_form(width);
-            let extremes = extremes.map(|it| it.builder(width));
-            let value = quote! {
-                #domain::new(#signed, #el::BITS)
-                    #source
-                    #table
-                    #extremes
-                    #dsl
-                    .with_declaration(#hash)
-            };
-            if !cfg.generates_unsafe(self.num) {
-                return value;
-            }
-            // Only the promise is unsafe, not validation or user callbacks.
-            let vouched =
-                unsafe_block(ty.span(), quote! { __domain.vouched() });
-            return quote! { { let __domain = #value; #vouched } };
-        });
-        let constants = by_width(values).into_iter().map(|(cfg, value)| {
-            quote! { #cfg const DOMAIN: #domain<Self> = #value; }
-        });
-        return self.impl_trait(
-            false,
-            Facet::proof(facet, "IntKin"),
-            quote! { #(#constants)* },
-        );
-    }
-
-    /// Fully qualified so that an inherent `DOMAIN` cannot stand in for
-    /// the domain bound to `source` by the trait.
-    pub(crate) fn int_domain(
-        &self,
-        source: impl ToTokens,
-    ) -> TokenStream {
-        let kin = Facet::proof(self.ctx.cfg.facet.as_ref(), "IntKin");
-        return quote! { <#source as #kin>::DOMAIN };
-    }
-
-    /// `IntDomain::new` already covers every raw value. Narrow it only
-    /// for an owned field: to a generated validation's own form (packed's)
-    /// or what the domain admits.
-    fn source_form(
-        &self,
-        width: Width,
-    ) -> TokenStream {
-        let cfg = &self.ctx.cfg;
-        if !cfg.owns_value() {
-            return TokenStream::new();
-        }
-        let facet = cfg.facet.as_ref();
-        let form = if let Some(form) = &cfg.source_form {
-            form.published(facet)
-        }
-        else if cfg.validation.has_validation() {
-            match self.validation_form(width) {
-                Ok(form) => form.published(facet),
-                Err(reason) => {
-                    let ty = self.target.ident.unraw().to_string();
-                    let reason = reason.describe(&ty);
-                    return quote! { .without_form(#reason) };
-                }
-            }
-        }
-        else {
-            return TokenStream::new();
-        };
-        return quote! { .with_form(#form) };
-    }
-
-    /// What validation admits at `width`; a generated
-    /// validation (packed's) gives its own reason for having no form.
-    fn validation_form(
-        &self,
-        width: Width,
-    ) -> Result<Form, Opaque> {
-        let cfg = &self.ctx.cfg;
-        let form = cfg.validation.form(self.repr(), width);
-        return form.map_err(|it| cfg.opaque.clone().unwrap_or(it));
-    }
-
-    /// An 8-bit integer-backed type's validation at every raw value, as
-    /// `source_form` publishes it, when it is const-callable: entry `i`
-    /// holds raw `i` (`u8`) or `i - 128` (`i8`).
-    fn within_table(&self) -> TokenStream {
-        let cfg = &self.ctx.cfg;
-        let decode = match self.repr() {
-            N::U008 => quote! { __index as ::core::primitive::u8 },
-            N::I008 => {
-                quote! { (__index as ::core::primitive::i16 - 128) as ::core::primitive::i8 }
-            }
-            _ => return TokenStream::new(),
-        };
-        if !cfg.owns_value() || !cfg.validation.has_validation() {
-            return quote! { .with_table(&[true; 256]) };
-        }
-        if !self.validation_konst() {
-            return TokenStream::new();
-        }
-        let el = &self.el;
-        let validation = self.validate_call(&quote! { __value });
-        return quote! {
-            .with_table(&const {
-                let mut __table = [false; 256];
-                let mut __index = 0;
-                while __index < 256 {
-                    let __value: #el = #decode;
-                    __table[__index] = #validation;
-                    __index += 1;
-                }
-                __table
-            })
-        };
-    }
-
-    /// Whether validation runs in const items: a domain alone always does,
-    /// and callbacks do when a generated `const fn` (`try_make`,
-    /// `or_panic`) already runs them, so rustc already requires them to be
-    /// const.
-    pub(crate) fn validation_konst(&self) -> bool {
-        let cfg = &self.ctx.cfg;
-        return cfg.validation.callbacks.is_empty()
-            || cfg.try_make_konst()
-            || cfg.helper_konst();
-    }
-
-    // -------------------------------------------------------------------------
-    // Target side: planning
+    // Planning
 
     /// Every `Within` friend and its proof: primitive sources are decided
     /// now, and a refuted or unprovable one fails at its span.
@@ -233,7 +80,7 @@ impl Maker {
                     "a type is always within itself; remove this friend",
                 );
             }
-            let proof = match (self.num, friend.source_primitive()) {
+            let proof = match (self.el, friend.source_primitive()) {
                 (Num::Float(_), _) => {
                     self.plan_float_within(friend, compiled)?
                 }
@@ -385,7 +232,7 @@ impl Maker {
     }
 
     // -------------------------------------------------------------------------
-    // Target side: emission
+    // Emission
 
     /// The constructor of proven sources (`within`): no validation, which a
     /// `debug_assert!` still checks. A `Within` friend's `make` calls it
@@ -425,7 +272,7 @@ impl Maker {
         }
         let el = &self.el;
         let value = self.source_value(friend);
-        let fits = matches!(self.num, Num::Int(_)).then(|| {
+        let fits = matches!(self.el, Num::Int(_)).then(|| {
             let fits = published_fits(self.el, &self.friend_domain(friend));
             let panic = self.outside_published(friend);
             return quote! {
@@ -470,7 +317,7 @@ impl Maker {
             return false;
         }
         let within = friend.has(Capability::Within);
-        return match self.num {
+        return match self.el {
             Num::Int(_) => within || self.converts_exactly(friend),
             Num::Float(_) => within && self.ctx.cfg.validation.has_validation(),
         };
@@ -482,12 +329,22 @@ impl Maker {
         &self,
         friend: &Friend,
     ) -> TokenStream {
-        if matches!(self.num, Num::Float(_)) {
+        if matches!(self.el, Num::Float(_)) {
             return self.float_friend_domain(friend);
         }
         let path = friend.source_path();
         return self
             .int_domain(self.target.external_type(&parse_quote! { #path }));
+    }
+
+    /// Fully qualified so that an inherent `DOMAIN` cannot stand in for
+    /// the domain bound to `source` by the trait.
+    pub(crate) fn int_domain(
+        &self,
+        source: impl ToTokens,
+    ) -> TokenStream {
+        let kin = Facet::proof(self.ctx.cfg.facet.as_ref(), "IntKin");
+        return quote! { <#source as #kin>::DOMAIN };
     }
 
     /// Whether `friend`'s type does not vouch for its values, a constant.
@@ -609,7 +466,7 @@ impl Maker {
             && !self.ctx.cfg.validation.has_validation();
         return computes
             || (friend.has(Capability::Make)
-                && (matches!(self.num, Num::Float(_)) || unreported));
+                && (matches!(self.el, Num::Float(_)) || unreported));
     }
 
     /// Whether a constant proves that every value `friend` publishes fits.
@@ -642,7 +499,7 @@ impl Maker {
         {
             return false;
         }
-        return match self.num {
+        return match self.el {
             Num::Float(_) => self.float_form().is_ok(),
             Num::Int(_) => Width::ALL
                 .into_iter()
@@ -696,7 +553,7 @@ impl Maker {
         friend: &Friend,
         width: Width,
     ) -> TokenStream {
-        if matches!(self.num, Num::Float(_)) {
+        if matches!(self.el, Num::Float(_)) {
             return self.float_float_within(friend);
         }
         let source = self.int_domain(friend.source_path());
@@ -718,7 +575,7 @@ impl Maker {
         &self,
         friend: &Friend,
     ) -> TokenStream {
-        return match self.num {
+        return match self.el {
             Num::Float(_) => self.float_exact(friend),
             Num::Int(_) => exact_int(
                 &self.int_domain(friend.source_path()),
@@ -879,7 +736,7 @@ impl Maker {
         friend: &Friend,
         primitive: Option<N>,
     ) -> TokenStream {
-        if matches!(self.num, Num::Float(_)) {
+        if matches!(self.el, Num::Float(_)) {
             return self.float_within_proof(friend);
         }
         let source = self.int_within_source(friend, primitive);
