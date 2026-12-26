@@ -16,7 +16,7 @@ impl Source {
 #[typekin::integral(
     konst = none,
     domain = self::is_even(_),
-    friend = Source::into_raw(Source) -> Make,
+    mapped = Make for Source::into_raw(Source),
 )]
 pub struct Even(u8);
 
@@ -106,7 +106,7 @@ pub(crate) mod nested {
 
     #[typekin::integral(
         konst = none,
-        friend = super::Source::into_raw(super::Source) -> Make,
+        mapped = Make for super::Source::into_raw(super::Source),
     )]
     pub(super) struct Relayed(u8);
 
@@ -178,7 +178,7 @@ pub(crate) mod anchored {
 
     #[typekin::integral(
         konst = none,
-        friend = [_(Renamed) -> Make, _(Globbed) -> Make],
+        mapped = [Make for u8::from(Renamed), Make for u8::from(Globbed)],
     )]
     pub(crate) struct Imported(u8);
 
@@ -208,7 +208,7 @@ pub(crate) mod anchored {
 
     #[typekin::integral(
         konst = none,
-        friend = ::core::num::NonZeroU8::get(::core::num::NonZeroU8) -> Make,
+        mapped = Make for ::core::num::NonZeroU8::get(::core::num::NonZeroU8),
     )]
     pub(crate) struct Nonzero(u8);
 }

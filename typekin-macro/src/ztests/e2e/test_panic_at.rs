@@ -141,25 +141,7 @@ mod construction {
     }
 
     #[test]
-    fn via_friends_keep_of() {
-        let reading = HalfReading(30);
-
-        let whole: ViaWhole = ViaWhole::of(reading);
-
-        assert_eq!(whole.raw(), 30, "{reading:?}");
-    }
-
-    #[test]
-    fn via_friends_construct_through_try_of_too() {
-        let reading = HalfReading(80);
-
-        let whole = ViaWhole::try_of(reading);
-
-        assert_eq!(whole.map(ViaWhole::raw), Ok(50), "{reading:?}");
-    }
-
-    #[test]
-    fn friends_without_via_lose_of() {
+    fn validated_friends_lose_of() {
         let reading = HalfReading(30);
 
         let whole = CheckedWhole::try_of(reading);

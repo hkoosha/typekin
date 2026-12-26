@@ -14,7 +14,7 @@ struct Count(u8);
     konst = none,
     overlay = checked,
     domain = ..=1000,
-    friend = _(Percent) -> Within,
+    friend = Within for Percent,
 )]
 struct Permille(u16);
 

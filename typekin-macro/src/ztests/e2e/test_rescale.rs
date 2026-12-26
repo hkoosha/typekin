@@ -286,16 +286,6 @@ mod friends {
     use super::*;
 
     #[test]
-    fn via_friend_converts_before_it_rescales() {
-        let top = Reading(250);
-        let one = Reading(1);
-
-        assert_eq!(ViaLevel::rescale(top).raw(), 100);
-        // 1 / 2 rounds half away from zero.
-        assert_eq!(ViaLevel::rescale(one).raw(), 1);
-    }
-
-    #[test]
     fn within_and_rescale_share_a_source() {
         let level = Level::try_make(100).unwrap();
 

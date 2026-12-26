@@ -11,7 +11,7 @@ pub(crate) fn amount(it: Amount) -> u8 {
 #[typekin::integral(
     konst = none,
     domain = ..=100,
-    friend = amount(Amount) -> Math,
+    mapped = Math for amount(Amount),
 )]
 pub(crate) struct Share(u8);
 

@@ -1584,32 +1584,6 @@ impl ValidationCfg {
         return Validation::calls(call.into_iter().collect());
     }
 
-    /// `emit`, where `implied(index)` says whether a `typekin` friend's
-    /// domain implies a check: callback `index` first, then the domain's
-    /// conjunct `index` after the callbacks. Each check becomes
-    /// `(implied || check)`; the order of evaluation stays `emit`'s.
-    pub(crate) fn emit_skipping(
-        &self,
-        value: &TokenStream,
-        implied: impl Fn(usize) -> TokenStream,
-    ) -> Validation {
-        let first = self.callbacks.len();
-        let skip = |index| implied(first + index);
-        let domain = self.resolved.as_ref().map(|it| match it {
-            Resolved::Int(it) => it.emit_skipping(value, skip),
-            Resolved::Float(it) => it.emit_skipping(value, skip),
-        });
-        let callbacks = self.callbacks.iter().enumerate().map(|(i, it)| {
-            let skip = implied(i);
-            let call = self.call(it, value);
-            return quote! { (#skip || #call) };
-        });
-        return Validation {
-            domain,
-            callbacks: callbacks.collect(),
-        };
-    }
-
     /// Types the domain (and `non_zero`) for the value type, once, where
     /// the type is first known (`Cfg::resolve_domain`); every later step
     /// reads the result (`resolved_for`).
@@ -2198,18 +2172,6 @@ pub(crate) fn one_or_list<T: Parse>(
     return Ok(one.into_iter().chain(many.into_iter().flatten()));
 }
 
-pub(crate) fn arg_or_list<T: Parse>(
-    stream: ParseStream
-) -> syn::Result<Vec<T>> {
-    return if stream.peek(syn::token::Paren) {
-        Ok(tuple(stream)?.vec())
-    }
-    else {
-        let one = stream.parse::<T>()?;
-        Ok(vec![one])
-    };
-}
-
 pub(crate) fn tuple<T: Parse>(
     stream: ParseStream
 ) -> syn::Result<impl Iterator<Item = T>> {
@@ -2250,7 +2212,6 @@ pub(crate) enum Key {
     Allow,
     Case,
     Chars,
-    Conversion,
     Domain,
     Error,
     Forbid,
@@ -2260,8 +2221,10 @@ pub(crate) enum Key {
     Len,
     LitName,
     LitPath,
+    Mapped,
     Math,
     Message,
+    Method,
     Noun,
     Parsed,
     Produce,
@@ -2289,7 +2252,6 @@ impl Named for Key {
         (Self::Allow, "allow"),
         (Self::Case, "case"),
         (Self::Chars, "chars"),
-        (Self::Conversion, "conversion"),
         (Self::Domain, "domain"),
         (Self::Error, "error"),
         (Self::Forbid, "forbid"),
@@ -2299,8 +2261,10 @@ impl Named for Key {
         (Self::Len, "len"),
         (Self::LitName, "lit_name"),
         (Self::LitPath, "lit_path"),
+        (Self::Mapped, "mapped"),
         (Self::Math, "math"),
         (Self::Message, "message"),
+        (Self::Method, "method"),
         (Self::Noun, "noun"),
         (Self::Parsed, "parsed"),
         (Self::Produce, "produce"),

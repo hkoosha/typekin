@@ -37,7 +37,6 @@ use crate::zmachinery::lib::{
     Konsts,
     OnInvalid,
     Output,
-    Validation,
 };
 use crate::zmachinery::quote::{
     generated,
@@ -1124,17 +1123,6 @@ impl Maker {
     /// `try_make(it)`'s `#[track_caller]` and body, which the facet crate's
     /// `Typekin::try_construct` shares.
     pub(crate) fn try_make_body(&self) -> (Option<TokenStream>, TokenStream) {
-        return self.try_make_body_by(|| {
-            return self.validate(&quote! { __it });
-        });
-    }
-
-    /// `try_make_body`, checking `validation` in place of the type's own
-    /// (`construction_by`).
-    fn try_make_body_by(
-        &self,
-        validation: impl FnOnce() -> Validation,
-    ) -> (Option<TokenStream>, TokenStream) {
         if !self.ctx.cfg.validation.has_validation() {
             let fp_or_panic = &self.ctx.fp_or_panic;
             let FnAttrs { track_caller, .. } =
@@ -1147,8 +1135,7 @@ impl Maker {
             );
         }
 
-        let body = self.construction_by(
-            validation(),
+        let body = self.construction(
             quote! { __it },
             Check::Validate,
             OnInvalid::Err(self.rejected(quote! { __it })),
@@ -1170,24 +1157,8 @@ impl Maker {
     /// type has none where a failure may not panic: `or_err` validates
     /// instead.
     pub(crate) fn make_or_panic(&self) -> TokenStream {
-        let name = self.ctx.names.get(IntegralName::OrPanic);
-        return self.or_panic_fn(
-            &name,
-            || self.validate(&quote! { __it }),
-            false,
-        );
-    }
-
-    /// `or_panic`'s form, named `name`, checking `validation`: the type's
-    /// own, or a `typekin` friend's, which skips what its domain implies
-    /// and is `hidden`.
-    pub(crate) fn or_panic_fn(
-        &self,
-        name: &Ident,
-        validation: impl FnOnce() -> Validation,
-        hidden: bool,
-    ) -> TokenStream {
         let el = &self.el;
+        let name = self.ctx.names.get(IntegralName::OrPanic);
         let konst = Konst::konst(self.ctx.cfg.helper_konst());
         let fails = self.ctx.cfg.validation.has_validation();
         let Some(translation) =
@@ -1196,8 +1167,7 @@ impl Maker {
             return TokenStream::new();
         };
         let body = match translation {
-            Translation::Unwrap => self.construction_by(
-                validation(),
+            Translation::Unwrap => self.construction(
                 quote! { __it },
                 Check::Validate,
                 OnInvalid::Panic(self.message(Failure::Value)),
@@ -1214,9 +1184,7 @@ impl Maker {
             self.form_panics(false, fails, translation),
             Output::Value,
         );
-        let hidden = hidden.then(|| quote! { #[doc(hidden)] });
         return quote! {
-            #hidden
             #must_use
             #[inline(always)]
             #track_caller
@@ -1237,29 +1205,12 @@ impl Maker {
         if !needed {
             return TokenStream::new();
         }
-        let name = self.ctx.names.get(IntegralName::TryMakeFriendFn);
-        return self.try_make_friend_fn(
-            &name,
-            || self.validate(&quote! { __it }),
-            false,
-        );
-    }
-
-    /// `try_make_friend`'s form, named `name`, checking `validation`, `hidden`
-    /// as `or_panic_fn`'s.
-    pub(crate) fn try_make_friend_fn(
-        &self,
-        name: &Ident,
-        validation: impl FnOnce() -> Validation,
-        hidden: bool,
-    ) -> TokenStream {
         let el = &self.el;
+        let name = self.ctx.names.get(IntegralName::TryMakeFriendFn);
         let rejection = self.rejection();
         let konst = Konst::konst(self.ctx.cfg.konst_for(&[Konsts::Friendship]));
-        let (track_caller, body) = self.try_make_body_by(validation);
-        let hidden = hidden.then(|| quote! { #[doc(hidden)] });
+        let (track_caller, body) = self.try_make_body();
         return quote! {
-            #hidden
             #[inline(always)]
             #track_caller
             pub(self) #konst fn #name(
@@ -1275,43 +1226,25 @@ impl Maker {
     /// none (`error = Name`: `Invalid(raw)` and `Arithmetic`). Only emitted
     /// where a failing operator passes its `Result` on.
     pub(crate) fn make_or_err(&self) -> TokenStream {
-        let name = self.ctx.names.get(IntegralName::OrErr);
-        return self.or_err_fn(
-            &name,
-            || self.validate(&quote! { __it }),
-            false,
-        );
-    }
-
-    /// `or_err`'s form, named `name`, checking `validation`, `hidden` as
-    /// `or_panic_fn`'s; none where failures are not passed on.
-    pub(crate) fn or_err_fn(
-        &self,
-        name: &Ident,
-        validation: impl FnOnce() -> Validation,
-        hidden: bool,
-    ) -> TokenStream {
         let Some(failure) = &self.ctx.failure
         else {
             return TokenStream::new();
         };
         let el = &self.el;
+        let name = self.ctx.names.get(IntegralName::OrErr);
         let konst = Konst::konst(self.ctx.cfg.helper_konst());
         let none = self.no_result();
         let invalid = match &self.ctx.error {
             Some(error) => quote! { #error::Invalid(__it) },
             None => quote! { ::core::option::Option::Some(__it) },
         };
-        let body = self.construction_by(
-            validation(),
+        let body = self.construction(
             quote! { __it },
             Check::Validate,
             OnInvalid::Err(invalid),
         );
         let track_caller = self.track_rejecting_write();
-        let hidden = hidden.then(|| quote! { #[doc(hidden)] });
         return quote! {
-            #hidden
             #[inline(always)]
             #track_caller
             pub(self) #konst fn #name(

@@ -13,6 +13,7 @@ use hot_inline::{
 use typekin_proof::internal::hot::{
     self,
     Round,
+    Scale,
 };
 
 /// `hot::map` inlined as it is, or through a call.
@@ -20,8 +21,8 @@ use typekin_proof::internal::hot::{
 #[cfg_attr(called, inline(never))]
 fn measured(
     value: u128,
-    source: (u128, u128),
-    target: (u128, u128),
+    source: Scale,
+    target: Scale,
     signed: bool,
     round: Round,
 ) -> u128 {
@@ -30,12 +31,12 @@ fn measured(
 
 macro_rules! conversions {
     ($($symbol:ident: $source:ty => $target:ty,
-        $from:expr, $onto:expr, $signed:literal;)+) => {$(
+        ($from:expr, $from_span:expr), ($onto:expr, $onto_span:expr), $signed:literal;)+) => {$(
         #[unsafe(no_mangle)]
         #[inline(never)]
         pub fn $symbol(value: $source) -> $target {
-            const FROM: (u128, u128) = $from;
-            const ONTO: (u128, u128) = $onto;
+            const FROM: Scale = Scale { least: $from, span: $from_span };
+            const ONTO: Scale = Scale { least: $onto, span: $onto_span };
             let value = value as u128;
             return measured(value, FROM, ONTO, $signed, Round::HalfAway) as $target;
         }

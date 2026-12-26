@@ -11,7 +11,7 @@ use syn::{
     LifetimeParam,
     Path,
 };
-use typekin_proof::internal::implied::{
+use typekin_proof::internal::float_within::{
     FloatSet,
     FloatVerdict,
     float_from_float,
@@ -228,10 +228,11 @@ impl Maker {
         &self,
         form: &FloatForm,
     ) -> TokenStream {
-        let implied = Facet::internal(self.ctx.cfg.facet.as_ref(), "implied");
+        let within =
+            Facet::internal(self.ctx.cfg.facet.as_ref(), "float_within");
         let kind = self.float_kind_tokens();
         let (_, set) = self.float_set_tokens(form);
-        return quote! { #implied::FloatSet::new(#kind, #set) };
+        return quote! { #within::FloatSet::new(#kind, #set) };
     }
 
     /// The constructor of the type's kind, and the intervals and flags of
@@ -282,7 +283,7 @@ impl Maker {
     }
 
     /// Every raw value without a domain; no exact form with callbacks.
-    fn float_form(&self) -> Result<Option<FloatForm>, String> {
+    pub(crate) fn float_form(&self) -> Result<Option<FloatForm>, String> {
         let validation = &self.ctx.cfg.validation;
         if !validation.callbacks.is_empty() {
             let why = Opaque::callbacks(&validation.callbacks);
@@ -371,7 +372,7 @@ impl Maker {
         friend: &Friend,
         index: usize,
     ) -> syn::Result<WithinProof> {
-        let Some(source) = friend.domain_primitive()
+        let Some(source) = friend.source_primitive()
         else {
             return Ok(WithinProof::Compiled {
                 index,
@@ -417,39 +418,32 @@ impl Maker {
     }
 
     /// The sealed marker selects `IntKin` or `FloatKin` by inference.
-    fn float_friend_domain(
+    pub(crate) fn float_friend_domain(
         &self,
         friend: &Friend,
     ) -> TokenStream {
-        let implied = Facet::internal(self.ctx.cfg.facet.as_ref(), "implied");
-        let path = friend.domain_source_path();
-        return quote! { <#path as #implied::Source<_>>::DOMAIN };
+        let within =
+            Facet::internal(self.ctx.cfg.facet.as_ref(), "float_within");
+        let path = friend.source_path();
+        return quote! { <#path as #within::Source<_>>::DOMAIN };
     }
 
-    pub(crate) fn float_source_vouched(
-        &self,
-        friend: &Friend,
-    ) -> TokenStream {
-        let domain = self.float_friend_domain(friend);
-        return quote! { const { #domain.is_vouched() } };
-    }
-
-    /// Neither an unvouched form nor a lie about the primitive type can
-    /// justify rounding a raw value before validation sees it.
+    /// A lie about the primitive type must not justify rounding a raw value
+    /// before validation sees it.
     fn float_proof_source(
         &self,
         friend: &Friend,
     ) -> TokenStream {
-        if let Some(Num::Int(primitive)) = friend.domain_primitive() {
-            let implied =
-                Facet::internal(self.ctx.cfg.facet.as_ref(), "implied");
+        if let Some(Num::Int(primitive)) = friend.source_primitive() {
+            let within =
+                Facet::internal(self.ctx.cfg.facet.as_ref(), "float_within");
             let source = self.int_within_source(friend, Some(primitive));
             return quote! {
-                let __source = &#implied::SourceDomain::Int(#source);
+                let __source = &#within::SourceDomain::Int(#source);
             };
         }
-        let path = friend.domain_source_path();
-        let raw = self.ctx.names.get(IntegralName::RawFn);
+        let path = friend.source_path();
+        let raw = friend.reader(self.ctx.names.get(IntegralName::RawFn));
         let domain = self.float_friend_domain(friend);
         return quote! {
             let __source = &#domain;
@@ -457,8 +451,7 @@ impl Maker {
         };
     }
 
-    /// The proof constant's body. A form proof also checks exactness; for
-    /// an unvouched source exactness must hold over its whole raw type.
+    /// The proof constant's body. A form proof also checks exactness.
     pub(crate) fn float_within_proof(
         &self,
         friend: &Friend,
@@ -466,9 +459,10 @@ impl Maker {
         let source = self.float_proof_source(friend);
         let kind = self.float_kind_tokens();
         let head = self.float_within_head(friend);
-        let implied = Facet::internal(self.ctx.cfg.facet.as_ref(), "implied");
+        let within =
+            Facet::internal(self.ctx.cfg.facet.as_ref(), "float_within");
         let target = match self.float_form() {
-            Ok(None) => quote! { #implied::FloatSet::full(#kind) },
+            Ok(None) => quote! { #within::FloatSet::full(#kind) },
             Ok(Some(form)) => self.float_target_set(&form),
             Err(why) => {
                 let table = self.float_table_proof(friend, &head, &why);
@@ -481,10 +475,43 @@ impl Maker {
         };
         return quote! {
             #source
-            if !__source.is_vouched() {
-                __source.prove_exact(#kind).require(#head);
-            }
             __source.prove(#target).require(#head);
+        };
+    }
+
+    /// The statements of a constant that fails unless every value of
+    /// `friend` converts without rounding.
+    pub(crate) fn float_exact(
+        &self,
+        friend: &Friend,
+    ) -> TokenStream {
+        let source = self.float_proof_source(friend);
+        let kind = self.float_kind_tokens();
+        let head = format!(
+            "{} -> {} is lossy: ",
+            friend.spelled(),
+            self.target.ident.unraw(),
+        );
+        return quote! {
+            #source
+            __source.prove_exact(#kind).require(#head);
+        };
+    }
+
+    /// Whether `friend` vouches for its values, and every one of them passes
+    /// this type's validation.
+    pub(crate) fn float_float_within(
+        &self,
+        friend: &Friend,
+    ) -> TokenStream {
+        let source = self.float_friend_domain(friend);
+        let form = self
+            .float_form()
+            .expect("`implies` found the form")
+            .expect("a validated float has a form");
+        let target = self.float_target_set(&form);
+        return quote! {
+            #source.is_vouched() && (&#source).prove(#target).is_proven()
         };
     }
 
@@ -506,44 +533,6 @@ impl Maker {
                 #panic
             };
             #walk
-        };
-    }
-
-    /// F5: prove even a `Make`-only cast exact. A callback or an opaque
-    /// conjunct stays checked; either leaves the other proofs independent.
-    pub(crate) fn float_typekin_implied(
-        &self,
-        index: usize,
-        friend: &Friend,
-    ) -> TokenStream {
-        let name = self.ctx.names.get(IntegralName::TypekinImplied(index));
-        let source = self.float_proof_source(friend);
-        let kind = self.float_kind_tokens();
-        let head = format!(
-            "typekin friend {} -> {}: ",
-            friend.spelled(),
-            self.target.ident.unraw(),
-        );
-        let validation = &self.ctx.cfg.validation;
-        let callbacks = validation.callbacks.iter().map(|_| quote! { false });
-        let checks = validation
-            .float_domain()
-            .into_iter()
-            .flat_map(|domain| domain.conjunct_forms())
-            .map(|form| {
-                let Ok(form) = form
-                else {
-                    return quote! { false };
-                };
-                let target = self.float_target_set(&form);
-                return quote! { __source.prove(#target).is_proven() };
-            });
-        return quote! {
-            const #name: &'static [::core::primitive::bool] = &{
-                #source
-                __source.prove_exact(#kind).require(#head);
-                [#(#callbacks,)* #(#checks),*]
-            };
         };
     }
 }

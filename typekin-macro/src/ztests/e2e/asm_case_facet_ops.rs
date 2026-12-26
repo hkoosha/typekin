@@ -19,7 +19,7 @@ use typekin::prelude::*;
 #[typekin::integral(
     domain = ..=1000,
     unsafe_code = deny,
-    friend = _(u8) -> Math,
+    friend = Math for u8,
 )]
 pub struct OpsLevel(u16);
 

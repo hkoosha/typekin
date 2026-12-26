@@ -41,30 +41,30 @@ pub struct Gauge(u8);
     domain = ..=100,
     unsafe_code = deny,
     without = external,
-    friend = _(Gauge) -> Rescale,
+    friend = Rescale for Gauge,
 )]
 pub struct GaugeHalf(u8);
 
 #[typekin::integral(
     domain = ..=100,
     unsafe_code = deny,
-    friend = _(Gauge) -> Rescale,
+    friend = Rescale for Gauge,
 )]
 pub struct FacetGaugeHalf(u8);
 
 #[typekin::integral(
     unsafe_code = deny,
     without = external,
-    friend = _(Gauge) -> Rescale,
+    friend = Rescale for Gauge,
 )]
 pub struct GaugeWide(u128);
 
-#[typekin::integral(unsafe_code = deny, friend = _(Gauge) -> Rescale)]
+#[typekin::integral(unsafe_code = deny, friend = Rescale for Gauge)]
 pub struct FacetGaugeWide(u128);
 
 /// Enum storage (`unsafe_code = allow`): the map's result lies in the hull,
 /// so the storage's range test folds away.
-#[typekin::integral(domain = ..=100, friend = _(Gauge) -> Rescale)]
+#[typekin::integral(domain = ..=100, friend = Rescale for Gauge)]
 pub struct GaugeEnum(u8);
 
 /// `Option::expect`'s panic with `message`, as the facet crate's `fail` writes it.

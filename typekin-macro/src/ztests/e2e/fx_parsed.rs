@@ -16,7 +16,7 @@ pub(crate) fn nonzero_port(value: &str) -> bool {
     domain = self::nonzero_port(_),
     error = BindAddressError,
     with = serde,
-    friend = typekin _(Endpoint) -> Make,
+    friend = Make for Endpoint,
 )]
 pub(crate) struct BindAddress(String);
 

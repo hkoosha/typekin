@@ -40,13 +40,15 @@ use crate::zmachinery::values::{
     Width,
 };
 
-/// `(least_bits, span)` of the hull `lo..=hi`, as the map takes it.
-fn hull_tokens((lo, hi): (Int, Int)) -> (Literal, Literal) {
-    let span = hi.pattern().wrapping_sub(lo.pattern());
-    return (
-        Literal::u128_suffixed(lo.pattern()),
-        Literal::u128_suffixed(span),
-    );
+/// The hull `lo..=hi` as a `hot::Scale`.
+fn scale_tokens(
+    facet: Option<&Facet>,
+    (lo, hi): (Int, Int),
+) -> TokenStream {
+    let hot = Facet::internal(facet, "hot");
+    let least = Literal::u128_suffixed(lo.pattern());
+    let span = Literal::u128_suffixed(hi.pattern().wrapping_sub(lo.pattern()));
+    return quote! { #hot::Scale { least: #least, span: #span } };
 }
 
 impl Maker {
@@ -100,15 +102,11 @@ impl Maker {
                 "a type rescales onto itself unchanged; remove this friend",
             );
         }
-        let path = friend.domain_source();
-        if self.target.is_target(path) {
-            return path.fail(
-                "a type rescales onto itself unchanged; `via` must name \
-                another type",
-            );
-        }
-        if let Some(Num::Float(_)) = friend.domain_primitive() {
-            return path.fail("`Rescale` supports integer sources only");
+        if let Some(Num::Float(_)) = friend.source_primitive() {
+            return friend
+                .ty
+                .path()
+                .fail("`Rescale` supports integer sources only");
         }
         return Ok(());
     }
@@ -152,27 +150,26 @@ impl Maker {
             .rescale
             .iter()
             .enumerate()
-            .filter(|(_, it)| it.domain_primitive().is_none());
+            .filter(|(_, it)| it.source_primitive().is_none());
         return match self.target.has_generics() {
             false => {
                 let items = &self.ctx.items;
                 let names = typekin_sources.map(|(index, _)| {
                     self.ctx.names.get(IntegralName::RescaleHulls(index))
                 });
-                quote! {
-                    #(const _: (::core::primitive::u128, ::core::primitive::u128, ::core::primitive::u128, ::core::primitive::u128) = #items::#names;)*
-                }
+                let ty = self.scales_type();
+                quote! { #(const _: #ty = #items::#names;)* }
             }
             true => typekin_sources
                 .filter(|(_, it)| {
-                    let path = it.domain_source().to_token_stream();
+                    let path = it.ty.path().to_token_stream();
                     return !self.target.uses_generic_names(path);
                 })
                 .map(|(_, friend)| {
                     return per_width_const(
                         &TokenStream::new(),
                         &format_ident!("_"),
-                        &quote! { (::core::primitive::u128, ::core::primitive::u128, ::core::primitive::u128, ::core::primitive::u128) },
+                        &self.scales_type(),
                         self.rescale_hull_values(friend),
                     );
                 })
@@ -192,15 +189,22 @@ impl Maker {
             .iter()
             .enumerate()
             .map(|(index, friend)| {
-                let name = self.ctx.names.get(IntegralName::RescaleHulls(index));
+                let name =
+                    self.ctx.names.get(IntegralName::RescaleHulls(index));
                 return per_width_const(
                     &TokenStream::new(),
                     &name,
-                    &quote! { (::core::primitive::u128, ::core::primitive::u128, ::core::primitive::u128, ::core::primitive::u128) },
+                    &self.scales_type(),
                     self.rescale_hull_values(friend),
                 );
             })
             .collect();
+    }
+
+    /// The type of `RESCALE_{n}`: the source's scale, then the target's.
+    fn scales_type(&self) -> TokenStream {
+        let hot = Facet::internal(self.ctx.cfg.facet.as_ref(), "hot");
+        return quote! { (#hot::Scale, #hot::Scale) };
     }
 
     /// `friend`'s hulls at each pointer width, as `make_rescale_hulls`
@@ -213,13 +217,14 @@ impl Maker {
             .interval_hulls()
             .expect("`plan_rescale` found the target's hulls");
         return Width::ALL.map(|width| {
-            let (lo, span) = hull_tokens(targets[width.index()]);
+            let facet = self.ctx.cfg.facet.as_ref();
+            let target = scale_tokens(facet, targets[width.index()]);
             let source = self.rescale_source_hull(friend, width);
-            return quote! { { let (__lo, __span) = #source; (__lo, __span, #lo, #span) } };
+            return quote! { (#source, #target) };
         });
     }
 
-    /// The source hull of `friend` at `width`, `(least_bits, span)`: a
+    /// The source hull of `friend` at `width`: a
     /// primitive's whole type, else what its published form gives, which
     /// fails to compile where the form is missing, has holes, or holds a
     /// single value.
@@ -228,13 +233,14 @@ impl Maker {
         friend: &Friend,
         width: Width,
     ) -> TokenStream {
-        let path = friend.domain_source();
-        if let Some(Num::Int(source)) = friend.domain_primitive() {
-            let (lo, span) =
-                hull_tokens(source.bounds_for_pointer_width(width));
-            return quote! { (#lo, #span) };
+        let path = friend.ty.path();
+        if let Some(Num::Int(source)) = friend.source_primitive() {
+            return scale_tokens(
+                self.ctx.cfg.facet.as_ref(),
+                source.bounds_for_pointer_width(width),
+            );
         }
-        let source = self.int_domain(friend.domain_source_path());
+        let source = self.int_domain(friend.source_path());
         let ty = self.target.ident.unraw();
         let domain = spelled(path);
         let cannot = format!("cannot rescale {} onto {ty}: ", friend.spelled());
@@ -246,17 +252,15 @@ impl Maker {
         };
     }
 
-    /// How `friend`'s `make` rescales: its domain source's raw value (a
-    /// `via` friend converts into its `via` type with `Into` first) as
+    /// How `friend`'s `make` rescales: the source's raw value as
     /// two's-complement bits, mapped onto the target's hull, then built
     /// through `rescaled`. Where the storage tests its hull on release
     /// writes (`StoragePlan::tests_hull_on_write`), the map's steps are clamped to the
     /// target's span: they never exceed it, and the clamp shows the
     /// optimizer that the value lies in the hull, so the test and its panic
-    /// fold away. Other storage keeps the map alone, without the `cmov`,
-    /// for a source that vouches for its hull (`typekin::proof`); one that
-    /// does not is clamped, so its values, whatever they are, land in the
-    /// target's domain.
+    /// fold away. Other storage keeps the map alone, without the `cmov`. A
+    /// source that does not vouch for its values is first checked against
+    /// its hull.
     pub(crate) fn rescale_make(
         &self,
         friend: &Friend,
@@ -266,8 +270,7 @@ impl Maker {
         let index = self.rescale_index(friend);
         let names = &self.ctx.names;
         let hulls = names.get(IntegralName::RescaleHulls(index));
-        let value =
-            self.domain_source_raw(friend, quote! { ::core::primitive::u128 });
+        let value = self.source_raw(friend, quote! { ::core::primitive::u128 });
         let signed = self.repr().is_signed();
         let hot = Facet::internal(self.ctx.cfg.facet.as_ref(), "hot");
         let round = match self.round() {
@@ -279,52 +282,62 @@ impl Maker {
         let constructor = quote! { #items::#rescaled };
         let map = quote! {
             #hot::map(
-                #value,
-                (__hulls.0, __hulls.1),
-                (__hulls.2, __hulls.3),
+                __value,
+                __source,
+                __target,
                 #signed,
                 #round,
             )
         };
-        let clamped = quote! {
-            let __steps = #map.wrapping_sub(__hulls.2);
-            let __steps = if __steps > __hulls.3 {
-                __hulls.3
-            }
-            else {
-                __steps
-            };
-            __hulls.2.wrapping_add(__steps)
-        };
-        let bits = if self.storage.tests_hull_on_write() {
-            clamped
-        }
-        else if self.reads_published(friend) {
-            let vouched = self.source_vouched(friend);
-            quote! {
-                if #vouched {
-                    #map
+        let bits = match self.storage.tests_hull_on_write() {
+            true => quote! {
+                let __steps = #map.wrapping_sub(__target.least);
+                let __steps = if __steps > __target.span {
+                    __target.span
                 }
                 else {
-                    #clamped
-                }
-            }
-        }
-        else {
-            map
+                    __steps
+                };
+                __target.least.wrapping_add(__steps)
+            },
+            false => map,
         };
+        let force = self.forced_friend_proof(friend);
+        let checked = self.reads_published(friend).then(|| {
+            let unvouched = self.unvouched(friend);
+            let panic = self.outside_published(friend);
+            return quote! {
+                if #unvouched
+                    && __value.wrapping_sub(__source.least) > __source.span
+                {
+                    #panic
+                }
+            };
+        });
         return RescaleMake {
             raw: quote! {
                 {
-                    let __hulls = #items::#hulls;
+                    #force
+                    let (__source, __target) = #items::#hulls;
+                    let __value = #value;
+                    #checked
                     let __bits: ::core::primitive::u128 = { #bits };
                     __bits as #el
                 }
             },
             constructor,
-            doc: self.rescale_friend_doc(friend),
-            panics: self.storage.write_panics(),
+            doc: Self::rescale_friend_doc(),
+            panics: self.rescale_panics(friend),
         };
+    }
+
+    /// Whether `friend`'s `make` can panic: in the storage's write test, or
+    /// on a value its type does not vouch for.
+    fn rescale_panics(
+        &self,
+        friend: &Friend,
+    ) -> bool {
+        return self.storage.write_panics() || self.reads_published(friend);
     }
 
     /// `round`, `half_away` by default.
@@ -333,21 +346,9 @@ impl Maker {
     }
 
     /// The doc line on a `Rescale` friend's `make`.
-    fn rescale_friend_doc(
-        &self,
-        friend: &Friend,
-    ) -> TokenStream {
-        let source = match &friend.via {
-            Some(via) => format!(
-                "the source converts into `{}`, whose hull",
-                spelled(via)
-            ),
-            None => "the source's hull".to_string(),
-        };
-        let doc = format!(
-            " Cannot fail validation: {source} maps linearly onto the \
-            target's domain."
-        );
+    fn rescale_friend_doc() -> TokenStream {
+        let doc = " Cannot fail validation: the source's hull maps linearly \
+            onto the target's domain.";
         return quote! { #[doc = #doc] };
     }
 
@@ -371,7 +372,9 @@ impl Maker {
             Capability::Rescale,
             &name,
             quote! { #[doc = #maps] },
-            self.storage.write_panics(),
+            self.ctx.cfg.friends.iter().any(|it| {
+                it.has(Capability::Rescale) && self.rescale_panics(it)
+            }),
         );
     }
 

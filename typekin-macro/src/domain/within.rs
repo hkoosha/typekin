@@ -532,20 +532,6 @@ impl ResolvedDomain {
         return Some(text);
     }
 
-    /// Each top-level conjunct's values at `width` as a form, in
-    /// `conjuncts` order: a `typekin` friend skips each one its own form
-    /// lies in.
-    pub(crate) fn conjunct_values(
-        &self,
-        width: Width,
-    ) -> Vec<Result<Form, Opaque>> {
-        return self
-            .conjuncts(width)
-            .iter()
-            .map(|it| self.node_values(it, width))
-            .collect();
-    }
-
     /// The values `node`, at `width`, admits. A union of intervals on the
     /// value is its own form (modulus 1, its intervals the pieces), so only
     /// other nodes are sampled.

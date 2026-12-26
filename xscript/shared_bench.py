@@ -67,7 +67,7 @@ def within(rng: random.Random) -> str:
         f"#[typekin::integral(domain = 1..=10)]\npub struct S{it}(u32);\n"
         for it in range(FRIENDS)
     )
-    friends = ", ".join(f"_(S{it}) -> Within" for it in range(FRIENDS))
+    friends = ", ".join(f"Within for S{it}" for it in range(FRIENDS))
     targets = "\n".join(
         f"#[typekin::integral(domain = {domain}, friend = [{friends}])]\n"
         f"pub struct T{it}(u32);\n"
@@ -77,7 +77,7 @@ def within(rng: random.Random) -> str:
 
 
 def make(_: random.Random) -> str:
-    friends = ", ".join(f"_({it}) -> Make" for it in MAKE_FRIENDS)
+    friends = ", ".join(f"Make for {it}" for it in MAKE_FRIENDS)
     return "\n".join(
         f"#[typekin::integral(domain = 1..=1000, friend = [{friends}])]\n"
         f"pub struct T{it}(u32);\n"

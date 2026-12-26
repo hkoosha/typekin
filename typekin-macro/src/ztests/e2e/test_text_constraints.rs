@@ -1114,7 +1114,7 @@ mod domains {
     }
 }
 
-/// `typekin` friends between declarative types.
+/// Friends between declarative types.
 #[cfg(test)]
 mod typekin_friends {
     use super::*;
@@ -1252,7 +1252,7 @@ mod typekin_friends {
     }
 
     #[test]
-    fn try_of_validates_what_is_not_implied() {
+    fn try_of_validates_what_is_not_float_within() {
         let letters = Letters::try_from_str("ab").unwrap();
 
         let initials = Initials::try_of(letters);
@@ -1261,8 +1261,8 @@ mod typekin_friends {
     }
 }
 
-/// `typekin` friends of a source that does not vouch for its published
-/// domain: a hand-written type and a text under `unsafe_code = deny`.
+/// Friends that do not vouch for their published domain: a
+/// hand-written type and a text under `unsafe_code = deny`.
 #[cfg(test)]
 mod unvouched_sources {
     use super::*;
@@ -1321,7 +1321,7 @@ mod unvouched_sources {
     }
 
     #[test]
-    fn explicit_allow_vouches_unless_the_build_forbids_it() {
+    fn an_ordinary_text_vouches() {
         let domain = Word::DOMAIN;
 
         assert_eq!(domain.is_vouched(), !cfg!(typekin_no_unsafe));
@@ -1330,7 +1330,7 @@ mod unvouched_sources {
     }
 }
 
-/// `typekin` friends of a source whose field code outside it can write.
+/// Friends whose field code outside it can write.
 #[cfg(test)]
 mod visible_field_sources {
     use super::*;

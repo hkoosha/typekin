@@ -10,9 +10,9 @@ pub(crate) struct FacetPercent(u8);
 #[typekin::integral(
     domain = ..=255,
     friend = [
-        _(Percent) -> Within,
-        _(FacetPercent) -> Within,
-        _(u8) -> Within,
+        Within for Percent,
+        Within for FacetPercent,
+        Within for u8,
     ],
 )]
 pub(crate) struct FacetByte(u16);
@@ -21,14 +21,14 @@ pub(crate) struct FacetByte(u16);
 #[typekin::integral(
     domain = ..=255,
     without = external,
-    friend = _(FacetPercent) -> Within,
+    friend = Within for FacetPercent,
 )]
 pub(crate) struct Byte(u16);
 
 /// A generic `facet` target, proven where instantiated.
 #[typekin::integral(
     domain = ..=1000,
-    friend = _(FacetPercent) -> Within,
+    friend = Within for FacetPercent,
 )]
 pub(crate) struct Carried<D>(u32);
 
@@ -46,9 +46,9 @@ pub(crate) struct FacetLevel(u8);
 #[typekin::integral(
     domain = ..=100,
     friend = [
-        _(Level) -> Rescale,
-        _(FacetLevel) -> Rescale,
-        _(u8) -> Rescale,
+        Rescale for Level,
+        Rescale for FacetLevel,
+        Rescale for u8,
     ],
 )]
 pub(crate) struct FacetHalf(u8);
@@ -57,7 +57,7 @@ pub(crate) struct FacetHalf(u8);
 #[typekin::integral(
     domain = ..=100,
     without = external,
-    friend = _(FacetLevel) -> Rescale,
+    friend = Rescale for FacetLevel,
 )]
 pub(crate) struct Half(u8);
 
@@ -69,6 +69,6 @@ pub(crate) fn halved(raw: u8) -> u8 {
 /// A `facet` target of a source that does not vouch for its domain.
 #[typekin::integral(
     domain = 1..=100,
-    friend = _(crate::fx_within::LookAlike) -> Within,
+    friend = Within for crate::fx_within::LookAlike,
 )]
 pub(crate) struct FacetPresent(u8);

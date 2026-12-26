@@ -8,8 +8,8 @@ pub(crate) struct Level(u8);
 #[typekin::integral(
     domain = ..=100,
     friend = [
-        _(Level) -> Rescale,
-        _(u8) -> Rescale,
+        Rescale for Level,
+        Rescale for u8,
     ],
 )]
 pub(crate) struct HalfAway(u8);
@@ -18,8 +18,8 @@ pub(crate) struct HalfAway(u8);
     domain = ..=100,
     round = floor,
     friend = [
-        _(Level) -> Rescale,
-        _(u8) -> Rescale,
+        Rescale for Level,
+        Rescale for u8,
     ],
 )]
 pub(crate) struct Floor(u8);
@@ -28,8 +28,8 @@ pub(crate) struct Floor(u8);
     domain = ..=100,
     round = ceil,
     friend = [
-        _(Level) -> Rescale,
-        _(u8) -> Rescale,
+        Rescale for Level,
+        Rescale for u8,
     ],
 )]
 pub(crate) struct Ceil(u8);
@@ -42,8 +42,8 @@ pub(crate) struct Swing(i8);
 #[typekin::integral(
     domain = -50..=50,
     friend = [
-        _(Swing) -> Rescale,
-        _(i8) -> Rescale,
+        Rescale for Swing,
+        Rescale for i8,
     ],
 )]
 pub(crate) struct SignedHalfAway(i8);
@@ -52,8 +52,8 @@ pub(crate) struct SignedHalfAway(i8);
     domain = -50..=50,
     round = floor,
     friend = [
-        _(Swing) -> Rescale,
-        _(i8) -> Rescale,
+        Rescale for Swing,
+        Rescale for i8,
     ],
 )]
 pub(crate) struct SignedFloor(i8);
@@ -62,8 +62,8 @@ pub(crate) struct SignedFloor(i8);
     domain = -50..=50,
     round = ceil,
     friend = [
-        _(Swing) -> Rescale,
-        _(i8) -> Rescale,
+        Rescale for Swing,
+        Rescale for i8,
     ],
 )]
 pub(crate) struct SignedCeil(i8);
@@ -71,58 +71,46 @@ pub(crate) struct SignedCeil(i8);
 /// Every `u8`: the hull of a target without a domain is its raw type.
 #[typekin::integral(
     friend = [
-        _(u64) -> Rescale,
-        _(i64) -> Rescale,
-        _(u128) -> Rescale,
-        _(usize) -> Rescale,
+        Rescale for u64,
+        Rescale for i64,
+        Rescale for u128,
+        Rescale for usize,
     ],
 )]
 pub(crate) struct Shade(u8);
 
 /// A 128-bit target span: the map divides a 256-bit product.
-#[typekin::integral(friend = _(u8) -> Rescale)]
+#[typekin::integral(friend = Rescale for u8)]
 pub(crate) struct Huge(u128);
 
 #[typekin::integral(
     domain = -10..=10,
     friend = [
-        _(i128) -> Rescale,
-        _(u128) -> Rescale,
+        Rescale for i128,
+        Rescale for u128,
     ],
 )]
 pub(crate) struct Tilt(i128);
 
-/// No typekin type: it converts into a `Level`.
-pub(crate) struct Reading(pub(crate) u8);
-
-impl From<Reading> for Level {
-    fn from(it: Reading) -> Self {
-        return Level::try_make(it.0.min(200)).unwrap();
-    }
-}
-
-#[typekin::integral(domain = ..=100, friend = _(Reading) via Level -> Rescale)]
-pub(crate) struct ViaLevel(u8);
-
 /// `Within` and `Rescale` from one source: `of` keeps the value, `rescale`
 /// maps it.
-#[typekin::integral(domain = ..=255, friend = _(Level) -> [Within, Rescale])]
+#[typekin::integral(domain = ..=255, friend = Within + Rescale for Level)]
 pub(crate) struct Both(u16);
 
 pub(crate) struct In;
 
-#[typekin::integral(domain = ..=100, friend = _(u8) -> Rescale)]
+#[typekin::integral(domain = ..=100, friend = Rescale for u8)]
 pub(crate) struct Tagged<D>(u8);
 
 #[typekin::integral(
     domain = ..=100,
     overlay = checked,
-    friend = _(u8) -> Rescale,
+    friend = Rescale for u8,
 )]
 pub(crate) struct Quiet(u8);
 
 /// A bitflag value type takes `Rescale` in its nested configuration.
-#[typekin::bitflag(repr = u8, integral = [domain = ..=0b111, friend = _(u8) -> Rescale])]
+#[typekin::bitflag(repr = u8, integral = [domain = ..=0b111, friend = Rescale for u8])]
 pub(crate) enum Access {
     Read = 1,
     Write = 2,

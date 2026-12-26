@@ -1961,13 +1961,12 @@ mod label {
 
         impl LabelItems {
             #[doc(hidden)]
-            const IMPLIED_0: bool =
-                typekin::proof::internal::text_within::implies(
-                    &<super::DisplayName as typekin::proof::TextKin>::DOMAIN,
-                    &<Label as typekin::proof::TextKin>::DOMAIN,
-                );
+            const IMPLIED_0: bool =  <super::DisplayName as typekin::proof::TextKin> ::DOMAIN.is_vouched()&& typekin::proof::internal::text_within::implies(& <super::DisplayName as typekin::proof::TextKin> ::DOMAIN, & <Label as typekin::proof::TextKin> ::DOMAIN);
         }
         const _: bool = LabelItems::IMPLIED_0;
+        const _: () = {
+            let _ = &<super::DisplayName as typekin::proof::TextKin>::DOMAIN;
+        };
         trait TextOwnerInto {
             fn into_owner(self) -> String;
         }

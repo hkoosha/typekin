@@ -238,7 +238,7 @@ use typekin::facet::prelude::*;
     domain = ..=1000,
     konst = nightly,
     with = external,
-    friend = _(u8) -> Math,
+    friend = Math for u8,
 )]
 pub struct Level(u16);
 
@@ -365,14 +365,10 @@ pub const INVERSE: bool = fraction(0.5).checked_recip().is_none();
 #[typekin::float(without = external, domain = 0.0..=1.0)]
 pub struct Small(f32);
 
-#[typekin::float(konst = nightly, domain = 0.0..=1.0, friend = _(Small) -> Within)]
+#[typekin::float(konst = nightly, domain = 0.0..=1.0, friend = Within for Small)]
 pub struct Wide(f64);
 
-#[typekin::float(konst = nightly, domain = 0.0..=0.5, friend = typekin _(Small) -> Make)]
-pub struct Half(f64);
-
 const _: () = assert!(Wide::of(small!(0.5)).raw() == 0.5);
-const _: () = assert!(Half::try_of(small!(0.75)).is_err());
 "#,
 };
 
@@ -675,6 +671,21 @@ pub(crate) const WARN_DEFAULT: Case = Case {
 
 #[typekin::integral(domain = 1..)]
 pub struct Count(u32);
+
+#[typekin::integral(domain = ..=100)]
+pub struct Percent(u8);
+
+#[typekin::text(len = 1..=4)]
+pub struct Tag(String);
+
+#[typekin::integral(domain = 1.., friend = [Within for Count, Make for Percent])]
+pub struct Total(u64);
+
+#[typekin::float(friend = Within for Percent)]
+pub struct Ratio(f32);
+
+#[typekin::text(len = 1..=8, friend = Make for Tag)]
+pub struct Label(String);
 ",
 };
 
@@ -715,6 +726,21 @@ pub(crate) const SWITCH_DEFAULT: Case = Case {
     source: "
 #[typekin::integral(domain = 1..)]
 pub struct Count(u32);
+
+#[typekin::integral(domain = ..=100)]
+pub struct Percent(u8);
+
+#[typekin::text(len = 1..=4)]
+pub struct Tag(String);
+
+#[typekin::integral(domain = 1.., friend = [Within for Count, Make for Percent])]
+pub struct Total(u64);
+
+#[typekin::float(friend = Within for Percent)]
+pub struct Ratio(f32);
+
+#[typekin::text(len = 1..=8, friend = Make for Tag)]
+pub struct Label(String);
 ",
 };
 
@@ -737,6 +763,12 @@ pub enum Flag { A, B }
 pub struct Header {
     #[bits(0..8)]
     pub data: u8,
+}
+
+#[typekin::packed(repr = u16, with = non_zero)]
+pub struct Present {
+    #[bits(0..7)]
+    pub level: Level,
 }
 ",
 };
@@ -774,7 +806,7 @@ pub(crate) const WITHIN_OTHER_CRATE_SOURCE: Case = Case {
     source: r#"
 use literal_provider::net::Port;
 
-#[typekin::integral(domain = 1.., friend = _(Port) -> Within)]
+#[typekin::integral(domain = 1.., friend = Within for Port)]
 pub struct Positive(u16);
 
 pub fn positive(port: Port) -> Positive {

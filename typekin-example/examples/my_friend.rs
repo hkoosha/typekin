@@ -13,10 +13,10 @@
     without = external,
     with = human_readable,
     konst = nightly,
-    friend = [
-        id_to_header(PageId) -> [Math, Rel],
-        state_to_header(PageState) -> [Math, Rel],
-        PageData::to_header(PageData) -> [Math, Rel],
+    mapped = [
+        Math + Rel for id_to_header(PageId),
+        Math + Rel for state_to_header(PageState),
+        Math + Rel for PageData::to_header(PageData),
     ],
 )]
 struct PageHeader(u32);

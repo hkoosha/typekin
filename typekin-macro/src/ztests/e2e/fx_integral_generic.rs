@@ -51,10 +51,8 @@ pub(crate) const fn is_even(value: u32) -> bool {
 #[typekin::integral(
     domain = 2..=100 & self::is_even(_),
     overlay = wrapping {},
-    friend = [
-        Self::checked_raw(CheckedFriend<T>) -> Make,
-        self(u32) -> [Math, Rel],
-    ],
+    friend = Math + Rel for u32,
+    mapped = Make for Self::checked_raw(CheckedFriend<T>),
     with = serde,
 )]
 pub(crate) struct Checked<T>(u32);
@@ -81,7 +79,7 @@ pub(crate) struct OnlySelf;
 
 #[typekin::integral(
     overlay = circular {},
-    friend = Self::delta_raw(Tagged<T>) -> Math,
+    mapped = Math for Self::delta_raw(Tagged<T>),
 )]
 pub(crate) struct WhereSelf<T>(u8)
 where
@@ -148,7 +146,7 @@ pub(crate) const STABLE_CHECKED: Checked<NotTraits> = match Checked::try_make(4)
     konst = nightly,
     without = external,
     overlay = circular {},
-    friend = Tagged::raw(Tagged<T>) -> Math,
+    mapped = Math for Tagged::raw(Tagged<T>),
 )]
 pub(crate) struct ConstFriend<T>(u32);
 
@@ -196,7 +194,7 @@ pub(crate) trait TreeSeal {}
     overlay = [circular, point],
     tree = Lane { Inbound, Outbound },
     produce = Self::into_gap(_) -> Gap<L>,
-    friend = Self::gap_raw(Gap<L>) -> Math,
+    mapped = Math for Self::gap_raw(Gap<L>),
 )]
 pub(crate) struct Mark<L: Lane>(u32);
 
@@ -280,7 +278,7 @@ impl<F: Flow> core::ops::Sub<Shift<F>> for Position<F> {
 /// A generic typekin type with a `Math` friend, whose generated `-=` takes the
 /// friend and whose generated `==` and `<` take itself and its primitive,
 /// beside the caller's `-`, `-=`, `==`, and `<` with a bonus.
-#[typekin::integral(friend = Self::step_raw(Step<F>) -> Math)]
+#[typekin::integral(mapped = Math for Self::step_raw(Step<F>))]
 pub(crate) struct Tally<F: Flow>(u32);
 
 #[typekin::integral]

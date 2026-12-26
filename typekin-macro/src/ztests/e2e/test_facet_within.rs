@@ -109,7 +109,7 @@ mod unvouched {
 
     #[test]
     #[should_panic(expected = "FacetPresent: value not in 1..=100")]
-    fn facet_within_ignores_a_look_alikes_inherent_domain() {
+    fn facet_within_validates_a_lying_look_alike() {
         let lying = crate::fx_within::LookAlike(0);
 
         let _ = FacetPresent::of(lying);

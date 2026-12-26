@@ -29,8 +29,8 @@ use crate::zmachinery::flags::{
 };
 use crate::zmachinery::friend::{
     Capability,
+    Declaration,
     Friend,
-    VIA_TARGET,
 };
 use crate::zmachinery::hide::{
     Anchor,
@@ -62,7 +62,7 @@ use crate::zmachinery::{
     runner,
 };
 
-/// A name the `friends` macro generates.
+/// A name the `friend` macro generates.
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub(crate) enum FriendsName {
     /// `Seal` unless `seal` names one; `{Item}Seal` beside the item.
@@ -70,13 +70,13 @@ pub(crate) enum FriendsName {
     /// The `Make` capability's trait: `Make`; `{Item}Make` beside the item.
     Make,
     /// `to_{snake}` of the relation's last path segment, or `convert`,
-    /// unless `conversion` names one.
-    Conversion,
+    /// unless `method` names one.
+    Method,
     /// `of`, the constructor.
     Of,
 }
 
-/// What the `friends` defaults derive from.
+/// What the `friend` macro's defaults derive from.
 pub(crate) struct FriendsOwner {
     /// The relation's last path segment.
     relation: Option<Ident>,
@@ -109,7 +109,7 @@ impl NameKey for FriendsName {
             Self::Seal => owner.traits("Seal"),
             Self::Make => owner.traits(Capability::Make.name()),
             Self::Of => "of".to_string(),
-            Self::Conversion => owner.relation.as_ref().map_or_else(
+            Self::Method => owner.relation.as_ref().map_or_else(
                 || "convert".to_string(),
                 |relation| {
                     format!(
@@ -141,7 +141,7 @@ const _: () = assert!(FriendsFlag::ROWS[0].flag as usize == 0);
 pub(crate) struct Cfg {
     relation: Option<Type>,
     value: Option<Type>,
-    /// `seal` and `conversion`.
+    /// `seal` and `method`.
     names: Names<FriendsName>,
     scope: Option<Scope>,
     settings: FlagSettings<FriendsFlag>,
@@ -149,7 +149,7 @@ pub(crate) struct Cfg {
     friends: BTreeSet<Friend>,
 }
 
-/// A `friend` entry and where it starts, for the diagnostics of a repeated
+/// A `mapped` entry and where it starts, for the diagnostics of a repeated
 /// source.
 struct Declared {
     friend: Friend,
@@ -227,15 +227,7 @@ impl Parse for Scope {
 impl Parse for Declared {
     fn parse(input: ParseStream) -> syn::Result<Self> {
         let span = input.span();
-        let friend = input.parse::<Friend>()?;
-        if let Some(marker) = &friend.typekin {
-            return marker.fail(
-                "`typekin` friends need an integer, float, or text target",
-            );
-        }
-        if let Some(via) = &friend.via {
-            return via.fail(VIA_TARGET);
-        }
+        let friend = Friend::parse(input, Declaration::Mapped, &[])?;
 
         return Ok(Self { friend, span });
     }
@@ -287,7 +279,7 @@ impl Cfg {
         return capabilities;
     }
 
-    /// Adds a `friend` entry. A repeated source merges into its first
+    /// Adds a `mapped` entry. A repeated source merges into its first
     /// entry when it names the same conversion and other capabilities:
     /// every entry grants `Make`, so two conversions would compete for it.
     fn declare(
@@ -340,13 +332,20 @@ impl Parse for Cfg {
                 Key::Seal => {
                     this.names.choose(FriendsName::Seal, stream.parse()?);
                 }
-                Key::Conversion => {
-                    this.names.choose(FriendsName::Conversion, stream.parse()?);
+                Key::Method => {
+                    this.names.choose(FriendsName::Method, stream.parse()?);
                 }
                 Key::Scope => this.scope = Some(stream.parse()?),
                 Key::With => this.settings.parse(stream, true)?,
                 Key::Without => this.settings.parse(stream, false)?,
                 Key::Friend => {
+                    return stream.span().fail(
+                        "a `friend` proves its values against a domain, and \
+                        `relation` has none; write `mapped = Capability for \
+                        function(Type)`",
+                    );
+                }
+                Key::Mapped => {
                     for declared in one_or_list(stream)? {
                         this.declare(declared)?;
                     }
@@ -437,14 +436,6 @@ pub(crate) fn ekran(
         })
         .collect();
 
-    for friend in &friendship.friends {
-        if friend.conv.is_none() {
-            return item.fail(
-                "concrete friendship requires `conversion(Type) -> Capabilities`",
-            );
-        }
-    }
-
     let names = friendship.resolved_names(&target, &scope);
     check_seal(&friendship, &names, &target, &scope)?;
     let _readable = friendship
@@ -506,7 +497,7 @@ fn emit_constructor(
     } = types;
     let of = names.get(FriendsName::Of);
     let seal = names.get(FriendsName::Seal);
-    let conversion = names.get(FriendsName::Conversion);
+    let conversion = names.get(FriendsName::Method);
     let make = names.get(FriendsName::Make);
 
     return quote! {
@@ -552,7 +543,7 @@ fn emit_friendship(
     scope: &Scope,
 ) -> TokenStream {
     let seal = names.get(FriendsName::Seal);
-    let conversion = names.get(FriendsName::Conversion);
+    let conversion = names.get(FriendsName::Method);
     let value = &types.value;
     let trait_visibility = match types.in_module {
         true => quote! { pub(super) },

@@ -66,7 +66,7 @@ def friends(index: int, facet: bool) -> str:
     declared = "\n".join(
         f"{attribute(facet)}\npub struct {it}(u8);\n" for it in sources
     )
-    friend = ", ".join(f"_({it})" for it in sources)
+    friend = ", ".join(sources)
     adds = "\n    ".join(
         f"let it = it + {it}::make(black_box({k} as u8));"
         for k, it in enumerate(sources)

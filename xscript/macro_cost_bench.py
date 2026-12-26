@@ -37,7 +37,7 @@ Cases (u32 unless noted):
 - `lens60`: 60 `integral` with a lens union,
   `(rem_euclid(1000) in ..=K) | (abs_diff(500000) in ..=3)`;
 - `within100`: one `Src(u8)` and 100 targets `u16` with
-  `friend = _(Src) -> Within`;
+  `friend = Within for Src`;
 - `roster2000`, `roster8000`: one `integral` whose domain is a set of 2000
   or 8000 distinct values;
 - `float4800`: one `f64` `float` whose domain is a union of 4800 intervals.
@@ -169,7 +169,7 @@ CASES = {
     + repeat(
         100,
         lambda it: f"#[typekin::integral({mode}, domain = ..={it + 200}, "
-        "friend = _(Src) -> Within)]\n"
+        "friend = Within for Src)]\n"
         f"pub struct T{it}(u16);\n",
     ),
     "roster2000": lambda mode: f"#[typekin::integral({mode}, domain = {roster(2000)})]\n"
@@ -203,7 +203,7 @@ CASES = {
     + repeat(
         100,
         lambda it: f"#[typekin::integral({mode}, domain = 1..={it + 2}, "
-        "friend = _(Src) -> Make)]\n"
+        "friend = Make for Src)]\n"
         f"pub struct G{it}(u32);\n",
     ),
     "hole100": lambda mode: repeat(

@@ -153,9 +153,17 @@ const fn muldiv(
     return muldiv_wide(left, right, divisor);
 }
 
-/// `value`, a member of the source hull `(least bits, span)`, mapped
-/// linearly onto the target hull, rounded as `round` says: the target
-/// value's bits. `signed`: the target type is signed, so a tie below zero
+/// Every integer from `least` to `least + span`, as `map` counts along them.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct Scale {
+    /// The least value, as two's-complement bits.
+    pub least: u128,
+    /// The distance from there to the greatest.
+    pub span: u128,
+}
+
+/// `value`, which lies on the scale `source`, mapped linearly onto the scale
+/// `target`, rounded as `round` says: the target value's bits. `signed`: the target type is signed, so a tie below zero
 /// rounds down, away from zero.
 ///
 /// ref: xscript/hot_map/README.md
@@ -163,14 +171,14 @@ const fn muldiv(
 #[must_use]
 pub const fn map(
     value: u128,
-    source: (u128, u128),
-    target: (u128, u128),
+    source: Scale,
+    target: Scale,
     signed: bool,
     round: Round,
 ) -> u128 {
-    let offset = value.wrapping_sub(source.0);
-    let (quotient, remainder) = muldiv(offset, target.1, source.1);
-    let rest = source.1.wrapping_sub(remainder);
+    let offset = value.wrapping_sub(source.least);
+    let (quotient, remainder) = muldiv(offset, target.span, source.span);
+    let rest = source.span.wrapping_sub(remainder);
     let up = match round {
         Round::Floor => false,
         Round::Ceil => remainder != 0,
@@ -181,7 +189,7 @@ pub const fn map(
             else {
                 // Halfway between the target value below and the one
                 // above: up where the one below is not negative.
-                let below = target.0.wrapping_add(quotient);
+                let below = target.least.wrapping_add(quotient);
                 !signed || (below as i128) >= 0
             }
         }
@@ -190,7 +198,7 @@ pub const fn map(
         true => quotient.wrapping_add(1),
         false => quotient,
     };
-    return target.0.wrapping_add(steps);
+    return target.least.wrapping_add(steps);
 }
 
 // An exception: tests belong in `ztests`, but these are here for easier access

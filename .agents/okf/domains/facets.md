@@ -22,8 +22,8 @@ sources:
   never a mode). A `typekin-macro` feature mirroring `typekin/facet` may only improve the diagnostic when the facet crate is
   missing.
 - Every mode depends on `typekin-proof` (compile time only: associated constants and `const fn`s, nothing in the
-  binary), so every mode publishes domains and supports every proof: closure proofs, `Within`, `Rescale`, `typekin`
-  friends, packed typekin-type fields. Generated code names `::typekin::proof` (`{external_path}::proof` with `external_path`), so types
+  binary), so every mode publishes domains and supports every proof: closure proofs, friends, packed
+  typekin-type fields. Generated code names `::typekin::proof` (`{external_path}::proof` with `external_path`), so types
   of different modes prove each other. Inline mode means no facet forwards, operator dispatch, facet friend protocol,
   or `Typekin` trait; their inline versions stay, and the mode needs only `typekin-macro` and `typekin-proof`
   (`typekin` with `default-features = false`).
@@ -59,7 +59,7 @@ sources:
 - In a facet mode, the friend protocol is the facet crate's (`Seal`, `TryMake`, `Make`, `Math`, `Bit`, `Rel`, `Within`,
   `Rescale`), each `<W, Token>` with the item's `Token`, a `pub` zero-sized type in its `const _` scope that nothing
   outside can name (a bitflag root has its own, `FlagToken`): the expansion declares no protocol trait, implements the
-  facet's for each friend (empty `TryMake`/`Make` unless construction differs: a `typekin` friend's implied checks, a
+  facet's for each friend (empty `TryMake`/`Make` unless construction differs: a friend's implied checks, a
   text friend's `make` message), and `of`/`try_of` bound on `facet::Make`/`facet::TryMake` (integral, float, bitflag values,
   text).
   Do not treat the unnameable token as proof that a caller is an authorized operand: a downstream local type can

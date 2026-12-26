@@ -25,7 +25,7 @@ marker hierarchies. Types are transparent by default:
   `case`), `parsed = T`, and a compile-time-checked literal macro.
 - `tree`: sealed branch traits and zero-sized marker leaves; trees can also be embedded in integral, bitflag, and text
   declarations.
-- `friends`: capability protocols and a generated `of` constructor that calls the target's `of_parts`.
+- `friend`: capability protocols and a generated `of` constructor that calls the target's `of_parts`.
 
 The public contract is the code generated for downstream crates. Treat compile-time diagnostics, generated trait
 implementations, ownership, layout, constness, and runtime cost as API behavior.

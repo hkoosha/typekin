@@ -3,6 +3,7 @@
 
 #[cfg(test)]
 mod steps {
+    use crate::internal::hot::Scale;
     use crate::internal::int_within::{
         Verdict,
         subset,
@@ -128,8 +129,10 @@ mod steps {
             let holes = bits.count_ones() != span + 1;
             let least = bits.trailing_zeros() as i128 - 32;
             let agrees = match hull(&pieces) {
-                Hull::Interval(lo, width) => {
-                    !holes && lo == least as u128 && width == span as u128
+                Hull::Interval(scale) => {
+                    !holes
+                        && scale.least == least as u128
+                        && scale.span == span as u128
                 }
                 Hull::Holes => holes,
                 Hull::Point => span == 0,
@@ -159,7 +162,13 @@ mod steps {
             let lo = residue as i128;
             return IntPiece::new(lo, lo + 256 * 255).with_step(256);
         });
-        assert!(matches!(hull(&pieces), Hull::Interval(0, 65535)));
+        assert!(matches!(
+            hull(&pieces),
+            Hull::Interval(Scale {
+                least: 0,
+                span: 65535
+            })
+        ));
         assert!(matches!(hull(&pieces[..255]), Hull::Holes));
     }
 

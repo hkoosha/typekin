@@ -1,7 +1,7 @@
 // Expanded by `just expand`: generated code as source, which lints
 // typekin's macro output is exempt from would otherwise reach.
 #![allow(clippy::all, unused, non_shorthand_field_patterns)]
-//! Rescaling and clamping: `_(Source) -> Rescale` maps the hull of the
+//! Rescaling and clamping: `Rescale for Source` maps the hull of the
 //! source's domain linearly onto the target's, rounding half away from zero
 //! (or as `round` says). Both domains must be single intervals.
 //! The examples also show `make_clamped` and `from_f64_clamped`.
@@ -2592,26 +2592,44 @@ mod percent {
     #[allow(clippy::derive_ord_xor_partial_ord)]
     const _: () = {
         typekin::facet::assert_layout::<Percent, u8>();
-        const _: (u128, u128, u128, u128) = PercentItems::RESCALE_0;
+        const _: (
+            typekin::proof::internal::hot::Scale,
+            typekin::proof::internal::hot::Scale,
+        ) = PercentItems::RESCALE_0;
         pub struct Token;
 
         impl typekin::facet::Seal<Percent, Token> for super::Channel {
             #[inline(always)]
+            #[track_caller]
             fn conversion(self) -> u8 {
                 return {
-                    let hulls = PercentItems::RESCALE_0;
+                    let (source, target) = PercentItems::RESCALE_0;
+                    let value = <super::Channel>::raw(self) as u128;
+                    if const {
+                        !<super::Channel as typekin::proof::IntKin>::DOMAIN
+                            .is_vouched()
+                    } && value.wrapping_sub(source.least) > source.span
+                    {
+                        core::panic!(
+                            "Percent: value outside the published domain of Channel"
+                        )
+                    }
                     let bits: u128 = {
                         let steps = typekin::proof::internal::hot::map(
-                            <super::Channel>::raw(self) as u128,
-                            (hulls.0, hulls.1),
-                            (hulls.2, hulls.3),
+                            value,
+                            source,
+                            target,
                             false,
                             typekin::proof::internal::hot::Round::HalfAway,
                         )
-                        .wrapping_sub(hulls.2);
-                        let steps =
-                            if steps > hulls.3 { hulls.3 } else { steps };
-                        hulls.2.wrapping_add(steps)
+                        .wrapping_sub(target.least);
+                        let steps = if steps > target.span {
+                            target.span
+                        }
+                        else {
+                            steps
+                        };
+                        target.least.wrapping_add(steps)
                     };
                     bits as u8
                 };
@@ -2623,19 +2641,33 @@ mod percent {
             #[track_caller]
             fn make(self) -> Percent {
                 let raw = {
-                    let hulls = PercentItems::RESCALE_0;
+                    let (source, target) = PercentItems::RESCALE_0;
+                    let value = <super::Channel>::raw(self) as u128;
+                    if const {
+                        !<super::Channel as typekin::proof::IntKin>::DOMAIN
+                            .is_vouched()
+                    } && value.wrapping_sub(source.least) > source.span
+                    {
+                        core::panic!(
+                            "Percent: value outside the published domain of Channel"
+                        )
+                    }
                     let bits: u128 = {
                         let steps = typekin::proof::internal::hot::map(
-                            <super::Channel>::raw(self) as u128,
-                            (hulls.0, hulls.1),
-                            (hulls.2, hulls.3),
+                            value,
+                            source,
+                            target,
                             false,
                             typekin::proof::internal::hot::Round::HalfAway,
                         )
-                        .wrapping_sub(hulls.2);
-                        let steps =
-                            if steps > hulls.3 { hulls.3 } else { steps };
-                        hulls.2.wrapping_add(steps)
+                        .wrapping_sub(target.least);
+                        let steps = if steps > target.span {
+                            target.span
+                        }
+                        else {
+                            steps
+                        };
+                        target.least.wrapping_add(steps)
                     };
                     bits as u8
                 };
@@ -2646,19 +2678,24 @@ mod percent {
             #[inline(always)]
             fn conversion(self) -> u8 {
                 return {
-                    let hulls = PercentItems::RESCALE_1;
+                    let (source, target) = PercentItems::RESCALE_1;
+                    let value = self as u128;
                     let bits: u128 = {
                         let steps = typekin::proof::internal::hot::map(
-                            self as u128,
-                            (hulls.0, hulls.1),
-                            (hulls.2, hulls.3),
+                            value,
+                            source,
+                            target,
                             false,
                             typekin::proof::internal::hot::Round::HalfAway,
                         )
-                        .wrapping_sub(hulls.2);
-                        let steps =
-                            if steps > hulls.3 { hulls.3 } else { steps };
-                        hulls.2.wrapping_add(steps)
+                        .wrapping_sub(target.least);
+                        let steps = if steps > target.span {
+                            target.span
+                        }
+                        else {
+                            steps
+                        };
+                        target.least.wrapping_add(steps)
                     };
                     bits as u8
                 };
@@ -2670,19 +2707,24 @@ mod percent {
             #[track_caller]
             fn make(self) -> Percent {
                 let raw = {
-                    let hulls = PercentItems::RESCALE_1;
+                    let (source, target) = PercentItems::RESCALE_1;
+                    let value = self as u128;
                     let bits: u128 = {
                         let steps = typekin::proof::internal::hot::map(
-                            self as u128,
-                            (hulls.0, hulls.1),
-                            (hulls.2, hulls.3),
+                            value,
+                            source,
+                            target,
                             false,
                             typekin::proof::internal::hot::Round::HalfAway,
                         )
-                        .wrapping_sub(hulls.2);
-                        let steps =
-                            if steps > hulls.3 { hulls.3 } else { steps };
-                        hulls.2.wrapping_add(steps)
+                        .wrapping_sub(target.least);
+                        let steps = if steps > target.span {
+                            target.span
+                        }
+                        else {
+                            steps
+                        };
+                        target.least.wrapping_add(steps)
                     };
                     bits as u8
                 };
@@ -3622,19 +3664,34 @@ mod percent {
                     }
                 });
             }
-            const RESCALE_0: (u128, u128, u128, u128) = {
-                let (lo, span) = typekin::proof::internal::rescale::source_hull(
+            const RESCALE_0: (
+                typekin::proof::internal::hot::Scale,
+                typekin::proof::internal::hot::Scale,
+            ) = (
+                typekin::proof::internal::rescale::source_hull(
                     &<super::Channel as typekin::proof::IntKin>::DOMAIN,
                     "cannot rescale Channel onto Percent: ",
                     "the domain of Channel is not one interval",
                     "the domain of Channel holds a single value",
-                );
-                (lo, span, 0u128, 100u128)
-            };
-            const RESCALE_1: (u128, u128, u128, u128) = {
-                let (lo, span) = (0u128, 18446744073709551615u128);
-                (lo, span, 0u128, 100u128)
-            };
+                ),
+                typekin::proof::internal::hot::Scale {
+                    least: 0u128,
+                    span: 100u128,
+                },
+            );
+            const RESCALE_1: (
+                typekin::proof::internal::hot::Scale,
+                typekin::proof::internal::hot::Scale,
+            ) = (
+                typekin::proof::internal::hot::Scale {
+                    least: 0u128,
+                    span: 18446744073709551615u128,
+                },
+                typekin::proof::internal::hot::Scale {
+                    least: 0u128,
+                    span: 100u128,
+                },
+            );
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -4775,19 +4832,24 @@ mod digit {
             #[track_caller]
             fn make(self) -> Digit {
                 let raw = {
-                    let hulls = DigitItems::RESCALE_0;
+                    let (source, target) = DigitItems::RESCALE_0;
+                    let value = self as u128;
                     let bits: u128 = {
                         let steps = typekin::proof::internal::hot::map(
-                            self as u128,
-                            (hulls.0, hulls.1),
-                            (hulls.2, hulls.3),
+                            value,
+                            source,
+                            target,
                             false,
                             typekin::proof::internal::hot::Round::Floor,
                         )
-                        .wrapping_sub(hulls.2);
-                        let steps =
-                            if steps > hulls.3 { hulls.3 } else { steps };
-                        hulls.2.wrapping_add(steps)
+                        .wrapping_sub(target.least);
+                        let steps = if steps > target.span {
+                            target.span
+                        }
+                        else {
+                            steps
+                        };
+                        target.least.wrapping_add(steps)
                     };
                     bits as u8
                 };
@@ -5714,10 +5776,19 @@ mod digit {
                     }
                 });
             }
-            const RESCALE_0: (u128, u128, u128, u128) = {
-                let (lo, span) = (0u128, 255u128);
-                (lo, span, 0u128, 9u128)
-            };
+            const RESCALE_0: (
+                typekin::proof::internal::hot::Scale,
+                typekin::proof::internal::hot::Scale,
+            ) = (
+                typekin::proof::internal::hot::Scale {
+                    least: 0u128,
+                    span: 255u128,
+                },
+                typekin::proof::internal::hot::Scale {
+                    least: 0u128,
+                    span: 9u128,
+                },
+            );
             #[must_use]
             #[inline(always)]
             #[track_caller]

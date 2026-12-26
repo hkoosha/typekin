@@ -46,7 +46,7 @@ Paths beginning with `src/` are relative to `typekin-macro/`. See the [workspace
   are instances of it.
 - `src/storage/packed.rs`: the packed record: field windows, the `{Type}Values` struct and accessors, the validation
   callback it hands `integral::maker::ekran_with`, and the fit and `non_zero` proofs.
-- `src/typing/`: `friendship.rs` holds the `friends` macro; `marker_tree.rs` standalone and embedded marker-tree
+- `src/typing/`: `friendship.rs` holds the `friend` macro; `marker_tree.rs` standalone and embedded marker-tree
   generation.
 
 ### Shared machinery
@@ -69,7 +69,7 @@ Paths beginning with `src/` are relative to `typekin-macro/`. See the [workspace
   `parse_inner`, and the `Site` table of the keys a site rejects), item-shape, item-attribute (`check_attributes`,
   `take_derive`), `repr`, and generated-function form (`Form`) helpers.
 - `src/zmachinery/friend.rs`: the friend capability model (`Friend`, `Capability`), which integral, float, bitflag,
-  text, and `friends` share, and protocol emission (`Protocol`, `emit_protocol`), which integral and float
+  text, and standalone `friend` share, and protocol emission (`Protocol`, `emit_protocol`), which integral and float
   (`integral/friend.rs`) and bitflag call.
 - `src/zmachinery/values.rs`: primitive integer and float (`N`, `F`, `Num`), pointer width (`Width`, `IntTy`,
   `by_width`, `pointer_width_cfg`), interval-set (`IntervalSet`), operator (`Op`, `OpSpec`, `OPS`), and function-name

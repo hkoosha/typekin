@@ -19,8 +19,7 @@ the two descriptions together after name resolution.
 
 `Within` is a target-owned proof of exact conversion and containment. It grants `Make` only if the compiler can
 establish that the source's entire published set converts without loss into values accepted by the target. A primitive
-contributes its full range. The proof applies to the raw value of that source, including an intermediate selected by
-`via` (ADR 0025).
+contributes its full range. The proof applies to the raw value of that source.
 
 For a concrete percentage and byte, the compiler already knows both types when checking the declaration. If the source
 depends on a generic parameter, the answer can differ between instantiations. In that case the obligation travels with
@@ -51,9 +50,9 @@ safe to implement. Only an unsafe vouch asserts that every value obtainable in s
 bounds. A visible field therefore admits every raw value. The assertion is invariant in the owner type: neither a
 different type nor a subtype can lend its promise, and changing the facts invalidates it (ADR 0011).
 
-For primitives and vouched sources, containment justifies construction without another validation. An unvouched source
-still needs the subset proof, but its actual value also undergoes validation and can cause a panic. A `checked` target
-rejects this friendship at compile time rather than admitting that failure path.
+For primitives and vouched sources, containment justifies construction without another validation. A source that does
+not vouch needs the same proof, and its values are validated as well (ADR 0024). A rejection there means that the source
+published a wrong domain, so it panics, even under `checked`.
 
 ### Why the interface outlives a macro version
 

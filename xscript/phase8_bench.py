@@ -41,7 +41,7 @@ Shapes (100 declarations unless noted):
 - `wrapping`: `#[typekin::wrapping] struct W(u32)`;
 - `enum256`, `enum4096`: 20 `integral(domain = ..=255 | ..=4095,
   storage = enum)` on `u16`, under the default `unsafe_code`;
-- `friends`: standalone `#[typekin::friends]` with one `Make` and `Bit`
+- `friends`: standalone `#[typekin::friend]` with one `Make` and `Bit`
   friend, `friends_caps` the same with `extra_caps = [Extra]`.
 
 Measured per crate:
@@ -87,8 +87,8 @@ def friends(extra: str):
     return lambda it: (
         f"pub struct S{it}(u32);\n"
         f"fn conv{it}(it: S{it}) -> u32 {{\n    return it.0;\n}}\n"
-        f"#[typekin::friends(relation = u32, "
-        f"friend = conv{it}(S{it}) -> [Make, Bit]{extra}, scope = m{it})]\n"
+        f"#[typekin::friend(relation = u32, "
+        f"mapped = Make + Bit for conv{it}(S{it}){extra}, scope = m{it})]\n"
         f"pub struct T{it}(u32);\n"
         f"impl T{it} {{\n    fn of_parts(it: u32) -> Self {{\n"
         f"        return Self(it);\n    }}\n}}\n"

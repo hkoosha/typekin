@@ -18,7 +18,7 @@ mod tests {
     #[test]
     fn attrs_friends_and_konst() {
         let it = "
-            friend = crate::convert(crate::source::Source) -> Bit,
+            mapped = Bit for crate::convert(crate::source::Source),
             konst = stable_1_97
         ";
         let this = syn::parse_str::<Cfg>(it);
@@ -57,8 +57,8 @@ mod tests {
     #[test]
     fn rejects_dangling_friend() {
         let it = "
-            friend = convert(Source) -> Bit,
-            convert(Other) -> Bit
+            mapped = Bit for convert(Source),
+            Bit for convert(Other)
         ";
         let this = syn::parse_str::<Cfg>(it);
         assert!(this.is_err(), "{it}");
@@ -68,8 +68,8 @@ mod tests {
     fn rejects_dangling_friend_in_integral() {
         let it = "
             integral = [
-                friend = _(Source) -> Math,
-                _(Other) -> Math
+                friend = Math for Source,
+                Math for Other
             ]
         ";
         let this = syn::parse_str::<Cfg>(it);
@@ -119,7 +119,7 @@ mod tests {
     #[test]
     fn rejects_invalid_cap() {
         let it = "
-            friend = convert(Source) -> [Bit, 1]
+            mapped = Bit + 1 for convert(Source)
         ";
         let this = syn::parse_str::<Cfg>(it);
         assert!(this.is_err(), "{it}");
@@ -136,7 +136,7 @@ mod tests {
 
     #[test]
     fn rejects_unknown_root_capability_at_its_span() {
-        let it = "friend = convert(Source) -> Inspector";
+        let it = "mapped = Inspector for convert(Source)";
         let this = syn::parse_str::<Cfg>(it);
         assert!(this.is_err(), "{it}");
         let error = this.unwrap_err();
@@ -169,26 +169,25 @@ mod tests {
 
     #[test]
     fn rejects_root_make_capability_at_its_span() {
-        let it = "friend = convert(Source) -> [Bit, Make]";
+        let it = "mapped = Bit + Make for convert(Source)";
         assert_root_capability_rejected(it, "Make");
     }
 
     #[test]
     fn rejects_root_math_capability_at_its_span() {
-        let it = "friend = convert(Source) -> Math";
+        let it = "mapped = Math for convert(Source)";
         assert_root_capability_rejected(it, "Math");
     }
 
     #[test]
     fn rejects_a_root_friend_without_capabilities() {
-        let it = "friend = convert(Source)";
+        let it = "mapped = convert(Source)";
         let this = syn::parse_str::<Cfg>(it);
         let error = this.unwrap_err();
 
         assert_eq!(
             error.to_string(),
-            "a bitflag root friend without capabilities generates nothing; \
-            declare `-> Bit`",
+            "a bitflag root friend needs its capability: write `Bit for Type`",
         );
         assert_eq!(
             error.span().start().column,
@@ -199,11 +198,14 @@ mod tests {
 
     #[test]
     fn rejects_a_repeated_root_friend() {
-        let it = "friend = [convert(Source) -> Bit, _(Source) -> Bit]";
+        let it = "friend = Bit for Source, mapped = Bit for convert(Source)";
         let this = syn::parse_str::<Cfg>(it);
         let error = this.unwrap_err();
 
-        assert_eq!(error.to_string(), "duplicated friend");
+        assert_eq!(
+            error.to_string(),
+            "declared under both `friend` and `mapped`; keep one"
+        );
         assert_eq!(
             error.span().start().column,
             it.rfind("Source").unwrap(),
@@ -214,7 +216,7 @@ mod tests {
     #[test]
     fn rejects_invalid_cap_in_integral() {
         let it = "
-            integral = [friend = _(Source) -> Inspector]
+            integral = [friend = Inspector for Source]
         ";
         let this = syn::parse_str::<Cfg>(it);
         assert!(this.is_err(), "{it}");
@@ -223,7 +225,7 @@ mod tests {
     #[test]
     fn rejects_unknown_attr() {
         let it = "
-            friend = _(Source) -> Bit,
+            friend = Bit for Source,
             unknown = true
         ";
         let this = syn::parse_str::<Cfg>(it);
@@ -234,7 +236,7 @@ mod tests {
     fn rejects_unknown_attr_in_integral_combined() {
         let it = "
             integral = [
-                friend = _(Source) -> [Math, Bit],
+                friend = Math + Bit for Source,
                 unknown = true
             ]
         ";
@@ -245,7 +247,7 @@ mod tests {
     #[test]
     fn rejects_duplicated_friends() {
         let it = "
-            friend = _(Source) -> Bit,
+            friend = Bit for Source,
             friend = []
         ";
         let this = syn::parse_str::<Cfg>(it);
@@ -709,7 +711,7 @@ mod tests {
 
     #[test]
     fn root_level_controls_nested_validation() {
-        let it = "friend = [Foo(u8) -> Bit]";
+        let it = "mapped = Bit for Foo(u8)";
         let this = syn::parse_str::<Cfg>(it);
         assert!(this.is_ok(), "{it}");
         let config = this.unwrap();
@@ -733,11 +735,9 @@ mod tests {
     #[test]
     fn accept_flag_friend_and_integral_friend() {
         let it = "
-            friend = [
-                convert(Source) -> Bit
-            ],
+            mapped = Bit for convert(Source),
             integral = [
-                friend = [Foo(Other) -> Math]
+                mapped = Math for Foo(Other)
             ]
         ";
 
@@ -846,39 +846,6 @@ mod tests {
         );
         assert!(!iterator.contains("# [must_use]"), "{source}: {iterator}");
         assert!(option.contains("# [must_use]"), "{source}: {option}");
-    }
-}
-
-#[cfg(test)]
-mod typekin_friends {
-    use crate::typ::bitflag::cfg::Cfg;
-
-    #[test]
-    fn root_via_friend_is_rejected() {
-        let it = "friend = _(Source) via Mask -> Bit";
-        let this = syn::parse_str::<Cfg>(it);
-        assert!(this.is_err(), "{it}");
-
-        assert_eq!(
-            this.unwrap_err().to_string(),
-            "bitflag root friends do not construct; declare a `via` friend \
-            in `integral = [friend = ...]`",
-            "{it}",
-        );
-    }
-
-    #[test]
-    fn root_typekin_friend_is_rejected() {
-        let it = "friend = typekin _(Source) -> Bit";
-        let this = syn::parse_str::<Cfg>(it);
-        assert!(this.is_err(), "{it}");
-
-        assert_eq!(
-            this.unwrap_err().to_string(),
-            "bitflag root friends do not construct; declare a `typekin` \
-            friend in `integral = [friend = ...]`",
-            "{it}",
-        );
     }
 }
 

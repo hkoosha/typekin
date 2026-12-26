@@ -275,7 +275,7 @@ mod domain {
     fn a_record_vouches_by_default() {
         let domain = Gapped::DOMAIN;
 
-        assert!(domain.is_vouched());
+        assert_eq!(domain.is_vouched(), !cfg!(typekin_no_unsafe));
     }
 
     #[test]
@@ -294,7 +294,7 @@ mod unvouched {
     use crate::fx_within::LookAlike;
 
     #[test]
-    fn a_denied_record_converts_through_within() {
+    fn a_denied_record_converts_through_mapped() {
         let low = Low::try_make(9).unwrap();
         let record = DeniedRecord::make(DeniedRecordValues { low });
 

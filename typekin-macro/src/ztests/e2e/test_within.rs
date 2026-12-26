@@ -214,7 +214,7 @@ mod constness {
 }
 
 #[cfg(test)]
-mod typekin_friends {
+mod validated_friends {
     use super::*;
 
     fn small(raw: u8) -> Small {
@@ -232,28 +232,10 @@ mod typekin_friends {
 
     #[test]
     #[should_panic(expected = "Sparse: value not in 1..10 & !{3}")]
-    fn check_the_friend_does_not_imply_runs() {
+    fn invalid_value_panics() {
         let three = small(3);
 
         let _ = Sparse::of(three);
-    }
-
-    /// `Small` does not vouch for its domain (`unsafe_code = deny`), so
-    /// the check its domain implies still runs.
-    #[test]
-    #[should_panic(expected = "Sparse: value not in 1..10 & !{3}")]
-    fn check_an_unvouched_friend_implies_runs() {
-        let outside = small_outside(200);
-
-        let _ = Sparse::of(outside);
-    }
-
-    #[test]
-    #[should_panic(expected = "SparseChecked: value not in 1..10 & !{3}")]
-    fn friend_without_the_marker_checks_everything() {
-        let outside = small_outside(200);
-
-        let _ = SparseChecked::of(outside);
     }
 
     #[test]
@@ -283,27 +265,18 @@ mod typekin_friends {
     }
 
     #[test]
-    fn try_of_reports_a_check_the_friend_does_not_imply() {
+    fn try_of_reports_an_invalid_value() {
         let three = small(3);
 
         let sparse = Sparse::try_of(three);
 
         assert_eq!(sparse.unwrap_err(), 3, "{three:?}");
     }
-
-    #[test]
-    fn try_of_reports_a_check_an_unvouched_friend_implies() {
-        let outside = small_outside(200);
-
-        let sparse = Sparse::try_of(outside);
-
-        assert_eq!(sparse.unwrap_err(), 200, "{outside:?}");
-    }
 }
 
-/// `typekin` text friends trust the source's published literal domain.
+/// Text friends trust the source's published literal domain.
 #[cfg(test)]
-mod typekin_text_friends {
+mod text_friends {
     use super::*;
 
     #[test]
@@ -316,12 +289,12 @@ mod typekin_text_friends {
     }
 
     #[test]
-    fn implied_source_skips_validation_only_when_vouched() {
+    #[cfg_attr(
+        typekin_no_unsafe,
+        should_panic(expected = "Paint: friend value not in")
+    )]
+    fn implied_source_skips_validation() {
         let outside = color_outside("purple");
-        if cfg!(typekin_no_unsafe) {
-            assert_panics(move || Paint::of(outside));
-            return;
-        }
 
         let paint = Paint::of(outside);
 
@@ -352,9 +325,6 @@ mod typekin_text_friends {
         let paint = Paint::try_of(outside);
 
         assert_eq!(paint.is_ok(), !cfg!(typekin_no_unsafe));
-        if let Ok(value) = paint {
-            assert_eq!(value.as_str(), "purple");
-        }
     }
 
     #[test]
@@ -364,155 +334,6 @@ mod typekin_text_friends {
         let pigment = Pigment::try_of(shade);
 
         assert!(pigment.is_err());
-    }
-}
-
-/// `via` friends: a type that is no typekin type converts into a typekin
-/// type (or a primitive) whose domain stands for its own.
-#[cfg(test)]
-mod via_friends {
-    use super::*;
-
-    #[test]
-    fn friend_converts_through_its_via_type() {
-        let reading = Reading(40);
-
-        let gauge: Gauge = Gauge::of(reading);
-
-        assert_eq!(gauge.raw(), 40, "{reading:?}");
-    }
-
-    #[test]
-    fn conversion_into_the_via_type_decides_the_value() {
-        let reading = Reading(180);
-
-        let gauge = Gauge::of(reading);
-
-        assert_eq!(gauge.raw(), 100, "{reading:?}");
-    }
-
-    #[test]
-    fn friend_compares_through_its_via_type() {
-        let reading = Reading(40);
-        let gauge = Gauge::try_make(40).unwrap();
-
-        assert!(gauge == reading, "{reading:?}");
-        assert!(gauge < Reading(41), "{reading:?}");
-    }
-
-    #[test]
-    fn friend_math_result_is_still_validated() {
-        let reading = Reading(60);
-        let gauge = Gauge::try_make(150).unwrap();
-
-        assert_eq!((Gauge::of(reading) + reading).raw(), 120);
-        assert_panics(move || gauge + reading);
-    }
-
-    #[test]
-    fn generic_target_converts_through_its_via_type() {
-        let reading = Reading(70);
-
-        let gauge = GaugeOf::<In>::of(reading);
-
-        assert_eq!(gauge.raw(), 70, "{reading:?}");
-    }
-
-    #[test]
-    fn primitive_via_type_converts() {
-        let level = Level(u8::MAX);
-
-        let wide = Level16::of(level);
-
-        assert_eq!(wide.raw(), 255, "{level:?}");
-    }
-
-    #[test]
-    fn bitflag_value_converts_through_its_via_type() {
-        let reading = Reading(0b1_0011);
-
-        let wire = WireValue::of(reading);
-
-        assert_eq!(wire.bits(), 0b0011, "{reading:?}");
-    }
-
-    #[test]
-    fn typekin_friend_constructs_through_its_via_type() {
-        let tally = Tally(2);
-
-        let sparse = SparseTally::of(tally);
-
-        assert_eq!(sparse.raw(), 2, "{tally:?}");
-    }
-
-    /// `Small` does not vouch for its domain, so `via` it runs every
-    /// check.
-    #[test]
-    #[should_panic(expected = "SparseTally: value not in 1..10 & !{3}")]
-    fn typekin_friend_runs_what_an_unvouched_via_type_implies() {
-        let tally = Tally(200);
-
-        let _ = SparseTally::of(tally);
-    }
-
-    #[test]
-    #[should_panic(expected = "SparseTally: value not in 1..10 & !{3}")]
-    fn typekin_friend_runs_what_its_via_type_does_not_imply() {
-        let tally = Tally(3);
-
-        let _ = SparseTally::of(tally);
-    }
-}
-
-/// `typekin` friends convert through the source's raw value, never through
-/// `Into`, and a value the target's raw type cannot hold is never
-/// truncated into it.
-#[cfg(test)]
-mod typekin_raw_values {
-    use super::*;
-
-    #[test]
-    fn friend_reads_the_raw_value_not_into() {
-        let offset = Offset::try_make(7).unwrap();
-
-        let tiny = Tiny::of(offset);
-
-        assert_eq!(tiny.raw(), 7, "{offset:?}");
-    }
-
-    #[test]
-    fn via_friend_reads_the_raw_value_not_into() {
-        let dial = Dial(7);
-
-        let tiny = TinyDial::of(dial);
-
-        assert_eq!(tiny.raw(), 7, "{dial:?}");
-    }
-
-    #[test]
-    fn wider_source_value_that_fits_constructs() {
-        let wide = Wide::try_make(50).unwrap();
-
-        let narrowed = Narrowed::of(wide);
-
-        assert_eq!(narrowed.raw(), 50, "{wide:?}");
-    }
-
-    #[test]
-    #[should_panic(expected = "Narrowed: value not in ..=100")]
-    fn wider_source_value_is_not_truncated() {
-        let wide = Wide::try_make(300).unwrap();
-
-        let _ = Narrowed::of(wide);
-    }
-
-    #[test]
-    fn try_of_rejects_a_wider_source_value() {
-        let wide = Wide::try_make(300).unwrap();
-
-        let narrowed = Narrowed::try_of(wide);
-
-        assert!(narrowed.is_err(), "{wide:?}");
     }
 }
 
@@ -529,45 +350,17 @@ mod table_tiers {
 
         assert_eq!(huge.raw(), 100, "{percent:?}");
     }
-
-    #[test]
-    #[should_panic(expected = "HugeSparse: value not in 1..10")]
-    fn typekin_friend_into_a_128_bit_target_runs_what_an_unvouched_source_implies()
-     {
-        let outside = small_outside(200);
-
-        let _ = HugeSparse::of(outside);
-    }
-
-    #[test]
-    fn callback_indexing_a_table_constructs() {
-        let reach = Reach::try_make(5).unwrap();
-
-        let indexed = Indexed::of(reach);
-
-        assert_eq!(indexed.raw(), 5, "{reach:?}");
-    }
-
-    #[test]
-    fn callback_indexing_a_table_leaves_the_domain_checked() {
-        let reach = Reach::try_make(9).unwrap();
-
-        let indexed = Indexed::try_of(reach);
-
-        assert_eq!(indexed.unwrap_err(), 9, "{reach:?}");
-    }
 }
 
 /// Sources that do not vouch for their published domain
 /// (`typekin::proof`): a hand-written look-alike and a genuine type under
-/// `unsafe_code = deny`. Targets validate their values instead of trusting
-/// the published domain.
+/// `unsafe_code = deny`. They are no `friend`; `mapped` checks their values.
 #[cfg(test)]
 mod unvouched {
     use super::*;
 
     #[test]
-    fn ordinary_source_vouches_unless_unsafe_is_disabled() {
+    fn ordinary_source_vouches() {
         let domain = Centile::DOMAIN;
 
         assert_eq!(domain.is_vouched(), !cfg!(typekin_no_unsafe));
@@ -608,7 +401,7 @@ mod unvouched {
     }
 
     #[test]
-    fn typekin_friend_rejects_a_lying_look_alike() {
+    fn make_rejects_a_lying_look_alike() {
         let lying = LookAlike(200);
 
         let share = Share::try_of(lying);
@@ -617,12 +410,23 @@ mod unvouched {
     }
 
     #[test]
-    fn rescale_clamps_a_lying_look_alike_into_the_domain() {
+    #[should_panic(
+        expected = "Decile: value outside the published domain of LookAlike"
+    )]
+    fn rescale_rejects_a_lying_look_alike() {
         let lying = LookAlike(250);
 
-        let decile = Decile::rescale(lying);
+        let _ = Decile::rescale(lying);
+    }
 
-        assert_eq!(decile.raw(), 10, "{lying:?}");
+    #[test]
+    #[should_panic(
+        expected = "Balance: value outside the published domain of LookAlike"
+    )]
+    fn rel_rejects_a_value_the_raw_type_cannot_hold() {
+        let lying = LookAlike(200);
+
+        let _ = Balance::make(-56) == lying;
     }
 
     #[test]

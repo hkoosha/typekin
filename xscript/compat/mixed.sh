@@ -62,7 +62,7 @@ library inline_lib "$other" 'default-features = false' <<'EOF'
 use stable_lib::Port;
 use nightly_lib::Level;
 
-#[typekin::integral(without = external, domain = 1..=2047, friend = [_(Port) -> Within, _(Level) -> Within])]
+#[typekin::integral(without = external, domain = 1..=2047, friend = [Within for Port, Within for Level])]
 pub struct Code(u16);
 EOF
 cat >> inline_lib/Cargo.toml <<'EOF'
@@ -76,7 +76,7 @@ use nightly_lib::Level;
 use stable_lib::Port;
 use typekin::prelude::*;
 
-#[typekin::integral(domain = 1..=4095, konst = none, friend = _(Code) -> Within)]
+#[typekin::integral(domain = 1..=4095, konst = none, friend = Within for Code)]
 pub struct Identifier(u16);
 
 const _: () = assert!(Code::DOMAIN.max().unwrap().raw() == 2047);

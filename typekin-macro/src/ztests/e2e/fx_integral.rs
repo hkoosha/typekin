@@ -35,7 +35,7 @@ pub(crate) struct SignedNarrow(i16);
 
 #[typekin::integral(
     konst = none,
-    friend = _(u64) -> Make,
+    friend = Make for u64,
 )]
 pub(crate) struct ExplicitPointerFriend(usize);
 
@@ -168,7 +168,7 @@ pub(crate) const fn accepts_ranged(_: u8) -> bool {
 #[typekin::integral(
     konst = nightly,
     without = external,
-    friend = self(u8) -> [Math, Rel],
+    friend = Math + Rel for u8,
     domain = 2..=100 & self::is_even(_) & self::is_not_fifty(_),
     with = [core_saturating, core_overflowing],
 )]
@@ -177,7 +177,7 @@ pub(crate) struct Even(u8);
 #[typekin::integral(
     konst = nightly,
     without = external,
-    friend = [self(u8) -> [Math, Rel]],
+    friend = Math + Rel for u8,
     domain = (2..=4 | 8..10) & self::accepts_ranged(_),
 )]
 pub(crate) struct Ranged(u8);
@@ -278,7 +278,7 @@ pub(crate) const RANGED_NUMBER: Ranged = match Ranged::try_make(3) {
 #[typekin::integral(
     konst = nightly,
     without = external,
-    friend = self(u16) -> [Math, Rel],
+    friend = Math + Rel for u16,
 )]
 pub(crate) struct CustomRaw(u16);
 
@@ -329,12 +329,12 @@ pub(crate) fn bit_only_raw(source: BitOnlySource) -> u8 {
 }
 
 #[typekin::integral(
-    friend = [
-        default_raw(DefaultSource) -> Make,
-        checked_raw(CheckedSource) -> [Make],
+    friend = Rel for u8,
+    mapped = [
+        Make for default_raw(DefaultSource),
+        Make for checked_raw(CheckedSource),
         math_only_raw(MathOnlySource),
-        bit_only_raw(BitOnlySource) -> Bit,
-        self(u8) -> Rel,
+        Bit for bit_only_raw(BitOnlySource),
     ],
     domain = 2..=10 & self::is_even(_),
 )]
@@ -611,7 +611,7 @@ pub(crate) struct ConvertibleLimit(u32);
 
 /// `sequential` drops primitive comparison; a declared `Rel` friend
 /// restores it, and `primitive_left` puts the primitive on the left.
-#[typekin::sequential(friend = _(u16) -> Rel, with = primitive_left)]
+#[typekin::sequential(friend = Rel for u16, with = primitive_left)]
 pub(crate) struct DeclaredRelSequence(u16);
 
 /// Constants of a non-generic typekin type match as patterns: its `==` is a
@@ -625,8 +625,8 @@ pub(crate) const HUB_STATUS_TIMEOUT: HubStatus = hub_status!(4);
 /// `konst = nightly`: the derive is `derive_const`.
 pub(crate) const MY32_SEVEN: My32 = My32::make(7);
 
-/// A declared `_(Self) -> Rel` says what the derive does.
-#[typekin::integral(friend = _(Self) -> Rel)]
+/// A declared `Rel for Self` says what the derive does.
+#[typekin::integral(friend = Rel for Self)]
 pub(crate) struct SelfRelated(u8);
 
 pub(crate) const SELF_RELATED_ONE: SelfRelated = SelfRelated::make(1);
@@ -635,7 +635,7 @@ pub(crate) const SELF_RELATED_ONE: SelfRelated = SelfRelated::make(1);
 pub(crate) struct ValidatedWithoutMake(u8);
 
 /// Validated, with its own primitive declared a `Math` friend.
-#[typekin::integral(domain = 1..=100, friend = _(u8) -> Math)]
+#[typekin::integral(domain = 1..=100, friend = Math for u8)]
 pub(crate) struct ValidatedMathFriend(u8);
 
 pub(crate) struct MakeSource(pub(crate) u8);
@@ -646,7 +646,7 @@ pub(crate) fn make_source_raw(source: MakeSource) -> u8 {
 
 #[typekin::integral(
     konst = none,
-    friend = make_source_raw(MakeSource) -> Make,
+    mapped = Make for make_source_raw(MakeSource),
 )]
 pub(crate) struct MakeFriendNumber(u8);
 
@@ -658,7 +658,7 @@ pub(crate) fn bit_source_raw(source: BitSource) -> u8 {
 
 #[typekin::integral(
     konst = none,
-    friend = bit_source_raw(BitSource) -> Bit,
+    mapped = Bit for bit_source_raw(BitSource),
 )]
 pub(crate) struct BitFriendNumber(u8);
 
@@ -828,7 +828,7 @@ pub(crate) fn root_bits_raw(value: RootBits) -> u8 {
 #[typekin::integral(
     konst = none,
     overlay = sequential,
-    friend = [root_rhs_raw(RootRhs) -> Math],
+    mapped = Math for root_rhs_raw(RootRhs),
     produce = Self::into_root(_) -> RootOutput,
 )]
 pub struct RootProduced(u8);
@@ -843,7 +843,7 @@ impl RootProduced {
 /// leave without operators.
 #[typekin::integral(
     konst = none,
-    friend = [root_bits_raw(RootBits) -> Bit],
+    mapped = Bit for root_bits_raw(RootBits),
     produce = Self::into_root(_) -> RootOutput,
 )]
 pub struct RootBitsProduced(u8);
@@ -928,9 +928,7 @@ pub fn qualified_raw(source: QualifiedSource) -> u8 {
 
 #[typekin::integral(
     konst = none,
-    friend = crate::fx_integral::qualified_raw(
-        crate::fx_integral::QualifiedSource
-    ) -> Make,
+    mapped = Make for crate::fx_integral::qualified_raw(crate::fx_integral::QualifiedSource),
     domain = self::is_even(_),
 )]
 pub(crate) struct QualifiedFriend(u8);
@@ -943,7 +941,7 @@ pub(crate) fn trailing_raw(source: TrailingSource) -> u8 {
 
 #[typekin::integral(
     konst = none,
-    friend = trailing_raw(TrailingSource) -> [Make,],
+    mapped = Make for trailing_raw(TrailingSource),
     domain = self::is_even(_),
 )]
 pub(crate) struct TrailingCommaCapabilities(u8);
@@ -957,7 +955,7 @@ pub(crate) fn rel_raw(source: RelSource) -> u8 {
 
 #[typekin::integral(
     konst = none,
-    friend = rel_raw(RelSource) -> [Make, Bit, Rel],
+    mapped = Make + Bit + Rel for rel_raw(RelSource),
     domain = self::is_even(_),
 )]
 pub(crate) struct BitRel(u8);
@@ -972,20 +970,20 @@ impl From<ImplicitSource> for u8 {
 
 #[typekin::integral(
     konst = none,
-    friend = _(ImplicitSource,) -> [Make,],
+    mapped = Make for u8::from(ImplicitSource,),
     domain = self::is_even(_),
 )]
 pub(crate) struct ImplicitTrailingComma(u8);
 
-#[typekin::integral(konst = none, friend = _(ImplicitSource))]
+#[typekin::integral(konst = none, mapped = u8::from(ImplicitSource))]
 pub(crate) struct ImplicitDefault(u8);
 
-#[typekin::integral(konst = none, friend = _(ImplicitSource) -> Math)]
+#[typekin::integral(konst = none, mapped = Math for u8::from(ImplicitSource))]
 pub(crate) struct ImplicitMath(u8);
 
 #[typekin::integral(
     konst = none,
-    friend = ::core::num::NonZeroU8::get(::core::num::NonZeroU8,) -> Make,
+    mapped = Make for ::core::num::NonZeroU8::get(::core::num::NonZeroU8),
 )]
 pub(crate) struct AbsoluteFriendPaths(u8);
 
@@ -997,13 +995,13 @@ pub(crate) fn capability_raw(source: CapabilitySource) -> u8 {
 
 #[typekin::integral(
     konst = none,
-    friend = [capability_raw(CapabilitySource) -> [Make, Bit]],
+    mapped = Make + Bit for capability_raw(CapabilitySource),
 )]
 pub(crate) struct MakeBitFriend(u8);
 
 #[typekin::integral(
     konst = none,
-    friend = [capability_raw(CapabilitySource) -> Math],
+    mapped = Math for capability_raw(CapabilitySource),
 )]
 pub(crate) struct ExplicitMathFriend(u8);
 

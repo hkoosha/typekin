@@ -76,8 +76,10 @@ mod ztests;
 ///   called on the value and joined by `&`: `self::is_even(_)` (below).
 ///   `domain = _` is every value, the same as no `domain`.
 /// - `friend = SPEC | [SPEC, ...]`, where `SPEC` is
-///   `conversion(Source) -> CAPABILITY | [CAPABILITY, ...]`, or
-///   `[typekin] _(Source) [via Type] -> ...`
+///   `[CAPABILITY + ... for] Type`: types that prove their values (below)
+/// - `mapped = SPEC | [SPEC, ...]`, where `SPEC` is
+///   `[CAPABILITY + ... for] function(Type)`: any other type, whose values
+///   are always checked (below)
 /// - `with = FLAG | [FLAG, ...]` and `without = FLAG | [FLAG, ...]`;
 ///   `with = nightly` permits every nightly-only item that is no constness
 ///   (`konst = nightly` stays separate): the `step` overlay,
@@ -162,7 +164,7 @@ mod ztests;
 /// validated `Self` that the domain does not close (`Neg`, `abs`, `signum`,
 /// and a float's `min` and `max` remain where it does; `checked_*` and reads
 /// remain). `of` stays
-/// for `Within` friends (`via` friends included), whose values are proven
+/// for `Within` friends, whose values are proven
 /// valid at compile time, and still constructs without a runtime check.
 /// `Sum` and `Product` collect into the operators' `Result`.
 /// `default_or_panic` is an error, and so is the `step` overlay where a
@@ -275,7 +277,7 @@ mod ztests;
 ///   `typekin-facet` item; `external_path` beside it is an error.
 ///
 /// Every mode publishes the type's domain and supports every proof
-/// (`Within`, `Rescale`, `typekin` friends, packed fields, closure proofs),
+/// (friends, packed fields, closure proofs),
 /// so types of different modes prove each other. Import
 /// `typekin::prelude::*` for the facet traits' methods (including checked
 /// operators) and the domain traits `IntKin`, `FloatKin`, and `TextKin`. `From`,
@@ -377,14 +379,51 @@ mod ztests;
 /// ```
 ///
 /// `FLAG` is an integral generation, operation, friendship, or storage
-/// flag. `Math` expands to `Make` and `Bit` for integral friends,
-/// and `Bit` implies `Make`; that `Make` validates the friend's value:
+/// flag.
+///
+/// `friend = Make for Percent` lets `Percent` construct this type, as
+/// `impl Make for Percent` reads. A `friend` is a primitive, or a type that
+/// publishes its domain (`IntKin`), as every typekin type does. Its value is
+/// its `raw()`. Anything else is a compile error. Only a type that also
+/// vouches for its domain, as typekin types do under `unsafe_code = allow`,
+/// skips a check; any other is checked like a `mapped` one. For any other type, such as `Duration`, name a
+/// function under `mapped`:
+///
+/// ```
+/// use std::time::Duration;
+///
+/// #[typekin::integral(domain = ..=100)]
+/// struct Percent(u8);
+///
+/// const fn minutes(it: Duration) -> u16 {
+///     return (it.as_secs() / 60) as u16;
+/// }
+///
+/// #[typekin::integral(
+///     domain = ..=1000,
+///     friend = [Make for Percent, u16],
+///     mapped = Make for self::minutes(Duration),
+/// )]
+/// struct Score(u16);
+///
+/// fn main() {
+///     assert_eq!(Score::of(Percent::try_make(7).unwrap()).raw(), 7);
+///     assert_eq!(Score::of(Duration::from_secs(120)).raw(), 2);
+/// }
+/// ```
+///
+/// A `friend` skips the validation its domain proves unnecessary; a `mapped`
+/// type is always validated. `Within` and `Rescale` need a proof, so only
+/// `friend` takes them. `Make` rejects a value the raw type cannot hold.
+/// `Rel`, `Math`, and `Bit` cannot reject one, so rustc proves that every
+/// value fits. A friend without a capability gets `Math`. `Math` expands to `Make` and `Bit` for integral friends,
+/// and `Bit` implies `Make`:
 /// `of(friend)` panics on an invalid one and `try_of(friend)` returns it
 /// (`Result<Self, Raw>`, or `error = Name`), with or without `checked`.
 /// The type's own primitive is a friend without being declared: `Math`,
 /// `Bit` (integers), and `Rel` under `int` and `wrapping`, `Rel` under
 /// `limit`, nothing under the other overlays, and `Make` for an
-/// unvalidated type. Declaring it (`friend = _(u8) -> Math`) adds
+/// unvalidated type. Declaring it (`friend = Math for u8`) adds
 /// capabilities. Where the type compares with its primitive,
 /// `with = primitive_left` also lets the primitive compare with the type
 /// (`len > limit` beside `limit < len`); without the primitive's `Rel` the
@@ -396,20 +435,13 @@ mod ztests;
 /// their parameters, compare with themselves through a handwritten impl and
 /// do not match constants.
 ///
-/// `_(Source) -> Within` constructs without validation once rustc has proven at
+/// `Within for Source` constructs without validation once rustc has proven at
 /// compile time that every value of `Source` (an integer-backed type, a bitflag
 /// value type, a packed record, or a primitive integer) lies in the domain;
 /// a failed proof is a compile error naming a counterexample. `Within`
-/// implies `Make`, converts through the source's raw value, and takes no
-/// explicit conversion. A float source is an error. A generic target proves
+/// implies `Make`. A float source is an error. A generic target proves
 /// where it is instantiated (`cargo build` reports a failure) unless its
-/// proof names none of its parameters, which `cargo check` then reports. A
-/// typekin source counts only where its domain is vouched
-/// (`DOMAIN.is_vouched()`, as every typekin type's is under
-/// `unsafe_code = allow`): an unvouched source's value is validated,
-/// panicking with the target's message, and under `checked` rejected at
-/// compile time ("published domain not vouched for"). A source that
-/// implements no `IntKin` does not compile.
+/// proof names none of its parameters, which `cargo check` then reports.
 ///
 /// Proofs read a source as `<Source as ::typekin::proof::IntKin>::DOMAIN`,
 /// however it was imported, and run engines that `typekin-proof` compiles
@@ -438,7 +470,7 @@ mod ztests;
 /// #[typekin::integral(domain = ..=100)]
 /// struct Percent(u8);
 ///
-/// #[typekin::integral(domain = ..=255, friend = _(Percent) -> Within)]
+/// #[typekin::integral(domain = ..=255, friend = Within for Percent)]
 /// struct Byte(u16);
 ///
 /// fn main() {
@@ -446,70 +478,7 @@ mod ztests;
 /// }
 /// ```
 ///
-/// The `typekin` marker, `friend = typekin _(Source) -> Make`, declares
-/// that `Source` is a typekin type with a published domain. Construction
-/// from it validates only what that domain does not already imply: each
-/// conjunct of the target's validation is skipped where rustc proves the
-/// source's domain implies it, so partial overlap is fine. `Within` is the
-/// case where nothing is left. Checks are skipped only for a source that
-/// vouches for its domain; an unvouched one is validated in full. A vouched
-/// source's domain is trusted: a source value that user `unsafe` code built
-/// outside its domain is not checked again (and is undefined behavior under
-/// `unsafe_code = allow`). Primitive sources are errors.
-///
-/// ```
-/// #[typekin::integral(domain = 1..=10)]
-/// struct Small(u8);
-///
-/// #[typekin::integral(
-///     domain = 1..=100 & !{50},
-///     friend = typekin _(Small) -> Make,
-/// )]
-/// struct Score(u8);
-///
-/// fn main() {
-///     assert_eq!(Score::of(Small::try_make(7).unwrap()).raw(), 7);
-/// }
-/// ```
-///
-/// `via Type` proves a friend that is no typekin type through one that is:
-/// `friend = _(Reading) via Percent -> Within` converts a `Reading` into a
-/// `Percent` with `Into` (so `impl From<Reading> for Percent`), and the
-/// proof of `Percent` decides. `Type` may also be a primitive integer,
-/// decided at expansion. `Rel` and `Math` beside it convert the same way,
-/// and under `checked` the friend keeps `of`. `typekin` and
-/// `Rescale` friends take `via` too (`typekin _(Reading) via Small -> Make`).
-/// Whatever the conversion returns is a `Type`, trusted as far as `Type`
-/// vouches, as every `Within` source is; `via` beside an explicit
-/// conversion, on a primitive friend, without `Within`, `Rescale`, or
-/// `typekin`, and outside integral targets is an error.
-///
-/// ```
-/// #[typekin::integral(domain = ..=100)]
-/// struct Percent(u8);
-///
-/// struct Reading(u8);
-///
-/// impl From<Reading> for Percent {
-///     fn from(it: Reading) -> Self {
-///         return Percent::try_make(it.0.min(100)).unwrap();
-///     }
-/// }
-///
-/// #[typekin::integral(
-///     domain = ..=255,
-///     overlay = checked,
-///     friend = _(Reading) via Percent -> Within,
-/// )]
-/// struct Byte(u16);
-///
-/// fn main() {
-///     let byte: Byte = Byte::of(Reading(180));
-///     assert_eq!(byte.raw(), 100);
-/// }
-/// ```
-///
-/// `_(Source) -> Rescale` maps the source's hull linearly onto the
+/// `Rescale for Source` maps the source's hull linearly onto the
 /// target's: `Percent::rescale(channel)` instead of
 /// `((v * 100 + 127) / 255)` and an `expect`. The hull is the least and the
 /// greatest value of a domain that must be one interval at every pointer
@@ -522,11 +491,9 @@ mod ztests;
 /// as `round = floor | ceil` says for all `Rescale` friends of the
 /// type, computed exactly in 128 bits (a 256-bit product where a span
 /// exceeds 64 bits), so `u64` and `u128` sources never overflow. The result
-/// is built without a runtime check, behind a `debug_assert!`; an unvouched
-/// typekin source's result is clamped to the target's hull. `Rescale`
-/// grants no `Make` (`of` would cast, not scale), converts through the
-/// source's raw value (no explicit conversion), takes `via`, and keeps
-/// `rescale` under `checked`. A target with functions in its domain or
+/// is built without a runtime check, behind a `debug_assert!`. `Rescale`
+/// grants no `Make` (`of` would cast, not scale) and keeps `rescale` under
+/// `checked`. A target with functions in its domain or
 /// holes rejects it.
 ///
 /// ```
@@ -535,7 +502,7 @@ mod ztests;
 ///
 /// #[typekin::integral(
 ///     domain = ..=100,
-///     friend = [_(Channel) -> Rescale, _(u64) -> Rescale],
+///     friend = [Rescale for Channel, Rescale for u64],
 /// )]
 /// struct Percent(u8);
 ///
@@ -676,7 +643,8 @@ mod ztests;
 /// crate. A per-type `unsafe_code = allow` is overridden, not an error;
 /// `storage = pattern` and an explicit `with = as_ref` on `NonZero` storage
 /// stay errors, naming `TYPEKIN_NO_UNSAFE`. Narrow storage then loses its enum (`Option` may grow),
-/// types stop vouching, and unchecked reads and arithmetic become checked.
+/// and unchecked reads and arithmetic become checked. No type
+/// vouches in such a build, so every `friend` is checked like a `mapped` type.
 ///
 /// Under `unsafe_code = allow`, integer generated code uses
 /// `unsafe` where it rests on a validation that has run or a proof, telling
@@ -770,16 +738,15 @@ mod ztests;
 /// assert_eq!(value.into_usize(), (1u64 << 32) as usize);
 /// ```
 ///
-/// A friend must grant a capability: an empty list (`-> []`) is an error.
-/// A conversion callback must be a `fn(Source) -> Primitive`, and const
-/// friendship also requires a const callback.
+/// A `mapped` function must be a `fn(Source) -> Primitive`, and const
+/// friendship also requires a const function.
 ///
 /// Incorrect input and output types are rejected:
 ///
 /// ```compile_fail
 /// struct Source;
 /// fn convert(_: u16) -> u32 { 0 }
-/// #[typekin::integral(konst = none, friend = convert(Source) -> Make)]
+/// #[typekin::integral(konst = none, mapped = Make for convert(Source))]
 /// struct Value(u32);
 /// # fn main() {}
 /// ```
@@ -787,12 +754,12 @@ mod ztests;
 /// ```compile_fail
 /// struct Source;
 /// fn convert(_: Source) -> u16 { 0 }
-/// #[typekin::integral(konst = none, friend = convert(Source) -> Make)]
+/// #[typekin::integral(konst = none, mapped = Make for convert(Source))]
 /// struct Value(u32);
 /// # fn main() {}
 /// ```
 ///
-/// Const friendship (`konst = nightly`) also rejects a non-const callback:
+/// Const friendship (`konst = nightly`) also rejects a non-const function:
 ///
 /// ```compile_fail
 /// #![feature(const_clone, const_cmp, const_convert, const_destruct)]
@@ -801,7 +768,7 @@ mod ztests;
 /// fn convert(_: Source) -> u32 { 0 }
 /// #[typekin::integral(
 ///     konst = nightly,
-///     friend = convert(Source) -> Make,
+///     mapped = Make for convert(Source),
 /// )]
 /// struct Value(u32);
 /// # fn main() {}
@@ -849,16 +816,15 @@ pub fn integral(
 ///   `#![feature(core_float_math)]`) and turns on `float_math`; `math` beside
 ///   it is an error.
 /// - `Math` friends grant `Make` and arithmetic only; `Bit` is rejected.
-///   `_(Source) -> Within` takes a float source of the same primitive kind,
+///   `Within for Source` takes a float source of the same primitive kind,
 ///   an `f32` source into an `f64` target, or an integer source whose every
 ///   value is exactly representable in the target (|v| ≤ 2^24 for `f32`,
 ///   2^53 for `f64`, or larger multiples of a sufficient power of two),
 ///   whose every number (NaN and each zero included) the target admits; a
-///   refutation names the first inexact value. `typekin` friends from those
-///   sources skip what the source's `FloatDomain` implies. Typekin computes
-///   a float only where the conversion is exact: an `f64` source into `f32`
-///   is an error, floats take no `Rescale`, and an integer target rejects a
-///   float `Within` source. `unsafe_code` decides only whether the type
+///   refutation names the first inexact value. Typekin computes a float
+///   only where the conversion is exact: an `f64` source into `f32` is an
+///   error, floats take no `Rescale`, and an integer target rejects a float
+///   `Within` source. `unsafe_code` decides only whether the type
 ///   vouches for its published domain (and U8), as for `text` and `packed`.
 /// - Floats add `Neg`, `LowerExp`/`UpperExp`, `Sum`/`Product` (one validation
 ///   per call), `core_float` methods, and exact float-to-integer `try_into_*`.
@@ -1333,7 +1299,8 @@ pub fn tree(
 ///   enum and the value type, as names, hexadecimal unknown bits included,
 ///   for human-readable formats and the raw value otherwise (`auto`), always
 ///   names (`name`), or always the raw value (`value`)
-/// - `friend = SPEC | [SPEC, ...]`
+/// - `friend = SPEC | [SPEC, ...]` and `mapped = SPEC | [SPEC, ...]`, as in
+///   [`integral`], with `Bit` as the only capability
 /// - `with = FLAG | [FLAG, ...]` and `without = FLAG | [FLAG, ...]`: `hash`,
 ///   `debug`, `make_value`, and `external` (on by default), `display`, and
 ///   `human_readable` (off by default). Set `human_readable` on the root
@@ -1344,7 +1311,7 @@ pub fn tree(
 ///   (root only; forwarded to the value type, whose failure messages they
 ///   word as in [`integral`])
 ///
-/// `SPEC` uses the friend conversion grammar. The bracketed `integral`
+/// The bracketed `integral`
 /// configuration accepts default-overlay integral validation, friend,
 /// flag, and accessor settings; it rejects `overlay`,
 /// `produce`, `tree`, and nonzero storage: the value type has no `Neg`,
@@ -1423,7 +1390,7 @@ pub fn bitflag(
 /// unvouched field is masked to its window and the record validated,
 /// panicking on failure. Raw ingress (`try_make`, deserialization) checks
 /// every field and the unclaimed bits. `with = non_zero` selects `NonZero`
-/// storage once rustc proves that some vouched field excludes zero.
+/// storage once rustc proves that some typekin field excludes zero.
 #[proc_macro_attribute]
 pub fn packed(
     attr: proc_macro::TokenStream,
@@ -1516,7 +1483,7 @@ pub fn packed(
 ///
 /// const DRAFT: Stage = stage!("draft");
 ///
-/// #[typekin::text(len = 1..=64, friend = typekin _(Stage) -> Make)]
+/// #[typekin::text(len = 1..=64, friend = Make for Stage)]
 /// struct Label(Box<str>);
 ///
 /// #[typekin::text(len = 1..=64)]
@@ -1544,12 +1511,14 @@ pub fn packed(
 /// - `error = () | Name`
 /// - `noun = "words"` and `message = "words"`: the failure messages' words,
 ///   as in [`integral`]
-/// - `friend = SPEC | [SPEC, ...]`
+/// - `friend = Make for Type | [Make for Type, ...]`: other text types
+/// - `mapped = Make for function(Type) | [Make for function(Type), ...]`: any
+///   other type, whose text is always checked
 /// - `unsafe_code = allow | deny` (default from the crate's manifest, as in [`integral`]): only whether the type
-///   vouches for the domain it publishes to `typekin` friends, its
-///   `TextKin` constant's one `unsafe`; text generates no other `unsafe`.
-///   Under `deny` (as a `#![forbid(unsafe_code)]` crate needs) it does not,
-///   and `typekin` friends of it validate its values
+///   vouches for the domain it publishes, its `TextKin` constant's one
+///   `unsafe`; text generates no other `unsafe`. Under `deny` (as a
+///   `#![forbid(unsafe_code)]` crate needs) it does not, and cannot be a
+///   `friend`
 /// - `with = FLAG | [FLAG, ...]` and `without = FLAG | [FLAG, ...]`
 ///   (`human_readable` as in [`integral`])
 /// - `tree = NODE | [NODE | without = FLAGS, ...]`
@@ -1558,8 +1527,7 @@ pub fn packed(
 ///
 /// A `domain` of literals lists every value, so it excludes functions, the
 /// declarative constraints, and `parsed`.
-/// Text friends accept `Make` only; `Make` needs a conversion callback or
-/// the `typekin` marker. `of` panics on a rejected friend value and
+/// Both keys accept `Make` only. `of` panics on a rejected value and
 /// `try_of` returns `try_make`'s error. Text compares with itself and
 /// with `str` and `&str` on its right, so a `Rel` friend is an error. Set
 /// `std = false` for an `alloc`-backed
@@ -1725,17 +1693,14 @@ pub fn packed(
 /// `try_remove` panic as `String`'s methods do on an index outside the text
 /// or inside a character.
 ///
-/// `friend = typekin _(Source) -> Make`, where `Source` is a typekin text
+/// `friend = Make for Source`, where `Source` is a typekin text
 /// type, converts through `Source::into_inner` and skips validation when
 /// every literal of the source's `domain` is in the target's; otherwise it
 /// validates. For a target with declarative constraints it skips them when
 /// the source's `len` range and allowed characters lie within the
 /// target's, or when every literal of the source's `domain` passes them;
-/// `parsed` and functions are always checked. It skips only what a
-/// source under `unsafe_code = allow` vouches for: a source under `deny`,
-/// or any type whose published domain is not vouched, is validated in
-/// full. `Self`, an explicit conversion, and a friend without
-/// `Make` are errors.
+/// `parsed` and functions are always checked. A source that does not
+/// vouch for its domain is validated in full. `Self` is an error.
 ///
 /// The functions forwarding to the owner (`len`, `try_push`) are generated
 /// as far as the owner has them; the generated traits do not use them.
@@ -1796,21 +1761,23 @@ pub fn text(
 ///
 /// - **Required item:** a non-generic struct, enum, or union.
 /// - **Required argument:** `relation = Type`.
-/// - Every friend grants `Make`, which `of` needs; `friend` adds further
-///   capabilities.
+/// - Every `mapped` type gets `Make`, which `of` needs; an entry may add
+///   further capabilities, under names of your own.
 /// - All other configuration arguments are optional.
 ///
 /// # Configuration
 ///
-/// - `value = Type`, `seal = Ident`, and `conversion = Ident`
-/// - `friend = SPEC | [SPEC, ...]`
+/// - `value = Type`, `seal = Ident`, and `method = Ident`: the value type,
+///   and the names of the seal trait and of its conversion method
+/// - `mapped = SPEC | [SPEC, ...]`
 /// - `scope = self | _ | [visibility] module_name`
 /// - `with = human_readable` as in [`integral`]
 ///
-/// `SPEC` is `conversion(Source) -> Capability | [Capability, ...]`.
+/// `SPEC` is `[Capability + ... for] function(Type)`. There is no `friend`:
+/// a `relation` has no domain to prove a value against.
 /// Omitting `scope` emits the protocol in an anonymous `const` scope.
 #[proc_macro_attribute]
-pub fn friends(
+pub fn friend(
     attr: proc_macro::TokenStream,
     item: proc_macro::TokenStream,
 ) -> proc_macro::TokenStream {

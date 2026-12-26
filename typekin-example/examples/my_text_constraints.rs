@@ -29,7 +29,7 @@ pub struct FieldValue(String);
     with = human_readable,
     len = ..=64,
     chars = [ascii_alphanumeric, ' ', '-', '_', '.'],
-    friend = typekin _(DisplayName) -> Make,
+    friend = Make for DisplayName,
 )]
 pub struct Label(String);
 

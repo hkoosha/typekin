@@ -18,7 +18,7 @@ sources:
   site takes which key: do not record per-family lists of rejected keys elsewhere, and when a family starts using a key
   (as `text` and `packed` did with `unsafe_code`, which decides whether they vouch), it accepts it.
 - An annotated item takes only the attributes typekin handles (integral and its entry points, float, text, bitflag,
-  packed; `tree` and `friends` items are not checked). rustc hands typekin every attribute below its own, and inert ones
+  packed; `tree` and `friend` items are not checked). rustc hands typekin every attribute below its own, and inert ones
   above it, as the item's attributes, so one shared check (`zmachinery::lib::check_attributes`, after `take_derive`)
   sees them all: doc comments and lint attributes (`allow`, `expect`, `warn`, `deny`, `forbid`) on the item, its fields,
   and its variants (packed fields: doc comments and their position), and on the item `#[derive]` of a standard trait
@@ -62,7 +62,9 @@ mode. A per-type `allow` under it is overridden, not an error (a deliberate exce
 switch that broke dependencies' builds would be unusable); requests that exist only with `unsafe`
 (`storage = pattern`, an explicit `with = as_ref` on `NonZero` storage) stay errors as under `deny`, naming
 `TYPEKIN_NO_UNSAFE` when it is the cause. Its cost covers dependencies too: narrow storage loses its enum (`Option`
-may grow), types stop vouching (targets validate at run time), and unchecked reads and arithmetic become checked.
+may grow), packed fields validate at run time, and unchecked reads and arithmetic become checked. Nothing vouches
+under it, so every `friend` is checked like a `mapped` type. Compile-time proofs stay the same: no declaration compiles
+in only one of the two builds because of a vouch.
 Development and certification builds then differ, so the disabled CI definition includes checks with it set. `typekin-facet` has no `unsafe`, and
 `typekin-proof` only declares `vouched()`. A crate-root `#![forbid(unsafe_code)]` is invisible to the macro, so such a
 crate uses the manifest table or the per-type key; changing `[lints]` changes rustc's arguments, so the crate

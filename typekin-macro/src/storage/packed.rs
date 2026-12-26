@@ -1297,7 +1297,8 @@ impl Maker {
 
     /// Some typekin field excludes zero, so the record's raw value never is:
     /// its table (exact) rejects zero, or, without one, its form has no
-    /// piece holding zero.
+    /// piece holding zero. A field that does not vouch for its values has
+    /// the record validated (`construct`), which rejects zero.
     fn non_zero_proof(&self) -> Option<TokenStream> {
         if !self.cfg.flags.has(PackedFlag::NonZero) {
             return None;
@@ -1310,10 +1311,10 @@ impl Maker {
             .filter(|it| matches!(it.shape, Shape::Backed))
             .map(|field| {
                 let kin = self.field_kin(field);
-                return quote! { #within::vouches_non_zero(&#kin::DOMAIN) };
+                return quote! { #within::excludes_zero(&#kin::DOMAIN) };
             });
         let message = format!(
-            "cannot prove non_zero for {}: no field vouched for excludes zero",
+            "cannot prove non_zero for {}: no field is proven to exclude zero",
             self.ty.unraw(),
         );
         return Some(quote! {

@@ -269,7 +269,7 @@ impl IntPiece {
     }
 }
 
-/// A union of integer intervals.
+/// A set of integers, as a union of pieces.
 ///
 /// ```
 /// use typekin_proof::{IntForm, IntPiece};

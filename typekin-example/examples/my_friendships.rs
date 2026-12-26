@@ -8,12 +8,12 @@ fn convert(it: Thing0) -> u128 {
     return it.0.bitxor(0b01);
 }
 
-#[typekin::friends(
+#[typekin::friend(
     with = human_readable,
     relation = u128,
-    friend = [
-        convert(Thing0) -> [Make],
-        convert(Thing0) -> [Bit],
+    mapped = [
+        Make for convert(Thing0),
+        Bit for convert(Thing0),
     ],
     scope = things,
 )]

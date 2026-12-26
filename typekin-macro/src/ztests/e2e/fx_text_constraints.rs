@@ -107,7 +107,7 @@ pub(crate) struct Pin(String);
 )]
 pub(crate) struct PinCode(String);
 
-// `typekin` friends between declarative types.
+// Friends between declarative types.
 
 /// A source: short lower-case words.
 #[typekin::text(
@@ -122,7 +122,7 @@ pub(crate) struct Word(String);
 #[typekin::text(
     len = 1..=64,
     chars = [ascii_lowercase, ' '],
-    friend = typekin _(Word) -> Make,
+    friend = Make for Word,
 )]
 pub(crate) struct Phrase(String);
 
@@ -135,7 +135,7 @@ pub(crate) struct Letters(String);
 #[typekin::text(
     len = 1..=10,
     chars = ascii_uppercase,
-    friend = typekin _(Letters) -> Make,
+    friend = Make for Letters,
 )]
 pub(crate) struct Initials(String);
 
@@ -148,7 +148,7 @@ pub(crate) fn not_stop(value: &str) -> bool {
     len = 1..=64,
     chars = [ascii_lowercase, ' '],
     domain = self::not_stop(_),
-    friend = typekin _(Word) -> Make,
+    friend = Make for Word,
 )]
 pub(crate) struct Command(String);
 
@@ -160,7 +160,7 @@ pub(crate) struct Hue(String);
 #[typekin::text(
     len = 1..=8,
     chars = ascii_lowercase,
-    friend = typekin _(Hue) -> Make,
+    friend = Make for Hue,
     without = external,
 )]
 pub(crate) struct Tint(String);
@@ -179,19 +179,19 @@ pub(crate) struct OpenHue(pub String);
 #[typekin::text(
     len = 1..=64,
     chars = [ascii_lowercase, ' '],
-    friend = [typekin _(OpenWord) -> Make, typekin _(OpenHue) -> Make],
+    friend = [Make for OpenWord, Make for OpenHue],
 )]
 pub(crate) struct Sentence(String);
 
 /// A literal superset of `Hue`, but not of the writable `OpenHue`.
 #[typekin::text(
     domain = {"red", "green", "blue"},
-    friend = [typekin _(Hue) -> Make, typekin _(OpenHue) -> Make],
+    friend = [Make for Hue, Make for OpenHue],
 )]
 pub(crate) struct Paint(String);
 
 /// The field can hold any text, but ingress still requires `green`.
-#[typekin::text(domain = {"green"}, friend = typekin _(Hue) -> Make)]
+#[typekin::text(domain = {"green"}, friend = Make for Hue)]
 pub(crate) struct OpenPaint(pub String);
 
 /// Literals with two-, three- and four-byte Unicode scalars.
@@ -199,7 +199,7 @@ pub(crate) struct OpenPaint(pub String);
 pub(crate) struct Symbols(&'static str);
 
 /// The last scalar in `Symbols` is just outside the allowed set.
-#[typekin::text(chars = ['é', '€', '𐀁'], friend = typekin _(Symbols) -> Make)]
+#[typekin::text(chars = ['é', '€', '𐀁'], friend = Make for Symbols)]
 pub(crate) struct OtherSymbols(&'static str);
 
 /// An `OpenWord` whose field was written outside its constraints.
@@ -254,11 +254,11 @@ impl TextKin for WordLookalike {
 #[typekin::text(len = 1..=8, chars = ascii_lowercase, unsafe_code = deny)]
 pub(crate) struct DeniedWord(String);
 
-/// Would imply `WordLookalike`'s and `DeniedWord`'s published domain.
+/// Takes `WordLookalike` and `DeniedWord`, whose values it checks.
 #[typekin::text(
     len = 1..=64,
     chars = [ascii_lowercase, ' '],
-    friend = [typekin _(WordLookalike) -> Make, typekin _(DeniedWord) -> Make],
+    friend = [Make for WordLookalike, Make for DeniedWord],
 )]
 pub(crate) struct Caption(String);
 

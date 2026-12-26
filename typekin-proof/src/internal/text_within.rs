@@ -41,7 +41,7 @@ const fn admits<T>(
         }
     }
 
-    // Decoded by hand, as `str::chars` is not const. A `str` is valid UTF-8.
+    // A `str` is valid UTF-8.
     let bytes = value.as_bytes();
     let mut offset = 0;
     while offset < bytes.len() {
@@ -68,17 +68,13 @@ const fn admits<T>(
 
 /// Whether every text that `source` can hold passes the length, characters and
 /// list of `target`, so that converting can skip those checks. The target's
-/// functions and `parsed` type always run. An unvouched `source` never passes,
-/// since nobody promised that its domain is right.
+/// functions and `parsed` type always run. The caller first checks that
+/// `source` vouches for its domain.
 #[must_use]
 pub const fn implies<T, U>(
     source: &TextDomain<T>,
     target: &TextDomain<U>,
 ) -> bool {
-    if !source.is_vouched() {
-        return false;
-    }
-
     if let Some(values) = source.values() {
         let mut index = 0;
         while index < values.len() {

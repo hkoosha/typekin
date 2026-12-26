@@ -286,7 +286,7 @@ mod try_of {
     }
 
     #[test]
-    fn typekin_friend_reports_the_rejected_raw_value() {
+    fn typed_friend_reports_the_rejected_raw_value() {
         let sample = SampleValue::make(200);
 
         let percent = Percent::try_of(sample);
@@ -295,7 +295,7 @@ mod try_of {
     }
 
     #[test]
-    fn typekin_friend_accepts_a_valid_value() {
+    fn typed_friend_accepts_a_valid_value() {
         let sample = SampleValue::make(42);
 
         let percent = Percent::try_of(sample);

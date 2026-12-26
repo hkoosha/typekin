@@ -1,11 +1,11 @@
 use crate::*;
 
-#[typekin::friends(
+#[typekin::friend(
     relation = DocumentParts,
-    friend = [
-        document_parts(Self) -> [],
-        reader_parts(Reader) -> [DocumentInspector],
-        writer_parts(Writer) -> [DocumentInspector],
+    mapped = [
+        document_parts(Self),
+        DocumentInspector for reader_parts(Reader),
+        DocumentInspector for writer_parts(Writer),
     ],
 )]
 pub struct Document {
@@ -37,10 +37,10 @@ pub(crate) fn document_access(document: &Document) -> u8 {
     return document.access;
 }
 
-#[typekin::friends(
+#[typekin::friend(
     relation = DirectParts,
     scope = pub direct_friendship,
-    friend = [],
+    mapped = [],
 )]
 pub struct Direct;
 
@@ -100,11 +100,11 @@ pub(crate) fn qualified_raw(source: qualified_sources::Source) -> u8 {
 
 /// One source declared twice with one conversion: a single friend with
 /// both capabilities.
-#[typekin::friends(
+#[typekin::friend(
     relation = ::core::primitive::u8,
-    friend = [
-        qualified_raw(qualified_sources::Source) -> Make,
-        qualified_raw(qualified_sources::Source) -> Bit,
+    mapped = [
+        Make for qualified_raw(qualified_sources::Source),
+        Bit for qualified_raw(qualified_sources::Source),
     ],
     scope = qualified_friend_protocol,
 )]
@@ -126,10 +126,10 @@ pub(crate) fn qualified_value(target: &QualifiedTarget) -> u8 {
 
 // ==============================================================================
 
-#[typekin::friends(
+#[typekin::friend(
     relation = ScopedDocumentParts,
     scope = pub scoped_document_protocol,
-    friend = scoped_document_parts(Self) -> [],
+    mapped = scoped_document_parts(Self),
 )]
 pub struct ScopedDocument;
 
@@ -147,7 +147,7 @@ pub fn scoped_document_parts(_: ScopedDocument) -> ScopedDocumentParts {
 
 // ==============================================================================
 
-#[typekin::friends(relation = ConstDocumentParts)]
+#[typekin::friend(relation = ConstDocumentParts)]
 pub struct ConstDocument;
 
 pub struct ConstDocumentParts;
@@ -170,12 +170,10 @@ pub mod inspector_conversions {
     }
 }
 
-#[typekin::friends(
+#[typekin::friend(
     relation = String,
     scope = pub inspector_protocol,
-    friend = [
-        inspector_conversions::inspector_text(InspectorSource) -> Inspect,
-    ],
+    mapped = Inspect for inspector_conversions::inspector_text(InspectorSource),
 )]
 pub struct Inspectable;
 
@@ -215,11 +213,11 @@ where
 
 // ==============================================================================
 
-#[typekin::friends(
+#[typekin::friend(
         relation = SelfScopedParts,
         seal = SelfScopedSeal,
         scope = self,
-        friend = [],
+        mapped = [],
 )]
 pub struct SelfScoped;
 
@@ -244,12 +242,12 @@ pub mod rooted_sources {
     }
 }
 
-#[typekin::friends(
+#[typekin::friend(
     relation = u8,
     scope = rooted_friend_protocol,
-    friend = crate::fx_friendship::rooted_sources::convert(
-        crate::fx_friendship::rooted_sources::Source
-    ) -> Inspect,
+    mapped = Inspect for crate::fx_friendship::rooted_sources::convert(
+        crate::fx_friendship::rooted_sources::Source,
+    ),
 )]
 pub struct RootedTarget(u8);
 
@@ -277,12 +275,12 @@ pub(crate) fn sensor_reading(sensor: Sensor) -> u16 {
     return sensor.0;
 }
 
-#[typekin::friends(
+#[typekin::friend(
     relation = Reading,
     value = u16,
-    conversion = into_value,
+    method = into_value,
     scope = sensor_protocol,
-    friend = sensor_reading(Sensor) -> Inspect,
+    mapped = Inspect for sensor_reading(Sensor),
 )]
 pub struct Gauge(u16);
 
@@ -317,11 +315,11 @@ pub(crate) mod anchored {
         return inner.0 + 2;
     }
 
-    #[typekin::friends(
+    #[typekin::friend(
         relation = u8,
-        friend = [
-            super::outer_value(super::Outer) -> Make,
-            self::inner_value(self::Inner) -> Make,
+        mapped = [
+            Make for super::outer_value(super::Outer),
+            Make for self::inner_value(self::Inner),
         ],
         scope = anchored_protocol,
     )]
@@ -339,9 +337,9 @@ pub(crate) mod anchored {
 }
 
 /// A private item's `of` stays callable from the item's module.
-#[typekin::friends(
+#[typekin::friend(
     relation = u8,
-    friend = outer_value(Outer) -> Make,
+    mapped = Make for outer_value(Outer),
     scope = private_protocol,
 )]
 struct PrivateScoped(u8);
@@ -363,9 +361,9 @@ pub(crate) fn switch_state(switch: Switch) -> bool {
 }
 
 /// A relation that is a primitive but no number.
-#[typekin::friends(
+#[typekin::friend(
     relation = bool,
-    friend = switch_state(Switch) -> Make,
+    mapped = Make for switch_state(Switch),
     scope = light_protocol,
 )]
 pub(crate) struct Light(bool);
@@ -387,9 +385,9 @@ pub(crate) fn slot_content(slot: Slot) -> Option<u8> {
 }
 
 /// A relation from the prelude, with a generic argument.
-#[typekin::friends(
+#[typekin::friend(
     relation = Option<u8>,
-    friend = slot_content(Slot) -> Make,
+    mapped = Make for slot_content(Slot),
     scope = drawer_protocol,
 )]
 pub(crate) struct Drawer(Option<u8>);
@@ -413,10 +411,10 @@ pub(crate) fn thermometer_reading(thermometer: Thermometer) -> i16 {
 }
 
 /// A `value` type declared in the item's module.
-#[typekin::friends(
+#[typekin::friend(
     relation = i16,
     value = Celsius,
-    friend = thermometer_reading(Thermometer) -> Make,
+    mapped = Make for thermometer_reading(Thermometer),
     scope = climate_protocol,
 )]
 pub(crate) struct Climate(i16);
@@ -440,27 +438,27 @@ pub(crate) const fn probe_raw(probe: Probe) -> u8 {
 }
 
 /// `of` and `try_of` side by side without `checked`.
-#[typekin::integral(domain = 1..=10, friend = probe_raw(Probe) -> Make)]
+#[typekin::integral(domain = 1..=10, mapped = Make for probe_raw(Probe))]
 pub(crate) struct Level(u8);
 
 /// `try_of` reporting `error = Name`.
 #[typekin::integral(
     domain = 1..=10,
     error = GradeError,
-    friend = probe_raw(Probe) -> Make,
+    mapped = Make for probe_raw(Probe),
 )]
 pub(crate) struct Grade(u8);
 
-/// Any byte: a `typekin` friend source whose domain implies nothing.
+/// Any byte: a source `Percent` validates.
 #[typekin::integral]
 pub(crate) struct SampleValue(u8);
 
-/// A `typekin` friend without `checked`.
-#[typekin::integral(domain = 0..=100, friend = typekin _(SampleValue) -> Make)]
+/// A typed friend without `checked`.
+#[typekin::integral(domain = 0..=100, friend = Make for SampleValue)]
 pub(crate) struct Percent(u8);
 
 /// A float whose primitive friend converts with `as`.
-#[typekin::float(domain = 0.0..=1.0, friend = _(f32) -> Make)]
+#[typekin::float(domain = 0.0..=1.0, friend = Make for f32)]
 pub(crate) struct Ratio(f64);
 
 pub(crate) struct Tick(pub(crate) u16);
@@ -470,10 +468,10 @@ pub(crate) fn tick_count(tick: Tick) -> u16 {
 }
 
 /// A `value` other than the relation: the relation converts with `Into`.
-#[typekin::friends(
+#[typekin::friend(
     relation = u8,
     value = u16,
-    friend = tick_count(Tick) -> Make,
+    mapped = Make for tick_count(Tick),
     scope = widened_protocol,
 )]
 pub(crate) struct Widened(u16);
@@ -497,9 +495,9 @@ pub(crate) mod beside {
         return knob.0;
     }
 
-    #[typekin::friends(
+    #[typekin::friend(
         relation = u8,
-        friend = knob_level(Knob) -> Make,
+        mapped = Make for knob_level(Knob),
         scope = self,
     )]
     pub(crate) struct Volume(u8);
@@ -510,9 +508,9 @@ pub(crate) mod beside {
         }
     }
 
-    #[typekin::friends(
+    #[typekin::friend(
         relation = u8,
-        friend = knob_level(Knob) -> Make,
+        mapped = Make for knob_level(Knob),
         scope = self,
     )]
     pub(crate) struct Balance(u8);
@@ -550,17 +548,17 @@ pub(crate) const fn double(raw: u8) -> u16 {
 
 /// A primitive friend with a written conversion: `Make` and `Rel` call it
 /// rather than casting.
-#[typekin::integral(domain = ..=1000, friend = double(u8) -> [Make, Rel])]
+#[typekin::integral(domain = ..=1000, mapped = Make + Rel for double(u8))]
 pub(crate) struct Doubled(u16);
 
 /// A `Make` friend wider than the raw type: its value is range-tested
 /// before the cast, so `0x1_0000_0007` is never stored as 7.
-#[typekin::integral(domain = ..=10, friend = _(u64) -> Make)]
+#[typekin::integral(domain = ..=10, friend = Make for u64)]
 pub(crate) struct Narrow(u8);
 
 /// Unlike the automatic friendship, an explicitly declared `usize` may
 /// construct this type even when it is wider than `u32`.
-#[typekin::integral(with = external, friend = _(usize) -> Make)]
+#[typekin::integral(with = external, friend = Make for usize)]
 pub(crate) struct Word(u32);
 
 /// A narrowing override beside a facet default under `checked`.
@@ -568,6 +566,6 @@ pub(crate) struct Word(u32);
     domain = 1..=10,
     overlay = checked,
     with = external,
-    friend = [_(i16) -> Make, _(u8) -> Make],
+    friend = [Make for i16, Make for u8],
 )]
 pub(crate) struct CheckedNarrow(u8);

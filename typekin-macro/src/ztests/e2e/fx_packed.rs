@@ -44,9 +44,8 @@ pub(crate) struct DeniedRecord {
 #[typekin::integral(domain = ..16)]
 pub(crate) struct Low(u8);
 
-/// A record whose published domain `DeniedRecord` holds, read as a
-/// `Within` source that does not vouch.
-#[typekin::integral(domain = ..16, friend = _(DeniedRecord) -> Within)]
+/// Takes a record that does not vouch, whose value it checks.
+#[typekin::integral(domain = ..16, friend = Within for DeniedRecord)]
 pub(crate) struct Nibble(u8);
 
 /// A field whose type does not vouch for its published domain
@@ -184,7 +183,7 @@ pub(crate) struct NonZeroRecord {
 }
 
 /// A one-bit signed field. Its named error must be droppable in a const
-/// getter, and its unvouched domain cannot establish `non_zero`.
+/// getter, and its domain cannot establish `non_zero`.
 #[typekin::integral(domain = -1..=0, error = SignError, unsafe_code = deny)]
 pub(crate) struct Sign(i16);
 

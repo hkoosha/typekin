@@ -876,7 +876,7 @@ mod tests {
 
     #[test]
     fn safe_friends_declare_no_unsafe_capability() {
-        let input = "friend = source_bits(Source) -> Make";
+        let input = "mapped = Make for source_bits(Source)";
         let expansion = expansion_of(input);
 
         assert!(!expansion.contains("unsafe trait"), "{input}: {expansion}");
@@ -886,19 +886,8 @@ mod tests {
     fn rejects_multiple_single_explicit_friends() {
         let input = "
             konst = none,
-            friend = convert(Source) -> Make,
-            convert(Other) -> Make
-        ";
-        let this = syn::parse_str::<Cfg>(input);
-        assert!(this.is_err(), "{input}");
-    }
-
-    #[test]
-    fn rejects_multiple_single_implicit_friends() {
-        let input = "
-            konst = none,
-            friend = _(Source) -> Bit,
-            _(Other) -> Bit
+            mapped = Make for convert(Source),
+            Make for convert(Other)
         ";
         let this = syn::parse_str::<Cfg>(input);
         assert!(this.is_err(), "{input}");
@@ -929,17 +918,7 @@ mod tests {
     fn rejects_conversion_without_source() {
         let input = "
             konst = none,
-            friend = convert() -> Make
-        ";
-        let this = syn::parse_str::<Cfg>(input);
-        assert!(this.is_err(), "{input}");
-    }
-
-    #[test]
-    fn rejects_conversion_without_capabilities() {
-        let input = "
-            konst = none,
-            friend = convert(Source) ->
+            mapped = Make for convert()
         ";
         let this = syn::parse_str::<Cfg>(input);
         assert!(this.is_err(), "{input}");
@@ -949,7 +928,7 @@ mod tests {
     fn rejects_non_identifier_friend_capability() {
         let input = "
             konst = none,
-            friend = convert(Source) -> [Make, 1]
+            mapped = Make + 1 for convert(Source)
         ";
         let this = syn::parse_str::<Cfg>(input);
         assert!(this.is_err(), "{input}");
@@ -959,7 +938,7 @@ mod tests {
     fn rejects_unknown_friend_capability() {
         let input = "
             konst = none,
-            friend = _(Source) -> Unknown
+            friend = Unknown for Source
         ";
         let this = syn::parse_str::<Cfg>(input);
         assert!(this.is_err(), "{input}");
@@ -967,7 +946,7 @@ mod tests {
 
     #[test]
     fn unknown_root_friend_capability_reports_its_span() {
-        let input = "konst = none, friend = convert(Source) -> Unknown";
+        let input = "konst = none, mapped = Unknown for convert(Source)";
         let result = syn::parse_str::<Cfg>(input);
         assert!(result.is_err(), "{input}");
         let error = result.unwrap_err();
@@ -985,7 +964,7 @@ mod tests {
     fn rejects_unknown_attribute_after_implicit_friend() {
         let input = "
             konst = none,
-            friend = _(Source) -> [Bit],
+            friend = Bit for Source,
             unknown = true
         ";
         let this = syn::parse_str::<Cfg>(input);
@@ -996,7 +975,7 @@ mod tests {
     fn rejects_duplicate_friends_after_implicit_friend() {
         let input = "
             konst = none,
-            friend = _(Source) -> Bit,
+            friend = Bit for Source,
             friend = []
         ";
         let this = syn::parse_str::<Cfg>(input);
@@ -1165,7 +1144,7 @@ mod tests {
 
     #[test]
     fn rejects_plural_friend_argument() {
-        let input = "friends = self(u8) -> Make";
+        let input = "friends = Make for u8";
         let this = syn::parse_str::<Cfg>(input);
 
         assert!(this.is_err(), "{input}");
@@ -1411,7 +1390,7 @@ mod tests {
 
     #[test]
     fn rejects_a_repeated_friend() {
-        let input = "friend = [_(Source) -> Within, _(Source) -> Rescale]";
+        let input = "friend = [Within for Source, Rescale for Source]";
         let parsed = syn::parse_str::<Cfg>(input);
         let error = parsed.unwrap_err();
 
@@ -1419,24 +1398,6 @@ mod tests {
         assert_eq!(
             error.span().start().column,
             input.rfind("Source").unwrap(),
-            "{input}",
-        );
-    }
-
-    #[test]
-    fn rejects_a_friend_without_capabilities() {
-        let input = "friend = convert(Source) -> []";
-        let parsed = syn::parse_str::<Cfg>(input);
-        let error = parsed.unwrap_err();
-
-        assert_eq!(
-            error.to_string(),
-            "a friend without capabilities generates nothing; declare `-> \
-            Make` or another capability, or remove the friend",
-        );
-        assert_eq!(
-            error.span().start().column,
-            input.find("Source").unwrap(),
             "{input}",
         );
     }
@@ -1952,219 +1913,6 @@ mod tests {
         assert_eq!(error.to_string(), "unknown attribute");
     }
 
-    #[test]
-    fn rejects_obsolete_bare_source_syntax() {
-        let input = "Source";
-        assert!(
-            syn::parse_str::<crate::zmachinery::friend::Friend>(input).is_err(),
-            "{input}"
-        );
-    }
-
-    #[test]
-    fn rejects_obsolete_bare_source_with_capability() {
-        let input = "Source -> Make";
-        assert!(
-            syn::parse_str::<crate::zmachinery::friend::Friend>(input).is_err(),
-            "{input}"
-        );
-    }
-
-    #[test]
-    fn rejects_obsolete_level_argument() {
-        let input = "Source(level = [Full])";
-        assert!(
-            syn::parse_str::<crate::zmachinery::friend::Friend>(input).is_err(),
-            "{input}"
-        );
-    }
-
-    #[test]
-    fn does_not_suggest_obsolete_conversion_and_cap_arguments() {
-        let input = "Source(conv = convert, cap = Make)";
-        let error = syn::parse_str::<crate::zmachinery::friend::Friend>(input)
-            .expect_err("obsolete friend syntax must fail");
-        assert!(
-            !error.to_string().contains("were removed"),
-            "{input}: {error}"
-        );
-        assert!(!error.to_string().contains("use `_ ->"), "{input}: {error}");
-    }
-
-    #[test]
-    fn does_not_suggest_obsolete_implicit_cap_arguments() {
-        let input = "_(cap = Make)";
-        let error = syn::parse_str::<crate::zmachinery::friend::Friend>(input)
-            .expect_err("obsolete friend syntax must fail");
-        assert!(
-            !error.to_string().contains("were removed"),
-            "{input}: {error}"
-        );
-        assert!(!error.to_string().contains("use `_ ->"), "{input}: {error}");
-    }
-
-    #[test]
-    fn rejects_friend_without_arrow() {
-        let input = "convert(Source) Make";
-        assert!(
-            syn::parse_str::<crate::zmachinery::friend::Friend>(input).is_err(),
-            "{input}"
-        );
-    }
-
-    #[test]
-    fn rejects_friend_without_capabilities() {
-        let input = "convert(Source) ->";
-        assert!(
-            syn::parse_str::<crate::zmachinery::friend::Friend>(input).is_err(),
-            "{input}"
-        );
-    }
-
-    #[test]
-    fn rejects_implicit_friend_without_capabilities() {
-        let input = "_(Source) ->";
-        assert!(
-            syn::parse_str::<crate::zmachinery::friend::Friend>(input).is_err(),
-            "{input}"
-        );
-    }
-
-    #[test]
-    fn rejects_bare_implicit_friend() {
-        let input = "_";
-        assert!(
-            syn::parse_str::<crate::zmachinery::friend::Friend>(input).is_err(),
-            "{input}"
-        );
-    }
-
-    #[test]
-    fn rejects_conversion_without_source_argument() {
-        let input = "convert() -> Make";
-        assert!(
-            syn::parse_str::<crate::zmachinery::friend::Friend>(input).is_err(),
-            "{input}"
-        );
-    }
-
-    #[test]
-    fn rejects_conversion_with_multiple_source_arguments() {
-        let input = "convert(Source, Other) -> Make";
-        assert!(
-            syn::parse_str::<crate::zmachinery::friend::Friend>(input).is_err(),
-            "{input}"
-        );
-    }
-
-    #[test]
-    fn rejects_conversion_with_underscore_source() {
-        let input = "convert(_) -> Make";
-        assert!(
-            syn::parse_str::<crate::zmachinery::friend::Friend>(input).is_err(),
-            "{input}"
-        );
-    }
-
-    #[test]
-    fn rejects_conversion_with_reference_source() {
-        let input = "convert(&Source) -> Make";
-        assert!(
-            syn::parse_str::<crate::zmachinery::friend::Friend>(input).is_err(),
-            "{input}"
-        );
-    }
-
-    #[test]
-    fn rejects_conversion_with_parenthesized_source() {
-        let input = "convert((Source)) -> Make";
-        assert!(
-            syn::parse_str::<crate::zmachinery::friend::Friend>(input).is_err(),
-            "{input}"
-        );
-    }
-
-    #[test]
-    fn rejects_implicit_conversion_without_source() {
-        let input = "_() -> Make";
-        assert!(
-            syn::parse_str::<crate::zmachinery::friend::Friend>(input).is_err(),
-            "{input}"
-        );
-    }
-
-    #[test]
-    fn rejects_string_capability() {
-        let input = "convert(Source) -> \"Make\"";
-        assert!(
-            syn::parse_str::<crate::zmachinery::friend::Friend>(input).is_err(),
-            "{input}"
-        );
-    }
-
-    #[test]
-    fn rejects_non_identifier_capability() {
-        let input = "convert(Source) -> [Make, 1]";
-        assert!(
-            syn::parse_str::<crate::zmachinery::friend::Friend>(input).is_err(),
-            "{input}"
-        );
-    }
-
-    #[test]
-    fn rejects_capability_list_without_comma() {
-        let input = "convert(Source) -> [Make Math]";
-        assert!(
-            syn::parse_str::<crate::zmachinery::friend::Friend>(input).is_err(),
-            "{input}"
-        );
-    }
-
-    #[test]
-    fn rejects_capability_list_with_extra_comma() {
-        let input = "convert(Source) -> [Make,, Math]";
-        assert!(
-            syn::parse_str::<crate::zmachinery::friend::Friend>(input).is_err(),
-            "{input}"
-        );
-    }
-
-    #[test]
-    fn rejects_nested_capability() {
-        let input = "convert(Source) -> Make::Nested";
-        assert!(
-            syn::parse_str::<crate::zmachinery::friend::Friend>(input).is_err(),
-            "{input}"
-        );
-    }
-
-    #[test]
-    fn rejects_capability_with_extra_tokens() {
-        let input = "convert(Source) -> Make extra";
-        assert!(
-            syn::parse_str::<crate::zmachinery::friend::Friend>(input).is_err(),
-            "{input}"
-        );
-    }
-
-    #[test]
-    fn rejects_comma_separated_capabilities() {
-        let input = "convert(Source) -> Make, Math";
-        assert!(
-            syn::parse_str::<crate::zmachinery::friend::Friend>(input).is_err(),
-            "{input}"
-        );
-    }
-
-    #[test]
-    fn rejects_capability_as_conversion_target() {
-        let input = "_ -> Foo(Source)";
-        assert!(
-            syn::parse_str::<crate::zmachinery::friend::Friend>(input).is_err(),
-            "{input}"
-        );
-    }
-
     /// What stands before the `fn` of the function named `name`, back to
     /// the item before it: its attributes, visibility and qualifiers.
     fn head_of<'a>(
@@ -2247,7 +1995,7 @@ mod tests {
         assert_eq!(
             error.to_string(),
             "primitive_left needs `u16` to compare with the type; declare \
-            `_(u16) -> Rel`",
+            `friend = Rel for u16`",
         );
         assert_eq!(
             error.span().start().column,
@@ -2722,7 +2470,7 @@ mod item_attributes {
     }
 }
 
-/// Primitive friends without a conversion cast with `as`: only `Make` may
+/// Primitive friends cast with `as`: only `Make` may
 /// narrow, and only where it can report the values that do not fit.
 #[cfg(test)]
 mod primitive_friends {
@@ -2744,7 +2492,7 @@ mod primitive_friends {
 
     #[test]
     fn rejects_a_lossy_relation_friend() {
-        let config = "domain = ..=10, friend = _(u16) -> [Rel, Math]";
+        let config = "domain = ..=10, friend = Rel + Math for u16";
         let error = error(config, "struct A(u8);");
 
         assert_eq!(
@@ -2756,7 +2504,7 @@ mod primitive_friends {
 
     #[test]
     fn rejects_a_friend_lossy_at_one_pointer_width() {
-        let config = "friend = _(u64) -> Math";
+        let config = "friend = Math for u64";
         let error = error(config, "struct A(usize);");
 
         assert_eq!(
@@ -2769,8 +2517,7 @@ mod primitive_friends {
 
     #[test]
     fn rejects_a_narrowing_friend_without_an_invalid_variant() {
-        let config =
-            "overlay = checked, error = AError, friend = _(u64) -> Make";
+        let config = "overlay = checked, error = AError, friend = Make for u64";
         let error = error(config, "struct A(u8);");
 
         assert_eq!(
@@ -2778,6 +2525,88 @@ mod primitive_friends {
             "`u64` may not fit `u8`, and without validation `error = AError` \
             has no `Invalid` variant to report it",
             "{config}",
+        );
+    }
+}
+
+/// `[CAPABILITY + ... for] Type` under `friend`, with `function(Type)` in
+/// place of the type under `mapped`.
+#[cfg(test)]
+mod friend_grammar {
+    use crate::typ::integral::cfg::Cfg;
+
+    fn error(input: &str) -> syn::Error {
+        let this = syn::parse_str::<Cfg>(input);
+        assert!(this.is_err(), "{input}");
+        return this.unwrap_err();
+    }
+
+    #[test]
+    fn accepts_every_form() {
+        for input in [
+            "friend = u16",
+            "friend = Make for Percent",
+            "friend = Within + Rescale for super::Tagged<D>",
+            "friend = [Make for Percent, u16, Rel + Make for u8,]",
+            "friend = []",
+            "mapped = minutes(Duration)",
+            "mapped = Make for Self::minutes(::core::time::Duration)",
+            "friend = Make for u8, mapped = [Rel for minutes(Duration)]",
+        ] {
+            let this = syn::parse_str::<Cfg>(input);
+            assert!(this.is_ok(), "{input}: {:?}", this.err());
+        }
+    }
+
+    #[test]
+    fn rejects_malformed_entries() {
+        for input in [
+            "friend = Make for",
+            "friend = Make + for u8",
+            "friend = Make for 1",
+            "friend = [Make for u8 Make for u16]",
+            "friend = Make for u8, Make for u16",
+            "mapped = Make for minutes()",
+            "mapped = Make for minutes(A, B)",
+            "mapped = Make for minutes(&Duration)",
+            "mapped = Make for minutes((Duration))",
+        ] {
+            let _ = error(input);
+        }
+    }
+
+    #[test]
+    fn a_conversion_in_friend_points_to_mapped() {
+        let input = "friend = Make + Rel for minutes(Duration)";
+        let error = error(input);
+
+        assert_eq!(
+            error.to_string(),
+            "`friend` takes a type, not a conversion; conversions are for \
+            `mapped`: `mapped = Make + Rel for minutes(Duration)`",
+        );
+        assert_eq!(error.span().start().column, input.find("minutes").unwrap());
+    }
+
+    #[test]
+    fn a_type_in_mapped_points_to_friend() {
+        let error = error("mapped = Percent");
+
+        assert_eq!(
+            error.to_string(),
+            "`mapped` needs a conversion: `mapped = function(Percent)`; a \
+            type that proves its own values is for `friend`: `friend = \
+            Percent`",
+        );
+    }
+
+    #[test]
+    fn a_type_cannot_be_declared_under_both_keys() {
+        let error = error("friend = u8, mapped = Make for double(u8)");
+
+        assert_eq!(
+            error.to_string(),
+            "declared under both `friend` and `mapped`; keep one"
         );
     }
 }

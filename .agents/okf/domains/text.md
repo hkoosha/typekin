@@ -36,7 +36,7 @@ sources:
   uppercase, `upper` excludes ASCII lowercase. Never transform the text. Reject exceptions outside `forbid`, rules
   or members that have no effect, and an empty final alphabet.
 - For private fields, publish inclusive byte bounds and sorted inclusive code-point ranges for
-  [friend proofs](within.md#typekin-friends).
+  [friend proofs](within.md#implied-checks-of-make).
   Check length before scanning once for the first character outside the combined set. Attribute a rejection in
   `chars`, `forbid`, `case` order. Named errors retain the actual length or the character and its byte offset.
   Display the character escaped. Serde reports the length or escaped character even with `error = ()`.
@@ -50,6 +50,6 @@ sources:
 ## Contracts shared with other families
 
 - [Validation order, allocation, Default and Serde](backed-types.md); [error payloads](../governance/errors.md).
-- [TextMake and comparisons](friends.md), [implied checks and owner conversion](within.md#typekin-friends).
+- [TextMake and comparisons](friends.md), [implied checks and owner conversion](within.md#implied-checks-of-make).
 - [Text literals](hiding.md#numeric-and-text-literals), [const requirements](constness.md), [facet text methods](facets.md#family-specific-traits).
 - [Worked append check](project.md#example-a-forbidden-character-appended-to-a-string) for inline and facet paths.

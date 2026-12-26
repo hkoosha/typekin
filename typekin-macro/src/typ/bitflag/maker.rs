@@ -39,6 +39,11 @@ use crate::typ::integral::flags::{
     IntegralFlag,
     IntegralName,
 };
+use crate::typ::integral::within::{
+    exact_int,
+    outside_published,
+    published_fits,
+};
 use crate::zmachinery::carrier::{
     Carrier,
     path_of,
@@ -1828,7 +1833,8 @@ impl Maker {
             None => &self.ty,
         };
 
-        return crate::zmachinery::friend::emit_protocol(Protocol {
+        let proofs = self.friend_proofs();
+        let protocol = crate::zmachinery::friend::emit_protocol(Protocol {
             target: quote! { #target },
             generics: syn::Generics::default(),
             relation,
@@ -1848,6 +1854,29 @@ impl Maker {
             facet,
         })
         .tokens;
+        return quote! { #proofs #protocol };
+    }
+
+    /// One constant per root friend with a published domain: its values fit
+    /// the repr.
+    fn friend_proofs(&self) -> TokenStream {
+        let facet = self.cfg.int.facet.as_ref();
+        let kin = Facet::proof(facet, "IntKin");
+        let target = self.ty.unraw().to_string();
+        return self
+            .cfg
+            .friends
+            .iter()
+            .filter(|it| it.conv.is_none() && it.source_primitive().is_none())
+            .map(|friend| {
+                let path = friend.source_path();
+                let domain = quote! { <#path as #kin>::DOMAIN };
+                let source = friend.spelled();
+                let el = Num::Int(self.el);
+                let exact = exact_int(&domain, el, &source, &target, facet);
+                return quote! { const _: () = { #exact }; };
+            })
+            .collect();
     }
 
     /// The root protocol under `external`: the facet crate's traits for the
@@ -1888,10 +1917,30 @@ impl Maker {
                     return #conv(self);
                 }
             }
-            None => quote! {
+            None if friend.source_primitive().is_some() => quote! {
                 let __relation: #relation = self.into();
                 return __relation;
             },
+            None => {
+                let source = friend.source_path();
+                let raw = friend.reader(format_ident!("raw"));
+                let facet = self.cfg.int.facet.as_ref();
+                let kin = Facet::proof(facet, "IntKin");
+                let domain = quote! { <#source as #kin>::DOMAIN };
+                let fits = published_fits(Num::Int(self.el), &domain);
+                let target = self.ty.unraw().to_string();
+                let panic = outside_published(friend, &target);
+                quote! {
+                    let __wide = <#source>::#raw(self);
+                    if const { !#domain.is_vouched() } {
+                        let __fits = #fits;
+                        if !__fits {
+                            #panic
+                        }
+                    }
+                    return __wide as #relation;
+                }
+            }
         };
 
         let ty = friend.ty_tokens();
@@ -1899,7 +1948,8 @@ impl Maker {
             ty: syn::parse_quote! { #ty },
             capabilities,
             conversion: Some(conversion),
-            conversion_panics: false,
+            conversion_panics: friend.conv.is_none()
+                && friend.source_primitive().is_none(),
             seal_cfg: TokenStream::new(),
             capability_cfgs: Default::default(),
             doc: None,
@@ -1909,6 +1959,7 @@ impl Maker {
             try_make_panics: false,
             rescale: None,
             narrow: None,
+            implied: None,
         };
     }
 }

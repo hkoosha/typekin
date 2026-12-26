@@ -45,14 +45,14 @@ pub enum IntOp {
     UnboundedShr = 17,
 
     /// Any shift amount:
-    /// - <<
-    /// - checked_shl
-    /// - wrapping_shl
-    /// - strict_shl`
-    /// overflowing_shl
+    /// - `<<`
+    /// - `checked_shl`
+    /// - `wrapping_shl`
+    /// - `strict_shl`
+    /// - `overflowing_shl`
     ///
     /// Amounts of at least the width yield nothing, or wrap under `Wrapping`.
-    /// bits shifted past the width are lost.
+    /// Bits shifted past the width are lost.
     Shl = 18,
 
     /// Amounts of at least the width give 0.
@@ -104,7 +104,7 @@ pub enum Operand {
 }
 
 /// A counterexample of an enumeration proof.
-// FIXME: public only because `closed` returns (which is also public for tests).
+// FIXME: public only because `closed` returns it.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Counterexample {
     /// The left operand.
@@ -171,7 +171,7 @@ pub const fn prove_closed<T>(
 /// without a result (a zero divisor, overflow under `Checked`) is no
 /// counterexample.
 /// `None` proves every result of valid operands valid.
-// FIXME: public only for the tests,
+// FIXME: public only for the tests in `t_domain_prover.rs`.
 #[must_use]
 pub const fn closed(
     valid: &[bool; 256],
@@ -232,7 +232,7 @@ pub const fn closed(
 /// operand is a shift amount, at least 0, for shifts, and ignored for unary
 /// operations. Each result is computed exactly in `i32`, then settled by the
 /// policy where it leaves the type.
-// FIXME: public only for the tests in
+// FIXME: public only for the tests in `t_domain_prover.rs`.
 #[must_use]
 pub const fn row(
     op: &IntOp,

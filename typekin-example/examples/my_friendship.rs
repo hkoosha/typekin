@@ -52,14 +52,14 @@ mod sample {
     const PRETTY: u64 =
         0b1000000000000000000000000000000000000000000000000000000000000000u64;
 
-    #[typekin::friends(
+    #[typekin::friend(
         with = human_readable,
         relation = (u64, u8),
-        friend = [
-            Document::convert_me(Self) -> [],
-            Reader::parts(Reader) -> [Make, Inspector],
-            crate::folks::executor_parts(ExecXX) -> [],
-            writer_parts(Writer) -> [Make, Inspector],
+        mapped = [
+            Document::convert_me(Self),
+            Make + Inspector for Reader::parts(Reader),
+            crate::folks::executor_parts(ExecXX),
+            Make + Inspector for writer_parts(Writer),
         ],
         scope = things,
     )]

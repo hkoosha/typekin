@@ -16,16 +16,16 @@ use typekin::prelude::*;
 #[typekin::integral(without = external, domain = ..=127, prove = bitand)]
 pub struct Code(u8);
 
-#[typekin::integral(without = external, domain = ..=255, friend = _(Code) -> Within)]
+#[typekin::integral(without = external, domain = ..=255, friend = Within for Code)]
 pub struct Byte(u16);
 
-#[typekin::integral(without = external, domain = ..=100, friend = _(Code) -> Rescale)]
+#[typekin::integral(without = external, domain = ..=100, friend = Rescale for Code)]
 pub struct Share(u16);
 
-#[typekin::integral(without = external, domain = 1..=127, friend = typekin _(Code) -> Make)]
+#[typekin::integral(without = external, domain = 1..=127, friend = Make for Code)]
 pub struct Positive(u8);
 
-#[typekin::float(without = external, domain = 0.0..=127.0, friend = _(Code) -> Within)]
+#[typekin::float(without = external, domain = 0.0..=127.0, friend = Within for Code)]
 pub struct Amount(f32);
 
 #[typekin::bitflag(without = external, repr = u8)]
@@ -42,7 +42,7 @@ pub struct Header {
 #[typekin::text(without = external, std = false, len = 1..=5)]
 pub struct Tag(&'static str);
 
-#[typekin::text(without = external, std = false, len = 1.., friend = typekin _(Tag) -> Make)]
+#[typekin::text(without = external, std = false, len = 1.., friend = Make for Tag)]
 pub struct Label(&'static str);
 
 const _: () = assert!(Code::DOMAIN.max().unwrap().raw() == 127);
@@ -221,7 +221,7 @@ pub struct Level(u8);
 
 #[typekin::integral(
     domain = ..=100,
-    friend = [_(Level) -> Rescale, _(u128) -> Rescale],
+    friend = [Rescale for Level, Rescale for u128],
 )]
 pub struct Percent(u8);
 
@@ -363,7 +363,7 @@ use alloc::string::String;
     forbid = '0',
     case = lower,
     error = CodeError,
-    friend = typekin _(Short) -> Make,
+    friend = Make for Short,
 )]
 pub struct Code(String);
 
@@ -405,7 +405,7 @@ pub fn length(tag: &Tag) -> usize {
 };
 
 /// `Box<str>`, `Arc<str>`, and `&'static str` text over `alloc` (ADR 0031),
-/// a `typekin` friend across owners, and the facet crate's `Text` over each.
+/// a friend across owners, and the facet crate's `Text` over each.
 pub(crate) const TEXT_OWNERS: Case = Case {
     name: "text_owners_compile_for_a_no_std_alloc_consumer",
     source: r#"
@@ -416,7 +416,7 @@ use typekin::facet::Text;
 #[typekin::text(std = false, len = 1..=8, chars = ascii_lowercase, with = external)]
 pub struct Code(&'static str);
 
-#[typekin::text(std = false, len = 1..=8, friend = typekin _(Code) -> Make, with = external)]
+#[typekin::text(std = false, len = 1..=8, friend = Make for Code, with = external)]
 pub struct BoxCode(Box<str>);
 
 #[typekin::text(std = false, domain = {"tcp", "udp"}, error = ProtoError, with = external)]
@@ -598,10 +598,10 @@ pub struct Lower(u8);
 #[typekin::counter(domain = 1.., with = external)]
 pub struct Ticket(u32);
 
-#[typekin::integral(domain = ..=1000, with = external, friend = _(Load) -> Within)]
+#[typekin::integral(domain = ..=1000, with = external, friend = Within for Load)]
 pub struct Wide(u32);
 
-#[typekin::integral(domain = ..=1000, with = external, friend = _(Lower) -> Rescale)]
+#[typekin::integral(domain = ..=1000, with = external, friend = Rescale for Lower)]
 pub struct Scaled(u16);
 
 pub fn ones<T: CoreBits>(it: T) -> u32 {

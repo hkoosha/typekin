@@ -46,12 +46,12 @@ pub(crate) struct BoxNote(Box<str>);
 #[derive(Default)]
 pub(crate) struct ArcNote(Arc<str>);
 
-/// `typekin` friends across owners: a `String` and a `Box<str>` source
+/// Friends across owners: a `String` and a `Box<str>` source
 /// into a `Box<str>` target whose constraints they imply.
 #[typekin::text(
     len = 1..=16,
     chars = ascii_lowercase,
-    friend = [typekin _(StringTag) -> Make, typekin _(StaticTag) -> Make],
+    friend = [Make for StringTag, Make for StaticTag],
 )]
 pub(crate) struct BoxLabel(Box<str>);
 
@@ -75,15 +75,15 @@ pub(crate) fn static_tag_outside(text: &'static str) -> StaticTag {
 /// source into a `String` target, both validated.
 #[typekin::text(
     len = 2..=16,
-    friend = [typekin _(StaticTag) -> Make, typekin _(ArcTag) -> Make],
+    friend = [Make for StaticTag, Make for ArcTag],
 )]
 pub(crate) struct ArcLabel(Arc<str>);
 
-#[typekin::text(len = 2..=16, friend = typekin _(ArcTag) -> Make)]
+#[typekin::text(len = 2..=16, friend = Make for ArcTag)]
 pub(crate) struct StringLabel(String);
 
 /// A `&'static str` target of a `&'static str` source.
-#[typekin::text(len = 1..=16, friend = typekin _(StaticTag) -> Make)]
+#[typekin::text(len = 1..=16, friend = Make for StaticTag)]
 pub(crate) struct StaticLabel(&'static str);
 
 /// A callback `Make` friend returns the target's owner.
@@ -93,7 +93,7 @@ pub(crate) fn headline_tag(headline: Headline) -> &'static str {
     return headline.0;
 }
 
-#[typekin::text(len = 1..=8, friend = headline_tag(Headline) -> Make)]
+#[typekin::text(len = 1..=8, mapped = Make for headline_tag(Headline))]
 pub(crate) struct StaticHeadline(&'static str);
 
 /// Built by the literal macro in a constant.
@@ -135,7 +135,7 @@ pub(crate) fn facet_length<T: typekin::facet::Text>(it: &T) -> usize {
     len = ..=8,
     konst = nightly,
     without = external,
-    friend = typekin _(StaticTag) -> Make,
+    friend = Make for StaticTag,
 )]
 #[derive(Default)]
 pub(crate) struct NightlyBox(Box<str>);
@@ -144,7 +144,7 @@ pub(crate) struct NightlyBox(Box<str>);
     len = ..=8,
     konst = nightly,
     without = external,
-    friend = [typekin _(StringTag) -> Make, typekin _(StaticTag) -> Make],
+    friend = [Make for StringTag, Make for StaticTag],
 )]
 pub(crate) struct NightlyString(String);
 
@@ -155,7 +155,7 @@ pub(crate) struct NightlyArc(Arc<str>);
     len = ..=8,
     konst = nightly,
     without = external,
-    friend = typekin _(StaticTag) -> Make,
+    friend = Make for StaticTag,
 )]
 #[derive(Default)]
 pub(crate) struct NightlyStatic(&'static str);

@@ -62,16 +62,12 @@ pub(crate) static CHECKED: LazyLock<Checked> = LazyLock::new(|| {
             &WITHIN_FAILING_CALLBACK,
             &WITHIN_OPAQUE_SOURCE,
             &WITHIN_OVER_BUDGET,
-            &WITHIN_VIA_OUTSIDE_DOMAIN,
-            &TYPEKIN_FRIEND_UNPUBLISHED,
-            &TYPEKIN_FRIEND_LOSSY,
             &TYPEKIN_TEXT_FRIEND_OWNED_SOURCE,
             &WITHIN_OTHER_CRATE,
             &BARE_DEPENDENCY_PATH,
             &WITHIN_POINTER_WIDTH,
             &WITHIN_OF_UNDER_CHECKED,
             &WITHIN_GENERIC_TARGET_CHECKED,
-            &WITHIN_UNVOUCHED_UNDER_CHECKED,
             &WITHIN_SOURCE_WITHOUT_DOMAIN,
             &FOREIGN_DOMAIN,
             &FORBIDDEN_VOUCH,
@@ -79,7 +75,6 @@ pub(crate) static CHECKED: LazyLock<Checked> = LazyLock::new(|| {
             &FLOAT_NARROWING,
             &INTEGER_INEXACT,
             &FLOAT_OUTSIDE,
-            &IMPLIED_INEXACT,
             &PROVE_ENUMERATION_REFUTED,
             &PROVE_ENUMERATION_FORWARD,
             &RESCALE_HOLEY_SOURCE,
@@ -93,7 +88,6 @@ pub(crate) static CHECKED: LazyLock<Checked> = LazyLock::new(|| {
             &PACKED_FIELD_TOO_WIDE,
             &PACKED_SIGNED_FIELD_TOO_WIDE,
             &PACKED_NON_ZERO_UNPROVEN,
-            &PACKED_UNVOUCHED_ZERO,
             &PACKED_NON_CONST_FIELD,
             &PACKED_PACKED_FIELD_TOO_WIDE,
             &PACKED_PLAIN_ENUM_FIELD,
@@ -367,7 +361,7 @@ pub(crate) const FRIEND_DIRECTION: Rejection = Rejection {
         Outbound,
     },
     produce = Self::into_gap(_) -> Gap<L>,
-    friend = Self::gap_raw(Gap<L>) -> Math,
+    mapped = Math for Self::gap_raw(Gap<L>),
 )]
 struct Mark<L: Lane>(u32);
 
@@ -391,15 +385,15 @@ fn forbidden() {
 "#,
 };
 
-/// `u64 -> f64` can round, so the integral newtype has no `Into<f64>`.
+/// `u64 -> f64` can round, which the friend's proof rejects.
 pub(crate) const LOSSY_INTEGRAL_FRIEND: Rejection = Rejection {
     name: "float_rejects_a_lossy_integral_newtype_friend",
-    expected: "the trait `From<float_rejects_a_lossy_integral_newtype_friend::__count::Count>` is not implemented for `f64`",
+    expected: "Count -> Meters is lossy: value not exactly representable: 9007199254740993",
     source: r#"
 #[typekin::integral]
 pub struct Count(u64);
 
-#[typekin::float(friend = _(Count) -> Make)]
+#[typekin::float(friend = Make for Count)]
 pub struct Meters(f64);
 "#,
 };
@@ -407,23 +401,23 @@ pub struct Meters(f64);
 /// Floats never convert to integers implicitly.
 pub(crate) const FLOAT_FRIEND_OF_INTEGRAL: Rejection = Rejection {
     name: "integral_rejects_a_float_newtype_friend",
-    expected: "the trait `From<integral_rejects_a_float_newtype_friend::__meters::Meters>` is not implemented for `u64`",
+    expected: "`Meters` publishes no integer domain",
     source: r#"
 #[typekin::float]
 pub struct Meters(f64);
 
-#[typekin::integral(friend = _(Meters) -> Make)]
+#[typekin::integral(friend = Make for Meters)]
 pub struct Count(u64);
 "#,
 };
 
-/// A standalone `friends` relation converts into `value` with `Into`: a
+/// A standalone `friend` relation converts into `value` with `Into`: a
 /// pair without it is reported at `value`.
 pub(crate) const FRIENDS_VALUE_WITHOUT_INTO: Rejection = Rejection {
     name: "friends_reports_a_value_without_into_at_the_key",
     expected: "the trait bound `u16: From<u32>` is not satisfied",
     source: r#"
-#[typekin::friends(
+#[typekin::friend(
     relation = u32,
     value = u16,
     scope = gauge_protocol,
@@ -451,7 +445,7 @@ pub const fn source_raw(source: Source) -> u16 {
     return source.0;
 }
 
-#[typekin::integral(friend = source_raw(Source) -> Rel)]
+#[typekin::integral(mapped = Rel for source_raw(Source))]
 pub struct Score(u16);
 "#,
 };
@@ -469,7 +463,7 @@ pub const fn source_raw<T>(source: Source<T>) -> u16 {
     return source.0;
 }
 
-#[typekin::integral(friend = source_raw(Source<T>) -> Rel)]
+#[typekin::integral(mapped = Rel for source_raw(Source<T>))]
 pub struct Score<T>(u16);
 "#,
 };
@@ -817,7 +811,7 @@ pub(crate) const WITHIN_OUTSIDE_DOMAIN: Rejection = Rejection {
 #[typekin::integral(domain = ..=255)]
 pub struct Byte(u16);
 
-#[typekin::integral(domain = 1.., friend = _(Byte) -> Within)]
+#[typekin::integral(domain = 1.., friend = Within for Byte)]
 pub struct Positive(u16);
 "#,
 };
@@ -829,7 +823,7 @@ pub(crate) const WITHIN_OUTSIDE_RAW_RANGE: Rejection = Rejection {
 #[typekin::integral]
 pub struct Word(u16);
 
-#[typekin::integral(friend = _(Word) -> Within)]
+#[typekin::integral(friend = Within for Word)]
 pub struct Small(u8);
 "#,
 };
@@ -854,7 +848,7 @@ const fn not_seven(raw: i16) -> bool {
 #[typekin::integral(
     konst = stable_1_97,
     domain = self::not_seven(_),
-    friend = _(Odd) -> Within,
+    friend = Within for Odd,
 )]
 pub struct NotSeven(i16);
 "#,
@@ -867,7 +861,7 @@ pub(crate) const WITHIN_OPAQUE_SOURCE: Rejection = Rejection {
 #[typekin::integral(domain = count_ones in {3})]
 pub struct Wide(u64);
 
-#[typekin::integral(friend = _(Wide) -> Within)]
+#[typekin::integral(friend = Within for Wide)]
 pub struct Narrow(u64);
 "#,
 };
@@ -881,66 +875,9 @@ pub struct Big(u64);
 
 #[typekin::integral(
     domain = rem_euclid(1009) in ..100,
-    friend = _(Big) -> Within,
+    friend = Within for Big,
 )]
 pub struct Spread(u64);
-"#,
-};
-
-/// A `via` friend is proven through its `via` type: a `via` type wider
-/// than the target fails with the proof's counterexample.
-pub(crate) const WITHIN_VIA_OUTSIDE_DOMAIN: Rejection = Rejection {
-    name: "within_via_refutes_a_value_outside_the_domain",
-    expected: "Reading via Byte not within Positive: value not in 1..: 0",
-    source: r#"
-pub struct Reading(pub u8);
-
-#[typekin::integral(domain = ..=255)]
-pub struct Byte(u16);
-
-impl From<Reading> for Byte {
-    fn from(it: Reading) -> Byte {
-        return Byte::try_make(u16::from(it.0)).unwrap();
-    }
-}
-
-#[typekin::integral(domain = 1.., friend = _(Reading) via Byte -> Within)]
-pub struct Positive(u16);
-"#,
-};
-
-/// A `raw()` method alone supplies no evidence of the source's domain.
-pub(crate) const TYPEKIN_FRIEND_UNPUBLISHED: Rejection = Rejection {
-    name: "typekin_friend_needs_the_source_constants",
-    expected: "IntKin",
-    source: r#"
-pub struct Plain(u8);
-
-impl Plain {
-    pub fn raw(self) -> u8 {
-        return self.0;
-    }
-}
-
-#[typekin::integral(domain = ..=255, friend = typekin _(Plain) -> Make)]
-pub struct Byte(u16);
-"#,
-};
-
-/// A `typekin` friend that compares must convert exactly: a source value
-/// outside the target's raw type fails its implied-check constant.
-pub(crate) const TYPEKIN_FRIEND_LOSSY: Rejection = Rejection {
-    name: "typekin_friend_rel_rejects_a_wider_source",
-    expected: "Wide -> Narrow is lossy: value outside u8: 256",
-    source: r#"
-#[typekin::integral(domain = ..=300)]
-pub struct Wide(u16);
-
-#[typekin::integral(
-    domain = ..=100,
-    friend = typekin _(Wide) -> [Make, Rel],
-)]
-pub struct Narrow(u8);
 "#,
 };
 
@@ -953,7 +890,7 @@ pub(crate) const TYPEKIN_TEXT_FRIEND_OWNED_SOURCE: Rejection = Rejection {
 #[typekin::text(domain = {"a", "b"})]
 pub struct Draft(String);
 
-#[typekin::text(domain = {"a", "b", "c"}, friend = typekin _(Draft) -> Make)]
+#[typekin::text(domain = {"a", "b", "c"}, friend = Make for Draft)]
 pub struct Label(&'static str);
 "#,
 };
@@ -964,7 +901,7 @@ pub(crate) const WITHIN_OTHER_CRATE: Rejection = Rejection {
     source: r#"
 #[typekin::integral(
     domain = ..=1000,
-    friend = _(::literal_provider::net::Port) -> Within,
+    friend = Within for ::literal_provider::net::Port,
 )]
 pub struct Small(u16);
 "#,
@@ -977,7 +914,7 @@ pub(crate) const BARE_DEPENDENCY_PATH: Rejection = Rejection {
     name: "bare_dependency_path_is_read_as_a_caller_item",
     expected: "cannot find `literal_provider` in `super`",
     source: r#"
-#[typekin::integral(friend = _(literal_provider::net::Port) -> Within)]
+#[typekin::integral(friend = Within for literal_provider::net::Port)]
 pub struct Wide(u32);
 "#,
 };
@@ -991,7 +928,7 @@ pub(crate) const WITHIN_POINTER_WIDTH: Rejection = Rejection {
 #[typekin::integral]
 pub struct Index(usize);
 
-#[typekin::integral(friend = _(Index) -> Within)]
+#[typekin::integral(friend = Within for Index)]
 pub struct Small(u32);
 "#,
 };
@@ -1015,7 +952,8 @@ pub struct Half(u8);
 #[typekin::integral(
     overlay = checked,
     domain = ..=100,
-    friend = [_(Half) -> Within, raw_of(Raw) -> Make],
+    friend = Within for Half,
+    mapped = Make for raw_of(Raw),
 )]
 pub struct Whole(u8);
 
@@ -1033,7 +971,7 @@ pub(crate) const WITHIN_GENERIC_SOURCE: &str = r#"
 #[typekin::integral(domain = ..=100)]
 pub struct Tagged<D>(u16);
 
-#[typekin::integral(domain = ..=50, friend = _(Tagged<D>) -> Within)]
+#[typekin::integral(domain = ..=50, friend = Within for Tagged<D>)]
 pub struct Half<D>(u16);
 
 pub struct In;
@@ -1060,27 +998,8 @@ pub(crate) const WITHIN_GENERIC_TARGET_CHECKED: Rejection = Rejection {
 #[typekin::integral(domain = ..=100)]
 pub struct Byte(u16);
 
-#[typekin::integral(domain = ..=50, friend = _(Byte) -> Within)]
+#[typekin::integral(domain = ..=50, friend = Within for Byte)]
 pub struct Half<D>(u16);
-"#,
-};
-
-/// Under `checked`, `of` from a `Within` friend may not panic, so a source
-/// that does not vouch for its domain (`unsafe_code = deny`) cannot be
-/// validated there: its proof constant rejects it.
-pub(crate) const WITHIN_UNVOUCHED_UNDER_CHECKED: Rejection = Rejection {
-    name: "checked_within_rejects_an_unvouched_source",
-    expected: "Level not within Whole: published domain not vouched for",
-    source: r#"
-#[typekin::integral(domain = 1..=50, unsafe_code = deny)]
-pub struct Level(u8);
-
-#[typekin::integral(
-    overlay = checked,
-    domain = ..=100,
-    friend = _(Level) -> Within,
-)]
-pub struct Whole(u8);
 "#,
 };
 
@@ -1096,7 +1015,7 @@ impl LookAlike {
     }
 }
 
-#[typekin::integral(domain = ..=100, friend = _(LookAlike) -> Within)]
+#[typekin::integral(domain = ..=100, friend = Within for LookAlike)]
 pub struct Capped(u8);
 "#,
 };
@@ -1138,7 +1057,7 @@ pub(crate) const FLOAT_AS_INTEGER: Rejection = Rejection {
 #[typekin::float]
 pub struct Fraction(f32);
 
-#[typekin::integral(friend = _(Fraction) -> Within)]
+#[typekin::integral(friend = Within for Fraction)]
 pub struct Count(u32);
 "#,
 };
@@ -1150,7 +1069,7 @@ pub(crate) const FLOAT_NARROWING: Rejection = Rejection {
 #[typekin::float(domain = 0.0..=1.0)]
 pub struct Wide(f64);
 
-#[typekin::float(friend = _(Wide) -> Within)]
+#[typekin::float(friend = Within for Wide)]
 pub struct Narrow(f32);
 "#,
 };
@@ -1162,7 +1081,7 @@ pub(crate) const INTEGER_INEXACT: Rejection = Rejection {
 #[typekin::integral(domain = ..=16777218)]
 pub struct Count(u32);
 
-#[typekin::float(friend = _(Count) -> Within)]
+#[typekin::float(friend = Within for Count)]
 pub struct Amount(f32);
 "#,
 };
@@ -1174,20 +1093,8 @@ pub(crate) const FLOAT_OUTSIDE: Rejection = Rejection {
 #[typekin::float(domain = 0.0..=1.0)]
 pub struct Both(f32);
 
-#[typekin::float(domain = is_sign_positive & 0.0.., friend = _(Both) -> Within)]
+#[typekin::float(domain = is_sign_positive & 0.0.., friend = Within for Both)]
 pub struct Positive(f64);
-"#,
-};
-
-pub(crate) const IMPLIED_INEXACT: Rejection = Rejection {
-    name: "implied_checks_do_not_allow_rounding",
-    expected: "value not exactly representable: 9007199254740993",
-    source: r#"
-#[typekin::integral(domain = ..=9007199254740994)]
-pub struct Stamp(u64);
-
-#[typekin::float(domain = 1.0.., friend = typekin _(Stamp) -> Make)]
-pub struct Time(f64);
 "#,
 };
 
@@ -1254,7 +1161,7 @@ pub(crate) const RESCALE_HOLEY_SOURCE: Rejection = Rejection {
 #[typekin::integral(domain = ..=10 | 20..=30)]
 pub struct Sparse(u8);
 
-#[typekin::integral(domain = ..=100, friend = _(Sparse) -> Rescale)]
+#[typekin::integral(domain = ..=100, friend = Rescale for Sparse)]
 pub struct Percent(u8);
 "#,
 };
@@ -1266,7 +1173,7 @@ pub(crate) const RESCALE_POINT_SOURCE: Rejection = Rejection {
 #[typekin::integral(domain = {7})]
 pub struct Lone(u8);
 
-#[typekin::integral(domain = ..=100, friend = _(Lone) -> Rescale)]
+#[typekin::integral(domain = ..=100, friend = Rescale for Lone)]
 pub struct Percent(u8);
 "#,
 };
@@ -1276,7 +1183,7 @@ pub(crate) const RESCALE_GRANTS_NO_MAKE: Rejection = Rejection {
     name: "rescale_friend_takes_no_of",
     expected: "the trait bound `Percent: Grant<(Token, u64)>` is not satisfied",
     source: r#"
-#[typekin::integral(domain = ..=100, friend = _(u64) -> Rescale)]
+#[typekin::integral(domain = ..=100, friend = Rescale for u64)]
 pub struct Percent(u8);
 
 pub fn percent(raw: u64) -> Percent {
@@ -1295,7 +1202,7 @@ pub(crate) const RESCALE_GENERIC_TARGET: Rejection = Rejection {
 #[typekin::integral(domain = ..=10 | 20..=30)]
 pub struct Sparse<D>(u8);
 
-#[typekin::integral(domain = ..=100, friend = _(Sparse<D>) -> Rescale)]
+#[typekin::integral(domain = ..=100, friend = Rescale for Sparse<D>)]
 pub struct Carried<D>(u8);
 
 #[unsafe(no_mangle)]
@@ -1315,7 +1222,7 @@ pub(crate) const RESCALE_GENERIC_TARGET_CHECKED: Rejection = Rejection {
 #[typekin::integral(domain = ..=10 | 20..=30)]
 pub struct Sparse(u8);
 
-#[typekin::integral(domain = ..=100, friend = _(Sparse) -> Rescale)]
+#[typekin::integral(domain = ..=100, friend = Rescale for Sparse)]
 pub struct Carried<D>(u8);
 "#,
 };
@@ -1331,7 +1238,7 @@ pub(crate) const FACET_WITHIN_OUTSIDE_DOMAIN: Rejection = Rejection {
 #[typekin::integral(domain = ..=255)]
 pub struct Byte(u16);
 
-#[typekin::integral(domain = 1.., with = external, friend = _(Byte) -> Within)]
+#[typekin::integral(domain = 1.., with = external, friend = Within for Byte)]
 pub struct Positive(u16);
 "#,
 };
@@ -1346,7 +1253,7 @@ pub(crate) const FACET_WITHIN_OPAQUE_SOURCE: Rejection = Rejection {
 )]
 pub struct Wide(u64);
 
-#[typekin::integral(with = external, friend = _(Wide) -> Within)]
+#[typekin::integral(with = external, friend = Within for Wide)]
 pub struct Narrow(u64);
 "#,
 };
@@ -1361,7 +1268,7 @@ pub struct Big(u64);
 #[typekin::integral(
     domain = rem_euclid(1009) in ..100,
     with = external,
-    friend = _(Big) -> Within,
+    friend = Within for Big,
 )]
 pub struct Spread(u64);
 "#,
@@ -1374,7 +1281,7 @@ pub(crate) const FACET_RESCALE_HOLEY_SOURCE: Rejection = Rejection {
 #[typekin::integral(domain = ..=10 | 20..=30, with = external)]
 pub struct Sparse(u8);
 
-#[typekin::integral(domain = ..=100, with = external, friend = _(Sparse) -> Rescale)]
+#[typekin::integral(domain = ..=100, with = external, friend = Rescale for Sparse)]
 pub struct Percent(u8);
 "#,
 };
@@ -1386,7 +1293,7 @@ pub struct Tagged<D>(u16);
 #[typekin::integral(
     domain = ..=50,
     with = external,
-    friend = _(Tagged<D>) -> Within,
+    friend = Within for Tagged<D>,
 )]
 pub struct Half<D>(u16);
 
@@ -1414,7 +1321,7 @@ pub struct Sparse<D>(u8);
 #[typekin::integral(
     domain = ..=100,
     with = external,
-    friend = _(Sparse<D>) -> Rescale,
+    friend = Rescale for Sparse<D>,
 )]
 pub struct Carried<D>(u8);
 
@@ -1462,7 +1369,7 @@ pub struct Header {
 
 pub(crate) const PACKED_NON_ZERO_UNPROVEN: Rejection = Rejection {
     name: "packed_cannot_prove_non_zero_when_every_field_admits_zero",
-    expected: "cannot prove non_zero for Flags: no field vouched for excludes zero",
+    expected: "cannot prove non_zero for Flags: no field is proven to exclude zero",
     source: r#"
 #[typekin::integral(domain = ..8)]
 pub struct Small(u8);
@@ -1512,21 +1419,6 @@ pub struct Inner {
 pub struct Outer {
     #[bits(0..10)]
     pub inner: Inner,
-}
-"#,
-};
-
-pub(crate) const PACKED_UNVOUCHED_ZERO: Rejection = Rejection {
-    name: "packed_nonzero_needs_trusted_evidence",
-    expected: "cannot prove non_zero for Frame: no field vouched for excludes zero",
-    source: r#"
-#[typekin::integral(domain = 1.., unsafe_code = deny)]
-pub struct Byte(u8);
-
-#[typekin::packed(repr = u8, with = non_zero)]
-pub struct Frame {
-    #[bits(0..8)]
-    pub byte: Byte,
 }
 "#,
 };

@@ -18,7 +18,6 @@ use syn::parse::{
     Parse,
     ParseStream,
 };
-use syn::spanned::Spanned;
 use syn::{
     LitBool,
     LitStr,
@@ -49,10 +48,9 @@ use crate::zmachinery::flags::{
     Flags,
 };
 use crate::zmachinery::friend::{
-    Capability,
+    Declaration,
     Friend,
     TEXT,
-    check_typekin,
 };
 use crate::zmachinery::hide::{
     HideCfg,
@@ -270,33 +268,6 @@ impl Cfg {
         }
 
         return Ok(values);
-    }
-
-    fn parse_friends(
-        &mut self,
-        input: ParseStream,
-    ) -> syn::Result<()> {
-        let mut friends = BTreeSet::new();
-
-        for friend in zz::one_or_list::<Friend>(input)? {
-            TEXT.check(&friend)?;
-            let has_make = friend.has(Capability::Make);
-
-            if has_make && friend.conv.is_none() && friend.typekin.is_none() {
-                return friend.ty.path().fail(
-                    "text Make friend requires `conversion(Type) -> Make`",
-                );
-            }
-            let span = friend.ty.path().span();
-            if !friends.insert(friend) {
-                return span.fail("duplicated text friend");
-            }
-        }
-        check_typekin(&friends)?;
-        TEXT.reject(&friends)?;
-
-        self.friends = friends;
-        return Ok(());
     }
 
     /// Fails at `span`, a key's value, when `domain` meets a constraint
@@ -556,7 +527,16 @@ impl Parse for Cfg {
                     this.constraints.parse_attr(key, rest)?;
                     this.check_domain_alone(span)?;
                 }
-                Key::Friend => this.parse_friends(rest)?,
+                Key::Friend => TEXT.parse_into(
+                    &mut this.friends,
+                    Declaration::Friend,
+                    rest,
+                )?,
+                Key::Mapped => TEXT.parse_into(
+                    &mut this.friends,
+                    Declaration::Mapped,
+                    rest,
+                )?,
                 Key::Tree => {
                     this.tree = Some(marker_tree::Cfg::parse_attribute(rest)?);
                 }
@@ -597,9 +577,9 @@ pub(crate) enum TextName {
     Error,
     /// `raw`: the text, under this name on every text type.
     RawFn,
-    /// `IMPLIED_{n}`: whether the `n`th `typekin` friend's
-    /// published domain implies this one.
-    TypekinImplied(usize),
+    /// `IMPLIED_{n}`: whether the `n`th friend's published domain implies
+    /// this one.
+    Implied(usize),
     /// The private scan for the first character the character constraints
     /// reject: its byte offset.
     CharacterScan,
@@ -626,7 +606,7 @@ pub(crate) enum TextName {
     LiteralProven,
     /// `__{Type}Literal`: the proof, which only the check builds.
     LiteralProof,
-    /// `__TextOwnerInto`: the private trait that converts a `typekin`
+    /// `__TextOwnerInto`: the private trait that converts a
     /// friend's value to this text's owner (ADR 0031).
     OwnerTrait,
     /// `{Type}Items`: the carrier, beside the item (ADR 0026).
@@ -651,9 +631,7 @@ impl NameKey for TextName {
             }
             Self::Error => format!("{}Error", owner.unraw()),
             Self::RawFn => "raw".to_string(),
-            Self::TypekinImplied(index) => {
-                format!("IMPLIED_{index}")
-            }
+            Self::Implied(index) => format!("IMPLIED_{index}"),
             Self::CharacterScan => "rejected_character".to_string(),
             Self::CharacterReport => "reported_character".to_string(),
             Self::Check => "check".to_string(),

@@ -58,9 +58,9 @@ pub struct SerdeUnit(f64);
 #[typekin::float(
     konst = none,
     friend = [
-        _(f32) -> Rel,
-        _(u32) -> Make,
-        _(u64) -> Make,
+        Rel for f32,
+        Make for u32,
+        Make for u64,
     ],
 )]
 pub struct Friendly(f64);
@@ -90,7 +90,7 @@ impl FiniteReading {
     domain = f64::MIN..=f64::MAX,
     error = SensorValueError,
     produce = f64,
-    friend = _(f64) -> Rel,
+    friend = Rel for f64,
     with = [serde, display],
 )]
 pub struct SensorValue(f64);
@@ -105,7 +105,7 @@ pub(crate) fn offset_raw(offset: Offset) -> f64 {
 #[typekin::point(
     konst = none,
     produce = f64,
-    friend = offset_raw(Offset) -> Math,
+    mapped = Math for offset_raw(Offset),
 )]
 pub struct Position(f64);
 
@@ -123,7 +123,7 @@ pub struct Tagged<T>(f64);
 #[typekin::integral(konst = none)]
 pub struct Steps(u32);
 
-#[typekin::float(konst = none, friend = _(Steps) -> Make)]
+#[typekin::float(konst = none, friend = Make for Steps)]
 pub struct Distance(f64);
 
 pub struct Feet(pub(crate) f64);
@@ -132,7 +132,7 @@ pub(crate) const fn feet_to_meters(feet: Feet) -> f64 {
     return feet.0 * 0.3048;
 }
 
-#[typekin::float(konst = none, friend = feet_to_meters(Feet) -> Make)]
+#[typekin::float(konst = none, mapped = Make for feet_to_meters(Feet))]
 pub struct Converted(f64);
 
 #[typekin::float(konst = none, math = std)]
@@ -262,7 +262,7 @@ pub(crate) fn boost_raw(boost: Boost) -> f64 {
     return boost.0;
 }
 
-#[typekin::float(konst = none, friend = boost_raw(Boost) -> Math)]
+#[typekin::float(konst = none, mapped = Math for boost_raw(Boost))]
 pub struct Boosted(f64);
 
 pub struct Reading(pub(crate) f64);
@@ -271,10 +271,10 @@ pub(crate) fn reading_raw(reading: Reading) -> f64 {
     return reading.0;
 }
 
-#[typekin::friends(
+#[typekin::friend(
     relation = f64,
     scope = gauge_protocol,
-    friend = reading_raw(Reading) -> Make,
+    mapped = Make for reading_raw(Reading),
 )]
 pub struct Gauge {
     level: f64,
@@ -361,36 +361,6 @@ pub(crate) const CONST_DEFAULT_RATIO: ConstDefaultRatio =
 #[typekin::float(domain = 0.0..1.0, without = external)]
 pub(crate) struct Sample(f32);
 
-pub(crate) struct Packet(pub(crate) Sample);
-
-impl From<Packet> for Sample {
-    fn from(packet: Packet) -> Self {
-        return packet.0;
-    }
-}
-
-/// An unvouched, hand-written source can lie about membership, but must
-/// never let either proof path construct an invalid target.
-#[derive(Clone, Copy, Debug)]
-pub(crate) struct Report(pub(crate) f32);
-
-impl Report {
-    pub(crate) const fn raw(self) -> f32 {
-        return self.0;
-    }
-}
-
-impl typekin::proof::FloatKin for Report {
-    const DOMAIN: typekin::proof::FloatDomain<Self> =
-        typekin::proof::FloatDomain::new(typekin::proof::FloatKind::F32)
-            .with_form(
-                match <Sample as typekin::proof::FloatKin>::DOMAIN.form() {
-                    Ok(form) => form,
-                    Err(_) => panic!("a range has a form"),
-                },
-            );
-}
-
 /// Above 2^24 the even values still widen exactly through 2^25.
 #[typekin::integral(
     domain = 16777216..=33554432 & mul(2),
@@ -402,9 +372,9 @@ pub(crate) struct EvenTicks(u32);
     with = external,
     domain = 0.0..=33554432.0,
     friend = [
-        _(Sample) -> Within,
-        _(EvenTicks) -> Within,
-        _(u16) -> Within,
+        Within for Sample,
+        Within for EvenTicks,
+        Within for u16,
     ],
 )]
 pub(crate) struct Reading32(f32);
@@ -413,14 +383,14 @@ pub(crate) struct Reading32(f32);
     without = external,
     unsafe_code = deny,
     domain = 0.0..=1.0,
-    friend = [_(Packet) via Sample -> Within, _(Report) -> Within],
+    friend = Within for Sample,
 )]
 pub(crate) struct Reading64(f64);
 
 #[typekin::float(
     without = external,
     konst = nightly,
-    friend = [_(f32) -> Within, _(Small) -> Within, _(i32) -> Within],
+    friend = [Within for f32, Within for Small, Within for i32],
 )]
 pub(crate) struct WideSample(f64);
 
@@ -430,29 +400,6 @@ pub(crate) struct Digit(i8);
 #[typekin::float(
     overlay = checked,
     domain = 0.0..=255.0 & self::is_non_negative(_),
-    friend = [_(u8) -> Within, _(Digit) -> Within],
+    friend = [Within for u8, Within for Digit],
 )]
 pub(crate) struct ByteValue(f32);
-
-pub(crate) fn not_quarter(value: f64) -> bool {
-    assert!(value != 0.5, "a rejected conjunct reached the callback");
-    return value != 0.25;
-}
-
-#[typekin::float(
-    konst = none,
-    overlay = checked,
-    with = external,
-    domain = 0.0..=1.0 & !{0.5} & mul(0.125) & self::not_quarter(_),
-    friend = [
-        typekin _(Packet) via Sample -> Make,
-        typekin _(Report) -> Make,
-    ],
-)]
-pub(crate) struct Selected(f64);
-
-#[typekin::float(
-    domain = 0.0..=65535.0 & !{4.0},
-    friend = typekin _(Short) -> Math,
-)]
-pub(crate) struct Measured<T>(f32);

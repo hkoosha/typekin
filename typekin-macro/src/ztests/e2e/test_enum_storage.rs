@@ -155,14 +155,6 @@ mod construction {
     }
 
     #[test]
-    #[should_panic(expected = "Guarded: value not in 1..10 & !{3}")]
-    fn value_outside_the_hull_is_rejected_where_validation_skips() {
-        let outside = loose_outside(200);
-
-        let _ = Guarded::of(outside);
-    }
-
-    #[test]
     fn bitflag_value_on_enum_storage_keeps_its_bits() {
         let both = Duo::First | Duo::Second;
 
@@ -259,11 +251,9 @@ mod outside_the_hull {
         assert_eq!(sum, None);
     }
 
-    /// `Narrow` does not vouch for its domain (`unsafe_code = deny`), so
-    /// the conversion validates its value.
     #[test]
     #[should_panic(expected = "Entry: value not in 10..=20 & !{15}")]
-    fn within_friend_outside_its_domain_panics() {
+    fn mapped_value_outside_the_hull_panics() {
         let outside = narrow_outside(200);
 
         let _ = Entry::of(outside);

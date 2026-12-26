@@ -322,7 +322,7 @@ fn absent() {
 pub(crate) const EXPLICIT_U64_FRIEND: Case = Case {
     name: "wasm32_explicit_u64_friend_is_retained",
     source: r#"
-#[typekin::integral(konst = none, friend = _(u64) -> Make)]
+#[typekin::integral(konst = none, friend = Make for u64)]
 struct Pointer(usize);
 
 fn explicit() -> usize {
@@ -369,7 +369,7 @@ pub(crate) const WITHIN_USIZE_INTO_U32: Case = Case {
 #[typekin::integral]
 pub struct Index(usize);
 
-#[typekin::integral(friend = _(Index) -> Within)]
+#[typekin::integral(friend = Within for Index)]
 pub struct Small(u32);
 
 pub fn small(index: Index) -> Small {
@@ -415,7 +415,7 @@ pub struct Plain(&'static str);
 #[typekin::text(
     std = false,
     len = ..=4294967297,
-    friend = typekin _(Plain) -> Make,
+    friend = Make for Plain,
 )]
 pub struct Short(&'static str);
 

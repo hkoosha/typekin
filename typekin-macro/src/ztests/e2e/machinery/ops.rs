@@ -559,9 +559,9 @@ pub const WITHIN_OPERATIONS: &[Operation] = &[
         "wrapped_within_reported",
     ),
     Operation::new(
-        "typekin friend implied",
-        "raw_typekin_implied",
-        "wrapped_typekin_implied",
+        "make implied by the friend's domain",
+        "raw_make_implied",
+        "wrapped_make_implied",
     ),
 ];
 
@@ -586,17 +586,12 @@ pub const WITHIN_FLOAT_OPERATIONS: &[Operation] = &[
     ),
 ];
 
-/// Validated friends of the same pairs: the checks stay.
+/// A validated friend of the same pair: the check stays.
 pub const WITHIN_CONTROL_OPERATIONS: &[Operation] = &[
     Operation::new(
         "validated score",
         "raw_within_score",
         "wrapped_within_validated",
-    ),
-    Operation::new(
-        "unmarked typekin friend",
-        "raw_typekin_implied",
-        "wrapped_typekin_unmarked",
     ),
 ];
 

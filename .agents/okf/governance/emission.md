@@ -43,7 +43,7 @@ sources:
   `TextName`, `FriendsName`): an emitter that spells a generated public name, or one a user can choose, writes `let seal
   = names.get(IntegralName::SealTrait);` rather than `format_ident!`. The table keeps the defaults and their spans, and
   no logic compares a generated name; decisions use the key, except `zmachinery::names::check_beside`, which
-  `Envelope::export` (and `friends`' `seal`) runs: a name a user chose (`error = Name`, `value_name`, `seal`) that names
+  `Envelope::export` (and standalone `friend`'s `seal`) runs: a name a user chose (`error = Name`, `value_name`, `seal`) that names
   the type, another item beside it, or another chosen name, or that starts with `__`, is an error at the key. A name
   generated code introduces inside the [hidden module](../domains/hiding.md) has no prefix: bindings (`value`, no `@
   _`), generic parameters (`T`, `'de`), the `const _` scopes' traits and tokens (`Make`, `Seal`, `{Op}Rhs`, `Token`),

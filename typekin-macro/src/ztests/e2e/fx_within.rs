@@ -11,8 +11,8 @@ pub(crate) struct Percent(u8);
 #[typekin::integral(
     domain = ..=255,
     friend = [
-        _(Percent) -> Within,
-        _(u8) -> Within,
+        Within for Percent,
+        Within for u8,
     ],
 )]
 pub(crate) struct Byte(u16);
@@ -21,14 +21,14 @@ pub(crate) struct Byte(u16);
 #[typekin::nominal(domain = 1..=99)]
 pub(crate) struct RoomCode(u8);
 
-#[typekin::integral(domain = 1..=255, friend = _(RoomCode) -> Within)]
+#[typekin::integral(domain = 1..=255, friend = Within for RoomCode)]
 pub(crate) struct RoomNumber(u8);
 
 /// `NonZero` storage on both sides.
 #[typekin::integral(domain = 1..=1023 | 49_152..)]
 pub(crate) struct Port(u16);
 
-#[typekin::integral(domain = 1.., friend = _(Port) -> Within)]
+#[typekin::integral(domain = 1.., friend = Within for Port)]
 pub(crate) struct Positive16(u16);
 
 pub(crate) const fn is_odd(raw: i8) -> bool {
@@ -46,14 +46,14 @@ pub(crate) const fn is_wide_odd(raw: i32) -> bool {
 #[typekin::integral(
     konst = stable_1_97,
     domain = -60..=60 & self::is_wide_odd(_),
-    friend = _(Odd) -> Within,
+    friend = Within for Odd,
 )]
 pub(crate) struct WideOdd(i32);
 
 #[typekin::integral(domain = mul(6) & ..=60)]
 pub(crate) struct Sixes(u32);
 
-#[typekin::integral(domain = mul(2), friend = _(Sixes) -> Within)]
+#[typekin::integral(domain = mul(2), friend = Within for Sixes)]
 pub(crate) struct Even(u32);
 
 #[typekin::bitflag(repr = u8, integral = [domain = ..=0b111])]
@@ -63,13 +63,13 @@ pub(crate) enum Mode {
     Exec = 4,
 }
 
-#[typekin::integral(domain = ..=7, friend = _(ModeValue) -> Within)]
+#[typekin::integral(domain = ..=7, friend = Within for ModeValue)]
 pub(crate) struct ModeBits(u8);
 
 #[typekin::integral(domain = ..=15)]
 pub(crate) struct Mask(u8);
 
-#[typekin::bitflag(repr = u16, integral = [friend = _(Mask) -> Within])]
+#[typekin::bitflag(repr = u16, integral = [friend = Within for Mask])]
 pub(crate) enum Lane {
     Low = 1,
     High = 256,
@@ -80,15 +80,15 @@ pub(crate) struct In;
 #[typekin::integral(domain = ..=100)]
 pub(crate) struct Tagged<D>(u16);
 
-#[typekin::integral(domain = ..=255, friend = _(Tagged<In>) -> Within)]
+#[typekin::integral(domain = ..=255, friend = Within for Tagged<In>)]
 pub(crate) struct TaggedByte(u32);
 
-#[typekin::integral(domain = ..=1000, friend = _(Tagged<D>) -> Within)]
+#[typekin::integral(domain = ..=1000, friend = Within for Tagged<D>)]
 pub(crate) struct Carried<D>(u32);
 
 #[typekin::integral(
     domain = ..=200,
-    friend = _(Percent) -> [Within, Rel, Math],
+    friend = Within + Rel + Math for Percent,
 )]
 pub(crate) struct Score(u16);
 
@@ -96,61 +96,33 @@ pub(crate) struct Score(u16);
     konst = nightly,
     without = external,
     domain = ..=255,
-    friend = _(Percent) -> Within,
+    friend = Within for Percent,
 )]
 pub(crate) struct ConstByte(u16);
 
-/// A `typekin` friend's source on primitive storage without `unsafe` code,
-/// so that a test can build a value outside its domain without UB.
-#[typekin::integral(
-    domain = 1..4,
-    without = non_zero,
-    unsafe_code = deny,
-)]
+#[typekin::integral(domain = 1..4)]
 pub(crate) struct Small(u8);
 
-/// A validation `Small` implies in part: `1..10`, not `!{3}`. `Small`
-/// does not vouch for its domain (`unsafe_code = deny`), so every check
-/// still runs on its values.
-#[typekin::integral(
-    domain = 1..10 & !{3},
-    unsafe_code = deny,
-    friend = typekin _(Small) -> Make,
-)]
+/// Not every `Small` is valid here: every check runs.
+#[typekin::integral(domain = 1..10 & !{3}, friend = Make for Small)]
 pub(crate) struct Sparse(u8);
 
-/// `Sparse` without the marker: every check runs.
-#[typekin::integral(
-    domain = 1..10 & !{3},
-    unsafe_code = deny,
-    friend = _(Small) -> Make,
-)]
-pub(crate) struct SparseChecked(u8);
-
-/// A domain `Small` implies entirely, the friend constructing through
-/// `Bit`.
-#[typekin::integral(domain = ..=100, friend = typekin _(Small) -> Bit)]
+/// The friend constructs through `Bit`.
+#[typekin::integral(domain = ..=100, friend = Bit for Small)]
 pub(crate) struct Hundred(u16);
 
 /// `Bit` alone implies `Make`, which validates.
-#[typekin::integral(domain = ..=100, friend = _(u8) -> Bit)]
+#[typekin::integral(domain = ..=100, friend = Bit for u8)]
 pub(crate) struct BitBuilt(u16);
 
-/// A `Small` value outside its domain, as `unsafe` code may build one.
-pub(crate) fn small_outside(raw: u8) -> Small {
-    // SAFETY: `Small` is a transparent `u8` on plain storage; the value
-    // breaks only its domain, which these tests probe.
-    return unsafe { ::core::mem::transmute::<u8, Small>(raw) };
-}
-
-/// A text source for `typekin` text friends.
+/// A source for text friends.
 #[typekin::text(domain = {"red", "green"})]
 pub(crate) struct Color(String);
 
 /// Every `Color` is a `Paint`: its construction skips validation.
 #[typekin::text(
     domain = {"red", "green", "blue"},
-    friend = typekin _(Color) -> Make,
+    friend = Make for Color,
 )]
 pub(crate) struct Paint(String);
 
@@ -161,7 +133,7 @@ pub(crate) struct Shade(String);
 /// Not every `Shade` is a `Pigment`: its construction validates.
 #[typekin::text(
     domain = {"red", "green", "blue"},
-    friend = typekin _(Shade) -> Make,
+    friend = Make for Shade,
 )]
 pub(crate) struct Pigment(String);
 
@@ -174,150 +146,10 @@ pub(crate) fn color_outside(text: &str) -> Color {
     };
 }
 
-/// A reading that is no typekin type: it converts into a `Percent`, whose
-/// domain stands for its own.
-#[derive(Clone, Copy, Debug)]
-pub(crate) struct Reading(pub(crate) u8);
-
-impl From<Reading> for Percent {
-    fn from(it: Reading) -> Self {
-        let clamped = it.0.min(100);
-        return Percent::try_make(clamped).expect("clamped into ..=100");
-    }
-}
-
-/// A `via` friend: `Reading` converts into `Percent`, which is within
-/// `Gauge`; `Rel` and `Math` go through the same conversion.
-#[typekin::integral(
-    domain = ..=200,
-    friend = _(Reading) via Percent -> [Within, Rel, Math],
-)]
-pub(crate) struct Gauge(u16);
-
-/// A generic target proves its `via` friend where the conversion is
-/// instantiated.
-#[typekin::integral(domain = ..=1000, friend = _(Reading) via Percent -> Within)]
-pub(crate) struct GaugeOf<D>(u32);
-
-/// A level that converts into a primitive: typekin proves `u8` within
-/// `Level16` at expansion.
-#[derive(Clone, Copy, Debug)]
-pub(crate) struct Level(pub(crate) u8);
-
-impl From<Level> for u8 {
-    fn from(it: Level) -> Self {
-        return it.0;
-    }
-}
-
-#[typekin::integral(domain = ..=255, friend = _(Level) via u8 -> Within)]
-pub(crate) struct Level16(u16);
-
-impl From<Reading> for Mask {
-    fn from(it: Reading) -> Self {
-        let low = it.0 & 0b1111;
-        return Mask::try_make(low).expect("masked into ..=15");
-    }
-}
-
-/// A bitflag value's nested `integral = [..]` takes `via` friends too.
-#[typekin::bitflag(repr = u16, integral = [friend = _(Reading) via Mask -> Within])]
-pub(crate) enum Wire {
-    Low = 1,
-    High = 256,
-}
-
-/// A tally that converts into a `Small`, keeping its raw value even
-/// outside `Small`'s domain, as `unsafe` code may.
-#[derive(Clone, Copy, Debug)]
-pub(crate) struct Tally(pub(crate) u8);
-
-impl From<Tally> for Small {
-    fn from(it: Tally) -> Self {
-        return small_outside(it.0);
-    }
-}
-
-/// A `typekin` friend `via` `Small`, which does not vouch for its domain:
-/// `Make` runs every check.
-#[typekin::integral(
-    domain = 1..10 & !{3},
-    unsafe_code = deny,
-    friend = typekin _(Tally) via Small -> Make,
-)]
-pub(crate) struct SparseTally(u8);
-
-/// A `typekin` friend source without typekin's own `Into<u16>`: the user's
-/// adds 5000, which a friend reading the raw value never sees.
-#[typekin::integral(domain = ..=10, without = into)]
-pub(crate) struct Offset(u8);
-
-impl From<Offset> for u16 {
-    fn from(it: Offset) -> Self {
-        return u16::from(it.raw()) + 5000;
-    }
-}
-
-/// `Offset`'s domain implies all of `..=1000`: `Make` validates nothing.
-#[typekin::integral(domain = ..=1000, friend = typekin _(Offset) -> Make)]
-pub(crate) struct Tiny(u16);
-
-/// A dial that converts into an `Offset`.
-#[derive(Clone, Copy, Debug)]
-pub(crate) struct Dial(pub(crate) u8);
-
-impl From<Dial> for Offset {
-    fn from(it: Dial) -> Self {
-        return Offset::try_make(it.0).expect("dials stay in ..=10");
-    }
-}
-
-/// `Dial` via `Offset`: `Offset`'s raw value, never its `Into<u16>`.
-#[typekin::integral(
-    domain = ..=1000,
-    friend = typekin _(Dial) via Offset -> Make,
-)]
-pub(crate) struct TinyDial(u16);
-
-/// A source whose raw type and domain are wider than `Narrowed`'s raw
-/// type: `300 as u8` would be 44, inside `Narrowed`'s domain.
-#[typekin::integral(domain = ..=300)]
-pub(crate) struct Wide(u16);
-
-#[typekin::integral(domain = ..=100, friend = typekin _(Wide) -> Make)]
-pub(crate) struct Narrowed(u8);
-
 /// An 8-bit source into a 128-bit target, whose raw range the 8-bit table
 /// sees saturated.
-#[typekin::integral(domain = ..=1000, friend = _(Percent) -> Within)]
+#[typekin::integral(domain = ..=1000, friend = Within for Percent)]
 pub(crate) struct Huge(u128);
-
-/// A 128-bit `typekin` target whose domain `Small` implies.
-#[typekin::integral(
-    domain = 1..10,
-    unsafe_code = deny,
-    friend = typekin _(Small) -> Make,
-)]
-pub(crate) struct HugeSparse(u128);
-
-/// What `admitted` indexes: one entry per value of `Indexed`'s domain.
-const ADMITTED: [bool; 8] = [true; 8];
-
-pub(crate) const fn admitted(raw: u8) -> bool {
-    return ADMITTED[raw as usize];
-}
-
-/// An 8-bit source reaching past what `admitted` indexes.
-#[typekin::integral(domain = ..=20)]
-pub(crate) struct Reach(u8);
-
-/// The implied-check proof calls `admitted` only on values the domain
-/// admits, as validation does; on `8..=20` it would index out of bounds.
-#[typekin::integral(
-    domain = ..=7 & self::admitted(_),
-    friend = typekin _(Reach) -> Make,
-)]
-pub(crate) struct Indexed(u8);
 
 /// Public construction through the field bypasses validation.
 #[typekin::integral(domain = ..=100)]
@@ -365,21 +197,25 @@ impl LookAlike {
 
 /// `NonZero` storage: an unchecked write of the look-alike's `0` would be
 /// undefined behavior.
-#[typekin::integral(domain = 1..=100, friend = _(LookAlike) -> Within)]
+#[typekin::integral(domain = 1..=100, friend = Within for LookAlike)]
 pub(crate) struct Present(u8);
 
-/// Every value `LookAlike` publishes is implied, so a vouched source would
+/// Every value `LookAlike` publishes is valid, so a vouched source would
 /// skip the check.
-#[typekin::integral(domain = 1..=100, friend = typekin _(LookAlike) -> Make)]
+#[typekin::integral(domain = 1..=100, friend = Make for LookAlike)]
 pub(crate) struct Share(u8);
 
 /// The look-alike's hull `1..=100` onto `0..=10`.
-#[typekin::integral(domain = ..=10, friend = _(LookAlike) -> Rescale)]
+#[typekin::integral(domain = ..=10, friend = Rescale for LookAlike)]
 pub(crate) struct Decile(u8);
+
+/// Every value `LookAlike` publishes fits `i8`; `200` does not.
+#[typekin::integral(friend = Rel for LookAlike)]
+pub(crate) struct Balance(i8);
 
 /// A genuine source that cannot vouch: `unsafe_code = deny`.
 #[typekin::integral(domain = 1..=50, unsafe_code = deny)]
 pub(crate) struct DeniedLevel(u8);
 
-#[typekin::integral(domain = 1..=100, friend = _(DeniedLevel) -> Within)]
+#[typekin::integral(domain = 1..=100, friend = Within for DeniedLevel)]
 pub(crate) struct Level100(u8);

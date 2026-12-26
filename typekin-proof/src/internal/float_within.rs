@@ -1,10 +1,13 @@
-//! Typekin expansions' interface for floating-point `Within` and implied
-//! checks. Both compare only exact values. The macro can borrow local forms;
-//! constants in the expansion read the source through its `Kin` impl.
+//! Typekin expansions' interface for floating-point `Within`. It compares
+//! only exact values. The macro can borrow local forms; constants in the
+//! expansion read the source through its `Kin` impl.
 
 use core::fmt;
 
-use crate::internal::int_within;
+use crate::internal::int_within::{
+    self,
+    RawInt,
+};
 use crate::internal::message::Message;
 use crate::{
     FloatDomain,
@@ -21,31 +24,32 @@ use crate::{
 
 /// A type that a float type can take values from (int or float).
 ///
-/// The typekin's macro can't tell which type the value is being taken from:
+/// The macro can't tell which type the value is being taken from:
 ///
-/// ```rust
-/// #[typekin::float(domain = 0.0..=1000.0, friend = _(Percent) -> Within)]
+/// ```ignore
+/// #[typekin::float(domain = 0.0..=1000.0, friend = Within for Percent)]
 /// pub struct Ratio(f64);
 /// ```
 ///
-///  Here the macro sees only the name Percent. If it's an integer type, the
-/// domain is <Percent as IntKin>::DOMAIN. If it's a float type, it's
-/// <Percent as FloatKin>::DOMAIN. The macro has to write one of them, and a
+/// Here the macro sees only the name `Percent`. If it's an integer type, the
+/// domain is `<Percent as IntKin>::DOMAIN`. If it's a float type, it's
+/// `<Percent as FloatKin>::DOMAIN`. The macro has to write one of them, and a
 /// wrong guess wouldn't compile.
 ///
-/// With Source it writes the same thing for both, and the compiler picks the
+/// With `Source` it writes the same thing for both, and the compiler picks the
 /// right impl:
 ///
-/// ```rust
+/// ```ignore
 /// <Percent as Source<_>>::DOMAIN
 /// ```
 ///
-/// The result is a SourceDomain, an enum with Int(…) or Float(…). The proof
+/// The result is a [`SourceDomain`], an enum with `Int(…)` or `Float(…)`. The proof
 /// then looks at which one it is and compares the values accordingly.
 #[diagnostic::on_unimplemented(
     message = "`{Self}` publishes no numeric domain",
     label = "not an integer or float type of typekin",
-    note = "implement `typekin::proof::IntKin` or `FloatKin` for `{Self}`"
+    note = "a `friend` proves its values: declare `{Self}` with `#[typekin::integral]` or `#[typekin::float]`, or implement `typekin::proof::IntKin` or `FloatKin` for it",
+    note = "for any other type, use `mapped = function({Self})`, which checks every value"
 )]
 pub trait Source<D>: Sized {
     const DOMAIN: SourceDomain<Self>;
@@ -63,7 +67,7 @@ impl<T: FloatKin> Source<FloatDomain<T>> for T {
 // A safe, handwritten Kin impl may publish an arbitrary raw kind. Infer the
 // actual one from its `raw` method without invoking it, even in a constant.
 enum RawKind {
-    Int(bool, u32),
+    Int(RawInt),
     Float(FloatKind),
 }
 
@@ -72,40 +76,76 @@ trait Raw {
 }
 
 impl Raw for i8 {
-    const KIND: RawKind = RawKind::Int(true, Self::BITS);
+    const KIND: RawKind = RawKind::Int(RawInt {
+        signed: true,
+        bits: Self::BITS,
+    });
 }
 impl Raw for i16 {
-    const KIND: RawKind = RawKind::Int(true, Self::BITS);
+    const KIND: RawKind = RawKind::Int(RawInt {
+        signed: true,
+        bits: Self::BITS,
+    });
 }
 impl Raw for i32 {
-    const KIND: RawKind = RawKind::Int(true, Self::BITS);
+    const KIND: RawKind = RawKind::Int(RawInt {
+        signed: true,
+        bits: Self::BITS,
+    });
 }
 impl Raw for i64 {
-    const KIND: RawKind = RawKind::Int(true, Self::BITS);
+    const KIND: RawKind = RawKind::Int(RawInt {
+        signed: true,
+        bits: Self::BITS,
+    });
 }
 impl Raw for i128 {
-    const KIND: RawKind = RawKind::Int(true, Self::BITS);
+    const KIND: RawKind = RawKind::Int(RawInt {
+        signed: true,
+        bits: Self::BITS,
+    });
 }
 impl Raw for isize {
-    const KIND: RawKind = RawKind::Int(true, Self::BITS);
+    const KIND: RawKind = RawKind::Int(RawInt {
+        signed: true,
+        bits: Self::BITS,
+    });
 }
 impl Raw for u8 {
-    const KIND: RawKind = RawKind::Int(false, Self::BITS);
+    const KIND: RawKind = RawKind::Int(RawInt {
+        signed: false,
+        bits: Self::BITS,
+    });
 }
 impl Raw for u16 {
-    const KIND: RawKind = RawKind::Int(false, Self::BITS);
+    const KIND: RawKind = RawKind::Int(RawInt {
+        signed: false,
+        bits: Self::BITS,
+    });
 }
 impl Raw for u32 {
-    const KIND: RawKind = RawKind::Int(false, Self::BITS);
+    const KIND: RawKind = RawKind::Int(RawInt {
+        signed: false,
+        bits: Self::BITS,
+    });
 }
 impl Raw for u64 {
-    const KIND: RawKind = RawKind::Int(false, Self::BITS);
+    const KIND: RawKind = RawKind::Int(RawInt {
+        signed: false,
+        bits: Self::BITS,
+    });
 }
 impl Raw for u128 {
-    const KIND: RawKind = RawKind::Int(false, Self::BITS);
+    const KIND: RawKind = RawKind::Int(RawInt {
+        signed: false,
+        bits: Self::BITS,
+    });
 }
 impl Raw for usize {
-    const KIND: RawKind = RawKind::Int(false, Self::BITS);
+    const KIND: RawKind = RawKind::Int(RawInt {
+        signed: false,
+        bits: Self::BITS,
+    });
 }
 
 impl Raw for f32 {
@@ -135,8 +175,12 @@ impl<T> SourceDomain<T> {
     /// Return all admitted values for per-type const validation callbacks.
     #[must_use]
     pub const fn table(&self) -> Option<int_within::Table<'static>> {
+        let raw = RawInt {
+            signed: true,
+            bits: i16::BITS,
+        };
         return match self {
-            Self::Int(domain) => int_within::table(domain, (true, 16), None),
+            Self::Int(domain) => int_within::table(domain, raw, None),
             Self::Float(_) => None,
         };
     }
@@ -149,7 +193,7 @@ impl<T> SourceDomain<T> {
         _: fn(A) -> R,
     ) {
         let agrees = match (self, R::KIND) {
-            (Self::Int(domain), RawKind::Int(signed, bits)) => {
+            (Self::Int(domain), RawKind::Int(RawInt { signed, bits })) => {
                 domain.signed() == signed && domain.bits() == bits
             }
             (Self::Float(domain), RawKind::Float(kind)) => {
@@ -161,7 +205,7 @@ impl<T> SourceDomain<T> {
     }
 
     /// A conversion must be exact *before* the target can validate it.
-    /// After `check_raw`, only a vouched source can narrow the raw range.
+    /// Trust in the published values is a separate question.
     pub const fn prove_exact(
         &self,
         kind: FloatKind,
@@ -174,7 +218,6 @@ impl<T> SourceDomain<T> {
         };
         let raw = IntPiece::full(domain.signed(), domain.bits());
         let (pieces, no_form) = match domain.form() {
-            _ if !domain.is_vouched() => (raw, None),
             Ok(form) => (form.pieces(), None),
             Err(reason) => (raw, Some(reason)),
         };
@@ -185,9 +228,7 @@ impl<T> SourceDomain<T> {
         };
     }
 
-    /// Check the published set; trust in it is a separate question. A
-    /// `typekin` friend first checks `prove_exact`, then skips only proven
-    /// conjuncts of a vouched source.
+    /// Check the published set; trust in it is a separate question.
     pub const fn prove(
         &self,
         target: FloatSet<'_>,

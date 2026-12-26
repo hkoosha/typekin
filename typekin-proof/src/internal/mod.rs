@@ -5,10 +5,11 @@
 /// Asks whether an operator stays inside its domain.
 pub mod closure;
 
+/// Asks whether an integer or float domain fits into a float one.
+pub mod float_within;
+
 /// The only functions that can run in a finished program.
 pub mod hot;
-
-pub mod implied;
 
 /// Error messages.
 pub mod message;

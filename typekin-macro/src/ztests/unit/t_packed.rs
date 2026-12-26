@@ -133,7 +133,7 @@ mod configuration {
 
     #[test]
     fn rejects_friend() {
-        let it = "repr = u32, friend = _(u8) -> Make";
+        let it = "repr = u32, friend = Make for u8";
         let error = error(it, RECORD);
         assert_eq!(error, "`packed` does not support `friend`", "{it}");
     }

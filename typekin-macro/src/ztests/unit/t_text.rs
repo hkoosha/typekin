@@ -142,18 +142,8 @@ mod tests {
     #[test]
     fn rejects_multiple_single_explicit_friends() {
         let input = "
-            friend = convert(Source) -> Make,
-            convert(Other) -> Make
-        ";
-        let this = syn::parse_str::<Cfg>(input);
-        assert!(this.is_err(), "{input}");
-    }
-
-    #[test]
-    fn rejects_multiple_single_implicit_friends() {
-        let input = "
-            friend = _(Source) -> Rel,
-            _(Other) -> Rel
+            mapped = Make for convert(Source),
+            Make for convert(Other)
         ";
         let this = syn::parse_str::<Cfg>(input);
         assert!(this.is_err(), "{input}");
@@ -181,16 +171,7 @@ mod tests {
     #[test]
     fn rejects_conversion_without_source() {
         let input = "
-            friend = convert() -> Make
-        ";
-        let this = syn::parse_str::<Cfg>(input);
-        assert!(this.is_err(), "{input}");
-    }
-
-    #[test]
-    fn rejects_conversion_without_capabilities() {
-        let input = "
-            friend = convert(Source) ->
+            mapped = Make for convert()
         ";
         let this = syn::parse_str::<Cfg>(input);
         assert!(this.is_err(), "{input}");
@@ -198,14 +179,13 @@ mod tests {
 
     #[test]
     fn rejects_friend_without_capabilities_at_its_source() {
-        let input = "friend = convert(Source)";
+        let input = "mapped = convert(Source)";
         let this = syn::parse_str::<Cfg>(input);
         let error = this.unwrap_err();
 
         assert_eq!(
             error.to_string(),
-            "a text friend without capabilities generates nothing; declare \
-            `conversion(Type) -> Make`",
+            "a text friend needs its capability: write `Make for Type`",
         );
         assert_eq!(
             error.span().start().column,
@@ -217,7 +197,7 @@ mod tests {
     #[test]
     fn rejects_non_identifier_friend_capability() {
         let input = "
-            friend = convert(Source) -> [Make, 1]
+            mapped = Make + 1 for convert(Source)
         ";
         let this = syn::parse_str::<Cfg>(input);
         assert!(this.is_err(), "{input}");
@@ -226,7 +206,7 @@ mod tests {
     #[test]
     fn rejects_unknown_attribute_after_implicit_friend() {
         let input = "
-            friend = typekin _(Source) -> [Make],
+            friend = Make for Source,
             unknown = true
         ";
         let this = syn::parse_str::<Cfg>(input);
@@ -236,7 +216,7 @@ mod tests {
     #[test]
     fn rejects_duplicate_friends_after_implicit_friend() {
         let input = "
-            friend = typekin _(Source) -> Make,
+            friend = Make for Source,
             friend = []
         ";
         let this = syn::parse_str::<Cfg>(input);
@@ -350,24 +330,6 @@ mod tests {
     }
 
     #[test]
-    fn rejects_implicit_make_friend_at_the_friend() {
-        let input = "friend = [_(Source) -> Make]";
-        let this = syn::parse_str::<Cfg>(input);
-        assert!(this.is_err(), "{input}");
-        let error = this.unwrap_err();
-
-        assert_eq!(
-            error.to_string(),
-            "text Make friend requires `conversion(Type) -> Make`",
-        );
-        assert_eq!(
-            error.span().start().column,
-            input.find("Source").unwrap(),
-            "{input}",
-        );
-    }
-
-    #[test]
     fn rejects_unknown_attribute() {
         let input = "unknown = true";
         assert!(syn::parse_str::<Cfg>(input).is_err(), "{input}");
@@ -381,7 +343,7 @@ mod tests {
 
     #[test]
     fn rejects_rel_friend() {
-        let input = "friend = [_(Self) -> [Rel]]";
+        let input = "friend = Rel for Self";
         let this = syn::parse_str::<Cfg>(input);
         assert!(this.is_err(), "{input}");
 
@@ -394,7 +356,7 @@ mod tests {
 
     #[test]
     fn rejects_rel_beside_make() {
-        let input = "friend = convert(Self) -> [Make, Rel]";
+        let input = "mapped = Make + Rel for convert(Self)";
         let this = syn::parse_str::<Cfg>(input);
         assert!(this.is_err(), "{input}");
 
@@ -407,7 +369,7 @@ mod tests {
 
     #[test]
     fn rejects_math_friend_capability() {
-        let input = "friend = [convert(Source) -> Math]";
+        let input = "mapped = Math for convert(Source)";
         assert!(syn::parse_str::<Cfg>(input).is_err(), "{input}");
     }
 
@@ -428,23 +390,17 @@ mod tests {
     #[test]
     fn rejects_duplicate_make_friends_for_source() {
         let input =
-            "friend = [first(Source) -> [Make], second(Source) -> Make]";
+            "mapped = [Make for first(Source), Make for second(Source)]";
         let parsed = syn::parse_str::<Cfg>(input);
         assert!(parsed.is_err(), "{input}");
         let error = parsed.unwrap_err();
 
-        assert_eq!(error.to_string(), "duplicated text friend", "{input}");
+        assert_eq!(error.to_string(), "duplicated friend", "{input}");
         assert_eq!(
             error.span().start().column,
             input.rfind("Source").unwrap(),
             "{input}",
         );
-    }
-
-    #[test]
-    fn rejects_untyped_make_friend() {
-        let input = "friend = [_ -> Make]";
-        assert!(syn::parse_str::<Cfg>(input).is_err(), "{input}");
     }
 
     #[test]
@@ -564,54 +520,23 @@ mod typekin_friends {
     }
 
     #[test]
-    fn via_friend_is_rejected() {
-        let input = "friend = typekin _(Source) via Color -> Make";
-        let this = syn::parse_str::<Cfg>(input);
-        assert!(this.is_err(), "{input}");
+    fn primitive_friend_is_rejected() {
+        let error = expansion_error("friend = Make for u8");
 
         assert_eq!(
-            this.unwrap_err().to_string(),
-            "`via` friends need an integer or float target",
-            "{input}",
-        );
-    }
-
-    #[test]
-    fn explicit_conversion_is_rejected() {
-        let input = "friend = typekin conv(Source) -> Make";
-        let this = syn::parse_str::<Cfg>(input);
-        assert!(this.is_err(), "{input}");
-
-        assert_eq!(
-            this.unwrap_err().to_string(),
-            "a `typekin` friend converts through the source's raw value; \
-            write `_(Source)`",
-            "{input}",
-        );
-    }
-
-    #[test]
-    fn friend_without_make_is_rejected() {
-        let input = "friend = typekin _(Self) -> Rel";
-        let this = syn::parse_str::<Cfg>(input);
-        assert!(this.is_err(), "{input}");
-
-        assert_eq!(
-            this.unwrap_err().to_string(),
-            "`typekin` changes how `Make` constructs; give the friend \
-            `Make`, `Math` or `Bit`",
-            "{input}",
+            error,
+            "`u8` is no text; use `mapped = Make for function(u8)`",
         );
     }
 
     #[test]
     fn self_friend_is_rejected() {
-        let input = "domain = {\"a\"}, friend = typekin _(Name) -> Make";
+        let input = "domain = {\"a\"}, friend = Make for Name";
         let error = expansion_error(input);
 
         assert_eq!(
             error,
-            "a type always admits its own values; remove `typekin`",
+            "a type always admits its own values; remove this friend",
         );
     }
 }

@@ -318,7 +318,7 @@ mod friends {
 
     #[test]
     fn custom_primitive_conversion_coexists_with_automatic_sources() {
-        #[typekin::integral(with = external, friend = Self::double(u8) -> Math)]
+        #[typekin::integral(with = external, mapped = Math for Self::double(u8))]
         struct Scaled(u32);
 
         impl Scaled {
@@ -342,7 +342,7 @@ mod friends {
             with = external,
             overlay = checked,
             domain = ..=100,
-            friend = _(u8) -> Make,
+            friend = Make for u8,
         )]
         struct Percent(u32);
 
@@ -354,7 +354,7 @@ mod friends {
 
     #[test]
     fn float_friendship_distinguishes_exact_and_rounding_sources() {
-        #[typekin::float(with = external, friend = _(u32) -> Make)]
+        #[typekin::float(with = external, friend = Make for u32)]
         struct Sample(f32);
 
         let exact = u16::MAX;
@@ -381,14 +381,6 @@ mod friends {
     fn within_friend_builds() {
         let level = Level::try_make(1000).unwrap();
         assert_eq!(Wide::of(level).raw(), 1000, "{level:?}");
-    }
-
-    #[test]
-    fn typekin_friend_validates_what_its_source_does_not_imply() {
-        let (small, large) =
-            (Level::try_make(300).unwrap(), Level::try_make(700).unwrap());
-        assert_eq!(Half::try_of(small).map(Half::raw), Ok(300));
-        assert_eq!(Half::try_of(large).unwrap_err(), 700, "{large:?}");
     }
 
     #[test]
@@ -524,7 +516,7 @@ mod caller_operators {
         #[typekin::point(
             with = external,
             without = self_math,
-            friend = _(u8) -> Math,
+            friend = Math for u8,
         )]
         struct Stamp(u32);
 

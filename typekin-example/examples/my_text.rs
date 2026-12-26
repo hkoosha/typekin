@@ -10,7 +10,7 @@ use typekin::prelude::*;
         Valid,
         Invalid,
     },
-    friend = into_my_tag(MyHeadline<'_>) -> Make,
+    mapped = Make for into_my_tag(MyHeadline<'_>),
 )]
 pub struct MyTag(String);
 
@@ -24,7 +24,7 @@ pub const DRAFT: MyStage = my_stage!("draft");
 /// Text in a shared allocation: a clone does not copy it.
 #[typekin::text(
     len = 1..=64,
-    friend = typekin _(MyStage) -> Make,
+    friend = Make for MyStage,
     with = human_readable,
 )]
 pub struct MyLabel(Arc<str>);

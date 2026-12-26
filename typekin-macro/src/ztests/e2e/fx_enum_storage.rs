@@ -38,38 +38,17 @@ pub(crate) struct LentNonZero(u8);
 #[typekin::integral(domain = ..=1000)]
 pub(crate) struct Thousand(u16);
 
-/// A friend source on primitive storage without `unsafe` code, so that a
-/// test can build a value outside the target's hull without UB.
-#[typekin::integral(
-    domain = 1..4,
-    without = non_zero,
-    unsafe_code = deny,
-)]
-pub(crate) struct Loose(u8);
-
-/// The friend's domain implies `1..10`, which validation then skips; the
-/// storage still refuses what lies outside the hull, into validation's
-/// rejection.
-#[typekin::integral(domain = 1..10 & !{3}, friend = typekin _(Loose) -> Make)]
-pub(crate) struct Guarded(u8);
-
-/// A `Loose` value outside its domain, as `unsafe` code may build one.
-pub(crate) fn loose_outside(raw: u8) -> Loose {
-    // SAFETY: `Loose` is a transparent `u8` on primitive storage; the value
-    // breaks only its domain, which the test probes.
-    return unsafe { ::core::mem::transmute::<u8, Loose>(raw) };
-}
-
-/// `Hulled` with every ingress path: a primitive friend, a `Within`
-/// friend, and Serde.
+/// `Hulled` with every ingress path: a primitive friend, a `mapped`
+/// type, and Serde.
 #[typekin::integral(
     domain = 10..=20 & !{15},
-    friend = [_(u8) -> Make, _(Narrow) -> Within],
+    friend = Make for u8,
+    mapped = Make for Narrow::raw(Narrow),
     with = serde,
 )]
 pub(crate) struct Entry(u8);
 
-/// A `Within` source of `Entry`, on primitive storage without `unsafe`
+/// A `mapped` source of `Entry`, on primitive storage without `unsafe`
 /// code, so that a test can build a value outside `Entry`'s hull.
 #[typekin::integral(
     domain = 11..=13,

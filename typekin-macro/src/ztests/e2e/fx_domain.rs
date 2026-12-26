@@ -10,7 +10,7 @@ pub struct SignedCode(i64);
 /// validation's rejection takes the zero it refuses.
 #[typekin::integral(
     domain = (-5..12 | 87..) & !{10} & !mul(3),
-    friend = _(i64) -> Make,
+    friend = Make for i64,
     unsafe_code = deny,
 )]
 pub struct DeniedSignedCode(i64);
@@ -105,7 +105,7 @@ pub struct EvenPercent(u8);
 
 #[typekin::integral(
     domain = ..=100,
-    friend = self(u8) -> Math,
+    friend = Math for u8,
     prove = [div, div(u8), rem, midpoint, isqrt],
 )]
 pub struct ProvenPercent(u8);

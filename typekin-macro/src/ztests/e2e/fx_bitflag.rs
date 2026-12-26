@@ -16,9 +16,9 @@ pub(crate) enum Raw {
 #[typekin::bitflag(
     repr = u8,
     with = display,
-    friend = self(u8) -> Bit,
+    friend = Bit for u8,
     integral = [
-        friend = self(u8) -> [Math, Rel],
+        friend = Math + Rel for u8,
     ],
 )]
 pub enum Thingy {
@@ -235,14 +235,12 @@ pub(crate) enum EvenDefault {
 
 #[typekin::bitflag(
     repr = u8,
-    friend = [
-        bit_only_bits(BitOnlyBits) -> Bit,
-    ],
+    mapped = Bit for bit_only_bits(BitOnlyBits),
     integral = [
-        friend = [
-            default_bits(DefaultBits) -> Make,
-            checked_bits(CheckedBits) -> [Make],
-            bit_only_bits(BitOnlyBits) -> Bit,
+        mapped = [
+            Make for default_bits(DefaultBits),
+            Make for checked_bits(CheckedBits),
+            Bit for bit_only_bits(BitOnlyBits),
         ],
         domain = 0..=6 & self::is_even(_),
     ],
@@ -321,7 +319,7 @@ pub(crate) enum FriendlessFlag {
     repr = u8,
     integral = [
         domain = self::is_even(_),
-        friend = math_bit_bits(MathBitBits) -> [Math, Bit],
+        mapped = Math + Bit for math_bit_bits(MathBitBits),
     ],
 )]
 pub(crate) enum MathBitFlag {

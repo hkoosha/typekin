@@ -80,7 +80,6 @@ use crate::zmachinery::quote::{
 use crate::zmachinery::runner::{
     MkErr,
     ToCollection,
-    spelled,
 };
 
 /// The whole text expansion: the struct first, then its generated code.
@@ -250,7 +249,7 @@ pub(crate) struct TextMaker {
     /// the unit struct of `error = Name`.
     error: TokenStream,
     /// Whether code outside the type can write its field, so it may hold
-    /// any text: it then publishes no facts for `typekin` friends.
+    /// any text: it then publishes no facts for friends.
     visible_value: bool,
 }
 
@@ -611,7 +610,7 @@ impl TextMaker {
     }
 
     /// The declarative conjuncts on `value`, a `&str` (length, then
-    /// characters), which a `typekin` friend's published shape can imply.
+    /// characters), which a friend's published shape can imply.
     fn declared_conditions(
         &self,
         value: &TokenStream,
@@ -1696,10 +1695,10 @@ impl TextMaker {
                 || self.cfg.konst_for(&[Konsts::Facet]));
     }
 
-    /// Whether a `typekin` friend's impl is `const`. The macro sees the
+    /// Whether a published friend's impl is `const`. The macro sees the
     /// source's name, not its owner, and no constant can copy a text into a
     /// `String`; only a `&'static str` target is sure of its source.
-    fn is_typekin_konst(&self) -> bool {
+    fn is_published_konst(&self) -> bool {
         return self.is_friendship_konst()
             && self.owner == TextOwner::StaticStr;
     }
@@ -1726,8 +1725,8 @@ impl TextMaker {
             must_use,
             track_caller,
         } = FnAttrs::of(self.validation_panics(), Output::Value);
-        let implied = self.typekin_implied();
-        let owners = self.typekin_owner_checks();
+        let implied = self.implied_consts();
+        let owners = self.friend_checks();
         let owner_into = self.make_owner_into();
         let error = &self.error;
         let (declaration, make, try_make, made, tried) = match self.facet() {
@@ -1807,52 +1806,55 @@ impl TextMaker {
         });
     }
 
-    /// For a text that borrows for `'static`, one `const _` item per
-    /// `typekin` friend that fails, as `cargo check` evaluates it, when the
-    /// source owns its text (`DOMAIN.owner()`): a borrow of it
-    /// would not live for `'static`. Typekin cannot see the source's owner
-    /// at expansion.
-    fn typekin_owner_checks(&self) -> TokenStream {
-        if self.owner.builds_from_str() {
-            return TokenStream::new();
-        }
+    /// One `const _` item per friend with a published domain, which fails as
+    /// `cargo check` evaluates it when the source owns its text
+    /// (`DOMAIN.owner()`) and this one borrows for `'static`: a borrow would not live that long. Typekin
+    /// cannot see the source's owner at expansion.
+    fn friend_checks(&self) -> TokenStream {
         let facet = self.cfg.facet.as_ref();
         let kin = Facet::proof(facet, "TextKin");
+        let target = self.ty.unraw().to_string();
         let mut checks = TokenStream::new();
-        for friend in self.typekin_friends() {
+        for friend in self.published_friends() {
             let source = self.friend_type(friend);
-            let written = spelled(friend.ty.path());
+            let written = friend.spelled();
+            let domain = quote! { <#source as #kin>::DOMAIN };
             let mut arms = TokenStream::new();
             for owner in
                 TextOwner::all().filter(|it| !it.converts_to(self.owner))
             {
                 let tag = owner.tag(facet);
                 let panic = zz::panic_with(&format!(
-                    "{}: cannot borrow a `{}` source for `'static`: \
+                    "{target}: cannot borrow a `{}` source for `'static`: \
                     {written}",
-                    self.ty.unraw(),
                     owner.name(),
                 ));
                 quote_into! { &mut arms => #tag => #panic, }
             }
+            let owners = match arms.is_empty() {
+                true => quote! { let _ = &#domain; },
+                false => quote! {
+                    match #domain.owner() {
+                        #arms
+                        _ => {}
+                    }
+                },
+            };
             quote_into! { &mut checks =>
-                const _: () = match <#source as #kin>::DOMAIN.owner() {
-                    #arms
-                    _ => {}
-                };
+                const _: () = { #owners };
             }
         }
         return checks;
     }
 
-    /// The `typekin` friends, in declaration order: friend `n` reads the
+    /// The friends whose published domain is read, in declaration order: friend `n` reads the
     /// carrier's constant `IMPLIED_{n}`.
-    fn typekin_friends(&self) -> impl Iterator<Item = &Friend> {
+    fn published_friends(&self) -> impl Iterator<Item = &Friend> {
         return self
             .cfg
             .friends
             .iter()
-            .filter(|friend| friend.typekin.is_some());
+            .filter(|friend| friend.conv.is_none());
     }
 
     /// A friend's type, `Self` written as the text type.
@@ -1868,21 +1870,21 @@ impl TextMaker {
         };
     }
 
-    /// `IMPLIED_{n}`, on the carrier: whether what `typekin` friend `n`
+    /// `IMPLIED_{n}`, on the carrier: whether what friend `n`
     /// publishes implies this validation's literal domain or declarative
     /// constraints and the source vouches for them. `parsed` and
     /// callbacks still run even when the whole shape is implied. `const _`
     /// items evaluate the implications during `cargo check`.
-    fn typekin_implied(&self) -> TokenStream {
+    fn implied_consts(&self) -> TokenStream {
         if !self.cfg.has_validation() {
             return TokenStream::new();
         }
         let items = self.items();
         let mut consts = TokenStream::new();
         let mut checks = TokenStream::new();
-        for (index, friend) in self.typekin_friends().enumerate() {
-            let name = self.names.get(TextName::TypekinImplied(index));
-            let value = self.typekin_implied_value(friend);
+        for (index, friend) in self.published_friends().enumerate() {
+            let name = self.names.get(TextName::Implied(index));
+            let value = self.implied_value(friend);
             quote_into! { &mut consts =>
                 #[doc(hidden)]
                 const #name: ::core::primitive::bool = #value;
@@ -1906,7 +1908,7 @@ impl TextMaker {
 
     /// Even when a visible field publishes every text, a friend must
     /// satisfy the declared checks on ingress, not that wider domain.
-    fn typekin_implied_value(
+    fn implied_value(
         &self,
         friend: &Friend,
     ) -> TokenStream {
@@ -1919,7 +1921,8 @@ impl TextMaker {
             false => quote! { <#ty as #kin>::DOMAIN },
         };
         return quote! {
-            #within::implies(&<#source as #kin>::DOMAIN, &#target)
+            <#source as #kin>::DOMAIN.is_vouched()
+                && #within::implies(&<#source as #kin>::DOMAIN, &#target)
         };
     }
 
@@ -1985,19 +1988,19 @@ impl TextMaker {
         );
     }
 
-    /// `TextOwnerInto`: a `typekin` friend's value, of the source's owner,
+    /// `TextOwnerInto`: a published friend's value, of the source's owner,
     /// as this text's owner, implemented for every owner: moved for the
     /// same owner (`const` where the friends are), else converted. An owner
     /// that cannot become a `&'static str` gets an impl that panics, so the
-    /// friend type-checks and its owner check (`typekin_owner_checks`)
+    /// friend type-checks and its owner check (`friend_checks`)
     /// fails compilation before the panic can run.
     fn make_owner_into(&self) -> TokenStream {
-        if self.typekin_friends().next().is_none() {
+        if self.published_friends().next().is_none() {
             return TokenStream::new();
         }
         let trait_name = self.names.get(TextName::OwnerTrait);
         let raw = &self.raw;
-        let is_konst = self.is_typekin_konst();
+        let is_konst = self.is_published_konst();
         let konst = Konst::konst(is_konst);
         let mut out = quote! {
             #konst trait #trait_name {
@@ -2036,9 +2039,9 @@ impl TextMaker {
     ) {
         let ty = &self.ty;
         let error = &self.error;
-        let konst = Konst::konst(match friend.typekin {
-            Some(_) => self.is_typekin_konst(),
-            None => self.is_friendship_konst(),
+        let konst = Konst::konst(match &friend.conv {
+            Some(_) => self.is_friendship_konst(),
+            None => self.is_published_konst(),
         });
         let friend_ty = self.friend_type(friend);
         let (value, implied) = self.friend_value(friend, &friend_ty);
@@ -2068,7 +2071,7 @@ impl TextMaker {
             return;
         };
         // The facet crate's `try_make` is `try_make` over the friend's owner;
-        // a `typekin` friend's skips what its source implies. Its `make`
+        // a published friend's skips what its source implies. Its `make`
         // keeps the friend's own message.
         let raw = &self.raw;
         let (seal, try_make_trait, make_trait) = (
@@ -2116,8 +2119,8 @@ impl TextMaker {
     }
 
     /// A friend's value of this text's owner, an expression of `self` (its
-    /// conversion, or a `typekin` friend's `into_inner` through
-    /// `TextOwnerInto`), and for a `typekin` friend whether its
+    /// conversion, or a published friend's `into_inner` through
+    /// `TextOwnerInto`), and for a published friend whether its
     /// construction skips what its source's vouched domain implies, by the
     /// carrier's `IMPLIED_{n}`.
     fn friend_value(
@@ -2132,13 +2135,14 @@ impl TextMaker {
             }
             None => {
                 let index = self
-                    .typekin_friends()
+                    .published_friends()
                     .position(|it| it == friend)
-                    .expect("a text friend without conversion is `typekin`");
-                let name = self.names.get(TextName::TypekinImplied(index));
+                    .expect("a friend with a published domain");
+                let name = self.names.get(TextName::Implied(index));
                 let into = self.names.get(TextName::OwnerTrait);
+                let inner = friend.reader(format_ident!("into_inner"));
                 let value = quote! {
-                    #into::into_owner(<#source>::into_inner(self))
+                    #into::into_owner(<#source>::#inner(self))
                 };
                 let items = self.items();
                 (value, Some(quote! { #items::#name }))
@@ -2147,7 +2151,7 @@ impl TextMaker {
     }
 
     /// `make_text`: validation that panics on an invalid value. A
-    /// `typekin` friend's `String` skips the part the source's published
+    /// published friend's `String` skips the part the source's published
     /// domain implies where `skips` holds, and still checks `parsed` and
     /// the callbacks.
     fn make_friend_body(
@@ -2184,7 +2188,7 @@ impl TextMaker {
     }
 
     /// `try_make_text`: `try_make` over the friend's `String`, which it
-    /// drops on a rejection. A `typekin` friend's skips the part its
+    /// drops on a rejection. A published friend's skips the part its
     /// source implies where `skips` holds, and still checks `parsed` and
     /// the callbacks, reporting them as `try_make` does.
     fn try_make_friend_body(
@@ -2464,15 +2468,21 @@ impl TextMaker {
         });
     }
 
-    /// A type always admits its own values: the text type as its own
-    /// `typekin` friend fails at the marker.
-    fn check_typekin_targets(&self) -> syn::Result<()> {
-        for friend in self.typekin_friends() {
+    /// A `friend` is another text type: a primitive is no text, and a type
+    /// always admits its own values.
+    fn check_friends(&self) -> syn::Result<()> {
+        for friend in self.published_friends() {
             let path = friend.ty.path();
+            if friend.source_primitive().is_some() {
+                let ty = friend.spelled();
+                return path.fail(format!(
+                    "`{ty}` is no text; use `mapped = Make for \
+                    function({ty})`"
+                ));
+            }
             if path.is_ident("Self") || path.is_ident(&self.ty) {
-                let marker = friend.typekin.as_ref().expect("a typekin friend");
-                return marker.fail(
-                    "a type always admits its own values; remove `typekin`",
+                return path.fail(
+                    "a type always admits its own values; remove this friend",
                 );
             }
         }
@@ -2505,7 +2515,7 @@ impl TextMaker {
     }
 
     fn ekran(mut self) -> syn::Result<TokenStream> {
-        self.check_typekin_targets()?;
+        self.check_friends()?;
         let mut envelope =
             Envelope::new(&self.cfg, &mut self.item, self.cfg.tree.as_ref())?;
         let _emission = envelope.emission();

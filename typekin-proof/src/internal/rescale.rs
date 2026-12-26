@@ -3,6 +3,7 @@
 //!
 //! Values are two's-complement bits in a `u128`, as `map` takes them.
 
+use crate::internal::hot::Scale;
 use crate::internal::int_within::{
     Verdict,
     WITHIN_BUDGET,
@@ -19,9 +20,8 @@ use crate::{
 // FIXME: `pub(crate)` only because `hull` returns it. Make both private
 // together.
 pub(crate) enum Hull {
-    /// Every value from the least member to the greatest is a member: the
-    /// least member's bits and the span to the greatest.
-    Interval(u128, u128),
+    /// Every value from the least member to the greatest is a member.
+    Interval(Scale),
     /// A value between the least and the greatest member is missing.
     Holes,
     /// Fewer than two members: there is no scale.
@@ -73,8 +73,11 @@ pub(crate) const fn hull(pieces: &[IntPiece]) -> Hull {
     // over one budget.
     return match covered(&range, pieces, 2 * WITHIN_BUDGET) {
         Verdict::Proven => {
-            let span = bits(greatest).wrapping_sub(bits(least));
-            Hull::Interval(bits(least), span)
+            let least = bits(least);
+            Hull::Interval(Scale {
+                least,
+                span: bits(greatest).wrapping_sub(least),
+            })
         }
         Verdict::Range(_) | Verdict::Domain(_) => Hull::Holes,
         Verdict::Budget(_) => Hull::Unknown,
@@ -89,13 +92,13 @@ pub const fn source_hull<T>(
     cannot: &str,
     holes: &str,
     point: &str,
-) -> (u128, u128) {
+) -> Scale {
     let form = match source.form() {
         Ok(form) => form,
         Err(reason) => fail_with_reason(cannot, reason),
     };
     return match hull(form.pieces()) {
-        Hull::Interval(lo, span) => (lo, span),
+        Hull::Interval(scale) => scale,
         Hull::Holes => fail_with_reason(cannot, holes),
         Hull::Point => fail_with_reason(cannot, point),
         Hull::Unknown => fail_with_reason(

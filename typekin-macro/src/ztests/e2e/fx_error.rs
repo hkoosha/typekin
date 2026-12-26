@@ -25,7 +25,7 @@ pub(crate) fn size_of_output<T>(_operation: impl FnOnce() -> T) -> usize {
 /// A domain, `FromStr`, and a primitive `Make` friend.
 #[typekin::integral(
     domain = 200..=60000,
-    friend = _(u16) -> Make,
+    friend = Make for u16,
     error = DelayError,
     with = core_overflowing,
 )]
@@ -34,7 +34,7 @@ pub(crate) struct Delay(u32);
 /// The same without `error`.
 #[typekin::integral(
     domain = 200..=60000,
-    friend = _(u16) -> Make,
+    friend = Make for u16,
     with = core_overflowing,
 )]
 pub(crate) struct PlainDelay(u32);
@@ -100,7 +100,7 @@ pub(crate) struct Tagged<D>(u8);
     konst = none,
     overlay = checked,
     domain = ..=1000,
-    friend = _(u16) -> Make,
+    friend = Make for u16,
     error = GaugeError,
 )]
 pub(crate) struct Gauge(u32);
@@ -109,7 +109,7 @@ pub(crate) struct Gauge(u32);
     konst = none,
     overlay = checked,
     domain = ..=1000,
-    friend = _(u16) -> Make,
+    friend = Make for u16,
 )]
 pub(crate) struct PlainGauge(u32);
 

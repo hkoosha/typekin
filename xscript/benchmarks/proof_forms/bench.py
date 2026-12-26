@@ -41,7 +41,7 @@ def step_within(mode: str) -> str:
     return source + macro_cost.repeat(
         100,
         lambda it: f"#[typekin::integral({mode}, domain = rem_euclid(60) in "
-        f"..{30 + it % 20}, friend = _(Src) -> Within)]\n"
+        f"..{30 + it % 20}, friend = Within for Src)]\n"
         f"pub struct T{it}(u32);\n",
     )
 
@@ -56,7 +56,7 @@ def step_rescale(mode: str) -> str:
     return source + macro_cost.repeat(
         20,
         lambda it: f"#[typekin::integral({mode}, domain = ..={it + 100}, "
-        "friend = _(Src) -> Rescale)]\n"
+        "friend = Rescale for Src)]\n"
         f"pub struct R{it}(u32);\n",
     )
 

@@ -673,14 +673,14 @@ mod proofs {
     }
 
     #[test]
-    fn same_kind_and_via_widening_preserve_the_zero_sign() {
+    fn same_kind_and_widening_preserve_the_zero_sign() {
         let raw = -0.0_f32;
         let sample = Sample::try_make(raw);
         assert!(sample.is_ok(), "{raw}");
         let sample = sample.unwrap();
 
         let same = Reading32::of(sample);
-        let widened = Reading64::of(Packet(sample));
+        let widened = Reading64::of(sample);
 
         assert_eq!(same.raw().to_bits(), raw.to_bits());
         assert_eq!(widened.raw().to_bits(), f64::from(raw).to_bits());
@@ -738,58 +738,6 @@ mod proofs {
 
         assert_eq!(source.raw(), f32::from(raw), "{raw}");
         assert_eq!(primitive.raw(), f32::from(byte), "{byte}");
-    }
-
-    #[test]
-    #[should_panic(expected = "Reading64: value not in 0.0..=1.0")]
-    fn within_validates_an_unvouched_float() {
-        let outside = Report(2.0);
-        let _ = Reading64::of(outside);
-    }
-
-    #[test]
-    fn typekin_validates_even_an_implied_check_for_an_unvouched_source() {
-        let outside = Report(2.0);
-
-        let reading = Selected::try_of(outside);
-
-        assert_eq!(reading.unwrap_err(), 2.0, "{outside:?}");
-    }
-
-    #[test]
-    fn via_keeps_unproven_conjuncts_and_runs_callbacks_last() {
-        for raw in [
-            0.5_f32,
-            0.375,
-            0.25,
-            0.0625,
-        ] {
-            let sample = Sample::try_make(raw);
-            assert!(sample.is_ok(), "{raw}");
-            let packet = Packet(sample.unwrap());
-
-            let value = Selected::try_of(packet).map(Selected::raw);
-
-            let expected = if raw == 0.375 {
-                Ok(f64::from(raw))
-            }
-            else {
-                Err(f64::from(raw))
-            };
-            assert_eq!(value, expected, "{raw}");
-        }
-    }
-
-    #[test]
-    fn integer_math_friend_checks_only_the_final_construction() {
-        let one = Short::make(1);
-        let four = Short::make(4);
-
-        let rejected = Measured::<()>::try_of(four);
-        let sum = Measured::<()>::of(one) + four;
-
-        assert_eq!(rejected.unwrap_err(), 4.0);
-        assert_eq!(sum.raw(), 5.0);
     }
 }
 

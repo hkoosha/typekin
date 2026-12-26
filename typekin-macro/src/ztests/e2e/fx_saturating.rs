@@ -1,7 +1,7 @@
 use crate::*;
 
 /// Saturates at `1..=100`; its own primitive is a `Math` friend.
-#[typekin::saturating(domain = 1..=100, friend = _(u8) -> Math, without = external)]
+#[typekin::saturating(domain = 1..=100, friend = Math for u8, without = external)]
 pub(crate) struct Volume(u8);
 
 /// Signed, with `Neg`.

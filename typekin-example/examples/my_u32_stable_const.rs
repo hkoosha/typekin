@@ -6,7 +6,7 @@
 #[typekin::integral(
     konst = stable_1_97,
     with = human_readable,
-    friend = MyFriend::my_conv(MyFriend) -> Make
+    mapped = Make for MyFriend::my_conv(MyFriend)
 )]
 pub struct MyU32(u32);
 

@@ -796,7 +796,7 @@ mod tests {
     fn friend_type_releases_beside_its_anchored_path() {
         assert_agrees(
             "integral",
-            "domain = 1..=100, friend = [_(Source) -> Make, _(u8) -> Math]",
+            "domain = 1..=100, friend = [Make for Source, Math for u8]",
             "struct Level(u8);",
         );
     }
@@ -827,7 +827,7 @@ mod tests {
     #[test]
     fn caller_item_named_like_a_generated_trait_keeps_it_reserved() {
         let attr =
-            "without = external, domain = 1..=100, friend = _(Make) -> Math";
+            "without = external, domain = 1..=100, friend = Math for Make";
         let item = "struct Level(u8);";
         assert_agrees("integral", attr, item);
         let expansion =
@@ -876,7 +876,7 @@ mod tests {
     fn bitflag_friend_releases_beside_its_anchored_path() {
         assert_agrees(
             "bitflag",
-            "repr = u8, friend = _(Source) -> Make",
+            "repr = u8, friend = Make for Source",
             "enum Perm { Read = 1, Write = 2 }",
         );
     }
@@ -925,7 +925,7 @@ mod tests {
     fn readable_names_cover_inline_proof_calls() {
         let attr = quote! {
             with = human_readable, without = external, domain = 1..=1000,
-            friend = [_(Percent) -> Within, _(Level) -> Rescale],
+            friend = [Within for Percent, Rescale for Level],
         };
         let input = quote! { struct Score(u16); };
         let result = expansion("integral", attr, input);
@@ -936,7 +936,7 @@ mod tests {
     fn readable_names_cover_facet_imports_and_tokens() {
         let attr = quote! {
             with = [human_readable, external], domain = 1..=1000,
-            friend = _(Percent) -> Within,
+            friend = Within for Percent,
         };
         let input = quote! { struct Score(u16); };
         let result = expansion("integral", attr, input);

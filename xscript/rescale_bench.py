@@ -36,22 +36,22 @@ SOURCE = """#![allow(dead_code, clippy::needless_return)]
 use std::hint::black_box;
 use std::time::Instant;
 
-#[typekin::integral(domain = ..=200, unsafe_code = deny)]
+#[typekin::integral(domain = ..=200)]
 pub struct Gauge(u8);
 
-#[typekin::integral(domain = ..=100, unsafe_code = deny, friend = _(Gauge) -> Rescale)]
+#[typekin::integral(domain = ..=100, unsafe_code = deny, friend = Rescale for Gauge)]
 pub struct Narrow(u8);
 
-#[typekin::integral(domain = ..=100, friend = _(Gauge) -> Rescale)]
+#[typekin::integral(domain = ..=100, friend = Rescale for Gauge)]
 pub struct Stored(u8);
 
-#[typekin::integral(unsafe_code = deny, friend = _(Gauge) -> Rescale)]
+#[typekin::integral(unsafe_code = deny, friend = Rescale for Gauge)]
 pub struct WideTarget(u128);
 
-#[typekin::integral(unsafe_code = deny, friend = _(u128) -> Rescale)]
+#[typekin::integral(unsafe_code = deny, friend = Rescale for u128)]
 pub struct WideSource(u8);
 
-#[typekin::integral(unsafe_code = deny, friend = _(u64) -> Rescale)]
+#[typekin::integral(unsafe_code = deny, friend = Rescale for u64)]
 pub struct U64Source(u128);
 
 /// Nanoseconds per call of `probe` over `calls` inputs.

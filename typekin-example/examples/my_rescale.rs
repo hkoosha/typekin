@@ -1,4 +1,4 @@
-//! Rescaling and clamping: `_(Source) -> Rescale` maps the hull of the
+//! Rescaling and clamping: `Rescale for Source` maps the hull of the
 //! source's domain linearly onto the target's, rounding half away from zero
 //! (or as `round` says). Both domains must be single intervals.
 //! The examples also show `make_clamped` and `from_f64_clamped`.
@@ -11,8 +11,8 @@ pub struct Channel(u16);
     with = human_readable,
     domain = ..=100,
     friend = [
-        _(Channel) -> Rescale,
-        _(u64) -> Rescale,
+        Rescale for Channel,
+        Rescale for u64,
     ],
 )]
 pub struct Percent(u8);
@@ -21,7 +21,7 @@ pub struct Percent(u8);
 #[typekin::integral(
     domain = ..=9,
     round = floor,
-    friend = _(u8) -> Rescale,
+    friend = Rescale for u8,
     with = human_readable,
 )]
 pub struct Digit(u8);

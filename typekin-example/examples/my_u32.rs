@@ -13,7 +13,7 @@
     without = external,
     overlay = step,
     with = [nightly, human_readable],
-    friend = MyFriend::my_conv(MyFriend) -> Make,
+    mapped = Make for MyFriend::my_conv(MyFriend),
 )]
 pub struct MyU32(u32);
 

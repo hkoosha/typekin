@@ -3,7 +3,7 @@
 //!
 //! # Why it exists
 //!
-//! A macro sees tokens, not types. In `friend = _(Src) -> Within`, it sees
+//! A macro sees tokens, not types. In `friend = Within for Src`, it sees
 //! only the path `Src`, not which values `Src` allows. So each type
 //! publishes them as a constant, its *domain*, and the generated code
 //! compares the two domains while the compiler evaluates constants:

@@ -22,10 +22,10 @@ pub(crate) struct FacetScore(u8);
 #[typekin::integral(domain = ..=10)]
 pub(crate) struct Bonus(u8);
 
-#[typekin::integral(domain = ..=100, without = external, friend = _(Bonus) -> Math)]
+#[typekin::integral(domain = ..=100, without = external, friend = Math for Bonus)]
 pub(crate) struct Total(u8);
 
-#[typekin::integral(domain = ..=100, friend = _(Bonus) -> Math)]
+#[typekin::integral(domain = ..=100, friend = Math for Bonus)]
 pub(crate) struct FacetTotal(u8);
 
 /// A raw output (`produce = u8`): `+` returns the primitive, so there is no

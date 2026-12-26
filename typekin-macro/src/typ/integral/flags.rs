@@ -321,14 +321,12 @@ pub(crate) enum IntegralName {
     RawFn,
     /// `{Type}Items`: the carrier, beside the item (ADR 0026).
     Items,
-    /// `IMPLIED_{n}`: which checks the `n`th `typekin` friend's
-    /// domain implies.
-    TypekinImplied(usize),
-    /// `friend_{n}`: the constructor of the `n`th `typekin` friend.
-    TypekinFn(usize),
-    /// `friend_try_{n}`: its constructor reporting a rejection, where
-    /// `friend_{n}` panics on it.
-    TypekinTryFn(usize),
+    /// `FRIEND_PROOF_{n}`: that the values of the `n`th friend with a
+    /// published domain fit the raw type, where they must.
+    FriendProof(usize),
+    /// `IMPLIED_{n}`: whether that friend vouches for a domain that proves
+    /// the validation.
+    Implied(usize),
     /// `CLOSURE_PROOF_{n}`: the `n`th enumerated `prove` entry's
     /// proof.
     ClosureProof(usize),
@@ -413,11 +411,10 @@ impl NameKey for IntegralName {
             }
             Self::RawFn => "raw".to_string(),
             Self::Items => items_name(&owner.unraw().to_string()),
-            Self::TypekinImplied(index) => {
-                format!("IMPLIED_{index}")
+            Self::FriendProof(index) => {
+                format!("FRIEND_PROOF_{index}")
             }
-            Self::TypekinFn(index) => format!("friend_{index}"),
-            Self::TypekinTryFn(index) => format!("friend_try_{index}"),
+            Self::Implied(index) => format!("IMPLIED_{index}"),
             Self::ClosureProof(index) => {
                 format!("CLOSURE_PROOF_{index}")
             }

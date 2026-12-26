@@ -16,12 +16,12 @@ change, with distinct labels, and compare the two tables:
 
 Shapes, N targets each beside one shared source `Src(u8)` with
 `domain = 1..=50`:
-- `within_backed`: `T(u16)`, `domain = ..=100`, `friend = _(Src) -> Within`
+- `within_backed`: `T(u16)`, `domain = ..=100`, `friend = Within for Src`
   (the subset check);
-- `rescale_backed`: `T(u8)`, `domain = ..=100`, `friend = _(Src) -> Rescale`
+- `rescale_backed`: `T(u8)`, `domain = ..=100`, `friend = Rescale for Src`
   (the hull and the map, and the message helpers);
 - `rescale_primitive`: `T(u8)`, `domain = ..=100`,
-  `friend = _(u16) -> Rescale` (the map only);
+  `friend = Rescale for u16` (the map only);
 - `packed`: a `#[typekin::packed(repr = u16)]` record with one `Src` field
   and one `bool` (the fit proof).
 
@@ -44,19 +44,19 @@ pub struct Src(u8);
 
 
 def within_backed(index: int) -> str:
-    return f"""#[typekin::integral(domain = ..=100, friend = _(Src) -> Within)]
+    return f"""#[typekin::integral(domain = ..=100, friend = Within for Src)]
 pub struct T{index}(u16);
 """
 
 
 def rescale_backed(index: int) -> str:
-    return f"""#[typekin::integral(domain = ..=100, friend = _(Src) -> Rescale)]
+    return f"""#[typekin::integral(domain = ..=100, friend = Rescale for Src)]
 pub struct T{index}(u8);
 """
 
 
 def rescale_primitive(index: int) -> str:
-    return f"""#[typekin::integral(domain = ..=100, friend = _(u16) -> Rescale)]
+    return f"""#[typekin::integral(domain = ..=100, friend = Rescale for u16)]
 pub struct T{index}(u8);
 """
 

@@ -1136,7 +1136,6 @@ impl Maker {
         this.rescale = this.plan_rescale()?;
         this.saturation = this.plan_saturation()?;
         this.step_hulls = this.plan_step()?;
-        this.check_typekin_targets()?;
         this.enumerations = this.plan_enumerations();
 
         return Ok(this);
@@ -1430,7 +1429,11 @@ impl Maker {
     /// The statements ending a constructor's body: the raw value named
     /// `raw` checked as `check` says, then `Self` built from it, else
     /// `on_invalid`. A check that runs only in debug builds calls
-    /// `is_valid`; one that runs in every build, `validate`.
+    /// `is_valid`; one that runs in every build, `validate`. Where the
+    /// storage may refuse the value (`StoragePlan::refusable`) and the
+    /// check runs in every build, the refusal fails as `on_invalid` says,
+    /// with the values validation rejects. A generic type's closure
+    /// enumerations are forced here (`forced_proofs`).
     pub(crate) fn construction(
         &self,
         raw: TokenStream,
@@ -1441,7 +1444,19 @@ impl Maker {
             Check::Validate => self.validate(&raw),
             Check::Guarded(_) | Check::DebugOnly(_) => self.validate_call(&raw),
         };
-        return self.construction_by(validation, raw, check, on_invalid);
+        let force = self.forced_proofs();
+        if let (Check::Validate, Some(stored)) =
+            (&check, self.storage.refusable(&raw))
+            && validation.checks()
+        {
+            let constructed = self.target.construct_storage(quote! { __value });
+            let body =
+                validation.construct_stored(on_invalid, stored, constructed);
+            return quote! { #force #body };
+        }
+        let body =
+            validation.construct(check, on_invalid, self.construct_self(raw));
+        return quote! { #force #body };
     }
 
     /// `(Self, second)` from `raw`, a value clamped into the domain, built
@@ -1521,34 +1536,6 @@ impl Maker {
                 #body
             }
         };
-    }
-
-    /// `construction`, checking `validation` in place of the type's own:
-    /// a `typekin` friend's, which skips what its domain implies. Where the
-    /// storage may refuse the value (`StoragePlan::refusable`) and the
-    /// check runs in every build, the refusal fails as `on_invalid` says,
-    /// with the values validation rejects. A generic type's closure
-    /// enumerations are forced here (`forced_proofs`).
-    pub(crate) fn construction_by(
-        &self,
-        validation: Validation,
-        raw: TokenStream,
-        check: Check,
-        on_invalid: OnInvalid,
-    ) -> TokenStream {
-        let force = self.forced_proofs();
-        if let (Check::Validate, Some(stored)) =
-            (&check, self.storage.refusable(&raw))
-            && validation.checks()
-        {
-            let constructed = self.target.construct_storage(quote! { __value });
-            let body =
-                validation.construct_stored(on_invalid, stored, constructed);
-            return quote! { #force #body };
-        }
-        let body =
-            validation.construct(check, on_invalid, self.construct_self(raw));
-        return quote! { #force #body };
     }
 
     /// The integer value type, for integer-only emitters (their flags are
@@ -1695,8 +1682,8 @@ impl Maker {
             self.make_proven(),
             self.make_within(),
             self.make_rescaled(),
-            self.make_typekin_friends(),
             self.make_within_proofs(),
+            self.make_friend_proofs(),
             self.make_closure_proofs(),
             self.make_rescale_hulls(),
             self.forward_items(helpers),

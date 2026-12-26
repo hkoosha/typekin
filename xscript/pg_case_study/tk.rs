@@ -27,7 +27,7 @@ impl NormalXid {
     produce = Self::distance(_) -> WalBytes,
     facet = sequential {
         with = math_add,
-        friend = Self::bytes_raw(WalBytes) -> Math,
+        mapped = Math for Self::bytes_raw(WalBytes),
         produce = Self,
     },
 )]

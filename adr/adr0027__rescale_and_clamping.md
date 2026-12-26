@@ -36,8 +36,8 @@ answer for some fractions without an additional rule for crossing the gap.
 
 For an admitted input the fraction of the source span lies in `[0, 1]`. Exact arithmetic, even for 128-bit inputs, keeps
 the rounded result between the destination endpoints. This justifies construction without validation. An unvouched
-source does not establish that bound, so the mapped result is clamped to the destination interval. Rescaling remains
-infallible under `checked`.
+source does not establish that bound, so its value is first tested against the published interval, with a panic outside
+it (ADR 0024).
 
 ### When only the endpoints matter
 

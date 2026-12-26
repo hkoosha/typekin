@@ -111,7 +111,7 @@ mod tests {
     #[test]
     fn friend_type_is_anchored_at_the_parent() {
         let expansion = expand(
-            "without = external, domain = 1..=100, friend = _(Source) -> Make",
+            "without = external, domain = 1..=100, friend = Make for Source",
             "struct Level(u8);",
         );
         assert!(expansion.is_ok(), "{expansion:?}");

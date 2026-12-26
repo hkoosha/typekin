@@ -295,7 +295,7 @@ mod friends {
     #[test]
     fn seal_named_like_a_capability_trait_fails_at_the_name() {
         let config =
-            "relation = u8, friend = to_u8(Source) -> Make, seal = Make";
+            "relation = u8, mapped = Make for to_u8(Source), seal = Make";
         let message = rejected(
             config,
             "struct Level(u8);",

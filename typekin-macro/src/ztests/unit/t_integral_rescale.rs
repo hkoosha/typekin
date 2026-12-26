@@ -76,7 +76,7 @@ mod rescale_diagnostics {
 
     #[test]
     fn target_with_holes_is_rejected() {
-        let config = "domain = ..=10 | 20..=30, friend = _(u8) -> Rescale";
+        let config = "domain = ..=10 | 20..=30, friend = Rescale for u8";
         let error = error(config, SOURCE);
 
         assert_eq!(
@@ -88,8 +88,8 @@ mod rescale_diagnostics {
 
     #[test]
     fn target_with_holes_at_one_width_names_it() {
-        let config = "domain = ..=10 | 100_000..=100_001, friend = _(u8) -> \
-            Rescale";
+        let config = "domain = ..=10 | 100_000..=100_001, friend = \
+            Rescale for u8";
         let error = error(config, "pub struct Wide(usize);");
 
         assert_eq!(
@@ -101,7 +101,7 @@ mod rescale_diagnostics {
 
     #[test]
     fn target_with_callbacks_is_rejected() {
-        let config = "domain = self::is_small(_), friend = _(u8) -> Rescale";
+        let config = "domain = self::is_small(_), friend = Rescale for u8";
         let error = error(config, SOURCE);
 
         assert_eq!(
@@ -112,7 +112,7 @@ mod rescale_diagnostics {
 
     #[test]
     fn float_source_is_rejected() {
-        let config = "friend = _(f32) -> Rescale";
+        let config = "friend = Rescale for f32";
         let error = error(config, SOURCE);
 
         assert_eq!(error, "`Rescale` supports integer sources only");
@@ -120,7 +120,7 @@ mod rescale_diagnostics {
 
     #[test]
     fn self_friend_is_rejected() {
-        let config = "friend = _(Self) -> Rescale";
+        let config = "friend = Rescale for Self";
         let error = error(config, SOURCE);
 
         assert_eq!(
@@ -131,7 +131,7 @@ mod rescale_diagnostics {
 
     #[test]
     fn own_name_friend_is_rejected() {
-        let config = "friend = _(Percent) -> Rescale";
+        let config = "friend = Rescale for Percent";
         let error = error(config, SOURCE);
 
         assert_eq!(
@@ -141,32 +141,20 @@ mod rescale_diagnostics {
     }
 
     #[test]
-    fn via_the_target_is_rejected() {
-        let config = "friend = _(Reading) via Percent -> Rescale";
-        let error = error(config, SOURCE);
-
-        assert_eq!(
-            error,
-            "a type rescales onto itself unchanged; `via` must name another \
-            type"
-        );
-    }
-
-    #[test]
     fn explicit_conversion_is_rejected() {
-        let config = "friend = level(Level) -> Rescale";
+        let config = "mapped = Rescale for level(Level)";
         let error = error(config, SOURCE);
 
         assert_eq!(
             error,
-            "`Rescale` converts through the source's raw value; write \
-            `_(Level)`"
+            "`Rescale` needs a proof, and a conversion has none; write \
+            `friend = Rescale for Type`, or `Make` here"
         );
     }
 
     #[test]
     fn float_target_is_rejected() {
-        let config = "friend = _(u8) -> Rescale";
+        let config = "friend = Rescale for u8";
         let error = float_error(config, "pub struct Unit(f64);");
 
         assert_eq!(error, "`Rescale` supports integer-backed types only");
@@ -174,7 +162,7 @@ mod rescale_diagnostics {
 
     #[test]
     fn bitflag_root_friend_is_rejected() {
-        let config = "friend = _(u8) -> Rescale";
+        let config = "friend = Rescale for u8";
         let this = syn::parse_str::<crate::typ::bitflag::cfg::Cfg>(config);
         assert!(this.is_err(), "{config}");
 
@@ -186,7 +174,7 @@ mod rescale_diagnostics {
 
     #[test]
     fn text_friend_is_rejected() {
-        let config = "friend = _(String) -> Rescale";
+        let config = "friend = Rescale for String";
         let this = syn::parse_str::<crate::typ::text::cfg::Cfg>(config);
         assert!(this.is_err(), "{config}");
 
@@ -207,7 +195,7 @@ mod rescale_diagnostics {
 
     #[test]
     fn unknown_rounding_mode_is_rejected() {
-        let config = "round = nearest, friend = _(u8) -> Rescale";
+        let config = "round = nearest, friend = Rescale for u8";
         let error = error(config, SOURCE);
 
         assert_eq!(error, "expected `half_away`, `floor`, or `ceil`");
@@ -221,7 +209,7 @@ mod tokens {
 
     #[test]
     fn primitive_sources_are_decided_at_expansion() {
-        let config = "domain = ..=100, friend = _(u8) -> Rescale";
+        let config = "domain = ..=100, friend = Rescale for u8";
         let expansion = expanded(config, "pub struct Percent(u8);");
 
         assert!(
@@ -236,7 +224,7 @@ mod tokens {
 
     #[test]
     fn primitive_sources_call_only_the_map() {
-        let config = "domain = ..=100, friend = _(u8) -> Rescale";
+        let config = "domain = ..=100, friend = Rescale for u8";
         let expansion = expanded(config, "pub struct Percent(u8);");
 
         assert!(
@@ -251,7 +239,7 @@ mod tokens {
 
     #[test]
     fn typekin_sources_need_no_subset_check() {
-        let config = "domain = ..=100, friend = _(Level) -> Rescale";
+        let config = "domain = ..=100, friend = Rescale for Level";
         let expansion = expanded(config, "pub struct Percent(u8);");
 
         assert!(
@@ -267,7 +255,7 @@ mod tokens {
 
     #[test]
     fn typekin_sources_are_forced_during_check() {
-        let config = "domain = ..=100, friend = _(Level) -> Rescale";
+        let config = "domain = ..=100, friend = Rescale for Level";
         let expansion = expanded(config, "pub struct Percent(u8);");
 
         assert!(
@@ -282,7 +270,7 @@ mod tokens {
 
     #[test]
     fn rescale_says_it_cannot_fail_validation() {
-        let config = "domain = ..=100, friend = _(u8) -> Rescale";
+        let config = "domain = ..=100, friend = Rescale for u8";
         let expansion = expanded(config, "pub struct Percent(u8);");
 
         assert!(
@@ -303,7 +291,7 @@ mod tokens {
 
     #[test]
     fn per_width_hulls_differ_by_pointer_width() {
-        let config = "friend = _(usize) -> Rescale";
+        let config = "friend = Rescale for usize";
         let expansion = expanded(config, "pub struct Shade(u8);");
 
         assert!(

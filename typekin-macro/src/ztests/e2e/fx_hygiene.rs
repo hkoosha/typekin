@@ -15,7 +15,7 @@ pub(crate) mod backed_t {
         #[typekin::integral(
             domain = 1..=100,
             with = serde,
-            friend = _(u16) -> Make,
+            friend = Make for u16,
         )]
         pub(crate) struct T(u8);
     }
@@ -25,7 +25,7 @@ pub(crate) mod backed_t {
             overlay = checked,
             domain = 1..=100,
             with = serde,
-            friend = _(u16) -> Make,
+            friend = Make for u16,
         )]
         pub(crate) struct T(u8);
     }
@@ -34,7 +34,7 @@ pub(crate) mod backed_t {
         #[typekin::float(
             domain = 0.0..=1.0,
             with = serde,
-            friend = _(f32) -> Math,
+            friend = Math for f32,
         )]
         pub(crate) struct T(f64);
     }
@@ -44,7 +44,7 @@ pub(crate) mod backed_t {
             overlay = checked,
             domain = 0.0..=1.0,
             with = serde,
-            friend = _(f32) -> Math,
+            friend = Math for f32,
         )]
         pub(crate) struct T(f64);
     }
@@ -58,7 +58,7 @@ pub(crate) mod backed_t {
         #[typekin::bitflag(
             repr = u8,
             serde = auto,
-            friend = self(u8) -> Bit,
+            friend = Bit for u8,
         )]
         pub(crate) enum T {
             Read = 1,
@@ -81,7 +81,7 @@ pub(crate) mod backed_t {
         #[typekin::text(
             domain = self::is_slug(_),
             with = serde,
-            friend = source_text(Source) -> Make,
+            mapped = Make for source_text(Source),
         )]
         pub(crate) struct T(String);
     }
@@ -93,7 +93,7 @@ pub(crate) mod backed_i {
         #[typekin::integral(
             domain = 1..=100,
             with = serde,
-            friend = _(u16) -> Make,
+            friend = Make for u16,
         )]
         pub(crate) struct I(u8);
     }
@@ -103,7 +103,7 @@ pub(crate) mod backed_i {
             overlay = checked,
             domain = 1..=100,
             with = serde,
-            friend = _(u16) -> Make,
+            friend = Make for u16,
         )]
         pub(crate) struct I(u8);
     }
@@ -112,7 +112,7 @@ pub(crate) mod backed_i {
         #[typekin::float(
             domain = 0.0..=1.0,
             with = serde,
-            friend = _(f32) -> Math,
+            friend = Math for f32,
         )]
         pub(crate) struct I(f64);
     }
@@ -122,7 +122,7 @@ pub(crate) mod backed_i {
             overlay = checked,
             domain = 0.0..=1.0,
             with = serde,
-            friend = _(f32) -> Math,
+            friend = Math for f32,
         )]
         pub(crate) struct I(f64);
     }
@@ -136,7 +136,7 @@ pub(crate) mod backed_i {
         #[typekin::bitflag(
             repr = u8,
             serde = auto,
-            friend = self(u8) -> Bit,
+            friend = Bit for u8,
         )]
         pub(crate) enum I {
             Read = 1,
@@ -159,7 +159,7 @@ pub(crate) mod backed_i {
         #[typekin::text(
             domain = self::is_slug(_),
             with = serde,
-            friend = source_text(Source) -> Make,
+            mapped = Make for source_text(Source),
         )]
         pub(crate) struct I(String);
     }
@@ -171,7 +171,7 @@ pub(crate) mod backed_e {
         #[typekin::integral(
             domain = 1..=100,
             with = serde,
-            friend = _(u16) -> Make,
+            friend = Make for u16,
         )]
         pub(crate) struct E(u8);
     }
@@ -181,7 +181,7 @@ pub(crate) mod backed_e {
             overlay = checked,
             domain = 1..=100,
             with = serde,
-            friend = _(u16) -> Make,
+            friend = Make for u16,
         )]
         pub(crate) struct E(u8);
     }
@@ -190,7 +190,7 @@ pub(crate) mod backed_e {
         #[typekin::float(
             domain = 0.0..=1.0,
             with = serde,
-            friend = _(f32) -> Math,
+            friend = Math for f32,
         )]
         pub(crate) struct E(f64);
     }
@@ -200,7 +200,7 @@ pub(crate) mod backed_e {
             overlay = checked,
             domain = 0.0..=1.0,
             with = serde,
-            friend = _(f32) -> Math,
+            friend = Math for f32,
         )]
         pub(crate) struct E(f64);
     }
@@ -214,7 +214,7 @@ pub(crate) mod backed_e {
         #[typekin::bitflag(
             repr = u8,
             serde = auto,
-            friend = self(u8) -> Bit,
+            friend = Bit for u8,
         )]
         pub(crate) enum E {
             Read = 1,
@@ -237,7 +237,7 @@ pub(crate) mod backed_e {
         #[typekin::text(
             domain = self::is_slug(_),
             with = serde,
-            friend = source_text(Source) -> Make,
+            mapped = Make for source_text(Source),
         )]
         pub(crate) struct E(String);
     }
@@ -249,7 +249,7 @@ pub(crate) mod backed_a {
         #[typekin::integral(
             domain = 1..=100,
             with = serde,
-            friend = _(u16) -> Make,
+            friend = Make for u16,
         )]
         pub(crate) struct A(u8);
     }
@@ -259,7 +259,7 @@ pub(crate) mod backed_a {
             overlay = checked,
             domain = 1..=100,
             with = serde,
-            friend = _(u16) -> Make,
+            friend = Make for u16,
         )]
         pub(crate) struct A(u8);
     }
@@ -268,7 +268,7 @@ pub(crate) mod backed_a {
         #[typekin::float(
             domain = 0.0..=1.0,
             with = serde,
-            friend = _(f32) -> Math,
+            friend = Math for f32,
         )]
         pub(crate) struct A(f64);
     }
@@ -278,7 +278,7 @@ pub(crate) mod backed_a {
             overlay = checked,
             domain = 0.0..=1.0,
             with = serde,
-            friend = _(f32) -> Math,
+            friend = Math for f32,
         )]
         pub(crate) struct A(f64);
     }
@@ -292,7 +292,7 @@ pub(crate) mod backed_a {
         #[typekin::bitflag(
             repr = u8,
             serde = auto,
-            friend = self(u8) -> Bit,
+            friend = Bit for u8,
         )]
         pub(crate) enum A {
             Read = 1,
@@ -315,7 +315,7 @@ pub(crate) mod backed_a {
         #[typekin::text(
             domain = self::is_slug(_),
             with = serde,
-            friend = source_text(Source) -> Make,
+            mapped = Make for source_text(Source),
         )]
         pub(crate) struct A(String);
     }
@@ -327,7 +327,7 @@ pub(crate) mod backed_f {
         #[typekin::integral(
             domain = 1..=100,
             with = serde,
-            friend = _(u16) -> Make,
+            friend = Make for u16,
         )]
         pub(crate) struct F(u8);
     }
@@ -337,7 +337,7 @@ pub(crate) mod backed_f {
             overlay = checked,
             domain = 1..=100,
             with = serde,
-            friend = _(u16) -> Make,
+            friend = Make for u16,
         )]
         pub(crate) struct F(u8);
     }
@@ -346,7 +346,7 @@ pub(crate) mod backed_f {
         #[typekin::float(
             domain = 0.0..=1.0,
             with = serde,
-            friend = _(f32) -> Math,
+            friend = Math for f32,
         )]
         pub(crate) struct F(f64);
     }
@@ -356,7 +356,7 @@ pub(crate) mod backed_f {
             overlay = checked,
             domain = 0.0..=1.0,
             with = serde,
-            friend = _(f32) -> Math,
+            friend = Math for f32,
         )]
         pub(crate) struct F(f64);
     }
@@ -370,7 +370,7 @@ pub(crate) mod backed_f {
         #[typekin::bitflag(
             repr = u8,
             serde = auto,
-            friend = self(u8) -> Bit,
+            friend = Bit for u8,
         )]
         pub(crate) enum F {
             Read = 1,
@@ -393,7 +393,7 @@ pub(crate) mod backed_f {
         #[typekin::text(
             domain = self::is_slug(_),
             with = serde,
-            friend = source_text(Source) -> Make,
+            mapped = Make for source_text(Source),
         )]
         pub(crate) struct F(String);
     }
@@ -405,7 +405,7 @@ pub(crate) mod backed_bit {
         #[typekin::integral(
             domain = 1..=100,
             with = serde,
-            friend = _(u16) -> Make,
+            friend = Make for u16,
         )]
         pub(crate) struct Bit(u8);
     }
@@ -415,7 +415,7 @@ pub(crate) mod backed_bit {
             overlay = checked,
             domain = 1..=100,
             with = serde,
-            friend = _(u16) -> Make,
+            friend = Make for u16,
         )]
         pub(crate) struct Bit(u8);
     }
@@ -424,7 +424,7 @@ pub(crate) mod backed_bit {
         #[typekin::float(
             domain = 0.0..=1.0,
             with = serde,
-            friend = _(f32) -> Math,
+            friend = Math for f32,
         )]
         pub(crate) struct Bit(f64);
     }
@@ -434,7 +434,7 @@ pub(crate) mod backed_bit {
             overlay = checked,
             domain = 0.0..=1.0,
             with = serde,
-            friend = _(f32) -> Math,
+            friend = Math for f32,
         )]
         pub(crate) struct Bit(f64);
     }
@@ -448,7 +448,7 @@ pub(crate) mod backed_bit {
         #[typekin::bitflag(
             repr = u8,
             serde = auto,
-            friend = self(u8) -> Bit,
+            friend = Bit for u8,
         )]
         pub(crate) enum Bit {
             Read = 1,
@@ -471,7 +471,7 @@ pub(crate) mod backed_bit {
         #[typekin::text(
             domain = self::is_slug(_),
             with = serde,
-            friend = source_text(Source) -> Make,
+            mapped = Make for source_text(Source),
         )]
         pub(crate) struct Bit(String);
     }
@@ -483,7 +483,7 @@ pub(crate) mod backed_make {
         #[typekin::integral(
             domain = 1..=100,
             with = serde,
-            friend = _(u16) -> Make,
+            friend = Make for u16,
         )]
         pub(crate) struct Make(u8);
     }
@@ -493,7 +493,7 @@ pub(crate) mod backed_make {
             overlay = checked,
             domain = 1..=100,
             with = serde,
-            friend = _(u16) -> Make,
+            friend = Make for u16,
         )]
         pub(crate) struct Make(u8);
     }
@@ -502,7 +502,7 @@ pub(crate) mod backed_make {
         #[typekin::float(
             domain = 0.0..=1.0,
             with = serde,
-            friend = _(f32) -> Math,
+            friend = Math for f32,
         )]
         pub(crate) struct Make(f64);
     }
@@ -512,7 +512,7 @@ pub(crate) mod backed_make {
             overlay = checked,
             domain = 0.0..=1.0,
             with = serde,
-            friend = _(f32) -> Math,
+            friend = Math for f32,
         )]
         pub(crate) struct Make(f64);
     }
@@ -526,7 +526,7 @@ pub(crate) mod backed_make {
         #[typekin::bitflag(
             repr = u8,
             serde = auto,
-            friend = self(u8) -> Bit,
+            friend = Bit for u8,
         )]
         pub(crate) enum Make {
             Read = 1,
@@ -549,7 +549,7 @@ pub(crate) mod backed_make {
         #[typekin::text(
             domain = self::is_slug(_),
             with = serde,
-            friend = source_text(Source) -> Make,
+            mapped = Make for source_text(Source),
         )]
         pub(crate) struct Make(String);
     }
@@ -561,7 +561,7 @@ pub(crate) mod backed_math {
         #[typekin::integral(
             domain = 1..=100,
             with = serde,
-            friend = _(u16) -> Make,
+            friend = Make for u16,
         )]
         pub(crate) struct Math(u8);
     }
@@ -571,7 +571,7 @@ pub(crate) mod backed_math {
             overlay = checked,
             domain = 1..=100,
             with = serde,
-            friend = _(u16) -> Make,
+            friend = Make for u16,
         )]
         pub(crate) struct Math(u8);
     }
@@ -580,7 +580,7 @@ pub(crate) mod backed_math {
         #[typekin::float(
             domain = 0.0..=1.0,
             with = serde,
-            friend = _(f32) -> Math,
+            friend = Math for f32,
         )]
         pub(crate) struct Math(f64);
     }
@@ -590,7 +590,7 @@ pub(crate) mod backed_math {
             overlay = checked,
             domain = 0.0..=1.0,
             with = serde,
-            friend = _(f32) -> Math,
+            friend = Math for f32,
         )]
         pub(crate) struct Math(f64);
     }
@@ -604,7 +604,7 @@ pub(crate) mod backed_math {
         #[typekin::bitflag(
             repr = u8,
             serde = auto,
-            friend = self(u8) -> Bit,
+            friend = Bit for u8,
         )]
         pub(crate) enum Math {
             Read = 1,
@@ -627,7 +627,7 @@ pub(crate) mod backed_math {
         #[typekin::text(
             domain = self::is_slug(_),
             with = serde,
-            friend = source_text(Source) -> Make,
+            mapped = Make for source_text(Source),
         )]
         pub(crate) struct Math(String);
     }
@@ -639,7 +639,7 @@ pub(crate) mod backed_rel {
         #[typekin::integral(
             domain = 1..=100,
             with = serde,
-            friend = _(u16) -> Make,
+            friend = Make for u16,
         )]
         pub(crate) struct Rel(u8);
     }
@@ -649,7 +649,7 @@ pub(crate) mod backed_rel {
             overlay = checked,
             domain = 1..=100,
             with = serde,
-            friend = _(u16) -> Make,
+            friend = Make for u16,
         )]
         pub(crate) struct Rel(u8);
     }
@@ -658,7 +658,7 @@ pub(crate) mod backed_rel {
         #[typekin::float(
             domain = 0.0..=1.0,
             with = serde,
-            friend = _(f32) -> Math,
+            friend = Math for f32,
         )]
         pub(crate) struct Rel(f64);
     }
@@ -668,7 +668,7 @@ pub(crate) mod backed_rel {
             overlay = checked,
             domain = 0.0..=1.0,
             with = serde,
-            friend = _(f32) -> Math,
+            friend = Math for f32,
         )]
         pub(crate) struct Rel(f64);
     }
@@ -682,7 +682,7 @@ pub(crate) mod backed_rel {
         #[typekin::bitflag(
             repr = u8,
             serde = auto,
-            friend = self(u8) -> Bit,
+            friend = Bit for u8,
         )]
         pub(crate) enum Rel {
             Read = 1,
@@ -705,7 +705,7 @@ pub(crate) mod backed_rel {
         #[typekin::text(
             domain = self::is_slug(_),
             with = serde,
-            friend = source_text(Source) -> Make,
+            mapped = Make for source_text(Source),
         )]
         pub(crate) struct Rel(String);
     }
@@ -717,7 +717,7 @@ pub(crate) mod backed_seal {
         #[typekin::integral(
             domain = 1..=100,
             with = serde,
-            friend = _(u16) -> Make,
+            friend = Make for u16,
         )]
         pub(crate) struct Seal(u8);
     }
@@ -727,7 +727,7 @@ pub(crate) mod backed_seal {
             overlay = checked,
             domain = 1..=100,
             with = serde,
-            friend = _(u16) -> Make,
+            friend = Make for u16,
         )]
         pub(crate) struct Seal(u8);
     }
@@ -736,7 +736,7 @@ pub(crate) mod backed_seal {
         #[typekin::float(
             domain = 0.0..=1.0,
             with = serde,
-            friend = _(f32) -> Math,
+            friend = Math for f32,
         )]
         pub(crate) struct Seal(f64);
     }
@@ -746,7 +746,7 @@ pub(crate) mod backed_seal {
             overlay = checked,
             domain = 0.0..=1.0,
             with = serde,
-            friend = _(f32) -> Math,
+            friend = Math for f32,
         )]
         pub(crate) struct Seal(f64);
     }
@@ -760,7 +760,7 @@ pub(crate) mod backed_seal {
         #[typekin::bitflag(
             repr = u8,
             serde = auto,
-            friend = self(u8) -> Bit,
+            friend = Bit for u8,
         )]
         pub(crate) enum Seal {
             Read = 1,
@@ -783,7 +783,7 @@ pub(crate) mod backed_seal {
         #[typekin::text(
             domain = self::is_slug(_),
             with = serde,
-            friend = source_text(Source) -> Make,
+            mapped = Make for source_text(Source),
         )]
         pub(crate) struct Seal(String);
     }
@@ -795,7 +795,7 @@ pub(crate) mod backed_add_rhs {
         #[typekin::integral(
             domain = 1..=100,
             with = serde,
-            friend = _(u16) -> Make,
+            friend = Make for u16,
         )]
         pub(crate) struct AddRhs(u8);
     }
@@ -805,7 +805,7 @@ pub(crate) mod backed_add_rhs {
             overlay = checked,
             domain = 1..=100,
             with = serde,
-            friend = _(u16) -> Make,
+            friend = Make for u16,
         )]
         pub(crate) struct AddRhs(u8);
     }
@@ -814,7 +814,7 @@ pub(crate) mod backed_add_rhs {
         #[typekin::float(
             domain = 0.0..=1.0,
             with = serde,
-            friend = _(f32) -> Math,
+            friend = Math for f32,
         )]
         pub(crate) struct AddRhs(f64);
     }
@@ -824,7 +824,7 @@ pub(crate) mod backed_add_rhs {
             overlay = checked,
             domain = 0.0..=1.0,
             with = serde,
-            friend = _(f32) -> Math,
+            friend = Math for f32,
         )]
         pub(crate) struct AddRhs(f64);
     }
@@ -838,7 +838,7 @@ pub(crate) mod backed_add_rhs {
         #[typekin::bitflag(
             repr = u8,
             serde = auto,
-            friend = self(u8) -> Bit,
+            friend = Bit for u8,
         )]
         pub(crate) enum AddRhs {
             Read = 1,
@@ -861,7 +861,7 @@ pub(crate) mod backed_add_rhs {
         #[typekin::text(
             domain = self::is_slug(_),
             with = serde,
-            friend = source_text(Source) -> Make,
+            mapped = Make for source_text(Source),
         )]
         pub(crate) struct AddRhs(String);
     }
@@ -873,7 +873,7 @@ pub(crate) mod backed_text_make {
         #[typekin::integral(
             domain = 1..=100,
             with = serde,
-            friend = _(u16) -> Make,
+            friend = Make for u16,
         )]
         pub(crate) struct TextMake(u8);
     }
@@ -883,7 +883,7 @@ pub(crate) mod backed_text_make {
             overlay = checked,
             domain = 1..=100,
             with = serde,
-            friend = _(u16) -> Make,
+            friend = Make for u16,
         )]
         pub(crate) struct TextMake(u8);
     }
@@ -892,7 +892,7 @@ pub(crate) mod backed_text_make {
         #[typekin::float(
             domain = 0.0..=1.0,
             with = serde,
-            friend = _(f32) -> Math,
+            friend = Math for f32,
         )]
         pub(crate) struct TextMake(f64);
     }
@@ -902,7 +902,7 @@ pub(crate) mod backed_text_make {
             overlay = checked,
             domain = 0.0..=1.0,
             with = serde,
-            friend = _(f32) -> Math,
+            friend = Math for f32,
         )]
         pub(crate) struct TextMake(f64);
     }
@@ -916,7 +916,7 @@ pub(crate) mod backed_text_make {
         #[typekin::bitflag(
             repr = u8,
             serde = auto,
-            friend = self(u8) -> Bit,
+            friend = Bit for u8,
         )]
         pub(crate) enum TextMake {
             Read = 1,
@@ -939,7 +939,7 @@ pub(crate) mod backed_text_make {
         #[typekin::text(
             domain = self::is_slug(_),
             with = serde,
-            friend = source_text(Source) -> Make,
+            mapped = Make for source_text(Source),
         )]
         pub(crate) struct TextMake(String);
     }
@@ -954,7 +954,7 @@ pub(crate) mod callback_value {
 
         #[typekin::integral(
             domain = 1..=100 & self::value(_), with = serde,
-            friend = _(u16) -> Make,
+            friend = Make for u16,
         )]
         pub(crate) struct Level(u8);
     }
@@ -967,7 +967,7 @@ pub(crate) mod callback_value {
         #[typekin::integral(
             overlay = checked,
             domain = 1..=100 & self::value(_), with = serde,
-            friend = _(u16) -> Make,
+            friend = Make for u16,
         )]
         pub(crate) struct Level(u8);
     }
@@ -979,7 +979,7 @@ pub(crate) mod callback_value {
 
         #[typekin::float(
             domain = 0.0..=1.0 & self::value(_), with = serde,
-            friend = _(f32) -> Math,
+            friend = Math for f32,
         )]
         pub(crate) struct Level(f64);
     }
@@ -992,7 +992,7 @@ pub(crate) mod callback_value {
         #[typekin::float(
             overlay = checked,
             domain = 0.0..=1.0 & self::value(_), with = serde,
-            friend = _(f32) -> Math,
+            friend = Math for f32,
         )]
         pub(crate) struct Level(f64);
     }
@@ -1005,7 +1005,7 @@ pub(crate) mod callback_value {
         #[typekin::bitflag(
             repr = u8,
             serde = auto,
-            friend = self(u8) -> Bit,
+            friend = Bit for u8,
             integral = [domain = self::value(_)],
         )]
         pub(crate) enum Level {
@@ -1029,7 +1029,7 @@ pub(crate) mod callback_value {
         #[typekin::text(
             domain = self::value(_),
             with = serde,
-            friend = source_text(Source) -> Make,
+            mapped = Make for source_text(Source),
         )]
         pub(crate) struct Level(String);
     }
@@ -1044,7 +1044,7 @@ pub(crate) mod callback_bits {
 
         #[typekin::integral(
             domain = 1..=100 & self::bits(_), with = serde,
-            friend = _(u16) -> Make,
+            friend = Make for u16,
         )]
         pub(crate) struct Level(u8);
     }
@@ -1057,7 +1057,7 @@ pub(crate) mod callback_bits {
         #[typekin::integral(
             overlay = checked,
             domain = 1..=100 & self::bits(_), with = serde,
-            friend = _(u16) -> Make,
+            friend = Make for u16,
         )]
         pub(crate) struct Level(u8);
     }
@@ -1069,7 +1069,7 @@ pub(crate) mod callback_bits {
 
         #[typekin::float(
             domain = 0.0..=1.0 & self::bits(_), with = serde,
-            friend = _(f32) -> Math,
+            friend = Math for f32,
         )]
         pub(crate) struct Level(f64);
     }
@@ -1082,7 +1082,7 @@ pub(crate) mod callback_bits {
         #[typekin::float(
             overlay = checked,
             domain = 0.0..=1.0 & self::bits(_), with = serde,
-            friend = _(f32) -> Math,
+            friend = Math for f32,
         )]
         pub(crate) struct Level(f64);
     }
@@ -1095,7 +1095,7 @@ pub(crate) mod callback_bits {
         #[typekin::bitflag(
             repr = u8,
             serde = auto,
-            friend = self(u8) -> Bit,
+            friend = Bit for u8,
             integral = [domain = self::bits(_)],
         )]
         pub(crate) enum Level {
@@ -1119,7 +1119,7 @@ pub(crate) mod callback_bits {
         #[typekin::text(
             domain = self::bits(_),
             with = serde,
-            friend = source_text(Source) -> Make,
+            mapped = Make for source_text(Source),
         )]
         pub(crate) struct Level(String);
     }
@@ -1133,7 +1133,7 @@ pub(crate) mod const_raw {
         #[typekin::integral(
             domain = 1..=100,
             with = serde,
-            friend = _(u16) -> Make,
+            friend = Make for u16,
         )]
         pub(crate) struct Level(u8);
     }
@@ -1145,7 +1145,7 @@ pub(crate) mod const_raw {
             overlay = checked,
             domain = 1..=100,
             with = serde,
-            friend = _(u16) -> Make,
+            friend = Make for u16,
         )]
         pub(crate) struct Level(u8);
     }
@@ -1156,7 +1156,7 @@ pub(crate) mod const_raw {
         #[typekin::float(
             domain = 0.0..=1.0,
             with = serde,
-            friend = _(f32) -> Math,
+            friend = Math for f32,
         )]
         pub(crate) struct Level(f64);
     }
@@ -1168,7 +1168,7 @@ pub(crate) mod const_raw {
             overlay = checked,
             domain = 0.0..=1.0,
             with = serde,
-            friend = _(f32) -> Math,
+            friend = Math for f32,
         )]
         pub(crate) struct Level(f64);
     }
@@ -1186,7 +1186,7 @@ pub(crate) mod const_raw {
         #[typekin::bitflag(
             repr = u8,
             serde = auto,
-            friend = self(u8) -> Bit,
+            friend = Bit for u8,
         )]
         pub(crate) enum Level {
             Read = 1,
@@ -1211,7 +1211,7 @@ pub(crate) mod const_raw {
         #[typekin::text(
             domain = self::is_slug(_),
             with = serde,
-            friend = source_text(Source) -> Make,
+            mapped = Make for source_text(Source),
         )]
         pub(crate) struct Level(String);
     }
@@ -1225,7 +1225,7 @@ pub(crate) mod const_it {
         #[typekin::integral(
             domain = 1..=100,
             with = serde,
-            friend = _(u16) -> Make,
+            friend = Make for u16,
         )]
         pub(crate) struct Level(u8);
     }
@@ -1237,7 +1237,7 @@ pub(crate) mod const_it {
             overlay = checked,
             domain = 1..=100,
             with = serde,
-            friend = _(u16) -> Make,
+            friend = Make for u16,
         )]
         pub(crate) struct Level(u8);
     }
@@ -1248,7 +1248,7 @@ pub(crate) mod const_it {
         #[typekin::float(
             domain = 0.0..=1.0,
             with = serde,
-            friend = _(f32) -> Math,
+            friend = Math for f32,
         )]
         pub(crate) struct Level(f64);
     }
@@ -1260,7 +1260,7 @@ pub(crate) mod const_it {
             overlay = checked,
             domain = 0.0..=1.0,
             with = serde,
-            friend = _(f32) -> Math,
+            friend = Math for f32,
         )]
         pub(crate) struct Level(f64);
     }
@@ -1278,7 +1278,7 @@ pub(crate) mod const_it {
         #[typekin::bitflag(
             repr = u8,
             serde = auto,
-            friend = self(u8) -> Bit,
+            friend = Bit for u8,
         )]
         pub(crate) enum Level {
             Read = 1,
@@ -1303,7 +1303,7 @@ pub(crate) mod const_it {
         #[typekin::text(
             domain = self::is_slug(_),
             with = serde,
-            friend = source_text(Source) -> Make,
+            mapped = Make for source_text(Source),
         )]
         pub(crate) struct Level(String);
     }
@@ -1317,7 +1317,7 @@ pub(crate) mod static_raw {
         #[typekin::integral(
             domain = 1..=100,
             with = serde,
-            friend = _(u16) -> Make,
+            friend = Make for u16,
         )]
         pub(crate) struct Level(u8);
     }
@@ -1329,7 +1329,7 @@ pub(crate) mod static_raw {
             overlay = checked,
             domain = 1..=100,
             with = serde,
-            friend = _(u16) -> Make,
+            friend = Make for u16,
         )]
         pub(crate) struct Level(u8);
     }
@@ -1340,7 +1340,7 @@ pub(crate) mod static_raw {
         #[typekin::float(
             domain = 0.0..=1.0,
             with = serde,
-            friend = _(f32) -> Math,
+            friend = Math for f32,
         )]
         pub(crate) struct Level(f64);
     }
@@ -1352,7 +1352,7 @@ pub(crate) mod static_raw {
             overlay = checked,
             domain = 0.0..=1.0,
             with = serde,
-            friend = _(f32) -> Math,
+            friend = Math for f32,
         )]
         pub(crate) struct Level(f64);
     }
@@ -1370,7 +1370,7 @@ pub(crate) mod static_raw {
         #[typekin::bitflag(
             repr = u8,
             serde = auto,
-            friend = self(u8) -> Bit,
+            friend = Bit for u8,
         )]
         pub(crate) enum Level {
             Read = 1,
@@ -1395,7 +1395,7 @@ pub(crate) mod static_raw {
         #[typekin::text(
             domain = self::is_slug(_),
             with = serde,
-            friend = source_text(Source) -> Make,
+            mapped = Make for source_text(Source),
         )]
         pub(crate) struct Level(String);
     }
@@ -1409,7 +1409,7 @@ pub(crate) mod struct_value {
         #[typekin::integral(
             domain = 1..=100,
             with = serde,
-            friend = _(u16) -> Make,
+            friend = Make for u16,
         )]
         pub(crate) struct Level(u8);
     }
@@ -1421,7 +1421,7 @@ pub(crate) mod struct_value {
             overlay = checked,
             domain = 1..=100,
             with = serde,
-            friend = _(u16) -> Make,
+            friend = Make for u16,
         )]
         pub(crate) struct Level(u8);
     }
@@ -1432,7 +1432,7 @@ pub(crate) mod struct_value {
         #[typekin::float(
             domain = 0.0..=1.0,
             with = serde,
-            friend = _(f32) -> Math,
+            friend = Math for f32,
         )]
         pub(crate) struct Level(f64);
     }
@@ -1444,7 +1444,7 @@ pub(crate) mod struct_value {
             overlay = checked,
             domain = 0.0..=1.0,
             with = serde,
-            friend = _(f32) -> Math,
+            friend = Math for f32,
         )]
         pub(crate) struct Level(f64);
     }
@@ -1462,7 +1462,7 @@ pub(crate) mod struct_value {
         #[typekin::bitflag(
             repr = u8,
             serde = auto,
-            friend = self(u8) -> Bit,
+            friend = Bit for u8,
         )]
         pub(crate) enum Level {
             Read = 1,
@@ -1487,7 +1487,7 @@ pub(crate) mod struct_value {
         #[typekin::text(
             domain = self::is_slug(_),
             with = serde,
-            friend = source_text(Source) -> Make,
+            mapped = Make for source_text(Source),
         )]
         pub(crate) struct Level(String);
     }
@@ -1501,7 +1501,7 @@ pub(crate) mod type_u8 {
         #[typekin::integral(
             domain = 1..=100,
             with = serde,
-            friend = _(u16) -> Make,
+            friend = Make for u16,
         )]
         pub(crate) struct Level(u32);
     }
@@ -1513,7 +1513,7 @@ pub(crate) mod type_u8 {
             overlay = checked,
             domain = 1..=100,
             with = serde,
-            friend = _(u16) -> Make,
+            friend = Make for u16,
         )]
         pub(crate) struct Level(u32);
     }
@@ -1524,7 +1524,7 @@ pub(crate) mod type_u8 {
         #[typekin::float(
             domain = 0.0..=1.0,
             with = serde,
-            friend = _(f32) -> Math,
+            friend = Math for f32,
         )]
         pub(crate) struct Level(f64);
     }
@@ -1536,7 +1536,7 @@ pub(crate) mod type_u8 {
             overlay = checked,
             domain = 0.0..=1.0,
             with = serde,
-            friend = _(f32) -> Math,
+            friend = Math for f32,
         )]
         pub(crate) struct Level(f64);
     }
@@ -1554,7 +1554,7 @@ pub(crate) mod type_u8 {
         #[typekin::bitflag(
             repr = u16,
             serde = auto,
-            friend = self(u16) -> Bit,
+            friend = Bit for u16,
         )]
         pub(crate) enum Level {
             Read = 1,
@@ -1579,7 +1579,7 @@ pub(crate) mod type_u8 {
         #[typekin::text(
             domain = self::is_slug(_),
             with = serde,
-            friend = source_text(Source) -> Make,
+            mapped = Make for source_text(Source),
         )]
         pub(crate) struct Level(String);
     }
@@ -1597,7 +1597,7 @@ pub(crate) mod error_f {
             overlay = checked,
             domain = 1..=100,
             error = F,
-            friend = _(u16) -> Make,
+            friend = Make for u16,
         )]
         pub(crate) struct Level(u8);
     }
@@ -1639,7 +1639,7 @@ pub(crate) mod error_f {
         #[typekin::text(
             domain = self::is_slug(_), error = F,
             with = serde,
-            friend = source_text(Source) -> Make,
+            mapped = Make for source_text(Source),
         )]
         pub(crate) struct Level(String);
     }
@@ -1657,7 +1657,7 @@ pub(crate) mod error_t {
             overlay = checked,
             domain = 1..=100,
             error = T,
-            friend = _(u16) -> Make,
+            friend = Make for u16,
         )]
         pub(crate) struct Level(u8);
     }
@@ -1699,7 +1699,7 @@ pub(crate) mod error_t {
         #[typekin::text(
             domain = self::is_slug(_), error = T,
             with = serde,
-            friend = source_text(Source) -> Make,
+            mapped = Make for source_text(Source),
         )]
         pub(crate) struct Level(String);
     }
@@ -1717,7 +1717,7 @@ pub(crate) mod error_seal {
             overlay = checked,
             domain = 1..=100,
             error = Seal,
-            friend = _(u16) -> Make,
+            friend = Make for u16,
         )]
         pub(crate) struct Level(u8);
     }
@@ -1759,7 +1759,7 @@ pub(crate) mod error_seal {
         #[typekin::text(
             domain = self::is_slug(_), error = Seal,
             with = serde,
-            friend = source_text(Source) -> Make,
+            mapped = Make for source_text(Source),
         )]
         pub(crate) struct Level(String);
     }
@@ -1865,7 +1865,7 @@ pub(crate) mod engine_scope {
 
         #[typekin::integral(
             domain = 1..=200,
-            friend = _(super::source::Byte) -> Within,
+            friend = Within for super::source::Byte,
         )]
         pub(crate) struct Level(u16);
     }
@@ -1882,7 +1882,7 @@ pub(crate) mod engine_scope {
 
         #[typekin::integral(
             domain = 0..=1000,
-            friend = _(super::source::Byte) -> Rescale,
+            friend = Rescale for super::source::Byte,
         )]
         pub(crate) struct Permille(u16);
     }
@@ -1906,7 +1906,7 @@ pub(crate) mod caller_items {
         #[typekin::integral(
             domain = 1..=100,
             with = [serde, external],
-            friend = _(u8) -> Math,
+            friend = Math for u8,
         )]
         pub(crate) struct Level(u8);
     }
@@ -1924,7 +1924,7 @@ pub(crate) mod caller_items {
             overlay = checked,
             domain = 1..=100,
             with = serde,
-            friend = _(u8) -> Math,
+            friend = Math for u8,
         )]
         pub(crate) struct Level(u8);
     }
@@ -1941,7 +1941,7 @@ pub(crate) mod caller_items {
         #[typekin::float(
             domain = 0.0..=1.0,
             with = serde,
-            friend = _(f32) -> Math,
+            friend = Math for f32,
         )]
         pub(crate) struct Level(f64);
     }
@@ -1956,7 +1956,7 @@ pub(crate) mod caller_items {
 
         #[typekin::integral(
             domain = 1..=200,
-            friend = _(super::integral::Level) -> Within,
+            friend = Within for super::integral::Level,
         )]
         pub(crate) struct Wide(u16);
     }

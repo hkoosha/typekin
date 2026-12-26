@@ -1514,50 +1514,6 @@ impl ResolvedDomain {
         });
     }
 
-    /// The top-level conjuncts of the domain at `width`: the operands of a
-    /// top-level `&&`, else the whole condition.
-    pub(crate) fn conjuncts(
-        &self,
-        width: Width,
-    ) -> &[RNode] {
-        return match &self.per_width[width.index()] {
-            RNode::And(items) => items,
-            node => std::slice::from_ref(node),
-        };
-    }
-
-    /// Each of `conjuncts(width)` as a condition over `value`.
-    pub(crate) fn emit_conjuncts(
-        &self,
-        width: Width,
-        value: &TokenStream,
-    ) -> Vec<TokenStream> {
-        return self
-            .conjuncts(width)
-            .iter()
-            .map(|it| emit_operand(it, value))
-            .collect();
-    }
-
-    /// `emit`, with the `index`th conjunct at each width written
-    /// `(implied(index) || conjunct)`: a check a `typekin` friend's domain
-    /// implies, which rustc folds away.
-    pub(crate) fn emit_skipping(
-        &self,
-        value: &TokenStream,
-        implied: impl Fn(usize) -> TokenStream,
-    ) -> TokenStream {
-        return self.per_width_condition(|width| {
-            let items =
-                self.conjuncts(width).iter().enumerate().map(|(i, it)| {
-                    let skip = implied(i);
-                    let check = emit_operand(it, value);
-                    return quote! { (#skip || #check) };
-                });
-            return quote! { #(#items)&&* };
-        });
-    }
-
     /// `condition` at each width: one condition, or a per-width `cfg` block
     /// when they differ. A fixed-width type's is the same at every width,
     /// so it is written once.

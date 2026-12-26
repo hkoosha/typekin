@@ -79,7 +79,7 @@ packed_of!(Record, Level, bool, u8);
 /// An integer-backed type with the fragment `$friend` as a `Make` friend.
 macro_rules! befriended {
     ($name:ident, $friend:ty) => {
-        #[typekin::integral(domain = 1.., friend = _($friend) -> Make)]
+        #[typekin::integral(domain = 1.., friend = Make for $friend)]
         pub(crate) struct $name(u32);
     };
 }

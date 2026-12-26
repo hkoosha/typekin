@@ -14,7 +14,8 @@ impl From<Big> for u16 {
 #[typekin::integral(
     domain = ..=1000,
     with = external,
-    friend = [_(u8) -> Math, _(Big) -> Make],
+    friend = Math for u8,
+    mapped = Make for u16::from(Big),
 )]
 pub(crate) struct Level(u16);
 
@@ -74,16 +75,8 @@ impl Score {
 }
 
 /// A `Within` friend: `of` builds without validation.
-#[typekin::integral(domain = ..=2000, with = external, friend = _(Level) -> Within)]
+#[typekin::integral(domain = ..=2000, with = external, friend = Within for Level)]
 pub(crate) struct Wide(u16);
-
-/// A `typekin` friend: `Make` skips what `Level`'s domain implies.
-#[typekin::integral(
-    domain = ..=500,
-    with = external,
-    friend = typekin _(Level) -> Make,
-)]
-pub(crate) struct Half(u16);
 
 pub(crate) struct Source(pub(crate) String);
 
@@ -97,20 +90,20 @@ impl Source {
 #[typekin::text(
     domain = {"draft", "published"},
     with = external,
-    friend = Source::into_string(Source) -> Make,
+    mapped = Make for Source::into_string(Source),
 )]
 pub(crate) struct Status(String);
 
-/// A text whose `typekin` friend is implied by its source's domain.
+/// A text whose friend is implied by its source's domain.
 #[typekin::text(
     domain = {"draft", "published", "archived"},
     with = external,
-    friend = typekin _(Status) -> Make,
+    friend = Make for Status,
 )]
 pub(crate) struct AnyStatus(String);
 
 /// A bitflag root whose `|` dispatches through the facet crate's `Bit`.
-#[typekin::bitflag(repr = u8, with = external, friend = self(u8) -> Bit)]
+#[typekin::bitflag(repr = u8, with = external, friend = Bit for u8)]
 pub(crate) enum Access {
     Read = 0b01,
     Write = 0b10,
@@ -126,7 +119,7 @@ fn step_raw(step: Step) -> u32 {
     return *step.0;
 }
 
-#[typekin::integral(with = external, friend = step_raw(Step) -> Math)]
+#[typekin::integral(with = external, mapped = Math for step_raw(Step))]
 pub(crate) struct SeqPoint<D: Direction>(u32);
 
 pub(crate) struct Other<D: Direction>(
@@ -168,7 +161,7 @@ impl<D: Direction> core::ops::Add<Other<D>> for SeqPoint<D> {
 #[typekin::integral(
     with = external,
     without = [self_math, assign],
-    friend = _(Big) -> Bit,
+    mapped = Bit for u16::from(Big),
 )]
 pub(crate) struct Selective(u16);
 

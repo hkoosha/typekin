@@ -1102,12 +1102,17 @@ mod my_label {
         impl MyLabelItems {
             #[doc(hidden)]
             const IMPLIED_0: bool =
-                typekin::proof::internal::text_within::implies(
-                    &<super::MyStage as typekin::proof::TextKin>::DOMAIN,
-                    &<MyLabel as typekin::proof::TextKin>::DOMAIN,
-                );
+                <super::MyStage as typekin::proof::TextKin>::DOMAIN
+                    .is_vouched()
+                    && typekin::proof::internal::text_within::implies(
+                        &<super::MyStage as typekin::proof::TextKin>::DOMAIN,
+                        &<MyLabel as typekin::proof::TextKin>::DOMAIN,
+                    );
         }
         const _: bool = MyLabelItems::IMPLIED_0;
+        const _: () = {
+            let _ = &<super::MyStage as typekin::proof::TextKin>::DOMAIN;
+        };
         trait TextOwnerInto {
             fn into_owner(self) -> std::sync::Arc<str>;
         }

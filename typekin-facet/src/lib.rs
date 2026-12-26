@@ -14,7 +14,7 @@
 //!
 //! The token decides which types a type's protocol accepts, never
 //! whether their published domain may be trusted: a proof over another
-//! type's values (`Within`, `Rescale`, `typekin` friends, packed fields)
+//! type's values (friends and packed fields)
 //! skips a check only where the source vouches for its published domain.
 //!
 //! [`num`] holds the primitives as traits, for facet code generic over a

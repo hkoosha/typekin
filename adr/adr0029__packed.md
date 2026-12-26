@@ -58,9 +58,9 @@ spill into another field.
 
 Typed construction and updates rely on fit without revalidation only for trusted fields (ADR 0026). An unvouched field's
 write is confined to its window and the resulting record undergoes validation, with a panic on rejection. The record's
-own vouch concerns its publication, not the trustworthiness of its inputs. Optional nonzero storage requires a vouched
-field that excludes zero: disjoint, lossless windows then guarantee a nonzero record. Raw input independently excludes
-zero in that representation.
+own vouch concerns its publication, not the trustworthiness of its inputs. Optional nonzero storage requires a field
+whose published domain excludes zero: disjoint, lossless windows then guarantee a nonzero record. If that field is
+unvouched, the validation above also rejects a zero. Raw input independently excludes zero in that representation.
 
 ## Rejected alternatives
 

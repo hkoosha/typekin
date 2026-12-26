@@ -5,7 +5,7 @@
         Byte,
         Word,
     },
-    friend = self(u16) -> Math,
+    friend = Math for u16,
 )]
 pub struct MyU16(u16);
 

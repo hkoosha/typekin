@@ -1,12 +1,11 @@
 // Expanded by `just expand`: generated code as source, which lints
 // typekin's macro output is exempt from would otherwise reach.
 #![allow(clippy::all, unused, non_shorthand_field_patterns)]
-//! Proven friendship: `_(Source) -> Within` builds the target without
+//! Proven friendship: `Within for Source` builds the target without
 //! validation, because rustc proves at compile time that every value of the
 //! source lies in the target's domain. `of` compiles to a plain cast.
-//! A friend that is no typekin type proves itself `via` a typekin type it
-//! converts into. A `typekin` friend validates only what its source's domain
-//! does not imply; `try_of` returns what `of` would panic on.
+//! `Make for Source` validates what the source's domain does not prove: `of`
+//! panics on an invalid value, `try_of` returns it.
 
 #[doc(hidden)]
 mod percent {
@@ -3787,15 +3786,6 @@ pub use port::Port;
 #[allow(unused_imports)]
 pub use port::port;
 
-/// No typekin type: it converts into a `Percent`.
-pub struct Reading(pub u8);
-
-impl From<Reading> for Percent {
-    fn from(it: Reading) -> Self {
-        return Percent::try_make(it.0.min(100)).unwrap();
-    }
-}
-
 #[doc(hidden)]
 mod byte {
     #[repr(transparent)]
@@ -4164,20 +4154,36 @@ mod byte {
     const _: () = {
         typekin::facet::assert_layout::<Byte, u16>();
         const _: () = ByteItems::WITHIN_PROOF_0;
-        const _: () = ByteItems::WITHIN_PROOF_1;
         pub struct Token;
 
         impl typekin::facet::Seal<Byte, Token> for super::Percent {
             #[inline(always)]
             #[track_caller]
             fn conversion(self) -> u16 {
-                let raw = <super::Percent>::raw(self) as u16;
-                if !const {
-                    <super::Percent as typekin::proof::IntKin>::DOMAIN
+                let wide = <super::Percent>::raw(self);
+                let raw = wide as u16;
+                if const {
+                    !<super::Percent as typekin::proof::IntKin>::DOMAIN
                         .is_vouched()
-                } && !ByteItems::is_valid(raw)
-                {
-                    core::panic!("Byte: value not in ..=255")
+                } {
+                    let fits = if const {
+                        <super::Percent as typekin::proof::IntKin>::DOMAIN
+                            .signed()
+                    } && (wide as i128) < 0
+                    {
+                        false
+                    }
+                    else {
+                        wide as u128 <= u16::MAX as u128
+                    };
+                    if !fits {
+                        core::panic!(
+                            "Byte: value outside the published domain of Percent"
+                        )
+                    }
+                    if !ByteItems::is_valid(raw) {
+                        core::panic!("Byte: value not in ..=255")
+                    }
                 }
                 return raw;
             }
@@ -4196,47 +4202,6 @@ mod byte {
         }
         impl typekin::facet::Make<Byte, Token> for super::Percent {
             #[doc = " Cannot fail validation: every value of the source lies in the target's domain."]
-            #[inline(always)]
-            #[track_caller]
-            fn make(self) -> Byte {
-                let raw =
-                    <Self as typekin::facet::Seal<Byte, Token>>::conversion(
-                        self,
-                    );
-                return ByteItems::within(raw);
-            }
-        }
-        impl typekin::facet::Seal<Byte, Token> for super::Reading {
-            #[inline(always)]
-            #[track_caller]
-            fn conversion(self) -> u16 {
-                let raw = <super::Percent>::raw(<Self as Into<
-                    super::Percent,
-                >>::into(self)) as u16;
-                if !const {
-                    <super::Percent as typekin::proof::IntKin>::DOMAIN
-                        .is_vouched()
-                } && !ByteItems::is_valid(raw)
-                {
-                    core::panic!("Byte: value not in ..=255")
-                }
-                return raw;
-            }
-        }
-        impl typekin::facet::TryMake<Byte, Token> for super::Reading {
-            #[doc = " Cannot fail validation: the source converts into `Percent`, and every value of it lies in the target's domain."]
-            #[inline(always)]
-            #[track_caller]
-            fn try_make(self) -> Result<Byte, u16> {
-                let raw =
-                    <Self as typekin::facet::Seal<Byte, Token>>::conversion(
-                        self,
-                    );
-                return Ok(ByteItems::within(raw));
-            }
-        }
-        impl typekin::facet::Make<Byte, Token> for super::Reading {
-            #[doc = " Cannot fail validation: the source converts into `Percent`, and every value of it lies in the target's domain."]
             #[inline(always)]
             #[track_caller]
             fn make(self) -> Byte {
@@ -5191,7 +5156,10 @@ mod byte {
                     &<super::Percent as typekin::proof::IntKin>::DOMAIN;
                 if let Some(table) = typekin::proof::internal::int_within::table(
                     source,
-                    (false, u16::BITS),
+                    typekin::proof::internal::int_within::RawInt {
+                        signed: false,
+                        bits: u16::BITS,
+                    },
                     Some("Percent not within Byte: value outside u16: "),
                 ) {
                     let mut values = table;
@@ -5207,48 +5175,16 @@ mod byte {
                 else {
                     typekin::proof::internal::int_within::int_from_int(
                         source,
-                        (false, u16::BITS),
+                        typekin::proof::internal::int_within::RawInt {
+                            signed: false,
+                            bits: u16::BITS,
+                        },
                         Ok(&[typekin::proof::IntPiece::new(0, 255)]),
                         (
                             "Percent not within Byte: value outside u16: ",
                             "Percent not within Byte: value not in ..=255: ",
                             "cannot prove Percent within Byte: ",
                             "cannot prove Percent within Byte: steps above the subdomain proof budget of 65536: ",
-                        ),
-                    );
-                }
-            };
-            #[doc(hidden)]
-            const WITHIN_PROOF_1: () = {
-                let source =
-                    &<super::Percent as typekin::proof::IntKin>::DOMAIN;
-                if let Some(table) = typekin::proof::internal::int_within::table(
-                    source,
-                    (false, u16::BITS),
-                    Some(
-                        "Reading via Percent not within Byte: value outside u16: ",
-                    ),
-                ) {
-                    let mut values = table;
-                    while let Some(raw) = values.next_value() {
-                        let value = raw as u16;
-                        typekin::proof::internal::int_within::table_check(
-                            raw,
-                            ByteItems::is_valid(value),
-                            "Reading via Percent not within Byte: value not in ..=255: ",
-                        );
-                    }
-                }
-                else {
-                    typekin::proof::internal::int_within::int_from_int(
-                        source,
-                        (false, u16::BITS),
-                        Ok(&[typekin::proof::IntPiece::new(0, 255)]),
-                        (
-                            "Reading via Percent not within Byte: value outside u16: ",
-                            "Reading via Percent not within Byte: value not in ..=255: ",
-                            "cannot prove Reading via Percent within Byte: ",
-                            "cannot prove Reading via Percent within Byte: steps above the subdomain proof budget of 65536: ",
                         ),
                     );
                 }
@@ -6432,12 +6368,29 @@ mod positive {
             #[inline(always)]
             #[track_caller]
             fn conversion(self) -> u16 {
-                let raw = <super::Port>::raw(self) as u16;
-                if !const {
-                    <super::Port as typekin::proof::IntKin>::DOMAIN.is_vouched()
-                } && !PositiveItems::is_valid(raw)
-                {
-                    core::panic!("Positive: value not in 1..")
+                let wide = <super::Port>::raw(self);
+                let raw = wide as u16;
+                if const {
+                    !<super::Port as typekin::proof::IntKin>::DOMAIN
+                        .is_vouched()
+                } {
+                    let fits = if const {
+                        <super::Port as typekin::proof::IntKin>::DOMAIN.signed()
+                    } && (wide as i128) < 0
+                    {
+                        false
+                    }
+                    else {
+                        wide as u128 <= u16::MAX as u128
+                    };
+                    if !fits {
+                        core::panic!(
+                            "Positive: value outside the published domain of Port"
+                        )
+                    }
+                    if !PositiveItems::is_valid(raw) {
+                        core::panic!("Positive: value not in 1..")
+                    }
                 }
                 return raw;
             }
@@ -7418,7 +7371,10 @@ mod positive {
                 let source = &<super::Port as typekin::proof::IntKin>::DOMAIN;
                 if let Some(table) = typekin::proof::internal::int_within::table(
                     source,
-                    (false, u16::BITS),
+                    typekin::proof::internal::int_within::RawInt {
+                        signed: false,
+                        bits: u16::BITS,
+                    },
                     Some("Port not within Positive: value outside u16: "),
                 ) {
                     let mut values = table;
@@ -7434,7 +7390,10 @@ mod positive {
                 else {
                     typekin::proof::internal::int_within::int_from_int(
                         source,
-                        (false, u16::BITS),
+                        typekin::proof::internal::int_within::RawInt {
+                            signed: false,
+                            bits: u16::BITS,
+                        },
                         Ok(&[typekin::proof::IntPiece::new(1, 65535)]),
                         (
                             "Port not within Positive: value outside u16: ",
@@ -8516,7 +8475,6 @@ mod score {
     #[allow(clippy::derive_ord_xor_partial_ord)]
     const _: () = {
         typekin::facet::assert_layout::<Score, u8>();
-        const _: &[bool] = ScoreItems::IMPLIED_0;
         pub struct Token;
 
         impl typekin::facet::Seal<Score, Token> for super::Percent {
@@ -8526,9 +8484,19 @@ mod score {
             }
         }
         impl typekin::facet::TryMake<Score, Token> for super::Percent {
-            #[doc = " Skips each check of the target implied by the source's domain."]
             #[inline(always)]
+            #[track_caller]
             fn try_make(self) -> Result<Score, u8> {
+                if ScoreItems::IMPLIED_0 {
+                    return Ok(
+                        ScoreItems::within(<Self as typekin::facet::Seal<
+                            Score,
+                            Token,
+                        >>::conversion(
+                            self
+                        )),
+                    );
+                }
                 let wide = <super::Percent>::raw(self);
                 let raw = wide as u8;
                 if !if const {
@@ -8542,14 +8510,16 @@ mod score {
                 } {
                     return Err(raw);
                 }
-                return ScoreItems::friend_try_0(raw);
+                return ScoreItems::try_make_friend(raw);
             }
         }
         impl typekin::facet::Make<Score, Token> for super::Percent {
-            #[doc = " Skips each check of the target implied by the source's domain."]
             #[inline(always)]
             #[track_caller]
             fn make(self) -> Score {
+                if ScoreItems::IMPLIED_0 {
+                    return ScoreItems::within(<Self as typekin::facet::Seal<Score, Token> > ::conversion(self));
+                }
                 let wide = <super::Percent>::raw(self);
                 let raw = wide as u8;
                 if !if const {
@@ -8563,7 +8533,7 @@ mod score {
                 } {
                     core::panic!("Score: value not in 1..=100")
                 }
-                return ScoreItems::friend_0(raw);
+                return ScoreItems::or_panic(raw);
             }
         }
         impl typekin::facet::Grant<(Token, Self)> for Score {
@@ -9213,6 +9183,7 @@ mod score {
                 return <T as typekin::facet::Make<Score, Token>>::make(it);
             }
             #[inline(always)]
+            #[track_caller]
             pub fn try_of<T>(it: T) -> Result<Score, u8>
             where
                 T: typekin::facet::TryMake<Score, Token>,
@@ -9451,6 +9422,15 @@ mod score {
                 }
                 core::panic!("Score: value not in 1..=100")
             }
+            #[inline(always)]
+            pub(self) fn try_make_friend(it: u8) -> Result<Score, u8> {
+                if (it >= 1) & (it <= 100) {
+                    if let Some(value) = ScoreStorage::store(it) {
+                        return Ok(Score(value));
+                    }
+                }
+                return Err(it);
+            }
             #[doc(hidden)]
             #[must_use]
             #[inline(always)]
@@ -9467,67 +9447,33 @@ mod score {
                     }
                 });
             }
-            const IMPLIED_0: &'static [bool] = &{
-                let source =
-                    &<super::Percent as typekin::proof::IntKin>::DOMAIN;
-                let mut implied = [false; 1usize];
-                if let Some(table) = typekin::proof::internal::int_within::table(
-                    source,
-                    (false, u8::BITS),
-                    None,
-                ) {
-                    implied[0usize] = true;
-                    let mut values = table;
-                    while let Some(raw) = values.next_value() {
-                        let value = raw as u8;
-                        if !((value >= 1) & (value <= 100)) {
-                            implied[0usize] = false;
-                        }
-                    }
-                }
-                else {
-                    typekin::proof::internal::int_within::int_implied(
-                        source,
-                        (false, u8::BITS),
-                        None,
-                        &[(0usize, &[typekin::proof::IntPiece::new(1, 100)])],
-                        &mut implied,
-                    );
-                }
-                implied
-            };
             #[doc(hidden)]
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub(self) fn friend_0(it: u8) -> Score {
-                if const {
-                    <super::Percent as typekin::proof::IntKin>::DOMAIN
-                        .is_vouched()
-                } && ScoreItems::IMPLIED_0[0usize]
-                    || (it >= 1) & (it <= 100)
-                {
-                    if let Some(value) = ScoreStorage::store(it) {
-                        return Score(value);
+            pub(self) fn within(raw: u8) -> Score {
+                debug_assert!(
+                    self::ScoreItems::is_valid(raw),
+                    "typekin within proof violated",
+                );
+                return Score(match ScoreStorage::store(raw) {
+                    Some(value) => value,
+                    None => {
+                        core::panic!("Score: value outside the stored range")
                     }
-                }
-                core::panic!("Score: value not in 1..=100")
+                });
             }
             #[doc(hidden)]
-            #[inline(always)]
-            pub(self) fn friend_try_0(it: u8) -> Result<Score, u8> {
-                if const {
-                    <super::Percent as typekin::proof::IntKin>::DOMAIN
-                        .is_vouched()
-                } && ScoreItems::IMPLIED_0[0usize]
-                    || (it >= 1) & (it <= 100)
-                {
-                    if let Some(value) = ScoreStorage::store(it) {
-                        return Ok(Score(value));
-                    }
-                }
-                return Err(it);
-            }
+            const IMPLIED_0: bool =
+                <super::Percent as typekin::proof::IntKin>::DOMAIN.is_vouched()
+                    && typekin::proof::internal::int_within::int_implies(
+                        &<super::Percent as typekin::proof::IntKin>::DOMAIN,
+                        typekin::proof::internal::int_within::RawInt {
+                            signed: false,
+                            bits: u8::BITS,
+                        },
+                        &[typekin::proof::IntPiece::new(1, 100)],
+                    );
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -10177,6 +10123,2715 @@ pub use score::Score;
 #[allow(unused_imports)]
 pub use score::score;
 
+#[doc(hidden)]
+mod share {
+    #[repr(transparent)]
+    #[derive(
+        ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
+    )]
+    #[cfg_attr(
+        not(any(target_arch = "aarch64", target_arch = "arm")),
+        derive(::core::cmp::PartialOrd)
+    )]
+    #[doc = "\n\ndomain = `0.0..=1.0`, storage = `f32`"]
+    pub struct Share(f32);
+
+    #[doc(hidden)]
+    pub struct ShareItems;
+
+    #[doc(hidden)]
+    #[macro_export]
+    macro_rules! typekin_share_1be46a9ad2ec4e1d {
+        (const $value: expr) => {
+            const {
+                {
+                    #[allow(clippy::redundant_pattern)]
+                    let value = match Share::try_make($value) {
+                        ::core::result::Result::Ok(value @ _) => {
+                            const _: () = ::core::assert!(
+                                <Share as ::typekin::proof::FloatKin>::DOMAIN
+                                    .declaration()
+                                    == 2009848546910293533u64
+                            );
+                            value
+                        }
+                        ::core::result::Result::Err(_) => ::core::panic!(
+                            "{}",
+                            ::core::concat!(
+                                "Share: literal not in 0.0..=1.0: ",
+                                ::core::stringify!($value)
+                            ),
+                        ),
+                    };
+                    value
+                }
+            }
+        };
+        ($value: expr) => {{
+            const TYPEKIN_LIT_1BE46A9AD2EC4E1D: Share = {
+                #[allow(clippy::redundant_pattern)]
+                let value = match Share::try_make($value) {
+                    ::core::result::Result::Ok(value @ _) => {
+                        const _: () = ::core::assert!(
+                            <Share as ::typekin::proof::FloatKin>::DOMAIN
+                                .declaration()
+                                == 2009848546910293533u64
+                        );
+                        value
+                    }
+                    ::core::result::Result::Err(_) => ::core::panic!(
+                        "{}",
+                        ::core::concat!(
+                            "Share: literal not in 0.0..=1.0: ",
+                            ::core::stringify!($value)
+                        ),
+                    ),
+                };
+                value
+            };
+            TYPEKIN_LIT_1BE46A9AD2EC4E1D
+        }};
+    }
+    #[doc = " A compile-time checked [`Share`] literal."]
+    #[doc(inline)]
+    #[allow(unused_imports)]
+    pub use typekin_share_1be46a9ad2ec4e1d as share;
+    #[allow(dead_code)]
+    #[allow(unused_qualifications)]
+    #[allow(private_bounds)]
+    #[allow(clippy::unnecessary_cast)]
+    #[allow(clippy::manual_range_contains)]
+    #[allow(clippy::redundant_pattern)]
+    #[allow(clippy::question_mark)]
+    #[allow(clippy::self_named_constructors)]
+    #[allow(clippy::incompatible_msrv)]
+    #[allow(clippy::diverging_sub_expression)]
+    #[allow(clippy::multiple_bound_locations)]
+    #[allow(clippy::derive_ord_xor_partial_ord)]
+    const _: () = {
+        typekin::facet::assert_layout::<Share, f32>();
+        pub struct Token;
+
+        impl typekin::facet::Grant<(Token, Self)> for Share {
+            type Rights =
+                typekin::facet::Rights<true, true, false, false, false>;
+        }
+        impl typekin::facet::Grant<(Token, f32)> for Share {
+            type Rights =
+                typekin::facet::Rights<false, false, true, false, true>;
+        }
+        trait MathRhs<W: typekin::facet::Aspects>:
+            typekin::facet::ApplyAdd<W, Token>
+            + typekin::facet::ApplySub<W, Token>
+            + typekin::facet::ApplyMul<W, Token>
+            + typekin::facet::ApplyDiv<W, Token>
+            + typekin::facet::ApplyRem<W, Token>
+        {
+        }
+        impl MathRhs<Share> for Share {}
+        impl typekin::facet::MathSlots<Share, Token> for Share {
+            type Add = typekin::facet::DefaultBody;
+            type Sub = typekin::facet::DefaultBody;
+            type Mul = typekin::facet::DefaultBody;
+            type Div = typekin::facet::DefaultBody;
+            type Rem = typekin::facet::DefaultBody;
+        }
+        impl MathRhs<Share> for f32 {}
+        impl<T> typekin::facet::MathSlots<T, Token> for Share
+        where
+            T: typekin::facet::Math<Share, Token>,
+        {
+            type Add = typekin::facet::DefaultBody;
+            type Sub = typekin::facet::DefaultBody;
+            type Mul = typekin::facet::DefaultBody;
+            type Div = typekin::facet::DefaultBody;
+            type Rem = typekin::facet::DefaultBody;
+        }
+        impl Share {
+            #[doc = " Always `false`: no value in the type's domain is NaN."]
+            #[must_use]
+            #[inline(always)]
+            pub const fn is_nan(self) -> bool {
+                return false;
+            }
+            #[doc = " Always `true`: every value in the type's domain is finite."]
+            #[must_use]
+            #[inline(always)]
+            pub const fn is_finite(self) -> bool {
+                return true;
+            }
+            #[doc = " Always `false`: no value in the type's domain is infinite."]
+            #[must_use]
+            #[inline(always)]
+            pub const fn is_infinite(self) -> bool {
+                return false;
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn is_normal(self) -> bool {
+                return Self::raw(self).is_normal();
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn is_subnormal(self) -> bool {
+                return Self::raw(self).is_subnormal();
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn is_sign_positive(self) -> bool {
+                return Self::raw(self).is_sign_positive();
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn is_sign_negative(self) -> bool {
+                return Self::raw(self).is_sign_negative();
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn abs(self) -> Self {
+                let it = Self::raw(self).abs();
+                return Self(it);
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn checked_abs(self) -> Option<Self> {
+                return match Some(Self::raw(self).abs()) {
+                    Some(value) => ShareItems::make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn signum(self) -> Self {
+                let it = Self::raw(self).signum();
+                return ShareItems::result_or_panic(it);
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn checked_signum(self) -> Option<Self> {
+                return match Some(Self::raw(self).signum()) {
+                    Some(value) => ShareItems::make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn copysign(
+                self,
+                sign: Self,
+            ) -> Self {
+                let it = Self::raw(self).copysign(Self::raw(sign));
+                return ShareItems::result_or_panic(it);
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn checked_copysign(
+                self,
+                sign: Self,
+            ) -> Option<Self> {
+                return match Some(Self::raw(self).copysign(Self::raw(sign))) {
+                    Some(value) => ShareItems::make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn recip(self) -> Self {
+                let it = Self::raw(self).recip();
+                return ShareItems::result_or_panic(it);
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn checked_recip(self) -> Option<Self> {
+                return match Some(Self::raw(self).recip()) {
+                    Some(value) => ShareItems::make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn to_degrees(self) -> Self {
+                let it = Self::raw(self).to_degrees();
+                return ShareItems::result_or_panic(it);
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn checked_to_degrees(self) -> Option<Self> {
+                return match Some(Self::raw(self).to_degrees()) {
+                    Some(value) => ShareItems::make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn to_radians(self) -> Self {
+                let it = Self::raw(self).to_radians();
+                return ShareItems::result_or_panic(it);
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn checked_to_radians(self) -> Option<Self> {
+                return match Some(Self::raw(self).to_radians()) {
+                    Some(value) => ShareItems::make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn next_up(self) -> Self {
+                let it = Self::raw(self).next_up();
+                return ShareItems::result_or_panic(it);
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn checked_next_up(self) -> Option<Self> {
+                return match Some(Self::raw(self).next_up()) {
+                    Some(value) => ShareItems::make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn next_down(self) -> Self {
+                let it = Self::raw(self).next_down();
+                return ShareItems::result_or_panic(it);
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn checked_next_down(self) -> Option<Self> {
+                return match Some(Self::raw(self).next_down()) {
+                    Some(value) => ShareItems::make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn midpoint(
+                self,
+                that: Self,
+            ) -> Self {
+                let it = Self::raw(self).midpoint(Self::raw(that));
+                return ShareItems::result_or_panic(it);
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn checked_midpoint(
+                self,
+                that: Self,
+            ) -> Option<Self> {
+                return match Some(Self::raw(self).midpoint(Self::raw(that))) {
+                    Some(value) => ShareItems::make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn min(
+                self,
+                that: Self,
+            ) -> Self {
+                let it = Self::raw(self).min(Self::raw(that));
+                return Self(it);
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn checked_min(
+                self,
+                that: Self,
+            ) -> Option<Self> {
+                return match Some(Self::raw(self).min(Self::raw(that))) {
+                    Some(value) => ShareItems::make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn max(
+                self,
+                that: Self,
+            ) -> Self {
+                let it = Self::raw(self).max(Self::raw(that));
+                return Self(it);
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn checked_max(
+                self,
+                that: Self,
+            ) -> Option<Self> {
+                return match Some(Self::raw(self).max(Self::raw(that))) {
+                    Some(value) => ShareItems::make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn clamp(
+                self,
+                min: Self,
+                max: Self,
+            ) -> Self {
+                let it = Self::raw(self).clamp(Self::raw(min), Self::raw(max));
+                return Self(it);
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn classify(self) -> core::num::FpCategory {
+                return Self::raw(self).classify();
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn to_bits(self) -> u32 {
+                return Self::raw(self).to_bits();
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn from_bits(bits: u32) -> Self {
+                return ShareItems::result_or_panic(f32::from_bits(bits));
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn to_ne_bytes(self) -> [u8; size_of::<f32>()] {
+                return Self::raw(self).to_ne_bytes();
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn from_ne_bytes(bytes: [u8; size_of::<f32>()]) -> Self {
+                return ShareItems::result_or_panic(f32::from_ne_bytes(bytes));
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn to_be_bytes(self) -> [u8; size_of::<f32>()] {
+                return Self::raw(self).to_be_bytes();
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn from_be_bytes(bytes: [u8; size_of::<f32>()]) -> Self {
+                return ShareItems::result_or_panic(f32::from_be_bytes(bytes));
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn to_le_bytes(self) -> [u8; size_of::<f32>()] {
+                return Self::raw(self).to_le_bytes();
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn from_le_bytes(bytes: [u8; size_of::<f32>()]) -> Self {
+                return ShareItems::result_or_panic(f32::from_le_bytes(bytes));
+            }
+        }
+        impl Share {
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub fn of<T>(it: T) -> Share
+            where
+                T: typekin::facet::Make<Share, Token>,
+            {
+                return <T as typekin::facet::Make<Share, Token>>::make(it);
+            }
+            #[inline(always)]
+            pub fn try_of<T>(it: T) -> Result<Share, f32>
+            where
+                T: typekin::facet::TryMake<Share, Token>,
+            {
+                return <T as typekin::facet::TryMake<Share, Token>>::try_make(
+                    it,
+                );
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn raw(self) -> f32 {
+                return self.0;
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn into_f32(self) -> f32 {
+                return Self::raw(self) as f32;
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn into_f64(self) -> f64 {
+                return Self::raw(self) as f64;
+            }
+            #[inline(always)]
+            pub const fn try_into_f32(self) -> Result<f32, ()> {
+                return Ok(Self::raw(self) as f32);
+            }
+            #[inline(always)]
+            pub const fn try_into_f64(self) -> Result<f64, ()> {
+                return Ok(Self::raw(self) as f64);
+            }
+            #[cfg(target_pointer_width = "16")]
+            #[inline(always)]
+            pub const fn try_into_usize(self) -> Result<usize, ()> {
+                let r = Self::raw(self);
+                let t = r as usize;
+                return if t as f32 == r { Ok(t) } else { Err(()) };
+            }
+            #[cfg(target_pointer_width = "32")]
+            #[inline(always)]
+            pub const fn try_into_usize(self) -> Result<usize, ()> {
+                let r = Self::raw(self);
+                let t = r as usize;
+                return if t as f32 == r && r < 4294967296.0 {
+                    Ok(t)
+                }
+                else {
+                    Err(())
+                };
+            }
+            #[cfg(target_pointer_width = "64")]
+            #[inline(always)]
+            pub const fn try_into_usize(self) -> Result<usize, ()> {
+                let r = Self::raw(self);
+                let t = r as usize;
+                return if t as f32 == r && r < 18446744073709551616.0 {
+                    Ok(t)
+                }
+                else {
+                    Err(())
+                };
+            }
+            #[cfg(target_pointer_width = "16")]
+            #[inline(always)]
+            pub const fn try_into_isize(self) -> Result<isize, ()> {
+                let r = Self::raw(self);
+                let t = r as isize;
+                return if t as f32 == r { Ok(t) } else { Err(()) };
+            }
+            #[cfg(target_pointer_width = "32")]
+            #[inline(always)]
+            pub const fn try_into_isize(self) -> Result<isize, ()> {
+                let r = Self::raw(self);
+                let t = r as isize;
+                return if t as f32 == r && r < 2147483648.0 {
+                    Ok(t)
+                }
+                else {
+                    Err(())
+                };
+            }
+            #[cfg(target_pointer_width = "64")]
+            #[inline(always)]
+            pub const fn try_into_isize(self) -> Result<isize, ()> {
+                let r = Self::raw(self);
+                let t = r as isize;
+                return if t as f32 == r && r < 9223372036854775808.0 {
+                    Ok(t)
+                }
+                else {
+                    Err(())
+                };
+            }
+            #[inline(always)]
+            pub const fn try_into_u8(self) -> Result<u8, ()> {
+                let r = Self::raw(self);
+                let t = r as u8;
+                return if t as f32 == r { Ok(t) } else { Err(()) };
+            }
+            #[inline(always)]
+            pub const fn try_into_u16(self) -> Result<u16, ()> {
+                let r = Self::raw(self);
+                let t = r as u16;
+                return if t as f32 == r { Ok(t) } else { Err(()) };
+            }
+            #[inline(always)]
+            pub const fn try_into_u32(self) -> Result<u32, ()> {
+                let r = Self::raw(self);
+                let t = r as u32;
+                return if t as f32 == r && r < 4294967296.0 {
+                    Ok(t)
+                }
+                else {
+                    Err(())
+                };
+            }
+            #[inline(always)]
+            pub const fn try_into_u64(self) -> Result<u64, ()> {
+                let r = Self::raw(self);
+                let t = r as u64;
+                return if t as f32 == r && r < 18446744073709551616.0 {
+                    Ok(t)
+                }
+                else {
+                    Err(())
+                };
+            }
+            #[inline(always)]
+            pub const fn try_into_u128(self) -> Result<u128, ()> {
+                let r = Self::raw(self);
+                let t = r as u128;
+                return if t as f32 == r && r < f32::INFINITY {
+                    Ok(t)
+                }
+                else {
+                    Err(())
+                };
+            }
+            #[inline(always)]
+            pub const fn try_into_i8(self) -> Result<i8, ()> {
+                let r = Self::raw(self);
+                let t = r as i8;
+                return if t as f32 == r { Ok(t) } else { Err(()) };
+            }
+            #[inline(always)]
+            pub const fn try_into_i16(self) -> Result<i16, ()> {
+                let r = Self::raw(self);
+                let t = r as i16;
+                return if t as f32 == r { Ok(t) } else { Err(()) };
+            }
+            #[inline(always)]
+            pub const fn try_into_i32(self) -> Result<i32, ()> {
+                let r = Self::raw(self);
+                let t = r as i32;
+                return if t as f32 == r && r < 2147483648.0 {
+                    Ok(t)
+                }
+                else {
+                    Err(())
+                };
+            }
+            #[inline(always)]
+            pub const fn try_into_i64(self) -> Result<i64, ()> {
+                let r = Self::raw(self);
+                let t = r as i64;
+                return if t as f32 == r && r < 9223372036854775808.0 {
+                    Ok(t)
+                }
+                else {
+                    Err(())
+                };
+            }
+            #[inline(always)]
+            pub const fn try_into_i128(self) -> Result<i128, ()> {
+                let r = Self::raw(self);
+                let t = r as i128;
+                return if t as f32 == r
+                    && r < 170141183460469231731687303715884105728.0
+                {
+                    Ok(t)
+                }
+                else {
+                    Err(())
+                };
+            }
+            #[doc = " Clamps the value to the type's domain."]
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn make_clamped(raw: f32) -> Self {
+                let raw = if raw < 0.0 {
+                    0.0
+                }
+                else if raw > 1.0 {
+                    1.0
+                }
+                else {
+                    raw
+                };
+                if raw.is_nan() {
+                    core::panic!("Share: value not in 0.0..=1.0")
+                }
+                if cfg!(debug_assertions) && !ShareItems::is_valid(raw) {
+                    core::panic!("Share: value not in 0.0..=1.0")
+                }
+                return Self(raw);
+            }
+            #[inline(always)]
+            pub const fn try_make(it: f32) -> Result<Self, f32> {
+                return if it >= 0.0 && it <= 1.0 {
+                    Ok(Self(it))
+                }
+                else {
+                    Err(it)
+                };
+            }
+        }
+        impl ShareItems {
+            #[must_use]
+            #[inline(always)]
+            const fn is_valid(value: f32) -> bool {
+                return value >= 0.0 && value <= 1.0;
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub(self) fn or_panic(it: f32) -> Share {
+                return if it >= 0.0 && it <= 1.0 {
+                    Share(it)
+                }
+                else {
+                    core::panic!("Share: value not in 0.0..=1.0")
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub(self) const fn result_or_panic(value: f32) -> Share {
+                return if value >= 0.0 && value <= 1.0 {
+                    Share(value)
+                }
+                else {
+                    core::panic!("Share: operation result not in 0.0..=1.0")
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            pub(self) const fn make(value: f32) -> Option<Share> {
+                return if value >= 0.0 && value <= 1.0 {
+                    Some(Share(value))
+                }
+                else {
+                    None
+                };
+            }
+        }
+        impl typekin::proof::FloatKin for Share {
+            const DOMAIN: typekin::proof::FloatDomain<Self> = {
+                let domain = typekin::proof::FloatDomain::new(
+                    typekin::proof::FloatKind::F32,
+                )
+                .with_form(typekin::proof::FloatForm::f32(
+                    &[typekin::proof::FloatInterval::f32(0.0, 1.0)],
+                    typekin::proof::FloatFlags::ZEROS,
+                ))
+                .with_extremes(Self(0.0), Self(1.0))
+                .with_domain_dsl("0.0..=1.0")
+                .with_declaration(2009848546910293533u64);
+                unsafe { domain.vouched() }
+            };
+        }
+        impl AsRef<f32> for Share {
+            #[inline(always)]
+            fn as_ref(&self) -> &f32 {
+                return &self.0;
+            }
+        }
+        impl core::str::FromStr for Share {
+            type Err = ();
+            #[inline(always)]
+            fn from_str(source: &str) -> Result<Self, Self::Err> {
+                let value = match <f32 as core::str::FromStr>::from_str(source)
+                {
+                    Ok(value) => value,
+                    Err(_) => {
+                        return Err(());
+                    }
+                };
+                return if value >= 0.0 && value <= 1.0 {
+                    Ok(Self(value))
+                }
+                else {
+                    Err(())
+                };
+            }
+        }
+        impl From<Share> for f32 {
+            #[inline(always)]
+            fn from(value: Share) -> Self {
+                return value.raw() as Self;
+            }
+        }
+        impl From<Share> for f64 {
+            #[inline(always)]
+            fn from(value: Share) -> Self {
+                return value.raw() as Self;
+            }
+        }
+        impl TryFrom<Share> for usize {
+            type Error = ();
+            #[inline(always)]
+            fn try_from(value: Share) -> Result<Self, Self::Error> {
+                return typekin::facet::TryIntoPrim::try_into_usize(value);
+            }
+        }
+        impl TryFrom<Share> for isize {
+            type Error = ();
+            #[inline(always)]
+            fn try_from(value: Share) -> Result<Self, Self::Error> {
+                return typekin::facet::TryIntoPrim::try_into_isize(value);
+            }
+        }
+        impl TryFrom<Share> for u8 {
+            type Error = ();
+            #[inline(always)]
+            fn try_from(value: Share) -> Result<Self, Self::Error> {
+                return typekin::facet::TryIntoPrim::try_into_u8(value);
+            }
+        }
+        impl TryFrom<Share> for u16 {
+            type Error = ();
+            #[inline(always)]
+            fn try_from(value: Share) -> Result<Self, Self::Error> {
+                return typekin::facet::TryIntoPrim::try_into_u16(value);
+            }
+        }
+        impl TryFrom<Share> for u32 {
+            type Error = ();
+            #[inline(always)]
+            fn try_from(value: Share) -> Result<Self, Self::Error> {
+                return typekin::facet::TryIntoPrim::try_into_u32(value);
+            }
+        }
+        impl TryFrom<Share> for u64 {
+            type Error = ();
+            #[inline(always)]
+            fn try_from(value: Share) -> Result<Self, Self::Error> {
+                return typekin::facet::TryIntoPrim::try_into_u64(value);
+            }
+        }
+        impl TryFrom<Share> for u128 {
+            type Error = ();
+            #[inline(always)]
+            fn try_from(value: Share) -> Result<Self, Self::Error> {
+                return typekin::facet::TryIntoPrim::try_into_u128(value);
+            }
+        }
+        impl TryFrom<Share> for i8 {
+            type Error = ();
+            #[inline(always)]
+            fn try_from(value: Share) -> Result<Self, Self::Error> {
+                return typekin::facet::TryIntoPrim::try_into_i8(value);
+            }
+        }
+        impl TryFrom<Share> for i16 {
+            type Error = ();
+            #[inline(always)]
+            fn try_from(value: Share) -> Result<Self, Self::Error> {
+                return typekin::facet::TryIntoPrim::try_into_i16(value);
+            }
+        }
+        impl TryFrom<Share> for i32 {
+            type Error = ();
+            #[inline(always)]
+            fn try_from(value: Share) -> Result<Self, Self::Error> {
+                return typekin::facet::TryIntoPrim::try_into_i32(value);
+            }
+        }
+        impl TryFrom<Share> for i64 {
+            type Error = ();
+            #[inline(always)]
+            fn try_from(value: Share) -> Result<Self, Self::Error> {
+                return typekin::facet::TryIntoPrim::try_into_i64(value);
+            }
+        }
+        impl TryFrom<Share> for i128 {
+            type Error = ();
+            #[inline(always)]
+            fn try_from(value: Share) -> Result<Self, Self::Error> {
+                return typekin::facet::TryIntoPrim::try_into_i128(value);
+            }
+        }
+        impl core::fmt::Debug for Share {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                return f.debug_tuple("Share").field(&self.0).finish();
+            }
+        }
+        impl<T: MathRhs<Self>> core::ops::Add<T> for Share {
+            type Output = Self;
+            #[inline(always)]
+            #[track_caller]
+            fn add(
+                self,
+                rhs: T,
+            ) -> Self::Output {
+                return T::apply_add(self, rhs);
+            }
+        }
+        impl<T: MathRhs<Self>> core::ops::AddAssign<T> for Share {
+            #[inline(always)]
+            #[track_caller]
+            fn add_assign(
+                &mut self,
+                rhs: T,
+            ) {
+                *self = *self + rhs;
+            }
+        }
+        impl<T: MathRhs<Self>> core::ops::Sub<T> for Share {
+            type Output = Self;
+            #[inline(always)]
+            #[track_caller]
+            fn sub(
+                self,
+                rhs: T,
+            ) -> Self::Output {
+                return T::apply_sub(self, rhs);
+            }
+        }
+        impl<T: MathRhs<Self>> core::ops::SubAssign<T> for Share {
+            #[inline(always)]
+            #[track_caller]
+            fn sub_assign(
+                &mut self,
+                rhs: T,
+            ) {
+                *self = *self - rhs;
+            }
+        }
+        impl<T: MathRhs<Self>> core::ops::Mul<T> for Share {
+            type Output = Self;
+            #[inline(always)]
+            #[track_caller]
+            fn mul(
+                self,
+                rhs: T,
+            ) -> Self::Output {
+                return T::apply_mul(self, rhs);
+            }
+        }
+        impl<T: MathRhs<Self>> core::ops::MulAssign<T> for Share {
+            #[inline(always)]
+            #[track_caller]
+            fn mul_assign(
+                &mut self,
+                rhs: T,
+            ) {
+                *self = *self * rhs;
+            }
+        }
+        impl<T: MathRhs<Self>> core::ops::Div<T> for Share {
+            type Output = Self;
+            #[inline(always)]
+            #[track_caller]
+            fn div(
+                self,
+                rhs: T,
+            ) -> Self::Output {
+                return T::apply_div(self, rhs);
+            }
+        }
+        impl<T: MathRhs<Self>> core::ops::DivAssign<T> for Share {
+            #[inline(always)]
+            #[track_caller]
+            fn div_assign(
+                &mut self,
+                rhs: T,
+            ) {
+                *self = *self / rhs;
+            }
+        }
+        impl<T: MathRhs<Self>> core::ops::Rem<T> for Share {
+            type Output = Self;
+            #[inline(always)]
+            #[track_caller]
+            fn rem(
+                self,
+                rhs: T,
+            ) -> Self::Output {
+                return T::apply_rem(self, rhs);
+            }
+        }
+        impl<T: MathRhs<Self>> core::ops::RemAssign<T> for Share {
+            #[inline(always)]
+            #[track_caller]
+            fn rem_assign(
+                &mut self,
+                rhs: T,
+            ) {
+                *self = *self % rhs;
+            }
+        }
+        impl core::ops::Neg for Share {
+            type Output = Self;
+            #[inline(always)]
+            #[track_caller]
+            fn neg(self) -> Self::Output {
+                return typekin::facet::Unary::<Token>::neg(self);
+            }
+        }
+        impl PartialEq<f32> for Share
+        where
+            f32: Copy,
+        {
+            #[inline(always)]
+            fn eq(
+                &self,
+                rhs: &f32,
+            ) -> bool {
+                let lhs = Self::raw(*self);
+                let rhs =
+                    <f32 as typekin::facet::Seal<Share, Token>>::conversion(
+                        *rhs,
+                    );
+                return lhs == rhs;
+            }
+        }
+        #[cfg(any(target_arch = "aarch64", target_arch = "arm"))]
+        impl PartialOrd<f32> for Share
+        where
+            f32: Copy,
+        {
+            #[inline(always)]
+            fn partial_cmp(
+                &self,
+                rhs: &f32,
+            ) -> Option<core::cmp::Ordering> {
+                let lhs = Self::raw(*self);
+                let rhs =
+                    <f32 as typekin::facet::Seal<Share, Token>>::conversion(
+                        *rhs,
+                    );
+                return PartialOrd::partial_cmp(&lhs, &rhs);
+            }
+            #[inline(always)]
+            fn lt(
+                &self,
+                rhs: &f32,
+            ) -> bool {
+                return Self::raw(*self)
+                    < <f32 as typekin::facet::Seal<Share, Token>>::conversion(
+                        *rhs,
+                    );
+            }
+            #[inline(always)]
+            fn le(
+                &self,
+                rhs: &f32,
+            ) -> bool {
+                return Self::raw(*self)
+                    <= <f32 as typekin::facet::Seal<Share, Token>>::conversion(
+                        *rhs,
+                    );
+            }
+            #[inline(always)]
+            fn gt(
+                &self,
+                rhs: &f32,
+            ) -> bool {
+                return Self::raw(*self)
+                    > <f32 as typekin::facet::Seal<Share, Token>>::conversion(
+                        *rhs,
+                    );
+            }
+            #[inline(always)]
+            fn ge(
+                &self,
+                rhs: &f32,
+            ) -> bool {
+                return Self::raw(*self)
+                    >= <f32 as typekin::facet::Seal<Share, Token>>::conversion(
+                        *rhs,
+                    );
+            }
+        }
+        #[cfg(not(any(target_arch = "aarch64", target_arch = "arm")))]
+        impl PartialOrd<f32> for Share
+        where
+            f32: Copy,
+        {
+            #[inline(always)]
+            fn partial_cmp(
+                &self,
+                rhs: &f32,
+            ) -> Option<core::cmp::Ordering> {
+                return<Self as typekin::facet::Compare<Token> > ::compare_friend(self, rhs);
+            }
+        }
+        #[cfg(any(target_arch = "aarch64", target_arch = "arm"))]
+        impl PartialOrd for Share {
+            #[inline(always)]
+            fn partial_cmp(
+                &self,
+                rhs: &Self,
+            ) -> Option<core::cmp::Ordering> {
+                let lhs = Self::raw(*self);
+                let rhs = Self::raw(*rhs);
+                return PartialOrd::partial_cmp(&lhs, &rhs);
+            }
+            #[inline(always)]
+            fn lt(
+                &self,
+                rhs: &Self,
+            ) -> bool {
+                return Self::raw(*self) < Self::raw(*rhs);
+            }
+            #[inline(always)]
+            fn le(
+                &self,
+                rhs: &Self,
+            ) -> bool {
+                return Self::raw(*self) <= Self::raw(*rhs);
+            }
+            #[inline(always)]
+            fn gt(
+                &self,
+                rhs: &Self,
+            ) -> bool {
+                return Self::raw(*self) > Self::raw(*rhs);
+            }
+            #[inline(always)]
+            fn ge(
+                &self,
+                rhs: &Self,
+            ) -> bool {
+                return Self::raw(*self) >= Self::raw(*rhs);
+            }
+        }
+        impl core::fmt::LowerExp for Share {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                let raw = Self::raw(*self);
+                return core::fmt::LowerExp::fmt(&raw, f);
+            }
+        }
+        impl core::fmt::UpperExp for Share {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                let raw = Self::raw(*self);
+                return core::fmt::UpperExp::fmt(&raw, f);
+            }
+        }
+        impl core::iter::Sum for Share {
+            #[inline(always)]
+            fn sum<I>(iter: I) -> Self
+            where
+                I: Iterator<Item = Self>,
+            {
+                let raw = {
+                    let mut items = iter.map(|it| Self::raw(it));
+                    match items.next() {
+                        Some(first) => {
+                            items.fold(first, |folded, it| folded + it)
+                        }
+                        None => 0.0,
+                    }
+                };
+                return ShareItems::result_or_panic(raw);
+            }
+        }
+        impl<'item> core::iter::Sum<&'item Share> for Share {
+            #[inline(always)]
+            fn sum<I>(iter: I) -> Self
+            where
+                I: Iterator<Item = &'item Self>,
+            {
+                let raw = {
+                    let mut items = iter.map(|it| Self::raw(*it));
+                    match items.next() {
+                        Some(first) => {
+                            items.fold(first, |folded, it| folded + it)
+                        }
+                        None => 0.0,
+                    }
+                };
+                return ShareItems::result_or_panic(raw);
+            }
+        }
+        impl core::iter::Product for Share {
+            #[inline(always)]
+            fn product<I>(iter: I) -> Self
+            where
+                I: Iterator<Item = Self>,
+            {
+                let raw = {
+                    let mut items = iter.map(|it| Self::raw(it));
+                    match items.next() {
+                        Some(first) => {
+                            items.fold(first, |folded, it| folded * it)
+                        }
+                        None => 1.0,
+                    }
+                };
+                return ShareItems::result_or_panic(raw);
+            }
+        }
+        impl<'item> core::iter::Product<&'item Share> for Share {
+            #[inline(always)]
+            fn product<I>(iter: I) -> Self
+            where
+                I: Iterator<Item = &'item Self>,
+            {
+                let raw = {
+                    let mut items = iter.map(|it| Self::raw(*it));
+                    match items.next() {
+                        Some(first) => {
+                            items.fold(first, |folded, it| folded * it)
+                        }
+                        None => 1.0,
+                    }
+                };
+                return ShareItems::result_or_panic(raw);
+            }
+        }
+        impl typekin::facet::Typekin for Share {
+            type Raw = f32;
+            type Error = f32;
+            type Conversions = typekin::facet::conversions::F32;
+            const FAILURE_VALUE: &'static str = "Share: value not in 0.0..=1.0";
+            const FAILURE_RESULT: &'static str =
+                "Share: operation result not in 0.0..=1.0";
+            const FAILURE_MAP: &'static str =
+                "Share: map result not in 0.0..=1.0";
+            const FAILURE_OVERFLOW: &'static str = "Share: arithmetic overflow";
+            const FAILURE_DIVISION_BY_ZERO: &'static str =
+                "Share: division by zero";
+            const FAILURE_SYNTAX: &'static str = "Share: text not an f32";
+            #[inline(always)]
+            fn try_construct(it: f32) -> Result<Self, f32> {
+                return if it >= 0.0 && it <= 1.0 {
+                    Ok(Self(it))
+                }
+                else {
+                    Err(it)
+                };
+            }
+            #[inline(always)]
+            fn raw(self) -> f32 {
+                return self.0;
+            }
+        }
+        impl typekin::facet::CoreFloat for Share {
+            #[doc = " Always `false`: no value in the type's domain is NaN."]
+            #[inline(always)]
+            fn is_nan(self) -> bool {
+                return false;
+            }
+            #[doc = " Always `true`: every value in the type's domain is finite."]
+            #[inline(always)]
+            fn is_finite(self) -> bool {
+                return true;
+            }
+            #[doc = " Always `false`: no value in the type's domain is infinite."]
+            #[inline(always)]
+            fn is_infinite(self) -> bool {
+                return false;
+            }
+            #[inline(always)]
+            fn abs(self) -> Self {
+                let it = Self::raw(self).abs();
+                return Self(it);
+            }
+            #[inline(always)]
+            fn checked_abs(self) -> Option<Self> {
+                return match Some(Self::raw(self).abs()) {
+                    Some(value) => ShareItems::make(value),
+                    None => None,
+                };
+            }
+        }
+        impl typekin::facet::CoreFloatUnordered for Share {
+            #[inline(always)]
+            fn min(
+                self,
+                that: Self,
+            ) -> Self {
+                let it = Self::raw(self).min(Self::raw(that));
+                return Self(it);
+            }
+            #[inline(always)]
+            fn checked_min(
+                self,
+                that: Self,
+            ) -> Option<Self> {
+                return match Some(Self::raw(self).min(Self::raw(that))) {
+                    Some(value) => ShareItems::make(value),
+                    None => None,
+                };
+            }
+            #[inline(always)]
+            fn max(
+                self,
+                that: Self,
+            ) -> Self {
+                let it = Self::raw(self).max(Self::raw(that));
+                return Self(it);
+            }
+            #[inline(always)]
+            fn checked_max(
+                self,
+                that: Self,
+            ) -> Option<Self> {
+                return match Some(Self::raw(self).max(Self::raw(that))) {
+                    Some(value) => ShareItems::make(value),
+                    None => None,
+                };
+            }
+            #[inline(always)]
+            #[track_caller]
+            fn clamp(
+                self,
+                min: Self,
+                max: Self,
+            ) -> Self {
+                let it = Self::raw(self).clamp(Self::raw(min), Self::raw(max));
+                return Self(it);
+            }
+        }
+        impl typekin::facet::TypekinCore for Share {
+            type Operations = typekin::facet::CoreOps<
+                true,
+                true,
+                true,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                true,
+                false,
+                false,
+                false,
+                false,
+                false,
+            >;
+        }
+        impl typekin::facet::Aspects for Share {
+            type Arith = typekin::facet::Float;
+            type Level = typekin::facet::Panics;
+            type Produce = typekin::facet::Validated;
+        }
+        impl typekin::facet::TypekinMath<Token> for Share {
+            type Operations = typekin::facet::CheckedFloatOps;
+        }
+    };
+}
+#[allow(unused_imports)]
+pub use share::Share;
+#[allow(unused_imports)]
+pub use share::share;
+
+#[doc(hidden)]
+mod level {
+    #[repr(transparent)]
+    #[derive(
+        ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
+    )]
+    #[cfg_attr(
+        not(any(target_arch = "aarch64", target_arch = "arm")),
+        derive(::core::cmp::PartialOrd)
+    )]
+    #[doc = "\n\ndomain = `0.0..=100.0`, storage = `f64`"]
+    pub struct Level(f64);
+
+    #[doc(hidden)]
+    pub struct LevelItems;
+
+    #[doc(hidden)]
+    #[macro_export]
+    macro_rules! typekin_level_066c6de0ed7f342e {
+        (const $value: expr) => {
+            const {
+                {
+                    #[allow(clippy::redundant_pattern)]
+                    let value = match Level::try_make($value) {
+                        ::core::result::Result::Ok(value @ _) => {
+                            const _: () = ::core::assert!(
+                                <Level as ::typekin::proof::FloatKin>::DOMAIN
+                                    .declaration()
+                                    == 462865674536956974u64
+                            );
+                            value
+                        }
+                        ::core::result::Result::Err(_) => ::core::panic!(
+                            "{}",
+                            ::core::concat!(
+                                "Level: literal not in 0.0..=100.0: ",
+                                ::core::stringify!($value)
+                            ),
+                        ),
+                    };
+                    value
+                }
+            }
+        };
+        ($value: expr) => {{
+            const TYPEKIN_LIT_066C6DE0ED7F342E: Level = {
+                #[allow(clippy::redundant_pattern)]
+                let value = match Level::try_make($value) {
+                    ::core::result::Result::Ok(value @ _) => {
+                        const _: () = ::core::assert!(
+                            <Level as ::typekin::proof::FloatKin>::DOMAIN
+                                .declaration()
+                                == 462865674536956974u64
+                        );
+                        value
+                    }
+                    ::core::result::Result::Err(_) => ::core::panic!(
+                        "{}",
+                        ::core::concat!(
+                            "Level: literal not in 0.0..=100.0: ",
+                            ::core::stringify!($value)
+                        ),
+                    ),
+                };
+                value
+            };
+            TYPEKIN_LIT_066C6DE0ED7F342E
+        }};
+    }
+    #[doc = " A compile-time checked [`Level`] literal."]
+    #[doc(inline)]
+    #[allow(unused_imports)]
+    pub use typekin_level_066c6de0ed7f342e as level;
+    #[allow(dead_code)]
+    #[allow(unused_qualifications)]
+    #[allow(private_bounds)]
+    #[allow(clippy::unnecessary_cast)]
+    #[allow(clippy::manual_range_contains)]
+    #[allow(clippy::redundant_pattern)]
+    #[allow(clippy::question_mark)]
+    #[allow(clippy::self_named_constructors)]
+    #[allow(clippy::incompatible_msrv)]
+    #[allow(clippy::diverging_sub_expression)]
+    #[allow(clippy::multiple_bound_locations)]
+    #[allow(clippy::derive_ord_xor_partial_ord)]
+    const _: () = {
+        typekin::facet::assert_layout::<Level, f64>();
+        const _: () = LevelItems::WITHIN_PROOF_0;
+        const _: () = LevelItems::WITHIN_PROOF_1;
+        pub struct Token;
+
+        impl typekin::facet::Seal<Level, Token> for super::Percent {
+            #[inline(always)]
+            #[track_caller]
+            fn conversion(self) -> f64 {
+                let wide = <super::Percent>::raw(self);
+                let raw = wide as f64;
+                if const {
+                    ! <super::Percent as typekin::proof::internal::float_within::Source<_>> ::DOMAIN.is_vouched()
+                } {
+                    if !LevelItems::is_valid(raw) {
+                        core::panic!("Level: value not in 0.0..=100.0")
+                    }
+                }
+                return raw;
+            }
+        }
+        impl typekin::facet::TryMake<Level, Token> for super::Percent {
+            #[doc = " Cannot fail validation: every value of the source lies in the target's domain."]
+            #[inline(always)]
+            #[track_caller]
+            fn try_make(self) -> Result<Level, f64> {
+                let raw =
+                    <Self as typekin::facet::Seal<Level, Token>>::conversion(
+                        self,
+                    );
+                return Ok(LevelItems::within(raw));
+            }
+        }
+        impl typekin::facet::Make<Level, Token> for super::Percent {
+            #[doc = " Cannot fail validation: every value of the source lies in the target's domain."]
+            #[inline(always)]
+            #[track_caller]
+            fn make(self) -> Level {
+                let raw =
+                    <Self as typekin::facet::Seal<Level, Token>>::conversion(
+                        self,
+                    );
+                return LevelItems::within(raw);
+            }
+        }
+        impl typekin::facet::Seal<Level, Token> for super::Share {
+            #[inline(always)]
+            #[track_caller]
+            fn conversion(self) -> f64 {
+                let wide = <super::Share>::raw(self);
+                let raw = wide as f64;
+                if const {
+                    ! <super::Share as typekin::proof::internal::float_within::Source<_>> ::DOMAIN.is_vouched()
+                } {
+                    if !LevelItems::is_valid(raw) {
+                        core::panic!("Level: value not in 0.0..=100.0")
+                    }
+                }
+                return raw;
+            }
+        }
+        impl typekin::facet::TryMake<Level, Token> for super::Share {
+            #[doc = " Cannot fail validation: every value of the source lies in the target's domain."]
+            #[inline(always)]
+            #[track_caller]
+            fn try_make(self) -> Result<Level, f64> {
+                let raw =
+                    <Self as typekin::facet::Seal<Level, Token>>::conversion(
+                        self,
+                    );
+                return Ok(LevelItems::within(raw));
+            }
+        }
+        impl typekin::facet::Make<Level, Token> for super::Share {
+            #[doc = " Cannot fail validation: every value of the source lies in the target's domain."]
+            #[inline(always)]
+            #[track_caller]
+            fn make(self) -> Level {
+                let raw =
+                    <Self as typekin::facet::Seal<Level, Token>>::conversion(
+                        self,
+                    );
+                return LevelItems::within(raw);
+            }
+        }
+        impl typekin::facet::Grant<(Token, Self)> for Level {
+            type Rights =
+                typekin::facet::Rights<true, true, false, false, false>;
+        }
+        impl typekin::facet::Grant<(Token, f64)> for Level {
+            type Rights =
+                typekin::facet::Rights<false, false, true, false, true>;
+        }
+        trait MathRhs<W: typekin::facet::Aspects>:
+            typekin::facet::ApplyAdd<W, Token>
+            + typekin::facet::ApplySub<W, Token>
+            + typekin::facet::ApplyMul<W, Token>
+            + typekin::facet::ApplyDiv<W, Token>
+            + typekin::facet::ApplyRem<W, Token>
+        {
+        }
+        impl MathRhs<Level> for Level {}
+        impl typekin::facet::MathSlots<Level, Token> for Level {
+            type Add = typekin::facet::DefaultBody;
+            type Sub = typekin::facet::DefaultBody;
+            type Mul = typekin::facet::DefaultBody;
+            type Div = typekin::facet::DefaultBody;
+            type Rem = typekin::facet::DefaultBody;
+        }
+        impl MathRhs<Level> for f64 {}
+        impl<T> typekin::facet::MathSlots<T, Token> for Level
+        where
+            T: typekin::facet::Math<Level, Token>,
+        {
+            type Add = typekin::facet::DefaultBody;
+            type Sub = typekin::facet::DefaultBody;
+            type Mul = typekin::facet::DefaultBody;
+            type Div = typekin::facet::DefaultBody;
+            type Rem = typekin::facet::DefaultBody;
+        }
+        impl Level {
+            #[doc = " Always `false`: no value in the type's domain is NaN."]
+            #[must_use]
+            #[inline(always)]
+            pub const fn is_nan(self) -> bool {
+                return false;
+            }
+            #[doc = " Always `true`: every value in the type's domain is finite."]
+            #[must_use]
+            #[inline(always)]
+            pub const fn is_finite(self) -> bool {
+                return true;
+            }
+            #[doc = " Always `false`: no value in the type's domain is infinite."]
+            #[must_use]
+            #[inline(always)]
+            pub const fn is_infinite(self) -> bool {
+                return false;
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn is_normal(self) -> bool {
+                return Self::raw(self).is_normal();
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn is_subnormal(self) -> bool {
+                return Self::raw(self).is_subnormal();
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn is_sign_positive(self) -> bool {
+                return Self::raw(self).is_sign_positive();
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn is_sign_negative(self) -> bool {
+                return Self::raw(self).is_sign_negative();
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn abs(self) -> Self {
+                let it = Self::raw(self).abs();
+                return Self(it);
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn checked_abs(self) -> Option<Self> {
+                return match Some(Self::raw(self).abs()) {
+                    Some(value) => LevelItems::make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn signum(self) -> Self {
+                let it = Self::raw(self).signum();
+                return LevelItems::result_or_panic(it);
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn checked_signum(self) -> Option<Self> {
+                return match Some(Self::raw(self).signum()) {
+                    Some(value) => LevelItems::make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn copysign(
+                self,
+                sign: Self,
+            ) -> Self {
+                let it = Self::raw(self).copysign(Self::raw(sign));
+                return LevelItems::result_or_panic(it);
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn checked_copysign(
+                self,
+                sign: Self,
+            ) -> Option<Self> {
+                return match Some(Self::raw(self).copysign(Self::raw(sign))) {
+                    Some(value) => LevelItems::make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn recip(self) -> Self {
+                let it = Self::raw(self).recip();
+                return LevelItems::result_or_panic(it);
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn checked_recip(self) -> Option<Self> {
+                return match Some(Self::raw(self).recip()) {
+                    Some(value) => LevelItems::make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn to_degrees(self) -> Self {
+                let it = Self::raw(self).to_degrees();
+                return LevelItems::result_or_panic(it);
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn checked_to_degrees(self) -> Option<Self> {
+                return match Some(Self::raw(self).to_degrees()) {
+                    Some(value) => LevelItems::make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn to_radians(self) -> Self {
+                let it = Self::raw(self).to_radians();
+                return LevelItems::result_or_panic(it);
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn checked_to_radians(self) -> Option<Self> {
+                return match Some(Self::raw(self).to_radians()) {
+                    Some(value) => LevelItems::make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn next_up(self) -> Self {
+                let it = Self::raw(self).next_up();
+                return LevelItems::result_or_panic(it);
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn checked_next_up(self) -> Option<Self> {
+                return match Some(Self::raw(self).next_up()) {
+                    Some(value) => LevelItems::make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn next_down(self) -> Self {
+                let it = Self::raw(self).next_down();
+                return LevelItems::result_or_panic(it);
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn checked_next_down(self) -> Option<Self> {
+                return match Some(Self::raw(self).next_down()) {
+                    Some(value) => LevelItems::make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn midpoint(
+                self,
+                that: Self,
+            ) -> Self {
+                let it = Self::raw(self).midpoint(Self::raw(that));
+                return LevelItems::result_or_panic(it);
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn checked_midpoint(
+                self,
+                that: Self,
+            ) -> Option<Self> {
+                return match Some(Self::raw(self).midpoint(Self::raw(that))) {
+                    Some(value) => LevelItems::make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn min(
+                self,
+                that: Self,
+            ) -> Self {
+                let it = Self::raw(self).min(Self::raw(that));
+                return Self(it);
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn checked_min(
+                self,
+                that: Self,
+            ) -> Option<Self> {
+                return match Some(Self::raw(self).min(Self::raw(that))) {
+                    Some(value) => LevelItems::make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn max(
+                self,
+                that: Self,
+            ) -> Self {
+                let it = Self::raw(self).max(Self::raw(that));
+                return Self(it);
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn checked_max(
+                self,
+                that: Self,
+            ) -> Option<Self> {
+                return match Some(Self::raw(self).max(Self::raw(that))) {
+                    Some(value) => LevelItems::make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn clamp(
+                self,
+                min: Self,
+                max: Self,
+            ) -> Self {
+                let it = Self::raw(self).clamp(Self::raw(min), Self::raw(max));
+                return Self(it);
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn classify(self) -> core::num::FpCategory {
+                return Self::raw(self).classify();
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn to_bits(self) -> u64 {
+                return Self::raw(self).to_bits();
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn from_bits(bits: u64) -> Self {
+                return LevelItems::result_or_panic(f64::from_bits(bits));
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn to_ne_bytes(self) -> [u8; size_of::<f64>()] {
+                return Self::raw(self).to_ne_bytes();
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn from_ne_bytes(bytes: [u8; size_of::<f64>()]) -> Self {
+                return LevelItems::result_or_panic(f64::from_ne_bytes(bytes));
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn to_be_bytes(self) -> [u8; size_of::<f64>()] {
+                return Self::raw(self).to_be_bytes();
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn from_be_bytes(bytes: [u8; size_of::<f64>()]) -> Self {
+                return LevelItems::result_or_panic(f64::from_be_bytes(bytes));
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn to_le_bytes(self) -> [u8; size_of::<f64>()] {
+                return Self::raw(self).to_le_bytes();
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn from_le_bytes(bytes: [u8; size_of::<f64>()]) -> Self {
+                return LevelItems::result_or_panic(f64::from_le_bytes(bytes));
+            }
+        }
+        impl Level {
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub fn of<T>(it: T) -> Level
+            where
+                T: typekin::facet::Make<Level, Token>,
+            {
+                return <T as typekin::facet::Make<Level, Token>>::make(it);
+            }
+            #[inline(always)]
+            #[track_caller]
+            pub fn try_of<T>(it: T) -> Result<Level, f64>
+            where
+                T: typekin::facet::TryMake<Level, Token>,
+            {
+                return <T as typekin::facet::TryMake<Level, Token>>::try_make(
+                    it,
+                );
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn raw(self) -> f64 {
+                return self.0;
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn into_f64(self) -> f64 {
+                return Self::raw(self) as f64;
+            }
+            #[inline(always)]
+            pub const fn try_into_f64(self) -> Result<f64, ()> {
+                return Ok(Self::raw(self) as f64);
+            }
+            #[cfg(any(
+                target_pointer_width = "16",
+                target_pointer_width = "32"
+            ))]
+            #[inline(always)]
+            pub const fn try_into_usize(self) -> Result<usize, ()> {
+                let r = Self::raw(self);
+                let t = r as usize;
+                return if t as f64 == r { Ok(t) } else { Err(()) };
+            }
+            #[cfg(target_pointer_width = "64")]
+            #[inline(always)]
+            pub const fn try_into_usize(self) -> Result<usize, ()> {
+                let r = Self::raw(self);
+                let t = r as usize;
+                return if t as f64 == r && r < 18446744073709551616.0 {
+                    Ok(t)
+                }
+                else {
+                    Err(())
+                };
+            }
+            #[cfg(any(
+                target_pointer_width = "16",
+                target_pointer_width = "32"
+            ))]
+            #[inline(always)]
+            pub const fn try_into_isize(self) -> Result<isize, ()> {
+                let r = Self::raw(self);
+                let t = r as isize;
+                return if t as f64 == r { Ok(t) } else { Err(()) };
+            }
+            #[cfg(target_pointer_width = "64")]
+            #[inline(always)]
+            pub const fn try_into_isize(self) -> Result<isize, ()> {
+                let r = Self::raw(self);
+                let t = r as isize;
+                return if t as f64 == r && r < 9223372036854775808.0 {
+                    Ok(t)
+                }
+                else {
+                    Err(())
+                };
+            }
+            #[inline(always)]
+            pub const fn try_into_u8(self) -> Result<u8, ()> {
+                let r = Self::raw(self);
+                let t = r as u8;
+                return if t as f64 == r { Ok(t) } else { Err(()) };
+            }
+            #[inline(always)]
+            pub const fn try_into_u16(self) -> Result<u16, ()> {
+                let r = Self::raw(self);
+                let t = r as u16;
+                return if t as f64 == r { Ok(t) } else { Err(()) };
+            }
+            #[inline(always)]
+            pub const fn try_into_u32(self) -> Result<u32, ()> {
+                let r = Self::raw(self);
+                let t = r as u32;
+                return if t as f64 == r { Ok(t) } else { Err(()) };
+            }
+            #[inline(always)]
+            pub const fn try_into_u64(self) -> Result<u64, ()> {
+                let r = Self::raw(self);
+                let t = r as u64;
+                return if t as f64 == r && r < 18446744073709551616.0 {
+                    Ok(t)
+                }
+                else {
+                    Err(())
+                };
+            }
+            #[inline(always)]
+            pub const fn try_into_u128(self) -> Result<u128, ()> {
+                let r = Self::raw(self);
+                let t = r as u128;
+                return if t as f64 == r
+                    && r < 340282366920938463463374607431768211456.0
+                {
+                    Ok(t)
+                }
+                else {
+                    Err(())
+                };
+            }
+            #[inline(always)]
+            pub const fn try_into_i8(self) -> Result<i8, ()> {
+                let r = Self::raw(self);
+                let t = r as i8;
+                return if t as f64 == r { Ok(t) } else { Err(()) };
+            }
+            #[inline(always)]
+            pub const fn try_into_i16(self) -> Result<i16, ()> {
+                let r = Self::raw(self);
+                let t = r as i16;
+                return if t as f64 == r { Ok(t) } else { Err(()) };
+            }
+            #[inline(always)]
+            pub const fn try_into_i32(self) -> Result<i32, ()> {
+                let r = Self::raw(self);
+                let t = r as i32;
+                return if t as f64 == r { Ok(t) } else { Err(()) };
+            }
+            #[inline(always)]
+            pub const fn try_into_i64(self) -> Result<i64, ()> {
+                let r = Self::raw(self);
+                let t = r as i64;
+                return if t as f64 == r && r < 9223372036854775808.0 {
+                    Ok(t)
+                }
+                else {
+                    Err(())
+                };
+            }
+            #[inline(always)]
+            pub const fn try_into_i128(self) -> Result<i128, ()> {
+                let r = Self::raw(self);
+                let t = r as i128;
+                return if t as f64 == r
+                    && r < 170141183460469231731687303715884105728.0
+                {
+                    Ok(t)
+                }
+                else {
+                    Err(())
+                };
+            }
+            #[inline(always)]
+            pub const fn try_into_f32(self) -> Result<f32, ()> {
+                let r = Self::raw(self);
+                let t = r as f32;
+                return if t as f64 == r || r.is_nan() {
+                    Ok(t)
+                }
+                else {
+                    Err(())
+                };
+            }
+            #[doc = " Clamps the value to the type's domain."]
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn make_clamped(raw: f64) -> Self {
+                let raw = if raw < 0.0 {
+                    0.0
+                }
+                else if raw > 100.0 {
+                    100.0
+                }
+                else {
+                    raw
+                };
+                if raw.is_nan() {
+                    core::panic!("Level: value not in 0.0..=100.0")
+                }
+                if cfg!(debug_assertions) && !LevelItems::is_valid(raw) {
+                    core::panic!("Level: value not in 0.0..=100.0")
+                }
+                return Self(raw);
+            }
+            #[inline(always)]
+            pub const fn try_make(it: f64) -> Result<Self, f64> {
+                return if it >= 0.0 && it <= 100.0 {
+                    Ok(Self(it))
+                }
+                else {
+                    Err(it)
+                };
+            }
+        }
+        impl LevelItems {
+            #[must_use]
+            #[inline(always)]
+            const fn is_valid(value: f64) -> bool {
+                return value >= 0.0 && value <= 100.0;
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub(self) fn or_panic(it: f64) -> Level {
+                return if it >= 0.0 && it <= 100.0 {
+                    Level(it)
+                }
+                else {
+                    core::panic!("Level: value not in 0.0..=100.0")
+                };
+            }
+            #[doc(hidden)]
+            #[must_use]
+            #[inline(always)]
+            pub(self) fn within(raw: f64) -> Level {
+                debug_assert!(
+                    self::LevelItems::is_valid(raw),
+                    "typekin within proof violated",
+                );
+                return Level(raw);
+            }
+            #[doc(hidden)]
+            const WITHIN_PROOF_0: () = {
+                let source =  & <super::Percent as typekin::proof::internal::float_within::Source<_>> ::DOMAIN;
+                source.check_raw(<super::Percent>::raw);
+                source
+                    .prove(
+                        typekin::proof::internal::float_within::FloatSet::new(
+                            typekin::proof::FloatKind::F64,
+                            &[typekin::proof::FloatInterval::f64(0.0, 100.0)],
+                            typekin::proof::FloatFlags::ZEROS,
+                        ),
+                    )
+                    .require("Percent not within Level: ");
+            };
+            #[doc(hidden)]
+            const WITHIN_PROOF_1: () = {
+                let source =  & <super::Share as typekin::proof::internal::float_within::Source<_>> ::DOMAIN;
+                source.check_raw(<super::Share>::raw);
+                source
+                    .prove(
+                        typekin::proof::internal::float_within::FloatSet::new(
+                            typekin::proof::FloatKind::F64,
+                            &[typekin::proof::FloatInterval::f64(0.0, 100.0)],
+                            typekin::proof::FloatFlags::ZEROS,
+                        ),
+                    )
+                    .require("Share not within Level: ");
+            };
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub(self) const fn result_or_panic(value: f64) -> Level {
+                return if value >= 0.0 && value <= 100.0 {
+                    Level(value)
+                }
+                else {
+                    core::panic!("Level: operation result not in 0.0..=100.0")
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            pub(self) const fn make(value: f64) -> Option<Level> {
+                return if value >= 0.0 && value <= 100.0 {
+                    Some(Level(value))
+                }
+                else {
+                    None
+                };
+            }
+        }
+        impl typekin::proof::FloatKin for Level {
+            const DOMAIN: typekin::proof::FloatDomain<Self> = {
+                let domain = typekin::proof::FloatDomain::new(
+                    typekin::proof::FloatKind::F64,
+                )
+                .with_form(typekin::proof::FloatForm::f64(
+                    &[typekin::proof::FloatInterval::f64(0.0, 100.0)],
+                    typekin::proof::FloatFlags::ZEROS,
+                ))
+                .with_extremes(Self(0.0), Self(100.0))
+                .with_domain_dsl("0.0..=100.0")
+                .with_declaration(462865674536956974u64);
+                unsafe { domain.vouched() }
+            };
+        }
+        impl AsRef<f64> for Level {
+            #[inline(always)]
+            fn as_ref(&self) -> &f64 {
+                return &self.0;
+            }
+        }
+        impl core::str::FromStr for Level {
+            type Err = ();
+            #[inline(always)]
+            fn from_str(source: &str) -> Result<Self, Self::Err> {
+                let value = match <f64 as core::str::FromStr>::from_str(source)
+                {
+                    Ok(value) => value,
+                    Err(_) => {
+                        return Err(());
+                    }
+                };
+                return if value >= 0.0 && value <= 100.0 {
+                    Ok(Self(value))
+                }
+                else {
+                    Err(())
+                };
+            }
+        }
+        impl From<Level> for f64 {
+            #[inline(always)]
+            fn from(value: Level) -> Self {
+                return value.raw() as Self;
+            }
+        }
+        impl TryFrom<Level> for usize {
+            type Error = ();
+            #[inline(always)]
+            fn try_from(value: Level) -> Result<Self, Self::Error> {
+                return typekin::facet::TryIntoPrim::try_into_usize(value);
+            }
+        }
+        impl TryFrom<Level> for isize {
+            type Error = ();
+            #[inline(always)]
+            fn try_from(value: Level) -> Result<Self, Self::Error> {
+                return typekin::facet::TryIntoPrim::try_into_isize(value);
+            }
+        }
+        impl TryFrom<Level> for u8 {
+            type Error = ();
+            #[inline(always)]
+            fn try_from(value: Level) -> Result<Self, Self::Error> {
+                return typekin::facet::TryIntoPrim::try_into_u8(value);
+            }
+        }
+        impl TryFrom<Level> for u16 {
+            type Error = ();
+            #[inline(always)]
+            fn try_from(value: Level) -> Result<Self, Self::Error> {
+                return typekin::facet::TryIntoPrim::try_into_u16(value);
+            }
+        }
+        impl TryFrom<Level> for u32 {
+            type Error = ();
+            #[inline(always)]
+            fn try_from(value: Level) -> Result<Self, Self::Error> {
+                return typekin::facet::TryIntoPrim::try_into_u32(value);
+            }
+        }
+        impl TryFrom<Level> for u64 {
+            type Error = ();
+            #[inline(always)]
+            fn try_from(value: Level) -> Result<Self, Self::Error> {
+                return typekin::facet::TryIntoPrim::try_into_u64(value);
+            }
+        }
+        impl TryFrom<Level> for u128 {
+            type Error = ();
+            #[inline(always)]
+            fn try_from(value: Level) -> Result<Self, Self::Error> {
+                return typekin::facet::TryIntoPrim::try_into_u128(value);
+            }
+        }
+        impl TryFrom<Level> for i8 {
+            type Error = ();
+            #[inline(always)]
+            fn try_from(value: Level) -> Result<Self, Self::Error> {
+                return typekin::facet::TryIntoPrim::try_into_i8(value);
+            }
+        }
+        impl TryFrom<Level> for i16 {
+            type Error = ();
+            #[inline(always)]
+            fn try_from(value: Level) -> Result<Self, Self::Error> {
+                return typekin::facet::TryIntoPrim::try_into_i16(value);
+            }
+        }
+        impl TryFrom<Level> for i32 {
+            type Error = ();
+            #[inline(always)]
+            fn try_from(value: Level) -> Result<Self, Self::Error> {
+                return typekin::facet::TryIntoPrim::try_into_i32(value);
+            }
+        }
+        impl TryFrom<Level> for i64 {
+            type Error = ();
+            #[inline(always)]
+            fn try_from(value: Level) -> Result<Self, Self::Error> {
+                return typekin::facet::TryIntoPrim::try_into_i64(value);
+            }
+        }
+        impl TryFrom<Level> for i128 {
+            type Error = ();
+            #[inline(always)]
+            fn try_from(value: Level) -> Result<Self, Self::Error> {
+                return typekin::facet::TryIntoPrim::try_into_i128(value);
+            }
+        }
+        impl TryFrom<Level> for f32 {
+            type Error = ();
+            #[inline(always)]
+            fn try_from(value: Level) -> Result<Self, Self::Error> {
+                return typekin::facet::TryIntoPrim::try_into_f32(value);
+            }
+        }
+        impl core::fmt::Debug for Level {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                return f.debug_tuple("Level").field(&self.0).finish();
+            }
+        }
+        impl<T: MathRhs<Self>> core::ops::Add<T> for Level {
+            type Output = Self;
+            #[inline(always)]
+            #[track_caller]
+            fn add(
+                self,
+                rhs: T,
+            ) -> Self::Output {
+                return T::apply_add(self, rhs);
+            }
+        }
+        impl<T: MathRhs<Self>> core::ops::AddAssign<T> for Level {
+            #[inline(always)]
+            #[track_caller]
+            fn add_assign(
+                &mut self,
+                rhs: T,
+            ) {
+                *self = *self + rhs;
+            }
+        }
+        impl<T: MathRhs<Self>> core::ops::Sub<T> for Level {
+            type Output = Self;
+            #[inline(always)]
+            #[track_caller]
+            fn sub(
+                self,
+                rhs: T,
+            ) -> Self::Output {
+                return T::apply_sub(self, rhs);
+            }
+        }
+        impl<T: MathRhs<Self>> core::ops::SubAssign<T> for Level {
+            #[inline(always)]
+            #[track_caller]
+            fn sub_assign(
+                &mut self,
+                rhs: T,
+            ) {
+                *self = *self - rhs;
+            }
+        }
+        impl<T: MathRhs<Self>> core::ops::Mul<T> for Level {
+            type Output = Self;
+            #[inline(always)]
+            #[track_caller]
+            fn mul(
+                self,
+                rhs: T,
+            ) -> Self::Output {
+                return T::apply_mul(self, rhs);
+            }
+        }
+        impl<T: MathRhs<Self>> core::ops::MulAssign<T> for Level {
+            #[inline(always)]
+            #[track_caller]
+            fn mul_assign(
+                &mut self,
+                rhs: T,
+            ) {
+                *self = *self * rhs;
+            }
+        }
+        impl<T: MathRhs<Self>> core::ops::Div<T> for Level {
+            type Output = Self;
+            #[inline(always)]
+            #[track_caller]
+            fn div(
+                self,
+                rhs: T,
+            ) -> Self::Output {
+                return T::apply_div(self, rhs);
+            }
+        }
+        impl<T: MathRhs<Self>> core::ops::DivAssign<T> for Level {
+            #[inline(always)]
+            #[track_caller]
+            fn div_assign(
+                &mut self,
+                rhs: T,
+            ) {
+                *self = *self / rhs;
+            }
+        }
+        impl<T: MathRhs<Self>> core::ops::Rem<T> for Level {
+            type Output = Self;
+            #[inline(always)]
+            #[track_caller]
+            fn rem(
+                self,
+                rhs: T,
+            ) -> Self::Output {
+                return T::apply_rem(self, rhs);
+            }
+        }
+        impl<T: MathRhs<Self>> core::ops::RemAssign<T> for Level {
+            #[inline(always)]
+            #[track_caller]
+            fn rem_assign(
+                &mut self,
+                rhs: T,
+            ) {
+                *self = *self % rhs;
+            }
+        }
+        impl core::ops::Neg for Level {
+            type Output = Self;
+            #[inline(always)]
+            #[track_caller]
+            fn neg(self) -> Self::Output {
+                return typekin::facet::Unary::<Token>::neg(self);
+            }
+        }
+        impl PartialEq<f64> for Level
+        where
+            f64: Copy,
+        {
+            #[inline(always)]
+            fn eq(
+                &self,
+                rhs: &f64,
+            ) -> bool {
+                let lhs = Self::raw(*self);
+                let rhs =
+                    <f64 as typekin::facet::Seal<Level, Token>>::conversion(
+                        *rhs,
+                    );
+                return lhs == rhs;
+            }
+        }
+        #[cfg(any(target_arch = "aarch64", target_arch = "arm"))]
+        impl PartialOrd<f64> for Level
+        where
+            f64: Copy,
+        {
+            #[inline(always)]
+            fn partial_cmp(
+                &self,
+                rhs: &f64,
+            ) -> Option<core::cmp::Ordering> {
+                let lhs = Self::raw(*self);
+                let rhs =
+                    <f64 as typekin::facet::Seal<Level, Token>>::conversion(
+                        *rhs,
+                    );
+                return PartialOrd::partial_cmp(&lhs, &rhs);
+            }
+            #[inline(always)]
+            fn lt(
+                &self,
+                rhs: &f64,
+            ) -> bool {
+                return Self::raw(*self)
+                    < <f64 as typekin::facet::Seal<Level, Token>>::conversion(
+                        *rhs,
+                    );
+            }
+            #[inline(always)]
+            fn le(
+                &self,
+                rhs: &f64,
+            ) -> bool {
+                return Self::raw(*self)
+                    <= <f64 as typekin::facet::Seal<Level, Token>>::conversion(
+                        *rhs,
+                    );
+            }
+            #[inline(always)]
+            fn gt(
+                &self,
+                rhs: &f64,
+            ) -> bool {
+                return Self::raw(*self)
+                    > <f64 as typekin::facet::Seal<Level, Token>>::conversion(
+                        *rhs,
+                    );
+            }
+            #[inline(always)]
+            fn ge(
+                &self,
+                rhs: &f64,
+            ) -> bool {
+                return Self::raw(*self)
+                    >= <f64 as typekin::facet::Seal<Level, Token>>::conversion(
+                        *rhs,
+                    );
+            }
+        }
+        #[cfg(not(any(target_arch = "aarch64", target_arch = "arm")))]
+        impl PartialOrd<f64> for Level
+        where
+            f64: Copy,
+        {
+            #[inline(always)]
+            fn partial_cmp(
+                &self,
+                rhs: &f64,
+            ) -> Option<core::cmp::Ordering> {
+                return<Self as typekin::facet::Compare<Token> > ::compare_friend(self, rhs);
+            }
+        }
+        #[cfg(any(target_arch = "aarch64", target_arch = "arm"))]
+        impl PartialOrd for Level {
+            #[inline(always)]
+            fn partial_cmp(
+                &self,
+                rhs: &Self,
+            ) -> Option<core::cmp::Ordering> {
+                let lhs = Self::raw(*self);
+                let rhs = Self::raw(*rhs);
+                return PartialOrd::partial_cmp(&lhs, &rhs);
+            }
+            #[inline(always)]
+            fn lt(
+                &self,
+                rhs: &Self,
+            ) -> bool {
+                return Self::raw(*self) < Self::raw(*rhs);
+            }
+            #[inline(always)]
+            fn le(
+                &self,
+                rhs: &Self,
+            ) -> bool {
+                return Self::raw(*self) <= Self::raw(*rhs);
+            }
+            #[inline(always)]
+            fn gt(
+                &self,
+                rhs: &Self,
+            ) -> bool {
+                return Self::raw(*self) > Self::raw(*rhs);
+            }
+            #[inline(always)]
+            fn ge(
+                &self,
+                rhs: &Self,
+            ) -> bool {
+                return Self::raw(*self) >= Self::raw(*rhs);
+            }
+        }
+        impl core::fmt::LowerExp for Level {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                let raw = Self::raw(*self);
+                return core::fmt::LowerExp::fmt(&raw, f);
+            }
+        }
+        impl core::fmt::UpperExp for Level {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                let raw = Self::raw(*self);
+                return core::fmt::UpperExp::fmt(&raw, f);
+            }
+        }
+        impl core::iter::Sum for Level {
+            #[inline(always)]
+            fn sum<I>(iter: I) -> Self
+            where
+                I: Iterator<Item = Self>,
+            {
+                let raw = {
+                    let mut items = iter.map(|it| Self::raw(it));
+                    match items.next() {
+                        Some(first) => {
+                            items.fold(first, |folded, it| folded + it)
+                        }
+                        None => 0.0,
+                    }
+                };
+                return LevelItems::result_or_panic(raw);
+            }
+        }
+        impl<'item> core::iter::Sum<&'item Level> for Level {
+            #[inline(always)]
+            fn sum<I>(iter: I) -> Self
+            where
+                I: Iterator<Item = &'item Self>,
+            {
+                let raw = {
+                    let mut items = iter.map(|it| Self::raw(*it));
+                    match items.next() {
+                        Some(first) => {
+                            items.fold(first, |folded, it| folded + it)
+                        }
+                        None => 0.0,
+                    }
+                };
+                return LevelItems::result_or_panic(raw);
+            }
+        }
+        impl core::iter::Product for Level {
+            #[inline(always)]
+            fn product<I>(iter: I) -> Self
+            where
+                I: Iterator<Item = Self>,
+            {
+                let raw = {
+                    let mut items = iter.map(|it| Self::raw(it));
+                    match items.next() {
+                        Some(first) => {
+                            items.fold(first, |folded, it| folded * it)
+                        }
+                        None => 1.0,
+                    }
+                };
+                return LevelItems::result_or_panic(raw);
+            }
+        }
+        impl<'item> core::iter::Product<&'item Level> for Level {
+            #[inline(always)]
+            fn product<I>(iter: I) -> Self
+            where
+                I: Iterator<Item = &'item Self>,
+            {
+                let raw = {
+                    let mut items = iter.map(|it| Self::raw(*it));
+                    match items.next() {
+                        Some(first) => {
+                            items.fold(first, |folded, it| folded * it)
+                        }
+                        None => 1.0,
+                    }
+                };
+                return LevelItems::result_or_panic(raw);
+            }
+        }
+        impl typekin::facet::Typekin for Level {
+            type Raw = f64;
+            type Error = f64;
+            type Conversions = typekin::facet::conversions::F64;
+            const FAILURE_VALUE: &'static str =
+                "Level: value not in 0.0..=100.0";
+            const FAILURE_RESULT: &'static str =
+                "Level: operation result not in 0.0..=100.0";
+            const FAILURE_MAP: &'static str =
+                "Level: map result not in 0.0..=100.0";
+            const FAILURE_OVERFLOW: &'static str = "Level: arithmetic overflow";
+            const FAILURE_DIVISION_BY_ZERO: &'static str =
+                "Level: division by zero";
+            const FAILURE_SYNTAX: &'static str = "Level: text not an f64";
+            #[inline(always)]
+            fn try_construct(it: f64) -> Result<Self, f64> {
+                return if it >= 0.0 && it <= 100.0 {
+                    Ok(Self(it))
+                }
+                else {
+                    Err(it)
+                };
+            }
+            #[inline(always)]
+            fn raw(self) -> f64 {
+                return self.0;
+            }
+        }
+        impl typekin::facet::CoreFloat for Level {
+            #[doc = " Always `false`: no value in the type's domain is NaN."]
+            #[inline(always)]
+            fn is_nan(self) -> bool {
+                return false;
+            }
+            #[doc = " Always `true`: every value in the type's domain is finite."]
+            #[inline(always)]
+            fn is_finite(self) -> bool {
+                return true;
+            }
+            #[doc = " Always `false`: no value in the type's domain is infinite."]
+            #[inline(always)]
+            fn is_infinite(self) -> bool {
+                return false;
+            }
+            #[inline(always)]
+            fn abs(self) -> Self {
+                let it = Self::raw(self).abs();
+                return Self(it);
+            }
+            #[inline(always)]
+            fn checked_abs(self) -> Option<Self> {
+                return match Some(Self::raw(self).abs()) {
+                    Some(value) => LevelItems::make(value),
+                    None => None,
+                };
+            }
+        }
+        impl typekin::facet::CoreFloatUnordered for Level {
+            #[inline(always)]
+            fn min(
+                self,
+                that: Self,
+            ) -> Self {
+                let it = Self::raw(self).min(Self::raw(that));
+                return Self(it);
+            }
+            #[inline(always)]
+            fn checked_min(
+                self,
+                that: Self,
+            ) -> Option<Self> {
+                return match Some(Self::raw(self).min(Self::raw(that))) {
+                    Some(value) => LevelItems::make(value),
+                    None => None,
+                };
+            }
+            #[inline(always)]
+            fn max(
+                self,
+                that: Self,
+            ) -> Self {
+                let it = Self::raw(self).max(Self::raw(that));
+                return Self(it);
+            }
+            #[inline(always)]
+            fn checked_max(
+                self,
+                that: Self,
+            ) -> Option<Self> {
+                return match Some(Self::raw(self).max(Self::raw(that))) {
+                    Some(value) => LevelItems::make(value),
+                    None => None,
+                };
+            }
+            #[inline(always)]
+            #[track_caller]
+            fn clamp(
+                self,
+                min: Self,
+                max: Self,
+            ) -> Self {
+                let it = Self::raw(self).clamp(Self::raw(min), Self::raw(max));
+                return Self(it);
+            }
+        }
+        impl typekin::facet::TypekinCore for Level {
+            type Operations = typekin::facet::CoreOps<
+                true,
+                true,
+                true,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                true,
+                false,
+                false,
+                false,
+                false,
+                false,
+            >;
+        }
+        impl typekin::facet::Aspects for Level {
+            type Arith = typekin::facet::Float;
+            type Level = typekin::facet::Panics;
+            type Produce = typekin::facet::Validated;
+        }
+        impl typekin::facet::TypekinMath<Token> for Level {
+            type Operations = typekin::facet::CheckedFloatOps;
+        }
+    };
+}
+#[allow(unused_imports)]
+pub use level::Level;
+#[allow(unused_imports)]
+pub use level::level;
+
 fn main() {
     let percent = Percent::try_make(42).unwrap();
     let port = Port::try_make(443).unwrap();
@@ -10185,13 +12840,14 @@ fn main() {
     let from_percent = Byte::of(percent);
     let from_u8 = Byte::of(7u8);
     let positive = Positive::of(port);
-    // Validation is `Percent`'s, inside the user's `From`.
-    let from_reading = Byte::of(Reading(180));
+    let level_from_percent = Level::of(percent);
+    let level_from_share = Level::of(Share::try_make(0.5).unwrap());
     // Zero is a `Percent` but no `Score`: `try_of` reports it.
     let zero = Percent::try_make(0).unwrap();
     assert_eq!(Score::try_of(zero).map(Score::raw), Err(0));
     assert_eq!(Score::try_of(percent).map(Score::raw), Ok(42));
 
     println!("{} {}", from_percent.raw(), from_u8.raw());
-    println!("{} {}", positive.raw(), from_reading.raw());
+    println!("{}", positive.raw());
+    println!("{} {}", level_from_percent.raw(), level_from_share.raw());
 }

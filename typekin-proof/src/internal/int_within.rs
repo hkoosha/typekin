@@ -263,17 +263,28 @@ pub const fn gcd(
 // -----------------------------------------------------------------------------
 // Integer domains
 
-#[must_use]
-const fn bounds((signed, bits): (bool, u32)) -> (IntValue, IntValue) {
-    let IntPiece { lo, hi, .. } = IntPiece::full(signed, bits)[0];
-    return (lo, hi);
+/// A primitive integer type: `i16` is signed with 16 bits.
+#[derive(Clone, Copy)]
+pub struct RawInt {
+    pub signed: bool,
+
+    pub bits: u32,
+}
+
+impl RawInt {
+    /// The least and the greatest value of the type.
+    #[must_use]
+    const fn bounds(self) -> (IntValue, IntValue) {
+        let IntPiece { lo, hi, .. } = IntPiece::full(self.signed, self.bits)[0];
+        return (lo, hi);
+    }
 }
 
 /// A form proof of `Within`: every value the source publishes lies in the
 /// set the target accepts.
 pub const fn int_from_int<T>(
     source: &IntDomain<T>,
-    raw: (bool, u32),
+    raw: RawInt,
     target: Result<&[IntPiece], &str>,
     (range, domain, cannot, budget): (&str, &str, &str, &str),
 ) {
@@ -285,7 +296,7 @@ pub const fn int_from_int<T>(
         Ok(form) => form,
         Err(reason) => fail_with_reason(cannot, reason),
     };
-    let (min, max) = bounds(raw);
+    let (min, max) = raw.bounds();
     match subset(source_form.pieces(), target, min, max) {
         Verdict::Proven => {}
         Verdict::Range(it) => fail_with_value(range, it),
@@ -293,6 +304,42 @@ pub const fn int_from_int<T>(
         Verdict::Budget(needed) => {
             fail_with_value(budget, IntValue::gte0(needed))
         }
+    }
+}
+
+/// Whether every value the source publishes lies in the set the target
+/// accepts, `false` where that is not known.
+#[must_use]
+pub const fn int_implies<T>(
+    source: &IntDomain<T>,
+    raw: RawInt,
+    target: &[IntPiece],
+) -> bool {
+    let Ok(form) = source.form()
+    else {
+        return false;
+    };
+    let (min, max) = raw.bounds();
+    return matches!(subset(form.pieces(), target, min, max), Verdict::Proven);
+}
+
+/// Fail unless every value the source publishes fits the target's raw type.
+pub const fn int_fits<T>(
+    source: &IntDomain<T>,
+    raw: RawInt,
+    (range, cannot): (&str, &str),
+) {
+    let (min, max) = raw.bounds();
+    let all = IntPiece::full(source.signed(), source.bits());
+    if outside(all, min, max).is_none() {
+        return;
+    }
+    let form = match source.form() {
+        Ok(form) => form,
+        Err(reason) => fail_with_reason(cannot, reason),
+    };
+    if let Some(value) = outside(form.pieces(), min, max) {
+        fail_with_value(range, value);
     }
 }
 
@@ -345,14 +392,10 @@ pub const fn assert_window<T>(
     }
 }
 
-/// Whether this field alone proves that the packed record is never zero,
-/// because the field never is. Unlike the fit check, an unvouched field
-/// cannot prove it: a wrong answer would put zero in a `NonZero`.
+/// Whether the published values leave out zero. A packed record with such a
+/// field is never zero.
 #[must_use]
-pub const fn vouches_non_zero<T>(domain: &IntDomain<T>) -> bool {
-    if !domain.is_vouched() {
-        return false;
-    }
+pub const fn excludes_zero<T>(domain: &IntDomain<T>) -> bool {
     if let Some(table) = domain.table() {
         return !table[if domain.signed() { 128 } else { 0 }];
     }
@@ -370,8 +413,8 @@ pub const fn vouches_non_zero<T>(domain: &IntDomain<T>) -> bool {
     return true;
 }
 
-/// The table tier of `Within` and `typekin` friends. The caller supplies
-/// only the validation, which can call per-type `const fn`s.
+/// The table tier of `Within` friends. The caller supplies only the
+/// validation, which can call per-type `const fn`s.
 // FIXME: implement `Iterator` in place of `next_value` once constants can
 // iterate.
 pub struct Table<'a> {
@@ -383,19 +426,19 @@ pub struct Table<'a> {
     loss: Option<&'a str>,
 }
 
-/// `loss` names a failed exact conversion. Without it, skip out-of-range
-/// values: a `Make` friend rejects those before running any checks.
+/// `loss` starts the message for a value outside the target's raw type.
+/// `None`: every value fits.
 #[must_use]
 pub const fn table<'a, T>(
     source: &IntDomain<T>,
-    raw: (bool, u32),
+    raw: RawInt,
     loss: Option<&'a str>,
 ) -> Option<Table<'a>> {
     let Some(valid) = source.table()
     else {
         return None;
     };
-    let (min, max) = bounds(raw);
+    let (min, max) = raw.bounds();
     return Some(Table {
         valid,
         offset: if source.signed() { 128 } else { 0 },
@@ -427,6 +470,8 @@ impl Table<'_> {
         return None;
     }
 }
+
+/// Fail with `head` and `raw` where the target's validation rejects it.
 pub const fn table_check(
     raw: i16,
     valid: bool,
@@ -434,47 +479,5 @@ pub const fn table_check(
 ) {
     if !valid {
         fail_with_value(head, IntValue::new(raw as i128));
-    }
-}
-
-/// Which checks of a `typekin` friend its form implies. Opaque checks
-/// (including callbacks) stay false. For comparisons and arithmetic the
-/// cast itself must be exact, even when no checks can be skipped.
-pub const fn int_implied<T>(
-    source: &IntDomain<T>,
-    raw: (bool, u32),
-    exact: Option<(&str, &str, &str)>,
-    checks: &[(usize, &[IntPiece])],
-    implied: &mut [bool],
-) {
-    let (min, max) = bounds(raw);
-    let form = match source.form() {
-        Ok(form) => form,
-        Err(reason) => {
-            if let Some((_, cannot, _)) = exact {
-                let all = IntPiece::full(source.signed(), source.bits());
-                if outside(all, min, max).is_some() {
-                    fail_with_reason(cannot, reason);
-                }
-            }
-            return;
-        }
-    };
-    let form = form.pieces();
-    if let Some((lossy, _, budget)) = exact {
-        match subset(form, IntPiece::full(raw.0, raw.1), min, max) {
-            Verdict::Range(it) => fail_with_value(lossy, it),
-            Verdict::Budget(needed) => {
-                fail_with_value(budget, IntValue::gte0(needed))
-            }
-            Verdict::Proven | Verdict::Domain(..) => {}
-        }
-    }
-    let mut i = 0;
-    while i < checks.len() {
-        let (index, target) = checks[i];
-        implied[index] =
-            matches!(subset(form, target, min, max), Verdict::Proven);
-        i += 1;
     }
 }

@@ -46,7 +46,7 @@ pub struct Port(u16);
 #[typekin::integral(domain = ..=100 FACET)]
 pub struct Percent(u8);
 
-#[typekin::integral(domain = ..=255, friend = _(Percent) -> Within FACET)]
+#[typekin::integral(domain = ..=255, friend = Within for Percent FACET)]
 pub struct Byte(u16);
 
 #[typekin::float(domain = 0.0..=1.0 FACET)]

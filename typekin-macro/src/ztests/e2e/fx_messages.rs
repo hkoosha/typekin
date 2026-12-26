@@ -55,7 +55,7 @@ impl NameSource {
 /// Text with a callback and an untrusted friend.
 #[typekin::text(
     domain = self::is_name(_),
-    friend = NameSource::into_string(NameSource) -> Make,
+    mapped = Make for NameSource::into_string(NameSource),
 )]
 pub(crate) struct Name(String);
 
@@ -91,7 +91,7 @@ pub(crate) fn panic_message(
     noun = "retry limit",
     error = RetryLimitError,
     with = [serde, core_saturating],
-    friend = self(u8),
+    friend = u8,
 )]
 pub(crate) struct RetryLimit(u8);
 
@@ -102,7 +102,7 @@ pub(crate) struct RetryLimit(u8);
     message = "retries must be 1 to 10",
     error = RetriesError,
     with = [serde, core_saturating],
-    friend = self(u8),
+    friend = u8,
 )]
 pub(crate) struct Retries(u8);
 
@@ -110,7 +110,7 @@ pub(crate) struct Retries(u8);
 #[typekin::integral(
     domain = 1..=10,
     message = "attempts must be 1 to 10",
-    friend = self(u8),
+    friend = u8,
     with = core_saturating,
 )]
 pub(crate) struct Attempts(u8);
@@ -150,7 +150,7 @@ impl UserSource {
 #[typekin::text(
     domain = self::user_name(_),
     error = UsernameError,
-    friend = UserSource::into_string(UserSource) -> Make,
+    mapped = Make for UserSource::into_string(UserSource),
     with = serde,
 )]
 pub(crate) struct Username(String);

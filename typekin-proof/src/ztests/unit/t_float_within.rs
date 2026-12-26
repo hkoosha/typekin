@@ -4,7 +4,7 @@ mod floats {
         F32,
         F64,
     };
-    use crate::internal::implied::{
+    use crate::internal::float_within::{
         FloatSet,
         FloatVerdict,
         Source,
@@ -175,7 +175,7 @@ mod floats {
             const DOMAIN: FloatDomain<Self> =
                 FloatDomain::new(F64).without_form("custom validation");
         }
-        const SOURCE: crate::internal::implied::SourceDomain<Opaque> =
+        const SOURCE: crate::internal::float_within::SourceDomain<Opaque> =
             <Opaque as Source<_>>::DOMAIN;
         const _: () = SOURCE.prove(FloatSet::full(F64)).require("identity: ");
         assert_eq!(SOURCE.prove(FloatSet::full(F32)), FloatVerdict::Narrowing);
@@ -193,7 +193,7 @@ mod integers {
         F32,
         F64,
     };
-    use crate::internal::implied::{
+    use crate::internal::float_within::{
         FloatSet,
         FloatVerdict,
         Source,
@@ -362,7 +362,7 @@ mod trust {
         F32,
         F64,
     };
-    use crate::internal::implied::{
+    use crate::internal::float_within::{
         FloatVerdict,
         Source,
     };
@@ -371,11 +371,10 @@ mod trust {
         IntForm,
         IntKin,
         IntPiece,
-        IntValue,
     };
 
     #[test]
-    fn unvouched_subset_cannot_establish_exactness() {
+    fn published_subset_establishes_exactness() {
         #[derive(Clone, Copy)]
         struct Wide(u32);
         impl Wide {
@@ -393,12 +392,12 @@ mod trust {
             source.prove_exact(F64).require("u32 into f64: ");
             source.prove_exact(F32)
         };
-        assert_eq!(RESULT, FloatVerdict::Inexact(IntValue::new(16777217)));
+        assert_eq!(RESULT, FloatVerdict::Proven);
     }
 
     #[test]
     #[should_panic(expected = "published domain does not match the raw type")]
-    fn unvouched_raw_width_is_checked_against_the_method() {
+    fn raw_width_is_checked_against_the_method() {
         struct Incorrect(u64);
         impl Incorrect {
             fn raw(&self) -> u64 {

@@ -3,7 +3,7 @@ use typekin::prelude::*;
 #[typekin::integral(
     with = human_readable,
     konst = none,
-    friend = MyFriend::my_conv(MyFriend) -> Make,
+    mapped = Make for MyFriend::my_conv(MyFriend),
 )]
 pub struct MyU32(u32);
 

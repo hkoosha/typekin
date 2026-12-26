@@ -846,21 +846,13 @@ mod tests {
     }
 
     #[test]
-    fn multiples_do_not_hide_independent_conjuncts() {
+    fn multiples_do_not_hide_what_the_domain_excludes() {
         let input = "domain = !mul(0.25) & (..0.0 | 1.0..)";
         let config = resolved(input, F::F032);
         let domain = config.validation.float_domain().unwrap();
         let form = domain.form();
         assert!(form.is_err(), "{input}");
         assert!(form.unwrap_err().contains("`mul`"), "{input}");
-        let mut forms = domain.conjunct_forms();
-        let opaque = forms.next().unwrap();
-        assert!(opaque.is_err(), "{input}");
-        let range = forms.next().unwrap();
-        assert!(range.is_ok(), "{input}: {range:?}");
-        let range = range.unwrap();
-        assert!(form_contains(&range, F::F032, 1.0), "{input}");
-        assert!(!form_contains(&range, F::F032, 0.5), "{input}");
         assert!(!domain.admits_zero(true), "{input}");
         assert!(!domain.admits_zero(false), "{input}");
     }
@@ -1178,7 +1170,7 @@ mod tests {
 
     #[test]
     fn bit_capability_is_rejected() {
-        let input = "friend = convert(Other) -> Bit";
+        let input = "mapped = Bit for convert(Other)";
         let error = config_error(input);
 
         assert!(
@@ -1188,20 +1180,8 @@ mod tests {
     }
 
     #[test]
-    fn friend_without_capabilities_is_rejected() {
-        let input = "friend = convert(Other) -> []";
-        let error = config_error(input);
-
-        assert_eq!(
-            error,
-            "a friend without capabilities generates nothing; declare `-> \
-            Make` or another capability, or remove the friend",
-        );
-    }
-
-    #[test]
     fn lossy_rel_friend_is_rejected() {
-        let input = "friend = _(u64) -> Rel";
+        let input = "friend = Rel for u64";
         let error = expansion_error(input, F::F064);
 
         assert_eq!(
@@ -1213,12 +1193,12 @@ mod tests {
 
     #[test]
     fn within_rejects_a_rounding_float_narrowing() {
-        let input = "friend = _(Reading) via f64 -> Within";
+        let input = "friend = Within for f64";
         let error = expansion_error(input, F::F032);
 
         assert_eq!(
             error,
-            "Reading via f64 not within Value: an `f64` to `f32` conversion \
+            "f64 not within Value: an `f64` to `f32` conversion \
              rounds",
             "{input}",
         );
@@ -1226,7 +1206,7 @@ mod tests {
 
     #[test]
     fn within_names_the_first_inexact_primitive_integer() {
-        let input = "friend = _(u32) -> Within";
+        let input = "friend = Within for u32";
         let error = expansion_error(input, F::F032);
 
         assert_eq!(
@@ -1238,7 +1218,7 @@ mod tests {
 
     #[test]
     fn within_checks_every_pointer_width() {
-        let input = "friend = _(usize) -> Within";
+        let input = "friend = Within for usize";
         let error = expansion_error(input, F::F064);
 
         assert_eq!(
@@ -1251,7 +1231,7 @@ mod tests {
 
     #[test]
     fn within_checks_nan_after_an_exact_widening() {
-        let input = "domain = !is_nan, friend = _(f32) -> Within";
+        let input = "domain = !is_nan, friend = Within for f32";
         let error = expansion_error(input, F::F064);
 
         assert_eq!(
@@ -1263,7 +1243,7 @@ mod tests {
     #[test]
     fn within_requires_positive_zero_for_an_integer_source() {
         let input = "domain = (is_sign_negative & {0.0}) | 1.0..,
-                     friend = _(u16) -> Within";
+                     friend = Within for u16";
         let error = expansion_error(input, F::F032);
 
         assert_eq!(
@@ -1274,7 +1254,7 @@ mod tests {
 
     #[test]
     fn within_reports_opaque_targets_without_a_table() {
-        let input = "domain = mul(0.25), friend = _(i16) -> Within";
+        let input = "domain = mul(0.25), friend = Within for i16";
         let error = expansion_error(input, F::F032);
 
         assert_eq!(
@@ -1285,7 +1265,8 @@ mod tests {
 
     #[test]
     fn within_cannot_call_a_non_const_callback_on_a_table() {
-        let input = "konst = none, domain = self::positive(_), friend = _(u8) -> Within";
+        let input =
+            "konst = none, domain = self::positive(_), friend = Within for u8";
         let error = expansion_error(input, F::F032);
 
         assert_eq!(
@@ -1298,7 +1279,7 @@ mod tests {
     #[test]
     fn within_does_not_force_facet_math_into_const_evaluation() {
         let input = "konst = none, math = std, domain = sqrt in ..=20.0,
-                     friend = _(u8) -> Within";
+                     friend = Within for u8";
         let error = expansion_error(input, F::F032);
 
         assert_eq!(
@@ -1614,7 +1595,7 @@ mod tests {
     fn total_float_rejects_raw_float_relations() {
         use syn::parse::Parser as _;
 
-        let input = "friend = _(f32) -> Rel";
+        let input = "friend = Rel for f32";
         let config = Cfg::parse_total_float.parse_str(input);
         assert!(config.is_ok());
         let item = syn::parse_quote! { struct Key(f64); };

@@ -113,7 +113,7 @@ def mixed_declaration(index: int, facet: bool) -> str:
         return f"""#[typekin::integral({mode}, domain = 1..=1000)]
 pub struct {name}(u16);
 
-#[typekin::integral({mode}, domain = ..=100, friend = _({name}) -> Math)]
+#[typekin::integral({mode}, domain = ..=100, friend = Math for {name})]
 pub struct {name}Off(u16);
 
 #[inline(never)]

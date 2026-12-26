@@ -42,10 +42,7 @@ use crate::zmachinery::lib::{
 };
 use crate::zmachinery::lit::declaration;
 use crate::zmachinery::quote::quote;
-use crate::zmachinery::runner::{
-    MkErr,
-    spelled,
-};
+use crate::zmachinery::runner::MkErr;
 use crate::zmachinery::values::{
     Int,
     N,
@@ -220,10 +217,8 @@ impl Maker {
     // -------------------------------------------------------------------------
     // Target side: planning
 
-    /// Every `Within` friend and its proof, made for the type whose domain
-    /// stands for the friend's (its `via` type, else itself): primitive
-    /// sources are decided now, and a refuted or unprovable one fails at
-    /// its span.
+    /// Every `Within` friend and its proof: primitive sources are decided
+    /// now, and a refuted or unprovable one fails at its span.
     pub(crate) fn plan_within(
         &self
     ) -> syn::Result<Vec<(Friend, WithinProof)>> {
@@ -238,14 +233,7 @@ impl Maker {
                     "a type is always within itself; remove this friend",
                 );
             }
-            let path = friend.domain_source();
-            if self.target.is_target(path) {
-                return path.fail(
-                    "a type is always within itself; `via` must name another \
-                    type",
-                );
-            }
-            let proof = match (self.num, friend.domain_primitive()) {
+            let proof = match (self.num, friend.source_primitive()) {
                 (Num::Float(_), _) => {
                     self.plan_float_within(friend, compiled)?
                 }
@@ -287,9 +275,7 @@ impl Maker {
 
     /// The target's raw type, for the shared integer engines.
     fn int_raw(&self) -> TokenStream {
-        let signed = self.repr().is_signed();
-        let el = &self.el;
-        return quote! { (#signed, #el::BITS) };
+        return raw_int(self.el, self.ctx.cfg.facet.as_ref());
     }
 
     /// A primitive domain source at every width: `true` when proven,
@@ -332,7 +318,7 @@ impl Maker {
                 format!("{text} at {}-bit pointer width", Width::ALL[position])
             }
         };
-        return friend.domain_source().fail(message);
+        return friend.ty.path().fail(message);
     }
 
     /// Whether every value of primitive `source` lies in the target at
@@ -392,7 +378,7 @@ impl Maker {
         if !target.has_generics() {
             return false;
         }
-        let path = friend.domain_source().to_token_stream();
+        let path = friend.ty.path().to_token_stream();
         let validation = self.validation_konst()
             && target.uses_generic_names(self.validation());
         return !target.uses_generic_names(path) && !validation;
@@ -402,11 +388,13 @@ impl Maker {
     // Target side: emission
 
     /// The constructor of proven sources (`within`): no validation, which a
-    /// `debug_assert!` still checks. Only a `Within` friend's `make` calls
-    /// it: `Make`'s, or where `Make` reports failure, the `Within` trait's,
-    /// which `of` calls.
+    /// `debug_assert!` still checks. A `Within` friend's `make` calls it
+    /// (`Make`'s, or where `Make` reports failure, the `Within` trait's,
+    /// which `of` calls), and a `Make` friend's where its domain proves
+    /// validation (`implies`).
     pub(crate) fn make_within(&self) -> TokenStream {
-        if self.within.is_empty() {
+        let implies = self.published_friends().any(|(_, it)| self.implies(it));
+        if self.within.is_empty() && !implies {
             return TokenStream::new();
         }
 
@@ -417,182 +405,360 @@ impl Maker {
         );
     }
 
-    /// The seal conversion of a `Within` friend: the raw value of its
-    /// domain source, cast losslessly once proven. A generic target's proof
-    /// that mentions its parameters runs where the conversion is
-    /// instantiated. A typekin source that does not vouch for its domain
-    /// (`unvouched_check`) is validated first.
-    pub(crate) fn within_conversion(
+    /// The seal conversion of a `friend` or a primitive: its raw value, cast.
+    /// Where the type does not vouch for its values, they are checked first,
+    /// as a `mapped` value is: a `Within` friend against this type's
+    /// validation, any other for whether it fits the raw type. A generic
+    /// target's proof that mentions its parameters runs where the conversion
+    /// is instantiated.
+    pub(crate) fn published_conversion(
         &self,
         friend: &Friend,
     ) -> TokenStream {
-        let value = self.domain_source_raw(friend, self.el);
-        let force = match self.within_proof(friend) {
-            WithinProof::Compiled { index, .. }
-                if self.target.has_generics() && !self.within_free(friend) =>
-            {
-                let items = &self.ctx.items;
-                let proof =
-                    self.ctx.names.get(IntegralName::WithinProof(index));
-                Some(quote! { let () = #items::#proof; })
-            }
-            _ => None,
-        };
-        return match self.unvouched_check(friend) {
-            Some(check) => quote! {
-                #force
-                let __raw = #value;
-                #check
-                return __raw;
-            },
-            None => quote! {
+        let force = self.forced_friend_proof(friend);
+        if !self.conversion_panics(friend) {
+            let value = self.source_raw(friend, self.el);
+            return quote! {
                 #force
                 return #value;
-            },
+            };
+        }
+        let el = &self.el;
+        let value = self.source_value(friend);
+        let fits = matches!(self.num, Num::Int(_)).then(|| {
+            let fits = published_fits(self.el, &self.friend_domain(friend));
+            let panic = self.outside_published(friend);
+            return quote! {
+                let __fits = #fits;
+                if !__fits {
+                    #panic
+                }
+            };
+        });
+        let validated = (friend.has(Capability::Within)
+            && self.ctx.cfg.validation.has_validation())
+        .then(|| {
+            let valid = self.validate_call(&quote! { __raw });
+            let panic = panic_with(&self.ctx.messages.panic(Failure::Value));
+            return quote! {
+                if !(#valid) {
+                    #panic
+                }
+            };
+        });
+        let unvouched = self.unvouched(friend);
+        return quote! {
+            #force
+            let __wide = #value;
+            let __raw = __wide as #el;
+            if #unvouched {
+                #fits
+                #validated
+            }
+            return __raw;
         };
     }
 
-    /// Whether `friend`'s domain source is a type whose published domain
-    /// a proof reads (`typekin::proof`): any but a primitive.
-    pub(crate) fn reads_published(
+    /// Whether the seal conversion of `friend` can panic: it checks a value
+    /// that its type does not vouch for, and has no other way to report it.
+    /// `Make` alone reports it through its own range test and validation.
+    pub(crate) fn conversion_panics(
         &self,
         friend: &Friend,
     ) -> bool {
-        return friend.domain_primitive().is_none();
+        if !self.reads_published(friend) {
+            return false;
+        }
+        let within = friend.has(Capability::Within);
+        return match self.num {
+            Num::Int(_) => within || self.converts_exactly(friend),
+            Num::Float(_) => within && self.ctx.cfg.validation.has_validation(),
+        };
     }
 
-    /// The trust bit belongs to the very type the seal reads, including
-    /// the target's generic arguments even in another type's impl.
-    pub(crate) fn source_vouched(
+    /// The published domain of `friend`, named as another type's impl names
+    /// it.
+    pub(crate) fn friend_domain(
         &self,
         friend: &Friend,
     ) -> TokenStream {
         if matches!(self.num, Num::Float(_)) {
-            return self.float_source_vouched(friend);
+            return self.float_friend_domain(friend);
         }
-        let path = friend.domain_source_path();
-        let source = self.target.external_type(&parse_quote! { #path });
-        let domain = self.int_domain(source);
-        // Constant, so that a debug build does not call it either.
-        return quote! { const { #domain.is_vouched() } };
+        let path = friend.source_path();
+        return self
+            .int_domain(self.target.external_type(&parse_quote! { #path }));
     }
 
-    /// Where a `Within` friend's typekin source may not vouch for its
-    /// domain, the check of `__raw`, its raw value, against the target's
-    /// validation: a source that does not vouch is validated, and one whose
-    /// value is invalid fails as `of` fails on an invalid value. rustc folds
-    /// it away for a vouched source. Under `checked`, which may not panic,
-    /// a constant rejects an unvouched source instead (`vouch_assertion`).
-    fn unvouched_check(
-        &self,
-        friend: &Friend,
-    ) -> Option<TokenStream> {
-        if !self.reads_published(friend)
-            || self.fixed_form().is_none()
-            || !self.ctx.cfg.validation.has_validation()
-        {
-            return None;
-        }
-        let vouched = self.source_vouched(friend);
-        // The seal is the friend's impl: `Self` is the source there.
-        let items = &self.ctx.items;
-        let is_valid = self.ctx.names.get(IntegralName::IsValidFn);
-        let valid = self
-            .ctx
-            .cfg
-            .validation
-            .emit_call(&quote! { #items::#is_valid }, &quote! { __raw });
-        let panic = panic_with(&self.ctx.messages.panic(Failure::Value));
-        return Some(quote! {
-            if !#vouched && !(#valid) {
-                #panic
-            }
-        });
-    }
-
-    /// Whether `friend`'s conversion validates an unvouched source and can
-    /// panic on its value (`unvouched_check`).
-    pub(crate) fn within_checks_unvouched(
-        &self,
-        friend: &Friend,
-    ) -> bool {
-        return friend.has(Capability::Within)
-            && self.unvouched_check(friend).is_some();
-    }
-
-    /// Under `checked`, where a `Within` friend's conversion may not
-    /// validate, the statement of a proof constant that rejects a type
-    /// source that does not vouch for its domain.
-    fn vouch_assertion(
+    /// Whether `friend`'s type does not vouch for its values, a constant.
+    pub(crate) fn unvouched(
         &self,
         friend: &Friend,
     ) -> TokenStream {
-        if !self.reads_published(friend) || self.fixed_form().is_some() {
-            return TokenStream::new();
+        let domain = self.friend_domain(friend);
+        return quote! { const { !#domain.is_vouched() } };
+    }
+
+    /// The panic on a value that `friend`'s type published wrongly.
+    pub(crate) fn outside_published(
+        &self,
+        friend: &Friend,
+    ) -> TokenStream {
+        let target = self.target.ident.unraw().to_string();
+        return outside_published(friend, &target);
+    }
+
+    /// The statement that evaluates `friend`'s proof where the conversion is
+    /// instantiated: for a generic target, a proof that mentions its
+    /// parameters. Every other proof is a constant `cargo check` evaluates
+    /// (`ekran_within`).
+    pub(crate) fn forced_friend_proof(
+        &self,
+        friend: &Friend,
+    ) -> Option<TokenStream> {
+        if !self.target.has_generics() {
+            return None;
         }
-        let vouched = self.source_vouched(friend);
-        let source = spelled(friend.domain_source());
-        let target = self.target.ident.unraw();
-        let panic = panic_with(&format!(
-            "{source} not within {target}: published domain not vouched for"
-        ));
-        return quote! {
-            if !#vouched {
-                #panic
+        let name = if friend.has(Capability::Within) {
+            match self.within_proof(friend) {
+                WithinProof::Compiled { index, .. }
+                    if !self.within_free(friend) =>
+                {
+                    IntegralName::WithinProof(index)
+                }
+                _ => return None,
             }
+        }
+        else if self.has_exact_proof(friend) && !self.friend_free(friend) {
+            IntegralName::FriendProof(self.published_index(friend))
+        }
+        else {
+            return None;
+        };
+        let items = &self.ctx.items;
+        let proof = self.ctx.names.get(name);
+        return Some(quote! { let () = #items::#proof; });
+    }
+
+    /// Whether `friend` is a type whose published domain a proof reads
+    /// (`typekin::proof`): neither a primitive, nor the target, nor a
+    /// `mapped` type.
+    pub(crate) fn reads_published(
+        &self,
+        friend: &Friend,
+    ) -> bool {
+        return friend.conv.is_none()
+            && friend.source_primitive().is_none()
+            && !self.target.is_target(friend.ty.path());
+    }
+
+    /// The friends that read a published domain and are no `Within` ones,
+    /// numbered in friend order: friend `n` has `IMPLIED_{n}`, and
+    /// `FRIEND_PROOF_{n}` where its values must fit (`converts_exactly`).
+    fn published_friends(&self) -> impl Iterator<Item = (usize, &Friend)> {
+        return self
+            .ctx
+            .cfg
+            .friends
+            .iter()
+            .filter(|it| {
+                return self.reads_published(it) && !it.has(Capability::Within);
+            })
+            .enumerate();
+    }
+
+    /// The number of `friend` among `published_friends`.
+    fn published_index(
+        &self,
+        friend: &Friend,
+    ) -> usize {
+        return self
+            .published_friends()
+            .find(|(_, it)| *it == friend)
+            .map(|(index, _)| index)
+            .expect("a friend with a published domain");
+    }
+
+    /// Whether `friend`'s type does not mention the parameters of a generic
+    /// target (or `Self`).
+    fn friend_free(
+        &self,
+        friend: &Friend,
+    ) -> bool {
+        let path = friend.ty.path().to_token_stream();
+        return !self.target.uses_generic_names(path);
+    }
+
+    /// Whether every value of `friend` must fit the raw type exactly, which
+    /// a constant proves: for comparisons, arithmetic, and bit operations,
+    /// which have no way to fail; for a float target, where a rounded value
+    /// would be validated; and where an unvalidated type with an
+    /// `error = Name` has no variant to report a misfit.
+    fn converts_exactly(
+        &self,
+        friend: &Friend,
+    ) -> bool {
+        let computes = [
+            Capability::Rel,
+            Capability::Math,
+            Capability::Bit,
+        ]
+        .into_iter()
+        .any(|it| friend.has(it));
+        let unreported = self.ctx.error.is_some()
+            && !self.ctx.cfg.validation.has_validation();
+        return computes
+            || (friend.has(Capability::Make)
+                && (matches!(self.num, Num::Float(_)) || unreported));
+    }
+
+    /// Whether a constant proves that every value `friend` publishes fits.
+    fn has_exact_proof(
+        &self,
+        friend: &Friend,
+    ) -> bool {
+        return self.reads_published(friend) && self.converts_exactly(friend);
+    }
+
+    /// Whether the range test of `Make` reads `friend` in its own type.
+    pub(crate) fn narrows_published(
+        &self,
+        friend: &Friend,
+    ) -> bool {
+        return self.reads_published(friend) && !self.converts_exactly(friend);
+    }
+
+    /// Whether `friend`'s domain can prove this type's validation, which
+    /// `IMPLIED_{n}` then decides for a vouched one: a `Make` friend, and a validation
+    /// without functions whose values are known at every width.
+    pub(crate) fn implies(
+        &self,
+        friend: &Friend,
+    ) -> bool {
+        if !self.reads_published(friend)
+            || !friend.has(Capability::Make)
+            || friend.has(Capability::Within)
+            || !self.ctx.cfg.validation.has_validation()
+        {
+            return false;
+        }
+        return match self.num {
+            Num::Float(_) => self.float_form().is_ok(),
+            Num::Int(_) => Width::ALL
+                .into_iter()
+                .all(|width| self.validation_form(width).is_ok()),
         };
     }
 
-    /// The raw value of `friend`'s domain source (a `Within`, `Rescale`, or
-    /// `typekin` friend's), `as cast`.
-    pub(crate) fn domain_source_raw(
+    /// `IMPLIED_{n}`, as generated code names it.
+    pub(crate) fn implied_const(
+        &self,
+        friend: &Friend,
+    ) -> TokenStream {
+        let items = &self.ctx.items;
+        let index = self.published_index(friend);
+        let name = self.ctx.names.get(IntegralName::Implied(index));
+        return quote! { #items::#name };
+    }
+
+    /// The constants of `published_friends`: `FRIEND_PROOF_{n}`, except a
+    /// generic target's free ones (`ekran_within`), and `IMPLIED_{n}`.
+    pub(crate) fn make_friend_proofs(&self) -> TokenStream {
+        let mut stream = TokenStream::new();
+        for (index, friend) in self.published_friends() {
+            if self.converts_exactly(friend)
+                && (!self.target.has_generics() || !self.friend_free(friend))
+            {
+                let name = self.ctx.names.get(IntegralName::FriendProof(index));
+                let body = self.friend_proof_body(friend);
+                stream.extend(quote! {
+                    #[doc(hidden)]
+                    const #name: () = { #body };
+                });
+            }
+            if self.implies(friend) {
+                let name = self.ctx.names.get(IntegralName::Implied(index));
+                stream.extend(per_width_const(
+                    &quote! { #[doc(hidden)] },
+                    &name,
+                    &quote! { ::core::primitive::bool },
+                    Width::ALL.map(|width| self.implied_value(friend, width)),
+                ));
+            }
+        }
+        return stream;
+    }
+
+    /// Whether `friend` vouches for its values, and every one of them passes
+    /// this type's validation.
+    fn implied_value(
+        &self,
+        friend: &Friend,
+        width: Width,
+    ) -> TokenStream {
+        if matches!(self.num, Num::Float(_)) {
+            return self.float_float_within(friend);
+        }
+        let source = self.int_domain(friend.source_path());
+        let raw = self.int_raw();
+        let facet = self.ctx.cfg.facet.as_ref();
+        let within = Facet::internal(facet, "int_within");
+        let form = self
+            .validation_form(width)
+            .expect("`implies` found the form")
+            .borrowed(facet);
+        return quote! {
+            #source.is_vouched()
+                && #within::int_implies(&#source, #raw, #form)
+        };
+    }
+
+    /// Every value `friend` publishes fits the raw type.
+    fn friend_proof_body(
+        &self,
+        friend: &Friend,
+    ) -> TokenStream {
+        return match self.num {
+            Num::Float(_) => self.float_exact(friend),
+            Num::Int(_) => exact_int(
+                &self.int_domain(friend.source_path()),
+                self.el,
+                &friend.spelled(),
+                &self.target.ident.unraw().to_string(),
+                self.ctx.cfg.facet.as_ref(),
+            ),
+        };
+    }
+
+    /// The raw value of `friend`, a primitive or a published one, `as cast`:
+    /// a primitive's own value, else what its `raw` reads.
+    pub(crate) fn source_raw(
         &self,
         friend: &Friend,
         cast: impl ToTokens,
     ) -> TokenStream {
-        let value = self.domain_source_value(friend);
+        let value = self.source_value(friend);
         return quote! { #value as #cast };
     }
 
-    /// The raw value of `friend`'s domain source in its own type: a
-    /// primitive's own value, else what its `raw` reads; a `via` friend
-    /// converts into its `via` type with `Into` first.
-    pub(crate) fn domain_source_value(
+    /// The raw value of `friend` in its own type.
+    pub(crate) fn source_value(
         &self,
         friend: &Friend,
     ) -> TokenStream {
-        let path = &friend.domain_source_path();
+        if friend.source_primitive().is_some() {
+            return quote! { self };
+        }
+        let path = friend.source_path();
         let source = self.target.external_type(&parse_quote! { #path });
-        let friend_value = match &friend.via {
-            Some(_) => {
-                quote! { <Self as ::core::convert::Into<#source>>::into(self) }
-            }
-            None => quote! { self },
-        };
-        return match friend.domain_primitive() {
-            Some(_) => friend_value,
-            None => {
-                let raw = self.ctx.names.get(IntegralName::RawFn);
-                quote! { <#source>::#raw(#friend_value) }
-            }
-        };
+        let raw = friend.reader(self.ctx.names.get(IntegralName::RawFn));
+        return quote! { <#source>::#raw(self) };
     }
 
     /// The doc line on a `Within` friend's `make`.
-    pub(crate) fn within_doc(
-        &self,
-        friend: &Friend,
-    ) -> TokenStream {
-        let values = match &friend.via {
-            Some(via) => format!(
-                "the source converts into `{}`, and every value of it",
-                spelled(via)
-            ),
-            None => "every value of the source".to_string(),
-        };
-        let doc = format!(
-            " Cannot fail validation: {values} lies in the target's domain."
-        );
+    pub(crate) fn within_doc() -> TokenStream {
+        let doc = " Cannot fail validation: every value of the source lies in \
+            the target's domain.";
         return quote! { #[doc = #doc] };
     }
 
@@ -613,23 +779,29 @@ impl Maker {
                 let name =
                     self.ctx.names.get(IntegralName::WithinProof(*index));
                 let body = self.within_proof_body(friend, *primitive);
-                let vouch = self.vouch_assertion(friend);
                 return Some(quote! {
                     #[doc(hidden)]
-                    const #name: () = {
-                        #vouch
-                        #body
-                    };
+                    const #name: () = { #body };
                 });
             })
             .collect();
     }
 
-    /// Force a non-generic target's proofs, implied checks, and closure
-    /// enumerations during `cargo check`. For a generic target only the free
-    /// proofs (`within_free`) can be forced here.
+    /// Force a non-generic target's proofs and closure enumerations during
+    /// `cargo check`. For a generic target only the free proofs
+    /// (`within_free`) can be forced here.
     pub(crate) fn ekran_within(&self) -> TokenStream {
         if self.target.has_generics() {
+            let friends = self
+                .published_friends()
+                .filter(|(_, friend)| {
+                    return self.converts_exactly(friend)
+                        && self.friend_free(friend);
+                })
+                .map(|(_, friend)| {
+                    let body = self.friend_proof_body(friend);
+                    return quote! { const _: () = { #body }; };
+                });
             return self
                 .within
                 .iter()
@@ -642,14 +814,9 @@ impl Maker {
                         return None;
                     }
                     let body = self.within_proof_body(friend, *primitive);
-                    let vouch = self.vouch_assertion(friend);
-                    return Some(quote! {
-                        const _: () = {
-                            #vouch
-                            #body
-                        };
-                    });
+                    return Some(quote! { const _: () = { #body }; });
                 })
+                .chain(friends)
                 .collect();
         }
         let names = &self.ctx.names;
@@ -660,14 +827,15 @@ impl Maker {
             }
             WithinProof::Expanded => None,
         });
-        let implied = self
-            .typekin_friends()
-            .map(|(index, _)| names.get(IntegralName::TypekinImplied(index)));
+        let friends = self
+            .published_friends()
+            .filter(|(_, friend)| self.converts_exactly(friend))
+            .map(|(index, _)| names.get(IntegralName::FriendProof(index)));
         let closure = (0..self.enumerations.len())
             .map(|index| names.get(IntegralName::ClosureProof(index)));
         return quote! {
             #(const _: () = #items::#proofs;)*
-            #(const _: &[::core::primitive::bool] = #items::#implied;)*
+            #(const _: () = #items::#friends;)*
             #(const _: () = #items::#closure;)*
         };
     }
@@ -695,7 +863,7 @@ impl Maker {
     ) -> TokenStream {
         let Some(source) = primitive
         else {
-            return self.int_domain(friend.domain_source_path());
+            return self.int_domain(friend.source_path());
         };
         let domain = Facet::proof(self.ctx.cfg.facet.as_ref(), "IntDomain");
         let signed = source.is_signed();
@@ -789,353 +957,89 @@ impl Maker {
     }
 }
 
-impl Maker {
-    // -------------------------------------------------------------------------
-    // `typekin` friends
-
-    /// The `typekin` friends, numbered in friend order.
-    pub(crate) fn typekin_friends(
-        &self
-    ) -> impl Iterator<Item = (usize, &Friend)> {
-        return self
-            .ctx
-            .cfg
-            .friends
-            .iter()
-            .filter(|it| it.typekin.is_some())
-            .enumerate();
-    }
-
-    /// `friend`'s number among the `typekin` friends, if it is one.
-    pub(crate) fn typekin_index(
-        &self,
-        friend: &Friend,
-    ) -> Option<usize> {
-        return self
-            .typekin_friends()
-            .find(|(_, it)| *it == friend)
-            .map(|(index, _)| index);
-    }
-
-    /// A type always admits its own values: the target as its own
-    /// `typekin` friend fails at the marker.
-    pub(crate) fn check_typekin_targets(&self) -> syn::Result<()> {
-        for (_, friend) in self.typekin_friends() {
-            let marker = friend.typekin.as_ref().expect("a typekin friend");
-            if self.target.is_target(friend.ty.path()) {
-                return marker.fail(
-                    "a type always admits its own values; remove `typekin`",
-                );
-            }
-            if let Some(via) = &friend.via
-                && self.target.is_target(via)
-            {
-                return via.fail(
-                    "a type always admits its own values; `via` must name \
-                    another type",
-                );
-            }
-        }
-        return Ok(());
-    }
-
-    /// Per `typekin` friend: which checks its domain implies, and the
-    /// constructor its `make` calls.
-    pub(crate) fn make_typekin_friends(&self) -> TokenStream {
-        return self
-            .typekin_friends()
-            .map(|(index, friend)| {
-                let implied = self.typekin_implied(index, friend);
-                let constructor = self.typekin_constructor(index, friend);
-                return quote! {
-                    #implied
-                    #constructor
-                };
-            })
-            .collect();
-    }
-
-    /// The doc line on a `typekin` friend's `make`.
-    pub(crate) fn typekin_doc(
-        &self,
-        friend: &Friend,
-    ) -> TokenStream {
-        let doc = match &friend.via {
-            Some(via) => format!(
-                " Converts into `{}`, then skips each check of the target \
-                implied by its domain.",
-                spelled(via)
-            ),
-            None => " Skips each check of the target implied by the source's \
-                     domain."
-                .to_string(),
-        };
-        return quote! { #[doc = #doc] };
-    }
-
-    /// The constructors a `typekin` friend's `make` and `try_make` call in
-    /// place of `or_panic` and `try_make_friend` (or `or_err`, where
-    /// construction reports failure instead): the type's validation, each
-    /// check the friend's domain implies skipped where the source vouches
-    /// for that domain (`typekin::proof`).
-    fn typekin_constructor(
-        &self,
-        index: usize,
-        friend: &Friend,
-    ) -> TokenStream {
-        let names = &self.ctx.names;
-        let name = names.get(IntegralName::TypekinFn(index));
-        let implied = names.get(IntegralName::TypekinImplied(index));
-        let vouched = self.source_vouched(friend);
-        let items = &self.ctx.items;
-        let validation = || {
-            return self.ctx.cfg.validation.emit_skipping(
-                &quote! { __it },
-                |i| quote! { (#vouched && #items::#implied[#i]) },
-            );
-        };
-        if self.ctx.failure.is_some() {
-            return self.or_err_fn(&name, validation, true);
-        }
-        let try_name = names.get(IntegralName::TypekinTryFn(index));
-        let or_panic = self.or_panic_fn(&name, validation, true);
-        let try_make = self.try_make_friend_fn(&try_name, validation, true);
-        return quote! {
-            #or_panic
-            #try_make
-        };
-    }
-
-    /// `IMPLIED_{index}`: per check of the type's validation
-    /// (callbacks first, then the domain's conjuncts), whether every value
-    /// `friend` holds passes it, so that its `make` skips it. Where the
-    /// friend also compares or computes (`typekin_exact`), evaluating it
-    /// fails unless every value it holds fits the raw type.
-    fn typekin_implied(
-        &self,
-        index: usize,
-        friend: &Friend,
-    ) -> TokenStream {
-        if matches!(self.num, Num::Float(_)) {
-            return self.float_typekin_implied(index, friend);
-        }
-        let name = self.ctx.names.get(IntegralName::TypekinImplied(index));
-        let values = Width::ALL.map(|width| {
-            let tiers = self.typekin_tiers(friend, width);
-            return quote! { &{ #tiers } };
-        });
-        return per_width_const(
-            &TokenStream::new(),
-            &name,
-            &quote! { &'static [::core::primitive::bool] },
-            values,
-        );
-    }
-
-    /// Integer `Make` tests the range before casting. Comparisons and
-    /// arithmetic, and all float conversions, require an exact cast.
-    pub(crate) fn typekin_exact(
-        &self,
-        friend: &Friend,
-    ) -> bool {
-        if matches!(self.num, Num::Float(_)) {
-            return true;
-        }
-        return [
-            Capability::Rel,
-            Capability::Math,
-            Capability::Bit,
-        ]
-        .into_iter()
-        .any(|it| friend.has(it));
-    }
-
-    /// The seal conversion of a `typekin` friend: its domain source's raw
-    /// value, cast, never `Into` (ADR 0025). Where the friend compares or
-    /// computes, its implied checks prove the cast exact, so a generic
-    /// target evaluates them here; `make` tests the range itself
-    /// (`Maker::friend_narrow`).
-    pub(crate) fn typekin_conversion(
-        &self,
-        friend: &Friend,
-    ) -> TokenStream {
-        let value = self.domain_source_raw(friend, self.el);
-        let force = (self.typekin_exact(friend) && self.target.has_generics())
-            .then(|| {
-                let items = &self.ctx.items;
-                let index =
-                    self.typekin_index(friend).expect("a typekin friend");
-                let implied =
-                    self.ctx.names.get(IntegralName::TypekinImplied(index));
-                quote! { let _: ::core::primitive::usize = #items::#implied.len(); }
-            });
-        return quote! {
-            #force
-            return #value;
-        };
-    }
-
-    /// The implied checks at `width`, as an array: exact from an 8-bit
-    /// source's table where the checks are const-callable, else from the
-    /// source's form against each domain conjunct's. Values outside the raw
-    /// type never reach the checks, `make` rejects them first; where the
-    /// friend must convert exactly they fail evaluation instead.
-    fn typekin_tiers(
-        &self,
-        friend: &Friend,
-        width: Width,
-    ) -> TokenStream {
-        let source = self.int_domain(friend.domain_source_path());
-        let raw = self.int_raw();
-        let within = Facet::internal(self.ctx.cfg.facet.as_ref(), "int_within");
-        let validation = &self.ctx.cfg.validation;
-        let callbacks = validation.callbacks.len();
-        let conjuncts = validation
-            .resolved()
-            .map(|it| it.emit_conjuncts(width, &quote! { __value }))
-            .unwrap_or_default();
-        let count = callbacks + conjuncts.len();
-        let callback_checks = validation
-            .callbacks
-            .iter()
-            .enumerate()
-            .filter(|_| self.validation_konst())
-            .map(|(i, it)| (i, validation.call(it, &quote! { __value })))
-            .collect::<Vec<_>>();
-        let conjunct_checks = conjuncts
-            .into_iter()
-            .enumerate()
-            .map(|(i, it)| (callbacks + i, it))
-            .collect::<Vec<_>>();
-        let (loss, exact) = if self.typekin_exact(friend) {
-            let ExactTexts {
-                lossy,
-                cannot,
-                budget,
-            } = ExactTexts::new(self, friend);
-            (
-                quote! { ::core::option::Option::Some(#lossy) },
-                quote! { ::core::option::Option::Some((#lossy, #cannot, #budget)) },
-            )
+/// Whether `__wide`, a value of another integer type, lies in the range of
+/// `el`, compared in sign and magnitude so that no cast truncates it first;
+/// `negative` tests whether it is negative, `None` where it never is.
+pub(crate) fn fits_raw(
+    el: Num,
+    negative: Option<TokenStream>,
+) -> TokenStream {
+    let above = quote! { (__wide as ::core::primitive::u128) <= (#el::MAX as ::core::primitive::u128) };
+    let Some(negative) = negative
+    else {
+        return above;
+    };
+    let below = match el.int().is_some_and(|it| it.is_signed()) {
+        true => quote! {
+            (__wide as ::core::primitive::i128).unsigned_abs()
+                <= (#el::MIN as ::core::primitive::i128).unsigned_abs()
+        },
+        false => quote! { false },
+    };
+    return quote! {
+        if #negative {
+            #below
         }
         else {
-            (
-                quote! { ::core::option::Option::None },
-                quote! { ::core::option::Option::None },
-            )
-        };
-        let table = self.typekin_table_tier(&callback_checks, &conjunct_checks);
-        let forms = validation
-            .resolved()
-            .map(|it| it.conjunct_values(width))
-            .unwrap_or_default();
-        let checks = forms.into_iter().enumerate().filter_map(|(i, form)| {
-            let target = form.ok()?.borrowed(self.ctx.cfg.facet.as_ref());
-            let index = callbacks + i;
-            return Some(quote! { (#index, #target) });
-        });
-        return quote! {
-            let __source = &#source;
-            let mut __implied = [false; #count];
-            if let ::core::option::Option::Some(__table @ _) =
-                #within::table(__source, #raw, #loss)
-            {
-                #table
-            }
-            else {
-                #within::int_implied(
-                    __source, #raw, #exact, &[#(#checks),*], &mut __implied,
-                );
-            }
-            __implied
-        };
-    }
-
-    /// Each check is implied when every value the table admits within the
-    /// raw type passes it, tested as validation runs it: each domain
-    /// conjunct (its index, its condition on `value`) on every such value,
-    /// each callback only on values every conjunct and every earlier
-    /// callback passed. The shared table walk handles out-of-range values.
-    fn typekin_table_tier(
-        &self,
-        callbacks: &[(usize, TokenStream)],
-        conjuncts: &[(usize, TokenStream)],
-    ) -> TokenStream {
-        let el = &self.el;
-        let start = callbacks.iter().chain(conjuncts).map(|(index, _)| {
-            return quote! { __implied[#index] = true; };
-        });
-        let conjunct_tests = conjuncts.iter().map(|(index, check)| {
-            return quote! {
-                if !(#check) {
-                    __implied[#index] = false;
-                }
-            };
-        });
-        let callback_tests = (!callbacks.is_empty()).then(|| {
-            let chain = callbacks.iter().map(|(index, check)| {
-                return quote! {
-                    if !(#check) {
-                        __implied[#index] = false;
-                    }
-                };
-            });
-            let chain = quote! { #(#chain)else* };
-            if conjuncts.is_empty() {
-                return chain;
-            }
-            let admitted = conjuncts.iter().map(|(_, check)| check);
-            return quote! {
-                if #((#admitted))&&* {
-                    #chain
-                }
-            };
-        });
-        return quote! {
-            #(#start)*
-            let mut __values = __table;
-            while let ::core::option::Option::Some(__raw @ _) = __values.next_value() {
-                let __value = __raw as #el;
-                #(#conjunct_tests)*
-                #callback_tests
-            }
-        };
-    }
+            #above
+        }
+    };
 }
 
-/// The message heads of a `typekin` friend's proof that it converts
-/// exactly, each followed by its context (ADR 0007).
-struct ExactTexts {
-    /// "S -> T is lossy: value outside u8: ", before a value outside the
-    /// raw type.
-    lossy: String,
-    /// "cannot prove S -> T lossless: ", before a reason.
-    cannot: String,
-    /// "cannot prove S -> T lossless: steps above the subdomain proof
-    /// budget of 65536: ", before the steps the check needs.
-    budget: String,
+/// `fits_raw` for a type that publishes `domain`, whose raw type rustc knows.
+pub(crate) fn published_fits(
+    el: Num,
+    domain: &TokenStream,
+) -> TokenStream {
+    let negative = quote! {
+        const { #domain.signed() } && (__wide as ::core::primitive::i128) < 0
+    };
+    return fits_raw(el, Some(negative));
 }
 
-impl ExactTexts {
-    fn new(
-        maker: &Maker,
-        friend: &Friend,
-    ) -> Self {
-        let label = friend.spelled();
-        let ty = maker.target.ident.unraw();
-        let cannot = format!("cannot prove {label} -> {ty} lossless: ");
-        return Self {
-            lossy: format!(
-                "{label} -> {ty} is lossy: value outside {}: ",
-                maker.el.name()
-            ),
-            budget: format!(
-                "{cannot}steps above the subdomain proof budget of \
-                {WITHIN_BUDGET}: "
-            ),
-            cannot,
-        };
-    }
+/// The panic on a value outside what `friend`'s type publishes; `target` as
+/// messages name it.
+pub(crate) fn outside_published(
+    friend: &Friend,
+    target: &str,
+) -> TokenStream {
+    let source = friend.spelled();
+    return panic_with(&format!(
+        "{target}: value outside the published domain of {source}"
+    ));
+}
+
+/// The primitive integer `el`, as the shared engines take it.
+fn raw_int(
+    el: Num,
+    facet: Option<&Facet>,
+) -> TokenStream {
+    let within = Facet::internal(facet, "int_within");
+    let signed = el.int().is_some_and(|it| it.is_signed());
+    return quote! { #within::RawInt { signed: #signed, bits: #el::BITS } };
+}
+
+/// The statement of a constant that fails unless every value of `domain`,
+/// an integer source's, fits `el`; `source` and `target` as messages name
+/// them.
+pub(crate) fn exact_int(
+    domain: &TokenStream,
+    el: Num,
+    source: &str,
+    target: &str,
+    facet: Option<&Facet>,
+) -> TokenStream {
+    let within = Facet::internal(facet, "int_within");
+    let name = el.name();
+    let raw = raw_int(el, facet);
+    let outside =
+        format!("{source} -> {target} is lossy: value outside {name}: ");
+    let cannot = format!("cannot prove {source} -> {target} lossless: ");
+    return quote! {
+        #within::int_fits(
+            &#domain, #raw, (#outside, #cannot),
+        );
+    };
 }
 
 /// The message parts of one friend's proof: static heads, each followed by

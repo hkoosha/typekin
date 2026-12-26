@@ -873,7 +873,7 @@ mod tests {
 
     #[test]
     fn value_lacks_arithmetic_and_float_conversions_but_shifts() {
-        // `Thingy`'s value type has a `self(u8) -> Math` friend.
+        // `Thingy`'s value type has the friend `Math for u8`.
         assert_not_impl!(ThingyValue: core::ops::Add<ThingyValue>);
         assert_not_impl!(ThingyValue: core::ops::Add<u8>);
         assert_not_impl!(ThingyValue: core::ops::Sub<u8>);

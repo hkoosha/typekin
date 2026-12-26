@@ -4,7 +4,7 @@
 pub struct Either(u32);
 #[typekin::integral(domain = mul(6))]
 pub struct Six(u32);
-#[typekin::integral(domain = mul(2) | mul(3), friend = _(Six) -> Within)]
+#[typekin::integral(domain = mul(2) | mul(3), friend = Within for Six)]
 pub struct FromSix(u32);
 
 #[unsafe(no_mangle)]

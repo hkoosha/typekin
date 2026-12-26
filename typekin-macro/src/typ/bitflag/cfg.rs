@@ -31,6 +31,7 @@ use crate::zmachinery::flags::{
 use crate::zmachinery::friend::{
     BITFLAG_ROOT,
     Capability,
+    Declaration,
     Friend,
 };
 use crate::zmachinery::hide::{
@@ -175,7 +176,20 @@ impl Cfg {
             }
             Key::With => self.settings.parse(rest, true)?,
             Key::Without => self.settings.parse(rest, false)?,
-            Key::Friend => self.friends = BITFLAG_ROOT.parse_list(rest)?,
+            Key::Friend => {
+                BITFLAG_ROOT.parse_into(
+                    &mut self.friends,
+                    Declaration::Friend,
+                    rest,
+                )?;
+            }
+            Key::Mapped => {
+                BITFLAG_ROOT.parse_into(
+                    &mut self.friends,
+                    Declaration::Mapped,
+                    rest,
+                )?;
+            }
             Key::Tree => {
                 self.tree = Some(marker_tree::Cfg::parse_attribute(rest)?);
             }

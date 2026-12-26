@@ -13,7 +13,7 @@ pub(crate) fn raw_operand(it: RawOperand) -> u8 {
     konst = none,
     overlay = checked,
     domain = 1..=100,
-    friend = raw_operand(RawOperand) -> Math,
+    mapped = Math for raw_operand(RawOperand),
 )]
 pub(crate) struct Score(u8);
 
@@ -49,37 +49,20 @@ pub(crate) struct Half(u8);
     konst = none,
     overlay = checked,
     domain = 1..=100,
-    friend = _(Half) -> Within,
+    friend = Within for Half,
 )]
 pub(crate) struct Whole(u8);
 
-/// A reading that is no typekin type; it converts into a `Half`.
+/// A reading that is no typekin type.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct HalfReading(pub(crate) u8);
 
-impl From<HalfReading> for Half {
-    fn from(it: HalfReading) -> Self {
-        let clamped = it.0.clamp(1, 50);
-        return Half::try_make(clamped).expect("clamped into 1..=50");
-    }
-}
-
-/// A `via` friend keeps `of` under `checked`.
+/// A friend whose `make` validates, so `of` becomes `try_of`.
 #[typekin::integral(
     konst = none,
     overlay = checked,
     domain = 1..=100,
-    friend = _(HalfReading) via Half -> Within,
-)]
-pub(crate) struct ViaWhole(u8);
-
-/// The same friend without `via`: its `make` validates, so `of` becomes
-/// `try_of`.
-#[typekin::integral(
-    konst = none,
-    overlay = checked,
-    domain = 1..=100,
-    friend = raw_reading(HalfReading) -> Make,
+    mapped = Make for raw_reading(HalfReading),
 )]
 pub(crate) struct CheckedWhole(u8);
 
@@ -94,12 +77,12 @@ pub(crate) struct MaxFailures(u32);
 
 #[typekin::integral(
     overlay = [sequential, checked],
-    friend = [_(MaxFailures) -> [Within, Rel], _(u32) -> Math],
+    friend = [Within + Rel for MaxFailures, Math for u32],
 )]
 pub(crate) struct FailureCount(u32);
 
 /// A primitive `Within` source, which typekin proves at expansion.
-#[typekin::integral(overlay = checked, domain = ..=1000, friend = _(u8) -> Within)]
+#[typekin::integral(overlay = checked, domain = ..=1000, friend = Within for u8)]
 pub(crate) struct Widened(u32);
 
 #[typekin::integral(

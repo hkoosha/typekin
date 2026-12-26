@@ -45,13 +45,11 @@ use crate::zmachinery::flags::{
 use crate::zmachinery::forward::Table;
 use crate::zmachinery::friend::{
     Capability,
+    Declaration,
     FLOAT,
     Friend,
     INTEGRAL,
     any_friend_has,
-    check_typekin,
-    check_via,
-    check_within,
     upsert_friend,
 };
 use crate::zmachinery::hide::{
@@ -1454,20 +1452,16 @@ impl Cfg {
 
     /// Root friends: `Math` also grants `Make`, and `Bit` for integers;
     /// `Bit` and `Within` also grant `Make`.
-    pub(crate) fn parse_friends(
+    fn parse_friends(
+        &mut self,
+        declaration: Declaration,
         input: ParseStream,
-        kind: Kind,
-    ) -> syn::Result<BTreeSet<Friend>> {
-        let friends = match kind {
-            Kind::Int => INTEGRAL.parse_list(input)?,
-            Kind::Float | Kind::TotalFloat | Kind::NormalizedFloat => {
-                FLOAT.parse_list(input)?
-            }
+    ) -> syn::Result<()> {
+        let policy = match self.kind {
+            Kind::Int => INTEGRAL,
+            Kind::Float | Kind::TotalFloat | Kind::NormalizedFloat => FLOAT,
         };
-        check_via(&friends)?;
-        check_within(&friends)?;
-        check_typekin(&friends)?;
-        return Ok(friends);
+        return policy.parse_into(&mut self.friends, declaration, input);
     }
 
     pub(crate) fn add_friend(
@@ -1498,7 +1492,10 @@ impl Cfg {
                 Key::With => self.root.parse(rest, true)?,
                 Key::Without => self.root.parse(rest, false)?,
                 Key::Friend => {
-                    self.friends = Self::parse_friends(rest, self.kind)?;
+                    self.parse_friends(Declaration::Friend, rest)?;
+                }
+                Key::Mapped => {
+                    self.parse_friends(Declaration::Mapped, rest)?;
                 }
                 Key::Math => {
                     self.math_span = Some(rest.span());

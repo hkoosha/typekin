@@ -9,19 +9,24 @@ sources:
 
 ## Friend syntax
 
-- `friend` accepts one declaration or a bracketed list. A declaration uses `conversion(SourceType)` or typed
-  `_(SourceType)` (optionally followed by `via Type` for numeric targets with `Within`, `Rescale`, or `typekin`),
-  optionally followed by `-> Capability` or a bracketed capability list. Integral defaults an omitted capability to
-  `Math` and also accepts `self(PrimitiveType)`; bitflag's root defaults to no capabilities. A bare `_` is not a friend
-  declaration. A friend that grants no capability, and a friend declared twice (at the second declaration), are errors
-  in every family but standalone `friends`.
-- Typed `_` uses implicit conversion in integral and bitflag protocols. Text requires a callback for `Make` (`typekin`
-  friends convert through `into_inner` instead); standalone `friends` requires an explicit conversion when expanded. Do
-  not restore the obsolete `conv`/`cap` argument grammar.
-- In standalone `friends`, the author selects the relation, capability names and protocol scope. Each capability
-  exposes the same consuming conversion. Repeated declarations of one source merge only for disjoint capabilities
-  and the same conversion. Every source and the relation itself get `Make`; `of` passes the converted value to
-  `Self::of_parts` with no generated validation or `try_of`.
+- `friend` and `mapped` each accept one entry or a bracketed list. An entry is `[CAPABILITY + ... for] Type` under
+  `friend` and `[CAPABILITY + ... for] function(Type)` under `mapped`. Integers and floats default an omitted capability
+  to `Math`; text and bitflag's root require it. A type declared twice, under either key, is an error at the second
+  declaration in every family but standalone `friend`.
+- A `friend` is a primitive or a type that publishes its domain (`Kin`), vouched or not. It is read through `raw()`
+  (`into_inner()` for text), never through `Into`. An entry without a `Kin` impl fails at the trait bound, and a
+  conversion under `friend` at parse time with the `mapped` entry to write.
+- Only a vouched `friend` skips checks. Any other is downgraded at compile time (`const { !DOMAIN.is_vouched() }`) and
+  checked like a `mapped` value: `Make` validates and reports as usual; the seal conversion (`published_conversion`)
+  validates for `Within` and tests the raw type's range for `Rel`, `Math` and `Bit`; `Rescale` tests the source's hull.
+  Those panic, under `checked` too: the type published its values wrongly. The compile-time proofs run either way, so
+  the same declarations compile with and without vouching. Never reject a `friend` for not vouching.
+- A `mapped` type is converted by the author's function and always validated in full. It takes no `Within` or `Rescale`.
+- Do not restore the obsolete `_(Type)`, `self(Type)`, `typekin`, `via`, `-> Capability` or `conv`/`cap` grammars.
+- Standalone `#[typekin::friend]` takes only `mapped`: a relation has no domain. The author selects the relation,
+  capability names and protocol scope. Each capability exposes the same consuming conversion. Repeated declarations of
+  one source merge only for disjoint capabilities and the same function. Every source and the relation itself get
+  `Make`; `of` passes the converted value to `Self::of_parts` with no generated validation or `try_of`.
 
 ## Construction and capabilities
 
@@ -29,19 +34,18 @@ sources:
   or `&mut T`. Friendship is an infallible contract; use Rust's `TryFrom`/`TryInto` for expected rejection.
 - Type `try_of` accepts every `Make` friend and reports the same rejection as the target's `try_make` (ADR 0024).
   Ordinary `of` accepts the same friends and panics on rejection. Under `checked`, `try_of` stays available but `of`
-  exists only for `Within` friends, not ordinary `Make` or `typekin` friends. A packed record's raw core has neither
+  exists only for `Within` friends, even where a `Make` friend's domain proves validation. A packed record's raw core has neither
   (`Cfg::without_of`). The shared protocol emitter selects `Construction::reporting` (`_or_err` instead of `make`, or
-  a reporting constructor beside it) and `TryMakeWith` per friend: the target's, a `typekin` friend's own so implied
-  checks stay skipped, or `Ok` of a `Within` friend's `make`.
+  a reporting constructor beside it) and `TryMakeWith` per friend: the target's, or `Ok` of a `Within` friend's
+  `make`. `Implied` puts the constant `IMPLIED_{n}` before either method: where the friend's domain proves the whole
+  validation, it constructs through `within`; otherwise everything is checked.
 - In facet modes a downstream implementation generic over every token can reach constructors and checked methods
   through default dispatch. Keep those defaults validating. Operator syntax requires local eligibility; only an
   implementation for operands covered by a proof can use that proof to skip validation.
-- Root integral friends recognize `Make`, `Math`, `Bit`, `Rel`, `Within`, and `Rescale`, and the `typekin` marker.
+- Root integral friends recognize `Make`, `Math`, `Bit`, `Rel`, `Within`, and `Rescale`.
   `Math` implies `Make` and `Bit`, `Bit` implies `Make`, and `Rel` enables comparisons with `Copy` friends. `Within`
   implies `Make` and changes how `Make` constructs; it has a protocol trait only under `checked`, where it keeps `of`.
-  It converts through the source's raw value (a `via` friend through its `via` type's, after `Into`), so an explicit
-  conversion beside it is an error; so does `Rescale`, whose own trait's `make` rescales instead of using the seal
-  conversion.
+  `Rescale` has its own trait, whose `make` rescales instead of using the seal conversion.
 - The type's own primitive is a friend without being declared (ADR 0024): `Cfg::primitive`, `Math`, `Bit` (integers),
   and `Rel` by default, each overlay's `OverlaySpec::primitive` replacing it (`Rel` under `limit`, nothing under the
   other restricted overlays), plus `Make` for an unvalidated type (and every primitive that casts into it safely);
@@ -72,7 +76,7 @@ sources:
   `derive_const` where each is const: `PartialEq`, and on integers `Eq`, where `==` is structural
   (`Cfg::structural_eq`), so constants match as patterns; `PartialOrd`, and on integers `Ord`, where ordering is too
   (`Cfg::structural_ord`: not niche storage, which encodes the value; enum storage's enum derives the same comparisons).
-  The type is then not its own `Rel` friend, not even when declared (`_(Self) -> Rel`), since those impls would
+  The type is then not its own `Rel` friend, not even when declared (`Rel for Self`), since those impls would
   overlap the derive. Generic types (a derive would bound the parameters), a bitflag value type the user declares,
   and pattern storage (a pattern type has no `PartialEq`) keep comparing with themselves as a `Rel` friend; what is not
   derived is written by hand. A float has no derivable `Eq` or `Ord`, and derives `PartialOrd` only off AArch64 and ARM:
@@ -87,18 +91,18 @@ sources:
 
 ## Text, flag and primitive conversions
 
-- Text recognizes `Make` and `typekin` `Make` friends; it compares with itself (derived) and, by `PartialEq<str>` and
+- Text recognizes `Make` only; it compares with itself (derived) and, by `PartialEq<str>` and
   `PartialEq<&str>`, with a string slice on its right (never mirrored: an impl on `str` reaches every `str` comparison
   in the consumer's crate), so a `Rel` friend is an error, and so is a friend without capabilities. Its `TextMake` trait
   (in a facet mode, the facet crate's `Make` and `TryMake`) has `make_text` (for `of`, panicking) and `try_make_text` (for
   `try_of`, `try_make`'s error).
 - Bitflag's root grants only `Bit` for enum-left operations, without the integer implication to `Make`. Its nested
   integral friends control value operations and use integral capabilities, `Within` included.
-- Float friends: `Math` implies `Make` only; `Bit` and `Rescale` are rejected. `Within` and `typekin` require an exact
-  source as in ADR 0026. Primitive friends without a written conversion convert with `as` (a written one is always
-  called), so `Make` may round, while `Rel` and `Math` need a lossless source. Integer primitive friends likewise:
+- Float friends: `Math` implies `Make` only; `Bit` and `Rescale` are rejected. `Within` requires an exact
+  source as in ADR 0026, and so does every other typekin friend. Primitive friends convert with `as`, so `Make` may round, while `Rel` and `Math` need a lossless source. Integer primitive friends likewise:
   `Rel`, `Math`, and `Bit` need a source lossless at every pointer width (else an error at the capability), and `Make`
   from a wider one tests the value against the raw type's range before the `as` and fails on it as on an invalid value,
-  never storing a truncated value.
+  never storing a truncated value. A typekin friend's values are proven to fit for `Rel`, `Math`, and `Bit`
+  (`FRIEND_PROOF_{n}`) and range-tested for `Make`.
 
-For conversions using published domains see [Within, Rescale and typekin friends](within.md). For shared traits see [facet dispatch](facets.md).
+For conversions using published domains see [Within, Rescale and implied checks](within.md). For shared traits see [facet dispatch](facets.md).

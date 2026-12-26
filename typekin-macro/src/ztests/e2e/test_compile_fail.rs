@@ -328,21 +328,6 @@ mod within {
     }
 
     #[test]
-    fn within_via_refutes_a_value_outside_the_domain() {
-        assert_rejected(&CHECKED, &WITHIN_VIA_OUTSIDE_DOMAIN);
-    }
-
-    #[test]
-    fn typekin_friend_needs_the_source_constants() {
-        assert_rejected(&CHECKED, &TYPEKIN_FRIEND_UNPUBLISHED);
-    }
-
-    #[test]
-    fn typekin_friend_rel_rejects_a_wider_source() {
-        assert_rejected(&CHECKED, &TYPEKIN_FRIEND_LOSSY);
-    }
-
-    #[test]
     fn typekin_text_friend_rejects_an_owned_source_of_a_static_target() {
         assert_rejected(&CHECKED, &TYPEKIN_TEXT_FRIEND_OWNED_SOURCE);
     }
@@ -378,11 +363,6 @@ mod within {
     }
 
     #[test]
-    fn checked_within_rejects_an_unvouched_source() {
-        assert_rejected(&CHECKED, &WITHIN_UNVOUCHED_UNDER_CHECKED);
-    }
-
-    #[test]
     fn within_rejects_a_source_without_a_domain() {
         assert_rejected(&CHECKED, &WITHIN_SOURCE_WITHOUT_DOMAIN);
     }
@@ -415,11 +395,6 @@ mod within {
     #[test]
     fn float_within_identifies_an_excluded_zero() {
         assert_rejected(&CHECKED, &FLOAT_OUTSIDE);
-    }
-
-    #[test]
-    fn implied_checks_do_not_allow_rounding() {
-        assert_rejected(&CHECKED, &IMPLIED_INEXACT);
     }
 }
 
@@ -490,11 +465,6 @@ mod packed {
     #[test]
     fn packed_cannot_prove_non_zero_when_every_field_admits_zero() {
         assert_rejected(&CHECKED, &PACKED_NON_ZERO_UNPROVEN);
-    }
-
-    #[test]
-    fn nonzero_needs_trusted_evidence() {
-        assert_rejected(&CHECKED, &PACKED_UNVOUCHED_ZERO);
     }
 
     #[test]

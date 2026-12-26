@@ -6036,18 +6036,18 @@ mod page_header {
         );
         const _: () = {
             if !(false
-                || typekin::proof::internal::int_within::vouches_non_zero(
+                || typekin::proof::internal::int_within::excludes_zero(
                     &<super::PageId as typekin::proof::IntKin>::DOMAIN,
                 )
-                || typekin::proof::internal::int_within::vouches_non_zero(
+                || typekin::proof::internal::int_within::excludes_zero(
                     &<super::PageStateValue as typekin::proof::IntKin>::DOMAIN,
                 )
-                || typekin::proof::internal::int_within::vouches_non_zero(
+                || typekin::proof::internal::int_within::excludes_zero(
                     &<super::Version as typekin::proof::IntKin>::DOMAIN,
                 ))
             {
                 core::panic!(
-                    "cannot prove non_zero for PageHeader: no field vouched for excludes zero"
+                    "cannot prove non_zero for PageHeader: no field is proven to exclude zero"
                 );
             }
         };

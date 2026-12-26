@@ -117,10 +117,10 @@ Validation moves to compile time when the compiler can carry it, never by weaken
 - An operation whose results the domain provably contains (`Percent / Percent` on `..=100`) is statically incapable of
   creating an invalid value. It skips the runtime check, says so in its documentation, and `prove` turns the proof into
   a checked requirement. A proof is a sound over-approximation; an operation that cannot be proven keeps its check.
-- A `Within` friendship edge (`_(Percent) -> Within` on a `..=255` byte) is the same idea across types: rustc proves at
-  compile time that every value the source can hold lies in the target's domain, and a failed proof is a compile error
-  with a counterexample. It is statically incapable of creating an invalid value, not a bypass: nothing is trusted, and
-  the debug check stays.
+- A `Within` friendship edge (`friend = Within for Percent` on a `..=255` byte) is the same idea across types: rustc
+  proves at compile time that every value the source can hold lies in the target's domain, and a failed proof is a
+  compile error with a counterexample. It is statically incapable of creating an invalid value, not a bypass: nothing is
+  trusted, and the debug check stays.
 
 ## Wrapped Values Behave Like Their Raw Values by Default
 

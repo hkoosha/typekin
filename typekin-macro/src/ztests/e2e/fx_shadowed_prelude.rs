@@ -286,11 +286,11 @@ pub(crate) mod shadowed {
         error = ScoreError,
         with = [serde, display, checked_all, fmt_binary, fmt_hex_lower],
         friend = [
-            _(Percent) -> Within,
-            typekin _(Small) -> Make,
-            self(u16) -> [Math, Rel],
-            source_raw(Source) -> [Math, Rel],
+            Within for Percent,
+            Make for Small,
+            Math + Rel for u16,
         ],
+        mapped = Math + Rel for source_raw(Source),
     )]
     pub(crate) struct Score(u16);
 
@@ -300,7 +300,7 @@ pub(crate) mod shadowed {
         domain = ..=1000,
         error = GaugeError,
         with = serde,
-        friend = _(Percent) -> Within,
+        friend = Within for Percent,
     )]
     pub(crate) struct Gauge(u16);
 
@@ -352,7 +352,7 @@ pub(crate) mod shadowed {
         konst = none,
         overlay = [circular, point],
         produce = Self::into_offset(_) -> SeqOffset<D>,
-        friend = Self::offset_raw(SeqOffset<D>) -> Math,
+        mapped = Math for Self::offset_raw(SeqOffset<D>),
     )]
     pub(crate) struct SeqPoint<D: Direction>(u32);
 
@@ -412,7 +412,7 @@ pub(crate) mod shadowed {
         overlay = checked,
         domain = !is_nan,
         error = MetersError,
-        friend = _(u16) -> Math,
+        friend = Math for u16,
     )]
     pub(crate) struct Meters(f32);
 
@@ -423,7 +423,7 @@ pub(crate) mod shadowed {
         repr = u8,
         serde = auto,
         with = display,
-        friend = self(u8) -> Bit,
+        friend = Bit for u8,
         tree = FlagState {
             Enabled,
             Disabled,
@@ -431,7 +431,7 @@ pub(crate) mod shadowed {
         integral = [
             domain = ..=0b111,
             error = AccessError,
-            friend = self(u8) -> [Math, Rel],
+            friend = Math + Rel for u8,
         ],
     )]
     pub(crate) enum Access {
@@ -485,11 +485,11 @@ pub(crate) mod shadowed {
         return (document.id, document.access);
     }
 
-    #[typekin::friends(
+    #[typekin::friend(
         relation = (u32, u8),
-        friend = [
-            document_parts(Self) -> [],
-            reader_parts(Reader) -> [Make, Inspector],
+        mapped = [
+            document_parts(Self),
+            Make + Inspector for reader_parts(Reader),
         ],
         scope = document_protocol,
     )]
@@ -534,7 +534,7 @@ pub(crate) mod shadowed_text {
             Checked,
             Unchecked,
         },
-        friend = headline_tag(Headline) -> Make,
+        mapped = Make for headline_tag(Headline),
     )]
     pub(crate) struct Tag(String);
 
@@ -542,11 +542,11 @@ pub(crate) mod shadowed_text {
         domain = self::is_slug(_),
         error = SlugError,
         with = [serde, default_or_panic],
-        friend = typekin _(Tag) -> Make,
+        friend = Make for Tag,
     )]
     pub(crate) struct Slug(String);
 
-    #[typekin::text(domain = {"", "draft", "published"}, friend = typekin _(Tag) -> Make)]
+    #[typekin::text(domain = {"", "draft", "published"}, friend = Make for Tag)]
     #[derive(Default)]
     pub(crate) struct Note(String);
 

@@ -34,9 +34,7 @@ pub(crate) fn empty_set_text(source: EmptySetSource) -> String {
 
 #[typekin::text(
     domain = {},
-    friend = [
-        empty_set_text(EmptySetSource) -> Make,
-    ],
+    mapped = Make for empty_set_text(EmptySetSource),
 )]
 pub(crate) struct EmptySetText(String);
 
@@ -77,9 +75,7 @@ impl SlugSource {
 
 #[typekin::text(
     domain = {"draft", "published"},
-    friend = [
-        SlugSource::into_string(SlugSource) -> Make,
-    ],
+    mapped = Make for SlugSource::into_string(SlugSource),
 )]
 pub(crate) struct Slug(String);
 
@@ -91,7 +87,7 @@ pub(crate) struct FullyGeneratedText(String);
 pub(crate) struct ManuallyDerivedText(String);
 
 #[typekin::text(
-    friend = SlugSource::into_string(SlugSource) -> Make,
+    mapped = Make for SlugSource::into_string(SlugSource),
     domain = self::is_slug(_),
 )]
 pub(crate) struct CallbackText(String);
@@ -228,9 +224,7 @@ pub(crate) fn checked_text(source: CheckedSource) -> String {
 
 #[typekin::text(
     domain = {},
-    friend = [
-        checked_text(CheckedSource) -> Make,
-    ],
+    mapped = Make for checked_text(CheckedSource),
 )]
 pub(crate) struct EmptyDomain(String);
 
@@ -252,7 +246,7 @@ pub(crate) fn self_make_text(text: SelfMakeText) -> String {
 
 #[typekin::text(
     domain = self::is_slug(_),
-    friend = self_make_text(Self,) -> Make,
+    mapped = Make for self_make_text(Self),
 )]
 pub(crate) struct SelfMakeText(String);
 

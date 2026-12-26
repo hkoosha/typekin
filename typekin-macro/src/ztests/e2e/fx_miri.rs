@@ -355,9 +355,8 @@ fn a_sum_set_through_the_field_overflows() {
 };
 
 /// Sources that publish a domain their values break and do not vouch for it
-/// (`typekin::proof`): a target on unchecked `NonZero` or enum storage, in a
-/// release build, validates, clamps, or masks them, and never reaches the
-/// unchecked write.
+/// (`typekin::proof`): in a release build, a `friend` one is checked
+/// before unchecked storage, and a packed field is masked.
 pub(crate) const MIRI_LYING_SOURCES: Case = Case {
     name: "lying_sources",
     source: r#"
@@ -390,15 +389,12 @@ impl Liar {
 }
 
 /// `NonZero` storage written unchecked after validation (U2).
-#[typekin::integral(domain = 1..=100, friend = _(Liar) -> Within)]
+#[typekin::integral(domain = 1..=100, friend = Within for Liar)]
 pub struct Present(u8);
 
 /// Enum storage (U5) read with its hull assumed (U1).
-#[typekin::integral(domain = ..=10, storage = enum, friend = _(Liar) -> Rescale)]
+#[typekin::integral(domain = ..=10, storage = enum, friend = Rescale for Liar)]
 pub struct Decile(u8);
-
-#[typekin::integral(domain = 1..=100, friend = typekin _(Liar) -> Make)]
-pub struct Share(u8);
 
 #[typekin::packed(repr = u16, with = non_zero)]
 pub struct Pair {
@@ -415,14 +411,9 @@ fn within_validates_a_zero_from_a_liar() {
 }
 
 #[test]
-fn rescale_clamps_a_liar_into_enum_storage() {
-    let decile = Decile::rescale(Liar(255));
-    assert_eq!(decile.raw(), 10);
-}
-
-#[test]
-fn typekin_friend_reports_a_liar() {
-    assert_eq!(Share::try_of(Liar(0)), Err(0));
+#[should_panic(expected = "Decile: value outside the published domain of Liar")]
+fn rescale_rejects_a_liar() {
+    let _ = Decile::rescale(Liar(255));
 }
 
 /// The liar's 8 bits are masked to its 7-bit window, so `present`, on the

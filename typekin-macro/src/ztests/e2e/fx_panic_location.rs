@@ -15,7 +15,7 @@ use crate::*;
 #[typekin::integral(
     konst = none,
     domain = ..=100,
-    friend = _(u16) -> Make,
+    friend = Make for u16,
     with = core_saturating,
 )]
 pub(crate) struct Percent(u8);

@@ -18,6 +18,7 @@ use syn::parse::{
     Parse,
     ParseStream,
 };
+use syn::spanned::Spanned as _;
 use syn::{
     ImplGenerics,
     Path,
@@ -37,8 +38,6 @@ use crate::zmachinery::lib::{
     Named,
     Output,
     PathIdentity,
-    arg_or_list,
-    one_or_list,
 };
 use crate::zmachinery::quote::{
     quote,
@@ -52,24 +51,24 @@ use crate::zmachinery::runner::{
 };
 use crate::zmachinery::values::Num;
 
+/// A type that may take part in the annotated type's operations. `friend`
+/// declares one that proves its values, `mapped` one that a function
+/// converts.
 #[derive(Clone)]
 pub(crate) struct Friend {
     pub(crate) ty: PathIdentity,
     pub(crate) capabilities: BTreeSet<Ident>,
+    /// The function of a `mapped` entry. Its result is always checked.
     pub(crate) conv: Option<Path>,
-    /// `typekin`, written before the declaration: the friend is a typekin
-    /// type whose published domain lets `Make` skip what it implies.
-    pub(crate) typekin: Option<Ident>,
-    /// `via Type`, written after the source (`_(Foo) via Bar -> Within`):
-    /// the friend converts into `Type` with `Into`, and the domain of
-    /// `Type` (a typekin integral type or a primitive) stands for its own.
-    pub(crate) via: Option<Path>,
 }
 
-impl Parse for Friend {
-    fn parse(input: ParseStream) -> syn::Result<Self> {
-        return Self::parse_with_defaults(input, &[]);
-    }
+/// The key that declares an entry.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum Declaration {
+    /// `friend = Type`: read through the type itself, whose domain is known.
+    Friend,
+    /// `mapped = function(Type)`.
+    Mapped,
 }
 
 /// A capability name with a fixed meaning. Friend capability sets stay
@@ -134,20 +133,13 @@ impl Capability {
 /// Messages are diagnostics.
 pub(crate) struct CapabilityPolicy {
     pub(crate) accepts: &'static [Capability],
-    /// Granted to a friend declared without `-> ...`.
-    pub(crate) defaults: &'static [Capability],
+    /// What an entry without capabilities grants; or why it must name them.
+    pub(crate) defaults: Result<&'static [Capability], &'static str>,
     pub(crate) implies: &'static [(Capability, &'static [Capability])],
     /// Checked after `implies`, over the whole list, row by row per friend.
     pub(crate) rejects: &'static [(Capability, &'static str)],
     /// A name outside `accepts`.
     pub(crate) unknown: &'static str,
-    /// A friend without capabilities, which would generate nothing.
-    pub(crate) empty: &'static str,
-    /// Why the site rejects the `typekin` marker; `None` where it
-    /// accepts it.
-    pub(crate) typekin: Option<&'static str>,
-    /// Why the site rejects `via`; `None` where it accepts it.
-    pub(crate) via: Option<&'static str>,
 }
 
 /// The capabilities an integral friend can name.
@@ -160,16 +152,12 @@ const INTEGRAL_ACCEPTS: &[Capability] = &[
     Capability::Rescale,
 ];
 
-/// An integral or float friend without capabilities.
-const INTEGRAL_EMPTY: &str = "a friend without capabilities generates \
-    nothing; declare `-> Make` or another capability, or remove the friend";
-
 /// Integral root friends: `Math` implies `Make` and `Bit`; `Bit` implies
 /// `Make`, since `0 | friend` already builds the friend's value; and
 /// `Within` constructs, so it implies `Make`. `Make` validates either way.
 pub(crate) const INTEGRAL: CapabilityPolicy = CapabilityPolicy {
     accepts: INTEGRAL_ACCEPTS,
-    defaults: &[Capability::Math],
+    defaults: Ok(&[Capability::Math]),
     implies: &[
         (
             Capability::Math,
@@ -183,16 +171,13 @@ pub(crate) const INTEGRAL: CapabilityPolicy = CapabilityPolicy {
     ],
     rejects: &[],
     unknown: "unknown capability",
-    empty: INTEGRAL_EMPTY,
-    typekin: None,
-    via: None,
 };
 
 /// Float root friends: `Math` and `Within` imply `Make`. Floats have no
 /// bitwise operations or exact `Rescale`.
 pub(crate) const FLOAT: CapabilityPolicy = CapabilityPolicy {
     accepts: INTEGRAL_ACCEPTS,
-    defaults: &[Capability::Math],
+    defaults: Ok(&[Capability::Math]),
     implies: &[
         (Capability::Math, &[Capability::Make]),
         (Capability::Within, &[Capability::Make]),
@@ -208,12 +193,9 @@ pub(crate) const FLOAT: CapabilityPolicy = CapabilityPolicy {
         ),
     ],
     unknown: "unknown capability",
-    empty: INTEGRAL_EMPTY,
-    typekin: None,
-    via: None,
 };
 
-/// Text friends: `Make`, with a conversion or `typekin` from a text source.
+/// Text friends: `Make`, from another text type or through a function.
 /// Text always compares with itself, so a `Rel` friend would generate
 /// nothing: it is rejected.
 pub(crate) const TEXT: CapabilityPolicy = CapabilityPolicy {
@@ -221,7 +203,7 @@ pub(crate) const TEXT: CapabilityPolicy = CapabilityPolicy {
         Capability::Make,
         Capability::Rel,
     ],
-    defaults: &[],
+    defaults: Err("a text friend needs its capability: write `Make for Type`"),
     implies: &[],
     rejects: &[
         (
@@ -230,10 +212,6 @@ pub(crate) const TEXT: CapabilityPolicy = CapabilityPolicy {
         ),
     ],
     unknown: "unknown text capability",
-    empty: "a text friend without capabilities generates nothing; declare \
-        `conversion(Type) -> Make`",
-    typekin: None,
-    via: Some(VIA_TARGET),
 };
 
 const BITFLAG_ROOT_VALUE: &str = "bitflag root friends only support `Bit`; \
@@ -249,7 +227,9 @@ pub(crate) const BITFLAG_ROOT: CapabilityPolicy = CapabilityPolicy {
         Capability::Within,
         Capability::Rescale,
     ],
-    defaults: &[],
+    defaults: Err(
+        "a bitflag root friend needs its capability: write `Bit for Type`",
+    ),
     implies: &[],
     rejects: &[
         (
@@ -264,73 +244,72 @@ pub(crate) const BITFLAG_ROOT: CapabilityPolicy = CapabilityPolicy {
         (Capability::Math, BITFLAG_ROOT_VALUE),
     ],
     unknown: "unknown capability",
-    empty: "a bitflag root friend without capabilities generates nothing; \
-        declare `-> Bit`",
-    typekin: Some(
-        "bitflag root friends do not construct; declare a `typekin` friend \
-        in `integral = [friend = ...]`",
-    ),
-    via: Some(
-        "bitflag root friends do not construct; declare a `via` friend in \
-        `integral = [friend = ...]`",
-    ),
 };
 
 impl CapabilityPolicy {
-    /// One friend or a bracketed list: an `accepts` pass over every friend,
-    /// then `implies`, then a `rejects` pass. A friend declared twice is an
-    /// error at the second declaration.
-    pub(crate) fn parse_list(
+    /// Adds the entries of one `friend` or `mapped` key, one or a bracketed
+    /// list, to `friends`: an `accepts` pass over every entry, then
+    /// `implies`, then a `rejects` pass. A type declared twice, under either
+    /// key, is an error at the second declaration.
+    pub(crate) fn parse_into(
         &self,
+        friends: &mut BTreeSet<Friend>,
+        declaration: Declaration,
         input: ParseStream,
-    ) -> syn::Result<BTreeSet<Friend>> {
-        let mut friends = BTreeSet::new();
+    ) -> syn::Result<()> {
+        let mut added = Vec::new();
+        let mut add = |input: ParseStream| {
+            let defaults = self.defaults.unwrap_or(&[]);
+            let friend = Friend::parse(input, declaration, defaults)?;
+            if let Some(earlier) =
+                friends.iter().chain(&added).find(|it| **it == friend)
+            {
+                let twice = earlier.conv.is_some() == friend.conv.is_some();
+                return friend.ty.path().fail(match twice {
+                    true => "duplicated friend",
+                    false => {
+                        "declared under both `friend` and `mapped`; keep one"
+                    }
+                });
+            }
+            added.push(friend);
+            return Ok(());
+        };
         if input.peek(syn::token::Bracket) {
             let content;
             let _ = bracketed!(content in input);
             while !content.is_empty() {
-                let friend =
-                    Friend::parse_with_defaults(&content, self.defaults)?;
-                if friends.contains(&friend) {
-                    return friend.ty.path().fail("duplicated friend");
-                }
-                friends.insert(friend);
-
+                add(&content)?;
                 if !content.is_empty() {
                     let _ = content.parse::<Token![,]>()?;
                 }
             }
         }
         else {
-            friends.insert(Friend::parse_with_defaults(input, self.defaults)?);
+            add(input)?;
         }
 
-        for friend in &friends {
+        for friend in &added {
             self.check(friend)?;
         }
-
-        let friends = friends
-            .into_iter()
-            .map(|mut friend| {
-                for (capability, implied) in self.implies {
-                    if friend.has(*capability) {
-                        friend
-                            .capabilities
-                            .extend(implied.iter().map(|it| it.ident()));
-                    }
+        for friend in &mut added {
+            for (capability, implied) in self.implies {
+                if friend.has(*capability) {
+                    friend
+                        .capabilities
+                        .extend(implied.iter().map(|it| it.ident()));
                 }
-                return friend;
-            })
-            .collect::<BTreeSet<_>>();
-
-        self.reject(&friends)?;
-        return Ok(friends);
+            }
+        }
+        self.reject(&added)?;
+        friends.extend(added);
+        return Ok(());
     }
 
     /// The `rejects` pass: per friend, the first row it holds.
-    pub(crate) fn reject(
+    fn reject(
         &self,
-        friends: &BTreeSet<Friend>,
+        friends: &[Friend],
     ) -> syn::Result<()> {
         for friend in friends {
             for (capability, message) in self.rejects {
@@ -343,14 +322,16 @@ impl CapabilityPolicy {
         return Ok(());
     }
 
-    /// Capabilities, `accepts`, and the `typekin` marker for one friend, in
-    /// capability-name order.
-    pub(crate) fn check(
+    /// The capabilities of one entry, in name order: known ones, and for a
+    /// `mapped` entry none that needs a proof.
+    fn check(
         &self,
         friend: &Friend,
     ) -> syn::Result<()> {
-        if friend.capabilities.is_empty() {
-            return friend.ty.path().fail(self.empty);
+        if let Err(message) = self.defaults
+            && friend.capabilities.is_empty()
+        {
+            return friend.ty.path().fail(message);
         }
         for written in &friend.capabilities {
             if !Capability::of(written)
@@ -359,31 +340,21 @@ impl CapabilityPolicy {
                 return written.fail(self.unknown);
             }
         }
-
-        self.check_typekin(friend)?;
-        return self.check_via(friend);
-    }
-
-    /// The `typekin` marker, where the site rejects it.
-    fn check_typekin(
-        &self,
-        friend: &Friend,
-    ) -> syn::Result<()> {
-        return match (&friend.typekin, self.typekin) {
-            (Some(marker), Some(message)) => marker.fail(message),
-            _ => Ok(()),
-        };
-    }
-
-    /// `via`, where the site rejects it.
-    fn check_via(
-        &self,
-        friend: &Friend,
-    ) -> syn::Result<()> {
-        return match (&friend.via, self.via) {
-            (Some(via), Some(message)) => via.fail(message),
-            _ => Ok(()),
-        };
+        if friend.conv.is_none() {
+            return Ok(());
+        }
+        for capability in [
+            Capability::Within,
+            Capability::Rescale,
+        ] {
+            if let Some(written) = friend.capability(capability) {
+                return written.fail(format!(
+                    "`{written}` needs a proof, and a conversion has none; \
+                    write `friend = {written} for Type`, or `Make` here",
+                ));
+            }
+        }
+        return Ok(());
     }
 }
 
@@ -402,11 +373,36 @@ impl Parse for CapabilityName {
     }
 }
 
-fn parse_capabilities(input: ParseStream) -> syn::Result<BTreeSet<Ident>> {
-    let capabilities = one_or_list::<CapabilityName>(input)?
-        .map(|CapabilityName(capability)| capability)
-        .set();
-    return Ok(capabilities);
+/// `CAPABILITY + CAPABILITY for`, before the type of an entry; `None`
+/// where the entry starts with its type.
+fn parse_grant(input: ParseStream) -> syn::Result<Option<BTreeSet<Ident>>> {
+    let ahead = input.fork();
+    let granted = ahead.parse::<CapabilityName>().is_ok()
+        && (ahead.peek(Token![+]) || ahead.peek(Token![for]));
+    if !granted {
+        return Ok(None);
+    }
+    let mut capabilities = BTreeSet::new();
+    loop {
+        let CapabilityName(capability) = input.parse()?;
+        capabilities.insert(capability);
+        if !input.peek(Token![+]) {
+            break;
+        }
+        input.parse::<Token![+]>()?;
+    }
+    input.parse::<Token![for]>()?;
+    return Ok(Some(capabilities));
+}
+
+/// `grant` as an entry writes it: `Make + Rel for `, or nothing.
+fn spelled_grant(grant: Option<&BTreeSet<Ident>>) -> String {
+    let Some(grant) = grant
+    else {
+        return String::new();
+    };
+    let names = grant.iter().map(|it| it.to_string()).vec();
+    return format!("{} for ", names.join(" + "));
 }
 
 impl Friend {
@@ -439,85 +435,84 @@ impl Friend {
         };
     }
 
-    /// [`Self::domain_source`] as generated code names it, anchored where
-    /// the code is hidden ([`anchor_path`]).
-    pub(crate) fn domain_source_path(&self) -> Path {
-        return anchor_path(self.domain_source());
+    /// The friend's type as generated code reads its published domain,
+    /// anchored where the code is hidden ([`anchor_path`]).
+    pub(crate) fn source_path(&self) -> Path {
+        return anchor_path(self.ty.path());
     }
 
-    /// The type whose published domain stands for the friend's: the `via`
-    /// type, else the friend itself.
-    pub(crate) fn domain_source(&self) -> &Path {
-        return self.via.as_ref().unwrap_or_else(|| self.ty.path());
+    /// `method`, which reads the friend's value, located at its type: rustc
+    /// reports a type without the method there.
+    pub(crate) fn reader(
+        &self,
+        mut method: Ident,
+    ) -> Ident {
+        let span = self.ty.path().span();
+        method.set_span(method.span().located_at(span));
+        return method;
     }
 
-    /// The primitive number `domain_source` names, if any: its domain is
-    /// its whole type.
-    pub(crate) fn domain_primitive(&self) -> Option<Num> {
-        return primitive(self.domain_source());
+    /// The primitive number the friend is, if any: its domain is its whole
+    /// type.
+    pub(crate) fn source_primitive(&self) -> Option<Num> {
+        return primitive(self.ty.path());
     }
 
-    /// The friend as messages name it, without token spacing: its source
-    /// type, followed by `via` and the `via` type where it has one.
+    /// The friend as messages name it, without token spacing.
     pub(crate) fn spelled(&self) -> String {
-        let source = spelled(self.ty.path());
-        return match &self.via {
-            Some(via) => format!("{source} via {}", spelled(via)),
-            None => source,
-        };
+        return spelled(self.ty.path());
     }
 
-    pub(crate) fn parse_with_defaults(
+    /// `[CAPABILITY + ... for] Type` under `friend`, and
+    /// `[CAPABILITY + ... for] function(Type)` under `mapped`.
+    pub(crate) fn parse(
         input: ParseStream,
+        declaration: Declaration,
         defaults: &[Capability],
     ) -> syn::Result<Self> {
-        let typekin = parse_typekin_marker(input)?;
-        let implicit = input.peek(Token![_]);
-        let conv = if implicit {
-            input.parse::<Token![_]>()?;
-            None
-        }
-        else {
-            let conv = input.parse::<Path>()?;
-            if conv.is_ident("Self") {
-                return conv.fail(
-                    "friend implicit conversion is `_(Type)`, not `Self(Type)`",
-                );
+        let grant = parse_grant(input)?;
+        let path = input.parse::<Path>()?;
+        let types = match input.peek(syn::token::Paren) {
+            true => Some(zz::tuple::<Path>(input)?.vec()),
+            false => None,
+        };
+        let granted = spelled_grant(grant.as_ref());
+        let (ty, conv) = match (declaration, types) {
+            (Declaration::Friend, None) => (path, None),
+            (Declaration::Friend, Some(types)) => {
+                let types = types.iter().map(spelled).vec().join(", ");
+                let function = spelled(&path);
+                return path.fail(format!(
+                    "`friend` takes a type, not a conversion; conversions \
+                    are for `mapped`: `mapped = {granted}{function}({types})`"
+                ));
             }
-            Some(conv)
-        };
-
-        let here = input.span();
-        let mut ty = if implicit {
-            zz::tuple::<Path>(input)?.vec()
-        }
-        else {
-            arg_or_list::<Path>(input)?
-        };
-        let ty = match (ty.pop(), ty) {
-            (Some(it), rest) if rest.is_empty() => it,
-            _ => {
-                return here.fail(
-                    "friend conversion requires exactly one source type",
-                );
+            (Declaration::Mapped, None) => {
+                let ty = spelled(&path);
+                return path.fail(format!(
+                    "`mapped` needs a conversion: `mapped = \
+                    {granted}function({ty})`; a type that proves its own \
+                    values is for `friend`: `friend = {granted}{ty}`"
+                ));
+            }
+            (Declaration::Mapped, Some(mut types)) => {
+                let ty = types.pop().filter(|_| types.is_empty());
+                let Some(ty) = ty
+                else {
+                    return path
+                        .fail("a conversion takes exactly one source type");
+                };
+                (ty, Some(path))
             }
         };
-
-        let via = parse_via(input)?;
-        let capabilities = if input.peek(Token![->]) {
-            let _ = input.parse::<Token![->]>()?;
-            parse_capabilities(input)?
-        }
-        else {
-            defaults.iter().map(|it| it.ident()).collect()
-        };
+        let capabilities = grant.unwrap_or_else(|| {
+            return defaults.iter().map(|it| it.ident()).collect();
+        });
 
         return Ok(Self {
-            conv: conv.filter(|conv| !conv.is_ident("self")),
-            capabilities,
             ty: PathIdentity::new(ty),
-            typekin,
-            via,
+            capabilities,
+            conv,
         });
     }
 }
@@ -537,42 +532,6 @@ pub(crate) fn assert_copy(
             copy::<#ty>();
         }
     };
-}
-
-/// The marker word before a friend declaration.
-const TYPEKIN_MARKER: &str = "typekin";
-
-/// `typekin` before a declaration (`typekin _(Percent) -> Math`): the word
-/// followed by the declaration, not a path that starts with it
-/// (`typekin::conv(Source)`).
-fn parse_typekin_marker(input: ParseStream) -> syn::Result<Option<Ident>> {
-    let fork = input.fork();
-    let is_marker = fork.parse::<Ident>().is_ok_and(|it| it == TYPEKIN_MARKER)
-        && !fork.peek(Token![::])
-        && !fork.peek(syn::token::Paren)
-        && !fork.is_empty();
-    return match is_marker {
-        true => input.parse::<Ident>().map(Some),
-        false => Ok(None),
-    };
-}
-
-/// The word between a friend's source and its capabilities that names the
-/// type it converts through.
-const VIA_KEYWORD: &str = "via";
-
-/// Why a nonnumeric site rejects `via`.
-pub(crate) const VIA_TARGET: &str =
-    "`via` friends need an integer or float target";
-
-/// `via Type` after the source, if written.
-fn parse_via(input: ParseStream) -> syn::Result<Option<Path>> {
-    let fork = input.fork();
-    if !fork.parse::<Ident>().is_ok_and(|it| it == VIA_KEYWORD) {
-        return Ok(None);
-    }
-    let _ = input.parse::<Ident>()?;
-    return input.parse::<Path>().map(Some);
 }
 
 /// The primitive number type `path` names, if any.
@@ -598,111 +557,6 @@ pub(crate) fn any_friend_has(
     capability: Capability,
 ) -> bool {
     return friends.iter().any(|friend| friend.has(capability));
-}
-
-/// `via` friends of a numeric target: the friend converts into the `via`
-/// type with `Into`, so `via` names the conversion and an explicit one is
-/// an error; a primitive friend has its own domain; and the `via` type's
-/// domain is read by `Within` or by a `typekin` friend's `Make`.
-pub(crate) fn check_via(friends: &BTreeSet<Friend>) -> syn::Result<()> {
-    for friend in friends {
-        let Some(via) = &friend.via
-        else {
-            continue;
-        };
-        let path = friend.ty.path();
-        if let Some(conversion) = &friend.conv {
-            return conversion.fail(format!(
-                "`via` names the conversion: the friend converts into `{}` \
-                with `Into`; write `_({}) via {}`",
-                spelled(via),
-                spelled(path),
-                spelled(via),
-            ));
-        }
-        if primitive(path).is_some() {
-            return via.fail(
-                "a primitive friend has a domain of its own; remove `via`",
-            );
-        }
-        if friend.ty == PathIdentity::new(via.clone()) {
-            return via.fail("the friend converts into itself; remove `via`");
-        }
-        if !friend.has(Capability::Within)
-            && !friend.has(Capability::Rescale)
-            && friend.typekin.is_none()
-        {
-            return via.fail(
-                "`via` reads the domain of the type it names; give the friend \
-                `Within` or `Rescale`, or mark it `typekin` with `Make`",
-            );
-        }
-    }
-    return Ok(());
-}
-
-/// `Within` and `Rescale` friends convert through the source's raw value:
-/// an explicit conversion beside either is an error.
-pub(crate) fn check_within(friends: &BTreeSet<Friend>) -> syn::Result<()> {
-    for friend in friends {
-        let capability = [
-            Capability::Within,
-            Capability::Rescale,
-        ]
-        .into_iter()
-        .find(|it| friend.has(*it));
-        let Some(capability) = capability
-        else {
-            continue;
-        };
-        if let Some(conversion) = &friend.conv {
-            return conversion.fail(format!(
-                "`{}` converts through the source's raw value; write `_({})`",
-                capability.name(),
-                spelled(friend.ty.path())
-            ));
-        }
-    }
-    return Ok(());
-}
-
-/// `typekin` friends of a numeric target: a typekin type whose
-/// published domain `Make` reads. A primitive's domain is its whole type,
-/// a conversion other than the source's raw value says nothing about the
-/// result, `Within` already reads the domain, and without `Make` there is
-/// nothing to construct.
-pub(crate) fn check_typekin(friends: &BTreeSet<Friend>) -> syn::Result<()> {
-    for friend in friends {
-        let Some(marker) = &friend.typekin
-        else {
-            continue;
-        };
-        if friend.domain_primitive().is_some() {
-            return marker.fail(
-                "a primitive friend's domain is its whole type; remove \
-                `typekin`",
-            );
-        }
-        if let Some(conversion) = &friend.conv {
-            return conversion.fail(format!(
-                "a `typekin` friend converts through the source's raw value; \
-                write `_({})`",
-                spelled(friend.ty.path())
-            ));
-        }
-        if friend.has(Capability::Within) {
-            return marker.fail(
-                "`Within` already reads the friend's domain; remove `typekin`",
-            );
-        }
-        if !friend.has(Capability::Make) {
-            return marker.fail(
-                "`typekin` changes how `Make` constructs; give the friend \
-                `Make`, `Math` or `Bit`",
-            );
-        }
-    }
-    return Ok(());
 }
 
 impl Eq for Friend {}
@@ -740,8 +594,6 @@ impl From<&Path> for Friend {
             ty: PathIdentity::new(it.clone()),
             conv: None,
             capabilities: BTreeSet::new(),
-            typekin: None,
-            via: None,
         };
     }
 }
@@ -766,7 +618,7 @@ impl From<&Ident> for Friend {
     }
 }
 
-/// A primitive friend, keyed as a declaration writes it (`_(u8)`).
+/// A primitive friend, keyed as a declaration writes it (`u8`).
 impl From<Num> for Friend {
     fn from(it: Num) -> Self {
         return Self::from(&Ident::new(it.name(), Span::call_site()));
@@ -780,16 +632,16 @@ pub(crate) struct ProtocolFriend {
     /// names, whatever the traits are spelled.
     pub(crate) capabilities: Vec<(Ident, Capability)>,
     pub(crate) conversion: Option<TokenStream>,
-    /// Whether the seal conversion can panic: a `Within` friend's that
-    /// validates a source that does not vouch for its domain.
+    /// Whether the seal conversion can panic: on a value that the friend's
+    /// type does not vouch for.
     pub(crate) conversion_panics: bool,
     pub(crate) seal_cfg: TokenStream,
     pub(crate) capability_cfgs: BTreeMap<Capability, TokenStream>,
     /// The `make` doc of a friend that does not construct through
-    /// `or_panic`: a `Within` or a `typekin` friend.
+    /// `or_panic`: a `Within` friend.
     pub(crate) doc: Option<TokenStream>,
     /// The constructor `make` calls in place of `or_panic`: `within` for
-    /// a `Within` friend, its own for a `typekin` friend.
+    /// a `Within` friend.
     pub(crate) make_with: Option<TokenStream>,
     /// What `Make`'s `try_make` builds through.
     pub(crate) try_make_with: TryMakeWith,
@@ -804,17 +656,28 @@ pub(crate) struct ProtocolFriend {
     /// How `Make` reads a friend whose raw value may lie outside the
     /// relation; `None` converts through the seal.
     pub(crate) narrow: Option<Narrow>,
+    /// What `Make` skips validation on; `None`: it always validates.
+    pub(crate) implied: Option<Implied>,
+}
+
+/// Where a friend's domain can prove the target's validation: a constant
+/// says whether it does.
+#[derive(Clone)]
+pub(crate) struct Implied {
+    /// The constant.
+    pub(crate) holds: TokenStream,
+    /// The constructor that skips validation.
+    pub(crate) constructor: TokenStream,
 }
 
 /// How `Make`'s `make` and `try_make` read a friend whose raw value may lie
-/// outside the relation's range (a wider primitive, a `typekin` friend's
-/// source): the value in its own type, then a range test before the `as`,
-/// so a truncated value is never what gets validated.
+/// outside the relation's range: a range test on the value itself, `wide`,
+/// so a truncated one is never what gets validated.
 #[derive(Clone)]
 pub(crate) struct Narrow {
     /// The friend's raw value in its own type, an expression of `self`.
     pub(crate) wide: TokenStream,
-    /// Whether `wide`, that value, lies in the relation's range.
+    /// Whether `wide` lies in the relation's range.
     pub(crate) fits: TokenStream,
     /// What `make` panics with where it does not.
     pub(crate) panic: TokenStream,
@@ -824,8 +687,8 @@ pub(crate) struct Narrow {
 }
 
 impl Narrow {
-    /// `let raw = ..;`: `wide` cast, failing as `fail` says where `wide`
-    /// does not fit.
+    /// `let raw = ..;`: the friend's value cast, failing as `fail` says
+    /// where it does not fit.
     fn raw(
         &self,
         relation: &Type,
@@ -843,13 +706,10 @@ impl Narrow {
 }
 
 /// What a friend's `try_make` builds the target through.
-#[derive(Clone)]
+#[derive(Clone, Copy)]
 pub(crate) enum TryMakeWith {
     /// The target's reporting constructor (`Construction::reporting`).
     Target,
-    /// The friend's own constructor, of the same shape as the target's: a
-    /// `typekin` friend's, which skips what its source implies.
-    Own(TokenStream),
     /// `Ok` of what `make` builds: the friend's `make` cannot fail (a
     /// `Within` friend where `make` exists beside `try_make`).
     Make,
@@ -1222,8 +1082,7 @@ fn emit_capability_declaration(
     };
 }
 
-/// Target seal (no cfg) and friend seal impls share one shape; `panics`:
-/// whether the conversion can panic.
+/// Target seal (no cfg) and friend seal impls share one shape.
 fn emit_seal_impl(
     protocol: &Protocol,
     header: &ProtocolHeader,
@@ -1412,18 +1271,43 @@ fn emit_facet_capability(
 }
 
 /// Whether `friend`'s `Make::make` is its own: it constructs through its
-/// own constructor (`within`, a `typekin` friend's) or reads its raw value
-/// with a range test (`narrow`). Otherwise the provided one (the trait's,
-/// or under `external` the facet crate's default) constructs.
+/// own constructor (`within`), reads its raw value with a range test
+/// (`narrow`), or skips proven validation (`implied`). Otherwise the
+/// provided one (the trait's, or under `external` the facet crate's
+/// default) constructs.
 fn custom_make(friend: &ProtocolFriend) -> bool {
-    return friend.make_with.is_some() || friend.narrow.is_some();
+    return friend.make_with.is_some()
+        || friend.narrow.is_some()
+        || friend.implied.is_some();
 }
 
 /// Whether `friend`'s `Make::try_make` is its own, as `custom_make` says
 /// for `make`.
 fn custom_try_make(friend: &ProtocolFriend) -> bool {
     return !matches!(friend.try_make_with, TryMakeWith::Target)
-        || friend.narrow.is_some();
+        || friend.narrow.is_some()
+        || friend.implied.is_some();
+}
+
+/// `if IMPLIED { return ..; }`: `friend`'s value built without validation
+/// where its domain proves it valid, as `wrap` returns it.
+fn implied_branch(
+    protocol: &Protocol,
+    header: &ProtocolHeader,
+    friend: Option<&ProtocolFriend>,
+    wrap: impl FnOnce(TokenStream) -> TokenStream,
+) -> Option<TokenStream> {
+    let Implied { holds, constructor } = friend?.implied.as_ref()?;
+    let seal = protocol.seal_path(header);
+    let conversion = protocol.conversion_name();
+    let made = wrap(quote! {
+        #constructor(<Self as #seal>::#conversion(self))
+    });
+    return Some(quote! {
+        if #holds {
+            return #made;
+        }
+    });
 }
 
 /// `let raw = ..;`: `self` converted through the seal, or read as
@@ -1445,9 +1329,9 @@ fn friend_raw(
     };
 }
 
-/// A friend's `make`: through its own constructor (`within`, a `typekin`
-/// friend's) or the validating one; a `Rescale` friend's rescales `self`.
-/// `None`: the `Make` trait's provided `make`, which validates.
+/// A friend's `make`: through its own constructor (`within`) or the
+/// validating one; a `Rescale` friend's rescales `self`. `None`: the `Make`
+/// trait's provided `make`, which validates.
 fn emit_friend_make(
     protocol: &Protocol,
     header: &ProtocolHeader,
@@ -1484,22 +1368,24 @@ fn emit_friend_make(
         .unwrap_or(&construction.or_panic);
     let doc = friend.and_then(|it| it.doc.as_ref());
     let sized = friend.is_none().then(provided_bound);
+    let implied = implied_branch(protocol, header, friend, |it| it);
     return quote! {
         #doc
         #[inline(always)]
         #track_caller
         fn make(self) -> #target #sized {
+            #implied
             #raw
             return #constructor(__raw);
         }
     };
 }
 
-/// A friend's `try_make`: the target's reporting constructor or the
-/// friend's own over its raw value, or `Ok` of what `make` builds where
-/// that cannot fail. Through `or_err` (`Reporting::Instead`) without
-/// `error = Name`, the error is the rejected raw value. `None`: the `Make`
-/// trait's provided `try_make`, through the reporting constructor.
+/// A friend's `try_make`: the target's reporting constructor over its raw
+/// value, or `Ok` of what `make` builds where that cannot fail. Through
+/// `or_err` (`Reporting::Instead`) without `error = Name`, the error is the
+/// rejected raw value. `None`: the `Make` trait's provided `try_make`,
+/// through the reporting constructor.
 fn emit_friend_try_make(
     protocol: &Protocol,
     header: &ProtocolHeader,
@@ -1516,13 +1402,11 @@ fn emit_friend_try_make(
     let panics =
         friend.map_or(construction.try_make_panics, |it| it.try_make_panics);
     let FnAttrs { track_caller, .. } = FnAttrs::of(panics, Output::Unmarked);
-    let try_make_with = friend.map_or(&TryMakeWith::Target, |it| {
-        return &it.try_make_with;
-    });
+    let try_make_with =
+        friend.map_or(TryMakeWith::Target, |it| it.try_make_with);
     let make_with = friend.and_then(|it| it.make_with.as_ref());
     let reporting = match (try_make_with, &construction.reporting) {
         (TryMakeWith::Make, _) => None,
-        (TryMakeWith::Own(own), _) => Some(own),
         (TryMakeWith::Target, Reporting::Instead(it)) => Some(it),
         (TryMakeWith::Target, Reporting::Beside(it)) => {
             *try_make_friend = true;
@@ -1553,11 +1437,12 @@ fn emit_friend_try_make(
     };
     let doc = match try_make_with {
         TryMakeWith::Target => None,
-        TryMakeWith::Own(_) | TryMakeWith::Make => {
-            friend.and_then(|it| it.doc.as_ref())
-        }
+        TryMakeWith::Make => friend.and_then(|it| it.doc.as_ref()),
     };
     let sized = friend.is_none().then(provided_bound);
+    let implied = implied_branch(protocol, header, friend, |it| {
+        return quote! { ::core::result::Result::Ok(#it) };
+    });
     return quote! {
         #doc
         #[inline(always)]
@@ -1565,6 +1450,7 @@ fn emit_friend_try_make(
         fn try_make(
             self,
         ) -> ::core::result::Result<#target, #error> #sized {
+            #implied
             #raw
             return #body;
         }

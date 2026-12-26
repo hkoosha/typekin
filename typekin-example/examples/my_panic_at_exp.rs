@@ -2322,14 +2322,41 @@ mod permille {
 
         impl typekin::facet::Seal<Permille, Token> for super::Percent {
             #[inline(always)]
+            #[track_caller]
             fn conversion(self) -> u16 {
-                return <super::Percent>::raw(self) as u16;
+                let wide = <super::Percent>::raw(self);
+                let raw = wide as u16;
+                if const {
+                    !<super::Percent as typekin::proof::IntKin>::DOMAIN
+                        .is_vouched()
+                } {
+                    let fits = if const {
+                        <super::Percent as typekin::proof::IntKin>::DOMAIN
+                            .signed()
+                    } && (wide as i128) < 0
+                    {
+                        false
+                    }
+                    else {
+                        wide as u128 <= u16::MAX as u128
+                    };
+                    if !fits {
+                        core::panic!(
+                            "Permille: value outside the published domain of Percent"
+                        )
+                    }
+                    if !PermilleItems::is_valid(raw) {
+                        core::panic!("Permille: value not in ..=1000")
+                    }
+                }
+                return raw;
             }
         }
         impl typekin::facet::TryMake<Permille, Token> for super::Percent {}
         impl typekin::facet::Within<Permille, Token> for super::Percent {
             #[doc = " Cannot fail validation: every value of the source lies in the target's domain."]
             #[inline(always)]
+            #[track_caller]
             fn make(self) -> Permille {
                 let raw =
                     <Self as typekin::facet::Seal<Permille, Token>>::conversion(
@@ -2715,6 +2742,7 @@ mod permille {
         impl Permille {
             #[must_use]
             #[inline(always)]
+            #[track_caller]
             pub fn of<T>(it: T) -> Permille
             where
                 T: typekin::facet::Within<Permille, Token>,
@@ -2724,6 +2752,7 @@ mod permille {
                 );
             }
             #[inline(always)]
+            #[track_caller]
             pub fn try_of<T>(it: T) -> Result<Permille, u16>
             where
                 T: typekin::facet::TryMake<Permille, Token>,
@@ -2946,19 +2975,14 @@ mod permille {
             }
             #[doc(hidden)]
             const WITHIN_PROOF_0: () = {
-                if !const {
-                    <super::Percent as typekin::proof::IntKin>::DOMAIN
-                        .is_vouched()
-                } {
-                    core::panic!(
-                        "Percent not within Permille: published domain not vouched for"
-                    )
-                }
                 let source =
                     &<super::Percent as typekin::proof::IntKin>::DOMAIN;
                 if let Some(table) = typekin::proof::internal::int_within::table(
                     source,
-                    (false, u16::BITS),
+                    typekin::proof::internal::int_within::RawInt {
+                        signed: false,
+                        bits: u16::BITS,
+                    },
                     Some("Percent not within Permille: value outside u16: "),
                 ) {
                     let mut values = table;
@@ -2974,7 +2998,10 @@ mod permille {
                 else {
                     typekin::proof::internal::int_within::int_from_int(
                         source,
-                        (false, u16::BITS),
+                        typekin::proof::internal::int_within::RawInt {
+                            signed: false,
+                            bits: u16::BITS,
+                        },
                         Ok(&[typekin::proof::IntPiece::new(0, 1000)]),
                         (
                             "Percent not within Permille: value outside u16: ",

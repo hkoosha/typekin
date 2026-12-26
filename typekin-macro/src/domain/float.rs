@@ -1413,34 +1413,6 @@ impl ResolvedFloatDomain {
         });
     }
 
-    /// The same top-level checks in proof and validation order. A lens
-    /// makes only its own conjunct opaque, not the adjacent checks.
-    fn conjuncts(&self) -> &[FNode] {
-        return match &self.root {
-            FNode::And(items) => items,
-            node => std::slice::from_ref(node),
-        };
-    }
-
-    pub(crate) fn conjunct_forms(
-        &self
-    ) -> impl Iterator<Item = Result<FloatForm, String>> {
-        return self.conjuncts().iter().map(|node| self.form_of(node));
-    }
-
-    pub(crate) fn emit_skipping(
-        &self,
-        value: &TokenStream,
-        implied: impl Fn(usize) -> TokenStream,
-    ) -> TokenStream {
-        let items = self.conjuncts().iter().enumerate().map(|(i, node)| {
-            let skip = implied(i);
-            let check = emit_operand(node, value, self.subject, self.math);
-            return quote! { (#skip || #check) };
-        });
-        return quote! { #(#items)&&* };
-    }
-
     /// The least and the greatest member that is a number, `+0.0` rather
     /// than `-0.0` where both pass; or why they are not found at
     /// expansion. Each extreme is one of the `candidates`.

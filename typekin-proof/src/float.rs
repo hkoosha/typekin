@@ -1,3 +1,10 @@
+//! What a float-backed type publishes: [`FloatDomain`], and [`FloatForm`], the
+//! way it writes a set of floats, as ranges ([`FloatInterval`]).
+//!
+//! No range can describe NaN or tell `-0.0` from `+0.0`, so [`FloatFlags`] says
+//! separately whether the set holds them. There is no table as for 8-bit
+//! integers: even `f32` has over four billion values.
+
 use crate::vouch::Vouch;
 
 /// The primitive type of floating-point domain.
@@ -234,8 +241,8 @@ pub struct FloatDomain<T> {
     /// The primitive type of the raw value.
     kind: FloatKind,
 
-    /// The nonzero numbers the type can hold (infinities included) otherwise
-    /// the reason the set cannot be defined at compile time.
+    /// The nonzero numbers the type can hold, infinities included, or why
+    /// typekin cannot write that set.
     intervals: Result<&'static [FloatInterval], &'static str>,
 
     flags: FloatFlags,

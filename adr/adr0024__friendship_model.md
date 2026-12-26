@@ -4,8 +4,8 @@
 
 ## Context
 
-Two `u32`-backed types can interpret one sensor sample as different quantities. A global `Into<u32>` would give both
-the same number. A threshold used to compare a reading need not even be a valid reading.
+Two `u32`-backed types can interpret one sensor sample as different quantities. A global `Into<u32>` would give both the
+same number. A threshold used to compare a reading need not even be a valid reading.
 
 ## Decision
 
@@ -17,7 +17,16 @@ implementations would be exactly the same type. The missing information is which
 
 Friendship belongs to the target. For each source the target chooses one conversion to its **relation** (for example, a
 raw integer or an owned string) and grants capabilities that use that conversion. The conversion consumes the source so
-an owned buffer can move. An explicit conversion takes precedence over any implicit cast or `Into`.
+an owned buffer can move.
+
+**The declaration says where the value comes from.** A `friend` is a primitive or a type that publishes its values. It
+is read through its own raw value, because facts about a source say nothing about the result of an arbitrary conversion.
+A `mapped` type is converted by a function of the author's choice, and its result is always validated.
+
+**Only a vouch removes a check.** A `friend` that vouches for its values skips the checks they prove (ADR 0025). One
+that does not is treated like a `mapped` type: its value is read, then checked. The compiler knows which of the two
+applies. A build that excludes generated `unsafe` code (ADR 0011) needs no rule of its own: nothing vouches there, so
+everything is checked, and the same declarations compile.
 
 The intermediate value lets the target retain the last word. Calibration may always produce a number even when that
 number is outside a particular instrument's operating range. Making the friend responsible for constructing the final
@@ -28,9 +37,9 @@ supply an invalid reading. `try_of` reports the target's rejection in either err
 rejection, so under `checked` it is restricted to `Within` friends (ADR 0026). Fallible source conversion belongs to
 `TryFrom`, outside the protocol.
 
-The same ownership applies to standalone `friends`: the author defines the relation and capabilities together, and each
-friend supplies a value to the author's `of_parts`. Every friend, including the relation itself, has `Make`. There is no
-separate validation result.
+The same ownership applies to standalone `friend`: the author defines the relation and capabilities together, and each
+`mapped` type supplies a value to the author's `of_parts`. Every one of them, including the relation itself, has `Make`.
+There is no separate validation result, and no domain against which a `friend` could prove anything.
 
 ### How much permission a conversion carries
 
@@ -56,6 +65,14 @@ never evidence that validation can be omitted.
 
 ## Rejected alternatives
 
+- **`Into` as the default conversion of a `friend`.** An implementation can return a different number than the source
+  holds, so nothing the source publishes would apply to it.
+- **Rejecting a friend that does not vouch.** A setting in the source's crate would break its users, and a build without
+  generated `unsafe` code, where nothing vouches, would need an exception that accepts what other builds reject.
+- **One key for both.** Whether checks can be skipped would then follow from the presence of a function, not from what
+  the author wrote.
+- **`CONVERSION(TYPE) -> CAPABILITY`.** It reads as a function returning a capability. `CAPABILITY for TYPE` reads as
+  the implementation it generates.
 - **Markers, access levels or generated `From` implementations.** Markers supply no conversion. A hierarchy grants
   unrelated rights together. `From` precludes a fallible `TryFrom` for the same pair.
 - **Inverse or split capabilities.** A source could determine conversions independently of the targets that use them.

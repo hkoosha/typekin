@@ -2,6 +2,7 @@
 #[cfg(test)]
 mod hull {
     use crate::IntPiece;
+    use crate::internal::hot::Scale;
     use crate::internal::rescale::{
         Hull,
         hull,
@@ -13,7 +14,8 @@ mod hull {
 
         assert!(matches!(
             hull,
-            Hull::Interval(lo, 12) if lo == (-5i128) as u128
+            Hull::Interval(Scale { least, span: 12 })
+                if least == (-5i128) as u128
         ));
     }
 
@@ -25,7 +27,7 @@ mod hull {
         ];
         let hull = hull(&pieces);
 
-        assert!(matches!(hull, Hull::Interval(0, 10)));
+        assert!(matches!(hull, Hull::Interval(Scale { least: 0, span: 10 })));
     }
 
     #[test]
@@ -46,6 +48,12 @@ mod hull {
     fn full_u128_is_one_interval() {
         let hull = hull(&[IntPiece::gte0(0, u128::MAX)]);
 
-        assert!(matches!(hull, Hull::Interval(0, u128::MAX)));
+        assert!(matches!(
+            hull,
+            Hull::Interval(Scale {
+                least: 0,
+                span: u128::MAX
+            })
+        ));
     }
 }

@@ -80,7 +80,7 @@ def program(kind: str, uses: int, variant: str) -> str:
         source, target = KINDS[kind][pair % len(KINDS[kind])]
         greatest = {"u8": 100 + pair, "u128": (1 << 120) + pair}.get(target, 9_000 + pair)
         lines.append(
-            f"#[typekin::integral(domain = 0..={greatest}, friend = _({source}) -> Rescale)]\n"
+            f"#[typekin::integral(domain = 0..={greatest}, friend = Rescale for {source})]\n"
             f"pub struct Target{pair}({target});\n\n"
             f"{VARIANTS[variant]}\nfn convert_{pair}(value: {source}) -> {target} {{\n"
             f"    return Target{pair}::rescale(value).raw();\n}}"

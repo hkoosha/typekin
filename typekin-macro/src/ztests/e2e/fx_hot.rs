@@ -21,21 +21,6 @@ const fn is_even(value: u8) -> bool {
     return value % 2 == 0;
 }
 
-/// A source that does not vouch for its domain, so that its targets check it.
-#[derive(Clone, Copy)]
-pub struct Unvouched(u8);
-
-impl Unvouched {
-    pub const fn raw(self) -> u8 {
-        return self.0;
-    }
-}
-
-impl typekin::proof::IntKin for Unvouched {
-    const DOMAIN: typekin::proof::IntDomain<Self> =
-        typekin::proof::IntDomain::new(false, 8);
-}
-
 "#;
 
 /// Every kind of generated code that names `typekin-proof`: friends of each
@@ -51,7 +36,7 @@ pub struct Mask(u8);
 #[typekin::integral(
     domain = 1..=100,
     overlay = checked,
-    friend = _(Percent) -> Within,
+    friend = Within for Percent,
     SETTING
 )]
 pub struct Checked(u8);
@@ -63,7 +48,7 @@ pub struct Offset(i8);
     domain = -1000..=1000,
     error = TiltError,
     storage = niche,
-    friend = [_(Offset) -> [Within, Rescale], typekin _(Even) -> Make],
+    friend = Within + Rescale for Offset,
     SETTING
 )]
 pub struct Tilt(i16);
@@ -74,10 +59,8 @@ pub struct Even(u8);
 #[typekin::integral(
     domain = 0..=1000,
     friend = [
-        _(Percent) -> [Within, Rescale, Math],
-        _(super::Unvouched) -> [Within, Rescale],
-        _(u8) -> [Within, Rescale],
-        typekin _(Even) -> Make,
+        Within + Rescale + Math for Percent,
+        Within + Rescale for u8,
     ],
     SETTING
 )]
@@ -85,18 +68,15 @@ pub struct Mille(u16);
 
 #[typekin::integral(
     domain = ..=170141183460469231731687303715884105727,
-    friend = _(Percent) -> Rescale,
+    friend = Rescale for Percent,
     SETTING
 )]
 pub struct Huge(u128);
 
 #[typekin::float(
     domain = 0.0..=1000.0,
-    friend = [
-        _(Percent) -> Within,
-        _(super::Unvouched) -> Within,
-        typekin _(Even) -> Make,
-    ],
+    friend = Within for Percent,
+    mapped = Make for f64::from(u8),
     SETTING
 )]
 pub struct Ratio(f64);
@@ -107,7 +87,7 @@ pub struct Stage(&'static str);
 #[typekin::text(
     len = 1..=64,
     chars = ascii_lowercase,
-    friend = typekin _(Stage) -> Make,
+    friend = Make for Stage,
     SETTING
 )]
 pub struct Label(String);

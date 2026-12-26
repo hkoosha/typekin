@@ -76,7 +76,7 @@ sources:
   (above). This guarantee does not cover code inside a caller's callback.
 - A fixed-signature function cannot change its return type to report failure. `translate` omits forms that would have
   to panic, including `map`, assignments and affected primitive forwards. `try_of` still accepts every `Make` friend;
-  `of` remains only for `Within` friends (including `via`), whose construction cannot fail. The inline `Within` trait's
+  `of` remains only for `Within` friends, whose construction cannot fail. The inline `Within` trait's
   `make` builds through `_within`, while `Make` has `try_make` alone. `Sum` and `Product` report through `Result`.
   Explicit assignments, `proven`/`prove`, `default_or_panic` and `float_math` conflict with `checked`.
 
