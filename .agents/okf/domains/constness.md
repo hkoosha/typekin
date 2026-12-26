@@ -9,7 +9,7 @@ sources:
 
 ## Compiler baseline and requirements
 
-- `integral`, `float`, `bitflag`, `packed`, and `text` take one compiler baseline per declaration, including embedded
+- `integral`, the float macros, `bitflag`, `packed`, and `text` take one compiler baseline per declaration, including embedded
   types (ADR 0010). Omission selects the highest registered stable milestone supported by the macro crate's inherited
   `rust-version`, currently `stable_1_101`. An explicit milestone does not follow the MSRV, build compiler, consumer
   manifest or unified features. Register a new `stable_<major>_<minor>` only for a strict increase in usable constant

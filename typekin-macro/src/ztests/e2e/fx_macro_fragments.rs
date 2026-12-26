@@ -16,7 +16,7 @@ integral_of!(Count, u32);
 /// A float-backed type over the fragment `$raw`.
 macro_rules! float_of {
     ($name:ident, $raw:ty) => {
-        #[typekin::float(domain = 0.0..=1.0)]
+        #[typekin::ieee_float(domain = 0.0..=1.0)]
         pub(crate) struct $name($raw);
     };
 }

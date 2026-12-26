@@ -1,7 +1,5 @@
-//! What a `Rescale` friend scales from: the hull of a source's published form.
-//! The map onto the target's hull is [`map`](crate::internal::hot::map).
-//!
-//! Values are two's-complement bits in a `u128`, as `map` takes them.
+//! Where the scale of a `Rescale` friend starts, and how long it is.
+//! [`map`](crate::internal::hot::map) does the calculation.
 
 use crate::internal::hot::Scale;
 use crate::internal::int_within::{
@@ -16,21 +14,21 @@ use crate::{
     IntValue,
 };
 
-/// What a published form gives a `Rescale` target to scale from.
+/// The scale of a type, if it has one.
 // FIXME: `pub(crate)` only because `hull` returns it. Make both private
 // together.
 pub(crate) enum Hull {
-    /// Every value from the least member to the greatest is a member.
+    /// Every number from the smallest to the largest is there.
     Interval(Scale),
-    /// A value between the least and the greatest member is missing.
+    /// A number in between is missing.
     Holes,
-    /// Fewer than two members: there is no scale.
+    /// There is only one number, or none, so there is no scale.
     Point,
-    /// Looking for a missing value would take too many steps.
+    /// It would take too long to check whether a number is missing.
     Unknown,
 }
 
-/// The two's-complement bits of a sign-magnitude value.
+/// The same bits as `value as u128`.
 #[must_use]
 const fn bits(value: IntValue) -> u128 {
     if value.negative {
@@ -39,9 +37,9 @@ const fn bits(value: IntValue) -> u128 {
     return value.magnitude;
 }
 
-/// The hull of a form, its pieces sorted by `lo`: whether they cover every
-/// value from the least member to the greatest. Counting members would not
-/// do, since pieces may overlap.
+/// Finds the scale, and checks that no number in between is missing. The
+/// numbers can't just be counted, because pieces may overlap. `pieces` must be
+/// sorted by `lo`.
 // FIXME: `pub(crate)` only for the tests in `t_rescale`. Make it private once
 // they check it through `source_hull`.
 #[must_use]
@@ -69,8 +67,8 @@ pub(crate) const fn hull(pieces: &[IntPiece]) -> Hull {
             step: 1,
         },
     ];
-    // The largest form typekin publishes, 256 pieces of step 256, takes just
-    // over one budget.
+    // The largest form that typekin publishes needs slightly more than one
+    // budget.
     return match covered(&range, pieces, 2 * WITHIN_BUDGET) {
         Verdict::Proven => {
             let least = bits(least);
@@ -84,8 +82,9 @@ pub(crate) const fn hull(pieces: &[IntPiece]) -> Hull {
     };
 }
 
-/// A typekin type's source hull, with the friend's explanation if it cannot
-/// be rescaled. Only the published form, never the accepted extremes, counts.
+/// The scale of `source`. If it has none, this stops the build with the
+/// matching message. It covers every value the type can hold, not only `min` to
+/// `max`.
 #[must_use]
 pub const fn source_hull<T>(
     source: &IntDomain<T>,

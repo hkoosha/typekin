@@ -1,11 +1,12 @@
-//! Whether one text domain fits into another.
+//! Whether every text of one type is valid for another.
 
 use core::ops::RangeInclusive;
 
 use crate::TextDomain;
 use crate::internal::hot::same;
 
-/// Whether one of *sorted* `ranges` holds all of `lo..=hi`.
+/// Whether one of `ranges` contains everything from `lo` to `hi`. `ranges` must
+/// be sorted.
 #[must_use]
 const fn holds(
     ranges: &[RangeInclusive<u32>],
@@ -19,7 +20,8 @@ const fn holds(
     return index < ranges.len() && *ranges[index].start() <= lo;
 }
 
-/// Whether `value` passes the length, characters and list of `target`.
+/// Whether `value` has an allowed length, has only allowed characters and, if
+/// there is a list, is on it.
 // FIXME: decode with `str::chars` once constants can iterate.
 #[must_use]
 const fn admits<T>(
@@ -66,10 +68,12 @@ const fn admits<T>(
     return true;
 }
 
-/// Whether every text that `source` can hold passes the length, characters and
-/// list of `target`, so that converting can skip those checks. The target's
-/// functions and `parsed` type always run. The caller first checks that
-/// `source` vouches for its domain.
+/// Whether every text of `source` has an allowed length, has only allowed
+/// characters and is on the list of `target`, so that these checks can be
+/// skipped.
+///
+/// This says nothing about your own functions and `parsed`, so they always run.
+/// It also doesn't check whether `source` promises that its domain is right.
 #[must_use]
 pub const fn implies<T, U>(
     source: &TextDomain<T>,
@@ -93,7 +97,8 @@ pub const fn implies<T, U>(
         return false;
     }
 
-    // The target's ranges never touch, so each source range must fit into one.
+    // There is always a gap between two ranges of the target, so a source range
+    // must fit into a single one.
     let chars = source.chars();
     let mut index = 0;
     while index < chars.len() {

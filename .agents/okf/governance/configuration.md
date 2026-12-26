@@ -60,7 +60,7 @@ to `1`, every typekin type of every crate in that build, dependencies included, 
 and the manifest (precedence: the variable, then the per-type key, then the manifest, then `allow`); it changes no
 mode. A per-type `allow` under it is overridden, not an error (a deliberate exception to targeted diagnostics: a
 switch that broke dependencies' builds would be unusable); requests that exist only with `unsafe`
-(`storage = pattern`, an explicit `with = as_ref` on `NonZero` storage) stay errors as under `deny`, naming
+(`storage = pattern`) stay errors as under `deny`, naming
 `TYPEKIN_NO_UNSAFE` when it is the cause. Its cost covers dependencies too: narrow storage loses its enum (`Option`
 may grow), packed fields validate at run time, and unchecked reads and arithmetic become checked. Nothing vouches
 under it, so every `friend` is checked like a `mapped` type. Compile-time proofs stay the same: no declaration compiles

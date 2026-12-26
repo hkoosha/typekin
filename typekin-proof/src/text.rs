@@ -1,10 +1,11 @@
-//! What a text-backed type publishes: [`TextDomain`], the texts it can hold and
-//! the type that owns them ([`TextOwner`]).
+//! Which texts a type can hold, and which type owns them ([`TextOwner`]).
 //!
-//! The texts are either a list, or every text of a certain length and certain
-//! characters. A function or a `parsed` type can reject more of them. No rule
-//! here can describe that, so the domain then holds more texts than the type
-//! accepts.
+//! A [`TextDomain`] is either a list of texts, or every text with a certain
+//! length and certain characters.
+//!
+//! Your own functions and `parsed` can reject even more. That can't be
+//! described here, so the domain may contain texts that the type doesn't
+//! accept.
 
 use core::{
     ops,
@@ -13,8 +14,7 @@ use core::{
 
 use crate::vouch::Vouch;
 
-/// The type that holds the text, as returned by an `into_inner()` on a Text
-/// type.
+/// The type that owns the text. This is what `into_inner()` returns.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 #[repr(u8)]
 pub enum TextOwner {
@@ -31,22 +31,21 @@ pub enum TextOwner {
     StaticStr = 3,
 }
 
-/// The text that a [`TextKin`](crate::TextKin) can hold.
+/// What a text type says about its values ([`TextKin`](crate::TextKin)).
 ///
-/// Every `with_*` builder returns an unvouched domain, even when called on
-/// a vouched one, so [`vouched`](Self::vouched) comes last. A text domain
-/// stores no `T`, even for an owning type.
+/// It starts with every text, and each `with_*` function changes one part. That
+/// also takes back the promise, so call [`vouched`](Self::vouched) last.
 ///
-/// The fields are private so that no safe code can change a domain after its
-/// author vouched for it.
+/// The fields are private, so that safe code can't change a domain after the
+/// promise.
 pub struct TextDomain<T> {
-    /// The type that holds the text.
+    /// The type that owns the text.
     owner: TextOwner,
 
     /// The only texts the type can hold, `None` if it is not limited to a list.
     values: Option<&'static [&'static str]>,
 
-    /// The least and greatest length in bytes.
+    /// The smallest and the largest length in bytes.
     length: range::RangeInclusive<u64>,
 
     /// The characters the text can contain, as sorted ranges of code points
@@ -57,14 +56,13 @@ pub struct TextDomain<T> {
     /// `len = 1..=8, chars = ascii_lowercase`.
     domain_dsl: Option<&'static str>,
 
-    /// A hash of the type's name and source location, by which a literal
-    /// macro (e.g. `tag!`) recognizes the type it was generated for; 0 if
-    /// unset.
+    /// A hash of the type's name and source location. A literal macro (e.g.
+    /// `tag!`) uses it to recognize the type it was made for. 0 if unset.
     declaration: u64,
 
-    /// The author's promise that the owner, values, length and characters are
-    /// right. Without it, other types still validate the values they get from
-    /// this one.
+    /// The promise that the owner, the texts, the length and the characters are
+    /// right. Without it, other types still check the values they get from this
+    /// one.
     vouch: Vouch<T>,
 }
 
@@ -82,7 +80,7 @@ impl<T> TextDomain<T> {
     const ALL_CHARS: &'static [ops::RangeInclusive<u32>] =
         &[0..=char::MAX as u32];
 
-    /// Every text, as published for a visible field.
+    /// Starts with every text.
     #[must_use]
     pub const fn new(owner: TextOwner) -> Self {
         return Self {
@@ -99,13 +97,13 @@ impl<T> TextDomain<T> {
         };
     }
 
-    /// The type that holds the text.
+    /// The type that owns the text.
     #[must_use]
     pub const fn owner(&self) -> TextOwner {
         return self.owner;
     }
 
-    /// Restrict the text to a set of literals.
+    /// Limits the type to a list of texts.
     #[must_use]
     pub const fn with_values(
         mut self,
@@ -122,8 +120,9 @@ impl<T> TextDomain<T> {
         return self.values;
     }
 
-    /// Publish inclusive bounds on the byte length. Bounds written for a
-    /// wider platform are not truncated to `usize`.
+    /// Sets the smallest and the largest length in bytes. These are `u64`, so
+    /// that a length written for a 64-bit computer isn't cut off on a smaller
+    /// one.
     #[must_use]
     pub const fn with_length(
         mut self,
@@ -138,14 +137,15 @@ impl<T> TextDomain<T> {
         return self;
     }
 
-    /// The least and greatest length in bytes.
+    /// The smallest and the largest length in bytes.
     #[must_use]
     pub const fn length(&self) -> range::RangeInclusive<u64> {
         return self.length;
     }
 
-    /// Publish the allowed characters as sorted, disjoint inclusive ranges
-    /// of Unicode code points. Ranges may span the surrogate code points.
+    /// Sets the characters the text can contain, as ranges of code points that
+    /// are sorted and don't overlap. A range may include surrogates, which are
+    /// never part of a text anyway.
     #[must_use]
     pub const fn with_chars(
         mut self,
@@ -162,16 +162,15 @@ impl<T> TextDomain<T> {
         return self.chars;
     }
 
-    /// The domain in typekin's syntax, such as
-    /// `len = 1..=8, chars = ascii_lowercase`; `domain = _` if the type accepts
-    /// every text. `None` only where a handwritten type omits it. Proofs never
-    /// use it.
+    /// The domain as you would write it, such as `len = 1..=8, chars =
+    /// ascii_lowercase`, or `domain = _` if every text is accepted. `None` only
+    /// if a handwritten type leaves it out. Proofs never use it.
     #[must_use]
     pub const fn domain_dsl(&self) -> Option<&'static str> {
         return self.domain_dsl;
     }
 
-    /// Publish the domain as written.
+    /// Sets [`domain_dsl`](Self::domain_dsl).
     #[must_use]
     pub const fn with_domain_dsl(
         mut self,
@@ -182,7 +181,9 @@ impl<T> TextDomain<T> {
         return self;
     }
 
-    /// Record the declaration hash checked by the literal macro.
+    /// Sets a hash of the type's name and source location. A literal macro such
+    /// as `tag!` compares it with its own, to be sure that it found the type it
+    /// was made for.
     #[must_use]
     pub const fn with_declaration(
         mut self,
@@ -193,21 +194,27 @@ impl<T> TextDomain<T> {
         return self;
     }
 
-    /// The declaration hash, zero by default.
+    /// The hash set by [`with_declaration`](Self::with_declaration), 0 if there
+    /// is none.
     #[must_use]
     pub const fn declaration(&self) -> u64 {
         return self.declaration;
     }
 
-    /// Promise that proofs may rely on this domain.
+    /// Promises that this domain is right, so that other types may skip their
+    /// checks.
     ///
     /// # Safety
     ///
-    /// For every `T` safe code can obtain, `into_inner()` must return the
-    /// published owner and its text must satisfy **every** published fact:
-    /// literal membership if present, byte length and allowed characters.
-    /// Other types may skip validation on this promise and rely on the
-    /// result in unsafe code.
+    /// For every `T` that safe code can get hold of, `into_inner()` must return
+    /// the published owner, and its text must
+    ///
+    /// - be on the list, if there is one,
+    /// - have a length within the published bounds,
+    /// - and contain only the published characters.
+    ///
+    /// Unsafe code may rely on this, so a wrong promise can cause undefined
+    /// behavior.
     #[allow(unsafe_code)]
     #[must_use]
     pub const unsafe fn vouched(mut self) -> Self {
@@ -215,7 +222,7 @@ impl<T> TextDomain<T> {
         return self;
     }
 
-    /// Whether proofs may trust this domain for `T`.
+    /// Whether the author promised that this domain is right.
     #[must_use]
     pub const fn is_vouched(&self) -> bool {
         return self.vouch.is_some();

@@ -1,6 +1,7 @@
-//! Whether one integer domain fits into another: by the pieces of their forms,
-//! or value by value over the table of an 8-bit type. The macro runs the same
-//! check for primitive sources, before it writes code for typekin types.
+//! Whether every value of one integer type fits another.
+//!
+//! This compares the ranges of the two types, or tries all 256 values of an
+//! 8-bit type. For primitives, the macro runs the same code itself.
 
 use crate::internal::message::{
     fail_with_reason,
@@ -15,9 +16,7 @@ use crate::{
 // -----------------------------------------------------------------------------
 // Outside the range
 
-/// The least member of `pieces` outside `min..=max`. Piece ends are
-/// members: a piece starting below `min` starts with one, and a piece
-/// ending above `max` holds a first member past it.
+/// The smallest number in `pieces` that is not in `min..=max`.
 #[must_use]
 const fn outside(
     pieces: &[IntPiece],
@@ -46,24 +45,26 @@ const fn outside(
 // -----------------------------------------------------------------------------
 // Subset check
 
-/// The verdict of `subset`.
+/// The answer of [`subset`].
 #[must_use]
 pub enum Verdict {
+    /// Every number is allowed.
     Proven,
-    /// A source member outside the target's raw range.
+    /// This number doesn't fit the raw type.
     Range(IntValue),
-    /// A source member inside the raw range but outside the target's form.
+    /// This number fits the raw type, but it is not allowed.
     Domain(IntValue),
-    /// The walk would take this many steps, above the budget.
+    /// Unknown: the proof would take this many steps, which is too many.
     Budget(u128),
 }
 
-/// The steps the walk may take: far below `long_running_const_eval`.
+/// The most steps a proof may take. The compiler starts to complain only far
+/// above that (`long_running_const_eval`).
 pub const WITHIN_BUDGET: u128 = 65_536;
 
-/// Whether every member of `source` lies in `min..=max` and in
-/// `target`; a counterexample is the least member that does not. The pieces
-/// of `target` are sorted by `lo`.
+/// Whether every number in `source` is in `min..=max` and in `target`. If not,
+/// the answer names the smallest one that is not. `target` must be sorted by
+/// `lo`.
 pub const fn subset(
     source: &[IntPiece],
     target: &[IntPiece],
@@ -76,14 +77,14 @@ pub const fn subset(
     return covered(source, target, WITHIN_BUDGET);
 }
 
-/// [`subset`] without a range, in at most `budget` steps.
+/// Whether every number in `source` is in `target`, in at most `budget` steps.
 pub(crate) const fn covered(
     source: &[IntPiece],
     target: &[IntPiece],
     budget: u128,
 ) -> Verdict {
-    // Moving by a common multiple of the target's steps never changes which
-    // of its pieces meet a point.
+    // Steps of 2 and 3 repeat together every 6. So two numbers that are 6 apart
+    // fall on the same pieces of the target, until a piece ends.
     let mut period = 1;
     let mut index = 0;
     while index < target.len() {
@@ -94,8 +95,8 @@ pub(crate) const fn covered(
         index += 1;
     }
 
-    // Each source piece therefore splits into progressions of the common
-    // multiple of that period and its own step, one walk each.
+    // So split each source piece into series whose numbers are that far apart,
+    // and check each series on its own.
     let mut steps = 0u128;
     let mut index = 0;
     while index < source.len() {
@@ -139,8 +140,8 @@ pub(crate) const fn covered(
     };
 }
 
-/// How many progressions of `stride`, a multiple of its step, `piece` splits
-/// into: no more than it has members.
+/// How many series `piece` splits into if the numbers of each are `stride`
+/// apart. There are never more series than numbers.
 #[must_use]
 const fn progressions(
     piece: IntPiece,
@@ -153,11 +154,11 @@ const fn progressions(
     };
 }
 
-/// The most pieces typekin publishes in a form.
+/// The most pieces that typekin publishes for one type.
 const CACHED: usize = 256;
 
-/// The residue of each piece, computed once per proof: every walk compares
-/// with them. Only a longer handwritten form has pieces beyond.
+/// The rest that each piece leaves when divided by its step, calculated only
+/// once. Only a handwritten type can have more pieces than fit here.
 #[must_use]
 const fn residues(pieces: &[IntPiece]) -> [u128; CACHED] {
     let mut residues = [0; CACHED];
@@ -169,10 +170,12 @@ const fn residues(pieces: &[IntPiece]) -> [u128; CACHED] {
     return residues;
 }
 
-/// The first member of `piece` among `lo + offset, lo + offset + stride, …`
-/// that no target piece covers. A target piece meets all of these points or
-/// none, by its residue. Those that meet them are in ascending order, so the
-/// walk never goes back.
+/// The first number of the series `lo + offset`, `lo + offset + stride`, … that
+/// is in none of the `target` pieces.
+///
+/// Between its ends, a target piece contains either every number of the series
+/// or none. The rest after dividing by its step shows which. The pieces are
+/// sorted, so the search only ever moves forward.
 #[must_use]
 const fn walk(
     piece: IntPiece,
@@ -188,8 +191,8 @@ const fn walk(
     if piece.hi.is_below(point) {
         return None;
     }
-    // The points' residue by the step of the last piece looked at, which
-    // most pieces share.
+    // The rest of the series for the last step seen. Most pieces have the same
+    // step, so this is rarely calculated again.
     let (mut step, mut met) = (1, 0);
     let mut index = 0;
     loop {
@@ -213,9 +216,9 @@ const fn walk(
             return Some(point);
         }
 
-        // The piece covers every point up to its end; jump past it. A gap
-        // too large to measure is reported as uncovered, and a jump beyond
-        // `u128::MAX` lands beyond every value of any type, so beyond `hi`.
+        // This piece contains the series up to its end, so jump past it. If the
+        // way there is too long to calculate, report the number as missing. If
+        // the jump goes above `u128::MAX`, there is nothing left to check.
         let gap = match point.distance_to(target[index].hi) {
             Some(it) => it,
             None => {
@@ -234,7 +237,7 @@ const fn walk(
     }
 }
 
-/// The least common multiple; `None` above `u128::MAX`.
+/// The least common multiple, or `None` if it is above `u128::MAX`.
 #[must_use]
 const fn lcm(
     left: u128,
@@ -246,6 +249,7 @@ const fn lcm(
     return (left / gcd(left, right)).checked_mul(right);
 }
 
+/// The greatest common divisor.
 #[must_use]
 pub const fn gcd(
     left: u128,
@@ -272,7 +276,7 @@ pub struct RawInt {
 }
 
 impl RawInt {
-    /// The least and the greatest value of the type.
+    /// The smallest and the largest value of the type.
     #[must_use]
     const fn bounds(self) -> (IntValue, IntValue) {
         let IntPiece { lo, hi, .. } = IntPiece::full(self.signed, self.bits)[0];
@@ -280,8 +284,8 @@ impl RawInt {
     }
 }
 
-/// A form proof of `Within`: every value the source publishes lies in the
-/// set the target accepts.
+/// Stops the build unless every value of `source` is valid for the target, as
+/// `Within` requires.
 pub const fn int_from_int<T>(
     source: &IntDomain<T>,
     raw: RawInt,
@@ -307,8 +311,8 @@ pub const fn int_from_int<T>(
     }
 }
 
-/// Whether every value the source publishes lies in the set the target
-/// accepts, `false` where that is not known.
+/// Whether every value of `source` is valid for the target. `false` can also
+/// mean that this is unknown.
 #[must_use]
 pub const fn int_implies<T>(
     source: &IntDomain<T>,
@@ -323,7 +327,7 @@ pub const fn int_implies<T>(
     return matches!(subset(form.pieces(), target, min, max), Verdict::Proven);
 }
 
-/// Fail unless every value the source publishes fits the target's raw type.
+/// Stops the build unless every value of `source` fits the target's raw type.
 pub const fn int_fits<T>(
     source: &IntDomain<T>,
     raw: RawInt,
@@ -343,10 +347,8 @@ pub const fn int_fits<T>(
     }
 }
 
-/// Prove that the published values fit a packed field's window, the bits
-/// the record gives it: a 4-bit field must never hold 16. The check
-/// applies even to unvouched data; only a vouched field may skip masking
-/// and validation when the record is built.
+/// Stops the build unless every value fits into `width` bits, which is what a
+/// packed record gives the field. For example, 16 doesn't fit into 4 bits.
 pub const fn assert_window<T>(
     domain: &IntDomain<T>,
     width: u32,
@@ -359,8 +361,7 @@ pub const fn assert_window<T>(
         return;
     }
 
-    // The window is narrower than the raw type, so even the unsigned
-    // upper bound fits without shifting by 128.
+    // `width` is less than 128 here, so these shifts can't overflow.
     let (min, max) = if domain.signed() {
         let half = 1i128 << (width - 1);
         (IntValue::new(-half), IntValue::new(half - 1))
@@ -368,7 +369,7 @@ pub const fn assert_window<T>(
     else {
         (IntValue::new(0), IntValue::gte0((1u128 << width) - 1))
     };
-    // The exact table takes precedence over a conservative hull.
+    // The table is exact, so use it if there is one.
     if let Some(table) = domain.table() {
         let bias = if domain.signed() { 128 } else { 0 };
         let mut index = 0;
@@ -392,8 +393,8 @@ pub const fn assert_window<T>(
     }
 }
 
-/// Whether the published values leave out zero. A packed record with such a
-/// field is never zero.
+/// Whether the type can never hold zero. A packed record with such a field is
+/// never zero either.
 #[must_use]
 pub const fn excludes_zero<T>(domain: &IntDomain<T>) -> bool {
     if let Some(table) = domain.table() {
@@ -413,8 +414,8 @@ pub const fn excludes_zero<T>(domain: &IntDomain<T>) -> bool {
     return true;
 }
 
-/// The table tier of `Within` friends. The caller supplies only the
-/// validation, which can call per-type `const fn`s.
+/// Goes through the values that an 8-bit type can hold. The generated code uses
+/// it to run the target's own functions on each of them.
 // FIXME: implement `Iterator` in place of `next_value` once constants can
 // iterate.
 pub struct Table<'a> {
@@ -426,8 +427,9 @@ pub struct Table<'a> {
     loss: Option<&'a str>,
 }
 
-/// `loss` starts the message for a value outside the target's raw type.
-/// `None`: every value fits.
+/// Starts with the smallest value. `None` if `source` has no table. `loss`
+/// begins the error message for a value that doesn't fit the target's raw type.
+/// If it is `None`, every value fits.
 #[must_use]
 pub const fn table<'a, T>(
     source: &IntDomain<T>,
@@ -450,7 +452,8 @@ pub const fn table<'a, T>(
 }
 
 impl Table<'_> {
-    /// The next admitted value that fits, before narrowing to the target.
+    /// The next value, or `None` after the last one. Stops the build if it
+    /// doesn't fit the target's raw type.
     pub const fn next_value(&mut self) -> Option<i16> {
         while self.index < self.valid.len() {
             let index = self.index;
@@ -471,7 +474,7 @@ impl Table<'_> {
     }
 }
 
-/// Fail with `head` and `raw` where the target's validation rejects it.
+/// Stops the build if the target rejects `raw`.
 pub const fn table_check(
     raw: i16,
     valid: bool,

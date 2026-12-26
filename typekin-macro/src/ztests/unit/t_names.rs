@@ -125,7 +125,7 @@ mod float {
 
     impl Parse for FloatCfg {
         fn parse(input: ParseStream) -> syn::Result<Self> {
-            return Cfg::parse_float(input).map(Self);
+            return Cfg::parse_ieee_float(input).map(Self);
         }
     }
 

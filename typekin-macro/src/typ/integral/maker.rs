@@ -270,13 +270,13 @@ fn value_type(
     let raw = match (kind, raw) {
         (Kind::Int, Some(raw @ Num::Int(_)))
         | (
-            Kind::Float | Kind::TotalFloat | Kind::NormalizedFloat,
+            Kind::IeeeFloat | Kind::TotalFloat | Kind::NormalizedFloat,
             Some(raw @ Num::Float(_)),
         ) => raw,
         (Kind::Int, Some(Num::Float(_))) => {
             return field.ty.fail(
                 "integral value field must be a concrete primitive integer; \
-                use #[typekin::float] for f32/f64",
+                use #[typekin::normalized_float] for f32/f64",
             );
         }
         (Kind::Int, None) => {
@@ -284,14 +284,14 @@ fn value_type(
                 "integral value field must be a concrete primitive integer",
             );
         }
-        (Kind::Float | Kind::TotalFloat | Kind::NormalizedFloat, _)
+        (Kind::IeeeFloat | Kind::TotalFloat | Kind::NormalizedFloat, _)
             if field_name.is_some_and(|it| {
                 UNSUPPORTED_FLOATS.iter().any(|name| it == name)
             }) =>
         {
             return field.ty.fail("f16 and f128 are not supported");
         }
-        (Kind::Float | Kind::TotalFloat | Kind::NormalizedFloat, _) => {
+        (Kind::IeeeFloat | Kind::TotalFloat | Kind::NormalizedFloat, _) => {
             return field.ty.fail("float value field must be f32 or f64");
         }
     };
@@ -322,7 +322,7 @@ fn value_privacy(
     if storage.rewrites_field() && cfg.visible_value {
         return field_visibility.fail(visible_storage(storage));
     }
-    if matches!(cfg.kind, Kind::Float | Kind::NormalizedFloat)
+    if matches!(cfg.kind, Kind::IeeeFloat | Kind::NormalizedFloat)
         && !cfg.owns_value()
     {
         cfg.require_private_totality();

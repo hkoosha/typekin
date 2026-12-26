@@ -161,7 +161,7 @@ pub enum Infomask {
 pub struct Oid<K: Catalog>(u32);
 
 /// Planner selectivity: a probability.
-#[typekin::float(konst = none, domain = 0.0..=1.0)]
+#[typekin::ieee_float(konst = none, domain = 0.0..=1.0)]
 pub struct Selectivity(f64);
 
 impl Selectivity {

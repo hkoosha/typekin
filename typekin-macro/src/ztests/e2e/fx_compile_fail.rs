@@ -203,26 +203,10 @@ pub struct Level(u8);
 ",
 };
 
-pub(crate) const SWITCH_AS_REF: Rejection = Rejection {
-    name: "switch_rejects_nonzero_as_ref",
-    expected: "needs `unsafe_code = allow`, but TYPEKIN_NO_UNSAFE=1",
-    source: "
-#[typekin::integral(
-    domain = 1..,
-    with = as_ref,
-    unsafe_code = allow,
-)]
-pub struct Count(u32);
-",
-};
-
 pub(crate) static SWITCH_ERRORS: LazyLock<Checked> = LazyLock::new(|| {
     return check_with_env(
         &SWITCH_REJECTIONS,
-        &rejections(&[
-            &SWITCH_PATTERN,
-            &SWITCH_AS_REF,
-        ]),
+        &rejections(&[&SWITCH_PATTERN]),
         &[("TYPEKIN_NO_UNSAFE", Some("1"))],
     );
 });
@@ -393,7 +377,7 @@ pub(crate) const LOSSY_INTEGRAL_FRIEND: Rejection = Rejection {
 #[typekin::integral]
 pub struct Count(u64);
 
-#[typekin::float(friend = Make for Count)]
+#[typekin::ieee_float(friend = Make for Count)]
 pub struct Meters(f64);
 "#,
 };
@@ -403,7 +387,7 @@ pub(crate) const FLOAT_FRIEND_OF_INTEGRAL: Rejection = Rejection {
     name: "integral_rejects_a_float_newtype_friend",
     expected: "`Meters` publishes no integer domain",
     source: r#"
-#[typekin::float]
+#[typekin::ieee_float]
 pub struct Meters(f64);
 
 #[typekin::integral(friend = Make for Meters)]
@@ -614,7 +598,7 @@ pub(crate) const LITERAL_FLOAT_OUTSIDE_DOMAIN: Rejection = Rejection {
     name: "literal_rejects_a_float_outside_the_domain",
     expected: "Unit: literal not in 0.0..=1.0: 1.5",
     source: r#"
-#[typekin::float(domain = 0.0..=1.0)]
+#[typekin::ieee_float(domain = 0.0..=1.0)]
 pub struct Unit(f64);
 
 pub fn unused() -> Unit {
@@ -792,7 +776,7 @@ pub(crate) const SQRT_DOMAIN_NOT_CONST: Rejection = Rejection {
     name: "float_domain_sqrt_is_not_const",
     expected: "cannot call non-const method `std::f64::<impl f64>::sqrt` in constant functions",
     source: r#"
-#[typekin::float(
+#[typekin::ieee_float(
     konst = stable_1_97,
     math = std,
     domain = sqrt in ..=2.0,
@@ -1054,7 +1038,7 @@ pub(crate) const FLOAT_AS_INTEGER: Rejection = Rejection {
     name: "integer_targets_require_an_integer_source",
     expected: "IntKin",
     source: r#"
-#[typekin::float]
+#[typekin::ieee_float]
 pub struct Fraction(f32);
 
 #[typekin::integral(friend = Within for Fraction)]
@@ -1066,10 +1050,10 @@ pub(crate) const FLOAT_NARROWING: Rejection = Rejection {
     name: "within_rejects_a_narrower_float_kind",
     expected: "an `f64` to `f32` conversion rounds",
     source: r#"
-#[typekin::float(domain = 0.0..=1.0)]
+#[typekin::ieee_float(domain = 0.0..=1.0)]
 pub struct Wide(f64);
 
-#[typekin::float(friend = Within for Wide)]
+#[typekin::ieee_float(friend = Within for Wide)]
 pub struct Narrow(f32);
 "#,
 };
@@ -1081,7 +1065,7 @@ pub(crate) const INTEGER_INEXACT: Rejection = Rejection {
 #[typekin::integral(domain = ..=16777218)]
 pub struct Count(u32);
 
-#[typekin::float(friend = Within for Count)]
+#[typekin::ieee_float(friend = Within for Count)]
 pub struct Amount(f32);
 "#,
 };
@@ -1090,10 +1074,10 @@ pub(crate) const FLOAT_OUTSIDE: Rejection = Rejection {
     name: "float_within_identifies_an_excluded_zero",
     expected: "value outside the target domain: -0.0",
     source: r#"
-#[typekin::float(domain = 0.0..=1.0)]
+#[typekin::ieee_float(domain = 0.0..=1.0)]
 pub struct Both(f32);
 
-#[typekin::float(domain = is_sign_positive & 0.0.., friend = Within for Both)]
+#[typekin::ieee_float(domain = is_sign_positive & 0.0.., friend = Within for Both)]
 pub struct Positive(f64);
 "#,
 };
@@ -1461,7 +1445,7 @@ pub(crate) const PACKED_FLOAT_BACKED_FIELD: Rejection = Rejection {
     name: "packed_reports_a_float_backed_field_at_the_field",
     expected: "IntKin",
     source: r#"
-#[typekin::float]
+#[typekin::ieee_float]
 pub struct Ratio(f32);
 
 #[typekin::packed(repr = u32, without = [eq, hash])]

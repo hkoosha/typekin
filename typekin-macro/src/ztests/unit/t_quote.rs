@@ -441,10 +441,10 @@ mod expand {
                     return integral::maker::ekran(Box::new(cfg), item);
                 },
             ),
-            "float" => hideable(
+            "ieee_float" => hideable(
                 attr,
                 item,
-                |attr| integral::cfg::Cfg::parse_float.parse2(attr),
+                |attr| integral::cfg::Cfg::parse_ieee_float.parse2(attr),
                 |cfg, item: ItemStruct| {
                     return integral::maker::ekran(Box::new(cfg), item);
                 },
@@ -607,7 +607,7 @@ mod tests {
     /// The attribute macros that hide their item.
     const FAMILIES: [&str; 14] = [
         "integral",
-        "float",
+        "ieee_float",
         "circular",
         "delta",
         "sequential",

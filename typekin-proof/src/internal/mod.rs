@@ -1,24 +1,26 @@
-//! What generated code calls: public only because it runs in other crates.
-//! Nothing handwritten should use it, but it is not free to change either: a
-//! dependency graph can hold code that an older typekin generated.
+//! What generated code calls. It is public only because that code is part of
+//! other crates, so don't call it by hand.
+//!
+//! Be careful when you change something here: a project can contain code that
+//! an older typekin generated.
 
-/// Asks whether an operator stays inside its domain.
+/// Whether an operation such as `+` can leave the domain.
 pub mod closure;
 
-/// Asks whether an integer or float domain fits into a float one.
+/// Whether every value of a type fits a float type.
 pub mod float_within;
 
-/// The only functions that can run in a finished program.
+/// The only functions that run in your finished program.
 pub mod hot;
 
 /// Error messages.
 pub mod message;
 
-/// Finds the range a domain is rescaled from.
+/// Where the scale of a `Rescale` friend starts, and how long it is.
 pub mod rescale;
 
-/// Asks whether one text domain fits into another.
+/// Whether every text of one type is valid for another.
 pub mod text_within;
 
-/// Asks whether one integer domain fits into another.
+/// Whether every value of one integer type fits another.
 pub mod int_within;

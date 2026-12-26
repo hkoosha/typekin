@@ -10,14 +10,14 @@ use typekin::facet::{
 pub(crate) struct Ratio(f64);
 
 /// Admits NaN, so no `Ord`: `min`, `max`, and `clamp` use float semantics.
-#[typekin::float]
+#[typekin::ieee_float]
 pub(crate) struct Reading(f64);
 
 /// `math = std`: the facet crate's float math, `std`'s functions included.
-#[typekin::float(domain = 0.0..=1.0, math = std)]
+#[typekin::ieee_float(domain = 0.0..=1.0, math = std)]
 pub(crate) struct Fraction(f64);
 
-#[typekin::float(domain = -1.0..=1.0)]
+#[typekin::ieee_float(domain = -1.0..=1.0)]
 pub(crate) struct Unit(f32);
 
 pub(crate) fn is_core_float<T: CoreFloat>() {}

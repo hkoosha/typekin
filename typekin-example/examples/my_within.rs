@@ -41,13 +41,13 @@ pub struct Positive(u16);
 )]
 pub struct Score(u8);
 
-#[typekin::float(
+#[typekin::ieee_float(
     domain = 0.0..=1.0,
     with   = human_readable,
 )]
 pub struct Share(f32);
 
-#[typekin::float(
+#[typekin::ieee_float(
     domain = 0.0..=100.0,
     friend = [
         Within for Percent,

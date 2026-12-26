@@ -40,7 +40,7 @@ pub(crate) struct SignedSeq(i8);
 pub(crate) struct Clamp(u8);
 
 /// Float arithmetic.
-#[typekin::float(domain = 0.0..=1.0, with = external)]
+#[typekin::ieee_float(domain = 0.0..=1.0, with = external)]
 pub(crate) struct Share(f64);
 
 /// Under `checked`, operators report through the facet crate's `Reports`.

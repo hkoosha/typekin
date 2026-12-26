@@ -1333,8 +1333,13 @@ mod tests {
     }
 
     #[test]
-    fn denied_non_zero_storage_has_no_as_ref() {
-        assert_not_impl!(DeniedNonZeroU32: AsRef<u32>);
+    fn denied_non_zero_storage_lends_the_raw_value_by_as_ref() {
+        let raw = 7;
+        let value = DeniedNonZeroU32::try_make(raw).unwrap();
+
+        let borrowed: &u32 = value.as_ref();
+
+        assert_eq!(*borrowed, raw);
     }
 
     #[test]

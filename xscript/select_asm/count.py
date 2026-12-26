@@ -32,13 +32,13 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 
 TYPES = """
-#[typekin::float(domain = 0.0..=1.0, without = ord)]
+#[typekin::ieee_float(domain = 0.0..=1.0, without = ord)]
 pub struct Share(f64);
 
-#[typekin::float(domain = !{0.5})]
+#[typekin::ieee_float(domain = !{0.5})]
 pub struct NotHalf(f64);
 
-#[typekin::float(domain = -1.0..=1.0)]
+#[typekin::ieee_float(domain = -1.0..=1.0)]
 pub struct Tilt(f64);
 
 #[typekin::integral(domain = -1..=1)]

@@ -40,7 +40,7 @@ Cases (u32 unless noted):
   `friend = Within for Src`;
 - `roster2000`, `roster8000`: one `integral` whose domain is a set of 2000
   or 8000 distinct values;
-- `float4800`: one `f64` `float` whose domain is a union of 4800 intervals.
+- `float4800`: one `f64` `ieee_float` whose domain is a union of 4800 intervals.
 
 The shapes of the binding release (`zmachinery::quote`), 100 each:
 - `int100`: `integral` without a domain;
@@ -176,7 +176,7 @@ CASES = {
     "pub struct Ro(u32);\n",
     "roster8000": lambda mode: f"#[typekin::integral({mode}, domain = {roster(8000)})]\n"
     "pub struct Ro(u32);\n",
-    "float4800": lambda mode: f"#[typekin::float({mode}, domain = "
+    "float4800": lambda mode: f"#[typekin::ieee_float({mode}, domain = "
     f"{float_union(4800)})]\npub struct Fl(f64);\n",
     "int100": lambda mode: repeat(
         100,
@@ -184,7 +184,7 @@ CASES = {
     ),
     "float100": lambda mode: repeat(
         100,
-        lambda it: f"#[typekin::float({mode}, domain = 0.0..={it + 2}.0)]\n"
+        lambda it: f"#[typekin::ieee_float({mode}, domain = 0.0..={it + 2}.0)]\n"
         f"pub struct F{it}(f64);\n",
     ),
     "bitflag100": lambda mode: repeat(

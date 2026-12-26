@@ -116,7 +116,7 @@ pub(crate) struct Retries(u8);
 pub(crate) struct Attempts(u8);
 
 /// A float error's `Display`.
-#[typekin::float(domain = 0.0..=1.0, noun = "share", error = ShareError)]
+#[typekin::ieee_float(domain = 0.0..=1.0, noun = "share", error = ShareError)]
 pub(crate) struct Share(f64);
 
 pub(crate) const fn is_quiet(raw: u8) -> bool {

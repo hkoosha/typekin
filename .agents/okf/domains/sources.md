@@ -20,11 +20,11 @@ Paths beginning with `src/` are relative to `typekin-macro/`. See the [workspace
   (`Cfg`, `BitflagName`, `BitFlag`); `methods.rs` (the value type's methods, the flag text grammar, and the iterators)
   serves bitflag and the facet crate's `FlagSet` and `facet::flags` the way `src/typ/text/methods.rs` serves text and
   the facet crate's text traits.
-- `src/typ/float/`: what only the float kinds (`float`, `total_float`, `normalized_float`) use; their types otherwise
+- `src/typ/float/`: what only the float kinds (`ieee_float`, `total_float`, `normalized_float`) use; their types otherwise
   run through the integral core. `maker.rs` holds the float-only `impl Maker` emitters (the float bounds, domain-decided
   queries, exponent formatting, `Sum`/`Product`, `make_clamped`, the non-NaN `float_cmp`), the targets of written-out
   `PartialOrd` (`explicit_float_order`), and the unsupported float names; `cfg.rs` the float-only `impl Cfg` items: the
-  entry parsers (`parse_float`, `parse_total_float`, `parse_normalized_float`) and the float defaults, totality, and
+  entry parsers (`parse_ieee_float`, `parse_total_float`, `parse_normalized_float`) and the float defaults, totality, and
   zero checks of resolution. Float domain analysis stays shared in `src/domain/float.rs`.
 - `src/typ/integral/`: `maker.rs` holds the integral entry (`ekran`, `ekran_with`), the target model, and the emitter
   orchestration; its siblings hold the rest: `cfg.rs` (configuration, the type-wide settings `TypeWide`,

@@ -1,5 +1,5 @@
 //! The float kinds' configuration: their entry parsers, and the defaults and
-//! checks `Cfg::resolve` applies to `float`, `total_float`, and
+//! checks `Cfg::resolve` applies to `ieee_float`, `total_float`, and
 //! `normalized_float` alone.
 
 use proc_macro2::Span;
@@ -37,7 +37,7 @@ impl Cfg {
     /// `total_float` orders every bit pattern instead, and
     /// `normalized_float` rejects NaN itself.
     pub(crate) fn apply_float_totality(&mut self) {
-        if self.kind != Kind::Float || !self.validation.admits_nan() {
+        if self.kind != Kind::IeeeFloat || !self.validation.admits_nan() {
             return;
         }
         self.deny_flags(IntegralFlag::TOTALITY_FLAGS, |flag| {
@@ -50,7 +50,7 @@ impl Cfg {
     }
 
     /// `-0.0` and `+0.0` compare equal, yet their reciprocals differ. A
-    /// `float` admitting both has no `Eq`, `Ord`, or `Hash`, which would
+    /// `ieee_float` admitting both has no `Eq`, `Ord`, or `Hash`, which would
     /// call them the same value. A `normalized_float` stores `-0.0` as
     /// `+0.0`, so its domain must admit both zeros or neither: validation
     /// and proofs then decide alike before and after normalization.
@@ -62,7 +62,7 @@ impl Cfg {
         let (negative, positive) =
             (domain.contains(-0.0), domain.contains(0.0));
         match self.kind {
-            Kind::Float if negative && positive => {
+            Kind::IeeeFloat if negative && positive => {
                 self.deny_flags(IntegralFlag::TOTALITY_FLAGS, |flag| {
                     let name = flag.name();
                     return format!(
@@ -90,8 +90,8 @@ impl Cfg {
         return Ok(());
     }
 
-    pub(crate) fn parse_float(input: ParseStream) -> syn::Result<Self> {
-        return Self::parse_root(input, Kind::Float);
+    pub(crate) fn parse_ieee_float(input: ParseStream) -> syn::Result<Self> {
+        return Self::parse_root(input, Kind::IeeeFloat);
     }
 
     pub(crate) fn parse_total_float(input: ParseStream) -> syn::Result<Self> {

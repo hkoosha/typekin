@@ -1,6 +1,6 @@
 use typekin::prelude::*;
 
-#[typekin::float(math = std)]
+#[typekin::ieee_float(math = std)]
 pub struct MyF64(f64);
 
 #[unsafe(no_mangle)]

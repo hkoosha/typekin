@@ -23,7 +23,7 @@ struct Retries(u8);
 #[typekin::counter(domain = 1..=3, with = human_readable)]
 struct Ticket(u8);
 
-#[typekin::float(domain = 0.0..=1.0, math = std, with = human_readable)]
+#[typekin::ieee_float(domain = 0.0..=1.0, math = std, with = human_readable)]
 struct Share(f64);
 
 #[typekin::text(len = 1..=8, with = human_readable)]

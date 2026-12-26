@@ -1,16 +1,16 @@
-//! The functions that generated code can run in a finished program, so the only
-//! ones here whose speed matters. All others run while compiling, apart from
-//! what a caller asks of a `DOMAIN`. `test_hot` checks both.
+//! The only functions here that run in your finished program, so the only ones
+//! that have to be fast. Everything else runs while compiling, unless you call
+//! something on a `DOMAIN` yourself. `test_hot` checks this.
 //!
-//! Numbers are two's-complement bits in a `u128` (`value as u128` for every
-//! primitive integer), so one implementation covers every integer type up to
-//! `u128` and `i128`: the distance between two values of one type is their bits'
-//! `wrapping_sub`, exact below `2^128`. Nothing here can panic: the map's
-//! arithmetic wraps or stays in range, and it divides only by its divisor, the
-//! source hull's span, a constant the proof shows nonzero, and by that divisor's
-//! high half once its top bit is set.
+//! Every integer is passed as `value as u128`, so one function works for all
+//! types. A negative number then looks very large, but `wrapping_sub` still
+//! gives the right distance between two numbers.
+//!
+//! Nothing here can panic. The only divisions are by the length of the source
+//! scale, or by its upper half once its highest bit is set, and neither is ever
+//! 0.
 
-/// `lhs == rhs`, which stable Rust does not allow in constants.
+/// Whether two texts are equal. Constants can't compare them with `==` yet.
 ///
 /// ref: xscript/hot_same/README.md
 // FIXME: drop once `str` can be compared with `==` in constants.
@@ -36,25 +36,28 @@ pub const fn same(
     return difference == 0;
 }
 
-/// How a rescaled value between two integers rounds.
+/// How to round if the result is not a whole number.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 #[repr(u8)]
 pub enum Round {
-    /// To the nearer integer, a tie away from zero.
+    /// To the nearest integer. A half is rounded away from zero.
     HalfAway = 0,
 
-    /// Down, toward negative infinity.
+    /// Down.
     Floor = 1,
 
-    /// Up, toward positive infinity.
+    /// Up.
     Ceil = 2,
 }
 
-/// One digit of the division in `muldiv_wide`: `(top * 2^64 + next) /
-/// divisor` and its remainder, for `top < divisor`, `next < 2^64`,
-/// and the divisor's top bit set. The estimate from the divisor's high half
-/// is at most two above the digit, and the test against its low half takes
-/// it down to the digit (Knuth's algorithm D, two-digit divisor).
+/// One step of the long division in [`muldiv_wide`]: `(top * 2^64 + next) /
+/// divisor`, and the rest.
+///
+/// The upper half of the divisor gives a first guess. It can be too high by up
+/// to 2, so it is corrected afterwards (Knuth's algorithm D).
+///
+/// Requires `top < divisor`, `next < 2^64`, and that the highest bit of
+/// `divisor` is set.
 #[inline(always)]
 #[must_use]
 const fn digit(
@@ -78,17 +81,16 @@ const fn digit(
             digit = digit.wrapping_sub(1);
         }
     }
-    // The remainder is below `divisor`: its low 128 bits are exact.
+    // The rest is smaller than `divisor`, so it fits into 128 bits.
     let remainder =
         ((top << 64) | next).wrapping_sub(digit.wrapping_mul(divisor));
     return (digit, remainder);
 }
 
-/// `muldiv` for operands of any size: divides the 256-bit product in 64-bit
-/// digits.
+/// [`muldiv`] for a product that can need 256 bits.
 ///
-/// Always inlined: with constants, LLVM turns the divisions into
-/// multiplications.
+/// Always inlined: `right` and `divisor` are usually constants, and LLVM then
+/// replaces the divisions by faster multiplications.
 ///
 /// ref: xscript/hot_map/README.md
 // FIXME: multiply with `u128::carrying_mul` once it is stable in constants.
@@ -99,7 +101,7 @@ const fn muldiv_wide(
     right: u128,
     divisor: u128,
 ) -> (u128, u128) {
-    // The product as `high * 2^128 + low`, from the operands' 64-bit halves.
+    // The product is `high * 2^128 + low`, calculated from 64-bit halves.
     let half = u64::MAX as u128;
     let (left_high, left_low) = (left >> 64, left & half);
     let (right_high, right_low) = (right >> 64, right & half);
@@ -116,9 +118,9 @@ const fn muldiv_wide(
         .wrapping_add(middle >> 64);
     let low = (middle << 64) | (low & half);
 
-    // Long division in two 64-bit digits, the operands shifted so that the
-    // divisor's top bit is set. `left <= divisor` puts `high` below `divisor`,
-    // so the quotient fits a `u128`.
+    // Divide in two steps of 64 bits. First shift both sides, so that the
+    // highest bit of the divisor is set. `left <= divisor`, so the result fits
+    // a `u128`.
     let shift = divisor.leading_zeros();
     let divisor = divisor << shift;
     let top = match shift {
@@ -131,12 +133,13 @@ const fn muldiv_wide(
     return ((first << 64) | second, rest >> shift);
 }
 
-/// `left * right / divisor` and its remainder, exact, for
-/// `left <= divisor` and `divisor > 0`: the quotient is at most
-/// `right`.
+/// `left * right / divisor` and the rest, exact even if the product doesn't fit
+/// a `u128`.
 ///
-/// Always inlined: the callers pass `right` and `divisor` as constants, so
-/// only one branch remains.
+/// Requires `left <= divisor` and `divisor > 0`.
+///
+/// Always inlined: `right` and `divisor` are constants, so only one branch is
+/// left.
 ///
 /// ref: xscript/hot_map/README.md
 #[inline(always)]
@@ -153,18 +156,20 @@ const fn muldiv(
     return muldiv_wide(left, right, divisor);
 }
 
-/// Every integer from `least` to `least + span`, as `map` counts along them.
+/// The integers from `least` to `least + span`.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Scale {
-    /// The least value, as two's-complement bits.
+    /// The smallest number, as `value as u128`.
     pub least: u128,
-    /// The distance from there to the greatest.
+    /// The distance to the largest number.
     pub span: u128,
 }
 
-/// `value`, which lies on the scale `source`, mapped linearly onto the scale
-/// `target`, rounded as `round` says: the target value's bits. `signed`: the target type is signed, so a tie below zero
-/// rounds down, away from zero.
+/// Moves `value` to the same place on another scale. From `1..=100` to
+/// `0..=10`, 50 becomes 5.
+///
+/// `signed` says whether the target type is signed. A half is rounded away from
+/// zero, so for negative numbers it is rounded down.
 ///
 /// ref: xscript/hot_map/README.md
 #[inline(always)]
@@ -187,8 +192,8 @@ pub const fn map(
                 remainder > rest
             }
             else {
-                // Halfway between the target value below and the one
-                // above: up where the one below is not negative.
+                // Exactly in the middle: round up, unless the number below is
+                // negative.
                 let below = target.least.wrapping_add(quotient);
                 !signed || (below as i128) >= 0
             }
@@ -207,11 +212,12 @@ pub const fn map(
 mod arithmetic {
     use super::muldiv;
 
-    // The map's arithmetic, typekin's own code, on operands no 8-bit sweep
-    // reaches.
+    // Tests the calculation with numbers too large for the tests that try every
+    // 8-bit value.
 
-    /// `left * right` as four 64-bit limbs, low first, by schoolbook
-    /// multiplication: a reference independent of the map's own.
+    /// `left * right`, calculated differently than in `map`, to have something
+    /// to compare with: digit by digit, as on paper. The four `u64` start with
+    /// the lowest.
     fn product(
         left: u128,
         right: u128,
@@ -239,7 +245,7 @@ mod arithmetic {
         return limbs;
     }
 
-    /// `quotient * divisor + remainder` as four limbs.
+    /// `quotient * divisor + remainder`, in the same form.
     fn recombined(
         quotient: u128,
         divisor: u128,
@@ -265,7 +271,7 @@ mod arithmetic {
             return state;
         };
         for _ in 0..10_000 {
-            // Divisors of every width; a wide product either way.
+            // Divisors of every length.
             let divisor = (next() >> (next() % 128)) | 1;
             let left = next() % divisor;
             let right = next();
@@ -291,9 +297,8 @@ mod arithmetic {
         assert_eq!(muldiv(1, max, max), (1, 0));
     }
 
-    /// Divisors at the 64-bit digit boundaries, and with all-ones low
-    /// halves, where the estimate of a quotient digit from the divisor's
-    /// high half overshoots most.
+    /// Every power of two, alone and with some or all of the lower bits set.
+    /// With many lower bits set, the first guess of `digit` is off by the most.
     #[test]
     fn wide_division_at_digit_boundaries() {
         let divisors = (0..128).flat_map(|shift| {

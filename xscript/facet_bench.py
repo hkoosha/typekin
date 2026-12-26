@@ -151,7 +151,7 @@ fn use_{index}() -> Option<u64> {{
 }}
 """
     if kind == 3:
-        return f"""#[typekin::float({mode}, domain = 0.0..=1.0)]
+        return f"""#[typekin::ieee_float({mode}, domain = 0.0..=1.0)]
 pub struct {name}(f64);
 
 #[inline(never)]

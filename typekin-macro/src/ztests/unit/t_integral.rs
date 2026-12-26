@@ -229,7 +229,7 @@ mod tests {
     #[test]
     fn rejects_enum_storage_for_floats() {
         let input = "domain = 0.0..=1.0, storage = enum";
-        let this = Cfg::parse_float.parse_str(input);
+        let this = Cfg::parse_ieee_float.parse_str(input);
         let error = this.unwrap_err();
 
         assert_eq!(
@@ -596,20 +596,6 @@ mod tests {
     }
 
     #[test]
-    fn denied_non_zero_storage_rejects_an_explicit_as_ref() {
-        let input = "domain = 1.., with = as_ref, unsafe_code = deny";
-        let source = "struct Code(u32);";
-        let error = item_error(input, source);
-
-        assert_eq!(
-            error,
-            "as_ref cannot borrow the raw value of NonZero storage under \
-            `unsafe_code = deny`; use `unsafe_code = allow` to borrow it by a \
-            pointer cast, or `without = non_zero` to store the primitive",
-        );
-    }
-
-    #[test]
     fn non_zero_storage_calls_no_unsafe_code_when_denied() {
         let input = "domain = 1.., unsafe_code = deny";
         let source = "struct Code(u8);";
@@ -628,15 +614,6 @@ mod tests {
         // The ordinary build uses unchecked reads and writes and vouches
         // for the domain. The certification build must remove every block.
         assert_eq!(blocks == 0, cfg!(typekin_no_unsafe), "{input}");
-    }
-
-    #[test]
-    fn default_non_zero_storage_borrows_by_a_pointer_cast() {
-        let input = "domain = 1.., with = as_ref";
-        let source = "struct Code(u32);";
-        let expansion = item_expansion(input, source).to_string();
-
-        assert!(expansion.contains(":: ptr :: from_ref"), "{expansion}");
     }
 
     #[test]
@@ -836,7 +813,7 @@ mod tests {
         assert_eq!(
             error,
             "integral value field must be a concrete primitive integer; \
-            use #[typekin::float] for f32/f64",
+            use #[typekin::ieee_float] for f32/f64",
         );
     }
 
@@ -2209,7 +2186,7 @@ mod tests {
     #[test]
     fn float_rejects_the_saturating_overlay() {
         let failure = syn::parse::Parser::parse_str(
-            Cfg::parse_float,
+            Cfg::parse_ieee_float,
             "overlay = saturating",
         )
         .unwrap_err();
@@ -2224,7 +2201,8 @@ mod tests {
     fn float_rejects_the_step_overlay_at_its_name() {
         let input = "overlay = step, with = nightly";
         let failure =
-            syn::parse::Parser::parse_str(Cfg::parse_float, input).unwrap_err();
+            syn::parse::Parser::parse_str(Cfg::parse_ieee_float, input)
+                .unwrap_err();
 
         assert_eq!(
             failure.to_string(),

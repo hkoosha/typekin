@@ -26,8 +26,8 @@ sources:
   `#![feature(pattern_types)]`, typekin writes its `Copy`/`Clone` and `==` by hand (no structural `PartialEq`),
   and bitflag values reject it. Rewritten storage (enum, narrow, niche, pattern) requires a private field and
   `raw()` still exposes the primitive; it also rejects `AsRef<raw>` (an explicit `with = as_ref` beside it,
-  automatic enum storage included, is an error naming `storage = default`); `NonZero` storage has `AsRef<raw>`
-  only under `unsafe_code = allow` (U7; requesting it under `deny` is an error). `without = non_zero` suppresses
+  automatic enum storage included, is an error naming `storage = default`); `NonZero` storage lends it
+  through core's `From<&NonZero<T>> for &T`, with and without `unsafe`. `without = non_zero` suppresses
   the `NonZero` choice, not the declared domain's validation.
 - Use the set of the domain, not a callback result, for storage facts. Include holes in the
   enum's discriminants but still reject them in validation. Keep arithmetic, ordering, hashing and serialization on

@@ -528,7 +528,7 @@ pub(crate) enum IntegralFlag {
     /// `from_f64_clamped`: an `f64` rounded half away from zero and clamped
     /// into a domain that is one interval.
     FnFromF64Clamped,
-    // Float kind: on by default for floats (see `Kind::Float`), rejected
+    // Float kind: on by default for floats (see `Kind::IeeeFloat`), rejected
     // or opt-in for integers.
     MathNeg,
     CoreFloat,

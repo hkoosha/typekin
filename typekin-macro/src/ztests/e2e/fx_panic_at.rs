@@ -107,11 +107,11 @@ impl Produced {
 )]
 pub(crate) struct ProducedRaw(u8);
 
-#[typekin::float(konst = none, overlay = checked, domain = 0.0..=1.0)]
+#[typekin::ieee_float(konst = none, overlay = checked, domain = 0.0..=1.0)]
 pub(crate) struct Share(f64);
 
 /// `+0.0` but not `-0.0`: an empty sum must be `Ok(+0.0)`.
-#[typekin::float(
+#[typekin::ieee_float(
     konst = none,
     overlay = checked,
     domain = is_sign_positive & 0.0..=1.0,
@@ -119,7 +119,7 @@ pub(crate) struct Share(f64);
 pub(crate) struct PositiveShare(f64);
 
 /// Unvalidated: no forward returning `Self` can fail.
-#[typekin::float(konst = none, overlay = checked)]
+#[typekin::ieee_float(konst = none, overlay = checked)]
 pub(crate) struct Drift(f64);
 
 /// `signum` of every value is valid: `-1`, `0`, and `1` pass.
@@ -135,12 +135,12 @@ pub(crate) struct Sign(i8);
 pub(crate) struct AwayFromZero(i8);
 
 /// `signum` of every value is valid: `-1.0` and `1.0` pass.
-#[typekin::float(konst = none, overlay = checked, domain = -1.0..=1.0)]
+#[typekin::ieee_float(konst = none, overlay = checked, domain = -1.0..=1.0)]
 pub(crate) struct Tilt(f64);
 
 /// No NaN passes, and without `Ord` the `min`, `max`, and `clamp` forwards
 /// exist; they return an operand.
-#[typekin::float(
+#[typekin::ieee_float(
     konst = none,
     overlay = checked,
     domain = 0.0..=1.0,
@@ -149,11 +149,11 @@ pub(crate) struct Tilt(f64);
 pub(crate) struct UnorderedShare(f64);
 
 /// A NaN of either sign passes, so `min` and `max` of two NaNs are valid.
-#[typekin::float(konst = none, overlay = checked, domain = !{0.5})]
+#[typekin::ieee_float(konst = none, overlay = checked, domain = !{0.5})]
 pub(crate) struct NotHalf(f64);
 
 /// Only `+NaN` passes: `min` and `max` of two NaNs may be `-NaN`.
-#[typekin::float(konst = none, overlay = checked, domain = is_sign_positive)]
+#[typekin::ieee_float(konst = none, overlay = checked, domain = is_sign_positive)]
 pub(crate) struct PositiveSign(f64);
 
 #[typekin::integral(

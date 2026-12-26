@@ -91,8 +91,9 @@ pub(crate) enum NonZeroPolicy {
 pub(crate) enum Kind {
     #[default]
     Int,
-    /// `float`: primitive equality and order; values keep the sign of zero.
-    Float,
+    /// `ieee_float`: primitive equality and order; values keep the sign of
+    /// zero.
+    IeeeFloat,
     /// `total_float`: `total_cmp` order and bitwise equality.
     TotalFloat,
     /// `normalized_float`: rejects NaN and stores `-0.0` as `+0.0`, so
@@ -926,7 +927,7 @@ impl Cfg {
                     return span.fail(format!("{name} requires a float type"));
                 }
             }
-            Kind::Float | Kind::TotalFloat | Kind::NormalizedFloat => {
+            Kind::IeeeFloat | Kind::TotalFloat | Kind::NormalizedFloat => {
                 if let Some(overlay) =
                     self.overlay.iter().find(|it| !it.accepts_float())
                 {
@@ -983,7 +984,6 @@ impl Cfg {
         self.settle_bit_access(raw);
         self.settle_ascii(raw);
         self.settle_proven(raw)?;
-        self.settle_as_ref(raw);
         self.settle_float_zeros()?;
         self.check_denied()?;
         self.settle_default()?;
@@ -1005,7 +1005,7 @@ impl Cfg {
     fn settle_default(&self) -> syn::Result<()> {
         let zero = match self.kind {
             Kind::Int => "0",
-            Kind::Float | Kind::TotalFloat | Kind::NormalizedFloat => "0.0",
+            Kind::IeeeFloat | Kind::TotalFloat | Kind::NormalizedFloat => "0.0",
         };
         let admitted = self.validation.domain_admits_zero();
         let callbacks = !self.validation.callbacks.is_empty();
@@ -1213,7 +1213,7 @@ impl Cfg {
                     self.flags.set(flag, true);
                 }
             }
-            Kind::Float | Kind::TotalFloat | Kind::NormalizedFloat => {
+            Kind::IeeeFloat | Kind::TotalFloat | Kind::NormalizedFloat => {
                 self.apply_float_defaults();
             }
         }
@@ -1223,7 +1223,7 @@ impl Cfg {
                 Capability::Bit,
                 Capability::Rel,
             ],
-            Kind::Float | Kind::NormalizedFloat => &[
+            Kind::IeeeFloat | Kind::NormalizedFloat => &[
                 Capability::Math,
                 Capability::Rel,
             ],
@@ -1459,7 +1459,7 @@ impl Cfg {
     ) -> syn::Result<()> {
         let policy = match self.kind {
             Kind::Int => INTEGRAL,
-            Kind::Float | Kind::TotalFloat | Kind::NormalizedFloat => FLOAT,
+            Kind::IeeeFloat | Kind::TotalFloat | Kind::NormalizedFloat => FLOAT,
         };
         return policy.parse_into(&mut self.friends, declaration, input);
     }

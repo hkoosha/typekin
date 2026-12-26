@@ -1,4 +1,4 @@
-//! The traits that publish a type's domain.
+//! The traits through which a type says which values it can hold.
 
 use crate::{
     FloatDomain,
@@ -6,7 +6,7 @@ use crate::{
     TextDomain,
 };
 
-/// An integer-backed type.
+/// An integer type that says which values it can hold.
 #[diagnostic::on_unimplemented(
     message = "`{Self}` publishes no integer domain",
     label = "not an integer type of typekin",
@@ -14,23 +14,23 @@ use crate::{
     note = "for any other type, use `mapped = function({Self})`, which checks every value"
 )]
 pub trait IntKin: Sized {
-    /// What the type can hold, as read through `raw()`.
+    /// The values that `raw()` can return.
     const DOMAIN: IntDomain<Self>;
 }
 
-/// A float-backed type.
+/// A float type that says which values it can hold.
 #[diagnostic::on_unimplemented(
     message = "`{Self}` publishes no float domain",
     label = "not a float type of typekin",
-    note = "a `friend` publishes its values: declare `{Self}` with `#[typekin::float]`, or implement `typekin::proof::FloatKin` for it",
+    note = "a `friend` publishes its values: declare `{Self}` with `#[typekin::normalized_float]`, or implement `typekin::proof::FloatKin` for it",
     note = "for any other type, use `mapped = function({Self})`, which checks every value"
 )]
 pub trait FloatKin: Sized {
-    /// What the type can hold, as read through `raw()`.
+    /// The values that `raw()` can return.
     const DOMAIN: FloatDomain<Self>;
 }
 
-/// A text-backed type.
+/// A text type that says which texts it can hold.
 #[diagnostic::on_unimplemented(
     message = "`{Self}` publishes no text domain",
     label = "not a text type of typekin",
@@ -38,6 +38,6 @@ pub trait FloatKin: Sized {
     note = "for any other type, use `mapped = Make for function({Self})`, which checks every value"
 )]
 pub trait TextKin: Sized {
-    /// What the type can hold, as taken out by `into_inner()`.
+    /// The texts that `into_inner()` can return.
     const DOMAIN: TextDomain<Self>;
 }

@@ -1,4 +1,4 @@
-//! `float`, `total_float`, and `point` on `f32`/`f64` as a consumer sees
+//! `ieee_float`, `total_float`, and `point` on `f32`/`f64` as a consumer sees
 //! them: arithmetic, validation, NaN handling, totality, conversions,
 //! parsing, formatting, serde, friends, generics, trees, and `produce`.
 
@@ -670,6 +670,17 @@ mod proofs {
         assert!(!callback.flags().nan);
         assert!(multiple.form().unwrap_err().contains("mul"));
         assert!(!multiple.flags().nan);
+    }
+
+    #[test]
+    fn a_normalized_source_publishes_only_the_positive_zero() {
+        let flags = NormalizedUnit::DOMAIN.flags();
+        let negative = NormalizedUnit::try_make(-0.0).unwrap();
+
+        let tare = Tare::of(negative);
+
+        assert!(flags.pos_zero && !flags.neg_zero, "{flags:?}");
+        assert!(tare.raw().is_sign_positive(), "{tare:?}");
     }
 
     #[test]

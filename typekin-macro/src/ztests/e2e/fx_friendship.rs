@@ -458,7 +458,7 @@ pub(crate) struct SampleValue(u8);
 pub(crate) struct Percent(u8);
 
 /// A float whose primitive friend converts with `as`.
-#[typekin::float(domain = 0.0..=1.0, friend = Make for f32)]
+#[typekin::ieee_float(domain = 0.0..=1.0, friend = Make for f32)]
 pub(crate) struct Ratio(f64);
 
 pub(crate) struct Tick(pub(crate) u16);

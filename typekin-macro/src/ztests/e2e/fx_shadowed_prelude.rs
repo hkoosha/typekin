@@ -404,10 +404,10 @@ pub(crate) mod shadowed {
     #[typekin::integral(konst = none, with = core_ascii)]
     pub(crate) struct Ascii(u8);
 
-    #[typekin::float(domain = 0.0..=1.0, with = [display, serde])]
+    #[typekin::ieee_float(domain = 0.0..=1.0, with = [display, serde])]
     pub(crate) struct Ratio(f64);
 
-    #[typekin::float(
+    #[typekin::ieee_float(
         konst = none,
         overlay = checked,
         domain = !is_nan,

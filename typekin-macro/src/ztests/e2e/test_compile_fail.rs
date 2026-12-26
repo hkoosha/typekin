@@ -89,11 +89,6 @@ mod generated_unsafe {
     }
 
     #[test]
-    fn switch_rejects_explicit_nonzero_borrow() {
-        assert_rejected_at(&SWITCH_ERRORS, &SWITCH_AS_REF, "with = as_ref");
-    }
-
-    #[test]
     fn forbidden_unsafe_code_rejects_default_unsafe() {
         assert_rejected(&CHECKED, &FORBIDDEN_DEFAULT_UNSAFE);
     }

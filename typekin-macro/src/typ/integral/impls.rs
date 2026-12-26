@@ -374,8 +374,8 @@ impl Maker {
         });
     }
 
-    /// `AsRef<raw>`, which enum, narrow and safe `NonZero` storage lack
-    /// (`Cfg::settle`, `StoragePlan::extract_ref`).
+    /// `AsRef<raw>`, where the storage holds the raw value
+    /// (`StoragePlan::extract_ref`).
     pub(crate) fn make_as_ref(&self) -> TokenStream {
         if !self.ctx.cfg.flags.has(IntegralFlag::AsRef) {
             return TokenStream::new();
@@ -848,7 +848,7 @@ impl Maker {
         // where it holds one zero and no NaN, so its bits decide too.
         let hashed = match self.ctx.cfg.kind {
             Kind::Int => quote! { #self_raw },
-            Kind::Float | Kind::TotalFloat | Kind::NormalizedFloat => {
+            Kind::IeeeFloat | Kind::TotalFloat | Kind::NormalizedFloat => {
                 quote! { #self_raw.to_bits() }
             }
         };
@@ -925,7 +925,7 @@ impl Maker {
                 quote! { return #raw(*self).total_cmp(&#raw(*__that)); }
             }
             // NaN-free: no panic path, const on every konst mode.
-            Kind::Float | Kind::NormalizedFloat => {
+            Kind::IeeeFloat | Kind::NormalizedFloat => {
                 let raw_fn = &self.ctx.raw_fn;
                 let compared = Self::float_cmp();
                 quote! {
@@ -1466,7 +1466,7 @@ impl Maker {
         ]);
         let equal = match self.ctx.cfg.kind {
             Kind::TotalFloat => quote! { __lhs.to_bits() == __rhs.to_bits() },
-            Kind::Float | Kind::NormalizedFloat | Kind::Int => {
+            Kind::IeeeFloat | Kind::NormalizedFloat | Kind::Int => {
                 quote! { __lhs == __rhs }
             }
         };

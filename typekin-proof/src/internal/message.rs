@@ -1,10 +1,8 @@
-//! The text of a failed proof, built in constant evaluation, where `format!`
-//! is not available.
+//! Error messages, put together by hand because constants can't use `format!`.
 
 use crate::IntValue;
 
-/// A message built without `format!`, which constants cannot call. A proof
-/// panics with it; the macro reports it as a compile error.
+/// An error message. A proof panics with it, and the compiler shows it.
 // FIXME: drop once `panic!` can format its arguments in constants.
 pub struct Message {
     bytes: [u8; 512],
@@ -26,7 +24,7 @@ impl Message {
         };
     }
 
-    /// Appends `text`, dropping the characters that do not fit.
+    /// Adds `text`. What doesn't fit is cut off.
     pub const fn push(
         &mut self,
         text: &str,
@@ -38,7 +36,7 @@ impl Message {
         self.len += text.len();
     }
 
-    /// Appends `value` in decimal.
+    /// Adds `value` as a decimal number.
     pub const fn push_value(
         &mut self,
         value: IntValue,
@@ -74,7 +72,7 @@ impl Message {
     }
 }
 
-/// Fails the proof with `head`, then the value that does not fit.
+/// Stops the build with `head`, then the value that doesn't fit.
 // FIXME: drop for `panic!("{head}{value}")` once it can format in constants.
 pub(crate) const fn fail_with_value(
     head: &str,
@@ -86,7 +84,7 @@ pub(crate) const fn fail_with_value(
     panic!("{}", message.as_str());
 }
 
-/// Fails the proof with `head`, then why it could not run.
+/// Stops the build with `head`, then why the proof isn't possible.
 // FIXME: drop for `panic!("{head}{reason}")` once it can format in constants.
 pub(crate) const fn fail_with_reason(
     head: &str,

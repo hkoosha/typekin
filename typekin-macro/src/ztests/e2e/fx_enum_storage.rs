@@ -30,7 +30,7 @@ pub(crate) struct Visible(pub(crate) u8);
 pub(crate) struct Lent(u8);
 
 /// Beside a domain without zero, `storage = default` keeps `NonZero`
-/// storage, which lends by a pointer cast.
+/// storage, which lends the raw value too.
 #[typekin::integral(domain = 1..=100, storage = default)]
 pub(crate) struct LentNonZero(u8);
 
@@ -105,5 +105,5 @@ pub(crate) struct Tilt(i64);
 pub(crate) struct Altitude(u32);
 
 /// A float takes `storage = default`, the primitive it always holds.
-#[typekin::float(domain = 0.0..=1.0, storage = default)]
+#[typekin::ieee_float(domain = 0.0..=1.0, storage = default)]
 pub(crate) struct Share(f64);

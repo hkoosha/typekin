@@ -3,7 +3,7 @@
 pub(crate) struct Port(u16);
 
 /// A float, the same.
-#[typekin::float(domain = 0.0..=1.0, with = serde)]
+#[typekin::ieee_float(domain = 0.0..=1.0, with = serde)]
 pub(crate) struct Ratio(f64);
 
 /// A text written through `facet::serde::serialize_text`.

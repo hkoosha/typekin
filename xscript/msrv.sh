@@ -49,7 +49,7 @@ pub struct Percent(u8);
 #[typekin::integral(domain = ..=255, friend = Within for Percent FACET)]
 pub struct Byte(u16);
 
-#[typekin::float(domain = 0.0..=1.0 FACET)]
+#[typekin::ieee_float(domain = 0.0..=1.0 FACET)]
 pub struct Ratio(f64);
 
 #[typekin::bitflag(repr = u8 FACET)]

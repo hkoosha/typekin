@@ -1,5 +1,6 @@
-//! Pieces with different steps, which may overlap, against enumeration.
-//! Every value stays inside `-32..32`, so a set is the bits of a `u64`.
+//! Checks pieces with different steps, which may overlap, by simply trying
+//! every value. All values are in `-32..32`, so a set fits into the bits of a
+//! `u64`.
 
 #[cfg(test)]
 mod steps {
@@ -199,8 +200,7 @@ mod steps {
     }
 }
 
-/// A target's order decides what the walk finds, so a published form is
-/// checked.
+/// The search relies on sorted pieces, so unsorted ones are rejected.
 #[cfg(test)]
 mod forms {
     use crate::{

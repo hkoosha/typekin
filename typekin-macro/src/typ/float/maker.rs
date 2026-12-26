@@ -26,6 +26,7 @@ use typekin_proof::{
 use crate::domain::float::FloatForm;
 use crate::domain::within::Opaque;
 use crate::typ::integral::cfg::{
+    Kind,
     Translation,
     UnsafeCode,
     translate,
@@ -292,6 +293,22 @@ impl Maker {
         return validation.float_domain().map(|it| it.form()).transpose();
     }
 
+    /// The special values the type can hold, where validation accepts
+    /// `flags`: `normalized_float` stores an accepted `-0.0` as `+0.0`.
+    fn stored_flags(
+        &self,
+        flags: FloatFlags,
+    ) -> FloatFlags {
+        if self.ctx.cfg.kind != Kind::NormalizedFloat {
+            return flags;
+        }
+        return FloatFlags {
+            neg_zero: false,
+            pos_zero: flags.neg_zero || flags.pos_zero,
+            ..flags
+        };
+    }
+
     /// A visible field can hold any value, independently of ingress. Even
     /// an opaque private domain may exclude NaN or one of the two zeros.
     fn float_source_shape(&self) -> TokenStream {
@@ -302,16 +319,20 @@ impl Maker {
         return match self.float_form() {
             Ok(None) => TokenStream::new(),
             Ok(Some(form)) => {
-                let form = self.published_float_form(&form);
+                let form = self.published_float_form(&FloatForm {
+                    flags: self.stored_flags(form.flags),
+                    ..form
+                });
                 quote! { .with_form(#form) }
             }
             Err(why) => {
                 let flags = cfg.validation.float_domain().map(|domain| {
-                    let flags = self.float_flags_tokens(FloatFlags {
+                    let flags = self.stored_flags(FloatFlags {
                         nan: domain.admits_nan(),
                         neg_zero: domain.admits_zero(true),
                         pos_zero: domain.admits_zero(false),
                     });
+                    let flags = self.float_flags_tokens(flags);
                     quote! { .with_flags(#flags) }
                 });
                 quote! { .without_form(#why) #flags }
@@ -556,7 +577,7 @@ impl Maker {
         ));
     }
 
-    /// `value`, a `float` value widened to `f64` exactly: the infinities
+    /// `value`, a float value widened to `f64` exactly: the infinities
     /// and the extreme finite values as `core` constants, else an exact
     /// literal.
     fn float_value(

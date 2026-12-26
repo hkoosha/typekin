@@ -2,7 +2,7 @@
 //!
 //! Same syntax as integers. Ranges, rosters, and multiples never hold NaN, and
 //! complement is taken within the type, so `!{0.5}` admits NaN. A domain is
-//! NaN-free when both NaN probes evaluate to false; that drives the `float`
+//! NaN-free when both NaN probes evaluate to false; that drives the `ieee_float`
 //! attribute's `Eq`/`Ord`/`Hash`. The `core` queries (`is_nan`, `is_normal`,
 //! …) become constants when the domain admits values of one answer only.
 //! Functions beyond stable `core` need a math provider: `math = std`

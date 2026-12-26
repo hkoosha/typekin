@@ -14,24 +14,24 @@ whether a conversion preserves membership.
 
 A caller comparing two measurements expects the primitive's answer. A validator, however, can distinguish zero
 approached from opposite directions: the reciprocal of `-0.0` is negative infinity, not positive infinity, and `atan2`
-and complex branch cuts read the same sign. `float` keeps the primitive's `==` and the sign it stores, and a domain may
-admit one zero alone.
+and complex branch cuts read the same sign. `ieee_float` keeps the primitive's `==` and the sign it stores, and a domain
+may admit one zero alone.
 
 `Eq` promises more than `==`: the values it equates are interchangeable, and `Hash` and `Ord` build sets and maps on
-that promise. Two valid zeros compare equal yet have different reciprocals, so a `float` whose domain admits both has
-`PartialEq` and `PartialOrd` only. A domain that admits at most one zero holds no such pair.
+that promise. Two valid zeros compare equal yet have different reciprocals, so an `ieee_float` whose domain admits both
+has `PartialEq` and `PartialOrd` only. A domain that admits at most one zero holds no such pair.
 
 A type that needs keys chooses which equality to give up. `normalized_float` writes `-0.0` as `+0.0`, so the zeros
-become one value and primitive equality is bitwise equality. Its domain must then admit both zeros or neither: validating
-a value before normalization has to decide as validating it after, and a proof about the written value has to hold for
-the stored one. `total_float` keeps every bit pattern and orders by `total_cmp`, so the zeros are two keys and primitive
-equality no longer applies. Each entry point has one equality that `PartialEq`, `Eq`, `Hash` and `Ord` share.
+become one value and primitive equality is bitwise equality. Its domain must then admit both zeros or neither:
+validating a value before normalization has to decide as validating it after, and a proof about the written value has to
+hold for the stored one. `total_float` keeps every bit pattern and orders by `total_cmp`, so the zeros are two keys and
+primitive equality no longer applies. Each entry point has one equality that `PartialEq`, `Eq`, `Hash` and `Ord` share.
 
 NaN poses the opposite problem. It is unequal even to itself. Ranges, explicit numeric sets and multiples exclude it,
 but a complement is taken in the whole primitive type. Thus `!{0.5}` admits NaN even though its only written member is
 finite. Testing that no NaN literal occurs in a declaration would prove nothing. Only a domain that excludes NaN and a
-field closed to direct writes let the type promise reflexive equality and a total order. That is also the boundary
-for hashing, and the reason `normalized_float` intersects every domain with `!is_nan`.
+field closed to direct writes let the type promise reflexive equality and a total order. That is also the boundary for
+hashing, and the reason `normalized_float` intersects every domain with `!is_nan`.
 
 ### The operation determines when a value exists
 
@@ -68,9 +68,9 @@ A checked cast of a particular `f64` to `f32` can succeed without establishing s
 - **`Eq` with a zero-canonicalizing hash on a type holding both zeros.** Hashing `(x + 0.0).to_bits()` keeps `Hash`
   consistent with `==`, but `Eq` still equates values that `recip` tells apart, and a set keeps whichever zero arrived
   first.
-- **Normalizing in `float`.** It discards the sign that the reciprocal, `atan2` and a one-zero domain read. Normalizing is
-  the separate `normalized_float`.
-- **`total_cmp` and raw-bit hashing in `float`.** Both distinguish zeros that primitive equality identifies, which
+- **Normalizing in `ieee_float`.** It discards the sign that the reciprocal, `atan2` and a one-zero domain read.
+  Normalizing is the separate `normalized_float`.
+- **`total_cmp` and raw-bit hashing in `ieee_float`.** Both distinguish zeros that primitive equality identifies, which
   changes what a comparison means. `total_float` opts into them.
 - **An unwrapped partial comparison or an unsafe assumption that NaN is unreachable.** The former adds a panic path;
   field privacy alone cannot justify the latter.
@@ -82,7 +82,7 @@ A checked cast of a particular `f64` to `f32` can succeed without establishing s
 
 ## Consequences
 
-A NaN-capable type retains partial comparison, and so does a `float` admitting both zeros, which includes every range
-around zero; such a type becomes a key through `normalized_float` or `total_float`. `normalized_float` costs one
+A NaN-capable type retains partial comparison, and so does an `ieee_float` admitting both zeros, which includes every
+range around zero; such a type becomes a key through `normalized_float` or `total_float`. `normalized_float` costs one
 floating-point addition per write. A domain that admits just one sign of NaN can validate values but cannot publish that
 restriction as an exact interval form. A successful conversion of NaN promises neither its payload nor its sign.

@@ -35,7 +35,7 @@ pub struct OpsSeq(u8);
 #[typekin::saturating(domain = 10..=90, unsafe_code = deny)]
 pub struct OpsClamp(u8);
 
-#[typekin::float(domain = 0.0..=1.0)]
+#[typekin::ieee_float(domain = 0.0..=1.0)]
 pub struct OpsShare(f64);
 
 #[typekin::integral(

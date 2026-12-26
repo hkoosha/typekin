@@ -507,17 +507,9 @@ mod reply_payload_limit {
         impl AsRef<usize> for ReplyPayloadLimit {
             #[inline(always)]
             fn as_ref(&self) -> &usize {
-                return {
-                    let non_zero: &core::num::NonZeroUsize = &self.0;
-                    let raw = unsafe {
-                        &*core::ptr::from_ref(non_zero).cast::<usize>()
-                    };
-                    debug_assert!(
-                        *raw == non_zero.get(),
-                        "typekin storage invariant violated",
-                    );
-                    raw
-                };
+                return <&usize as From<&core::num::NonZeroUsize>>::from(
+                    &self.0,
+                );
             }
         }
         impl core::str::FromStr for ReplyPayloadLimit {

@@ -88,7 +88,7 @@ macro_rules! runtime {
 
 pub(crate) use runtime;
 
-#[typekin::float(domain = 0.0..=1.0)]
+#[typekin::ieee_float(domain = 0.0..=1.0)]
 pub struct Unit(f64);
 
 #[typekin::circular(domain = 1..)]

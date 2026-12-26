@@ -354,7 +354,7 @@ mod friends {
 
     #[test]
     fn float_friendship_distinguishes_exact_and_rounding_sources() {
-        #[typekin::float(with = external, friend = Make for u32)]
+        #[typekin::ieee_float(with = external, friend = Make for u32)]
         struct Sample(f32);
 
         let exact = u16::MAX;

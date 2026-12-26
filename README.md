@@ -160,8 +160,8 @@ The supported public attribute macros are:
   a private value field.
 - `#[typekin::sequential]`, `#[typekin::wrapping]`, `#[typekin::circular]`, `#[typekin::delta]`, `#[typekin::nominal]`,
   `#[typekin::counter]`, `#[typekin::limit]`, and `#[typekin::saturating]`: `integral` with a fixed overlay.
-- `#[typekin::float]`: over a one-field tuple struct whose field is `f32` or `f64`. Generic declarations require a
-  private value field.
+- `#[typekin::normalized_float]`, `#[typekin::ieee_float]`, and `#[typekin::total_float]`: over a one-field tuple struct
+  whose field is `f32` or `f64`. Generic declarations require a private value field.
 - `#[typekin::point]`: the fixed `point` overlay over either an integer or a float field.
 - `#[typekin::bitflag]`: over a non-generic unit enum with an integral `repr`.
 - `#[typekin::packed]`: over a non-generic struct with named fields, each carrying one `#[bits(LO..HI)]`,
@@ -387,9 +387,9 @@ Validation always runs, in every build. Arithmetic overflow and shifts past the 
 `overflow-checks`, as in plain Rust: they panic in debug builds and wrap in release builds unless the release build sets
 `overflow-checks = true`; `/ 0` and `MIN / -1` panic in every build. The `checked` overlay makes failures surface as
 `Result` instead of a panic. It selects no arithmetic, so it combines with any other overlay in either order
-(`overlay = [sequential, checked]`); fixed-overlay macros take no `overlay`, so write such a type with `integral` or
-`float`. A function never changes its signature, so under `checked` a form that would have to panic is omitted, and the
-type's generated API cannot panic:
+(`overlay = [sequential, checked]`); fixed-overlay macros take no `overlay`, so write such a type with `integral` or a
+float macro. A function never changes its signature, so under `checked` a form that would have to panic is omitted, and
+the type's generated API cannot panic:
 
 | Overlay           | Validation | `sequential` overflow | `/ 0`, `MIN / -1` | Overflow, shift ≥ BITS    |
 | ----------------- | ---------- | --------------------- | ----------------- | ------------------------- |
@@ -605,10 +605,10 @@ fn main() {
 
 ## Hiding
 
-`integral` (and its overlay entry points), `float`, `text`, `bitflag`, and `packed` place the annotated type and
-everything generated for it in a private module and re-export the type (and a bitflag's value type or a packed record's
-values struct) where the macro was written. The tuple constructor and a private value field are then unreachable even
-from the defining module, so the only ways in are the generated, validating constructors.
+`integral` (and its overlay entry points), the float macros, `text`, `bitflag`, and `packed` place the annotated type
+and everything generated for it in a private module and re-export the type (and a bitflag's value type or a packed
+record's values struct) where the macro was written. The tuple constructor and a private value field are then
+unreachable even from the defining module, so the only ways in are the generated, validating constructors.
 
 ```rust
 #[typekin::integral(domain = 1..=1023)]
@@ -676,12 +676,12 @@ value.
 Markers add no runtime state, size, alignment, allocation, or wire data. Storage selection still affects only field
 zero, and `raw()` returns the primitive even with `NonZero` storage. Friendship protocols and operators retain all
 generic arguments, so a friend of one instantiation is not implicitly a friend of another. Non-generic declarations
-acquire no marker fields. This generic support is specific to `integral` and `float`, not `text`, standalone `friend`,
-`bitflag`, or `packed`.
+acquire no marker fields. This generic support is specific to `integral` and the float macros, not `text`, standalone
+`friend`, `bitflag`, or `packed`.
 
 ### Compile-time literals
 
-Every validated `integral`, `float`, and bitflag value type with a const `try_make` gets a literal macro named after its
+Every validated `integral`, float, and bitflag value type with a const `try_make` gets a literal macro named after its
 snake-cased type (`Port` → `port!`, `PermValue` → `perm_value!`). It builds the value from a constant; an invalid
 constant fails the build, including under `cargo check`, and a valid one leaves no panic path.
 
@@ -1044,10 +1044,10 @@ that links the type's, and beside `u8`'s own `PartialEq<u8>` it makes `byte == "
 
 ### Embedded marker trees
 
-`integral`, `float`, `bitflag`, and `text` accept `tree = NODE` for one root node or `tree = [NODE, ...]` for several.
-`NODE` uses `tree`'s node grammar. An embedded tree creates a private `MarkerTreeRoot` seal in a hidden generated module
-and re-exports its nodes beside the annotated type, so the nodes can be used in the rest of the enclosing module while
-remaining sealed.
+`integral`, the float macros, `bitflag`, and `text` accept `tree = NODE` for one root node or `tree = [NODE, ...]` for
+several. `NODE` uses `tree`'s node grammar. An embedded tree creates a private `MarkerTreeRoot` seal in a hidden
+generated module and re-exports its nodes beside the annotated type, so the nodes can be used in the rest of the
+enclosing module while remaining sealed.
 
 Omitted root-node visibility inherits the annotated type's visibility; omitted descendants inherit their parent.
 Explicit visibility overrides that rule.
@@ -1062,15 +1062,47 @@ Explicit visibility overrides that rule.
 pub struct PacketNumber<D: Direction>(u32);
 ```
 
-## Floats - `#[typekin::float]`
+## Floats - `#[typekin::normalized_float]`
 
-`float` takes the integral configuration (`konst`, `domain`, `error`, `friend`, `with`, `without`, `produce`, `tree`,
-and the `int`, `point`, or `checked` overlay), adds `math`, and applies float semantics:
+There are three float macros. They differ only in how they treat NaN and `-0.0`:
+
+| Macro              | NaN                | `-0.0`             | `Eq`, `Ord`, `Hash`                           |
+| ------------------ | ------------------ | ------------------ | --------------------------------------------- |
+| `normalized_float` | rejected           | stored as `0.0`    | yes                                           |
+| `ieee_float`       | allowed by default | kept               | only if the domain excludes NaN and a zero    |
+| `total_float`      | allowed by default | sorts before `0.0` | yes, by `total_cmp` and the bits of the value |
+
+**ATTENTION:** Usually, using floats for anything that needs to be exact, or can be, is a bad idea, even if it may have
+fractional parts (time, currency, money, age, …). Count the smallest unit in an integer type instead, such as cents or
+milliseconds.
+
+If you do not want to deal with `-0.0`, then prefer `normalized_float`. Its values can be compared, sorted, and used as
+keys. Per write, that costs one addition and at most one check for NaN. It needs a private value field for that, since a
+public one could store NaN.
+
+```rust
+use std::collections::BTreeSet;
+
+#[typekin::normalized_float(domain = 0.0..=1.0)]
+pub struct Unit(f64);
+
+fn main() {
+    assert!(Unit::try_make(f64::NAN).is_err());
+    assert!(Unit::try_make(-0.0).unwrap().raw().is_sign_positive());
+
+    let half = Unit::try_make(0.5).unwrap();
+    let set = [half, half].into_iter().collect::<BTreeSet<_>>();
+    assert_eq!(set.len(), 1);
+}
+```
+
+`ieee_float` treats both exactly as `f64` does. Choose it if NaN means something to you, such as a missing measurement,
+or if the sign of zero matters: `1.0 / 0.0` is infinity, and `1.0 / -0.0` is negative infinity.
 
 ```rust
 use typekin::prelude::*;
 
-#[typekin::float(konst = none)]
+#[typekin::ieee_float(konst = none)]
 pub struct Meters(f64);
 
 fn main() {
@@ -1087,29 +1119,15 @@ fn main() {
 }
 ```
 
-Ranges, listed values, and multiples in a float `domain` reject NaN; their complements admit it (`!{0.5}`). There is no
-`>`: `0.0.. & !{0.0}` accepts the positive values and compiles to `> 0.0`. A domain that rejects NaN makes the type
-totally ordered: with a private value field it gets `Eq`, `Ord`, and `Hash` (`-0.0 == 0.0`, and both hash alike).
-
-```rust
-use std::collections::BTreeSet;
-
-#[typekin::float(domain = 0.0..=1.0)]
-pub struct Unit(f64);
-
-fn main() {
-    assert!(Unit::try_make(f64::NAN).is_err());
-
-    let half = Unit::try_make(0.5).unwrap();
-    let set = [half, half].into_iter().collect::<BTreeSet<_>>();
-    assert_eq!(set.len(), 1);
-}
-```
+All three take the integral configuration (`konst`, `domain`, `error`, `friend`, `with`, `without`, `produce`, `tree`,
+and the `int`, `point`, or `checked` overlay) and add `math`. Ranges, listed values, and multiples in a float `domain`
+reject NaN; their complements admit it (`!{0.5}`). There is no `>`: `0.0.. & !{0.0}` accepts the positive values and
+compiles to `> 0.0`.
 
 The catches:
 
-- A type that can hold NaN (`domain = !{0.5}`, callbacks alone, no domain) has no `Eq`, `Ord`, or `Hash`; requesting
-  them is an error, as is requesting them with a public value field.
+- An `ieee_float` that can hold NaN (`domain = !{0.5}`, callbacks alone, no domain) or both zeros (`0.0..=1.0`) has no
+  `Eq`, `Ord`, or `Hash`; requesting them is an error, as is requesting them with a public value field.
 - `Sum` and `Product` fold raw values like `f64`'s own implementations and validate once, at the end. An empty sum is
   `+0.0` and an empty product `1.0`.
 - There are no bitwise operations, `non_zero` storage, `Step`, or circular, delta, sequential, and wrapping overlays.
@@ -1373,8 +1391,8 @@ may not overlap, and field docs and visibility carry over to the accessors.
 
 ## Serde
 
-Use `with = serde` on `integral`, `float`, `text`, `bitflag`, or `packed` to generate `Serialize` and `Deserialize`.
-Deserialization applies every configured validator and rejects with the type's own message, such as
+Use `with = serde` on `integral`, the float macros, `text`, `bitflag`, or `packed` to generate `Serialize` and
+`Deserialize`. Deserialization applies every configured validator and rejects with the type's own message, such as
 `Port: value not in 1..=1023`. Typekin has no Serde Cargo feature and does not provide Serde as a normal dependency: the
 consuming crate must add `serde` directly and apply any desired `cfg` gating to the macro invocation.
 
@@ -1417,10 +1435,9 @@ stored, which generated items are `const`, and whether the shared facet traits a
 Integer-backed types and bitflag types default to `unsafe_code = allow`: where a validation has run or a proof holds,
 generated code tells LLVM the domain with `unsafe` (`assert_unchecked` of the hull on reads, `NonZero::new_unchecked`
 after validation, `unchecked_add`, `_sub`, and `_mul` for proven operations, `transmute` into enum and pattern storage),
-borrows `AsRef<raw>` out of `NonZero` storage by a pointer cast, and vouches for its published domain with the `unsafe`
-`vouched()` builder so other types may trust it (see [Proofs between types](#proofs-between-types)). Each fact is
-`debug_assert!`ed first, and typekin's proofs are verified once in typekin's own tests against an independent evaluator.
-`unsafe_code = deny` emits no `unsafe` at all.
+and vouches for its published domain with the `unsafe` `vouched()` builder so other types may trust it (see
+[Proofs between types](#proofs-between-types)). Each fact is `debug_assert!`ed first, and typekin's proofs are verified
+once in typekin's own tests against an independent evaluator. `unsafe_code = deny` emits no `unsafe` at all.
 
 The catch: a value outside its domain, which only your own `unsafe` code (`transmute`, FFI, `bytemuck`) can build, is
 undefined behavior at its first read or construction instead of an invalid but defined value. rustc's `improper_ctypes`
@@ -1458,12 +1475,11 @@ any other value fails the build. Changing the variable rebuilds `typekin-macro`,
 Set, it makes every typekin type in every crate of that build, dependencies included, expand as `unsafe_code = deny`,
 whatever its per-type key or its crate's manifest says (precedence: `TYPEKIN_NO_UNSAFE`, then the per-type key, then the
 manifest, then `allow`). A per-type `unsafe_code = allow` is overridden, not an error, so dependencies keep building;
-requests that exist only with `unsafe` (`storage = pattern`, an explicit `with = as_ref` on `NonZero` storage) remain
-errors, naming `TYPEKIN_NO_UNSAFE`. It changes no declaration's mode. The cost is yours to choose: narrow storage loses
-its enum, so `Option<W>` may grow; packed fields validate at run time; unchecked reads and arithmetic become checked. No
-type vouches in such a build, so every `friend` is checked like a `mapped` type. The same declarations compile. The
-facet crate contains no `unsafe`, and `typekin::proof` only declares the `unsafe` `vouched()` builder, which nothing
-calls under the switch.
+`storage = pattern`, which exists only with `unsafe`, remains an error that names `TYPEKIN_NO_UNSAFE`. It changes no
+declaration's mode. The cost is yours to choose: narrow storage loses its enum, so `Option<W>` may grow; packed fields
+validate at run time; unchecked reads and arithmetic become checked. No type vouches in such a build, so every `friend`
+is checked like a `mapped` type. The same declarations compile. The facet crate contains no `unsafe`, and
+`typekin::proof` only declares the `unsafe` `vouched()` builder, which nothing calls under the switch.
 
 ### Storage
 
@@ -1496,16 +1512,16 @@ fn main() {
 }
 ```
 
-`raw()` always returns the declared primitive. `AsRef<raw>` exists on primitive storage, and on `NonZero` storage unless
-`unsafe_code = deny`; `with = as_ref` beside any other storage is an error. The catch of niche and pattern storage: the
-stored bits are no longer the value, so a `#[repr(transparent)]` type read through FFI, `transmute`, or `bytemuck` sees
-`!raw`, and a stored 0 (niche) or a value past the hull (pattern) is undefined behavior. Bitflag value types take
-`storage = enum` or `storage = niche` through `integral = [..]`; `narrow` and `pattern` are errors there.
+`raw()` always returns the declared primitive. `AsRef<raw>` exists on primitive and `NonZero` storage; `with = as_ref`
+beside any other storage is an error. The catch of niche and pattern storage: the stored bits are no longer the value,
+so a `#[repr(transparent)]` type read through FFI, `transmute`, or `bytemuck` sees `!raw`, and a stored 0 (niche) or a
+value past the hull (pattern) is undefined behavior. Bitflag value types take `storage = enum` or `storage = niche`
+through `integral = [..]`; `narrow` and `pattern` are errors there.
 
 ### Const mode
 
-`integral`, `float`, `bitflag`, `packed`, and `text` take one `konst` level, which says what the generated code may do
-in constants:
+`integral`, the float macros, `bitflag`, `packed`, and `text` take one `konst` level, which says what the generated code
+may do in constants:
 
 | `konst`        | Compiler            | What is `const`                                                         |
 | -------------- | ------------------- | ----------------------------------------------------------------------- |
@@ -1593,11 +1609,11 @@ not select a declaration's mode.
 | Facet, nightly          | `konst = nightly`    | Uses `const` facet traits (requires `facet_nightly`).             |
 | Inline                  | `without = external` | Generates methods locally without referring to `typekin::facet`.  |
 
-With `external`, `integral` (and its entry points), `float`, `text`, `bitflag`, and `packed` implement shared traits.
-Generic code can build and read any of these types. The `facet` Cargo feature is enabled by default. Enable `facet_std`
-for float math, `facet_alloc` for `String` text, `facet_serde` beside `with = serde`, and `facet_nightly` for the
-nightly mode. With `default-features = false` and no `facet` feature, use `without = external` on each declaration. This
-mode still uses `typekin::proof`. Types in every mode prove from and befriend each other.
+With `external`, `integral` (and its entry points), the float macros, `text`, `bitflag`, and `packed` implement shared
+traits. Generic code can build and read any of these types. The `facet` Cargo feature is enabled by default. Enable
+`facet_std` for float math, `facet_alloc` for `String` text, `facet_serde` beside `with = serde`, and `facet_nightly`
+for the nightly mode. With `default-features = false` and no `facet` feature, use `without = external` on each
+declaration. This mode still uses `typekin::proof`. Types in every mode prove from and befriend each other.
 
 ```rust
 use typekin::prelude::*;

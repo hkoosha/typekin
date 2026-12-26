@@ -1,13 +1,15 @@
-//! What a float-backed type publishes: [`FloatDomain`], and [`FloatForm`], the
-//! way it writes a set of floats, as ranges ([`FloatInterval`]).
+//! Which floats a type can hold.
 //!
-//! No range can describe NaN or tell `-0.0` from `+0.0`, so [`FloatFlags`] says
-//! separately whether the set holds them. There is no table as for 8-bit
-//! integers: even `f32` has over four billion values.
+//! A [`FloatForm`] describes them as ranges ([`FloatInterval`]). A range can't
+//! contain NaN, and it can't tell `-0.0` from `+0.0`. So [`FloatFlags`] says
+//! which of these three are included.
+//!
+//! There is no table as for 8-bit integers: even `f32` has over four billion
+//! values.
 
 use crate::vouch::Vouch;
 
-/// The primitive type of floating-point domain.
+/// Whether the raw type is `f32` or `f64`.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 #[repr(u8)]
 pub enum FloatKind {
@@ -16,11 +18,11 @@ pub enum FloatKind {
 }
 
 impl FloatKind {
-    /// Decode a bit pattern for comparison, widening `f32` exactly.
+    /// The float that `bits` stand for. Every `f32` fits an `f64` exactly.
     ///
     /// # Panics
     ///
-    /// An `f32` bit pattern must fit in 32 bits.
+    /// If this is `F32` and `bits` needs more than 32 bits.
     #[must_use]
     pub const fn value(
         self,
@@ -36,17 +38,16 @@ impl FloatKind {
     }
 }
 
-/// The floats `lo..=hi` range (inclusive).
+/// The floats from `lo` to `hi` (inclusive).
 ///
-/// The ends are kept as `to_bits()` of the form's own kind. An `f32` has its
-/// 32 bits in the lower half; it is not cast to `f64` directly, because its
-/// bits differ.
+/// The ends are stored as the bits of the float. For an `f32` these are the
+/// lower 32 bits; it is not converted to `f64` first.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct FloatInterval {
-    /// The bits of the least member.
+    /// The bits of the smallest float.
     pub lo: u64,
 
-    /// The bits of the greatest member.
+    /// The bits of the largest float.
     pub hi: u64,
 }
 
@@ -56,7 +57,7 @@ impl FloatInterval {
     const ALL_F64: &'static [Self] =
         &[Self::f64(f64::NEG_INFINITY, f64::INFINITY)];
 
-    /// Every number of a primitive float type, as one interval.
+    /// Every number of a float type, as one range.
     #[must_use]
     pub(crate) const fn full(kind: FloatKind) -> &'static [Self] {
         return match kind {
@@ -65,7 +66,7 @@ impl FloatInterval {
         };
     }
 
-    /// Every `f32` in `lo..=hi`.
+    /// Every `f32` from `lo` to `hi`.
     #[must_use]
     pub const fn f32(
         lo: f32,
@@ -77,7 +78,7 @@ impl FloatInterval {
         };
     }
 
-    /// Every `f64` in `lo..=hi`.
+    /// Every `f64` from `lo` to `hi`.
     #[must_use]
     pub const fn f64(
         lo: f64,
@@ -90,10 +91,10 @@ impl FloatInterval {
     }
 }
 
-/// Whether a set of floats holds NaN and each of the two zeros.
+/// Which of the special values are included: NaN and the two zeros.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct FloatFlags {
-    /// Any NaN, whatever its sign and payload.
+    /// Every kind of NaN.
     pub nan: bool,
 
     /// `-0.0`.
@@ -104,21 +105,21 @@ pub struct FloatFlags {
 }
 
 impl FloatFlags {
-    /// Neither NaN nor a zero.
+    /// None of them.
     pub const NONE: Self = Self {
         nan: false,
         neg_zero: false,
         pos_zero: false,
     };
 
-    /// Both zeros, but no NaN.
+    /// Both zeros, but not NaN.
     pub const ZEROS: Self = Self {
         nan: false,
         neg_zero: true,
         pos_zero: true,
     };
 
-    /// NaN and both zeros.
+    /// All of them.
     pub const ALL: Self = Self {
         nan: true,
         neg_zero: true,
@@ -126,15 +127,14 @@ impl FloatFlags {
     };
 }
 
-/// A union of float intervals.
+/// A set of floats, made of ranges.
 ///
-/// The intervals decide membership for nonzero numbers, infinities included.
-/// The three flags alone decide membership for NaN and the two zeros, even
-/// for an empty interval list or an interval spanning zero.
+/// The ranges decide about every number except zero, infinity included. The
+/// flags alone decide about NaN and the two zeros, even if a range goes across
+/// zero.
 ///
-/// NaN and the zeros have flags because no interval can describe them: NaN has
-/// no place in the order, and `-0.0` equals `+0.0`. The infinities are
-/// ordinary ends.
+/// This is because NaN is neither smaller nor larger than any number, and
+/// `-0.0` counts as equal to `+0.0`.
 ///
 /// ```
 /// use typekin_proof::{FloatFlags, FloatForm, FloatInterval};
@@ -162,11 +162,12 @@ pub struct FloatForm {
 }
 
 impl FloatForm {
-    /// A set of `f32`s, its intervals built by [`FloatInterval::f32`].
+    /// A set of `f32`s. Make its ranges with [`FloatInterval::f32`].
     ///
     /// # Panics
     ///
-    /// No end may be NaN. The intervals must be nonempty, disjoint and sorted.
+    /// If a range is empty or ends in NaN, or if the ranges overlap or are not
+    /// sorted.
     #[must_use]
     pub const fn f32(
         intervals: &'static [FloatInterval],
@@ -175,11 +176,12 @@ impl FloatForm {
         return Self::new(FloatKind::F32, intervals, flags);
     }
 
-    /// A set of `f64`s, its intervals built by [`FloatInterval::f64`].
+    /// A set of `f64`s. Make its ranges with [`FloatInterval::f64`].
     ///
     /// # Panics
     ///
-    /// No end may be NaN. The intervals must be nonempty, disjoint and sorted.
+    /// If a range is empty or ends in NaN, or if the ranges overlap or are not
+    /// sorted.
     #[must_use]
     pub const fn f64(
         intervals: &'static [FloatInterval],
@@ -212,62 +214,64 @@ impl FloatForm {
         };
     }
 
-    /// The primitive kind of the endpoints.
+    /// Whether these are `f32`s or `f64`s.
     #[must_use]
     pub const fn kind(&self) -> FloatKind {
         return self.kind;
     }
 
-    /// The intervals, sorted.
+    /// The ranges, sorted.
     #[must_use]
     pub const fn intervals(&self) -> &'static [FloatInterval] {
         return self.intervals;
     }
 
-    /// Whether the form holds NaN and each of the two zeros.
+    /// Whether NaN and the two zeros are included.
     #[must_use]
     pub const fn flags(&self) -> FloatFlags {
         return self.flags;
     }
 }
 
-/// The values that a [`FloatKin`](crate::FloatKin) can hold.
+/// What a float type says about its values ([`FloatKin`](crate::FloatKin)).
 ///
-/// Every `with_*` builder returns an unvouched domain, even when called on
-/// a vouched one, so [`vouched`](Self::vouched) must come last.
+/// It starts with every value of the raw type, and each `with_*` function
+/// changes one part. That also takes back the promise, so call
+/// [`vouched`](Self::vouched) last.
 ///
-/// The fields are private so that no safe code can change a domain after its
-/// author vouched for it.
+/// The fields are private, so that safe code can't change a domain after the
+/// promise.
 #[derive(Clone, Copy)]
 pub struct FloatDomain<T> {
-    /// The primitive type of the raw value.
+    /// Whether the raw type is `f32` or `f64`.
     kind: FloatKind,
 
-    /// The nonzero numbers the type can hold, infinities included, or why
-    /// typekin cannot write that set.
+    /// The numbers the type can hold, except zero, or why they can't be
+    /// described as ranges.
     intervals: Result<&'static [FloatInterval], &'static str>,
 
+    /// Whether the type can hold NaN and the two zeros. This is known even
+    /// without ranges.
     flags: FloatFlags,
 
-    /// The least and greatest accepted value, `None` if unknown.
+    /// The smallest and the largest accepted value, if known.
     extremes: Option<(T, T)>,
 
     /// The accepted domain in typekin's syntax, such as
     /// `0.0..=1.0 & self::is_step(_)`.
     domain_dsl: Option<&'static str>,
 
-    /// A hash of the type's name and source location, by which a literal
-    /// macro (e.g. `unit!`) recognizes the type it was generated for;
-    /// 0 if unset.
+    /// A hash of the type's name and source location. A literal macro (`unit!`)
+    /// uses it to recognize the type it was made for. 0 if unset.
     declaration: u64,
 
-    /// The author's promise that the intervals and flags are right. Without
-    /// it, other types still validate the values they get from this one.
+    /// The promise that the ranges and the flags are right. Without it, other
+    /// types still check the values they get from this one.
     vouch: Vouch<T>,
 }
 
 impl<T> FloatDomain<T> {
-    /// Every raw value of the given kind, including NaN and both zeros.
+    /// Starts with every value of the raw type, including NaN and both zeros.
     #[must_use]
     pub const fn new(kind: FloatKind) -> Self {
         return Self {
@@ -281,17 +285,17 @@ impl<T> FloatDomain<T> {
         };
     }
 
-    /// The primitive type of the raw value.
+    /// Whether the raw type is `f32` or `f64`.
     #[must_use]
     pub const fn kind(&self) -> FloatKind {
         return self.kind;
     }
 
-    /// Publish the intervals and the NaN and zero flags together.
+    /// Sets the values the type can hold: the ranges and the flags.
     ///
     /// # Panics
     ///
-    /// The form must be of the domain's primitive kind.
+    /// If the form is for the other float type.
     #[must_use]
     pub const fn with_form(
         mut self,
@@ -307,8 +311,9 @@ impl<T> FloatDomain<T> {
         return self;
     }
 
-    /// Publish why the set has no form. This admits NaN and both zeros
-    /// unless narrowed afterwards with [`Self::with_flags`].
+    /// Says why the values can't be described as ranges. Error messages show
+    /// it. NaN and both zeros then count as possible, unless you call
+    /// [`with_flags`](Self::with_flags) afterwards.
     #[must_use]
     pub const fn without_form(
         mut self,
@@ -320,7 +325,7 @@ impl<T> FloatDomain<T> {
         return self;
     }
 
-    /// Every value the type can hold, or why typekin cannot write that set.
+    /// The values the type can hold, or why they can't be described as ranges.
     pub const fn form(&self) -> Result<FloatForm, &'static str> {
         return match self.intervals {
             Ok(intervals) => Ok(FloatForm {
@@ -332,7 +337,8 @@ impl<T> FloatDomain<T> {
         };
     }
 
-    /// Set the NaN and zero flags, even where no form is available.
+    /// Sets whether the type can hold NaN and the two zeros, even if there are
+    /// no ranges.
     #[must_use]
     pub const fn with_flags(
         mut self,
@@ -343,22 +349,22 @@ impl<T> FloatDomain<T> {
         return self;
     }
 
-    /// Whether the type can hold NaN and each of the two zeros, known even
-    /// where no form is available.
+    /// Whether the type can hold NaN and the two zeros. This is known even if
+    /// there are no ranges.
     #[must_use]
     pub const fn flags(&self) -> FloatFlags {
         return self.flags;
     }
 
-    /// The domain in typekin's syntax, such as
-    /// `0.0..=1.0 & self::is_step(_)`; `_` if the type accepts every value.
-    /// `None` only where a handwritten type omits it. Proofs never use it.
+    /// The domain as you would write it, such as `0.0..=1.0 &
+    /// self::is_step(_)`, or `_` if every value is accepted. `None` only if a
+    /// handwritten type leaves it out. Proofs never use it.
     #[must_use]
     pub const fn domain_dsl(&self) -> Option<&'static str> {
         return self.domain_dsl;
     }
 
-    /// Publish the domain as written.
+    /// Sets [`domain_dsl`](Self::domain_dsl).
     #[must_use]
     pub const fn with_domain_dsl(
         mut self,
@@ -369,7 +375,9 @@ impl<T> FloatDomain<T> {
         return self;
     }
 
-    /// Record the declaration hash checked by the literal macro.
+    /// Sets a hash of the type's name and source location. A literal macro such
+    /// as `unit!` compares it with its own, to be sure that it found the type
+    /// it was made for.
     #[must_use]
     pub const fn with_declaration(
         mut self,
@@ -380,22 +388,28 @@ impl<T> FloatDomain<T> {
         return self;
     }
 
-    /// The declaration hash, zero by default.
+    /// The hash set by [`with_declaration`](Self::with_declaration), 0 if there
+    /// is none.
     #[must_use]
     pub const fn declaration(&self) -> u64 {
         return self.declaration;
     }
 
-    /// Promise that proofs may rely on this domain.
+    /// Promises that this domain is right, so that other types may skip their
+    /// checks.
     ///
     /// # Safety
     ///
-    /// For every `T` safe code can obtain, `raw()` must return a float of
-    /// the published kind. Each nonzero number must lie in the intervals
-    /// if present. NaN and each signed zero must be admitted by their
-    /// respective flags, even without a form. This includes any published
-    /// extremes. Other types may skip validation on this promise and rely
-    /// on the result in unsafe code.
+    /// For every `T` that safe code can get hold of, including
+    /// [`min`](Self::min) and [`max`](Self::max), `raw()` must return a float
+    /// of the published type. It must be
+    ///
+    /// - in the ranges, if there are any and it is a number other than zero,
+    /// - and allowed by the flags, if it is NaN or a zero. This also applies
+    ///   without ranges.
+    ///
+    /// Unsafe code may rely on this, so a wrong promise can cause undefined
+    /// behavior.
     #[allow(unsafe_code)]
     #[must_use]
     pub const unsafe fn vouched(mut self) -> Self {
@@ -403,7 +417,7 @@ impl<T> FloatDomain<T> {
         return self;
     }
 
-    /// Whether proofs may trust this domain for `T`.
+    /// Whether the author promised that this domain is right.
     #[must_use]
     pub const fn is_vouched(&self) -> bool {
         return self.vouch.is_some();
@@ -411,7 +425,7 @@ impl<T> FloatDomain<T> {
 }
 
 impl<T: Copy> FloatDomain<T> {
-    /// Publish the least and greatest accepted non-NaN values.
+    /// Sets the smallest and the largest accepted value, not counting NaN.
     #[must_use]
     pub const fn with_extremes(
         mut self,
@@ -423,7 +437,7 @@ impl<T: Copy> FloatDomain<T> {
         return self;
     }
 
-    /// The least accepted non-NaN value, if known.
+    /// The smallest accepted value, not counting NaN, if known.
     #[must_use]
     pub const fn min(&self) -> Option<T> {
         return match self.extremes {
@@ -432,7 +446,7 @@ impl<T: Copy> FloatDomain<T> {
         };
     }
 
-    /// The greatest accepted non-NaN value, if known.
+    /// The largest accepted value, not counting NaN, if known.
     #[must_use]
     pub const fn max(&self) -> Option<T> {
         return match self.extremes {

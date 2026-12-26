@@ -13,11 +13,11 @@ use core::hash::{
 pub struct MyUnit(f64);
 
 /// No zero is valid: `Eq` and `Hash` without normalizing.
-#[typekin::float(domain = 1.0..)]
+#[typekin::ieee_float(domain = 1.0..)]
 pub struct MyAtLeastOne(f64);
 
 /// Symmetric: `Neg` needs no check.
-#[typekin::float(domain = -1.0..=1.0)]
+#[typekin::ieee_float(domain = -1.0..=1.0)]
 pub struct MySigned(f64);
 
 /// Keeps the hashed value observable without hashing work of its own.

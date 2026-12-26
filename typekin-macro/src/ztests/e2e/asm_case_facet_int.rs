@@ -30,7 +30,7 @@ pub struct Level(u16);
 #[typekin::counter(domain = ..=1000, unsafe_code = deny)]
 pub struct Turn(u16);
 
-#[typekin::float(domain = 0.0..=1.0, math = std)]
+#[typekin::ieee_float(domain = 0.0..=1.0, math = std)]
 pub struct Share(f64);
 
 /// Vouches for its hull (`unsafe_code = allow`, the default).

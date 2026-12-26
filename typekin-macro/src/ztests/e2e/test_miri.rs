@@ -16,7 +16,6 @@ mod tests {
                 &MIRI_ENUM_STORAGE,
                 &MIRI_NARROW_STORAGE,
                 &MIRI_NON_ZERO_STORAGE,
-                &MIRI_NON_ZERO_BORROW,
                 &MIRI_NICHE_STORAGE,
                 &MIRI_PATTERN_STORAGE,
                 &MIRI_PROVEN_OPERATIONS,

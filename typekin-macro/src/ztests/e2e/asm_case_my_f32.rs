@@ -1,6 +1,6 @@
 use typekin::prelude::*;
 
-#[typekin::float]
+#[typekin::ieee_float]
 pub struct MyF32(f32);
 
 #[unsafe(no_mangle)]

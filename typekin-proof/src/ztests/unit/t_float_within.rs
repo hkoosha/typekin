@@ -18,9 +18,9 @@ mod floats {
         FloatKind,
     };
 
-    // Every run of six consecutive nonzero values as the source against
-    // every subset of them. The oracle just visits the values
-    // in order; no rank arithmetic or interval walk.
+    // Take every six neighbouring numbers as the source, and every subset of
+    // them as the target. The expected answer simply goes through the numbers
+    // one by one.
     fn sweep(
         kind: FloatKind,
         points: [u64; 6],
@@ -209,8 +209,8 @@ mod integers {
         IntValue,
     };
 
-    // Cast and round-trip each member independently. Stay far enough
-    // inside i128 for the return cast never to saturate.
+    // Convert each number to a float and back. The numbers stay far enough
+    // below `i128::MAX` that this is exact.
     fn exactness(
         kind: FloatKind,
         precision: u32,

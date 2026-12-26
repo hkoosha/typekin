@@ -31,7 +31,7 @@ pub(crate) mod backed_t {
     }
 
     pub(crate) mod float {
-        #[typekin::float(
+        #[typekin::ieee_float(
             domain = 0.0..=1.0,
             with = serde,
             friend = Math for f32,
@@ -40,7 +40,7 @@ pub(crate) mod backed_t {
     }
 
     pub(crate) mod checked_float {
-        #[typekin::float(
+        #[typekin::ieee_float(
             overlay = checked,
             domain = 0.0..=1.0,
             with = serde,
@@ -109,7 +109,7 @@ pub(crate) mod backed_i {
     }
 
     pub(crate) mod float {
-        #[typekin::float(
+        #[typekin::ieee_float(
             domain = 0.0..=1.0,
             with = serde,
             friend = Math for f32,
@@ -118,7 +118,7 @@ pub(crate) mod backed_i {
     }
 
     pub(crate) mod checked_float {
-        #[typekin::float(
+        #[typekin::ieee_float(
             overlay = checked,
             domain = 0.0..=1.0,
             with = serde,
@@ -187,7 +187,7 @@ pub(crate) mod backed_e {
     }
 
     pub(crate) mod float {
-        #[typekin::float(
+        #[typekin::ieee_float(
             domain = 0.0..=1.0,
             with = serde,
             friend = Math for f32,
@@ -196,7 +196,7 @@ pub(crate) mod backed_e {
     }
 
     pub(crate) mod checked_float {
-        #[typekin::float(
+        #[typekin::ieee_float(
             overlay = checked,
             domain = 0.0..=1.0,
             with = serde,
@@ -265,7 +265,7 @@ pub(crate) mod backed_a {
     }
 
     pub(crate) mod float {
-        #[typekin::float(
+        #[typekin::ieee_float(
             domain = 0.0..=1.0,
             with = serde,
             friend = Math for f32,
@@ -274,7 +274,7 @@ pub(crate) mod backed_a {
     }
 
     pub(crate) mod checked_float {
-        #[typekin::float(
+        #[typekin::ieee_float(
             overlay = checked,
             domain = 0.0..=1.0,
             with = serde,
@@ -343,7 +343,7 @@ pub(crate) mod backed_f {
     }
 
     pub(crate) mod float {
-        #[typekin::float(
+        #[typekin::ieee_float(
             domain = 0.0..=1.0,
             with = serde,
             friend = Math for f32,
@@ -352,7 +352,7 @@ pub(crate) mod backed_f {
     }
 
     pub(crate) mod checked_float {
-        #[typekin::float(
+        #[typekin::ieee_float(
             overlay = checked,
             domain = 0.0..=1.0,
             with = serde,
@@ -421,7 +421,7 @@ pub(crate) mod backed_bit {
     }
 
     pub(crate) mod float {
-        #[typekin::float(
+        #[typekin::ieee_float(
             domain = 0.0..=1.0,
             with = serde,
             friend = Math for f32,
@@ -430,7 +430,7 @@ pub(crate) mod backed_bit {
     }
 
     pub(crate) mod checked_float {
-        #[typekin::float(
+        #[typekin::ieee_float(
             overlay = checked,
             domain = 0.0..=1.0,
             with = serde,
@@ -499,7 +499,7 @@ pub(crate) mod backed_make {
     }
 
     pub(crate) mod float {
-        #[typekin::float(
+        #[typekin::ieee_float(
             domain = 0.0..=1.0,
             with = serde,
             friend = Math for f32,
@@ -508,7 +508,7 @@ pub(crate) mod backed_make {
     }
 
     pub(crate) mod checked_float {
-        #[typekin::float(
+        #[typekin::ieee_float(
             overlay = checked,
             domain = 0.0..=1.0,
             with = serde,
@@ -577,7 +577,7 @@ pub(crate) mod backed_math {
     }
 
     pub(crate) mod float {
-        #[typekin::float(
+        #[typekin::ieee_float(
             domain = 0.0..=1.0,
             with = serde,
             friend = Math for f32,
@@ -586,7 +586,7 @@ pub(crate) mod backed_math {
     }
 
     pub(crate) mod checked_float {
-        #[typekin::float(
+        #[typekin::ieee_float(
             overlay = checked,
             domain = 0.0..=1.0,
             with = serde,
@@ -655,7 +655,7 @@ pub(crate) mod backed_rel {
     }
 
     pub(crate) mod float {
-        #[typekin::float(
+        #[typekin::ieee_float(
             domain = 0.0..=1.0,
             with = serde,
             friend = Math for f32,
@@ -664,7 +664,7 @@ pub(crate) mod backed_rel {
     }
 
     pub(crate) mod checked_float {
-        #[typekin::float(
+        #[typekin::ieee_float(
             overlay = checked,
             domain = 0.0..=1.0,
             with = serde,
@@ -733,7 +733,7 @@ pub(crate) mod backed_seal {
     }
 
     pub(crate) mod float {
-        #[typekin::float(
+        #[typekin::ieee_float(
             domain = 0.0..=1.0,
             with = serde,
             friend = Math for f32,
@@ -742,7 +742,7 @@ pub(crate) mod backed_seal {
     }
 
     pub(crate) mod checked_float {
-        #[typekin::float(
+        #[typekin::ieee_float(
             overlay = checked,
             domain = 0.0..=1.0,
             with = serde,
@@ -811,7 +811,7 @@ pub(crate) mod backed_add_rhs {
     }
 
     pub(crate) mod float {
-        #[typekin::float(
+        #[typekin::ieee_float(
             domain = 0.0..=1.0,
             with = serde,
             friend = Math for f32,
@@ -820,7 +820,7 @@ pub(crate) mod backed_add_rhs {
     }
 
     pub(crate) mod checked_float {
-        #[typekin::float(
+        #[typekin::ieee_float(
             overlay = checked,
             domain = 0.0..=1.0,
             with = serde,
@@ -889,7 +889,7 @@ pub(crate) mod backed_text_make {
     }
 
     pub(crate) mod float {
-        #[typekin::float(
+        #[typekin::ieee_float(
             domain = 0.0..=1.0,
             with = serde,
             friend = Math for f32,
@@ -898,7 +898,7 @@ pub(crate) mod backed_text_make {
     }
 
     pub(crate) mod checked_float {
-        #[typekin::float(
+        #[typekin::ieee_float(
             overlay = checked,
             domain = 0.0..=1.0,
             with = serde,
@@ -977,7 +977,7 @@ pub(crate) mod callback_value {
             return raw != 0.5;
         }
 
-        #[typekin::float(
+        #[typekin::ieee_float(
             domain = 0.0..=1.0 & self::value(_), with = serde,
             friend = Math for f32,
         )]
@@ -989,7 +989,7 @@ pub(crate) mod callback_value {
             return raw != 0.5;
         }
 
-        #[typekin::float(
+        #[typekin::ieee_float(
             overlay = checked,
             domain = 0.0..=1.0 & self::value(_), with = serde,
             friend = Math for f32,
@@ -1067,7 +1067,7 @@ pub(crate) mod callback_bits {
             return raw != 0.5;
         }
 
-        #[typekin::float(
+        #[typekin::ieee_float(
             domain = 0.0..=1.0 & self::bits(_), with = serde,
             friend = Math for f32,
         )]
@@ -1079,7 +1079,7 @@ pub(crate) mod callback_bits {
             return raw != 0.5;
         }
 
-        #[typekin::float(
+        #[typekin::ieee_float(
             overlay = checked,
             domain = 0.0..=1.0 & self::bits(_), with = serde,
             friend = Math for f32,
@@ -1153,7 +1153,7 @@ pub(crate) mod const_raw {
     pub(crate) mod float {
         pub(crate) const raw: u8 = 3;
 
-        #[typekin::float(
+        #[typekin::ieee_float(
             domain = 0.0..=1.0,
             with = serde,
             friend = Math for f32,
@@ -1164,7 +1164,7 @@ pub(crate) mod const_raw {
     pub(crate) mod checked_float {
         pub(crate) const raw: u8 = 3;
 
-        #[typekin::float(
+        #[typekin::ieee_float(
             overlay = checked,
             domain = 0.0..=1.0,
             with = serde,
@@ -1245,7 +1245,7 @@ pub(crate) mod const_it {
     pub(crate) mod float {
         pub(crate) const it: u8 = 3;
 
-        #[typekin::float(
+        #[typekin::ieee_float(
             domain = 0.0..=1.0,
             with = serde,
             friend = Math for f32,
@@ -1256,7 +1256,7 @@ pub(crate) mod const_it {
     pub(crate) mod checked_float {
         pub(crate) const it: u8 = 3;
 
-        #[typekin::float(
+        #[typekin::ieee_float(
             overlay = checked,
             domain = 0.0..=1.0,
             with = serde,
@@ -1337,7 +1337,7 @@ pub(crate) mod static_raw {
     pub(crate) mod float {
         pub(crate) static raw: u8 = 3;
 
-        #[typekin::float(
+        #[typekin::ieee_float(
             domain = 0.0..=1.0,
             with = serde,
             friend = Math for f32,
@@ -1348,7 +1348,7 @@ pub(crate) mod static_raw {
     pub(crate) mod checked_float {
         pub(crate) static raw: u8 = 3;
 
-        #[typekin::float(
+        #[typekin::ieee_float(
             overlay = checked,
             domain = 0.0..=1.0,
             with = serde,
@@ -1429,7 +1429,7 @@ pub(crate) mod struct_value {
     pub(crate) mod float {
         pub(crate) struct value;
 
-        #[typekin::float(
+        #[typekin::ieee_float(
             domain = 0.0..=1.0,
             with = serde,
             friend = Math for f32,
@@ -1440,7 +1440,7 @@ pub(crate) mod struct_value {
     pub(crate) mod checked_float {
         pub(crate) struct value;
 
-        #[typekin::float(
+        #[typekin::ieee_float(
             overlay = checked,
             domain = 0.0..=1.0,
             with = serde,
@@ -1521,7 +1521,7 @@ pub(crate) mod type_u8 {
     pub(crate) mod float {
         pub(crate) type u8 = u16;
 
-        #[typekin::float(
+        #[typekin::ieee_float(
             domain = 0.0..=1.0,
             with = serde,
             friend = Math for f32,
@@ -1532,7 +1532,7 @@ pub(crate) mod type_u8 {
     pub(crate) mod checked_float {
         pub(crate) type u8 = u16;
 
-        #[typekin::float(
+        #[typekin::ieee_float(
             overlay = checked,
             domain = 0.0..=1.0,
             with = serde,
@@ -1603,12 +1603,12 @@ pub(crate) mod error_f {
     }
 
     pub(crate) mod float {
-        #[typekin::float(domain = 0.0..=1.0, error = F, with = serde)]
+        #[typekin::ieee_float(domain = 0.0..=1.0, error = F, with = serde)]
         pub(crate) struct Level(f64);
     }
 
     pub(crate) mod checked_float {
-        #[typekin::float(overlay = checked, domain = 0.0..=1.0, error = F, with = serde)]
+        #[typekin::ieee_float(overlay = checked, domain = 0.0..=1.0, error = F, with = serde)]
         pub(crate) struct Level(f64);
     }
 
@@ -1663,12 +1663,12 @@ pub(crate) mod error_t {
     }
 
     pub(crate) mod float {
-        #[typekin::float(domain = 0.0..=1.0, error = T, with = serde)]
+        #[typekin::ieee_float(domain = 0.0..=1.0, error = T, with = serde)]
         pub(crate) struct Level(f64);
     }
 
     pub(crate) mod checked_float {
-        #[typekin::float(overlay = checked, domain = 0.0..=1.0, error = T, with = serde)]
+        #[typekin::ieee_float(overlay = checked, domain = 0.0..=1.0, error = T, with = serde)]
         pub(crate) struct Level(f64);
     }
 
@@ -1723,12 +1723,12 @@ pub(crate) mod error_seal {
     }
 
     pub(crate) mod float {
-        #[typekin::float(domain = 0.0..=1.0, error = Seal, with = serde)]
+        #[typekin::ieee_float(domain = 0.0..=1.0, error = Seal, with = serde)]
         pub(crate) struct Level(f64);
     }
 
     pub(crate) mod checked_float {
-        #[typekin::float(overlay = checked, domain = 0.0..=1.0, error = Seal, with = serde)]
+        #[typekin::ieee_float(overlay = checked, domain = 0.0..=1.0, error = Seal, with = serde)]
         pub(crate) struct Level(f64);
     }
 
@@ -1938,7 +1938,7 @@ pub(crate) mod caller_items {
         pub(crate) const value: u8 = 3;
         pub(crate) static raw: u8 = 3;
 
-        #[typekin::float(
+        #[typekin::ieee_float(
             domain = 0.0..=1.0,
             with = serde,
             friend = Math for f32,

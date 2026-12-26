@@ -49,7 +49,7 @@ pub(crate) struct PlainSigned(i16);
 #[typekin::integral]
 pub(crate) struct PlainSize(usize);
 
-#[typekin::float]
+#[typekin::ieee_float]
 pub(crate) struct PlainFloat(f64);
 
 pub(crate) const fn is_odd(raw: u8) -> bool {
@@ -69,41 +69,41 @@ pub(crate) struct PlainOdd(u8);
 pub(crate) struct Sparse(u16);
 
 /// A float lens: the extremes are absent.
-#[typekin::float(domain = abs in ..=1.0)]
+#[typekin::ieee_float(domain = abs in ..=1.0)]
 pub(crate) struct Magnitude(f64);
 
-#[typekin::float(domain = 0.0..=1.0)]
+#[typekin::ieee_float(domain = 0.0..=1.0)]
 pub(crate) struct Ratio(f64);
 
-#[typekin::float(domain = 0.0..1.0)]
+#[typekin::ieee_float(domain = 0.0..1.0)]
 pub(crate) struct Fraction(f64);
 
-#[typekin::float(domain = -1.0..1.0)]
+#[typekin::ieee_float(domain = -1.0..1.0)]
 pub(crate) struct Signal(f32);
 
 /// Exclusive at zero: `MIN` is the least positive subnormal.
-#[typekin::float(domain = 0.0..=1.0 & !{0.0})]
+#[typekin::ieee_float(domain = 0.0..=1.0 & !{0.0})]
 pub(crate) struct Positive(f64);
 
 /// Unbounded above: `MAX` is infinity, a member.
-#[typekin::float(domain = 0.0..)]
+#[typekin::ieee_float(domain = 0.0..)]
 pub(crate) struct Distance(f64);
 
 /// NaN passes, and so does every number.
-#[typekin::float(domain = !{0.5})]
+#[typekin::ieee_float(domain = !{0.5})]
 pub(crate) struct NotHalf(f64);
 
 /// An `f32` subnormal is not normal, though its `f64` widening is.
-#[typekin::float(domain = is_normal & 0.0..)]
+#[typekin::ieee_float(domain = is_normal & 0.0..)]
 pub(crate) struct NormalPositive(f32);
 
-#[typekin::float(domain = is_sign_negative & -1.0..=0.0)]
+#[typekin::ieee_float(domain = is_sign_negative & -1.0..=0.0)]
 pub(crate) struct NegativeZeroToMinusOne(f64);
 
-#[typekin::float(domain = mul(0.5) & 0.0..=4.0)]
+#[typekin::ieee_float(domain = mul(0.5) & 0.0..=4.0)]
 pub(crate) struct HalfSteps(f64);
 
-#[typekin::float(domain = is_nan)]
+#[typekin::ieee_float(domain = is_nan)]
 pub(crate) struct Missing(f32);
 
 #[typekin::bitflag(repr = u8, integral = [domain = 0..=7])]

@@ -1,6 +1,5 @@
-//! Typekin expansions' interface for floating-point `Within`. It compares
-//! only exact values. The macro can borrow local forms; constants in the
-//! expansion read the source through its `Kin` impl.
+//! Whether every value of an integer or float type fits a float type, without
+//! rounding.
 
 use core::fmt;
 
@@ -27,7 +26,7 @@ use crate::{
 /// The macro can't tell which type the value is being taken from:
 ///
 /// ```ignore
-/// #[typekin::float(domain = 0.0..=1000.0, friend = Within for Percent)]
+/// #[typekin::normalized_float(domain = 0.0..=1000.0, friend = Within for Percent)]
 /// pub struct Ratio(f64);
 /// ```
 ///
@@ -43,12 +42,12 @@ use crate::{
 /// <Percent as Source<_>>::DOMAIN
 /// ```
 ///
-/// The result is a [`SourceDomain`], an enum with `Int(…)` or `Float(…)`. The proof
-/// then looks at which one it is and compares the values accordingly.
+/// The result is a [`SourceDomain`], an enum with `Int(…)` or `Float(…)`. The
+/// proof then looks at which one it is and compares the values accordingly.
 #[diagnostic::on_unimplemented(
     message = "`{Self}` publishes no numeric domain",
     label = "not an integer or float type of typekin",
-    note = "a `friend` publishes its values: declare `{Self}` with `#[typekin::integral]` or `#[typekin::float]`, or implement `typekin::proof::IntKin` or `FloatKin` for it",
+    note = "a `friend` publishes its values: declare `{Self}` with `#[typekin::integral]` or `#[typekin::normalized_float]`, or implement `typekin::proof::IntKin` or `FloatKin` for it",
     note = "for any other type, use `mapped = function({Self})`, which checks every value"
 )]
 pub trait Source<D>: Sized {
@@ -64,8 +63,9 @@ impl<T: FloatKin> Source<FloatDomain<T>> for T {
         SourceDomain::Float(<T as FloatKin>::DOMAIN);
 }
 
-// A safe, handwritten Kin impl may publish an arbitrary raw kind. Infer the
-// actual one from its `raw` method without invoking it, even in a constant.
+// A handwritten type could say that it holds a `u8`, and then return a `u64`
+// from `raw`. So take the real type from its `raw` function, without calling
+// it.
 enum RawKind {
     Int(RawInt),
     Float(FloatKind),
@@ -156,6 +156,7 @@ impl Raw for f64 {
     const KIND: RawKind = RawKind::Float(FloatKind::F64);
 }
 
+/// The domain of a type that is either an integer or a float.
 #[derive(Clone, Copy)]
 pub enum SourceDomain<T> {
     Int(IntDomain<T>),
@@ -171,8 +172,8 @@ impl<T> SourceDomain<T> {
         };
     }
 
-    /// Every signed or unsigned byte fits both i16 and either float kind.
-    /// Return all admitted values for per-type const validation callbacks.
+    /// The table of an 8-bit type, so that the target's own functions can run
+    /// on every value. All of them fit an `i16`.
     #[must_use]
     pub const fn table(&self) -> Option<int_within::Table<'static>> {
         let raw = RawInt {
@@ -185,7 +186,7 @@ impl<T> SourceDomain<T> {
         };
     }
 
-    /// Check the published kind against the return type of `Source::raw`.
+    /// Stops the build if `raw` returns another type than the published one.
     #[expect(private_bounds, reason = "only primitive raw types may match")]
     #[track_caller]
     pub const fn check_raw<A, R: Raw>(
@@ -204,8 +205,9 @@ impl<T> SourceDomain<T> {
         assert!(agrees, "published domain does not match the raw type");
     }
 
-    /// A conversion must be exact *before* the target can validate it.
-    /// Trust in the published values is a separate question.
+    /// Whether every value can become a float without rounding. This has to be
+    /// known before the target checks a value, because a rounded one is a
+    /// different number.
     pub const fn prove_exact(
         &self,
         kind: FloatKind,
@@ -228,7 +230,7 @@ impl<T> SourceDomain<T> {
         };
     }
 
-    /// Check the published set; trust in it is a separate question.
+    /// Whether every value is valid for the target, without rounding.
     pub const fn prove(
         &self,
         target: FloatSet<'_>,
@@ -237,7 +239,8 @@ impl<T> SourceDomain<T> {
             Self::Float(domain) => match domain.form() {
                 Ok(form) => float_from_float(FloatSet::from_form(form), target),
                 Err(reason) => {
-                    // The validation is opaque, not the kind or flags.
+                    // The numbers are unknown, but the type and the flags are
+                    // not.
                     let mut raw = FloatSet::full(domain.kind());
                     raw.flags = domain.flags();
                     match float_from_float(raw, target) {
@@ -256,8 +259,8 @@ impl<T> SourceDomain<T> {
                     Ok(form) => return float_from_int(form.pieces(), target),
                     Err(reason) => reason,
                 };
-                // For example, every i16 is exact in f32, even when a
-                // callback is the only thing known about the source.
+                // The values are unknown, but maybe the whole raw type fits.
+                // Every `i16` fits an `f32`, for example.
                 let raw = IntPiece::full(domain.signed(), domain.bits());
                 if float_from_int(raw, target).is_proven() {
                     FloatVerdict::Proven
@@ -270,8 +273,9 @@ impl<T> SourceDomain<T> {
     }
 }
 
-/// The borrowed counterpart of `FloatForm`, with the same invariants.
-/// Neither zero nor NaN takes its membership from the intervals.
+/// Like `FloatForm`, but the ranges don't have to be `'static`, so the macro
+/// can use its own. Here too, only the flags decide about NaN and the two
+/// zeros.
 #[derive(Clone, Copy)]
 pub struct FloatSet<'a> {
     kind: FloatKind,
@@ -303,9 +307,9 @@ impl<'a> FloatSet<'a> {
         return Self::new(kind, FloatInterval::full(kind), FloatFlags::ALL);
     }
 
-    // Ranks number the floats in order, so that a walk can step from one to
-    // the next. Both zeros have rank 0; we skip it and check their flags
-    // separately.
+    // Numbers the floats in order, so that the next float is always one higher.
+    // Both zeros are number 0. It is skipped, because the flags decide about
+    // them.
     #[must_use]
     const fn rank(
         &self,
@@ -346,8 +350,8 @@ impl<'a> FloatSet<'a> {
         return (self.rank(lo), self.rank(hi));
     }
 
-    // Last target rank covered from a nonzero value. The caller visits
-    // increasing values, so no earlier interval need be examined again.
+    // The end of the range that contains `value`. Ask for the values in
+    // ascending order: `index` never goes back.
     const fn through(
         &self,
         index: &mut usize,
@@ -385,8 +389,8 @@ const fn float_conversion(
     };
 }
 
-/// The first unaccepted source value, not a rounded target approximation.
-/// NaN denotes the whole class; neither sign of zero stands for the other.
+/// Whether every float in `source` is in `target`. If not, the answer names the
+/// first one that is not. The two zeros are checked separately, and NaN last.
 pub const fn float_from_float(
     source: FloatSet<'_>,
     target: FloatSet<'_>,
@@ -421,6 +425,7 @@ pub const fn float_from_float(
     return FloatVerdict::Proven;
 }
 
+/// The first number in `source` that is not in `target`, leaving out zero.
 #[must_use]
 const fn outside_nonzero(
     source: &FloatSet<'_>,
@@ -444,9 +449,9 @@ const fn outside_nonzero(
                 (source.kind, target.kind),
                 (FloatKind::F32, FloatKind::F64)
             ) {
-                // A hole in f64 need not contain a f32. Find the first
-                // source value past this interval by exact comparisons,
-                // never by rounding a f64 endpoint to f32.
+                // There can be a gap after this range that is too small to
+                // contain an `f32`. So look for the next real `f32`, by halving
+                // the distance each time.
                 let bound = target.value(last);
                 if source.value(end) <= bound {
                     break;
@@ -471,9 +476,9 @@ const fn outside_nonzero(
     return None;
 }
 
-/// Check exact representability first, even when an earlier exact value
-/// fails the target's validation. Pieces may overlap, so the least such value
-/// can be in any of them.
+/// Whether every integer in `pieces` is in `target`. An integer that would be
+/// rounded is reported first. The pieces may overlap, so all of them are
+/// checked to find the smallest integer that fails.
 pub const fn float_from_int(
     pieces: &[IntPiece],
     target: FloatSet<'_>,
@@ -495,6 +500,7 @@ pub const fn float_from_int(
     };
 }
 
+/// The smallest integer that a float can't hold exactly.
 #[must_use]
 const fn first_inexact(
     pieces: &[IntPiece],
@@ -515,8 +521,9 @@ const fn first_inexact(
     return least;
 }
 
-// Both formats have enough exponent bits for every u128 with a short
-// enough significand. Zero also satisfies this inequality.
+// Whether a float with `precision` bits holds `magnitude` exactly. Only the
+// bits from the first 1 to the last 1 have to fit. The number itself is never
+// too large: both float types go beyond `u128::MAX`.
 #[must_use]
 const fn exact(
     magnitude: u128,
@@ -526,6 +533,7 @@ const fn exact(
         >= u128::BITS;
 }
 
+/// The smallest integer of one piece that a float can't hold exactly.
 #[must_use]
 const fn inexact(
     piece: IntPiece,
@@ -535,9 +543,9 @@ const fn inexact(
     if !exact(lo.magnitude, precision) {
         return Some(lo);
     }
-    // Every member is divisible by 2^shift. Within ±2^(precision+shift)
-    // all are exact. Outside, an exact member needs at least one more
-    // factor of two, so its immediate neighbour cannot also have it.
+    // Every number here can be divided by 2^shift, so all of them are exact up
+    // to 2^(precision + shift). Above that, a number is exact only if it can be
+    // divided by 2 once more, and two neighbours never both can.
     let shift = (lo.magnitude | step).trailing_zeros();
     let Some(limit) = 1u128.checked_shl(precision + shift)
     else {
@@ -570,9 +578,10 @@ const fn inexact(
     return None;
 }
 
-// Cast only after the exactness proof. A whole accepted run can be skipped
-// by jumping past the floor of its upper bound; a hole between successive
-// members of the progression does not refute the proof.
+// The smallest integer of the piece that is not in `target`. All of them are
+// known to be exact here. If a range contains a number, continue after the end
+// of the range. A gap doesn't matter as long as no number of the piece is in
+// it.
 #[must_use]
 const fn outside_piece(
     piece: IntPiece,
@@ -602,8 +611,8 @@ const fn outside_piece(
             };
             let upper = target.value(last);
             if next.negative {
-                // Stop before zero even if the interval spans it. Round
-                // negative fractions away from zero for the floor.
+                // The flags decide about zero, so stop at -1. Otherwise round
+                // down: -2.5 becomes -3.
                 if upper >= 0.0 {
                     IntValue::lt0(1)
                 }
@@ -709,8 +718,8 @@ impl fmt::Display for FloatVerdict {
     }
 }
 
-// `Display` for floats is not const. Spell special values and common
-// integers directly, and give a lossless Rust expression for other values.
+// Constants can't format floats yet. So write whole numbers and special values
+// by hand, and any other float as `f32::from_bits(…)`, which is exact.
 // FIXME: drop once floats can be formatted in constants.
 const fn push_float(
     message: &mut Message,

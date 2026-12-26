@@ -447,17 +447,7 @@ mod control_revision {
         impl AsRef<u64> for ControlRevision {
             #[inline(always)]
             fn as_ref(&self) -> &u64 {
-                return {
-                    let non_zero: &core::num::NonZeroU64 = &self.0;
-                    let raw = unsafe {
-                        &*core::ptr::from_ref(non_zero).cast::<u64>()
-                    };
-                    debug_assert!(
-                        *raw == non_zero.get(),
-                        "typekin storage invariant violated",
-                    );
-                    raw
-                };
+                return <&u64 as From<&core::num::NonZeroU64>>::from(&self.0);
             }
         }
         impl core::str::FromStr for ControlRevision {

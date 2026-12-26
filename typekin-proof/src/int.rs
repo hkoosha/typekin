@@ -1,17 +1,19 @@
-//! What an integer-backed type publishes: [`IntDomain`], and [`IntForm`], the
-//! way it writes a set of integers, piece by piece ([`IntPiece`]).
+//! Which integers a type can hold.
 //!
-//! A type may hold 2^128 values, so the set cannot be a list. An [`IntForm`]
-//! writes it as a few ranges, each with a step, which the proofs in
-//! `int_within` compare without visiting each value. An 8-bit type has only 256
-//! values, so it can also publish a table with one `bool` per value. The table
-//! is exact even where a function decides, which a form cannot describe, so
-//! checks prefer it.
+//! There can be 2^128 of them, too many to list. So an [`IntForm`] describes
+//! them as a few ranges with steps ([`IntPiece`]), such as 0, 3, 6, …, 99. The
+//! proofs compare these ranges, not every single value.
+//!
+//! An 8-bit type has only 256 values, so it can also publish a table that says
+//! for each one whether it is valid. Typekin can't turn your own functions into
+//! ranges, but it can run them to fill the table. So if there is a table, the
+//! proofs use it.
 
 use crate::vouch::Vouch;
 
-/// An integer in sign and magnitude, so that one type covers every primitive
-/// integer, from `i128::MIN` to `u128::MAX`. Zero is never negative.
+/// Any integer from `i128::MIN` to `u128::MAX`. No primitive type covers both
+/// ends, so the sign and the distance from zero are stored separately. Zero is
+/// never negative.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct IntValue {
     /// Whether the integer is below zero.
@@ -30,7 +32,8 @@ impl IntValue {
         };
     }
 
-    /// An integer of at least zero, which may exceed `i128::MAX`.
+    /// An integer that is zero or more. Unlike [`new`](Self::new), it can be
+    /// above `i128::MAX`.
     #[must_use]
     pub const fn gte0(magnitude: u128) -> Self {
         return Self {
@@ -48,7 +51,8 @@ impl IntValue {
         };
     }
 
-    /// What the integer leaves when divided by `step`.
+    /// The rest after dividing by `step`. It is never negative: -7 divided by 3
+    /// leaves 2, because -7 = -9 + 2.
     #[must_use]
     pub(crate) const fn residue(
         self,
@@ -76,7 +80,7 @@ impl IntValue {
         };
     }
 
-    /// `self + distance`; `None` above `u128::MAX`.
+    /// `self + distance`, or `None` above `u128::MAX`.
     #[must_use]
     pub(crate) const fn checked_add(
         self,
@@ -94,8 +98,8 @@ impl IntValue {
         return Some(Self::lt0(self.magnitude - distance));
     }
 
-    /// `other - self`; `None` if `other` is below `self`, or if the distance
-    /// is above `u128::MAX`.
+    /// How far it is up to `other`. `None` if `other` is smaller, or if the
+    /// distance doesn't fit a `u128`.
     #[must_use]
     pub(crate) const fn distance_to(
         self,
@@ -109,8 +113,9 @@ impl IntValue {
         };
     }
 
-    /// The least of `self, self + step, …` above `bound`; `None` beyond
-    /// `u128::MAX`.
+    /// The first of `self`, `self + step`, `self + 2 * step`, … that is above
+    /// `bound`. Starting at 10 with a step of 6, the first above 20 is 22.
+    /// `None` if it would be above `u128::MAX`.
     #[must_use]
     pub(crate) const fn first_above(
         self,
@@ -126,8 +131,8 @@ impl IntValue {
         };
     }
 
-    /// The least of `self + step, self + 2 * step, …` above
-    /// `self + distance`; `None` beyond `u128::MAX`.
+    /// The first of `self + step`, `self + 2 * step`, … that is above `self +
+    /// distance`. `None` if it would be above `u128::MAX`.
     #[must_use]
     pub(crate) const fn step_past(
         self,
@@ -144,7 +149,7 @@ impl IntValue {
         };
     }
 
-    /// The lesser of `least`, if any, and `value`.
+    /// The smaller of the two, or `value` if there is no `least` yet.
     // FIXME: use `Ord::min` once constants can call it.
     #[must_use]
     pub(crate) const fn lesser(
@@ -158,16 +163,17 @@ impl IntValue {
     }
 }
 
-/// The integers `lo, lo + step, …, hi`.
+/// The integers `lo`, `lo + step`, …, `hi`. From 0 to 9 with a step of 3, these
+/// are 0, 3, 6 and 9.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct IntPiece {
-    /// The least member.
+    /// The smallest number.
     pub lo: IntValue,
 
-    /// The greatest member.
+    /// The largest number.
     pub hi: IntValue,
 
-    /// The distance between neighbouring members, at least 1.
+    /// How far apart the numbers are, at least 1.
     pub step: u128,
 }
 
@@ -187,11 +193,11 @@ impl IntPiece {
         &[Self::new(i64::MIN as i128, i64::MAX as i128)];
     const ALL_I128: &'static [Self] = &[Self::new(i128::MIN, i128::MAX)];
 
-    /// Every value of a primitive integer type, as one piece.
+    /// Every value of a primitive type, such as 0 to 255 for `u8`.
     ///
     /// # Panics
     ///
-    /// `bits` must be a primitive integer width (8, 16, 32, 64 or 128).
+    /// If `bits` is not 8, 16, 32, 64 or 128.
     #[must_use]
     pub(crate) const fn full(
         signed: bool,
@@ -212,8 +218,8 @@ impl IntPiece {
         };
     }
 
-    /// Every integer in `lo..=hi`. Only a `u128` type holds values above
-    /// `i128::MAX`, for which there is [`gte0`](Self::gte0).
+    /// Every integer from `lo` to `hi`. For numbers above `i128::MAX`, use
+    /// [`gte0`](Self::gte0).
     #[must_use]
     pub const fn new(
         lo: i128,
@@ -226,8 +232,7 @@ impl IntPiece {
         };
     }
 
-    /// Every integer in `lo..=hi`, both at least zero, which may exceed
-    /// `i128::MAX`.
+    /// Every integer from `lo` to `hi`, which can be above `i128::MAX`.
     #[must_use]
     pub const fn gte0(
         lo: u128,
@@ -240,7 +245,8 @@ impl IntPiece {
         };
     }
 
-    /// Only every `step`-th integer from `lo`. The step must lead to `hi`.
+    /// Keeps only every `step`-th number, starting at `lo`. The last one must
+    /// be `hi`.
     #[must_use]
     pub const fn with_step(
         mut self,
@@ -250,7 +256,7 @@ impl IntPiece {
         return self;
     }
 
-    /// What every member leaves when divided by the step.
+    /// The rest that every number of the piece leaves when divided by the step.
     #[must_use]
     pub const fn residue(self) -> u128 {
         return self.lo.residue(self.step);
@@ -272,7 +278,7 @@ impl IntPiece {
     }
 }
 
-/// A set of integers, as a union of pieces.
+/// A set of integers, made of pieces.
 ///
 /// ```
 /// use typekin_proof::{IntForm, IntPiece};
@@ -304,13 +310,17 @@ pub struct IntForm {
 }
 
 impl IntForm {
-    /// Build a form from pieces sorted by `lo`. They may overlap.
+    /// Makes a set from pieces that are sorted by their smallest number. They
+    /// may overlap.
     ///
     /// # Panics
     ///
-    /// The pieces must be sorted. Each step must be positive, and lead from
-    /// `lo` to `hi`. Zero must never be negative. Pieces must span at most
-    /// `u128::MAX`, as all primitive integers do.
+    /// If the pieces are not sorted, or if one of them is wrong:
+    ///
+    /// - `hi` is below `lo`;
+    /// - the step is 0, or it doesn't lead from `lo` to `hi`;
+    /// - an end is a negative zero;
+    /// - `hi` is more than `u128::MAX` above `lo`.
     #[must_use]
     pub const fn new(pieces: &'static [IntPiece]) -> Self {
         let mut index = 0;
@@ -339,29 +349,27 @@ impl IntForm {
         return Self { pieces };
     }
 
-    /// The pieces, sorted by `lo`.
+    /// The pieces, sorted by their smallest number.
     #[must_use]
     pub const fn pieces(&self) -> &'static [IntPiece] {
         return self.pieces;
     }
 }
 
-/// The integers that an [`IntKin`](crate::IntKin) can hold.
+/// What an integer type says about its values ([`IntKin`](crate::IntKin)).
 ///
-/// It answers two questions, which differ where callers can write the value
-/// field directly:
+/// If the value field is public, these two can differ:
 ///
-/// - What may other types assume? The form and the table: every value the
-///   type can hold, which proofs use.
-/// - What does validation accept? `min`, `max`, and `domain_dsl`, for callers
+/// - The values the type can *hold*: the form and the table. Proofs use them.
+/// - The values it *accepts*: `min`, `max` and `domain_dsl`. They are for you
 ///   to read.
 ///
-/// [`IntDomain::new`] starts from every value of the raw type, and each
-/// `with_*` builder replaces one part. Each returns an unvouched domain, even
-/// when called on a vouched one, so [`vouched`](Self::vouched) comes last.
+/// It starts with every value of the raw type, and each `with_*` function
+/// changes one part. That also takes back the promise, so call
+/// [`vouched`](Self::vouched) last.
 ///
-/// The fields are private so that no safe code can change a domain after its
-/// author vouched for it.
+/// The fields are private, so that safe code can't change a domain after the
+/// promise.
 #[derive(Clone, Copy)]
 pub struct IntDomain<T> {
     /// Whether the raw type is signed (e.g. `true` for `i16`).
@@ -379,29 +387,29 @@ pub struct IntDomain<T> {
     /// values. Preferred over `self.form`.
     table: Option<&'static [bool; 256]>,
 
-    /// The least and greatest accepted value.
+    /// The smallest and the largest accepted value.
     extremes: Option<(T, T)>,
 
     /// The accepted domain in typekin's syntax, such as
     /// `1..=9 & self::is_odd(_)`.
     domain_dsl: Option<&'static str>,
 
-    /// A hash of the type's name and source location, by which a literal
-    /// macro (e.g. `network_port!`) recognizes the type it was generated
-    /// for; 0 if unset.
+    /// A hash of the type's name and source location. A literal macro (e.g.
+    /// `network_port!`) uses it to recognize the type it was made for. 0 if
+    /// unset.
     declaration: u64,
 
-    /// The author's promise that the form and the table are right. Without
-    /// it, other types still validate the values they get from this one.
+    /// The promise that the form and the table are right. Without it, other
+    /// types still check the values they get from this one.
     vouch: Vouch<T>,
 }
 
 impl<T> IntDomain<T> {
-    /// Every value of the raw integer type.
+    /// Starts with every value of the raw type.
     ///
     /// # Panics
     ///
-    /// `bits` must be a primitive integer width (8, 16, 32, 64 or 128).
+    /// If `bits` is not 8, 16, 32, 64 or 128.
     #[must_use]
     pub const fn new(
         signed: bool,
@@ -427,13 +435,13 @@ impl<T> IntDomain<T> {
         return self.signed;
     }
 
-    /// The raw type's bit width.
+    /// The number of bits of the raw type.
     #[must_use]
     pub const fn bits(&self) -> u32 {
         return self.bits;
     }
 
-    /// Publish the set as a union of progressions.
+    /// Sets the values the type can hold.
     #[must_use]
     pub const fn with_form(
         mut self,
@@ -444,7 +452,8 @@ impl<T> IntDomain<T> {
         return self;
     }
 
-    /// Publish why the set has no form, for diagnostics.
+    /// Says why the values can't be described as ranges. Error messages show
+    /// it.
     #[must_use]
     pub const fn without_form(
         mut self,
@@ -455,16 +464,17 @@ impl<T> IntDomain<T> {
         return self;
     }
 
-    /// Every value the type can hold, or why typekin cannot write that set.
+    /// The values the type can hold, or why they can't be described as ranges.
     pub const fn form(&self) -> Result<IntForm, &'static str> {
         return self.form;
     }
 
-    /// Publish membership for every raw value in ascending order.
+    /// Sets which values the type can hold, with one `bool` per value, from the
+    /// smallest value to the largest.
     ///
     /// # Panics
     ///
-    /// Only an 8-bit type has such a table.
+    /// If the raw type doesn't have 8 bits.
     #[must_use]
     pub const fn with_table(
         mut self,
@@ -476,23 +486,23 @@ impl<T> IntDomain<T> {
         return self;
     }
 
-    /// The membership table, indexed by the value plus 128 when signed,
-    /// or by the value itself when unsigned.
+    /// Which values the type can hold. The entry for `value` is at `value +
+    /// 128` if the raw type is signed, and at `value` if not.
     #[must_use]
     pub const fn table(&self) -> Option<&'static [bool; 256]> {
         return self.table;
     }
 
-    /// The domain in typekin's syntax, such as
-    /// `(1..=9 | 20..=30) & self::is_even(_)`; `_` if the type accepts every
-    /// value. A packed record gives its fields: `#[bits(0..8)] id: PageId`.
-    /// `None` only where a handwritten type omits it. Proofs never use it.
+    /// The domain as you would write it, such as `(1..=9 | 20..=30) &
+    /// self::is_even(_)`, or `_` if every value is accepted. A packed record
+    /// lists its fields: `#[bits(0..8)] id: PageId`. `None` only if a
+    /// handwritten type leaves it out. Proofs never use it.
     #[must_use]
     pub const fn domain_dsl(&self) -> Option<&'static str> {
         return self.domain_dsl;
     }
 
-    /// Publish the domain as written.
+    /// Sets [`domain_dsl`](Self::domain_dsl).
     #[must_use]
     pub const fn with_domain_dsl(
         mut self,
@@ -503,9 +513,9 @@ impl<T> IntDomain<T> {
         return self;
     }
 
-    /// Record a hash of the type's name and source location. A literal macro
-    /// (`network_port!`) compares it with its own, to be sure that the `Port` it
-    /// finds is the type it was generated for.
+    /// Sets a hash of the type's name and source location. A literal macro such
+    /// as `network_port!` compares it with its own, to be sure that it found
+    /// the type it was made for.
     #[must_use]
     pub const fn with_declaration(
         mut self,
@@ -516,22 +526,28 @@ impl<T> IntDomain<T> {
         return self;
     }
 
-    /// The declaration hash, zero by default.
+    /// The hash set by [`with_declaration`](Self::with_declaration), 0 if there
+    /// is none.
     #[must_use]
     pub const fn declaration(&self) -> u64 {
         return self.declaration;
     }
 
-    /// Promise that proofs may rely on this domain.
+    /// Promises that this domain is right, so that other types may skip their
+    /// checks.
     ///
     /// # Safety
     ///
-    /// For every `T` safe code can obtain, `raw()` must return an integer
-    /// of the published sign and width. Every such value must belong to the
-    /// form if present **and** to the table if present. This includes the
-    /// values of any published extremes and values read from packed fields.
-    /// Other types may skip validation on this promise and rely on the
-    /// result in unsafe code.
+    /// For every `T` that safe code can get hold of, including
+    /// [`min`](Self::min), [`max`](Self::max) and values read from packed
+    /// fields, `raw()` must return a value that
+    ///
+    /// - has the published sign and number of bits,
+    /// - is in the form, if there is one,
+    /// - and is marked in the table, if there is one.
+    ///
+    /// Unsafe code may rely on this, so a wrong promise can cause undefined
+    /// behavior.
     #[allow(unsafe_code)]
     #[must_use]
     pub const unsafe fn vouched(mut self) -> Self {
@@ -539,7 +555,7 @@ impl<T> IntDomain<T> {
         return self;
     }
 
-    /// Whether proofs may trust this domain for `T`.
+    /// Whether the author promised that this domain is right.
     #[must_use]
     pub const fn is_vouched(&self) -> bool {
         return self.vouch.is_some();
@@ -547,7 +563,7 @@ impl<T> IntDomain<T> {
 }
 
 impl<T: Copy> IntDomain<T> {
-    /// Publish the least and greatest accepted values.
+    /// Sets the smallest and the largest accepted value.
     #[must_use]
     pub const fn with_extremes(
         mut self,
@@ -559,7 +575,7 @@ impl<T: Copy> IntDomain<T> {
         return self;
     }
 
-    /// The least accepted value, if known.
+    /// The smallest accepted value, if known.
     #[must_use]
     pub const fn min(&self) -> Option<T> {
         return match self.extremes {
@@ -568,7 +584,7 @@ impl<T: Copy> IntDomain<T> {
         };
     }
 
-    /// The greatest accepted value, if known.
+    /// The largest accepted value, if known.
     #[must_use]
     pub const fn max(&self) -> Option<T> {
         return match self.extremes {

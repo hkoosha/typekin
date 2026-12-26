@@ -25,7 +25,7 @@ pub struct Share(u16);
 #[typekin::integral(without = external, domain = 1..=127, friend = Make for Code)]
 pub struct Positive(u8);
 
-#[typekin::float(without = external, domain = 0.0..=127.0, friend = Within for Code)]
+#[typekin::ieee_float(without = external, domain = 0.0..=127.0, friend = Within for Code)]
 pub struct Amount(f32);
 
 #[typekin::bitflag(without = external, repr = u8)]
@@ -108,7 +108,7 @@ pub fn build_permission(value: u8) -> PermissionValue {
 pub(crate) const FLOAT: Case = Case {
     name: "float_compiles_for_a_no_std_consumer",
     source: r#"
-#[typekin::float(konst = none)]
+#[typekin::ieee_float(konst = none)]
 pub struct Meters(f64);
 
 pub fn scale(value: Meters, by: f64) -> Meters {
@@ -154,7 +154,7 @@ pub(crate) const NIGHTLY_MATH_FLOAT: Case = Case {
     source: r#"
 use typekin::prelude::*;
 
-#[typekin::float(
+#[typekin::ieee_float(
     konst = none,
     with = nightly,
     domain = floor in {0.0},
@@ -225,7 +225,7 @@ pub struct Level(u8);
 )]
 pub struct Percent(u8);
 
-#[typekin::float(domain = 0.0..=1.0)]
+#[typekin::ieee_float(domain = 0.0..=1.0)]
 pub struct Unit(f64);
 
 pub fn rescale(level: Level, wide: u128) -> (Percent, Percent) {
@@ -641,10 +641,10 @@ pub(crate) const FACET_FLOAT: Case = Case {
     source: r#"
 use typekin::facet::prelude::*;
 
-#[typekin::float(domain = 0.0..=1.0, with = external)]
+#[typekin::ieee_float(domain = 0.0..=1.0, with = external)]
 pub struct Ratio(f64);
 
-#[typekin::float(with = external)]
+#[typekin::ieee_float(with = external)]
 pub struct Reading(f32);
 
 pub fn inverse(ratio: Ratio) -> Option<Ratio> {

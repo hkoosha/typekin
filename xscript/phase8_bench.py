@@ -35,7 +35,7 @@ Shapes (100 declarations unless noted):
 - `int_core4`: the same with all four groups;
 - `valid`: `integral(domain = 1..=N)` on `u32`, `valid_core4` the same
   with the four groups;
-- `float`: `#[typekin::float] struct F(f64)`;
+- `float`: `#[typekin::ieee_float] struct F(f64)`;
 - `bitflag`: 200 `#[typekin::bitflag(repr = u8)]` enums of three
   variants;
 - `wrapping`: `#[typekin::wrapping] struct W(u32)`;
@@ -110,7 +110,7 @@ SHAPES = {
     "valid_core4": (COUNT, valid(f", with = {ALL_GROUPS}")),
     "float": (
         COUNT,
-        lambda it: f"#[typekin::float]\npub struct F{it}(f64);\n",
+        lambda it: f"#[typekin::ieee_float]\npub struct F{it}(f64);\n",
     ),
     "bitflag": (
         200,

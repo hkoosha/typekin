@@ -73,7 +73,7 @@ pub struct Mille(u16);
 )]
 pub struct Huge(u128);
 
-#[typekin::float(
+#[typekin::ieee_float(
     domain = 0.0..=1000.0,
     friend = Within for Percent,
     mapped = Make for f64::from(u8),

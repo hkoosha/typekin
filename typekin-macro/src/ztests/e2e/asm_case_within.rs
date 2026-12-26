@@ -46,20 +46,20 @@ pub struct Level(u8);
 )]
 pub struct Reported(u32);
 
-#[typekin::float(domain = -1.0..=1.0)]
+#[typekin::ieee_float(domain = -1.0..=1.0)]
 pub struct Ratio(f32);
 
-#[typekin::float(domain = -2.0..=2.0, friend = Within for Ratio)]
+#[typekin::ieee_float(domain = -2.0..=2.0, friend = Within for Ratio)]
 pub struct Same(f32);
 
-#[typekin::float(domain = -2.0..=2.0, friend = Within for Ratio)]
+#[typekin::ieee_float(domain = -2.0..=2.0, friend = Within for Ratio)]
 pub struct Wider(f64);
 
 /// The full `i32` would round; every integer in this domain is exact.
 #[typekin::integral(domain = -16_777_216..=16_777_216)]
 pub struct Exact(i32);
 
-#[typekin::float(
+#[typekin::ieee_float(
     domain = -16_777_216.0..=16_777_216.0,
     friend = Within for Exact,
 )]

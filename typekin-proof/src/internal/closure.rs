@@ -1,6 +1,8 @@
-//! Whether an operator stays inside its domain: the operations and rules a
-//! closure proof asks about, and the proof for 8-bit types, which tries every
-//! pair of operands. The macro proves wider types itself, on their intervals.
+//! Whether an operation such as `+` can leave the domain.
+//!
+//! This file defines what can be asked, and answers it for 8-bit types by
+//! trying every pair of values. For larger types the macro calculates the
+//! answer from the ranges of the domain.
 
 use crate::internal::message::Message;
 use crate::{
@@ -8,8 +10,7 @@ use crate::{
     IntValue,
 };
 
-/// An integer operation a closure proof checks: by the macro's interval
-/// proofs, and by enumeration over an 8-bit table (`prove_closed`).
+/// An operation on integers.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 #[repr(u8)]
 pub enum IntOp {
@@ -28,7 +29,7 @@ pub enum IntOp {
     Abs = 13,
     Isqrt = 14,
 
-    /// Signed rounds towards zero, unsigned down.
+    /// Rounds towards zero for signed types, and down for unsigned ones.
     Midpoint = 15,
 
     /// Any shift amount:
@@ -59,7 +60,7 @@ pub enum IntOp {
     UnboundedShl = 19,
 }
 
-/// What an operation yields where its exact result does not fit the type.
+/// What happens if the result doesn't fit the type.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 #[repr(u8)]
 pub enum OverflowPolicy {
@@ -87,39 +88,39 @@ pub enum OverflowPolicy {
     Saturating = 2,
 }
 
-/// The right operands a closure proof takes.
+/// What is on the right of the operation.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Operand {
-    /// Every valid value: another value of the type.
+    /// Another valid value of the same type.
     Valid,
 
-    /// Every value of the type: its primitive, or a friend.
+    /// Any value of the raw type, valid or not: a primitive or a friend.
     Every,
 
-    /// Every shift amount (any non-negative amount); only for shifts.
+    /// How many bits to shift by. Only for shifts.
     ShiftAmount,
 
-    /// None: a unary operation (`Neg`, `Not`, `Abs`, `Isqrt`).
+    /// Nothing: `Neg`, `Not`, `Abs` and `Isqrt` take only one value.
     Unary,
 }
 
-/// A counterexample of an enumeration proof.
+/// Two values whose result is not valid.
 // FIXME: public only because `closed` returns it.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Counterexample {
-    /// The left operand.
+    /// The value on the left.
     pub lhs: IntValue,
 
-    /// The right operand; `None` for a unary operation.
+    /// The value on the right, `None` if the operation takes only one.
     pub rhs: Option<IntValue>,
 
-    /// The result validation rejects.
+    /// The result that is not valid.
     pub result: IntValue,
 }
 
-/// Fails the proof with `head`, then the operation and its rejected result.
-/// `before`, `between`, and `after` are the text around the operands; a unary
-/// operation has nothing between.
+/// Stops the build with `head` and the calculation that fails, such as `1 + 100
+/// = 101`. `before`, `between` and `after` are the texts around the two values.
+/// If there is only one value, `between` is left out.
 // FIXME: format in `panic!` directly once it can in constants.
 const fn fail_with_counterexample(
     head: &str,
@@ -140,7 +141,8 @@ const fn fail_with_counterexample(
     panic!("{}", message.as_str());
 }
 
-/// A `prove` entry over a `u8`- or `i8`-backed type's own validation table.
+/// Stops the build if `op` can give a result that is not valid. This needs the
+/// table of an 8-bit type.
 pub const fn prove_closed<T>(
     source: &IntDomain<T>,
     op: IntOp,
@@ -164,13 +166,12 @@ pub const fn prove_closed<T>(
     }
 }
 
-/// The first operand pair of an 8-bit type whose result `valid` rejects,
-/// where `valid[i]` says whether the raw value `i` (unsigned) or `i - 128`
-/// (signed) is valid, as `IntDomain::table` publishes it. The left operand
-/// ranges over the valid values, the right one over `operand`'s; a pair
-/// without a result (a zero divisor, overflow under `Checked`) is no
-/// counterexample.
-/// `None` proves every result of valid operands valid.
+/// The first two values whose result is not valid, or `None` if every result
+/// is.
+///
+/// `valid` is the table of the type, as in `IntDomain::table`. On the left,
+/// every valid value is tried. `operand` says what is tried on the right. Where
+/// there is no result, such as for a division by zero, nothing can be invalid.
 // FIXME: public only for the tests in `t_domain_prover.rs`.
 #[must_use]
 pub const fn closed(
@@ -181,8 +182,8 @@ pub const fn closed(
     operand: Operand,
 ) -> Option<Counterexample> {
     let offset: i32 = if signed { 128 } else { 0 };
-    // The right operands, once. An amount of 8 stands for every amount of
-    // at least the width.
+    // Collect the values on the right only once, not again for every value on
+    // the left. A shift by 8 stands for every larger shift too.
     let mut rights = [0; 256];
     let mut count = 0;
     let mut right: i32 = 0;
@@ -227,11 +228,12 @@ pub const fn closed(
     return None;
 }
 
-/// The first of `rights` for which `op` of the 8-bit value `lhs` under
-/// `policy` yields a result `valid` rejects, and that result. A right
-/// operand is a shift amount, at least 0, for shifts, and ignored for unary
-/// operations. Each result is computed exactly in `i32`, then settled by the
-/// policy where it leaves the type.
+/// Tries `lhs` with each of `rights`. Returns the first one whose result is not
+/// valid, and that result.
+///
+/// For an operation with only one value, `rights` has one entry that is not
+/// used. The calculation uses `i32`, so it never overflows. `policy` then says
+/// what to do if the result doesn't fit the type.
 // FIXME: public only for the tests in `t_domain_prover.rs`.
 #[must_use]
 pub const fn row(
@@ -248,7 +250,7 @@ pub const fn row(
     else {
         (0, 255, 0)
     };
-    // Checked arithmetic also has no `MIN % -1` or `MIN.rem_euclid(-1)`.
+    // `MIN % -1` is 0, but Rust's checked version gives no result.
     let no_remainder = signed
         && lhs == min
         && matches!(
@@ -275,13 +277,12 @@ pub const fn row(
             IntOp::Rem => lhs % rhs,
             IntOp::DivEuclid => lhs.div_euclid(rhs),
             IntOp::RemEuclid => lhs.rem_euclid(rhs),
-            // Values of the type stay in it: sign extension commutes with
-            // the bit operations.
+            // For two values of the type, the result is one too.
             IntOp::BitAnd => lhs & rhs,
             IntOp::BitOr => lhs | rhs,
             IntOp::BitXor => lhs ^ rhs,
-            // `!x` is `-x - 1` for a signed `x`, `255 - x` for an unsigned
-            // one.
+            // `!x` is `-x - 1` for signed types and `255 - x` for unsigned
+            // ones.
             IntOp::Not => {
                 if signed {
                     !lhs
@@ -308,8 +309,7 @@ pub const fn row(
                     lhs
                 }
             }
-            // `/` truncates towards zero, and the sum of two unsigned values
-            // is never negative.
+            // `/` rounds towards zero. For unsigned types that is down.
             IntOp::Midpoint => (lhs + rhs) / 2,
             IntOp::Isqrt => {
                 if lhs < 0 {
@@ -322,7 +322,7 @@ pub const fn row(
                 root
             }
         };
-        // Inside the type, every policy yields the exact result.
+        // If the result fits the type, the policy doesn't matter.
         let result = if exact < min || exact > max {
             match policy {
                 OverflowPolicy::Checked => continue,
@@ -347,7 +347,8 @@ pub const fn row(
     return None;
 }
 
-/// A shift of `lhs` by `amount`, which `Wrapping` takes modulo the width.
+/// `lhs` shifted by `amount`. Under `Wrapping`, only `amount % 8` counts.
+/// `None` if there is no result.
 #[must_use]
 const fn shift(
     op: &IntOp,
@@ -369,8 +370,7 @@ const fn shift(
         _ => amount,
     };
     if !left {
-        // An arithmetic shift of the exact value is the floor of its
-        // quotient; 8 places leave 0 or -1.
+        // A shift to the right rounds down. A shift by 8 leaves only 0 or -1.
         return Some(lhs >> amount);
     }
     if amount == 8 {
@@ -379,7 +379,7 @@ const fn shift(
     return Some(wrap(lhs << amount, signed));
 }
 
-/// `value` modulo `2^8`, as the 8-bit type reads it.
+/// The lowest 8 bits of `value`, read as a value of the type.
 #[must_use]
 const fn wrap(
     value: i32,

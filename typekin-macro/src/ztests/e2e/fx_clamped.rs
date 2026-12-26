@@ -39,25 +39,25 @@ pub(crate) enum Mode {
     Exec = 4,
 }
 
-#[typekin::float(domain = 0.0..=1.0)]
+#[typekin::ieee_float(domain = 0.0..=1.0)]
 pub(crate) struct Unit(f64);
 
 /// Exclusive at the top: the greatest member is `1.0`'s predecessor.
-#[typekin::float(domain = 0.0..1.0)]
+#[typekin::ieee_float(domain = 0.0..1.0)]
 pub(crate) struct Fraction(f64);
 
-#[typekin::float(domain = -1.0..=1.0)]
+#[typekin::ieee_float(domain = -1.0..=1.0)]
 pub(crate) struct Signal(f32);
 
 /// Open at the top: its greatest member is infinity.
-#[typekin::float(domain = 0.0..)]
+#[typekin::ieee_float(domain = 0.0..)]
 pub(crate) struct Distance(f64);
 
-#[typekin::float(domain = !{0.5})]
+#[typekin::ieee_float(domain = !{0.5})]
 pub(crate) struct NotHalf(f64);
 
-#[typekin::float(konst = none)]
+#[typekin::ieee_float(konst = none)]
 pub(crate) struct Meters(f64);
 
-#[typekin::float(domain = 0.0..=1.0, overlay = checked)]
+#[typekin::ieee_float(domain = 0.0..=1.0, overlay = checked)]
 pub(crate) struct ReportingUnit(f64);

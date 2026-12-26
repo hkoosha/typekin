@@ -57,10 +57,10 @@ pub(crate) struct HugeDigit(u128);
 #[typekin::integral(domain = ..=9)]
 pub(crate) struct PlainHugeDigit(u128);
 
-#[typekin::float(domain = 0.0..=1.0, error = RatioError)]
+#[typekin::ieee_float(domain = 0.0..=1.0, error = RatioError)]
 pub(crate) struct Ratio(f64);
 
-#[typekin::float(domain = 0.0..=1.0)]
+#[typekin::ieee_float(domain = 0.0..=1.0)]
 pub(crate) struct PlainRatio(f64);
 
 /// `NonZero` storage of each width.
@@ -114,7 +114,7 @@ pub(crate) struct Gauge(u32);
 pub(crate) struct PlainGauge(u32);
 
 /// A float fold passing the enum on.
-#[typekin::float(
+#[typekin::ieee_float(
     konst = none,
     overlay = checked,
     domain = 0.0..=1.0,

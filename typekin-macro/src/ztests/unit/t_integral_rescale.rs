@@ -13,7 +13,7 @@ mod expand {
     use crate::typ::integral::cfg::Cfg;
     use crate::typ::integral::maker::ekran;
 
-    /// An integral or float configuration (`float`) expanded for `source`.
+    /// An integral or float configuration (`ieee_float`) expanded for `source`.
     fn expansion(
         config: &str,
         source: &str,
@@ -59,7 +59,7 @@ mod expand {
 
     impl Parse for FloatCfg {
         fn parse(input: ParseStream) -> syn::Result<Self> {
-            return Cfg::parse_float(input).map(Self);
+            return Cfg::parse_ieee_float(input).map(Self);
         }
     }
 }

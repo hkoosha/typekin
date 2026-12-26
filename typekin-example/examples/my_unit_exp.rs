@@ -617,7 +617,11 @@ mod unit {
                 )
                 .with_form(typekin::proof::FloatForm::f64(
                     &[typekin::proof::FloatInterval::f64(0.0, 1.0)],
-                    typekin::proof::FloatFlags::ZEROS,
+                    typekin::proof::FloatFlags {
+                        nan: false,
+                        neg_zero: false,
+                        pos_zero: true,
+                    },
                 ))
                 .with_extremes(Self(0.0 + 0.0), Self(1.0 + 0.0))
                 .with_domain_dsl("0.0..=1.0")

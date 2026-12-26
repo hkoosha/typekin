@@ -41,7 +41,7 @@ sources:
 ## Float membership and totality
 
 - Float domains use float constants (`fNN::MAX`, `fNN::consts::PI`, emitted through `::core`). Ranges, rosters, and
-  multiples reject NaN; complement is taken within the type, so `!{0.5}` admits NaN. For `float` and float `point`,
+  multiples reject NaN; complement is taken within the type, so `!{0.5}` admits NaN. For `ieee_float` and float `point`,
   `Eq`, `Ord`, and `Hash` require a domain that rejects NaN (decided at parse time) and admits at most one zero
   (`Cfg::settle_float_zeros`, on the resolved domain), and a private value field; explicitly requesting them
   otherwise is an error. `Hash` hashes `to_bits()`. With a private value field, a `core_float` query (`is_nan`,
@@ -49,7 +49,8 @@ sources:
   answer; keep that analysis a sound over-approximation and keep the sampled soundness tests.
 - `normalized_float` intersects its domain with `!is_nan` before resolution (`Domain::without_nan`; `!is_nan` alone
   without a domain) and writes every value as `raw + 0.0` (`StoragePlan::positive_zero`, on the one write path), so
-  it never holds `-0.0` and primitive equality is bitwise equality. Its domain must admit both zeros or neither, an
+  it never holds `-0.0` and primitive equality is bitwise equality. It publishes `neg_zero: false`, and `pos_zero`
+  where its domain admits either zero (`Maker::stored_flags`); as a target it still accepts `-0.0`. Its domain must admit both zeros or neither, an
   error otherwise: validation may then test the raw value, and closure, `Within`, and clamping proofs over the
   resolved domain hold after normalization. `Eq`, `Ord`, and `Hash` default on and need a private value field.
 - Reject literals that overflow to infinity or underflow from nonzero to zero. Float divisors must be finite,

@@ -1,4 +1,4 @@
-//! The promise that integer, float, and text domains can carry.
+//! The promise that a domain is right.
 
 use core::marker::PhantomData;
 

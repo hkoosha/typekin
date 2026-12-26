@@ -151,7 +151,7 @@ mod ztests;
 /// of panicking. It selects no arithmetic, so it stands beside any other
 /// overlay, in either order (`overlay = [sequential, checked]`); a
 /// fixed-overlay macro takes no `overlay`, so such a type is written with
-/// [`integral`] or [`float`]. Under it, every operator returns
+/// [`integral`] or [`ieee_float`]. Under it, every operator returns
 /// `Result<Output, Option<Raw>>`: `Err(Some(raw))` for a result that fails
 /// validation, `Err(None)` when there is no result (overflow, division by
 /// zero, `MIN / -1`, a shift by `BITS` or more), and the compiler then
@@ -571,8 +571,7 @@ mod ztests;
 /// - `storage = niche` and `storage = pattern` (below).
 ///
 /// `raw()` always returns the declared primitive. `AsRef<raw>` exists on
-/// primitive storage, and on `NonZero` storage unless
-/// `unsafe_code = deny`; an explicit `with = as_ref` beside any other
+/// primitive and `NonZero` storage; an explicit `with = as_ref` beside any other
 /// storage, the default enum included, is an error: `storage = default`
 /// keeps the primitive.
 ///
@@ -641,8 +640,7 @@ mod ztests;
 /// per-type key and the manifest (precedence: the variable, key, manifest,
 /// `allow`). Only unset and `1` are accepted; changing it rebuilds this
 /// crate. A per-type `unsafe_code = allow` is overridden, not an error;
-/// `storage = pattern` and an explicit `with = as_ref` on `NonZero` storage
-/// stay errors, naming `TYPEKIN_NO_UNSAFE`. Narrow storage then loses its enum (`Option` may grow),
+/// `storage = pattern` stays an error that names `TYPEKIN_NO_UNSAFE`. Narrow storage then loses its enum (`Option` may grow),
 /// and unchecked reads and arithmetic become checked. No type
 /// vouches in such a build, so every `friend` is checked like a `mapped` type.
 ///
@@ -650,8 +648,7 @@ mod ztests;
 /// `unsafe` where it rests on a validation that has run or a proof, telling
 /// LLVM the domain (`assert_unchecked` on reads, `NonZero::new_unchecked`,
 /// `unchecked_add` for proven operations, `transmute` into enum and pattern
-/// storage), and to borrow the raw value out of `NonZero` storage (a
-/// pointer cast). Each such fact is `debug_assert!`ed first, and typekin's
+/// storage). Each such fact is `debug_assert!`ed first, and typekin's
 /// proofs are verified once in typekin's own tests. The catch: a value
 /// outside its domain, which only user `unsafe` code (`transmute`, FFI)
 /// can build, is undefined behavior at its first read or construction, not
@@ -786,7 +783,27 @@ pub fn integral(
     );
 }
 
-/// Generates a transparent `f32`/`f64` newtype and its configured API.
+/// Generates an `f32` or `f64` newtype that treats special values exactly as
+/// the primitive does.
+///
+/// **ATTENTION:** Usually, using floats for anything that needs to be exact, or
+/// can be, is a bad idea, even if it may have fractional parts (time, currency,
+/// money, age, …). Count the smallest unit in an integer type instead, such as
+/// cents or milliseconds.
+///
+/// If you do not want to deal with `-0.0`, then prefer [`normalized_float`]. It
+/// stores `-0.0` as `0.0` and rejects NaN, so its values can always be compared,
+/// sorted and hashed. Per write, that costs one addition and at most one check
+/// for NaN.
+///
+/// This macro keeps both:
+///
+/// - `-0.0` equals `0.0` but behaves differently: `1.0 / 0.0` is infinity and
+///   `1.0 / -0.0` is negative infinity.
+/// - NaN is not equal to anything, not even to itself.
+///
+/// So the type has no `Eq`, `Ord` or `Hash` if its domain allows NaN or both
+/// zeros, as `0.0..=1.0` does.
 ///
 /// # Inputs
 ///
@@ -844,7 +861,7 @@ pub fn integral(
 ///   `checked` it is left out. There is no `from_f64_clamped`.
 ///
 /// ```
-/// #[typekin::float(domain = 0.0..=1.0)]
+/// #[typekin::ieee_float(domain = 0.0..=1.0)]
 /// struct Unit(f64);
 ///
 /// assert_eq!(Unit::make_clamped(-3.0).raw(), 0.0);
@@ -852,7 +869,7 @@ pub fn integral(
 /// ```
 ///
 /// ```
-/// #[typekin::float(konst = none)]
+/// #[typekin::ieee_float(konst = none)]
 /// struct Meters(f64);
 ///
 /// let width = Meters::make(2.5);
@@ -863,7 +880,7 @@ pub fn integral(
 /// A domain without NaN and with at most one zero is totally ordered:
 ///
 /// ```
-/// #[typekin::float(konst = none, domain = 1.0..=10.0)]
+/// #[typekin::ieee_float(konst = none, domain = 1.0..=10.0)]
 /// struct Gain(f64);
 ///
 /// assert!(Gain::try_make(f64::NAN).is_err());
@@ -875,7 +892,7 @@ pub fn integral(
 /// Both zeros compare equal, yet keep their sign:
 ///
 /// ```
-/// #[typekin::float(konst = none, domain = 0.0..=1.0)]
+/// #[typekin::ieee_float(konst = none, domain = 0.0..=1.0)]
 /// struct Unit(f64);
 ///
 /// let negative = Unit::try_make(-0.0).unwrap();
@@ -886,7 +903,7 @@ pub fn integral(
 /// Conversions to integers are checked; `as` would round or saturate:
 ///
 /// ```
-/// #[typekin::float(konst = none)]
+/// #[typekin::ieee_float(konst = none)]
 /// struct Meters(f64);
 ///
 /// assert_eq!(Meters::make(4.0).try_into_u8(), Ok(4));
@@ -898,21 +915,28 @@ pub fn integral(
 /// `Ord` needs a private value field: a public one could store NaN.
 ///
 /// ```compile_fail
-/// #[typekin::float(konst = none, domain = 1.0..=10.0, with = ord)]
+/// #[typekin::ieee_float(konst = none, domain = 1.0..=10.0, with = ord)]
 /// pub struct Exposed(pub f64);
 /// # fn main() {}
 /// ```
 #[proc_macro_attribute]
-pub fn float(
+pub fn ieee_float(
     attr: proc_macro::TokenStream,
     item: proc_macro::TokenStream,
 ) -> proc_macro::TokenStream {
-    return expand_float(attr, item, integral::cfg::Cfg::parse_float);
+    return expand_float(attr, item, integral::cfg::Cfg::parse_ieee_float);
 }
 
 /// Generates an `f32` or `f64` newtype ordered by the primitive's
-/// `total_cmp`. Takes the same item and configuration as [`float`], with
-/// these differences:
+/// `total_cmp`.
+///
+/// **ATTENTION:** Usually, using floats for anything that needs to be exact, or
+/// can be, is a bad idea, even if it may have fractional parts (time, currency,
+/// money, age, …). Count the smallest unit in an integer type instead, such as
+/// cents or milliseconds.
+///
+/// Takes the same item and configuration as [`ieee_float`], with these
+/// differences:
 ///
 /// - `Eq`, `Ord`, and `Hash` default on even with NaNs or a public field.
 ///   Equality and hashing use `to_bits()`: negative zero sorts before
@@ -922,7 +946,7 @@ pub fn float(
 ///   equality merges the zeros. Wrap both operands for total comparison,
 ///   or compare their raw values for primitive semantics. Other `Rel`
 ///   conversions must preserve the friend's equality and order.
-/// - Domains and arithmetic retain [`float`] semantics. Arithmetic need
+/// - Domains and arithmetic retain [`ieee_float`] semantics. Arithmetic need
 ///   not preserve NaN payloads.
 ///
 /// ```
@@ -943,8 +967,15 @@ pub fn total_float(
 }
 
 /// Generates an `f32` or `f64` newtype that rejects NaN and stores `-0.0`
-/// as `+0.0`. Takes the same item and configuration as [`float`], with
-/// these differences:
+/// as `+0.0`.
+///
+/// **ATTENTION:** Usually, using floats for anything that needs to be exact, or
+/// can be, is a bad idea, even if it may have fractional parts (time, currency,
+/// money, age, …). Count the smallest unit in an integer type instead, such as
+/// cents or milliseconds.
+///
+/// Takes the same item and configuration as [`ieee_float`], with these
+/// differences:
 ///
 /// - Validation rejects NaN whatever the domain: `domain = D` validates
 ///   `(D) & !is_nan` where `D` admits a NaN, and a type without a domain
@@ -953,7 +984,7 @@ pub fn total_float(
 ///   included, so equal values have equal bits. The domain must admit
 ///   both zeros or neither.
 /// - `Eq`, `Ord`, and `Hash` default on; hashing uses `to_bits()`. As for
-///   [`float`], they need a private value field.
+///   [`ieee_float`], they need a private value field.
 ///
 /// ```
 /// #[typekin::normalized_float(domain = 0.0..=1.0)]
@@ -1049,8 +1080,8 @@ pub fn wrapping(
 /// Generates an integral or float newtype with the fixed `point` overlay.
 ///
 /// Equivalent to `#[typekin::integral(overlay = point, ...)]`, or on an
-/// `f32`/`f64` field to `#[typekin::float(overlay = point, ...)]`: it takes
-/// the item and every configuration argument of [`integral`] (of [`float`] for
+/// `f32`/`f64` field to `#[typekin::ieee_float(overlay = point, ...)]`: it takes
+/// the item and every configuration argument of [`integral`] (of [`ieee_float`] for
 /// a float field) except `overlay`.
 ///
 /// Float points also omit `Neg`, `Sum`, `Product`, and the
@@ -1822,7 +1853,7 @@ fn overlay_kind(
 ) -> syn::Result<integral::cfg::Kind> {
     return match (float_field(item), overlay) {
         (None, _) => Ok(integral::cfg::Kind::Int),
-        (Some(_), OverlayKind::Point) => Ok(integral::cfg::Kind::Float),
+        (Some(_), OverlayKind::Point) => Ok(integral::cfg::Kind::IeeeFloat),
         (Some(span), overlay) => Err(syn::Error::new(
             span,
             format!(

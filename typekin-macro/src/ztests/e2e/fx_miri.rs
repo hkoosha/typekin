@@ -256,24 +256,6 @@ fn valid_values_round_trip() {
 "#,
 };
 
-/// `NonZero` storage lent by a pointer cast (U7).
-pub(crate) const MIRI_NON_ZERO_BORROW: Case = Case {
-    name: "non_zero_borrow",
-    source: r#"
-#[typekin::integral(domain = 1..)]
-pub struct Id(u64);
-
-#[test]
-fn a_borrow_reads_the_stored_value() {
-    for raw in [1, 2, u64::MAX] {
-        let id = Id::try_make(raw).unwrap();
-        let borrowed: &u64 = id.as_ref();
-        assert_eq!(*borrowed, raw);
-    }
-}
-"#,
-};
-
 /// Proven `sequential` and `int` operations: `unchecked_*` (U3).
 pub(crate) const MIRI_PROVEN_OPERATIONS: Case = Case {
     name: "proven_operations",

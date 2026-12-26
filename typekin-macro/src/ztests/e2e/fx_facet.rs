@@ -20,7 +20,7 @@ pub(crate) struct RetryLimit(u8);
 #[typekin::integral(domain = ..=100, storage = enum)]
 pub(crate) struct Percent(u8);
 
-#[typekin::float(domain = 0.0..=1.0)]
+#[typekin::ieee_float(domain = 0.0..=1.0)]
 pub(crate) struct Ratio(f64);
 
 #[typekin::nominal]

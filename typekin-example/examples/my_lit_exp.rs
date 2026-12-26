@@ -1033,17 +1033,7 @@ mod port {
         impl AsRef<u16> for Port {
             #[inline(always)]
             fn as_ref(&self) -> &u16 {
-                return {
-                    let non_zero: &core::num::NonZeroU16 = &self.0;
-                    let raw = unsafe {
-                        &*core::ptr::from_ref(non_zero).cast::<u16>()
-                    };
-                    debug_assert!(
-                        *raw == non_zero.get(),
-                        "typekin storage invariant violated",
-                    );
-                    raw
-                };
+                return <&u16 as From<&core::num::NonZeroU16>>::from(&self.0);
             }
         }
         impl core::str::FromStr for Port {
@@ -2947,17 +2937,7 @@ mod packet {
         impl<D: Direction> AsRef<u32> for Packet<D> {
             #[inline(always)]
             fn as_ref(&self) -> &u32 {
-                return {
-                    let non_zero: &core::num::NonZeroU32 = &self.0;
-                    let raw = unsafe {
-                        &*core::ptr::from_ref(non_zero).cast::<u32>()
-                    };
-                    debug_assert!(
-                        *raw == non_zero.get(),
-                        "typekin storage invariant violated",
-                    );
-                    raw
-                };
+                return <&u32 as From<&core::num::NonZeroU32>>::from(&self.0);
             }
         }
         impl<D: Direction> core::str::FromStr for Packet<D> {

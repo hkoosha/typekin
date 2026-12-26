@@ -26,7 +26,7 @@ pub struct Percent(u8);
 )]
 pub struct Digit(u8);
 
-#[typekin::float(domain = 0.0..=1.0, with = human_readable)]
+#[typekin::ieee_float(domain = 0.0..=1.0, with = human_readable)]
 pub struct Unit(f64);
 
 fn main() {

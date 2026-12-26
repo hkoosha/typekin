@@ -32,8 +32,6 @@ hold any raw value. The following distinctions determine what an operation can a
   value excludes zero (U2). For an enum every integer in the interval is a discriminant, so a range check suffices for
   reinterpretation; narrowing also requires proof of fit before conversion (U5). A pattern type has the same range
   requirement on writes, but every pattern value is already a valid underlying integer on reads (U6).
-- **Borrowing (U7).** Rust guarantees that `NonZero<T>` has the layout of `T`, and all its values are valid `T`s. This
-  justifies lending a shared reference to an unencoded value, not a mutable one that could write zero.
 - **Publication (U8).** The unsafe promise belongs to a particular type's domain, not to its trait implementation.
   Vouching asserts that the published facts cover every value safe code can obtain, so other types can rely on them (ADR
   0026). A description alone carries no such authority.
@@ -63,6 +61,8 @@ for an explicitly requested one would change the contract rather than merely the
   proofs for validation. A second prover in every expansion would also duplicate that analysis.
 - **U4 — unchecked division and remainder.** Range information already lets the optimizer remove redundant checks. A
   separate assertion of success adds another way to violate a safety precondition without a distinct benefit.
+- **U7 — a pointer cast to borrow the raw value of a `NonZero`.** Rust has a safe conversion for it since 1.101. A cast
+  would only add an assumption about the layout, and make borrowing depend on whether unsafe code is allowed.
 - **Debug checks as proof, or an assumption of the full predicate on reads.** Debug checks disappear in release builds.
   Repeating an opaque callback can cost as much as validation and its result need not stay true.
 - **Unsafe publication traits.** A safe implementation could no longer describe a domain without vouching for it.
@@ -74,6 +74,6 @@ for an explicitly requested one would change the contract rather than merely the
 Rust's lint sees generated unsafe code at the type name. A crate-root `#![forbid(unsafe_code)]` can therefore reject an
 expansion even though the macro cannot see that attribute when choosing the default.
 
-`deny` can change borrowing and `Option` layout. It also leaves the type's own domain unvouched, but does not prevent
-the type from relying on another type's promise. A false promise can carry an invalid value through safe code to an
-unchecked operation. Rust's validity rules apply under either setting, including to values received by FFI.
+`deny` can change `Option` layout. It also leaves the type's own domain unvouched, but does not prevent the type from
+relying on another type's promise. A false promise can carry an invalid value through safe code to an unchecked
+operation. Rust's validity rules apply under either setting, including to values received by FFI.

@@ -21,10 +21,10 @@ use std::cmp::Ordering;
 use std::hint::black_box;
 use std::time::Instant;
 
-#[typekin::float(domain = !is_nan)]
+#[typekin::ieee_float(domain = !is_nan)]
 pub struct Single(f32);
 
-#[typekin::float(domain = !is_nan)]
+#[typekin::ieee_float(domain = !is_nan)]
 pub struct Double(f64);
 
 #[unsafe(no_mangle)]

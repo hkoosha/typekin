@@ -348,7 +348,7 @@ pub(crate) const FACET_FLOAT_CONST: Case = Case {
     source: r#"
 use typekin::facet::prelude::*;
 
-#[typekin::float(domain = 0.0..=1.0, konst = nightly, with = [external, nightly])]
+#[typekin::ieee_float(domain = 0.0..=1.0, konst = nightly, with = [external, nightly])]
 pub struct Fraction(f64);
 
 const fn fraction(raw: f64) -> Fraction {
@@ -362,10 +362,10 @@ pub const FLOOR: f64 = fraction(0.75).floor().raw();
 pub const NEXT: f64 = fraction(0.25).next_up().raw();
 pub const INVERSE: bool = fraction(0.5).checked_recip().is_none();
 
-#[typekin::float(without = external, domain = 0.0..=1.0)]
+#[typekin::ieee_float(without = external, domain = 0.0..=1.0)]
 pub struct Small(f32);
 
-#[typekin::float(konst = nightly, domain = 0.0..=1.0, friend = Within for Small)]
+#[typekin::ieee_float(konst = nightly, domain = 0.0..=1.0, friend = Within for Small)]
 pub struct Wide(f64);
 
 const _: () = assert!(Wide::of(small!(0.5)).raw() == 0.5);
@@ -547,7 +547,7 @@ pub struct Level(u8);
 #[typekin::integral(domain = 1.., unsafe_code = deny)]
 pub struct Count(u32);
 
-#[typekin::float(unsafe_code = deny)]
+#[typekin::ieee_float(unsafe_code = deny)]
 pub struct Ratio(f32);
 
 #[typekin::text(len = 1..=8, unsafe_code = deny)]
@@ -601,7 +601,7 @@ pub(crate) const LOCAL_LINT: Case = Case {
 #[typekin::integral(domain = 1..)]
 pub struct Count(u32);
 
-#[typekin::float]
+#[typekin::ieee_float]
 pub struct Ratio(f32);
 
 #[typekin::bitflag(repr = u8, integral = [domain = 0..=7, storage = enum])]
@@ -681,7 +681,7 @@ pub struct Tag(String);
 #[typekin::integral(domain = 1.., friend = [Within for Count, Make for Percent])]
 pub struct Total(u64);
 
-#[typekin::float(friend = Within for Percent)]
+#[typekin::ieee_float(friend = Within for Percent)]
 pub struct Ratio(f32);
 
 #[typekin::text(len = 1..=8, friend = Make for Tag)]
@@ -689,7 +689,7 @@ pub struct Label(String);
 ",
 };
 
-/// Borrowing through `NonZero` storage requires the U7 pointer cast.
+/// The key overrides the crate's lint: this type may use `unsafe`.
 pub(crate) const EXPLICIT_ALLOW: Case = Case {
     name: "explicit_allow_overrides_warn",
     source: "
@@ -736,7 +736,7 @@ pub struct Tag(String);
 #[typekin::integral(domain = 1.., friend = [Within for Count, Make for Percent])]
 pub struct Total(u64);
 
-#[typekin::float(friend = Within for Percent)]
+#[typekin::ieee_float(friend = Within for Percent)]
 pub struct Ratio(f32);
 
 #[typekin::text(len = 1..=8, friend = Make for Tag)]
@@ -750,10 +750,13 @@ pub(crate) const SWITCH_ALLOW: Case = Case {
 #[typekin::integral(domain = 1..=100, unsafe_code = allow)]
 pub struct Level(u8);
 
+#[typekin::integral(domain = 1.., unsafe_code = allow, with = as_ref)]
+pub struct Count(u32);
+
 #[typekin::text(len = 1..=8, unsafe_code = allow)]
 pub struct Name(String);
 
-#[typekin::float(unsafe_code = allow)]
+#[typekin::ieee_float(unsafe_code = allow)]
 pub struct Ratio(f64);
 
 #[typekin::bitflag(repr = u8, unsafe_code = allow)]
@@ -774,15 +777,14 @@ pub struct Present {
 };
 
 pub(crate) const SWITCH_DEPENDENCY: Case = Case {
-    name: "dependency_nonzero_borrow",
-    source: concat!(
-        include_str!("machinery/absent.rs"),
-        "
-pub fn no_pointer_cast() {
-    assert_not_impl!(literal_provider::net::Port: AsRef<u16>);
-}
+    name: "dependency_does_not_vouch",
+    source: "
+use typekin::proof::IntKin;
+
+const _: () = assert!(
+    !<literal_provider::net::Port as IntKin>::DOMAIN.is_vouched(),
+);
 ",
-    ),
 };
 
 pub(crate) fn check_switch(value: Option<&str>) -> Checked {
