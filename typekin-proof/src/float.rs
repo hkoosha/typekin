@@ -36,16 +36,16 @@ impl FloatKind {
     }
 }
 
-/// The floats `lo..=hi`. Both ends are members: where a domain leaves an end
-/// out, the interval ends at the next float, so `0.0..1.0` ends at the greatest
-/// `f32` or `f64` below 1.
+/// The floats `lo..=hi` range (inclusive).
 ///
 /// The ends are kept as `to_bits()` of the form's own kind. An `f32` has its
-/// 32 bits in the lower half; it is not converted to `f64`, whose bits differ.
+/// 32 bits in the lower half; it is not cast to `f64` directly, because its
+/// bits differ.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct FloatInterval {
     /// The bits of the least member.
     pub lo: u64,
+
     /// The bits of the greatest member.
     pub hi: u64,
 }
@@ -95,8 +95,10 @@ impl FloatInterval {
 pub struct FloatFlags {
     /// Any NaN, whatever its sign and payload.
     pub nan: bool,
+
     /// `-0.0`.
     pub neg_zero: bool,
+
     /// `+0.0`.
     pub pos_zero: bool,
 }
@@ -232,7 +234,7 @@ impl FloatForm {
 /// The values that a [`FloatKin`](crate::FloatKin) can hold.
 ///
 /// Every `with_*` builder returns an unvouched domain, even when called on
-/// a vouched one, so [`vouched`](Self::vouched) comes last.
+/// a vouched one, so [`vouched`](Self::vouched) must come last.
 ///
 /// The fields are private so that no safe code can change a domain after its
 /// author vouched for it.
@@ -255,7 +257,8 @@ pub struct FloatDomain<T> {
     domain_dsl: Option<&'static str>,
 
     /// A hash of the type's name and source location, by which a literal
-    /// macro (`unit!`) recognizes the type it was generated for; 0 if unset.
+    /// macro (e.g. `unit!`) recognizes the type it was generated for;
+    /// 0 if unset.
     declaration: u64,
 
     /// The author's promise that the intervals and flags are right. Without

@@ -1,3 +1,11 @@
+//! What a text-backed type publishes: [`TextDomain`], the texts it can hold and
+//! the type that owns them ([`TextOwner`]).
+//!
+//! The texts are either a list, or every text of a certain length and certain
+//! characters. A function or a `parsed` type can reject more of them. No rule
+//! here can describe that, so the domain then holds more texts than the type
+//! accepts.
+
 use core::{
     ops,
     range,

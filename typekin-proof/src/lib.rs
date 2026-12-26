@@ -64,18 +64,13 @@
 #![no_std]
 #![deny(unsafe_code)]
 
-// The domains, one module per kind of type. Read `int` first: its `IntForm` is
-// how a set of integers is written, and every integer proof builds on it.
-// `vouch` is the promise that any of them can carry.
 mod float;
 mod int;
 mod text;
+
+mod kin;
 mod vouch;
 
-// The traits that publish a domain.
-mod kin;
-
-// The proofs over them.
 #[doc(hidden)]
 pub mod internal;
 

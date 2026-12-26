@@ -16,6 +16,7 @@ use crate::vouch::Vouch;
 pub struct IntValue {
     /// Whether the integer is below zero.
     pub negative: bool,
+
     /// Its distance from zero.
     pub magnitude: u128,
 }
@@ -162,8 +163,10 @@ impl IntValue {
 pub struct IntPiece {
     /// The least member.
     pub lo: IntValue,
+
     /// The greatest member.
     pub hi: IntValue,
+
     /// The distance between neighbouring members, at least 1.
     pub step: u128,
 }
