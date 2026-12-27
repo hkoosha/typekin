@@ -8,7 +8,7 @@ use serde_test::{
 };
 use typekin::prelude::*;
 
-use crate::fx_integral::*;
+use crate::fx_numeric::*;
 use crate::*;
 
 #[cfg(test)]

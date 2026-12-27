@@ -861,7 +861,7 @@ pub struct GenericOffset<T>(pub(crate) T);
 
 #[typekin::integral(
     konst = none,
-    produce = crate::fx_integral::GenericProduce::into_offset(_)
+    produce = crate::fx_numeric::GenericProduce::into_offset(_)
         -> GenericOffset<u32>,
 )]
 pub struct GenericProduce(u8);
@@ -928,7 +928,7 @@ pub fn qualified_raw(source: QualifiedSource) -> u8 {
 
 #[typekin::integral(
     konst = none,
-    mapped = Make for crate::fx_integral::qualified_raw(crate::fx_integral::QualifiedSource),
+    mapped = Make for crate::fx_numeric::qualified_raw(crate::fx_numeric::QualifiedSource),
     domain = self::is_even(_),
 )]
 pub(crate) struct QualifiedFriend(u8);

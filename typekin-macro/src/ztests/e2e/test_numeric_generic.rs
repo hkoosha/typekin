@@ -4,7 +4,7 @@ use core::marker::PhantomData;
 
 use typekin::prelude::*;
 
-use crate::fx_integral_generic::{
+use crate::fx_numeric_generic::{
     Checked,
     *,
 };
