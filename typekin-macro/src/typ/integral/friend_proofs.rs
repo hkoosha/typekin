@@ -1,12 +1,18 @@
-//! What an integral type proves about its friends (ADR 0026).
+//! Decides which friends need no check, and writes the proofs for that (ADR
+//! 0026).
 //!
-//! A constant that rustc evaluates proves each typekin friend: the table it
-//! publishes against this type's own validation when both are const-callable,
-//! else its form against this type's with the shared check. Primitive friends
-//! are decided here, at expansion. What such a friend publishes is `publish`'s
-//! part.
+//! With `friend = Within for Byte`, every `Byte` must be valid for this type.
+//! For a primitive, that is decided here. For another typekin type, the
+//! compiler decides it: it reads what the type published (`publish`) in a
+//! constant, and stops the build if a value is not valid.
+//!
+//! A type can also publish its values without promising that they are right.
+//! Then its values are checked when the program runs.
 
-use proc_macro2::TokenStream;
+use proc_macro2::{
+    Ident,
+    TokenStream,
+};
 use quote::ToTokens;
 use syn::ext::IdentExt as _;
 use syn::parse_quote;
@@ -42,17 +48,18 @@ use crate::zmachinery::values::{
     by_width,
 };
 
-/// How a `Within` friend is proven.
+/// Who proves that a `Within` friend is always valid.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum WithinProof {
-    /// Typekin proved a primitive source at expansion.
+    /// Typekin already did, because the friend is a primitive.
     Expanded,
-    /// rustc evaluates the friend's proof constant at compile time, from an
-    /// 8-bit primitive's table or from a type's published constants.
+    /// The compiler does, in the constant with this number. `primitive` is an
+    /// 8-bit primitive whose values it tries one by one, because typekin can't
+    /// look into your own functions.
     Compiled { index: usize, primitive: Option<N> },
 }
 
-/// One pointer width's verdict on a primitive source.
+/// Whether every value of a primitive is valid, with the reason if not.
 #[derive(Clone, Eq, PartialEq)]
 enum Verdict {
     Proven,
@@ -61,11 +68,8 @@ enum Verdict {
 }
 
 impl Maker {
-    // -------------------------------------------------------------------------
-    // Planning
-
-    /// Every `Within` friend and its proof: primitive sources are decided
-    /// now, and a refuted or unprovable one fails at its span.
+    /// All `Within` friends, and who proves them. This stops the build if a
+    /// primitive has a value that is not valid.
     pub(crate) fn plan_within(
         &self
     ) -> syn::Result<Vec<(Friend, WithinProof)>> {
@@ -112,23 +116,13 @@ impl Maker {
         return Ok(plan);
     }
 
-    /// The target's raw range at `width`.
-    fn target_bounds(
-        &self,
-        width: Width,
-    ) -> (Int, Int) {
-        return self.repr().bounds_for_pointer_width(width);
-    }
-
-    /// The target's raw type, for the shared integer engines.
+    /// The primitive of this type, as an argument for the proofs.
     fn int_raw(&self) -> TokenStream {
         return raw_int(self.el, self.ctx.cfg.facet.as_ref());
     }
 
-    /// A primitive domain source at every width: `true` when proven,
-    /// `false` when rustc proves it from the table (an 8-bit source, a
-    /// target opaque at some width), an error when refuted at some width or
-    /// unprovable.
+    /// Whether every value of the primitive `source` is valid. `false` if only
+    /// the compiler can find out. Anything else stops the build.
     fn decide_primitive(
         &self,
         friend: &Friend,
@@ -168,8 +162,8 @@ impl Maker {
         return friend.ty.path().fail(message);
     }
 
-    /// Whether every value of primitive `source` lies in the target at
-    /// `width`; `label` names the friend in messages.
+    /// The same for one pointer width. `label` is the name of the friend in
+    /// error messages.
     fn primitive_verdict(
         &self,
         source: N,
@@ -180,7 +174,7 @@ impl Maker {
         let refuted = |value: Int, head: String| {
             return Verdict::Refuted(message(&head, value));
         };
-        let texts = ProofTexts::of(self, label);
+        let texts = ProofTexts::new(self, label);
         let target = match self.validation_form(width) {
             Ok(it) => it,
             Err(reason) => {
@@ -189,7 +183,8 @@ impl Maker {
             }
         };
         let full = Form::full(source, width);
-        return match subset(&full, &target, self.target_bounds(width)) {
+        let bounds = self.repr().bounds_for_pointer_width(width);
+        return match subset(&full, &target, bounds) {
             int_within::Verdict::Proven => Verdict::Proven,
             int_within::Verdict::Range(it) => refuted(it.into(), texts.range),
             int_within::Verdict::Domain(it) => refuted(it.into(), texts.domain),
@@ -199,7 +194,7 @@ impl Maker {
         };
     }
 
-    /// The proof of `friend`, a `Within` friend.
+    /// Who proves this `Within` friend.
     pub(crate) fn within_proof(
         &self,
         friend: &Friend,
@@ -212,11 +207,9 @@ impl Maker {
             .expect("`Within` friends are planned");
     }
 
-    /// Whether a generic target's proof of `friend` does not mention the
-    /// target's parameters (or `Self`): neither its domain source nor, for
-    /// the table tier, the target's validation. Such a proof is a free
-    /// constant that `cargo check` evaluates, not an associated one forced
-    /// where the target is instantiated.
+    /// Whether the proof of `friend` works without the generic parameters of
+    /// this type. Then `cargo check` can look at it right away. Otherwise that
+    /// is only possible once the parameters are known.
     fn within_free(
         &self,
         friend: &Friend,
@@ -231,14 +224,8 @@ impl Maker {
         return !target.uses_generic_names(path) && !validation;
     }
 
-    // -------------------------------------------------------------------------
-    // Emission
-
-    /// The constructor of proven sources (`within`): no validation, which a
-    /// `debug_assert!` still checks. A `Within` friend's `make` calls it
-    /// (`Make`'s, or where `Make` reports failure, the `Within` trait's,
-    /// which `of` calls), and a `Make` friend's where its domain proves
-    /// validation (`implies`).
+    /// `within`: makes the type from a friend whose values are always valid.
+    /// Only debug builds check it.
     pub(crate) fn make_within(&self) -> TokenStream {
         let implies = self.published_friends().any(|(_, it)| self.implies(it));
         if self.within.is_empty() && !implies {
@@ -252,12 +239,9 @@ impl Maker {
         );
     }
 
-    /// The seal conversion of a `friend` or a primitive: its raw value, cast.
-    /// Where the type does not vouch for its values, they are checked first,
-    /// as a `mapped` value is: a `Within` friend against this type's
-    /// validation, any other for whether it fits the raw type. A generic
-    /// target's proof that mentions its parameters runs where the conversion
-    /// is instantiated.
+    /// The code that reads the raw value of a friend, and converts it to the
+    /// primitive of this type. If the friend's type doesn't promise that its
+    /// published values are right, the value is checked first.
     pub(crate) fn published_conversion(
         &self,
         friend: &Friend,
@@ -306,9 +290,9 @@ impl Maker {
         };
     }
 
-    /// Whether the seal conversion of `friend` can panic: it checks a value
-    /// that its type does not vouch for, and has no other way to report it.
-    /// `Make` alone reports it through its own range test and validation.
+    /// Whether that code can panic, because the value may have to be checked.
+    /// Not for a friend that is only used by `of` and `try_of`: those do the
+    /// check themselves.
     pub(crate) fn conversion_panics(
         &self,
         friend: &Friend,
@@ -323,8 +307,7 @@ impl Maker {
         };
     }
 
-    /// The published domain of `friend`, named as another type's impl names
-    /// it.
+    /// What a friend published.
     pub(crate) fn friend_domain(
         &self,
         friend: &Friend,
@@ -337,8 +320,8 @@ impl Maker {
             .int_domain(self.target.external_type(&parse_quote! { #path }));
     }
 
-    /// Fully qualified so that an inherent `DOMAIN` cannot stand in for
-    /// the domain bound to `source` by the trait.
+    /// What an integer type published. It names the trait, because the type may
+    /// have its own constant with the name `DOMAIN`.
     pub(crate) fn int_domain(
         &self,
         source: impl ToTokens,
@@ -347,7 +330,8 @@ impl Maker {
         return quote! { <#source as #kin>::DOMAIN };
     }
 
-    /// Whether `friend`'s type does not vouch for its values, a constant.
+    /// The code that asks whether a friend's type doesn't promise that its
+    /// published values are right.
     pub(crate) fn unvouched(
         &self,
         friend: &Friend,
@@ -356,7 +340,8 @@ impl Maker {
         return quote! { const { !#domain.is_vouched() } };
     }
 
-    /// The panic on a value that `friend`'s type published wrongly.
+    /// The panic for a value that a friend's type can have, although it didn't
+    /// publish it.
     pub(crate) fn outside_published(
         &self,
         friend: &Friend,
@@ -365,10 +350,9 @@ impl Maker {
         return outside_published(friend, &target);
     }
 
-    /// The statement that evaluates `friend`'s proof where the conversion is
-    /// instantiated: for a generic target, a proof that mentions its
-    /// parameters. Every other proof is a constant `cargo check` evaluates
-    /// (`ekran_within`).
+    /// The line that makes the compiler look at the proof of a friend here.
+    /// Only needed if the proof uses the generic parameters of this type.
+    /// `cargo check` looks at all others anyway.
     pub(crate) fn forced_friend_proof(
         &self,
         friend: &Friend,
@@ -386,7 +370,10 @@ impl Maker {
                 _ => return None,
             }
         }
-        else if self.has_exact_proof(friend) && !self.friend_free(friend) {
+        else if self.reads_published(friend)
+            && self.converts_exactly(friend)
+            && !self.friend_free(friend)
+        {
             IntegralName::FriendProof(self.published_index(friend))
         }
         else {
@@ -397,9 +384,8 @@ impl Maker {
         return Some(quote! { let () = #items::#proof; });
     }
 
-    /// Whether `friend` is a type whose published domain a proof reads
-    /// (`typekin::proof`): neither a primitive, nor the target, nor a
-    /// `mapped` type.
+    /// Whether `friend` is a typekin type that publishes its values. `mapped`
+    /// types and primitives don't.
     pub(crate) fn reads_published(
         &self,
         friend: &Friend,
@@ -409,9 +395,8 @@ impl Maker {
             && !self.target.is_target(friend.ty.path());
     }
 
-    /// The friends that read a published domain and are no `Within` ones,
-    /// numbered in friend order: friend `n` has `IMPLIED_{n}`, and
-    /// `FRIEND_PROOF_{n}` where its values must fit (`converts_exactly`).
+    /// All friends that publish their values, except `Within` friends. Their
+    /// position is the number in `FRIEND_PROOF_0` and `IMPLIED_0`.
     fn published_friends(&self) -> impl Iterator<Item = (usize, &Friend)> {
         return self
             .ctx
@@ -424,7 +409,7 @@ impl Maker {
             .enumerate();
     }
 
-    /// The number of `friend` among `published_friends`.
+    /// The number of `friend` in that list.
     fn published_index(
         &self,
         friend: &Friend,
@@ -436,8 +421,8 @@ impl Maker {
             .expect("a friend with a published domain");
     }
 
-    /// Whether `friend`'s type does not mention the parameters of a generic
-    /// target (or `Self`).
+    /// Whether the friend's type works without the generic parameters of this
+    /// type.
     fn friend_free(
         &self,
         friend: &Friend,
@@ -446,11 +431,12 @@ impl Maker {
         return !self.target.uses_generic_names(path);
     }
 
-    /// Whether every value of `friend` must fit the raw type exactly, which
-    /// a constant proves: for comparisons, arithmetic, and bit operations,
-    /// which have no way to fail; for a float target, where a rounded value
-    /// would be validated; and where an unvalidated type with an
-    /// `error = Name` has no variant to report a misfit.
+    /// Whether every value of `friend` must fit into the primitive of this
+    /// type, so that nothing is lost. This is so
+    ///
+    /// - for operators and comparisons, because they can't report an error,
+    /// - for floats, because the value would be rounded before it is checked,
+    /// - and if this type has an error enum that has no variant for it.
     fn converts_exactly(
         &self,
         friend: &Friend,
@@ -469,15 +455,8 @@ impl Maker {
                 && (matches!(self.el, Num::Float(_)) || unreported));
     }
 
-    /// Whether a constant proves that every value `friend` publishes fits.
-    fn has_exact_proof(
-        &self,
-        friend: &Friend,
-    ) -> bool {
-        return self.reads_published(friend) && self.converts_exactly(friend);
-    }
-
-    /// Whether the range test of `Make` reads `friend` in its own type.
+    /// Whether a value of `friend` may be too large for the primitive of this
+    /// type. `of` and `try_of` check that.
     pub(crate) fn narrows_published(
         &self,
         friend: &Friend,
@@ -485,9 +464,9 @@ impl Maker {
         return self.reads_published(friend) && !self.converts_exactly(friend);
     }
 
-    /// Whether `friend`'s domain can prove this type's validation, which
-    /// `IMPLIED_{n}` then decides for a vouched one: a `Make` friend, and a validation
-    /// without functions whose values are known at every width.
+    /// Whether the published values of a `Make` friend can show that they are
+    /// all valid, so that `of` needs no check. The compiler decides it in
+    /// `IMPLIED_0` and so on.
     pub(crate) fn implies(
         &self,
         friend: &Friend,
@@ -507,7 +486,7 @@ impl Maker {
         };
     }
 
-    /// `IMPLIED_{n}`, as generated code names it.
+    /// The name of that constant.
     pub(crate) fn implied_const(
         &self,
         friend: &Friend,
@@ -518,8 +497,9 @@ impl Maker {
         return quote! { #items::#name };
     }
 
-    /// The constants of `published_friends`: `FRIEND_PROOF_{n}`, except a
-    /// generic target's free ones (`ekran_within`), and `IMPLIED_{n}`.
+    /// The constants `FRIEND_PROOF_0` and `IMPLIED_0` and so on. The first one
+    /// stops the build if a value doesn't fit. The second one only says whether
+    /// a check can be skipped.
     pub(crate) fn make_friend_proofs(&self) -> TokenStream {
         let mut stream = TokenStream::new();
         for (index, friend) in self.published_friends() {
@@ -546,8 +526,8 @@ impl Maker {
         return stream;
     }
 
-    /// Whether `friend` vouches for its values, and every one of them passes
-    /// this type's validation.
+    /// The value of `IMPLIED_0`: whether every value of the friend is valid,
+    /// and its type promises that they are right.
     fn implied_value(
         &self,
         friend: &Friend,
@@ -570,7 +550,8 @@ impl Maker {
         };
     }
 
-    /// Every value `friend` publishes fits the raw type.
+    /// The proof in `FRIEND_PROOF_0`: every value of the friend fits into the
+    /// primitive.
     fn friend_proof_body(
         &self,
         friend: &Friend,
@@ -587,8 +568,7 @@ impl Maker {
         };
     }
 
-    /// The raw value of `friend`, a primitive or a published one, `as cast`:
-    /// a primitive's own value, else what its `raw` reads.
+    /// The raw value of a friend, converted with `as`.
     pub(crate) fn source_raw(
         &self,
         friend: &Friend,
@@ -598,7 +578,7 @@ impl Maker {
         return quote! { #value as #cast };
     }
 
-    /// The raw value of `friend` in its own type.
+    /// The raw value of a friend.
     pub(crate) fn source_value(
         &self,
         friend: &Friend,
@@ -612,93 +592,86 @@ impl Maker {
         return quote! { <#source>::#raw(self) };
     }
 
-    /// The doc line on a `Within` friend's `make`.
+    /// The doc line that says that a `Within` friend is always valid.
     pub(crate) fn within_doc() -> TokenStream {
         let doc = " Cannot fail validation: every value of the source lies in \
             the target's domain.";
         return quote! { #[doc = #doc] };
     }
 
-    /// The proof constants, one per friend rustc proves, except a generic
-    /// target's free ones (`ekran_within`).
-    pub(crate) fn make_within_proofs(&self) -> TokenStream {
+    /// The `Within` friends that the compiler proves, each with its number, and
+    /// with its type if it is an 8-bit primitive.
+    fn compiled_within(
+        &self
+    ) -> impl Iterator<Item = (usize, &Friend, Option<N>)> {
         return self
             .within
             .iter()
-            .filter_map(|(friend, proof)| {
-                let WithinProof::Compiled { index, primitive } = proof
-                else {
-                    return None;
-                };
-                if self.within_free(friend) {
-                    return None;
+            .filter_map(|(friend, proof)| match proof {
+                WithinProof::Compiled { index, primitive } => {
+                    Some((*index, friend, *primitive))
                 }
-                let name =
-                    self.ctx.names.get(IntegralName::WithinProof(*index));
-                let body = self.within_proof_body(friend, *primitive);
-                return Some(quote! {
+                WithinProof::Expanded => None,
+            });
+    }
+
+    /// The constants `WITHIN_PROOF_0` and so on, except those that
+    /// `ekran_within` writes.
+    pub(crate) fn make_within_proofs(&self) -> TokenStream {
+        return self
+            .compiled_within()
+            .filter(|(_, friend, _)| !self.within_free(friend))
+            .map(|(index, friend, primitive)| {
+                let name = self.ctx.names.get(IntegralName::WithinProof(index));
+                let body = self.within_proof_body(friend, primitive);
+                return quote! {
                     #[doc(hidden)]
                     const #name: () = { #body };
-                });
+                };
             })
             .collect();
     }
 
-    /// Force a non-generic target's proofs and closure enumerations during
-    /// `cargo check`. For a generic target only the free proofs
-    /// (`within_free`) can be forced here.
+    /// Makes `cargo check` look at all proofs, so that a mistake is found even
+    /// if a friend is never used. For a generic type, that works only for
+    /// proofs without its parameters.
     pub(crate) fn ekran_within(&self) -> TokenStream {
+        let exact = self
+            .published_friends()
+            .filter(|(_, friend)| self.converts_exactly(friend));
         if self.target.has_generics() {
-            let friends = self
-                .published_friends()
-                .filter(|(_, friend)| {
-                    return self.converts_exactly(friend)
-                        && self.friend_free(friend);
-                })
-                .map(|(_, friend)| {
-                    let body = self.friend_proof_body(friend);
-                    return quote! { const _: () = { #body }; };
+            let within = self
+                .compiled_within()
+                .filter(|(_, friend, _)| self.within_free(friend))
+                .map(|(_, friend, primitive)| {
+                    return self.within_proof_body(friend, primitive);
                 });
-            return self
-                .within
-                .iter()
-                .filter_map(|(friend, proof)| {
-                    let WithinProof::Compiled { primitive, .. } = proof
-                    else {
-                        return None;
-                    };
-                    if !self.within_free(friend) {
-                        return None;
-                    }
-                    let body = self.within_proof_body(friend, *primitive);
-                    return Some(quote! { const _: () = { #body }; });
-                })
-                .chain(friends)
-                .collect();
+            let exact = exact
+                .filter(|(_, friend)| self.friend_free(friend))
+                .map(|(_, friend)| self.friend_proof_body(friend));
+            return quote! {
+                #(const _: () = { #within };)*
+                #(const _: () = { #exact };)*
+            };
         }
         let names = &self.ctx.names;
         let items = &self.ctx.items;
-        let proofs = self.within.iter().filter_map(|(_, proof)| match proof {
-            WithinProof::Compiled { index, .. } => {
-                Some(names.get(IntegralName::WithinProof(*index)))
-            }
-            WithinProof::Expanded => None,
-        });
-        let friends = self
-            .published_friends()
-            .filter(|(_, friend)| self.converts_exactly(friend))
-            .map(|(index, _)| names.get(IntegralName::FriendProof(index)));
+        let within = self
+            .compiled_within()
+            .map(|(index, ..)| names.get(IntegralName::WithinProof(index)));
+        let exact =
+            exact.map(|(index, _)| names.get(IntegralName::FriendProof(index)));
         let closure = (0..self.enumerations.len())
             .map(|index| names.get(IntegralName::ClosureProof(index)));
         return quote! {
-            #(const _: () = #items::#proofs;)*
-            #(const _: () = #items::#friends;)*
+            #(const _: () = #items::#within;)*
+            #(const _: () = #items::#exact;)*
             #(const _: () = #items::#closure;)*
         };
     }
 
-    /// The statements that force a generic type's closure enumerations
-    /// (`make_closure_proofs`) in a constructor, where it is instantiated.
+    /// The lines that make the compiler look at the `prove` constants of a
+    /// generic type, wherever a value of it is made.
     pub(crate) fn forced_proofs(&self) -> TokenStream {
         if !self.target.has_generics() {
             return TokenStream::new();
@@ -711,8 +684,8 @@ impl Maker {
             .collect();
     }
 
-    /// The integer domain of a type, or the full table of an 8-bit
-    /// primitive whose proof must run the target's callbacks.
+    /// What a friend published. For an 8-bit primitive, that is a table in
+    /// which all 256 numbers are valid.
     pub(crate) fn int_within_source(
         &self,
         friend: &Friend,
@@ -729,8 +702,9 @@ impl Maker {
         };
     }
 
-    /// The proof constant's body, associated or free. Only the validation
-    /// needs the expansion: the engines walk the table and check the forms.
+    /// The proof in `WITHIN_PROOF_0`. If the friend has a table and the check
+    /// of this type is `const`, it tries every value. Otherwise it compares the
+    /// ranges of both types.
     fn within_proof_body(
         &self,
         friend: &Friend,
@@ -747,7 +721,7 @@ impl Maker {
             domain,
             cannot,
             budget,
-        } = ProofTexts::new(self, friend);
+        } = ProofTexts::new(self, &friend.spelled());
         let form = primitive.is_none().then(|| {
             let checks = Width::ALL.map(|width| {
                 let target = match self.validation_form(width) {
@@ -788,9 +762,7 @@ impl Maker {
         };
     }
 
-    /// Run an integer or floating target's validation on the admitted
-    /// values of an 8-bit source. A generic target's free proof cannot
-    /// name the carrier, so it spells out validation instead.
+    /// The loop that tries every value in the table of a friend.
     pub(crate) fn within_table_walk(
         &self,
         friend: &Friend,
@@ -814,9 +786,9 @@ impl Maker {
     }
 }
 
-/// Whether `__wide`, a value of another integer type, lies in the range of
-/// `el`, compared in sign and magnitude so that no cast truncates it first;
-/// `negative` tests whether it is negative, `None` where it never is.
+/// Whether the number `wide` fits into the primitive `el`. It compares the
+/// distance from zero, because a cast would change a number that is too large.
+/// `negative` tests whether it is below zero, and is `None` if it can't be.
 pub(crate) fn fits_raw(
     el: Num,
     negative: Option<TokenStream>,
@@ -843,7 +815,8 @@ pub(crate) fn fits_raw(
     };
 }
 
-/// `fits_raw` for a type that publishes `domain`, whose raw type rustc knows.
+/// The same for a friend. Its primitive is not known here, so the code asks
+/// whether it is signed.
 pub(crate) fn published_fits(
     el: Num,
     domain: &TokenStream,
@@ -854,8 +827,8 @@ pub(crate) fn published_fits(
     return fits_raw(el, Some(negative));
 }
 
-/// The panic on a value outside what `friend`'s type publishes; `target` as
-/// messages name it.
+/// The panic for a value that a friend's type can have, although it didn't
+/// publish it. `target` is the name of this type in the message.
 pub(crate) fn outside_published(
     friend: &Friend,
     target: &str,
@@ -866,7 +839,7 @@ pub(crate) fn outside_published(
     ));
 }
 
-/// The primitive integer `el`, as the shared engines take it.
+/// The primitive `el`, as an argument for the proofs.
 fn raw_int(
     el: Num,
     facet: Option<&Facet>,
@@ -876,9 +849,8 @@ fn raw_int(
     return quote! { #within::RawInt::new(#signed, #el::BITS) };
 }
 
-/// The statement of a constant that fails unless every value of `domain`,
-/// an integer source's, fits `el`; `source` and `target` as messages name
-/// them.
+/// The proof that every value that a type published fits into `el`. `source`
+/// and `target` are the names in the error message.
 pub(crate) fn exact_int(
     domain: &TokenStream,
     el: Num,
@@ -899,33 +871,24 @@ pub(crate) fn exact_int(
     };
 }
 
-/// The message parts of one friend's proof: static heads, each followed by
-/// its context (ADR 0007).
+/// The beginnings of the error messages. The number or the reason comes after
+/// them (ADR 0007).
 struct ProofTexts {
-    /// "S not within T: value outside u8: ", before a counterexample
-    /// outside the raw range.
+    /// A value doesn't fit into the primitive: `Byte not within Percent: value
+    /// outside u8: `
     range: String,
-    /// "S not within T: value not in 1..=9: ", before one validation
-    /// rejects.
+    /// A value is not valid: `Byte not within Percent: value not in 1..=9: `
     domain: String,
-    /// "cannot prove S within T: ", before a reason.
+    /// There is no proof: `cannot prove Byte within Percent: `
     cannot: String,
-    /// "cannot prove S within T: steps above the subdomain proof budget of
-    /// 65536: ", before the steps the check needs.
+    /// The proof would take too long: `cannot prove Byte within Percent: steps
+    /// above the subdomain proof budget of 65536: `
     budget: String,
 }
 
 impl ProofTexts {
+    /// `source` is the name of the friend.
     fn new(
-        maker: &Maker,
-        friend: &Friend,
-    ) -> Self {
-        return Self::of(maker, &friend.spelled());
-    }
-
-    /// The texts of a proof that `source`, as messages name it, lies in
-    /// `maker`'s target.
-    fn of(
         maker: &Maker,
         source: &str,
     ) -> Self {
@@ -952,7 +915,7 @@ impl ProofTexts {
     }
 }
 
-/// `head`, then `value` in decimal, as the generated proofs write them.
+/// `head`, followed by the number.
 fn message(
     head: &str,
     value: Int,
@@ -963,24 +926,25 @@ fn message(
     return text.as_str().to_string();
 }
 
-/// `#vis const #name: #ty = #value;`, once, or once per pointer width
-/// when the values differ.
+/// A constant. If its value depends on the pointer width, there is one for
+/// each, with a `cfg`.
 pub(crate) fn per_width_const(
-    vis: &TokenStream,
-    name: &proc_macro2::Ident,
+    attributes: &TokenStream,
+    name: &Ident,
     ty: &TokenStream,
     values: [TokenStream; Width::COUNT],
 ) -> TokenStream {
     let items = by_width(values).into_iter().map(|(cfg, value)| {
         return quote! {
             #cfg
-            #vis const #name: #ty = #value;
+            #attributes
+            const #name: #ty = #value;
         };
     });
     return quote! { #(#items)* };
 }
 
-/// One statement, or one per pointer width when they differ.
+/// The same for a statement.
 fn per_width_statement(statements: [TokenStream; Width::COUNT]) -> TokenStream {
     let statements = by_width(statements);
     if let [(_, statement)] = &statements[..] {
