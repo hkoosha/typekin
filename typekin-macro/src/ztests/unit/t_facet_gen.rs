@@ -44,10 +44,11 @@ mod tests {
         assert!(file.is_ok(), "the code does not parse");
         let mut words = Vec::new();
         leaves(file.unwrap().to_token_stream(), &mut words);
-        // `>` closes generics: no comparison follows a comma.
+        // `>` closes generics: no comparison follows a comma. `;` ends the
+        // `where` clause of a function without a body.
         let closes = |it: Option<&String>| {
             return it.is_some_and(|it| {
-                matches!(it.as_str(), ")" | "]" | "}" | ">")
+                matches!(it.as_str(), ")" | "]" | "}" | ">" | ";")
             });
         };
         let kept = words
