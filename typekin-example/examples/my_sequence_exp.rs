@@ -376,7 +376,7 @@ mod seq_point {
         }
         impl<D: super::Direction> typekin::proof::IntKin for SeqPoint<D> {
             const DOMAIN: typekin::proof::IntDomain<Self> = {
-                let domain = typekin::proof::IntDomain::new(false, u32::BITS)
+                let domain = typekin::proof::IntDomain::of_unsigned(u32::BITS)
                     .with_extremes(
                         {
                             let () = SeqPointItems::<D>::LAYOUT_ASSERT;
@@ -997,7 +997,7 @@ mod seq_offset {
         }
         impl<D: super::Direction> typekin::proof::IntKin for SeqOffset<D> {
             const DOMAIN: typekin::proof::IntDomain<Self> = {
-                let domain = typekin::proof::IntDomain::new(true, i32::BITS)
+                let domain = typekin::proof::IntDomain::of_signed(i32::BITS)
                     .with_extremes(
                         {
                             let () = SeqOffsetItems::<D>::LAYOUT_ASSERT;
@@ -1782,7 +1782,7 @@ mod wrapping_counter {
         }
         impl typekin::proof::IntKin for WrappingCounter {
             const DOMAIN: typekin::proof::IntDomain<Self> = {
-                let domain = typekin::proof::IntDomain::new(false, u32::BITS)
+                let domain = typekin::proof::IntDomain::of_unsigned(u32::BITS)
                     .with_extremes(Self(u32::MIN), Self(u32::MAX))
                     .with_domain_dsl("_")
                     .with_declaration(13129889466707959080u64);
@@ -2837,7 +2837,7 @@ mod non_zero_serial {
         }
         impl typekin::proof::IntKin for NonZeroSerial {
             const DOMAIN: typekin::proof::IntDomain<Self> = {
-                let domain = typekin::proof::IntDomain::new(false, u32::BITS)
+                let domain = typekin::proof::IntDomain::of_unsigned(u32::BITS)
                     .with_form(typekin::proof::IntForm::new(&[
                         typekin::proof::IntPiece::new(1, 4294967295),
                     ]))

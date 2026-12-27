@@ -64,9 +64,10 @@ mod tests {
         );
     }
 
+    // The enum target's clamp compares more bits than the hand-written one.
     #[test]
     fn optimized_rescale_asm_level1() {
-        assert_ok(&FACET_INT, OptLevel::O1, Expect::Match, RESCALE_OPERATIONS);
+        assert_not_longer(&FACET_INT, OptLevel::O1, RESCALE_OPERATIONS);
     }
 
     // On x86-64, different inlining orders have made LLVM schedule the
@@ -87,22 +88,22 @@ mod tests {
     }
 
     #[test]
-    fn optimized_rescale_unclamped_asm_level3() {
+    fn optimized_rescale_clamp_is_free_asm_level3() {
         assert_ok(
             &FACET_INT,
             OptLevel::O3,
-            Expect::DiffEach,
-            RESCALE_UNCLAMPED_OPERATIONS,
+            Expect::Match,
+            RESCALE_CLAMP_OPERATIONS,
         );
     }
 
     #[test]
-    fn optimized_rescale_unclamped_asm_level_s() {
+    fn optimized_rescale_clamp_is_free_asm_level_s() {
         assert_ok(
             &FACET_INT,
             OptLevel::Os,
-            Expect::DiffEach,
-            RESCALE_UNCLAMPED_OPERATIONS,
+            Expect::Match,
+            RESCALE_CLAMP_OPERATIONS,
         );
     }
 

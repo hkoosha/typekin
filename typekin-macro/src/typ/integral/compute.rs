@@ -526,9 +526,7 @@ impl Maker {
         rhs: Operand,
     ) -> bool {
         return matches!(spec.op, Op::Add | Op::Sub | Op::Mul)
-            && spec.closure.is_some_and(|op| {
-                return self.obligation(|it, work| it.fits(op, rhs, work));
-            });
+            && self.obligation(|it, work| it.fits(spec.closure, rhs, work));
     }
 
     /// `unchecked_add`, `unchecked_sub` or `unchecked_mul`, for an operator

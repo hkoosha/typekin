@@ -9,6 +9,7 @@ mod tests {
         Cfg,
         expand,
     };
+    use crate::zmachinery::hide::EmbeddedTree as _;
     use crate::zmachinery::runner::ToCollection as _;
 
     fn expand_tree(
@@ -28,7 +29,7 @@ mod tests {
         assert!(this.is_ok(), "{configuration}");
         let configuration = this.unwrap();
         let visibility = parse_quote!(pub);
-        let this = configuration.expand_embedded(&visibility, true);
+        let this = configuration.embed(&visibility, true);
         let Ok(embedded) = this
         else {
             panic!("{configuration:?}");
@@ -62,7 +63,7 @@ mod tests {
         assert!(this.is_ok(), "{configuration}");
         let configuration = this.unwrap();
         let visibility = parse_quote!(pub);
-        let Ok(embedded) = configuration.expand_embedded(&visibility, true)
+        let Ok(embedded) = configuration.embed(&visibility, true)
         else {
             panic!("{configuration:?}");
         };
@@ -80,7 +81,7 @@ mod tests {
         assert!(this.is_ok(), "{configuration}");
         let configuration = this.unwrap();
         let visibility = parse_quote!(pub);
-        let this = configuration.expand_embedded(&visibility, false);
+        let this = configuration.embed(&visibility, false);
         let Err(error) = this
         else {
             panic!("a node named like the seal is rejected");

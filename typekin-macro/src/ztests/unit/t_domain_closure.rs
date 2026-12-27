@@ -82,10 +82,7 @@ mod tests {
                 OverflowPolicy::Wrapping,
                 OverflowPolicy::Saturating,
             ] {
-                let Some((op, policy, rhs)) = op_closure(spec, policy)
-                else {
-                    continue;
-                };
+                let (op, policy, rhs) = op_closure(spec, policy);
                 asked.push((op, policy, rhs));
                 if rhs == Operand::Valid {
                     asked.push((op, policy, Operand::Every));

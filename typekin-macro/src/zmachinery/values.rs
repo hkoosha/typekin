@@ -1,3 +1,17 @@
+//! The primitives, numbers, operators and methods that the macro knows.
+//!
+//! - **Primitives:** [`N`] is an integer type such as `u8`, [`F`] is `f32` or
+//!   `f64`, and [`Num`] is either of them.
+//! - **Sizes:** a `usize` can have 16, 32 or 64 bits ([`Width`]). The macro
+//!   doesn't know which one, so it calculates everything three times.
+//! - **Numbers:** [`Int`] is a number that the macro calculates with. No
+//!   primitive of Rust holds both `u128::MAX` and `i128::MIN`, so the sign is
+//!   stored separately.
+//! - **Operators:** [`OPS`] is the table of all operators. Everything that is
+//!   done for each operator uses it.
+//! - **Methods:** [`FnName`] lists all methods of the primitives that typekin
+//!   knows.
+
 use std::cmp::Ordering;
 use std::fmt::{
     Display,
@@ -20,8 +34,7 @@ use crate::zmachinery::lib::{
 };
 use crate::zmachinery::quote::quote;
 
-/// A supported pointer width. Per-width data is a `[T; Width::COUNT]` in
-/// `ALL` order, indexed by `index()`.
+/// How many bits a `usize` has.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum Width {
     W16,
@@ -30,17 +43,22 @@ pub(crate) enum Width {
 }
 
 impl Width {
+    /// All three. Something that depends on the width is stored as an array in
+    /// this order.
     pub(crate) const ALL: [Self; 3] = [
         Self::W16,
         Self::W32,
         Self::W64,
     ];
+    /// How many there are.
     pub(crate) const COUNT: usize = Self::ALL.len();
 
+    /// The position in such an array.
     pub(crate) const fn index(self) -> usize {
         return self as usize;
     }
 
+    /// The number of bits.
     pub(crate) const fn bits(self) -> u32 {
         return match self {
             Self::W16 => 16,
@@ -50,7 +68,7 @@ impl Width {
     }
 }
 
-/// The width in bits, as `target_pointer_width` spells it.
+/// As text: `16`, `32` or `64`.
 impl Display for Width {
     fn fmt(
         &self,
@@ -60,8 +78,7 @@ impl Display for Width {
     }
 }
 
-/// The `cfg` attribute selecting `widths`: none for every width, `any(...)`
-/// for several.
+/// The `#[cfg(…)]` for these widths. Empty if it is all of them.
 fn width_cfg(widths: &[Width]) -> TokenStream {
     let widths = widths.iter().map(Width::to_string).collect::<Vec<_>>();
     return match widths.as_slice() {
@@ -71,9 +88,8 @@ fn width_cfg(widths: &[Width]) -> TokenStream {
     };
 }
 
-/// Per-width tokens with the `cfg` attribute to emit each under: one entry
-/// without a `cfg` when every width has the same tokens, otherwise one entry
-/// per width.
+/// Code that can depend on the width, and the `#[cfg(…)]` for each version. If
+/// it is the same for all of them, there is only one version.
 pub(crate) fn by_width(
     values: [TokenStream; Width::COUNT]
 ) -> Vec<(TokenStream, TokenStream)> {
@@ -88,8 +104,7 @@ pub(crate) fn by_width(
         .collect();
 }
 
-/// Each distinct per-width value once, in order of its first width, with the
-/// `cfg` attribute of the widths that have it (see `width_cfg`).
+/// The same for any values. Widths with the same value are combined.
 pub(crate) fn by_width_grouped<T: PartialEq>(
     values: [T; Width::COUNT]
 ) -> Vec<(TokenStream, T)> {
@@ -106,8 +121,8 @@ pub(crate) fn by_width_grouped<T: PartialEq>(
         .collect();
 }
 
-/// The `cfg` of the widths where `enabled`: empty for every width, `None`
-/// for none.
+/// The `#[cfg(…)]` for the widths where `enabled` is true. `None` if there is
+/// none.
 pub(crate) fn pointer_width_cfg(
     enabled: impl FnMut(Width) -> bool
 ) -> Option<TokenStream> {
@@ -116,6 +131,7 @@ pub(crate) fn pointer_width_cfg(
         .find_map(|(cfg, enabled)| enabled.then_some(cfg));
 }
 
+/// An integer type.
 #[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, Ord, PartialOrd)]
 #[allow(clippy::upper_case_acronyms)]
 pub(crate) enum N {
@@ -157,7 +173,7 @@ impl Named for N {
 in_order!(N::TABLE, 0);
 
 impl N {
-    /// The unsigned type of the same width; itself when unsigned.
+    /// The unsigned type of the same size: `u8` for `i8`.
     pub(crate) fn unsigned(self) -> N {
         return match self {
             N::USIZ | N::ISIZ => N::USIZ,
@@ -169,7 +185,7 @@ impl N {
         };
     }
 
-    /// The signed type of the same width; itself when signed.
+    /// The signed type of the same size: `i8` for `u8`.
     pub(crate) fn signed(self) -> N {
         return match self {
             N::USIZ | N::ISIZ => N::ISIZ,
@@ -181,6 +197,7 @@ impl N {
         };
     }
 
+    /// The name of the `NonZero` type: `NonZeroU8` for `u8`.
     pub(crate) fn non_zero_rust_name(&self) -> &'static str {
         return match self {
             N::USIZ => "NonZeroUsize",
@@ -198,10 +215,11 @@ impl N {
         };
     }
 
+    /// The number of bits. The width only matters for `usize` and `isize`.
     pub(crate) fn bits_for_pointer_width(
         self,
         width: Width,
-    ) -> usize {
+    ) -> u32 {
         return match self {
             N::USIZ | N::ISIZ => width.bits(),
             N::U008 | N::I008 => 8,
@@ -209,28 +227,20 @@ impl N {
             N::U032 | N::I032 => 32,
             N::U064 | N::I064 => 64,
             N::U128 | N::I128 => 128,
-        } as usize;
+        };
     }
 
+    /// Whether it can be negative.
     pub fn is_signed(&self) -> bool {
-        return match self {
-            N::USIZ => false,
-            N::ISIZ => true,
-            N::U008 => false,
-            N::U016 => false,
-            N::U032 => false,
-            N::U064 => false,
-            N::U128 => false,
-            N::I008 => true,
-            N::I016 => true,
-            N::I032 => true,
-            N::I064 => true,
-            N::I128 => true,
-        };
+        return matches!(
+            self,
+            N::ISIZ | N::I008 | N::I016 | N::I032 | N::I064 | N::I128
+        );
     }
 }
 
-/// An integer type at one pointer width.
+/// An integer type whose size is known. A `usize` has a different one for each
+/// width.
 #[derive(Clone, Copy)]
 pub(crate) struct IntTy {
     pub(crate) signed: bool,
@@ -240,14 +250,13 @@ pub(crate) struct IntTy {
 }
 
 impl IntTy {
-    /// The `bits`-bit integer type, signed or not, for any width from 1
-    /// to 128: typekin's own tests run the closure prover on types
-    /// narrower than `u8` (ADR 0005).
+    /// The type with this many bits, from 1 to 128. Rust has no `i3`, but the
+    /// tests use such types, because they can try every value (ADR 0005).
     pub(crate) fn of(
         signed: bool,
         bits: u32,
     ) -> Self {
-        // `2^(bits - 1)`: the magnitude of a signed minimum.
+        // For `i8` this is 128, because the smallest value is -128.
         let half = 1u128 << (bits - 1);
         let (min, max) = match signed {
             true => (Int::Negative(half), Int::NonNegative(half - 1)),
@@ -261,6 +270,7 @@ impl IntTy {
         };
     }
 
+    /// Whether the number fits into the type.
     pub(crate) fn contains(
         self,
         value: Int,
@@ -268,7 +278,7 @@ impl IntTy {
         return self.min <= value && value <= self.max;
     }
 
-    /// Every bit of the type set.
+    /// A number in which all bits of the type are 1.
     pub(crate) fn mask(self) -> u128 {
         return match self.bits {
             u128::BITS => u128::MAX,
@@ -276,7 +286,8 @@ impl IntTy {
         };
     }
 
-    /// The value of a two's-complement bit pattern reduced to this type.
+    /// The number that the type stores for these bits. All bits that are too
+    /// high are dropped, and for a signed type the highest one is the sign.
     pub(crate) fn wrap(
         self,
         pattern: u128,
@@ -290,14 +301,16 @@ impl IntTy {
 }
 
 impl N {
+    /// The type with its size.
     pub(crate) fn at(
         self,
         width: Width,
     ) -> IntTy {
-        let bits = self.bits_for_pointer_width(width) as u32;
+        let bits = self.bits_for_pointer_width(width);
         return IntTy::of(self.is_signed(), bits);
     }
 
+    /// The smallest and the largest number of the type.
     pub(crate) fn bounds_for_pointer_width(
         self,
         width: Width,
@@ -306,6 +319,7 @@ impl N {
         return (ty.min, ty.max);
     }
 
+    /// Whether every value also fits into `to`.
     pub(crate) fn can_safe_cast_to(
         self,
         to: Self,
@@ -314,16 +328,14 @@ impl N {
         let (source, target) = (self.at(width), to.at(width));
         return target.min <= source.min && source.max <= target.max;
     }
-}
 
-/// Magnitude bits of an integer type: every value fits a float whose
-/// mantissa has at least this many digits.
-impl N {
+    /// The number of bits without the sign. If a float has at least that many
+    /// digits, it can hold every value exactly.
     pub(crate) fn magnitude_bits_for_pointer_width(
         self,
         width: Width,
     ) -> u32 {
-        let bits = self.bits_for_pointer_width(width) as u32;
+        let bits = self.bits_for_pointer_width(width);
         return match self.is_signed() {
             true => bits - 1,
             false => bits,
@@ -333,6 +345,7 @@ impl N {
 
 // =============================================================================
 
+/// A float type.
 #[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, Ord, PartialOrd)]
 #[allow(clippy::upper_case_acronyms)]
 pub(crate) enum F {
@@ -354,6 +367,7 @@ impl Named for F {
 in_order!(F::TABLE, 0);
 
 impl F {
+    /// The number of bits.
     pub fn bits(&self) -> u32 {
         return match self {
             Self::F032 => 32,
@@ -361,7 +375,7 @@ impl F {
         };
     }
 
-    /// `MANTISSA_DIGITS`: significand bits including the implicit one.
+    /// How many binary digits a value can have: 24 for `f32`, and 53 for `f64`.
     pub fn mantissa_digits(&self) -> u32 {
         return match self {
             Self::F032 => f32::MANTISSA_DIGITS,
@@ -369,6 +383,7 @@ impl F {
         };
     }
 
+    /// Whether every value also fits into `to`.
     pub(crate) fn can_safe_cast_to(
         self,
         to: Self,
@@ -376,8 +391,7 @@ impl F {
         return self.bits() <= to.bits();
     }
 
-    /// Whether every value of the integer type converts to this float
-    /// exactly, at the given pointer width.
+    /// Whether it can hold every value of the integer type exactly.
     pub(crate) fn represents_every(
         self,
         int: N,
@@ -388,12 +402,10 @@ impl F {
     }
 }
 
-/// Exact decimal float literal of `2^exponent`, e.g. `2^3` is `"8.0"`.
-///
-/// Every power of two in range is exactly representable in `f32` and `f64`,
-/// so the literal is exact and needs no rounding by rustc.
+/// A power of two as a float literal: `8.0` for 3. Floats can hold these
+/// exactly, so nothing is rounded.
 pub(crate) fn pow2_literal(exponent: u32) -> String {
-    // Little-endian decimal digits, doubled `exponent` times.
+    // The digits in reverse order. They are doubled `exponent` times.
     let mut digits = vec![1u8];
     for _ in 0..exponent {
         let mut carry = 0;
@@ -417,9 +429,8 @@ pub(crate) fn pow2_literal(exponent: u32) -> String {
 
 // =============================================================================
 
-/// `::core::primitive::{name}`: generated code names a primitive by its full
-/// path, which a caller's item of the same name (`type u8 = u16;`, brought
-/// into the hidden module by `use super::*`) cannot shadow.
+/// Writes a primitive as `::core::primitive::u8`. So nothing goes wrong if you
+/// have a type of your own that is called `u8`.
 fn primitive_path(
     name: &str,
     tokens: &mut TokenStream,
@@ -457,7 +468,7 @@ impl ToTokens for Num {
 
 // =============================================================================
 
-/// A primitive numeric value-field type.
+/// An integer or float type.
 #[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, Ord, PartialOrd)]
 pub(crate) enum Num {
     Int(N),
@@ -477,6 +488,7 @@ impl From<F> for Num {
 }
 
 impl Num {
+    /// The type with this name.
     pub fn of(name: impl AsRef<str>) -> Option<Self> {
         let name = name.as_ref();
         return N::of(name)
@@ -484,10 +496,12 @@ impl Num {
             .or_else(|| F::of(name).map(Self::Float));
     }
 
+    /// All types: first the integers, then the floats.
     pub fn items() -> impl Iterator<Item = Self> {
         return N::items().map(Self::Int).chain(F::items().map(Self::Float));
     }
 
+    /// Its name, such as `u8`.
     pub fn name(&self) -> &'static str {
         return match self {
             Self::Int(it) => it.name(),
@@ -495,6 +509,7 @@ impl Num {
         };
     }
 
+    /// The integer type. `None` for a float.
     pub fn int(&self) -> Option<N> {
         return match self {
             Self::Int(it) => Some(*it),
@@ -502,7 +517,7 @@ impl Num {
         };
     }
 
-    /// Lossless `as` conversion at the given pointer width.
+    /// Whether `as` keeps every value exactly.
     pub(crate) fn can_safe_cast_to(
         self,
         to: Self,
@@ -521,6 +536,8 @@ impl Num {
     }
 }
 
+/// A number. For `Negative` the minus is not included, so `Negative(5)` is -5.
+/// Zero is always `NonNegative`.
 #[derive(Clone, Copy, Eq, PartialEq)]
 pub(crate) enum Int {
     Negative(u128),
@@ -572,6 +589,7 @@ impl std::fmt::Debug for Int {
 }
 
 impl Int {
+    /// The number with the opposite sign.
     pub(crate) fn negate(self) -> Self {
         return match self {
             Self::Negative(value) => Self::NonNegative(value),
@@ -580,6 +598,7 @@ impl Int {
         };
     }
 
+    /// The number minus 1. `None` if it is too small to be stored.
     pub(crate) fn predecessor(self) -> Option<Self> {
         return match self {
             Self::Negative(u128::MAX) => None,
@@ -589,6 +608,7 @@ impl Int {
         };
     }
 
+    /// The number plus 1. `None` if it is too large to be stored.
     pub(crate) fn successor(self) -> Option<Self> {
         return match self {
             Self::Negative(1) => Some(Self::NonNegative(0)),
@@ -614,9 +634,9 @@ impl From<IntValue> for Int {
     }
 }
 
-// Exact arithmetic; results beyond the `u128` magnitude return `None`.
+// Nothing is rounded here. If a result can't be stored, it is `None`.
 impl Int {
-    /// Canonical value: zero is never `Negative`.
+    /// The number with this sign and value.
     pub(crate) fn from_sign_magnitude(
         negative: bool,
         magnitude: u128,
@@ -627,16 +647,19 @@ impl Int {
         };
     }
 
+    /// The value without the sign.
     pub(crate) fn magnitude(self) -> u128 {
         return match self {
             Self::Negative(value) | Self::NonNegative(value) => value,
         };
     }
 
+    /// Whether it is less than zero.
     pub(crate) fn is_negative(self) -> bool {
         return matches!(self, Self::Negative(_));
     }
 
+    /// `self + rhs`
     pub(crate) fn checked_add(
         self,
         rhs: Self,
@@ -654,6 +677,7 @@ impl Int {
         });
     }
 
+    /// `self - rhs`
     pub(crate) fn checked_sub(
         self,
         rhs: Self,
@@ -661,6 +685,7 @@ impl Int {
         return self.checked_add(rhs.negate());
     }
 
+    /// `self * rhs`
     pub(crate) fn checked_mul(
         self,
         rhs: Self,
@@ -671,7 +696,7 @@ impl Int {
         ));
     }
 
-    /// Division rounding towards zero; `None` for a zero divisor.
+    /// `self / rhs`, rounded towards zero as in Rust. `None` if `rhs` is 0.
     pub(crate) fn checked_div(
         self,
         rhs: Self,
@@ -682,7 +707,7 @@ impl Int {
         ));
     }
 
-    /// Remainder of `checked_div`, with the sign of `self`.
+    /// `self % rhs`, with the sign of `self` as in Rust.
     pub(crate) fn checked_rem(
         self,
         rhs: Self,
@@ -693,7 +718,7 @@ impl Int {
         ));
     }
 
-    /// Euclidean division: the remainder is never negative.
+    /// `self.div_euclid(rhs)`
     pub(crate) fn checked_div_euclid(
         self,
         rhs: Self,
@@ -708,6 +733,7 @@ impl Int {
         };
     }
 
+    /// `self.rem_euclid(rhs)`, which is never negative.
     pub(crate) fn checked_rem_euclid(
         self,
         rhs: Self,
@@ -719,7 +745,8 @@ impl Int {
         };
     }
 
-    /// Bits needed to write a non-negative value; `None` when negative.
+    /// How many bits are needed to write the number: 3 for 5 (`101`). `None` if
+    /// it is negative.
     pub(crate) fn bitlen(self) -> Option<u32> {
         return match self {
             Self::Negative(_) => None,
@@ -729,7 +756,7 @@ impl Int {
         };
     }
 
-    /// Floor square root; `None` when negative.
+    /// The square root, rounded down. `None` if the number is negative.
     pub(crate) fn isqrt(self) -> Option<Self> {
         return match self {
             Self::Negative(_) => None,
@@ -737,7 +764,7 @@ impl Int {
         };
     }
 
-    /// Two's-complement bit pattern of a value, modulo 2^128.
+    /// The bits of the number, as a computer stores it in 128 bits.
     pub(crate) fn pattern(self) -> u128 {
         return match self {
             Int::NonNegative(it) => it,
@@ -745,15 +772,18 @@ impl Int {
         };
     }
 
+    /// The number as an `i128`. It must fit.
     pub(crate) fn to_i128(self) -> i128 {
         return self.pattern() as i128;
     }
 
+    /// The number of an `i128`.
     pub(crate) fn from_i128(value: i128) -> Int {
         return Int::from_sign_magnitude(value < 0, value.unsigned_abs());
     }
 
-    /// `floor(value / 2^amount)`: an arithmetic right shift without a width.
+    /// `self >> amount`, without any limit for the amount. The result is
+    /// rounded down, so -1 stays -1.
     pub(crate) fn shr_floor(
         self,
         amount: u32,
@@ -762,15 +792,16 @@ impl Int {
             Int::NonNegative(it) => {
                 Int::NonNegative(it.checked_shr(amount).unwrap_or(0))
             }
-            // floor(-m / 2^s) = -ceil(m / 2^s) = -(((m - 1) >> s) + 1), m >= 1
+            // Division rounds towards zero, but a shift rounds down. So for
+            // negative numbers, this rounds up without the sign.
             Int::Negative(it) => {
                 Int::Negative((it - 1).checked_shr(amount).unwrap_or(0) + 1)
             }
         };
     }
 
-    /// `2^bitlen(value) - 1` for a non-negative value: every bit pattern no
-    /// longer than `value`.
+    /// The largest number with the same number of bits: 7 for 5. The number
+    /// must not be negative.
     pub(crate) fn mask(self) -> Int {
         let bits = self.bitlen().expect("mask of a non-negative value");
         return Int::NonNegative(match bits {
@@ -779,7 +810,7 @@ impl Int {
         });
     }
 
-    /// `!value = -value - 1`, for a value of any type.
+    /// `-self - 1`, which is the same as `!self` for a signed type.
     pub(crate) fn bitwise_not(self) -> Int {
         return self
             .negate()
@@ -788,12 +819,13 @@ impl Int {
     }
 }
 
-/// A set of values: sorted, disjoint, non-adjacent inclusive intervals.
+/// A set of numbers, as ranges that are sorted and don't touch.
 #[derive(Clone)]
 pub(crate) struct IntervalSet(Vec<(Int, Int)>);
 
 impl IntervalSet {
-    /// The union of `intervals`; one whose ends are out of order is empty.
+    /// The set of these ranges. They can overlap and be in any order. A range
+    /// whose end is before its start is ignored.
     pub(crate) fn new(mut intervals: Vec<(Int, Int)>) -> Self {
         intervals.retain(|(lo, hi)| lo <= hi);
         intervals.sort();
@@ -811,7 +843,7 @@ impl IntervalSet {
     }
 }
 
-/// The intervals, in order.
+/// The ranges.
 impl std::ops::Deref for IntervalSet {
     type Target = [(Int, Int)];
 
@@ -822,9 +854,7 @@ impl std::ops::Deref for IntervalSet {
 
 // =============================================================================
 
-/// An operator typekin generates. The variants are in the canonical
-/// operator order: the order of `OPS`, and of everything generated per
-/// operator.
+/// An operator. Generated code always follows this order.
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub(crate) enum Op {
     Add,
@@ -842,72 +872,71 @@ pub(crate) enum Op {
 }
 
 impl Op {
-    /// The operator's row of `OPS`.
+    /// Its row in [`OPS`].
     pub(crate) fn spec(self) -> &'static OpSpec {
         return &OPS[self as usize];
     }
 }
 
-/// What an operator takes on its right-hand side.
+/// What is on the right side.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum OpKind {
-    /// A value, combined under the overlay's arithmetic: `+ - * / %`.
+    /// A value, for `+ - * / %`. The result can be too large.
     Arith,
-    /// A value, combined bit by bit: `& | ^`.
+    /// A value, for `& | ^`.
     Bitwise,
-    /// A `u32` amount: `<< >>`.
+    /// How many bits to shift by, for `<< >>`.
     Shift,
-    /// Nothing: `-x`, `!x`.
+    /// Nothing, as in `-x` and `!x`.
     Unary,
 }
 
 impl OpKind {
-    /// The right-hand side is a value (same type, raw, or friend): the
-    /// operators that dispatch through their `{Op}Operand` trait.
+    /// Whether there is a value on the right side.
     pub(crate) fn has_operand(self) -> bool {
         return matches!(self, Self::Arith | Self::Bitwise);
     }
 }
 
-/// One operator: its `core::ops` trait and method, its constness groups, its
-/// closure-proof operation and its symbol.
+/// What the macro has to know about an operator.
 pub(crate) struct OpSpec {
     pub(crate) op: Op,
-    /// `Add`; the assignment trait is `AddAssign`.
+    /// The trait, such as `Add`. For `+=` it is `AddAssign`.
     pub(crate) trait_name: &'static str,
-    /// `add`; the assignment method is `add_assign`.
+    /// The method, such as `add`.
     pub(crate) method: &'static str,
     pub(crate) kind: OpKind,
-    /// The family's constness group: `Math` or `Bit`.
+    /// The setting in `konst` for all operators of this kind.
     pub(crate) family: Konsts,
+    /// The setting in `konst` for only this one.
     pub(crate) konst: Konsts,
-    /// What a closure proof asks about; `<<` is never proven.
-    pub(crate) closure: Option<IntOp>,
-    /// `+`: the operator token, also shown by `prove` diagnostics.
+    /// The same operator in `typekin-proof`.
+    pub(crate) closure: IntOp,
+    /// How it is written, such as `+`.
     pub(crate) symbol: &'static str,
-    /// The name of the operator's checked form, `checked_add`: core's
-    /// where core has one.
+    /// The method that returns `None` if the result is not valid, such as
+    /// `checked_add`.
     pub(crate) checked: FnName,
 }
 
 impl OpSpec {
-    /// The operator token: `+`, `<<`, `!`, …
+    /// The operator as code.
     pub(crate) fn token(&self) -> TokenStream {
         return self.symbol.parse().expect("an operator symbol is a token");
     }
 
-    /// The operand-side view of the facet dispatch, shared by its
-    /// declaration and the local eligibility supertraits.
+    /// The trait `ApplyAdd` in the facet crate. It is for the value on the
+    /// right side.
     pub(crate) fn apply_trait(&self) -> String {
         return format!("Apply{}", self.trait_name);
     }
 
+    /// Its method, `apply_add`.
     pub(crate) fn apply_method(&self) -> Ident {
         return quote::format_ident!("apply_{}", self.method);
     }
 
-    /// The constness groups of the operator and its assignment, first
-    /// decisive: `[X, family]`.
+    /// Both settings in `konst`. The one for only this operator counts more.
     pub(crate) fn konsts(&self) -> [Konsts; 2] {
         return [
             self.konst,
@@ -916,8 +945,7 @@ impl OpSpec {
     }
 }
 
-/// The operators, in the canonical order; every site that generates or
-/// checks something per operator iterates this table.
+/// All operators.
 pub(crate) const OPS: &[OpSpec] = &[
     OpSpec {
         op: Op::Add,
@@ -926,7 +954,7 @@ pub(crate) const OPS: &[OpSpec] = &[
         kind: OpKind::Arith,
         family: Konsts::Math,
         konst: Konsts::Add,
-        closure: Some(IntOp::Add),
+        closure: IntOp::Add,
         symbol: "+",
         checked: FnName::CheckedAdd,
     },
@@ -937,7 +965,7 @@ pub(crate) const OPS: &[OpSpec] = &[
         kind: OpKind::Arith,
         family: Konsts::Math,
         konst: Konsts::Sub,
-        closure: Some(IntOp::Sub),
+        closure: IntOp::Sub,
         symbol: "-",
         checked: FnName::CheckedSub,
     },
@@ -948,7 +976,7 @@ pub(crate) const OPS: &[OpSpec] = &[
         kind: OpKind::Arith,
         family: Konsts::Math,
         konst: Konsts::Mul,
-        closure: Some(IntOp::Mul),
+        closure: IntOp::Mul,
         symbol: "*",
         checked: FnName::CheckedMul,
     },
@@ -959,7 +987,7 @@ pub(crate) const OPS: &[OpSpec] = &[
         kind: OpKind::Arith,
         family: Konsts::Math,
         konst: Konsts::Div,
-        closure: Some(IntOp::Div),
+        closure: IntOp::Div,
         symbol: "/",
         checked: FnName::CheckedDiv,
     },
@@ -970,7 +998,7 @@ pub(crate) const OPS: &[OpSpec] = &[
         kind: OpKind::Arith,
         family: Konsts::Math,
         konst: Konsts::Rem,
-        closure: Some(IntOp::Rem),
+        closure: IntOp::Rem,
         symbol: "%",
         checked: FnName::CheckedRem,
     },
@@ -981,7 +1009,7 @@ pub(crate) const OPS: &[OpSpec] = &[
         kind: OpKind::Bitwise,
         family: Konsts::Bit,
         konst: Konsts::And,
-        closure: Some(IntOp::BitAnd),
+        closure: IntOp::BitAnd,
         symbol: "&",
         checked: FnName::CheckedBitAnd,
     },
@@ -992,7 +1020,7 @@ pub(crate) const OPS: &[OpSpec] = &[
         kind: OpKind::Bitwise,
         family: Konsts::Bit,
         konst: Konsts::Or,
-        closure: Some(IntOp::BitOr),
+        closure: IntOp::BitOr,
         symbol: "|",
         checked: FnName::CheckedBitOr,
     },
@@ -1003,7 +1031,7 @@ pub(crate) const OPS: &[OpSpec] = &[
         kind: OpKind::Bitwise,
         family: Konsts::Bit,
         konst: Konsts::Xor,
-        closure: Some(IntOp::BitXor),
+        closure: IntOp::BitXor,
         symbol: "^",
         checked: FnName::CheckedBitXor,
     },
@@ -1014,7 +1042,7 @@ pub(crate) const OPS: &[OpSpec] = &[
         kind: OpKind::Shift,
         family: Konsts::Math,
         konst: Konsts::Shl,
-        closure: Some(IntOp::Shl),
+        closure: IntOp::Shl,
         symbol: "<<",
         checked: FnName::CheckedShl,
     },
@@ -1025,7 +1053,7 @@ pub(crate) const OPS: &[OpSpec] = &[
         kind: OpKind::Shift,
         family: Konsts::Math,
         konst: Konsts::Shr,
-        closure: Some(IntOp::Shr),
+        closure: IntOp::Shr,
         symbol: ">>",
         checked: FnName::CheckedShr,
     },
@@ -1036,7 +1064,7 @@ pub(crate) const OPS: &[OpSpec] = &[
         kind: OpKind::Unary,
         family: Konsts::Math,
         konst: Konsts::Neg,
-        closure: Some(IntOp::Neg),
+        closure: IntOp::Neg,
         symbol: "-",
         checked: FnName::CheckedNeg,
     },
@@ -1047,27 +1075,21 @@ pub(crate) const OPS: &[OpSpec] = &[
         kind: OpKind::Unary,
         family: Konsts::Bit,
         konst: Konsts::Not,
-        closure: Some(IntOp::Not),
+        closure: IntOp::Not,
         symbol: "!",
         checked: FnName::CheckedNot,
     },
 ];
 
-// Every operator has a row of `OPS`, at its index.
-const _: () = {
-    assert!(OPS.len() == Op::Not as usize + 1);
-    let mut index = 0;
-    while index < OPS.len() {
-        assert!(OPS[index].op as usize == index);
-        index += 1;
-    }
-};
+in_order!(OPS, op);
+// No operator is missing.
+const _: () = assert!(OPS.len() == Op::Not as usize + 1);
 
 // =============================================================================
 
-/// A function typekin generates by forwarding to `core` (text: `String`),
-/// or a function of the `domain` language. Variants are in name order, so
-/// ordered collections of names keep their textual order.
+/// A method that typekin knows: those of the primitives, those of `String`, and
+/// those that a `domain` can use. They are sorted by name, so that lists of
+/// them are sorted too.
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub(crate) enum FnName {
     Abs,

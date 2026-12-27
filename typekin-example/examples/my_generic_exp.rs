@@ -1092,7 +1092,7 @@ mod chunk_len {
         }
         impl typekin::proof::IntKin for ChunkLen {
             const DOMAIN: typekin::proof::IntDomain<Self> = {
-                let domain = typekin::proof::IntDomain::new(false, u16::BITS)
+                let domain = typekin::proof::IntDomain::of_unsigned(u16::BITS)
                     .with_form(typekin::proof::IntForm::new(&[
                         typekin::proof::IntPiece::new(1, 1400),
                     ]))
@@ -1897,12 +1897,13 @@ mod offset {
         }
         const _: () = {
             let source = &<super::ChunkLen as typekin::proof::IntKin>::DOMAIN;
+            let target =
+                typekin::proof::internal::int_within::RawInt::of_unsigned(
+                    u32::BITS,
+                );
             if let Some(table) = typekin::proof::internal::int_within::table(
                 source,
-                typekin::proof::internal::int_within::RawInt::new(
-                    false,
-                    u32::BITS,
-                ),
+                target,
                 Some("ChunkLen not within Offset: value outside u32: "),
             ) {
                 let mut values = table;
@@ -1918,10 +1919,7 @@ mod offset {
             else {
                 typekin::proof::internal::int_within::int_from_int(
                     source,
-                    typekin::proof::internal::int_within::RawInt::new(
-                        false,
-                        u32::BITS,
-                    ),
+                    target,
                     Ok(&[typekin::proof::IntPiece::new(0, 1000000)]),
                     (
                         "ChunkLen not within Offset: value outside u32: ",
@@ -2335,7 +2333,7 @@ mod offset {
         }
         impl<Direction> typekin::proof::IntKin for Offset<Direction> {
             const DOMAIN: typekin::proof::IntDomain<Self> = {
-                let domain = typekin::proof::IntDomain::new(false, u32::BITS)
+                let domain = typekin::proof::IntDomain::of_unsigned(u32::BITS)
                     .with_form(typekin::proof::IntForm::new(&[
                         typekin::proof::IntPiece::new(0, 1000000),
                     ]))
@@ -4017,12 +4015,13 @@ mod confirmed {
             #[doc(hidden)]
             const WITHIN_PROOF_0: () = {
                 let source =  & <super::Offset<Direction>as typekin::proof::IntKin> ::DOMAIN;
+                let target =
+                    typekin::proof::internal::int_within::RawInt::of_unsigned(
+                        u64::BITS,
+                    );
                 if let Some(table) = typekin::proof::internal::int_within::table(
                     source,
-                    typekin::proof::internal::int_within::RawInt::new(
-                        false,
-                        u64::BITS,
-                    ),
+                    target,
                     Some(
                         "Offset<Direction> not within Confirmed: value outside u64: ",
                     ),
@@ -4040,10 +4039,7 @@ mod confirmed {
                 else {
                     typekin::proof::internal::int_within::int_from_int(
                         source,
-                        typekin::proof::internal::int_within::RawInt::new(
-                            false,
-                            u64::BITS,
-                        ),
+                        target,
                         Ok(&[typekin::proof::IntPiece::new(0, 2000000)]),
                         (
                             "Offset<Direction> not within Confirmed: value outside u64: ",
@@ -4177,7 +4173,7 @@ mod confirmed {
         }
         impl<Direction> typekin::proof::IntKin for Confirmed<Direction> {
             const DOMAIN: typekin::proof::IntDomain<Self> = {
-                let domain = typekin::proof::IntDomain::new(false, u64::BITS)
+                let domain = typekin::proof::IntDomain::of_unsigned(u64::BITS)
                     .with_form(typekin::proof::IntForm::new(&[
                         typekin::proof::IntPiece::new(0, 2000000),
                     ]))

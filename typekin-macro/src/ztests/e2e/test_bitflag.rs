@@ -420,6 +420,8 @@ mod tests {
         assert_eq!(ThingyValue::from_str("ReadThing || WritersBlock"), Err(()));
         assert_eq!(ThingyValue::from_str("Unknown"), Err(()));
         assert_eq!(ThingyValue::from_str("0x"), Err(()));
+        assert_eq!(ThingyValue::from_str("0x+8"), Err(()));
+        assert_eq!(ThingyValue::from_str("0x-8"), Err(()));
         assert_eq!(ThingyValue::from_str("0x100"), Err(()));
         assert_eq!(Thingy1Holder::from_str("0x8"), Err(()));
     }

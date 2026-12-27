@@ -1,3 +1,27 @@
+//! Writes the code of a text type.
+//!
+//! ```text
+//! #[typekin::text(len = 1..=8, chars = ascii_lowercase)]
+//! struct Name(String);
+//! ```
+//!
+//! A `Name` is always valid, as long as its field is private. So everything
+//! that makes or changes a text has to check it: `try_make`, `FromStr`,
+//! `TryFrom`, the edits, Serde and the friends. Most of them call `check`.
+//! Serde has `check_serde`, which has other error messages. `check_from` is for
+//! edits that only add something at the end.
+//!
+//! A `&str` is checked before it is copied. So nothing is allocated for a text
+//! that is not valid.
+//!
+//! What else is special:
+//!
+//! - **Errors:** with `error = …`, the error can say which rule was broken, and
+//!   by which character.
+//! - **Friends:** if the rules of another text type are at least as strict, its
+//!   values are valid here too. The compiler finds that out, and then they are
+//!   not checked again.
+
 use std::collections::BTreeSet;
 
 use proc_macro2::{
@@ -82,7 +106,7 @@ use crate::zmachinery::runner::{
     ToCollection,
 };
 
-/// The whole text expansion: the struct first, then its generated code.
+/// The start: turns the struct and its settings into code.
 pub(crate) fn ekran(
     attr: Cfg,
     item: ItemStruct,
@@ -90,8 +114,8 @@ pub(crate) fn ekran(
     return TextMaker::new(item, attr)?.ekran();
 }
 
-/// What a text item may write itself, with the flag of typekin's own;
-/// `Copy` only for a `Copy` owner (`TextOwner::is_copy`).
+/// Derives that you can write yourself, and the flag that turns off ours.
+/// `Copy` is only possible for a `&'static str`.
 const ITEM_ATTRS: [(zz::ItemAttr, TextFlag); 4] = [
     (zz::ItemAttr::Derive(zz::StdTrait::Clone), TextFlag::Clone),
     (zz::ItemAttr::Derive(zz::StdTrait::Copy), TextFlag::Clone),
@@ -99,13 +123,14 @@ const ITEM_ATTRS: [(zz::ItemAttr, TextFlag); 4] = [
     (zz::ItemAttr::Derive(zz::StdTrait::Hash), TextFlag::Hash),
 ];
 
-/// What failed, for the code that reports it: a constraint, or a callback.
+/// Which check failed: a rule, or one of your functions.
 enum Part<'a> {
     Constraint(Rejection),
     Callback(&'a Function),
 }
 
-/// The error variant of `callback`: `IsShort` for `self::is_short(_)`.
+/// The error variant of one of your functions: `IsShort` for
+/// `self::is_short(_)`.
 fn callback_variant(callback: &Function) -> Ident {
     let name = callback.name();
     let text = name.unraw().to_string();
@@ -114,30 +139,35 @@ fn callback_variant(callback: &Function) -> Ident {
         let first = letters.next().map(|it| it.to_ascii_uppercase());
         return first.into_iter().chain(letters).collect::<String>();
     });
-    return Ident::new(&words.collect::<String>(), name.span());
+    // This doesn't work for all names: `_1` would become `1`, and `self_` the
+    // keyword `Self`. They stay as they are.
+    let mut variant = syn::parse_str::<Ident>(&words.collect::<String>())
+        .unwrap_or_else(|_| name.clone());
+    variant.set_span(name.span());
+    return variant;
 }
 
-/// What a variant of the generated error carries.
+/// The details of an error.
 enum Payload {
-    /// `{ length: usize }`.
+    /// The length of the text.
     Length,
-    /// `{ character: char, offset: usize }`.
+    /// The character, and where it is.
     Character,
-    /// A value of the consumer's type, written by its `Display`: a
-    /// `FromStr` error.
+    /// An error of another type: the one of `parsed`.
     Foreign(TokenStream),
     None,
 }
 
-/// One variant of the enum `error = Name` generates.
+/// One variant of the error enum.
 struct ErrorVariant {
     name: Ident,
     payload: Payload,
-    /// What `message()` returns for it.
+    /// What `message()` returns.
     message: String,
 }
 
 impl ErrorVariant {
+    /// The variant itself.
     fn declaration(&self) -> TokenStream {
         let name = &self.name;
         let fields = match &self.payload {
@@ -158,8 +188,8 @@ impl ErrorVariant {
         return quote! { #name #fields, };
     }
 
-    /// The variant as the shared error emitter takes it: `Display` writes
-    /// the message, then `: ` and the context.
+    /// The variant for the shared code that writes error types. `Display` shows
+    /// the message and then the details.
     fn arm(&self) -> zz::ErrorArm {
         let name = &self.name;
         let (display, context) = match &self.payload {
@@ -191,7 +221,8 @@ impl ErrorVariant {
         };
     }
 
-    /// The hand-written `Debug` arm, a foreign payload by its `Display`.
+    /// The variant in `Debug`. That is only written by hand if the error of
+    /// `parsed` is in it, because that may have no `Debug`.
     fn debug(&self) -> TokenStream {
         let name = &self.name;
         let text = name.to_string();
@@ -225,35 +256,33 @@ impl ErrorVariant {
     }
 }
 
-/// One of the emitters whose items go into a text's scopes.
+/// A function that writes some of the impls.
 type TextPart = fn(&TextMaker) -> TokenStream;
 
+/// Everything that is needed to write the code.
 pub(crate) struct TextMaker {
     item: ItemStruct,
     ty: Ident,
-    /// What the field holds the text in (ADR 0031).
+    /// The string type of the field (ADR 0031).
     owner: TextOwner,
-    /// The owner's type, `String`, `Box` and `Arc` by their `std` or
-    /// `alloc` path.
+    /// The same as code.
     raw: TokenStream,
-    /// `::std::string::String`, or `::alloc::string::String` without `std`:
-    /// what Serde reads.
+    /// The full path of `String`.
     ty_string: TokenStream,
     cfg: Cfg,
     names: ResolvedNames<TextName>,
-    /// The `Default` taken from the item's `#[derive]`, which typekin
-    /// generates instead.
+    /// The `Default` that you derived. Typekin removes it and writes its own.
     default: Option<Path>,
     messages: zz::Messages,
-    /// The error of fallible results, as a type and as its value: `()`, or
-    /// the unit struct of `error = Name`.
+    /// The error type: `()`, or the name from `error = …`.
     error: TokenStream,
-    /// Whether code outside the type can write its field, so it may hold
-    /// any text: it then publishes no facts for friends.
+    /// Whether the field is not private. Then other code can store any text, so
+    /// nothing can be promised about it.
     visible_value: bool,
 }
 
 impl TextMaker {
+    /// Checks the struct and prepares names and messages.
     pub(crate) fn new(
         mut item: ItemStruct,
         mut cfg: Cfg,
@@ -321,10 +350,7 @@ impl TextMaker {
         return Ok(this);
     }
 
-    /// What the owner cannot have (ADR 0031): an explicit `from_str` is
-    /// an error at the flag; by default `from_str` is off where the owner
-    /// cannot be built from a `&str`. `parsed` is never `const`, so beside
-    /// a `const` `try_make` it is an error at its type.
+    /// Stops the build if a setting is not possible for the string type.
     fn check_owner(
         owner: TextOwner,
         cfg: &mut Cfg,
@@ -352,21 +378,19 @@ impl TextMaker {
         return Ok(());
     }
 
-    /// `try_make` and its validation helpers share a constant call path.
+    /// Whether `try_make` and the checks can be used in constants.
     fn ingress_konst(&self) -> bool {
         return self
             .owner
             .const_try_make(self.cfg.konst, self.cfg.has_validation());
     }
 
-    /// Whether the error's `message()` is `const`: by `konst_try_make`, as
-    /// integral's, whatever the owner, since it reads nothing from it.
+    /// Whether `message()` of the error can be used in constants.
     fn message_konst(&self) -> bool {
         return self.cfg.konst_for(&[Konsts::TryMake]);
     }
 
-    /// The error of `error = Name`, declared with `visibility` beside the
-    /// type, and its name: zero-sized, or an enum of what failed.
+    /// The error type of `error = …`, and its name.
     fn ekran_error(
         &self,
         visibility: &syn::Visibility,
@@ -387,10 +411,8 @@ impl TextMaker {
         return Some((error, self.names.item(TextName::Error)));
     }
 
-    /// The variants of the enum `error = Name` generates, in check order:
-    /// `Length`, one per character constraint (`Chars`, `Forbid`, `Case`),
-    /// `Parse`, then one per callback, named after it (`IsShort`), each
-    /// present only where the configuration can fail that way.
+    /// The variants of the error enum, in the order of the checks. There is
+    /// only one if this error is possible.
     fn error_variants(&self) -> Vec<ErrorVariant> {
         let constraints = &self.cfg.constraints;
         let mut variants = Vec::new();
@@ -425,8 +447,7 @@ impl TextMaker {
         return variants;
     }
 
-    /// The variants of a named error have distinct names, which are those
-    /// of the callbacks: else an error at the later one.
+    /// Stops the build if two variants have the same name.
     fn check_variants(&self) -> syn::Result<()> {
         if self.parts_error_name().is_none() {
             return Ok(());
@@ -444,13 +465,13 @@ impl TextMaker {
         return Ok(());
     }
 
-    /// `DisplayName: length not in 3..=30`.
+    /// Such as `Name: length not in 1..=8`.
     fn length_message(&self) -> String {
         let verdict = self.cfg.constraints.length_verdict().unwrap_or_default();
         return self.messages.rejection(Failure::TextLength, &verdict);
     }
 
-    /// `ToolId: character not allowed by forbid`.
+    /// Such as `Name: character not allowed by forbid`.
     fn character_message(
         &self,
         rule: CharRule,
@@ -459,7 +480,7 @@ impl TextMaker {
         return self.messages.rejection(Failure::TextCharacter, &verdict);
     }
 
-    /// `BindAddress: text not a SocketAddr`.
+    /// Such as `Address: text not a SocketAddr`.
     fn parsed_message(&self) -> String {
         let verdict = self
             .cfg
@@ -471,8 +492,7 @@ impl TextMaker {
         return self.messages.rejection(Failure::TextParsed, &verdict);
     }
 
-    /// `Username: value rejected by is_short`: the message of one callback,
-    /// beside the other parts of a validation.
+    /// Such as `Name: value rejected by is_short`.
     fn callback_message(
         &self,
         callback: &Function,
@@ -481,13 +501,8 @@ impl TextMaker {
         return self.messages.rejection(Failure::Value, &verdict);
     }
 
-    /// The error of a validation with parts (ADR 0007, G4; ADR 0032):
-    /// an enum with a variant per way to fail. Each variant has its
-    /// own `message()`, and `Display` appends its context: the length, the
-    /// character (escaped as `char::escape_debug` does), the `FromStr`
-    /// error, or the reason. Without a foreign payload it derives what the
-    /// zero-sized error does; with one it needs nothing of the payload but
-    /// `Display`: `Debug` writes the payload by it, and nothing is derived.
+    /// The error enum. Each variant is one reason why a text is not valid (ADR
+    /// 0007, ADR 0032).
     fn parts_error(
         &self,
         name: &Ident,
@@ -527,7 +542,7 @@ impl TextMaker {
         .tokens();
     }
 
-    /// The generated error when it is an enum of what failed.
+    /// The name of the error enum. `None` if the error has no variants.
     fn parts_error_name(&self) -> Option<Ident> {
         self.cfg.error.named()?;
         return self
@@ -536,16 +551,15 @@ impl TextMaker {
             .then(|| self.names.get(TextName::Error));
     }
 
-    /// Whether anything calls `is_valid`: `try_make` and `Deserialize`
-    /// unless the error reports the failing part, and the literal macro's
-    /// debug check of a validated text.
+    /// Whether `is_valid` is needed. If the error says what is wrong, one
+    /// `bool` is not enough.
     fn calls_is_valid(&self) -> bool {
         return self.parts_error_name().is_none()
             || (self.cfg.flags.has(TextFlag::LitMacro)
                 && self.cfg.has_validation());
     }
 
-    /// `Err(Name::Variant ..)` for `part`.
+    /// The code of the error for this reason.
     fn part_error(
         name: &Ident,
         part: Part,
@@ -578,7 +592,8 @@ impl TextMaker {
         return quote! { ::core::result::Result::Err(#error) };
     }
 
-    /// Literal membership, with byte equality for a stable const check.
+    /// The condition for a `domain` that is a list. In constants, texts can't
+    /// be compared with `==` on stable, so `stable` compares the bytes.
     fn membership(
         &self,
         values: &[syn::LitStr],
@@ -596,8 +611,7 @@ impl TextMaker {
         return quote! { #(#members)||* };
     }
 
-    /// `is_valid`'s body over `value`, a `&str`. In a constant use the
-    /// byte loop `same` rather than depend on a `const` `str` comparison.
+    /// The body of `is_valid`.
     fn validation_condition(&self) -> TokenStream {
         if let TextValidation::Values(values) = &self.cfg.validation {
             return self.membership(values, self.ingress_konst());
@@ -609,8 +623,8 @@ impl TextMaker {
         return quote! { #validation };
     }
 
-    /// The declarative conjuncts on `value`, a `&str` (length, then
-    /// characters), which a friend's published shape can imply.
+    /// The conditions for `len` and the characters. If a friend is at least as
+    /// strict, they are not checked again.
     fn declared_conditions(
         &self,
         value: &TokenStream,
@@ -623,7 +637,7 @@ impl TextMaker {
         );
     }
 
-    /// The names of the character scan and its cold report.
+    /// The names of the two functions that look for a wrong character.
     fn character_fns(&self) -> (Ident, Ident) {
         return (
             self.names.get(TextName::CharacterScan),
@@ -631,21 +645,19 @@ impl TextMaker {
         );
     }
 
-    /// The character scan and its cold report as code calls them: on the
-    /// carrier.
+    /// The same with their path, to call them.
     fn character_calls(&self) -> (TokenStream, TokenStream) {
         let items = self.items();
         let (scan, report) = self.character_fns();
         return (quote! { #items::#scan }, quote! { #items::#report });
     }
 
-    /// The carrier as an expression path, before every private helper
-    /// (`zmachinery::carrier::path_of`).
+    /// The path of the helper type that holds the generated functions.
     fn items(&self) -> TokenStream {
         return self.carrier().path();
     }
 
-    /// The carrier's `is_valid` of `value`, a `&str`.
+    /// A call of `is_valid`.
     fn is_valid_call(
         &self,
         value: &TokenStream,
@@ -654,15 +666,9 @@ impl TextMaker {
         return quote! { #items::is_valid(#value) };
     }
 
-    /// Whether a `String` text checks from a byte offset on
-    /// (`check_from_fn`): where the whole validation is declarative
-    /// constraints, an appending edit (`try_push`, `try_push_str`, `+`, and
-    /// under `external` their overrides of the facet crate's defaults) checks only
-    /// what it appends, as the bytes before it pass every character rule,
-    /// and `check_fn` checks from `0`. Not where something else must see
-    /// the whole value (a literal `domain`, `parsed`, a callback), nor
-    /// where the field is visible, so the text before an edit may be
-    /// invalid.
+    /// Whether an edit that only adds something can skip the beginning. That
+    /// works if there are only rules such as `len` and `chars`. Your own
+    /// functions and `parsed` must see the whole text.
     fn checks_from(&self) -> bool {
         return self.owner.is_string()
             && !self.visible_value
@@ -671,9 +677,8 @@ impl TextMaker {
             && self.cfg.constraints.declares();
     }
 
-    /// `try_make` of `__value`, the `String` after an append, whose first
-    /// `base` bytes are known to pass: checked from `base` on, then built;
-    /// `None` where `checks_from` does not hold.
+    /// The code that checks only the new part. `None` if everything must be
+    /// checked.
     fn appended_call(
         &self,
         base: &TokenStream,
@@ -691,9 +696,7 @@ impl TextMaker {
         });
     }
 
-    /// `Self(#owner)` as `Ok` where the carrier's `check(#text)` passes, else its
-    /// error: the owner is built only after the validation, which reads
-    /// `text`, a `&str` of the same text. Without validation, `Ok` alone.
+    /// The code that checks `text`, and only then makes the value of `owner`.
     fn checked(
         &self,
         text: &TokenStream,
@@ -711,10 +714,8 @@ impl TextMaker {
         };
     }
 
-    /// Where `checks_from` holds, the private check of `__value`, a `&str`
-    /// whose first `__base` bytes pass the character constraints: the
-    /// length, then the characters from `__base` on, as `const` as
-    /// `try_make`, with `try_make`'s error on the whole value.
+    /// The function that checks a text from `__base` on. It always checks the
+    /// length.
     fn check_from_fn(&self) -> TokenStream {
         if !self.checks_from() {
             return TokenStream::new();
@@ -759,10 +760,7 @@ impl TextMaker {
         };
     }
 
-    /// Where there is validation, the private check of `__value`, a
-    /// `&str`: `try_make`'s whole validation and error, as `const` as
-    /// `try_make`. `try_make` and every ingress from a `&str` or a
-    /// `String` run it before they build the owner.
+    /// The function `check`, which checks a whole text.
     fn check_fn(&self) -> TokenStream {
         if !self.cfg.has_validation() {
             return TokenStream::new();
@@ -806,8 +804,8 @@ impl TextMaker {
         };
     }
 
-    /// The conjuncts on `value`, a `&str`, that only a call decides:
-    /// `parsed`, then each callback in the order written.
+    /// The conditions for `parsed` and your own functions. They are always
+    /// checked, even for friends.
     fn rest_conditions(
         &self,
         value: &TokenStream,
@@ -822,7 +820,7 @@ impl TextMaker {
         return parsed.into_iter().chain(callbacks).collect();
     }
 
-    /// The call of `callback` on `value`, a `&str`.
+    /// A call of one of your functions.
     fn callback_call(
         &self,
         callback: &Function,
@@ -832,10 +830,7 @@ impl TextMaker {
         return zz::call_callback(callback, Some(&owner), value);
     }
 
-    /// Each callback on `text`, a `&str`, in the order written, as
-    /// statements that return `fail(callback)` at the first rejection: for
-    /// the ingress that names it (`try_make` with its error, Serde), which
-    /// one condition cannot.
+    /// The code that calls your functions, and returns the first error.
     fn callback_checks(
         &self,
         text: &TokenStream,
@@ -858,10 +853,7 @@ impl TextMaker {
             .collect();
     }
 
-    /// Every check of `text`, a `&str`, in order (length, characters,
-    /// `parsed`, callbacks), as statements that return `fail(part)` at the
-    /// first rejection: for the ingress that reports which part failed
-    /// (`try_make` with its error, Serde).
+    /// The code that checks everything, and returns the first error.
     fn part_checks(
         &self,
         text: &TokenStream,
@@ -882,9 +874,8 @@ impl TextMaker {
         };
     }
 
-    /// `parsed(&self) -> T`: the value parsed again. Validation parsed it,
-    /// so the `Err` arm is typekin's invariant, reached only by a `FromStr`
-    /// that changes its answer.
+    /// The method `parsed()`. It reads the text again. That can't fail, unless
+    /// `FromStr` changes its mind.
     fn make_parsed(&self) -> TokenStream {
         let Some(parsed) = &self.cfg.constraints.parsed
         else {
@@ -914,17 +905,14 @@ impl TextMaker {
         };
     }
 
-    /// `try_make`'s body over `__value`, which the facet crate's
-    /// `try_construct` shares: the check of its text, then the value.
+    /// The body of `try_make`.
     fn try_make_body(&self) -> TokenStream {
         let text = self.owner.as_str(&quote! { __value });
         let checked = self.checked(&text, &quote! { __value });
         return quote! { return #checked; };
     }
 
-    /// The facet crate's `Typekin` and `Text` impls, also for generic callers
-    /// where const reads stay inherent. A `String` text additionally
-    /// implements `TextString` and `TextEdit`.
+    /// The traits of the facet crate.
     fn make_facet(&self) -> TokenStream {
         let Some(facet) = self.cfg.facet.as_ref()
         else {
@@ -963,9 +951,8 @@ impl TextMaker {
         });
         let edit = self.owner.has(TextGroup::Edit).then(|| {
             let edit = facet.item("TextEdit");
-            // Where `try_make` checks from a byte offset, the appending
-            // edits check from the old length, as the inline ones do: they
-            // consume a valid `self` and measure that length themselves.
+            // These two are written here, because they can check only the new
+            // part.
             let appends = self.checks_from().then(|| {
                 let site = TextSite {
                     visibility: None,
@@ -999,9 +986,8 @@ impl TextMaker {
         };
     }
 
-    /// `try_make`, `into_inner`, and as far as the owner has them
-    /// `try_from_str` and `map`; on the carrier, `is_valid` where something
-    /// calls it, the checks, and the character scan the validation calls.
+    /// `try_make`, `into_inner` and similar methods, and the functions that
+    /// check a text.
     fn make_core(&self) -> TokenStream {
         let ty = &self.ty;
         let raw = &self.raw;
@@ -1092,9 +1078,7 @@ impl TextMaker {
         };
     }
 
-    /// `raw`: the text, under this name on every text type. A `&'static str`
-    /// text is `Copy` and gives its `&'static str`; the others lend `&str`,
-    /// `const` where their `as_str` is.
+    /// `raw()`: the text as `&str`. Every text type has it under this name.
     fn raw_fn(&self) -> TokenStream {
         let name = self.names.get(TextName::RawFn);
         if self.owner.is_copy() {
@@ -1118,8 +1102,7 @@ impl TextMaker {
         };
     }
 
-    /// A `const Text` impl also needs `const Typekin`: reading the owner
-    /// alone does not suffice for `raw` and `try_construct`.
+    /// Whether the traits of the facet crate can be used in constants.
     fn facet_konst(&self) -> bool {
         return self.cfg.konst_for(&[Konsts::Facet])
             && self.access_konst()
@@ -1127,8 +1110,8 @@ impl TextMaker {
             && self.ingress_konst();
     }
 
-    /// A literal's check constructs the private proof. `parsed` is never
-    /// present.
+    /// The check for the macro for literals. It returns a proof that the
+    /// literal is valid.
     fn literal_check(
         &self,
         proof: &Ident,
@@ -1140,13 +1123,7 @@ impl TextMaker {
             }
             TextValidation::Callbacks(_) | TextValidation::None => {
                 let mut conjuncts = self.declared_conditions(&value);
-                conjuncts.extend(
-                    self.cfg
-                        .validation
-                        .callbacks()
-                        .iter()
-                        .map(|it| self.callback_call(it, &value)),
-                );
+                conjuncts.extend(self.rest_conditions(&value));
                 conjuncts
             }
         };
@@ -1157,9 +1134,8 @@ impl TextMaker {
         );
     }
 
-    /// What the literal macro calls, through the type's handle: the check
-    /// that returns a proof, and the constructor from it. Only a borrowed
-    /// owner can be built in a constant (ADR 0031).
+    /// The two functions that the macro for literals calls: the check, and the
+    /// one that makes a value from the proof.
     fn make_literal(&self) -> TokenStream {
         if !self.cfg.flags.has(TextFlag::LitMacro) {
             return TokenStream::new();
@@ -1213,9 +1189,8 @@ impl TextMaker {
         };
     }
 
-    /// The proof the literal macro's check returns, declared with
-    /// `visibility` beside the type, and its name: its `&'static str` field
-    /// is private, so only the check builds one.
+    /// The type of the proof, and its name. Its field is private, so only the
+    /// check can make one.
     fn literal_proof(
         &self,
         visibility: &syn::Visibility,
@@ -1233,8 +1208,7 @@ impl TextMaker {
         return Some((proof, name));
     }
 
-    /// The literal macro, when generated: `tag!("draft")` checks the
-    /// literal with the hidden check in a `const` and builds from its proof.
+    /// The macro for literals, such as `name!("abc")`.
     fn lit_macro(
         &self,
         visibility: &syn::Visibility,
@@ -1256,14 +1230,13 @@ impl TextMaker {
         )));
     }
 
-    /// Borrowed access only needs a const read of the owner, not a const
-    /// destructor. Calling a user's validation is never necessary.
+    /// Whether methods that only read can be used in constants.
     fn access_konst(&self) -> bool {
         return self.owner.const_read(self.cfg.konst);
     }
 
-    /// Without a facet every forward is inherent. Keep constant reads
-    /// inherent whenever the owner's trait impl cannot be `const`.
+    /// The methods of `methods.rs`. With the facet crate, only those that are
+    /// `const` and can't be in its traits.
     fn make_forwards(&self) -> TokenStream {
         let ty = &self.ty;
         let has = |group| self.owner.has(group);
@@ -1294,8 +1267,7 @@ impl TextMaker {
         };
     }
 
-    /// The text methods as inherent functions: on the field, rebuilt
-    /// through `try_make`.
+    /// How the methods of `methods.rs` look for this type.
     fn inline_site(&self) -> TextSite {
         return TextSite {
             take: quote! { self.0 },
@@ -1311,8 +1283,7 @@ impl TextMaker {
         };
     }
 
-    /// `Add<&str>` (a `String` text), `AsRef<str>`, `AsRef<[u8]>`,
-    /// `Borrow<str>`, and `Deref`.
+    /// `text + "abc"`, and the traits that turn a text into a `&str`.
     fn make_str_access(&self) -> TokenStream {
         let ty = &self.ty;
         let as_str = self.owner.as_str(&quote! { self.0 });
@@ -1333,7 +1304,7 @@ impl TextMaker {
                 &self.messages.panic(Failure::TextAdd),
             );
             let FnAttrs { track_caller, .. } =
-                FnAttrs::of(self.validation_panics(), Output::Unmarked);
+                FnAttrs::of(self.cfg.has_validation(), Output::Unmarked);
             return quote! {
                 impl ::core::ops::Add<&::core::primitive::str> for #ty {
                     type Output = Self;
@@ -1382,6 +1353,7 @@ impl TextMaker {
         };
     }
 
+    /// `Debug`: `Name("abc")`.
     fn make_debug(&self) -> TokenStream {
         if !self.cfg.flags.has(TextFlag::Debug) {
             return TokenStream::new();
@@ -1406,6 +1378,8 @@ impl TextMaker {
         };
     }
 
+    /// `Hash`. It must be the same as for `str`, so that a `HashMap` can be
+    /// searched with a `&str`.
     fn make_hash(&self) -> TokenStream {
         if !self.cfg.flags.has(TextFlag::Hash) {
             return TokenStream::new();
@@ -1432,10 +1406,8 @@ impl TextMaker {
         };
     }
 
-    /// `PartialEq` with `str` and `&str` (not mirrored: an impl on `str`
-    /// would reach every comparison of a `str` in the consumer's crate).
-    /// Same-type `PartialEq`, `Eq`, `PartialOrd`, and `Ord` are derived
-    /// (`ekran`): every owner compares as its `str`.
+    /// Compares a text with a `str`. The other direction, `str == text`, is
+    /// left out on purpose. It could make type inference in your crate harder.
     fn make_comparison(&self) -> TokenStream {
         let ty = &self.ty;
         let this = self.owner.as_str(&quote! { self.0 });
@@ -1463,9 +1435,7 @@ impl TextMaker {
         };
     }
 
-    /// `From<#ty>` for the owner, then, without validation, the infallible
-    /// `From` of the owner and, for an owner built from a `&str`,
-    /// `From<&str>`.
+    /// `From`: into the string, and back if every string is valid.
     fn make_conversions(&self) -> TokenStream {
         let ty = &self.ty;
         let raw = &self.raw;
@@ -1509,9 +1479,7 @@ impl TextMaker {
         };
     }
 
-    /// `FromStr` by `try_make`'s check of the `&str`, reporting its error,
-    /// then the owner built from it: for an owner built from a `&str`, by
-    /// the `from_str` flag.
+    /// `FromStr`.
     fn make_from_str(&self) -> TokenStream {
         if !self.cfg.flags.has(TextFlag::FromStr) {
             return TokenStream::new();
@@ -1536,11 +1504,8 @@ impl TextMaker {
         };
     }
 
-    /// `TryFrom<&str>` and `TryFrom<String>` by `try_make`'s check of the
-    /// text, with `FromStr`'s error, for an owner built from a `&str`: the
-    /// owner is built (copied, or converted from the `String`) only once the
-    /// text passes. Where `make_conversions` gives the same `From` (no
-    /// validation), core's blanket `TryFrom` stands instead.
+    /// `TryFrom<&str>` and `TryFrom<String>`. They are left out if there is a
+    /// `From`, because Rust then adds them.
     fn make_try_from(&self) -> TokenStream {
         let std = self.cfg.std;
         let Some(from_str) = self.owner.copy_of(std, &quote! { __value })
@@ -1590,17 +1555,15 @@ impl TextMaker {
         };
     }
 
-    /// A `const Default` impl also needs a constant empty value.
+    /// `const` for `Default`, or nothing.
     fn default_konst(&self) -> Option<TokenStream> {
         return Konst::konst(
             self.owner.const_empty() && self.cfg.konst_for(&[Konsts::Default]),
         );
     }
 
-    /// `Default`, for a consumed `#[derive(Default)]`: the empty text,
-    /// which `new` checked validation admits, built without a runtime
-    /// check; where it is a constant (a `String`, a `&'static str`), it is
-    /// `EMPTY`, built without allocating.
+    /// `Default`: the empty text. `check_default` already made sure that it is
+    /// valid. If possible, it is also a constant, `EMPTY`.
     fn make_default(&self) -> TokenStream {
         if self.default.is_none() {
             return TokenStream::new();
@@ -1634,12 +1597,8 @@ impl TextMaker {
         };
     }
 
-    /// `Default` for `with = default_or_panic`: `parsed` and the callbacks
-    /// run on `""`, and the empty text is built only when they admit it,
-    /// else it panics; `check_default` decided the declarative constraints
-    /// admit it. The check is written inline, so a `const` impl does not
-    /// depend on `try_make`'s constness. No `EMPTY`: the calls decide only
-    /// when made.
+    /// `Default` for `with = default_or_panic`. It asks `parsed` and your own
+    /// functions if `""` is valid, and panics if not.
     fn make_default_or_panic(&self) -> TokenStream {
         if !self.cfg.flags.has(TextFlag::DefaultOrPanic) {
             return TokenStream::new();
@@ -1653,7 +1612,7 @@ impl TextMaker {
             quote! { Self(#empty) },
         );
         let FnAttrs { track_caller, .. } =
-            FnAttrs::of(self.validation_panics(), Output::Unmarked);
+            FnAttrs::of(self.cfg.has_validation(), Output::Unmarked);
         let konst = self.default_konst();
 
         return quote! {
@@ -1667,6 +1626,7 @@ impl TextMaker {
         };
     }
 
+    /// `Display`: the text itself.
     fn make_display(&self) -> TokenStream {
         if !self.cfg.flags.has(TextFlag::Display) {
             return TokenStream::new();
@@ -1687,6 +1647,7 @@ impl TextMaker {
         };
     }
 
+    /// Whether friends can be used in constants.
     fn is_friendship_konst(&self) -> bool {
         return self.cfg.konst_for(&[Konsts::Friendship])
             && self.owner.const_take(self.cfg.konst)
@@ -1695,16 +1656,14 @@ impl TextMaker {
                 || self.cfg.konst_for(&[Konsts::Facet]));
     }
 
-    /// Whether a published friend's impl is `const`. The macro sees the
-    /// source's name, not its owner, and no constant can copy a text into a
-    /// `String`; only a `&'static str` target is sure of its source.
+    /// The same for friends that are typekin types. The macro doesn't know
+    /// their string type, so this only works if there is nothing to copy.
     fn is_published_konst(&self) -> bool {
         return self.is_friendship_konst()
             && self.owner == TextOwner::StaticStr;
     }
 
-    /// The `TextMake` trait, its impls for the `Make` friends, `of`, and
-    /// `try_of`.
+    /// The friends, and the functions `of` and `try_of` that accept them.
     fn make_friendship(&self) -> TokenStream {
         let mut impls = TokenStream::new();
         for friend in self
@@ -1724,7 +1683,7 @@ impl TextMaker {
         let FnAttrs {
             must_use,
             track_caller,
-        } = FnAttrs::of(self.validation_panics(), Output::Value);
+        } = FnAttrs::of(self.cfg.has_validation(), Output::Value);
         let implied = self.implied_consts();
         let owners = self.friend_checks();
         let owner_into = self.make_owner_into();
@@ -1796,7 +1755,7 @@ impl TextMaker {
         };
     }
 
-    /// The facet crate's friend protocol under the item's token (ADR 0038).
+    /// The facet crate's traits for friends (ADR 0038).
     fn facet(&self) -> Option<FacetProtocol> {
         return self.cfg.facet.clone().map(|facet| {
             return FacetProtocol {
@@ -1806,10 +1765,8 @@ impl TextMaker {
         });
     }
 
-    /// One `const _` item per friend with a published domain, which fails as
-    /// `cargo check` evaluates it when the source owns its text
-    /// (`DOMAIN.owner()`) and this one borrows for `'static`: a borrow would not live that long. Typekin
-    /// cannot see the source's owner at expansion.
+    /// Stops the build if a friend owns its text, but this type is a
+    /// `&'static str`. Only the compiler can see that.
     fn friend_checks(&self) -> TokenStream {
         let facet = self.cfg.facet.as_ref();
         let kin = Facet::proof(facet, "TextKin");
@@ -1847,8 +1804,8 @@ impl TextMaker {
         return checks;
     }
 
-    /// The friends whose published domain is read, in declaration order: friend `n` reads the
-    /// carrier's constant `IMPLIED_{n}`.
+    /// The friends that are typekin types. The others come with a function that
+    /// turns them into a string.
     fn published_friends(&self) -> impl Iterator<Item = &Friend> {
         return self
             .cfg
@@ -1857,7 +1814,7 @@ impl TextMaker {
             .filter(|friend| friend.conv.is_none());
     }
 
-    /// A friend's type, `Self` written as the text type.
+    /// The type of a friend.
     fn friend_type(
         &self,
         friend: &Friend,
@@ -1870,11 +1827,8 @@ impl TextMaker {
         };
     }
 
-    /// `IMPLIED_{n}`, on the carrier: whether what friend `n`
-    /// publishes implies this validation's literal domain or declarative
-    /// constraints and the source vouches for them. `parsed` and
-    /// callbacks still run even when the whole shape is implied. `const _`
-    /// items evaluate the implications during `cargo check`.
+    /// One constant for each friend: whether its rules are at least as strict
+    /// as ours.
     fn implied_consts(&self) -> TokenStream {
         if !self.cfg.has_validation() {
             return TokenStream::new();
@@ -1906,8 +1860,8 @@ impl TextMaker {
         };
     }
 
-    /// Even when a visible field publishes every text, a friend must
-    /// satisfy the declared checks on ingress, not that wider domain.
+    /// The value of such a constant. It compares what the friend publishes with
+    /// our own rules.
     fn implied_value(
         &self,
         friend: &Friend,
@@ -1926,8 +1880,8 @@ impl TextMaker {
         };
     }
 
-    /// The shape the type checks on ingress, or just the owner where a
-    /// visible field lets callers store arbitrary text.
+    /// What the type publishes. If the field is not private, that is only the
+    /// string type, without the rules (`constrained`).
     fn text_domain(
         &self,
         constrained: bool,
@@ -1947,8 +1901,8 @@ impl TextMaker {
         return quote! { #domain::<#ty>::new(#owner) #shape };
     }
 
-    /// Every text publishes its owner and guaranteed facts through
-    /// `TextKin`.
+    /// The impl of `TextKin`, which tells other types about the values of this
+    /// one.
     fn make_typekin_source(&self) -> TokenStream {
         let ty = &self.ty;
         let facet = self.cfg.facet.as_ref();
@@ -1979,7 +1933,7 @@ impl TextMaker {
         };
     }
 
-    /// The carrier (ADR 0026).
+    /// The helper type that holds the generated functions (ADR 0026).
     fn carrier(&self) -> Carrier {
         return Carrier::new(
             self.names.get(TextName::Items),
@@ -1988,12 +1942,10 @@ impl TextMaker {
         );
     }
 
-    /// `TextOwnerInto`: a published friend's value, of the source's owner,
-    /// as this text's owner, implemented for every owner: moved for the
-    /// same owner (`const` where the friends are), else converted. An owner
-    /// that cannot become a `&'static str` gets an impl that panics, so the
-    /// friend type-checks and its owner check (`friend_checks`)
-    /// fails compilation before the panic can run.
+    /// A private trait that turns the string of a friend into ours. The macro
+    /// doesn't know which type that is, so there is an impl for all four. One
+    /// that is not possible panics, but `friend_checks` stops the build before
+    /// that.
     fn make_owner_into(&self) -> TokenStream {
         if self.published_friends().next().is_none() {
             return TokenStream::new();
@@ -2031,7 +1983,7 @@ impl TextMaker {
         return out;
     }
 
-    /// `impl TextMake for #friend`: `make_text` and `try_make_text`.
+    /// The impl for one friend.
     fn make_friend_impl(
         &self,
         friend: &Friend,
@@ -2047,7 +1999,7 @@ impl TextMaker {
         let (value, implied) = self.friend_value(friend, &friend_ty);
         let make = self.make_friend_body(&value, implied.as_ref());
         let FnAttrs { track_caller, .. } =
-            FnAttrs::of(self.validation_panics(), Output::Unmarked);
+            FnAttrs::of(self.cfg.has_validation(), Output::Unmarked);
         let Some(facet) = self.facet()
         else {
             let seal = self.names.get(TextName::MakeTrait);
@@ -2070,9 +2022,8 @@ impl TextMaker {
             }
             return;
         };
-        // The facet crate's `try_make` is `try_make` over the friend's owner;
-        // a published friend's skips what its source implies. Its `make`
-        // keeps the friend's own message.
+        // The facet crate has a `try_make` that checks everything. A friend may
+        // need less, so it gets its own.
         let raw = &self.raw;
         let (seal, try_make_trait, make_trait) = (
             facet.path("Seal", ty),
@@ -2112,17 +2063,8 @@ impl TextMaker {
         }
     }
 
-    /// Whether validating a text and panicking on an invalid one can
-    /// panic: there is validation to fail.
-    fn validation_panics(&self) -> bool {
-        return self.cfg.has_validation();
-    }
-
-    /// A friend's value of this text's owner, an expression of `self` (its
-    /// conversion, or a published friend's `into_inner` through
-    /// `TextOwnerInto`), and for a published friend whether its
-    /// construction skips what its source's vouched domain implies, by the
-    /// carrier's `IMPLIED_{n}`.
+    /// The code that turns a friend into our string type, and the constant that
+    /// says whether it needs no check.
     fn friend_value(
         &self,
         friend: &Friend,
@@ -2150,10 +2092,7 @@ impl TextMaker {
         };
     }
 
-    /// `make_text`: validation that panics on an invalid value. A
-    /// published friend's `String` skips the part the source's published
-    /// domain implies where `skips` holds, and still checks `parsed` and
-    /// the callbacks.
+    /// The code of `of`: it panics if the text is not valid.
     fn make_friend_body(
         &self,
         value: &TokenStream,
@@ -2187,10 +2126,7 @@ impl TextMaker {
         };
     }
 
-    /// `try_make_text`: `try_make` over the friend's `String`, which it
-    /// drops on a rejection. A published friend's skips the part its
-    /// source implies where `skips` holds, and still checks `parsed` and
-    /// the callbacks, reporting them as `try_make` does.
+    /// The code of `try_of`: it returns an error if the text is not valid.
     fn try_make_friend_body(
         &self,
         value: &TokenStream,
@@ -2240,17 +2176,15 @@ impl TextMaker {
         };
     }
 
-    /// `Serialize` as `str`; for an owner built from a `&str`,
-    /// `Deserialize`, which validates the text it reads before it builds the
-    /// owner (`deserialize_body`), and the check it runs (`serde_check_fn`).
+    /// `Serialize` and `Deserialize`. A `&'static str` can only be written.
     fn make_serde(&self) -> TokenStream {
         if !self.cfg.flags.has(TextFlag::Serde) {
             return TokenStream::new();
         }
         let ty = &self.ty;
         let as_str = self.owner.as_str(&quote! { self.0 });
-        // Under `external`, writing is the facet crate's; reading stays here, which
-        // validates the text before it builds the owner.
+        // The facet crate can write a text. Reading is here, because the text
+        // has to be checked.
         let serialized = match self.cfg.facet.as_ref() {
             Some(facet) => {
                 let serde = facet.item("serde");
@@ -2273,13 +2207,8 @@ impl TextMaker {
         };
     }
 
-    /// Where there is validation, the private check `Deserialize` runs on
-    /// the `&str` it reads, before it builds the owner. A rejection by a
-    /// callback or a literal domain is its message, then the text (ADR
-    /// 0007); one by
-    /// a declarative constraint or `parsed` is the error's `Display`: that
-    /// part's message, then the length, the character, or the `FromStr`
-    /// error (ADR 0032, ADR 0033).
+    /// The check for Serde. It is the same as `check`, but with an error
+    /// message for Serde (ADR 0007).
     fn serde_check_fn(&self) -> Option<TokenStream> {
         if !self.cfg.has_validation() {
             return None;
@@ -2361,12 +2290,8 @@ impl TextMaker {
         })));
     }
 
-    /// `Deserialize`'s body, for an owner built from a `&str`: a visitor
-    /// of the text, as `String`'s (`deserialize_string`, which never
-    /// borrows, so Serde's `rc` feature is not needed; the same `expecting`
-    /// and the same bytes handling), that checks a borrowed `&str` before it
-    /// copies it into the owner and a `String` before it converts it, so a
-    /// rejected text allocates nothing of its own.
+    /// The code of `Deserialize`. It works like that of `String`, but checks
+    /// the text before it makes a value.
     fn deserialize_body(&self) -> Option<TokenStream> {
         let std = self.cfg.std;
         let owned = self.owner.of_string(std, &quote! { __value })?;
@@ -2468,8 +2393,7 @@ impl TextMaker {
         });
     }
 
-    /// A `friend` is another text type: a primitive is no text, and a type
-    /// always admits its own values.
+    /// Stops the build if a friend is not a text type, or is this type itself.
     fn check_friends(&self) -> syn::Result<()> {
         for friend in self.published_friends() {
             let path = friend.ty.path();
@@ -2489,7 +2413,7 @@ impl TextMaker {
         return Ok(());
     }
 
-    /// The generated impls, in one `const _` scope.
+    /// All impls together.
     fn scope(&self) -> TokenStream {
         let parts: [TextPart; 17] = [
             Self::make_core,
@@ -2514,6 +2438,7 @@ impl TextMaker {
         return lint_scope(TEXT_LINTS, items);
     }
 
+    /// Puts everything together.
     fn ekran(mut self) -> syn::Result<TokenStream> {
         self.check_friends()?;
         let mut envelope =
@@ -2561,10 +2486,9 @@ impl TextMaker {
         let scope = self.scope();
         let carrier = self.carrier().declaration();
 
-        // Resolve the original field in the caller's own scope: `String`
-        // and `Box` may be prelude names or explicit imports, and `Arc`
-        // needs its import. Check it against the canonical hidden field,
-        // which names no caller type.
+        // The generated code is in another module, where the field has the full
+        // path of its type. This line makes sure that what you wrote is the
+        // same type.
         let owner_check = envelope.is_hidden().then(|| {
             let field = self.item.fields.iter_mut().next().expect("text field");
             let written =

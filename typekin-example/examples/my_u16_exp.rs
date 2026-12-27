@@ -451,7 +451,7 @@ mod my_u16 {
         }
         impl typekin::proof::IntKin for MyU16 {
             const DOMAIN: typekin::proof::IntDomain<Self> = {
-                let domain = typekin::proof::IntDomain::new(false, u16::BITS)
+                let domain = typekin::proof::IntDomain::of_unsigned(u16::BITS)
                     .with_extremes(Self(u16::MIN), Self(u16::MAX))
                     .with_domain_dsl("_")
                     .with_declaration(11851996428579631086u64);

@@ -1,24 +1,36 @@
-//! Per-type literal macros: `#[typekin::integral(domain = 1..)] struct
-//! Port(u16);` also generates `port!`. `port!(443)` builds the value in a
-//! block-level `const` item, so an invalid value is a compile error (reported
-//! by `cargo check`) and a valid one leaves no runtime check or panic path.
-//! `port!(const 443)` uses an inline `const` block instead, which also works
-//! where the type mentions generic parameters of the enclosing item.
+//! The macro for literals: for `struct Port(u16)`, it is called `port!`.
 //!
-//! Text literals use a proof of validity (`Option<Proof>`), checked in a
-//! `const _` item (`cargo check`) and taken from an inline `const` block.
-//! A hidden constructor builds the owner from the proof; for `&'static str`
-//! this can also happen in a constant (`LitMacro::building_with`).
+//! ```text
+//! let port = port!(443);
+//! let port = port!(0); // error: Port: literal not in 1..: 0
+//! ```
 //!
-//! The macro is named after the snake-cased type. Below `pub` it is a
-//! `macro_rules!` made path-addressable by a `use`; a `pub` type needs
-//! `#[macro_export]`, under a mangled name re-exported beside the type. A
-//! macro body names items unhygienically, so the expansion names the type as
-//! written (`Port`, resolved at the call site). The domain's declaration
-//! hash rejects a different type of the same name. With `lit_path` the
-//! macro names `$crate::…` instead, a check beside
-//! the type proves the path names it, and the export name follows the path
-//! (ADR 0034).
+//! The value is checked while your code is compiled, so nothing is left to do
+//! at runtime. There are two ways to use it:
+//!
+//! - `port!(443)` makes a `const` item. `cargo check` already reports an
+//!   invalid value.
+//! - `port!(const 443)` makes a `const { … }` block. It can also use generic
+//!   parameters of the function around it, but only `cargo build` reports an
+//!   invalid value.
+//!
+//! For text, the check returns a proof that the text is valid. Another function
+//! then makes the value from the proof.
+//!
+//! # Finding the right type
+//!
+//! The macro writes the name of your type, `Port`. Where you use the macro,
+//! that could be a different `Port`. So each type has its own number, and the
+//! macro checks it ([`declaration`]).
+//!
+//! With `lit_path = crate::net::Port`, the macro writes the full path instead.
+//! You then don't have to import the type.
+//!
+//! # Exporting
+//!
+//! A macro of a `pub` type needs `#[macro_export]`. That puts it into the root
+//! of your crate, where names can clash. So it gets a long name there, and a
+//! `use` with the short name next to the type (ADR 0034).
 
 use std::collections::BTreeMap;
 use std::collections::btree_map::Entry;
@@ -63,7 +75,7 @@ use crate::zmachinery::runner::{
     snake_case_of,
 };
 
-/// Rust keywords (strict and reserved, edition 2024): not valid macro names.
+/// The keywords of Rust. A macro can't have such a name.
 const KEYWORDS: [&str; 51] = [
     "as",
     "async",
@@ -118,8 +130,8 @@ const KEYWORDS: [&str; 51] = [
     "try",
 ];
 
-/// Macros usable without an import: a generated macro with one of these
-/// names would silently replace it in the defining module.
+/// Macros that work everywhere without an import. A type `Vec` would replace
+/// `vec!` in your module.
 const PRELUDE_MACROS: [&str; 40] = [
     "assert",
     "assert_eq",
@@ -158,50 +170,52 @@ const PRELUDE_MACROS: [&str; 40] = [
     "write",
     "writeln",
     "const_format_args",
-    "concat_idents",
+    "concat_bytes",
     "log_syntax",
     "trace_macros",
 ];
 
-/// One annotated type's literal macro.
+/// The macro of one type.
 pub(crate) struct LitMacro {
+    /// The type.
     ty: Ident,
+    /// Its generic parameters.
     generics: Generics,
+    /// The name of the macro.
     name: Ident,
-    /// The `#[macro_export]` name of a `pub` type's macro.
+    /// The long name, if the type is `pub`.
     exported: Option<Ident>,
+    /// How it finds the right type.
     anchor: Anchor,
+    /// The path of the trait that has the number of the type.
     kin: TokenStream,
-    /// The type as the expansion names it: `Port` or `$crate::net::Port`.
+    /// How the macro writes the type: `Port`, or `$crate::net::Port`.
     path: TokenStream,
+    /// Whether the type has generic parameters.
     generic: bool,
-    /// Every type and const parameter has a default, so the plain item form
-    /// can name the type without arguments.
+    /// Whether all of them have a default. Also `true` if there are none.
     defaults: bool,
-    /// The failure message and `: `, which the stringified constant
-    /// follows: `Port: literal not in 1..=1023: 0`.
+    /// The start of the error message: `Port: literal not in 1..=1023: `.
     head: String,
-    /// The block-level constant the item form builds, named with the
-    /// declaration's hash: the value may name a constant of the caller's
-    /// (`port!(VALUE)`), which a fixed name would shadow.
+    /// The name of the `const` item. It contains the number of the type,
+    /// because `port!(VALUE)` must not find it instead of your constant.
     konst: Ident,
-    /// The const constructor the expansion calls.
+    /// The function that checks the value.
     constructor: Ident,
-    /// A text literal's proof-to-owner constructor.
+    /// For text: the function that makes the value from the proof.
     build: Option<Ident>,
 }
 
-/// What ties the expansion to the annotated type.
+/// How the macro finds the right type.
 enum Anchor {
-    /// The declaration hash of the type named at the call site.
+    /// By its name. The number tells if it is the right one.
     Guard(u64),
-    /// `lit_path`: the expansion names `$crate::…`, and a check beside the
-    /// type proves that the path names it.
+    /// By the path in `lit_path`.
     Path(Path),
 }
 
-/// The literal macro's name: `lit_name`, else the snake-cased type name with
-/// the type's span.
+/// The name of the macro: `lit_name`, or else the name of the type in snake
+/// case.
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub(crate) struct LitMacroName;
 
@@ -223,18 +237,17 @@ impl NameKey for LitMacroName {
     }
 }
 
-/// `lit_name` and `lit_path`: the literal macro's name and the path its
-/// expansion names the type by.
+/// The settings of the macro.
 #[derive(Clone, Default)]
 pub(crate) struct LitCfg {
-    /// `lit_name = ident`: overrides the literal macro's name.
+    /// `lit_name = p`: another name for the macro.
     name: Option<Ident>,
-    /// `lit_path = crate::…::Type`: the path the literal macro expands to.
+    /// `lit_path = crate::net::Port`: the path of the type.
     path: Option<Path>,
 }
 
 impl LitCfg {
-    /// `lit_name` or `lit_path` (`key`); `false` for any other key.
+    /// Reads one of the two settings. `false` if it is a different one.
     pub(crate) fn parse_attr(
         &mut self,
         key: Key,
@@ -248,10 +261,9 @@ impl LitCfg {
         return Ok(true);
     }
 
-    /// Whether the macro is generated: as `explicit` (`with` or `without =
-    /// lit_macro`, at its span) says, an explicit `with` failing with
-    /// `refusal` where the check cannot be `const` (`!konst`); else
-    /// `default`. `lit_name` and `lit_path` need the macro.
+    /// Whether there is a macro. `explicit` is `with = lit_macro` or
+    /// `without = lit_macro`. If the value can't be checked in a `const`,
+    /// asking for the macro is an error, with the message `refusal`.
     pub(crate) fn resolve(
         &self,
         explicit: Option<(bool, Span)>,
@@ -275,8 +287,7 @@ impl LitCfg {
         return Ok(enabled);
     }
 
-    /// The span of a request for the macro: an explicit `with =
-    /// lit_macro` (`explicit`), `lit_name`, or `lit_path`.
+    /// Where you asked for the macro. `None` if you didn't.
     pub(crate) fn requested(
         &self,
         explicit: Option<(bool, Span)>,
@@ -293,8 +304,7 @@ impl LitCfg {
 }
 
 impl LitMacro {
-    /// The macro of `ty` under `lit`'s settings; `messages` gives the
-    /// failure message the constant's tokens follow.
+    /// Prepares the macro for this type.
     pub(crate) fn new(
         ty: &Ident,
         generics: &Generics,
@@ -351,8 +361,8 @@ impl LitMacro {
         });
     }
 
-    /// Check a text literal in a constant, then build its owner from the
-    /// proof, both through the type's handle.
+    /// The same macro for text: `check` returns the proof, and `build` makes
+    /// the value.
     pub(crate) fn building_with(
         mut self,
         check: Ident,
@@ -364,14 +374,15 @@ impl LitMacro {
         return self;
     }
 
-    /// The name callers use: `port` for `port!`.
+    /// The name of the macro.
     pub(crate) fn name(&self) -> &Ident {
         return &self.name;
     }
 
-    /// A `lit_path` must name the annotated type, even without a call.
+    /// Code that only compiles if `lit_path` is the path of this type. So a
+    /// wrong path is an error even if you never use the macro.
     pub(crate) fn guard(&self) -> TokenStream {
-        // Outside the type's lint scope; the caller's generics as written.
+        // This code is outside of the module, so it needs its own `allow`.
         let allow = lint_allows(&[ScopeLint::MultipleBoundLocations]);
         return match &self.anchor {
             Anchor::Guard(_) => TokenStream::new(),
@@ -394,8 +405,8 @@ impl LitMacro {
         };
     }
 
-    /// An inferred generic argument cannot be named in an item. Infer it
-    /// from the constructed value inside the literal's constant instead.
+    /// The check that the macro found the right type. If the type is generic,
+    /// its parameters may be unknown, so the check looks at the value instead.
     fn guard_call(&self) -> Option<TokenStream> {
         let Anchor::Guard(hash) = &self.anchor
         else {
@@ -416,9 +427,8 @@ impl LitMacro {
         });
     }
 
-    /// The macro and the `use` that makes it path-addressable in its module.
-    /// `hidden`: emitted inside the `hide_in` module, whose re-export of
-    /// [`Self::name`] the caller adds.
+    /// The macro and its `use`. If the type is hidden, there is another `use`
+    /// outside, which has the visibility you declared.
     pub(crate) fn definition(
         &self,
         visibility: &Visibility,
@@ -443,8 +453,7 @@ impl LitMacro {
             },
             None => {
                 let visibility = match hidden {
-                    // The re-export beside the type narrows it to the
-                    // declared visibility.
+                    // The `use` outside has the visibility you declared.
                     true => quote! { pub(crate) },
                     false => visibility.to_token_stream(),
                 };
@@ -462,12 +471,14 @@ impl LitMacro {
         };
     }
 
+    /// The forms of the macro. Generic types have two more: `id!([u8]: 5)` and
+    /// `id!(const [u8]: 5)`.
     fn arms(&self) -> TokenStream {
-        let ty = &self.path;
-        let constructor = &self.constructor;
         if let Some(build) = &self.build {
             return self.built_arms(build);
         }
+        let ty = &self.path;
+        let constructor = &self.constructor;
         let konst = &self.konst;
         let item = |ty_tokens: TokenStream, call: TokenStream| {
             let checked = self.checked(call);
@@ -483,13 +494,13 @@ impl LitMacro {
             return quote! { const { #checked } };
         };
 
-        let plain = match (self.generic, self.defaults) {
-            (false, _) | (true, true) => {
+        let plain = match self.defaults {
+            true => {
                 let it =
                     item(quote! { #ty }, quote! { #ty::#constructor($value) });
                 quote! { ($value:expr) => { #it }; }
             }
-            (true, false) => {
+            false => {
                 let name = &self.name;
                 let message = format!(
                     "`{name}!` needs generic arguments: `{name}!([Args]: \
@@ -510,8 +521,8 @@ impl LitMacro {
             };
         }
 
-        // The arguments' brackets are followed by `:`, which no expression
-        // is, so `[5, 6][0]` stays an expression.
+        // No expression has a `:` after `[…]`. So `[5, 6][0]` is still an
+        // ordinary value.
         let explicit_ty = quote! { #ty<$($args)*> };
         let explicit_call = quote! { #ty::<$($args)*>::#constructor($value) };
         let inline_explicit = inline(explicit_call.clone());
@@ -524,10 +535,9 @@ impl LitMacro {
         };
     }
 
-    /// The arms of a literal built from a proof: the proof taken
-    /// from an inline `const` block, beside a `const _` item that checks
-    /// the same call for `cargo check` (an inline `const` block in a
-    /// function body is evaluated only by a build).
+    /// The forms for text. A `const { … }` block in a function is only checked
+    /// by `cargo build`. So `port!(…)` does the same check in a `const` item
+    /// too, which `cargo check` reports.
     fn built_arms(
         &self,
         build: &Ident,
@@ -572,8 +582,7 @@ impl LitMacro {
         };
     }
 
-    /// `call` evaluated, with the guard on success and a panic naming the
-    /// type and the validation, then the value's tokens, otherwise.
+    /// The code that calls the check and panics if the value is invalid.
     fn checked(
         &self,
         call: TokenStream,
@@ -581,9 +590,9 @@ impl LitMacro {
         let guard = self.guard_call();
         let failure = self.failure();
         let allow = lint_allows(&[ScopeLint::RedundantPattern]);
-        // The binding's `@ _` keeps a caller's constant of its name from
-        // becoming the pattern; the allow is on the statement, as an
-        // expression takes no attribute.
+        // `@ _` makes sure that this is a new variable, even if you have a
+        // constant with this name. The `allow` is on the `let`, because an
+        // expression can't have one.
         return quote! {
             {
                 #allow
@@ -599,8 +608,8 @@ impl LitMacro {
         };
     }
 
-    /// The panic of a rejected constant: the type and the validation, then
-    /// the constant's tokens.
+    /// The panic for an invalid value. It shows what you wrote:
+    /// `Port: literal not in 1..: 0`.
     fn failure(&self) -> TokenStream {
         let head = &self.head;
         return quote! {
@@ -612,9 +621,8 @@ impl LitMacro {
     }
 }
 
-/// Fails where the macro's name, `lit_name` (`chosen`) or else the one
-/// derived from `ty`, is a keyword or shadows a prelude macro: at the key,
-/// or at the type.
+/// Stops the build if the macro would have the name of a keyword or of a macro
+/// that works everywhere.
 fn check_name(
     ty: &Ident,
     chosen: Option<&Ident>,
@@ -645,7 +653,8 @@ fn check_name(
     };
 }
 
-/// `crate::a::Type` as `$crate::a::Type`.
+/// `crate::net::Port` as `$crate::net::Port`, so that it also works in other
+/// crates.
 fn crate_path(path: &Path) -> syn::Result<TokenStream> {
     let mut segments = path.segments.iter();
     let starts_at_crate = path.leading_colon.is_none()
@@ -663,11 +672,10 @@ fn crate_path(path: &Path) -> syn::Result<TokenStream> {
     return Ok(quote! { $crate #(:: #rest)* });
 }
 
-/// The export name of `name!` under a `lit_path` (checked by
-/// `crate_path`): `__typekin__` and the name, then `__` before each module
-/// of the path, so `crate::net::tcp::Port` exports `port!` as
-/// `__typekin__port__net__tcp`. A path names one type, so the name is
-/// unique in the crate, and it changes only when the path does.
+/// The long name with `lit_path`: `__typekin__port__net__tcp` for
+/// `crate::net::tcp::Port`. It only changes if the path does. In rare cases,
+/// two types get the same name, for example `a__b!` in the root and `a!` in the
+/// module `b`. The compiler then reports that the macro exists twice.
 fn path_export(
     name: &Ident,
     path: &Path,
@@ -683,12 +691,9 @@ fn path_export(
     return generated(&format!("__typekin__{}{}", name.unraw(), suffix));
 }
 
-/// FNV-1a over the type name and its source location, for a macro without
-/// `lit_path`: distinct for same-named types in different modules of one
-/// crate, whose `#[macro_export]` names share the crate root, and for their
-/// guards. The file is relative to the crate's manifest directory, so the
-/// names are the same in every checkout; they change whenever the
-/// declaration moves.
+/// The number of a type. It is calculated from its name and the place where you
+/// declared it, so two types called `Port` have different numbers. The path of
+/// the file starts at your crate, so the number is the same on every computer.
 pub(crate) fn declaration(ty: &Ident) -> u64 {
     let span = ty.span();
     let start = span.start();
@@ -702,9 +707,8 @@ pub(crate) fn declaration(ty: &Ident) -> u64 {
     return hash;
 }
 
-/// `file` as rustc names it (relative to its working directory, or
-/// absolute) relative to `CARGO_MANIFEST_DIR`; as named where it lies
-/// outside it or Cargo did not invoke rustc.
+/// The path of the file, starting at your crate. If that is not possible, the
+/// path stays as it is.
 fn manifest_relative(file: &str) -> String {
     let Some(manifest) = std::env::var_os("CARGO_MANIFEST_DIR")
     else {
@@ -720,17 +724,13 @@ fn manifest_relative(file: &str) -> String {
     };
 }
 
-/// The `#[macro_export]` names of hashed exports this compilation has
-/// generated, each with the declaration (its span's `Debug`: location and
-/// macro expansion) that took it.
+/// All long names that were used so far, and the types they belong to.
 static EXPORTS: Mutex<BTreeMap<String, String>> = Mutex::new(BTreeMap::new());
 
-/// Claims `exported` for the declaration of `ty`. A `macro_rules!` that
-/// declares a `pub` type expands it at one location each time, so each
-/// expansion hashes to the same export: that is an error recommending
-/// `lit_path` at the second, where rustc would only report the duplicate
-/// macro. Where the span names no file on disk (rust-analyzer, unit tests),
-/// locations tell no declarations apart, and nothing is claimed.
+/// Uses a long name. If you use a macro of your own twice, and it declares a
+/// `pub` type, both types have the same place and so the same name. That is an
+/// error here, because the one of the compiler would be hard to understand.
+/// rust-analyzer doesn't know the place, so nothing is checked there.
 fn claim_export(
     exported: &Ident,
     ty: &Ident,

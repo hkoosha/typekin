@@ -18,16 +18,17 @@ sources:
   `alloc`, `std`, a generic parameter of the item, or a tree node stays bare, and every other path gains `super::`. So a
   bare path into a dependency crate (`uuid::Uuid`) fails to resolve (write `::uuid::Uuid` or import it); `self::Result`
   names a local alias shadowing the prelude. A macro call where a path must be anchored (a discriminant `consts!()`) is
-  an error. A private field is unreachable even from the defining module. Re-anchor the item's visibility one level
-  deeper (private → `pub(super)`), never widening it. `self::`/`super::` paths in the configuration and item gain one
-  level, except inside visibilities (`pub(in …)`): those stay as written, and each consumer re-anchors them where its
-  item lands (`inner_visibility`: hidden fields, tree nodes; tree re-exports use them as written). A `pub(self)` field
-  stays private to the child. Leave string literals alone; supported attributes do not contain paths in strings. Types
-  whose names snake-case alike (`HTTPServer`, `HttpServer`) cannot be hidden in one module (both declare
-  `__http_server`, E0428). `HideIn::Off` is reachable only from typekin's own tests: an unhidden private field lets the
-  defining module store a value outside the domain, so an integer-backed type does not own it (`Cfg::owns_value`) and
-  its generated code trusts no stored value. Fn-local declarations cannot see fn-local items from the module; that is
-  rustc's error, not a typekin diagnostic.
+  an error, and so is a name declared there (`let`, an item, `match BASE { OTHER => 1, .. }`): a constant's pattern
+  would silently become a binding. A private field is unreachable even from the defining module. Re-anchor the item's
+  visibility one level deeper (private → `pub(super)`), never widening it. `self::`/`super::` paths in the configuration
+  and item gain one level, except inside visibilities (`pub(in …)`): those stay as written, and each consumer re-anchors
+  them where its item lands (`inner_visibility`: hidden fields, tree nodes; tree re-exports use them as written). A
+  `pub(self)` field stays private to the child. Leave string literals alone; supported attributes do not contain paths
+  in strings. Types whose names snake-case alike (`HTTPServer`, `HttpServer`) cannot be hidden in one module (both
+  declare `__http_server`, E0428). `HideIn::Off` is reachable only from typekin's own tests: an unhidden private field
+  lets the defining module store a value outside the domain, so an integer-backed type does not own it
+  (`Cfg::owns_value`) and its generated code trusts no stored value. Fn-local declarations cannot see fn-local items
+  from the module; that is rustc's error, not a typekin diagnostic.
 
 ## Carrier items
 

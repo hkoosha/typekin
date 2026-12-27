@@ -1,7 +1,12 @@
-# Inlining `hot::map`
+# Inlining `hot::rescale`
 
-`typekin_proof::internal::hot::map` converts the value of a `Rescale` friend. Generated code calls it with constants for
-everything but the value. This asks whether `#[inline(always)]` on it is worth its code.
+`typekin_proof::internal::hot::rescale` converts the value of a `Rescale` friend. Generated code calls it with constants
+for everything but the value. This asks whether `#[inline(always)]` on it is worth its code.
+
+**All numbers here are for the code of 2026-12-25.** The function was called `map` then, and calculated in `u128` with
+a remainder. For spans of up to 64 bits, the inlined function now usually takes fewer instructions and less time, see
+[`hot_map_exact`](../hot_map_exact/README.md). A call has not been measured again. The calculation for longer spans is
+almost the same as then.
 
 ## Findings
 
@@ -14,9 +19,9 @@ everything but the value. This asks whether `#[inline(always)]` on it is worth i
 
 ## Why `muldiv_wide` is always inlined
 
-`muldiv_wide`, the part of `map` for spans of 2^64 and more, first had a plain `#[inline]`, so that LLVM could share it
-where size matters. We changed that to `#[inline(always)]` on 2026-12-25, because the hint gave the right result only by
-luck.
+`muldiv_wide`, the part of `rescale` for spans of 2^64 and more, first had a plain `#[inline]`, so that LLVM could share
+it where size matters. We changed that to `#[inline(always)]` on 2026-12-25, because the hint gave the right result only
+by luck.
 
 A one-off experiment showed it. Merging its helper `divide` into it, which changes nothing in what it computes, made
 LLVM stop inlining it into two of the three conversions with a `u128`, at `opt-level = 3`:
@@ -28,7 +33,7 @@ LLVM stop inlining it into two of the three conversions with a `u128`, at `opt-l
 | `u128` to `u8`     | 3.7      | 3.7              | 3.7                  |
 
 LLVM weighs the size of a function against a limit, and `muldiv_wide` is probably close to it. A small edit or a new
-LLVM could cost half the speed. The assembly tests would probably miss it: both sides they compare call `map`.
+LLVM could cost half the speed. The assembly tests would probably miss it: both sides they compare call `rescale`.
 
 The price is size at `s`. There, each conversion onto a `u128` had 31 to 33 instructions and shared 228. Now each has
 133 to 144, but takes about 4 ns less. Conversions up to 64 bits do not change: the constants select their path while

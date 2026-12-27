@@ -284,6 +284,40 @@ mod tests {
         );
     }
 
+    /// `OTHER` could be a constant of the caller, which would silently become
+    /// a new binding inside the module.
+    #[test]
+    fn name_declared_in_a_discriminant_is_an_error() {
+        for value in [
+            "match BASE { OTHER => 1, _ => 2 }",
+            "{ let it = BASE; it << 1 }",
+            "{ const IT: u8 = 1; IT }",
+        ] {
+            let config =
+                syn::parse_str::<crate::typ::bitflag::cfg::Cfg>("repr = u8");
+            assert!(config.is_ok(), "{value}");
+            let source = format!("enum Perm {{ Read = {value} }}");
+            let item = syn::parse_str::<ItemEnum>(&source);
+            assert!(item.is_ok(), "{value}");
+            let expansion = crate::typ::bitflag::maker::ekran(
+                Box::new(config.unwrap()),
+                item.unwrap(),
+            );
+            let Err(error) = expansion
+            else {
+                panic!("{value} is rejected");
+            };
+
+            assert_eq!(
+                error.to_string(),
+                "typekin writes this expression in the type's hidden module \
+                and cannot tell a name declared here from a constant of \
+                yours; calculate the value in a constant and write its name",
+                "{value}",
+            );
+        }
+    }
+
     #[test]
     fn anchored_discriminant_names_the_caller_constant() {
         let config =

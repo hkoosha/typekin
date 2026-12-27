@@ -13,9 +13,9 @@ sources:
   source set into the target's domain.
 - Every integer-backed type, fixed-overlay entry point, bitflag value type and packed record implements
   `typekin::proof::IntKin`, a float-backed type `FloatKin` (ADR 0026), in every mode (ADR 0041): its
-  `const DOMAIN` is an `IntDomain<Self>` (`FloatDomain<Self>`) built by `const fn` builders (`new(signed, bits)`,
-  per-width `with_form` or `without_form` why it has none, an 8-bit `with_table`, `with_extremes`, `with_declaration`,
-  and under `unsafe_code = allow` the `unsafe` `vouched()`). Forms and tables cover every value the type can
+  `const DOMAIN` is an `IntDomain<Self>` (`FloatDomain<Self>`) built by `const fn` builders (`of_signed(bits)` or
+  `of_unsigned(bits)`, per-width `with_form` or `without_form` why it has none, an 8-bit `with_table`, `with_extremes`,
+  `with_declaration`, and under `unsafe_code = allow` the `unsafe` `vouched()`). Forms and tables cover every value the type can
   hold. The [extremes](numeric-domains.md#published-extremes) describe accepted values. No flag withdraws
   publication. Generated code reads a source fully qualified, `<Src as ::typekin::proof::IntKin>::DOMAIN`
   (`{external_path}::proof` under `external_path`), so no import is needed and no user inherent item collides, and reads the raw
@@ -68,7 +68,7 @@ sources:
   distinct endpoints; a singleton target is a constant map. Round only the final coordinate: `half_away` takes
   `-1.5` to `-2`, `floor` toward negative infinity and `ceil` toward positive infinity. Keep the exhaustive signed
   and unsigned comparisons for every rounding mode in `ztests/e2e/test_rescale.rs` and the wide division boundary
-  cases in `typekin-proof/src/internal/hot.rs`.
+  cases in `typekin-proof/src/ztests/unit/t_hot.rs`.
 
 ## Implied checks of `Make`
 

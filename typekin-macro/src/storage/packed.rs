@@ -1,16 +1,32 @@
-//! `packed`: a named-field struct becomes a transparent unsigned integer
-//! whose fields are typed bit windows, `#[bits(LO..HI)]` or `#[bit(N)]`,
-//! bit 0 least significant.
+//! Several small values in one integer.
 //!
-//! A window holds the low bits of its field's raw value; a read restores
-//! the raw value as `as` widens it. Rustc proves each typekin field's
-//! published domain fits its window. `make` and the `with_*` setters trust
-//! vouched fields; unvouched ones require masking and validation. Unclaimed
-//! bits are always zero, so raw equality is field equality.
+//! ```text
+//! #[typekin::packed(repr = u16)]
+//! struct Header {
+//!     #[bits(0..8)]
+//!     data: u8,
+//!     #[bits(8..14)]
+//!     version: Version,
+//!     #[bit(15)]
+//!     sealed: bool,
+//! }
+//! ```
 //!
-//! The integral core (`try_make`, `raw`, comparisons, `Hash`, Serde, and the
-//! `Within` source items) comes from `integral::maker::ekran_with`, validated by one
-//! generated callback.
+//! This becomes a struct with a single `u16`. Each field is a part of its bits.
+//! Bit 0 is the lowest one. There is a method to read each field, such as
+//! `version()`, and one that returns a changed copy, such as `with_version(…)`.
+//!
+//! - **Fields that don't fit** are an error. A `Version` with `domain = ..64`
+//!   fits into 6 bits, but with `..=64` it doesn't. The compiler finds that
+//!   out, because only it can see both types.
+//! - **Bits without a field**, such as bit 14 here, must always be 0. So two
+//!   values are equal if their integers are equal.
+//! - **Checks:** values that you put in are already valid, so `make` and
+//!   `with_…` don't have to check them. `try_make` takes any integer, so it
+//!   checks all fields.
+//!
+//! `integral` writes everything that is not about fields, such as `try_make`,
+//! `raw`, `Hash` and Serde.
 
 use proc_macro2::{
     Ident,
@@ -76,6 +92,7 @@ use crate::zmachinery::hide::{
     anchor_type,
 };
 use crate::zmachinery::lib::{
+    Check,
     Failure,
     FnAttrs,
     ItemAttr,
@@ -84,16 +101,21 @@ use crate::zmachinery::lib::{
     Konsts,
     NUMERIC_LINTS,
     Named as _,
+    OnInvalid,
     Output,
     Site,
     StdTrait,
+    Validation,
     check_attributes,
     derive_attr,
     in_order,
     lint_scope,
     one_or_list,
+    panic_with,
     parse_inner,
+    peeled,
     reject_generics,
+    unwrap_or_panic,
 };
 use crate::zmachinery::names::{
     ItemName,
@@ -117,21 +139,22 @@ use crate::zmachinery::values::{
     Width,
 };
 
-/// The item shape `packed` accepts.
+/// The error for anything that is not such a struct.
 const SHAPE: &str = "`packed` needs a non-generic struct with named fields";
 
-/// A field's position attributes, the only ones besides doc comments: the
-/// fields become bits, so nothing else would reach the output.
+/// The attributes that say where a field is. Besides them, only documentation
+/// is allowed on a field. The fields are gone after this, so any other
+/// attribute would be lost.
 const BITS: &str = "bits";
 const BIT: &str = "bit";
 const POSITIONS: [&str; 2] = [
     BITS,
     BIT,
 ];
+/// The error if there is none of them, or more than one.
 const POSITION: &str = "each field needs one `#[bits(..)]` or `#[bit(..)]`";
 
-/// What a packed record may write itself, with the flag of typekin's own;
-/// its `#[repr]`, `Clone`, and `Copy` are always typekin's.
+/// Derives that you can write yourself, and the flag that turns off ours.
 const ITEM_ATTRS: [(ItemAttr, PackedFlag); 6] = [
     (ItemAttr::Derive(StdTrait::Debug), PackedFlag::Debug),
     (ItemAttr::Derive(StdTrait::Eq), PackedFlag::Eq),
@@ -141,31 +164,24 @@ const ITEM_ATTRS: [(ItemAttr, PackedFlag); 6] = [
     (ItemAttr::Derive(StdTrait::PartialOrd), PackedFlag::Ord),
 ];
 
-/// The field type that takes one bit.
+/// The type that needs only one bit.
 const BOOL: &str = "bool";
 
-/// The modules a primitive's path may name it through: `core::primitive::u8`.
+/// A primitive can also be written as `core::primitive::u8`.
 const PRIMITIVE_ROOTS: [&str; 2] = [
     "core",
     "std",
 ];
 const PRIMITIVE_MODULE: &str = "primitive";
 
-/// Field types rejected by name: floats and text.
+/// Types that get their own error message.
 const FLOATS: [&str; 2] = [
     "f16",
     "f128",
 ];
 const TEXT: &str = "String";
 
-/// The integral inherent functions every packed record has, which a field
-/// name cannot take.
-const INTEGRAL_FNS: [&str; 2] = [
-    "raw",
-    "try_make",
-];
-
-/// The integral flags each packed flag turns on.
+/// What `integral` has to generate for each of our flags.
 const FORWARDED: &[(PackedFlag, &[IntegralFlag])] = &[
     (
         PackedFlag::Eq,
@@ -185,8 +201,7 @@ const FORWARDED: &[(PackedFlag, &[IntegralFlag])] = &[
     (PackedFlag::Serde, &[IntegralFlag::Serde]),
 ];
 
-/// The whole expansion: the record first, then the values struct and the
-/// generated code.
+/// The start: turns the struct and its settings into code.
 pub(crate) fn ekran(
     cfg: Box<Cfg>,
     item: PackedItem,
@@ -222,7 +237,7 @@ pub(crate) fn ekran(
 
 // =============================================================================
 
-/// The annotated struct; any other item fails at its span.
+/// The struct with the attribute. Anything else is an error.
 pub(crate) struct PackedItem(ItemStruct);
 
 impl Parse for PackedItem {
@@ -271,25 +286,27 @@ impl Hideable for PackedItem {
 
 // =============================================================================
 
-/// Bits `lo..hi` of the raw value, bit 0 least significant.
+/// The bits of a field, from `lo` up to but not including `hi`.
 #[derive(Clone, Copy, Debug)]
 struct Window {
     lo: u32,
     hi: u32,
-    /// Written `#[bit(N)]`.
+    /// Whether it was written as `#[bit(9)]`.
     single: bool,
 }
 
 impl Window {
+    /// How many bits it has.
     fn width(self) -> u32 {
         return self.hi - self.lo;
     }
 
-    /// The window's bits in place.
+    /// An integer in which only these bits are 1.
     fn mask(self) -> u128 {
         return ones(self.width()) << self.lo;
     }
 
+    /// Whether both have a bit in common.
     fn overlaps(
         self,
         that: Self,
@@ -297,12 +314,12 @@ impl Window {
         return self.lo < that.hi && that.lo < self.hi;
     }
 
-    /// `bit 9` or `bits 10..16`, for diagnostics.
+    /// For error messages: `bit 9` or `bits 10..16`.
     fn text(self) -> String {
         return window_text(self.single, self.lo.into(), self.hi.into());
     }
 
-    /// `verb` after [`Self::text`]: `exceeds` after one bit, else `exceed`.
+    /// For error messages: `exceeds` for one bit, `exceed` for several.
     fn agree(
         self,
         verb: &str,
@@ -311,8 +328,7 @@ impl Window {
     }
 }
 
-/// `bit 9` or `bits 10..16`: bits `lo..hi`, written `#[bit(..)]` when
-/// `single`.
+/// For error messages: `bit 9` or `bits 10..16`.
 fn window_text(
     single: bool,
     lo: u128,
@@ -324,7 +340,7 @@ fn window_text(
     };
 }
 
-/// `verb` after [`window_text`]: `exceeds` after one bit, else `exceed`.
+/// For error messages: `exceeds` for one bit, `exceed` for several.
 fn agree(
     single: bool,
     verb: &str,
@@ -335,7 +351,7 @@ fn agree(
     };
 }
 
-/// The low `bits` bits set.
+/// An integer in which the lowest bits are 1.
 fn ones(bits: u32) -> u128 {
     return match bits {
         128 => u128::MAX,
@@ -343,13 +359,13 @@ fn ones(bits: u32) -> u128 {
     };
 }
 
-/// The bits some field's window claims.
+/// An integer in which all bits that belong to a field are 1.
 fn claimed(fields: &[Field]) -> u128 {
     return fields.iter().fold(0, |it, field| it | field.window.mask());
 }
 
-/// The fields as written, which decide what a record accepts:
-/// `#[bits(0..8)] data: u8, #[bit(9)] sealed: bool`.
+/// The fields as text, such as `#[bits(0..8)] data: u8, #[bit(9)] sealed:
+/// bool`. The type publishes this.
 fn fields_dsl(fields: &[Field]) -> String {
     let fields = fields.iter().map(|it| {
         let Window { lo, hi, single } = it.window;
@@ -362,7 +378,7 @@ fn fields_dsl(fields: &[Field]) -> String {
     return fields.collect::<Vec<_>>().join(", ");
 }
 
-/// `n bit` or `n bits`.
+/// For error messages: `1 bit` or `2 bits`.
 fn bit_count(bits: u32) -> String {
     return match bits {
         1 => "1 bit".to_string(),
@@ -370,34 +386,40 @@ fn bit_count(bits: u32) -> String {
     };
 }
 
-/// A field type's encoding.
+/// What kind of type a field has.
 #[derive(Clone, Copy, Debug)]
 enum Shape {
-    /// One bit.
+    /// A `bool`, which has one bit.
     Bool,
-    /// Exactly its own width, cast.
+    /// A primitive. It must have exactly as many bits as its type.
     Primitive(N),
-    /// A typekin integer type: built from its raw value with `try_make`, its
-    /// fit proven at compile time.
+    /// A typekin type. It can have fewer bits than its primitive, if all of its
+    /// values fit.
     Backed,
 }
 
-/// One field: its accessors' name, visibility, and docs, and its window.
+/// A field.
 struct Field {
     name: Ident,
     vis: Visibility,
     docs: Vec<Attribute>,
-    /// The field's type as the code names it ([`anchor_type`]).
+    /// The type as the generated code has to write it. The path can differ if
+    /// the code is in another module.
     ty: Type,
-    /// The field's type as written, for messages.
+    /// The type as you wrote it, for error messages.
     written: Type,
     shape: Shape,
     window: Window,
 }
 
-/// Every field with its window, checked against `repr` and each other.
-/// Hidden, a private field's accessors become visible to the defining
-/// module (`pub(super)`), as the field itself was.
+impl Field {
+    /// Whether it has a typekin type.
+    fn is_backed(&self) -> bool {
+        return matches!(self.shape, Shape::Backed);
+    }
+}
+
+/// Reads all fields. It is an error if two of them share a bit.
 fn parse_fields(
     item: &ItemStruct,
     repr: N,
@@ -444,8 +466,9 @@ fn parse_fields(
     return Ok(fields);
 }
 
-/// The accessors' visibility: the field's, one module deeper when hidden.
-/// `pub(super)` was already re-anchored (`Envelope::prepare`).
+/// The visibility of the field's methods. It is that of the field. If the code
+/// is in another module (`hidden`), a private field needs `pub(super)`, so that
+/// you can still use it.
 fn accessor_visibility(
     visibility: &Visibility,
     hidden: bool,
@@ -461,8 +484,7 @@ fn accessor_visibility(
     };
 }
 
-/// The field's one position attribute; `check_attributes` let only doc
-/// comments beside it.
+/// Finds the attribute with the bits of a field.
 fn window_of(
     field: &syn::Field,
     repr: N,
@@ -486,7 +508,7 @@ fn window_of(
     };
 }
 
-/// `#[bits(LO..HI)]`, `#[bits(LO..=HI)]`, or `#[bit(N)]`, within `repr`.
+/// Reads this attribute, and checks that the bits exist.
 fn window_in(
     attribute: &Attribute,
     single: bool,
@@ -517,33 +539,29 @@ fn window_in(
             repr.name(),
         ));
     }
-    // Both ends are at most 128, the widest `repr`.
-    let [
-        lo,
-        hi,
-    ] = [
-        lo,
-        end,
-    ]
-    .map(|it| it as u32);
-    return Ok(Window { lo, hi, single });
+    return Ok(Window {
+        lo: lo as u32,
+        hi: end as u32,
+        single,
+    });
 }
 
-/// `N`: the bit and its end, which may lie past every `repr`.
+/// Reads the 9 of `#[bit(9)]`. Returns the start, the end and the text.
 fn parse_bit(input: ParseStream) -> syn::Result<(u128, u128, String)> {
     let bit = input.parse::<LitInt>()?.base10_parse::<u64>()?;
     let bit = u128::from(bit);
     return Ok((bit, bit + 1, bit.to_string()));
 }
 
-/// `LO..HI` or `LO..=HI`: the start, the exclusive end, and the range as
-/// written.
+/// The same for `#[bits(0..8)]` or `#[bits(0..=7)]`.
 fn parse_range(input: ParseStream) -> syn::Result<(u128, u128, String)> {
     let lo = u128::from(input.parse::<LitInt>()?.base10_parse::<u64>()?);
     let inclusive = input.peek(Token![..=]);
-    match inclusive {
-        true => input.parse::<Token![..=]>().map(|_| ())?,
-        false => input.parse::<Token![..]>().map(|_| ())?,
+    if inclusive {
+        input.parse::<Token![..=]>()?;
+    }
+    else {
+        input.parse::<Token![..]>()?;
     }
     let hi = u128::from(input.parse::<LitInt>()?.base10_parse::<u64>()?);
     return Ok(match inclusive {
@@ -552,13 +570,13 @@ fn parse_range(input: ParseStream) -> syn::Result<(u128, u128, String)> {
     });
 }
 
-/// The bit width of a fixed-width integer type.
+/// How many bits the primitive has.
 fn repr_bits(repr: N) -> u32 {
-    return repr.bits_for_pointer_width(Width::W64) as u32;
+    return repr.bits_for_pointer_width(Width::W64);
 }
 
-/// The primitive a field type names: a lone identifier, or one under
-/// `core::primitive` or `std::primitive`.
+/// The name of the type if it could be a primitive: `u8` or
+/// `core::primitive::u8`.
 fn primitive_name(path: &TypePath) -> Option<&Ident> {
     if path.qself.is_some() {
         return None;
@@ -580,13 +598,14 @@ fn primitive_name(path: &TypePath) -> Option<&Ident> {
     return Some(&segments[2].ident);
 }
 
-/// The field type's encoding; `bool` and primitives must fill their window.
+/// Finds out what kind of type a field has. A `bool` or a primitive must have
+/// the right number of bits.
 fn shape_of(
     ty: &Type,
     window: Window,
     span: Span,
 ) -> syn::Result<Shape> {
-    let Type::Path(path) = crate::zmachinery::lib::peeled(ty)
+    let Type::Path(path) = peeled(ty)
     else {
         return ty.fail(
             "packed fields are `bool`, fixed-width primitive integers, or \
@@ -631,33 +650,34 @@ fn shape_of(
 
 // =============================================================================
 
-/// The record's generated code.
+/// Everything that is needed to write the code.
 struct Maker {
     cfg: Box<Cfg>,
     ty: Ident,
-    repr: N,
-    /// The repr, as generated code names it: `::core::primitive::u32`.
+    /// The primitive that holds the bits, such as `u16`.
     el: N,
     fields: Vec<Field>,
     names: ResolvedNames<PackedName>,
-    /// The integral names the field types publish.
+    /// The names that `integral` uses. The fields can be typekin types, so they
+    /// have the same methods.
     integral: ResolvedNames<IntegralName>,
     storage: StoragePlan,
     int: Box<integral::cfg::Cfg>,
-    /// `const` on the accessors (`konst_value`).
+    /// `const` for the methods, or nothing.
     konst: Option<TokenStream>,
-    /// `const` on the validator whenever a const item calls it.
+    /// `const` for the function that checks an integer, or nothing. It is also
+    /// `const` if a constant needs it.
     valid_konst: Option<TokenStream>,
-    /// The record's carrier as an expression path, which holds the
-    /// validator.
+    /// The path of the helper type, which holds that function.
     items: TokenStream,
 }
 
 impl Maker {
+    /// Prepares names and settings.
     fn new(
         cfg: Box<Cfg>,
         ty: Ident,
-        repr: N,
+        el: N,
         fields: Vec<Field>,
     ) -> syn::Result<Self> {
         let owner = PackedOwner {
@@ -675,21 +695,15 @@ impl Maker {
             &syn::Generics::default(),
         );
         let non_zero = cfg.flags.has(PackedFlag::NonZero);
-        if non_zero
-            && fields.iter().all(|it| !matches!(it.shape, Shape::Backed))
-        {
+        if non_zero && !fields.iter().any(Field::is_backed) {
             return cfg.explicit_span(PackedFlag::NonZero).fail(
                 "`non_zero` needs a field whose type can exclude zero; `bool` \
                 and primitive fields admit zero",
             );
         }
         let valid = names.get(PackedName::ValidFn);
-        let int = integral_cfg(
-            &cfg,
-            repr,
-            &parse_quote! { #items::#valid },
-            &fields,
-        )?;
+        let int =
+            integral_cfg(&cfg, el, &parse_quote! { #items::#valid }, &fields)?;
         let konst = Konst::konst(int.konst_for(&[Konsts::Value]));
         let valid_konst = Konst::konst(
             int.try_make_konst()
@@ -697,11 +711,10 @@ impl Maker {
                 || int.helper_konst(),
         );
         let this = Self {
-            el: repr,
-            storage: StoragePlan::new(repr, non_zero),
+            el,
+            storage: StoragePlan::new(el, non_zero),
             cfg,
             ty,
-            repr,
             fields,
             names,
             integral,
@@ -714,10 +727,13 @@ impl Maker {
         return Ok(this);
     }
 
-    /// A field name that a generated function already takes fails.
+    /// Stops the build if a field is called like a generated method, for
+    /// example `raw` or `make`.
     fn reject_collisions(&self) -> syn::Result<()> {
-        let mut taken = INTEGRAL_FNS.map(str::to_string).to_vec();
-        taken.push(self.integral.get(IntegralName::RawFn).to_string());
+        let mut taken = vec![
+            "try_make".to_string(),
+            self.integral.get(IntegralName::RawFn).to_string(),
+        ];
         if self.cfg.flags.has(PackedFlag::ValuesStruct) {
             taken.push(self.names.get(PackedName::MakeFn).to_string());
             taken.push(self.names.get(PackedName::FieldsFn).to_string());
@@ -736,9 +752,7 @@ impl Maker {
         return Ok(());
     }
 
-    /// `repr(transparent)`, `Copy`, the (possibly const) `Clone` derive, and
-    /// the structural comparisons of the record's flags
-    /// (`Cfg::derive_comparisons`).
+    /// The derives of the struct.
     fn attributes(&self) -> TokenStream {
         let derive_clone = self.cfg.wide.konst.derive_clone();
         let derive_comparisons = self.int.derive_comparisons(false);
@@ -751,16 +765,16 @@ impl Maker {
         };
     }
 
-    /// The values struct and the error types beside the record, then the
-    /// lint scope; and the error types' names, which `hide_in` re-exports.
+    /// All generated code but the struct itself, and the names of the error
+    /// types, which have to be exported if the code is in another module.
     fn ekran(
         self,
         envelope: &Envelope,
     ) -> syn::Result<(TokenStream, Vec<ItemName>)> {
         let visibility = envelope.beside();
         let values = self.ekran_values(&visibility);
-        // The record's own items, written before its integral core takes
-        // the configuration.
+        // This must be written first, because `integral` takes the settings
+        // below.
         let validator = self.ekran_validator();
         let accessors = self.ekran_accessors();
         let debug = self.ekran_debug();
@@ -799,17 +813,17 @@ impl Maker {
     // -------------------------------------------------------------------------
     // Encoding
 
-    /// A shift amount or bit count.
+    /// A number of bits, as code.
     fn amount(value: u32) -> Literal {
         return Literal::u32_unsuffixed(value);
     }
 
-    /// A mask, in hexadecimal, typed by its context.
+    /// An integer as code, written as `0xff`.
     fn mask(value: u128) -> LitInt {
         return LitInt::new(&format!("{value:#x}"), Span::call_site());
     }
 
-    /// `field`'s bits of `raw`, shifted down.
+    /// The code that takes the bits of a field out of the integer.
     fn bits(
         &self,
         field: &Field,
@@ -820,9 +834,8 @@ impl Maker {
         return quote! { ((#raw >> #lo) & #ones) };
     }
 
-    /// `<Type>::item` of a typekin field, spanned at the field's type: a
-    /// type that has no such item (a plain enum, an alias of a primitive)
-    /// fails at the field, not at the attribute.
+    /// A function of the field's type, such as `Version::try_make`. If the type
+    /// has no such function, the error points to the field.
     fn field_item(
         field: &Field,
         mut item: Ident,
@@ -833,8 +846,8 @@ impl Maker {
         return quote_spanned! {span=> <#ty>::#item };
     }
 
-    /// Bind a published domain to the field's own type.
-    /// A missing `IntKin` implementation is reported at that type.
+    /// What the field's type publishes about its values. If it publishes
+    /// nothing, the error points to the field.
     fn field_kin(
         &self,
         field: &Field,
@@ -844,16 +857,17 @@ impl Maker {
         return quote_spanned! {ty.span()=> <#ty as #kin> };
     }
 
-    /// A typekin field's raw value from its bits of `raw`, as its
-    /// constructors take it: sign-extended when its raw type is signed.
+    /// The code that turns the bits of a field back into the primitive of its
+    /// type. Negative numbers need care: -1 has the bits `1111`, and has to
+    /// become `11111111` again.
     fn backed_raw(
         &self,
         field: &Field,
         raw: &TokenStream,
     ) -> TokenStream {
         let bits = self.bits(field, raw);
-        let pad = Self::amount(repr_bits(self.repr) - field.window.width());
-        let signed = self.repr.signed();
+        let pad = Self::amount(repr_bits(self.el) - field.window.width());
+        let signed = self.el.signed();
         let kin = self.field_kin(field);
         return quote! {
             if const { #kin::DOMAIN.signed() } {
@@ -865,8 +879,7 @@ impl Maker {
         };
     }
 
-    /// The public constructor checks raw ingress and, on stable, reads a
-    /// field. The error is `Copy` even when it is a named error enum.
+    /// The code that makes the value of a field and checks it.
     fn try_field(
         field: &Field,
         value: TokenStream,
@@ -876,38 +889,32 @@ impl Maker {
         return quote! { #try_make(#value) };
     }
 
-    /// A getter rechecks the field's bits. Match the stable `Result`
-    /// directly rather than converting it to an `Option` first.
+    /// The same, but it panics if the value is not valid. That can't happen,
+    /// because the integer was checked before.
     fn read_field(
         field: &Field,
         value: TokenStream,
     ) -> TokenStream {
         let message = "typekin packed field invariant violated";
         let read = Self::try_field(field, value);
-        return crate::zmachinery::lib::unwrap_or_panic(read, message);
+        return unwrap_or_panic(read, message);
     }
 
-    /// Whether every typekin field's type vouches for its published domain.
-    /// Evaluate the policy here and in `encode` at compile time: a pair of
-    /// domain accessor calls per field can keep `make` from inlining in MIR,
-    /// leaving LLVM to unpack the values struct before shifting the fields.
+    /// Whether all fields have a type that promises that its published domain
+    /// is right. This is one constant for all fields, because then the compiler
+    /// can optimize `make` better.
     fn all_vouched(&self) -> TokenStream {
-        let vouched = self
-            .fields
-            .iter()
-            .filter(|it| matches!(it.shape, Shape::Backed))
-            .map(|field| {
-                let kin = self.field_kin(field);
-                return quote! { #kin::DOMAIN.is_vouched() };
-            });
+        let vouched = self.backed_fields().map(|field| {
+            let kin = self.field_kin(field);
+            return quote! { #kin::DOMAIN.is_vouched() };
+        });
         return quote! { const { true #(&& #vouched)* } };
     }
 
-    /// `value`, a valid value of `field`'s type, in place in the raw type.
-    /// An unsigned type's value is proven to fit its window as it is; a
-    /// signed one's sign extension is masked off, and so is every value of
-    /// a type that does not vouch for its domain, so it never reaches
-    /// another field's bits.
+    /// The code that puts the value of a field into its place. The bits above
+    /// it must not change. A negative number has ones there, so they are
+    /// removed. The same is done for types that don't promise anything about
+    /// their values.
     fn encode(
         &self,
         field: &Field,
@@ -943,36 +950,34 @@ impl Maker {
         };
     }
 
-    /// The record built from `raw`, which every field value fits: debug
-    /// builds check it. Where a field's type does not vouch for its domain
-    /// (`typekin::proof`), release builds validate it too and panic as
-    /// `try_make` rejects.
+    /// The code that makes the struct from `__raw`. Only debug builds check it
+    /// again. If the type of a field promises nothing, release builds check it
+    /// too.
     fn construct(&self) -> TokenStream {
         let valid: Path = {
             let (items, valid) =
                 (&self.items, self.names.get(PackedName::ValidFn));
             parse_quote! { #items::#valid }
         };
-        let messages = self.int.messages(&self.ty, Num::Int(self.repr));
+        let messages = self.int.messages(&self.ty, Num::Int(self.el));
         let zero = messages.panic(Failure::Zero);
         let storage = self.storage.storage_expression(quote! { __raw }, &zero);
         let violated = "typekin packed record invariant violated";
-        let built = crate::zmachinery::lib::Validation::new(
+        let built = Validation::new(
             None,
             core::slice::from_ref(&valid),
             &quote! { __raw },
         )
         .construct(
-            crate::zmachinery::lib::Check::DebugOnly(violated),
-            crate::zmachinery::lib::OnInvalid::Panic(violated.to_string()),
+            Check::DebugOnly(violated),
+            OnInvalid::Panic(violated.to_string()),
             quote! { Self(#storage) },
         );
-        if !self.has_backed_types() {
+        if !self.fields.iter().any(Field::is_backed) {
             return built;
         }
         let vouched = self.all_vouched();
-        let panic =
-            crate::zmachinery::lib::panic_with(&messages.panic(Failure::Value));
+        let panic = panic_with(&messages.panic(Failure::Value));
         return quote! {
             if !#vouched && !#valid(__raw) {
                 #panic
@@ -981,19 +986,16 @@ impl Maker {
         };
     }
 
-    /// Whether some field is a typekin type, whose published domain the
-    /// record's proofs read.
-    fn has_backed_types(&self) -> bool {
-        return self
-            .fields
-            .iter()
-            .any(|it| matches!(it.shape, Shape::Backed));
+    /// The fields with a typekin type.
+    fn backed_fields(&self) -> impl Iterator<Item = &Field> {
+        return self.fields.iter().filter(|it| it.is_backed());
     }
 
     // -------------------------------------------------------------------------
     // Emitters
 
-    /// The field values of `make` and `fields`.
+    /// The struct with all fields as ordinary values, such as `HeaderValues`.
+    /// `make` takes it, and `fields` returns it.
     fn ekran_values(
         &self,
         visibility: &Visibility,
@@ -1039,15 +1041,15 @@ impl Maker {
         };
     }
 
-    /// The validation callback of raw ingress: unclaimed bits are zero, and
-    /// each typekin field's bits are a valid value of its type.
+    /// The function that checks an integer: bits without a field must be 0, and
+    /// all others must be valid values.
     fn ekran_validator(&self) -> TokenStream {
         let el = &self.el;
         let items = &self.items;
         let valid = self.names.get(PackedName::ValidFn);
         let konst = &self.valid_konst;
         let raw = quote! { __raw };
-        let unclaimed = ones(repr_bits(self.repr)) & !claimed(&self.fields);
+        let unclaimed = ones(repr_bits(self.el)) & !claimed(&self.fields);
         let gaps = (unclaimed != 0).then(|| {
             let unclaimed = Self::mask(unclaimed);
             quote! {
@@ -1056,19 +1058,15 @@ impl Maker {
                 }
             }
         });
-        let checks = self
-            .fields
-            .iter()
-            .filter(|it| matches!(it.shape, Shape::Backed))
-            .map(|field| {
-                let value = self.backed_raw(field, &raw);
-                let check = Self::try_field(field, value);
-                return quote! {
-                    if #check.is_err() {
-                        return false;
-                    }
-                };
-            });
+        let checks = self.backed_fields().map(|field| {
+            let value = self.backed_raw(field, &raw);
+            let check = Self::try_field(field, value);
+            return quote! {
+                if #check.is_err() {
+                    return false;
+                }
+            };
+        });
         return quote! {
             impl #items {
                 #[must_use]
@@ -1082,7 +1080,7 @@ impl Maker {
         };
     }
 
-    /// `make` and `fields`, then each field's getter and setter.
+    /// All methods for the fields.
     fn ekran_accessors(&self) -> TokenStream {
         let ty = &self.ty;
         let values = self.values_fns();
@@ -1099,27 +1097,22 @@ impl Maker {
         };
     }
 
-    /// `#[track_caller]` for a function that builds the record: `NonZero`
-    /// storage tests the bits for zero, and a typekin field's type that
-    /// does not vouch for its domain is validated (`construct`). The
-    /// `debug_assert!` of the fit proof does not count.
+    /// `#[track_caller]` for methods that make the struct, if they can panic.
     fn track_write(&self) -> Option<TokenStream> {
-        let panics = self.storage.write_panics() || self.has_backed_types();
+        let panics = self.storage.write_panics()
+            || self.fields.iter().any(Field::is_backed);
         return FnAttrs::of(panics, Output::Unmarked).track_caller;
     }
 
-    /// `#[track_caller]` for a function that reads `fields`: a type
-    /// field's getter re-checks its bits and panics on invalid input.
+    /// The same for methods that read a field.
     fn track_read<'a>(
         fields: impl IntoIterator<Item = &'a Field>
     ) -> Option<TokenStream> {
-        let checks = fields
-            .into_iter()
-            .any(|it| matches!(it.shape, Shape::Backed));
+        let checks = fields.into_iter().any(Field::is_backed);
         return FnAttrs::of(checks, Output::Unmarked).track_caller;
     }
 
-    /// `make` from the values struct and `fields` back to it.
+    /// `make` and `fields`.
     fn values_fns(&self) -> Option<TokenStream> {
         if !self.cfg.flags.has(PackedFlag::ValuesStruct) {
             return None;
@@ -1158,7 +1151,7 @@ impl Maker {
         });
     }
 
-    /// The field's value, read from its bits.
+    /// The method that reads a field.
     fn getter(
         &self,
         field: &Field,
@@ -1197,7 +1190,8 @@ impl Maker {
         };
     }
 
-    /// The record with the field replaced: its bits cleared, then set.
+    /// The method that returns a copy with a new value for one field:
+    /// `with_version(…)`.
     fn setter(
         &self,
         index: usize,
@@ -1214,8 +1208,7 @@ impl Maker {
         let konst = &self.konst;
         let setter = self.names.get(PackedName::Setter(index));
         let self_raw = self.storage.extract(quote! { self.0 });
-        let kept =
-            Self::mask(ones(repr_bits(self.repr)) & !field.window.mask());
+        let kept = Self::mask(ones(repr_bits(self.el)) & !field.window.mask());
         let value = self.encode(field, &quote! { #name });
         let construct = self.construct();
         let track_caller = self.track_write();
@@ -1231,7 +1224,7 @@ impl Maker {
         };
     }
 
-    /// `Record { field: value, .. }` through the getters.
+    /// `Debug`. It shows the fields, not the integer.
     fn ekran_debug(&self) -> TokenStream {
         if !self.cfg.flags.has(PackedFlag::Debug) {
             return TokenStream::new();
@@ -1262,13 +1255,11 @@ impl Maker {
     // -------------------------------------------------------------------------
     // Proofs
 
-    /// One fit proof per typekin field and the `non_zero` proof, each a
-    /// constant rustc evaluates during `cargo check`.
+    /// The proofs that all fields fit, and for `non_zero`. They are constants,
+    /// so `cargo check` already finds errors.
     fn ekran_proofs(&self) -> TokenStream {
         let mut fits = self
-            .fields
-            .iter()
-            .filter(|it| matches!(it.shape, Shape::Backed))
+            .backed_fields()
             .map(|field| self.fit_proof(field))
             .collect::<TokenStream>();
         if !fits.is_empty() {
@@ -1277,10 +1268,7 @@ impl Maker {
         return fits;
     }
 
-    /// Every value of a typekin field fits its window: its raw type is at
-    /// least as wide, and when wider, its 8-bit table (exact) or else its
-    /// form lies in the window's range, read as the field's raw type reads
-    /// it.
+    /// The proof that every value of a field's type fits into its bits.
     fn fit_proof(
         &self,
         field: &Field,
@@ -1296,24 +1284,18 @@ impl Maker {
         };
     }
 
-    /// Some typekin field excludes zero, so the record's raw value never is:
-    /// its table (exact) rejects zero, or, without one, its form has no
-    /// piece holding zero. A field that does not vouch for its values has
-    /// the record validated (`construct`), which rejects zero.
+    /// The proof that the integer is never 0. For that, one field is enough
+    /// whose type doesn't allow 0.
     fn non_zero_proof(&self) -> Option<TokenStream> {
         if !self.cfg.flags.has(PackedFlag::NonZero) {
             return None;
         }
 
         let within = Facet::internal(self.int.facet.as_ref(), "int_within");
-        let excludes = self
-            .fields
-            .iter()
-            .filter(|it| matches!(it.shape, Shape::Backed))
-            .map(|field| {
-                let kin = self.field_kin(field);
-                return quote! { #within::excludes_zero(&#kin::DOMAIN) };
-            });
+        let excludes = self.backed_fields().map(|field| {
+            let kin = self.field_kin(field);
+            return quote! { #within::excludes_zero(&#kin::DOMAIN) };
+        });
         let message = format!(
             "cannot prove non_zero for {}: no field is proven to exclude zero",
             self.ty.unraw(),
@@ -1328,16 +1310,14 @@ impl Maker {
     }
 }
 
-/// The message parts of one field's fit proof: static heads, each followed
-/// by its context (ADR 0007).
+/// The error messages of that proof. The compiler adds the details at the end
+/// (ADR 0007).
 struct FitTexts {
-    /// "F does not fit bits 10..16 of T: value needs more than 6 bits: ",
-    /// before a counterexample.
+    /// If a value doesn't fit.
     head: String,
-    /// "F does not fit bits 10..20 of T: window wider than the bits of F:
-    /// ", before the raw type's width.
+    /// If the field has more bits than its type.
     wide: String,
-    /// "cannot prove F fits bits 10..16 of T: ", before a reason.
+    /// If it can't be proven.
     cannot: String,
 }
 
@@ -1362,11 +1342,8 @@ impl FitTexts {
     }
 }
 
-/// The integral core's configuration: only the forwarded flags,
-/// validated by the generated callback `valid`, and `NonZero` storage that
-/// validation also checks, so `try_make` rejects zero whatever the `non_zero`
-/// proof says. Unclaimed bits are zero, so every value lies in
-/// `0..=claimed`: the `Within` source form.
+/// The settings for `integral`, which writes the rest. For it, this is an
+/// integer that is checked by one function.
 fn integral_cfg(
     cfg: &Cfg,
     repr: N,
@@ -1377,7 +1354,7 @@ fn integral_cfg(
     int.validation.callbacks = vec![Function::new(valid.clone())];
     int.resolve()?;
     int.flags = IntegralFlags::of(&[]);
-    // The record's raw integer is no friend: it is no field value.
+    // An ordinary integer is not a friend, because it could be anything.
     int.primitive = &[];
     int.without_of = true;
     for (flag, forwarded) in FORWARDED {
@@ -1407,8 +1384,8 @@ fn integral_cfg(
         ],
     });
     int.hide_in = cfg.hide_in.clone();
-    // `external` implements the facet crate's base trait on the record: its
-    // `try_construct` is the integral core's `try_make`.
+    // With `external`, the facet crate's trait for all types is implemented
+    // too.
     int.embed_facet(
         cfg.flags.has(PackedFlag::External),
         cfg.wide.external_path.clone(),
@@ -1419,18 +1396,22 @@ fn integral_cfg(
 
 // =============================================================================
 
+/// All settings of a packed type.
 pub(crate) struct Cfg {
+    /// `repr = …`: the integer that holds the bits.
     repr: Option<N>,
+    /// The generated code goes into a private module of its own. This is always
+    /// on. Only typekin's own tests can turn it off.
     pub(crate) hide_in: HideIn,
-    /// The attribute's identifiers as written ([`HideCfg::written`]).
+    /// All names in the attribute, as you wrote them.
     written: Written,
-    /// `value_name = Ident`: the values struct's name.
+    /// `value_name = …`: the name of the struct with the values.
     value_name: Option<Ident>,
-    /// `konst`, `error` (the error enum of `try_make`), `noun`, `message`,
-    /// `external_path` (the path to the facet traits), and `unsafe_code`
-    /// (whether the record vouches for its published domain).
+    /// Settings that `integral` also knows, such as `konst` and `error`.
     wide: TypeWide,
+    /// Everything written in `with` and `without`.
     settings: FlagSettings<PackedFlag>,
+    /// Which flags are on, with the defaults.
     flags: PackedFlags,
 }
 
@@ -1490,6 +1471,7 @@ impl Parse for Cfg {
 }
 
 impl Cfg {
+    /// Reads one setting. `false` if it is not known here.
     fn parse_attr(
         &mut self,
         key: Key,
@@ -1510,13 +1492,13 @@ impl Cfg {
                 reject_integral_flags(rest)?;
                 self.settings.parse(rest, key == Key::With)?;
             }
-            // `parse_inner` names every other key at `Site::Packed`.
+            // The caller writes the error for unknown settings.
             _ => return Ok(false),
         }
         return Ok(true);
     }
 
-    /// The required `repr`.
+    /// The integer that holds the bits. It is an error if you didn't write one.
     fn repr(&self) -> syn::Result<N> {
         return match self.repr {
             Some(repr) => Ok(repr),
@@ -1525,7 +1507,7 @@ impl Cfg {
         };
     }
 
-    /// The span of an explicit setting of `flag`, else the call site.
+    /// Where a flag was written, for errors.
     fn explicit_span(
         &self,
         flag: PackedFlag,
@@ -1537,8 +1519,8 @@ impl Cfg {
     }
 }
 
-/// A fixed-width unsigned integer: the layout must not depend on sign or
-/// target.
+/// Reads the integer. It must be unsigned, and have the same size on every
+/// computer.
 fn parse_repr(input: ParseStream) -> syn::Result<N> {
     let name: Ident = input.parse()?;
     return match N::of(&name.to_string()) {
@@ -1554,8 +1536,7 @@ fn parse_repr(input: ParseStream) -> syn::Result<N> {
     };
 }
 
-/// An integral flag `packed` does not take fails by name, before the
-/// generic "unknown flag".
+/// A better error message for flags that only `integral` has.
 fn reject_integral_flags(input: ParseStream) -> syn::Result<()> {
     let fork = input.fork();
     for ident in one_or_list::<Ident>(&fork)? {
@@ -1570,24 +1551,24 @@ fn reject_integral_flags(input: ParseStream) -> syn::Result<()> {
 
 // =============================================================================
 
-/// What `packed`'s names derive from: the record and its fields.
+/// What the names are made of: the type and its fields.
 pub(crate) struct PackedOwner {
     ty: Ident,
     fields: Vec<Ident>,
 }
 
-/// A name `packed` generates.
+/// The names of generated items.
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub(crate) enum PackedName {
-    /// `{Type}Values`: the values struct; `value_name` chooses it.
+    /// `HeaderValues` for a type `Header`. `value_name` can change it.
     Values,
-    /// `make`: the constructor from the values struct.
+    /// `make`: makes the struct from its values.
     MakeFn,
-    /// `fields`: the values struct of a record.
+    /// `fields`: returns its values.
     FieldsFn,
-    /// `fields_valid`: the validation of raw ingress, on the carrier.
+    /// `fields_valid`: the function that checks an integer.
     ValidFn,
-    /// `with_{field}`: the setter of field `index`.
+    /// `with_version` for a field `version`.
     Setter(usize),
 }
 
@@ -1622,18 +1603,24 @@ impl NameKey for PackedName {
     }
 }
 
+/// Which flags are on.
 pub(crate) type PackedFlags = Flags<PackedFlag>;
 
-/// A `packed` `with`/`without` flag.
+/// Everything that can be in `with = …` and `without = …`.
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub(crate) enum PackedFlag {
     Debug,
     Eq,
     Hash,
+    /// The struct with the values, and with it `make` and `fields`.
     ValuesStruct,
+    /// Leaves out the `__` in front of generated names, so that the generated
+    /// code is easier to read.
     HumanReadable,
+    /// The integer is never 0. So an `Option` of the type needs no extra space.
     NonZero,
     Ord,
+    /// Uses the traits of the facet crate.
     External,
     Serde,
 }

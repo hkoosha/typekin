@@ -369,7 +369,7 @@ mod seq_point {
         }
         impl<D: Direction> typekin::proof::IntKin for SeqPoint<D> {
             const DOMAIN: typekin::proof::IntDomain<Self> = {
-                let domain = typekin::proof::IntDomain::new(false, u32::BITS)
+                let domain = typekin::proof::IntDomain::of_unsigned(u32::BITS)
                     .with_extremes(
                         {
                             let () = SeqPointItems::<D>::LAYOUT_ASSERT;
@@ -996,7 +996,7 @@ mod seq_offset {
         }
         impl<D: super::Direction> typekin::proof::IntKin for SeqOffset<D> {
             const DOMAIN: typekin::proof::IntDomain<Self> = {
-                let domain = typekin::proof::IntDomain::new(true, i32::BITS)
+                let domain = typekin::proof::IntDomain::of_signed(i32::BITS)
                     .with_extremes(
                         {
                             let () = SeqOffsetItems::<D>::LAYOUT_ASSERT;

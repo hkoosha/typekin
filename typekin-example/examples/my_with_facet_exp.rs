@@ -196,7 +196,7 @@ mod port {
         }
         impl typekin::proof::IntKin for Port {
             const DOMAIN: typekin::proof::IntDomain<Self> = {
-                let domain = typekin::proof::IntDomain::new(false, u16::BITS)
+                let domain = typekin::proof::IntDomain::of_unsigned(u16::BITS)
                     .with_form(typekin::proof::IntForm::new(&[
                         typekin::proof::IntPiece::new(1, 1023),
                     ]))
@@ -1113,7 +1113,7 @@ mod count {
         }
         impl typekin::proof::IntKin for Count {
             const DOMAIN: typekin::proof::IntDomain<Self> = {
-                let domain = typekin::proof::IntDomain::new(false, u32::BITS)
+                let domain = typekin::proof::IntDomain::of_unsigned(u32::BITS)
                     .with_extremes(Self(u32::MIN), Self(u32::MAX))
                     .with_domain_dsl("_")
                     .with_declaration(16837323079156721857u64);
@@ -1923,7 +1923,7 @@ mod retries {
         }
         impl typekin::proof::IntKin for Retries {
             const DOMAIN: typekin::proof::IntDomain<Self> = {
-                let domain = typekin::proof::IntDomain::new(false, u8::BITS)
+                let domain = typekin::proof::IntDomain::of_unsigned(u8::BITS)
                     .with_form(typekin::proof::IntForm::new(&[
                         typekin::proof::IntPiece::new(1, 10),
                     ]))
@@ -2633,7 +2633,7 @@ mod ticket {
         }
         impl typekin::proof::IntKin for Ticket {
             const DOMAIN: typekin::proof::IntDomain<Self> = {
-                let domain = typekin::proof::IntDomain::new(false, u8::BITS)
+                let domain = typekin::proof::IntDomain::of_unsigned(u8::BITS)
                     .with_form(typekin::proof::IntForm::new(&[
                         typekin::proof::IntPiece::new(1, 3),
                     ]))
@@ -5177,7 +5177,7 @@ mod perm {
         }
         impl typekin::proof::IntKin for PermValue {
             const DOMAIN: typekin::proof::IntDomain<Self> = {
-                let domain = typekin::proof::IntDomain::new(false, u8::BITS)
+                let domain = typekin::proof::IntDomain::of_unsigned(u8::BITS)
                     .with_table(&[true; 256])
                     .with_extremes(Self(u8::MIN), Self(u8::MAX))
                     .with_domain_dsl("_")
@@ -6106,7 +6106,7 @@ mod frame {
         }
         impl typekin::proof::IntKin for Frame {
             const DOMAIN: typekin::proof::IntDomain<Self> = {
-                let domain = typekin::proof::IntDomain::new(false, u8::BITS)
+                let domain = typekin::proof::IntDomain::of_unsigned(u8::BITS)
                     .with_form(typekin::proof::IntForm::new(&[
                         typekin::proof::IntPiece::new(0, 1),
                     ]))

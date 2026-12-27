@@ -1119,7 +1119,7 @@ mod page_header {
         }
         impl typekin::proof::IntKin for PageHeader {
             const DOMAIN: typekin::proof::IntDomain<Self> = {
-                let domain = typekin::proof::IntDomain::new(false, u32::BITS)
+                let domain = typekin::proof::IntDomain::of_unsigned(u32::BITS)
                     .with_extremes(Self(u32::MIN), Self(u32::MAX))
                     .with_domain_dsl("_")
                     .with_declaration(6183793203498636504u64);

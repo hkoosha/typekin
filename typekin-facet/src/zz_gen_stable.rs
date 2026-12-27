@@ -7664,7 +7664,7 @@ pub mod flags {
                 let __value = if let ::core::option::Option::Some(__hex @ _) =
                     __part.strip_prefix("0x")
                 {
-                    if __hex.is_empty() {
+                    if __hex.is_empty() || __hex.starts_with('+') {
                         return ::core::result::Result::Err(
                             Rejection::InvalidHex,
                         );

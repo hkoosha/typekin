@@ -518,7 +518,7 @@ mod tests {
 
         assert_eq!(
             error.to_string(),
-            "bitflag requires `repr = <numeric type>`",
+            "bitflag requires `repr = <integer type>`",
             "{input}",
         );
     }

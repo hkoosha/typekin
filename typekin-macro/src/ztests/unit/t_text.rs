@@ -593,6 +593,22 @@ mod functions {
         );
     }
 
+    /// `_1` would become the variant `1`, and `self_` the variant `Self`.
+    #[test]
+    fn named_error_keeps_a_function_name_that_makes_no_variant() {
+        let input = "domain = self::_1(_) & self::self_(_), \
+            error = NameError";
+        let config = syn::parse_str::<Cfg>(input);
+        assert!(config.is_ok(), "{input}");
+        let item = syn::parse_quote! { struct Name(String); };
+        let expansion = crate::typ::text::maker::ekran(config.unwrap(), item);
+        assert!(expansion.is_ok(), "{input}: {:?}", expansion.err());
+
+        let expansion = expansion.unwrap().to_string();
+        assert!(expansion.contains("NameError :: _1"), "{expansion}");
+        assert!(expansion.contains("NameError :: self_"), "{expansion}");
+    }
+
     #[test]
     fn message_rejects_a_backtick_at_the_key() {
         let input = r#"domain = self::a(_), message = "not a `name`""#;

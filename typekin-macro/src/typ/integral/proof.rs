@@ -39,7 +39,10 @@ use crate::typ::integral::flags::{
     IntegralFlag,
     IntegralName,
 };
-use crate::typ::integral::friend_proofs::per_width_const;
+use crate::typ::integral::friend_proofs::{
+    of_sign,
+    per_width_const,
+};
 use crate::typ::integral::maker::Maker;
 use crate::typ::integral::overlay::{
     Arithmetic,
@@ -302,7 +305,7 @@ impl Maker {
     ) -> TokenStream {
         let facet = self.ctx.cfg.facet.as_ref();
         let el = &self.el;
-        let signed = self.repr().is_signed();
+        let of_sign = of_sign(self.repr().is_signed());
         let validation = self.validate_call(&quote! { __value });
         let candidates = self
             .enumeration_candidates()
@@ -310,9 +313,9 @@ impl Maker {
         let values = candidates.map(|form| {
             let pieces = form.borrowed(facet);
             return quote! {{
-                let __candidates =
-                    #closure::Values::of_pieces(#signed, #el::BITS, #pieces);
-                let mut __valid = #closure::Values::new(#signed, #el::BITS);
+                let __empty = #closure::Values::#of_sign(#el::BITS);
+                let __candidates = __empty.with_pieces(#pieces);
+                let mut __valid = __empty;
                 let mut __index = 0;
                 while __index < __candidates.len() {
                     let __raw = __candidates.get(__index);
@@ -481,10 +484,7 @@ impl Maker {
         slot: &Slot,
         policy: OverflowPolicy,
     ) -> bool {
-        let Some((op, policy, rhs)) = op_closure(operator, policy)
-        else {
-            return false;
-        };
+        let (op, policy, rhs) = op_closure(operator, policy);
         return match operator.kind {
             OpKind::Unary => {
                 let cfg = &self.ctx.cfg;
@@ -653,12 +653,11 @@ impl Maker {
         name: &Ident,
     ) -> Option<ProveTarget> {
         let text = name.to_string();
-        let operator = OPS.iter().find(|it| it.method == text).and_then(|it| {
+        if let Some(operator) = OPS.iter().find(|it| it.method == text) {
             let arithmetic = self.ctx.cfg.overlay.arithmetic();
-            let question = op_closure(it, overflow_policy(arithmetic))?;
-            return Some((IntegralFlag::of_op(it.op), it, question));
-        });
-        if let Some((flag, operator, (op, policy, rhs))) = operator {
+            let (op, policy, rhs) =
+                op_closure(operator, overflow_policy(arithmetic));
+            let flag = IntegralFlag::of_op(operator.op);
             return Some(ProveTarget {
                 op,
                 policy,
@@ -771,12 +770,11 @@ fn overflow_policy(arithmetic: Arithmetic) -> OverflowPolicy {
     };
 }
 
-/// The question to ask about `operator`. `None` if there are no proofs for it.
-/// Bit operators can't overflow, so they always count as wrapping.
+/// The question to ask about `operator`. Bit operators can't overflow, so they always count as wrapping.
 pub(crate) fn op_closure(
     operator: &OpSpec,
     arithmetic: OverflowPolicy,
-) -> Option<(IntOp, OverflowPolicy, Operand)> {
+) -> (IntOp, OverflowPolicy, Operand) {
     let policy = match operator.family == Konsts::Bit {
         true => OverflowPolicy::Wrapping,
         false => arithmetic,
@@ -786,7 +784,7 @@ pub(crate) fn op_closure(
         OpKind::Shift => Operand::ShiftAmount,
         OpKind::Unary => Operand::Unary,
     };
-    return Some((operator.closure?, policy, rhs));
+    return (operator.closure, policy, rhs);
 }
 
 /// The operation of a `prove` entry.

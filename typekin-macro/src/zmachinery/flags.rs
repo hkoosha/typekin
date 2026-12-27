@@ -1,5 +1,8 @@
-//! Typed `with`/`without` flags: a family's flag enum, the set of its
-//! resolved flags, and the explicit settings of one configuration level.
+//! The flags in `with = …` and `without = …`.
+//!
+//! Each kind of type has its own flags, such as `IntegralFlag` or `TextFlag`. A
+//! table lists their names, and which of them are on by default. This file has
+//! the code that all of them share: reading them, and storing which are on.
 
 use std::collections::BTreeMap;
 use std::marker::PhantomData;
@@ -13,19 +16,18 @@ use syn::parse::ParseStream;
 use crate::zmachinery::lib::one_or_list;
 use crate::zmachinery::runner::MkErr;
 
-/// One flag of a family: its `with`/`without` name and whether a
-/// configuration starts with it.
+/// A flag, its name, and whether it is on by default.
 pub(crate) struct FlagRow<F> {
     pub(crate) flag: F,
     pub(crate) name: &'static str,
     pub(crate) on: bool,
-    /// Whether `with`/`without` may name it. Overlay-only flags are not
-    /// accepted by the parser.
+    /// Whether you can write it in `with` or `without`. Some flags only exist
+    /// for the overlays.
     pub(crate) user: bool,
 }
 
 impl<F> FlagRow<F> {
-    /// A flag that is on by default.
+    /// On by default.
     pub(crate) const fn on(
         flag: F,
         name: &'static str,
@@ -38,7 +40,7 @@ impl<F> FlagRow<F> {
         };
     }
 
-    /// A flag that is off by default.
+    /// Off by default.
     pub(crate) const fn off(
         flag: F,
         name: &'static str,
@@ -51,7 +53,7 @@ impl<F> FlagRow<F> {
         };
     }
 
-    /// An overlay-only flag, on by default.
+    /// On by default, but you can't write it.
     pub(crate) const fn overlay_on(
         flag: F,
         name: &'static str,
@@ -64,7 +66,7 @@ impl<F> FlagRow<F> {
         };
     }
 
-    /// An overlay-only flag, off by default.
+    /// Off by default, and you can't write it.
     pub(crate) const fn overlay_off(
         flag: F,
         name: &'static str,
@@ -78,21 +80,20 @@ impl<F> FlagRow<F> {
     }
 }
 
-/// A family's flag enum, hand-written with its row table; `of` is the parse
-/// boundary.
+/// An enum with flags.
 pub(crate) trait Flag: Copy + Ord + 'static {
-    /// Every variant's row, in declaration order:
-    /// `ROWS[i].flag as usize == i`, which each enum asserts at compile time.
+    /// The table, in the same order as the enum.
     const ROWS: &'static [FlagRow<Self>];
 
-    /// `self as u32`: the position in `ROWS`, below 128.
+    /// The position in the table. It must be less than 128.
     fn index(self) -> u32;
 
+    /// The name, as you write it.
     fn name(self) -> &'static str {
         return Self::ROWS[self.index() as usize].name;
     }
 
-    /// The flag `with`/`without` names `name`; never an overlay-only flag.
+    /// The flag with this name. `None` if there is none that you can write.
     fn of(name: &str) -> Option<Self> {
         return Self::ROWS
             .iter()
@@ -101,8 +102,8 @@ pub(crate) trait Flag: Copy + Ord + 'static {
     }
 }
 
-/// A set of one family's flags: fixed order, `Copy`, no allocation. The
-/// default is the flags whose row is `on`.
+/// Which flags are on. Each one is a bit in a `u128`. The default comes from
+/// the table.
 #[derive(Clone, Copy, Eq, PartialEq)]
 pub(crate) struct Flags<F> {
     bits: u128,
@@ -110,6 +111,7 @@ pub(crate) struct Flags<F> {
 }
 
 impl<F: Flag> Flags<F> {
+    /// Only these flags.
     pub(crate) fn of(on: &[F]) -> Self {
         let mut this = Self {
             bits: 0,
@@ -121,6 +123,7 @@ impl<F: Flag> Flags<F> {
         return this;
     }
 
+    /// Whether the flag is on.
     pub(crate) fn has(
         self,
         flag: F,
@@ -128,12 +131,13 @@ impl<F: Flag> Flags<F> {
         return self.bits & (1 << flag.index()) != 0;
     }
 
+    /// Turns a flag on or off.
     pub(crate) fn set(
         &mut self,
         flag: F,
         on: bool,
     ) {
-        // Every family's flags fit the `u128`; `set` is the one writer.
+        // There must be enough bits for all flags.
         const { assert!(F::ROWS.len() <= 128) };
         match on {
             true => self.bits |= 1 << flag.index(),
@@ -141,7 +145,7 @@ impl<F: Flag> Flags<F> {
         }
     }
 
-    /// Turns every flag of `flags` off.
+    /// Turns all of these off.
     pub(crate) fn clear(
         &mut self,
         flags: &[F],
@@ -151,7 +155,7 @@ impl<F: Flag> Flags<F> {
         }
     }
 
-    /// The flags that are on, in `ROWS` order.
+    /// All flags that are on, in the order of the table.
     pub(crate) fn iter(self) -> impl Iterator<Item = F> {
         return F::ROWS
             .iter()
@@ -159,8 +163,8 @@ impl<F: Flag> Flags<F> {
             .filter(move |it| self.has(*it));
     }
 
-    /// The first `(flag, needed)` of `requires` whose `flag` is on without
-    /// its `needed`: the trait of `flag` requires the trait of `needed`.
+    /// The first flag that is on, but needs another one that is off: `Copy`
+    /// needs `Clone`.
     pub(crate) fn unmet(
         self,
         requires: &[(F, F)],
@@ -171,10 +175,7 @@ impl<F: Flag> Flags<F> {
             .find(|&(flag, needed)| self.has(flag) && !self.has(needed));
     }
 
-    /// `requires` holds `(flag, needed)`: the trait of `flag` requires the
-    /// trait of `needed`. The first `flag` on without its `needed` is
-    /// `needs(flag, needed)` at `setting(flag, needed)`, the explicit
-    /// setting that caused it.
+    /// Stops the build in that case. `setting` says where the error points.
     pub(crate) fn check_requires(
         self,
         requires: &[(F, F)],
@@ -189,7 +190,7 @@ impl<F: Flag> Flags<F> {
     }
 }
 
-/// Why `flag` cannot stay on: its trait requires the trait of `needed`.
+/// The error message for that.
 pub(crate) fn needs<F: Flag>(
     flag: F,
     needed: F,
@@ -207,7 +208,7 @@ impl<F: Flag> Default for Flags<F> {
     }
 }
 
-/// The explicit `with`/`without` settings of one configuration level.
+/// What you wrote in `with` and `without`, and where.
 #[derive(Clone)]
 pub(crate) struct FlagSettings<F> {
     flags: BTreeMap<F, (bool, Span)>,
@@ -222,9 +223,8 @@ impl<F> Default for FlagSettings<F> {
 }
 
 impl<F: Flag> FlagSettings<F> {
-    /// One `with` (`value = true`) or `without` list of flags of `F`; a
-    /// flag this level already holds is a duplicate, or a conflict when its
-    /// value differs.
+    /// Reads the flags after `with =` (`value` is `true`) or `without =`. It is
+    /// an error if a flag is there twice.
     pub(crate) fn parse(
         &mut self,
         input: ParseStream,
@@ -250,6 +250,7 @@ impl<F: Flag> FlagSettings<F> {
         return Ok(());
     }
 
+    /// What you wrote for this flag. `None` if nothing.
     pub(crate) fn flag(
         &self,
         flag: F,
@@ -257,7 +258,7 @@ impl<F: Flag> FlagSettings<F> {
         return self.flags.get(&flag).copied();
     }
 
-    /// Sets every explicit flag of this level in `flags`.
+    /// Changes `flags` to what you wrote.
     pub(crate) fn apply(
         &self,
         flags: &mut Flags<F>,

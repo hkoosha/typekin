@@ -971,18 +971,18 @@ pub const RESCALE_OPERATIONS: &[Operation] = &[
     ),
 ];
 
-/// `Rescale`: a primitive-storage target's map differs from the clamped one
-/// (`Expect::DiffEach`): only storage that tests a range clamps.
-pub const RESCALE_UNCLAMPED_OPERATIONS: &[Operation] = &[
+/// `Rescale`: the clamped map equals a primitive-storage target's, which does
+/// not clamp. LLVM sees that the result is in the target's span.
+pub const RESCALE_CLAMP_OPERATIONS: &[Operation] = &[
     Operation::new(
-        "rescale primitive storage unclamped",
+        "rescale clamp",
         "raw_rescale_enum",
         "wrapped_rescale_primitive",
     ),
 ];
 
 /// `Rescale`: the shared map equals hand-written arithmetic of the same
-/// map, `u32` product, quotient, and remainder rounded half up.
+/// map: the product in `u32`, half the divisor added, and the quotient.
 pub const RESCALE_WRITTEN_OPERATIONS: &[Operation] = &[
     Operation::new(
         "rescale written",

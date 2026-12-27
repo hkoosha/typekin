@@ -427,7 +427,7 @@ mod control_revision {
         }
         impl typekin::proof::IntKin for ControlRevision {
             const DOMAIN: typekin::proof::IntDomain<Self> = {
-                let domain = typekin::proof::IntDomain::new(false, u64::BITS)
+                let domain = typekin::proof::IntDomain::of_unsigned(u64::BITS)
                     .with_form(typekin::proof::IntForm::new(&[
                         typekin::proof::IntPiece::new(1, 18446744073709551615),
                     ]))
@@ -1209,7 +1209,7 @@ mod retry {
         }
         impl typekin::proof::IntKin for Retry {
             const DOMAIN: typekin::proof::IntDomain<Self> = {
-                let domain = typekin::proof::IntDomain::new(false, u8::BITS)
+                let domain = typekin::proof::IntDomain::of_unsigned(u8::BITS)
                     .with_form(typekin::proof::IntForm::new(&[
                         typekin::proof::IntPiece::new(0, 3),
                     ]))

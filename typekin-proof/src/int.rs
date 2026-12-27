@@ -52,6 +52,15 @@ impl IntValue {
         };
     }
 
+    /// The same bits as `value as u128`.
+    #[must_use]
+    pub(crate) const fn bits(self) -> u128 {
+        return match self.negative {
+            true => self.magnitude.wrapping_neg(),
+            false => self.magnitude,
+        };
+    }
+
     /// The rest after dividing by `step`. It is never negative: -7 divided by 3
     /// leaves 2, because -7 = -9 + 2.
     #[must_use]
@@ -405,13 +414,31 @@ pub struct IntDomain<T> {
 }
 
 impl<T> IntDomain<T> {
-    /// Starts with every value of the raw type.
+    /// Starts with every value of the signed raw type with this many bits: `i16`
+    /// for 16.
     ///
     /// # Panics
     ///
     /// If `bits` is not 8, 16, 32, 64 or 128.
     #[must_use]
-    pub const fn new(
+    pub const fn of_signed(bits: u32) -> Self {
+        return Self::full(true, bits);
+    }
+
+    /// Starts with every value of the unsigned raw type with this many bits:
+    /// `u16` for 16.
+    ///
+    /// # Panics
+    ///
+    /// If `bits` is not 8, 16, 32, 64 or 128.
+    #[must_use]
+    pub const fn of_unsigned(bits: u32) -> Self {
+        return Self::full(false, bits);
+    }
+
+    /// Starts with every value of the raw type.
+    #[must_use]
+    const fn full(
         signed: bool,
         bits: u32,
     ) -> Self {

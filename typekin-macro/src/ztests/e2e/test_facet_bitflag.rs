@@ -204,9 +204,11 @@ mod text {
     #[test]
     fn from_str_rejects_unknown_names() {
         let (unknown, empty, hex) = ("Read | Nope", "Read ||", "0x");
+        let signed = "0x+1";
         assert!(unknown.parse::<PermValue>().is_err(), "{unknown}");
         assert!(empty.parse::<PermValue>().is_err(), "{empty}");
         assert!(hex.parse::<PermValue>().is_err(), "{hex}");
+        assert!(signed.parse::<PermValue>().is_err(), "{signed}");
     }
 
     #[test]

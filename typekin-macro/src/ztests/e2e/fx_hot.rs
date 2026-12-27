@@ -41,7 +41,7 @@ pub struct Mask(u8);
 )]
 pub struct Checked(u8);
 
-#[typekin::integral(domain = -50..=50, SETTING)]
+#[typekin::integral(domain = -50..=50, unsafe_code = deny, SETTING)]
 pub struct Offset(i8);
 
 #[typekin::integral(
@@ -210,8 +210,6 @@ pub(crate) const HOT: &str = "internal::hot::";
 pub(crate) fn hot_functions() -> BTreeSet<&'static str> {
     return include_str!("../../../../typekin-proof/src/internal/hot.rs")
         .lines()
-        // Without the tests at the end.
-        .take_while(|it| *it != "#[cfg(test)]")
         .filter(|it| !it.trim_start().starts_with("//"))
         .filter_map(|it| it.split_once("fn "))
         .filter_map(|(_, it)| {

@@ -84,6 +84,19 @@ pub(crate) const fn fail_with_value(
     panic!("{}", message.as_str());
 }
 
+/// What `form` holds. If there is no form, this stops the build with `head`,
+/// then the reason.
+#[must_use]
+pub(crate) const fn form_or_fail<T: Copy>(
+    form: Result<T, &str>,
+    head: &str,
+) -> T {
+    return match form {
+        Ok(it) => it,
+        Err(reason) => fail_with_reason(head, reason),
+    };
+}
+
 /// Stops the build with `head`, then why the proof isn't possible.
 // FIXME: drop for `panic!("{head}{reason}")` once it can format in constants.
 pub(crate) const fn fail_with_reason(

@@ -7,11 +7,13 @@ use crate::internal::int_within::{
     WITHIN_BUDGET,
     covered,
 };
-use crate::internal::message::fail_with_reason;
+use crate::internal::message::{
+    fail_with_reason,
+    form_or_fail,
+};
 use crate::{
     IntDomain,
     IntPiece,
-    IntValue,
 };
 
 /// The scale of a type, if it has one.
@@ -26,15 +28,6 @@ pub(crate) enum Hull {
     Point,
     /// It would take too long to check whether a number is missing.
     Unknown,
-}
-
-/// The same bits as `value as u128`.
-#[must_use]
-const fn bits(value: IntValue) -> u128 {
-    if value.negative {
-        return 0u128.wrapping_sub(value.magnitude);
-    }
-    return value.magnitude;
 }
 
 /// Finds the scale, and checks that no number in between is missing. The
@@ -71,10 +64,10 @@ pub(crate) const fn hull(pieces: &[IntPiece]) -> Hull {
     // budget.
     return match covered(&range, pieces, 2 * WITHIN_BUDGET) {
         Verdict::Proven => {
-            let least = bits(least);
+            let least = least.bits();
             Hull::Interval(Scale {
                 least,
-                span: bits(greatest).wrapping_sub(least),
+                span: greatest.bits().wrapping_sub(least),
             })
         }
         Verdict::Range(_) | Verdict::Domain(_) => Hull::Holes,
@@ -92,10 +85,7 @@ pub const fn source_hull<T>(
     holes: &str,
     point: &str,
 ) -> Scale {
-    let form = match source.form() {
-        Ok(form) => form,
-        Err(reason) => fail_with_reason(cannot, reason),
-    };
+    let form = form_or_fail(source.form(), cannot);
     return match hull(form.pieces()) {
         Hull::Interval(scale) => scale,
         Hull::Holes => fail_with_reason(cannot, holes),

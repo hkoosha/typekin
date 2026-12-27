@@ -4,8 +4,8 @@
 //! 8-bit type. For primitives, the macro runs the same code itself.
 
 use crate::internal::message::{
-    fail_with_reason,
     fail_with_value,
+    form_or_fail,
 };
 use crate::{
     IntDomain,
@@ -276,21 +276,34 @@ pub struct RawInt {
 }
 
 impl RawInt {
-    // A function, so that generated code doesn't name the field `bits`. It
+    // Functions, so that generated code doesn't name the field `bits`. It
     // would clash with its own variables of that name.
+
+    /// The signed type with this many bits: `i16` for 16.
     #[must_use]
-    pub const fn new(
-        signed: bool,
-        bits: u32,
-    ) -> Self {
-        return Self { signed, bits };
+    pub const fn of_signed(bits: u32) -> Self {
+        return Self { signed: true, bits };
     }
 
-    /// The smallest and the largest value of the type.
+    /// The unsigned type with this many bits: `u16` for 16.
     #[must_use]
-    const fn bounds(self) -> (IntValue, IntValue) {
-        let IntPiece { lo, hi, .. } = IntPiece::full(self.signed, self.bits)[0];
-        return (lo, hi);
+    pub const fn of_unsigned(bits: u32) -> Self {
+        return Self {
+            signed: false,
+            bits,
+        };
+    }
+
+    /// The smallest and the largest value of the type. Also for a number of
+    /// bits that no primitive has, from 1 to 128.
+    #[must_use]
+    pub(crate) const fn bounds(self) -> (IntValue, IntValue) {
+        let ones = u128::MAX >> (u128::BITS - self.bits);
+        if self.signed {
+            let max = ones >> 1;
+            return (IntValue::lte0(max + 1), IntValue::gte0(max));
+        }
+        return (IntValue::gte0(0), IntValue::gte0(ones));
     }
 }
 
@@ -302,16 +315,10 @@ pub const fn int_from_int<T>(
     target: Result<&[IntPiece], &str>,
     (range, domain, cannot, budget): (&str, &str, &str, &str),
 ) {
-    let source_form = match source.form() {
-        Ok(form) => form,
-        Err(reason) => fail_with_reason(cannot, reason),
-    };
-    let target = match target {
-        Ok(form) => form,
-        Err(reason) => fail_with_reason(cannot, reason),
-    };
+    let source = form_or_fail(source.form(), cannot);
+    let target = form_or_fail(target, cannot);
     let (min, max) = raw.bounds();
-    match subset(source_form.pieces(), target, min, max) {
+    match subset(source.pieces(), target, min, max) {
         Verdict::Proven => {}
         Verdict::Range(it) => fail_with_value(range, it),
         Verdict::Domain(it) => fail_with_value(domain, it),
@@ -348,10 +355,7 @@ pub const fn int_fits<T>(
     if outside(all, min, max).is_none() {
         return;
     }
-    let form = match source.form() {
-        Ok(form) => form,
-        Err(reason) => fail_with_reason(cannot, reason),
-    };
+    let form = form_or_fail(source.form(), cannot);
     if let Some(value) = outside(form.pieces(), min, max) {
         fail_with_value(range, value);
     }
@@ -371,33 +375,18 @@ pub const fn assert_window<T>(
         return;
     }
 
-    // `width` is less than 128 here, so these shifts can't overflow.
-    let (min, max) = if domain.signed() {
-        let half = 1i128 << (width - 1);
-        (IntValue::new(-half), IntValue::new(half - 1))
-    }
-    else {
-        (IntValue::new(0), IntValue::gte0((1u128 << width) - 1))
+    let window = RawInt {
+        signed: domain.signed(),
+        bits: width,
     };
-    // The table is exact, so use it if there is one.
-    if let Some(table) = domain.table() {
-        let bias = if domain.signed() { 128 } else { 0 };
-        let mut index = 0;
-        while index < table.len() {
-            if table[index] {
-                let value = IntValue::new(index as i128 - bias);
-                if value.is_below(min) || max.is_below(value) {
-                    fail_with_value(head, value);
-                }
-            }
-            index += 1;
-        }
+    // The table is exact, so use it if there is one. It stops the build at the
+    // first value that doesn't fit.
+    if let Some(mut values) = table(domain, window, Some(head)) {
+        while values.next_value().is_some() {}
         return;
     }
-    let form = match domain.form() {
-        Ok(form) => form,
-        Err(reason) => fail_with_reason(cannot, reason),
-    };
+    let form = form_or_fail(domain.form(), cannot);
+    let (min, max) = window.bounds();
     if let Some(value) = outside(form.pieces(), min, max) {
         fail_with_value(head, value);
     }

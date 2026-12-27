@@ -1,14 +1,13 @@
-//! Generated names: each family's name keys, the names a user chose, and
-//! the defaults with their spans. A default is written `__Name` where it
-//! is released inside the hidden module (`Seal`, `Token`, `{Type}Storage`)
-//! and keeps that spelling where taken; one code outside the module names
-//! (the handle, the hidden module, the text literal proof) keeps it
-//! everywhere (`NameKey::kept`); private helpers live on the carrier,
-//! unprefixed (ADR 0013). The spelling is decided as the name is read
-//! (`zmachinery::quote::released`). Emitters read every generated name they
-//! spell through a family table (`names.get(IntegralName::SealTrait)`); no
-//! logic compares one, except the check that a chosen name is free beside its
-//! type (`check_beside`).
+//! The names of everything that typekin generates.
+//!
+//! Each kind of type has a list of names, for example `IntegralName`. All code
+//! asks this list for a name (`names.get(IntegralName::Items)`) instead of
+//! writing it itself. So a name is only decided in one place, and a setting
+//! such as `error = MyError` can change it.
+//!
+//! Many names start with `__`, so that they can't be the same as one of yours.
+//! In the private module this is often not needed, and then the `__` is left
+//! out. `zmachinery::quote` decides that.
 
 use std::collections::BTreeMap;
 
@@ -24,21 +23,20 @@ use crate::zmachinery::quote::{
 };
 use crate::zmachinery::runner::MkErr as _;
 
-/// One family's name keys: `IntegralName`, `BitflagName`, `TextName`,
+/// A list of names, such as `IntegralName`, `BitflagName`, `TextName` or
 /// `FriendsName`.
 pub(crate) trait NameKey: Copy + Ord {
-    /// What the defaults derive from: the target's identifier, or for
-    /// `friends` its relation and, under `scope = self`, its item.
+    /// What the names are made of. Mostly that is the name of your type.
     type Owner;
 
-    /// The default name for `owner`: `__Seal`, `make`, `conv_my_u32`,
-    /// `MyFlagValue`.
+    /// The name if you didn't choose one, such as `__Seal`, `make` or
+    /// `PermValue`.
     fn default_name(
         self,
         owner: &Self::Owner,
     ) -> String;
 
-    /// The default name's span: the call site unless a key says otherwise.
+    /// Where this name comes from, for errors. Normally that is the attribute.
     fn default_span(
         self,
         _owner: &Self::Owner,
@@ -46,14 +44,14 @@ pub(crate) trait NameKey: Copy + Ord {
         return Span::call_site();
     }
 
-    /// Whether the default keeps its `__` wherever it stands, since code
-    /// outside the hidden module names it.
+    /// Whether the `__` must stay, because code outside of the private module
+    /// uses the name.
     fn kept(self) -> bool {
         return false;
     }
 }
 
-/// The names a user chose, each with its own span.
+/// The names that you chose.
 #[derive(Clone)]
 pub(crate) struct Names<K> {
     chosen: BTreeMap<K, Ident>,
@@ -68,6 +66,7 @@ impl<K> Default for Names<K> {
 }
 
 impl<K: NameKey> Names<K> {
+    /// Sets the name that you chose.
     pub(crate) fn choose(
         &mut self,
         key: K,
@@ -76,7 +75,7 @@ impl<K: NameKey> Names<K> {
         self.chosen.insert(key, name);
     }
 
-    /// Once the owner is known.
+    /// Adds the name of your type. After that, all names are known.
     pub(crate) fn resolve(
         self,
         owner: K::Owner,
@@ -88,15 +87,14 @@ impl<K: NameKey> Names<K> {
     }
 }
 
-/// The chosen names, else the defaults with their spans.
+/// All names of one type.
 pub(crate) struct ResolvedNames<K: NameKey> {
     chosen: BTreeMap<K, Ident>,
     owner: K::Owner,
 }
 
 impl<K: NameKey> ResolvedNames<K> {
-    /// The name of `key` as an item beside the type: chosen, or the
-    /// default.
+    /// The name of an item, and whether you chose it.
     pub(crate) fn item(
         &self,
         key: K,
@@ -107,6 +105,7 @@ impl<K: NameKey> ResolvedNames<K> {
         };
     }
 
+    /// The name: yours, or the default.
     pub(crate) fn get(
         &self,
         key: K,
@@ -123,8 +122,8 @@ impl<K: NameKey> ResolvedNames<K> {
     }
 }
 
-/// The name of an item a declaration puts in the type namespace beside its
-/// type, and whether a key (`error = Name`, `value_name`, `seal`) chose it.
+/// The name of an item next to your type, and whether you chose it
+/// (`error = MyError`).
 #[derive(Clone, Debug)]
 pub(crate) struct ItemName {
     pub(crate) name: Ident,
@@ -132,7 +131,7 @@ pub(crate) struct ItemName {
 }
 
 impl ItemName {
-    /// A name typekin derives: the type's own, or a default.
+    /// A name that you didn't choose.
     pub(crate) fn derived(name: Ident) -> Self {
         return Self {
             name,
@@ -141,11 +140,9 @@ impl ItemName {
     }
 }
 
-/// Fails at the key where `new`, joining `earlier` beside `owner`, takes a
-/// name it may not: a chosen name with the `__` prefix typekin reserves
-/// for its own, or a name one of `earlier` already has where either of the
-/// two is chosen. rustc would report the clash as `E0428` at the
-/// attribute.
+/// Stops the build if you chose a name that is already used, or one that starts
+/// with `__`. Without this, the compiler would report it, but only point to the
+/// whole attribute.
 pub(crate) fn check_beside(
     owner: &Ident,
     earlier: &[ItemName],

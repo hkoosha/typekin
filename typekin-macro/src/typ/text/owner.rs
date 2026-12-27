@@ -1,10 +1,17 @@
-//! What a text holds its validated value in (ADR 0031): a `String`, a
-//! `Box<str>`, an `Arc<str>`, or a `&'static str`, decided once from the
-//! field type. Every capability that differs between them is a field of its
-//! row or a method here; the emitters ask the owner, never the field type.
+//! The string types that a text type can hold (ADR 0031): `String`, `Box<str>`,
+//! `Arc<str>` or `&'static str`. The code calls this type the owner.
+//!
+//! They differ in what they can do. Only a `String` can be edited. A
+//! `&'static str` can't be made from any `&str`, because that may not live long
+//! enough. All these differences are in one table here, so the rest of the code
+//! never has to look at the type itself.
 
 use proc_macro2::TokenStream;
-use syn::Type;
+use syn::{
+    GenericArgument,
+    PathArguments,
+    Type,
+};
 
 use crate::typ::text::methods::TextGroup;
 use crate::zmachinery::facet::base::Facet;
@@ -12,10 +19,11 @@ use crate::zmachinery::lib::{
     Konst,
     Konsts,
     in_order,
+    peeled,
 };
 use crate::zmachinery::quote::quote;
 
-/// What a text holds its value in.
+/// One of the four string types.
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub(crate) enum TextOwner {
     String,
@@ -24,33 +32,30 @@ pub(crate) enum TextOwner {
     StaticStr,
 }
 
-/// One owner's capabilities.
+/// What one of them can do.
 struct OwnerRow {
     owner: TextOwner,
-    /// As written in a field, and in diagnostics.
+    /// The name, as you write it.
     name: &'static str,
-    /// A `String`, with its capacity and edits (`TextGroup::StringRead`,
-    /// `TextGroup::Edit`), `map`, and `Add<&str>`.
+    /// Whether it is a `String`. Only that can be edited.
     string: bool,
-    /// Borrowed for `'static`: it cannot be built from a borrowed `&str`
-    /// (`FromStr`, `try_from_str`, `From<&str>`, Serde's `Deserialize`),
-    /// and it is `Copy`.
+    /// Whether it is a `&'static str`. It can't be made from any `&str`, but it
+    /// is `Copy`.
     borrowed: bool,
-    /// Clones share one allocation, so another owner copies its text.
+    /// Whether several values can share the same text, as with `Arc`. Then the
+    /// text must be copied to turn it into another type.
     shared: bool,
-    /// Borrowing the owner as `&str`; `None` even on nightly for `Arc`.
+    /// What `konst` must allow, so that a constant can read the text. `None` if
+    /// that is never possible.
     const_read: Option<Konsts>,
-    /// Taking a type apart or dropping a rejected owner. `None` when
-    /// its destructor is unavailable even with nightly's `const_destruct`.
+    /// The same for taking the string out, or for dropping it.
     const_take: Option<Konsts>,
-    /// The empty value is a constant: `EMPTY`, and a `Default` that
-    /// `konst_default` can make `const`.
+    /// Whether the empty text can be a constant.
     const_empty: bool,
 }
 
 impl TextOwner {
-    /// Every variant's row, in declaration order:
-    /// `ROWS[i].owner as usize == i`.
+    /// The table, in the same order as the enum.
     const ROWS: &'static [OwnerRow] = &[
         OwnerRow {
             owner: Self::String,
@@ -94,19 +99,20 @@ impl TextOwner {
         },
     ];
 
+    /// The row of this type.
     fn row(self) -> &'static OwnerRow {
         return &Self::ROWS[self as usize];
     }
 
-    /// Every owner, in table order.
+    /// All four.
     pub(crate) fn all() -> impl Iterator<Item = Self> {
         return Self::ROWS.iter().map(|it| it.owner);
     }
 
-    /// The owner a field type names, unqualified as written: `String`,
-    /// `Box<str>`, `Arc<str>`, or `&'static str`.
+    /// The string type of a field. It must be written without a path, such as
+    /// `Box<str>`. `None` if it is anything else.
     pub(crate) fn of(ty: &Type) -> Option<Self> {
-        return match crate::zmachinery::lib::peeled(ty) {
+        return match peeled(ty) {
             Type::Reference(reference)
                 if reference.mutability.is_none()
                     && reference
@@ -118,35 +124,20 @@ impl TextOwner {
                 Some(Self::StaticStr)
             }
             Type::Path(path) if path.qself.is_none() => {
-                let [segment] =
-                    path.path.segments.iter().collect::<Vec<_>>()[..]
-                else {
-                    return None;
-                };
-                if path.path.leading_colon.is_some() {
+                let path = &path.path;
+                if path.is_ident("String") {
+                    return Some(Self::String);
+                }
+                let segment = path.segments.first()?;
+                if path.leading_colon.is_some()
+                    || path.segments.len() != 1
+                    || !holds_str(&segment.arguments)
+                {
                     return None;
                 }
-                match &segment.arguments {
-                    syn::PathArguments::None if segment.ident == "String" => {
-                        Some(Self::String)
-                    }
-                    syn::PathArguments::AngleBracketed(arguments)
-                        if arguments.args.len() == 1
-                            && matches!(
-                                &arguments.args[0],
-                                syn::GenericArgument::Type(it) if is_str(it)
-                            ) =>
-                    {
-                        if segment.ident == "Box" {
-                            Some(Self::BoxStr)
-                        }
-                        else if segment.ident == "Arc" {
-                            Some(Self::ArcStr)
-                        }
-                        else {
-                            None
-                        }
-                    }
+                match segment.ident.to_string().as_str() {
+                    "Box" => Some(Self::BoxStr),
+                    "Arc" => Some(Self::ArcStr),
                     _ => None,
                 }
             }
@@ -154,12 +145,12 @@ impl TextOwner {
         };
     }
 
-    /// The owner as written in a field: `Box<str>`.
+    /// The name, as you write it.
     pub(crate) fn name(self) -> &'static str {
         return self.row().name;
     }
 
-    /// The typed storage tag in a `TextDomain`, also used in patterns.
+    /// The name in `typekin-proof`, as code.
     pub(crate) fn tag(
         self,
         facet: Option<&Facet>,
@@ -173,13 +164,12 @@ impl TextOwner {
         };
     }
 
-    /// Whether it is a `String`, with what only a `String` has: `capacity`,
-    /// `into_bytes`, the checked edits, `map`, and `Add<&str>`.
+    /// Whether it is a `String`.
     pub(crate) fn is_string(self) -> bool {
         return self.row().string;
     }
 
-    /// Whether a text of this owner has `group`'s methods.
+    /// Whether these methods exist for this type.
     pub(crate) fn has(
         self,
         group: TextGroup,
@@ -187,22 +177,22 @@ impl TextOwner {
         return self.row().string || !group.string_only();
     }
 
-    /// Whether it can be built from a borrowed `&str`: `FromStr`,
-    /// `try_from_str`, `From<&str>`, and Serde's `Deserialize`.
+    /// Whether it can be made from any `&str`.
     pub(crate) fn builds_from_str(self) -> bool {
         return !self.row().borrowed;
     }
 
-    /// Whether the type is `Copy` beside `Clone`.
+    /// Whether it is `Copy`.
     pub(crate) fn is_copy(self) -> bool {
         return self.row().borrowed;
     }
 
-    /// Whether the empty text is a constant (`EMPTY`).
+    /// Whether the empty text can be a constant.
     pub(crate) fn const_empty(self) -> bool {
         return self.row().const_empty;
     }
 
+    /// Whether a constant can read the text.
     pub(crate) fn const_read(
         self,
         level: Konst,
@@ -210,6 +200,7 @@ impl TextOwner {
         return self.row().const_read.is_some_and(|it| level.enables(&[it]));
     }
 
+    /// Whether a constant can take the string out, or drop it.
     pub(crate) fn const_take(
         self,
         level: Konst,
@@ -217,8 +208,8 @@ impl TextOwner {
         return self.row().const_take.is_some_and(|it| level.enables(&[it]));
     }
 
-    /// Without validation `try_make` only moves its input into `Self`.
-    /// Otherwise it must borrow the text and drop the owner on rejection.
+    /// Whether `try_make` can be used in a constant. If there is something to
+    /// check, it has to read the text, and drop it if it is not valid.
     pub(crate) fn const_try_make(
         self,
         level: Konst,
@@ -229,8 +220,7 @@ impl TextOwner {
                 || (self.const_read(level) && self.const_take(level)));
     }
 
-    /// The owner's type, `String`, `Box` and `Arc` by their `std` or
-    /// `alloc` path.
+    /// The type as code, with its full path.
     pub(crate) fn raw(
         self,
         std: bool,
@@ -247,8 +237,7 @@ impl TextOwner {
         };
     }
 
-    /// `value`, a place of this owner, as `&str`: `const` where
-    /// `const_read` says so.
+    /// The code that turns `value` into a `&str`.
     pub(crate) fn as_str(
         self,
         value: &TokenStream,
@@ -260,7 +249,7 @@ impl TextOwner {
         };
     }
 
-    /// This owner of `text`, a `&str`, copied; `None` for a borrowed owner.
+    /// The code that copies a `&str` into this type. `None` for `&'static str`.
     pub(crate) fn copy_of(
         self,
         std: bool,
@@ -272,7 +261,8 @@ impl TextOwner {
         });
     }
 
-    /// This owner of `value`, a `String`; `None` for a borrowed owner.
+    /// The code that turns a `String` into this type. `None` for
+    /// `&'static str`.
     pub(crate) fn of_string(
         self,
         std: bool,
@@ -281,7 +271,7 @@ impl TextOwner {
         return Self::String.converted_to(self, std, value);
     }
 
-    /// The empty text.
+    /// The code of the empty text.
     pub(crate) fn empty(
         self,
         std: bool,
@@ -298,8 +288,7 @@ impl TextOwner {
         };
     }
 
-    /// Whether a value of this owner converts to `target`'s: every owner
-    /// to itself and to an owner built from a `&str`.
+    /// Whether it can be turned into `target`.
     pub(crate) fn converts_to(
         self,
         target: Self,
@@ -307,9 +296,7 @@ impl TextOwner {
         return self == target || target.builds_from_str();
     }
 
-    /// `value`, of this owner, as `target`'s: moved for the same owner,
-    /// else by `From` (a shared owner's text copied through `&str`); `None`
-    /// where `target` borrows for `'static` and this owner does not.
+    /// The code that does this. `None` if it is not possible.
     pub(crate) fn converted_to(
         self,
         target: Self,
@@ -334,12 +321,25 @@ impl TextOwner {
 
 in_order!(TextOwner::ROWS, owner);
 
-/// Whether `ty` is the unqualified `str`.
-fn is_str(ty: &Type) -> bool {
-    return matches!(crate::zmachinery::lib::peeled(ty), Type::Path(path) if path.qself.is_none() && path.path.is_ident("str"));
+/// Whether these are the arguments `<str>`.
+fn holds_str(arguments: &PathArguments) -> bool {
+    let PathArguments::AngleBracketed(arguments) = arguments
+    else {
+        return false;
+    };
+    return arguments.args.len() == 1
+        && matches!(&arguments.args[0], GenericArgument::Type(it) if is_str(it));
 }
 
-/// `::std::#path`, or `::alloc::#path` without `std`.
+/// Whether the type is `str`, without a path.
+fn is_str(ty: &Type) -> bool {
+    return match peeled(ty) {
+        Type::Path(path) => path.qself.is_none() && path.path.is_ident("str"),
+        _ => false,
+    };
+}
+
+/// The path of an item in `std` or in `alloc`.
 pub(crate) fn alloc_path(
     std: bool,
     path: TokenStream,

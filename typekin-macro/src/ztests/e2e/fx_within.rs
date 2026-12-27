@@ -171,7 +171,7 @@ pub(crate) struct Centile(u8);
 pub(crate) struct LookAlike(pub(crate) u8);
 
 impl IntKin for LookAlike {
-    const DOMAIN: IntDomain<Self> = IntDomain::new(false, u8::BITS)
+    const DOMAIN: IntDomain<Self> = IntDomain::of_unsigned(u8::BITS)
         .with_form(match Centile::DOMAIN.form() {
             Ok(form) => form,
             Err(_) => panic!("a range has a form"),

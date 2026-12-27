@@ -272,10 +272,7 @@ pub fn wrapped_rescale_primitive(it: Gauge) -> u8 {
 #[inline(never)]
 pub fn raw_rescale_written(it: Gauge) -> u8 {
     let product = u32::from(it.raw()) * 100;
-    let (quotient, remainder) = (product / 200, product % 200);
-    let rest = 200 - remainder;
-    let up = (remainder > rest) | (remainder == rest);
-    return (quotient + u32::from(up)) as u8;
+    return ((product + 100) / 200) as u8;
 }
 
 /// A primitive-storage target's map with its steps clamped to the target's

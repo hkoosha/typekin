@@ -1,7 +1,13 @@
-//! The `core` forwards as rows: every generated function that calls the
-//! primitive function of its own name. `integral::forward` builds the
-//! functions from the rows; `domain` typing (`domain::int`,
-//! `domain::float`) reads which of them an expression may apply.
+//! The methods that are passed on to the primitive, such as `count_ones`.
+//!
+//! Each one is a row in a table. It says everything the macro has to know: the
+//! parameters, the result, whether it is `const`, and whether it can panic.
+//! `integral::forward` writes the methods from these tables. A `domain` such as
+//! `count_ones in 1..=3` uses them too.
+//!
+//! A row is written with small functions:
+//! `signed(proven(FnName::CheckedAbs, …))` is a method for signed types, whose
+//! result may need no check.
 
 use proc_macro2::{
     Ident,
@@ -29,7 +35,7 @@ use crate::zmachinery::values::{
     Num,
 };
 
-/// One of the forward tables, by name: rows are compared within a table.
+/// The tables. Each one has its own flag, such as `core_bits`.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum Table {
     CoreBits,
@@ -45,6 +51,7 @@ pub(crate) enum Table {
 }
 
 impl Table {
+    /// The rows of the table.
     pub(crate) fn rows(self) -> &'static [CoreFwd] {
         return match self {
             Self::CoreBits => CORE_BITS,
@@ -61,28 +68,34 @@ impl Table {
     }
 }
 
-/// A generated function forwarding to the primitive function of the same
-/// name.
+/// A method that calls the one of the primitive with the same name.
 pub(crate) struct CoreFwd {
     pub(crate) name: FnName,
+    /// Whether it takes `self`.
     pub(crate) recv: Recv,
-    /// The parameters after the receiver.
+    /// The other parameters.
     pub(crate) args: &'static [Arg],
+    /// The result.
     pub(crate) ret: Ret,
+    /// Whether it is `const`.
     pub(crate) konst: FwdKonst,
+    /// For which types it exists.
     pub(crate) when: When,
-    /// The closure-proof question; `None`: never proven.
+    /// The question for the proof that the result is always valid. `None` if
+    /// there is no such proof.
     pub(crate) proof: Option<(IntOp, OverflowPolicy)>,
-    /// The domain shape that makes the result valid without a proof.
+    /// A simpler way to find that out.
     pub(crate) structural: Option<Structural>,
+    /// Whether the method of the primitive can panic.
     pub(crate) panics: Panics,
+    /// How a `domain` can use it.
     pub(crate) lens: InDomain,
-    /// The forward's checked form.
+    /// The method that returns `None` instead of an invalid value.
     pub(crate) checked: CheckedForm,
 }
 
 impl CoreFwd {
-    /// The row of `rows` named `function`.
+    /// The row of this method.
     pub(crate) fn of(
         rows: &'static [CoreFwd],
         function: FnName,
@@ -90,15 +103,14 @@ impl CoreFwd {
         return rows.iter().find(|it| it.name == function);
     }
 
-    /// The right-hand side of the row's closure question; a row with a
-    /// proof takes at most one argument.
+    /// What is on the right side, for the proof.
     pub(crate) fn rhs(&self) -> Operand {
         let rhs = match self.args {
             [] => Operand::Unary,
             [Arg::Wrapped(_)] => Operand::Valid,
             _ => Operand::ShiftAmount,
         };
-        // Shifts have evidence for an amount only (`domain::closure`).
+        // The proof only knows shifts by a number of bits.
         debug_assert!(
             rhs == Operand::ShiftAmount
                 || self.proof.is_none_or(|(op, _)| !is_shift(op)),
@@ -107,8 +119,8 @@ impl CoreFwd {
         return rhs;
     }
 
-    /// The parameters after the receiver, each a name and a type: `Self`,
-    /// `&Self`, or a type passed through, as `plain` writes it.
+    /// The other parameters as code. `plain` writes types that depend on the
+    /// primitive.
     pub(crate) fn params(
         &self,
         plain: impl Fn(Plain) -> TokenStream,
@@ -133,8 +145,8 @@ impl CoreFwd {
     }
 }
 
-/// The functions of `rows` a `domain` applies as lenses, or those it tests
-/// as predicates, in table order: domain diagnostics list them so.
+/// The methods that a domain can use: tests such as `is_power_of_two`
+/// (`predicates`), or those that need `in`.
 pub(crate) fn domain_functions(
     rows: &[CoreFwd],
     predicates: bool,
@@ -150,19 +162,19 @@ pub(crate) fn domain_functions(
         .collect();
 }
 
-/// What a forward is called on.
+/// Whether a method takes `self`.
 #[derive(Clone, Copy, Eq, PartialEq)]
 pub(crate) enum Recv {
     /// `self`.
     Value,
     /// `&self`.
     Ref,
-    /// Nothing: an associated function, calling the primitive's.
+    /// Neither: a function such as `from_bits`.
     Assoc,
 }
 
 impl Recv {
-    /// The receiver as a signature declares it; none for `Assoc`.
+    /// The same as code.
     pub(crate) fn receiver(self) -> Option<TokenStream> {
         return match self {
             Self::Value => Some(quote! { self }),
@@ -172,42 +184,41 @@ impl Recv {
     }
 }
 
-/// A parameter after the receiver.
+/// A parameter.
 #[derive(Clone, Copy)]
 pub(crate) enum Arg {
-    /// `name: Self`, passed on as its raw value.
+    /// A value of your type.
     Wrapped(&'static str),
-    /// `name: &Self`, passed on as a reference to its raw value.
+    /// The same as a reference.
     Ref(&'static str),
-    /// `name: ty`, passed on as it is.
+    /// Any other type.
     Plain(&'static str, Plain),
 }
 
-/// A type other than the typekin type: its values pass through unvalidated.
+/// A type that is not yours, so its values are not checked.
 #[derive(Clone, Copy)]
 pub(crate) enum Plain {
     Bool,
     U32,
     I32,
     OptionU32,
-    /// `[u8; size_of::<el>()]`.
+    /// `[u8; N]`, with the size of the primitive.
     Bytes,
-    /// The unsigned primitive of the same width: an integer's unsigned
-    /// counterpart (itself when unsigned), a float's bits.
+    /// The unsigned type of the same size. For a float, that is the type of its
+    /// bits.
     Unsigned,
-    /// The signed primitive of the same width.
+    /// The signed type of the same size.
     Signed,
-    /// `::core::num::FpCategory`.
+    /// `FpCategory`
     Category,
-    /// `::core::cmp::Ordering`.
+    /// `Ordering`
     Ordering,
-    /// `::core::ascii::EscapeDefault`, an iterator.
+    /// `EscapeDefault`
     AsciiEscape,
 }
 
 impl Plain {
-    /// The type where every primitive has the same; `None` for those that
-    /// follow the primitive: `Unsigned`, `Signed`, `Bytes`.
+    /// The type as code. `None` if it depends on the primitive.
     pub(crate) fn fixed(self) -> Option<TokenStream> {
         return match self {
             Self::Bool => Some(quote! { ::core::primitive::bool }),
@@ -223,7 +234,7 @@ impl Plain {
         };
     }
 
-    /// The type for the primitive `prim`.
+    /// The type as code for this primitive.
     pub(crate) fn concrete(
         self,
         prim: Num,
@@ -247,22 +258,22 @@ impl Plain {
     }
 }
 
-/// What a forward returns.
+/// What a method returns.
 #[derive(Clone, Copy)]
 pub(crate) enum Ret {
-    /// The primitive function's result as it is.
+    /// The result of the primitive, which is not checked.
     Raw(Plain),
-    /// `Self`: the validated result.
+    /// A value of your type, so it must be valid.
     Wrap,
-    /// `Option<Self>`: `None` from the primitive function, or for an
-    /// invalid value.
+    /// The same in an `Option`: `None` if it is not valid, or if the primitive
+    /// returns `None`.
     Opt,
-    /// A tuple of two results, at least one a validated `Self`.
+    /// Two results. At least one of them is a value of your type.
     Pair(RetEl, RetEl),
 }
 
 impl Ret {
-    /// The output type, a type passed through as `plain` writes it.
+    /// The type of the result as code.
     pub(crate) fn output(
         self,
         plain: impl Fn(Plain) -> TokenStream,
@@ -283,34 +294,31 @@ impl Ret {
     }
 }
 
-/// One result of a `Ret::Pair`, with the name the generated code binds it
-/// to.
+/// One of two results, and the name of its variable in the generated code.
 #[derive(Clone, Copy)]
 pub(crate) enum RetEl {
-    /// A validated `Self`.
+    /// A value of your type.
     Wrap(&'static str),
-    /// A `bool`, passed through.
+    /// A `bool`.
     Bool(&'static str),
 }
 
-/// Whether a forward is `const`.
+/// Whether a method is `const`.
 #[derive(Clone, Copy)]
 pub(crate) enum FwdKonst {
-    /// Whatever the constness settings.
+    /// Always.
     Always,
-    /// By `konst_core_int` or `konst_core_float`.
+    /// If `konst` allows it for these methods.
     Setting,
-    /// In addition to the family, the primitive needs this capability.
+    /// Only if the compiler is new enough too.
     Requires(Konsts),
-    /// The primitive function is not `const`.
+    /// Never, because the one of the primitive isn't.
     Never,
 }
 
 impl CoreFwd {
-    /// The facet's const row traits cover the primitives that are `const` at
-    /// typekin's minimum Rust version. For a stable method with a later
-    /// const requirement, keep the trait callable at runtime and provide
-    /// the constant call inherently.
+    /// Whether the trait in the facet crate can have it as `const`. It must
+    /// work with the oldest version of Rust that typekin supports.
     pub(crate) fn const_trait(&self) -> bool {
         return match self.konst {
             FwdKonst::Always | FwdKonst::Setting => true,
@@ -320,14 +328,14 @@ impl CoreFwd {
     }
 }
 
-/// When a forward is generated, beyond the flag of its table.
+/// For which types a method exists.
 #[derive(Clone, Copy)]
 pub(crate) struct When {
     pub(crate) sign: Sign,
     pub(crate) gate: Gate,
 }
 
-/// The integer signs a forward exists for.
+/// Whether it is for signed or unsigned types.
 #[derive(Clone, Copy, Eq, PartialEq)]
 pub(crate) enum Sign {
     Any,
@@ -335,31 +343,33 @@ pub(crate) enum Sign {
     Unsigned,
 }
 
-/// A setting a forward depends on.
+/// Another setting that it depends on.
 #[derive(Clone, Copy)]
 pub(crate) enum Gate {
     Always,
-    /// Only with `math = std`: `::core::fNN::math` lacks the function.
+    /// `math = std`, because nightly's `core::f64::math` doesn't have it.
     Std,
-    /// Only without `Ord`, whose `min`, `max`, and `clamp` select valid
-    /// values and need no validation.
+    /// Only if the type has no `Ord`. That already has `min`, `max` and
+    /// `clamp`.
     Unordered,
 }
 
-/// A domain shape that makes an operation closed without a closure proof.
+/// A simple reason why a result is always valid. It only depends on what the
+/// domain looks like.
 #[derive(Clone, Copy)]
 pub(crate) enum Structural {
-    /// The `-` operator on a symmetric domain.
+    /// `-x`: the domain is the same on both sides of zero.
     Neg,
-    /// Plain `abs`.
+    /// `x.abs()`
     Abs,
-    /// `signum`.
+    /// `x.signum()`
     Signum,
-    /// A float `min`, `max`, or `clamp`, which select an operand.
+    /// `min`, `max` and `clamp` of floats: they return one of their operands.
     Select,
 }
 
 impl Structural {
+    /// Whether that is the case for this domain.
     pub(crate) fn closed(
         self,
         validation: &ValidationCfg,
@@ -373,55 +383,50 @@ impl Structural {
     }
 }
 
-/// Whether the primitive function itself panics. A forward that can panic
-/// reports its caller, and `checked` leaves one out that would have to: it
-/// asks that only of a raw result, since under it a validated `Self` is
-/// left out anyway.
+/// Whether the method of the primitive can panic. With the overlay `checked`,
+/// nothing may panic, so such a method is left out.
 #[derive(Clone, Copy, Eq, PartialEq)]
 pub(crate) enum Panics {
     Never,
-    /// On some inputs, which nothing generated tests: `ilog2` on a
-    /// non-positive value, `pow` or `strict_add` overflowing, a float
-    /// `clamp`'s bounds out of order.
+    /// For some values. For example, `ilog2` panics for 0, and `pow` if the
+    /// result is too large.
     Unchecked,
-    /// On a zero `rhs` only: the wrapping, overflowing and saturating
-    /// divisions, `div_ceil`.
+    /// Only if the right side is 0.
     RhsZero,
-    /// On an amount `n` of at least `BITS`: the funnel shifts.
+    /// Only if it shifts by too many bits.
     AmountPastBits,
 }
 
-/// How a `domain` expression may use a forwarded function.
+/// How a `domain` can use a method.
 #[derive(Clone, Copy, Eq, PartialEq)]
 pub(crate) enum InDomain {
     No,
-    /// An integer lens (`abs in ..=3`), read as its `LensKind`.
+    /// For integers, with `in`: `abs in ..=3`.
     Int(LensKind),
-    /// A float lens.
+    /// The same for floats.
     Float,
-    /// A test by itself: `is_nan`, `!is_nan`.
+    /// As a test: `is_nan`.
     Predicate,
 }
 
-/// A forward's checked form (`checked_*`, returning `Option<Self>`), for
-/// every form that can fail before proofs and, with `checked_all`, every
-/// other one.
+/// The method that returns `None` instead of an invalid value, such as
+/// `checked_pow`.
 #[derive(Clone, Copy, Eq, PartialEq)]
 pub(crate) enum CheckedForm {
-    /// None: the result is not a validated `Self` or already an `Option`
-    /// or a tuple, the forward is a constructor (`try_` names those), or it
-    /// is `strict_*`, or a float `clamp`, whose bounds panic.
+    /// There is none. The method returns no value of your type, or it already
+    /// returns an `Option`. Functions that make a value have `try_` instead,
+    /// and `strict_*` and `clamp` panic on purpose.
     None,
-    /// Another row, named as in core: `checked_pow` for `pow`.
+    /// The primitive has it, and it is a row of its own.
     Row,
-    /// `checked_{name}`, generated: core has none.
+    /// The primitive doesn't have it, so typekin writes it.
     Generated,
 }
 
 const UNARY: &[Arg] = &[];
 const BYTES: &[Arg] = &[Arg::Plain("bytes", Plain::Bytes)];
 
-/// `fn name(self, args) -> ret`, `const` by the settings.
+/// An ordinary method.
 const fn row(
     name: FnName,
     ret: Ret,
@@ -448,7 +453,7 @@ const fn row(
     };
 }
 
-/// `const fn name(self) -> out`, whatever the constness settings.
+/// A method that only reads something. It is always `const`.
 const fn read(
     name: FnName,
     out: Plain,
@@ -459,7 +464,8 @@ const fn read(
     };
 }
 
-/// A validated result, proven when `op` under `policy` is closed.
+/// A method whose result may always be valid. `op` and `policy` are the
+/// question for the proof.
 const fn proven(
     name: FnName,
     ret: Ret,
@@ -473,8 +479,7 @@ const fn proven(
     };
 }
 
-/// An associated function building a value from the primitive's: a
-/// constructor, which has no checked form.
+/// A function that makes a value.
 const fn from(
     name: FnName,
     args: &'static [Arg],
@@ -486,7 +491,7 @@ const fn from(
     };
 }
 
-/// A `float_math` function only `math = std` has; none of them is `const`.
+/// A method that only exists with `math = std`.
 const fn std_only(
     name: FnName,
     ret: Ret,
@@ -495,6 +500,7 @@ const fn std_only(
     return gated(Gate::Std, not_const(row(name, ret, args)));
 }
 
+/// Only for signed types.
 const fn signed(it: CoreFwd) -> CoreFwd {
     return CoreFwd {
         when: When {
@@ -505,6 +511,7 @@ const fn signed(it: CoreFwd) -> CoreFwd {
     };
 }
 
+/// Only for unsigned types.
 const fn unsigned(it: CoreFwd) -> CoreFwd {
     return CoreFwd {
         when: When {
@@ -515,6 +522,7 @@ const fn unsigned(it: CoreFwd) -> CoreFwd {
     };
 }
 
+/// Only with this setting.
 const fn gated(
     gate: Gate,
     it: CoreFwd,
@@ -525,6 +533,7 @@ const fn gated(
     };
 }
 
+/// Only `const` if the compiler is new enough.
 const fn requires(
     group: Konsts,
     it: CoreFwd,
@@ -535,6 +544,7 @@ const fn requires(
     };
 }
 
+/// Never `const`.
 const fn not_const(it: CoreFwd) -> CoreFwd {
     return CoreFwd {
         konst: FwdKonst::Never,
@@ -542,6 +552,7 @@ const fn not_const(it: CoreFwd) -> CoreFwd {
     };
 }
 
+/// Can be used in a `domain`.
 const fn lens(
     lens: InDomain,
     it: CoreFwd,
@@ -549,9 +560,8 @@ const fn lens(
     return CoreFwd { lens, ..it };
 }
 
-/// The primitive function panics where its checked twin, a row of its own
-/// called with the same arguments, returns `None`; that twin is the
-/// forward's checked form.
+/// Can panic, but there is a second row that returns `None` instead: `pow` and
+/// `checked_pow`.
 const fn twin(it: CoreFwd) -> CoreFwd {
     return CoreFwd {
         panics: Panics::Unchecked,
@@ -560,7 +570,7 @@ const fn twin(it: CoreFwd) -> CoreFwd {
     };
 }
 
-/// The primitive function panics on a zero `rhs` only.
+/// Panics if the right side is 0.
 const fn rhs_zero(it: CoreFwd) -> CoreFwd {
     return CoreFwd {
         panics: Panics::RhsZero,
@@ -568,7 +578,7 @@ const fn rhs_zero(it: CoreFwd) -> CoreFwd {
     };
 }
 
-/// The primitive function panics on an amount `n` of at least `BITS`.
+/// Panics if it shifts by too many bits.
 const fn past_bits(it: CoreFwd) -> CoreFwd {
     return CoreFwd {
         panics: Panics::AmountPastBits,
@@ -576,8 +586,8 @@ const fn past_bits(it: CoreFwd) -> CoreFwd {
     };
 }
 
-/// The primitive function panics on some inputs and has no checked form of
-/// its own: a float `clamp`, `strict_*` (`checked_add` is `+`'s).
+/// Can panic, and has no version of its own that returns `None`. `checked_add`
+/// belongs to `+`, not to `strict_add`.
 const fn unchecked(it: CoreFwd) -> CoreFwd {
     return CoreFwd {
         panics: Panics::Unchecked,
@@ -586,8 +596,7 @@ const fn unchecked(it: CoreFwd) -> CoreFwd {
     };
 }
 
-/// The forward returns one of its operands, which `Structural::Select`
-/// decides.
+/// Returns one of its operands.
 const fn selects(it: CoreFwd) -> CoreFwd {
     return CoreFwd {
         structural: Some(Structural::Select),
@@ -595,7 +604,7 @@ const fn selects(it: CoreFwd) -> CoreFwd {
     };
 }
 
-// The parameters and results of the integer forwards.
+// Parameters and results that are used often.
 const SAME: &[Arg] = &[Arg::Wrapped("rhs")];
 const BASE: &[Arg] = &[Arg::Wrapped("base")];
 const VALUE: &[Arg] = &[Arg::Wrapped("value")];
@@ -623,7 +632,7 @@ const MUL_ADD: &[Arg] = &[
     Arg::Wrapped("carry"),
     Arg::Wrapped("add"),
 ];
-/// `(Self, bool)`: the value wraps.
+/// The value, and whether it was too large.
 const OVERFLOWING: Ret =
     Ret::Pair(RetEl::Wrap("value"), RetEl::Bool("overflowed"));
 const CARRIED: Ret = Ret::Pair(RetEl::Wrap("value"), RetEl::Bool("carry"));
@@ -631,11 +640,11 @@ const BORROWED: Ret = Ret::Pair(RetEl::Wrap("value"), RetEl::Bool("borrow"));
 const WIDE: Ret = Ret::Pair(RetEl::Wrap("low"), RetEl::Wrap("high"));
 const C: OverflowPolicy = OverflowPolicy::Checked;
 const S: OverflowPolicy = OverflowPolicy::Saturating;
-// Overflow panics with overflow checks and wraps without: wrapped results
-// cover both.
+// The primitive panics in debug builds, and wraps around in release builds. A
+// proof for `Wrapping` is right for both.
 const W: OverflowPolicy = OverflowPolicy::Wrapping;
 
-/// The integer forward tables, one per group flag, in emission order.
+/// The tables for integers, in the order in which the methods are written.
 pub(crate) const INT_TABLES: [Table; 7] = [
     Table::CoreBits,
     Table::CoreBytes,
@@ -646,17 +655,15 @@ pub(crate) const INT_TABLES: [Table; 7] = [
     Table::CoreStrict,
 ];
 
-/// The integer forward named `function`, of whichever group.
+/// The row of a method for integers.
 pub(crate) fn int_row(function: FnName) -> Option<&'static CoreFwd> {
     return INT_TABLES
         .iter()
         .find_map(|it| CoreFwd::of(it.rows(), function));
 }
 
-/// The `core_bits` forwards, in emission order: the functions a `domain`
-/// applies and its predicate (domain diagnostics list the groups in
-/// `INT_TABLES` order, each in table order), then the common rows, the
-/// signed, and the unsigned ones.
+/// `core_bits`. Those that a `domain` can use come first, because error
+/// messages list them in this order.
 pub(crate) const CORE_BITS: &[CoreFwd] = {
     use InDomain::*;
     use IntOp::*;
@@ -710,7 +717,7 @@ pub(crate) const CORE_BITS: &[CoreFwd] = {
     ]
 };
 
-/// The `core_bytes` forwards: the byte-order conversions.
+/// `core_bytes`
 pub(crate) const CORE_BYTES: &[CoreFwd] = {
     use Plain::*;
     use Ret::*;
@@ -728,9 +735,7 @@ pub(crate) const CORE_BYTES: &[CoreFwd] = {
     ]
 };
 
-/// The `core_math` forwards, in emission order: the functions a `domain`
-/// applies and its predicates, then the common rows, the signed, and the
-/// unsigned ones.
+/// `core_math`, also with those for a `domain` first.
 pub(crate) const CORE_MATH: &[CoreFwd] = {
     use InDomain::*;
     use IntOp::*;
@@ -800,7 +805,7 @@ pub(crate) const CORE_MATH: &[CoreFwd] = {
     ]
 };
 
-/// The `core_wrapping` forwards.
+/// `core_wrapping`
 pub(crate) const CORE_WRAPPING: &[CoreFwd] = {
     use IntOp::*;
     use Ret::*;
@@ -820,7 +825,7 @@ pub(crate) const CORE_WRAPPING: &[CoreFwd] = {
     ]
 };
 
-/// The `core_saturating` forwards.
+/// `core_saturating`
 pub(crate) const CORE_SATURATING: &[CoreFwd] = {
     use IntOp::*;
     use Ret::*;
@@ -835,7 +840,7 @@ pub(crate) const CORE_SATURATING: &[CoreFwd] = {
     ]
 };
 
-/// The `core_overflowing` forwards.
+/// `core_overflowing`
 pub(crate) const CORE_OVERFLOWING: &[CoreFwd] = {
     use IntOp::*;
     &[
@@ -866,7 +871,7 @@ pub(crate) const CORE_OVERFLOWING: &[CoreFwd] = {
     ]
 };
 
-/// The `core_strict` forwards: each panics where its operation fails.
+/// `core_strict`. All of these can panic.
 pub(crate) const CORE_STRICT: &[CoreFwd] = {
     use IntOp::*;
     use Ret::*;
@@ -886,8 +891,7 @@ pub(crate) const CORE_STRICT: &[CoreFwd] = {
     ]
 };
 
-/// The `core_float` forwards: the queries a `domain` tests and the
-/// functions it applies come first, in the order its diagnostics list them.
+/// `core_float`, also with those for a `domain` first.
 pub(crate) const CORE_FLOAT: &[CoreFwd] = {
     use InDomain::*;
     use Plain::*;
@@ -954,8 +958,7 @@ pub(crate) const CORE_FLOAT: &[CoreFwd] = {
     ]
 };
 
-/// The `core_ascii` forwards of `u8`: the queries, then the case
-/// conversions, whose results are validated, and the escape.
+/// `core_ascii`, only for `u8`.
 pub(crate) const CORE_ASCII: &[CoreFwd] = {
     use Plain::*;
     const OTHER: &[Arg] = &[Arg::Ref("other")];
@@ -981,9 +984,7 @@ pub(crate) const CORE_ASCII: &[CoreFwd] = {
     ]
 };
 
-/// The `float_math` forwards, from the `math` provider: the functions a
-/// `domain` applies come first, in the order its diagnostics list them.
-/// The rounding family and `mul_add` are `const` with either provider.
+/// `float_math`, also with those for a `domain` first.
 pub(crate) const FLOAT_MATH: &[CoreFwd] = {
     use InDomain::Float;
     use Ret::Wrap;
@@ -992,7 +993,7 @@ pub(crate) const FLOAT_MATH: &[CoreFwd] = {
         Arg::Wrapped("a"),
         Arg::Wrapped("b"),
     ];
-    /// An `i32` exponent.
+    /// The exponent is an `i32`.
     const EXPONENT: &[Arg] = &[Arg::Plain("a", Plain::I32)];
     const SIN_COS: Ret = Ret::Pair(RetEl::Wrap("sin"), RetEl::Wrap("cos"));
     &[

@@ -806,7 +806,7 @@ mod percent {
         }
         impl typekin::proof::IntKin for Percent {
             const DOMAIN: typekin::proof::IntDomain<Self> = {
-                let domain = typekin::proof::IntDomain::new(false, u8::BITS)
+                let domain = typekin::proof::IntDomain::of_unsigned(u8::BITS)
                     .with_form(typekin::proof::IntForm::new(&[
                         typekin::proof::IntPiece::new(1, 100),
                     ]))
@@ -1909,7 +1909,7 @@ mod count {
         }
         impl typekin::proof::IntKin for Count {
             const DOMAIN: typekin::proof::IntDomain<Self> = {
-                let domain = typekin::proof::IntDomain::new(false, u8::BITS)
+                let domain = typekin::proof::IntDomain::of_unsigned(u8::BITS)
                     .with_table(&[true; 256])
                     .with_extremes(Self(u8::MIN), Self(u8::MAX))
                     .with_domain_dsl("_")
@@ -2984,12 +2984,13 @@ mod permille {
             const WITHIN_PROOF_0: () = {
                 let source =
                     &<super::Percent as typekin::proof::IntKin>::DOMAIN;
+                let target =
+                    typekin::proof::internal::int_within::RawInt::of_unsigned(
+                        u16::BITS,
+                    );
                 if let Some(table) = typekin::proof::internal::int_within::table(
                     source,
-                    typekin::proof::internal::int_within::RawInt::new(
-                        false,
-                        u16::BITS,
-                    ),
+                    target,
                     Some("Percent not within Permille: value outside u16: "),
                 ) {
                     let mut values = table;
@@ -3005,10 +3006,7 @@ mod permille {
                 else {
                     typekin::proof::internal::int_within::int_from_int(
                         source,
-                        typekin::proof::internal::int_within::RawInt::new(
-                            false,
-                            u16::BITS,
-                        ),
+                        target,
                         Ok(&[typekin::proof::IntPiece::new(0, 1000)]),
                         (
                             "Percent not within Permille: value outside u16: ",
@@ -3049,7 +3047,7 @@ mod permille {
         }
         impl typekin::proof::IntKin for Permille {
             const DOMAIN: typekin::proof::IntDomain<Self> = {
-                let domain = typekin::proof::IntDomain::new(false, u16::BITS)
+                let domain = typekin::proof::IntDomain::of_unsigned(u16::BITS)
                     .with_form(typekin::proof::IntForm::new(&[
                         typekin::proof::IntPiece::new(0, 1000),
                     ]))

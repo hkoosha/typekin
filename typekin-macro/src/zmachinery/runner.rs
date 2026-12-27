@@ -1,3 +1,5 @@
+//! Small helpers for text, errors and lists.
+
 use std::collections::BTreeSet;
 use std::fmt::Display;
 
@@ -6,43 +8,42 @@ use quote::ToTokens;
 use syn::Error;
 use syn::spanned::Spanned;
 
+/// The name in snake case: `HTTPServer` becomes `http_server`. An underscore
+/// stays, so `My_Type` becomes `my__type`. That is intended.
 pub(crate) fn snake_case_of(it: &str) -> String {
     // AI generated, whatever.
     let it = it.strip_prefix("r#").unwrap_or(it);
-    let mut result = String::with_capacity(it.len());
     let chars = it.chars().vec();
+    let mut result = String::with_capacity(it.len());
 
     for (i, &c) in chars.iter().enumerate() {
-        if c.is_uppercase() {
-            if i > 0 && !chars[i - 1].is_uppercase() {
-                result.push('_');
-            }
-            else if i > 0
-                && chars[i - 1].is_uppercase()
-                && let Some(&next) = chars.get(i + 1)
-                && next.is_lowercase()
-            {
-                result.push('_');
-            }
-
-            result.push(c.to_lowercase().next().unwrap());
-        }
-        else {
+        if !c.is_uppercase() {
             result.push(c);
+            continue;
         }
+        // In `HTTPServer`, the last letter of `HTTPS` starts a new word.
+        let ends_capitals =
+            chars.get(i + 1).is_some_and(|next| next.is_lowercase());
+        if i > 0 && (!chars[i - 1].is_uppercase() || ends_capitals) {
+            result.push('_');
+        }
+        result.extend(c.to_lowercase().next());
     }
 
-    result
+    return result;
 }
 
-/// Tokens as written, without token spacing: `Option<u8>`, `a::B`.
+/// The code as text without spaces, such as `Option<u8>` or `a::B`.
 pub(crate) fn spelled(tokens: impl ToTokens) -> String {
     return tokens.to_token_stream().to_string().replace(' ', "");
 }
 
 // -------------------------------------
 
+/// Where something is in your code. It is like `Spanned` of `syn`, but that one
+/// can't be implemented for our own types.
 pub(crate) trait MySpanned {
+    /// Its place in your code.
     fn my_span(&self) -> Span;
 }
 
@@ -52,7 +53,9 @@ impl<S: Spanned> MySpanned for S {
     }
 }
 
+/// Makes errors that point to your code: `name.fail("unknown flag")`.
 pub(crate) trait MkErr {
+    /// An error as `Err`, ready to be returned.
     fn fail<T>(
         &self,
         msg: impl Display,
@@ -60,6 +63,7 @@ pub(crate) trait MkErr {
         return Err(self.errorful(msg));
     }
 
+    /// The error itself.
     fn errorful(
         &self,
         msg: impl Display,
@@ -77,6 +81,8 @@ impl<U: MySpanned> MkErr for U {
 
 // -------------------------------------
 
+/// `it.vec()` is short for `it.collect::<Vec<_>>()`, and `it.set()` for a
+/// `BTreeSet`.
 pub(crate) trait ToCollection<T> {
     fn vec(self) -> Vec<T>;
 

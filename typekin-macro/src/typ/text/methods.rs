@@ -1,11 +1,12 @@
-//! The text family's methods (ADR 0038, phase 7; ADR 0031): the reads of
-//! every owner (`as_str` … `is_empty`), a `String`'s own reads (`capacity`,
-//! `into_bytes`), and its consuming checked edits (`try_push` …
-//! `try_pop`), written once for both sites. A type without `external` gets them as
-//! inherent functions (`text/maker.rs`), as far as its owner has them.
-//! `typekin-facet` holds them as the default methods of `Text`, `TextString`,
-//! and `TextEdit` (`facet::render`). The stable facet mode also keeps the
-//! borrowed reads inherent wherever they are const (ADR 0041).
+//! The methods of a text type, such as `as_str`, `len` and `try_push`.
+//!
+//! Like those of a bitflag, they are needed twice: as methods of your own type,
+//! and as traits in the facet crate (ADR 0038). They are written once here, and
+//! `TextSite` says what differs.
+//!
+//! An edit such as `try_push` takes the text, changes the string, and checks it
+//! again. If the result is not valid, you get an error, and the old text is
+//! gone.
 
 use proc_macro2::{
     Ident,
@@ -23,62 +24,60 @@ use crate::zmachinery::quote::{
 };
 use crate::zmachinery::values::FnName;
 
-/// The facet trait a method belongs to.
+/// The methods in groups. Each group is a trait in the facet crate.
 #[derive(Clone, Copy, Eq, PartialEq)]
 pub(crate) enum TextGroup {
-    /// `as_str`, which `Text` requires.
+    /// `as_str`.
     Str,
-    /// `Text`: the reads of every owner.
+    /// What you can read from any text, such as `len`.
     Read,
-    /// `TextString`: the reads only a `String` has.
+    /// What only a `String` has: `capacity` and `into_bytes`.
     StringRead,
-    /// `TextEdit`: the consuming checked edits of a `String`.
+    /// The edits, such as `try_push`. Only for a `String`.
     Edit,
 }
 
 impl TextGroup {
-    /// Whether only a `String` has the group's methods.
+    /// Whether only a `String` has these methods.
     pub(crate) fn string_only(self) -> bool {
         return matches!(self, Self::StringRead | Self::Edit);
     }
 }
 
-/// Where the methods are written, and how they reach the value there.
+/// Where the methods are written, and what differs there.
 pub(crate) struct TextSite {
-    /// The `String`, moved out of `self`.
+    /// The code that takes the `String` out of `self`.
     pub(crate) take: TokenStream,
-    /// The `String`, borrowed in a read, which takes `&self`.
+    /// The code that borrows the `String`.
     pub(crate) read: TokenStream,
-    /// The value as `&str`, in a read, which takes `&self`.
+    /// The code that returns the text as `&str`.
     pub(crate) text: TokenStream,
-    /// The validated rebuild of a `String`: `Self::try_make`.
+    /// The function that makes a checked text again.
     pub(crate) build: TokenStream,
-    /// The rebuild after an append where it checks only the appended part:
-    /// an expression over `__value`, the `String`, whose first `__base`
-    /// bytes were the text of `self`, giving the `Result`. `None` rebuilds
-    /// by `build`. Only an appending edit, which consumed a valid `self`
-    /// and measured `__base` itself, may use it.
+    /// The same if something was only added at the end. Then the beginning is
+    /// known to be valid, and only the new part is checked. `__base` is the old
+    /// length. `None` if everything must be checked.
     pub(crate) appended: Option<TokenStream>,
-    /// The error of the edits.
+    /// The error type.
     pub(crate) error: TokenStream,
-    /// `pub` for an inherent function; nothing for a trait method.
+    /// `pub`, or nothing in a trait.
     pub(crate) visibility: Option<TokenStream>,
-    /// The `const` of `into_bytes` and of the other reads.
+    /// `const` for `into_bytes`, or nothing.
     pub(crate) konst: Option<TokenStream>,
+    /// `const` for all other methods that only read.
     pub(crate) access_konst: Option<TokenStream>,
-    /// `Vec`, from `std` or `alloc`.
+    /// The path of `Vec`.
     pub(crate) vec: TokenStream,
 }
 
 impl TextSite {
-    /// `#[track_caller]` where the `String` operation can panic.
+    /// `#[track_caller]` for methods that can panic.
     fn track(panics: bool) -> Option<TokenStream> {
         return FnAttrs::of(panics, Output::MustUseType).track_caller;
     }
 
-    /// An edit: the `String` taken, `call` on it, then rebuilt. `panics`:
-    /// whether `call` panics on its index; `appends`: whether `call` only
-    /// appends, so the site's `appended` rebuild applies.
+    /// One edit. `call` is the method of `String`. `panics` says whether it can
+    /// panic, and `appends` whether it only adds something at the end.
     fn edit(
         &self,
         name: Ident,
@@ -112,8 +111,7 @@ impl TextSite {
         }
     }
 
-    /// The appending edits (`try_push`, `try_push_str`), which rebuild
-    /// through the site's `appended` where it has one.
+    /// `try_push` and `try_push_str`.
     fn appending_edits(
         &self,
         name: impl Fn(FnName) -> Ident,
@@ -137,8 +135,8 @@ impl TextSite {
         );
     }
 
-    /// The appending edits alone, for a type that overrides the
-    /// facet's defaults with its own `appended` rebuild.
+    /// Only these two. A type can write them itself if it has a faster way than
+    /// the facet crate.
     pub(crate) fn appends(
         &self,
         name: impl Fn(Form, FnName) -> Ident,
@@ -148,9 +146,7 @@ impl TextSite {
         return methods;
     }
 
-    /// The edits. Each `String` method is called in the function itself,
-    /// not in a closure, so `#[track_caller]` reports the caller when it
-    /// panics.
+    /// All edits.
     fn edits(
         &self,
         name: impl Fn(FnName) -> Ident,
@@ -244,7 +240,7 @@ impl TextSite {
         }
     }
 
-    /// The site's groups in output order: the edits, then the reads.
+    /// All methods of the groups for which `has` returns `true`.
     pub(crate) fn methods(
         &self,
         has: impl Fn(TextGroup) -> bool,
@@ -280,8 +276,8 @@ impl TextSite {
     }
 }
 
-/// Only the reads that borrow `self`. In particular, `capacity` can be
-/// const on stable even though the same trait's `into_bytes` cannot.
+/// The methods that only read. They have their own type, because they can be
+/// `const` on stable, but `into_bytes` can't.
 pub(crate) struct TextReads<'a> {
     pub(crate) read: &'a TokenStream,
     pub(crate) text: &'a TokenStream,
@@ -290,6 +286,7 @@ pub(crate) struct TextReads<'a> {
 }
 
 impl TextReads<'_> {
+    /// Writes these methods.
     pub(crate) fn emit(
         &self,
         has: impl Fn(TextGroup) -> bool,
@@ -334,8 +331,8 @@ impl TextReads<'_> {
         }
     }
 
-    /// A read by the `str` (`Str`, `Read`) or `String` (`StringRead`)
-    /// method of the same name; `as_str` is the `&str` itself.
+    /// One of them. It calls the method of `str` or `String` with the same
+    /// name.
     fn access(
         &self,
         name: Ident,

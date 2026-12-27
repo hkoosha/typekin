@@ -1,12 +1,15 @@
-//! Private generated helpers live on a zero-sized `{Type}Items` beside
-//! the item in its hidden module (ADR 0013). Only a stable text literal
-//! macro needs a public handle to that carrier (ADR 0026).
+//! The helper type of each generated type (ADR 0013).
 //!
-//! The carrier has the item's generic parameters and bounds; a
-//! `PhantomData<fn() -> (…)>` of its type and lifetime parameters adds no
-//! auto-trait or variance constraint. Its bodies write the type as
-//! `Type::<Args>` where the type's own impls write `Self`
-//! ([`Carrier::body`]).
+//! Typekin generates many private functions, for example the one that checks a
+//! value. If they were methods of your type, they could be mixed up with your
+//! own. So they belong to an empty type next to it, which is called `PortItems`
+//! for a type `Port`. The code calls it the carrier.
+//!
+//! It is in the private module too, so nobody else can see it. The only
+//! exception is the macro for literals of a text type. On stable, it needs a
+//! public constant to get there (`HANDLE`, ADR 0026).
+//!
+//! If your type is generic, the carrier has the same parameters.
 
 use proc_macro2::{
     Ident,
@@ -20,18 +23,17 @@ use syn::{
 
 use crate::zmachinery::quote::quote;
 
-/// Stable text literal macros call the carrier through this handle.
+/// The public constant for the macro for literals.
 pub(crate) const HANDLE: &str = "__TYPEKIN";
 
-/// The carrier's name for the type named `ty`: `{Type}Items`.
+/// The name of the carrier: `PortItems` for `Port`.
 pub(crate) fn items_name(ty: &str) -> String {
     return format!("{ty}Items");
 }
 
-/// The carrier `name` of a type with `generics` as an expression path:
-/// `self::PortItems::<Args>`, what code beside the item writes before a
-/// private helper (`self::PortItems::<T>::or_panic(raw)`). Through the
-/// module, as [`Carrier::ty`].
+/// The path of a carrier for calling its functions, as in
+/// `self::PortItems::<T>::or_panic(raw)`. The `self::` makes sure that it is
+/// really ours.
 pub(crate) fn path_of(
     name: &Ident,
     generics: &Generics,
@@ -43,8 +45,7 @@ pub(crate) fn path_of(
     return quote! { self::#name::#arguments };
 }
 
-/// One type's carrier: its name, the type, and the type's generics with
-/// `Self` written as the type.
+/// The carrier of one type.
 pub(crate) struct Carrier {
     name: Ident,
     ty: Ident,
@@ -52,7 +53,7 @@ pub(crate) struct Carrier {
 }
 
 impl Carrier {
-    /// The carrier `name` of `ty` (with `generics`, free of `Self`).
+    /// `generics` must not contain `Self`.
     pub(crate) fn new(
         name: Ident,
         ty: Ident,
@@ -61,24 +62,21 @@ impl Carrier {
         return Self { name, ty, generics };
     }
 
-    /// The carrier's type as code beside the item names it: through the
-    /// module, so a caller's item of its name that a glob import of the
-    /// caller's names brings into a block does not capture it.
+    /// The carrier as a type: `self::PortItems<T>`.
     pub(crate) fn ty(&self) -> TokenStream {
         let name = &self.name;
         let (_, arguments, _) = self.generics.split_for_impl();
         return quote! { self::#name #arguments };
     }
 
-    /// The carrier as an expression path ([`path_of`]).
+    /// The carrier for calling its functions ([`path_of`]).
     pub(crate) fn path(&self) -> TokenStream {
         return path_of(&self.name, &self.generics);
     }
 
-    /// The declaration in the hidden module beside the item: a unit struct
-    /// where no type or lifetime parameter needs a phantom. A type
-    /// parameter stands in the tuple as `PhantomData<T>`, which is sized
-    /// where `T: ?Sized` is not.
+    /// The carrier itself. If your type is generic, it needs a `PhantomData`,
+    /// because every parameter must be used. This one has no effect on `Send`,
+    /// `Sync` or lifetimes.
     pub(crate) fn declaration(&self) -> TokenStream {
         let name = &self.name;
         let (_, _, where_clause) = self.generics.split_for_impl();
@@ -116,7 +114,8 @@ impl Carrier {
         };
     }
 
-    /// Text-backed types are not generic: the carrier is a unit struct.
+    /// The public constant. Text types are not generic, so the carrier is a
+    /// simple value here.
     pub(crate) fn handle(
         &self,
         handle: &Ident,
@@ -129,7 +128,7 @@ impl Carrier {
         };
     }
 
-    /// `items` in an inherent impl of the carrier; nothing without items.
+    /// An impl of the carrier with these functions.
     pub(crate) fn items(
         &self,
         items: TokenStream,
@@ -146,8 +145,8 @@ impl Carrier {
         };
     }
 
-    /// The type as the carrier's bodies write it: `Type::<Args>`, valid
-    /// in type and expression position alike.
+    /// Your type, as the functions of the carrier have to write it:
+    /// `Port::<T>`.
     pub(crate) fn target(&self) -> TokenStream {
         let ty = &self.ty;
         if self.generics.params.is_empty() {
@@ -157,9 +156,8 @@ impl Carrier {
         return quote! { #ty::#arguments };
     }
 
-    /// `body`, written as the type's own impls write it, for the carrier:
-    /// every `Self` becomes the type ([`Self::target`]), in macro inputs
-    /// too. `body` holds no nested impl, whose `Self` would be another.
+    /// Code that was written for an impl of your type. In the carrier, `Self`
+    /// means something else, so it is replaced by the name of your type.
     pub(crate) fn body(
         &self,
         body: TokenStream,
@@ -168,7 +166,7 @@ impl Carrier {
     }
 }
 
-/// `tokens` with every `Self` identifier written as `target`.
+/// Replaces every `Self` by `target`.
 fn replace_self(
     tokens: TokenStream,
     target: &TokenStream,

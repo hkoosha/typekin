@@ -403,104 +403,98 @@ mod reply_payload_limit {
         impl typekin::proof::IntKin for ReplyPayloadLimit {
             #[cfg(target_pointer_width = "16")]
             const DOMAIN: typekin::proof::IntDomain<Self> = {
-                let domain = typekin::proof::IntDomain::new(false, usize::BITS)
-                    .with_form(typekin::proof::IntForm::new(&[
-                        typekin::proof::IntPiece::new(1, 65535),
-                    ]))
-                    .with_extremes(
-                        Self({
-                            let value = 1;
-                            if cfg!(debug_assertions) && value == 0 {
-                                core::panic!(
-                                    "ReplyPayloadLimit: zero cannot be stored"
-                                )
-                            }
-                            unsafe {
-                                core::num::NonZeroUsize::new_unchecked(value)
-                            }
-                        }),
-                        Self({
-                            let value = usize::MAX;
-                            if cfg!(debug_assertions) && value == 0 {
-                                core::panic!(
-                                    "ReplyPayloadLimit: zero cannot be stored"
-                                )
-                            }
-                            unsafe {
-                                core::num::NonZeroUsize::new_unchecked(value)
-                            }
-                        }),
-                    )
-                    .with_domain_dsl("1..=65535")
-                    .with_declaration(17237114750354605367u64);
+                let domain = typekin::proof::IntDomain::of_unsigned(
+                    usize::BITS,
+                )
+                .with_form(typekin::proof::IntForm::new(&[
+                    typekin::proof::IntPiece::new(1, 65535),
+                ]))
+                .with_extremes(
+                    Self({
+                        let value = 1;
+                        if cfg!(debug_assertions) && value == 0 {
+                            core::panic!(
+                                "ReplyPayloadLimit: zero cannot be stored"
+                            )
+                        }
+                        unsafe { core::num::NonZeroUsize::new_unchecked(value) }
+                    }),
+                    Self({
+                        let value = usize::MAX;
+                        if cfg!(debug_assertions) && value == 0 {
+                            core::panic!(
+                                "ReplyPayloadLimit: zero cannot be stored"
+                            )
+                        }
+                        unsafe { core::num::NonZeroUsize::new_unchecked(value) }
+                    }),
+                )
+                .with_domain_dsl("1..=65535")
+                .with_declaration(17237114750354605367u64);
                 unsafe { domain.vouched() }
             };
             #[cfg(target_pointer_width = "32")]
             const DOMAIN: typekin::proof::IntDomain<Self> = {
-                let domain = typekin::proof::IntDomain::new(false, usize::BITS)
-                    .with_form(typekin::proof::IntForm::new(&[
-                        typekin::proof::IntPiece::new(1, 65535),
-                    ]))
-                    .with_extremes(
-                        Self({
-                            let value = 1;
-                            if cfg!(debug_assertions) && value == 0 {
-                                core::panic!(
-                                    "ReplyPayloadLimit: zero cannot be stored"
-                                )
-                            }
-                            unsafe {
-                                core::num::NonZeroUsize::new_unchecked(value)
-                            }
-                        }),
-                        Self({
-                            let value = 65535;
-                            if cfg!(debug_assertions) && value == 0 {
-                                core::panic!(
-                                    "ReplyPayloadLimit: zero cannot be stored"
-                                )
-                            }
-                            unsafe {
-                                core::num::NonZeroUsize::new_unchecked(value)
-                            }
-                        }),
-                    )
-                    .with_domain_dsl("1..=65535")
-                    .with_declaration(17237114750354605367u64);
+                let domain = typekin::proof::IntDomain::of_unsigned(
+                    usize::BITS,
+                )
+                .with_form(typekin::proof::IntForm::new(&[
+                    typekin::proof::IntPiece::new(1, 65535),
+                ]))
+                .with_extremes(
+                    Self({
+                        let value = 1;
+                        if cfg!(debug_assertions) && value == 0 {
+                            core::panic!(
+                                "ReplyPayloadLimit: zero cannot be stored"
+                            )
+                        }
+                        unsafe { core::num::NonZeroUsize::new_unchecked(value) }
+                    }),
+                    Self({
+                        let value = 65535;
+                        if cfg!(debug_assertions) && value == 0 {
+                            core::panic!(
+                                "ReplyPayloadLimit: zero cannot be stored"
+                            )
+                        }
+                        unsafe { core::num::NonZeroUsize::new_unchecked(value) }
+                    }),
+                )
+                .with_domain_dsl("1..=65535")
+                .with_declaration(17237114750354605367u64);
                 unsafe { domain.vouched() }
             };
             #[cfg(target_pointer_width = "64")]
             const DOMAIN: typekin::proof::IntDomain<Self> = {
-                let domain = typekin::proof::IntDomain::new(false, usize::BITS)
-                    .with_form(typekin::proof::IntForm::new(&[
-                        typekin::proof::IntPiece::new(1, 65535),
-                    ]))
-                    .with_extremes(
-                        Self({
-                            let value = 1;
-                            if cfg!(debug_assertions) && value == 0 {
-                                core::panic!(
-                                    "ReplyPayloadLimit: zero cannot be stored"
-                                )
-                            }
-                            unsafe {
-                                core::num::NonZeroUsize::new_unchecked(value)
-                            }
-                        }),
-                        Self({
-                            let value = 65535;
-                            if cfg!(debug_assertions) && value == 0 {
-                                core::panic!(
-                                    "ReplyPayloadLimit: zero cannot be stored"
-                                )
-                            }
-                            unsafe {
-                                core::num::NonZeroUsize::new_unchecked(value)
-                            }
-                        }),
-                    )
-                    .with_domain_dsl("1..=65535")
-                    .with_declaration(17237114750354605367u64);
+                let domain = typekin::proof::IntDomain::of_unsigned(
+                    usize::BITS,
+                )
+                .with_form(typekin::proof::IntForm::new(&[
+                    typekin::proof::IntPiece::new(1, 65535),
+                ]))
+                .with_extremes(
+                    Self({
+                        let value = 1;
+                        if cfg!(debug_assertions) && value == 0 {
+                            core::panic!(
+                                "ReplyPayloadLimit: zero cannot be stored"
+                            )
+                        }
+                        unsafe { core::num::NonZeroUsize::new_unchecked(value) }
+                    }),
+                    Self({
+                        let value = 65535;
+                        if cfg!(debug_assertions) && value == 0 {
+                            core::panic!(
+                                "ReplyPayloadLimit: zero cannot be stored"
+                            )
+                        }
+                        unsafe { core::num::NonZeroUsize::new_unchecked(value) }
+                    }),
+                )
+                .with_domain_dsl("1..=65535")
+                .with_declaration(17237114750354605367u64);
                 unsafe { domain.vouched() }
             };
         }

@@ -71,81 +71,59 @@ enum RawKind {
     Float(FloatKind),
 }
 
+impl RawKind {
+    /// The signed integer type with this many bits.
+    #[must_use]
+    const fn of_signed_int(bits: u32) -> Self {
+        return Self::Int(RawInt::of_signed(bits));
+    }
+
+    /// The unsigned integer type with this many bits.
+    #[must_use]
+    const fn of_unsigned_int(bits: u32) -> Self {
+        return Self::Int(RawInt::of_unsigned(bits));
+    }
+}
+
 trait Raw {
     const KIND: RawKind;
 }
 
 impl Raw for i8 {
-    const KIND: RawKind = RawKind::Int(RawInt {
-        signed: true,
-        bits: Self::BITS,
-    });
+    const KIND: RawKind = RawKind::of_signed_int(Self::BITS);
 }
 impl Raw for i16 {
-    const KIND: RawKind = RawKind::Int(RawInt {
-        signed: true,
-        bits: Self::BITS,
-    });
+    const KIND: RawKind = RawKind::of_signed_int(Self::BITS);
 }
 impl Raw for i32 {
-    const KIND: RawKind = RawKind::Int(RawInt {
-        signed: true,
-        bits: Self::BITS,
-    });
+    const KIND: RawKind = RawKind::of_signed_int(Self::BITS);
 }
 impl Raw for i64 {
-    const KIND: RawKind = RawKind::Int(RawInt {
-        signed: true,
-        bits: Self::BITS,
-    });
+    const KIND: RawKind = RawKind::of_signed_int(Self::BITS);
 }
 impl Raw for i128 {
-    const KIND: RawKind = RawKind::Int(RawInt {
-        signed: true,
-        bits: Self::BITS,
-    });
+    const KIND: RawKind = RawKind::of_signed_int(Self::BITS);
 }
 impl Raw for isize {
-    const KIND: RawKind = RawKind::Int(RawInt {
-        signed: true,
-        bits: Self::BITS,
-    });
+    const KIND: RawKind = RawKind::of_signed_int(Self::BITS);
 }
 impl Raw for u8 {
-    const KIND: RawKind = RawKind::Int(RawInt {
-        signed: false,
-        bits: Self::BITS,
-    });
+    const KIND: RawKind = RawKind::of_unsigned_int(Self::BITS);
 }
 impl Raw for u16 {
-    const KIND: RawKind = RawKind::Int(RawInt {
-        signed: false,
-        bits: Self::BITS,
-    });
+    const KIND: RawKind = RawKind::of_unsigned_int(Self::BITS);
 }
 impl Raw for u32 {
-    const KIND: RawKind = RawKind::Int(RawInt {
-        signed: false,
-        bits: Self::BITS,
-    });
+    const KIND: RawKind = RawKind::of_unsigned_int(Self::BITS);
 }
 impl Raw for u64 {
-    const KIND: RawKind = RawKind::Int(RawInt {
-        signed: false,
-        bits: Self::BITS,
-    });
+    const KIND: RawKind = RawKind::of_unsigned_int(Self::BITS);
 }
 impl Raw for u128 {
-    const KIND: RawKind = RawKind::Int(RawInt {
-        signed: false,
-        bits: Self::BITS,
-    });
+    const KIND: RawKind = RawKind::of_unsigned_int(Self::BITS);
 }
 impl Raw for usize {
-    const KIND: RawKind = RawKind::Int(RawInt {
-        signed: false,
-        bits: Self::BITS,
-    });
+    const KIND: RawKind = RawKind::of_unsigned_int(Self::BITS);
 }
 
 impl Raw for f32 {
@@ -176,10 +154,7 @@ impl<T> SourceDomain<T> {
     /// on every value. All of them fit an `i16`.
     #[must_use]
     pub const fn table(&self) -> Option<int_within::Table<'static>> {
-        let raw = RawInt {
-            signed: true,
-            bits: i16::BITS,
-        };
+        let raw = RawInt::of_signed(i16::BITS);
         return match self {
             Self::Int(domain) => int_within::table(domain, raw, None),
             Self::Float(_) => None,

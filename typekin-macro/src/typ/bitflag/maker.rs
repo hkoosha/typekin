@@ -1,3 +1,21 @@
+//! Writes the code of a bitflag.
+//!
+//! ```text
+//! #[typekin::bitflag(repr = u8)]
+//! enum Perm { Read = 1, Write = 2 }
+//! ```
+//!
+//! This becomes two types:
+//!
+//! - **The enum** `Perm`: a single flag. It gets methods such as `name()` and
+//!   `items()`, and operators such as `|`.
+//! - **The value type** `PermValue(u8)`: any set of flags, for example
+//!   `Perm::Read | Perm::Write`. It can also hold bits that belong to no flag.
+//!
+//! The value type is an integer type, so `integral` writes most of it. This
+//! file adds what is special for flags: a constant for each flag, the methods
+//! in `methods.rs`, the text form (`Read | Write`), Serde and the iterators.
+
 use proc_macro2::{
     Ident,
     Span,
@@ -44,6 +62,7 @@ use crate::typ::integral::friend_proofs::{
     outside_published,
     published_fits,
 };
+use crate::typ::integral::storage::StoragePlan;
 use crate::zmachinery::carrier::{
     Carrier,
     path_of,
@@ -57,6 +76,7 @@ use crate::zmachinery::friend::{
     ProtocolCapability,
     ProtocolFriend,
     TryMakeWith,
+    emit_protocol,
     upsert_friend,
 };
 use crate::zmachinery::hide::{
@@ -102,6 +122,7 @@ use crate::zmachinery::values::{
     OpSpec,
 };
 
+/// The start: turns the enum and its settings into code.
 pub(crate) fn ekran(
     attr: Box<Cfg>,
     mut item: ItemEnum,
@@ -111,7 +132,7 @@ pub(crate) fn ekran(
     zz::check_attributes(&item, &zz::LINT_ATTRIBUTES, &ITEM_ATTRS, attr.bit)?;
     let Some(repr) = attr.repr
     else {
-        return item.span().fail("bitflag requires `repr = <numeric type>`");
+        return item.span().fail("bitflag requires `repr = <integer type>`");
     };
     let repr_attr = {
         let it = format_ident!("{}", repr.name());
@@ -136,20 +157,14 @@ pub(crate) fn ekran(
     }
 
     let makes_value = attr.bit.has(BitFlag::MakeValue);
-    // The value type, its errors, and its parse error take the enum's
-    // visibility: `FlagSet::Flag` and the value type's functions name the
-    // enum, and a private enum's set of flags is no more visible.
+    // The value type is as visible as the enum. Its functions use the enum, so
+    // it can't be more visible.
     let maker = Maker::new(ty, repr, attr, items, envelope.beside());
-    let value = maker.vl.clone();
     let lit = lit_macro(&maker, envelope.declared(), makes_value)?;
     if makes_value {
         envelope.export(outer.clone(), maker.names.item(BitflagName::Value))?;
     }
-    envelope.carrier(
-        Names::<IntegralName>::default()
-            .resolve(value.clone())
-            .get(IntegralName::Items),
-    )?;
+    envelope.carrier(maker.vl_name(IntegralName::Items))?;
     let _emission = envelope.emission();
     let lit_definition = lit.as_ref().map(|lit| envelope.lit_definition(lit));
     let lit_guard = lit.as_ref().map(LitMacro::guard);
@@ -168,8 +183,7 @@ pub(crate) fn ekran(
     ));
 }
 
-/// The enum's derives: `Clone` and the comparisons follow `konst`; `Copy`
-/// always, and `Hash` and `Debug` by their flags.
+/// The derives of the enum. It is always `Copy`.
 fn derive_attributes(cfg: &Cfg) -> TokenStream {
     let derive_clone = cfg.wide.konst.derive_clone();
     let derive_comparison = Konst::derive_when(
@@ -200,7 +214,7 @@ fn derive_attributes(cfg: &Cfg) -> TokenStream {
     };
 }
 
-/// Bitflag variants carry no data.
+/// Stops the build if a flag has fields, as in `Read(u8)`.
 fn reject_non_unit_variants(item: &ItemEnum) -> syn::Result<()> {
     if let Some(bad) = item
         .variants
@@ -213,8 +227,8 @@ fn reject_non_unit_variants(item: &ItemEnum) -> syn::Result<()> {
     return Ok(());
 }
 
-/// The value type's literal macro, if generated; requesting it without a
-/// generated value type fails.
+/// The macro for literals of the value type, such as `perm_value!(3)`. It can't
+/// be used if you write the value type yourself.
 fn lit_macro(
     maker: &Maker,
     declared: &Visibility,
@@ -241,31 +255,32 @@ fn lit_macro(
     };
 }
 
-/// What a bitflag enum may write itself, with the flag of typekin's own;
-/// its `#[repr]`, `Clone`, `Copy`, and comparisons are always typekin's.
+/// Derives that you can write yourself, and the flag that turns off ours. All
+/// others are always generated.
 const ITEM_ATTRS: [(zz::ItemAttr, BitFlag); 2] = [
     (zz::ItemAttr::Derive(zz::StdTrait::Debug), BitFlag::Debug),
     (zz::ItemAttr::Derive(zz::StdTrait::Hash), BitFlag::Hash),
 ];
 
-/// Value text impls that bitflag emits itself; the nested integral never
-/// does.
+/// Text for the value type. This is written here and not by `integral`, because
+/// it uses the names of the flags.
 struct ValueText {
-    /// `Display for #vl`: integral `display` or bitflag `display`.
+    /// Whether there is `Display`. It can be turned on for the bitflag or in
+    /// `integral`.
     display: bool,
-    /// `FromStr` for the enum and the value type: integral `from_str`.
+    /// Whether there is `FromStr`, for both types.
     from_str: bool,
 }
 
-/// `const`, or nothing, for each group of generated items.
+/// Which functions are `const`. Each field is `const` or nothing.
 struct FlagKonst {
-    /// `[Value, Bit]`: the value type's and the enum's methods.
+    /// The methods of both types.
     value: Option<TokenStream>,
-    /// `[Not, Bit]`: `Not` for the value type and the enum.
+    /// `!flags`.
     not: Option<TokenStream>,
-    /// `[Conversion]`: `from_name`.
+    /// `from_name`.
     conversion: Option<TokenStream>,
-    /// `[Iterator]`: the iterators and the methods returning them.
+    /// The iterators.
     iterator: Option<TokenStream>,
 }
 
@@ -287,48 +302,48 @@ impl FlagKonst {
     }
 }
 
+/// Everything that is needed to write the code.
 pub(crate) struct Maker {
-    repr: N,
-    /// The repr, as generated code names it.
+    /// The primitive that holds the bits, such as `u8`.
     el: N,
+    /// The enum.
     ty: Ident,
+    /// The value type.
     vl: Ident,
     cfg: Box<Cfg>,
+    /// The flags.
     items: Vec<Ident>,
     names: ResolvedNames<BitflagName>,
-    /// The seal's conversion (`conv_{snake}`).
+    /// The function that turns a friend into bits.
     fn_conv: Ident,
-    /// The value type's raw accessor, `#vl::raw`.
+    /// The function that returns the bits of the value type.
     raw: TokenStream,
-    /// The unsigned type of the repr's width, for hexadecimal bits.
+    /// The unsigned type of the same size, for bits written as `0x80`.
     unsigned: N,
     konst: FlagKonst,
     value_text: ValueText,
-    /// The value type's failure messages.
+    /// Error messages about the value type.
     messages: Messages,
-    /// The enum's failure messages: its Serde's (`methods::
-    /// ENUM_FAILURES`), worded for the enum, not the value type.
+    /// Error messages about the enum.
     enum_messages: Messages,
-    /// `{Value}ParseError`, the value type's `FromStr` error under `error =
-    /// Name`.
+    /// The error type of `FromStr`, if you gave it a name with `error = …`.
     parse_error: Option<Ident>,
-    /// The value type's storage: the primitive, or enum or niche storage
-    /// where the nested `integral = [storage = enum]` or
-    /// `[storage = niche]` asks for it.
-    storage: integral::storage::StoragePlan,
-    /// The value type's declared visibility, the enum's.
+    /// How the value type is stored: normally as the primitive.
+    storage: StoragePlan,
+    /// The visibility of the value type. It is the same as that of the enum.
     value_vis: Visibility,
 }
 
 impl Maker {
+    /// Prepares names, messages and friends.
     pub(crate) fn new(
         ty: Ident,
-        repr: N,
+        el: N,
         mut cfg: Box<Cfg>,
         items: Vec<Ident>,
         value_vis: Visibility,
     ) -> Self {
-        // `value_name` chooses the value type's name.
+        // `value_name` changes the name.
         let mut names = Names::default();
         if let Some(name) = &cfg.value_name {
             names.choose(BitflagName::Value, name.clone());
@@ -337,31 +352,27 @@ impl Maker {
         let vl = names.get(BitflagName::Value);
         let raw = quote! { #vl::raw };
         let value_text = Self::override_nested(&mut cfg);
-        // The value type's text is names and hex bits: its messages, and its
-        // integral impls' (the facet crate's `FAILURE_SYNTAX`), say so.
+        // For error messages: what a text must look like.
         cfg.int.syntax = Some(format!("{} names and hex bits", ty.unraw()));
-        let messages = cfg.int.messages(&vl, Num::Int(repr));
+        let messages = cfg.int.messages(&vl, Num::Int(el));
         let enum_messages =
             Messages::new(&ty, None, String::new(), &zz::Wording::default());
         let parse_error = cfg.int.wide.error.named().map(|_| {
-            return Names::<IntegralName>::default()
-                .resolve(vl.clone())
-                .get(IntegralName::ParseError);
+            return integral_name(&vl, IntegralName::ParseError);
         });
         let mut this = Self {
             fn_conv: names.get(BitflagName::Conversion),
             raw,
-            unsigned: repr.unsigned(),
+            unsigned: el.unsigned(),
             konst: FlagKonst::new(&cfg.int),
             value_text,
             messages,
             enum_messages,
             parse_error,
-            storage: integral::storage::StoragePlan::primitive(repr),
+            storage: StoragePlan::primitive(el),
             value_vis,
             vl,
-            el: repr,
-            repr,
+            el,
             ty,
             cfg,
             items,
@@ -373,18 +384,16 @@ impl Maker {
         return this;
     }
 
-    /// The nested integral's overrides, in one place: bitflag's own `Not`
-    /// replaces integral's, bitflag emits the value text impls itself,
-    /// bitflag serde replaces integral's, and a value type the user declares
-    /// takes no derive.
+    /// Changes the settings of the value type: what this file writes itself is
+    /// turned off there.
     fn override_nested(cfg: &mut Cfg) -> ValueText {
         let value_text = ValueText {
             display: cfg.int.flags.has(IntegralFlag::Display)
                 || cfg.bit.has(BitFlag::Display),
             from_str: cfg.int.flags.has(IntegralFlag::FromStr),
         };
-        // Value types keep primitive storage and have no clamping
-        // constructors: a set of flags has no nearest value.
+        // By default the storage is the primitive. There is also no
+        // `make_clamped`, because no set of flags is "nearest" to another.
         cfg.int
             .wide
             .storage
@@ -406,23 +415,25 @@ impl Maker {
         return value_text;
     }
 
+    /// Makes both types friends of each other, so that `flag | set` and
+    /// `set | flag` work.
     fn fix_friendship(&mut self) {
         let ty = &self.ty;
         let vl = &self.vl;
 
-        // enum :: enum, Bit.
+        // `flag | flag`
         upsert_friend(&mut self.cfg.friends, Friend::from(ty), |req| {
             req.capabilities.insert(Capability::Bit.ident());
             req.conv = Some(parse_quote! { #ty::raw });
         });
 
-        // enum :: value, Bit.
+        // `flag | set`
         upsert_friend(&mut self.cfg.friends, Friend::from(vl), |req| {
             req.capabilities.insert(Capability::Bit.ident());
             req.conv = Some(parse_quote! { #vl::raw });
         });
 
-        // value :: enum, Make & Bit.
+        // `set | flag`, and a set made of a flag.
         self.cfg.int.add_friend(
             ty,
             [
@@ -433,7 +444,8 @@ impl Maker {
         );
     }
 
-    /// Only inline core_bits defines BITS in the variants' namespace.
+    /// Stops the build if a flag is called `BITS`. The value type already has a
+    /// constant with this name.
     fn check_variant_constants(&self) -> syn::Result<()> {
         if self.cfg.int.inherent_bits()
             && let Some(variant) =
@@ -449,47 +461,37 @@ impl Maker {
         return Ok(());
     }
 
-    /// The value type, its error types, then the lint scope; and the error
-    /// types' names, which `hide_in` re-exports.
+    /// All generated code but the enum itself, and the names of the error types,
+    /// which have to be exported if the code is in another module.
     pub(crate) fn ekran(
         mut self,
         envelope: &Envelope,
     ) -> syn::Result<(TokenStream, Vec<ItemName>)> {
-        self.cfg
-            .int
-            .resolve_domain(crate::zmachinery::values::Num::Int(self.repr))?;
+        let repr = Num::Int(self.el);
+        self.cfg.int.resolve_domain(repr)?;
         let vl = &self.vl;
         self.cfg.int.validation.bind_owner(quote! { #vl });
-        // Exact on the resolved domain, before any storage is settled.
+        // The empty set must be valid.
         if self.cfg.int.validation.domain_excludes_zero() {
             return self.ty.fail("bitflag integral domain must include zero");
         }
-        let repr = crate::zmachinery::values::Num::Int(self.repr);
         let niche = self.cfg.int.settle_niche_storage(repr)?;
         let hull = self.cfg.int.settle_enum_storage(repr)?;
         if let Some(codes) = niche {
-            self.storage =
-                integral::storage::StoragePlan::niche(self.repr, codes);
+            self.storage = StoragePlan::niche(self.el, codes);
         }
         if let Some(hull) = hull {
-            let name = Names::<IntegralName>::default()
-                .resolve(self.vl.clone())
-                .get(IntegralName::StorageEnum);
-            self.storage = integral::storage::StoragePlan::enumerated(
-                self.repr,
-                hull,
-                name,
-            );
+            let name = self.vl_name(IntegralName::StorageEnum);
+            self.storage = StoragePlan::enumerated(self.el, hull, name);
         }
         if self.cfg.int.generates_unsafe(repr) {
-            // The bitflag's `unsafe` is reported at the enum's name.
+            // Lints about `unsafe` point to the name of the enum.
             let span = self.ty.span();
             self.storage = self.storage.clone().unchecked(None, span);
         }
         self.check_variant_constants()?;
-        // The value type's validation, or a call of its `is_valid` where
-        // that is large (`zz::inlines_validation`), measured with its
-        // bindings reserved.
+        // The check of a value, or a call of `is_valid` if that would be too
+        // long (`zz::inlines_validation`).
         let inlined = {
             let _reserve = Emission::reserve();
             zz::inlines_validation(
@@ -502,18 +504,15 @@ impl Maker {
             )
         };
         let vl = self.ekran_vl(envelope.is_hidden());
-        // The value type's own items, written before its integral core
-        // takes the configuration: the scope's items before and after the
-        // core's, and the parse error beside the type.
+        // This must be written first, because `integral` takes the settings
+        // below.
         let (before, after, parse_error) = {
             let bits = quote! { __bits };
             let validation = match inlined {
                 true => self.cfg.int.validation.emit(&bits),
                 false => {
                     let items = self.vl_items();
-                    let is_valid = Names::<IntegralName>::default()
-                        .resolve(self.vl.clone())
-                        .get(IntegralName::IsValidFn);
+                    let is_valid = self.vl_name(IntegralName::IsValidFn);
                     self.cfg
                         .int
                         .validation
@@ -566,8 +565,8 @@ impl Maker {
 
         let root = self.ekran_root_carrier();
         let value_vis = self.value_vis.clone();
-        let storage = self.vl_storage();
-        let core = integral::maker::ekran_with(self.vl, self.cfg.int, storage)?;
+        let core =
+            integral::maker::ekran_with(self.vl, self.cfg.int, self.storage)?;
         let errors = core.ekran_errors(&value_vis);
         let carrier = core.ekran_carrier();
         let impl_int = core.ekran(&value_vis)?;
@@ -603,7 +602,7 @@ impl Maker {
         return Ok((it, error_names));
     }
 
-    /// The enum's carrier beside it (ADR 0013).
+    /// The helper type of the enum, which holds generated functions (ADR 0013).
     fn ekran_root_carrier(&self) -> TokenStream {
         let ty = &self.ty;
         let carrier = Carrier::new(
@@ -616,9 +615,8 @@ impl Maker {
 
     // ---------------------------------
 
-    /// Declare the value type and its storage enum, or import just the
-    /// user-declared type by name. Its structural `PartialEq` comes with
-    /// the integral impls.
+    /// The value type itself. If you wrote it, only an import if the code is in
+    /// another module.
     fn ekran_vl(
         &self,
         hidden: bool,
@@ -651,16 +649,16 @@ impl Maker {
         };
     }
 
-    /// The enum and set share the value group. Keep its stable const
-    /// functions inherent even when the facet crate also supplies them. With
-    /// const traits, or no const functions, the facet crate alone suffices.
+    /// Whether the methods are written into both types. Otherwise they only
+    /// come from the traits of the facet crate. On stable, a trait can't have
+    /// `const` functions, so these are always written.
     fn inline_values(&self) -> bool {
         return self.cfg.int.facet.is_none()
             || (self.konst.value.is_some()
                 && !self.cfg.int.konst_for(&[Konsts::Facet]));
     }
 
-    /// Variant constants are always inherent, even with const traits.
+    /// The constants and methods of the value type.
     fn ekran_vl_impl(&self) -> TokenStream {
         let vl = &self.vl;
         let named = self.vl_named_values();
@@ -680,8 +678,7 @@ impl Maker {
         };
     }
 
-    /// The method table's inline instance: the value type's own functions
-    /// on its repr, through its private iterators.
+    /// How the methods of `methods.rs` look for this type.
     fn inline_site(&self) -> FlagSite {
         let ty = &self.ty;
         let el = &self.el;
@@ -706,7 +703,7 @@ impl Maker {
         };
     }
 
-    /// One `const` per variant, named like it.
+    /// One constant for each flag, such as `PermValue::Read`.
     fn vl_named_values(&self) -> TokenStream {
         let ty = &self.ty;
         let el = &self.el;
@@ -721,28 +718,29 @@ impl Maker {
         return values;
     }
 
-    /// The value type's carrier as an expression path: its integral core,
-    /// and so its carrier, is this expansion's, whether or not it declares
-    /// the value type.
+    /// The name of an item that `integral` generates for the value type.
+    fn vl_name(
+        &self,
+        name: IntegralName,
+    ) -> Ident {
+        return integral_name(&self.vl, name);
+    }
+
+    /// The helper type of the value type, which holds generated functions.
     fn vl_items(&self) -> TokenStream {
-        let name = Names::<IntegralName>::default()
-            .resolve(self.vl.clone())
-            .get(IntegralName::Items);
+        let name = self.vl_name(IntegralName::Items);
         return path_of(&name, &syn::Generics::default());
     }
 
-    /// The value type's `or_panic`, on its carrier.
+    /// The function that makes a value, or panics if it is not valid.
     fn vl_or_panic(&self) -> TokenStream {
         let items = self.vl_items();
-        let or_panic = Names::<IntegralName>::default()
-            .resolve(self.vl.clone())
-            .get(IntegralName::OrPanic);
+        let or_panic = self.vl_name(IntegralName::OrPanic);
         return quote! { #items::#or_panic };
     }
 
-    /// With validation, one `const _` per variant, at the variant, that
-    /// evaluates its constant: `cargo check` then rejects a flag the nested
-    /// validation excludes.
+    /// Makes the compiler look at each constant, even if nobody uses it. So a
+    /// flag that is not valid is always an error.
     fn vl_checked_values(&self) -> TokenStream {
         if !self.cfg.int.validation.has_validation() {
             return TokenStream::new();
@@ -755,7 +753,7 @@ impl Maker {
             .collect();
     }
 
-    /// `KNOWN`, the variants' union as raw bits: every mask reads it.
+    /// `KNOWN`: the bits of all flags together.
     fn known_const(&self) -> TokenStream {
         let el = &self.el;
         let known = known();
@@ -765,13 +763,7 @@ impl Maker {
         };
     }
 
-    /// The value type's storage.
-    fn vl_storage(&self) -> integral::storage::StoragePlan {
-        return self.storage.clone();
-    }
-
-    /// `constructor`, a path of the value type, applied to the validated
-    /// `bits`.
+    /// Makes a value of bits that were already checked.
     fn vl_of_bits(
         &self,
         constructor: TokenStream,
@@ -783,8 +775,7 @@ impl Maker {
         return quote! { #constructor(#storage) };
     }
 
-    /// `from_bits_retain`'s body: `try_make`-or-panic with validation,
-    /// the carrier's `or_panic(bits)` without.
+    /// The body of `from_bits_retain`. It panics if the bits are not valid.
     fn vl_from_bits_body(&self) -> TokenStream {
         if !self.cfg.int.validation.has_validation() {
             let or_panic = self.vl_or_panic();
@@ -797,18 +788,15 @@ impl Maker {
         );
     }
 
-    /// `#[track_caller]` for a function that builds a value through
-    /// `from_bits_retain`, itself or in a function it calls: that panics on
-    /// bits the nested validation rejects.
+    /// `#[track_caller]` for functions that could panic. They only can if there
+    /// is a `domain`.
     fn track_retain(&self) -> Option<TokenStream> {
         let validated = self.cfg.int.validation.has_validation();
         return FnAttrs::of(validated, Output::Unmarked).track_caller;
     }
 
-    /// The body of a `Display` for flag bits: the names of the flags the bits
-    /// hold joined by ` | `, then the remaining bits in hexadecimal; under
-    /// `external`, `facet::flags::format`. Shared by `Display for #vl`
-    /// (`self.bits()`) and `SerdeFlagValue` (`self.0.bits()`).
+    /// The code that writes a set as text: `Read | Write | 0x80`. The last part
+    /// is what belongs to no flag.
     fn flag_format_body(
         &self,
         bits: TokenStream,
@@ -829,13 +817,8 @@ impl Maker {
         );
     }
 
-    /// The body that parses `source`, `|`-separated flag names and
-    /// hexadecimal bits, into `bits`; under `external`, through
-    /// `facet::flags::parse`. Shared by `FromStr for #vl` and
-    /// `SerdeFlagValueVisitor::visit_str`; `fail` builds the error of a
-    /// failure: `Syntax` where the text is no names and bits, `Value` where
-    /// the nested validation rejects them. The body ends by validating
-    /// `bits`: `ok`, else that error.
+    /// The code that reads this text again and checks the result. `fail` is the
+    /// error, and `ok` the value.
     fn flag_parse_body(
         &self,
         validation: &zz::Validation,
@@ -892,7 +875,7 @@ impl Maker {
         };
     }
 
-    /// `Display for #vl` (integral or bitflag `display`).
+    /// `Display` for the value type.
     fn vl_display_impl(&self) -> Option<TokenStream> {
         if !self.value_text.display {
             return None;
@@ -913,9 +896,9 @@ impl Maker {
         });
     }
 
-    /// `FromStr` for the enum (a name), failing with `()`, and the value
-    /// type (integral `from_str`), failing with `()` or, under `error =
-    /// Name`, with `{Value}ParseError`: that type and its name come second.
+    /// `FromStr` for both types: a single name for the enum, and text such as
+    /// `Read | Write` for the value type. Also the error type, if it has its
+    /// own.
     fn ekran_from_str(
         &self,
         validation: &zz::Validation,
@@ -971,9 +954,7 @@ impl Maker {
         return (Some(impls), parse_error);
     }
 
-    /// Bitflag serde: the name and value helpers, then `Serialize` and
-    /// `Deserialize` for the enum and the value type; under `external`, the four
-    /// impls forward to `facet::serde`, which holds the helpers.
+    /// `Serialize` and `Deserialize` for both types.
     fn ekran_serde(
         &self,
         validation: &zz::Validation,
@@ -1017,8 +998,7 @@ impl Maker {
         };
     }
 
-    /// Under `external`, the bodies of `serialize` and `deserialize` for the enum
-    /// and the value type: `facet::serde` with the representation `repr`.
+    /// The same with the facet crate, which does the work.
     fn facet_serde_bodies(
         &self,
         facet: &Facet,
@@ -1039,7 +1019,8 @@ impl Maker {
         });
     }
 
-    /// `SerdeFlagValue`: a value type's names, through `Display`.
+    /// A helper type that writes a set as text. It is needed because the value
+    /// type may have no `Display`.
     fn serde_flag_value(&self) -> TokenStream {
         let vl = &self.vl;
         let body = self.flag_format_body(quote! { self.0.bits() });
@@ -1059,10 +1040,7 @@ impl Maker {
         };
     }
 
-    /// `SerdeFlagVisitor` (a flag by name) and `SerdeFlagValueVisitor` (a
-    /// value by names and hexadecimal bits). A rejection appends the text
-    /// it read to the enum's `FlagName` message, or to the value type's
-    /// `Syntax` or `Value` message.
+    /// Two helper types that read a flag or a set from text.
     fn serde_visitors(
         &self,
         validation: &zz::Validation,
@@ -1142,8 +1120,7 @@ impl Maker {
         };
     }
 
-    /// The bodies of `serialize` and `deserialize` for the enum: its name
-    /// or its raw value.
+    /// Serde for the enum: the name or the number.
     fn serde_ty_bodies(
         &self,
         repr: SerdeRepr,
@@ -1194,8 +1171,7 @@ impl Maker {
         return (serialized, deserialized);
     }
 
-    /// The bodies of `serialize` and `deserialize` for the value type: its
-    /// names or its bits.
+    /// Serde for the value type: the names or the bits.
     fn serde_vl_bodies(
         &self,
         repr: SerdeRepr,
@@ -1241,6 +1217,7 @@ impl Maker {
         return (serialized, deserialized);
     }
 
+    /// `From` and `!` for the value type.
     fn ekran_vl_impls(&self) -> TokenStream {
         let ty = &self.ty;
         let vl = &self.vl;
@@ -1270,10 +1247,9 @@ impl Maker {
 
     // ---------------------------------
 
-    /// Iteration is not const on stable. With the facet crate, the iterators
-    /// and their constructors live on `FlagEnumNonConst`.
+    /// The iterators of the enum. With the facet crate they are in a trait.
     fn ty_iterators(&self) -> TokenStream {
-        if self.cfg.int.facet.as_ref().is_some() {
+        if self.cfg.int.facet.is_some() {
             return TokenStream::new();
         }
         let vl = &self.vl;
@@ -1305,7 +1281,7 @@ impl Maker {
         };
     }
 
-    /// The enum's functions that build its value type, inline.
+    /// How the enum's functions that return a set look for this type.
     fn enum_site(&self) -> EnumSite {
         let (vl, el) = (&self.vl, &self.el);
         let known = known();
@@ -1322,9 +1298,9 @@ impl Maker {
         };
     }
 
-    /// The required `FlagEnum` items. With stable const, the trait calls
-    /// the inherent accessors instead of repeating the variant tables;
-    /// `from_name` (a string match) lives only on the trait.
+    /// `name`, `items`, `raw` and `from_name`. They are methods of the enum
+    /// (`inherent`), or belong to the trait `FlagEnum`. If both exist, the
+    /// trait calls the methods.
     fn ty_required(
         &self,
         inherent: bool,
@@ -1415,7 +1391,7 @@ impl Maker {
         };
     }
 
-    /// The union of the variants' bits.
+    /// The bits of all flags, combined with `|`.
     fn all_bits(&self) -> TokenStream {
         let ty = &self.ty;
         let el = &self.el;
@@ -1423,6 +1399,7 @@ impl Maker {
         return quote! { 0 as #el #(| (#ty::#all_bits as #el))* };
     }
 
+    /// The methods of the enum.
     fn ekran_ty_impl(&self) -> TokenStream {
         if !self.inline_values() {
             return TokenStream::new();
@@ -1459,7 +1436,7 @@ impl Maker {
         };
     }
 
-    /// The enum's operator and comparison impls, in output order.
+    /// The operators and comparisons of the enum.
     fn ekran_ty_impls(&self) -> TokenStream {
         let display = self.ty_display_impl();
         let operators = self.ty_operator_impls();
@@ -1474,7 +1451,7 @@ impl Maker {
         };
     }
 
-    /// `Display for #ty`: the flag's name (bitflag `display`).
+    /// `Display` for the enum: the name of the flag.
     fn ty_display_impl(&self) -> Option<TokenStream> {
         if !self.cfg.bit.has(BitFlag::Display) {
             return None;
@@ -1494,8 +1471,7 @@ impl Maker {
         });
     }
 
-    /// The enum's binary operators whose `math_*` flag is on, in `OPS`
-    /// order, each through the value type.
+    /// The operators of the enum. The result is always a set.
     fn ty_operator_impls(&self) -> TokenStream {
         let flags = &self.cfg.int.flags;
         let mut impls = TokenStream::new();
@@ -1512,7 +1488,7 @@ impl Maker {
         return impls;
     }
 
-    /// `Shl<u32>` or `Shr<u32>` for the enum, through the value type.
+    /// `flag << 1` and `flag >> 1`.
     fn ty_shift_impl(
         &self,
         op: &OpSpec,
@@ -1524,8 +1500,7 @@ impl Maker {
         let operator = format_ident!("{}", op.trait_name);
         let method = format_ident!("{}", op.method);
         let symbol = op.token();
-        // The value type's shift can panic by itself: rustc checks the
-        // amount.
+        // A shift by too many bits panics too.
         let arithmetic = self.cfg.int.overlay.arithmetic();
         let panics = self.cfg.int.validation.has_validation()
             || integral::compute::arithmetic_panics(arithmetic, op);
@@ -1544,9 +1519,8 @@ impl Maker {
         };
     }
 
-    /// `BitAnd`, `BitOr` or `BitXor` for the enum: any `FlagBit` friend on
-    /// the right, combined with the variant's bits and validated once, on
-    /// the result, as the value type's operators do.
+    /// `flag & x`, `flag | x` and `flag ^ x`. `x` can be a flag, a set or a
+    /// friend. Only the result has to be valid.
     fn ty_bit_operator_impl(
         &self,
         op: &OpSpec,
@@ -1598,8 +1572,7 @@ impl Maker {
         };
     }
 
-    /// `PartialEq<#vl>` and `PartialOrd<#vl>` for the enum, and its mirror
-    /// `PartialEq<#ty>` for the value.
+    /// Compares a flag with a set.
     fn ty_comparison_impls(&self) -> TokenStream {
         let ty = &self.ty;
         let value = &self.vl;
@@ -1651,7 +1624,7 @@ impl Maker {
         };
     }
 
-    /// `Not for #ty`: the complement of the flag's value (always).
+    /// `!flag`: a set of all other flags.
     fn ty_not_impl(&self) -> TokenStream {
         let ty = &self.ty;
         let value = &self.vl;
@@ -1673,8 +1646,9 @@ impl Maker {
 
     // ---------------------------------
 
+    /// The iterators. With the facet crate they come from there.
     fn ekran_iter(&self) -> TokenStream {
-        if self.cfg.int.facet.as_ref().is_some() {
+        if self.cfg.int.facet.is_some() {
             return TokenStream::new();
         }
         let ty = &self.ty;
@@ -1739,12 +1713,7 @@ impl Maker {
         };
     }
 
-    /// Under `external`, the facet crate's traits for the enum (`FlagEnum`, whose
-    /// required items are the inline enum's and its failure messages, and
-    /// `FlagEnumNonConst`) and for the value type (`FlagSet`, whose `ALL`
-    /// is `KNOWN`, and `FlagSetNonConst`); the value type's integral impls
-    /// bring `Typekin`. `FlagEnum` and `FlagSet` are `const impl` by
-    /// `konst_facet`.
+    /// The traits of the facet crate for both types.
     fn make_facet_flags(&self) -> TokenStream {
         let Some(facet) = self.cfg.int.facet.as_ref()
         else {
@@ -1794,8 +1763,7 @@ impl Maker {
         };
     }
 
-    /// Under `external`, the facet crate's flag traits in scope for the generated
-    /// code, which calls their methods.
+    /// Imports these traits, if the generated code calls their methods.
     fn facet_imports(&self) -> TokenStream {
         let Some(facet) = self.cfg.int.facet.as_ref()
         else {
@@ -1816,6 +1784,7 @@ impl Maker {
         };
     }
 
+    /// The friends of the enum.
     fn ekran_friendship(&self) -> TokenStream {
         let relation_ident = &self.el;
         let relation: syn::Type = parse_quote! { #relation_ident };
@@ -1826,15 +1795,14 @@ impl Maker {
             .map(|friend| self.protocol_friend(friend))
             .vec();
         let facet = self.root_facet();
-        // The facet crate's traits name a `Typekin` target: the value type the
-        // friends convert into.
+        // The traits of the facet crate need the value type here.
         let target = match &facet {
             Some(_) => &self.vl,
             None => &self.ty,
         };
 
         let proofs = self.friend_proofs();
-        let protocol = crate::zmachinery::friend::emit_protocol(Protocol {
+        let protocol = emit_protocol(Protocol {
             target: quote! { #target },
             generics: syn::Generics::default(),
             relation,
@@ -1857,8 +1825,7 @@ impl Maker {
         return quote! { #proofs #protocol };
     }
 
-    /// One constant per root friend with a published domain: its values fit
-    /// the repr.
+    /// The proofs that every value of a friend fits into the primitive.
     fn friend_proofs(&self) -> TokenStream {
         let facet = self.cfg.int.facet.as_ref();
         let kin = Facet::proof(facet, "IntKin");
@@ -1879,9 +1846,9 @@ impl Maker {
             .collect();
     }
 
-    /// The root protocol under `external`: the facet crate's traits for the
-    /// value type, under the root's own token, apart from the value type's
-    /// (ADR 0038).
+    /// The facet crate's traits for the friends of the enum. They have their
+    /// own token, so that they are not mixed up with the friends of the value
+    /// type (ADR 0038).
     fn root_facet(&self) -> Option<FacetProtocol> {
         return self.cfg.int.facet.clone().map(|facet| {
             return FacetProtocol {
@@ -1891,8 +1858,7 @@ impl Maker {
         });
     }
 
-    /// A root friend: its validated capabilities and its conversion to the
-    /// repr.
+    /// One friend: what it can do, and how it becomes bits.
     fn protocol_friend(
         &self,
         friend: &Friend,
@@ -1903,7 +1869,7 @@ impl Maker {
             .map(|written| {
                 let capability = Capability::of(written)
                     .expect("bitflag root capabilities are validated");
-                // Root friends hold `Bit` only; keep its span.
+                // Errors should point to what you wrote.
                 let mut name = self.names.get(BitflagName::BitTrait);
                 name.set_span(written.span());
                 return (name, capability);
@@ -1964,12 +1930,20 @@ impl Maker {
     }
 }
 
-/// `KNOWN`, the private constant of the variants' union in the lint scope
-/// (`Maker::known_const`).
+/// The name of an item that `integral` generates for the type `vl`.
+fn integral_name(
+    vl: &Ident,
+    name: IntegralName,
+) -> Ident {
+    return Names::<IntegralName>::default()
+        .resolve(vl.clone())
+        .get(name);
+}
+
+/// The name of the constant with the bits of all flags.
 fn known() -> Ident {
     return format_ident!("KNOWN");
 }
 
-/// `core_bits`'s `BITS`, which `integral::forward` publishes on the value
-/// type beside the variants' constants.
+/// The constant that `integral` generates with `core_bits`.
 const CORE_BITS_BITS: &str = "BITS";

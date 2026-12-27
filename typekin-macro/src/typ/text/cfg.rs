@@ -1,6 +1,14 @@
-//! A text's configuration as parsed and validated: its flags (`TextFlag`),
-//! validation, `Cfg`, and the names it generates
-//! (`TextName`).
+//! The settings of `#[typekin::text]`.
+//!
+//! A text type holds a string that is always valid. What is valid can be said
+//! in two ways:
+//!
+//! - `domain` is a list such as `{"tcp", "udp"}`, or calls your own functions.
+//! - Rules such as `len = 1..=8` or `chars = ascii_digit`. They are in
+//!   `constraints.rs`.
+//!
+//! Rules and your own functions can be combined. A list can't be combined with
+//! rules, because it already contains every valid value.
 
 use std::collections::BTreeSet;
 use std::fmt::{
@@ -74,26 +82,29 @@ use crate::zmachinery::runner::{
 };
 use crate::zmachinery::values::FnName;
 
+/// Which flags are on.
 pub(crate) type TextFlags = Flags<TextFlag>;
 
-/// A text `with`/`without` flag.
+/// Everything that can be in `with = …` and `without = …`.
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub(crate) enum TextFlag {
     Clone,
     Debug,
-    /// `Default` through `try_make`, panicking when validation rejects
-    /// `""`: for callbacks, which typekin cannot decide.
+    /// `Default`, which panics if `""` is not valid. For your own functions and
+    /// `parsed`, because typekin doesn't know what they say about `""`.
     DefaultOrPanic,
     Display,
-    /// `FromStr` through `try_make`, for an owner built from a `&str`.
+    /// `FromStr`, if the text can be made from a `&str`.
     FromStr,
     Hash,
+    /// Leaves out the `__` in front of generated names, so that the generated
+    /// code is easier to read.
     HumanReadable,
-    /// The literal macro (`zmachinery::lit`): `name!("lit")`, checked at
-    /// compile time. Its default is `Cfg::lit_macro`'s.
+    /// The macro for literals, such as `name!("abc")`. It is checked at compile
+    /// time.
     LitMacro,
-    /// The facet traits (ADR 0038). Stable const reads stay inherent
-    /// alongside them; `without = external` keeps every method inherent.
+    /// Uses the traits of the facet crate (ADR 0038). Methods that can be
+    /// `const` on stable are still methods of the type.
     External,
     Serde,
 }
@@ -119,22 +130,20 @@ impl Flag for TextFlag {
 
 in_order!(<TextFlag as Flag>::ROWS, flag);
 
-/// What the `domain` of a text demands: one of its literals, or that each
-/// of the consumer's functions (callbacks) admits the value.
+/// The `domain`.
 #[derive(Clone)]
 pub(crate) enum TextValidation {
     None,
-    /// `self::is_slug(_) & self::is_free(_)`, each a `fn(&str) -> bool`.
+    /// Your own functions, as in `self::is_slug(_) & self::is_free(_)`. All of
+    /// them must return `true`.
     Callbacks(Vec<Function>),
-    /// `domain = {}` stays valid: it admits no value.
+    /// A list of all valid texts. It can be empty, and then nothing is valid.
     Values(Vec<LitStr>),
 }
 
 impl TextValidation {
-    /// What validation demands, for failure messages: `rejected by
-    /// {callbacks}` or `not in {"tcp", "udp"}`, each member in `str`'s
-    /// `Debug` form whatever its literal's (ADR 0007); `None` without
-    /// validation.
+    /// What is wrong with a text that is not valid, for error messages:
+    /// `not in {"tcp", "udp"}` or `rejected by is_slug`.
     fn verdict(&self) -> Option<String> {
         return match self {
             Self::None => None,
@@ -149,7 +158,7 @@ impl TextValidation {
         };
     }
 
-    /// The `domain` as written; `None` without one.
+    /// The `domain` as you wrote it.
     fn written(&self) -> Option<String> {
         return match self {
             Self::None => None,
@@ -166,7 +175,18 @@ impl TextValidation {
         };
     }
 
-    /// The callbacks, in the order written.
+    /// Whether `""` can be valid. For your own functions that is not known, so
+    /// the answer is yes.
+    fn admits_empty(&self) -> bool {
+        return match self {
+            Self::None | Self::Callbacks(_) => true,
+            Self::Values(values) => {
+                values.iter().any(|it| it.value().is_empty())
+            }
+        };
+    }
+
+    /// Your own functions, in the order you wrote them.
     pub(crate) fn callbacks(&self) -> &[Function] {
         return match self {
             Self::Callbacks(callbacks) => callbacks,
@@ -175,38 +195,45 @@ impl TextValidation {
     }
 }
 
+/// All settings of a text type.
 #[derive(Clone)]
 pub(crate) struct Cfg {
+    /// `konst = …`: what can be used in constants.
     pub(crate) konst: Konst,
-    /// The explicit `with`/`without` settings.
+    /// Everything written in `with` and `without`.
     pub(crate) settings: FlagSettings<TextFlag>,
+    /// `std = false`: use `alloc` instead of `std`.
     pub(crate) std: bool,
+    /// `tree = …`: marker types that are generated too.
     pub(crate) tree: Option<marker_tree::Cfg>,
+    /// `domain = …`
     pub(crate) validation: TextValidation,
-    /// `len`, `chars`, `forbid`, `allow`, `case`, and `parsed`, which
-    /// combine with a `domain` of functions and exclude one of literals
-    /// (ADR 0032, ADR 0033).
+    /// The rules, such as `len` and `chars` (ADR 0032, ADR 0033).
     pub(crate) constraints: Constraints,
+    /// `friend = …`: types that this one can be made of.
     pub(crate) friends: BTreeSet<Friend>,
+    /// Which flags are on, with the defaults.
     pub(crate) flags: TextFlags,
-    pub(crate) hide_in: crate::zmachinery::hide::HideIn,
-    /// The attribute's identifiers as written ([`HideCfg::written`]).
+    /// The generated code goes into a private module of its own. This is always
+    /// on. Only typekin's own tests can turn it off.
+    pub(crate) hide_in: HideIn,
+    /// All names in the attribute, as you wrote them.
     pub(crate) written: Written,
-    /// `error = Name`: the error of fallible results, zero-sized where the
-    /// validation has one part.
+    /// `error = …`: the name of the error type.
     pub(crate) error: zz::ErrorChoice,
-    /// `noun = "..."` and `message = "..."`.
+    /// `noun = …` and `message = …`: your own words for error messages.
     pub(crate) wording: zz::Wording,
-    /// The facet crate at `external_path = PATH` or `::typekin::facet`, unless disabled.
+    /// The path of the facet crate. `None` with `without = external`.
     pub(crate) facet: Option<Facet>,
-    /// `unsafe_code = allow | deny`: whether the type vouches for its
-    /// published domain; text writes no other `unsafe`.
+    /// `unsafe_code = …`: whether the type may promise that its published
+    /// domain is right. That is the only `unsafe` in a text type.
     pub(crate) unsafe_code: UnsafeCode,
-    /// `lit_name` and `lit_path`.
+    /// `lit_name` and `lit_path`: settings of the macro for literals.
     pub(crate) lit: LitCfg,
 }
 
 impl Cfg {
+    /// Whether all of these can be used in constants.
     pub(crate) fn konst_for(
         &self,
         flags: &[Konsts],
@@ -214,7 +241,7 @@ impl Cfg {
         return self.konst.enables(flags);
     }
 
-    /// `::std::#path`, or `::alloc::#path` without `std`.
+    /// The path of an item such as `String`, in `std` or in `alloc`.
     pub(crate) fn alloc_path(
         &self,
         path: TokenStream,
@@ -222,6 +249,7 @@ impl Cfg {
         return alloc_path(self.std, path);
     }
 
+    /// Reads the `domain`.
     fn parse_domain(input: ParseStream) -> syn::Result<TextValidation> {
         if parse_every(input)? {
             return Ok(TextValidation::None);
@@ -250,6 +278,7 @@ impl Cfg {
         return Ok(TextValidation::Callbacks(callbacks));
     }
 
+    /// Reads a list such as `{"tcp", "udp"}`.
     fn parse_values(input: ParseStream) -> syn::Result<Vec<LitStr>> {
         let values = zz::set::<LitStr>(input)?.vec();
 
@@ -263,8 +292,8 @@ impl Cfg {
         return Ok(values);
     }
 
-    /// Fails at `span`, a key's value, when `domain` meets a constraint
-    /// key: a literal domain already decides every value.
+    /// Stops the build if there is a list and also a rule. `span` is where the
+    /// error points.
     fn check_domain_alone(
         &self,
         span: Span,
@@ -280,23 +309,20 @@ impl Cfg {
         return Ok(());
     }
 
+    /// Whether there is anything to check.
     pub(crate) fn has_validation(&self) -> bool {
         return !matches!(self.validation, TextValidation::None)
             || self.constraints.any();
     }
 
-    /// Whether a rejection reports more than one static message or carries
-    /// context beyond the value: declarative constraints, `parsed`, or
-    /// several callbacks. Such a type's `error = Name` is an enum, and its
-    /// Serde rejection names the part that failed.
+    /// Whether there is more than one possible reason for an error. Then the
+    /// error type is an enum, and Serde says which one it was.
     pub(crate) fn reports_parts(&self) -> bool {
         return self.constraints.any() || self.validation.callbacks().len() > 1;
     }
 
-    /// What validation demands, for the messages of panics and of the
-    /// zero-sized error: a literal domain's verdict, or `not a T` for
-    /// `parsed`, then `rejected by` each rejecting key and callback, joined
-    /// by `or` as integral joins its domain and callbacks.
+    /// What is wrong with a text that is not valid, for error messages. An
+    /// example is `not an IpAddr or rejected by len`.
     pub(crate) fn verdict(&self) -> Option<String> {
         if let TextValidation::Values(_) = &self.validation {
             return self.validation.verdict();
@@ -318,9 +344,8 @@ impl Cfg {
         return (!parts.is_empty()).then(|| parts.join(" or "));
     }
 
-    /// The published text (ADR 0023): the arguments that restrict the type,
-    /// as `text` takes them, `len = 1..=8, domain = self::is_slug(_)`;
-    /// `domain = _` without any.
+    /// All rules as text, such as `len = 1..=8, domain = self::is_slug(_)`. The
+    /// type publishes this (ADR 0023).
     pub(crate) fn domain_dsl(&self) -> String {
         let mut arguments = self.constraints.written();
         let domain = match self.validation.written() {
@@ -331,20 +356,9 @@ impl Cfg {
         return arguments.join(", ");
     }
 
-    /// `external_path` selects a path; `without = external` disables it.
-    fn settle_facet(
-        &mut self,
-        path: Option<&Path>,
-    ) -> syn::Result<()> {
-        self.facet = Facet::of(self.flags.has(TextFlag::External), path)?;
-        return Ok(());
-    }
-
-    /// Whether the literal macro (`zmachinery::lit`) is generated. Its check is
-    /// a `const fn` by `konst_text_access`; by default it is generated exactly
-    /// when the whole validation is typekin's own const code (a literal
-    /// `domain` or declarative constraints): typekin cannot know whether a
-    /// callback is `const`, and `parsed` calls `FromStr`, which is not.
+    /// Whether to generate the macro for literals. It runs at compile time. So
+    /// by default it only exists if typekin itself can check everything. Your
+    /// own functions may not be `const`, and `parsed` never is.
     pub(crate) fn lit_macro(&self) -> syn::Result<bool> {
         let konst = self.konst_for(&[Konsts::TextAccess]);
         let explicit = self.settings.flag(TextFlag::LitMacro);
@@ -370,12 +384,9 @@ impl Cfg {
         );
     }
 
-    /// The `Default` typekin generates. `#[derive(Default)]` builds `""`
-    /// without a runtime check, so the validation must admit it: no
-    /// validation, a domain holding `""`, or declarative constraints whose
-    /// `len` admits it. `with = default_or_panic` validates `""` at
-    /// runtime instead, which only callbacks and `parsed` need:
-    /// typekin decides every other validation here.
+    /// Stops the build if there would be a `Default` that is not valid. It
+    /// always makes `""`. If typekin can't know whether that is valid,
+    /// `with = default_or_panic` checks it when the program runs.
     pub(crate) fn check_default(
         &self,
         derive: Option<&Path>,
@@ -390,62 +401,62 @@ impl Cfg {
                     `#[derive(Default)]`",
                 );
             }
-            return match &self.validation {
-                TextValidation::Values(values)
-                    if !values.iter().any(|it| it.value().is_empty()) =>
-                {
-                    span.fail(
-                        "`default_or_panic` would always panic: the domain \
-                        does not admit \"\"",
-                    )
-                }
-                _ if !self.constraints.admits_empty() => span.fail(
+            if !self.validation.admits_empty() {
+                return span.fail(
+                    "`default_or_panic` would always panic: the domain does \
+                    not admit \"\"",
+                );
+            }
+            if !self.constraints.admits_empty() {
+                return span.fail(
                     "`default_or_panic` would always panic: `len` does not \
                     admit \"\"",
-                ),
-                _ if opaque => Ok(()),
-                _ => span.fail(
-                    "`default_or_panic` is for functions in the `domain` \
-                    and for `parsed`; the validation admits \"\", so use \
-                    `#[derive(Default)]`",
-                ),
-            };
+                );
+            }
+            if opaque {
+                return Ok(());
+            }
+            return span.fail(
+                "`default_or_panic` is for functions in the `domain` and for \
+                `parsed`; the validation admits \"\", so use \
+                `#[derive(Default)]`",
+            );
         }
         let Some(derive) = derive
         else {
             return Ok(());
         };
 
-        return match &self.validation {
-            TextValidation::Values(values)
-                if values.iter().any(|it| it.value().is_empty()) =>
-            {
-                Ok(())
-            }
-            TextValidation::Values(_) => derive.fail(
-                "`Default` builds \"\", which the domain does not admit; \
-                add \"\" to the domain or remove `Default`",
-            ),
-            TextValidation::Callbacks(_) => derive.fail(
-                "`Default` cannot be derived with a function in the \
-                domain; use `with = default_or_panic` for a `Default` that panics when \
-                validation rejects \"\", or implement `Default` by hand",
-            ),
-            TextValidation::None if self.constraints.parsed.is_some() => derive
-                .fail(
-                    "`Default` cannot be derived with `parsed`; use \
-                    `with = default_or_panic` for a `Default` that panics \
-                    when \"\" does not parse, or implement `Default` by hand",
-                ),
-            TextValidation::None if !self.constraints.admits_empty() => derive
-                .fail(
-                    "`Default` builds \"\", which `len` does not admit; \
-                    remove `Default`",
-                ),
-            TextValidation::None => Ok(()),
-        };
+        if !self.validation.admits_empty() {
+            return derive.fail(
+                "`Default` builds \"\", which the domain does not admit; add \
+                \"\" to the domain or remove `Default`",
+            );
+        }
+        if !self.constraints.admits_empty() {
+            return derive.fail(
+                "`Default` builds \"\", which `len` does not admit; remove \
+                `Default`",
+            );
+        }
+        if !self.validation.callbacks().is_empty() {
+            return derive.fail(
+                "`Default` cannot be derived with a function in the domain; \
+                use `with = default_or_panic` for a `Default` that panics \
+                when validation rejects \"\", or implement `Default` by hand",
+            );
+        }
+        if self.constraints.parsed.is_some() {
+            return derive.fail(
+                "`Default` cannot be derived with `parsed`; use `with = \
+                default_or_panic` for a `Default` that panics when \"\" does \
+                not parse, or implement `Default` by hand",
+            );
+        }
+        return Ok(());
     }
 
+    /// The settings before anything is read.
     pub(crate) fn new(
         konst: Konst,
         std: bool,
@@ -548,63 +559,62 @@ impl Parse for Cfg {
         })?;
         this.settings.apply(&mut this.flags);
         this.constraints.check()?;
-        this.settle_facet(external_path.as_ref())?;
+        this.facet = Facet::of(
+            this.flags.has(TextFlag::External),
+            external_path.as_ref(),
+        )?;
 
         return Ok(this);
     }
 }
 
-/// A name text generates.
+/// The names of generated items.
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub(crate) enum TextName {
-    /// `__TextMake`: the friend protocol's trait.
+    /// `__TextMake`: the trait of the friends.
     MakeTrait,
-    /// `__Token`: the facet friend protocol's seal (ADR 0038).
+    /// `__Token`: used instead if the traits come from the facet crate (ADR
+    /// 0038).
     Token,
-    /// `EMPTY`: the empty text a consumed `#[derive(Default)]` builds.
+    /// `EMPTY`: the empty text for `Default`.
     EmptyConst,
-    /// A forward: its form and the method it forwards to.
+    /// A method that calls the same one of the string.
     Fn(Form, FnName),
-    /// `error = Name`: the error of fallible results, zero-sized or an
-    /// enum of what failed. Only a chosen name is generated.
+    /// The error type, if you gave it a name.
     Error,
-    /// `raw`: the text, under this name on every text type.
+    /// `raw`: returns the string.
     RawFn,
-    /// `IMPLIED_{n}`: whether the `n`th friend's published domain implies
-    /// this one.
+    /// `IMPLIED_0` and so on: whether every value of this friend is valid here.
     Implied(usize),
-    /// The private scan for the first character the character constraints
-    /// reject: its byte offset.
+    /// The function that looks for the first character that is not allowed.
     CharacterScan,
-    /// The private cold function that names the character at a rejected
-    /// offset and the constraint that rejects it.
+    /// The function that finds out which character that is, and which rule it
+    /// breaks. It is only called if there is an error.
     CharacterReport,
-    /// The private check of a `&str`, `Result<(), Error>`: the whole
-    /// validation `try_make` runs, which the ingress from a `&str` or a
-    /// `String` runs before it builds the owner.
+    /// The function that checks a whole text.
     Check,
-    /// The private check of a `&str` whose characters before a byte offset
-    /// pass, which an appending edit (`try_push`, `try_push_str`, `+`)
-    /// calls with the old length.
+    /// The same if the beginning is already known to be valid. Used when
+    /// something is added to a text.
     CheckFrom,
-    /// The private check `Deserialize` runs on the `&str` or `String` it
-    /// reads, with Serde's messages, before it builds the owner.
+    /// The same with Serde's error messages.
     CheckSerde,
-    /// `parsed`: the value as its `parsed = T` (ADR 0033).
+    /// `parsed`: returns the text as the type of `parsed = …` (ADR 0033).
     Parsed,
-    /// `literal`: the literal macro's const check, which returns a proof
-    /// of the literal's validity.
+    /// The check of the macro for literals. It returns a proof that the literal
+    /// is valid.
     LiteralCheck,
-    /// `literal_proven`: the literal macro's constructor from that proof.
+    /// Makes a value from that proof.
     LiteralProven,
-    /// `__{Type}Literal`: the proof, which only the check builds.
+    /// The type of the proof. Only the check can make one.
     LiteralProof,
-    /// `__TextOwnerInto`: the private trait that converts a
-    /// friend's value to this text's owner (ADR 0031).
+    /// `__TextOwnerInto`: turns the value of a friend into the string type (ADR
+    /// 0031).
     OwnerTrait,
-    /// `{Type}Items`: the carrier, beside the item (ADR 0026).
+    /// `NameItems` for a type `Name`: a helper type that holds generated
+    /// functions (ADR 0026).
     Items,
-    /// `__TYPEKIN`: the carrier handle for stable literal macros only.
+    /// `__TYPEKIN`: gives the macro for literals access to that helper type on
+    /// stable.
     Handle,
 }
 
@@ -640,7 +650,8 @@ impl NameKey for TextName {
         };
     }
 
-    /// The literal proof is exported beside the type.
+    /// Whether the name must stay reachable from outside, if the code is in
+    /// another module.
     fn kept(self) -> bool {
         return self == Self::LiteralProof;
     }

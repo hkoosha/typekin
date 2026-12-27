@@ -1,5 +1,26 @@
-//! The standalone `#[typekin::friend]` macro: the friend protocol for a type
-//! that is no typekin type, built through its own `of_parts`.
+//! `#[typekin::friend]`: gives your own type a function `of` that accepts
+//! several types.
+//!
+//! ```text
+//! #[typekin::friend(relation = u64, mapped = [from_user(User), from_group(Group)])]
+//! struct Id(u64);
+//!
+//! impl Id {
+//!     fn of_parts(it: u64) -> Self { … }
+//! }
+//! ```
+//!
+//! Now `Id::of` accepts a `User`, a `Group` or a `u64`. Each of them is first
+//! turned into a `u64`, the relation. Then `Id` is made by its own function
+//! `of_parts`, which you write.
+//!
+//! This is for types that are not made by typekin. All others have `friend = …`
+//! and `mapped = …` as settings. There is also no check here, because typekin
+//! doesn't know which values are valid.
+//!
+//! The generated code has private traits: `Seal`, `Make`, and one for each
+//! other capability. `scope` says where they go, so that you can use them in
+//! your own functions.
 
 use std::collections::BTreeSet;
 use std::fmt::{
@@ -44,6 +65,7 @@ use crate::zmachinery::lib::{
     Key,
     Named as _,
     PathIdentity,
+    in_order,
     one_or_list,
 };
 use crate::zmachinery::names::{
@@ -65,31 +87,31 @@ use crate::zmachinery::{
     runner,
 };
 
-/// A name the `friend` macro generates.
+/// The names of generated items.
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub(crate) enum FriendsName {
-    /// `Seal` unless `seal` names one; `{Item}Seal` beside the item.
+    /// The private trait: `Seal`, or `IdSeal` if it is next to the type `Id`.
     Seal,
-    /// The `Make` capability's trait: `Make`; `{Item}Make` beside the item.
+    /// The trait of all friends: `Make` or `IdMake`.
     Make,
-    /// `to_{snake}` of the relation's last path segment, or `convert`,
-    /// unless `method` names one.
+    /// The method that turns a friend into the relation: `to_u64`, or `convert`
+    /// if the relation has no simple name.
     Method,
-    /// `of`, the constructor.
+    /// `of`.
     Of,
 }
 
-/// What the `friend` macro's defaults derive from.
+/// What the names are made of.
 pub(crate) struct FriendsOwner {
-    /// The relation's last path segment.
+    /// The name of the relation, without its path.
     relation: Option<Ident>,
-    /// The item, under `scope = self`: the protocol's traits sit beside
-    /// it, so two protocols in one module must not share their names.
+    /// The type, if the traits are next to it (`scope = self`). Two types in
+    /// one module must not use the same names.
     beside: Option<Ident>,
 }
 
 impl FriendsOwner {
-    /// `name`, prefixed by the item's name beside the item.
+    /// The name of a trait, with the name of the type in front if needed.
     fn traits(
         &self,
         name: &str,
@@ -125,8 +147,11 @@ impl NameKey for FriendsName {
     }
 }
 
+/// Everything that can be in `with = …`.
 #[derive(Clone, Copy, Eq, Ord, PartialEq, PartialOrd)]
 enum FriendsFlag {
+    /// Leaves out the `__` in front of generated names, so that the generated
+    /// code is easier to read.
     HumanReadable,
 }
 
@@ -139,27 +164,30 @@ impl Flag for FriendsFlag {
     }
 }
 
-const _: () = assert!(FriendsFlag::ROWS[0].flag as usize == 0);
+in_order!(<FriendsFlag as Flag>::ROWS, flag);
 
+/// All settings of `#[typekin::friend]`.
 pub(crate) struct Cfg {
+    /// `relation = …`: the type that all friends are turned into.
     relation: Option<Type>,
+    /// `value = …`: what `of_parts` takes, if that is another type.
     value: Option<Type>,
-    /// `seal` and `method`.
+    /// `seal = …` and `method = …`: your own names.
     names: Names<FriendsName>,
+    /// `scope = …`: where the traits go.
     scope: Option<Scope>,
     settings: FlagSettings<FriendsFlag>,
-    /// One entry per source: repeated declarations name one conversion.
+    /// `mapped = …`: the friends. Each type is there only once.
     friends: BTreeSet<Friend>,
 }
 
-/// A `mapped` entry and where it starts, for the diagnostics of a repeated
-/// source.
+/// A friend, and where it was written.
 struct Declared {
     friend: Friend,
     span: Span,
 }
 
-/// `scope = [visibility] name`: the module the protocol's items go into.
+/// A new module for the traits, such as `scope = pub(crate) things`.
 struct ModuleCfg {
     visibility: syn::Visibility,
     name: Ident,
@@ -174,16 +202,18 @@ impl Parse for ModuleCfg {
     }
 }
 
-/// Where the protocol's items go: `self` (beside the item), `_` (an
-/// anonymous `const` scope) or a module, which names the item's module's
-/// items through anchored paths ([`anchored`]).
+/// Where the traits go.
 enum Scope {
+    /// `scope = self`: next to the type.
     Self_,
+    /// `scope = _`: nowhere that you could reach. This is the default.
     Const,
+    /// `scope = things`: into a new module.
     Module(ModuleCfg),
 }
 
 impl Scope {
+    /// The module, if there is one.
     fn module(&self) -> Option<&ModuleCfg> {
         return match self {
             Self::Module(module) => Some(module),
@@ -191,6 +221,7 @@ impl Scope {
         };
     }
 
+    /// Puts the code there.
     fn wrap(
         &self,
         items: TokenStream,
@@ -246,8 +277,7 @@ impl Debug for Cfg {
 }
 
 impl Cfg {
-    /// The generated names; the defaults derive from the relation's last
-    /// path segment and, beside the item, from the item's name.
+    /// The names to use.
     fn resolved_names(
         &self,
         target: &Ident,
@@ -269,8 +299,7 @@ impl Cfg {
         return self.names.clone().resolve(owner);
     }
 
-    /// Every capability trait the protocol declares; the constructor
-    /// always adds `Make`.
+    /// All traits that are needed. `Make` is always one of them.
     fn capabilities(&self) -> BTreeSet<Ident> {
         let mut capabilities: BTreeSet<Ident> = self
             .friends
@@ -282,9 +311,8 @@ impl Cfg {
         return capabilities;
     }
 
-    /// Adds a `mapped` entry. A repeated source merges into its first
-    /// entry when it names the same conversion and other capabilities:
-    /// every entry grants `Make`, so two conversions would compete for it.
+    /// Adds a friend. A type can be listed twice to give it more capabilities,
+    /// but it must always use the same function.
     fn declare(
         &mut self,
         declared: Declared,
@@ -363,20 +391,19 @@ impl Parse for Cfg {
     }
 }
 
-/// The relation, value and target as the protocol's items name them.
+/// The types, as the generated code has to write them.
 struct FriendshipTypes {
     relation: TokenStream,
     value: TokenStream,
-    /// The relation as the value: itself, or through `Into` when `value`
-    /// names another type, spanned at `value` for rustc's error.
+    /// The code that turns the relation into the value.
     relation_value: TokenStream,
     target: TokenStream,
-    /// The items sit in a module one level below the item: written types
-    /// and paths are re-anchored ([`anchored`]).
+    /// Whether the traits are in a module. Then all paths must be changed.
     in_module: bool,
 }
 
 impl FriendshipTypes {
+    /// Prepares these types.
     fn new(
         cfg: &Cfg,
         target: &Ident,
@@ -412,6 +439,7 @@ impl FriendshipTypes {
     }
 }
 
+/// The start: turns the type and its settings into code.
 pub(crate) fn ekran(
     mut friendship: Cfg,
     item: Item,
@@ -419,7 +447,7 @@ pub(crate) fn ekran(
     let (target, visibility) = zz::get_concrete_type(&item)?;
     let target = target.clone();
     let scope = friendship.scope.take().unwrap_or(Scope::Const);
-    // A module scope moves `of` one level deeper; it keeps the item's reach.
+    // In a module, the visibility must be one level wider to mean the same.
     let visibility = match scope.module() {
         Some(_) => inner_visibility(visibility),
         None => visibility.clone(),
@@ -429,7 +457,7 @@ pub(crate) fn ekran(
         return item.fail("missing required argument: `relation`");
     }
 
-    // `of` takes every friend, so each one is `Make`.
+    // `of` accepts every friend, so each of them needs `Make`.
     friendship.friends = friendship
         .friends
         .into_iter()
@@ -465,8 +493,7 @@ pub(crate) fn ekran(
     });
 }
 
-/// Fails at `seal` where its name clashes with a capability trait the
-/// protocol declares or, beside the item (`scope = self`), with the item.
+/// Stops the build if your name for the private trait is already used.
 fn check_seal(
     cfg: &Cfg,
     names: &ResolvedNames<FriendsName>,
@@ -484,8 +511,7 @@ fn check_seal(
     return check_beside(target, &earlier, &names.item(FriendsName::Seal));
 }
 
-/// The relation's own `Make` impl and `of`, which builds the target through
-/// `Self::of_parts` from any `Make` friend.
+/// The function `of`. The relation itself is always a friend too.
 fn emit_constructor(
     names: &ResolvedNames<FriendsName>,
     types: &FriendshipTypes,
@@ -526,8 +552,7 @@ fn emit_constructor(
     };
 }
 
-/// The trait of a capability: `Make` through the names table, every other
-/// capability as written.
+/// The name of the trait for a capability.
 fn capability_trait(
     names: &ResolvedNames<FriendsName>,
     capability: &Ident,
@@ -538,6 +563,7 @@ fn capability_trait(
     };
 }
 
+/// The traits, and all friends.
 fn emit_friendship(
     cfg: &Cfg,
     names: &ResolvedNames<FriendsName>,
@@ -573,6 +599,7 @@ fn emit_friendship(
     return scope.wrap(items);
 }
 
+/// One friend.
 fn emit_friend(
     names: &ResolvedNames<FriendsName>,
     friend: &Friend,
@@ -609,10 +636,8 @@ fn emit_friend(
     }
 }
 
-/// `written`, a type or path written in the item's module, as the
-/// protocol's items name it: inside a module, a leading `self::` or
-/// `super::` gains one level ([`rewrite_child_paths`]), and every other path
-/// is anchored ([`Anchor`]).
+/// A type or path that you wrote, as it has to be written in a module: `User`
+/// becomes `super::User`.
 fn anchored<T: Parse + ToTokens>(
     written: &T,
     in_module: bool,

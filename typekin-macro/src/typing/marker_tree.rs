@@ -1,3 +1,39 @@
+//! Marker types: empty types that only say something to the compiler.
+//!
+//! ```text
+//! #[typekin::tree(Open, Closed { Locked, Unlocked })]
+//! trait State {}
+//! ```
+//!
+//! This becomes the following code:
+//!
+//! ```text
+//! struct Open;
+//! struct Locked;
+//! struct Unlocked;
+//! trait Closed: State {}
+//! ```
+//!
+//! A name with braces is a trait (a branch), and all others are structs
+//! (leaves). `Locked` implements `Closed` and `State`, so a `Door<S: Closed>`
+//! can only be locked or unlocked. As long as `State` is private, nobody else
+//! can add a type.
+//!
+//! The other macros have the same as a setting:
+//! `tree = State { Open, Closed }`. There, a private trait is added.
+//!
+//! # Associated types
+//!
+//! A leaf can also name another type:
+//!
+//! ```text
+//! Side { type Other = Left <-> Right }
+//! ```
+//!
+//! Here, `Left::Other` is `Right` and the other way round. The long form is
+//! `Left { type Other = Right; }`. The trait `Side` gets `type Other`, even if
+//! you don't write it (`infer`).
+
 use std::collections::{
     BTreeMap,
     BTreeSet,
@@ -13,7 +49,6 @@ use quote::{
     ToTokens,
     format_ident,
 };
-use syn::parse::discouraged::Speculative;
 use syn::parse::{
     Parse,
     ParseStream,
@@ -57,9 +92,12 @@ use crate::zmachinery::runner::{
     ToCollection,
 };
 
+/// A tree as you wrote it.
 #[derive(Clone)]
 pub(crate) struct Cfg {
+    /// The names at the top.
     nodes: Vec<Node>,
+    /// Which derives are on.
     flags: TreeFlags,
 }
 
@@ -74,10 +112,11 @@ impl Debug for Cfg {
     }
 }
 
+/// Which derives are on.
 pub(crate) type TreeFlags = Flags<TreeFlag>;
 
-/// The leaf derives and branch bounds (`without`), plus the standalone
-/// tree's naming policy.
+/// Everything that can be in `without = …`: the derives of the structs. Also
+/// `human_readable`, which is only allowed in `#[typekin::tree]`.
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub(crate) enum TreeFlag {
     Clone,
@@ -89,6 +128,8 @@ pub(crate) enum TreeFlag {
     Hash,
     PartialOrd,
     Ord,
+    /// Leaves out the `__` in front of generated names, so that the generated
+    /// code is easier to read.
     HumanReadable,
 }
 
@@ -114,7 +155,7 @@ impl Flag for TreeFlag {
 in_order!(<TreeFlag as Flag>::ROWS, flag);
 
 impl TreeFlag {
-    /// `(flag, needed)`: the trait of `flag` requires the trait of `needed`.
+    /// Which derive needs another one: there is no `Copy` without `Clone`.
     const REQUIRES: &'static [(Self, Self)] = &[
         (Self::Copy, Self::Clone),
         (Self::Eq, Self::PartialEq),
@@ -123,7 +164,7 @@ impl TreeFlag {
         (Self::Ord, Self::PartialOrd),
     ];
 
-    /// The trait's path, which is also its derive macro's.
+    /// The path of the trait. The derive has the same one.
     fn path(self) -> Option<TokenStream> {
         return Some(match self {
             Self::Clone => quote! { ::core::clone::Clone },
@@ -140,55 +181,59 @@ impl TreeFlag {
     }
 }
 
-/// A node of the tree: a branch trait or a leaf struct, with its doc
-/// comments.
+/// One name in the tree.
 #[derive(Clone)]
 struct Node {
     docs: Vec<Attribute>,
+    /// Its visibility. If you don't write one, it is that of the parent.
     visibility: Visibility,
     ident: Ident,
     kind: NodeKind,
 }
 
+/// Whether it is a struct or a trait.
 #[derive(Clone)]
 enum NodeKind {
-    /// A leaf and its `type NAME = TYPE;` bindings.
+    /// A struct, and its associated types.
     Leaf(Vec<Binding>),
-    /// A branch, the associated types it declares, and its children.
+    /// A trait: its associated types, and what is in the braces.
     Branch {
         declarations: Vec<Declaration>,
         children: Vec<Node>,
     },
 }
 
-/// `type NAME = TYPE;` in a leaf.
+/// `type Other = Right;` in a struct.
 #[derive(Clone)]
 struct Binding {
     name: Ident,
     value: Type,
 }
 
-/// `type NAME: BOUNDS` in a branch, written or from `type NAME = A <-> B`.
+/// `type Other: Copy` in a trait.
 #[derive(Clone)]
 struct Declaration {
     docs: Vec<Attribute>,
     name: Ident,
-    /// `None` for a pair: its bound is the branch itself, with the
-    /// reverse binding set to `Self`, never a caller path.
+    /// What comes after the colon. `None` if it was written as
+    /// `Left <-> Right`. Then the bound makes sure that the other type points
+    /// back.
     bounds: Option<Punctuated<TypeParamBound, Token![+]>>,
 }
 
-/// One entry of a node's braces.
+/// One thing in braces.
 enum Entry {
+    /// Another name.
     Node(Node),
+    /// `type Other = Right;`
     Binding(Box<Binding>),
+    /// `type Other: Copy`
     Declaration(Declaration),
-    /// `type NAME = A <-> B` or `type NAME = [A <-> B, ...]`: a declaration
-    /// and the leaves it pairs.
+    /// `type Other = Left <-> Right`
     Pairs(Declaration, Vec<(PairMember, PairMember)>),
 }
 
-/// One side of `A <-> B`: a leaf the pair declares.
+/// One side of `Left <-> Right`. It also makes a struct.
 #[derive(Clone)]
 struct PairMember {
     docs: Vec<Attribute>,
@@ -202,7 +247,7 @@ impl Parse for Cfg {
     }
 }
 
-/// Outer attributes, which must all be doc comments.
+/// Reads documentation. Other attributes are not allowed.
 fn parse_docs(input: ParseStream) -> syn::Result<Vec<Attribute>> {
     let attributes = input.call(Attribute::parse_outer)?;
     if let Some(other) = attributes.iter().find(|it| !it.path().is_ident("doc"))
@@ -222,17 +267,31 @@ impl Parse for PairMember {
     }
 }
 
-/// `A <-> B`.
+/// Reads `Left <-> Right`.
 fn parse_pair(input: ParseStream) -> syn::Result<(PairMember, PairMember)> {
     let lhs = input.parse::<PairMember>()?;
+    if !peeks_arrow(input) {
+        return Err(input.error("expected `<->`"));
+    }
     input.parse::<Token![<]>()?;
     input.parse::<Token![->]>()?;
     let rhs = input.parse::<PairMember>()?;
     return Ok((lhs, rhs));
 }
 
+/// Whether `<->` comes next.
+fn peeks_arrow(input: ParseStream) -> bool {
+    return input.peek(Token![<]) && input.peek2(Token![->]);
+}
+
+/// Whether something like `Left <->` comes next.
+fn starts_pair(input: ParseStream) -> bool {
+    let fork = input.fork();
+    return fork.parse::<PairMember>().is_ok() && peeks_arrow(&fork);
+}
+
 impl Entry {
-    /// One entry of a node's braces. A binding consumes its `;`.
+    /// Reads one thing in braces.
     fn parse(input: ParseStream) -> syn::Result<Self> {
         let docs = parse_docs(input)?;
         if !input.peek(Token![type]) {
@@ -272,29 +331,28 @@ impl Entry {
         }));
     }
 
-    /// `A <-> B` or `[A <-> B, ...]` when the input holds one, consumed.
+    /// Reads one pair, or a list such as `[A <-> B, C <-> D]`. `None` if it is
+    /// an ordinary type.
     fn parse_pairs(
         input: ParseStream
     ) -> syn::Result<Option<Vec<(PairMember, PairMember)>>> {
-        let fork = input.fork();
-        let pairs = if fork.peek(syn::token::Bracket) {
-            let content;
-            let _ = bracketed!(content in fork);
-            Punctuated::<_, Token![,]>::parse_terminated_with(
-                &content,
-                parse_pair,
-            )
-            .map(|pairs| pairs.into_iter().vec())
+        if !input.peek(syn::token::Bracket) {
+            return match starts_pair(input) {
+                true => Ok(Some(vec![parse_pair(input)?])),
+                false => Ok(None),
+            };
         }
-        else {
-            parse_pair(&fork).map(|pair| vec![pair])
-        };
-        let Ok(pairs) = pairs
-        else {
+        let fork = input.fork();
+        let content;
+        let _ = bracketed!(content in fork);
+        if !content.is_empty() && !starts_pair(&content) {
+            // An array type, such as `[u8; 3]`.
             return Ok(None);
-        };
-        input.advance_to(&fork);
-        return Ok(Some(pairs));
+        }
+        let content;
+        let _ = bracketed!(content in input);
+        let pairs = content.parse_terminated(parse_pair, Token![,])?;
+        return Ok(Some(pairs.into_iter().vec()));
     }
 }
 
@@ -334,7 +392,8 @@ impl Parse for Node {
 }
 
 impl NodeKind {
-    /// A leaf when every entry binds, else a branch with at least one child.
+    /// Makes a struct or a trait of what is in the braces. Only `type … = …;`
+    /// makes a struct.
     fn of(
         ident: &Ident,
         entries: Vec<Entry>,
@@ -381,8 +440,8 @@ impl NodeKind {
 }
 
 impl Node {
-    /// The leaves `type NAME = A <-> B` declares: each binds `NAME` to the
-    /// other; `A <-> A` declares one leaf bound to itself.
+    /// The two structs of each pair. `A <-> A` is a single one that points to
+    /// itself.
     fn paired(
         name: &Ident,
         pairs: Vec<(PairMember, PairMember)>,
@@ -417,8 +476,8 @@ impl Node {
 }
 
 impl Cfg {
-    /// `NODE`, or `[ENTRY, ...]` where an entry is a node or
-    /// `without = FLAG | [FLAG, ...]`.
+    /// Reads the setting `tree = …` of other macros: one name, or a list with
+    /// `[…]`.
     pub(crate) fn parse_attribute(input: ParseStream) -> syn::Result<Self> {
         if !input.peek(syn::token::Bracket) {
             let node = input.parse::<Node>()?;
@@ -434,7 +493,8 @@ impl Cfg {
         return Self::parse_entries(&content, false);
     }
 
-    /// Embedded trees share their owner's naming policy.
+    /// Reads names and flags. `standalone` is `true` for `#[typekin::tree]`,
+    /// which has one more flag.
     fn parse_entries(
         input: ParseStream,
         standalone: bool,
@@ -485,8 +545,7 @@ impl Cfg {
         return Self::from_parts(nodes, settings, input.span());
     }
 
-    /// The nodes and the derive flags `settings` leaves on; a flag whose
-    /// trait needs a removed one is an error at the removal.
+    /// Checks the flags. It is an error to turn off `Clone` but not `Copy`.
     fn from_parts(
         nodes: Vec<Node>,
         settings: FlagSettings<TreeFlag>,
@@ -511,43 +570,7 @@ impl Cfg {
         return Ok(Self { nodes, flags });
     }
 
-    /// The tree's seal, branches, and leaves for an owning type, declared
-    /// with `visibility`: `hidden`, in the owner's hidden module, one module
-    /// below the call site, which re-exports the nodes; else beside the
-    /// owner.
-    pub(crate) fn expand_embedded(
-        &self,
-        visibility: &Visibility,
-        hidden: bool,
-    ) -> syn::Result<Embedded> {
-        let seal = format_ident!("MarkerTreeRoot");
-        let nodes = self.resolve(visibility, &seal)?;
-        let anchor = Anchor::new(nodes.iter().map(|it| it.ident.to_string()));
-        let placement = match hidden {
-            true => Placement::Hidden(&anchor),
-            false => Placement::InPlace,
-        };
-        let definitions =
-            EmittedNode::emit_definitions(&nodes, placement, self.flags);
-        let exports = nodes
-            .iter()
-            .map(|node| (node.visibility.clone(), node.ident.clone()))
-            .vec();
-
-        return Ok(Embedded {
-            items: quote! {
-                #[allow(dead_code)]
-                trait #seal {}
-
-                #definitions
-            },
-            nodes: exports,
-        });
-    }
-
-    /// The nodes to emit under `seal`, checked: names are unique, every
-    /// branch's associated types are written or inferred, and every leaf
-    /// binds exactly what its ancestors declare.
+    /// Checks the whole tree and prepares it. `seal` is the private trait.
     fn resolve(
         &self,
         visibility: &Visibility,
@@ -568,14 +591,15 @@ impl Cfg {
     }
 }
 
-/// A leaf's ancestors, the seal first, by leaf name.
+/// For each struct, the names of all traits above it.
 type Chains = BTreeMap<String, Vec<Ident>>;
 
-/// An associated type name visible to a node and the branch declaring it.
+/// Associated types that are known in a trait, and which trait declares each of
+/// them.
 type Declared = Vec<(Ident, Ident)>;
 
 impl Node {
-    /// Rejects a repeated name and records each leaf's ancestors.
+    /// Collects all names. It is an error if one is used twice.
     fn index(
         &self,
         ancestors: &[Ident],
@@ -600,6 +624,7 @@ impl Node {
         return Ok(());
     }
 
+    /// Prepares this name and everything in its braces.
     fn resolve(
         &self,
         parent_visibility: &Visibility,
@@ -658,8 +683,8 @@ impl Node {
         return Ok(());
     }
 
-    /// Adds `declaration` to this branch, rejecting a name this branch or an
-    /// ancestor already declares.
+    /// Adds an associated type to this trait. It is an error if it already
+    /// exists here or further up.
     fn declare(
         &self,
         declared: &mut Declared,
@@ -680,10 +705,8 @@ impl Node {
         return Ok(());
     }
 
-    /// The declarations a branch gets from its leaf children's bindings of
-    /// names no ancestor declares, in first-binding order. Each is bounded by
-    /// the deepest node above every leaf it is bound to, or unbounded when
-    /// a bound type is not a leaf of this tree.
+    /// The associated types that you didn't declare. The macro finds them by
+    /// looking at the structs.
     fn infer(
         children: &[Self],
         declared: &[(Ident, Ident)],
@@ -718,8 +741,8 @@ impl Node {
             .vec();
     }
 
-    /// The deepest node above every leaf in `values` (`Self` is the binding
-    /// leaf), or no bound when a value is not a leaf of this tree.
+    /// The bound for such a type: the lowest trait that all of the used types
+    /// share. There is none if one of them is not from this tree.
     fn common_bound(
         values: &[(&Ident, &Type)],
         chains: &Chains,
@@ -757,8 +780,8 @@ impl Node {
         return parse_quote! { #deepest };
     }
 
-    /// A leaf's bindings per ancestor, in `ancestors` and declaration order:
-    /// exactly one for every name `declared`.
+    /// Assigns the associated types of a struct to the traits that declare
+    /// them. Each one must be there exactly once.
     fn bind(
         &self,
         bindings: &[Binding],
@@ -800,11 +823,8 @@ impl Node {
     }
 }
 
-/// Where the marker tree's items live: beside the user's root trait
-/// (`Standalone`), or embedded by an owning macro, beside the owner
-/// (`InPlace`) or in its hidden module, one module below the call site,
-/// which re-exports the nodes (`Hidden`, with the anchor of the caller's
-/// paths there).
+/// Where the code goes. Next to the trait (`Standalone`), or into the private
+/// module of another type (`Hidden`). `InPlace` is only used by tests.
 #[derive(Clone, Copy)]
 enum Placement<'a> {
     Standalone,
@@ -813,7 +833,7 @@ enum Placement<'a> {
 }
 
 impl Placement<'_> {
-    /// `ty` as the items name it.
+    /// How a type has to be written there.
     fn ty(
         self,
         ty: &Type,
@@ -838,7 +858,7 @@ impl Placement<'_> {
         };
     }
 
-    /// An embedded tree's nodes need not all be used.
+    /// It is fine if some of the names are not used.
     fn lints(self) -> Option<TokenStream> {
         return match self {
             Self::Standalone => None,
@@ -849,19 +869,21 @@ impl Placement<'_> {
     }
 }
 
+/// A name that is ready to be written.
 struct EmittedNode {
     docs: Vec<Attribute>,
     visibility: Visibility,
     ident: Ident,
+    /// All traits above it.
     ancestors: Vec<Ident>,
-    /// A branch's associated types, written then inferred; `None` for a
-    /// leaf.
+    /// The associated types of a trait. `None` for a struct.
     branch: Option<Vec<Declaration>>,
-    /// A leaf's bindings for each of `ancestors`.
+    /// The associated types of a struct, for each of the traits above.
     bindings: Vec<Vec<Binding>>,
 }
 
 impl EmittedNode {
+    /// The code of all names.
     fn emit_definitions(
         nodes: &[Self],
         placement: Placement<'_>,
@@ -883,8 +905,7 @@ impl EmittedNode {
         };
     }
 
-    /// A branch trait and its associated types. Top-level branches also
-    /// require `traits`, which nested branches inherit through their parent.
+    /// The code of a trait.
     fn emit_branch(
         &self,
         placement: Placement<'_>,
@@ -933,8 +954,7 @@ impl EmittedNode {
         };
     }
 
-    /// A zero-sized leaf deriving `traits` and implementing its ancestors
-    /// with its bindings.
+    /// The code of a struct, and its impls.
     fn emit_leaf(
         &self,
         placement: Placement<'_>,
@@ -969,8 +989,7 @@ impl EmittedNode {
         };
     }
 
-    /// The declared visibility, re-anchored when hidden so the reach seen
-    /// by privacy checks (E0446 on bindings) is the declared one.
+    /// The visibility as it has to be written there.
     fn emit_visibility(
         &self,
         placement: Placement<'_>,
@@ -984,6 +1003,7 @@ impl EmittedNode {
     }
 }
 
+/// Stops the build if the trait of `#[typekin::tree]` is not an empty one.
 fn validate_root(root: &ItemTrait) -> syn::Result<()> {
     if root.unsafety.is_some() {
         return root.ident.fail("marker tree root must be a safe trait");
@@ -1011,6 +1031,7 @@ fn validate_root(root: &ItemTrait) -> syn::Result<()> {
     return Ok(());
 }
 
+/// The code of `#[typekin::tree]`.
 pub(crate) fn expand(
     cfg: Cfg,
     root: ItemTrait,
@@ -1037,6 +1058,28 @@ impl EmbeddedTree for Cfg {
         visibility: &Visibility,
         hidden: bool,
     ) -> syn::Result<Embedded> {
-        return self.expand_embedded(visibility, hidden);
+        let seal = format_ident!("MarkerTreeRoot");
+        let nodes = self.resolve(visibility, &seal)?;
+        let anchor = Anchor::new(nodes.iter().map(|it| it.ident.to_string()));
+        let placement = match hidden {
+            true => Placement::Hidden(&anchor),
+            false => Placement::InPlace,
+        };
+        let definitions =
+            EmittedNode::emit_definitions(&nodes, placement, self.flags);
+        let exports = nodes
+            .iter()
+            .map(|node| (node.visibility.clone(), node.ident.clone()))
+            .vec();
+
+        return Ok(Embedded {
+            items: quote! {
+                #[allow(dead_code)]
+                trait #seal {}
+
+                #definitions
+            },
+            nodes: exports,
+        });
     }
 }

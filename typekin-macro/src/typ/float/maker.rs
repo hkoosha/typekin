@@ -159,8 +159,11 @@ fn primitive_verdict(
         }
     };
     let verdict = |width| {
-        let bits = int.bits_for_pointer_width(width) as u32;
-        let raw = IntDomain::<()>::new(int.is_signed(), bits);
+        let bits = int.bits_for_pointer_width(width);
+        let raw = match int.is_signed() {
+            true => IntDomain::<()>::of_signed(bits),
+            false => IntDomain::<()>::of_unsigned(bits),
+        };
         let form = raw.form().expect("a primitive has its full form");
         return float_from_int(form.pieces(), target);
     };

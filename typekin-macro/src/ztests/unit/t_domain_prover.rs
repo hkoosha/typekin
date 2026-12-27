@@ -2315,7 +2315,7 @@ mod full_wide {
 
 /// The enumeration engine that proves `prove` entries over callbacks:
 /// `closure::apply` against the reference on every operand of `u8` and `i8`
-/// and on sampled operands of wider types, `closure::Values::of_pieces` against
+/// and on sampled operands of wider types, `closure::Values::with_pieces` against
 /// the members of forms, and `closure::closed` against a search of every
 /// operand pair over fixed and sampled sets of valid values.
 #[cfg(test)]
@@ -2486,12 +2486,12 @@ mod enumeration {
             .collect();
     }
 
-    /// `of_pieces` lists the members of `form`, as the macro publishes it.
-    fn assert_of_pieces(
+    /// `with_pieces` lists the members of `form`, as the macro publishes it.
+    fn assert_with_pieces(
         ty: IntTy,
         form: &Form,
     ) {
-        let values = Values::of_pieces(ty.signed, ty.bits, &form.data());
+        let values = empty(ty).with_pieces(&form.data());
 
         assert_eq!(
             contents(ty, &values),
@@ -2504,19 +2504,19 @@ mod enumeration {
     }
 
     #[test]
-    fn of_pieces_lists_the_members_of_eight_bit_forms() {
+    fn with_pieces_lists_the_members_of_eight_bit_forms() {
         for signed in [
             false,
             true,
         ] {
             let ty = IntTy::of(signed, 8);
             for form in classes(ty).iter().step_by(7) {
-                assert_of_pieces(ty, form);
+                assert_with_pieces(ty, form);
             }
             for interval in intervals(ty).iter().step_by(13) {
                 let form =
                     Form::of_intervals(&IntervalSet::new(interval.clone()));
-                assert_of_pieces(ty, &form);
+                assert_with_pieces(ty, &form);
             }
         }
     }
@@ -2556,7 +2556,7 @@ mod enumeration {
     }
 
     #[test]
-    fn of_pieces_lists_the_members_of_wide_forms() {
+    fn with_pieces_lists_the_members_of_wide_forms() {
         for bits in [
             16,
             32,
@@ -2569,10 +2569,18 @@ mod enumeration {
             ] {
                 let ty = IntTy::of(signed, bits);
                 for form in wide_forms(ty) {
-                    assert_of_pieces(ty, &form);
+                    assert_with_pieces(ty, &form);
                 }
             }
         }
+    }
+
+    /// The engine's set without any value.
+    fn empty(ty: IntTy) -> Values {
+        return match ty.signed {
+            true => Values::of_signed(ty.bits),
+            false => Values::of_unsigned(ty.bits),
+        };
     }
 
     /// The engine's set of `valid`, which is sorted.
@@ -2580,7 +2588,7 @@ mod enumeration {
         ty: IntTy,
         valid: &[Int],
     ) -> Values {
-        let mut values = Values::new(ty.signed, ty.bits);
+        let mut values = empty(ty);
         for value in valid {
             values.insert(value.pattern());
         }

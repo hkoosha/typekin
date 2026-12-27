@@ -93,7 +93,7 @@ mod port {
         }
         impl typekin::proof::IntKin for Port {
             const DOMAIN: typekin::proof::IntDomain<Self> = {
-                let domain = typekin::proof::IntDomain::new(false, u16::BITS)
+                let domain = typekin::proof::IntDomain::of_unsigned(u16::BITS)
                     .with_extremes(Self(u16::MIN), Self(u16::MAX))
                     .with_domain_dsl("_")
                     .with_declaration(4295581389822167235u64);
@@ -251,7 +251,7 @@ mod echo_id {
         }
         impl typekin::proof::IntKin for EchoId {
             const DOMAIN: typekin::proof::IntDomain<Self> = {
-                let domain = typekin::proof::IntDomain::new(false, u16::BITS)
+                let domain = typekin::proof::IntDomain::of_unsigned(u16::BITS)
                     .with_extremes(Self(u16::MIN), Self(u16::MAX))
                     .with_domain_dsl("_")
                     .with_declaration(533457084692602290u64);
@@ -484,7 +484,7 @@ mod header_words {
         }
         impl typekin::proof::IntKin for HeaderWords {
             const DOMAIN: typekin::proof::IntDomain<Self> = {
-                let domain =  typekin::proof::IntDomain::new(false, u8::BITS).with_form(typekin::proof::IntForm::new(&[typekin::proof::IntPiece::new(5, 15)])).with_table(&const {
+                let domain =  typekin::proof::IntDomain::of_unsigned(u8::BITS).with_form(typekin::proof::IntForm::new(&[typekin::proof::IntPiece::new(5, 15)])).with_table(&const {
                     let mut table = [false;
                     256];
                     let mut index = 0;

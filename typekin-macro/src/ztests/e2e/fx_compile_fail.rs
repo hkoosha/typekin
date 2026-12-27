@@ -1030,7 +1030,7 @@ use typekin::proof::{IntDomain, IntKin};
 
 pub struct Byte(u8);
 impl IntKin for Byte {
-    const DOMAIN: IntDomain<Self> = unsafe { IntDomain::new(false, 8).vouched() };
+    const DOMAIN: IntDomain<Self> = unsafe { IntDomain::of_unsigned(8).vouched() };
 }
 "#,
 };

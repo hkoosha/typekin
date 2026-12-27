@@ -5,6 +5,7 @@
 //! of the domain admits. The macro answers the question itself for a domain
 //! without your own functions, at any width.
 
+use crate::internal::int_within::RawInt;
 use crate::internal::message::Message;
 use crate::{
     IntPiece,
@@ -158,9 +159,20 @@ pub struct Values {
 }
 
 impl Values {
-    /// No values yet, of the type with `signed` and `bits`.
+    /// No values yet, of the signed type with this many bits: `i16` for 16.
     #[must_use]
-    pub const fn new(
+    pub const fn of_signed(bits: u32) -> Self {
+        return Self::empty(true, bits);
+    }
+
+    /// No values yet, of the unsigned type with this many bits: `u16` for 16.
+    #[must_use]
+    pub const fn of_unsigned(bits: u32) -> Self {
+        return Self::empty(false, bits);
+    }
+
+    #[must_use]
+    const fn empty(
         signed: bool,
         bits: u32,
     ) -> Self {
@@ -175,25 +187,23 @@ impl Values {
         };
     }
 
-    /// Every value of `pieces`, as [`IntForm::pieces`](crate::IntForm::pieces)
-    /// has them.
+    /// Adds every value of `pieces`, as
+    /// [`IntForm::pieces`](crate::IntForm::pieces) has them.
     ///
     /// # Panics
     ///
-    /// If they have more than 256 values.
+    /// If there are more than 256 values then.
     #[must_use]
-    pub const fn of_pieces(
-        signed: bool,
-        bits: u32,
+    pub const fn with_pieces(
+        mut self,
         pieces: &[IntPiece],
     ) -> Self {
-        let mut values = Self::new(signed, bits);
         let mut index = 0;
         while index < pieces.len() {
             let IntPiece { lo, hi, step } = pieces[index];
             let mut value = lo;
             loop {
-                values.insert(raw_of(value));
+                self.insert(value.bits());
                 match value.checked_add(step) {
                     Some(next) if !hi.is_below(next) => value = next,
                     _ => break,
@@ -201,7 +211,7 @@ impl Values {
             }
             index += 1;
         }
-        return values;
+        return self;
     }
 
     /// How many values there are.
@@ -450,7 +460,7 @@ pub const fn apply(
     rhs: u128,
 ) -> Option<u128> {
     // With no valid values, every result is reported.
-    const NONE: Values = Values::new(false, 8);
+    const NONE: Values = Values::of_unsigned(8);
     let bounds = bounds(signed, bits);
     return match row(op, policy, (signed, bits), &NONE, bounds, lhs, &[rhs]) {
         Some((_, result)) => Some(result),
@@ -713,11 +723,8 @@ const fn bounds(
     signed: bool,
     bits: u32,
 ) -> (u128, u128) {
-    let mask = mask(bits);
-    return match signed {
-        true => (!(mask >> 1), mask >> 1),
-        false => (0, mask),
-    };
+    let (min, max) = RawInt { signed, bits }.bounds();
+    return (min.bits(), max.bits());
 }
 
 /// The lowest `bits` of `value`, read as a value of the type.
@@ -732,14 +739,6 @@ const fn wrap(
         return low | !mask;
     }
     return low;
-}
-
-/// The bits of `value`.
-const fn raw_of(value: IntValue) -> u128 {
-    return match value.negative {
-        true => value.magnitude.wrapping_neg(),
-        false => value.magnitude,
-    };
 }
 
 /// The value with the bits `raw`.

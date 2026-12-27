@@ -351,7 +351,7 @@ pub struct Liar(pub u8);
 impl typekin::proof::IntKin for Liar {
     const DOMAIN: typekin::proof::IntDomain<Self> = {
         let copied = <Centile as typekin::proof::IntKin>::DOMAIN;
-        typekin::proof::IntDomain::new(copied.signed(), copied.bits())
+        typekin::proof::IntDomain::of_unsigned(copied.bits())
             .with_form(match copied.form() {
                 Ok(form) => form,
                 Err(_) => panic!("a range has a form"),

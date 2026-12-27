@@ -1162,7 +1162,7 @@ mod percent {
         }
         impl typekin::proof::IntKin for Percent {
             const DOMAIN: typekin::proof::IntDomain<Self> = {
-                let domain = typekin::proof::IntDomain::new(false, u8::BITS)
+                let domain = typekin::proof::IntDomain::of_unsigned(u8::BITS)
                     .with_form(typekin::proof::IntForm::new(&[
                         typekin::proof::IntPiece::new(0, 100),
                     ]))
@@ -3132,7 +3132,7 @@ mod port {
         }
         impl typekin::proof::IntKin for Port {
             const DOMAIN: typekin::proof::IntDomain<Self> = {
-                let domain = typekin::proof::IntDomain::new(false, u16::BITS)
+                let domain = typekin::proof::IntDomain::of_unsigned(u16::BITS)
                     .with_form(typekin::proof::IntForm::new(&[
                         typekin::proof::IntPiece::new(1, 1023),
                         typekin::proof::IntPiece::new(49152, 65535),
@@ -4699,7 +4699,7 @@ mod spread {
         }
         impl typekin::proof::IntKin for Spread {
             const DOMAIN: typekin::proof::IntDomain<Self> = {
-                let domain = typekin::proof::IntDomain::new(true, i32::BITS)
+                let domain = typekin::proof::IntDomain::of_signed(i32::BITS)
                     .with_form(typekin::proof::IntForm::new(&[
                         typekin::proof::IntPiece::new(-1000, 1000),
                     ]))
@@ -6563,16 +6563,13 @@ mod even {
             }
             #[doc(hidden)]
             const CLOSURE_VALUES: typekin::proof::internal::closure::Values = {
-                let candidates =
-                    typekin::proof::internal::closure::Values::of_pieces(
-                        false,
+                let empty =
+                    typekin::proof::internal::closure::Values::of_unsigned(
                         u8::BITS,
-                        &[typekin::proof::IntPiece::new(0, 255)],
                     );
-                let mut valid = typekin::proof::internal::closure::Values::new(
-                    false,
-                    u8::BITS,
-                );
+                let candidates =
+                    empty.with_pieces(&[typekin::proof::IntPiece::new(0, 255)]);
+                let mut valid = empty;
                 let mut index = 0;
                 while index < candidates.len() {
                     let raw = candidates.get(index);
@@ -6640,7 +6637,7 @@ mod even {
         }
         impl typekin::proof::IntKin for Even {
             const DOMAIN: typekin::proof::IntDomain<Self> = {
-                let domain =  typekin::proof::IntDomain::new(false, u8::BITS).without_form("the domain of Even calls self::is_even, opaque to subdomain proofs").with_table(&const {
+                let domain =  typekin::proof::IntDomain::of_unsigned(u8::BITS).without_form("the domain of Even calls self::is_even, opaque to subdomain proofs").with_table(&const {
                     let mut table = [false;
                     256];
                     let mut index = 0;
@@ -8110,16 +8107,14 @@ mod slots {
             }
             #[doc(hidden)]
             const CLOSURE_VALUES: typekin::proof::internal::closure::Values = {
-                let candidates =
-                    typekin::proof::internal::closure::Values::of_pieces(
-                        false,
+                let empty =
+                    typekin::proof::internal::closure::Values::of_unsigned(
                         u16::BITS,
-                        &[typekin::proof::IntPiece::new(0, 1000).with_step(4)],
                     );
-                let mut valid = typekin::proof::internal::closure::Values::new(
-                    false,
-                    u16::BITS,
-                );
+                let candidates = empty.with_pieces(&[
+                    typekin::proof::IntPiece::new(0, 1000).with_step(4),
+                ]);
+                let mut valid = empty;
                 let mut index = 0;
                 while index < candidates.len() {
                     let raw = candidates.get(index);
@@ -8195,7 +8190,7 @@ mod slots {
         }
         impl typekin::proof::IntKin for Slots {
             const DOMAIN: typekin::proof::IntDomain<Self> = {
-                let domain =  typekin::proof::IntDomain::new(false, u16::BITS).without_form("the domain of Slots calls self::is_sparse, opaque to subdomain proofs").with_domain_dsl("..=1000 & mul(4) & self::is_sparse(_)").with_declaration(12193658402509790435u64);
+                let domain =  typekin::proof::IntDomain::of_unsigned(u16::BITS).without_form("the domain of Slots calls self::is_sparse, opaque to subdomain proofs").with_domain_dsl("..=1000 & mul(4) & self::is_sparse(_)").with_declaration(12193658402509790435u64);
                 unsafe { domain.vouched() }
             };
         }

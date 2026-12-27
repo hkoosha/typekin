@@ -1300,7 +1300,7 @@ mod page_id {
         }
         impl typekin::proof::IntKin for PageId {
             const DOMAIN: typekin::proof::IntDomain<Self> = {
-                let domain = typekin::proof::IntDomain::new(false, u8::BITS)
+                let domain = typekin::proof::IntDomain::of_unsigned(u8::BITS)
                     .with_form(typekin::proof::IntForm::new(&[
                         typekin::proof::IntPiece::new(1, 255),
                     ]))
@@ -3151,7 +3151,7 @@ mod version {
         }
         impl typekin::proof::IntKin for Version {
             const DOMAIN: typekin::proof::IntDomain<Self> = {
-                let domain = typekin::proof::IntDomain::new(false, u8::BITS)
+                let domain = typekin::proof::IntDomain::of_unsigned(u8::BITS)
                     .with_form(typekin::proof::IntForm::new(&[
                         typekin::proof::IntPiece::new(0, 63),
                     ]))
@@ -4661,7 +4661,7 @@ mod page_state {
         }
         impl typekin::proof::IntKin for PageStateValue {
             const DOMAIN: typekin::proof::IntDomain<Self> = {
-                let domain = typekin::proof::IntDomain::new(false, u8::BITS)
+                let domain = typekin::proof::IntDomain::of_unsigned(u8::BITS)
                     .with_table(&[true; 256])
                     .with_extremes(Self(u8::MIN), Self(u8::MAX))
                     .with_domain_dsl("_")
@@ -5583,7 +5583,7 @@ mod page_header {
         }
         impl typekin::proof::IntKin for PageHeader {
             const DOMAIN: typekin::proof::IntDomain<Self> = {
-                let domain =  typekin::proof::IntDomain::new(false, u32::BITS).with_form(typekin::proof::IntForm::new(&[typekin::proof::IntPiece::new(0, 4294967039)])).with_domain_dsl("#[bits(24..32)] id: PageId, #[bits(16..24)] state: PageStateValue, #[bits(10..16)] version: Version, #[bit(9)] sealed: bool, #[bits(0..8)] data: u8").with_declaration(6183793203498636504u64);
+                let domain =  typekin::proof::IntDomain::of_unsigned(u32::BITS).with_form(typekin::proof::IntForm::new(&[typekin::proof::IntPiece::new(0, 4294967039)])).with_domain_dsl("#[bits(24..32)] id: PageId, #[bits(16..24)] state: PageStateValue, #[bits(10..16)] version: Version, #[bit(9)] sealed: bool, #[bits(0..8)] data: u8").with_declaration(6183793203498636504u64);
                 unsafe { domain.vouched() }
             };
         }

@@ -287,7 +287,7 @@ mod integers {
 
     #[test]
     fn first_inexact_after_the_signed_minimum() {
-        let source = IntDomain::<()>::new(true, 128).form().unwrap();
+        let source = IntDomain::<()>::of_signed(128).form().unwrap();
         let target = FloatSet::full(F64);
         assert_eq!(
             float_from_int(source.pieces(), target),
@@ -335,7 +335,7 @@ mod integers {
         #[derive(Clone, Copy)]
         struct Byte;
         impl IntKin for Byte {
-            const DOMAIN: IntDomain<Self> = IntDomain::new(true, 8)
+            const DOMAIN: IntDomain<Self> = IntDomain::of_signed(8)
                 .without_form("custom validation")
                 .with_table(
                     &const {
@@ -383,7 +383,7 @@ mod trust {
             }
         }
         impl IntKin for Wide {
-            const DOMAIN: IntDomain<Self> = IntDomain::new(false, 32)
+            const DOMAIN: IntDomain<Self> = IntDomain::of_unsigned(32)
                 .with_form(IntForm::new(&[IntPiece::new(0, 65535)]));
         }
         const RESULT: FloatVerdict = {
@@ -405,7 +405,7 @@ mod trust {
             }
         }
         impl IntKin for Incorrect {
-            const DOMAIN: IntDomain<Self> = IntDomain::new(false, 8);
+            const DOMAIN: IntDomain<Self> = IntDomain::of_unsigned(8);
         }
         let source = <Incorrect as Source<_>>::DOMAIN;
         source.check_raw(Incorrect::raw);

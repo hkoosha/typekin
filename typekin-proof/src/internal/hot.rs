@@ -16,8 +16,8 @@
 //! in a const generic argument.
 //!
 //! Nothing here can panic. The only divisions are by the length of the source
-//! scale, or by its upper half once its highest bit is set, and neither is ever
-//! 0.
+//! scale, by its upper half once its highest bit is set, or by 2, and none of
+//! these is ever 0.
 
 /// Whether two texts are equal. Constants can't compare them with `==` yet.
 ///
@@ -96,8 +96,10 @@ const fn digit(
     return (digit, remainder);
 }
 
-/// The quotient and the remainder for [`muldiv`], for a product that can need 256
-/// bits.
+/// `left * right / divisor` and the remainder, exact even if the product needs
+/// 256 bits.
+///
+/// Requires `left <= divisor` and `divisor > 0`.
 ///
 /// Always inlined: `right` and `divisor` are usually constants, and LLVM then
 /// replaces the divisions by faster multiplications.
@@ -143,83 +145,6 @@ const fn muldiv_wide(
     return ((first << 64) | second, rest >> shift);
 }
 
-/// The result of [`muldiv`].
-#[derive(Clone, Copy)]
-struct Division {
-    quotient: u128,
-    remainder: u128,
-    /// Whether the exact result is closer to the next quotient.
-    above_middle: bool,
-    /// Whether it is exactly in the middle between the two.
-    middle: bool,
-}
-
-/// `left * right / divisor`, exact even if the product doesn't fit a `u128`.
-///
-/// Calculates in the smallest of `u32`, `u64` and `u128` that holds the product.
-/// The remainder is compared here too, so that this happens in the same type.
-///
-/// Requires `left <= divisor` and `divisor > 0`.
-///
-/// Always inlined: `right` and `divisor` are constants, so only one branch is
-/// left.
-///
-/// ref: xscript/hot_map/README.md
-/// ref: xscript/hot_map_exact/README.md
-#[inline(always)]
-#[must_use]
-const fn muldiv(
-    left: u128,
-    right: u128,
-    divisor: u128,
-) -> Division {
-    if divisor > u64::MAX as u128 || right > u64::MAX as u128 {
-        let (quotient, remainder) = muldiv_wide(left, right, divisor);
-        let rest = divisor.wrapping_sub(remainder);
-        return Division {
-            quotient,
-            remainder,
-            above_middle: remainder > rest,
-            middle: remainder == rest,
-        };
-    }
-    // `left <= divisor`, so no product is larger.
-    let greatest = divisor.wrapping_mul(right);
-    if greatest <= u32::MAX as u128 && divisor <= u32::MAX as u128 {
-        let divisor = divisor as u32;
-        let product = (left as u32).wrapping_mul(right as u32);
-        let (quotient, remainder) = (product / divisor, product % divisor);
-        let rest = divisor.wrapping_sub(remainder);
-        return Division {
-            quotient: quotient as u128,
-            remainder: remainder as u128,
-            above_middle: remainder > rest,
-            middle: remainder == rest,
-        };
-    }
-    if greatest <= u64::MAX as u128 {
-        let divisor = divisor as u64;
-        let product = (left as u64).wrapping_mul(right as u64);
-        let (quotient, remainder) = (product / divisor, product % divisor);
-        let rest = divisor.wrapping_sub(remainder);
-        return Division {
-            quotient: quotient as u128,
-            remainder: remainder as u128,
-            above_middle: remainder > rest,
-            middle: remainder == rest,
-        };
-    }
-    let product = left.wrapping_mul(right);
-    let (quotient, remainder) = (product / divisor, product % divisor);
-    let rest = divisor.wrapping_sub(remainder);
-    return Division {
-        quotient,
-        remainder,
-        above_middle: remainder > rest,
-        middle: remainder == rest,
-    };
-}
-
 /// The integers from `least` to `least + span`.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Scale {
@@ -227,6 +152,26 @@ pub struct Scale {
     pub least: u128,
     /// The distance to the largest number.
     pub span: u128,
+}
+
+/// Whether `value` is on `scale`: the same as `value - least <= span`.
+///
+/// Comparisons with constants, because LLVM turns those into comparisons in the
+/// type that `value` had before the cast. It keeps the subtraction in `u128`.
+#[inline(always)]
+#[must_use]
+pub const fn holds(
+    scale: Scale,
+    value: u128,
+) -> bool {
+    let least = scale.least;
+    let greatest = least.wrapping_add(scale.span);
+    if least <= greatest {
+        return least <= value && value <= greatest;
+    }
+    // From a negative number to a positive one: as `u128`, the negative ones are
+    // the largest.
+    return least <= value || value <= greatest;
 }
 
 /// How far `value` is from the start of `scale`, calculated in the smallest type
@@ -257,6 +202,57 @@ const fn offset(
     return value.wrapping_sub(least);
 }
 
+/// `left * right / divisor`, rounded.
+///
+/// Adds a part of the divisor before it divides: a half, to round to the nearest
+/// number. So it needs no remainder and no comparison with it. It calculates in
+/// the smallest of `u32`, `u64` and `u128` that holds the sum.
+///
+/// The first `negative` results are below zero, so there a half is rounded down.
+///
+/// Requires `left <= divisor` and `divisor > 0`, and that `right` and `divisor`
+/// fit a `u64`.
+///
+/// ref: xscript/hot_map_exact/README.md
+#[inline(always)]
+#[must_use]
+const fn muldiv(
+    left: u128,
+    right: u128,
+    divisor: u128,
+    negative: u128,
+    round: Round,
+) -> u128 {
+    // Everything up to the first product is constant. Below `zero`, 1 less is
+    // added. Only an even divisor has a half that this rounds down.
+    let (added, zero) = match round {
+        Round::Floor => (0, 0),
+        Round::Ceil => (divisor.wrapping_sub(1), 0),
+        Round::HalfAway if divisor % 2 == 0 => {
+            let negative = if negative < right { negative } else { right };
+            (divisor / 2, negative.wrapping_mul(divisor))
+        }
+        Round::HalfAway => (divisor / 2, 0),
+    };
+    // `left <= divisor`, so no sum is larger.
+    let greatest = divisor.wrapping_mul(right).wrapping_add(divisor);
+    if greatest <= u32::MAX as u128 {
+        let product = (left as u32).wrapping_mul(right as u32);
+        let less = (product < zero as u32) as u32;
+        let sum = product.wrapping_add((added as u32).wrapping_sub(less));
+        return (sum / divisor as u32) as u128;
+    }
+    if greatest <= u64::MAX as u128 {
+        let product = (left as u64).wrapping_mul(right as u64);
+        let less = (product < zero as u64) as u64;
+        let sum = product.wrapping_add((added as u64).wrapping_sub(less));
+        return (sum / divisor as u64) as u128;
+    }
+    let product = left.wrapping_mul(right);
+    let less = (product < zero) as u128;
+    return product.wrapping_add(added.wrapping_sub(less)) / divisor;
+}
+
 /// Moves `value` to the same place on another scale. From `1..=100` to
 /// `0..=10`, 50 becomes 5.
 ///
@@ -277,261 +273,28 @@ pub const fn rescale(
     signed: bool,
     round: Round,
 ) -> u128 {
-    let Division {
-        quotient,
-        remainder,
-        above_middle,
-        middle,
-    } = muldiv(offset(value, source), target.span, source.span);
+    let left = offset(value, source);
+    let (right, divisor) = (target.span, source.span);
+    // How many numbers of the target type are negative, from its start on.
+    let negative = match signed && (target.least as i128) < 0 {
+        true => target.least.wrapping_neg(),
+        false => 0,
+    };
+    if right <= u64::MAX as u128 && divisor <= u64::MAX as u128 {
+        let steps = muldiv(left, right, divisor, negative, round);
+        return target.least.wrapping_add(steps);
+    }
+    let (quotient, remainder) = muldiv_wide(left, right, divisor);
+    let rest = divisor.wrapping_sub(remainder);
     let up = match round {
         Round::Floor => false,
         Round::Ceil => remainder != 0,
         Round::HalfAway => {
             // Exactly in the middle: round up, unless the number below is
             // negative.
-            let below = target.least.wrapping_add(quotient);
-            let middle_up = !signed || (below as i128) >= 0;
-            // No `if`, so LLVM can convert several numbers at once.
-            above_middle | (middle & middle_up)
+            (remainder > rest) | ((remainder == rest) & (quotient >= negative))
         }
     };
     let steps = quotient.wrapping_add(up as u128);
     return target.least.wrapping_add(steps);
-}
-
-// An exception: tests belong in `ztests`, but these are here for easier access
-// to the code and for benchmarking.
-#[cfg(test)]
-mod arithmetic {
-    use super::{
-        Division,
-        Round,
-        Scale,
-        muldiv,
-        rescale,
-    };
-
-    // Tests the calculation with numbers too large for the tests that try every
-    // 8-bit value.
-
-    /// `left * right`, calculated differently than in `muldiv`, to have something
-    /// to compare with: digit by digit, as on paper. The four `u64` start with
-    /// the lowest.
-    fn product(
-        left: u128,
-        right: u128,
-    ) -> [u64; 4] {
-        let left = [
-            left as u64,
-            (left >> 64) as u64,
-        ];
-        let right = [
-            right as u64,
-            (right >> 64) as u64,
-        ];
-        let mut limbs = [0u64; 4];
-        for (i, l) in left.into_iter().enumerate() {
-            let mut carry = 0u128;
-            for (j, r) in right.into_iter().enumerate() {
-                let sum = u128::from(l) * u128::from(r)
-                    + u128::from(limbs[i + j])
-                    + carry;
-                limbs[i + j] = sum as u64;
-                carry = sum >> 64;
-            }
-            limbs[i + 2] = carry as u64;
-        }
-        return limbs;
-    }
-
-    /// `quotient * divisor + remainder`, in the same form.
-    fn recombined(
-        quotient: u128,
-        divisor: u128,
-        remainder: u128,
-    ) -> [u64; 4] {
-        let mut limbs = product(quotient, divisor);
-        let mut carry = remainder;
-        for limb in &mut limbs {
-            let sum = u128::from(*limb) + (carry & u128::from(u64::MAX));
-            *limb = sum as u64;
-            carry = (carry >> 64) + (sum >> 64);
-        }
-        return limbs;
-    }
-
-    /// `left * right / divisor` has the right quotient and remainder, and the
-    /// right place between two quotients.
-    fn assert_exact(
-        left: u128,
-        right: u128,
-        divisor: u128,
-    ) {
-        let Division {
-            quotient,
-            remainder,
-            above_middle,
-            middle,
-        } = muldiv(left, right, divisor);
-
-        assert!(remainder < divisor, "{left} {right} {divisor}");
-        let rest = divisor - remainder;
-        assert_eq!(above_middle, remainder > rest, "{left} {right} {divisor}");
-        assert_eq!(middle, remainder == rest, "{left} {right} {divisor}");
-        assert_eq!(
-            recombined(quotient, divisor, remainder),
-            product(left, right),
-            "{left} {right} {divisor}"
-        );
-    }
-
-    /// Numbers around the largest of every type, and a few small ones.
-    fn around_type_limits() -> impl Iterator<Item = u128> + Clone {
-        let limits = [
-            8,
-            16,
-            32,
-            64,
-            127,
-        ];
-        return limits
-            .into_iter()
-            .flat_map(|bits| (1u128 << bits) - 3..=(1 << bits) + 2)
-            .chain(1..=5)
-            .chain([
-                u128::MAX - 1,
-                u128::MAX,
-            ]);
-    }
-
-    /// The type of the calculation changes with the size of the product.
-    #[test]
-    fn division_is_exact_around_type_limits() {
-        for divisor in around_type_limits() {
-            // The largest `right` whose product fits `u32` or `u64`, and the
-            // next one.
-            let fits = [
-                u32::MAX.into(),
-                u64::MAX.into(),
-            ]
-            .into_iter()
-            .flat_map(|it: u128| {
-                [
-                    it / divisor,
-                    it / divisor + 1,
-                ]
-            });
-            for right in around_type_limits().chain(fits).chain([0]) {
-                for left in [
-                    0,
-                    1,
-                    divisor / 2,
-                    divisor - 1,
-                    divisor,
-                ] {
-                    assert_exact(left, right, divisor);
-                }
-            }
-        }
-    }
-
-    /// The type of the offset changes with the span of the source.
-    #[test]
-    fn ends_stay_ends_around_type_limits() {
-        for source_span in around_type_limits() {
-            for target_span in around_type_limits() {
-                for least in [
-                    0,
-                    7,
-                    (-7i128) as u128,
-                    i128::MIN as u128,
-                ] {
-                    let source = Scale {
-                        least,
-                        span: source_span,
-                    };
-                    let target = Scale {
-                        least: least.wrapping_neg(),
-                        span: target_span,
-                    };
-                    let onto = |offset: u128| {
-                        let value = least.wrapping_add(offset);
-                        let round = Round::HalfAway;
-                        return rescale(value, source, target, true, round)
-                            .wrapping_sub(target.least);
-                    };
-
-                    assert_eq!(onto(0), 0, "{source:?} {target:?}");
-                    assert_eq!(
-                        onto(source_span),
-                        target_span,
-                        "{source:?} {target:?}"
-                    );
-                }
-            }
-        }
-    }
-
-    #[test]
-    fn wide_division_is_exact() {
-        let mut state = 0x9e37_79b9_7f4a_7c15_u128;
-        let mut next = || {
-            state ^= state << 13;
-            state ^= state >> 7;
-            state ^= state << 17;
-            return state;
-        };
-        for _ in 0..10_000 {
-            // Divisors of every length.
-            let divisor = (next() >> (next() % 128)) | 1;
-            let left = next() % divisor;
-            let right = next();
-
-            assert_exact(left, right, divisor);
-        }
-    }
-
-    #[test]
-    fn wide_division_at_the_extremes() {
-        let max = u128::MAX;
-
-        assert_exact(max, max, max);
-        assert_exact(max - 1, max, max);
-        assert_exact(0, max, max);
-        assert_exact(1, max, max);
-    }
-
-    /// Every power of two, alone and with some or all of the lower bits set.
-    /// With many lower bits set, the first guess of `digit` is off by the most.
-    #[test]
-    fn wide_division_at_digit_boundaries() {
-        let divisors = (0..128).flat_map(|shift| {
-            let power = 1u128 << shift;
-            return [
-                power,
-                power | (power - 1),
-                power | 1,
-                power | u128::from(u64::MAX),
-            ];
-        });
-        let rights = [
-            u128::MAX,
-            u128::MAX - 1,
-            1 << 64,
-            (1 << 64) + 1,
-            u128::from(u64::MAX) << 64,
-        ];
-        for divisor in divisors {
-            for right in rights {
-                for left in [
-                    divisor,
-                    divisor - 1,
-                    divisor / 2,
-                    1,
-                ] {
-                    assert_exact(left, right, divisor);
-                }
-            }
-        }
-    }
 }

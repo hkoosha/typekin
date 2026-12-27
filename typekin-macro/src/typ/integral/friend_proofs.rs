@@ -13,7 +13,10 @@ use proc_macro2::{
     Ident,
     TokenStream,
 };
-use quote::ToTokens;
+use quote::{
+    ToTokens,
+    format_ident,
+};
 use syn::ext::IdentExt as _;
 use syn::parse_quote;
 use typekin_proof::internal::int_within::{
@@ -545,8 +548,11 @@ impl Maker {
             .expect("`implies` found the form")
             .borrowed(facet);
         return quote! {
-            #source.is_vouched()
-                && #within::int_implies(&#source, #raw, #form)
+            {
+                let __target = #raw;
+                #source.is_vouched()
+                    && #within::int_implies(&#source, __target, #form)
+            }
         };
     }
 
@@ -696,9 +702,9 @@ impl Maker {
             return self.int_domain(friend.source_path());
         };
         let domain = Facet::proof(self.ctx.cfg.facet.as_ref(), "IntDomain");
-        let signed = source.is_signed();
+        let of_sign = of_sign(source.is_signed());
         return quote! {
-            #domain::<()>::new(#signed, #source::BITS).with_table(&[true; 256])
+            #domain::<()>::#of_sign(#source::BITS).with_table(&[true; 256])
         };
     }
 
@@ -737,7 +743,7 @@ impl Maker {
                 };
                 return quote! {
                     #within::int_from_int(
-                        __source, #raw, #target,
+                        __source, __target, #target,
                         (#range, #domain, #cannot, #budget),
                     );
                 };
@@ -747,15 +753,20 @@ impl Maker {
         if !self.validation_konst() {
             let form =
                 form.expect("primitive table proofs need const validation");
-            return quote! { let __source = &#source; #form };
+            return quote! {
+                let __source = &#source;
+                let __target = #raw;
+                #form
+            };
         }
         let walk = self.within_table_walk(friend, &domain);
         let otherwise = form.map(|it| quote! { else { #it } });
         return quote! {
             let __source = &#source;
-            if let ::core::option::Option::Some(__table @ _) =
-                #within::table(__source, #raw, ::core::option::Option::Some(#range))
-            {
+            let __target = #raw;
+            if let ::core::option::Option::Some(__table @ _) = #within::table(
+                __source, __target, ::core::option::Option::Some(#range),
+            ) {
                 #walk
             }
             #otherwise
@@ -839,14 +850,22 @@ pub(crate) fn outside_published(
     ));
 }
 
+/// The constructor of `IntDomain` and `RawInt` for a signed or an unsigned type.
+pub(crate) fn of_sign(signed: bool) -> Ident {
+    return match signed {
+        true => format_ident!("of_signed"),
+        false => format_ident!("of_unsigned"),
+    };
+}
+
 /// The primitive `el`, as an argument for the proofs.
 fn raw_int(
     el: Num,
     facet: Option<&Facet>,
 ) -> TokenStream {
     let within = Facet::internal(facet, "int_within");
-    let signed = el.int().is_some_and(|it| it.is_signed());
-    return quote! { #within::RawInt::new(#signed, #el::BITS) };
+    let of_sign = of_sign(el.int().is_some_and(|it| it.is_signed()));
+    return quote! { #within::RawInt::#of_sign(#el::BITS) };
 }
 
 /// The proof that every value that a type published fits into `el`. `source`

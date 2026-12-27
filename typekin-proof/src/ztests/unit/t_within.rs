@@ -249,7 +249,51 @@ mod missing_form {
     #[should_panic(expected = "cannot rescale: custom validation")]
     fn rescale_reports_why_the_source_has_no_form() {
         let source =
-            IntDomain::<()>::new(false, 8).without_form("custom validation");
+            IntDomain::<()>::of_unsigned(8).without_form("custom validation");
         let _ = source_hull(&source, "cannot rescale: ", "holes", "point");
+    }
+}
+
+/// The smallest and the largest value of an integer type.
+#[cfg(test)]
+mod bounds {
+    use crate::internal::int_within::RawInt;
+    use crate::{
+        IntPiece,
+        IntValue,
+    };
+
+    #[test]
+    fn agree_with_the_full_range_of_primitives() {
+        for bits in [
+            8,
+            16,
+            32,
+            64,
+            128,
+        ] {
+            let signed = IntPiece::full(true, bits)[0];
+            let unsigned = IntPiece::full(false, bits)[0];
+
+            assert_eq!(
+                RawInt::of_signed(bits).bounds(),
+                (signed.lo, signed.hi)
+            );
+            assert_eq!(
+                RawInt::of_unsigned(bits).bounds(),
+                (unsigned.lo, unsigned.hi)
+            );
+        }
+    }
+
+    /// A packed record can give a field any number of bits.
+    #[test]
+    fn exist_for_other_widths() {
+        let value = IntValue::new;
+
+        assert_eq!(RawInt::of_signed(1).bounds(), (value(-1), value(0)));
+        assert_eq!(RawInt::of_unsigned(1).bounds(), (value(0), value(1)));
+        assert_eq!(RawInt::of_signed(7).bounds(), (value(-64), value(63)));
+        assert_eq!(RawInt::of_unsigned(7).bounds(), (value(0), value(127)));
     }
 }

@@ -1164,7 +1164,7 @@ mod percent {
         }
         impl typekin::proof::IntKin for Percent {
             const DOMAIN: typekin::proof::IntDomain<Self> = {
-                let domain = typekin::proof::IntDomain::new(false, u8::BITS)
+                let domain = typekin::proof::IntDomain::of_unsigned(u8::BITS)
                     .with_form(typekin::proof::IntForm::new(&[
                         typekin::proof::IntPiece::new(0, 100),
                     ]))
@@ -3154,7 +3154,7 @@ mod port {
         }
         impl typekin::proof::IntKin for Port {
             const DOMAIN: typekin::proof::IntDomain<Self> = {
-                let domain = typekin::proof::IntDomain::new(false, u16::BITS)
+                let domain = typekin::proof::IntDomain::of_unsigned(u16::BITS)
                     .with_form(typekin::proof::IntForm::new(&[
                         typekin::proof::IntPiece::new(1, 1023),
                         typekin::proof::IntPiece::new(49152, 65535),
@@ -5159,12 +5159,13 @@ mod byte {
             const WITHIN_PROOF_0: () = {
                 let source =
                     &<super::Percent as typekin::proof::IntKin>::DOMAIN;
+                let target =
+                    typekin::proof::internal::int_within::RawInt::of_unsigned(
+                        u16::BITS,
+                    );
                 if let Some(table) = typekin::proof::internal::int_within::table(
                     source,
-                    typekin::proof::internal::int_within::RawInt::new(
-                        false,
-                        u16::BITS,
-                    ),
+                    target,
                     Some("Percent not within Byte: value outside u16: "),
                 ) {
                     let mut values = table;
@@ -5180,10 +5181,7 @@ mod byte {
                 else {
                     typekin::proof::internal::int_within::int_from_int(
                         source,
-                        typekin::proof::internal::int_within::RawInt::new(
-                            false,
-                            u16::BITS,
-                        ),
+                        target,
                         Ok(&[typekin::proof::IntPiece::new(0, 255)]),
                         (
                             "Percent not within Byte: value outside u16: ",
@@ -5242,7 +5240,7 @@ mod byte {
         }
         impl typekin::proof::IntKin for Byte {
             const DOMAIN: typekin::proof::IntDomain<Self> = {
-                let domain = typekin::proof::IntDomain::new(false, u16::BITS)
+                let domain = typekin::proof::IntDomain::of_unsigned(u16::BITS)
                     .with_form(typekin::proof::IntForm::new(&[
                         typekin::proof::IntPiece::new(0, 255),
                     ]))
@@ -7385,12 +7383,13 @@ mod positive {
             #[doc(hidden)]
             const WITHIN_PROOF_0: () = {
                 let source = &<super::Port as typekin::proof::IntKin>::DOMAIN;
+                let target =
+                    typekin::proof::internal::int_within::RawInt::of_unsigned(
+                        u16::BITS,
+                    );
                 if let Some(table) = typekin::proof::internal::int_within::table(
                     source,
-                    typekin::proof::internal::int_within::RawInt::new(
-                        false,
-                        u16::BITS,
-                    ),
+                    target,
                     Some("Port not within Positive: value outside u16: "),
                 ) {
                     let mut values = table;
@@ -7406,10 +7405,7 @@ mod positive {
                 else {
                     typekin::proof::internal::int_within::int_from_int(
                         source,
-                        typekin::proof::internal::int_within::RawInt::new(
-                            false,
-                            u16::BITS,
-                        ),
+                        target,
                         Ok(&[typekin::proof::IntPiece::new(1, 65535)]),
                         (
                             "Port not within Positive: value outside u16: ",
@@ -7480,7 +7476,7 @@ mod positive {
         }
         impl typekin::proof::IntKin for Positive {
             const DOMAIN: typekin::proof::IntDomain<Self> = {
-                let domain = typekin::proof::IntDomain::new(false, u16::BITS)
+                let domain = typekin::proof::IntDomain::of_unsigned(u16::BITS)
                     .with_form(typekin::proof::IntForm::new(&[
                         typekin::proof::IntPiece::new(1, 65535),
                     ]))
@@ -9470,16 +9466,18 @@ mod score {
                 });
             }
             #[doc(hidden)]
-            const IMPLIED_0: bool =
+            const IMPLIED_0: bool = {
+                let target =
+                    typekin::proof::internal::int_within::RawInt::of_unsigned(
+                        u8::BITS,
+                    );
                 <super::Percent as typekin::proof::IntKin>::DOMAIN.is_vouched()
                     && typekin::proof::internal::int_within::int_implies(
                         &<super::Percent as typekin::proof::IntKin>::DOMAIN,
-                        typekin::proof::internal::int_within::RawInt::new(
-                            false,
-                            u8::BITS,
-                        ),
+                        target,
                         &[typekin::proof::IntPiece::new(1, 100)],
-                    );
+                    )
+            };
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -9518,7 +9516,7 @@ mod score {
         }
         impl typekin::proof::IntKin for Score {
             const DOMAIN: typekin::proof::IntDomain<Self> = {
-                let domain = typekin::proof::IntDomain::new(false, u8::BITS)
+                let domain = typekin::proof::IntDomain::of_unsigned(u8::BITS)
                     .with_form(typekin::proof::IntForm::new(&[
                         typekin::proof::IntPiece::new(1, 100),
                     ]))

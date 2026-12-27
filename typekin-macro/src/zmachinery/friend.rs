@@ -1,6 +1,30 @@
-//! Friends as every type family uses them: the grammar of `friend` and
-//! `mapped`, what each family accepts (`CapabilityPolicy`), and the traits and
-//! impls that carry it out (`Protocol`, ADR 0024).
+//! The settings `friend = …` and `mapped = …`, and the traits behind them.
+//!
+//! A friend is another type that can be used with yours:
+//!
+//! - `friend = Math for Port`: another typekin type or a primitive. It
+//!   publishes its domain, so the compiler knows which values it can have.
+//! - `mapped = Make for to_u32(User)`: any type. Your function turns it into a
+//!   primitive, and the result is always checked.
+//!
+//! The words before `for` are capabilities. They say what the friend can be
+//! used for:
+//!
+//! - `Make`: make a value of it, with `of` and `try_of`.
+//! - `Math`: calculate with it. Includes `Make`, and also `Bit` for integers.
+//! - `Bit`: use it for `&`, `|` and `^`. Includes `Make` for integers.
+//! - `Rel`: compare with it.
+//! - `Within`: every value of the friend is also valid here. The compiler
+//!   proves that, so nothing has to be checked.
+//! - `Rescale`: map its whole range onto ours, such as `0..=255` onto
+//!   `0..=100`.
+//!
+//! # The generated traits
+//!
+//! Each capability is a private trait, and each friend implements the traits it
+//! has (ADR 0024). The function `of` accepts every type that implements `Make`.
+//! The seal is one more trait, which turns a friend into the primitive (the
+//! relation). With the facet crate, the traits come from there.
 
 use std::cmp::Ordering;
 use std::collections::{
@@ -56,40 +80,39 @@ use crate::zmachinery::runner::{
 };
 use crate::zmachinery::values::Num;
 
-/// A type that may take part in the annotated type's operations. `friend`
-/// declares one that publishes its values, `mapped` one that a function
-/// converts.
+/// A friend.
 #[derive(Clone)]
 pub(crate) struct Friend {
+    /// Its type.
     pub(crate) ty: PathIdentity,
+    /// What it can be used for.
     pub(crate) capabilities: BTreeSet<Ident>,
-    /// The function of a `mapped` entry. Its result is always checked.
+    /// Your function, if it was declared with `mapped`.
     pub(crate) conv: Option<Path>,
 }
 
-/// The key that declares an entry.
+/// The setting it was written in.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum Declaration {
-    /// `friend = Type`: read through the type itself, whose domain is known.
+    /// `friend = Port`
     Friend,
-    /// `mapped = function(Type)`.
+    /// `mapped = to_u32(User)`
     Mapped,
 }
 
-/// A capability name with a fixed meaning. Friend capability sets stay
-/// `Ident`s because standalone `friend` accepts any capability name.
+/// What a friend can be used for. The introduction explains each of them.
+/// `#[typekin::friend]` also accepts other names, so a friend stores the names
+/// and not this enum.
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub(crate) enum Capability {
     Make,
     Math,
     Bit,
     Rel,
-    /// `Make` from a source whose every value is proven, at compile time, to
-    /// lie in the target's domain. Only a source that does not vouch for its
-    /// values is still validated.
+    /// Every value is valid here. Only if the friend doesn't promise that its
+    /// domain is right, its values are still checked.
     Within,
-    /// The source's hull mapped linearly onto the target's, proven at
-    /// expansion or at compile time to be one interval on both sides.
+    /// Its range is mapped onto ours. Both ranges must have no gaps.
     Rescale,
 }
 
@@ -111,37 +134,39 @@ impl Named for Capability {
 in_order!(Capability::TABLE, 0);
 
 impl Capability {
-    /// The capability a written identifier names: the one conversion from
-    /// an identifier, which compares it with the table's names.
+    /// The capability with this name.
     pub(crate) fn of(name: &Ident) -> Option<Self> {
         return Self::items().find(|it| *name == it.name());
     }
 
+    /// Its name as code.
     pub(crate) fn ident(self) -> Ident {
         return format_ident!("{}", self.name());
     }
 
-    /// The capability's trait name in a bitflag root protocol.
+    /// The name of its trait for the enum of a bitflag, such as `FlagBit`.
     pub(crate) fn flag_ident(self) -> Ident {
         return format_ident!("Flag{}", self.name());
     }
 }
 
-/// Which capabilities a friend site accepts, grants, and rejects.
-/// Messages are diagnostics.
+/// Which capabilities make sense for a kind of type, and the error messages for
+/// all others.
 pub(crate) struct CapabilityPolicy {
+    /// Those that are known.
     pub(crate) accepts: &'static [Capability],
-    /// What an entry without capabilities grants; or why it must name them.
+    /// What you get if you don't write any. If that is not allowed, the error
+    /// message.
     pub(crate) defaults: Result<&'static [Capability], &'static str>,
+    /// Capabilities that include others.
     pub(crate) implies: &'static [(Capability, &'static [Capability])],
-    /// Checked after `implies`, over the whole list, row by row per friend.
+    /// Those that are known but not possible here, and why.
     pub(crate) rejects: &'static [(Capability, &'static str)],
-    /// A name outside `accepts`.
+    /// The error for all other names.
     pub(crate) unknown: &'static str,
 }
 
-/// Every capability: a site that supports fewer rejects the others with a
-/// reason.
+/// All of them.
 const EVERY_CAPABILITY: &[Capability] = &[
     Capability::Make,
     Capability::Math,
@@ -151,9 +176,8 @@ const EVERY_CAPABILITY: &[Capability] = &[
     Capability::Rescale,
 ];
 
-/// Integral root friends: `Math` implies `Make` and `Bit`; `Bit` implies
-/// `Make`, since `0 | friend` already builds the friend's value; and
-/// `Within` constructs, so it implies `Make`. `Make` validates either way.
+/// For integer types. `Bit` includes `Make`, because `0 | friend` makes a value
+/// anyway.
 pub(crate) const INTEGRAL: CapabilityPolicy = CapabilityPolicy {
     accepts: EVERY_CAPABILITY,
     defaults: Ok(&[Capability::Math]),
@@ -172,8 +196,8 @@ pub(crate) const INTEGRAL: CapabilityPolicy = CapabilityPolicy {
     unknown: "unknown capability",
 };
 
-/// Float root friends: `Math` and `Within` imply `Make`. Floats have no
-/// bitwise operations or exact `Rescale`.
+/// For float types. They have no bit operators, and `Rescale` would not be
+/// exact.
 pub(crate) const FLOAT: CapabilityPolicy = CapabilityPolicy {
     accepts: EVERY_CAPABILITY,
     defaults: Ok(&[Capability::Math]),
@@ -194,9 +218,8 @@ pub(crate) const FLOAT: CapabilityPolicy = CapabilityPolicy {
     unknown: "unknown capability",
 };
 
-/// Text friends: `Make`, from another text type or through a function.
-/// Text always compares with itself, so a `Rel` friend would generate
-/// nothing: it is rejected.
+/// For text types. They can only be made of a friend. `Rel` would do nothing,
+/// so it is an error.
 pub(crate) const TEXT: CapabilityPolicy = CapabilityPolicy {
     accepts: &[
         Capability::Make,
@@ -216,8 +239,8 @@ pub(crate) const TEXT: CapabilityPolicy = CapabilityPolicy {
 const BITFLAG_ROOT_VALUE: &str = "bitflag root friends only support `Bit`; \
     declare value capabilities in `integral = [friend = ...]`";
 
-/// Bitflag root friends bound the enum's bit operators only: every other
-/// capability would be accepted without generating anything.
+/// For the enum of a bitflag. There, a friend can only be used in
+/// `flag | friend`. Everything else belongs to the value type.
 pub(crate) const BITFLAG_ROOT: CapabilityPolicy = CapabilityPolicy {
     accepts: EVERY_CAPABILITY,
     defaults: Err(
@@ -241,10 +264,8 @@ pub(crate) const BITFLAG_ROOT: CapabilityPolicy = CapabilityPolicy {
 };
 
 impl CapabilityPolicy {
-    /// Adds the entries of one `friend` or `mapped` key, one or a bracketed
-    /// list, to `friends`: an `accepts` pass over every entry, then
-    /// `implies`, then a `rejects` pass. A type declared twice, under either
-    /// key, is an error at the second declaration.
+    /// Reads the setting: one friend, or a list. Each type can only be declared
+    /// once.
     pub(crate) fn parse_into(
         &self,
         friends: &mut BTreeSet<Friend>,
@@ -300,7 +321,7 @@ impl CapabilityPolicy {
         return Ok(());
     }
 
-    /// The `rejects` pass: per friend, the first row it holds.
+    /// Stops the build if a capability is not possible for this kind of type.
     fn reject(
         &self,
         friends: &[Friend],
@@ -316,8 +337,9 @@ impl CapabilityPolicy {
         return Ok(());
     }
 
-    /// The capabilities of one entry, in name order: known ones, and for a
-    /// `mapped` entry none that needs a proof.
+    /// Stops the build if a capability is unknown. `Within` and `Rescale` are
+    /// not possible with `mapped`, because typekin doesn't know what your
+    /// function returns.
     fn check(
         &self,
         friend: &Friend,
@@ -352,12 +374,13 @@ impl CapabilityPolicy {
     }
 }
 
+/// A name before `for`.
 struct CapabilityName(Ident);
 
 impl Parse for CapabilityName {
     fn parse(input: ParseStream) -> syn::Result<Self> {
-        // `unsafe` is a keyword; read it as a name so it is reported as an
-        // unknown capability.
+        // `unsafe` is a keyword. It is read as a name, so that the error says
+        // "unknown capability".
         if input.peek(Token![unsafe]) {
             let keyword = input.parse::<Token![unsafe]>()?;
             return Ok(Self(Ident::new("unsafe", keyword.span)));
@@ -367,8 +390,7 @@ impl Parse for CapabilityName {
     }
 }
 
-/// `CAPABILITY + CAPABILITY for`, before the type of an entry; `None`
-/// where the entry starts with its type.
+/// Reads the names before `for`. `None` if there are none.
 fn parse_grant(input: ParseStream) -> syn::Result<Option<BTreeSet<Ident>>> {
     let ahead = input.fork();
     let granted = ahead.parse::<CapabilityName>().is_ok()
@@ -392,7 +414,7 @@ fn parse_grant(input: ParseStream) -> syn::Result<Option<BTreeSet<Ident>>> {
     return Ok(Some(capabilities));
 }
 
-/// `grant` as an entry writes it: `Make + Rel for `, or nothing.
+/// The names as text: `Make + Rel for `.
 fn spelled_grant(grant: Option<&BTreeSet<Ident>>) -> String {
     let Some(grant) = grant
     else {
@@ -403,6 +425,7 @@ fn spelled_grant(grant: Option<&BTreeSet<Ident>>) -> String {
 }
 
 impl Friend {
+    /// Whether it has this capability.
     pub(crate) fn has(
         &self,
         capability: Capability,
@@ -410,7 +433,8 @@ impl Friend {
         return self.capabilities.contains(&capability.ident());
     }
 
-    /// The written name of `capability`, when the friend holds it.
+    /// The name as you wrote it, for errors. `None` if it doesn't have this
+    /// capability.
     pub(crate) fn capability(
         &self,
         capability: Capability,
@@ -421,10 +445,8 @@ impl Friend {
             .find(|it| Capability::of(it) == Some(capability));
     }
 
-    /// The friend's type as generated code names it: a primitive by its full
-    /// path (`::core::primitive::u8`), which a caller's item of the same
-    /// name cannot shadow, any other type as written, anchored where the
-    /// code is hidden ([`anchor_path`]).
+    /// The type as code. A primitive gets its full path, so that a type of
+    /// yours with the same name can't get in the way.
     pub(crate) fn ty_tokens(&self) -> TokenStream {
         return match primitive(self.ty.path()) {
             Some(num) => quote! { #num },
@@ -432,14 +454,13 @@ impl Friend {
         };
     }
 
-    /// The friend's type as generated code reads its published domain,
-    /// anchored where the code is hidden ([`anchor_path`]).
+    /// The type as code, for reading its domain.
     pub(crate) fn source_path(&self) -> Path {
         return anchor_path(self.ty.path());
     }
 
-    /// `method`, which reads the friend's value, located at its type: rustc
-    /// reports a type without the method there.
+    /// A method of the friend, such as `raw`. If the type has no such method,
+    /// the error points to the friend.
     pub(crate) fn reader(
         &self,
         mut method: Ident,
@@ -449,19 +470,17 @@ impl Friend {
         return method;
     }
 
-    /// The primitive number the friend is, if any: its domain is its whole
-    /// type.
+    /// The primitive, if the friend is one.
     pub(crate) fn source_primitive(&self) -> Option<Num> {
         return primitive(self.ty.path());
     }
 
-    /// The friend as messages name it, without token spacing.
+    /// The type as text, for messages.
     pub(crate) fn spelled(&self) -> String {
         return spelled(self.ty.path());
     }
 
-    /// `[CAPABILITY + ... for] Type` under `friend`, and
-    /// `[CAPABILITY + ... for] function(Type)` under `mapped`.
+    /// Reads one friend: `Make for Port`, or `Make for to_u32(User)`.
     pub(crate) fn parse(
         input: ParseStream,
         declaration: Declaration,
@@ -514,11 +533,8 @@ impl Friend {
     }
 }
 
-/// The `Copy` of a `Rel` friend, asserted where it is declared: its
-/// comparisons take it by value from a reference, so rustc reports a
-/// friend without `Copy` at `span`, the declaration, even where no `==`
-/// uses it. `ty` names the friend as the generated code does; the block
-/// goes into a constant context.
+/// The code that makes sure that a friend with `Rel` is `Copy`. Comparing needs
+/// that. Without this, the error would only appear when you use `==`.
 pub(crate) fn assert_copy(
     ty: &TokenStream,
     span: Span,
@@ -531,13 +547,12 @@ pub(crate) fn assert_copy(
     };
 }
 
-/// The primitive number type `path` names, if any.
+/// The primitive with this name.
 pub(crate) fn primitive(path: &Path) -> Option<Num> {
     return path.get_ident().and_then(|it| Num::of(it.to_string()));
 }
 
-/// Takes `key`'s friend out of `friends` (else `key` itself), edits it, and
-/// puts it back.
+/// Changes a friend. If it doesn't exist yet, it is added.
 pub(crate) fn upsert_friend(
     friends: &mut BTreeSet<Friend>,
     key: Friend,
@@ -548,7 +563,7 @@ pub(crate) fn upsert_friend(
     assert!(friends.insert(friend));
 }
 
-/// Whether any of `friends` holds `capability`.
+/// Whether any of them has this capability.
 pub(crate) fn any_friend_has(
     friends: &BTreeSet<Friend>,
     capability: Capability,
@@ -615,77 +630,74 @@ impl From<&Ident> for Friend {
     }
 }
 
-/// A primitive friend, keyed as a declaration writes it (`u8`).
+/// A primitive as a friend.
 impl From<Num> for Friend {
     fn from(it: Num) -> Self {
         return Self::from(&Ident::new(it.name(), Span::call_site()));
     }
 }
 
+/// A friend, with all the code that its traits need.
 #[derive(Clone)]
 pub(crate) struct ProtocolFriend {
     pub(crate) ty: Type,
-    /// Each capability with its trait, in the order of the capabilities'
-    /// names, whatever the traits are spelled.
+    /// Its capabilities and the names of their traits.
     pub(crate) capabilities: Vec<(Ident, Capability)>,
+    /// The code that turns it into the primitive.
     pub(crate) conversion: Option<TokenStream>,
-    /// Whether the seal conversion can panic: on a value that the friend's
-    /// type does not vouch for.
+    /// Whether that can panic.
     pub(crate) conversion_panics: bool,
+    /// The `#[cfg(…)]` for this friend.
     pub(crate) seal_cfg: TokenStream,
+    /// The `#[cfg(…)]` for single capabilities.
     pub(crate) capability_cfgs: BTreeMap<Capability, TokenStream>,
-    /// The `make` doc of a friend that does not construct through
-    /// `or_panic`: a `Within` friend.
+    /// The documentation of `make`. Only for `Within`, which can't fail.
     pub(crate) doc: Option<TokenStream>,
-    /// The constructor `make` calls in place of `or_panic`: `within` for
-    /// a `Within` friend.
+    /// The function that makes the value. `None` for the usual one, which
+    /// checks it.
     pub(crate) make_with: Option<TokenStream>,
-    /// What `Make`'s `try_make` builds through.
+    /// The same for `try_make`.
     pub(crate) try_make_with: TryMakeWith,
-    /// Whether the friend's `make` can panic: its conversion or the
-    /// constructor it calls can.
+    /// Whether `make` can panic.
     pub(crate) make_panics: bool,
-    /// Whether its `try_make` can panic, likewise.
+    /// Whether `try_make` can panic.
     pub(crate) try_make_panics: bool,
-    /// The `make` of a `Rescale` friend's own trait, which does not convert
-    /// through the seal.
+    /// The code for `Rescale`.
     pub(crate) rescale: Option<RescaleMake>,
-    /// How `Make` reads a friend whose raw value may lie outside the
-    /// relation; `None` converts through the seal.
+    /// For friends that have larger values than our primitive.
     pub(crate) narrow: Option<Narrow>,
-    /// What `Make` skips validation on; `None`: it always validates.
+    /// For friends that may need no check.
     pub(crate) implied: Option<Implied>,
 }
 
-/// Where a friend's domain can prove the target's validation: a constant
-/// says whether it does.
+/// The compiler finds out if all values of the friend are valid here. The macro
+/// can't, because it only sees the name of the friend.
 #[derive(Clone)]
 pub(crate) struct Implied {
-    /// The constant.
+    /// The constant with the answer.
     pub(crate) holds: TokenStream,
-    /// The constructor that skips validation.
+    /// The function that makes a value without a check.
     pub(crate) constructor: TokenStream,
 }
 
-/// How `Make`'s `make` and `try_make` read a friend whose raw value may lie
-/// outside the relation's range: a range test on the value itself, `wide`,
-/// so a truncated one is never what gets validated.
+/// A friend that has larger values than our primitive, such as a `u32` for a
+/// `u8`. Its value must be tested before `as` cuts it off. Otherwise 300 would
+/// become 44, which may be valid.
 #[derive(Clone)]
 pub(crate) struct Narrow {
-    /// The friend's raw value in its own type, an expression of `self`.
+    /// The value of the friend, before it is converted.
     pub(crate) wide: TokenStream,
-    /// Whether `wide` lies in the relation's range.
+    /// The code that tests if it fits.
     pub(crate) fits: TokenStream,
-    /// What `make` panics with where it does not.
+    /// What `make` does if it doesn't fit.
     pub(crate) panic: TokenStream,
-    /// What `try_make` reports where it does not, an expression of `raw`,
-    /// the value cast.
+    /// The error of `try_make` if it doesn't fit.
     pub(crate) rejected: TokenStream,
 }
 
 impl Narrow {
-    /// `let raw = ..;`: the friend's value cast, failing as `fail` says
-    /// where it does not fit.
+    /// The code that tests the value and converts it. `fail` is what happens if
+    /// it doesn't fit.
     fn raw(
         &self,
         relation: &Type,
@@ -702,68 +714,60 @@ impl Narrow {
     }
 }
 
-/// What a friend's `try_make` builds the target through.
+/// How `try_make` makes the value.
 #[derive(Clone, Copy)]
 pub(crate) enum TryMakeWith {
-    /// The target's reporting constructor (`Construction::reporting`).
+    /// With the function that checks it and returns an error.
     Target,
-    /// `Ok` of what `make` builds: the friend's `make` cannot fail (a
-    /// `Within` friend where `make` exists beside `try_make`).
+    /// Like `make`, because it can't fail.
     Make,
 }
 
-/// How a `Rescale` friend's `make` builds the target: the rescaled raw
-/// value of `self`, then the constructor that skips validation.
+/// The code for `Rescale`.
 #[derive(Clone)]
 pub(crate) struct RescaleMake {
-    /// The target's raw value, an expression of `self`.
+    /// The new value.
     pub(crate) raw: TokenStream,
-    /// The constructor `make` calls with it.
+    /// The function that makes our type of it.
     pub(crate) constructor: TokenStream,
-    /// The doc line saying why it cannot fail.
+    /// The documentation, which says why it can't fail.
     pub(crate) doc: TokenStream,
-    /// Whether `make` can panic: `raw` or the constructor can.
+    /// Whether it can still panic. For example, if the friend doesn't promise
+    /// that its domain is right, its value is tested.
     pub(crate) panics: bool,
 }
 
+/// The functions that make a value and check it.
 pub(crate) struct Construction {
-    /// Path of the target's validating, panicking constructor.
+    /// The one that panics.
     pub(crate) or_panic: TokenStream,
-    /// The target's constructor `Make`'s `try_make` reports failure
-    /// through.
+    /// The one that returns an error.
     pub(crate) reporting: Reporting,
-    /// `try_make`'s error: `error = Name`, or the type's own rejection
-    /// (`None`: the relation, the rejected value).
+    /// The error type from `error = …`. `None` if the error is the value
+    /// itself.
     pub(crate) error: Option<TokenStream>,
-    /// Whether the `Make` trait's provided `make` can panic: the one of a
-    /// friend without a constructor or a range test of its own, through
-    /// `or_panic`.
+    /// Whether `make` can panic for a friend without any code of its own.
     pub(crate) make_panics: bool,
-    /// Whether its provided `try_make` can panic: through `reporting`.
+    /// The same for `try_make`.
     pub(crate) try_make_panics: bool,
 }
 
-/// How `Make`'s `try_make` reports failure: every protocol that constructs
-/// has it.
+/// How an error is returned.
 pub(crate) enum Reporting {
-    /// Path of the target's `or_err` (`Option<Raw>` to `Result<Target,
-    /// Failure>`), where an invalid value may not panic: `Make` has
-    /// `try_make` instead of `make`, and without `error = Name` it maps
-    /// `or_err`'s error back to the rejected value.
+    /// There is no `make`, because nothing may panic (overlay `checked`).
     Instead(TokenStream),
-    /// Path of a constructor from the relation to `Result<Target, Error>`:
-    /// `Make` has `try_make` beside `make`.
+    /// There are both `make` and `try_make`.
     Beside(TokenStream),
 }
 
-/// A capability trait the protocol declares, under its generated name.
+/// The trait of a capability, and its name.
 pub(crate) struct ProtocolCapability {
     pub(crate) capability: Capability,
     pub(crate) name: Ident,
 }
 
-/// The slots of `Rights` in the facet crate. `TryMake` follows `Make` even
-/// where the panicking `Make` impl itself is absent.
+/// What a friend can have in the facet crate. There, `TryMake` is a trait of
+/// its own, because `Make` doesn't always exist.
 #[derive(Clone, Copy)]
 pub(crate) enum Grant {
     TryMake,
@@ -779,6 +783,7 @@ impl Grant {
         Self::Direct(Capability::Rel),
     ];
 
+    /// Its name.
     #[cfg(test)]
     pub(crate) fn name(self) -> &'static str {
         return match self {
@@ -788,17 +793,17 @@ impl Grant {
     }
 }
 
-/// Where a protocol's traits live under `with = external` (ADR 0038): the
-/// facet's, under the item's private token.
+/// The traits of the facet crate (ADR 0038).
 #[derive(Clone)]
 pub(crate) struct FacetProtocol {
     pub(crate) facet: Facet,
-    /// The zero-sized type the protocol declares and names in every impl.
+    /// A type of its own for each of your types. It keeps their friends apart,
+    /// and other code can't write its name.
     pub(crate) token: Ident,
 }
 
 impl FacetProtocol {
-    /// The facet crate's trait `name` for `target` under the token.
+    /// The path of a trait for `target`.
     pub(crate) fn path(
         &self,
         name: &str,
@@ -809,13 +814,13 @@ impl FacetProtocol {
         return quote! { #path<#target, #token> };
     }
 
-    /// Public for privacy checks, unnameable outside the `const _` scope.
+    /// The token itself. It is `pub`, but nobody can reach it.
     pub(crate) fn declaration(&self) -> TokenStream {
         let token = &self.token;
         return quote! { pub struct #token; };
     }
 
-    /// The facet crate's per-type trait `name` under the token.
+    /// The path of a trait that only needs the token.
     pub(crate) fn tokened(
         &self,
         name: &str,
@@ -826,24 +831,32 @@ impl FacetProtocol {
     }
 }
 
+/// Everything that is needed to write the traits.
 pub(crate) struct Protocol {
+    /// Your type.
     pub(crate) target: TokenStream,
     pub(crate) generics: syn::Generics,
+    /// The primitive that friends are turned into.
     pub(crate) relation: Type,
+    /// The name of the seal.
     pub(crate) seal: Ident,
+    /// The name of its method.
     pub(crate) conversion: Ident,
     pub(crate) capabilities: Vec<ProtocolCapability>,
     pub(crate) friends: Vec<ProtocolFriend>,
+    /// Whether the seal must be written. It can already exist.
     pub(crate) emit_seal: bool,
+    /// The code that turns your type itself into the primitive.
     pub(crate) target_conversion: Option<TokenStream>,
+    /// How values are made. `None` if friends can't make any.
     pub(crate) construction: Option<Construction>,
+    /// Whether everything is `const`.
     pub(crate) konst: bool,
-    /// The facet crate's traits under `with = external`; `None` declares them.
+    /// The facet crate. Without it, the traits are written here.
     pub(crate) facet: Option<FacetProtocol>,
 }
 
-/// What every protocol item repeats: the `const` markers and the split
-/// generics.
+/// Parts that every trait and impl needs.
 struct ProtocolHeader<'a> {
     konst: Option<TokenStream>,
     bonst: Option<TokenStream>,
@@ -853,6 +866,7 @@ struct ProtocolHeader<'a> {
 }
 
 impl<'a> ProtocolHeader<'a> {
+    /// Prepares them.
     fn new(protocol: &'a Protocol) -> Self {
         let (parameters, arguments, where_clause) =
             protocol.generics.split_for_impl();
@@ -868,7 +882,7 @@ impl<'a> ProtocolHeader<'a> {
 }
 
 impl Protocol {
-    /// The seal with its arguments: the declared one, or the facet crate's.
+    /// The path of the seal.
     fn seal_path(
         &self,
         header: &ProtocolHeader,
@@ -883,7 +897,7 @@ impl Protocol {
         };
     }
 
-    /// The seal's conversion method: the facet crate's is `conversion`.
+    /// The name of its method.
     fn conversion_name(&self) -> Ident {
         return match &self.facet {
             Some(_) => format_ident!("conversion"),
@@ -891,9 +905,7 @@ impl Protocol {
         };
     }
 
-    /// `make` belongs to `Make` when the protocol constructs, unless
-    /// failure is reported instead; to `Within` where that trait is
-    /// declared, and to `Rescale`.
+    /// Whether the trait of this capability has a method `make`.
     fn makes(
         &self,
         capability: Capability,
@@ -909,9 +921,7 @@ impl Protocol {
             };
     }
 
-    /// `try_make` belongs to `Make` when the protocol constructs. `Within`
-    /// and `Rescale` never report failure; their friends' values are
-    /// valid by proof or by the map.
+    /// Whether it has a method `try_make`.
     fn tries(
         &self,
         capability: Capability,
@@ -919,9 +929,8 @@ impl Protocol {
         return self.construction.is_some() && capability == Capability::Make;
     }
 
-    /// Whether the `Make` trait provides `make` and `try_make`: where some
-    /// friend holding it constructs as they do (`custom_make`,
-    /// `custom_try_make`), so that its impl leaves them out.
+    /// Whether `Make` needs a default for these methods. Not if every friend
+    /// has its own.
     fn provides(&self) -> bool {
         return self.friends.iter().any(|friend| {
             let mut capabilities = friend.capabilities.iter();
@@ -930,7 +939,7 @@ impl Protocol {
         });
     }
 
-    /// `try_make`'s error: `error = Name`, else the relation.
+    /// The error type of `try_make`.
     fn error(&self) -> TokenStream {
         let relation = &self.relation;
         return self
@@ -941,13 +950,15 @@ impl Protocol {
     }
 }
 
-/// The protocol's items and the helper required by its emitted bodies.
+/// The code of all traits and impls. `try_make_friend` says whether it uses a
+/// certain helper function, which must then be written too.
 #[derive(Default)]
 pub(crate) struct EmittedProtocol {
     pub(crate) tokens: TokenStream,
     pub(crate) try_make_friend: bool,
 }
 
+/// Writes all of it.
 pub(crate) fn emit_protocol(protocol: Protocol) -> EmittedProtocol {
     let header = ProtocolHeader::new(&protocol);
     let mut out = EmittedProtocol::default();
@@ -984,6 +995,7 @@ pub(crate) fn emit_protocol(protocol: Protocol) -> EmittedProtocol {
     return out;
 }
 
+/// The seal.
 fn emit_seal_declaration(
     protocol: &Protocol,
     header: &ProtocolHeader,
@@ -1006,6 +1018,7 @@ fn emit_seal_declaration(
     };
 }
 
+/// The trait of a capability.
 fn emit_capability_declaration(
     protocol: &Protocol,
     header: &ProtocolHeader,
@@ -1067,7 +1080,7 @@ fn emit_capability_declaration(
     };
 }
 
-/// Target seal (no cfg) and friend seal impls share one shape.
+/// The seal for one type.
 fn emit_seal_impl(
     protocol: &Protocol,
     header: &ProtocolHeader,
@@ -1101,12 +1114,7 @@ fn emit_seal_impl(
     };
 }
 
-/// One capability impl of `friend`; `make` constructs through the proven
-/// constructor for a `Within` friend and the validating one otherwise, and
-/// `Make`'s `try_make` reports what validation rejects. Where `Make`
-/// reports failure instead, it has `try_make` alone and only the `Within`
-/// trait keeps `make`. A `Rescale` friend's `make` rescales `self` instead
-/// of converting it through the seal.
+/// One capability of a friend.
 fn emit_friend_capability(
     protocol: &Protocol,
     header: &ProtocolHeader,
@@ -1170,10 +1178,8 @@ fn emit_friend_capability(
     };
 }
 
-/// `friend`'s impls of the facet crate's trait of `capability`: `Make` is
-/// `TryMake`, and `Make` beside it where `make` exists. A method is
-/// written only where the friend constructs otherwise than the facet crate's
-/// default, which validates through `try_construct`.
+/// The same with the facet crate. Its traits already have methods that check
+/// the value. So only friends that need something else get their own.
 fn emit_facet_capability(
     protocol: &Protocol,
     header: &ProtocolHeader,
@@ -1203,79 +1209,52 @@ fn emit_facet_capability(
     };
     let Some(construction) = &protocol.construction
     else {
-        let name = capability.name();
-        return implementation(name, None);
+        return implementation(capability.name(), None);
     };
-    match capability {
-        Capability::Make => {
-            if protocol.tries(capability) {
-                let custom = custom_try_make(friend);
-                let method = custom.then(|| {
-                    return emit_friend_try_make(
-                        protocol,
-                        header,
-                        Some(friend),
-                        construction,
-                        &mut out.try_make_friend,
-                    );
-                });
-                implementation("TryMake", method);
-            }
-            if protocol.makes(capability) {
-                let custom = custom_make(friend);
-                let method = custom.then(|| {
-                    return emit_friend_make(
-                        protocol,
-                        header,
-                        Some(friend),
-                        construction,
-                        capability,
-                    );
-                });
-                implementation("Make", method);
-            }
+    if capability == Capability::Make {
+        let method = custom_try_make(friend).then(|| {
+            return emit_friend_try_make(
+                protocol,
+                header,
+                Some(friend),
+                construction,
+                &mut out.try_make_friend,
+            );
+        });
+        implementation("TryMake", method);
+        if !protocol.makes(capability) {
+            return;
         }
-        Capability::Within | Capability::Rescale => {
-            let make = protocol.makes(capability).then(|| {
-                return emit_friend_make(
-                    protocol,
-                    header,
-                    Some(friend),
-                    construction,
-                    capability,
-                );
-            });
-            let name = capability.name();
-            implementation(name, make)
-        }
-        _ => {
-            let name = capability.name();
-            implementation(name, None)
-        }
-    };
+    }
+    let custom = capability != Capability::Make || custom_make(friend);
+    let method = (protocol.makes(capability) && custom).then(|| {
+        return emit_friend_make(
+            protocol,
+            header,
+            Some(friend),
+            construction,
+            capability,
+        );
+    });
+    implementation(capability.name(), method);
 }
 
-/// Whether `friend`'s `Make::make` is its own: it constructs through its
-/// own constructor (`within`), reads its raw value with a range test
-/// (`narrow`), or skips proven validation (`implied`). Otherwise the
-/// provided one (the trait's, or under `external` the facet crate's
-/// default) constructs.
+/// Whether the friend needs its own `make`.
 fn custom_make(friend: &ProtocolFriend) -> bool {
     return friend.make_with.is_some()
         || friend.narrow.is_some()
         || friend.implied.is_some();
 }
 
-/// Whether `friend`'s `Make::try_make` is its own, as `custom_make` says
-/// for `make`.
+/// Whether the friend needs its own `try_make`.
 fn custom_try_make(friend: &ProtocolFriend) -> bool {
     return !matches!(friend.try_make_with, TryMakeWith::Target)
         || friend.narrow.is_some()
         || friend.implied.is_some();
 }
 
-/// `if IMPLIED { return ..; }`: `friend`'s value built without validation
-/// where its domain proves it valid, as `wrap` returns it.
+/// The code that skips the check if all values of the friend are valid. `wrap`
+/// turns the value into what is returned.
 fn implied_branch(
     protocol: &Protocol,
     header: &ProtocolHeader,
@@ -1295,9 +1274,8 @@ fn implied_branch(
     });
 }
 
-/// `let raw = ..;`: `self` converted through the seal, or read as
-/// `friend.narrow` says, failing as `fail` says where it does not fit.
-/// `None`: the `Make` trait's provided methods, which convert.
+/// The code that turns the friend into the primitive. `fail` is what happens if
+/// its value is too large.
 fn friend_raw(
     protocol: &Protocol,
     header: &ProtocolHeader,
@@ -1314,9 +1292,7 @@ fn friend_raw(
     };
 }
 
-/// A friend's `make`: through its own constructor (`within`) or the
-/// validating one; a `Rescale` friend's rescales `self`. `None`: the `Make`
-/// trait's provided `make`, which validates.
+/// The method `make`. Without a friend, it is the default of the trait.
 fn emit_friend_make(
     protocol: &Protocol,
     header: &ProtocolHeader,
@@ -1366,11 +1342,7 @@ fn emit_friend_make(
     };
 }
 
-/// A friend's `try_make`: the target's reporting constructor over its raw
-/// value, or `Ok` of what `make` builds where that cannot fail. Through
-/// `or_err` (`Reporting::Instead`) without `error = Name`, the error is the
-/// rejected raw value. `None`: the `Make` trait's provided `try_make`,
-/// through the reporting constructor.
+/// The method `try_make`. Without a friend, it is the default of the trait.
 fn emit_friend_try_make(
     protocol: &Protocol,
     header: &ProtocolHeader,
@@ -1442,12 +1414,12 @@ fn emit_friend_try_make(
     };
 }
 
-/// The bound of a provided method that takes `self` by value.
+/// The default of a trait needs `Self: Sized` to take `self`.
 fn provided_bound() -> TokenStream {
     return quote! { where Self: ::core::marker::Sized };
 }
 
-/// `friend`'s seal impl, then its capability impls.
+/// All impls of a friend.
 fn emit_protocol_friend(
     protocol: &Protocol,
     header: &ProtocolHeader,

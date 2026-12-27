@@ -272,9 +272,7 @@ impl Maker {
             let unvouched = self.unvouched(friend);
             let panic = self.outside_published(friend);
             return quote! {
-                if #unvouched
-                    && __value.wrapping_sub(__source.least) > __source.span
-                {
+                if #unvouched && !#hot::holds(__source, __value) {
                     #panic
                 }
             };

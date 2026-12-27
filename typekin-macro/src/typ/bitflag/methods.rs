@@ -1,8 +1,11 @@
-//! The value-type methods of `bitflag` as one table, with the bodies of its
-//! text grammar and iterators: a type's inherent functions and generated
-//! helpers are one instance, the facet crate's `FlagSet`, `FlagSetNonConst`,
-//! `facet::flags::format`, `facet::flags::parse`, and iterators (ADR 0038) the
-//! other.
+//! The methods of a bitflag, such as `contains_all`, `insert` and `iter`.
+//!
+//! They are needed in two places: as methods of your own type, and as traits in
+//! the facet crate (ADR 0038). There, `Self::Raw` is used instead of `u8`, and
+//! `Int::bit_and(a, b)` instead of `a & b`. So each method is written once, and
+//! a few settings say what differs (`FlagSite`, `EnumSite`, `BitOps`).
+//!
+//! The text form and the iterators are here for the same reason.
 
 use proc_macro2::{
     Ident,
@@ -20,14 +23,15 @@ use crate::zmachinery::quote::{
     quote_into,
 };
 
-/// How a site combines bits: the primitive's operators (a type's own
-/// code), or the facet crate's `num::Int` methods at `int`, which generic code
-/// needs.
+/// How to write operators. Normally `a & b`. In the facet crate the type is not
+/// known, so `int` is its trait for integers, and this becomes
+/// `Int::bit_and(a, b)`.
 pub(crate) struct BitOps {
     pub(crate) int: Option<TokenStream>,
 }
 
 impl BitOps {
+    /// `a & b`
     pub(crate) fn and(
         &self,
         a: &TokenStream,
@@ -39,6 +43,7 @@ impl BitOps {
         };
     }
 
+    /// `a | b`
     pub(crate) fn or(
         &self,
         a: &TokenStream,
@@ -50,6 +55,7 @@ impl BitOps {
         };
     }
 
+    /// `a ^ b`
     pub(crate) fn xor(
         &self,
         a: &TokenStream,
@@ -61,6 +67,7 @@ impl BitOps {
         };
     }
 
+    /// `!a`
     pub(crate) fn not(
         &self,
         a: &TokenStream,
@@ -71,7 +78,7 @@ impl BitOps {
         };
     }
 
-    /// `a == 0`.
+    /// `a == 0`
     pub(crate) fn is_zero(
         &self,
         a: &TokenStream,
@@ -82,7 +89,7 @@ impl BitOps {
         };
     }
 
-    /// `a != 0`.
+    /// `a != 0`
     pub(crate) fn nonzero(
         &self,
         a: &TokenStream,
@@ -93,7 +100,7 @@ impl BitOps {
         };
     }
 
-    /// `a == b`.
+    /// `a == b`
     pub(crate) fn eq(
         &self,
         a: &TokenStream,
@@ -105,7 +112,7 @@ impl BitOps {
         };
     }
 
-    /// The statement `target &= value;`.
+    /// `target &= value;`
     pub(crate) fn and_assign(
         &self,
         target: &TokenStream,
@@ -117,7 +124,7 @@ impl BitOps {
         };
     }
 
-    /// The statement `target |= value;`.
+    /// `target |= value;`
     pub(crate) fn or_assign(
         &self,
         target: &TokenStream,
@@ -129,7 +136,7 @@ impl BitOps {
         };
     }
 
-    /// `a.count_ones()`.
+    /// `a.count_ones()`
     pub(crate) fn count_ones(
         &self,
         a: &TokenStream,
@@ -141,48 +148,45 @@ impl BitOps {
     }
 }
 
-/// One instance of the value-type methods: the inline inherent functions,
-/// or the facet trait's defaults.
+/// Where the methods of the value type are written, and what differs there.
 pub(crate) struct FlagSite {
-    /// `pub` inline, nothing in a trait.
+    /// `pub`, or nothing in a trait.
     pub(crate) visibility: Option<TokenStream>,
-    /// The value functions' `const`, `from_name`'s, and the iterators'.
+    /// `const` for most methods, or nothing.
     pub(crate) konst: Option<TokenStream>,
+    /// The same for `from_name`.
     pub(crate) konst_conversion: Option<TokenStream>,
+    /// The same for the iterators.
     pub(crate) konst_iterator: Option<TokenStream>,
-    /// `#[track_caller]` on functions that build a value through
-    /// `from_bits_retain`, which validates; the masks and queries read raw
-    /// bits and build none.
+    /// `#[track_caller]` for methods that make a value, because they can panic.
     pub(crate) track_caller: Option<TokenStream>,
-    /// The bits' type: the repr, or `Self::Raw`.
+    /// The type of the bits.
     pub(crate) raw: TokenStream,
-    /// The flag enum: its name, or `Self::Flag`.
+    /// The enum.
     pub(crate) flag: TokenStream,
-    /// `bits()`'s body, an expression of `self`.
+    /// The code that returns the bits of `self`.
     pub(crate) bits: TokenStream,
-    /// `from_bits_retain(bits)`'s body, an expression of `bits`.
+    /// The code that makes a value of `__bits`.
     pub(crate) from_bits: TokenStream,
-    /// The variants' union as raw bits, a constant every mask reads, so no
-    /// mask builds `all()`: `KNOWN`, or `Self::ALL`.
+    /// The bits of all flags.
     pub(crate) known: TokenStream,
-    /// Zero bits.
+    /// The number 0.
     pub(crate) zero: TokenStream,
-    /// The flag and value iterators' paths, which take `source`,
-    /// `remaining`, and `index`.
+    /// The type of the iterator over flags.
     pub(crate) iter_flags: TokenStream,
+    /// The type of the iterator over sets with one flag each.
     pub(crate) iter_values: TokenStream,
-    /// An iterator over the flag enum's variants: `Flag::iter()`, or the
-    /// facet's `IterItems`.
+    /// An iterator over all flags of the enum.
     pub(crate) items: TokenStream,
     pub(crate) ops: BitOps,
 }
 
-/// Which parts of the table to write. The facet crate supplies every method
-/// to generic callers, even where a concrete type keeps a const method.
+/// Which methods to write.
 pub(crate) enum FlagMethods<'a> {
-    /// No facet: all methods are inherent.
+    /// All of them, as methods of the type.
     Inline,
-    /// Inherent methods alongside the facet crate: only the stable const group.
+    /// As methods of the type, but only those that can be `const` on stable.
+    /// The others come from the facet crate.
     Stable,
     /// `FlagSet`, with `FlagSetNonConst`'s methods written separately.
     #[cfg_attr(
@@ -192,10 +196,13 @@ pub(crate) enum FlagMethods<'a> {
             reason = "only the test renderer writes facet traits"
         )
     )]
+    /// All of them, for the traits of the facet crate. Those that can't be
+    /// `const` go into a trait of their own.
     Facet(&'a mut TokenStream),
 }
 
 impl FlagSite {
+    /// The methods of the value type.
     pub(crate) fn methods(
         &self,
         target: FlagMethods<'_>,
@@ -218,7 +225,7 @@ impl FlagSite {
         return methods;
     }
 
-    /// `bits`, `from_bits_retain`, `empty`, and the `all*` values.
+    /// `bits`, `from_bits_retain`, `empty`, `all` and `all_unknown`.
     fn construction(
         &self,
         out: &mut TokenStream,
@@ -270,7 +277,7 @@ impl FlagSite {
         };
     }
 
-    /// Splitting bits into the declared (known) and the other ones.
+    /// Methods about bits that belong to a flag (known) or to none (unknown).
     fn known_bits(
         &self,
         out: &mut TokenStream,
@@ -354,7 +361,7 @@ impl FlagSite {
         };
     }
 
-    /// `from_name`: the enum's string match needs nightly for `const`.
+    /// `from_name`. It compares text, which is only `const` on nightly.
     fn name_conversion(
         &self,
         out: &mut TokenStream,
@@ -382,7 +389,7 @@ impl FlagSite {
         };
     }
 
-    /// `into_flag`: a search by raw bits, const on stable.
+    /// `into_flag`: the flag that has exactly these bits.
     fn flag_conversion(
         &self,
         out: &mut TokenStream,
@@ -412,7 +419,7 @@ impl FlagSite {
         };
     }
 
-    /// The iterators and generic `contains` (`Into`), never const on stable.
+    /// Methods that can't be `const` on stable: the iterators and `contains`.
     fn non_const(
         &self,
         out: &mut TokenStream,
@@ -432,7 +439,7 @@ impl FlagSite {
         };
     }
 
-    /// The iterators over flags, values and names.
+    /// The iterators.
     fn iteration(
         &self,
         out: &mut TokenStream,
@@ -495,7 +502,7 @@ impl FlagSite {
         };
     }
 
-    /// `is_empty` … `contains_all`.
+    /// Methods that return a `bool`.
     fn queries(
         &self,
         out: &mut TokenStream,
@@ -542,7 +549,7 @@ impl FlagSite {
         };
     }
 
-    /// The set algebra: `truncated` … `clear`.
+    /// Methods that add and remove flags.
     fn algebra(
         &self,
         out: &mut TokenStream,
@@ -625,7 +632,7 @@ impl FlagSite {
         };
     }
 
-    /// The set algebra, continued: `intersection` … `complement`.
+    /// `intersection`, `union` and the other operations on sets.
     fn operations(
         &self,
         out: &mut TokenStream,
@@ -680,34 +687,30 @@ impl FlagSite {
     }
 }
 
-/// One instance of the flag enum's functions that build its value type:
-/// the inline enum's, or the facet crate `FlagEnum`'s defaults.
+/// The same as `FlagSite` for the functions of the enum that return a set.
 pub(crate) struct EnumSite {
-    /// `pub` inline, nothing in a trait.
+    /// `pub`, or nothing in a trait.
     pub(crate) visibility: Option<TokenStream>,
+    /// `const`, or nothing.
     pub(crate) konst: Option<TokenStream>,
-    /// `#[track_caller]` on the functions, which build through
-    /// `from_bits_retain`.
+    /// `#[track_caller]`, because they can panic.
     pub(crate) track_caller: Option<TokenStream>,
-    /// Whether each function carries its documentation (the facet crate's).
+    /// Whether the functions get documentation. Only in the facet crate.
     pub(crate) docs: bool,
-    /// Where the value type's functions are: its name, or `<Self::Value as
-    /// FlagSet>`.
+    /// The value type, for calling its functions.
     pub(crate) value: TokenStream,
-    /// The value type: its name, or `Self::Value`.
+    /// The value type, as the type of a result.
     pub(crate) output: TokenStream,
-    /// The bits' type: the repr, or `<Self::Value as Typekin>::Raw`.
+    /// The type of the bits.
     pub(crate) raw: TokenStream,
-    /// `all()`'s statements: the value of the variants' union, or
-    /// `FlagSet::all()`.
+    /// The body of `all()`.
     pub(crate) all: TokenStream,
-    /// `all_unknown()`'s value.
+    /// What `all_unknown()` returns.
     pub(crate) all_unknown: TokenStream,
 }
 
 impl EnumSite {
-    /// One function of `signature`, documented by `doc` where the site
-    /// documents.
+    /// Writes one function.
     fn function(
         &self,
         doc: &'static str,
@@ -729,7 +732,7 @@ impl EnumSite {
         };
     }
 
-    /// `all()`: every variant.
+    /// `all()`: every flag.
     pub(crate) fn all(&self) -> TokenStream {
         let output = &self.output;
         let mut method = TokenStream::new();
@@ -742,7 +745,7 @@ impl EnumSite {
         return method;
     }
 
-    /// `inserted`: both variants.
+    /// `a.inserted(b)`: both flags.
     pub(crate) fn inserted(&self) -> TokenStream {
         let output = &self.output;
         let mut method = TokenStream::new();
@@ -755,8 +758,7 @@ impl EnumSite {
         return method;
     }
 
-    /// The value type's constructors, delegated: `from_bits_retain`,
-    /// `empty`, the `all*` values, `from_bits`, and `from_bits_truncate`.
+    /// Functions that only call the one of the value type with the same name.
     pub(crate) fn delegates(&self) -> TokenStream {
         let (value, output, raw) = (&self.value, &self.output, &self.raw);
         let all_unknown = &self.all_unknown;
@@ -797,11 +799,10 @@ impl EnumSite {
     }
 }
 
-/// The `bitflags` rule for a flag of raw bits `bits` in a value of bits
-/// `source`, of which `remaining` are not named yet: the flag is named
-/// while `source` holds all of it and `remaining` some of it, so a zero
-/// flag is never named and a flag that only repeats named ones is skipped.
-/// The condition, and the statement that clears `bits` from `remaining`.
+/// Whether a flag is part of a set, and the code that marks its bits as done.
+/// It works like in the crate `bitflags`: all bits of the flag must be there,
+/// and at least one of them must be new. So a flag that is 0 is never listed,
+/// and `AB = 3` is not listed after `A` and `B`.
 fn named_flag(
     ops: &BitOps,
     source: &TokenStream,
@@ -814,10 +815,8 @@ fn named_flag(
     return (quote! { #held && #fresh }, clear);
 }
 
-/// The body of a `Display` for flag bits `bits`: the names of the flags of
-/// `flag` the bits hold (`named_flag`) joined by ` | `, then the remaining
-/// bits in hexadecimal, `hex(remaining)` (a `LowerHex` value of the
-/// unsigned bits).
+/// The code that writes a set as text, such as `Read | Write | 0x80`. `hex`
+/// turns the rest into a number that can be written like that.
 pub(crate) fn format_body(
     flag: &TokenStream,
     bits: &TokenStream,
@@ -867,7 +866,7 @@ pub(crate) fn format_body(
     };
 }
 
-/// Why a text is not flag names and hexadecimal bits.
+/// What can be wrong with a text.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum ParseFailure {
     Empty,
@@ -890,7 +889,7 @@ impl Named for ParseFailure {
 in_order!(ParseFailure::TABLE, 0);
 
 impl ParseFailure {
-    /// The facet crate's `Rejection` variant.
+    /// The name in the facet crate.
     #[cfg_attr(not(test), allow(dead_code))]
     pub(crate) fn variant(self) -> Ident {
         let name = match self {
@@ -902,14 +901,14 @@ impl ParseFailure {
     }
 }
 
-/// What a flag's `Deserialize` expects: its name.
+/// What Serde says it expects for a flag.
 pub(crate) const SERDE_FLAG_EXPECTED: &str = "a declared flag name";
-/// What a value's `Deserialize` expects.
+/// What Serde says it expects for a set.
 pub(crate) const SERDE_FLAGS_EXPECTED: &str =
     "a string of flag names and hexadecimal bits separated by |";
 
-/// A failure of the flag enum's `Deserialize`, worded for the enum (ADR
-/// 0007), and the facet crate's `FlagEnum` constant holding its message.
+/// An error when Serde reads a flag (ADR 0007), and the name of the constant
+/// that holds its message.
 pub(crate) struct EnumFailure {
     pub(crate) failure: Failure,
     pub(crate) name: &'static str,
@@ -917,7 +916,7 @@ pub(crate) struct EnumFailure {
     pub(crate) doc: &'static str,
 }
 
-/// The flag enum's failures: a name, or a raw value, no variant has.
+/// There is no flag with this name, or with this number.
 pub(crate) const ENUM_FAILURES: [EnumFailure; 2] = [
     EnumFailure {
         failure: Failure::FlagName,
@@ -933,15 +932,14 @@ pub(crate) const ENUM_FAILURES: [EnumFailure; 2] = [
     },
 ];
 
-/// How bitflag serde represents the enum and the value type:
-/// `serde = auto | name | value`, the facet crate's `FlagRepr`.
+/// How Serde writes flags: `serde = auto`, `name` or `value`.
 #[derive(Clone, Copy, Debug)]
 pub(crate) enum SerdeRepr {
-    /// `auto`: names in human-readable formats, the raw value otherwise.
+    /// As names in formats for people, such as JSON. Otherwise as a number.
     Auto,
-    /// `name`: always names.
+    /// Always as names.
     Name,
-    /// `value`: always the raw value.
+    /// Always as a number.
     Value,
 }
 
@@ -960,14 +958,14 @@ impl Named for SerdeRepr {
 in_order!(<SerdeRepr as Named>::TABLE, 0);
 
 impl SerdeRepr {
-    /// The facet crate's `FlagRepr` variant: the name, capitalized.
+    /// The name in the facet crate.
     pub(crate) fn variant(self) -> Ident {
         let name = self.name();
         let (first, rest) = name.split_at(1);
         return format_ident!("{}{rest}", first.to_uppercase());
     }
 
-    /// Whether to use names, where a format's `human_readable` tells.
+    /// The code that decides if names are used.
     pub(crate) fn names(
         self,
         human_readable: TokenStream,
@@ -980,10 +978,8 @@ impl SerdeRepr {
     }
 }
 
-/// The statements that parse `source`, `|`-separated names of `flag` and
-/// hexadecimal bits, into `bits` (of `raw`, from `zero`); `fail` builds the
-/// error of each failure, and `hex(hex, invalid)` is the expression of the
-/// bits of the digits `hex`, which returns `invalid` where they are none.
+/// The code that reads a text such as `Read | Write | 0x80`. `fail` is the
+/// error to return, and `hex` reads the number.
 pub(crate) fn parse_body(
     flag: &TokenStream,
     raw: &TokenStream,
@@ -995,6 +991,7 @@ pub(crate) fn parse_body(
     let empty = fail(ParseFailure::Empty);
     let invalid_hex = fail(ParseFailure::InvalidHex);
     let unknown = fail(ParseFailure::UnknownName);
+    // `from_str_radix` accepts `+5`, but `0x+5` is no number.
     let parsed_hex = hex(&quote! { __hex }, &invalid_hex);
     let add = ops.or_assign(&quote! { __bits }, &quote! { __value });
     return quote! {
@@ -1010,7 +1007,7 @@ pub(crate) fn parse_body(
                 let __value = if let ::core::option::Option::Some(__hex @ _) =
                     __part.strip_prefix("0x")
                 {
-                    if __hex.is_empty() {
+                    if __hex.is_empty() || __hex.starts_with('+') {
                         return ::core::result::Result::Err(#invalid_hex);
                     }
                     #parsed_hex
@@ -1032,10 +1029,9 @@ pub(crate) fn parse_body(
     };
 }
 
-/// The iterators over a flag enum's items (`IterItems`), a value's flags
-/// (`IterFlags`), and its values (`IterValues`). The last two hold raw
-/// bits, `source` and the `remaining` bits not named yet, and follow the
-/// rule of `Display` (`named_flag`).
+/// The three iterators: over all flags of the enum, over the flags of a set,
+/// and over a set as smaller sets. Only the last one also returns bits that
+/// belong to no flag.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum IterKind {
     Items,
@@ -1043,9 +1039,7 @@ pub(crate) enum IterKind {
     Values,
 }
 
-/// `next` and `size_hint` of the iterator `kind` over the items of `flag`:
-/// `zero` is zero bits, and `track_caller` marks the `next` that builds
-/// values (`IterValues`).
+/// The code of an iterator.
 pub(crate) fn iter_fns(
     kind: IterKind,
     flag: &TokenStream,
@@ -1113,8 +1107,7 @@ pub(crate) fn iter_fns(
             }
         }
     };
-    // Each item clears at least one remaining bit; `IterValues` yields one
-    // while any is left.
+    // Each step uses at least one bit, so there can't be more steps than bits.
     let count = ops.count_ones(&remaining);
     let size_hint = match kind {
         IterKind::Items => quote! {

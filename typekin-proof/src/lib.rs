@@ -24,7 +24,7 @@
 //! struct Port(u16);
 //!
 //! impl IntKin for Port {
-//!     const DOMAIN: IntDomain<Self> = IntDomain::new(false, u16::BITS)
+//!     const DOMAIN: IntDomain<Self> = IntDomain::of_unsigned(u16::BITS)
 //!         .with_form(IntForm::new(&[IntPiece::new(1, 1023)]))
 //!         .with_extremes(Self(1), Self(1023))
 //!         .with_domain_dsl("1..=1023");

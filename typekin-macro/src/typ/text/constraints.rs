@@ -1,21 +1,29 @@
-//! Text's declarative constraints, `len`, `chars`, `forbid`, `allow`, and
-//! `case` (ADR 0032), and `parsed = T` (ADR 0033): their grammar, the
-//! character sets typekin computes at expansion, and the checks and
-//! domain builders it emits from them.
+//! The rules of a text type (ADR 0032, ADR 0033):
 //!
-//! A text's characters pass when they lie in its accepted set: `chars` (every
-//! character without it), minus what `forbid` lists and `allow` does not,
-//! minus the other case under `case`. Typekin computes that set once, as
-//! sorted ranges of code points, and emits one pass over the bytes, each
-//! looked up in a 256-entry table: ASCII bytes pass or reject, other
-//! characters are skipped, rejected, or decoded and matched, as the set's
-//! part above ASCII decides.
+//! - `len = 1..=8`: how many bytes the text can have.
+//! - `chars = [ascii_digit, '-']`: only these characters.
+//! - `forbid = ['/', ascii_control]`: none of these characters.
+//! - `allow = '-'`: exceptions to `forbid`.
+//! - `case = lower`: no `A` to `Z`.
+//! - `parsed = IpAddr`: it must be possible to read the text as this type.
+//!
+//! `chars`, `forbid`, `allow` and `case` all say something about characters. So
+//! the macro combines them to a single set of allowed characters (`accepted`).
+//! Rules that make no sense are an error, for example `forbid = 'b'` if `chars`
+//! doesn't contain `b` anyway.
+//!
+//! # How characters are checked
+//!
+//! The generated code looks at each byte once. A table with 256 entries says
+//! what to do with it: go on, stop, or look closer. The last one is only needed
+//! for characters that are not ASCII, because they have several bytes.
 
 use std::cell::OnceCell;
 use std::collections::HashMap;
 
 use proc_macro2::{
     Ident,
+    Literal,
     Span,
     TokenStream,
 };
@@ -62,11 +70,11 @@ use crate::zmachinery::values::{
     N,
 };
 
-/// The largest code point.
+/// The largest `char`.
 const CHAR_MAX: u32 = 0x10_FFFF;
 
-/// A named character class: a `char::is_ascii_*` method without `is_`, or
-/// `ascii` (`char::is_ascii`).
+/// A named group of characters. Each one is named like the method of `char`:
+/// `ascii_digit` is `char::is_ascii_digit`.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum CharClass {
     Ascii,
@@ -105,8 +113,7 @@ impl Named for CharClass {
 in_order!(CharClass::TABLE, 0);
 
 impl CharClass {
-    /// Whether the class holds `byte`, by `u8`'s method of the class's
-    /// name, which `char`'s agrees with: every class is ASCII.
+    /// Whether the character is in the group.
     fn holds(
         self,
         byte: u8,
@@ -126,13 +133,14 @@ impl CharClass {
         };
     }
 
+    /// The characters of the group.
     fn set(self) -> CharSet {
         let points = (0..=0x7F_u8).filter(|it| self.holds(*it));
         return CharSet::of(points.map(|it| (u32::from(it), u32::from(it))));
     }
 }
 
-/// `case = lower | upper`: no ASCII letter of the other case.
+/// `case = lower` or `case = upper`.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum Case {
     Lower,
@@ -153,7 +161,7 @@ impl Named for Case {
 in_order!(Case::TABLE, 0);
 
 impl Case {
-    /// The letters of the other case, which the case rejects.
+    /// The letters that are not allowed. For `lower` these are `A` to `Z`.
     fn rejected(self) -> CharSet {
         return match self {
             Self::Lower => CharClass::AsciiUppercase.set(),
@@ -162,14 +170,13 @@ impl Case {
     }
 }
 
-/// A set of characters: sorted, disjoint, non-adjacent inclusive ranges of
-/// code points. Surrogates are ordinary points here; no `char` is one, so
-/// they never decide a membership.
+/// A set of characters, stored as ranges of numbers. They are sorted and don't
+/// touch. Some numbers are not a valid `char`, but that doesn't matter here.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct CharSet(Vec<(u32, u32)>);
 
 impl CharSet {
-    /// The set of `ranges`, in any order, overlapping or not.
+    /// The set of these ranges. They can overlap and be in any order.
     fn of(ranges: impl IntoIterator<Item = (u32, u32)>) -> Self {
         let mut ranges = ranges.into_iter().collect::<Vec<_>>();
         ranges.sort_unstable();
@@ -185,14 +192,22 @@ impl CharSet {
         return Self(merged);
     }
 
+    /// No character.
+    fn empty() -> Self {
+        return Self(Vec::new());
+    }
+
+    /// Every character.
     fn full() -> Self {
         return Self(vec![(0, CHAR_MAX)]);
     }
 
+    /// Every character that is not ASCII.
     fn above_ascii() -> Self {
         return Self(vec![(0x80, CHAR_MAX)]);
     }
 
+    /// Characters in one of them.
     fn union(
         &self,
         that: &Self,
@@ -200,6 +215,7 @@ impl CharSet {
         return Self::of(self.0.iter().chain(&that.0).copied());
     }
 
+    /// Characters that are not in it.
     fn complement(&self) -> Self {
         let mut ranges = Vec::with_capacity(self.0.len() + 1);
         let mut next = 0;
@@ -215,6 +231,7 @@ impl CharSet {
         return Self(ranges);
     }
 
+    /// Characters that are only in the first one.
     fn minus(
         &self,
         that: &Self,
@@ -222,6 +239,7 @@ impl CharSet {
         return self.complement().union(that).complement();
     }
 
+    /// Characters in both.
     fn intersect(
         &self,
         that: &Self,
@@ -229,10 +247,12 @@ impl CharSet {
         return self.complement().union(&that.complement()).complement();
     }
 
+    /// Whether there is no character in it.
     fn is_empty(&self) -> bool {
         return self.0.is_empty();
     }
 
+    /// Whether all of them are in `that` too.
     fn is_subset(
         &self,
         that: &Self,
@@ -240,6 +260,7 @@ impl CharSet {
         return self.minus(that).is_empty();
     }
 
+    /// Whether some of them are in `that` too.
     fn intersects(
         &self,
         that: &Self,
@@ -247,6 +268,7 @@ impl CharSet {
         return !self.intersect(that).is_empty();
     }
 
+    /// Whether the character is in it.
     fn holds(
         &self,
         point: u32,
@@ -254,8 +276,7 @@ impl CharSet {
         return self.0.iter().any(|&(lo, hi)| lo <= point && point <= hi);
     }
 
-    /// `matches!(#code, ...)`: whether `code`, a `u32` code point, lies in
-    /// the set; `false` for the empty set.
+    /// The code that tests a character. `code` is its number.
     fn condition(
         &self,
         code: &TokenStream,
@@ -273,7 +294,7 @@ impl CharSet {
         return quote! { ::core::matches!(#code, #(#ranges)|*) };
     }
 
-    /// `&[lo..=hi, ...]`: the ranges as `TextDomain::with_chars` takes them.
+    /// The ranges as code, for the domain that the type publishes.
     fn published(&self) -> TokenStream {
         let ranges = self.0.iter().map(|&(lo, hi)| {
             let (lo, hi) = (hex(lo), hex(hi));
@@ -283,13 +304,13 @@ impl CharSet {
     }
 }
 
-/// `0x2F_u32`-style code point literals, unsuffixed.
-fn hex(point: u32) -> proc_macro2::Literal {
+/// A number as `0x2F`.
+fn hex(point: u32) -> Literal {
     let text = format!("0x{point:X}");
     return text.parse().expect("a hexadecimal literal");
 }
 
-/// A member of `chars`, `forbid`, or `allow`: a `char` literal or a class.
+/// An entry of `chars`, `forbid` or `allow`: a character or a named group.
 #[derive(Clone)]
 enum Member {
     Char(LitChar),
@@ -307,6 +328,7 @@ impl Parse for Member {
 }
 
 impl Member {
+    /// Its characters.
     fn set(&self) -> CharSet {
         return match self {
             Self::Char(it) => {
@@ -317,6 +339,7 @@ impl Member {
         };
     }
 
+    /// Where it was written.
     fn span(&self) -> Span {
         return match self {
             Self::Char(it) => it.span(),
@@ -324,7 +347,7 @@ impl Member {
         };
     }
 
-    /// The member as written, for diagnostics.
+    /// The entry as you wrote it.
     fn spelled(&self) -> String {
         return match self {
             Self::Char(it) => it.to_token_stream().to_string(),
@@ -333,19 +356,18 @@ impl Member {
     }
 }
 
-/// The members of `chars`, `forbid`, or `allow`, and the set they make.
+/// The value of `chars`, `forbid` or `allow`.
 #[derive(Clone)]
 struct CharList {
-    /// The span of the value after `key =`.
+    /// Where it was written, for errors.
     span: Span,
     members: Vec<Member>,
     set: CharSet,
 }
 
 impl CharList {
-    /// `member` or `[member, ...]`. Every member adds a character: a
-    /// member another one already holds, a duplicate included, is an error
-    /// at the later one, and so is an empty list.
+    /// Reads `'a'` or `['a', ascii_digit]`. It is an error if an entry says
+    /// nothing new, or if there is none.
     fn parse(
         key: Key,
         input: ParseStream,
@@ -375,7 +397,14 @@ impl CharList {
         return Ok(Self { span, members, set });
     }
 
-    /// The members as written: one, or a list.
+    /// The characters of a list. None if there is no list.
+    fn set_of(list: &Option<Self>) -> CharSet {
+        return list
+            .as_ref()
+            .map_or_else(CharSet::empty, |it| it.set.clone());
+    }
+
+    /// The list as you wrote it.
     fn spelled(&self) -> String {
         let members = self.members.iter().map(Member::spelled).vec();
         return match &members[..] {
@@ -384,19 +413,15 @@ impl CharList {
         };
     }
 
-    /// The first member another one holds, and the first member holding
-    /// it, by index: `j` holds `i` when `sets[i] ⊆ sets[j]`, an equal set
-    /// only when `j` comes first. A character is held by a class with it
-    /// or by an earlier equal character, and a class by another class
-    /// (every class has more than one character), so each member is
-    /// compared with the distinct classes and the first index of its
-    /// character, not with every other member.
+    /// Looks for an entry that says nothing new, such as `'a'` in
+    /// `['a', ascii]`. Returns its position, and that of the entry that already
+    /// contains it.
     fn first_held(
         members: &[Member],
         sets: &[CharSet],
     ) -> Option<(usize, usize)> {
         let mut first_char = HashMap::<u32, usize>::new();
-        // Each class listed, at its first index.
+        // Each group, and where it is first.
         let mut classes = Vec::<(CharClass, usize)>::new();
         for (index, member) in members.iter().enumerate() {
             match member {
@@ -435,14 +460,14 @@ impl CharList {
     }
 }
 
-/// `len = RANGE`: the byte lengths a text may have, one range of the
-/// integral domain grammar.
+/// `len = …`
 #[derive(Clone)]
 pub(crate) struct LenRange {
+    /// The smallest length.
     lo: u64,
-    /// The inclusive upper bound; `None` when open.
+    /// The largest length. `None` if there is no limit.
     hi: Option<u64>,
-    /// The range as written, for messages.
+    /// The range as you wrote it.
     text: String,
 }
 
@@ -486,7 +511,7 @@ impl Parse for LenRange {
 }
 
 impl LenRange {
-    /// A bound: an integer literal, unsuffixed or `usize`, that fits `u64`.
+    /// Reads one end of the range.
     fn bound(bound: &Const) -> syn::Result<u64> {
         let message = "a `len` bound is a non-negative integer literal";
         let ConstKind::Int { value, suffix } = &bound.kind
@@ -503,6 +528,7 @@ impl LenRange {
         };
     }
 
+    /// Whether this length is allowed.
     fn admits(
         &self,
         length: u64,
@@ -510,21 +536,19 @@ impl LenRange {
         return self.lo <= length && self.hi.is_none_or(|hi| length <= hi);
     }
 
-    /// Whether `length`, a `usize` expression, lies in the range: the
-    /// bounds that restrict, compared explicitly (`contains` is not
-    /// `const`) and as `u64`, so a bound above a 32-bit `usize::MAX`
-    /// compares as written.
+    /// The code that tests a length. It compares with an `u64`, because on a
+    /// 32-bit computer the limit may not fit into a `usize`.
     fn condition(
         &self,
         length: &TokenStream,
     ) -> TokenStream {
         let length = quote! { (#length as ::core::primitive::u64) };
         let lo = (self.lo > 0).then(|| {
-            let lo = proc_macro2::Literal::u64_suffixed(self.lo);
+            let lo = Literal::u64_suffixed(self.lo);
             return quote! { #lo <= #length };
         });
         let hi = self.hi.map(|hi| {
-            let hi = proc_macro2::Literal::u64_suffixed(hi);
+            let hi = Literal::u64_suffixed(hi);
             return quote! { #length <= #hi };
         });
         return lo
@@ -535,8 +559,8 @@ impl LenRange {
     }
 }
 
-/// A character constraint, in the order a rejected character is
-/// attributed to them.
+/// A rule about characters. If a character breaks several of them, the first
+/// one here is reported.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum CharRule {
     Chars,
@@ -545,7 +569,7 @@ pub(crate) enum CharRule {
 }
 
 impl CharRule {
-    /// The key that writes it, which messages name.
+    /// The setting it belongs to.
     pub(crate) fn key(self) -> Key {
         return match self {
             Self::Chars => Key::Chars,
@@ -554,7 +578,7 @@ impl CharRule {
         };
     }
 
-    /// Its variant in the generated error of `error = Name`.
+    /// Its name in the error type.
     pub(crate) fn variant(self) -> Ident {
         return match self {
             Self::Chars => format_ident!("Chars"),
@@ -563,19 +587,19 @@ impl CharRule {
         };
     }
 
-    /// The number the character scan returns for it.
+    /// A number for it, which the generated code uses.
     fn code(self) -> u8 {
         return self as u8;
     }
 }
 
-/// `parsed = T`: the text parses as `T` by `FromStr` (ADR 0033).
+/// `parsed = …` (ADR 0033)
 #[derive(Clone)]
 pub(crate) struct Parsed {
     pub(crate) ty: Type,
-    /// `T`'s last segment, which messages name.
+    /// The type without its path, for error messages.
     name: String,
-    /// `T` as the caller spelled it.
+    /// The type as you wrote it.
     written: String,
 }
 
@@ -600,7 +624,8 @@ impl Parse for Parsed {
 }
 
 impl Parsed {
-    /// `not a SocketAddr`, `not an Ipv4Addr`, `not an f64`.
+    /// What is wrong with a text that can't be read: `not a SocketAddr` or
+    /// `not an Ipv4Addr`.
     pub(crate) fn verdict(&self) -> String {
         let name = &self.name;
         let vowel = name.starts_with([
@@ -620,7 +645,7 @@ impl Parsed {
         return format!("not {article} {name}");
     }
 
-    /// `<T as FromStr>::from_str(#text)`.
+    /// The code that reads the text.
     pub(crate) fn parse_call(
         &self,
         text: &TokenStream,
@@ -629,21 +654,20 @@ impl Parsed {
         return quote! { <#ty as ::core::str::FromStr>::from_str(#text) };
     }
 
-    /// `<T as FromStr>::Err`.
+    /// The error type of that code.
     pub(crate) fn error(&self) -> TokenStream {
         let ty = self.anchored();
         return quote! { <#ty as ::core::str::FromStr>::Err };
     }
 
-    /// `T` as the code names it ([`anchor_type`]).
+    /// The type as the generated code has to write it. The path can differ if
+    /// the code is in another module.
     pub(crate) fn anchored(&self) -> Type {
         return anchor_type(&self.ty);
     }
 }
 
-/// What failed, for the code that reports it, with its context as
-/// expressions: the length found, the rejected character and its byte
-/// offset, or the `FromStr` error.
+/// Why a text is not valid, with the code for the details.
 pub(crate) enum Rejection {
     Length {
         length: TokenStream,
@@ -658,7 +682,7 @@ pub(crate) enum Rejection {
     },
 }
 
-/// The declarative constraints of a text and its `parsed` type.
+/// All rules of a text type.
 #[derive(Clone, Default)]
 pub(crate) struct Constraints {
     len: Option<LenRange>,
@@ -667,14 +691,14 @@ pub(crate) struct Constraints {
     allow: Option<CharList>,
     case: Option<(Case, Span)>,
     pub(crate) parsed: Option<Parsed>,
-    /// `rules()`, computed at its first use.
+    /// The result of `rules()`, once it is known.
     rules: OnceCell<Vec<(CharRule, CharSet)>>,
-    /// `accepted()`, computed at its first use.
+    /// The result of `accepted()`, once it is known.
     accepted: OnceCell<Option<CharSet>>,
 }
 
 impl Constraints {
-    /// Parses the value of one of the keys; `false` for any other key.
+    /// Reads one setting. `false` if it is not one of these.
     pub(crate) fn parse_attr(
         &mut self,
         key: Key,
@@ -694,7 +718,7 @@ impl Constraints {
         return Ok(true);
     }
 
-    /// The keys present as written, `key = value` each.
+    /// All rules as you wrote them.
     pub(crate) fn written(&self) -> Vec<String> {
         let list = |it: &Option<CharList>| it.as_ref().map(CharList::spelled);
         let case = self.case.as_ref().map(|(it, _)| it.name().to_string());
@@ -717,7 +741,7 @@ impl Constraints {
             .collect();
     }
 
-    /// Whether `key` is one of the keys.
+    /// Whether this setting is one of the rules.
     pub(crate) fn takes(key: Key) -> bool {
         return matches!(
             key,
@@ -730,9 +754,7 @@ impl Constraints {
         );
     }
 
-    /// The checks across keys: every key and every `chars` and `forbid`
-    /// member changes what the others admit, and `allow` lists only
-    /// exceptions to `forbid`.
+    /// Stops the build if a rule changes nothing, or if no character is left.
     pub(crate) fn check(&self) -> syn::Result<()> {
         if let Some(allow) = &self.allow {
             let Some(forbid) = &self.forbid
@@ -797,17 +819,14 @@ impl Constraints {
         return self.check_chars_members();
     }
 
-    /// Every `forbid` member rejects a character `chars` admits and
-    /// `allow` does not except; `admitted` is what `chars` admits.
+    /// The same for each entry of `forbid`. `admitted` are the characters of
+    /// `chars`.
     fn check_forbid_members(
         &self,
         forbid: &CharList,
         admitted: &CharSet,
     ) -> syn::Result<()> {
-        let allowed = self
-            .allow
-            .as_ref()
-            .map_or_else(|| CharSet::of([]), |it| it.set.clone());
+        let allowed = CharList::set_of(&self.allow);
         for member in &forbid.members {
             let set = member.set();
             if set.minus(&allowed).intersects(admitted) {
@@ -825,8 +844,7 @@ impl Constraints {
         return Ok(());
     }
 
-    /// Every `chars` member admits a character that `forbid` (without
-    /// `allow`) and `case` do not reject.
+    /// The same for each entry of `chars`.
     fn check_chars_members(&self) -> syn::Result<()> {
         let Some(chars) = &self.chars
         else {
@@ -834,12 +852,7 @@ impl Constraints {
         };
         let forbidden = self.forbidden();
         let case = self.case.as_ref().map(|(case, _)| case);
-        let other_case = case.map_or_else(
-            || CharSet::of([]),
-            |it| {
-                return it.rejected();
-            },
-        );
+        let other_case = case.map_or_else(CharSet::empty, |it| it.rejected());
         for member in &chars.members {
             let set = member.set();
             if !set.minus(&forbidden).minus(&other_case).is_empty() {
@@ -862,19 +875,13 @@ impl Constraints {
         return Ok(());
     }
 
-    /// What `forbid` rejects: its members without `allow`'s.
+    /// The characters of `forbid` without those of `allow`.
     fn forbidden(&self) -> CharSet {
-        let forbid = self
-            .forbid
-            .as_ref()
-            .map_or_else(|| CharSet::of([]), |it| it.set.clone());
-        return match &self.allow {
-            Some(allow) => forbid.minus(&allow.set),
-            None => forbid,
-        };
+        return CharList::set_of(&self.forbid)
+            .minus(&CharList::set_of(&self.allow));
     }
 
-    /// The span of the first character constraint, for diagnostics.
+    /// Where the first rule about characters was written.
     fn rule_span(&self) -> Option<Span> {
         let lists = [
             &self.chars,
@@ -888,8 +895,7 @@ impl Constraints {
             .next();
     }
 
-    /// The character constraints present, in attribution order, each
-    /// with the characters it rejects.
+    /// The rules about characters, and what each of them rejects.
     fn rules(&self) -> &[(CharRule, CharSet)] {
         return self.rules.get_or_init(|| {
             let chars = self
@@ -908,8 +914,7 @@ impl Constraints {
         });
     }
 
-    /// The characters a text may hold; `None` without a character
-    /// constraint, where it may hold every one.
+    /// All characters that are allowed. `None` if there is no rule about them.
     pub(crate) fn accepted(&self) -> Option<&CharSet> {
         return self
             .accepted
@@ -926,57 +931,46 @@ impl Constraints {
             .as_ref();
     }
 
-    /// Whether a key constrains the text itself: `len` or a character
-    /// constraint, everything but `parsed`.
+    /// Whether there is any rule except `parsed`.
     pub(crate) fn declares(&self) -> bool {
         return self.len.is_some() || !self.rules().is_empty();
     }
 
-    /// Whether any key is given.
+    /// Whether there is any rule.
     pub(crate) fn any(&self) -> bool {
         return self.declares() || self.parsed.is_some();
     }
 
-    /// Whether the declarative constraints admit `""`: every character
-    /// constraint does, so `len` decides.
+    /// Whether `""` is valid. Only `len` can reject it, because there is no
+    /// character in it.
     pub(crate) fn admits_empty(&self) -> bool {
         return self.len.as_ref().is_none_or(|it| it.admits(0));
     }
 
-    /// The keys that reject, in message order: `len`, then the character
-    /// constraints. `allow` rejects nothing, and `parsed` has its own
-    /// verdict.
+    /// The settings that can reject a text, for error messages. `allow` can't,
+    /// and `parsed` has its own message.
     pub(crate) fn rejecting_keys(&self) -> Vec<Key> {
         let len = self.len.as_ref().map(|_| Key::Len);
         let rules = self.rules().iter().map(|(rule, _)| rule.key());
         return len.into_iter().chain(rules).collect();
     }
 
-    /// The verdict of a length rejection: `not in 3..=30`.
+    /// What is wrong with a length: `not in 3..=30`.
     pub(crate) fn length_verdict(&self) -> Option<String> {
         return self.len.as_ref().map(|it| format!("not in {}", it.text));
     }
 
-    /// The character constraints present, in attribution order.
+    /// The rules about characters, without what they reject.
     pub(crate) fn char_rules(&self) -> Vec<CharRule> {
         return self.rules().iter().map(|(rule, _)| *rule).collect();
     }
 
-    /// The private character scan and its cold report; nothing without a
-    /// character constraint.
+    /// Two functions, if there is a rule about characters:
     ///
-    /// - `const fn #scan(value: &str, from: usize) -> Option<usize>`: the
-    ///   byte offset of the first character from `from` on (a character
-    ///   boundary) that the character constraints reject. One pass over
-    ///   the bytes, each looked up in a `const` table of 256 entries
-    ///   (`byte_table`): pass, reject, or (a leading byte above ASCII
-    ///   where the accepted set holds some characters there and not
-    ///   others) decode the character and match its code point.
-    /// - `const fn #report(value: &str, offset: usize) -> (char, u8)`,
-    ///   `#[cold]`: the character at a rejected offset and the code of the
-    ///   rule that rejects it (`CharRule::code`), for an error that names
-    ///   them. It decodes only where a character above ASCII can be
-    ///   rejected.
+    /// - The first one looks for a character that is not allowed. It starts at
+    ///   `from`, and returns the position.
+    /// - The second one is only called if there is an error. It returns that
+    ///   character and the number of the rule.
     pub(crate) fn scan_fns(
         &self,
         scan: &Ident,
@@ -1020,17 +1014,16 @@ impl Constraints {
             }
         };
         let classify = self.classify(&quote! { __code });
-        // A rejected character above ASCII is decoded, unless every one
-        // there passes.
+        // If every other character is allowed, it can only be an ASCII one.
+        // Then the byte is the character.
         let named = match above == CharSet::above_ascii() {
             true => quote! {
                 let __code = __byte as ::core::primitive::u32;
                 return (__byte as ::core::primitive::char, #classify);
             },
             false => quote! {
-                // Cold, so decoded by a short loop: the leading byte's
-                // ones count the bytes, its bits after them start the code
-                // point, and each continuation byte adds six bits.
+                // The first byte says how many there are: it starts with as many
+                // ones. Each of the others adds six bits to the number.
                 let mut __code = __byte as ::core::primitive::u32;
                 if __byte >= 0x80 {
                     let __width = __byte.leading_ones() as ::core::primitive::usize;
@@ -1071,16 +1064,14 @@ impl Constraints {
         };
     }
 
-    /// The scan's table, `[u8; 256]` by byte as one byte string literal
-    /// (one token, not 256): `0` passes, `1` rejects, `2` (only where it
-    /// `decodes`) decodes. An ASCII byte is its character; a byte above
-    /// ASCII passes where every character there does, and rejects where
-    /// none does.
+    /// The table for the first function: 0 is allowed, 1 is not, and 2 means
+    /// that the whole character has to be read. It is a byte string, because
+    /// that is much shorter in the generated code than a list of 256 numbers.
     fn byte_table(
         accepted: &CharSet,
         above: &CharSet,
         decodes: bool,
-    ) -> proc_macro2::Literal {
+    ) -> Literal {
         let high = match (decodes, above.is_empty()) {
             (true, _) => 2_u8,
             (false, true) => 1,
@@ -1094,12 +1085,11 @@ impl Constraints {
                 };
             })
             .vec();
-        return proc_macro2::Literal::byte_string(&entries);
+        return Literal::byte_string(&entries);
     }
 
-    /// `(code, width)`: the code point and byte width of the character
-    /// whose leading byte, above ASCII, is `__byte` at `__offset` in
-    /// `__bytes`.
+    /// The code that reads a whole character: its number, and how many bytes it
+    /// has.
     fn decode() -> TokenStream {
         return quote! {
             if __byte < 0xE0 {
@@ -1129,20 +1119,19 @@ impl Constraints {
         };
     }
 
-    /// The code of the rule that rejects `code`, a rejected code point:
-    /// the first rule in attribution order whose set holds it.
+    /// The code that finds the rule a character breaks.
     fn classify(
         &self,
         code: &TokenStream,
     ) -> TokenStream {
         let rules = self.rules();
         let ((last, _), rest) = rules.split_last().expect("a character rule");
-        let last = proc_macro2::Literal::u8_unsuffixed(last.code());
+        let last = Literal::u8_unsuffixed(last.code());
         return rest.iter().rev().fold(
             quote! { #last },
             |otherwise, (rule, set)| {
                 let condition = set.condition(code);
-                let rule = proc_macro2::Literal::u8_unsuffixed(rule.code());
+                let rule = Literal::u8_unsuffixed(rule.code());
                 return quote! {
                     if #condition {
                         #rule
@@ -1155,10 +1144,8 @@ impl Constraints {
         );
     }
 
-    /// The declarative conjuncts on `value`, a `&str` whose characters
-    /// before the byte offset `from` are known to pass: the length, then
-    /// no rejected character from `from` on. `scan` is the path of
-    /// `scan_fns`' scan.
+    /// The conditions for a valid text, except for `parsed`. Everything before
+    /// `from` is already known to be valid.
     pub(crate) fn declared_conditions(
         &self,
         scan: &TokenStream,
@@ -1177,7 +1164,7 @@ impl Constraints {
         return length.into_iter().chain(characters).collect();
     }
 
-    /// `parsed`'s conjunct on `value`, a `&str`.
+    /// The condition for `parsed`.
     pub(crate) fn parsed_condition(
         &self,
         value: &TokenStream,
@@ -1187,11 +1174,8 @@ impl Constraints {
         return Some(quote! { ::core::result::Result::is_ok(&#from_str) });
     }
 
-    /// Statements that check `value`, a `&str` whose characters before
-    /// the byte offset `from` are known to pass, in order (length,
-    /// characters from `from` on, `parsed`) and return `fail(rejection)`
-    /// at the first rejection. `scan` and `report` are the paths of
-    /// `scan_fns`'.
+    /// The code that checks a text and returns the first error. `fail` makes
+    /// that error.
     pub(crate) fn rejections(
         &self,
         (scan, report): (&TokenStream, &TokenStream),
@@ -1222,7 +1206,7 @@ impl Constraints {
                 [only] => found(*only),
                 [rest @ .., last] => {
                     let arms = rest.iter().map(|rule| {
-                        let code = proc_macro2::Literal::u8_unsuffixed(rule.code());
+                        let code = Literal::u8_unsuffixed(rule.code());
                         let fail = found(*rule);
                         return quote! { #code => #fail, };
                     });
@@ -1247,8 +1231,7 @@ impl Constraints {
         return length.into_iter().chain(characters).chain(parsed).collect();
     }
 
-    /// The statement that checks `parsed` on `value`, a `&str`, and
-    /// returns `fail(rejection)` where it does not parse.
+    /// The same, only for `parsed`.
     pub(crate) fn parsed_rejection(
         &self,
         value: &TokenStream,
@@ -1266,9 +1249,7 @@ impl Constraints {
         });
     }
 
-    /// The `TextDomain` builders for the declarative constraints. Leave
-    /// missing facts at their unrestricted defaults. A length bound above
-    /// a 32-bit `usize::MAX` stays as written.
+    /// The rules as code, for the domain that the type publishes.
     pub(crate) fn domain_builders(&self) -> TokenStream {
         let length = self.len.as_ref().map(|len| {
             let lo = len.lo;

@@ -190,16 +190,17 @@ impl Maker {
         let raw_fn = &self.ctx.raw_fn;
         let el = &self.el;
         let repr = self.repr();
-        let bits = part.bits_for_pointer_width(Width::W64);
+        let size = |it: N, width| it.bits_for_pointer_width(width) as usize;
+        let bits = size(part, Width::W64);
         let ty = part;
         let shift = Literal::usize_unsuffixed(bits);
         let mask = LitInt::new(
             &format!("0x{}", "F".repeat(bits / 4)),
             Span::call_site(),
         );
-        for i in 0..repr.bits_for_pointer_width(Width::W64) / bits {
+        for i in 0..size(repr, Width::W64) / bits {
             let Some(cfg) = pointer_width_cfg(|width| {
-                return repr.bits_for_pointer_width(width) >= bits * (i + 1);
+                return size(repr, width) >= bits * (i + 1);
             })
             else {
                 continue;

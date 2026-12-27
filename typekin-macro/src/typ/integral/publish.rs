@@ -11,6 +11,7 @@ use crate::domain::within::{
     Form,
     Opaque,
 };
+use crate::typ::integral::friend_proofs::of_sign;
 use crate::typ::integral::maker::Maker;
 use crate::zmachinery::facet::base::{
     DomainConsts,
@@ -36,7 +37,7 @@ impl Maker {
         let cfg = &self.ctx.cfg;
         let facet = cfg.facet.as_ref();
         let el = &self.el;
-        let signed = self.repr().is_signed();
+        let of_sign = of_sign(self.repr().is_signed());
         let domain = Facet::proof(facet, "IntDomain");
         let table = self.validation_table();
         let ty = &self.target.ident;
@@ -46,7 +47,7 @@ impl Maker {
             let source = self.source_form(width);
             let extremes = extremes.map(|it| it.builder(width));
             let value = quote! {
-                #domain::new(#signed, #el::BITS)
+                #domain::#of_sign(#el::BITS)
                     #source
                     #table
                     #extremes

@@ -1,3 +1,10 @@
+//! The settings of `#[typekin::bitflag]`.
+//!
+//! A bitflag has two types: the enum with the flags, and the value type, which
+//! is a set of flags. The value type is an ordinary integer type. Its settings
+//! are in `integral = […]`, and `integral::cfg` reads them. Only a few of them
+//! make no sense for flags and are rejected here.
+
 use std::collections::BTreeSet;
 
 use proc_macro2::{
@@ -53,22 +60,30 @@ use crate::zmachinery::runner::{
 };
 use crate::zmachinery::values::N;
 
+/// All settings of a bitflag.
 pub(crate) struct Cfg {
+    /// Types whose bits can be combined with a flag, as in `flag | friend`.
     pub(crate) friends: BTreeSet<Friend>,
     pub(crate) bit: BitFlags,
-    /// `serde = ...`; `None`: no bitflag serde impls.
+    /// How Serde writes the flags. `None` without `serde = …`.
     pub(crate) serde: Option<SerdeRepr>,
+    /// The settings of the value type.
     pub(crate) int: Box<integral::cfg::Cfg>,
+    /// `tree = …`: marker types that are generated too.
     pub(crate) tree: Option<marker_tree::Cfg>,
+    /// `repr = …`: the integer that holds the bits.
     pub(crate) repr: Option<N>,
-    /// `konst`, `unsafe_code`, `noun`, `message`, and `external_path`, forwarded
-    /// to the value type.
+    /// Settings that are written once but count for both types, such as
+    /// `konst`.
     pub(crate) wide: TypeWide,
+    /// Everything written in `with` and `without`.
     settings: FlagSettings<BitFlag>,
-    /// `value_name = Ident`: the value type's name.
+    /// `value_name = …`: the name of the value type.
     pub(crate) value_name: Option<Ident>,
+    /// The generated code goes into a private module of its own. This is always
+    /// on. Only typekin's own tests can turn it off.
     pub(crate) hide_in: HideIn,
-    /// The attribute's identifiers as written ([`HideCfg::written`]).
+    /// All names in the attribute, as you wrote them.
     written: Written,
 }
 
@@ -117,8 +132,7 @@ impl Parse for Cfg {
             return this.parse_attr(attr, rest);
         })?;
         this.settings.apply(&mut this.bit);
-        // Without `integral = [..]`, the value type resolves exactly as with
-        // `integral = []`.
+        // Without `integral = […]`, this is the same as an empty one.
         if !nested {
             *this.int = parse_integral.parse2(TokenStream::new())?;
         }
@@ -126,12 +140,12 @@ impl Parse for Cfg {
         this.reject_nested_serde()?;
 
         this.int.wide.embed(&this.wide);
-        // Named values are `const` items built through `or_panic`, so the
-        // callbacks run in constants whatever `konst` says.
+        // Each flag becomes a constant of the value type. So the validation
+        // must work in constants, whatever `konst` says.
         this.int.const_validation_required = true;
-        // The nested integral emits into the root's module, hidden or not.
+        // The code of both types is in the same module.
         this.int.hide_in = this.hide_in.clone();
-        // The root's `external` and `external_path` are the value type's.
+        // `external` counts for both types.
         this.int.embed_facet(
             this.bit.has(BitFlag::External),
             this.wide.external_path.take(),
@@ -142,8 +156,8 @@ impl Parse for Cfg {
 }
 
 impl Cfg {
-    /// A nested `with = serde` beside the root's `serde = ...` would be
-    /// replaced by it; the root key alone serializes the value type.
+    /// Stops the build if `serde` is set for the enum and in `integral` too.
+    /// Only one of them could win.
     fn reject_nested_serde(&self) -> syn::Result<()> {
         if self.serde.is_none() {
             return Ok(());
@@ -157,6 +171,7 @@ impl Cfg {
         };
     }
 
+    /// Reads one setting. `false` if it is not known here.
     fn parse_attr(
         &mut self,
         attr: Key,
@@ -172,7 +187,7 @@ impl Cfg {
                 let repr: Ident = rest.parse()?;
                 self.repr = N::of(&repr.to_string());
                 if self.repr.is_none() {
-                    return repr.fail("repr must be a Rust numeric type");
+                    return repr.fail("repr must be an integer type");
                 }
             }
             Key::With => self.settings.parse(rest, true)?,
@@ -208,11 +223,8 @@ impl Cfg {
     }
 }
 
-/// The nested `integral = [..]` configuration (also `[]` when absent): the
-/// default overlay, resolved, without `produce`,
-/// `storage = narrow | pattern`, `Neg`, `+ - * / %`, or the conversions to
-/// `f32` and `f64`. `Maker::ekran` rejects a domain that excludes zero once
-/// the domain is resolved.
+/// Reads the settings in `integral = […]`, and rejects those that make no sense
+/// for flags.
 fn parse_integral(content: ParseStream) -> syn::Result<integral::cfg::Cfg> {
     let mut int = integral::cfg::Cfg::parse_with_konst_unresolved(content)?;
     if !int.ty_out.is_self() {
@@ -254,16 +266,16 @@ fn parse_integral(content: ParseStream) -> syn::Result<integral::cfg::Cfg> {
             [..]",
         );
     }
-    // A set of flags is no number: no `+ - * / %` (their assignments follow
-    // them) and no conversions to `f32` and `f64`; shifts stay (ADR 0028).
+    // A set of flags is not a number, so it has no `+` and no conversion to
+    // `f32`. Shifts are allowed (ADR 0028).
     int.deny_flags(NOT_A_NUMBER, |flag| {
         let name = flag.name();
         return format!(
             "bitflag value types have no `{name}`; a set of flags is no number"
         );
     });
-    // Two's-complement negation means nothing for a set of flags; its
-    // complement is `!` (ADR 0028).
+    // `-flags` makes no sense either. The opposite of a set is `!flags` (ADR
+    // 0028).
     int.deny_flags(IntegralFlag::NEG, |flag| {
         let name = flag.name();
         return format!(
@@ -271,8 +283,7 @@ fn parse_integral(content: ParseStream) -> syn::Result<integral::cfg::Cfg> {
             of flags is `!`"
         );
     });
-    // A set of flags has bits, not a magnitude: of the `core_*` groups it
-    // keeps `core_bits`.
+    // Of the methods of the primitive, only those about bits are useful.
     int.deny_flags(
         &[
             IntegralFlag::CoreBytes,
@@ -294,7 +305,7 @@ fn parse_integral(content: ParseStream) -> syn::Result<integral::cfg::Cfg> {
     return Ok(int);
 }
 
-/// What the value type drops beside `Neg`: `parse_integral`.
+/// What a set of flags doesn't have, because it is not a number.
 const NOT_A_NUMBER: &[IntegralFlag] = &[
     IntegralFlag::MathAdd,
     IntegralFlag::MathSub,
@@ -306,20 +317,22 @@ const NOT_A_NUMBER: &[IntegralFlag] = &[
 
 // =============================================================================
 
-/// A name bitflag generates.
+/// The names of generated items.
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub(crate) enum BitflagName {
-    /// `__FlagSeal`: the root friend protocol's seal.
+    /// `__FlagSeal`: the private trait of the enum's friends.
     SealTrait,
-    /// `__FlagBit`: the root friend capability for the enum's bit operators.
+    /// `__FlagBit`: the trait of types that can be combined with a flag.
     BitTrait,
-    /// `conv_{snake}`: the seal's conversion.
+    /// `conv_perm` for an enum `Perm`: turns a friend into bits.
     Conversion,
-    /// `__FlagToken`: the root protocol's seal under `with = external` (ADR 0038).
+    /// `__FlagToken`: used instead of the traits if they come from the facet
+    /// crate (ADR 0038).
     Token,
-    /// `{Enum}Value`: the value type; `value_name` chooses it.
+    /// `PermValue` for an enum `Perm`: the value type. `value_name` can change
+    /// it.
     Value,
-    /// `{Enum}Items`: the enum's carrier, beside it (ADR 0026).
+    /// `PermItems`: a helper type that holds generated functions (ADR 0026).
     Items,
 }
 
@@ -357,16 +370,24 @@ impl NameKey for BitflagName {
     }
 }
 
+/// Which flags are on.
 pub(crate) type BitFlags = Flags<BitFlag>;
 
-/// A bitflag `with`/`without` flag.
+/// Everything that can be in `with = …` and `without = …`.
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub(crate) enum BitFlag {
+    /// `Hash` for the enum.
     Hash,
+    /// `Debug` for the enum.
     Debug,
+    /// Generates the value type. Without it, you write that type yourself.
     MakeValue,
+    /// `Display` for both types.
     Display,
+    /// Leaves out the `__` in front of generated names, so that the generated
+    /// code is easier to read.
     HumanReadable,
+    /// Uses the traits of the facet crate.
     External,
 }
 
