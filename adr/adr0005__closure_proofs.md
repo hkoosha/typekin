@@ -44,10 +44,13 @@ asks a harder question: success covers the original inputs too. Filling the same
 would make the question easier and could hide an invalid result. This asymmetry lets the analysis trade precision for
 work without trading away soundness. A failed bound is not itself a counterexample.
 
-A callback can reject a result anywhere inside a range. For an eight-bit domain, constant evaluation can instead
-determine membership for every bit pattern and examine every permitted operation. Such a proof runs in the consumer's
-compiler, where a failed assertion rejects the declaration rather than simply leaving a validation in place. That is why
-enumeration is reserved for an explicit proof request.
+A callback can reject a result anywhere inside a range. Where there are at most 256 values to try, constant evaluation
+can instead run the validation on each of them and examine every permitted operation. An eight-bit type has 256 bit
+patterns. A wider type qualifies when its domain without the callbacks admits at most 256 values: the callbacks only
+narrow that set, so validating its members finds every valid value. A right-hand side that may be any value of the
+primitive stays enumerable on eight-bit types only. Such a proof runs in the consumer's compiler, where a failed
+assertion rejects the declaration rather than simply leaving a validation in place. That is why enumeration is reserved
+for an explicit proof request.
 
 ## Evidence
 
@@ -67,6 +70,8 @@ exact inclusion and arithmetic safety (E9–E15, including the no-overflow argum
   reasoning about combinations of operands is a better limit than the cardinality of the domain.
 - **Enumeration by default.** Two 16-bit operands already admit `2^32` pairs. Sampling those pairs cannot prove a
   universal claim.
+- **Enumeration bounded by the width of the primitive.** A wide type whose domain admits few values has as few pairs
+  to try as a byte. The number of values tried, not the width that holds them, decides whether enumeration is feasible.
 - **A proof engine per declaration or only for facet users.** The cost or availability of an exhaustive proof would
   depend on the expansion mode (ADR 0041).
 - **The same arithmetic analysis for floats.** Rounding, signed zero and NaN invalidate integer arguments (ADR 0004).

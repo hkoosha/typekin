@@ -2313,87 +2313,114 @@ mod full_wide {
     }
 }
 
-/// The enumeration engine that proves `prove` entries over callbacks: one
-/// operation of `closure::row` against the reference on every operand of `u8`
-/// and `i8`, and `closure::closed` against a search of every operand pair over
-/// fixed and sampled validation tables.
+/// The enumeration engine that proves `prove` entries over callbacks:
+/// `closure::apply` against the reference on every operand of `u8` and `i8`
+/// and on sampled operands of wider types, `closure::Values::of_pieces` against
+/// the members of forms, and `closure::closed` against a search of every
+/// operand pair over fixed and sampled sets of valid values.
 #[cfg(test)]
 mod enumeration {
-    use typekin_proof::IntValue;
     use typekin_proof::internal::closure::{
         self,
         IntOp,
         Operand,
         OverflowPolicy,
+        Values,
     };
 
     use super::machinery::*;
+    use crate::domain::within::{
+        Form,
+        Piece,
+        first_member,
+        last_member,
+    };
     use crate::zmachinery::values::{
         Int,
         IntTy,
+        IntervalSet,
     };
 
-    /// The engine's result of `op` on `lhs` and `rhs`: the row of the one
-    /// right operand over a table that rejects every value, so that every
-    /// result is reported.
+    /// The value of `ty` whose bits the engine stores as `raw`.
+    fn value_of(
+        ty: IntTy,
+        raw: u128,
+    ) -> Int {
+        return match ty.signed {
+            true => Int::from_i128(raw as i128),
+            false => Int::NonNegative(raw),
+        };
+    }
+
+    /// The engine's result of `op` on `lhs` and `rhs`.
     fn apply(
         op: IntOp,
         policy: OverflowPolicy,
-        signed: bool,
-        lhs: i32,
-        rhs: i32,
-    ) -> Option<i32> {
-        let rejected = [false; 256];
-        return closure::row(&op, &policy, signed, lhs, &[rhs], &rejected)
-            .map(|(_, result)| result);
+        ty: IntTy,
+        lhs: Int,
+        rhs: Option<Int>,
+    ) -> Option<Int> {
+        let rhs = rhs.map_or(0, Int::pattern);
+        return closure::apply(
+            op,
+            policy,
+            ty.signed,
+            ty.bits,
+            lhs.pattern(),
+            rhs,
+        )
+        .map(|it| value_of(ty, it));
     }
 
-    /// The operations with the right operands the engine takes for them.
-    fn operations() -> Vec<(IntOp, Operand)> {
+    /// The operations with the right operands the engine takes for them on
+    /// `ty`: every value of the primitive only on 8-bit types.
+    fn operations(ty: IntTy) -> Vec<(IntOp, Operand)> {
+        let rights: &[Operand] = match ty.bits {
+            8 => &[
+                Operand::Valid,
+                Operand::Every,
+            ],
+            _ => &[Operand::Valid],
+        };
         let binary = BINARY.into_iter().flat_map(|op| {
-            return [
-                (op, Operand::Valid),
-                (op, Operand::Every),
-            ];
+            return rights.iter().map(move |it| (op, *it));
         });
         let shifts = SHIFTS.into_iter().map(|op| (op, Operand::ShiftAmount));
         let unary = UNARY.into_iter().map(|op| (op, Operand::Unary));
         return binary.chain(shifts).chain(unary).collect();
     }
 
-    /// The engine and the reference agree on every operand of the 8-bit
-    /// type and every shift amount up to 40, which `Wrapping` masks.
-    fn assert_apply(signed: bool) {
-        let ty = IntTy::of(signed, 8);
+    /// The engine and the reference agree on `operands` of `ty`, each with
+    /// each, and on every shift amount up to twice the width and one more,
+    /// beyond which `Wrapping` masks them alike.
+    fn assert_apply(
+        ty: IntTy,
+        operands: &[Int],
+    ) {
+        let binary = operands.iter().copied().map(Some).collect::<Vec<_>>();
+        let amounts = (0..=2 * u128::from(ty.bits) + 1)
+            .map(|it| Some(Int::NonNegative(it)))
+            .collect::<Vec<_>>();
+        let unary = vec![None];
         let mut compared = 0;
-        for (op, operand) in operations() {
-            let rights = match operand {
-                Operand::Valid => continue,
-                Operand::Every => values(ty).into_iter().map(Some).collect(),
-                Operand::ShiftAmount => {
-                    (0..=40).map(Int::NonNegative).map(Some).collect()
-                }
-                Operand::Unary => vec![None],
+        for op in BINARY.into_iter().chain(SHIFTS).chain(UNARY) {
+            let rights = match () {
+                () if SHIFTS.contains(&op) => &amounts,
+                () if UNARY.contains(&op) => &unary,
+                () => &binary,
             };
             for policy in POLICIES {
-                for lhs in values(ty) {
-                    for rhs in &rights {
-                        let expected = reference(op, policy, ty, lhs, *rhs)
-                            .map(Int::to_i128);
-                        let actual = apply(
-                            op,
-                            policy,
-                            signed,
-                            lhs.to_i128() as i32,
-                            rhs.map_or(0, |it| it.to_i128() as i32),
-                        )
-                        .map(i128::from);
+                for &lhs in operands {
+                    for &rhs in rights {
+                        let expected = reference(op, policy, ty, lhs, rhs);
+                        let actual = apply(op, policy, ty, lhs, rhs);
                         compared += 1;
 
                         assert_eq!(
                             actual, expected,
                             "{lhs} {op:?} {rhs:?} under {policy:?}, signed \
-                            {signed}"
+                            {}, {} bits",
+                            ty.signed, ty.bits
                         );
                     }
                 }
@@ -2404,62 +2431,187 @@ mod enumeration {
 
     #[test]
     fn operations_match_the_reference_on_u8() {
-        assert_apply(false);
+        let ty = IntTy::of(false, 8);
+        assert_apply(ty, &values(ty));
     }
 
     #[test]
     fn operations_match_the_reference_on_i8() {
-        assert_apply(true);
+        let ty = IntTy::of(true, 8);
+        assert_apply(ty, &values(ty));
     }
 
-    /// The value entry `index` of a validation table stands for.
-    fn value_at(
-        index: i32,
-        signed: bool,
-    ) -> i32 {
-        return match signed {
-            true => index - 128,
-            false => index,
-        };
+    #[test]
+    fn operations_match_the_reference_on_wide_types() {
+        for bits in [
+            16,
+            32,
+            64,
+            128,
+        ] {
+            for signed in [
+                false,
+                true,
+            ] {
+                let ty = IntTy::of(signed, bits);
+                assert_apply(ty, &pool(ty));
+            }
+        }
     }
 
-    /// The first counterexample of `op` over `table` in the engine's order,
-    /// found pair by pair: the left operands by entry, then the right ones.
+    /// The members of `form`, counted one by one.
+    fn listed(form: &Form) -> Vec<Int> {
+        let mut result = Vec::new();
+        for piece in &form.pieces {
+            let mut value = piece.lo;
+            while value <= piece.hi {
+                result.push(value);
+                match value.checked_add(Int::NonNegative(form.modulus)) {
+                    Some(it) => value = it,
+                    None => break,
+                }
+            }
+        }
+        result.sort();
+        return result;
+    }
+
+    /// The engine's values, from the smallest.
+    fn contents(
+        ty: IntTy,
+        values: &Values,
+    ) -> Vec<Int> {
+        return (0..values.len())
+            .map(|it| value_of(ty, values.get(it)))
+            .collect();
+    }
+
+    /// `of_pieces` lists the members of `form`, as the macro publishes it.
+    fn assert_of_pieces(
+        ty: IntTy,
+        form: &Form,
+    ) {
+        let values = Values::of_pieces(ty.signed, ty.bits, &form.data());
+
+        assert_eq!(
+            contents(ty, &values),
+            listed(form),
+            "modulus {}, signed {}, {} bits",
+            form.modulus,
+            ty.signed,
+            ty.bits
+        );
+    }
+
+    #[test]
+    fn of_pieces_lists_the_members_of_eight_bit_forms() {
+        for signed in [
+            false,
+            true,
+        ] {
+            let ty = IntTy::of(signed, 8);
+            for form in classes(ty).iter().step_by(7) {
+                assert_of_pieces(ty, form);
+            }
+            for interval in intervals(ty).iter().step_by(13) {
+                let form =
+                    Form::of_intervals(&IntervalSet::new(interval.clone()));
+                assert_of_pieces(ty, &form);
+            }
+        }
+    }
+
+    /// Forms of `ty` with at most 256 members: a class of each modulus near
+    /// both ends of the type.
+    fn wide_forms(ty: IntTy) -> Vec<Form> {
+        let mut result = Vec::new();
+        for modulus in [
+            1,
+            3,
+            8,
+        ] {
+            for residue in 0..modulus {
+                let span = Int::NonNegative(modulus * 99);
+                let lo = first_member(ty.min, residue, modulus)
+                    .expect("a member near the minimum");
+                let hi = last_member(
+                    lo.checked_add(span).expect("room above the minimum"),
+                    residue,
+                    modulus,
+                );
+                let top = last_member(ty.max, residue, modulus);
+                let start = top.checked_sub(span).expect("room below the max");
+                let pieces = vec![
+                    Piece { residue, lo, hi },
+                    Piece {
+                        residue,
+                        lo: start,
+                        hi: top,
+                    },
+                ];
+                result.push(Form { modulus, pieces });
+            }
+        }
+        return result;
+    }
+
+    #[test]
+    fn of_pieces_lists_the_members_of_wide_forms() {
+        for bits in [
+            16,
+            32,
+            64,
+            128,
+        ] {
+            for signed in [
+                false,
+                true,
+            ] {
+                let ty = IntTy::of(signed, bits);
+                for form in wide_forms(ty) {
+                    assert_of_pieces(ty, &form);
+                }
+            }
+        }
+    }
+
+    /// The engine's set of `valid`, which is sorted.
+    fn values_of(
+        ty: IntTy,
+        valid: &[Int],
+    ) -> Values {
+        let mut values = Values::new(ty.signed, ty.bits);
+        for value in valid {
+            values.insert(value.pattern());
+        }
+        return values;
+    }
+
+    /// The first counterexample of `op` over `valid` in the engine's order,
+    /// found pair by pair with the reference: the left operands from the
+    /// smallest, then the right ones.
     fn searched(
-        table: &[bool; 256],
-        signed: bool,
+        ty: IntTy,
+        valid: &[Int],
         (op, operand): (IntOp, Operand),
         policy: OverflowPolicy,
-    ) -> Option<(i128, Option<i128>, i128)> {
+    ) -> Option<(Int, Option<Int>, Int)> {
         let rights = match operand {
-            Operand::Valid => (0..256)
-                .filter(|it| table[*it as usize])
-                .map(|it| Some(value_at(it, signed)))
+            Operand::Valid => valid.iter().copied().map(Some).collect(),
+            Operand::Every => values(ty).into_iter().map(Some).collect(),
+            Operand::ShiftAmount => (0..=u128::from(ty.bits))
+                .map(|it| Some(Int::NonNegative(it)))
                 .collect::<Vec<_>>(),
-            Operand::Every => {
-                (0..256).map(|it| Some(value_at(it, signed))).collect()
-            }
-            Operand::ShiftAmount => (0..=8).map(Some).collect(),
             Operand::Unary => vec![None],
         };
-        for left in (0..256).filter(|it| table[*it as usize]) {
-            let lhs = value_at(left, signed);
-            for rhs in &rights {
-                let Some(result) =
-                    apply(op, policy, signed, lhs, rhs.unwrap_or(0))
+        for &lhs in valid {
+            for &rhs in &rights {
+                let Some(result) = reference(op, policy, ty, lhs, rhs)
                 else {
                     continue;
                 };
-                let index = match signed {
-                    true => result + 128,
-                    false => result,
-                };
-                if !table[index as usize] {
-                    return Some((
-                        i128::from(lhs),
-                        rhs.map(i128::from),
-                        i128::from(result),
-                    ));
+                if valid.binary_search(&result).is_err() {
+                    return Some((lhs, rhs, result));
                 }
             }
         }
@@ -2467,109 +2619,157 @@ mod enumeration {
     }
 
     /// `closed` finds what `searched` finds, for every operation, right
-    /// operand, and policy over `table`; returns how many were closed.
+    /// operand, and policy over `valid`, which is sorted; returns how many
+    /// were closed.
     fn assert_closed(
-        table: &[bool; 256],
-        signed: bool,
+        ty: IntTy,
+        valid: &[Int],
     ) -> usize {
-        let signed_value = |it: IntValue| {
-            let magnitude = it.magnitude as i128;
-            return if it.negative { -magnitude } else { magnitude };
-        };
+        let values = values_of(ty, valid);
         let mut closed = 0;
-        for operation in operations() {
+        for operation in operations(ty) {
             for policy in POLICIES {
                 let (op, operand) = operation;
-                let expected = searched(table, signed, operation, policy);
+                let expected = searched(ty, valid, operation, policy);
                 let actual =
-                    closure::closed(table, signed, op, policy, operand).map(
-                        |it| {
-                            return (
-                                signed_value(it.lhs),
-                                it.rhs.map(signed_value),
-                                signed_value(it.result),
-                            );
-                        },
-                    );
+                    closure::closed(&values, op, policy, operand).map(|it| {
+                        return (
+                            Int::from(it.lhs),
+                            it.rhs.map(Int::from),
+                            Int::from(it.result),
+                        );
+                    });
                 closed += usize::from(expected.is_none());
 
                 assert_eq!(
                     actual, expected,
-                    "{op:?} {operand:?} under {policy:?}, signed {signed}"
+                    "{op:?} {operand:?} under {policy:?}, signed {}, {} bits",
+                    ty.signed, ty.bits
                 );
             }
         }
         return closed;
     }
 
-    /// The table of the values `valid` accepts.
-    fn table_of(
+    /// The values of the 8-bit type that `valid` accepts.
+    fn accepted(
         signed: bool,
-        valid: impl Fn(i32) -> bool,
-    ) -> [bool; 256] {
-        return core::array::from_fn(|index| {
-            return valid(value_at(index as i32, signed));
-        });
+        mut valid: impl FnMut(i128) -> bool,
+    ) -> (IntTy, Vec<Int>) {
+        let ty = IntTy::of(signed, 8);
+        let values = values(ty)
+            .into_iter()
+            .filter(|it| valid(it.to_i128()))
+            .collect();
+        return (ty, values);
     }
 
     #[test]
     fn closed_matches_the_search_on_even_u8() {
-        let table = table_of(false, |it| it % 2 == 0);
+        let (ty, valid) = accepted(false, |it| it % 2 == 0);
 
-        let closed = assert_closed(&table, false);
+        let closed = assert_closed(ty, &valid);
         assert!(closed > 0, "nothing closed over the even values");
     }
 
     #[test]
     fn closed_matches_the_search_on_odd_i8() {
-        let table = table_of(true, |it| it % 2 != 0);
+        let (ty, valid) = accepted(true, |it| it % 2 != 0);
 
-        let closed = assert_closed(&table, true);
+        let closed = assert_closed(ty, &valid);
         assert!(closed > 0, "nothing closed over the odd values");
     }
 
     #[test]
     fn closed_matches_the_search_on_a_range_of_u8() {
-        let table = table_of(false, |it| it <= 100);
+        let (ty, valid) = accepted(false, |it| it <= 100);
 
-        assert_closed(&table, false);
+        assert_closed(ty, &valid);
     }
 
     #[test]
     fn closed_matches_the_search_on_powers_of_two_u8() {
         // `1 << 8` is the first unbounded shift that leaves the powers.
-        let table = table_of(false, |it| it.count_ones() == 1);
+        let (ty, valid) = accepted(false, |it| it.count_ones() == 1);
 
-        assert_closed(&table, false);
+        assert_closed(ty, &valid);
     }
 
     #[test]
     fn closed_matches_the_search_on_every_i8() {
-        let table = [true; 256];
+        let (ty, valid) = accepted(true, |_| true);
 
-        let closed = assert_closed(&table, true);
-        assert_eq!(closed, operations().len() * POLICIES.len());
+        let closed = assert_closed(ty, &valid);
+        assert_eq!(closed, operations(ty).len() * POLICIES.len());
     }
 
-    #[test]
-    fn closed_matches_the_search_on_sampled_tables() {
-        // splitmix64 with a fixed seed: the same tables on every run.
-        let mut state = 0xE0_0008_u64;
-        let mut next = move || {
+    /// splitmix64 with a fixed seed: the same values on every run.
+    fn sampler(seed: u64) -> impl FnMut() -> u64 {
+        let mut state = seed;
+        return move || {
             state = state.wrapping_add(0x9E37_79B9_7F4A_7C15);
             let mut it = state;
             it = (it ^ (it >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
             it = (it ^ (it >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
             return it ^ (it >> 31);
         };
+    }
+
+    #[test]
+    fn closed_matches_the_search_on_sampled_tables() {
+        let mut next = sampler(0xE0_0008);
         for signed in [
             false,
             true,
         ] {
             for _ in 0..4 {
                 // Dense tables, so that some operations are closed.
-                let table = core::array::from_fn(|_| next() % 16 != 0);
-                assert_closed(&table, signed);
+                let (ty, valid) = accepted(signed, |_| next() % 16 != 0);
+                assert_closed(ty, &valid);
+            }
+        }
+    }
+
+    #[test]
+    fn closed_matches_the_search_on_wide_types() {
+        let mut next = sampler(0xE0_0128);
+        for bits in [
+            16,
+            32,
+            64,
+            128,
+        ] {
+            for signed in [
+                false,
+                true,
+            ] {
+                let ty = IntTy::of(signed, bits);
+                // Near the ends of the type, where results overflow.
+                let mut sets = vec![pool(ty)];
+                for form in wide_forms(ty) {
+                    sets.push(listed(&form));
+                }
+                // Small values, where few results leave them.
+                sets.push((0..=255).map(Int::NonNegative).collect());
+                sets.push(vec![
+                    Int::NonNegative(0),
+                    Int::NonNegative(1),
+                ]);
+                let sampled = sets
+                    .iter()
+                    .map(|set| {
+                        return set
+                            .iter()
+                            .copied()
+                            .filter(|_| next() % 4 != 0)
+                            .collect::<Vec<_>>();
+                    })
+                    .collect::<Vec<_>>();
+                let mut closed = 0;
+                for valid in sets.iter().chain(&sampled) {
+                    closed += assert_closed(ty, valid);
+                }
+                assert!(closed > 0, "nothing closed on {bits} bits");
             }
         }
     }

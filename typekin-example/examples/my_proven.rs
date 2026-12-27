@@ -23,8 +23,9 @@ pub struct Port(u16);
 )]
 pub struct Spread(i32);
 
-// Functions of yours are opaque to typekin's proofs; on a `u8` or `i8`, rustc
-// proves the listed operations by checking every valid operand.
+// Functions of yours are opaque to typekin's proofs. Where there are at most
+// 256 values to try, rustc proves the listed operations by checking every
+// valid operand: every value of a `u8` or `i8`,
 const fn is_even(value: u8) -> bool {
     return value % 2 == 0;
 }
@@ -35,6 +36,18 @@ const fn is_even(value: u8) -> bool {
     with = human_readable,
 )]
 pub struct Even(u8);
+
+// or the values the rest of the domain admits: here 251 multiples of 4.
+const fn is_sparse(value: u16) -> bool {
+    return value.count_ones() <= 4;
+}
+
+#[typekin::integral(
+    domain = ..=1000 & mul(4) & self::is_sparse(_),
+    prove = bitand,
+    with = human_readable,
+)]
+pub struct Slots(u16);
 
 fn main() {
     let half = Percent::try_make(50).unwrap();
@@ -58,8 +71,13 @@ fn main() {
     let sum = six + six;
     let masked = six & 0b11;
 
+    let wide = Slots::try_make(960).unwrap();
+    let narrow = Slots::try_make(520).unwrap();
+    let shared = wide & narrow;
+
     println!("{} {}", ratio.raw(), middle.raw());
     println!("{}", combined.raw());
     println!("{}", step.raw());
     println!("{} {}", sum.raw(), masked.raw());
+    println!("{}", shared.raw());
 }

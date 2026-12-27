@@ -189,3 +189,24 @@ pub struct EnumeratedTagged<T>(u8);
 /// The same enumeration with facet operator dispatch.
 #[typekin::integral(domain = self::is_even(_), prove = [add, bitand(u8)])]
 pub struct EnumeratedEvenFacet(u8);
+
+pub(crate) const fn is_not_fifty(value: i16) -> bool {
+    return value % 100 != 50 && value % 100 != -50;
+}
+
+/// A wider type whose domain admits 201 values without the callback, so
+/// rustc proves by trying them (ADR 0005): the callback is symmetric, so
+/// negations stay valid.
+#[typekin::integral(
+    domain = -1000..=1000 & mul(10) & self::is_not_fifty(_),
+    prove = neg,
+)]
+pub struct EnumeratedTens(i16);
+
+pub(crate) const fn is_even_word(value: u32) -> bool {
+    return value % 2 == 0;
+}
+
+/// Even values up to 255 in a `u32`: `&` and `%` stay even and in range.
+#[typekin::integral(domain = ..=255 & self::is_even_word(_), prove = [bitand, rem])]
+pub struct EnumeratedEvenWord(u32);

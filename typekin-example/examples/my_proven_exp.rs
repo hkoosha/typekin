@@ -5654,8 +5654,9 @@ pub use spread::Spread;
 #[allow(unused_imports)]
 pub use spread::spread;
 
-// Functions of yours are opaque to typekin's proofs; on a `u8` or `i8`, rustc
-// proves the listed operations by checking every valid operand.
+// Functions of yours are opaque to typekin's proofs. Where there are at most
+// 256 values to try, rustc proves the listed operations by checking every
+// valid operand: every value of a `u8` or `i8`,
 const fn is_even(value: u8) -> bool {
     return value % 2 == 0;
 }
@@ -6561,9 +6562,32 @@ mod even {
                 return Even(raw);
             }
             #[doc(hidden)]
+            const CLOSURE_VALUES: typekin::proof::internal::closure::Values = {
+                let candidates =
+                    typekin::proof::internal::closure::Values::of_pieces(
+                        false,
+                        u8::BITS,
+                        &[typekin::proof::IntPiece::new(0, 255)],
+                    );
+                let mut valid = typekin::proof::internal::closure::Values::new(
+                    false,
+                    u8::BITS,
+                );
+                let mut index = 0;
+                while index < candidates.len() {
+                    let raw = candidates.get(index);
+                    let value = raw as u8;
+                    if EvenItems::is_valid(value) {
+                        valid.insert(raw);
+                    }
+                    index += 1;
+                }
+                valid
+            };
+            #[doc(hidden)]
             const CLOSURE_PROOF_0: () =
                 typekin::proof::internal::closure::prove_closed(
-                    &<Even as typekin::proof::IntKin>::DOMAIN,
+                    &EvenItems::CLOSURE_VALUES,
                     typekin::proof::internal::closure::IntOp::Add,
                     typekin::proof::internal::closure::OverflowPolicy::Wrapping,
                     typekin::proof::internal::closure::Operand::Valid,
@@ -6573,7 +6597,7 @@ mod even {
             #[doc(hidden)]
             const CLOSURE_PROOF_1: () =
                 typekin::proof::internal::closure::prove_closed(
-                    &<Even as typekin::proof::IntKin>::DOMAIN,
+                    &EvenItems::CLOSURE_VALUES,
                     typekin::proof::internal::closure::IntOp::BitAnd,
                     typekin::proof::internal::closure::OverflowPolicy::Wrapping,
                     typekin::proof::internal::closure::Operand::Every,
@@ -7194,6 +7218,1617 @@ pub use even::Even;
 #[allow(unused_imports)]
 pub use even::even;
 
+// or the values the rest of the domain admits: here 251 multiples of 4.
+const fn is_sparse(value: u16) -> bool {
+    return value.count_ones() <= 4;
+}
+
+#[doc(hidden)]
+mod slots {
+    #[repr(transparent)]
+    #[derive(
+        ::core::marker::Copy,
+        ::core::clone::Clone,
+        ::core::cmp::PartialEq,
+        ::core::cmp::Eq,
+        ::core::cmp::PartialOrd,
+        ::core::cmp::Ord,
+    )]
+    #[doc = "\n\ndomain = `..=1000 & mul(4)` ∩ `is_sparse`, storage = `u16`"]
+    pub struct Slots(u16);
+
+    #[doc(hidden)]
+    pub struct SlotsItems;
+
+    #[doc(hidden)]
+    #[macro_export]
+    macro_rules! typekin_slots_a93893b65a0d9ce3 {
+        (const $value: expr) => {
+            const {
+                {
+                    #[allow(clippy::redundant_pattern)]let value = match Slots::try_make($value){
+                        ::core::result::Result::Ok(value@_) => {
+                            const _: () =  ::core::assert!(<Slots as ::typekin::proof::IntKin> ::DOMAIN.declaration()==12193658402509790435u64);
+                            value
+                        }::core::result::Result::Err(_) =>  ::core::panic!("{}", ::core::concat!("Slots: literal not in ..=1000 & mul(4) or rejected by is_sparse: ", ::core::stringify!($value)),),
+                    };
+                    value
+                }
+            }
+        };
+        ($value: expr) => {
+            {
+                const TYPEKIN_LIT_A93893B65A0D9CE3: Slots = {
+                    #[allow(clippy::redundant_pattern)]let value = match Slots::try_make($value){
+                        ::core::result::Result::Ok(value@_) => {
+                            const _: () =  ::core::assert!(<Slots as ::typekin::proof::IntKin> ::DOMAIN.declaration()==12193658402509790435u64);
+                            value
+                        }::core::result::Result::Err(_) =>  ::core::panic!("{}", ::core::concat!("Slots: literal not in ..=1000 & mul(4) or rejected by is_sparse: ", ::core::stringify!($value)),),
+                    };
+                    value
+                };
+                TYPEKIN_LIT_A93893B65A0D9CE3
+            }
+        };
+    }
+    #[doc = " A compile-time checked [`Slots`] literal."]
+    #[doc(inline)]
+    #[allow(unused_imports)]
+    pub use typekin_slots_a93893b65a0d9ce3 as slots;
+    #[allow(dead_code)]
+    #[allow(unused_qualifications)]
+    #[allow(private_bounds)]
+    #[allow(clippy::unnecessary_cast)]
+    #[allow(clippy::manual_range_contains)]
+    #[allow(clippy::redundant_pattern)]
+    #[allow(clippy::question_mark)]
+    #[allow(clippy::self_named_constructors)]
+    #[allow(clippy::incompatible_msrv)]
+    #[allow(clippy::diverging_sub_expression)]
+    #[allow(clippy::multiple_bound_locations)]
+    #[allow(clippy::derive_ord_xor_partial_ord)]
+    const _: () = {
+        typekin::facet::assert_layout::<Slots, u16>();
+        const _: () = SlotsItems::CLOSURE_PROOF_0;
+        pub struct Token;
+
+        impl typekin::facet::Grant<(Token, Self)> for Slots {
+            type Rights =
+                typekin::facet::Rights<true, true, false, false, false>;
+        }
+        impl typekin::facet::Grant<(Token, u16)> for Slots {
+            type Rights =
+                typekin::facet::Rights<false, false, true, true, true>;
+        }
+        trait MathRhs<W: typekin::facet::Aspects>:
+            typekin::facet::ApplyAdd<W, Token>
+            + typekin::facet::ApplySub<W, Token>
+            + typekin::facet::ApplyMul<W, Token>
+            + typekin::facet::ApplyDiv<W, Token>
+            + typekin::facet::ApplyRem<W, Token>
+        {
+        }
+        impl MathRhs<Slots> for Slots {}
+        impl typekin::facet::MathSlots<Slots, Token> for Slots {
+            type Add = typekin::facet::Override;
+            type Sub = typekin::facet::DefaultBody;
+            type Mul = typekin::facet::DefaultBody;
+            type Div = typekin::facet::DefaultBody;
+            type Rem = typekin::facet::DefaultBody;
+        }
+        impl MathRhs<Slots> for u16 {}
+        impl<T> typekin::facet::MathSlots<T, Token> for Slots
+        where
+            T: typekin::facet::Math<Slots, Token>,
+        {
+            type Add = typekin::facet::DefaultBody;
+            type Sub = typekin::facet::DefaultBody;
+            type Mul = typekin::facet::DefaultBody;
+            type Div = typekin::facet::DefaultBody;
+            type Rem = typekin::facet::DefaultBody;
+        }
+        trait BitRhs<W: typekin::facet::Aspects>:
+            typekin::facet::ApplyBitAnd<W, Token>
+            + typekin::facet::ApplyBitOr<W, Token>
+            + typekin::facet::ApplyBitXor<W, Token>
+        {
+        }
+        impl BitRhs<Slots> for Slots {}
+        impl typekin::facet::BitSlots<Slots, Token> for Slots {
+            type BitAnd = typekin::facet::Override;
+            type BitOr = typekin::facet::DefaultBody;
+            type BitXor = typekin::facet::DefaultBody;
+        }
+        impl BitRhs<Slots> for u16 {}
+        impl<T> typekin::facet::BitSlots<T, Token> for Slots
+        where
+            T: typekin::facet::Bit<Slots, Token>,
+        {
+            type BitAnd = typekin::facet::DefaultBody;
+            type BitOr = typekin::facet::DefaultBody;
+            type BitXor = typekin::facet::DefaultBody;
+        }
+        impl Slots {
+            pub const BITS: u32 = u16::BITS;
+        }
+        impl Slots {
+            #[must_use]
+            #[inline(always)]
+            pub const fn count_ones(self) -> u32 {
+                return Self::raw(self).count_ones();
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn count_zeros(self) -> u32 {
+                return Self::raw(self).count_zeros();
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn leading_zeros(self) -> u32 {
+                return Self::raw(self).leading_zeros();
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn trailing_zeros(self) -> u32 {
+                return Self::raw(self).trailing_zeros();
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn leading_ones(self) -> u32 {
+                return Self::raw(self).leading_ones();
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn trailing_ones(self) -> u32 {
+                return Self::raw(self).trailing_ones();
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn isqrt(self) -> Self {
+                return SlotsItems::result_or_panic(Self::raw(self).isqrt());
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn is_power_of_two(self) -> bool {
+                return Self::raw(self).is_power_of_two();
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn highest_one(self) -> Option<u32> {
+                return Self::raw(self).highest_one();
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn lowest_one(self) -> Option<u32> {
+                return Self::raw(self).lowest_one();
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn ilog(
+                self,
+                base: Self,
+            ) -> u32 {
+                return Self::raw(self).ilog(Self::raw(base));
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn ilog2(self) -> u32 {
+                return Self::raw(self).ilog2();
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn ilog10(self) -> u32 {
+                return Self::raw(self).ilog10();
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn checked_ilog(
+                self,
+                base: Self,
+            ) -> Option<u32> {
+                return Self::raw(self).checked_ilog(Self::raw(base));
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn checked_ilog2(self) -> Option<u32> {
+                return Self::raw(self).checked_ilog2();
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn checked_ilog10(self) -> Option<u32> {
+                return Self::raw(self).checked_ilog10();
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn rotate_left(
+                self,
+                n: u32,
+            ) -> Self {
+                return SlotsItems::result_or_panic(
+                    Self::raw(self).rotate_left(n),
+                );
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn checked_rotate_left(
+                self,
+                n: u32,
+            ) -> Option<Self> {
+                return match Some(Self::raw(self).rotate_left(n)) {
+                    Some(value) => SlotsItems::make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn rotate_right(
+                self,
+                n: u32,
+            ) -> Self {
+                return SlotsItems::result_or_panic(
+                    Self::raw(self).rotate_right(n),
+                );
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn checked_rotate_right(
+                self,
+                n: u32,
+            ) -> Option<Self> {
+                return match Some(Self::raw(self).rotate_right(n)) {
+                    Some(value) => SlotsItems::make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn swap_bytes(self) -> Self {
+                return SlotsItems::result_or_panic(
+                    Self::raw(self).swap_bytes(),
+                );
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn checked_swap_bytes(self) -> Option<Self> {
+                return match Some(Self::raw(self).swap_bytes()) {
+                    Some(value) => SlotsItems::make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn reverse_bits(self) -> Self {
+                return SlotsItems::result_or_panic(
+                    Self::raw(self).reverse_bits(),
+                );
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn checked_reverse_bits(self) -> Option<Self> {
+                return match Some(Self::raw(self).reverse_bits()) {
+                    Some(value) => SlotsItems::make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn isolate_highest_one(self) -> Self {
+                return SlotsItems::result_or_panic(
+                    Self::raw(self).isolate_highest_one(),
+                );
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn checked_isolate_highest_one(self) -> Option<Self> {
+                return match Some(Self::raw(self).isolate_highest_one()) {
+                    Some(value) => SlotsItems::make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn isolate_lowest_one(self) -> Self {
+                return SlotsItems::result_or_panic(
+                    Self::raw(self).isolate_lowest_one(),
+                );
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn checked_isolate_lowest_one(self) -> Option<Self> {
+                return match Some(Self::raw(self).isolate_lowest_one()) {
+                    Some(value) => SlotsItems::make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn unbounded_shl(
+                self,
+                rhs: u32,
+            ) -> Self {
+                return SlotsItems::result_or_panic(
+                    Self::raw(self).unbounded_shl(rhs),
+                );
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn checked_unbounded_shl(
+                self,
+                rhs: u32,
+            ) -> Option<Self> {
+                return match Some(Self::raw(self).unbounded_shl(rhs)) {
+                    Some(value) => SlotsItems::make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn unbounded_shr(
+                self,
+                rhs: u32,
+            ) -> Self {
+                return SlotsItems::result_or_panic(
+                    Self::raw(self).unbounded_shr(rhs),
+                );
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn checked_unbounded_shr(
+                self,
+                rhs: u32,
+            ) -> Option<Self> {
+                return match Some(Self::raw(self).unbounded_shr(rhs)) {
+                    Some(value) => SlotsItems::make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn bit_width(self) -> u32 {
+                return Self::raw(self).bit_width();
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn funnel_shl(
+                self,
+                right: Self,
+                n: u32,
+            ) -> Self {
+                return SlotsItems::result_or_panic(
+                    Self::raw(self).funnel_shl(Self::raw(right), n),
+                );
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn checked_funnel_shl(
+                self,
+                right: Self,
+                n: u32,
+            ) -> Option<Self> {
+                return match if n >= u16::BITS {
+                    None
+                }
+                else {
+                    Some(Self::raw(self).funnel_shl(Self::raw(right), n))
+                } {
+                    Some(value) => SlotsItems::make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn funnel_shr(
+                self,
+                right: Self,
+                n: u32,
+            ) -> Self {
+                return SlotsItems::result_or_panic(
+                    Self::raw(self).funnel_shr(Self::raw(right), n),
+                );
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn checked_funnel_shr(
+                self,
+                right: Self,
+                n: u32,
+            ) -> Option<Self> {
+                return match if n >= u16::BITS {
+                    None
+                }
+                else {
+                    Some(Self::raw(self).funnel_shr(Self::raw(right), n))
+                } {
+                    Some(value) => SlotsItems::make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn to_be_bytes(self) -> [u8; size_of::<u16>()] {
+                return Self::raw(self).to_be_bytes();
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn to_le_bytes(self) -> [u8; size_of::<u16>()] {
+                return Self::raw(self).to_le_bytes();
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn to_ne_bytes(self) -> [u8; size_of::<u16>()] {
+                return Self::raw(self).to_ne_bytes();
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn to_be(self) -> Self {
+                return SlotsItems::result_or_panic(Self::raw(self).to_be());
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn checked_to_be(self) -> Option<Self> {
+                return match Some(Self::raw(self).to_be()) {
+                    Some(value) => SlotsItems::make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn to_le(self) -> Self {
+                return SlotsItems::result_or_panic(Self::raw(self).to_le());
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn checked_to_le(self) -> Option<Self> {
+                return match Some(Self::raw(self).to_le()) {
+                    Some(value) => SlotsItems::make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn from_be(value: Self) -> Self {
+                return SlotsItems::result_or_panic(u16::from_be(Self::raw(
+                    value,
+                )));
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn from_le(value: Self) -> Self {
+                return SlotsItems::result_or_panic(u16::from_le(Self::raw(
+                    value,
+                )));
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn from_ne_bytes(bytes: [u8; size_of::<u16>()]) -> Self {
+                return SlotsItems::result_or_panic(u16::from_ne_bytes(bytes));
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn from_be_bytes(bytes: [u8; size_of::<u16>()]) -> Self {
+                return SlotsItems::result_or_panic(u16::from_be_bytes(bytes));
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn from_le_bytes(bytes: [u8; size_of::<u16>()]) -> Self {
+                return SlotsItems::result_or_panic(u16::from_le_bytes(bytes));
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn abs_diff(
+                self,
+                rhs: Self,
+            ) -> u16 {
+                return Self::raw(self).abs_diff(Self::raw(rhs));
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn rem_euclid(
+                self,
+                rhs: Self,
+            ) -> Self {
+                return SlotsItems::result_or_panic(
+                    Self::raw(self).rem_euclid(Self::raw(rhs)),
+                );
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn div_euclid(
+                self,
+                rhs: Self,
+            ) -> Self {
+                return SlotsItems::result_or_panic(
+                    Self::raw(self).div_euclid(Self::raw(rhs)),
+                );
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn checked_div_euclid(
+                self,
+                rhs: Self,
+            ) -> Option<Self> {
+                return match Self::raw(self).checked_div_euclid(Self::raw(rhs))
+                {
+                    Some(value) => SlotsItems::make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn checked_rem_euclid(
+                self,
+                rhs: Self,
+            ) -> Option<Self> {
+                return match Self::raw(self).checked_rem_euclid(Self::raw(rhs))
+                {
+                    Some(value) => SlotsItems::make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn checked_pow(
+                self,
+                exp: u32,
+            ) -> Option<Self> {
+                return match Self::raw(self).checked_pow(exp) {
+                    Some(value) => SlotsItems::make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn midpoint(
+                self,
+                rhs: Self,
+            ) -> Self {
+                return SlotsItems::result_or_panic(
+                    Self::raw(self).midpoint(Self::raw(rhs)),
+                );
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn checked_midpoint(
+                self,
+                rhs: Self,
+            ) -> Option<Self> {
+                return match Some(Self::raw(self).midpoint(Self::raw(rhs))) {
+                    Some(value) => SlotsItems::make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn pow(
+                self,
+                exp: u32,
+            ) -> Self {
+                return SlotsItems::result_or_panic(Self::raw(self).pow(exp));
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn cast_signed(self) -> i16 {
+                return Self::raw(self).cast_signed();
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn is_multiple_of(
+                self,
+                rhs: Self,
+            ) -> bool {
+                return Self::raw(self).is_multiple_of(Self::raw(rhs));
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn next_power_of_two(self) -> Self {
+                return SlotsItems::result_or_panic(
+                    Self::raw(self).next_power_of_two(),
+                );
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn checked_next_power_of_two(self) -> Option<Self> {
+                return match Self::raw(self).checked_next_power_of_two() {
+                    Some(value) => SlotsItems::make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn div_ceil(
+                self,
+                rhs: Self,
+            ) -> Self {
+                return SlotsItems::result_or_panic(
+                    Self::raw(self).div_ceil(Self::raw(rhs)),
+                );
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn checked_div_ceil(
+                self,
+                rhs: Self,
+            ) -> Option<Self> {
+                return match if Self::raw(rhs) == 0 {
+                    None
+                }
+                else {
+                    Some(Self::raw(self).div_ceil(Self::raw(rhs)))
+                } {
+                    Some(value) => SlotsItems::make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn next_multiple_of(
+                self,
+                rhs: Self,
+            ) -> Self {
+                return SlotsItems::result_or_panic(
+                    Self::raw(self).next_multiple_of(Self::raw(rhs)),
+                );
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn checked_next_multiple_of(
+                self,
+                rhs: Self,
+            ) -> Option<Self> {
+                return match Self::raw(self)
+                    .checked_next_multiple_of(Self::raw(rhs))
+                {
+                    Some(value) => SlotsItems::make(value),
+                    None => None,
+                };
+            }
+        }
+        impl Slots {
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub fn of<T>(it: T) -> Slots
+            where
+                T: typekin::facet::Make<Slots, Token>,
+            {
+                return <T as typekin::facet::Make<Slots, Token>>::make(it);
+            }
+            #[inline(always)]
+            pub fn try_of<T>(it: T) -> Result<Slots, u16>
+            where
+                T: typekin::facet::TryMake<Slots, Token>,
+            {
+                return <T as typekin::facet::TryMake<Slots, Token>>::try_make(
+                    it,
+                );
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn raw(self) -> u16 {
+                return {
+                    let raw = self.0;
+                    #[allow(unused_comparisons)]
+                    let held = (0 <= raw) & (raw <= 1000);
+                    debug_assert!(held, "typekin storage invariant violated");
+                    unsafe { core::hint::assert_unchecked(held) };
+                    raw
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn into_usize(self) -> usize {
+                return Self::raw(self) as usize;
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn into_isize(self) -> isize {
+                return Self::raw(self) as isize;
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn into_u16(self) -> u16 {
+                return Self::raw(self) as u16;
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn into_u32(self) -> u32 {
+                return Self::raw(self) as u32;
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn into_u64(self) -> u64 {
+                return Self::raw(self) as u64;
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn into_u128(self) -> u128 {
+                return Self::raw(self) as u128;
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn into_i16(self) -> i16 {
+                return Self::raw(self) as i16;
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn into_i32(self) -> i32 {
+                return Self::raw(self) as i32;
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn into_i64(self) -> i64 {
+                return Self::raw(self) as i64;
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn into_i128(self) -> i128 {
+                return Self::raw(self) as i128;
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn into_f32(self) -> f32 {
+                return Self::raw(self) as f32;
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn into_f64(self) -> f64 {
+                return Self::raw(self) as f64;
+            }
+            #[inline(always)]
+            pub const fn try_into_usize(self) -> Result<usize, ()> {
+                return Ok(Self::raw(self) as usize);
+            }
+            #[inline(always)]
+            pub const fn try_into_isize(self) -> Result<isize, ()> {
+                return Ok(Self::raw(self) as isize);
+            }
+            #[inline(always)]
+            pub const fn try_into_u16(self) -> Result<u16, ()> {
+                return Ok(Self::raw(self) as u16);
+            }
+            #[inline(always)]
+            pub const fn try_into_u32(self) -> Result<u32, ()> {
+                return Ok(Self::raw(self) as u32);
+            }
+            #[inline(always)]
+            pub const fn try_into_u64(self) -> Result<u64, ()> {
+                return Ok(Self::raw(self) as u64);
+            }
+            #[inline(always)]
+            pub const fn try_into_u128(self) -> Result<u128, ()> {
+                return Ok(Self::raw(self) as u128);
+            }
+            #[inline(always)]
+            pub const fn try_into_i16(self) -> Result<i16, ()> {
+                return Ok(Self::raw(self) as i16);
+            }
+            #[inline(always)]
+            pub const fn try_into_i32(self) -> Result<i32, ()> {
+                return Ok(Self::raw(self) as i32);
+            }
+            #[inline(always)]
+            pub const fn try_into_i64(self) -> Result<i64, ()> {
+                return Ok(Self::raw(self) as i64);
+            }
+            #[inline(always)]
+            pub const fn try_into_i128(self) -> Result<i128, ()> {
+                return Ok(Self::raw(self) as i128);
+            }
+            #[inline(always)]
+            pub const fn try_into_f32(self) -> Result<f32, ()> {
+                return Ok(Self::raw(self) as f32);
+            }
+            #[inline(always)]
+            pub const fn try_into_f64(self) -> Result<f64, ()> {
+                return Ok(Self::raw(self) as f64);
+            }
+            #[inline(always)]
+            pub const fn try_into_u8(self) -> Result<u8, ()> {
+                let r = Self::raw(self);
+                let t = r as u8;
+                return if t as u16 == r { Ok(t) } else { Err(()) };
+            }
+            #[inline(always)]
+            pub const fn try_into_i8(self) -> Result<i8, ()> {
+                let r = Self::raw(self);
+                let t = r as i8;
+                return if t as u16 == r && t >= 0 {
+                    Ok(t)
+                }
+                else {
+                    Err(())
+                };
+            }
+            #[inline(always)]
+            pub const fn try_make(it: u16) -> Result<Self, u16> {
+                return if it <= 1000 && it % 4 == 0 && super::is_sparse(it) {
+                    Ok(Self(it))
+                }
+                else {
+                    Err(it)
+                };
+            }
+        }
+        impl SlotsItems {
+            #[must_use]
+            #[inline(always)]
+            const fn is_valid(value: u16) -> bool {
+                return value <= 1000
+                    && value % 4 == 0
+                    && super::is_sparse(value);
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub(self) fn or_panic(it: u16) -> Slots {
+                return if it <= 1000 && it % 4 == 0 && super::is_sparse(it) {
+                    Slots(it)
+                }
+                else {
+                    core::panic!(
+                        "Slots: value not in ..=1000 & mul(4) or rejected by is_sparse"
+                    )
+                };
+            }
+            #[doc(hidden)]
+            #[must_use]
+            #[inline(always)]
+            pub(self) const fn proven(raw: u16) -> Slots {
+                debug_assert!(
+                    self::SlotsItems::is_valid(raw),
+                    "typekin closure proof violated",
+                );
+                return Slots(raw);
+            }
+            #[doc(hidden)]
+            const CLOSURE_VALUES: typekin::proof::internal::closure::Values = {
+                let candidates =
+                    typekin::proof::internal::closure::Values::of_pieces(
+                        false,
+                        u16::BITS,
+                        &[typekin::proof::IntPiece::new(0, 1000).with_step(4)],
+                    );
+                let mut valid = typekin::proof::internal::closure::Values::new(
+                    false,
+                    u16::BITS,
+                );
+                let mut index = 0;
+                while index < candidates.len() {
+                    let raw = candidates.get(index);
+                    let value = raw as u16;
+                    if SlotsItems::is_valid(value) {
+                        valid.insert(raw);
+                    }
+                    index += 1;
+                }
+                valid
+            };
+            #[doc(hidden)]
+            const CLOSURE_PROOF_0: () =
+                typekin::proof::internal::closure::prove_closed(
+                    &SlotsItems::CLOSURE_VALUES,
+                    typekin::proof::internal::closure::IntOp::BitAnd,
+                    typekin::proof::internal::closure::OverflowPolicy::Wrapping,
+                    typekin::proof::internal::closure::Operand::Valid,
+                    "Slots & Slots not closed: result not in ..=1000 & mul(4) or rejected by is_sparse: ",
+                    ("", " & ", ""),
+                );
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub(self) const fn result_or_panic(value: u16) -> Slots {
+                return if value <= 1000
+                    && value % 4 == 0
+                    && super::is_sparse(value)
+                {
+                    Slots(value)
+                }
+                else {
+                    core::panic!(
+                        "Slots: operation result not in ..=1000 & mul(4) or rejected by is_sparse"
+                    )
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            pub(self) const fn make(value: u16) -> Option<Slots> {
+                return if value <= 1000
+                    && value % 4 == 0
+                    && super::is_sparse(value)
+                {
+                    Some(Slots(value))
+                }
+                else {
+                    None
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            pub(self) const fn make_proven(value: u16) -> Option<Slots> {
+                return Some(SlotsItems::proven(value));
+            }
+        }
+        impl Slots {
+            #[must_use]
+            #[inline(always)]
+            pub const fn byte0(self) -> u8 {
+                return (Self::raw(self) >> 8 * 0usize & 0xFF as u16) as u8;
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn byte1(self) -> u8 {
+                return (Self::raw(self) >> 8 * 1usize & 0xFF as u16) as u8;
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn word0(self) -> u16 {
+                return (Self::raw(self) >> 16 * 0usize & 0xFFFF as u16) as u16;
+            }
+        }
+        impl typekin::proof::IntKin for Slots {
+            const DOMAIN: typekin::proof::IntDomain<Self> = {
+                let domain =  typekin::proof::IntDomain::new(false, u16::BITS).without_form("the domain of Slots calls self::is_sparse, opaque to subdomain proofs").with_domain_dsl("..=1000 & mul(4) & self::is_sparse(_)").with_declaration(12193658402509790435u64);
+                unsafe { domain.vouched() }
+            };
+        }
+        impl AsRef<u16> for Slots {
+            #[inline(always)]
+            fn as_ref(&self) -> &u16 {
+                return &self.0;
+            }
+        }
+        impl core::str::FromStr for Slots {
+            type Err = ();
+            #[inline(always)]
+            fn from_str(source: &str) -> Result<Self, Self::Err> {
+                let value = match <u16 as core::str::FromStr>::from_str(source)
+                {
+                    Ok(value) => value,
+                    Err(_) => {
+                        return Err(());
+                    }
+                };
+                return if value <= 1000
+                    && value % 4 == 0
+                    && super::is_sparse(value)
+                {
+                    Ok(Self(value))
+                }
+                else {
+                    Err(())
+                };
+            }
+        }
+        impl From<Slots> for usize {
+            #[inline(always)]
+            fn from(value: Slots) -> Self {
+                return value.raw() as Self;
+            }
+        }
+        impl From<Slots> for isize {
+            #[inline(always)]
+            fn from(value: Slots) -> Self {
+                return value.raw() as Self;
+            }
+        }
+        impl From<Slots> for u16 {
+            #[inline(always)]
+            fn from(value: Slots) -> Self {
+                return value.raw() as Self;
+            }
+        }
+        impl From<Slots> for u32 {
+            #[inline(always)]
+            fn from(value: Slots) -> Self {
+                return value.raw() as Self;
+            }
+        }
+        impl From<Slots> for u64 {
+            #[inline(always)]
+            fn from(value: Slots) -> Self {
+                return value.raw() as Self;
+            }
+        }
+        impl From<Slots> for u128 {
+            #[inline(always)]
+            fn from(value: Slots) -> Self {
+                return value.raw() as Self;
+            }
+        }
+        impl From<Slots> for i16 {
+            #[inline(always)]
+            fn from(value: Slots) -> Self {
+                return value.raw() as Self;
+            }
+        }
+        impl From<Slots> for i32 {
+            #[inline(always)]
+            fn from(value: Slots) -> Self {
+                return value.raw() as Self;
+            }
+        }
+        impl From<Slots> for i64 {
+            #[inline(always)]
+            fn from(value: Slots) -> Self {
+                return value.raw() as Self;
+            }
+        }
+        impl From<Slots> for i128 {
+            #[inline(always)]
+            fn from(value: Slots) -> Self {
+                return value.raw() as Self;
+            }
+        }
+        impl From<Slots> for f32 {
+            #[inline(always)]
+            fn from(value: Slots) -> Self {
+                return value.raw() as Self;
+            }
+        }
+        impl From<Slots> for f64 {
+            #[inline(always)]
+            fn from(value: Slots) -> Self {
+                return value.raw() as Self;
+            }
+        }
+        impl TryFrom<Slots> for u8 {
+            type Error = ();
+            #[inline(always)]
+            fn try_from(value: Slots) -> Result<Self, Self::Error> {
+                return typekin::facet::TryIntoPrim::try_into_u8(value);
+            }
+        }
+        impl TryFrom<Slots> for i8 {
+            type Error = ();
+            #[inline(always)]
+            fn try_from(value: Slots) -> Result<Self, Self::Error> {
+                return typekin::facet::TryIntoPrim::try_into_i8(value);
+            }
+        }
+        impl core::fmt::Debug for Slots {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                return f
+                    .debug_tuple("Slots")
+                    .field(&{
+                        let raw = self.0;
+                        #[allow(unused_comparisons)]
+                        let held = (0 <= raw) & (raw <= 1000);
+                        debug_assert!(
+                            held,
+                            "typekin storage invariant violated"
+                        );
+                        unsafe { core::hint::assert_unchecked(held) };
+                        raw
+                    })
+                    .finish();
+            }
+        }
+        impl core::hash::Hash for Slots {
+            #[inline(always)]
+            fn hash<H>(
+                &self,
+                state: &mut H,
+            ) where
+                H: core::hash::Hasher,
+            {
+                return core::hash::Hash::hash(
+                    &{
+                        let raw = self.0;
+                        #[allow(unused_comparisons)]
+                        let held = (0 <= raw) & (raw <= 1000);
+                        debug_assert!(
+                            held,
+                            "typekin storage invariant violated"
+                        );
+                        unsafe { core::hint::assert_unchecked(held) };
+                        raw
+                    },
+                    state,
+                );
+            }
+        }
+        impl typekin::facet::AddRhs<Slots, Token> for Slots {
+            type Output = Slots;
+            #[inline(always)]
+            #[track_caller]
+            fn add(
+                self,
+                rhs: Slots,
+            ) -> Self::Output {
+                let lhs = Slots::raw(self);
+                let rhs = Slots::raw(rhs);
+                let value = {
+                    debug_assert!(
+                        lhs.checked_add(rhs).is_some(),
+                        "typekin proof violated"
+                    );
+                    unsafe { lhs.unchecked_add(rhs) }
+                };
+                let value = SlotsItems::or_panic(value);
+                return value;
+            }
+            type Value = Slots;
+            #[inline(always)]
+            fn checked_add(
+                self,
+                rhs: Slots,
+            ) -> Option<Self::Value> {
+                let lhs = Slots::raw(self);
+                let rhs = Slots::raw(rhs);
+                return match lhs.checked_add(rhs) {
+                    Some(value) => SlotsItems::make(value),
+                    None => None,
+                };
+            }
+        }
+        impl<T: MathRhs<Self>> core::ops::Add<T> for Slots {
+            type Output = Self;
+            #[inline(always)]
+            #[track_caller]
+            fn add(
+                self,
+                rhs: T,
+            ) -> Self::Output {
+                return T::apply_add(self, rhs);
+            }
+        }
+        impl<T: MathRhs<Self>> core::ops::AddAssign<T> for Slots {
+            #[inline(always)]
+            #[track_caller]
+            fn add_assign(
+                &mut self,
+                rhs: T,
+            ) {
+                *self = *self + rhs;
+            }
+        }
+        impl<T: MathRhs<Self>> core::ops::Sub<T> for Slots {
+            type Output = Self;
+            #[inline(always)]
+            #[track_caller]
+            fn sub(
+                self,
+                rhs: T,
+            ) -> Self::Output {
+                return T::apply_sub(self, rhs);
+            }
+        }
+        impl<T: MathRhs<Self>> core::ops::SubAssign<T> for Slots {
+            #[inline(always)]
+            #[track_caller]
+            fn sub_assign(
+                &mut self,
+                rhs: T,
+            ) {
+                *self = *self - rhs;
+            }
+        }
+        impl<T: MathRhs<Self>> core::ops::Mul<T> for Slots {
+            type Output = Self;
+            #[inline(always)]
+            #[track_caller]
+            fn mul(
+                self,
+                rhs: T,
+            ) -> Self::Output {
+                return T::apply_mul(self, rhs);
+            }
+        }
+        impl<T: MathRhs<Self>> core::ops::MulAssign<T> for Slots {
+            #[inline(always)]
+            #[track_caller]
+            fn mul_assign(
+                &mut self,
+                rhs: T,
+            ) {
+                *self = *self * rhs;
+            }
+        }
+        impl<T: MathRhs<Self>> core::ops::Div<T> for Slots {
+            type Output = Self;
+            #[inline(always)]
+            #[track_caller]
+            fn div(
+                self,
+                rhs: T,
+            ) -> Self::Output {
+                return T::apply_div(self, rhs);
+            }
+        }
+        impl<T: MathRhs<Self>> core::ops::DivAssign<T> for Slots {
+            #[inline(always)]
+            #[track_caller]
+            fn div_assign(
+                &mut self,
+                rhs: T,
+            ) {
+                *self = *self / rhs;
+            }
+        }
+        impl<T: MathRhs<Self>> core::ops::Rem<T> for Slots {
+            type Output = Self;
+            #[inline(always)]
+            #[track_caller]
+            fn rem(
+                self,
+                rhs: T,
+            ) -> Self::Output {
+                return T::apply_rem(self, rhs);
+            }
+        }
+        impl<T: MathRhs<Self>> core::ops::RemAssign<T> for Slots {
+            #[inline(always)]
+            #[track_caller]
+            fn rem_assign(
+                &mut self,
+                rhs: T,
+            ) {
+                *self = *self % rhs;
+            }
+        }
+        impl typekin::facet::BitAndRhs<Slots, Token> for Slots {
+            type Output = Slots;
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
+            #[inline(always)]
+            fn bitand(
+                self,
+                rhs: Slots,
+            ) -> Self::Output {
+                let lhs = Slots::raw(self);
+                let rhs = Slots::raw(rhs);
+                let value = lhs & rhs;
+                let value = SlotsItems::proven(value);
+                return value;
+            }
+            type Value = Slots;
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
+            #[inline(always)]
+            fn checked_bitand(
+                self,
+                rhs: Slots,
+            ) -> Option<Self::Value> {
+                let lhs = Slots::raw(self);
+                let rhs = Slots::raw(rhs);
+                return match Some(lhs & rhs) {
+                    Some(value) => SlotsItems::make_proven(value),
+                    None => None,
+                };
+            }
+        }
+        impl<T: BitRhs<Self>> core::ops::BitAnd<T> for Slots {
+            type Output = Self;
+            #[inline(always)]
+            #[track_caller]
+            fn bitand(
+                self,
+                rhs: T,
+            ) -> Self::Output {
+                return T::apply_bitand(self, rhs);
+            }
+        }
+        impl<T: BitRhs<Self>> core::ops::BitAndAssign<T> for Slots {
+            #[inline(always)]
+            #[track_caller]
+            fn bitand_assign(
+                &mut self,
+                rhs: T,
+            ) {
+                *self = *self & rhs;
+            }
+        }
+        impl<T: BitRhs<Self>> core::ops::BitOr<T> for Slots {
+            type Output = Self;
+            #[inline(always)]
+            #[track_caller]
+            fn bitor(
+                self,
+                rhs: T,
+            ) -> Self::Output {
+                return T::apply_bitor(self, rhs);
+            }
+        }
+        impl<T: BitRhs<Self>> core::ops::BitOrAssign<T> for Slots {
+            #[inline(always)]
+            #[track_caller]
+            fn bitor_assign(
+                &mut self,
+                rhs: T,
+            ) {
+                *self = *self | rhs;
+            }
+        }
+        impl<T: BitRhs<Self>> core::ops::BitXor<T> for Slots {
+            type Output = Self;
+            #[inline(always)]
+            #[track_caller]
+            fn bitxor(
+                self,
+                rhs: T,
+            ) -> Self::Output {
+                return T::apply_bitxor(self, rhs);
+            }
+        }
+        impl<T: BitRhs<Self>> core::ops::BitXorAssign<T> for Slots {
+            #[inline(always)]
+            #[track_caller]
+            fn bitxor_assign(
+                &mut self,
+                rhs: T,
+            ) {
+                *self = *self ^ rhs;
+            }
+        }
+        impl core::ops::Shl<u32> for Slots {
+            type Output = Self;
+            #[inline(always)]
+            #[track_caller]
+            fn shl(
+                self,
+                rhs: u32,
+            ) -> Self::Output {
+                return typekin::facet::Shift::<Token>::shl(self, rhs);
+            }
+        }
+        impl core::ops::ShlAssign<u32> for Slots {
+            #[inline(always)]
+            #[track_caller]
+            fn shl_assign(
+                &mut self,
+                rhs: u32,
+            ) {
+                *self = *self << rhs;
+            }
+        }
+        impl core::ops::Shr<u32> for Slots {
+            type Output = Self;
+            #[inline(always)]
+            #[track_caller]
+            fn shr(
+                self,
+                rhs: u32,
+            ) -> Self::Output {
+                return typekin::facet::Shift::<Token>::shr(self, rhs);
+            }
+        }
+        impl core::ops::ShrAssign<u32> for Slots {
+            #[inline(always)]
+            #[track_caller]
+            fn shr_assign(
+                &mut self,
+                rhs: u32,
+            ) {
+                *self = *self >> rhs;
+            }
+        }
+        impl core::ops::Not for Slots {
+            type Output = Self;
+            #[inline(always)]
+            #[track_caller]
+            fn not(self) -> Self::Output {
+                return typekin::facet::Unary::<Token>::not(self);
+            }
+        }
+        impl core::fmt::Binary for Slots {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                let raw = Self::raw(*self);
+                return core::fmt::Binary::fmt(&raw, f);
+            }
+        }
+        impl core::fmt::Octal for Slots {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                let raw = Self::raw(*self);
+                return core::fmt::Octal::fmt(&raw, f);
+            }
+        }
+        impl core::fmt::LowerHex for Slots {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                let raw = Self::raw(*self);
+                return core::fmt::LowerHex::fmt(&raw, f);
+            }
+        }
+        impl core::fmt::UpperHex for Slots {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                let raw = Self::raw(*self);
+                return core::fmt::UpperHex::fmt(&raw, f);
+            }
+        }
+        impl PartialEq<u16> for Slots
+        where
+            u16: Copy,
+        {
+            #[inline(always)]
+            fn eq(
+                &self,
+                rhs: &u16,
+            ) -> bool {
+                let lhs = Self::raw(*self);
+                let rhs =
+                    <u16 as typekin::facet::Seal<Slots, Token>>::conversion(
+                        *rhs,
+                    );
+                return lhs == rhs;
+            }
+        }
+        impl PartialOrd<u16> for Slots
+        where
+            u16: Copy,
+        {
+            #[inline(always)]
+            fn partial_cmp(
+                &self,
+                rhs: &u16,
+            ) -> Option<core::cmp::Ordering> {
+                return<Self as typekin::facet::Compare<Token> > ::compare_friend(self, rhs);
+            }
+        }
+        impl typekin::facet::Typekin for Slots {
+            type Raw = u16;
+            type Error = u16;
+            type Conversions = typekin::facet::Targets<
+                true,
+                true,
+                false,
+                true,
+                true,
+                true,
+                true,
+                false,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+            >;
+            const FAILURE_VALUE: &'static str =
+                "Slots: value not in ..=1000 & mul(4) or rejected by is_sparse";
+            const FAILURE_RESULT: &'static str = "Slots: operation result not in ..=1000 & mul(4) or rejected by is_sparse";
+            const FAILURE_MAP: &'static str = "Slots: map result not in ..=1000 & mul(4) or rejected by is_sparse";
+            const FAILURE_OVERFLOW: &'static str = "Slots: arithmetic overflow";
+            const FAILURE_DIVISION_BY_ZERO: &'static str =
+                "Slots: division by zero";
+            const FAILURE_SYNTAX: &'static str = "Slots: text not a u16";
+            #[inline(always)]
+            fn try_construct(it: u16) -> Result<Self, u16> {
+                return if it <= 1000 && it % 4 == 0 && super::is_sparse(it) {
+                    Ok(Self(it))
+                }
+                else {
+                    Err(it)
+                };
+            }
+            #[inline(always)]
+            fn raw(self) -> u16 {
+                return {
+                    let raw = self.0;
+                    #[allow(unused_comparisons)]
+                    let held = (0 <= raw) & (raw <= 1000);
+                    debug_assert!(held, "typekin storage invariant violated");
+                    unsafe { core::hint::assert_unchecked(held) };
+                    raw
+                };
+            }
+        }
+        impl typekin::facet::TryIntoPrim for Slots {
+            #[cfg(target_pointer_width = "16")]
+            #[inline(always)]
+            fn try_into_isize(self) -> Result<isize, ()> {
+                return Ok(Self::raw(self) as isize);
+            }
+            #[inline(always)]
+            fn try_into_i16(self) -> Result<i16, ()> {
+                return Ok(Self::raw(self) as i16);
+            }
+        }
+        impl typekin::facet::TypekinCore for Slots {
+            type Operations = typekin::facet::CoreOps<
+                true,
+                true,
+                false,
+                true,
+                true,
+                true,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                true,
+                true,
+                true,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+            >;
+        }
+        impl typekin::facet::Aspects for Slots {
+            type Arith = typekin::facet::Primitive;
+            type Level = typekin::facet::Panics;
+            type Produce = typekin::facet::Validated;
+        }
+        impl typekin::facet::TypekinMath<Token> for Slots {
+            type Operations = typekin::facet::MathOps<
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                false,
+                true,
+            >;
+        }
+    };
+}
+#[allow(unused_imports)]
+pub use slots::Slots;
+#[allow(unused_imports)]
+pub use slots::slots;
+
 fn main() {
     let half = Percent::try_make(50).unwrap();
     let third = Percent::try_make(33).unwrap();
@@ -7216,8 +8851,13 @@ fn main() {
     let sum = six + six;
     let masked = six & 0b11;
 
+    let wide = Slots::try_make(960).unwrap();
+    let narrow = Slots::try_make(520).unwrap();
+    let shared = wide & narrow;
+
     println!("{} {}", ratio.raw(), middle.raw());
     println!("{}", combined.raw());
     println!("{}", step.raw());
     println!("{} {}", sum.raw(), masked.raw());
+    println!("{}", shared.raw());
 }

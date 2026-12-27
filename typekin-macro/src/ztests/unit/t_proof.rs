@@ -570,15 +570,48 @@ mod tests {
     }
 
     #[test]
-    fn prove_rejects_callbacks_of_a_wider_type() {
-        let input = "domain = crate::is_valid(_), prove = div";
+    fn prove_rejects_callbacks_over_too_many_values() {
+        let input = "domain = ..=1000 & crate::is_valid(_), prove = div";
         let expansion = expansion_of(input, N::U016);
         assert!(expansion.is_err(), "{input}");
 
         assert_eq!(
             expansion.unwrap_err().to_string(),
-            "`prove` needs an interval domain; the functions in `domain` are opaque to closure proofs; enumeration proves them on `u8` and `i8` types \
-            only"
+            "`prove` needs an interval domain; the functions in `domain` are \
+            opaque to closure proofs; enumeration needs the rest of the domain \
+            to admit at most 256 values"
+        );
+    }
+
+    #[test]
+    fn prove_enumerates_callbacks_of_a_wider_type_with_few_values() {
+        let input = "without = external, domain = ..=1000 & mul(4) & \
+            crate::is_valid(_), prove = div";
+        let expansion = proven_expansion_of(input, N::U016);
+        let body = impl_body(&expansion, "DivRhs for Percent");
+
+        assert!(
+            body.contains("PercentItems :: proven (__value)"),
+            "{input}: {body}"
+        );
+        assert!(
+            expansion.contains("const CLOSURE_VALUES :"),
+            "{input}: {expansion}"
+        );
+    }
+
+    #[test]
+    fn prove_rejects_a_primitive_right_hand_side_of_a_wider_type() {
+        let input =
+            "domain = ..=1000 & mul(4) & crate::is_valid(_), prove = div(u16)";
+        let expansion = expansion_of(input, N::U016);
+        assert!(expansion.is_err(), "{input}");
+
+        assert_eq!(
+            expansion.unwrap_err().to_string(),
+            "`prove` needs an interval domain; the functions in `domain` are \
+            opaque to closure proofs; enumeration tries every right-hand side \
+            value on `u8` and `i8` types only"
         );
     }
 

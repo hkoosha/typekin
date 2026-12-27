@@ -77,6 +77,7 @@ pub(crate) static CHECKED: LazyLock<Checked> = LazyLock::new(|| {
             &FLOAT_OUTSIDE,
             &PROVE_ENUMERATION_REFUTED,
             &PROVE_ENUMERATION_FORWARD,
+            &PROVE_ENUMERATION_WIDE,
             &RESCALE_HOLEY_SOURCE,
             &RESCALE_POINT_SOURCE,
             &RESCALE_GRANTS_NO_MAKE,
@@ -1110,6 +1111,21 @@ const fn is_odd(raw: i8) -> bool {
 
 #[typekin::integral(domain = self::is_odd(_), prove = midpoint)]
 pub struct Odd(i8);
+"#,
+};
+
+/// A wider type tries the 201 values its domain admits without the callback:
+/// `-500` is the first valid left operand.
+pub(crate) const PROVE_ENUMERATION_WIDE: Rejection = Rejection {
+    name: "prove_enumeration_refutes_a_wider_type",
+    expected: "Small + Small not closed: result not in -1000..=1000 & mul(10) or rejected by is_small: -500 + -500 = -1000",
+    source: r#"
+const fn is_small(raw: i16) -> bool {
+    return -500 <= raw && raw <= 500;
+}
+
+#[typekin::integral(domain = -1000..=1000 & mul(10) & self::is_small(_), prove = add)]
+pub struct Small(i16);
 "#,
 };
 

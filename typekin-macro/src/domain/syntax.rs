@@ -1,19 +1,59 @@
-//! The `domain` expression language (integral and float subjects).
+//! Reads a domain, such as `domain = (1..12 | 87..) & !{10} & !mul(3)`.
 //!
-//! A domain is a set of values of the field's type, written as a set
-//! expression: `domain = (1..12 | 87..) & !{10} & !mul(3)`. The consumer's
-//! own functions can narrow it: `domain = 1.. & self::is_prime(_)`.
+//! A domain is the set of valid values of a type. This file only reads what you
+//! wrote. It doesn't know yet whether the type is a `u8` or an `f64`. `int` and
+//! `float` find out what the domain means for it.
 //!
-//! Parsing is syntax only; the value type is known later, in `resolve`, which
-//! types constants, folds them per pointer width, normalizes (never adding
-//! comparisons), probes zero exactly, and emits one expression or a
-//! per-width `cfg` block. Integers resolve in `domain::int`, floats in
-//! `domain::float`.
+//! # In plain words
+//!
+//! - `_`: every value, the same as no `domain`. It stands alone.
+//! - `1..12`, `87..`, `..=100`: ranges, as in Rust.
+//! - `{10}`, `{1, 3, 7}`: exactly these values.
+//! - `mul(3)`: the multiples of 3.
+//! - `is_power_of_two`, `is_nan`: the values for which this method returns
+//!   `true`.
+//! - `abs in ..=1000`: the values whose `abs()` is in `..=1000`.
+//!   `abs !in ..=1000` are the ones where it is not. After `in` comes a set as
+//!   above, but without methods: `count_ones in {1}`,
+//!   `rem_euclid(16) in {3, 5}`, `abs in (..5 | 10..)`.
+//! - `ilog2 in 3..=5`: the values from 8 to 63, for unsigned types only. Zero
+//!   has no `ilog2`. So it is not in `ilog2 in …`, but always in `ilog2 !in …`.
+//!
+//! Sets are combined like a `HashSet` in Rust:
+//!
+//! - `!a`: every value of the type that is not in `a`.
+//! - `a & b`: the values that are in both.
+//! - `a | b`: the values that are in one of them.
+//!
+//! So `(1..12 | 87..) & !{10} & !mul(3)` is 1 to 11, and everything from 87,
+//! but not 10 and no multiple of 3.
+//!
+//! `&` comes before `|`, as in Rust: `..5 | 10.. & ..20` is
+//! `..5 | (10.. & ..20)`. If something could be read in two ways, it is an
+//! error that asks for parentheses. `abs in ..5 | 10..` could be
+//! `abs in (..5 | 10..)` or `(abs in ..5) | 10..`.
+//!
+//! `!` belongs to the set right after it, so `!1..5` and `!{0} & 5..` need no
+//! parentheses. `!abs in ..3` is an error, because it looks like the opposite
+//! of `abs`. Write `abs !in ..3`.
+//!
+//! The numbers are literals, `u32::MAX` and `u32::MIN`, or constants of floats
+//! such as `f64::INFINITY` and `f64::consts::PI`. Nothing is calculated:
+//! `1..10 - 2` is an error. A number alone is not a set, so write `{5}`.
+//!
+//! You can also call your own functions: `1.. & self::is_prime(_)`. Typekin
+//! can't look into them. So they can only make the whole domain smaller, which
+//! means that they are only allowed next to the outermost `&`. The set is
+//! always checked first, then the functions in the order you wrote them.
+//!
+//! For floats, ranges, `{…}` and `mul(…)` never contain NaN. So their opposite
+//! always does: `!{0.5}` contains NaN. To say "positive", write
+//! `0.0.. & !{0.0}`. The generated code is just `> 0.0`.
 //!
 //! # Grammar
 //!
-//! EBNF over Rust tokens. This grammar is the source of truth; the parser below
-//! implements it rule by rule.
+//! This is EBNF over Rust tokens. If it differs from the text above, the
+//! grammar is right. The parser below follows it rule by rule.
 //!
 //! ```text
 //! domain        = "_" | union | condition , { "&" , condition } ;
@@ -37,10 +77,11 @@
 //!
 //! range         = [ constant ] , ".." , [ constant ]
 //!               | [ constant ] , "..=" , constant ;
-//! roster        = "{" , constant , { "," , constant } , [ "," ] , "}" ;
+//! roster        = "{" , constants , "}" ;
 //! multiples     = "mul" , "(" , constant , ")" ;
-//! lens          = name , [ "(" , constant , { "," , constant } , ")" ] ;
-//! predicate     = name ;
+//! lens          = name , [ "(" , [ constants ] , ")" ] ;
+//! constants     = constant , { "," , constant } , [ "," ] ;
+//! predicate     = lens ;
 //! name          = IDENT - ( "mul" | "MIN" | "MAX" ) ;
 //! constant      = [ "-" ] , ( INTEGER | FLOAT | int_bound | float_const ) ;
 //! int_bound     = INT_TYPE , "::" , ( "MIN" | "MAX" ) ;
@@ -49,87 +90,17 @@
 //!                 "consts" , "::" , IDENT ;
 //! ```
 //!
-//! - `function` is a function of the consumer's that takes the value and
-//!   returns `bool`. Its path has at least one `::`, so it never meets a name
-//!   of typekin's; PATH_IDENT includes `crate`, `self`, `super`, and `Self`,
-//!   the annotated type. Typekin cannot see what it admits, so it stands only
-//!   beside the top-level `&`, never in a union, a complement, parentheses,
-//!   or after `in`. An image beside `&` needs parentheses here too.
-//! - `|` is union, `&` intersection, and `!` complement within the type (NaN
-//!   included for floats). `!` applies to the unary right after it, and `&`
-//!   binds tighter than `|`, as in Rust; that is the grammar's only precedence
-//!   rule.
-//! - `range` is a Rust range over the type, `roster` its listed values, and
-//!   `multiples` the values `v` with `v % c == 0`; none of them holds NaN.
-//! - `predicate` holds the values whose method returns true
-//!   (`is_power_of_two`, `is_nan`); `image` holds the values whose lens result
-//!   (`abs`, `rem_euclid(16)`) lies in `value_unary`, a set of lens results,
-//!   and with `!in` the values whose lens result does not.
-//! - A `closed` unary does not end in an image. Only it may precede `|` or `&`,
-//!   which could extend either the image's values or the surrounding set, and
-//!   only it may follow `!`, which would read as complementing the lens.
-//! - INTEGER and FLOAT are Rust literals; an INTEGER suffix must name the
-//!   operand type. INT_TYPE and FLOAT_TYPE are primitive type names. Names are
-//!   checked against the whitelist once the value type is known.
-//!
-//! # In plain words
-//!
-//! An unofficial summary for reading and writing domains. It may simplify,
-//! omit, or fall behind the EBNF above, which decides every disagreement.
-//!
-//! A domain is the set of values a type accepts, and you write that set
-//! directly:
-//!
-//! - `_`: every value, the same as no `domain`. It stands alone.
-//! - `1..12`, `87..`, `..=100`: Rust ranges.
-//! - `{10}`, `{1, 3, 7}`: exactly these values.
-//! - `mul(3)`: the multiples of 3.
-//! - `is_power_of_two`, `is_nan`: the values for which that method returns
-//!   `true`.
-//! - `abs in ..=1000`: the values whose `abs()` lies in `..=1000`, and
-//!   `abs !in ..=1000` the values whose `abs()` does not. After `in` comes a
-//!   set of the function's results, built like any other set but without
-//!   functions: `count_ones in {1}`, `rem_euclid(16) in {3, 5}`,
-//!   `abs in (..5 | 10..)`.
-//! - `ilog2 in 3..=5` (unsigned only): the values with that many binary
-//!   digits above the leading one, `8..=63`. Zero has no `ilog2`, so it lies
-//!   in no `ilog2 in S`, and in every complement of one (`ilog2 !in S`,
-//!   `ilog2 in !{3}`). Typing turns it into ranges of the value.
-//!
-//! Sets combine like Rust's `HashSet` operators:
-//!
-//! - `!a` is every value of the type that is not in `a`;
-//! - `a & b` holds the values in both;
-//! - `a | b` holds the values in either.
-//!
-//! So `(1..12 | 87..) & !{10} & !mul(3)` accepts 1 to 11 and 87 upward, except
-//! 10 and the multiples of 3. One precedence rule applies: `&` binds tighter
-//! than `|`, as in Rust and in logic, so `..5 | 10.. & ..20` is
-//! `..5 | (10.. & ..20)`. Wherever else two readings are possible, the domain is
-//! rejected with a request for parentheses instead of picking one: an `in` set
-//! followed by `|` or `&`. `abs in ..5 | 10..` could mean "`abs` below 5 or
-//! from 10" or "`abs` below 5, or any value from 10"; write
-//! `abs in (..5 | 10..)` or `(abs in ..5) | 10..`.
-//!
-//! `!` takes the set right after it, so `!1..5`, `!{0} & 5..`, and
-//! `{0} | abs in 5..10` need no parentheses. A function's set is complemented
-//! with `!in`: `abs !in ..3`. A leading `!`, as in `!abs in ..3`, would read as
-//! complementing `abs` and is rejected.
-//!
-//! Constants are literals, the type's `MIN`/`MAX` (`u32::MAX`), and float
-//! constants such as `f64::INFINITY` or `f64::consts::PI`. They are never
-//! computed: `1..10 - 2` is an error, not `1..8`. A lone value is not a set;
-//! write `{5}`, not `5`.
-//!
-//! A function of your own is called on the value, `_`, by a path:
-//! `self::is_prime(_)`, `Self::is_known(_)`, `::other::check(_)`. It only
-//! narrows the whole domain: `(1..12 | 87..) & self::is_prime(_)`. The set is
-//! checked first, wherever it is written, then each function in order.
-//!
-//! For floats, ranges, `{…}`, and `mul(…)` never contain NaN, while
-//! complements do: `!{0.5}` accepts NaN, `0.0..` rejects it. There is no `>`;
-//! `0.0.. & !{0.0}` reads "positive" and compiles to the single comparison
-//! `> 0.0`.
+//! - `function` is one of yours. Its path has at least one `::`, so it can't be
+//!   mixed up with a name of typekin. PATH_IDENT includes `crate`, `self`,
+//!   `super` and `Self`.
+//! - `image` is a method whose result is tested. The method is called a lens
+//!   here, because the value is seen through it.
+//! - A `closed` part doesn't end in an image. Only such a part may come before
+//!   `|` or `&`, because they could belong to the image as well. And only such
+//!   a part may come after `!`.
+//! - INTEGER and FLOAT are Rust literals. If an INTEGER has a suffix, it must
+//!   be the type of the value.
+//! - Whether a `name` exists is checked later, once the type is known.
 
 use std::collections::BTreeMap;
 
@@ -145,6 +116,7 @@ use syn::buffer::Cursor;
 use syn::parse::{
     Parse,
     ParseStream,
+    Parser as _,
 };
 use syn::{
     LitFloat,
@@ -165,27 +137,29 @@ use crate::zmachinery::values::{
     N,
 };
 
-/// The integer bound constants a domain may name (`u32::MAX`).
+/// The end of an integer type, as in `u32::MAX`.
 pub(crate) const MIN: &str = "MIN";
 pub(crate) const MAX: &str = "MAX";
-/// The multiples set, `mul(3)`.
+/// The name in `mul(3)`.
 const MUL: &str = "mul";
-/// How deep parentheses may nest. Every stage recurses once or more per
-/// level, so a deeper domain could overflow the stack.
+/// How deep parentheses can be nested. Everything here is recursive, so without
+/// a limit the compiler could run out of stack.
 const MAX_NESTING: usize = 64;
 
 // =============================================================================
 // Syntax
 
-/// A parsed, untyped domain expression.
+/// A domain as you wrote it.
 #[derive(Clone)]
 pub(crate) struct Domain {
     pub(crate) root: Node,
     pub(crate) span: Span,
-    /// The expression as written, for generated documentation.
+    /// The text, for the documentation of the type.
     text: String,
 }
 
+/// A domain is a tree: sets that are combined by `|`, `&` and `!`, with atoms
+/// at the ends.
 #[derive(Clone)]
 #[allow(clippy::large_enum_variant)]
 pub(crate) enum Node {
@@ -195,6 +169,8 @@ pub(crate) enum Node {
     Atom(Atom),
 }
 
+/// The smallest part of a domain: one test, such as `1..12`. With a lens, the
+/// result of a method is tested instead of the value.
 #[derive(Clone)]
 pub(crate) struct Atom {
     pub(crate) lens: Option<Lens>,
@@ -202,16 +178,17 @@ pub(crate) struct Atom {
     pub(crate) span: Span,
 }
 
+/// The method in `abs in 1..5`, or in `is_nan`.
 #[derive(Clone)]
 pub(crate) struct Lens {
     pub(crate) name: Ident,
-    /// `name` as a known function; `None` is reported when typed.
+    /// The method, if typekin knows it. Otherwise this becomes an error later.
     pub(crate) function: Option<FnName>,
     pub(crate) args: Vec<Const>,
 }
 
 impl Lens {
-    /// The lens takes `expected` arguments, else an error at its name.
+    /// Stops the build if the number of arguments is wrong.
     pub(crate) fn check_arity(
         &self,
         expected: usize,
@@ -228,26 +205,24 @@ impl Lens {
     }
 }
 
+/// What a value must be.
 #[derive(Clone)]
 pub(crate) enum Test {
+    /// In a range.
     Range {
         lo: Option<Const>,
         hi: Option<Const>,
         inclusive: bool,
     },
-    /// `{c}`, or its complement `!{c}`.
-    Point {
-        value: Const,
-        negated: bool,
-    },
-    /// `mul(c)`, or its complement `!mul(c)`.
-    Divisible {
-        divisor: Const,
-        negated: bool,
-    },
+    /// Equal to one number, as in `{5}`, or not (`negated`).
+    Point { value: Const, negated: bool },
+    /// A multiple of a number, as in `mul(3)`, or not (`negated`).
+    Divisible { divisor: Const, negated: bool },
+    /// The method itself returns `true`, as in `is_nan`.
     Predicate,
 }
 
+/// A number in a domain.
 #[derive(Clone)]
 pub(crate) struct Const {
     pub(crate) tokens: TokenStream,
@@ -256,7 +231,7 @@ pub(crate) struct Const {
 }
 
 impl Const {
-    /// The constant as written: `-5`, `u8::MAX`.
+    /// The number as you wrote it, such as `-5` or `u8::MAX`.
     pub(crate) fn text(&self) -> String {
         let mut text = String::new();
         spell(self.tokens.clone(), &mut text);
@@ -264,23 +239,21 @@ impl Const {
     }
 }
 
+/// What kind of number it is.
 #[derive(Clone)]
 pub(crate) enum ConstKind {
-    Int {
-        value: Int,
-        suffix: String,
-    },
-    Bound {
-        ty: N,
-        max: bool,
-        negated: bool,
-    },
+    /// A literal such as `5` or `5u8`.
+    Int { value: Int, suffix: String },
+    /// `u8::MAX` or `u8::MIN`.
+    Bound { ty: N, max: bool, negated: bool },
+    /// A literal such as `0.5`. The digits are kept as text, because `f32` and
+    /// `f64` round them differently.
     Float {
         digits: String,
         suffix: String,
         negated: bool,
     },
-    /// `f64::MAX`, `f64::INFINITY`, `core::f64::consts::PI`, …
+    /// A constant such as `f64::INFINITY`, or `f64::consts::PI` (`consts`).
     FloatPath {
         ty: F,
         name: String,
@@ -289,15 +262,15 @@ pub(crate) enum ConstKind {
     },
 }
 
-/// Where a set expression stands: the domain, or the values after `in`, which
-/// hold no lens or predicate.
+/// Where a set is: in the domain itself, or after `in`, where no methods are
+/// allowed.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum Scope {
     Domain,
     Values,
 }
 
-/// The binary set operators; `&` binds tighter than `|`.
+/// `|` and `&`.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum SetOp {
     Union,
@@ -305,7 +278,7 @@ enum SetOp {
 }
 
 impl SetOp {
-    /// `|` or `&`, but not `||` or `&&`.
+    /// Whether `|` or `&` comes next, but not `||` or `&&`.
     fn peek(input: ParseStream) -> Option<Self> {
         return if input.peek(Token![|]) && !input.peek(Token![||]) {
             Some(Self::Union)
@@ -322,14 +295,18 @@ impl SetOp {
         self,
         input: ParseStream,
     ) -> syn::Result<()> {
-        #[allow(dropping_copy_types)]
         match self {
-            Self::Union => drop(input.parse::<Token![|]>()?),
-            Self::Inter => drop(input.parse::<Token![&]>()?),
+            Self::Union => {
+                input.parse::<Token![|]>()?;
+            }
+            Self::Inter => {
+                input.parse::<Token![&]>()?;
+            }
         }
         return Ok(());
     }
 
+    /// The operator as text.
     fn symbol(self) -> &'static str {
         return match self {
             Self::Union => "|",
@@ -351,20 +328,20 @@ impl Parse for Domain {
     }
 }
 
-/// The value of `domain`: a set, the consumer's functions that
-/// narrow it, or both; neither for `_`, every value.
+/// Everything after `domain =`: a set and your own functions. Both are empty
+/// for `_`.
 pub(crate) struct Condition {
     pub(crate) set: Option<Domain>,
-    /// In the order written.
+    /// Your functions, in the order you wrote them.
     pub(crate) functions: Vec<Function>,
 }
 
-/// A function of the consumer's that a domain calls: `self::is_even(_)`.
+/// One of your functions, as in `self::is_even(_)`.
 #[derive(Clone)]
 pub(crate) struct Function {
     pub(crate) path: Path,
-    /// The path as the caller spelled it; `path` may be anchored where the
-    /// code is hidden.
+    /// The path as you wrote it. `path` itself may be changed, because the
+    /// generated code is in another module.
     pub(crate) written: String,
 }
 
@@ -374,7 +351,7 @@ impl Function {
         return Self { path, written };
     }
 
-    /// The function's own name: `is_even`.
+    /// The name without the path, such as `is_even`.
     pub(crate) fn name(&self) -> &Ident {
         return &self.path.segments.last().expect("a path has a name").ident;
     }
@@ -392,8 +369,8 @@ impl Parse for Condition {
         let begin = input.cursor();
         let mut functions = Vec::new();
         let mut sets = Vec::<Domain>::new();
-        // The set inside a lone pair of parentheses, which only the
-        // functions beside it need.
+        // A set such as `(1..5 | 7..)` only needs its parentheses because of
+        // the function next to it. This is the text without them.
         let mut inner = None;
         loop {
             if starts_function(input) {
@@ -455,10 +432,10 @@ impl Parse for Condition {
     }
 }
 
-/// How a published domain writes that nothing restricts the type.
+/// How a type without a domain writes that.
 pub(crate) const EVERY: &str = "_";
 
-/// `_`, every value, which stands alone; `false` where something else does.
+/// Reads `_`. `false` if something else is there.
 pub(crate) fn parse_every(input: ParseStream) -> syn::Result<bool> {
     if !input.peek(Token![_]) {
         return Ok(false);
@@ -473,7 +450,7 @@ pub(crate) fn parse_every(input: ParseStream) -> syn::Result<bool> {
     return Ok(true);
 }
 
-/// The intersection of `sets`, `None` without one.
+/// Combines sets with `&`. `None` if there are none.
 fn intersection(mut sets: Vec<Domain>) -> Option<Domain> {
     if sets.len() < 2 {
         return sets.pop();
@@ -485,8 +462,8 @@ fn intersection(mut sets: Vec<Domain>) -> Option<Domain> {
     return Some(Domain { root, span, text });
 }
 
-/// `path(_)` with a `::` in the path, or a path from `self`, `super`,
-/// `crate`, or `Self`, which can only be a function's.
+/// Whether one of your functions comes next: a path with `::` and parentheses,
+/// or anything that starts with `self`, `super`, `crate` or `Self`.
 pub(crate) fn starts_function(input: ParseStream) -> bool {
     if input.peek(Token![self])
         || input.peek(Token![super])
@@ -501,7 +478,7 @@ pub(crate) fn starts_function(input: ParseStream) -> bool {
     }) && fork.peek(token::Paren);
 }
 
-/// `self::is_even(_)`.
+/// Reads `self::is_even(_)`.
 pub(crate) fn parse_function(input: ParseStream) -> syn::Result<Function> {
     let function = Function::new(input.call(Path::parse_mod_style)?);
     let shape = format!(
@@ -519,7 +496,7 @@ pub(crate) fn parse_function(input: ParseStream) -> syn::Result<Function> {
     return Ok(function);
 }
 
-/// `function` stands where it would not narrow the whole domain.
+/// The error for a function that is not next to the outermost `&`.
 fn misplaced(function: &Function) -> syn::Error {
     let name = &function.written;
     return function.path.errorful(format!(
@@ -528,7 +505,7 @@ fn misplaced(function: &Function) -> syn::Error {
     ));
 }
 
-/// The tokens from `begin` up to `end`, a later cursor of the same buffer.
+/// The tokens from `begin` to `end`.
 fn tokens_between(
     begin: Cursor,
     end: Cursor,
@@ -546,7 +523,7 @@ fn tokens_between(
     return tokens;
 }
 
-/// The tokens from `begin` up to `end`, spelled like the doc text.
+/// The same as text.
 fn spelled(
     begin: Cursor,
     end: Cursor,
@@ -557,13 +534,13 @@ fn spelled(
 }
 
 impl Domain {
-    /// The expression as written.
+    /// The domain as you wrote it.
     pub(crate) fn text(&self) -> &str {
         return &self.text;
     }
 
-    /// The expression as an operand of `&`: in parentheses where `&` would
-    /// split it or read into an image.
+    /// The text for a place next to `&`. It gets parentheses if it would mean
+    /// something else there.
     pub(crate) fn operand(&self) -> String {
         fn image(node: &Node) -> bool {
             return match node {
@@ -580,8 +557,8 @@ impl Domain {
         };
     }
 
-    /// `domain` without NaN: unchanged where it already rejects every NaN,
-    /// else `(domain) & !is_nan`; `!is_nan` at `span` without a domain.
+    /// The domain without NaN, for `normalized_float`. That changes nothing if
+    /// NaN is not valid anyway.
     pub(crate) fn without_nan(
         domain: Option<Self>,
         span: Span,
@@ -615,8 +592,8 @@ impl Domain {
     }
 }
 
-/// The written tokens, spaced like `(1..12 | 87..) & !{10}`, `{1, 3}`, and
-/// `abs in ..=1000`.
+/// Writes tokens with the usual spaces, such as `(1..12 | 87..) & !{10}`, `{1,
+/// 3}` and `abs in ..=1000`.
 fn spell(
     tokens: TokenStream,
     text: &mut String,
@@ -656,6 +633,7 @@ fn spell(
     }
 }
 
+/// The error if something is left over after a set.
 fn stray(input: ParseStream) -> syn::Error {
     let span = input.span();
     let message = if input.peek(Token![+])
@@ -671,7 +649,7 @@ fn stray(input: ParseStream) -> syn::Error {
     return syn::Error::new(span, message);
 }
 
-/// A name, its optional arguments, and `in` or `!in`.
+/// Whether something like `abs in` or `rem_euclid(16) !in` comes next.
 fn starts_image(input: ParseStream) -> bool {
     let fork = input.fork();
     let Ok(name) = fork.parse::<Ident>()
@@ -688,9 +666,8 @@ fn starts_image(input: ParseStream) -> bool {
         || (fork.peek(Token![!]) && fork.peek2(Token![in]));
 }
 
-/// Applies `lens` to every atom of a values-scope set: the image of a union,
-/// intersection, or complement is the union, intersection, or complement of
-/// the images.
+/// Puts the method into every test of the set after `in`: `abs in (..5 | 10..)`
+/// is the same as `(abs in ..5) | (abs in 10..)`.
 fn with_lens(
     node: Node,
     lens: &Lens,
@@ -710,8 +687,8 @@ fn with_lens(
     };
 }
 
-/// `union` and `value_union` (`op` is `|`), or `inter` and `value_inter`
-/// (`&`); `depth` parentheses enclose it.
+/// Reads sets combined by `|`, or by `&`, depending on `op`. `depth` counts the
+/// parentheses around them.
 fn parse_set(
     input: ParseStream,
     scope: Scope,
@@ -736,7 +713,7 @@ fn parse_set(
     });
 }
 
-/// `unary = closed | image`, and `value_unary`.
+/// Reads one set.
 fn parse_unary(
     input: ParseStream,
     scope: Scope,
@@ -748,9 +725,8 @@ fn parse_unary(
     return parse_closed(input, scope, depth);
 }
 
-/// `closed = "!" , closed | primary`, read as a loop so that a long run of
-/// `!` does not recurse: complements cancel in pairs. `!` never precedes an
-/// image, where it would read as complementing the lens.
+/// Reads one set, with any number of `!` in front. Two of them cancel each
+/// other out.
 fn parse_closed(
     input: ParseStream,
     scope: Scope,
@@ -785,14 +761,14 @@ fn parse_closed(
     });
 }
 
-/// An image and its spelled parts, for diagnostics.
+/// Something like `abs in 1..5`, and its parts as text for error messages.
 struct Image {
     node: Node,
-    /// `rem_euclid(16)`
+    /// Such as `rem_euclid(16)`.
     lens: String,
-    /// Written with `!in`; `node` is already complemented.
+    /// Whether it says `!in`. `node` already includes that.
     excluded: bool,
-    /// `{3, 5}`
+    /// Such as `{3, 5}`.
     values: String,
 }
 
@@ -804,13 +780,13 @@ impl Image {
         };
     }
 
-    /// `rem_euclid(16) !in {3, 5}`
+    /// Such as `rem_euclid(16) !in {3, 5}`.
     fn text(&self) -> String {
         return format!("{} {} {}", self.lens, self.keyword(), self.values);
     }
 }
 
-/// `lens [!]in value_unary`.
+/// Reads something like `abs in 1..5`.
 fn parse_image_parts(
     input: ParseStream,
     depth: usize,
@@ -839,8 +815,8 @@ fn parse_image_parts(
     });
 }
 
-/// An image, which no `|` or `&` may follow: it could extend the values or
-/// combine the image with the surrounding set.
+/// The same, and checks that no `|` or `&` comes after it. It would not be
+/// clear what they belong to.
 fn parse_image(
     input: ParseStream,
     depth: usize,
@@ -856,48 +832,31 @@ fn parse_image(
         tokens.extend([TokenTree::Punct(punct)]);
     }
     let op = op.symbol();
+    let text = image.text();
     let (lens, keyword, values) = (&image.lens, image.keyword(), &image.values);
     return Err(syn::Error::new_spanned(
         tokens,
         format!(
-            "ambiguous `{op}` after `{}`; write `{lens} {keyword} ({values} \
-            {op} …)` to extend the function's results, or `({}) {op} …` to \
-            combine sets",
-            image.text(),
-            image.text(),
+            "ambiguous `{op}` after `{text}`; write `{lens} {keyword} \
+            ({values} {op} …)` to extend the function's results, or \
+            `({text}) {op} …` to combine sets",
         ),
     ));
 }
 
-/// `!node`. `{c}` and `mul(c)` have complement atoms, which De Morgan carries
-/// through lists of them (`!{1, 2}` is `!{1} & !{2}`); a complement of a
-/// complement is the set itself; anything else is wrapped.
+/// The opposite of a set. `!{1, 2}` becomes `!{1} & !{2}`, because each of
+/// these tests has a simple opposite. Everything else is put into a `Not`.
 fn complement(node: Node) -> Node {
     return match node {
-        Node::Atom(Atom {
-            lens,
-            test: Test::Point { value, negated },
-            span,
-        }) => Node::Atom(Atom {
-            lens,
-            test: Test::Point {
-                value,
-                negated: !negated,
-            },
-            span,
-        }),
-        Node::Atom(Atom {
-            lens,
-            test: Test::Divisible { divisor, negated },
-            span,
-        }) => Node::Atom(Atom {
-            lens,
-            test: Test::Divisible {
-                divisor,
-                negated: !negated,
-            },
-            span,
-        }),
+        Node::Atom(mut atom) => match &mut atom.test {
+            Test::Point { negated, .. } | Test::Divisible { negated, .. } => {
+                *negated = !*negated;
+                Node::Atom(atom)
+            }
+            Test::Range { .. } | Test::Predicate => {
+                Node::Not(Box::new(Node::Atom(atom)))
+            }
+        },
         Node::Not(inner) => *inner,
         Node::Or(items) if items.iter().all(flips) => {
             Node::And(items.into_iter().map(complement).collect())
@@ -909,7 +868,7 @@ fn complement(node: Node) -> Node {
     };
 }
 
-/// `complement` leaves no `Node::Not` wrapper.
+/// Whether every test in the set has a simple opposite.
 fn flips(node: &Node) -> bool {
     return match node {
         Node::Atom(atom) => {
@@ -920,7 +879,8 @@ fn flips(node: &Node) -> bool {
     };
 }
 
-/// `primary`, and `value_primary` in the values scope.
+/// Reads a set without `!`: a range, `{…}`, `mul(…)`, a method, or something in
+/// parentheses.
 fn parse_primary(
     input: ParseStream,
     scope: Scope,
@@ -978,10 +938,9 @@ fn parse_primary(
     });
 }
 
-/// `(1)` or `(-u8::MAX)`: a group holding only a constant (ADR 0002).
+/// Whether this is only a number in parentheses, such as `(1)`. That gets its
+/// own error message.
 fn is_parenthesized_constant(input: ParseStream) -> bool {
-    use syn::parse::Parser as _;
-
     let Ok(TokenTree::Group(group)) = input.fork().parse::<TokenTree>()
     else {
         return false;
@@ -996,7 +955,7 @@ fn is_parenthesized_constant(input: ParseStream) -> bool {
     return lone_constant.parse2(group.stream()).is_ok();
 }
 
-/// `{1, 3}`: one point atom per value.
+/// Reads `{1, 3}`.
 fn parse_roster(input: ParseStream) -> syn::Result<Node> {
     let span = input.span();
     let content;
@@ -1030,7 +989,7 @@ fn parse_roster(input: ParseStream) -> syn::Result<Node> {
     };
 }
 
-/// `mul(c)`, after its name.
+/// Reads the `(3)` of `mul(3)`.
 fn parse_multiples(
     input: ParseStream,
     name: Ident,
@@ -1054,7 +1013,7 @@ fn parse_multiples(
     }));
 }
 
-/// A function name and its optional constant arguments.
+/// Reads the arguments of a method, if there are any.
 fn parse_lens(
     input: ParseStream,
     name: Ident,
@@ -1072,13 +1031,7 @@ fn parse_lens(
                 path: `self::{name}(_)`"
             ));
         }
-        while !content.is_empty() {
-            args.push(content.parse::<Const>()?);
-            if content.is_empty() {
-                break;
-            }
-            content.parse::<Token![,]>()?;
-        }
+        args.extend(content.parse_terminated(Const::parse, Token![,])?);
     }
     let function = FnName::of(&name.to_string());
     return Ok(Lens {
@@ -1088,6 +1041,7 @@ fn parse_lens(
     });
 }
 
+/// Whether a number comes next.
 fn starts_const(input: ParseStream) -> bool {
     return input.peek(LitInt)
         || input.peek(LitFloat)
@@ -1096,11 +1050,12 @@ fn starts_const(input: ParseStream) -> bool {
         || (input.peek(syn::Ident) && input.peek2(Token![::]));
 }
 
-/// `..` also peeks `..=`.
+/// Whether a range comes next.
 fn starts_range(input: ParseStream) -> bool {
     return input.peek(Token![..]) || starts_const(input);
 }
 
+/// Reads a range such as `1..12` or `..=100`.
 fn parse_range(input: ParseStream) -> syn::Result<Node> {
     let span = input.span();
     let lo = match input.peek(Token![..]) {
@@ -1172,6 +1127,7 @@ impl Parse for Const {
     }
 }
 
+/// Reads `5` or `5u8`.
 fn parse_int_literal(
     input: ParseStream,
     negated: bool,
@@ -1192,6 +1148,7 @@ fn parse_int_literal(
     return Ok((kind, literal.to_token_stream()));
 }
 
+/// Reads `0.5`.
 fn parse_float_literal(
     input: ParseStream,
     negated: bool,
@@ -1205,15 +1162,15 @@ fn parse_float_literal(
     return Ok((kind, literal.to_token_stream()));
 }
 
-/// Includes the `::core::…` rewrite of float paths.
+/// Reads `u32::MAX` or `f64::consts::PI`.
 fn parse_const_path(
     input: ParseStream,
     negated: bool,
     span: Span,
 ) -> syn::Result<(ConstKind, TokenStream)> {
-    let path = input.parse::<syn::Path>()?;
+    let path = input.parse::<Path>()?;
     let kind = classify_const_path(&path, negated)?;
-    // `std::f64::consts::PI` would not resolve in a no_std consumer.
+    // Always `core`, because a crate without the standard library has no `std`.
     let tokens = match &kind {
         ConstKind::FloatPath {
             ty, name, consts, ..
@@ -1230,8 +1187,9 @@ fn parse_const_path(
     return Ok((kind, tokens));
 }
 
+/// Which constant this path is.
 fn classify_const_path(
-    path: &syn::Path,
+    path: &Path,
     negated: bool,
 ) -> syn::Result<ConstKind> {
     let names = path
@@ -1292,6 +1250,7 @@ fn classify_const_path(
     };
 }
 
+/// Stops the build for something like `10 - 2`.
 fn reject_arithmetic(input: ParseStream) -> syn::Result<()> {
     if input.peek(Token![+])
         || input.peek(Token![*])
@@ -1305,7 +1264,7 @@ fn reject_arithmetic(input: ParseStream) -> syn::Result<()> {
     return Ok(());
 }
 
-/// "need a constant; write u32::MAX …", shared with `parse_lens`.
+/// The error for `MAX` without a type.
 fn bare_bound_error(name: &Ident) -> syn::Error {
     return name.span().errorful(format!(
         "need a constant; write u32::{name} with the operand's type"
@@ -1313,13 +1272,14 @@ fn bare_bound_error(name: &Ident) -> syn::Error {
 }
 
 // =============================================================================
-// Shared by the integer and float stages
+// Used by both `int` and `float`
 
-/// What normalization groups by: the value, or one lens application.
+/// What is tested: the value itself, or the result of a method. Tests of the
+/// same thing can be merged.
 #[derive(Clone, Eq, Ord, PartialEq, PartialOrd)]
 pub(crate) enum OperandKey {
     Subject,
-    /// The function and its argument token texts.
+    /// The method and its arguments.
     Lens(FnName, Vec<String>),
 }
 
@@ -1334,7 +1294,7 @@ impl OperandKey {
         );
     }
 
-    /// `rem_euclid(16)`, for diagnostics; empty for the value itself.
+    /// The method as text, for error messages. Empty for the value itself.
     pub(crate) fn text(&self) -> String {
         let Self::Lens(function, args) = self
         else {
@@ -1352,7 +1312,8 @@ impl OperandKey {
     }
 }
 
-/// Kleene `||` (`or`) or `&&`; stops at the first deciding verdict.
+/// `||` (`or`) or `&&`, if some answers are not known (`None`). `false &&
+/// unknown` is `false`, but `true && unknown` is unknown.
 pub(crate) fn kleene(
     verdicts: impl Iterator<Item = Option<bool>>,
     or: bool,
@@ -1368,10 +1329,12 @@ pub(crate) fn kleene(
     return result;
 }
 
-/// The item order, `Ok(key)` holding a group's place, and the groups.
+/// Items in groups. The first part is the order: an item without a group, or
+/// the place of a group.
 pub(crate) type Grouped<K, T> = (Vec<Result<K, T>>, BTreeMap<K, Vec<T>>);
 
-/// Items in first-appearance order; `Ok(key)` holds a group's place.
+/// Puts items with the same key into one group. Everything stays in the order
+/// in which it first appeared.
 pub(crate) fn group_in_order<T, K: Ord + Clone>(
     items: Vec<T>,
     key: impl Fn(&T) -> Option<&K>,
@@ -1392,7 +1355,8 @@ pub(crate) fn group_in_order<T, K: Ord + Clone>(
     return (order, groups);
 }
 
-/// `empty` for no item, the item for one, `list(items)` otherwise.
+/// Makes one item out of many: `empty` if there are none, and `list` if there
+/// are several.
 pub(crate) fn collapse<T>(
     mut items: Vec<T>,
     empty: T,
@@ -1405,7 +1369,7 @@ pub(crate) fn collapse<T>(
     };
 }
 
-/// `functions`' names, for diagnostics.
+/// The names of methods, for error messages.
 pub(crate) fn listing(functions: &[FnName]) -> String {
     return functions
         .iter()

@@ -33,15 +33,20 @@ sources:
 
 ## Enumeration over callbacks
 
-- `prove` entries over callbacks are proven by enumeration (E28–E29 below) where the type is `u8` or `i8`,
-  owns its value field, and validates in constants (`validation_konst`: a stable milestone or `nightly`), without
-  the `checked` overlay (`Maker::enumerable`). Each listed entry becomes a hidden constant of the carrier
-  (`make_closure_proofs`) that calls `typekin-proof`'s engine (`closure`) over the type's 8-bit table, in every
-  mode, and fails with the first valid operand whose result validation rejects
+- `prove` entries over callbacks are proven by enumeration (E28–E29 below) where there are at most 256 values to
+  try at every pointer width (`Maker::enumeration_candidates`): the members of the domain's set without its callbacks
+  (`ValidationCfg::set_form`), or else every value of the primitive, which only `u8` and `i8` have few enough of. The
+  type must also own its value field and validate in constants (`validation_konst`: a stable milestone or `nightly`),
+  without the `checked` overlay (`Maker::enumerable`). A right-hand side of any primitive value (`Operand::Every`,
+  `bitand(u8)`) is enumerated on `u8` and `i8` only (`Maker::enumerates`). The hidden constant `CLOSURE_VALUES` of the
+  carrier holds the candidates that validation accepts (`closure::Values`, per pointer width); each listed entry becomes
+  a hidden constant (`make_closure_proofs`) that calls `typekin-proof`'s engine (`closure`) over them, in every mode,
+  and fails with the first valid operand whose result validation rejects
   (`Small + Small not closed: result rejected by is_small: 1 + 100 = 101`), forced for a non-generic type by
   `cargo check` and for a generic one by every constructor (`forced_proofs`). The entry then builds through `_proven` (`Maker::proven`
   asks `Enumeration::covers`); only listed entries do, since a constant that fails fails the build. Keep the engine's
-  verification in `t_domain_prover.rs` (`enumeration`: every 8-bit operand against the reference evaluator).
+  verification in `t_domain_prover.rs` (`enumeration`: every 8-bit operand and sampled wide operands against the
+  reference evaluator, candidate lists against form members, and `closed` against an exhaustive search).
 
 ## Negation and absolute value
 
@@ -146,9 +151,12 @@ Write a part as an interval with `v ≡ x mod p`. Modulus zero means exactly `x`
 
 ### Exhaustive callback proofs
 
-- **E28 — Exhaustion.** The validation table covers all 256 bit patterns. Pair each accepted left operand with every
-  applicable right operand. Shift amounts `0..=8` cover all behaviors by E6 and E24. Compute the operation with enough
-  precision for exact 8-bit arithmetic, apply its failure and overflow rules, and check each yielded value against that
-  same table. No rejected result means closure for the entire finite relation.
+- **E28 — Exhaustion.** The candidates include every value the type can hold: the members of the exact form of the
+  domain's set (E10), whose callbacks only narrow it, or every bit pattern of the primitive. Keeping the candidates
+  that validation accepts yields exactly the valid values. Pair each valid left operand with every applicable right
+  operand: the valid values, all 256 patterns of an 8-bit primitive, or the shift amounts `0..=n`, which cover all
+  behaviors by E6 and E24. Compute the operation with enough precision for exact `n`-bit arithmetic, apply its failure
+  and overflow rules, and check each yielded value against the valid values. No rejected result means closure for the
+  entire finite relation.
 - **E29 — Reuse.** All raw operands include all valid operands. Wrapping outcomes include every successful checked
   outcome of the same operation. A proof for a superset therefore covers these narrower questions, not conversely.

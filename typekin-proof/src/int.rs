@@ -384,8 +384,7 @@ pub struct IntDomain<T> {
     form: Result<IntForm, &'static str>,
 
     /// Every value the type can hold, by specifying every individual value.
-    /// Only 8-bit types can afford this or when domain doesn't have too many
-    /// values. Preferred over `self.form`.
+    /// Only 8-bit types can have one. Preferred over `self.form`.
     table: Option<&'static [bool; 256]>,
 
     /// The smallest and the largest accepted value.

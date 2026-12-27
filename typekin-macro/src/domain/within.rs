@@ -344,6 +344,24 @@ impl Form {
         return Some((lo, hi));
     }
 
+    /// Whether the form has at most `limit` members.
+    pub(crate) fn has_at_most(
+        &self,
+        limit: u128,
+    ) -> bool {
+        let mut count = 0u128;
+        for piece in &self.pieces {
+            let gap = piece.hi.checked_sub(piece.lo).expect("type values fit");
+            count = count
+                .saturating_add(gap.magnitude() / self.modulus)
+                .saturating_add(1);
+            if count > limit {
+                return false;
+            }
+        }
+        return true;
+    }
+
     /// The hull where the members are one interval (a single member
     /// included), which the pieces then fill with exactly `hi - lo + 1`
     /// members; `None` with holes or no member.
@@ -430,6 +448,16 @@ impl ValidationCfg {
         if !self.callbacks.is_empty() {
             return Err(Opaque::callbacks(&self.callbacks));
         }
+        return self.set_form(subject, width);
+    }
+
+    /// The values the set admits at `width`, whatever the callbacks say:
+    /// every value without a set.
+    pub(crate) fn set_form(
+        &self,
+        subject: N,
+        width: Width,
+    ) -> Result<Cow<'_, Form>, Opaque> {
         return match self.resolved() {
             Some(domain) => domain
                 .values(width)

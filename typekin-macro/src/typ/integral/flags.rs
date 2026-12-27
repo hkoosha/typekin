@@ -313,6 +313,8 @@ pub(crate) enum IntegralName {
     Implied(usize),
     /// The constant that checks an entry of `prove`.
     ClosureProof(usize),
+    /// The constant with the valid values that the `prove` constants try.
+    ClosureValues,
     /// The enum that some types are stored as.
     StorageEnum,
     /// `FIRST`
@@ -398,6 +400,7 @@ impl NameKey for IntegralName {
             Self::ClosureProof(index) => {
                 format!("CLOSURE_PROOF_{index}")
             }
+            Self::ClosureValues => "CLOSURE_VALUES".to_string(),
             Self::FirstConst => "FIRST".to_string(),
             Self::NextFn => "next".to_string(),
             Self::SaturatingNextFn => "saturating_next".to_string(),

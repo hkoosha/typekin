@@ -338,13 +338,13 @@ and right-hand-side type and at every pointer width, whether every result is val
 the operation and evaluates at most 64 operand part pairs per width (8 parts of a same-type operand), merging the
 nearest parts of larger domains; `with = max_proof_budget` (or any `prove` list) raises that to 256 (16 parts) and
 `without = [proven]` turns proofs off. Intervals, holes, lenses and multiples (`mul`) qualify. Your functions are opaque
-to it (8-bit types can have `prove` enumerate them, below). Proven operations compile without validation and document
-"Cannot fail validation"; a proof also drops the overflow or division-by-zero test the domain rules out. The rest keep
-their check. Under `checked` nothing is proven. `prove` lists operations that must be proven and fails expansion with a
-counterexample. It checks that the operation is closed over `domain`, then that the generated operation really skips
-validation; the operators of a `saturating` type always pass, as they stop at the bounds of the domain. Naming a
-right-hand side the type has no operator for (`div(u64)` on a `u8`-backed type without a `u64` `Math` friend) is an
-error too:
+to it (`prove` can enumerate them where there are at most 256 values to try, below). Proven operations compile without
+validation and document "Cannot fail validation"; a proof also drops the overflow or division-by-zero test the domain
+rules out. The rest keep their check. Under `checked` nothing is proven. `prove` lists operations that must be proven
+and fails expansion with a counterexample. It checks that the operation is closed over `domain`, then that the
+generated operation really skips validation; the operators of a `saturating` type always pass, as they stop at the
+bounds of the domain. Naming a right-hand side the type has no operator for (`div(u64)` on a `u8`-backed type without a
+`u64` `Math` friend) is an error too:
 
 ```rust
 #[typekin::integral(domain = ..=100, prove = [div, rem, midpoint])]
@@ -362,11 +362,12 @@ error: `Percent + Percent` is not closed: 1 + 100 = 101 is outside `..=100`
 `Port | Port` is proven here, but `Port | u16` is not, so it keeps its check. The runnable
 [proofs example](typekin-example/examples/my_proven.rs) uses both types.
 
-The functions of a domain are code typekin cannot read, so over them `prove` asks rustc instead: on a `u8` or `i8` type
-whose validation runs in constants (any `konst` but `none`), each listed operation gets a hidden constant that
-`cargo check` evaluates on every valid operand. The build fails with the first result the validation rejects; otherwise
-the operation skips validation like a proven one, and the type's other operations keep their check. Each entry costs
-some 30 ms of const evaluation.
+The functions of a domain are code typekin cannot read, so over them `prove` asks rustc instead, where there are at most
+256 values to try: on a `u8` or `i8` type, or on a wider type whose domain admits at most 256 values without its
+functions. The validation must run in constants (any `konst` but `none`). Each listed operation gets a hidden constant
+that `cargo check` evaluates on every valid operand; a right-hand side of any primitive value, such as `bitand(u8)`, is
+tried on `u8` and `i8` only. The build fails with the first result the validation rejects; otherwise the operation skips
+validation like a proven one, and the type's other operations keep their check.
 
 ```rust
 const fn is_even(value: u8) -> bool {
@@ -375,6 +376,16 @@ const fn is_even(value: u8) -> bool {
 
 #[typekin::integral(domain = self::is_even(_), prove = [add, mul, bitand(u8)])]
 pub struct Even(u8);
+```
+
+```rust
+const fn is_sparse(value: u16) -> bool {
+    return value.count_ones() <= 4;
+}
+
+// `..=1000 & mul(4)` admits 251 values, so rustc tries them all.
+#[typekin::integral(domain = ..=1000 & mul(4) & self::is_sparse(_), prove = bitand)]
+pub struct Slots(u16);
 ```
 
 ```text
@@ -1412,20 +1423,6 @@ A `with` that the rest of the configuration turns off again (`bit_access` on a s
 `math` provider) is an error at the flag. A flag that is on only by default drops silently when what it needs is
 removed: `without = eq` also drops `Ord`, while `with = ord` beside `without = eq` is an error.
 
-### Compile time
-
-Typekin's macros run on every rebuild of the crate that uses them, and cargo builds proc macros unoptimized in the `dev`
-build. Optimizing them makes those rebuilds faster:
-
-```toml
-[profile.dev.build-override]
-opt-level = 3
-```
-
-On 100 validated `u32`-backed types this cut typekin's expansion time by about 40% and `cargo check` by about 10% (4% on
-200 bitflags, 16% on 60 types with a lens union in the domain). The first build after a clean takes longer, since the
-proc macro and its dependencies are optimized once.
-
 ## Reference: type-wide keys
 
 These keys set policy for a whole type rather than its values: whether generated code may use `unsafe`, how the value is
@@ -1471,7 +1468,7 @@ TYPEKIN_NO_UNSAFE = "1"
 
 Cargo applies `[env]` only to the build at hand, never to crates that depend on yours, so a published crate cannot
 impose the switch on its users (a Cargo feature could, through feature unification). Only unset and `1` are accepted;
-any other value fails the build. Changing the variable rebuilds `typekin-macro`, so every typekin type re-expands.
+any other value fails the build.
 
 Set, it makes every typekin type in every crate of that build, dependencies included, expand as `unsafe_code = deny`,
 whatever its per-type key or its crate's manifest says (precedence: `TYPEKIN_NO_UNSAFE`, then the per-type key, then the

@@ -416,6 +416,11 @@ mod prove_enumeration {
     }
 
     #[test]
+    fn prove_enumeration_refutes_a_wider_type() {
+        assert_rejected(&CHECKED, &PROVE_ENUMERATION_WIDE);
+    }
+
+    #[test]
     fn prove_enumeration_refutes_a_generic_type_where_instantiated() {
         assert_rejected(&BUILT, &PROVE_ENUMERATION_GENERIC);
     }

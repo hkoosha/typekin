@@ -103,7 +103,8 @@ mod ztests;
 ///   value field holds (below)
 /// - `round = half_away | floor | ceil`: how `Rescale` friends round
 /// - `prove = OP | [OP, ...]`: operations that must be proven closed over the
-///   domain (or, by enumeration, over the functions of a `u8` or `i8`),
+///   domain (or, by enumeration, over the functions of a domain with at most
+///   256 values to try),
 ///   each an operator by its `core::ops` method (`add`, `div(Rhs)`,
 ///   `bitand`, `neg`) or an integer `core_*` method (`abs`)
 /// - `lit_name = IDENT` and `lit_path = crate::PATH::Type` for the literal
@@ -529,15 +530,17 @@ mod ztests;
 /// they stop at the bounds of the domain.
 /// Under `checked` nothing is proven.
 ///
-/// The functions of a domain are opaque to typekin's proofs, but on a `u8` or `i8`
-/// type whose validation runs in constants (the default or `nightly`),
-/// rustc proves the operations `prove` lists: a hidden
-/// constant that `cargo check` evaluates runs the validation on every result
-/// of valid operands and fails the build with the first one it rejects
+/// The functions of a domain are opaque to typekin's proofs, but where there
+/// are at most 256 values to try (every `u8` or `i8`, or a wider type whose
+/// domain admits at most 256 values without its functions) and the validation
+/// runs in constants (the default or `nightly`), rustc proves the operations
+/// `prove` lists: a hidden constant that `cargo check` evaluates runs the
+/// validation on every result of valid operands and fails the build with the
+/// first one it rejects
 /// (`Small + Small not closed: result rejected by is_small: 1 + 100 = 101`).
-/// Those operations then skip validation as proven ones do; each costs some
-/// 30 ms of const evaluation, and the type's other operations still
-/// validate.
+/// A right-hand side of any primitive value, such as `bitand(u8)`, is tried
+/// on `u8` and `i8` only. Those operations then skip validation as proven
+/// ones do, and the type's other operations still validate.
 ///
 /// ```
 /// const fn is_even(value: u8) -> bool {

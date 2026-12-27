@@ -569,4 +569,33 @@ mod tests {
 
         assert_panics(move || zero.midpoint(two));
     }
+
+    #[test]
+    fn enumeration_proves_a_wider_signed_type_with_few_values() {
+        let low = EnumeratedTens::try_make(-1000);
+        let thirty = EnumeratedTens::try_make(30);
+        assert!(low.is_ok() && thirty.is_ok());
+        assert!(EnumeratedTens::try_make(150).is_err());
+        let low = low.unwrap();
+        let thirty = thirty.unwrap();
+
+        assert_eq!((-low).raw(), 1000, "-{low:?}");
+        assert_eq!((-thirty).raw(), -30, "-{thirty:?}");
+    }
+
+    #[test]
+    fn enumeration_proves_a_wider_unsigned_type_with_few_values() {
+        let top = EnumeratedEvenWord::try_make(254);
+        let six = EnumeratedEvenWord::try_make(6);
+        let zero = EnumeratedEvenWord::try_make(0);
+        assert!(top.is_ok() && six.is_ok() && zero.is_ok());
+        assert!(EnumeratedEvenWord::try_make(256).is_err());
+        let top = top.unwrap();
+        let six = six.unwrap();
+        let zero = zero.unwrap();
+
+        assert_eq!((top & six).raw(), 6, "{top:?} & {six:?}");
+        assert_eq!((top % six).raw(), 2, "{top:?} % {six:?}");
+        assert_panics(move || top % zero);
+    }
 }

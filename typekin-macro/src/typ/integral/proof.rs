@@ -3,8 +3,9 @@
 //!
 //! There are two ways to know this. Typekin calculates it from the ranges of
 //! the domain. If the domain calls your own functions, typekin can't look into
-//! them. Then the compiler can try every value instead, but only for `u8` and
-//! `i8`, and only for what you list in `prove = [...]`.
+//! them. Then the compiler can try every value instead, but only for what you
+//! list in `prove = [...]`, and only if there are at most 256 values to try:
+//! those of an 8-bit type, or those the rest of the domain admits.
 
 use std::cell::{
     Ref,
@@ -33,10 +34,12 @@ use typekin_proof::internal::closure::{
 
 use crate::domain::closure::Closure;
 use crate::domain::int::ResolvedDomain;
+use crate::domain::within::Form;
 use crate::typ::integral::flags::{
     IntegralFlag,
     IntegralName,
 };
+use crate::typ::integral::friend_proofs::per_width_const;
 use crate::typ::integral::maker::Maker;
 use crate::typ::integral::overlay::{
     Arithmetic,
@@ -67,6 +70,7 @@ use crate::zmachinery::values::{
     Op,
     OpKind,
     OpSpec,
+    Width,
 };
 
 /// The answers found so far, so that nothing is calculated twice.
@@ -81,6 +85,10 @@ pub(crate) const DEFAULT_WORK: usize = 64;
 /// The limit with `max_proof_budget` or `prove`. 256 is enough for 16 ranges on
 /// each side.
 pub(crate) const MAX_WORK: usize = 256;
+
+/// The most values that enumeration tries, so that it tries at most 65536
+/// pairs.
+const MAX_ENUMERATED: u128 = 256;
 
 /// An entry of `prove` that the compiler checks by trying every value.
 pub(crate) struct Enumeration {
@@ -144,17 +152,49 @@ impl Maker {
         return self.proofs_available() || !self.enumerations.is_empty();
     }
 
-    /// Whether the compiler can try every value: only for `u8` and `i8`, and
-    /// only if your functions are `const`. Without your own functions there is
-    /// no need for it, because typekin calculates the proof.
+    /// Whether the compiler can try every value: only if your functions are
+    /// `const`, and there are at most 256 values to try. Without your own
+    /// functions there is no need for it, because typekin calculates the proof.
     pub(crate) fn enumerable(&self) -> bool {
         let cfg = &self.ctx.cfg;
-        return matches!(self.el, Num::Int(N::U008 | N::I008))
+        return matches!(self.el, Num::Int(_))
             && cfg.owns_value()
             && !cfg.validation.callbacks.is_empty()
             && !cfg.wide.panic_at.fallible()
             && cfg.flags.has(IntegralFlag::Proven)
-            && self.validation_konst();
+            && self.validation_konst()
+            && self.enumeration_candidates().is_some();
+    }
+
+    /// Whether the compiler can try every value with `rhs` on the right. Any
+    /// value of the primitive can only be tried for `u8` and `i8`.
+    fn enumerates(
+        &self,
+        rhs: Operand,
+    ) -> bool {
+        return self.enumerable()
+            && (rhs != Operand::Every
+                || matches!(self.el, Num::Int(N::U008 | N::I008)));
+    }
+
+    /// The values the compiler tries at each pointer width, which include all
+    /// valid ones: those the domain admits without your functions, or else
+    /// every value of the primitive. `None` if there are more than 256 at some
+    /// width.
+    fn enumeration_candidates(&self) -> Option<[Form; Width::COUNT]> {
+        let subject = self.repr();
+        let validation = &self.ctx.cfg.validation;
+        let few = |form: &Form| form.has_at_most(MAX_ENUMERATED);
+        let forms = Width::ALL.map(|width| {
+            return match validation.set_form(subject, width) {
+                Ok(form) if few(&form) => Some(form.into_owned()),
+                _ => Some(Form::full(subject, width)).filter(few),
+            };
+        });
+        if forms.iter().any(Option::is_none) {
+            return None;
+        }
+        return Some(forms.map(|it| it.expect("every width has candidates")));
     }
 
     /// The entries of `prove` that the compiler checks. Wrong entries are
@@ -179,6 +219,7 @@ impl Maker {
                 policy: target.policy,
             };
             if !target.enabled
+                || !self.enumerates(rhs)
                 || result.iter().any(|it| it.question == question)
             {
                 continue;
@@ -219,8 +260,9 @@ impl Maker {
             return TokenStream::new();
         }
         let names = &self.ctx.names;
+        let items = &self.ctx.items;
         let closure = Facet::internal(self.ctx.cfg.facet.as_ref(), "closure");
-        let source = self.int_domain(quote! { Self });
+        let values = names.get(IntegralName::ClosureValues);
         let verdict = self.ctx.cfg.validation.verdict().unwrap_or_default();
         let proofs = self.enumerations.iter().enumerate().map(|(index, it)| {
             let name = names.get(IntegralName::ClosureProof(index));
@@ -238,7 +280,7 @@ impl Maker {
             return quote! {
                 #[doc(hidden)]
                 const #name: () = #closure::prove_closed(
-                    &#source,
+                    &#items::#values,
                     #closure::IntOp::#op,
                     #closure::OverflowPolicy::#policy,
                     #closure::Operand::#operand,
@@ -247,7 +289,48 @@ impl Maker {
                 );
             };
         });
-        return proofs.collect();
+        let proofs = proofs.collect::<TokenStream>();
+        let values = self.make_closure_values(&closure, &values);
+        return quote! { #values #proofs };
+    }
+
+    /// `CLOSURE_VALUES`: the candidates that the validation accepts.
+    fn make_closure_values(
+        &self,
+        closure: &TokenStream,
+        name: &Ident,
+    ) -> TokenStream {
+        let facet = self.ctx.cfg.facet.as_ref();
+        let el = &self.el;
+        let signed = self.repr().is_signed();
+        let validation = self.validate_call(&quote! { __value });
+        let candidates = self
+            .enumeration_candidates()
+            .expect("`enumerable` found the candidates");
+        let values = candidates.map(|form| {
+            let pieces = form.borrowed(facet);
+            return quote! {{
+                let __candidates =
+                    #closure::Values::of_pieces(#signed, #el::BITS, #pieces);
+                let mut __valid = #closure::Values::new(#signed, #el::BITS);
+                let mut __index = 0;
+                while __index < __candidates.len() {
+                    let __raw = __candidates.get(__index);
+                    let __value = __raw as #el;
+                    if #validation {
+                        __valid.insert(__raw);
+                    }
+                    __index += 1;
+                }
+                __valid
+            }};
+        });
+        return per_width_const(
+            &quote! { #[doc(hidden)] },
+            name,
+            &quote! { #closure::Values },
+            values,
+        );
     }
 
     /// Whether `next` always gives a valid value, unless it overflows. That is
@@ -486,7 +569,7 @@ impl Maker {
         };
 
         // rustc proves these later (`make_closure_proofs`).
-        if !self.enumerable() {
+        if !self.enumerates(rhs) {
             self.check_prove_closed(item, &target, rhs, &expression)?;
         }
         if emitted {
@@ -516,7 +599,7 @@ impl Maker {
             return Ok(());
         }
         if !validation.callbacks.is_empty() {
-            let hint = self.enumeration_hint();
+            let hint = self.enumeration_hint(rhs);
             return name.fail(format!(
                 "`prove` needs an interval domain; the functions in \
                 `domain` are opaque to closure proofs{hint}",
@@ -658,9 +741,17 @@ impl Maker {
 
     /// The end of the error message if the compiler can't try every value: why
     /// not.
-    fn enumeration_hint(&self) -> &'static str {
-        if !matches!(self.el, Num::Int(N::U008 | N::I008)) {
-            return "; enumeration proves them on `u8` and `i8` types only";
+    fn enumeration_hint(
+        &self,
+        rhs: Operand,
+    ) -> &'static str {
+        if self.enumeration_candidates().is_none() {
+            return "; enumeration needs the rest of the domain to admit at \
+                    most 256 values";
+        }
+        if rhs == Operand::Every && !matches!(self.repr(), N::U008 | N::I008) {
+            return "; enumeration tries every right-hand side value on `u8` \
+                    and `i8` types only";
         }
         if !self.validation_konst() {
             return "; enumeration needs const validation; omit `konst = none`";

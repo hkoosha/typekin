@@ -1,6 +1,8 @@
-//! The float kinds' configuration: their entry parsers, and the defaults and
-//! checks `Cfg::resolve` applies to `ieee_float`, `total_float`, and
-//! `normalized_float` alone.
+//! The settings that only floats have. All others are in `integral::cfg`.
+//!
+//! The difficult part is comparing. NaN is not equal to itself, and `-0.0 ==
+//! 0.0` although they are different numbers. So not every float type can have
+//! `Eq`, `Ord` and `Hash`.
 
 use proc_macro2::Span;
 use syn::parse::ParseStream;
@@ -15,9 +17,8 @@ use crate::zmachinery::flags::Flag as _;
 use crate::zmachinery::runner::MkErr as _;
 
 impl Cfg {
-    /// Float kind defaults, applied after the struct defaults and before
-    /// overlays. Totality flags start on and are settled after the user's
-    /// flags (`apply_float_totality`).
+    /// Turns on what floats have by default. `float_math` is on if it is known
+    /// where functions such as `sin` come from.
     pub(crate) fn apply_float_defaults(&mut self) {
         for &flag in IntegralFlag::FLOAT_DEFAULT_ON {
             self.flags.set(flag, true);
@@ -32,10 +33,9 @@ impl Cfg {
         );
     }
 
-    /// With primitive equality, `Eq`, `Ord`, and `Hash` need a domain
-    /// that rejects NaN, and one zero (`settle_float_zeros`).
-    /// `total_float` orders every bit pattern instead, and
-    /// `normalized_float` rejects NaN itself.
+    /// Turns off `Eq`, `Ord` and `Hash` if an `ieee_float` can be NaN. The
+    /// other two float macros don't have that problem: `total_float` compares
+    /// NaN like any other value, and for `normalized_float` it is never valid.
     pub(crate) fn apply_float_totality(&mut self) {
         if self.kind != Kind::IeeeFloat || !self.validation.admits_nan() {
             return;
@@ -49,11 +49,15 @@ impl Cfg {
         });
     }
 
-    /// `-0.0` and `+0.0` compare equal, yet their reciprocals differ. A
-    /// `ieee_float` admitting both has no `Eq`, `Ord`, or `Hash`, which would
-    /// call them the same value. A `normalized_float` stores `-0.0` as
-    /// `+0.0`, so its domain must admit both zeros or neither: validation
-    /// and proofs then decide alike before and after normalization.
+    /// Decides what to do about `-0.0`.
+    ///
+    /// An `ieee_float` that can be both `-0.0` and `0.0` gets no `Eq`, `Ord`
+    /// and `Hash`. They would say that both are the same, but `1.0 / x` is
+    /// different for them.
+    ///
+    /// A `normalized_float` stores `-0.0` as `0.0`. So its domain must include
+    /// both or neither. Otherwise a value could be valid before it is stored,
+    /// but not after.
     pub(crate) fn settle_float_zeros(&mut self) -> syn::Result<()> {
         let Some(domain) = self.validation.float_domain()
         else {
@@ -90,14 +94,17 @@ impl Cfg {
         return Ok(());
     }
 
+    /// Reads the settings of `#[typekin::ieee_float]`.
     pub(crate) fn parse_ieee_float(input: ParseStream) -> syn::Result<Self> {
         return Self::parse_root(input, Kind::IeeeFloat);
     }
 
+    /// Reads the settings of `#[typekin::total_float]`.
     pub(crate) fn parse_total_float(input: ParseStream) -> syn::Result<Self> {
         return Self::parse_root(input, Kind::TotalFloat);
     }
 
+    /// Reads the settings of `#[typekin::normalized_float]`.
     pub(crate) fn parse_normalized_float(
         input: ParseStream
     ) -> syn::Result<Self> {

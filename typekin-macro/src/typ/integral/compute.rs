@@ -272,11 +272,7 @@ impl Maker {
             },
             OpRef::Fold { spec, items } => {
                 let symbol = spec.token();
-                let empty = match spec.op {
-                    Op::Add => quote! { 0.0 },
-                    Op::Mul => quote! { 1.0 },
-                    _ => unreachable!("only `+` and `*` fold"),
-                };
+                let empty = fold_of_nothing(spec);
                 Body {
                     tokens: quote! {
                         {
@@ -633,6 +629,15 @@ impl Maker {
         };
         return none_if(&test, &value);
     }
+}
+
+/// The sum or product of no items.
+pub(crate) fn fold_of_nothing(spec: &OpSpec) -> TokenStream {
+    return match spec.op {
+        Op::Add => quote! { 0.0 },
+        Op::Mul => quote! { 1.0 },
+        _ => unreachable!("only `+` and `*` fold"),
+    };
 }
 
 /// `Some(value)`.
