@@ -669,16 +669,25 @@ fn type_predicate(
     lens: &Lens,
     subject: F,
 ) -> syn::Result<FNode> {
-    lens.check_arity(0)?;
-    let name = lens.name.to_string();
     let Some(row) = domain_row(CORE_FLOAT, lens, InDomain::Predicate)
     else {
+        let needs_in = [
+            CORE_FLOAT,
+            FLOAT_MATH,
+        ]
+        .into_iter()
+        .any(|rows| domain_row(rows, lens, InDomain::Float).is_some());
+        if needs_in {
+            return Err(lens.needs_in("..=3.0"));
+        }
         return lens.name.fail(format!(
-            "unknown domain predicate {name}; available for {}: {}",
+            "unknown domain predicate {}; available for {}: {}",
+            lens.name,
             subject.name(),
             listing(&domain_functions(CORE_FLOAT, true))
         ));
     };
+    lens.check_arity(0)?;
     return Ok(FNode::Predicate {
         name: lens.name.clone(),
         function: row.name,
@@ -693,11 +702,7 @@ fn check_empty_range(
     if let (Some(lo), Some(hi)) = (lo, hi)
         && (lo.value > hi.value || (lo.value == hi.value && !hi.inclusive))
     {
-        return atom.span.fail(format!(
-            "this range is empty; its upper bound {} is not above its lower \
-            bound",
-            hi.tokens
-        ));
+        return Err(atom.empty_range());
     }
     return Ok(());
 }

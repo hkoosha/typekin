@@ -1586,8 +1586,8 @@ impl ValidationCfg {
     ) -> syn::Result<()> {
         self.subject = Some(subject);
         self.resolved = match (subject, &self.domain, self.non_zero) {
-            (Num::Int(subject), Some(domain), non_zero) => {
-                Some(Resolved::Int(domain.resolve(subject, non_zero)?))
+            (Num::Int(subject), Some(domain), _) => {
+                Some(Resolved::Int(domain.resolve(subject)?))
             }
             (Num::Int(subject), None, true) => {
                 Some(Resolved::Int(Domain::non_zero_only(subject)))
@@ -1669,13 +1669,11 @@ impl ValidationCfg {
                 .is_some_and(ResolvedDomain::successor_closed);
     }
 
-    /// The set as written (with `with = non_zero` folded in), for
-    /// generated documentation and failure messages.
+    /// The set as written, for generated documentation and failure messages.
+    /// `!{0}` for `with = non_zero`, which has no domain beside it.
     pub(crate) fn domain_text(&self) -> String {
-        let text = self.domain.as_ref().map(|it| it.text().to_string());
-        return match (text, self.non_zero) {
-            (Some(text), false) => text,
-            (Some(text), true) => format!("({text}) & !{{0}}"),
+        return match (&self.domain, self.non_zero) {
+            (Some(domain), _) => domain.text().to_string(),
             (None, true) => "!{0}".to_string(),
             (None, false) => String::new(),
         };
@@ -1686,9 +1684,7 @@ impl ValidationCfg {
     /// validation checks it. `_` without validation.
     pub(crate) fn domain_dsl(&self) -> String {
         let set = match &self.domain {
-            Some(set) if !self.callbacks.is_empty() && !self.non_zero => {
-                set.operand()
-            }
+            Some(set) if !self.callbacks.is_empty() => set.operand(),
             _ => self.domain_text(),
         };
         let set = (!set.is_empty()).then_some(set);

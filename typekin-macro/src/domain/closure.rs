@@ -796,7 +796,7 @@ fn text(tokens: &TokenStream) -> String {
     };
 }
 
-/// `lo..hi` as written; a lower end that `!{c}` made exclusive (N8) adds
+/// `lo..hi` as written; a lower end that `!{c}` made exclusive adds
 /// `& !{c}`.
 fn render_range(
     lo: &Option<Bound>,

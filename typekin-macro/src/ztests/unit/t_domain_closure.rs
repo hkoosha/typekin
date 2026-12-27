@@ -37,7 +37,7 @@ mod tests {
             "{source}: {:?}",
             this.err().map(|it| it.to_string())
         );
-        let resolved = this.unwrap().resolve(subject, false);
+        let resolved = this.unwrap().resolve(subject);
         assert!(
             resolved.is_ok(),
             "{source}: {:?}",
@@ -399,11 +399,11 @@ mod tests {
     }
 
     #[test]
-    fn non_zero_storage_requirement_is_eligible() {
-        let source = "..=100";
+    fn domain_without_zero_is_eligible() {
+        let source = "..=100 & !{0}";
         let domain = syn::parse_str::<Domain>(source);
         assert!(domain.is_ok(), "{source}");
-        let resolved = domain.unwrap().resolve(N::U008, true);
+        let resolved = domain.unwrap().resolve(N::U008);
         assert!(resolved.is_ok(), "{source}");
         let closure = resolved.unwrap().closure(
             IntOp::Midpoint,

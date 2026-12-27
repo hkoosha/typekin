@@ -20,7 +20,7 @@ mod forms {
     ) -> ResolvedDomain {
         let domain = syn::parse_str::<Domain>(source);
         assert!(domain.is_ok(), "{source}");
-        let resolved = domain.unwrap().resolve(subject, false);
+        let resolved = domain.unwrap().resolve(subject);
         assert!(resolved.is_ok(), "{source}: {:?}", resolved.err());
         return resolved.unwrap();
     }
@@ -258,10 +258,10 @@ mod forms {
     }
 
     #[test]
-    fn non_zero_requirement_is_exact() {
-        let source = "..=100";
+    fn range_without_zero_is_exact() {
+        let source = "..=100 & !{0}";
         let domain = syn::parse_str::<Domain>(source).unwrap();
-        let resolved = domain.resolve(N::U008, true);
+        let resolved = domain.resolve(N::U008);
         assert!(resolved.is_ok(), "{source}");
         let resolved = resolved.unwrap();
         let form = resolved.values(Width::W16);

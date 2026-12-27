@@ -1,19 +1,27 @@
-//! `Within` proofs: every value a source can hold lies in a target's
-//! domain, so the target constructs from it without validation.
+//! The valid values of an integer type as a list of ranges.
 //!
-//! Each side reduces its validation, per pointer width, to a [`Form`]:
-//! residue classes modulo one modulus, each a union of disjoint ranges of
-//! members. Forms are built by breakpoints and residue sampling. Every leaf
-//! of the resolved domain contributes the values where its truth may change
-//! (breakpoints) and the period its truth repeats with; between consecutive
-//! breakpoints every leaf, and so the whole domain, is constant on each
-//! residue class of the lcm of the periods, and one exact evaluation per
-//! segment and class decides it. A form must be exact (a source's holds
-//! every valid value, a target's only valid ones), so the differential
-//! tests compare forms with `ResolvedDomain::contains` value by value.
+//! `1..=100 & !{50}` becomes `1..=49` and `51..=100`. The macro needs this list
+//! for many things. The most important one is a `Within` friend: is every value
+//! of one type also valid for another one? For ranges that is easy to answer.
 //!
-//! Primitive sources are checked at expansion, typekin sources during
-//! const evaluation, both by `typekin_proof::internal::int_within`.
+//! A domain can also repeat, as in `mul(3)`. Then there is a list for each
+//! remainder. For `1..=10 & !mul(3)` the values with remainder 1 go from 1 to
+//! 10, and those with remainder 2 from 2 to 8.
+//!
+//! # How it is made
+//!
+//! Testing all values of a `u64` would take too long. But the answer can only
+//! change at a few places. For `1..=100 & !{50}` these are 1, 50, 51 and 101.
+//! So it is enough to test one value between each two of them. If the domain
+//! repeats, that is one value for each remainder.
+//!
+//! This doesn't always work. `count_ones in {3}` changes all the time, and a
+//! domain that calls your own functions could do anything. Then there is no
+//! list, and `Opaque` says why.
+//!
+//! The proof itself is `int_within` in `typekin-proof`. For primitives the
+//! macro runs it. For your own types the compiler does, because only it can see
+//! both types.
 
 use std::borrow::Cow;
 use std::collections::{
@@ -61,17 +69,17 @@ use crate::zmachinery::values::{
     Width,
 };
 
-/// Above this modulus a domain has no form: the target-side check walks one
-/// progression per residue.
+/// If a domain only repeats after more values than this, it gets no list. There
+/// would be too many remainders to check.
 pub(crate) const MAX_MODULUS: u128 = 1024;
-/// Above this many evaluations (segments times modulus) a domain has no
-/// form, which bounds expansion time.
+/// A domain that needs more tests than this gets no list. Otherwise the macro
+/// would be slow.
 pub(crate) const MAX_EVALUATIONS: u128 = 65_536;
-/// Above this many pieces a domain has no form, which bounds the size of the
-/// published constant.
+/// A domain with more ranges than this gets no list. Otherwise the generated
+/// code would be very long.
 pub(crate) const MAX_PIECES: usize = 256;
 
-/// The members `lo, lo + modulus, …, hi` of one residue class.
+/// One range: `lo`, `lo + modulus`, and so on, up to `hi`.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) struct Piece {
     pub(crate) residue: u128,
@@ -79,38 +87,38 @@ pub(crate) struct Piece {
     pub(crate) hi: Int,
 }
 
-/// A set of values at one pointer width: `x` is a member iff some piece has
-/// `x ≡ residue (mod modulus)` and `lo ≤ x ≤ hi`. Pieces are sorted by
-/// `(residue, lo)`, disjoint and not adjacent within a residue, and their
-/// ends are members.
+/// All valid values for one width. They are sorted by remainder and then by
+/// value. The ranges don't overlap or touch, and both ends of a range are valid
+/// values themselves.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct Form {
     pub(crate) modulus: u128,
     pub(crate) pieces: Vec<Piece>,
 }
 
-/// Why a validation has no form.
+/// Why there is no list.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) enum Opaque {
-    /// The functions a domain calls, as written.
+    /// The domain calls your own functions. This is what you wrote.
     Callbacks(String),
-    /// A lens whose results follow no interval or period: `count_ones`.
+    /// It uses a method whose results follow no simple rule, such as
+    /// `count_ones`.
     Lens(FnName),
-    /// `isqrt in mul(d)`.
+    /// It uses `isqrt in mul(…)`.
     IsqrtMultiples,
-    /// The lcm of the periods, above `MAX_MODULUS`.
+    /// It only repeats after this many values, which is more than
+    /// `MAX_MODULUS`.
     Modulus(u128),
-    /// Segments times modulus, above `MAX_EVALUATIONS`.
+    /// It needs this many tests, which is more than `MAX_EVALUATIONS`.
     Evaluations(u128),
-    /// Pieces after merging, above `MAX_PIECES` (sampling stops there).
+    /// It has more ranges than `MAX_PIECES`.
     Pieces,
-    /// A packed record: its validation (unclaimed bits, then each field's)
-    /// is a generated callback.
+    /// It is a `packed` type, which is checked by a generated function.
     Packed,
 }
 
 impl Opaque {
-    /// The functions a domain calls: `self::is_odd, self::is_small`.
+    /// The reason for a domain with these functions.
     pub(crate) fn callbacks(callbacks: &[Function]) -> Self {
         let callbacks = callbacks
             .iter()
@@ -119,7 +127,7 @@ impl Opaque {
         return Self::Callbacks(callbacks.join(", "));
     }
 
-    /// Why `ty`'s validation has no form, for diagnostics.
+    /// The reason as an error message about the type `ty`.
     pub(crate) fn describe(
         &self,
         ty: &str,
@@ -157,7 +165,7 @@ impl Opaque {
         };
     }
 
-    /// Why a validation has no form, without the type it belongs to.
+    /// The same without the type.
     pub(crate) fn cause(&self) -> String {
         return match self {
             Self::Callbacks(callbacks) => {
@@ -188,7 +196,7 @@ impl Opaque {
 }
 
 impl Form {
-    /// Every value of `subject` at `width`.
+    /// Every value of the type.
     pub(crate) fn full(
         subject: N,
         width: Width,
@@ -200,8 +208,7 @@ impl Form {
         };
     }
 
-    /// The union of `intervals`: a form of modulus 1, its intervals the
-    /// pieces.
+    /// These ranges, without remainders.
     pub(crate) fn of_intervals(intervals: &IntervalSet) -> Self {
         return Self {
             modulus: 1,
@@ -212,13 +219,13 @@ impl Form {
         };
     }
 
-    /// The pieces as the shared check takes them, sorted by `lo` and
-    /// disjoint. Classes that interleave into a smaller step are joined:
-    /// modulo 6, the classes 0, 2 and 4 are the even numbers. Since joined
-    /// pieces do not overlap, a proof walks no more progressions than the
-    /// classes would take.
+    /// The ranges as `typekin-proof` needs them. They are sorted by their
+    /// start.
+    ///
+    /// If possible, several remainders are combined. The even numbers can be
+    /// remainders 0, 2 and 4 of 6, but "every second number" is shorter.
     pub(crate) fn data(&self) -> Vec<IntPiece> {
-        // A value has one class, so no two pieces start alike.
+        // No two ranges start at the same value.
         let mut rest = self
             .pieces
             .iter()
@@ -233,8 +240,7 @@ impl Form {
             if !self.modulus.is_multiple_of(step) {
                 continue;
             }
-            // The values of one class modulo `step` can only be joined if
-            // each class of the modulus they fall into has some.
+            // These can only be combined if all of them are there.
             let whole = (0..step as usize)
                 .map(|it| {
                     present[it..].iter().step_by(step as usize).all(|it| *it)
@@ -257,7 +263,7 @@ impl Form {
             }
         }
         pieces.extend(rest.into_iter().map(|(lo, hi)| {
-            // A single value needs no step.
+            // A single value has no step.
             let step = if lo == hi { 1 } else { self.modulus };
             return (lo, hi, step);
         }));
@@ -274,9 +280,9 @@ impl Form {
             .collect();
     }
 
-    /// The end of `lo, lo + step, …` where pieces of `rest` hold exactly
-    /// these values: one piece starts at each of the first `modulus / step`,
-    /// so that all classes are there, and all end within one period.
+    /// Whether the ranges from `lo` on can be combined into one with a smaller
+    /// step. If so, this returns its end. All of them must be there, and they
+    /// must end close together.
     fn joined(
         &self,
         rest: &BTreeMap<Int, Int>,
@@ -288,7 +294,7 @@ impl Form {
             let lo = lo.checked_add(Int::NonNegative(index * step))?;
             return rest.get(&lo).copied();
         };
-        // Most candidates lack the last start: look there first.
+        // Usually the last one is missing, so look there first.
         let last = end(count - 1)?;
         let (mut least, mut greatest) = (last, last);
         for index in 0..count - 1 {
@@ -299,7 +305,7 @@ impl Form {
         return (apart < self.modulus).then_some(greatest);
     }
 
-    /// The form a source publishes: `proof::IntForm::new(&[..])`.
+    /// The code that the type publishes: `IntForm::new(&[…])`.
     pub(crate) fn published(
         &self,
         facet: Option<&Facet>,
@@ -309,7 +315,7 @@ impl Form {
         return quote! { #form::new(#pieces) };
     }
 
-    /// The pieces a proof checks against, unchecked: `&[..]`.
+    /// The ranges as code: `&[…]`.
     pub(crate) fn borrowed(
         &self,
         facet: Option<&Facet>,
@@ -336,15 +342,14 @@ impl Form {
         return quote! { &[#(#pieces),*] };
     }
 
-    /// The least and the greatest member; `None` without members. Pieces
-    /// end in members, so the least start and the greatest end are.
+    /// The smallest and the largest value. `None` if there are none.
     pub(crate) fn hull(&self) -> Option<(Int, Int)> {
         let lo = self.pieces.iter().map(|it| it.lo).min()?;
         let hi = self.pieces.iter().map(|it| it.hi).max()?;
         return Some((lo, hi));
     }
 
-    /// Whether the form has at most `limit` members.
+    /// Whether there are at most `limit` values.
     pub(crate) fn has_at_most(
         &self,
         limit: u128,
@@ -362,12 +367,12 @@ impl Form {
         return true;
     }
 
-    /// The hull where the members are one interval (a single member
-    /// included), which the pieces then fill with exactly `hi - lo + 1`
-    /// members; `None` with holes or no member.
+    /// The same as `hull`, but only if there are no gaps. It counts the values
+    /// to find out.
     pub(crate) fn interval(&self) -> Option<(Int, Int)> {
         let (lo, hi) = self.hull()?;
-        // The members less one, so that a full `u128` range fits.
+        // One less than the number of values. The number of all `u128` values
+        // doesn't fit into a `u128`.
         let steps = self
             .pieces
             .iter()
@@ -380,8 +385,7 @@ impl Form {
         return (steps == span).then_some((lo, hi));
     }
 
-    /// Whether `value` is a member: binary search among the pieces of its
-    /// residue, which are sorted by `lo` and disjoint.
+    /// Whether `value` is in the list.
     pub(crate) fn contains(
         &self,
         value: Int,
@@ -400,7 +404,8 @@ impl Form {
     }
 }
 
-/// The shared check over two forms, with the target's raw range.
+/// Whether every value of `source` is also in `target`. `min` and `max` are the
+/// limits of the primitive.
 pub(crate) fn subset(
     source: &Form,
     target: &Form,
@@ -414,8 +419,8 @@ pub(crate) fn subset(
     );
 }
 
-/// The message of the first width whose verdict fails, with that width
-/// named where the verdicts differ.
+/// The first error. If it is not the same for every width, the message says
+/// which width it is.
 fn first_failure(verdicts: &[Option<String>; Width::COUNT]) -> Option<String> {
     let position = verdicts.iter().position(Option::is_some)?;
     let text = verdicts[position].clone().expect("a failing verdict");
@@ -429,8 +434,7 @@ fn first_failure(verdicts: &[Option<String>; Width::COUNT]) -> Option<String> {
 }
 
 impl ValidationCfg {
-    /// The values this validation admits at `width`: every value without
-    /// validation, the resolved domain's form without callbacks.
+    /// The valid values of a type. Without a domain, these are all of them.
     pub(crate) fn form(
         &self,
         subject: N,
@@ -439,7 +443,7 @@ impl ValidationCfg {
         return self.form_at(subject, width).map(Cow::into_owned);
     }
 
-    /// `form`, borrowed from the resolved domain where it has one.
+    /// The same without a copy.
     fn form_at(
         &self,
         subject: N,
@@ -451,8 +455,8 @@ impl ValidationCfg {
         return self.set_form(subject, width);
     }
 
-    /// The values the set admits at `width`, whatever the callbacks say:
-    /// every value without a set.
+    /// The same, but it ignores your own functions. So some of the values may
+    /// not be valid.
     pub(crate) fn set_form(
         &self,
         subject: N,
@@ -467,8 +471,7 @@ impl ValidationCfg {
         };
     }
 
-    /// The least and the greatest value this validation admits at `width`;
-    /// `None` where it admits none.
+    /// The smallest and the largest valid value. `None` if there are none.
     pub(crate) fn hull(
         &self,
         subject: N,
@@ -477,11 +480,9 @@ impl ValidationCfg {
         return Ok(self.form_at(subject, width)?.hull());
     }
 
-    /// The hull `lo..=hi` this validation admits at
-    /// each pointer width, every raw value without validation; or why it is
-    /// not one interval at some width (the first such, named where others
-    /// are). `opaque`, a generated validation's own reason, replaces why a
-    /// form is missing.
+    /// The smallest and the largest value for each width, if there are no gaps.
+    /// Otherwise an error that says why. A type can bring its own reason
+    /// (`opaque`).
     pub(crate) fn interval_hulls(
         &self,
         subject: N,
@@ -507,8 +508,7 @@ impl ValidationCfg {
 }
 
 impl ResolvedDomain {
-    /// The values the domain admits at `width` as a form, or why it has
-    /// none; computed once per `analysis`.
+    /// The valid values, or why there is no list. They are only computed once.
     pub(crate) fn values(
         &self,
         width: Width,
@@ -519,9 +519,8 @@ impl ResolvedDomain {
             .as_ref();
     }
 
-    /// A union of exact intervals, never the hull of a domain with holes.
-    /// Pointer-sized bounds may shorten only if the spelling works at
-    /// every width.
+    /// The ranges as text, such as `1..=49 | 51..=100`. `None` if they can't be
+    /// written like that, or if they are not the same for every width.
     pub(crate) fn interval_text(&self) -> Option<String> {
         let render = |width| {
             let form = self.values(width).ok()?;
@@ -560,9 +559,8 @@ impl ResolvedDomain {
         return Some(text);
     }
 
-    /// The values `node`, at `width`, admits. A union of intervals on the
-    /// value is its own form (modulus 1, its intervals the pieces), so only
-    /// other nodes are sampled.
+    /// Makes the list for a domain. If it only consists of ranges, nothing has
+    /// to be tested.
     pub(crate) fn node_values(
         &self,
         node: &RNode,
@@ -575,10 +573,9 @@ impl ResolvedDomain {
         }
         let ty = self.subject.at(width);
         let pieces = match plain_intervals(node, ty) {
-            Some(intervals) => IntervalSet::new(intervals)
-                .iter()
-                .map(|&(lo, hi)| Piece { residue: 0, lo, hi })
-                .collect::<Vec<_>>(),
+            Some(intervals) => {
+                Form::of_intervals(&IntervalSet::new(intervals)).pieces
+            }
             None => sample(node, width, (&starts, ty.max), modulus)?,
         };
         if pieces.len() > MAX_PIECES {
@@ -587,8 +584,8 @@ impl ResolvedDomain {
         return Ok(Form { modulus, pieces });
     }
 
-    /// The segment starts at `width`, from the type's minimum, and the
-    /// modulus every leaf repeats with inside a segment.
+    /// For tests: the places where the answer can change, and after how many
+    /// values the domain repeats.
     #[cfg(test)]
     pub(crate) fn segments(
         &self,
@@ -597,6 +594,8 @@ impl ResolvedDomain {
         return self.node_segments(&self.per_width[width.index()], width);
     }
 
+    /// The places where the answer can change, starting with the smallest value
+    /// of the type. Also after how many values the domain repeats.
     fn node_segments(
         &self,
         node: &RNode,
@@ -621,8 +620,8 @@ impl ResolvedDomain {
     }
 }
 
-/// Where a domain's leaves may change truth at one width, and the period
-/// they repeat with in between.
+/// Collects the places where the answer can change (`breakpoints`), and after
+/// how many values the domain repeats (`period`).
 struct Shape {
     breakpoints: BTreeSet<Int>,
     period: u128,
@@ -632,7 +631,7 @@ struct Shape {
 }
 
 impl Shape {
-    /// A breakpoint; `None` (an overflowing one) lies beyond every value.
+    /// Adds a place. `None` is beyond all values, so it doesn't matter.
     fn at(
         &mut self,
         value: Option<Int>,
@@ -642,6 +641,8 @@ impl Shape {
         }
     }
 
+    /// Adds something that repeats, such as `mul(3)`. `mul(4) & mul(6)` repeats
+    /// after 12 values.
     fn repeat(
         &mut self,
         period: u128,
@@ -657,6 +658,7 @@ impl Shape {
         return Ok(());
     }
 
+    /// Collects everything from a domain.
     fn visit(
         &mut self,
         node: &RNode,
@@ -677,6 +679,7 @@ impl Shape {
         };
     }
 
+    /// The same for a test such as `is_power_of_two`.
     fn predicate(
         &mut self,
         function: FnName,
@@ -690,12 +693,12 @@ impl Shape {
             }
             return;
         }
-        // `is_positive`, `is_negative`.
+        // `is_positive` and `is_negative` change around 0.
         self.at(Some(zero));
         self.at(zero.successor());
     }
 
-    /// A comparison on the value or on one lens application.
+    /// The same for a range, `{…}` or `mul(…)`.
     fn leaf(
         &mut self,
         node: &RNode,
@@ -736,10 +739,9 @@ impl Shape {
         return Ok(());
     }
 
-    /// Lenses monotone on each side of a point: `abs`, `abs_diff(a)` (around
-    /// `0` and `a`), `div_euclid(k)`, and `isqrt` (non-decreasing). A lens
-    /// boundary `c` (where the test changes between `c - 1` and `c`) maps to
-    /// the values where the lens reaches `c`.
+    /// The same for methods that go only up or only down on each side of one
+    /// value. For `abs` that value is 0, for `abs_diff(3)` it is 3. So
+    /// `abs_diff(3) in ..=2` changes at 1 and at 6.
     fn monotone(
         &mut self,
         lens: LensKind,
@@ -752,7 +754,7 @@ impl Shape {
             let divisor = divisor(node);
             return match lens {
                 LensKind::Isqrt => Err(Opaque::IsqrtMultiples),
-                // `d | floor(x / k)` depends on `x mod k·d`.
+                // `div_euclid(10) in mul(3)` repeats after 30 values.
                 LensKind::DivEuclid => {
                     let divisor = operand
                         .arg(self.width)
@@ -760,7 +762,7 @@ impl Shape {
                         .saturating_mul(divisor);
                     self.repeat(divisor)
                 }
-                // `d | |x - a|` iff `x ≡ a (mod d)`.
+                // These repeat like the value itself.
                 _ => self.repeat(divisor),
             };
         };
@@ -771,26 +773,27 @@ impl Shape {
         self.at(Some(center));
         for value in values.into_iter().flatten() {
             match lens {
-                // `|x - a| >= c` iff `x >= a + c` or `x <= a - c`.
+                // `abs_diff(a) >= c` is true from `a + c` on, and up to
+                // `a - c`.
                 LensKind::UnsignedAbs | LensKind::AbsDiff => {
                     self.at(center.checked_add(value));
                     self.at(center
                         .checked_sub(value)
                         .and_then(|it| it.checked_add(one)));
                 }
-                // `x.div_euclid(k) >= c` iff `x >= c * k`.
+                // `div_euclid(k) >= c` is true from `c * k` on.
                 LensKind::DivEuclid => {
                     self.at(value.checked_mul(operand.arg(self.width)));
                 }
-                // `x.isqrt() >= c` iff `x >= c * c`, for `c >= 0`.
+                // `isqrt() >= c` is true from `c * c` on.
                 _ => self.at(value.checked_mul(value)),
             }
         }
         return Ok(());
     }
 
-    /// `leading_zeros` and `leading_ones` are constant between the
-    /// power-of-two boundaries of the bit pattern: `2^j` and `2^bits - 2^j`.
+    /// `leading_zeros` and `leading_ones` only change at powers of two, or at
+    /// the same distance from the other end.
     fn leading(&mut self) {
         let ty = self.ty;
         self.at(Some(Int::NonNegative(0)));
@@ -805,10 +808,10 @@ impl Shape {
         }
     }
 
-    /// Away from its special value (zero, or all ones), `trailing_zeros(x)`
-    /// is `k` iff `x ≡ 2^k (mod 2^(k + 1))`, and `trailing_ones` likewise for
-    /// `!x`: when the test agrees on every result from `K + 1` up, the truth
-    /// depends on `x mod 2^(K + 1)` alone.
+    /// `trailing_zeros` repeats: it is 0 for every second value, and 1 for
+    /// every fourth. So `trailing_zeros in {1}` repeats after 4 values. Only 0
+    /// is special, because it has no bits at all. `trailing_ones` is the same
+    /// the other way round.
     fn trailing(
         &mut self,
         lens: LensKind,
@@ -833,11 +836,9 @@ impl Shape {
     }
 }
 
-/// The pieces of `node` at `width`, whose values end at `max`: one
-/// evaluation per segment and residue class decides the class on the
-/// segment, and same-class pieces of adjacent segments merge. A merge only
-/// extends a class's last piece, so the count never falls: sampling stops
-/// once it passes `MAX_PIECES`.
+/// Tests one value between each two places where the answer can change, for
+/// each remainder. Ranges that touch are merged. It stops if there are too many
+/// (`MAX_PIECES`).
 fn sample(
     node: &RNode,
     width: Width,
@@ -895,9 +896,8 @@ fn sample(
     return Ok(pieces);
 }
 
-/// The values `c` where an interval or `!{c}` test changes between `c - 1`
-/// and `c`; `None` (overflowing) ones lie beyond every value. `None` for a
-/// `mul(d)` test, whose truth is periodic.
+/// Where the answer of a test changes: a range changes at its start and after
+/// its end. `None` for `mul(3)`, which repeats instead.
 fn boundaries(node: &RNode) -> Option<Vec<Option<Int>>> {
     return match node {
         RNode::Interval { lo, hi, .. } => Some(vec![
@@ -912,7 +912,7 @@ fn boundaries(node: &RNode) -> Option<Vec<Option<Int>>> {
     };
 }
 
-/// The divisor of a `mul(d)` test.
+/// The 3 of `mul(3)`.
 fn divisor(node: &RNode) -> u128 {
     let RNode::Divisible { divisor, .. } = node
     else {
@@ -921,8 +921,7 @@ fn divisor(node: &RNode) -> u128 {
     return divisor.magnitude();
 }
 
-/// The least member of `residue`'s class from `start`; `None` beyond every
-/// `Int`.
+/// The first value from `start` on that has this remainder.
 pub(crate) fn first_member(
     start: Int,
     residue: u128,
@@ -934,7 +933,7 @@ pub(crate) fn first_member(
     return start.checked_add(offset);
 }
 
-/// The greatest member of `residue`'s class up to `end`.
+/// The last value up to `end` that has this remainder.
 pub(crate) fn last_member(
     end: Int,
     residue: u128,

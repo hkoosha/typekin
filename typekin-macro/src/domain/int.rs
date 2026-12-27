@@ -1,6 +1,20 @@
-//! Integer domains: typing, per-width folding, normalization, exact
-//! evaluation, structural closure, and emission. The grammar and its parser
-//! live in `domain::syntax`.
+//! What a domain means for an integer type.
+//!
+//! `syntax` only knows what you wrote. Here the type is known too. The steps
+//! are:
+//!
+//! 1. **Types:** every number and method is checked. `300` is an error for a
+//!    `u8`, and so is `abs` for any unsigned type.
+//! 2. **Widths:** a `usize` can have 16, 32 or 64 bits. So the domain is made
+//!    three times, once for each. `..70_000` allows everything if there are
+//!    only 16 bits.
+//! 3. **Simplify:** `1..5 | 5..10` becomes `1..10`, and `1.. & !{1}` becomes
+//!    `> 1`. The result never compares more often than what you wrote.
+//! 4. **Code:** the result is written as Rust, for example
+//!    `(it >= 1) & (it < 10)`.
+//!
+//! The macro can also test a value itself (`eval`). It needs that to find out
+//! which values are valid, for example if zero is one of them.
 
 use std::cell::OnceCell;
 use std::collections::BTreeMap;
@@ -51,7 +65,7 @@ use crate::zmachinery::values::{
     by_width,
 };
 
-/// `ty::MAX` (or `ty::MIN`), negated where written so, at `width`.
+/// The value of `u8::MAX` or `u8::MIN`, or of the same with a minus.
 fn bound_at(
     ty: N,
     max: bool,
@@ -66,34 +80,36 @@ fn bound_at(
 // =============================================================================
 // Typing
 
-/// What an atom compares: the value itself or one lens application.
+/// What is tested: the value itself, or the result of a method.
 #[derive(Clone)]
 pub(crate) struct Operand {
-    /// `None` for the value; otherwise the method call suffix to emit.
+    /// The code of the call, such as `.abs_diff(3)`. `None` for the value
+    /// itself.
     call: Option<TokenStream>,
-    /// Grouping key for normalization: identical lens applications.
+    /// Tests with the same key can be merged.
     pub(crate) key: OperandKey,
+    /// The type of what is tested.
     ty: N,
-    /// The value type the lens applies to; `ty` for the value itself.
+    /// The type of the value itself.
     subject: N,
+    /// The method. `None` for the value itself.
     lens: Option<LensKind>,
-    /// Lens arguments per width (validated to fit).
+    /// The arguments of the method, for each width.
     args: [Vec<Int>; Width::COUNT],
 }
 
 impl Operand {
-    /// The value itself, not a lens application.
+    /// Whether the value itself is tested.
     pub(crate) fn is_subject(&self) -> bool {
         return self.key == OperandKey::Subject;
     }
 
-    /// The lens applied to the value; `None` for the value itself.
+    /// The method, or `None` for the value itself.
     pub(crate) fn lens(&self) -> Option<LensKind> {
         return self.lens;
     }
 
-    /// The lens argument at `width`: the `a` of `abs_diff(a)`, the divisor
-    /// of `rem_euclid` and `div_euclid`.
+    /// The first argument, such as the 3 of `abs_diff(3)`.
     pub(crate) fn arg(
         &self,
         width: Width,
@@ -102,6 +118,7 @@ impl Operand {
     }
 }
 
+/// The methods that can come before `in`.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum LensKind {
     UnsignedAbs,
@@ -116,13 +133,13 @@ pub(crate) enum LensKind {
     RemEuclid,
     DivEuclid,
     Isqrt,
-    /// `ilog2`, unsigned only: typing folds it into intervals of the value
-    /// (`ilog2_preimage`), so no resolved operand carries it.
+    /// Only for unsigned types. It is replaced by ranges right away
+    /// (`ilog2_preimage`), so the later steps never see it.
     Ilog2,
 }
 
 impl LensKind {
-    /// The primitive method the lens calls.
+    /// The method of the primitive.
     pub(crate) fn function(self) -> FnName {
         return match self {
             Self::UnsignedAbs => FnName::UnsignedAbs,
@@ -141,7 +158,7 @@ impl LensKind {
         };
     }
 
-    /// `subject.unsigned()`, `N::U032`, or `subject`.
+    /// The type that the method returns.
     fn result(
         self,
         subject: N,
@@ -162,8 +179,8 @@ impl LensKind {
     }
 }
 
-/// The integer forward row `lens` names and the lens it reads; `abs` and
-/// `unsigned_abs` both read `UnsignedAbs`.
+/// The entry of a method in the table of integer methods. `abs` and
+/// `unsigned_abs` are the same here.
 fn lens_row(lens: &Lens) -> Option<(&'static CoreFwd, LensKind)> {
     let row = int_row(lens.function?)?;
     return match row.lens {
@@ -172,15 +189,14 @@ fn lens_row(lens: &Lens) -> Option<(&'static CoreFwd, LensKind)> {
     };
 }
 
-/// The functions the domain applies to unsigned operands only, although
-/// their rows exist for signed types too.
+/// Methods that a domain only allows for unsigned types, although signed types
+/// have them too.
 const UNSIGNED_LENSES: [FnName; 2] = [
     FnName::Isqrt,
     FnName::Ilog2,
 ];
 
-/// Whether the domain may apply `row`'s function to `subject`: the row's
-/// sign, and `UNSIGNED_LENSES` unsigned only.
+/// Whether a domain can use this method for this type.
 fn applies_to(
     row: &CoreFwd,
     subject: N,
@@ -194,8 +210,7 @@ fn applies_to(
     return sign && !(signed && UNSIGNED_LENSES.contains(&row.name));
 }
 
-/// "unknown domain function …", listing the integer functions the domain
-/// may apply to `subject`.
+/// The error for an unknown method. It lists those that exist for this type.
 fn unknown_function(
     lens: &Lens,
     subject: N,
@@ -220,6 +235,7 @@ fn unknown_function(
     ));
 }
 
+/// Checks a method and its arguments.
 fn type_lens(
     lens: &Lens,
     subject: N,
@@ -254,8 +270,7 @@ fn type_lens(
     });
 }
 
-/// The sign rule, by written name: `abs` on unsigned is "the identity",
-/// `unsigned_abs`/`signum` need signed, `isqrt` and `ilog2` unsigned.
+/// Stops the build if the method doesn't fit the sign of the type.
 fn check_sign(
     lens: &Lens,
     function: FnName,
@@ -278,8 +293,8 @@ fn check_sign(
     };
 }
 
-/// The lens arguments at each pointer width, checked to fit `subject`
-/// there: a fixed-width type at its own width, `usize` and `isize` at each.
+/// The arguments for each width. All of them must fit into the type, whatever
+/// the width is.
 fn type_lens_args(
     lens: &Lens,
     subject: N,
@@ -310,7 +325,7 @@ fn type_lens_args(
     return Ok(args);
 }
 
-/// Whether each of `values` lies outside `ty` at its pointer width.
+/// For each width, whether the value is too large or too small for the type.
 fn misfits(
     values: &[Int; Width::COUNT],
     ty: N,
@@ -319,12 +334,11 @@ fn misfits(
         .map(|width| !ty.at(width).contains(values[width.index()]));
 }
 
-/// The predicate `lens` names, if it applies to `subject`.
+/// Checks a method that is a test itself, such as `is_power_of_two`.
 fn predicate_operand_check(
     lens: &Lens,
     subject: N,
 ) -> syn::Result<FnName> {
-    lens.check_arity(0)?;
     let name = lens.name.to_string();
     let row = lens.function.and_then(int_row);
     return match row.map(|it| (it.name, it.lens)) {
@@ -336,17 +350,17 @@ fn predicate_operand_check(
         {
             lens.name.fail(format!("{name} requires a signed operand"))
         }
-        Some((function, InDomain::Predicate)) => Ok(function),
-        Some((_, InDomain::Int(_))) => lens.name.fail(format!(
-            "{name} needs `in` and a set of its results; for example \
-            {name} in ..=3"
-        )),
+        Some((function, InDomain::Predicate)) => {
+            lens.check_arity(0)?;
+            Ok(function)
+        }
+        Some((_, InDomain::Int(_))) => Err(lens.needs_in("..=3")),
         _ => Err(unknown_function(lens, subject)),
     };
 }
 
-/// Values of a constant at each pointer width, typed against `ty`. `lens`
-/// names the function whose result `ty` is, for diagnostics.
+/// The value of a number for each width. If it is compared with the result of a
+/// method, `lens` is the name of that method, for error messages.
 fn type_const(
     constant: &Const,
     ty: N,
@@ -368,8 +382,7 @@ fn type_const(
             negated,
         } => {
             if *bound != ty {
-                // The suggestion keeps the constant as written: its sign
-                // and `MIN` or `MAX`.
+                // The message suggests the same constant with the right type.
                 let sign = if *negated { "-" } else { "" };
                 let name = if *max { MAX } else { MIN };
                 let expected = ty.name();
@@ -394,10 +407,8 @@ fn type_const(
     };
 }
 
-/// A set's constant at each pointer width, typed against `ty` as
-/// `type_const` types it. A constant outside `ty` at every width is an
-/// error, so on a fixed-width type any constant outside it is; `usize`
-/// and `isize` constants outside the type at only some widths fold there.
+/// The same, but it must fit into the type for at least one width. `..70_000`
+/// is fine for a `usize`, although it doesn't fit into 16 bits.
 fn type_bound(
     constant: &Const,
     ty: N,
@@ -416,6 +427,7 @@ fn type_bound(
     return Ok(values);
 }
 
+/// Stops the build for `mul(0)`, `mul(1)` and `mul(-3)`.
 fn check_divisor(
     divisor: &Const,
     value: Int,
@@ -433,17 +445,20 @@ fn check_divisor(
 }
 
 // =============================================================================
-// Resolved form (one per pointer width)
+// The domain for one type
 
+/// One end of a range.
 #[derive(Clone)]
 pub(crate) struct Bound {
-    /// Inclusive value: `> 4` is stored as 5.
+    /// The last value that is still in the range. For `> 4` that is 5.
     pub(crate) value: Int,
     pub(crate) tokens: TokenStream,
-    /// `tokens` are emitted with `>=`/`<=`, otherwise with `>`/`<`.
+    /// Whether the code uses `>=` or `<=` with `tokens`. Otherwise it uses `>`
+    /// or `<`.
     pub(crate) inclusive: bool,
 }
 
+/// The domain for one width, after all numbers are known.
 #[derive(Clone)]
 pub(crate) enum RNode {
     Const(bool),
@@ -467,30 +482,27 @@ pub(crate) enum RNode {
         negated: bool,
     },
     Predicate {
-        operand: Operand,
         name: Ident,
         function: FnName,
     },
 }
 
-/// A domain resolved for one value type: per-width normalized expressions
-/// and exact zero membership. A fixed-width type's expressions are the same
-/// at every width: they are built once, and so are the forms read from them
-/// (`analysis`), which stay per width (ADR 0003).
+/// A domain for a certain type. If the type is not `usize` or `isize`,
+/// everything is the same for all three widths, and is only computed once (ADR
+/// 0003).
 #[derive(Clone)]
 pub(crate) struct ResolvedDomain {
     pub(crate) subject: N,
     pub(crate) per_width: [RNode; Width::COUNT],
-    /// `values` at each width's `analysis`, computed once.
+    /// The valid values as ranges, once somebody asked for them (`values`).
     pub(super) forms: [OnceCell<Result<Form, Opaque>>; Width::COUNT],
-    /// `closure_form` at each width's `analysis`, computed once.
+    /// The same for the proofs of operators (`closure_form`).
     pub(super) closure_forms: [OnceCell<Result<Form, String>>; Width::COUNT],
     pub(super) operands: OperandCache,
 }
 
 impl ResolvedDomain {
-    /// The domain of `subject` whose expression at each width is `tree`'s
-    /// there; one tree serves every width of a fixed-width type.
+    /// `tree` makes the domain for one width.
     pub(super) fn new(
         subject: N,
         mut tree: impl FnMut(Width) -> RNode,
@@ -515,13 +527,14 @@ impl ResolvedDomain {
         };
     }
 
-    /// Whether the subject has one width: all but `usize` and `isize`.
+    /// Whether the size of the type is always the same. That is, any type but
+    /// `usize` and `isize`.
     fn fixed_width(&self) -> bool {
         return !matches!(self.subject, N::USIZ | N::ISIZ);
     }
 
-    /// The index of the width whose analysis stands for `width`'s: the
-    /// first width's for a fixed-width type, else its own.
+    /// Where to look for the results of this width. For most types that is
+    /// always the first one.
     pub(super) fn analysis(
         &self,
         width: Width,
@@ -534,61 +547,38 @@ impl ResolvedDomain {
 }
 
 impl Domain {
-    /// Types the domain for `subject`, optionally ANDing `!= 0`
-    /// (`with = non_zero`), then folds, normalizes, and checks it.
+    /// Makes the domain for this type. It is an error if no value is valid, or
+    /// if all are.
     pub(crate) fn resolve(
         &self,
         subject: N,
-        non_zero: bool,
     ) -> syn::Result<ResolvedDomain> {
         let typed = type_node(&self.root, subject)?;
         let resolved = ResolvedDomain::new(subject, |width| {
             return normalize(fold(&typed, width), width);
         });
 
-        match resolved.uniform() {
-            Some(true) => {
-                return self.span.fail(format!(
-                    "domain admits every {} value; remove the domain",
-                    subject.name()
-                ));
-            }
-            Some(false) => {
-                return self.span.fail(format!(
-                    "domain admits no {} value",
-                    subject.name()
-                ));
-            }
-            None => {}
-        }
-        if !non_zero {
-            return Ok(resolved);
-        }
-
-        // A second normalize over the folded tree, so N8 sees the same input.
-        let mut folded = resolved.per_width.into_iter();
-        return Ok(ResolvedDomain::new(subject, |width| {
-            let it = folded.next().expect("one tree per width");
-            return normalize(
-                RNode::And(vec![
-                    it,
-                    ne_zero(subject),
-                ]),
-                width,
-            );
-        }));
+        return match resolved.uniform() {
+            Some(true) => self.span.fail(format!(
+                "domain admits every {} value; remove the domain",
+                subject.name()
+            )),
+            Some(false) => self
+                .span
+                .fail(format!("domain admits no {} value", subject.name())),
+            None => Ok(resolved),
+        };
     }
 
-    /// `with = non_zero` without a domain: exactly `!= 0`.
+    /// The domain of a `packed` type with `with = non_zero`: everything but 0.
     pub(crate) fn non_zero_only(subject: N) -> ResolvedDomain {
         return ResolvedDomain::new(subject, |_| ne_zero(subject));
     }
 }
 
 impl ResolvedDomain {
-    /// `Some(true)` where the domain admits every value at every pointer
-    /// width, `Some(false)` where it admits none, `None` otherwise or
-    /// where it is not decided.
+    /// `Some(true)` if every value is valid, `Some(false)` if none is. `None`
+    /// otherwise, or if it is not known.
     fn uniform(&self) -> Option<bool> {
         let verdicts = Width::ALL.map(|width| self.uniform_at(width));
         let first = verdicts[0]?;
@@ -598,8 +588,7 @@ impl ResolvedDomain {
             .then_some(first);
     }
 
-    /// `uniform` at `width`: from the exact form where the domain has one,
-    /// else from the normalized tree alone.
+    /// The same for one width.
     fn uniform_at(
         &self,
         width: Width,
@@ -616,6 +605,7 @@ impl ResolvedDomain {
     }
 }
 
+/// The value itself.
 fn subject_operand(subject: N) -> Operand {
     return Operand {
         call: None,
@@ -627,6 +617,7 @@ fn subject_operand(subject: N) -> Operand {
     };
 }
 
+/// The test `!= 0`.
 fn ne_zero(subject: N) -> RNode {
     return RNode::Ne {
         operand: subject_operand(subject),
@@ -635,7 +626,7 @@ fn ne_zero(subject: N) -> RNode {
     };
 }
 
-/// Atoms typed once, with per-width constant values.
+/// The domain after the types are checked, but with the numbers for all widths.
 #[allow(clippy::large_enum_variant)]
 enum TNode {
     Or(Vec<TNode>),
@@ -644,15 +635,20 @@ enum TNode {
     Atom(TAtom),
 }
 
+/// One test.
 struct TAtom {
     operand: Operand,
     test: TTest,
 }
 
+/// A number for each width, and how you wrote it.
+type Typed = ([Int; Width::COUNT], TokenStream);
+
+/// What the value must be.
 enum TTest {
     Range {
-        lo: Option<([Int; Width::COUNT], TokenStream)>,
-        hi: Option<([Int; Width::COUNT], TokenStream)>,
+        lo: Option<Typed>,
+        hi: Option<Typed>,
         inclusive: bool,
     },
     Point {
@@ -668,6 +664,7 @@ enum TTest {
     Predicate(Ident, FnName),
 }
 
+/// Checks the types in the whole domain.
 fn type_node(
     node: &Node,
     subject: N,
@@ -690,6 +687,7 @@ fn type_node(
     });
 }
 
+/// Checks the types in one test.
 fn type_atom(
     atom: &Atom,
     subject: N,
@@ -704,13 +702,12 @@ fn type_atom(
         Some(lens) => type_lens(lens, subject)?,
     };
     let lens_name = atom.lens.as_ref().map(|it| it.name.to_string());
-    let typed =
-        |it: &Const| -> syn::Result<([Int; Width::COUNT], TokenStream)> {
-            return Ok((
-                type_bound(it, operand.ty, lens_name.as_deref())?,
-                it.tokens.clone(),
-            ));
-        };
+    let typed = |it: &Const| -> syn::Result<Typed> {
+        return Ok((
+            type_bound(it, operand.ty, lens_name.as_deref())?,
+            it.tokens.clone(),
+        ));
+    };
 
     let test = match &atom.test {
         Test::Predicate => unreachable!("handled above"),
@@ -746,6 +743,7 @@ fn type_atom(
     return Ok(TAtom { operand, test });
 }
 
+/// Checks a test such as `is_power_of_two`.
 fn type_predicate(
     lens: &Lens,
     subject: N,
@@ -757,14 +755,14 @@ fn type_predicate(
     });
 }
 
-/// A range empty at every pointer width is an error.
+/// Stops the build if a range such as `5..5` is empty for every width.
 fn check_empty_range(
     atom: &Atom,
-    lo: &Option<([Int; Width::COUNT], TokenStream)>,
-    hi: &Option<([Int; Width::COUNT], TokenStream)>,
+    lo: &Option<Typed>,
+    hi: &Option<Typed>,
     inclusive: bool,
 ) -> syn::Result<()> {
-    let (Some((lo_values, _)), Some((hi_values, hi_tokens))) = (lo, hi)
+    let (Some((lo_values, _)), Some((hi_values, _))) = (lo, hi)
     else {
         return Ok(());
     };
@@ -775,19 +773,16 @@ fn check_empty_range(
         };
     });
     if empty {
-        return atom.span.fail(format!(
-            "this range is empty; its upper bound {hi_tokens} is not above \
-            its lower bound"
-        ));
+        return Err(atom.empty_range());
     }
     return Ok(());
 }
 
 // -----------------------------------------------------------------------------
-// Per-width folding: constants outside the operand type at some pointer
-// width (`usize`, `isize`) become `true` or `false` there, so no
-// out-of-range literal is ever emitted.
+// One domain for each width. A number may not fit into a `usize` with 16 bits.
+// Then the test is simply true or false there.
 
+/// The domain for one width.
 fn fold(
     node: &TNode,
     width: Width,
@@ -804,6 +799,7 @@ fn fold(
     };
 }
 
+/// An end of a range that belongs to the range.
 fn closed_bound(
     value: Int,
     tokens: &TokenStream,
@@ -815,32 +811,7 @@ fn closed_bound(
     };
 }
 
-/// An upper end: none, below every integer (the atom is empty), or a bound.
-enum Edge {
-    Open,
-    Below,
-    At(Bound),
-}
-
-fn hi_edge(
-    value: Int,
-    tokens: &TokenStream,
-    inclusive: bool,
-) -> Edge {
-    let value = match inclusive {
-        true => Some(value),
-        false => value.predecessor(),
-    };
-    return match value {
-        None => Edge::Below,
-        Some(value) => Edge::At(Bound {
-            value,
-            tokens: tokens.clone(),
-            inclusive,
-        }),
-    };
-}
-
+/// One test for one width.
 fn fold_atom(
     atom: &TAtom,
     width: Width,
@@ -849,7 +820,6 @@ fn fold_atom(
     let index = width.index();
     let folded = match &atom.test {
         TTest::Predicate(name, function) => RNode::Predicate {
-            operand: operand.clone(),
             name: name.clone(),
             function: *function,
         },
@@ -857,12 +827,17 @@ fn fold_atom(
             operand,
             lo.as_ref()
                 .map(|(values, tokens)| closed_bound(values[index], tokens)),
-            match hi {
-                None => Edge::Open,
-                Some((values, tokens)) => {
-                    hi_edge(values[index], tokens, *inclusive)
-                }
-            },
+            hi.as_ref().map(|(values, tokens)| {
+                let value = values[index];
+                return Bound {
+                    value: match inclusive {
+                        true => value,
+                        false => value.predecessor().expect("it fits a type"),
+                    },
+                    tokens: tokens.clone(),
+                    inclusive: *inclusive,
+                };
+            }),
             width,
         ),
         TTest::Point {
@@ -872,7 +847,7 @@ fn fold_atom(
         } => fold_interval(
             operand,
             Some(closed_bound(values[index], tokens)),
-            Edge::At(closed_bound(values[index], tokens)),
+            Some(closed_bound(values[index], tokens)),
             width,
         ),
         TTest::Point {
@@ -898,9 +873,9 @@ fn fold_atom(
     return ilog2_preimage(&folded, zero, operand.subject, width);
 }
 
-/// The values whose `ilog2` passes `test`, a test of the lens result: for
-/// each result `k` it passes, the values `2^k..2^(k + 1)`, as intervals of
-/// the value, and `0` where the atom admits `zero`.
+/// Replaces a test of `ilog2` by ranges: `ilog2 in 3..=5` becomes `8..=63`.
+/// That is because `ilog2` is 3 for 8 to 15, 4 for 16 to 31, and so on. `zero`
+/// says if 0 is valid too.
 fn ilog2_preimage(
     test: &RNode,
     zero: bool,
@@ -937,7 +912,7 @@ fn ilog2_preimage(
         while k < bits && passes(k) {
             k += 1;
         }
-        // `2^k - 1`, the last value whose `ilog2` is below `k`.
+        // The last value before `ilog2` becomes `k`.
         let hi = (k < bits).then(|| bound((1u128 << k) - 1));
         intervals.push(RNode::Interval {
             operand: operand.clone(),
@@ -945,24 +920,16 @@ fn ilog2_preimage(
             hi,
         });
     }
-    return match intervals.len() {
-        0 => RNode::Const(false),
-        1 => intervals.pop().expect("one interval"),
-        _ => RNode::Or(intervals),
-    };
+    return collapse(intervals, RNode::Const(false), RNode::Or);
 }
 
+/// A range for one width.
 fn fold_interval(
     operand: &Operand,
     lo: Option<Bound>,
-    hi: Edge,
+    hi: Option<Bound>,
     width: Width,
 ) -> RNode {
-    let hi = match hi {
-        Edge::Open => None,
-        Edge::Below => return RNode::Const(false),
-        Edge::At(it) => Some(it),
-    };
     return clamp(
         RNode::Interval {
             operand: operand.clone(),
@@ -973,6 +940,8 @@ fn fold_interval(
     );
 }
 
+/// `!{5}` for one width. If the number doesn't fit into the type, the test is
+/// always true.
 fn fold_ne(
     operand: &Operand,
     value: Int,
@@ -990,6 +959,7 @@ fn fold_ne(
     };
 }
 
+/// `mul(3)` for one width.
 fn fold_divisible(
     operand: &Operand,
     divisor: Int,
@@ -1013,9 +983,9 @@ fn fold_divisible(
     };
 }
 
-/// `mul(d)` above the type's maximum: `{0}`, or `{0} | {MIN}` when -MIN == d.
-/// Every value has a smaller magnitude than the divisor except possibly the
-/// signed minimum.
+/// `mul(d)`, if `d` is larger than every value. Then only 0 is a multiple. For
+/// signed types there can be one more: `-128` is a multiple of `128`, which is
+/// not an `i8`.
 fn beyond_divisor(
     operand: &Operand,
     divisor: Int,
@@ -1041,8 +1011,8 @@ fn beyond_divisor(
     ]);
 }
 
-/// N5: drops bounds at or beyond the operand type's limits; an interval that
-/// is empty or covers the whole type becomes a constant.
+/// Drops the ends of a range that say nothing, such as `>= 0` for a `u8`. If
+/// the range is empty or contains everything, it becomes `false` or `true`.
 fn clamp(
     node: RNode,
     width: Width,
@@ -1071,8 +1041,9 @@ fn clamp(
 }
 
 // -----------------------------------------------------------------------------
-// Normalization (N1–N7). Never adds a comparison.
+// Simplifying. It never adds a comparison.
 
+/// Simplifies the domain.
 fn normalize(
     node: RNode,
     width: Width,
@@ -1088,6 +1059,8 @@ fn normalize(
     };
 }
 
+/// Simplifies the parts. `a | (b | c)` becomes `a | b | c`, and the same for
+/// `&` (if `or` is false).
 fn flatten(
     items: Vec<RNode>,
     width: Width,
@@ -1105,7 +1078,7 @@ fn flatten(
     return result;
 }
 
-/// The grouping key of an interval; other nodes are not grouped.
+/// Ranges with the same key can be merged. `None` if it is not a range.
 fn interval_key(node: &RNode) -> Option<&OperandKey> {
     return match node {
         RNode::Interval { operand, .. } => Some(&operand.key),
@@ -1113,6 +1086,7 @@ fn interval_key(node: &RNode) -> Option<&OperandKey> {
     };
 }
 
+/// Simplifies parts that are combined by `|`.
 fn normalize_or(
     items: Vec<RNode>,
     width: Width,
@@ -1126,8 +1100,7 @@ fn normalize_or(
         .filter(|it| !matches!(it, RNode::Const(false)))
         .collect::<Vec<_>>();
 
-    // N3: per operand, sort intervals by lower bound and merge overlapping or
-    // adjacent ones; the merged list takes the first interval's position.
+    // Merge the ranges that test the same thing.
     let (order, mut groups) = group_in_order(items, interval_key);
 
     let mut result = Vec::new();
@@ -1147,9 +1120,10 @@ fn normalize_or(
     return collapse(result, RNode::Const(false), RNode::Or);
 }
 
-/// One operand's intersected interval: the operand and its two ends.
+/// A range: what is tested, and its two ends.
 type Ends = (Operand, Option<Bound>, Option<Bound>);
 
+/// Takes a range apart.
 fn interval_parts(node: RNode) -> Ends {
     let RNode::Interval { operand, lo, hi } = node
     else {
@@ -1158,6 +1132,7 @@ fn interval_parts(node: RNode) -> Ends {
     return (operand, lo, hi);
 }
 
+/// Merges ranges that overlap or touch: `1..5 | 5..10` becomes `1..10`.
 fn merge_union(
     intervals: Vec<RNode>,
     width: Width,
@@ -1175,7 +1150,7 @@ fn merge_union(
         };
     });
 
-    let mut merged = Vec::<(Operand, Option<Bound>, Option<Bound>)>::new();
+    let mut merged = Vec::<Ends>::new();
     for next in parts {
         let Some(current) = merged.last_mut()
         else {
@@ -1210,6 +1185,7 @@ fn merge_union(
         .collect();
 }
 
+/// Simplifies parts that are combined by `&`.
 fn normalize_and(
     items: Vec<RNode>,
     width: Width,
@@ -1223,7 +1199,7 @@ fn normalize_and(
         .filter(|it| !matches!(it, RNode::Const(true)))
         .collect::<Vec<_>>();
 
-    // N4: per operand, intersect intervals at the first one's position.
+    // The same for `&`.
     let (mut order, groups) = group_in_order(items, interval_key);
     let mut ends = BTreeMap::<OperandKey, Ends>::new();
     for (key, group) in groups {
@@ -1262,8 +1238,8 @@ fn normalize_and(
     return collapse(result, RNode::Const(true), RNode::And);
 }
 
-/// Keeps the greater lower and the smaller upper end; the left one on equal
-/// values.
+/// Makes a range smaller, so that it also fits into a second one:
+/// `1..10 & 5..20` becomes `5..10`.
 fn intersect_ends(
     ends: &mut Ends,
     lo: Option<Bound>,
@@ -1285,9 +1261,8 @@ fn intersect_ends(
     };
 }
 
-/// N8: `!{c}` at an end of an AND-sibling interval on the same operand
-/// moves that end past `c`, written as `> c` or `< c`. `None` when an end
-/// moves past the type (the AND is `false`).
+/// Moves the end of a range if `!{…}` excludes exactly that value: `1.. & !{1}`
+/// becomes `> 1`. Returns `None` if nothing is left.
 fn exclude_ends(
     order: &mut Vec<Result<OperandKey, RNode>>,
     ends: &mut BTreeMap<OperandKey, Ends>,
@@ -1331,8 +1306,8 @@ fn exclude_ends(
     return Some(());
 }
 
-/// N7: `!= c` is redundant when an AND-sibling interval on the same operand
-/// already excludes `c`.
+/// Whether `!{…}` says nothing new, because the value is not in the range
+/// anyway: `1..5 & !{9}`.
 fn redundant_ne(
     item: &RNode,
     ends: &BTreeMap<OperandKey, Ends>,
@@ -1348,10 +1323,9 @@ fn redundant_ne(
 }
 
 // -----------------------------------------------------------------------------
-// Exact evaluation (zero probes, `Within` forms, tests)
+// Testing values in the macro itself
 
-/// The operand's value at `value`: the value itself, or the lens result,
-/// exactly as the primitive method computes it at `width`.
+/// What the method returns for `value`. For the value itself, that is `value`.
 pub(crate) fn lens_value(
     operand: &Operand,
     value: Int,
@@ -1376,7 +1350,7 @@ pub(crate) fn lens_value(
             Int::NonNegative(_) => Int::NonNegative(1),
             Int::Negative(_) => Int::Negative(1),
         },
-        // Divisors are at least 2 (`check_divisor`), so neither overflows.
+        // The divisor is at least 2 (`check_divisor`), so this can't overflow.
         LensKind::RemEuclid => value
             .checked_rem_euclid(operand.arg(width))
             .expect("a nonzero divisor"),
@@ -1398,8 +1372,7 @@ pub(crate) fn lens_value(
     };
 }
 
-/// A bit-counting lens over the two's-complement pattern of `value` in
-/// `ty`: `count_ones(0) == 0`, `leading_zeros(0) == bits`.
+/// The result of a method that counts bits.
 fn bit_count(
     kind: LensKind,
     value: Int,
@@ -1426,8 +1399,8 @@ fn bit_count(
     };
 }
 
-/// Whether a comparison leaf (`Interval`, `Ne`, `Divisible`) holds for the
-/// operand value `it`.
+/// Whether a test is true for `it`, which is the value or the result of a
+/// method.
 pub(crate) fn test_holds(
     node: &RNode,
     it: Int,
@@ -1445,7 +1418,7 @@ pub(crate) fn test_holds(
     };
 }
 
-/// Whether the predicate `function` holds for `value`.
+/// The same for a test such as `is_power_of_two`.
 fn predicate_holds(
     function: FnName,
     value: Int,
@@ -1460,7 +1433,7 @@ fn predicate_holds(
     };
 }
 
-/// Exact membership of `value` in `node` at `width`.
+/// Whether `value` is valid.
 pub(crate) fn eval(
     node: &RNode,
     value: Int,
@@ -1481,7 +1454,7 @@ pub(crate) fn eval(
 }
 
 impl ResolvedDomain {
-    /// Exact membership of `value` at `width`.
+    /// Whether `value` is valid.
     pub(crate) fn contains(
         &self,
         value: Int,
@@ -1490,37 +1463,26 @@ impl ResolvedDomain {
         return eval(&self.per_width[width.index()], value, width);
     }
 
-    /// Every valid `x` has a valid `-x` at every width. Proven structurally:
-    /// each atom treats `x` and `-x` alike, which `!`, `&&`, and `||` keep.
-    /// `-MIN` wraps to `MIN` itself, which is then valid too.
+    /// Whether `-x` is valid for every valid `x`. It only looks at each test by
+    /// itself. So `true` is certain, but `false` can also mean that it didn't
+    /// find out.
     pub(crate) fn neg_closed(&self) -> bool {
         return self.per_width.iter().all(symmetric);
     }
 
-    /// Every valid `x` has a valid `abs(x)` at every width: symmetric, or
-    /// only non-negative values pass where it is not.
+    /// The same for `x.abs()`.
     pub(crate) fn abs_closed(&self) -> bool {
         return self.per_width.iter().all(abs_closed);
     }
 
-    /// The validation condition over `value`: one expression, or a per-width
-    /// `cfg` block when widths normalize differently.
+    /// The code that tests `value`. If it is not the same for every width,
+    /// each one gets its own `cfg`.
     pub(crate) fn emit(
         &self,
         value: &TokenStream,
     ) -> TokenStream {
-        return self.per_width_condition(|width| {
-            return emit(&self.per_width[width.index()], value);
-        });
-    }
-
-    /// `condition` at each width: one condition, or a per-width `cfg` block
-    /// when they differ. A fixed-width type's is the same at every width,
-    /// so it is written once.
-    fn per_width_condition(
-        &self,
-        condition: impl Fn(Width) -> TokenStream,
-    ) -> TokenStream {
+        let condition =
+            |width: Width| emit(&self.per_width[width.index()], value);
         if self.fixed_width() {
             return condition(Width::ALL[0]);
         }
@@ -1544,6 +1506,7 @@ impl ResolvedDomain {
     }
 }
 
+/// Whether every test gives the same answer for `x` and `-x`.
 fn symmetric(node: &RNode) -> bool {
     return match node {
         RNode::Const(_) => true,
@@ -1552,7 +1515,6 @@ fn symmetric(node: &RNode) -> bool {
         RNode::Interval { operand, .. }
         | RNode::Ne { operand, .. }
         | RNode::Divisible { operand, .. }
-        | RNode::Predicate { operand, .. }
             if operand.lens == Some(LensKind::UnsignedAbs) =>
         {
             true
@@ -1572,6 +1534,7 @@ fn symmetric(node: &RNode) -> bool {
     };
 }
 
+/// Whether every test that is true for `x` is also true for `x.abs()`.
 fn abs_closed(node: &RNode) -> bool {
     if symmetric(node) {
         return true;
@@ -1583,15 +1546,14 @@ fn abs_closed(node: &RNode) -> bool {
             lo: Some(lo),
             ..
         } if operand.is_subject() => matches!(lo.value, Int::NonNegative(_)),
-        RNode::Predicate {
-            operand, function, ..
-        } if operand.is_subject() => {
+        RNode::Predicate { function, .. } => {
             matches!(function, FnName::IsPositive | FnName::IsPowerOfTwo)
         }
         _ => false,
     };
 }
 
+/// The code of what is tested: the value, or the call of a method.
 fn subject_tokens(
     operand: &Operand,
     value: &TokenStream,
@@ -1601,8 +1563,8 @@ fn subject_tokens(
         Some(call) => quote! { (#value)#call },
     };
 }
-/// Atoms and negations emit their own parentheses; `||`/`&&` lists get them
-/// here when nested.
+
+/// The code of a part. It gets parentheses if it is a list.
 fn emit_operand(
     node: &RNode,
     value: &TokenStream,
@@ -1614,6 +1576,7 @@ fn emit_operand(
     };
 }
 
+/// The code of the domain for one width.
 fn emit(
     node: &RNode,
     value: &TokenStream,
@@ -1661,11 +1624,8 @@ fn emit(
                 };
                 quote! { (#it #op (#tokens)) }
             });
-            // `&`, not `&&`: the upper bound only repeats the lower bound's
-            // operand, so evaluating it always adds no effect, and LLVM folds
-            // the `and` of the two compares into one range compare, as it
-            // does `contains`, while the branch of `&&` can stay a separate
-            // test (`1..12` on `u32` became a zero test of its own).
+            // `&` instead of `&&`: the compiler then turns both comparisons
+            // into a single one. With `&&` it can keep both.
             match (lo, hi) {
                 (Some(lo), Some(hi)) => quote! { (#lo & #hi) },
                 (Some(it), None) | (None, Some(it)) => it,
@@ -1690,9 +1650,6 @@ fn emit(
                 true => quote! { ((#it % (#tokens)) != 0) },
             }
         }
-        RNode::Predicate { operand, name, .. } => {
-            let it = subject_tokens(operand, value);
-            quote! { ((#it).#name()) }
-        }
+        RNode::Predicate { name, .. } => quote! { ((#value).#name()) },
     };
 }

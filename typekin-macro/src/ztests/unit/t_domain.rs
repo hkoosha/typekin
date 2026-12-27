@@ -25,7 +25,7 @@ mod tests {
         source: &str,
         subject: N,
     ) -> String {
-        let resolved = domain(source).resolve(subject, false);
+        let resolved = domain(source).resolve(subject);
         assert!(resolved.is_ok(), "{source}: {:?}", resolved.err());
         return resolved.unwrap().emit(&quote! { it }).to_string();
     }
@@ -34,7 +34,7 @@ mod tests {
         source: &str,
         subject: N,
     ) -> String {
-        let resolved = domain(source).resolve(subject, false);
+        let resolved = domain(source).resolve(subject);
         assert!(resolved.is_err(), "{source}");
         return resolved.err().unwrap().to_string();
     }
@@ -557,7 +557,7 @@ mod tests {
     #[test]
     fn every_value_at_one_pointer_width_only_is_accepted() {
         let source = "..=65_535 | {70_000}";
-        let resolved = domain(source).resolve(N::USIZ, false);
+        let resolved = domain(source).resolve(N::USIZ);
 
         assert!(resolved.is_ok(), "{source}: {:?}", resolved.err());
     }
@@ -573,7 +573,7 @@ mod tests {
     #[test]
     fn lens_argument_of_a_fixed_width_type_fits_its_width() {
         let source = "abs_diff(100_000) in ..5";
-        let resolved = domain(source).resolve(N::U032, false);
+        let resolved = domain(source).resolve(N::U032);
 
         assert!(resolved.is_ok(), "{source}: {:?}", resolved.err());
     }
@@ -790,16 +790,6 @@ mod tests {
     }
 
     #[test]
-    fn non_zero_is_folded_into_the_domain() {
-        let source = "1..";
-        let resolved = domain(source).resolve(N::U032, true);
-        assert!(resolved.is_ok(), "{source}");
-        let emitted = resolved.unwrap().emit(&quote! { it }).to_string();
-
-        assert_eq!(emitted, "(it >= (1))", "{source}");
-    }
-
-    #[test]
     fn per_width_folding_emits_a_cfg_block() {
         let source = "..=65_535";
         let emitted = emitted(source, N::USIZ);
@@ -820,7 +810,7 @@ mod tests {
     #[test]
     fn count_zeros_of_zero_is_the_16_bit_width() {
         let source = "count_zeros in {16}";
-        let resolved = domain(source).resolve(N::USIZ, false);
+        let resolved = domain(source).resolve(N::USIZ);
         assert!(resolved.is_ok(), "{source}");
         let zero = Int::NonNegative(0);
 
@@ -854,7 +844,7 @@ mod lens_values {
         let source = format!("{lens} in {{0}}");
         let domain = syn::parse_str::<Domain>(&source);
         assert!(domain.is_ok(), "{source}");
-        let resolved = domain.unwrap().resolve(subject, false);
+        let resolved = domain.unwrap().resolve(subject);
         assert!(resolved.is_ok(), "{source}: {:?}", resolved.err());
         let resolved = resolved.unwrap();
         let RNode::Interval { operand, .. } =

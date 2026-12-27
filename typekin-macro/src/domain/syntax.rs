@@ -187,7 +187,40 @@ pub(crate) struct Lens {
     pub(crate) args: Vec<Const>,
 }
 
+impl Atom {
+    /// The error for a range without values, such as `5..5`.
+    pub(crate) fn empty_range(&self) -> syn::Error {
+        let Test::Range { hi: Some(hi), .. } = &self.test
+        else {
+            unreachable!("an empty range has an upper bound");
+        };
+        return self.span.errorful(format!(
+            "this range is empty; its upper bound {} is not above its lower \
+            bound",
+            hi.text()
+        ));
+    }
+}
+
 impl Lens {
+    /// The error for a method that returns a number, but has no `in`.
+    /// `example` is a range for this type.
+    pub(crate) fn needs_in(
+        &self,
+        example: &str,
+    ) -> syn::Error {
+        let name = &self.name;
+        let args = self.args.iter().map(Const::text).collect::<Vec<_>>();
+        let args = match args.is_empty() {
+            true => String::new(),
+            false => format!("({})", args.join(", ")),
+        };
+        return name.errorful(format!(
+            "{name} needs `in` and a set of its results; for example \
+            {name}{args} in {example}"
+        ));
+    }
+
     /// Stops the build if the number of arguments is wrong.
     pub(crate) fn check_arity(
         &self,

@@ -1523,7 +1523,7 @@ mod facts {
             let domain = parsed(source);
             let before = result.len();
             for subject in SUBJECTS {
-                if let Ok(it) = domain.resolve(subject, false) {
+                if let Ok(it) = domain.resolve(subject) {
                     result.push((*source, subject, it));
                 }
             }
