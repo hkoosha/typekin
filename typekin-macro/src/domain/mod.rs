@@ -10,7 +10,7 @@ pub(crate) mod float;
 /// What a domain means for an integer type.
 pub(crate) mod int;
 
-/// Reads a domain as you wrote it, before the type is known.
+/// Reads a domain as written, before the type is known.
 pub(crate) mod syntax;
 
 /// The valid values of an integer type as a list of ranges.
