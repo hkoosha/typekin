@@ -41,25 +41,25 @@ use typekin_proof::{
 
 use crate::domain::float::FloatForm;
 use crate::domain::within::Opaque;
-use crate::typ::integral::cfg::{
+use crate::typ::numeric::cfg::{
     Cfg,
     Kind,
     Translation,
     UnsafeCode,
     translate,
 };
-use crate::typ::integral::compute::{
+use crate::typ::numeric::compute::{
     Body,
     OpRef,
     fold_of_nothing,
 };
-use crate::typ::integral::flags::{
-    IntegralFlag,
-    IntegralName,
+use crate::typ::numeric::flags::{
+    NumericFlag,
+    NumericName,
 };
-use crate::typ::integral::friend_proofs::WithinProof;
-use crate::typ::integral::items::CLAMPED_DOC;
-use crate::typ::integral::maker::{
+use crate::typ::numeric::friend_proofs::WithinProof;
+use crate::typ::numeric::items::CLAMPED_DOC;
+use crate::typ::numeric::maker::{
     Maker,
     ekran,
 };
@@ -120,9 +120,9 @@ pub(crate) fn expand_float(
 
 /// `Sum` and `Product`: the flag, the operator, and the names of the trait and
 /// its method.
-const FOLDS: [(IntegralFlag, Op, &str, &str); 2] = [
-    (IntegralFlag::Sum, Op::Add, "Sum", "sum"),
-    (IntegralFlag::Product, Op::Mul, "Product", "product"),
+const FOLDS: [(NumericFlag, Op, &str, &str); 2] = [
+    (NumericFlag::Sum, Op::Add, "Sum", "sum"),
+    (NumericFlag::Product, Op::Mul, "Product", "product"),
 ];
 
 /// One impl of `Sum` or `Product`.
@@ -513,7 +513,7 @@ impl Maker {
             };
         }
         let path = friend.source_path();
-        let raw = friend.reader(self.ctx.names.get(IntegralName::RawFn));
+        let raw = friend.reader(self.ctx.names.get(NumericName::RawFn));
         let domain = self.float_friend_domain(friend);
         return quote! {
             let __source = &#domain;
@@ -688,7 +688,7 @@ impl Maker {
             OnInvalid::Panic(self.message(Failure::Value)),
         );
         let el = &self.el;
-        let name = self.ctx.names.get(IntegralName::MakeClampedFn);
+        let name = self.ctx.names.get(NumericName::MakeClampedFn);
         let FnAttrs {
             must_use,
             track_caller,
@@ -741,8 +741,8 @@ impl Maker {
     /// `{:e}` and `{:E}`.
     pub(crate) fn make_fmt_exp(&self) -> TokenStream {
         return self.make_fmt_traits(&[
-            (IntegralFlag::FmtExpLower, "LowerExp"),
-            (IntegralFlag::FmtExpUpper, "UpperExp"),
+            (NumericFlag::FmtExpLower, "LowerExp"),
+            (NumericFlag::FmtExpUpper, "UpperExp"),
         ]);
     }
 

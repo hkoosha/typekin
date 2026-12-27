@@ -6,7 +6,7 @@
 //! (U1), and the zero probe (U2). The reference computes with Rust's own
 //! `i128` and `u128` arithmetic, never typekin's `Int`, and is pinned to
 //! `u8` and `i8` value by value and to `eval`. Loops over generated tables
-//! of cases are deliberate here (FIX_PLAN item 1).
+//! of cases are deliberate here.
 
 /// The reference evaluator, the operations the prover decides, the domain
 /// generators, and the verification of one verdict.
@@ -1446,7 +1446,7 @@ mod facts {
     use crate::domain::int::ResolvedDomain;
     use crate::domain::syntax::Domain;
     use crate::domain::within::Form;
-    use crate::typ::integral::proof::DEFAULT_WORK;
+    use crate::typ::numeric::proof::DEFAULT_WORK;
     use crate::zmachinery::values::{
         Int,
         IntTy,

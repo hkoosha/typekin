@@ -16,17 +16,17 @@ use proc_macro2::{
 use quote::format_ident;
 
 use crate::domain::int::ResolvedDomain;
-use crate::typ::integral::cfg::{
+use crate::typ::numeric::cfg::{
     Cfg,
     Kind,
     Storage,
     UnsafeCode,
 };
-use crate::typ::integral::flags::{
-    IntegralFlag,
-    IntegralName,
+use crate::typ::numeric::flags::{
+    NumericFlag,
+    NumericName,
 };
-use crate::typ::integral::target::IntegralTarget;
+use crate::typ::numeric::target::NumericTarget;
 use crate::zmachinery::facet::base::Facet;
 use crate::zmachinery::flags::Flag as _;
 use crate::zmachinery::lib::{
@@ -130,7 +130,7 @@ fn niche_code(
 /// compiler the range of the domain where the storage doesn't already show it.
 pub(crate) fn storage_plan(
     cfg: &mut Cfg,
-    target: &IntegralTarget,
+    target: &NumericTarget,
     raw: Num,
 ) -> syn::Result<StoragePlan> {
     let narrow = cfg.settle_narrow_storage(raw)?;
@@ -183,9 +183,9 @@ pub(crate) fn storage_plan(
 }
 
 /// The name of the generated enum.
-fn storage_enum_name(target: &IntegralTarget) -> Ident {
-    let names = Names::<IntegralName>::default().resolve(target.ident.clone());
-    return names.get(IntegralName::StorageEnum);
+fn storage_enum_name(target: &NumericTarget) -> Ident {
+    let names = Names::<NumericName>::default().resolve(target.ident.clone());
+    return names.get(NumericName::StorageEnum);
 }
 
 /// `value` as it is written in code, such as `-5`.
@@ -952,7 +952,7 @@ impl Cfg {
         &mut self,
         storage: Storage,
     ) {
-        self.deny_flags(&[IntegralFlag::AsRef], |flag| {
+        self.deny_flags(&[NumericFlag::AsRef], |flag| {
             let name = flag.name();
             let storage = storage.name();
             return format!(
@@ -1083,7 +1083,7 @@ impl Cfg {
                 TYPEKIN_NO_UNSAFE is on for this build",
             );
         }
-        if !self.flags.has(IntegralFlag::Nightly) {
+        if !self.flags.has(NumericFlag::Nightly) {
             return span.fail(
                 "pattern storage is a nightly feature; add `with = nightly`",
             );

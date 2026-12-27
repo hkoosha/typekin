@@ -14,7 +14,7 @@ sources:
   including the primitive only where eligible. Shifts take a raw `u32` count. No friend enables a missing operator.
 - The typekin type's crate owns the standard operator impls. Inline binary arithmetic and bitwise impls name each right-hand
   type and forward to its `{Op}Rhs` impl. Facet dispatch uses one covered impl per operator and likewise for assignment:
-  `facet_operand_sets` in `integral/friend.rs` keys local eligibility on the complete type (`W<D>`, not `D`) and
+  `facet_operand_sets` in `numeric/friend.rs` keys local eligibility on the complete type (`W<D>`, not `D`) and
   implies dispatch through its supertraits. A shared capability alone is not an eligibility bound. Keep shifts, unary
   operators and `Rel` comparisons concrete. A caller's `Sub<Other<D>> for W<D>` can then coexist with generated
   subtraction. Open families such as `Sub<E> where E: Extra` may need concrete inline dispatch (`without = external`).
@@ -54,7 +54,7 @@ sources:
   arithmetic, `checked`, `Step`, a forward's call, a fold) and says whether it can fail or panic (`Body`); construction
   goes through `Maker::construction`, and a computed result through `Maker::constructor`, whose `Constructor` names why
   the value is valid (validated and panicking, reporting, unvalidated, proven, or built directly); and
-  `integral::cfg::translate(fails, panic_at, fixed_output)` alone decides whether a form exists and whether a failure is
+  `numeric::cfg::translate(fails, panic_at, fixed_output)` alone decides whether a form exists and whether a failure is
   passed on or panics. Where a body lives is a `Placement` (`Inline`, `FacetDefault`, `FacetOverride`), decided once
   per operator slot by `Maker::slot_plan` (a `SlotPlan` with its `SlotProofs`, memoized per `Maker`), per forward row by
   `Maker::forward_placement`, and for the counter by `Maker::counter_placement`; the inline impls, the facet crate's markers

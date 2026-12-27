@@ -1,7 +1,7 @@
 /// The accepted values of `TYPEKIN_NO_UNSAFE`.
 #[cfg(test)]
 mod switch {
-    use crate::typ::integral::cfg::UnsafeCode;
+    use crate::typ::numeric::cfg::UnsafeCode;
 
     #[test]
     fn unset_is_off() {

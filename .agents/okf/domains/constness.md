@@ -27,7 +27,7 @@ sources:
 - Typekin never drops `const` because of what validation calls; rustc reports a non-const call. A validating helper
   is `const` when a constant item consumes it (operators, friend construction, `Step`, `next`, or bitflag's named
   values); unvalidated constructors stay `const`,
-  and so do unvalidated `make` and `try_make`, which call `_or_panic` directly rather than through the `Make` friend.
+  and so do unvalidated `make` and `try_make`, which call `or_panic` directly rather than through the `Make` friend.
   Keep stable use independent of nightly-only const support.
 
 ## Float math providers

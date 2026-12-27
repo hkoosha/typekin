@@ -29,8 +29,8 @@ use crate::domain::within::{
     Form,
     subset,
 };
-use crate::typ::integral::flags::IntegralName;
-use crate::typ::integral::maker::Maker;
+use crate::typ::numeric::flags::NumericName;
+use crate::typ::numeric::maker::Maker;
 use crate::zmachinery::facet::base::Facet;
 use crate::zmachinery::friend::{
     Capability,
@@ -236,7 +236,7 @@ impl Maker {
         }
 
         return self.debug_checked_constructor(
-            &self.ctx.names.get(IntegralName::WithinFn),
+            &self.ctx.names.get(NumericName::WithinFn),
             "typekin within proof violated",
             self.ctx.cfg.konst_for(&[Konsts::Friendship]),
         );
@@ -368,7 +368,7 @@ impl Maker {
                 WithinProof::Compiled { index, .. }
                     if !self.within_free(friend) =>
                 {
-                    IntegralName::WithinProof(index)
+                    NumericName::WithinProof(index)
                 }
                 _ => return None,
             }
@@ -377,7 +377,7 @@ impl Maker {
             && self.converts_exactly(friend)
             && !self.friend_free(friend)
         {
-            IntegralName::FriendProof(self.published_index(friend))
+            NumericName::FriendProof(self.published_index(friend))
         }
         else {
             return None;
@@ -496,7 +496,7 @@ impl Maker {
     ) -> TokenStream {
         let items = &self.ctx.items;
         let index = self.published_index(friend);
-        let name = self.ctx.names.get(IntegralName::Implied(index));
+        let name = self.ctx.names.get(NumericName::Implied(index));
         return quote! { #items::#name };
     }
 
@@ -509,7 +509,7 @@ impl Maker {
             if self.converts_exactly(friend)
                 && (!self.target.has_generics() || !self.friend_free(friend))
             {
-                let name = self.ctx.names.get(IntegralName::FriendProof(index));
+                let name = self.ctx.names.get(NumericName::FriendProof(index));
                 let body = self.friend_proof_body(friend);
                 stream.extend(quote! {
                     #[doc(hidden)]
@@ -517,7 +517,7 @@ impl Maker {
                 });
             }
             if self.implies(friend) {
-                let name = self.ctx.names.get(IntegralName::Implied(index));
+                let name = self.ctx.names.get(NumericName::Implied(index));
                 stream.extend(per_width_const(
                     &quote! { #[doc(hidden)] },
                     &name,
@@ -594,7 +594,7 @@ impl Maker {
         }
         let path = friend.source_path();
         let source = self.target.external_type(&parse_quote! { #path });
-        let raw = friend.reader(self.ctx.names.get(IntegralName::RawFn));
+        let raw = friend.reader(self.ctx.names.get(NumericName::RawFn));
         return quote! { <#source>::#raw(self) };
     }
 
@@ -628,7 +628,7 @@ impl Maker {
             .compiled_within()
             .filter(|(_, friend, _)| !self.within_free(friend))
             .map(|(index, friend, primitive)| {
-                let name = self.ctx.names.get(IntegralName::WithinProof(index));
+                let name = self.ctx.names.get(NumericName::WithinProof(index));
                 let body = self.within_proof_body(friend, primitive);
                 return quote! {
                     #[doc(hidden)]
@@ -664,11 +664,11 @@ impl Maker {
         let items = &self.ctx.items;
         let within = self
             .compiled_within()
-            .map(|(index, ..)| names.get(IntegralName::WithinProof(index)));
+            .map(|(index, ..)| names.get(NumericName::WithinProof(index)));
         let exact =
-            exact.map(|(index, _)| names.get(IntegralName::FriendProof(index)));
+            exact.map(|(index, _)| names.get(NumericName::FriendProof(index)));
         let closure = (0..self.enumerations.len())
-            .map(|index| names.get(IntegralName::ClosureProof(index)));
+            .map(|index| names.get(NumericName::ClosureProof(index)));
         return quote! {
             #(const _: () = #items::#within;)*
             #(const _: () = #items::#exact;)*
@@ -685,7 +685,7 @@ impl Maker {
         let items = &self.ctx.items;
         let names = &self.ctx.names;
         return (0..self.enumerations.len())
-            .map(|index| names.get(IntegralName::ClosureProof(index)))
+            .map(|index| names.get(NumericName::ClosureProof(index)))
             .map(|name| quote! { let () = #items::#name; })
             .collect();
     }

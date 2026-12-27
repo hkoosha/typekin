@@ -14,30 +14,30 @@ Paths beginning with `src/` are relative to `typekin-macro/`. See the [workspace
 ### Family entry points
 
 - `src/lib.rs`: proc-macro entry points only; the helpers they call live in `typ/float/maker.rs` (`expand_float`),
-  `typ/integral/overlay.rs` (`overlaid_integral`), `zmachinery/hide.rs` (`expand_hideable`), and `zmachinery/runner.rs`
+  `typ/numeric/overlay.rs` (`overlaid_numeric`), `zmachinery/hide.rs` (`expand_hideable`), and `zmachinery/runner.rs`
   (`expand`).
-- `src/typ/bitflag/`, `src/typ/float/`, `src/typ/integral/`, `src/typ/text/`, `src/storage/`, and `src/typing/`: parsing
+- `src/typ/bitflag/`, `src/typ/float/`, `src/typ/numeric/`, `src/typ/text/`, `src/storage/`, and `src/typing/`: parsing
   and emission for each macro family.
 - `src/typ/bitflag/`: `maker.rs` holds the bitflag entry (`ekran`) and its emitter (`Maker`); `cfg.rs` its configuration
   (`Cfg`, `BitflagName`, `BitFlag`); `methods.rs` (the value type's methods, the flag text grammar, and the iterators)
   serves bitflag and the facet crate's `FlagSet` and `facet::flags` the way `src/typ/text/methods.rs` serves text and
   the facet crate's text traits.
 - `src/typ/float/`: what only the float kinds (`ieee_float`, `total_float`, `normalized_float`) use; their types otherwise
-  run through the integral core. `maker.rs` holds the float-only `impl Maker` emitters (the float bounds, domain-decided
+  run through the numeric core. `maker.rs` holds the float-only `impl Maker` emitters (the float bounds, domain-decided
   queries, exponent formatting, `Sum`/`Product`, `make_clamped`, the non-NaN `float_cmp`), the targets of written-out
   `PartialOrd` (`explicit_float_order`), and the unsupported float names; `cfg.rs` the float-only `impl Cfg` items: the
   entry parsers (`parse_ieee_float`, `parse_total_float`, `parse_normalized_float`) and the float defaults, totality, and
   zero checks of resolution. Float domain analysis stays shared in `src/domain/float.rs`.
-- `src/typ/integral/`: `maker.rs` holds the integral entry (`ekran`, `ekran_with`) and the emitter orchestration,
-  `target.rs` the target model (`IntegralTarget`: generics, markers, and `Self`); its siblings hold the rest: `cfg.rs` (configuration, the type-wide settings `TypeWide`,
-  resolution, the slot builder, and `translate`), `flags.rs` (`IntegralFlag` with its `FlagRow` table and `IntegralName`
+- `src/typ/numeric/`: `maker.rs` holds the numeric entry, shared by the integer and float macros (`ekran`, `ekran_with`) and the emitter orchestration,
+  `target.rs` the target model (`NumericTarget`: generics, markers, and `Self`); its siblings hold the rest: `cfg.rs` (configuration, the type-wide settings `TypeWide`,
+  resolution, the slot builder, and `translate`), `flags.rs` (`NumericFlag` with its `FlagRow` table and `NumericName`
   with its names table), `storage.rs` (the value field's storage: `Base`, `Niche`, `StoragePlan`, the one path that
   reads or writes it, and the `impl Cfg` methods that settle it), `compute.rs` (`Maker::compute`: the one writer of an
   operation's computation), `friend.rs` (friend protocol and operator dispatch), `impls.rs` (trait and operator impls),
   `items.rs` (inherent items), `forward.rs` (the emitter of the `core` forwards, integer and float, from their rows),
   `proof.rs` (closure-proof use and `prove`), `error.rs` (the error types of `error = Name`), `publish.rs` (the domain
   each type publishes for its friends), `friend_proofs.rs` (the checks of `Within` friends), `rescale.rs` (`Rescale`
-  friends; their map and hull check are `typekin-proof`'s `rescale` engine), `overlay.rs` (the integral overlay table
+  friends; their map and hull check are `typekin-proof`'s `rescale` engine), `overlay.rs` (the overlay table
   `OverlayKind` and `OVERLAYS`), `produce.rs` (operator outputs, `produce = ...`), and `cast.rs` (the bodies of the
   fallible `try_into_*` conversions: round trip, sign, `2^bits` bounds per pointer width; the integer-backed types and
   the facet's `TryIntoPrim` share them).
@@ -48,7 +48,7 @@ Paths beginning with `src/` are relative to `typekin-macro/`. See the [workspace
   `String`'s reads, its edits): the inline forwards and the facet crate's `Text`, `TextString`, and `TextEdit` defaults
   are instances of it.
 - `src/storage/packed.rs`: the packed record: field windows, the `{Type}Values` struct and accessors, the validation
-  callback it hands `integral::maker::ekran_with`, and the fit and `non_zero` proofs.
+  callback it hands `numeric::maker::ekran_with`, and the fit and `non_zero` proofs.
 - `src/typing/`: `friendship.rs` holds the `friend` macro; `marker_tree.rs` standalone and embedded marker-tree
   generation.
 
@@ -73,7 +73,7 @@ Paths beginning with `src/` are relative to `typekin-macro/`. See the [workspace
   `take_derive`), `repr`, and generated-function form (`Form`) helpers.
 - `src/zmachinery/friend.rs`: the friend capability model (`Friend`, `Capability`), which integral, float, bitflag,
   text, and standalone `friend` share, and protocol emission (`Protocol`, `emit_protocol`), which integral and float
-  (`integral/friend.rs`) and bitflag call.
+  (`numeric/friend.rs`) and bitflag call.
 - `src/zmachinery/values.rs`: primitive integer and float (`N`, `F`, `Num`), pointer width (`Width`, `IntTy`,
   `by_width`, `pointer_width_cfg`), interval-set (`IntervalSet`), operator (`Op`, `OpSpec`, `OPS`), and function-name
   (`FnName`) metadata.

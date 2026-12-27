@@ -33,12 +33,12 @@ use syn::{
     parse_quote,
 };
 
-use crate::typ::integral::flags::IntegralName;
-use crate::typ::integral::produce::{
+use crate::typ::numeric::flags::NumericName;
+use crate::typ::numeric::produce::{
     OperatorOutput,
     Produce,
 };
-use crate::typ::integral::storage::StoragePlan;
+use crate::typ::numeric::storage::StoragePlan;
 use crate::zmachinery::carrier::path_of;
 use crate::zmachinery::hide::{
     anchor_path,
@@ -51,7 +51,7 @@ use crate::zmachinery::quote::{
 };
 
 /// The type that is built.
-pub(crate) struct IntegralTarget {
+pub(crate) struct NumericTarget {
     pub(crate) ident: Ident,
     generics: Generics,
     /// What is in the `PhantomData` fields, one for each generic parameter.
@@ -63,7 +63,7 @@ pub(crate) struct IntegralTarget {
     generic_names: BTreeSet<String>,
 }
 
-impl IntegralTarget {
+impl NumericTarget {
     pub(crate) fn new(
         ident: Ident,
         generics: Generics,
@@ -304,9 +304,9 @@ impl IntegralTarget {
 
     /// The hidden type with the private functions, such as `OffsetItems::<D>`.
     pub(crate) fn items(&self) -> TokenStream {
-        let name = Names::<IntegralName>::default()
+        let name = Names::<NumericName>::default()
             .resolve(self.ident.clone())
-            .get(IntegralName::Items);
+            .get(NumericName::Items);
         return path_of(&name, &self.external_generics());
     }
 

@@ -32,7 +32,7 @@ sources:
 - `saturating` (ADR 0016; integers only) saturates `+`, `-`, `*`, `/`, their assignments, and `Neg` at the
   domain's bounds: `Maker::compute` writes the primitive's `saturating_*`, then a clamp to the hull per pointer width
   (`Maker::saturation`, `clamped_to_domain`; the test of an end that is the raw type's own is left out), and the result
-  builds through `_proven` with and without `checked`, so the form is never a `Result` except for a division whose
+  builds through `make_proven` with and without `checked`, so the form is never a `Result` except for a division whose
   divisor may be 0, which fails as division does. Exclude zero only for a same-domain divisor when the type controls
   construction and every width excludes zero, never on that basis for arbitrary friends. Require one interval at every
   width without callbacks. Report an error at the first callback, otherwise at the domain. The overlay enables
@@ -58,7 +58,7 @@ sources:
   validated, and fails as an operator does with and without `checked`; it skips validation only when the domain is one
   interval up to the type's maximum at every width (`successor_closed`, a sound over-approximation with exhaustive
   `u8`/`i8` tests). `saturating_next` returns `self` and `checked_next` returns `None` where `next` fails; neither
-  panics on a failure nor changes its signature with `checked` (ADR 0021). All three are const by `konst_value`, which
+  panics on a failure nor changes its signature with `checked` (ADR 0021). All three are const by `Konsts::Value`, which
   makes the validating helpers const too.
 - `limit` is `int` without operators (`ADDITIVE_MATH` beside the restricted math), `Neg`, `core_*`, and the fallible
   conversions (`FALLIBLE_CONVERSIONS`: `TryFrom`, every `try_into_*`). It keeps linear ordering, the lossless
@@ -70,14 +70,14 @@ sources:
 - The `checked` overlay (ADR 0008) sets `PanicAt::Nothing`: generated code reports failures rather than panicking.
   It selects no arithmetic and its position in the list does not affect reporting. Bitflag's `integral = [..]` takes
   no overlay. Reporting operators return `Result<T, Option<Raw>>` (`error = Name`: `Result<T, Name>`)
-  through `_or_err(Option<Raw>)` (`Some(raw)` invalid, `None` no result). `Maker::compute` checks failures in every
+  through `or_err(Option<Raw>)` (`Some(raw)` invalid, `None` no result). `Maker::compute` checks failures in every
   build, including primitive and sequential overflow, division by zero, and ordinary signed `MIN / -1`. Wrapping still
   wraps. Validate ordinary `Self` results without optional closure proofs; saturation proves validity by construction
   (above). This guarantee does not cover code inside a caller's callback.
 - A fixed-signature function cannot change its return type to report failure. `translate` omits forms that would have
   to panic, including `map`, assignments and affected primitive forwards. `try_of` still accepts every `Make` friend;
   `of` remains only for `Within` friends, whose construction cannot fail. The inline `Within` trait's
-  `make` builds through `_within`, while `Make` has `try_make` alone. `Sum` and `Product` report through `Result`.
+  `make` builds through `within`, while `Make` has `try_make` alone. `Sum` and `Product` report through `Result`.
   Explicit assignments, `proven`/`prove`, `default_or_panic` and `float_math` conflict with `checked`.
 
 See [operators](operators.md), [Step and nightly features](constness.md), [float restrictions](numeric-api.md) and [failure reporting](../governance/errors.md).

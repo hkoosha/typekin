@@ -39,8 +39,8 @@ use syn::{
 };
 
 use crate::domain::syntax::Function;
-use crate::typ::integral::cfg::UnsafeCode;
-use crate::typ::integral::maker::is_private;
+use crate::typ::numeric::cfg::UnsafeCode;
+use crate::typ::numeric::maker::is_private;
 use crate::typ::text::cfg::{
     Cfg,
     TextFlag,

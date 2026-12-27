@@ -12,7 +12,7 @@
 use proc_macro2::TokenStream;
 use quote::format_ident;
 
-use crate::typ::integral::storage::layout_checks;
+use crate::typ::numeric::storage::layout_checks;
 use crate::zmachinery::facet::base::FACET_FAILURES;
 use crate::zmachinery::quote::quote;
 

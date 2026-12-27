@@ -6,8 +6,8 @@ use syn::{
     ItemStruct,
 };
 
-use crate::typ::integral::cfg::Cfg;
-use crate::typ::integral::maker::ekran;
+use crate::typ::numeric::cfg::Cfg;
+use crate::typ::numeric::maker::ekran;
 use crate::zmachinery::hide::HideIn;
 
 fn expand(source: &str) -> syn::Result<TokenStream> {

@@ -1,4 +1,4 @@
-//! The settings that only floats have. All others are in `integral::cfg`.
+//! The settings that only floats have. All others are in `numeric::cfg`.
 //!
 //! The difficult part is comparing. NaN is not equal to itself, and `-0.0 ==
 //! 0.0` although they are different numbers. So not every float type can have
@@ -8,11 +8,11 @@ use proc_macro2::Span;
 use syn::parse::ParseStream;
 
 use crate::domain::float::MathProvider;
-use crate::typ::integral::cfg::{
+use crate::typ::numeric::cfg::{
     Cfg,
     Kind,
 };
-use crate::typ::integral::flags::IntegralFlag;
+use crate::typ::numeric::flags::NumericFlag;
 use crate::zmachinery::flags::Flag as _;
 use crate::zmachinery::runner::MkErr as _;
 
@@ -20,15 +20,13 @@ impl Cfg {
     /// Turns on what floats have by default. `float_math` is on if it is known
     /// where functions such as `sin` come from.
     pub(crate) fn apply_float_defaults(&mut self) {
-        for &flag in IntegralFlag::FLOAT_DEFAULT_ON {
+        for &flag in NumericFlag::FLOAT_DEFAULT_ON {
             self.flags.set(flag, true);
         }
-        let nightly = matches!(
-            self.explicit_flag(IntegralFlag::Nightly),
-            Some((true, _))
-        );
+        let nightly =
+            matches!(self.explicit_flag(NumericFlag::Nightly), Some((true, _)));
         self.flags.set(
-            IntegralFlag::FloatMath,
+            NumericFlag::FloatMath,
             nightly || self.math != MathProvider::Core,
         );
     }
@@ -40,7 +38,7 @@ impl Cfg {
         if self.kind != Kind::IeeeFloat || !self.validation.admits_nan() {
             return;
         }
-        self.deny_flags(IntegralFlag::TOTALITY_FLAGS, |flag| {
+        self.deny_flags(NumericFlag::TOTALITY_FLAGS, |flag| {
             let name = flag.name();
             return format!(
                 "{name} requires a NaN-free float type; use normalized_float, \
@@ -67,7 +65,7 @@ impl Cfg {
             (domain.contains(-0.0), domain.contains(0.0));
         match self.kind {
             Kind::IeeeFloat if negative && positive => {
-                self.deny_flags(IntegralFlag::TOTALITY_FLAGS, |flag| {
+                self.deny_flags(NumericFlag::TOTALITY_FLAGS, |flag| {
                     let name = flag.name();
                     return format!(
                         "{name} requires a float domain that admits at most \

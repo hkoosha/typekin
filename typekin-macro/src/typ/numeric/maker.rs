@@ -27,31 +27,31 @@ use syn::{
 };
 
 use crate::typ::float::maker::UNSUPPORTED_FLOATS;
-use crate::typ::integral::cfg::{
+use crate::typ::numeric::cfg::{
     Cfg,
     Kind,
     Translation,
     translate,
 };
-use crate::typ::integral::compute::PlanMemo;
-use crate::typ::integral::flags::{
-    IntegralFlag,
-    IntegralName,
+use crate::typ::numeric::compute::PlanMemo;
+use crate::typ::numeric::flags::{
+    NumericFlag,
+    NumericName,
 };
-use crate::typ::integral::forward::OptionHelpers;
-use crate::typ::integral::friend_proofs::WithinProof;
-use crate::typ::integral::overlay::Slot;
-use crate::typ::integral::produce::OperatorOutput;
-use crate::typ::integral::proof::{
+use crate::typ::numeric::forward::OptionHelpers;
+use crate::typ::numeric::friend_proofs::WithinProof;
+use crate::typ::numeric::overlay::Slot;
+use crate::typ::numeric::produce::OperatorOutput;
+use crate::typ::numeric::proof::{
     Enumeration,
     ProofMemo,
 };
-use crate::typ::integral::storage::{
+use crate::typ::numeric::storage::{
     Base,
     StoragePlan,
     storage_plan,
 };
-use crate::typ::integral::target::IntegralTarget;
+use crate::typ::numeric::target::NumericTarget;
 use crate::zmachinery::carrier::Carrier;
 use crate::zmachinery::facet::base::{
     Conversions,
@@ -110,13 +110,13 @@ use crate::zmachinery::values::{
 
 /// What you may derive yourself, and the flag that you have to turn off for
 /// that.
-const ITEM_ATTRS: [(StdTrait, IntegralFlag); 6] = [
-    (StdTrait::Debug, IntegralFlag::Debug),
-    (StdTrait::Eq, IntegralFlag::Eq),
-    (StdTrait::Hash, IntegralFlag::Hash),
-    (StdTrait::Ord, IntegralFlag::Ord),
-    (StdTrait::PartialEq, IntegralFlag::PartialEq),
-    (StdTrait::PartialOrd, IntegralFlag::PartialOrd),
+const ITEM_ATTRS: [(StdTrait, NumericFlag); 6] = [
+    (StdTrait::Debug, NumericFlag::Debug),
+    (StdTrait::Eq, NumericFlag::Eq),
+    (StdTrait::Hash, NumericFlag::Hash),
+    (StdTrait::Ord, NumericFlag::Ord),
+    (StdTrait::PartialEq, NumericFlag::PartialEq),
+    (StdTrait::PartialOrd, NumericFlag::PartialOrd),
 ];
 
 /// Writes everything for `#[typekin::integral]` and the float macros.
@@ -129,7 +129,7 @@ pub(crate) fn ekran(
     // From here on, generated names are written without `__` where that is
     // safe. So this must come first.
     let _emission = envelope.emission();
-    let target = IntegralTarget::new(item.ident.clone(), item.generics.clone());
+    let target = NumericTarget::new(item.ident.clone(), item.generics.clone());
     let field = value_field(&item)?;
     let raw = value_type(attr.kind, field)?;
     let field_visibility = field.vis.clone();
@@ -205,7 +205,7 @@ pub(crate) fn ekran(
 /// derived.
 fn declaration_attributes(
     cfg: &Cfg,
-    target: &IntegralTarget,
+    target: &NumericTarget,
 ) -> TokenStream {
     let repr = repr_transparent();
     let derived = cfg.derives_copy_clone(target.has_generics());
@@ -293,7 +293,7 @@ pub(crate) fn is_private(visibility: &Visibility) -> bool {
 /// and if the value is not stored as the primitive.
 fn value_privacy(
     cfg: &mut Cfg,
-    target: &IntegralTarget,
+    target: &NumericTarget,
     storage: &StoragePlan,
     field_visibility: &Visibility,
 ) -> syn::Result<()> {
@@ -328,7 +328,7 @@ fn visible_storage(storage: &StoragePlan) -> &'static str {
 /// and adds a `PhantomData` field for each generic parameter.
 fn rewrite_value_field(
     item: &mut ItemStruct,
-    target: &IntegralTarget,
+    target: &NumericTarget,
     storage: &StoragePlan,
 ) {
     let Fields::Unnamed(fields) = &mut item.fields
@@ -353,7 +353,7 @@ fn rewrite_value_field(
 /// `Copy` and `Clone`, if they can't be derived.
 fn manual_copy_clone(
     cfg: &Cfg,
-    target: &IntegralTarget,
+    target: &NumericTarget,
 ) -> TokenStream {
     if cfg.derives_copy_clone(target.has_generics()) {
         return TokenStream::new();
@@ -395,7 +395,7 @@ pub(crate) fn ekran_with(
 ) -> syn::Result<Maker> {
     cfg.settle(storage.raw)?;
     return Maker::new_target(
-        IntegralTarget::new(ty, Generics::default()),
+        NumericTarget::new(ty, Generics::default()),
         cfg,
         storage,
     );
@@ -449,13 +449,13 @@ pub(crate) struct FriendTraits {
 
 impl FriendTraits {
     fn new(
-        names: &ResolvedNames<IntegralName>,
+        names: &ResolvedNames<NumericName>,
         arguments: TokenStream,
         rhs_ty: &Ident,
         has_generics: bool,
         facet: Option<(FacetProtocol, TokenStream)>,
     ) -> Self {
-        let seal = names.get(IntegralName::SealTrait);
+        let seal = names.get(NumericName::SealTrait);
         let (conversion, conversion_path) = match &facet {
             Some((protocol, ty)) => {
                 let seal = protocol.path("Seal", ty);
@@ -465,7 +465,7 @@ impl FriendTraits {
                 )
             }
             None => {
-                let conversion = names.get(IntegralName::Conversion);
+                let conversion = names.get(NumericName::Conversion);
                 let path = match has_generics {
                     true => {
                         quote! { <#rhs_ty as #seal #arguments>::#conversion }
@@ -476,12 +476,12 @@ impl FriendTraits {
             }
         };
         return Self {
-            make: names.get(IntegralName::MakeTrait),
-            math: names.get(IntegralName::MathTrait),
-            bit: names.get(IntegralName::BitTrait),
-            rel: names.get(IntegralName::RelTrait),
-            within: names.get(IntegralName::WithinTrait),
-            rescale: names.get(IntegralName::RescaleTrait),
+            make: names.get(NumericName::MakeTrait),
+            math: names.get(NumericName::MathTrait),
+            bit: names.get(NumericName::BitTrait),
+            rel: names.get(NumericName::RelTrait),
+            within: names.get(NumericName::WithinTrait),
+            rescale: names.get(NumericName::RescaleTrait),
             seal,
             conversion,
             arguments,
@@ -569,7 +569,7 @@ impl FriendTraits {
 /// What all parts need: the settings, and names that they use again and again.
 pub(crate) struct Ctx {
     pub(crate) cfg: Box<Cfg>,
-    pub(crate) names: ResolvedNames<IntegralName>,
+    pub(crate) names: ResolvedNames<NumericName>,
     pub(crate) friends: FriendTraits,
     pub(crate) ty: TokenStream,
     pub(crate) impl_generics: TokenStream,
@@ -595,34 +595,34 @@ pub(crate) struct Ctx {
 
 impl Ctx {
     fn new(
-        target: &IntegralTarget,
+        target: &NumericTarget,
         mut cfg: Box<Cfg>,
         el: Num,
     ) -> Self {
         cfg.validation.bind_owner(target.ty());
-        let mut names = Names::<IntegralName>::default();
+        let mut names = Names::<NumericName>::default();
         if let Some(name) = cfg.wide.error.named() {
-            names.choose(IntegralName::Error, name.clone());
+            names.choose(NumericName::Error, name.clone());
         }
         let names = names.resolve(target.ident.clone());
         let error = cfg
             .wide
             .error
             .named()
-            .map(|_| names.get(IntegralName::Error));
+            .map(|_| names.get(NumericName::Error));
         let ty = target.ty();
         let (impl_generics, where_clause) = target.impl_header(&[], &[]);
         let arguments = target.arguments();
         let items = target.items();
-        let or_panic = names.get(IntegralName::OrPanic);
+        let or_panic = names.get(NumericName::OrPanic);
         let fp_or_panic = parse_quote! { #items::#or_panic };
-        let raw = names.get(IntegralName::RawFn);
+        let raw = names.get(NumericName::RawFn);
         let raw_fn = parse_quote! { Self::#raw };
         let rhs_ty = generated("__T");
         let facet = cfg.facet.clone().map(|facet| {
             let protocol = FacetProtocol {
                 facet,
-                token: names.get(IntegralName::Token),
+                token: names.get(NumericName::Token),
             };
             return (protocol, ty.clone());
         });
@@ -673,7 +673,7 @@ pub(crate) struct Maker {
     pub(crate) storage: StoragePlan,
     /// The primitive.
     pub(crate) el: Num,
-    pub(crate) target: IntegralTarget,
+    pub(crate) target: NumericTarget,
     pub(crate) ctx: Ctx,
     /// To which primitives every value can be converted without a loss.
     pub(crate) casts: Conversions,
@@ -702,7 +702,7 @@ pub(crate) struct Maker {
 impl Maker {
     /// Prepares everything before the code is written.
     fn new_target(
-        target: IntegralTarget,
+        target: NumericTarget,
         cfg: Box<Cfg>,
         storage: StoragePlan,
     ) -> syn::Result<Self> {
@@ -710,7 +710,7 @@ impl Maker {
         let el = storage.raw;
         let ctx = Ctx::new(&target, cfg, el);
         let carrier = Carrier::new(
-            ctx.names.get(IntegralName::Items),
+            ctx.names.get(NumericName::Items),
             target.ident.clone(),
             target.external_generics(),
         );
@@ -854,7 +854,7 @@ impl Maker {
             (Translation::Unwrap, _) => Constructor::Panicking(panicking),
             (Translation::Pass, true) => {
                 let (items, or_err) =
-                    (&self.ctx.items, self.ctx.names.get(IntegralName::OrErr));
+                    (&self.ctx.items, self.ctx.names.get(NumericName::OrErr));
                 Constructor::Reporting(parse_quote! { #items::#or_err })
             }
             (Translation::Pass, false) => {
@@ -864,7 +864,7 @@ impl Maker {
                 else if self.has_proven() {
                     let (items, proven) = (
                         &self.ctx.items,
-                        self.ctx.names.get(IntegralName::ProvenFn),
+                        self.ctx.names.get(NumericName::ProvenFn),
                     );
                     Constructor::Proven(parse_quote! { #items::#proven })
                 }
@@ -1072,7 +1072,7 @@ impl Maker {
         raw: &TokenStream,
     ) -> Validation {
         let (items, is_valid) =
-            (&self.ctx.items, self.ctx.names.get(IntegralName::IsValidFn));
+            (&self.ctx.items, self.ctx.names.get(NumericName::IsValidFn));
         return self
             .ctx
             .cfg
@@ -1119,7 +1119,7 @@ impl Maker {
         target: Num,
     ) -> bool {
         return matches!(target, Num::Int(_))
-            || cfg.flags.has(IntegralFlag::IntoFloat);
+            || cfg.flags.has(NumericFlag::IntoFloat);
     }
 
     /// The primitives that the type can be converted to: those that can hold
@@ -1145,8 +1145,8 @@ impl Maker {
         raw: Num,
         cfg: &Cfg,
     ) -> Conversions {
-        if !cfg.flags.has(IntegralFlag::Into)
-            && !cfg.flags.has(IntegralFlag::TryInto)
+        if !cfg.flags.has(NumericFlag::Into)
+            && !cfg.flags.has(NumericFlag::TryInto)
         {
             return Conversions::NONE;
         }

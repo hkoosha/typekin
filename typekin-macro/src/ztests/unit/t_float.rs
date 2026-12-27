@@ -14,17 +14,17 @@ mod tests {
         FloatForm,
         MathProvider,
     };
-    use crate::typ::integral::cfg::Cfg;
-    use crate::typ::integral::flags::IntegralFlag;
-    use crate::typ::integral::maker::{
+    use crate::typ::numeric::cfg::Cfg;
+    use crate::typ::numeric::flags::NumericFlag;
+    use crate::typ::numeric::maker::{
         ekran,
         ekran_with,
     };
-    use crate::typ::integral::overlay::{
+    use crate::typ::numeric::overlay::{
         OverlayKind,
         overlay_kind,
     };
-    use crate::typ::integral::storage::StoragePlan;
+    use crate::typ::numeric::storage::StoragePlan;
     use crate::zmachinery::values::{
         F,
         FnName,
@@ -1372,7 +1372,7 @@ mod tests {
         let config = config(input);
 
         assert_eq!(config.math, MathProvider::Nightly, "{input}");
-        assert!(config.flags.has(IntegralFlag::FloatMath), "{input}");
+        assert!(config.flags.has(NumericFlag::FloatMath), "{input}");
     }
 
     #[test]

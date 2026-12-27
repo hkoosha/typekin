@@ -14,7 +14,7 @@ sources:
   by a top-level `&` (`1.. & self::is_prime(_)`): `domain::syntax::Condition` splits them from the set, and the rest of
   the code calls them callbacks. Their path needs a `::`; reject them in a union, a complement, parentheses, or after
   `in`. `Self` in a path is the annotated type (`call_callback`), wherever the call stands. Typekin parses the set untyped, resolves it
-  where the value type is known (`integral::maker::ekran`, `ekran_with`, `bitflag::Maker::ekran`) and normalizes
+  where the value type is known (`numeric::maker::ekran`, `ekran_with`, `bitflag::Maker::ekran`) and normalizes
   without adding comparisons. Merge ranges only on the same operand and absorb excluded endpoints where possible.
   Reject a domain proven empty or universal across all supported widths.
   NonZero storage is inferred only from exact zero membership of the resolved domain, so validated construction never

@@ -21,13 +21,13 @@ sources:
   a counterexample when one is not closed over the domain, or when the emitters still validate it (`slot_proven`,
   `core_fwd_closed`). A saturating operator is always closed: its result is clamped to the domain. A right-hand side
   type (`div(u8)`) must be a friend holding the operator's capability, the type's own primitive by default.
-  `Neg`/`abs`'s structural proofs don't depend on the flag. Proven results construct through `_proven`, which skips
+  `Neg`/`abs`'s structural proofs don't depend on the flag. Proven results construct through `make_proven`, which skips
   validation in release builds, and a proof also removes
   checks the domain makes impossible (`check_free`: `sequential`'s overflow tests and its `Neg` test), so a wrong proof
   stores an invalid value, or reaches undefined behavior under `unsafe_code = allow` (the default): keep proofs sound
   over-approximations, keep the exhaustive `u8`/`i8` soundness tests and the prover verification of
   `src/ztests/unit/t_domain_prover.rs` (every domain of one and two intervals of narrow types against a reference
-  evaluator on Rust's own arithmetic, sampled wide types; ADR 0005), and keep `_proven`'s `debug_assert!`. A proof for
+  evaluator on Rust's own arithmetic, sampled wide types; ADR 0005), and keep `make_proven`'s `debug_assert!`. A proof for
   same-type operands applies only to the same-type impls. Proven items carry a generated "Cannot fail validation" doc
   line.
 
@@ -43,7 +43,7 @@ sources:
   a hidden constant (`make_closure_proofs`) that calls `typekin-proof`'s engine (`closure`) over them, in every mode,
   and fails with the first valid operand whose result validation rejects
   (`Small + Small not closed: result rejected by is_small: 1 + 100 = 101`), forced for a non-generic type by
-  `cargo check` and for a generic one by every constructor (`forced_proofs`). The entry then builds through `_proven` (`Maker::proven`
+  `cargo check` and for a generic one by every constructor (`forced_proofs`). The entry then builds through `make_proven` (`Maker::proven`
   asks `Enumeration::covers`); only listed entries do, since a constant that fails fails the build. Keep the engine's
   verification in `t_domain_prover.rs` (`enumeration`: every 8-bit operand and sampled wide operands against the
   reference evaluator, candidate lists against form members, and `closed` against an exhaustive search).
@@ -52,7 +52,7 @@ sources:
 
 - `Neg` and `abs` skip validation only when the resolved domain proves the result valid: symmetric atoms for `Neg`, and
   additionally non-negative intervals and positive predicates for `abs`, with no callbacks and the generated
-  `_or_panic`. The proof is structural per atom and must stay conservative.
+  `or_panic`. The proof is structural per atom and must stay conservative.
 
 Check the [numeric domain](numeric-domains.md#published-and-accepted-values), the [operator implementation](operators.md) and the [safety policy](../governance/proof-safety.md).
 

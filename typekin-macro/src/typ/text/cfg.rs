@@ -40,7 +40,7 @@ use crate::domain::syntax::{
     parse_function,
     starts_function,
 };
-use crate::typ::integral::cfg::UnsafeCode;
+use crate::typ::numeric::cfg::UnsafeCode;
 use crate::typ::text::constraints::Constraints;
 use crate::typ::text::owner::alloc_path;
 use crate::typing::marker_tree;

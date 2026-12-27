@@ -7,8 +7,8 @@ mod tests {
         Visibility,
     };
 
-    use crate::typ::integral::cfg::Cfg;
-    use crate::typ::integral::maker::ekran;
+    use crate::typ::numeric::cfg::Cfg;
+    use crate::typ::numeric::maker::ekran;
     use crate::zmachinery::lib::{
         Messages,
         Wording,

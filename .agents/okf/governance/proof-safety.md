@@ -38,9 +38,8 @@ A false proof can make safe generated code unsound. State what permits skipping 
 `deny` publishes an unvouched domain instead of U8 and restores fully safe output (`NonZeroX::new`/`get()`, no
 unchecked arithmetic, no read assumption, enum storage by a `match`, narrow storage as the plain narrow primitive
 without its enum, no pattern storage (an error)); validated construction rejects
-`NonZeroX::new`'s `None` with the invalid values. Every generated `unsafe` block and impl goes through
-`zmachinery::lib::unsafe_block` or `zmachinery::lib::unsafe_impl`, which write the keyword and braces at the annotated
-type's name, so rustc's `unsafe_code` lint reports it there and a `#![forbid(unsafe_code)]` consumer sets the lint in
+`NonZeroX::new`'s `None` with the invalid values. Every generated `unsafe` block goes through
+`zmachinery::lib::unsafe_block`, which writes the keyword and braces at the annotated type's name, so rustc's `unsafe_code` lint reports it there and a `#![forbid(unsafe_code)]` consumer sets the lint in
 its manifest or `unsafe_code = deny` on that type; never emit `unsafe` another way, and never `allow(unsafe_code)`. An
 unsound proof or a wrong storage hull is undefined behavior under `allow`: the prover and the facts the forms assume are
 verified once in `src/ztests/unit/t_domain_prover.rs` (ADR 0005); keep those sweeps, their reference evaluator, the Miri

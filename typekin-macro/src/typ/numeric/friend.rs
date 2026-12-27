@@ -21,42 +21,42 @@ use syn::{
     parse_quote,
 };
 
-use crate::typ::integral::cfg::{
+use crate::typ::numeric::cfg::{
     Kind,
     Translation,
 };
-use crate::typ::integral::compute::{
+use crate::typ::numeric::compute::{
     Body,
     OpRef,
     Placement,
 };
-use crate::typ::integral::flags::{
-    IntegralFlag,
-    IntegralName,
+use crate::typ::numeric::flags::{
+    NumericFlag,
+    NumericName,
 };
-use crate::typ::integral::forward::{
+use crate::typ::numeric::forward::{
     CheckedItems,
     OptionHelpers,
 };
-use crate::typ::integral::friend_proofs::{
+use crate::typ::numeric::friend_proofs::{
     fits_raw,
     published_fits,
 };
-use crate::typ::integral::impls::{
+use crate::typ::numeric::impls::{
     RhsForms,
     SlotForm,
 };
-use crate::typ::integral::maker::{
+use crate::typ::numeric::maker::{
     Constructor,
     Maker,
 };
-use crate::typ::integral::overlay::{
+use crate::typ::numeric::overlay::{
     Arithmetic,
     FacetArith,
     RhsKind,
     Slot,
 };
-use crate::typ::integral::produce::Produce;
+use crate::typ::numeric::produce::Produce;
 use crate::zmachinery::facet::base::Facet;
 use crate::zmachinery::facet::rows::{
     MathOps,
@@ -164,7 +164,7 @@ impl Maker {
     /// no domain.
     pub(crate) fn fix_friendship(&mut self) -> syn::Result<()> {
         let target: Path = syn::parse2(self.target.ty())
-            .expect("integral targets emit valid type paths");
+            .expect("numeric targets emit valid type paths");
 
         self.reject_mapped_self()?;
         self.reject_lossy_relations()?;
@@ -190,11 +190,11 @@ impl Maker {
             // operators treat it as one more friend.
             (
                 Capability::Math,
-                is_generic && cfg.flags.has(IntegralFlag::SelfMath),
+                is_generic && cfg.flags.has(NumericFlag::SelfMath),
             ),
             (
                 Capability::Bit,
-                is_generic && cfg.flags.has(IntegralFlag::SelfBit),
+                is_generic && cfg.flags.has(NumericFlag::SelfBit),
             ),
         ]
         .into_iter()
@@ -233,7 +233,7 @@ impl Maker {
     /// compared with its primitive at all.
     fn reject_primitive_left(&self) -> syn::Result<()> {
         let cfg = &self.ctx.cfg;
-        if !cfg.flags.has(IntegralFlag::PrimitiveLeft) {
+        if !cfg.flags.has(NumericFlag::PrimitiveLeft) {
             return Ok(());
         }
         let el = self.el.name();
@@ -244,7 +244,7 @@ impl Maker {
         if compares {
             return Ok(());
         }
-        return cfg.explicit_span(IntegralFlag::PrimitiveLeft).fail(format!(
+        return cfg.explicit_span(NumericFlag::PrimitiveLeft).fail(format!(
             "primitive_left needs `{el}` to compare with the type; \
             declare `friend = Rel for {el}`",
         ));
@@ -488,7 +488,7 @@ impl Maker {
         &self,
         operator: Op,
     ) -> Ident {
-        return self.ctx.names.get(IntegralName::RhsTrait(operator));
+        return self.ctx.names.get(NumericName::RhsTrait(operator));
     }
 
     /// Whether an operator is `const`.
@@ -896,8 +896,8 @@ impl Maker {
         kind: OpKind,
     ) -> Ident {
         return self.ctx.names.get(match kind {
-            OpKind::Arith => IntegralName::MathRhs,
-            OpKind::Bitwise => IntegralName::BitRhs,
+            OpKind::Arith => NumericName::MathRhs,
+            OpKind::Bitwise => NumericName::BitRhs,
             _ => unreachable!("only operand operators have an eligibility set"),
         });
     }
@@ -1282,7 +1282,7 @@ impl Maker {
             .iter()
             .filter_map(|written| {
                 let capability = Capability::of(written)
-                    .expect("integral friend capabilities are validated");
+                    .expect("numeric friend capabilities are validated");
                 let name = self.emitted_trait(capability)?;
                 return Some((name, capability));
             })
@@ -1333,7 +1333,7 @@ impl Maker {
         };
         let implied = self.implies(friend).then(|| {
             let items = &self.ctx.items;
-            let within = self.ctx.names.get(IntegralName::WithinFn);
+            let within = self.ctx.names.get(NumericName::WithinFn);
             return Implied {
                 holds: self.implied_const(friend),
                 constructor: quote! { #items::#within },
@@ -1374,7 +1374,7 @@ impl Maker {
             return (None, None, TryMakeWith::Target);
         }
         let items = &self.ctx.items;
-        let within = self.ctx.names.get(IntegralName::WithinFn);
+        let within = self.ctx.names.get(NumericName::WithinFn);
         let try_make_with = match self.fixed_form() {
             Some(_) => TryMakeWith::Make,
             None => TryMakeWith::Target,
@@ -1451,10 +1451,10 @@ impl Maker {
         let constructor = |name: Ident| quote! { #items::#name };
         let reporting = match self.fixed_form() {
             None => Reporting::Instead(constructor(
-                self.ctx.names.get(IntegralName::OrErr),
+                self.ctx.names.get(NumericName::OrErr),
             )),
             Some(_) => Reporting::Beside(constructor(
-                self.ctx.names.get(IntegralName::TryMakeFriendFn),
+                self.ctx.names.get(NumericName::TryMakeFriendFn),
             )),
         };
         let error = self.ctx.error.as_ref().map(|it| quote! { #it });
@@ -1552,7 +1552,7 @@ impl Maker {
                 (facet.item("RawResult"), TokenStream::new())
             }
             Produce::Callback { .. } => {
-                let name = self.ctx.names.get(IntegralName::Producer);
+                let name = self.ctx.names.get(NumericName::Producer);
                 let output = self.target.operator_output(produce, true, None);
                 let ty = output.ty();
                 let produced =

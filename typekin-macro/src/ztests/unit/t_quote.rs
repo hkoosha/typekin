@@ -408,13 +408,13 @@ mod expand {
 
     use super::oracle;
     use crate::storage::packed;
-    use crate::typ::integral::overlay::{
+    use crate::typ::numeric::overlay::{
         OverlayKind,
         overlay_kind,
     };
     use crate::typ::{
         bitflag,
-        integral,
+        numeric,
         text,
     };
     use crate::zmachinery::hide::{
@@ -439,17 +439,17 @@ mod expand {
             "integral" => hideable(
                 attr,
                 item,
-                syn::parse2::<integral::cfg::Cfg>,
+                syn::parse2::<numeric::cfg::Cfg>,
                 |cfg, item: ItemStruct| {
-                    return integral::maker::ekran(Box::new(cfg), item);
+                    return numeric::maker::ekran(Box::new(cfg), item);
                 },
             ),
             "ieee_float" => hideable(
                 attr,
                 item,
-                |attr| integral::cfg::Cfg::parse_ieee_float.parse2(attr),
+                |attr| numeric::cfg::Cfg::parse_ieee_float.parse2(attr),
                 |cfg, item: ItemStruct| {
-                    return integral::maker::ekran(Box::new(cfg), item);
+                    return numeric::maker::ekran(Box::new(cfg), item);
                 },
             ),
             "bitflag" => hideable(
@@ -483,7 +483,7 @@ mod expand {
                     item,
                     move |attr| {
                         let parser = |input: ParseStream| {
-                            return integral::cfg::Cfg::parse_kind_with_overlay(
+                            return numeric::cfg::Cfg::parse_kind_with_overlay(
                                 input,
                                 overlay,
                                 kind,
@@ -492,7 +492,7 @@ mod expand {
                         return parser.parse2(attr);
                     },
                     |cfg, item: ItemStruct| {
-                        return integral::maker::ekran(Box::new(cfg), item);
+                        return numeric::maker::ekran(Box::new(cfg), item);
                     },
                 )
             }

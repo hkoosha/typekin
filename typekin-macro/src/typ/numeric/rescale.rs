@@ -18,9 +18,9 @@ use quote::{
 use syn::ext::IdentExt as _;
 use typekin_proof::internal::hot::Round;
 
-use crate::typ::integral::flags::IntegralName;
-use crate::typ::integral::friend_proofs::per_width_const;
-use crate::typ::integral::maker::Maker;
+use crate::typ::numeric::flags::NumericName;
+use crate::typ::numeric::friend_proofs::per_width_const;
+use crate::typ::numeric::maker::Maker;
 use crate::zmachinery::facet::base::Facet;
 use crate::zmachinery::friend::{
     Capability,
@@ -133,7 +133,7 @@ impl Maker {
             false => {
                 let items = &self.ctx.items;
                 let names = typekin_sources.map(|(index, _)| {
-                    self.ctx.names.get(IntegralName::RescaleHulls(index))
+                    self.ctx.names.get(NumericName::RescaleHulls(index))
                 });
                 let ty = self.scales_type();
                 quote! { #(const _: #ty = #items::#names;)* }
@@ -158,8 +158,7 @@ impl Maker {
             .iter()
             .enumerate()
             .map(|(index, friend)| {
-                let name =
-                    self.ctx.names.get(IntegralName::RescaleHulls(index));
+                let name = self.ctx.names.get(NumericName::RescaleHulls(index));
                 return self.rescale_const(&name, friend);
             })
             .collect();
@@ -237,12 +236,12 @@ impl Maker {
         let items = &self.ctx.items;
         let index = self.rescale_index(friend);
         let names = &self.ctx.names;
-        let hulls = names.get(IntegralName::RescaleHulls(index));
+        let hulls = names.get(NumericName::RescaleHulls(index));
         let value = self.source_raw(friend, quote! { ::core::primitive::u128 });
         let signed = self.repr().is_signed();
         let hot = Facet::internal(self.ctx.cfg.facet.as_ref(), "hot");
         let round = format_ident!("{}", format!("{:?}", self.round()));
-        let rescaled = names.get(IntegralName::RescaledFn);
+        let rescaled = names.get(NumericName::RescaledFn);
         let constructor = quote! { #items::#rescaled };
         let rescaled_bits = quote! {
             #hot::rescale(
@@ -315,7 +314,7 @@ impl Maker {
         if self.rescale.is_empty() {
             return TokenStream::new();
         }
-        let name = self.ctx.names.get(IntegralName::RescaleFn);
+        let name = self.ctx.names.get(NumericName::RescaleFn);
         let round = match self.round() {
             Round::HalfAway => "half away from zero",
             Round::Floor => "down (`round = floor`)",
@@ -342,7 +341,7 @@ impl Maker {
             return TokenStream::new();
         }
         return self.debug_checked_constructor(
-            &self.ctx.names.get(IntegralName::RescaledFn),
+            &self.ctx.names.get(NumericName::RescaledFn),
             "typekin rescale proof violated",
             true,
         );

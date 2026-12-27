@@ -2,7 +2,7 @@
 mod tests {
     use quote::quote;
 
-    use crate::typ::integral::maker::ekran;
+    use crate::typ::numeric::maker::ekran;
     use crate::zmachinery::values::{
         N,
         Width,

@@ -1,6 +1,6 @@
 #[cfg(test)]
 mod tests {
-    use crate::typ::integral::cfg::Cfg;
+    use crate::typ::numeric::cfg::Cfg;
 
     /// The error of the integral configuration `input`.
     fn integral_error(input: &str) -> syn::Error {

@@ -29,7 +29,7 @@ use crate::zmachinery::values::{
     Op,
 };
 
-impl IntegralFlag {
+impl NumericFlag {
     /// The operators that `sequential` and similar overlays turn off. `+`, `-`
     /// and `-x` are not here, see `ADDITIVE_MATH`.
     pub(crate) const RESTRICTED_OPERATORS: &'static [Self] = &[
@@ -240,7 +240,7 @@ impl IntegralFlag {
 
 /// The name of something that is generated.
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
-pub(crate) enum IntegralName {
+pub(crate) enum NumericName {
     /// The hidden trait that only friends have.
     SealTrait,
     /// The trait of `Make` friends.
@@ -341,7 +341,7 @@ pub(crate) enum IntegralName {
     ParseError,
 }
 
-impl NameKey for IntegralName {
+impl NameKey for NumericName {
     type Owner = Ident;
 
     fn default_name(
@@ -418,28 +418,28 @@ impl NameKey for IntegralName {
     }
 }
 
-impl From<FnName> for IntegralName {
+impl From<FnName> for NumericName {
     fn from(function: FnName) -> Self {
         return Self::Fn(function);
     }
 }
 
-impl From<(Form, FnName)> for IntegralName {
+impl From<(Form, FnName)> for NumericName {
     fn from((form, function): (Form, FnName)) -> Self {
         return match form {
             Form::Regular => Self::Fn(function),
             Form::Checked => Self::CheckedFn(function),
-            Form::Try => unreachable!("integral generates no `try_` forwards"),
+            Form::Try => unreachable!("numeric generates no `try_` forwards"),
         };
     }
 }
 
-pub(crate) type IntegralFlags = Flags<IntegralFlag>;
+pub(crate) type NumericFlags = Flags<NumericFlag>;
 
 /// A flag for `with` and `without`. `ROWS` says which ones are on by default,
 /// and which ones only overlays can change.
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
-pub(crate) enum IntegralFlag {
+pub(crate) enum NumericFlag {
     /// `Step`, for `a..b` as an iterator. The `step` overlay turns it on.
     Range,
     /// `AsRef` for the primitive.
@@ -569,7 +569,7 @@ pub(crate) enum IntegralFlag {
     HumanReadable,
 }
 
-impl Flag for IntegralFlag {
+impl Flag for NumericFlag {
     const ROWS: &'static [FlagRow<Self>] = &[
         FlagRow::overlay_off(Self::Range, "range"),
         FlagRow::on(Self::AsRef, "as_ref"),
@@ -643,4 +643,4 @@ impl Flag for IntegralFlag {
     }
 }
 
-in_order!(<IntegralFlag as Flag>::ROWS, flag);
+in_order!(<NumericFlag as Flag>::ROWS, flag);

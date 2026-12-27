@@ -18,21 +18,21 @@ use syn::{
 };
 
 use crate::domain::float::MathProvider;
-use crate::typ::integral::cfg::{
+use crate::typ::numeric::cfg::{
     Kind,
     Translation,
     translate,
 };
-use crate::typ::integral::compute::{
+use crate::typ::numeric::compute::{
     Body,
     OpRef,
     Placement,
 };
-use crate::typ::integral::flags::{
-    IntegralFlag,
-    IntegralName,
+use crate::typ::numeric::flags::{
+    NumericFlag,
+    NumericName,
 };
-use crate::typ::integral::maker::Maker;
+use crate::typ::numeric::maker::Maker;
 use crate::zmachinery::facet::rows::{
     CORE_ALIASES,
     CoreOps,
@@ -180,12 +180,12 @@ impl Maker {
     pub(crate) fn core_forward(
         &self,
         name: FnName,
-    ) -> Option<(IntegralFlag, &'static CoreFwd)> {
+    ) -> Option<(NumericFlag, &'static CoreFwd)> {
         return FORWARDS
             .into_iter()
             .filter(|table| INT_TABLES.contains(table))
             .find_map(|table| {
-                let flag = IntegralFlag::of_table(table);
+                let flag = NumericFlag::of_table(table);
                 return CoreFwd::of(table.rows(), name).map(|row| (flag, row));
             })
             .filter(|(_, it)| self.core_fwd_exists(it.when));
@@ -215,7 +215,7 @@ impl Maker {
         let gate = match when.gate {
             Gate::Always => true,
             Gate::Std => cfg.math == MathProvider::Std,
-            Gate::Unordered => !cfg.flags.has(IntegralFlag::Ord),
+            Gate::Unordered => !cfg.flags.has(NumericFlag::Ord),
         };
         return self.sign_holds(when.sign) && gate;
     }
@@ -259,7 +259,7 @@ impl Maker {
         out: &mut CheckedItems<'_>,
     ) {
         let name = match site {
-            Site::Inherent => self.ctx.names.get(IntegralName::from(row.name)),
+            Site::Inherent => self.ctx.names.get(NumericName::from(row.name)),
             Site::Trait => format_ident!("{}", row.name.name()),
         };
         let receiver = row.recv.receiver();
@@ -353,13 +353,13 @@ impl Maker {
     pub(crate) fn core_fwd_call(
         &self,
         row: &CoreFwd,
-        flag: IntegralFlag,
+        flag: NumericFlag,
     ) -> TokenStream {
         let el = &self.el;
         let raw_fn = &self.ctx.raw_fn;
         let name = format_ident!("{}", row.name.name());
         let passed = row.args.iter().map(|it| self.core_fwd_passed(*it));
-        if flag == IntegralFlag::FloatMath {
+        if flag == NumericFlag::FloatMath {
             match self.ctx.cfg.math {
                 MathProvider::Std => {}
                 MathProvider::Nightly => {
@@ -506,7 +506,7 @@ impl Maker {
     ) -> TokenStream {
         let mut forwards = helpers.section();
         for table in FORWARDS {
-            let flag = IntegralFlag::of_table(table);
+            let flag = NumericFlag::of_table(table);
             let cfg = &self.ctx.cfg;
             if !cfg.flags.has(flag) {
                 continue;
@@ -569,7 +569,7 @@ impl Maker {
         let is_konst = self.ctx.cfg.konst_for(&[Konsts::Facet]);
         let mut stream = TokenStream::new();
         let mut ops = CoreOps::default();
-        let map = self.ctx.cfg.flags.has(IntegralFlag::Map);
+        let map = self.ctx.cfg.flags.has(NumericFlag::Map);
         for (enabled, slot) in ops.0.iter_mut().zip(core_slots()) {
             let (konst, overrides) = match slot {
                 CoreSlot::TryMap => {
@@ -684,7 +684,7 @@ impl Maker {
     fn facet_overrides(
         &self,
         row: &CoreFwd,
-        flag: IntegralFlag,
+        flag: NumericFlag,
         out: &mut CheckedItems<'_>,
     ) {
         let closed = self.forward_closed(row);
@@ -709,7 +709,7 @@ impl Maker {
         let can_fail = self.ctx.cfg.validation.has_validation()
             || row.panics != Panics::Never;
         return row.checked == CheckedForm::Generated
-            && (can_fail || self.ctx.cfg.flags.has(IntegralFlag::CheckedAll));
+            && (can_fail || self.ctx.cfg.flags.has(NumericFlag::CheckedAll));
     }
 
     /// Writes the checked variant of a method. It returns `None` if the result
@@ -717,7 +717,7 @@ impl Maker {
     fn checked_fwd_tokens(
         &self,
         row: &CoreFwd,
-        flag: IntegralFlag,
+        flag: NumericFlag,
         site: Site,
         out: &mut CheckedItems<'_>,
     ) {
@@ -725,7 +725,7 @@ impl Maker {
             Site::Inherent => self
                 .ctx
                 .names
-                .get(IntegralName::from((Form::Checked, row.name))),
+                .get(NumericName::from((Form::Checked, row.name))),
             Site::Trait => format_ident!("checked_{}", row.name.name()),
         };
         let body = self.compute(OpRef::CheckedForward { row, flag });
@@ -767,8 +767,8 @@ impl Maker {
     ) -> TokenStream {
         let flags = &self.ctx.cfg.flags;
         let used = forwards.is_some()
-            || flags.has(IntegralFlag::Sum)
-            || flags.has(IntegralFlag::Product);
+            || flags.has(NumericFlag::Sum)
+            || flags.has(NumericFlag::Product);
         if !used || (self.fixed_form().is_none() && self.validation_panics()) {
             return TokenStream::new();
         }
@@ -829,7 +829,7 @@ impl Maker {
         }
         if helpers.proven {
             let (items, proven) =
-                (&self.ctx.items, self.ctx.names.get(IntegralName::ProvenFn));
+                (&self.ctx.items, self.ctx.names.get(NumericName::ProvenFn));
             quote_into! { &mut stream =>
                 #must_use
                 #[inline(always)]

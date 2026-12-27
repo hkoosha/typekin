@@ -58,7 +58,7 @@ sources:
 ## Rescale and rounding
 
 - `Rescale` friends (`Rescale for Source`, ADR 0027) map the source's hull linearly onto the target's and construct
-  through `_rescaled`, which keeps a `debug_assert!`. Both hulls must be one interval at every pointer width: the
+  through `rescaled`, which keeps a `debug_assert!`. Both hulls must be one interval at every pointer width: the
   target's and a primitive source's are decided at expansion, a typekin type source's from its published domain in an
   associated constant rustc evaluates with `typekin-proof`'s `rescale` engine (forced like a `Within` proof). Rounding
   is the type-wide `round` (`half_away` by default); the map is exact for every integer type up to `u128`/`i128` (a

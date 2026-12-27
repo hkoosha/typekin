@@ -1042,7 +1042,7 @@ mod lens_values {
 /// The consumer's functions beside the set.
 #[cfg(test)]
 mod functions {
-    use crate::typ::integral::cfg::Cfg;
+    use crate::typ::numeric::cfg::Cfg;
 
     fn config(domain: &str) -> Cfg {
         let input = format!("domain = {domain}");

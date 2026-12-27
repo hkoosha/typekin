@@ -24,19 +24,19 @@ mod tests {
         return file.unwrap().items;
     }
 
-    fn integral_cfg(config: &str) -> crate::typ::integral::cfg::Cfg {
-        let config = syn::parse_str::<crate::typ::integral::cfg::Cfg>(config);
+    fn integral_cfg(config: &str) -> crate::typ::numeric::cfg::Cfg {
+        let config = syn::parse_str::<crate::typ::numeric::cfg::Cfg>(config);
         assert!(config.is_ok(), "{:?}", config.as_ref().err());
         return config.unwrap();
     }
 
     fn integral_of(
-        config: crate::typ::integral::cfg::Cfg,
+        config: crate::typ::numeric::cfg::Cfg,
         source: &str,
     ) -> Vec<Item> {
         let item = syn::parse_str::<ItemStruct>(source);
         assert!(item.is_ok(), "{source}");
-        return items_of(crate::typ::integral::maker::ekran(
+        return items_of(crate::typ::numeric::maker::ekran(
             Box::new(config),
             item.unwrap(),
         ));

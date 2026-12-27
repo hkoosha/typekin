@@ -40,7 +40,7 @@ sources:
 
 - Select forwards by group, never by individual method (ADR 0022). A trait flag also controls the named conveniences
   (`into`: `From` on the primitive and `into_*`; `try_into`: fallible `TryFrom` and every `try_into_*`). Constants such
-  as `BITS` stay with their family. `of`, `try_of`, `make`, `try_make`, `_or_panic`, layout assertions and
+  as `BITS` stay with their family. `of`, `try_of`, `make`, `try_make`, `or_panic`, layout assertions and
   `#[repr(transparent)]` have no independent flag. Generated code must not call a method that can be removed separately
   from its caller. Use the guaranteed raw access or field instead.
 - Forward safe primitive operations with the primitive's semantics, independent of the operator overlay. Validate every

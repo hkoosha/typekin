@@ -12,14 +12,14 @@ use quote::format_ident;
 use typekin_proof::internal::closure::Operand;
 
 use crate::domain::within::Opaque;
-use crate::typ::integral::cfg::{
+use crate::typ::numeric::cfg::{
     PanicAt,
     Translation,
 };
-use crate::typ::integral::flags::IntegralFlag;
-use crate::typ::integral::forward::Site;
-use crate::typ::integral::maker::Maker;
-use crate::typ::integral::overlay::{
+use crate::typ::numeric::flags::NumericFlag;
+use crate::typ::numeric::forward::Site;
+use crate::typ::numeric::maker::Maker;
+use crate::typ::numeric::overlay::{
     Arithmetic,
     OverlayKind,
     Slot,
@@ -52,19 +52,13 @@ pub(crate) enum OpRef<'a> {
     /// An operator such as `+`, for one right-hand side.
     Operator { spec: &'a OpSpec, slot: &'a Slot },
     /// A method of the primitive, such as `count_ones`.
-    Forward {
-        row: &'a CoreFwd,
-        flag: IntegralFlag,
-    },
+    Forward { row: &'a CoreFwd, flag: NumericFlag },
     /// The checked variant of an operator, such as `checked_add`. It gives an
     /// `Option`, which is `None` instead of a panic.
     Checked { spec: &'a OpSpec, slot: &'a Slot },
     /// The checked variant of a method of the primitive. It gives an `Option`,
     /// which is `None` instead of a panic.
-    CheckedForward {
-        row: &'a CoreFwd,
-        flag: IntegralFlag,
-    },
+    CheckedForward { row: &'a CoreFwd, flag: NumericFlag },
     /// The sum or product of floats. `items` is an iterator of raw values. It
     /// starts with the first item, like the standard library does. Without
     /// items the result is `0.0` or `1.0`, while the standard library's empty
@@ -608,7 +602,7 @@ impl Maker {
     fn checked_forward_call(
         &self,
         row: &CoreFwd,
-        flag: IntegralFlag,
+        flag: NumericFlag,
     ) -> TokenStream {
         let value = some(self.core_fwd_call(row, flag));
         let test = match row.panics {

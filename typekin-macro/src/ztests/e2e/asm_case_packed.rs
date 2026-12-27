@@ -130,7 +130,7 @@ pub extern "C" fn raw_packed_id(header: u32) -> u8 {
     return (header >> 24) as u8;
 }
 
-/// `id` re-checks `PageId`'s `1..` domain on read (PLAN_PACKED §4.3): a
+/// `id` re-checks `PageId`'s `1..` domain on read: a
 /// compare and a cold panic the bare shift does not have.
 #[allow(improper_ctypes_definitions)]
 #[unsafe(no_mangle)]

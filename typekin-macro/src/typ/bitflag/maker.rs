@@ -12,7 +12,7 @@
 //! - **The value type** `PermValue(u8)`: any set of flags, for example
 //!   `Perm::Read | Perm::Write`. It can also hold bits that belong to no flag.
 //!
-//! The value type is an integer type, so `integral` writes most of it. This
+//! The value type is an integer type, so `numeric` writes most of it. This
 //! file adds what is special for flags: a constant for each flag, the methods
 //! in `methods.rs`, the text form (`Read | Write`), Serde and the iterators.
 
@@ -51,18 +51,18 @@ use crate::typ::bitflag::methods::{
     SERDE_FLAGS_EXPECTED,
     SerdeRepr,
 };
-use crate::typ::integral;
-use crate::typ::integral::cfg::Storage;
-use crate::typ::integral::flags::{
-    IntegralFlag,
-    IntegralName,
+use crate::typ::numeric;
+use crate::typ::numeric::cfg::Storage;
+use crate::typ::numeric::flags::{
+    NumericFlag,
+    NumericName,
 };
-use crate::typ::integral::friend_proofs::{
+use crate::typ::numeric::friend_proofs::{
     exact_int,
     outside_published,
     published_fits,
 };
-use crate::typ::integral::storage::StoragePlan;
+use crate::typ::numeric::storage::StoragePlan;
 use crate::zmachinery::carrier::{
     Carrier,
     path_of,
@@ -164,7 +164,7 @@ pub(crate) fn ekran(
     if makes_value {
         envelope.export(outer.clone(), maker.names.item(BitflagName::Value))?;
     }
-    envelope.carrier(maker.vl_name(IntegralName::Items))?;
+    envelope.carrier(maker.vl_name(NumericName::Items))?;
     let _emission = envelope.emission();
     let lit_definition = lit.as_ref().map(|lit| envelope.lit_definition(lit));
     let lit_guard = lit.as_ref().map(LitMacro::guard);
@@ -246,7 +246,7 @@ fn lit_macro(
         )?)),
         true => Ok(None),
         false => {
-            match int.lit.requested(int.explicit_flag(IntegralFlag::LitMacro)) {
+            match int.lit.requested(int.explicit_flag(NumericFlag::LitMacro)) {
                 Some(span) => span
                     .fail("the literal macro needs the generated value type"),
                 None => Ok(None),
@@ -262,11 +262,11 @@ const ITEM_ATTRS: [(zz::StdTrait, BitFlag); 2] = [
     (zz::StdTrait::Hash, BitFlag::Hash),
 ];
 
-/// Text for the value type. This is written here and not by `integral`, because
+/// Text for the value type. This is written here and not by `numeric`, because
 /// it uses the names of the flags.
 struct ValueText {
     /// Whether there is `Display`. It can be turned on for the bitflag or in
-    /// `integral`.
+    /// `numeric`.
     display: bool,
     /// Whether there is `FromStr`, for both types.
     from_str: bool,
@@ -285,7 +285,7 @@ struct FlagKonst {
 }
 
 impl FlagKonst {
-    fn new(int: &integral::cfg::Cfg) -> Self {
+    fn new(int: &numeric::cfg::Cfg) -> Self {
         let konst = |flags: &[Konsts]| Konst::konst(int.konst_for(flags));
         return Self {
             value: konst(&[
@@ -358,7 +358,7 @@ impl Maker {
         let enum_messages =
             Messages::new(&ty, None, String::new(), &zz::Wording::default());
         let parse_error = cfg.int.wide.error.named().map(|_| {
-            return integral_name(&vl, IntegralName::ParseError);
+            return integral_name(&vl, NumericName::ParseError);
         });
         let mut this = Self {
             fn_conv: names.get(BitflagName::Conversion),
@@ -388,9 +388,9 @@ impl Maker {
     /// turned off there.
     fn override_nested(cfg: &mut Cfg) -> ValueText {
         let value_text = ValueText {
-            display: cfg.int.flags.has(IntegralFlag::Display)
+            display: cfg.int.flags.has(NumericFlag::Display)
                 || cfg.bit.has(BitFlag::Display),
-            from_str: cfg.int.flags.has(IntegralFlag::FromStr),
+            from_str: cfg.int.flags.has(NumericFlag::FromStr),
         };
         // By default the storage is the primitive. There is also no
         // `make_clamped`, because no set of flags is "nearest" to another.
@@ -400,15 +400,15 @@ impl Maker {
             .get_or_insert((Storage::Default, Span::call_site()));
         let flags = &mut cfg.int.flags;
         for flag in [
-            IntegralFlag::MathNot,
-            IntegralFlag::Display,
-            IntegralFlag::FromStr,
+            NumericFlag::MathNot,
+            NumericFlag::Display,
+            NumericFlag::FromStr,
         ] {
             flags.set(flag, false);
         }
-        flags.clear(IntegralFlag::CLAMPED);
+        flags.clear(NumericFlag::CLAMPED);
         if cfg.serde.is_some() {
-            flags.set(IntegralFlag::Serde, false);
+            flags.set(NumericFlag::Serde, false);
         }
         cfg.int.user_declared = !cfg.bit.has(BitFlag::MakeValue);
 
@@ -481,7 +481,7 @@ impl Maker {
             self.storage = StoragePlan::niche(self.el, codes);
         }
         if let Some(hull) = hull {
-            let name = self.vl_name(IntegralName::StorageEnum);
+            let name = self.vl_name(NumericName::StorageEnum);
             self.storage = StoragePlan::enumerated(self.el, hull, name);
         }
         if self.cfg.int.generates_unsafe(repr) {
@@ -504,7 +504,7 @@ impl Maker {
             )
         };
         let vl = self.ekran_vl(envelope.is_hidden());
-        // This must be written first, because `integral` takes the settings
+        // This must be written first, because `numeric` takes the settings
         // below.
         let (before, after, parse_error) = {
             let bits = quote! { __bits };
@@ -512,7 +512,7 @@ impl Maker {
                 true => self.cfg.int.validation.emit(&bits),
                 false => {
                     let items = self.vl_items();
-                    let is_valid = self.vl_name(IntegralName::IsValidFn);
+                    let is_valid = self.vl_name(NumericName::IsValidFn);
                     self.cfg
                         .int
                         .validation
@@ -566,7 +566,7 @@ impl Maker {
         let root = self.ekran_root_carrier();
         let value_vis = self.value_vis.clone();
         let core =
-            integral::maker::ekran_with(self.vl, self.cfg.int, self.storage)?;
+            numeric::maker::ekran_with(self.vl, self.cfg.int, self.storage)?;
         let errors = core.ekran_errors(&value_vis);
         let carrier = core.ekran_carrier();
         let impl_int = core.ekran(&value_vis)?;
@@ -718,24 +718,24 @@ impl Maker {
         return values;
     }
 
-    /// The name of an item that `integral` generates for the value type.
+    /// The name of an item that `numeric` generates for the value type.
     fn vl_name(
         &self,
-        name: IntegralName,
+        name: NumericName,
     ) -> Ident {
         return integral_name(&self.vl, name);
     }
 
     /// The helper type of the value type, which holds generated functions.
     fn vl_items(&self) -> TokenStream {
-        let name = self.vl_name(IntegralName::Items);
+        let name = self.vl_name(NumericName::Items);
         return path_of(&name, &syn::Generics::default());
     }
 
     /// The function that makes a value, or panics if it is not valid.
     fn vl_or_panic(&self) -> TokenStream {
         let items = self.vl_items();
-        let or_panic = self.vl_name(IntegralName::OrPanic);
+        let or_panic = self.vl_name(NumericName::OrPanic);
         return quote! { #items::#or_panic };
     }
 
@@ -1475,10 +1475,7 @@ impl Maker {
     fn ty_operator_impls(&self) -> TokenStream {
         let flags = &self.cfg.int.flags;
         let mut impls = TokenStream::new();
-        for op in OPS
-            .iter()
-            .filter(|op| flags.has(IntegralFlag::of_op(op.op)))
-        {
+        for op in OPS.iter().filter(|op| flags.has(NumericFlag::of_op(op.op))) {
             match op.kind {
                 OpKind::Bitwise => self.ty_bit_operator_impl(op, &mut impls),
                 OpKind::Shift => self.ty_shift_impl(op, &mut impls),
@@ -1503,7 +1500,7 @@ impl Maker {
         // A shift by too many bits panics too.
         let arithmetic = self.cfg.int.overlay.arithmetic();
         let panics = self.cfg.int.validation.has_validation()
-            || integral::compute::arithmetic_panics(arithmetic, op);
+            || numeric::compute::arithmetic_panics(arithmetic, op);
         let FnAttrs { track_caller, .. } =
             FnAttrs::of(panics, Output::Unmarked);
         quote_into! { out =>
@@ -1578,7 +1575,7 @@ impl Maker {
         let value = &self.vl;
         let int = &self.cfg.int;
 
-        let eq = int.flags.has(IntegralFlag::PartialEq).then(|| {
+        let eq = int.flags.has(NumericFlag::PartialEq).then(|| {
             let konst = Konst::konst(int.konst_for(&[
                 Konsts::PartialEq,
                 Konsts::Comparison,
@@ -1600,7 +1597,7 @@ impl Maker {
             };
         });
 
-        let ord = int.flags.has(IntegralFlag::PartialOrd).then(|| {
+        let ord = int.flags.has(NumericFlag::PartialOrd).then(|| {
             let konst = Konst::konst(int.konst_for(&[
                 Konsts::PartialOrd,
                 Konsts::Comparison,
@@ -1930,12 +1927,12 @@ impl Maker {
     }
 }
 
-/// The name of an item that `integral` generates for the type `vl`.
+/// The name of an item that `numeric` generates for the type `vl`.
 fn integral_name(
     vl: &Ident,
-    name: IntegralName,
+    name: NumericName,
 ) -> Ident {
-    return Names::<IntegralName>::default()
+    return Names::<NumericName>::default()
         .resolve(vl.clone())
         .get(name);
 }
@@ -1945,5 +1942,5 @@ fn known() -> Ident {
     return format_ident!("KNOWN");
 }
 
-/// The constant that `integral` generates with `core_bits`.
+/// The constant that `numeric` generates with `core_bits`.
 const CORE_BITS_BITS: &str = "BITS";

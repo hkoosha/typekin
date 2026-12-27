@@ -13,22 +13,22 @@ use proc_macro2::{
 use syn::LitInt;
 
 use crate::domain::within::Opaque;
-use crate::typ::integral::cast;
-use crate::typ::integral::cfg::{
+use crate::typ::numeric::cast;
+use crate::typ::numeric::cfg::{
     Translation,
     translate,
 };
-use crate::typ::integral::compute::{
+use crate::typ::numeric::compute::{
     OpRef,
     Placement,
 };
-use crate::typ::integral::flags::{
-    IntegralFlag,
-    IntegralName,
+use crate::typ::numeric::flags::{
+    NumericFlag,
+    NumericName,
 };
-use crate::typ::integral::forward::Site;
-use crate::typ::integral::maker::Maker;
-use crate::typ::integral::storage::int_literal;
+use crate::typ::numeric::forward::Site;
+use crate::typ::numeric::maker::Maker;
+use crate::typ::numeric::storage::int_literal;
 use crate::zmachinery::facet::base::DomainConsts;
 use crate::zmachinery::friend::{
     Capability,
@@ -158,7 +158,7 @@ impl Maker {
     /// The methods that split the value into smaller parts. Only unsigned types
     /// have them, and only if they are larger than a `u8`.
     pub(crate) fn ekran_bit_access_items(&self) -> TokenStream {
-        if !self.ctx.cfg.flags.has(IntegralFlag::BitAccess) {
+        if !self.ctx.cfg.flags.has(NumericFlag::BitAccess) {
             return TokenStream::new();
         }
 
@@ -205,7 +205,7 @@ impl Maker {
             else {
                 continue;
             };
-            let name = self.ctx.names.get(IntegralName::BitPart(part, i));
+            let name = self.ctx.names.get(NumericName::BitPart(part, i));
             quote_into! { out =>
                 #cfg
                 #[must_use]
@@ -235,7 +235,7 @@ impl Maker {
         let of = of.map(|capability| {
             return self.fn_conv_of(
                 capability,
-                &self.ctx.names.get(IntegralName::OfFn),
+                &self.ctx.names.get(NumericName::OfFn),
                 TokenStream::new(),
                 self.of_panics(capability),
             );
@@ -294,7 +294,7 @@ impl Maker {
         let what = self.ctx.friends.try_bound();
         let bound = Konst::bound(is_konst, what.clone());
         let parameter = generated("__T");
-        let fn_try_of = self.ctx.names.get(IntegralName::TryOfFn);
+        let fn_try_of = self.ctx.names.get(NumericName::TryOfFn);
         let FnAttrs { track_caller, .. } =
             FnAttrs::of(self.try_of_panics(), Output::MustUseType);
         return quote! {
@@ -329,7 +329,7 @@ impl Maker {
 
         let ty = &self.ctx.ty;
         let el = &self.el;
-        let fn_make = self.ctx.names.get(IntegralName::MakeFn);
+        let fn_make = self.ctx.names.get(NumericName::MakeFn);
         let (track_caller, body) = self.make_body();
         let FnAttrs { must_use, .. } =
             FnAttrs::of(self.validation_panics(), Output::Value);
@@ -373,7 +373,7 @@ impl Maker {
     pub(crate) fn make_fn_raw(&self) -> TokenStream {
         let el = &self.el;
         let raw = self.self_raw();
-        let name = self.ctx.names.get(IntegralName::RawFn);
+        let name = self.ctx.names.get(NumericName::RawFn);
         return quote! {
             #[must_use]
             #[inline(always)]
@@ -387,14 +387,14 @@ impl Maker {
     /// the type.
     pub(crate) fn make_fn_conv_into(&self) -> TokenStream {
         let cfg = &self.ctx.cfg;
-        if cfg.const_facet() || !cfg.flags.has(IntegralFlag::Into) {
+        if cfg.const_facet() || !cfg.flags.has(NumericFlag::Into) {
             return TokenStream::new();
         }
 
         let raw_fn = &self.ctx.raw_fn;
         let mut methods = TokenStream::new();
         for (target, cfg) in self.cast_targets(true) {
-            let conv = self.ctx.names.get(IntegralName::Into(target));
+            let conv = self.ctx.names.get(NumericName::Into(target));
             quote_into! { &mut methods =>
                 #cfg
                 #[must_use]
@@ -411,7 +411,7 @@ impl Maker {
     /// the result. Under `checked` there is only `try_map`. With `external`,
     /// both come from the facet crate.
     pub(crate) fn make_map(&self) -> TokenStream {
-        if !self.ctx.cfg.flags.has(IntegralFlag::Map) {
+        if !self.ctx.cfg.flags.has(NumericFlag::Map) {
             return TokenStream::new();
         }
 
@@ -494,7 +494,7 @@ impl Maker {
         let raw_fn = &self.ctx.raw_fn;
         let mut methods = TokenStream::new();
         for (target, cfg) in self.cast_targets(true) {
-            let conv = self.ctx.names.get(IntegralName::TryInto(target));
+            let conv = self.ctx.names.get(NumericName::TryInto(target));
             quote_into! { &mut methods =>
                 #cfg
                 #[inline(always)]
@@ -518,7 +518,7 @@ impl Maker {
         let raw_fn = &self.ctx.raw_fn;
         let mut methods = TokenStream::new();
         for (target, cfg) in self.cast_targets(false) {
-            let name = self.ctx.names.get(IntegralName::TryInto(target));
+            let name = self.ctx.names.get(NumericName::TryInto(target));
             let bodies = cast::lossy_bodies(self.el, target, cfg, |width| {
                 return self.casts.has(target, width);
             });
@@ -563,7 +563,7 @@ impl Maker {
     /// `FIRST`: the smallest valid value. It needs no check, because it was
     /// calculated from the domain.
     pub(crate) fn make_first(&self) -> syn::Result<TokenStream> {
-        if !self.ctx.cfg.flags.has(IntegralFlag::First) {
+        if !self.ctx.cfg.flags.has(NumericFlag::First) {
             return Ok(TokenStream::new());
         }
 
@@ -571,7 +571,7 @@ impl Maker {
             Ok(extremes) => extremes.map(|it| it.map(|(lowest, _)| lowest)),
             Err(why) => return self.first_error(&why),
         };
-        let name = self.ctx.names.get(IntegralName::FirstConst);
+        let name = self.ctx.names.get(NumericName::FirstConst);
         return Ok(self.per_width_self_const(&name, lowest));
     }
 
@@ -661,21 +661,21 @@ impl Maker {
             }
         }
         let names = &self.ctx.names;
-        let next = cfg.flags.has(IntegralFlag::FnNext).then(|| {
-            let name = names.get(IntegralName::NextFn);
+        let next = cfg.flags.has(NumericFlag::FnNext).then(|| {
+            let name = names.get(NumericName::NextFn);
             return self.next_tokens(&name, Site::Inherent);
         });
         let saturating =
-            cfg.flags.has(IntegralFlag::FnSaturatingNext).then(|| {
-                let name = names.get(IntegralName::SaturatingNextFn);
+            cfg.flags.has(NumericFlag::FnSaturatingNext).then(|| {
+                let name = names.get(NumericName::SaturatingNextFn);
                 return self.bounded_next_tokens(
                     &name,
                     Site::Inherent,
                     Miss::Saturate,
                 );
             });
-        let checked = cfg.flags.has(IntegralFlag::FnCheckedNext).then(|| {
-            let name = names.get(IntegralName::CheckedNextFn);
+        let checked = cfg.flags.has(NumericFlag::FnCheckedNext).then(|| {
+            let name = names.get(NumericName::CheckedNextFn);
             return self.bounded_next_tokens(
                 &name,
                 Site::Inherent,
@@ -797,7 +797,7 @@ impl Maker {
     /// becomes the nearest valid one. Only a domain that is a single range has
     /// it.
     pub(crate) fn make_make_clamped(&self) -> TokenStream {
-        if !self.ctx.cfg.flags.has(IntegralFlag::FnMakeClamped) {
+        if !self.ctx.cfg.flags.has(NumericFlag::FnMakeClamped) {
             return TokenStream::new();
         }
         let made = match self.el {
@@ -811,14 +811,14 @@ impl Maker {
     /// from zero, and then clamps it like `make_clamped`. Only NaN gives
     /// `None`.
     pub(crate) fn make_from_f64_clamped(&self) -> TokenStream {
-        if !self.ctx.cfg.flags.has(IntegralFlag::FnFromF64Clamped) {
+        if !self.ctx.cfg.flags.has(NumericFlag::FnFromF64Clamped) {
             return TokenStream::new();
         }
         let made = self.clamp_hulls().map(|hulls| {
             return self.clamped_items(&hulls, |clamp, construct| {
                 let el = &self.el;
                 let f64 = quote! { ::core::primitive::f64 };
-                let name = self.ctx.names.get(IntegralName::FromF64ClampedFn);
+                let name = self.ctx.names.get(NumericName::FromF64ClampedFn);
                 let FnAttrs {
                     must_use,
                     track_caller,
@@ -875,7 +875,7 @@ impl Maker {
             &hulls,
             |clamp, construct| {
                 let el = &self.el;
-                let name = self.ctx.names.get(IntegralName::MakeClampedFn);
+                let name = self.ctx.names.get(NumericName::MakeClampedFn);
                 let FnAttrs {
                     must_use,
                     track_caller,
@@ -1064,7 +1064,7 @@ impl Maker {
         if !self.ctx.cfg.validation.has_validation() {
             return TokenStream::new();
         }
-        let name = self.ctx.names.get(IntegralName::IsValidFn);
+        let name = self.ctx.names.get(NumericName::IsValidFn);
         let el = &self.el;
         let validation = &self.validation();
         let konst = Konst::konst(self.is_valid_konst());
@@ -1136,7 +1136,7 @@ impl Maker {
     /// `checked`, a type with validation has `or_err` instead.
     pub(crate) fn make_or_panic(&self) -> TokenStream {
         let el = &self.el;
-        let name = self.ctx.names.get(IntegralName::OrPanic);
+        let name = self.ctx.names.get(NumericName::OrPanic);
         let konst = Konst::konst(self.ctx.cfg.helper_konst());
         let fails = self.ctx.cfg.validation.has_validation();
         let Some(translation) =
@@ -1182,7 +1182,7 @@ impl Maker {
             return TokenStream::new();
         }
         let el = &self.el;
-        let name = self.ctx.names.get(IntegralName::TryMakeFriendFn);
+        let name = self.ctx.names.get(NumericName::TryMakeFriendFn);
         let rejection = self.rejection();
         let konst = Konst::konst(self.ctx.cfg.konst_for(&[Konsts::Friendship]));
         let (track_caller, body) = self.try_make_body();
@@ -1207,7 +1207,7 @@ impl Maker {
             return TokenStream::new();
         };
         let el = &self.el;
-        let name = self.ctx.names.get(IntegralName::OrErr);
+        let name = self.ctx.names.get(NumericName::OrErr);
         let konst = Konst::konst(self.ctx.cfg.helper_konst());
         let none = self.no_result();
         let invalid = match &self.ctx.error {
@@ -1243,7 +1243,7 @@ impl Maker {
         }
 
         return self.debug_checked_constructor(
-            &self.ctx.names.get(IntegralName::ProvenFn),
+            &self.ctx.names.get(NumericName::ProvenFn),
             "typekin closure proof violated",
             true,
         );

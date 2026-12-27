@@ -66,7 +66,7 @@ no-unsafe:
   script:
     - *nightly
     # The ordinary storage and assembly fixtures require unsafe-only APIs.
-    - cargo "+$TYPEKIN_NIGHTLY" test --locked -p typekin-macros --lib -- no_unsafe t_domain_
+    - cargo "+$TYPEKIN_NIGHTLY" test --locked -p typekin-macro --lib -- no_unsafe t_domain_
 
 baseline:
   stage: lanes
@@ -76,8 +76,8 @@ baseline:
     - *nightly
     - cargo "+$TYPEKIN_NIGHTLY" test --locked
     - xscript/compat/mixed.sh "$TYPEKIN_NIGHTLY"
-    - cargo "+$TYPEKIN_NIGHTLY" run --locked -p typekin-examples --example my_facet_nightly --features typekin/facet_nightly
-    - cargo "+$TYPEKIN_NIGHTLY" run --locked -p typekin-examples --example my_facet_nightly_exp --features typekin/facet_nightly
+    - cargo "+$TYPEKIN_NIGHTLY" run --locked -p typekin-example --example my_facet_nightly --features typekin/facet_nightly
+    - cargo "+$TYPEKIN_NIGHTLY" run --locked -p typekin-example --example my_facet_nightly_exp --features typekin/facet_nightly
 
 latest-nightly:
   stage: lanes

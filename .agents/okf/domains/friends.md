@@ -35,7 +35,7 @@ sources:
 - Type `try_of` accepts every `Make` friend and reports the same rejection as the target's `try_make` (ADR 0024).
   Ordinary `of` accepts the same friends and panics on rejection. Under `checked`, `try_of` stays available but `of`
   exists only for `Within` friends, even where a `Make` friend's domain proves validation. A packed record's raw core has neither
-  (`Cfg::without_of`). The shared protocol emitter selects `Construction::reporting` (`_or_err` instead of `make`, or
+  (`Cfg::without_of`). The shared protocol emitter selects `Construction::reporting` (`or_err` instead of `make`, or
   a reporting constructor beside it) and `TryMakeWith` per friend: the target's, or `Ok` of a `Within` friend's
   `make`. `Implied` puts the constant `IMPLIED_{n}` before either method: where the friend's domain proves the whole
   validation, it constructs through `within`; otherwise everything is checked.

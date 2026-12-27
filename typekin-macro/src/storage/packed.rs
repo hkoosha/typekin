@@ -25,7 +25,7 @@
 //!   `with_…` don't have to check them. `try_make` takes any integer, so it
 //!   checks all fields.
 //!
-//! `integral` writes everything that is not about fields, such as `try_make`,
+//! `numeric` writes everything that is not about fields, such as `try_make`,
 //! `raw`, `Hash` and Serde.
 
 use proc_macro2::{
@@ -63,17 +63,17 @@ use crate::domain::within::{
     Opaque,
     Piece,
 };
-use crate::typ::integral;
-use crate::typ::integral::cfg::{
+use crate::typ::numeric;
+use crate::typ::numeric::cfg::{
     NonZeroPolicy,
     TypeWide,
 };
-use crate::typ::integral::flags::{
-    IntegralFlag,
-    IntegralFlags,
-    IntegralName,
+use crate::typ::numeric::flags::{
+    NumericFlag,
+    NumericFlags,
+    NumericName,
 };
-use crate::typ::integral::storage::StoragePlan;
+use crate::typ::numeric::storage::StoragePlan;
 use crate::typing::marker_tree;
 use crate::zmachinery::carrier::path_of;
 use crate::zmachinery::facet::base::Facet;
@@ -180,24 +180,24 @@ const FLOATS: [&str; 2] = [
 ];
 const TEXT: &str = "String";
 
-/// What `integral` has to generate for each of our flags.
-const FORWARDED: &[(PackedFlag, &[IntegralFlag])] = &[
+/// What `numeric` has to generate for each of our flags.
+const FORWARDED: &[(PackedFlag, &[NumericFlag])] = &[
     (
         PackedFlag::Eq,
         &[
-            IntegralFlag::PartialEq,
-            IntegralFlag::Eq,
+            NumericFlag::PartialEq,
+            NumericFlag::Eq,
         ],
     ),
-    (PackedFlag::Hash, &[IntegralFlag::Hash]),
+    (PackedFlag::Hash, &[NumericFlag::Hash]),
     (
         PackedFlag::Ord,
         &[
-            IntegralFlag::PartialOrd,
-            IntegralFlag::Ord,
+            NumericFlag::PartialOrd,
+            NumericFlag::Ord,
         ],
     ),
-    (PackedFlag::Serde, &[IntegralFlag::Serde]),
+    (PackedFlag::Serde, &[NumericFlag::Serde]),
 ];
 
 /// The start: turns the struct and its settings into code.
@@ -657,11 +657,11 @@ struct Maker {
     el: N,
     fields: Vec<Field>,
     names: ResolvedNames<PackedName>,
-    /// The names that `integral` uses. The fields can be typekin types, so they
+    /// The names that `numeric` uses. The fields can be typekin types, so they
     /// have the same methods.
-    integral: ResolvedNames<IntegralName>,
+    numeric: ResolvedNames<NumericName>,
     storage: StoragePlan,
-    int: Box<integral::cfg::Cfg>,
+    int: Box<numeric::cfg::Cfg>,
     /// `const` for the methods, or nothing.
     konst: Option<TokenStream>,
     /// `const` for the function that checks an integer, or nothing. It is also
@@ -688,9 +688,9 @@ impl Maker {
             names.choose(PackedName::Values, name.clone());
         }
         let names = names.resolve(owner);
-        let integral = Names::<IntegralName>::default().resolve(ty.clone());
+        let numeric = Names::<NumericName>::default().resolve(ty.clone());
         let items = path_of(
-            &integral.get(IntegralName::Items),
+            &numeric.get(NumericName::Items),
             &syn::Generics::default(),
         );
         let non_zero = cfg.flags.has(PackedFlag::NonZero);
@@ -702,7 +702,7 @@ impl Maker {
         }
         let valid = names.get(PackedName::ValidFn);
         let int =
-            integral_cfg(&cfg, el, &parse_quote! { #items::#valid }, &fields)?;
+            numeric_cfg(&cfg, el, &parse_quote! { #items::#valid }, &fields)?;
         let konst = Konst::konst(int.konst_for(&[Konsts::Value]));
         let valid_konst = Konst::konst(
             int.try_make_konst()
@@ -716,7 +716,7 @@ impl Maker {
             ty,
             fields,
             names,
-            integral,
+            numeric,
             int,
             konst,
             valid_konst,
@@ -731,7 +731,7 @@ impl Maker {
     fn reject_collisions(&self) -> syn::Result<()> {
         let mut taken = vec![
             "try_make".to_string(),
-            self.integral.get(IntegralName::RawFn).to_string(),
+            self.numeric.get(NumericName::RawFn).to_string(),
         ];
         if self.cfg.flags.has(PackedFlag::ValuesStruct) {
             taken.push(self.names.get(PackedName::MakeFn).to_string());
@@ -772,14 +772,13 @@ impl Maker {
     ) -> syn::Result<(TokenStream, Vec<ItemName>)> {
         let visibility = envelope.beside();
         let values = self.ekran_values(&visibility);
-        // This must be written first, because `integral` takes the settings
+        // This must be written first, because `numeric` takes the settings
         // below.
         let validator = self.ekran_validator();
         let accessors = self.ekran_accessors();
         let debug = self.ekran_debug();
         let proofs = self.ekran_proofs();
-        let core =
-            integral::maker::ekran_with(self.ty, self.int, self.storage)?;
+        let core = numeric::maker::ekran_with(self.ty, self.int, self.storage)?;
         let errors = core.ekran_errors(&visibility);
         let scoped = core.ekran(&visibility)?;
         let scope = lint_scope(
@@ -930,7 +929,7 @@ impl Maker {
             Shape::Backed => {
                 let raw = Self::field_item(
                     field,
-                    self.integral.get(IntegralName::RawFn),
+                    self.numeric.get(NumericName::RawFn),
                 );
                 let kin = self.field_kin(field);
                 let ones = Self::mask(ones(field.window.width()));
@@ -1341,18 +1340,18 @@ impl FitTexts {
     }
 }
 
-/// The settings for `integral`, which writes the rest. For it, this is an
+/// The settings for `numeric`, which writes the rest. For it, this is an
 /// integer that is checked by one function.
-fn integral_cfg(
+fn numeric_cfg(
     cfg: &Cfg,
     repr: N,
     valid: &Path,
     fields: &[Field],
-) -> syn::Result<Box<integral::cfg::Cfg>> {
-    let mut int = integral::cfg::Cfg::without_konst();
+) -> syn::Result<Box<numeric::cfg::Cfg>> {
+    let mut int = numeric::cfg::Cfg::without_konst();
     int.validation.callbacks = vec![Function::new(valid.clone())];
     int.resolve()?;
-    int.flags = IntegralFlags::of(&[]);
+    int.flags = NumericFlags::of(&[]);
     // An ordinary integer is not a friend, because it could be anything.
     int.primitive = &[];
     int.without_of = true;
@@ -1406,7 +1405,7 @@ pub(crate) struct Cfg {
     written: Written,
     /// `value_name = …`: the name of the struct with the values.
     value_name: Option<Ident>,
-    /// Settings that `integral` also knows, such as `konst` and `error`.
+    /// Settings that `numeric` also knows, such as `konst` and `error`.
     wide: TypeWide,
     /// Everything written in `with` and `without`.
     settings: FlagSettings<PackedFlag>,
@@ -1488,7 +1487,7 @@ impl Cfg {
                 return self.wide.parse_attr(key, rest);
             }
             Key::With | Key::Without => {
-                reject_integral_flags(rest)?;
+                reject_numeric_flags(rest)?;
                 self.settings.parse(rest, key == Key::With)?;
             }
             // The caller writes the error for unknown settings.
@@ -1535,13 +1534,12 @@ fn parse_repr(input: ParseStream) -> syn::Result<N> {
     };
 }
 
-/// A better error message for flags that only `integral` has.
-fn reject_integral_flags(input: ParseStream) -> syn::Result<()> {
+/// A better error message for flags that only `numeric` has.
+fn reject_numeric_flags(input: ParseStream) -> syn::Result<()> {
     let fork = input.fork();
     for ident in one_or_list::<Ident>(&fork)? {
         let name = ident.to_string();
-        if PackedFlag::of(&name).is_none() && IntegralFlag::of(&name).is_some()
-        {
+        if PackedFlag::of(&name).is_none() && NumericFlag::of(&name).is_some() {
             return ident.fail(format!("`packed` does not support `{name}`"));
         }
     }

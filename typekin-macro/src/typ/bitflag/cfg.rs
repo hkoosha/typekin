@@ -2,7 +2,7 @@
 //!
 //! A bitflag has two types: the enum with the flags, and the value type, which
 //! is a set of flags. The value type is an ordinary integer type. Its settings
-//! are in `integral = […]`, and `integral::cfg` reads them. Only a few of them
+//! are in `integral = […]`, and `numeric::cfg` reads them. Only a few of them
 //! make no sense for flags and are rejected here.
 
 use std::collections::BTreeSet;
@@ -21,12 +21,12 @@ use syn::parse::{
 };
 
 use crate::typ::bitflag::methods::SerdeRepr;
-use crate::typ::integral;
-use crate::typ::integral::cfg::{
+use crate::typ::numeric;
+use crate::typ::numeric::cfg::{
     Storage,
     TypeWide,
 };
-use crate::typ::integral::flags::IntegralFlag;
+use crate::typ::numeric::flags::NumericFlag;
 use crate::typing::marker_tree;
 use crate::zmachinery::carrier::items_name;
 use crate::zmachinery::flags::{
@@ -68,7 +68,7 @@ pub(crate) struct Cfg {
     /// How Serde writes the flags. `None` without `serde = …`.
     pub(crate) serde: Option<SerdeRepr>,
     /// The settings of the value type.
-    pub(crate) int: Box<integral::cfg::Cfg>,
+    pub(crate) int: Box<numeric::cfg::Cfg>,
     /// `tree = …`: marker types that are generated too.
     pub(crate) tree: Option<marker_tree::Cfg>,
     /// `repr = …`: the integer that holds the bits.
@@ -116,7 +116,7 @@ impl Parse for Cfg {
             friends: Default::default(),
             bit: BitFlags::default(),
             serde: None,
-            int: Box::new(integral::cfg::Cfg::without_konst()),
+            int: Box::new(numeric::cfg::Cfg::without_konst()),
             tree: None,
             repr: None,
             wide: TypeWide::default(),
@@ -162,7 +162,7 @@ impl Cfg {
         if self.serde.is_none() {
             return Ok(());
         }
-        return match self.int.explicit_flag(IntegralFlag::Serde) {
+        return match self.int.explicit_flag(NumericFlag::Serde) {
             Some((true, span)) => span.fail(
                 "the bitflag root's `serde = ...` already serializes the \
                 value type; remove `serde` from integral = [..]",
@@ -225,8 +225,8 @@ impl Cfg {
 
 /// Reads the settings in `integral = […]`, and rejects those that make no sense
 /// for flags.
-fn parse_integral(content: ParseStream) -> syn::Result<integral::cfg::Cfg> {
-    let mut int = integral::cfg::Cfg::parse_with_konst_unresolved(content)?;
+fn parse_integral(content: ParseStream) -> syn::Result<numeric::cfg::Cfg> {
+    let mut int = numeric::cfg::Cfg::parse_with_konst_unresolved(content)?;
     if !int.ty_out.is_self() {
         return int
             .ty_out
@@ -255,12 +255,12 @@ fn parse_integral(content: ParseStream) -> syn::Result<integral::cfg::Cfg> {
         }
         _ => {}
     }
-    if let Some((_, span)) = int.explicit_flag(IntegralFlag::External) {
+    if let Some((_, span)) = int.explicit_flag(NumericFlag::External) {
         return span.fail(
             "`external` belongs on the bitflag root, not in integral = [..]",
         );
     }
-    if let Some((_, span)) = int.explicit_flag(IntegralFlag::HumanReadable) {
+    if let Some((_, span)) = int.explicit_flag(NumericFlag::HumanReadable) {
         return span.fail(
             "`human_readable` belongs on the bitflag root, not in integral = \
             [..]",
@@ -276,7 +276,7 @@ fn parse_integral(content: ParseStream) -> syn::Result<integral::cfg::Cfg> {
     });
     // `-flags` makes no sense either. The opposite of a set is `!flags` (ADR
     // 0028).
-    int.deny_flags(IntegralFlag::NEG, |flag| {
+    int.deny_flags(NumericFlag::NEG, |flag| {
         let name = flag.name();
         return format!(
             "bitflag value types have no `{name}`; the complement of a set \
@@ -286,13 +286,13 @@ fn parse_integral(content: ParseStream) -> syn::Result<integral::cfg::Cfg> {
     // Of the methods of the primitive, only those about bits are useful.
     int.deny_flags(
         &[
-            IntegralFlag::CoreBytes,
-            IntegralFlag::CoreMath,
-            IntegralFlag::CoreWrapping,
-            IntegralFlag::CoreSaturating,
-            IntegralFlag::CoreOverflowing,
-            IntegralFlag::CoreStrict,
-            IntegralFlag::CoreAscii,
+            NumericFlag::CoreBytes,
+            NumericFlag::CoreMath,
+            NumericFlag::CoreWrapping,
+            NumericFlag::CoreSaturating,
+            NumericFlag::CoreOverflowing,
+            NumericFlag::CoreStrict,
+            NumericFlag::CoreAscii,
         ],
         |flag| {
             let name = flag.name();
@@ -306,13 +306,13 @@ fn parse_integral(content: ParseStream) -> syn::Result<integral::cfg::Cfg> {
 }
 
 /// What a set of flags doesn't have, because it is not a number.
-const NOT_A_NUMBER: &[IntegralFlag] = &[
-    IntegralFlag::MathAdd,
-    IntegralFlag::MathSub,
-    IntegralFlag::MathMul,
-    IntegralFlag::MathDiv,
-    IntegralFlag::MathRem,
-    IntegralFlag::IntoFloat,
+const NOT_A_NUMBER: &[NumericFlag] = &[
+    NumericFlag::MathAdd,
+    NumericFlag::MathSub,
+    NumericFlag::MathMul,
+    NumericFlag::MathDiv,
+    NumericFlag::MathRem,
+    NumericFlag::IntoFloat,
 ];
 
 // =============================================================================

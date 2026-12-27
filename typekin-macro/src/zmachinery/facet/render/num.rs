@@ -5,12 +5,12 @@
 //! is one method for each row in the tables of `forward.rs`, and a few more.
 //!
 //! It also writes the trait `TryIntoPrim` with `try_into_u8` and so on. Its
-//! code is the same that types without the facet crate get (`integral::cast`).
+//! code is the same that types without the facet crate get (`numeric::cast`).
 
 use proc_macro2::TokenStream;
 use quote::format_ident;
 
-use crate::typ::integral::cast;
+use crate::typ::numeric::cast;
 use crate::zmachinery::facet::render::traits::{
     HEADER,
     Variant,

@@ -29,15 +29,15 @@ sources:
   module at the root level is allowed (`src/storage/`, `src/typing/`, `src/foo/`, …); for anything else, creating any
   nested module (a directory, a module file under another module, a `mod` declared from a non-root module, or a
   `#[path]` module) requires the user's approval. The approved levels are `src/typ/` with its `bitflag/`, `float/`,
-  `integral/`, and `text/`, `src/storage/`, `src/typing/`, `src/domain/`, `src/zmachinery/` with its `facet/` and that
+  `numeric/`, and `text/`, `src/storage/`, `src/typing/`, `src/domain/`, `src/zmachinery/` with its `facet/` and that
   one's `render/`, and `src/ztests/`, which holds the tests: `unit/` of `t_*.rs` files, and `e2e/` with its `machinery/`
   directory of helper modules (tests and fixtures stay directly in `src/ztests/e2e`). Inline test modules inside
   `test_*.rs` files and inline `mod name { … }` blocks that `fx_*.rs` files use as scopes for declarations under test
   (privacy, paths, `scope = …`) are not levels of the tree.
 - A `mod.rs` holds only module declarations (with their attributes) and comments. A directory's own code lives in a
-  child named for what it holds (`integral/maker.rs`, `domain/syntax.rs`, `facet/base.rs`), never in `mod.rs` and never
+  child named for what it holds (`numeric/maker.rs`, `domain/syntax.rs`, `facet/base.rs`), never in `mod.rs` and never
   in a child named after its parent. A crate root is `lib.rs` or `main.rs` (`src/ztests/e2e/main.rs`). Children drop
-  their parent's prefix (`integral/cfg.rs`); a part split off a file at the root is named after it with a suffix.
+  their parent's prefix (`numeric/cfg.rs`); a part split off a file at the root is named after it with a suffix.
 - Adding an item to a crate root `lib.rs` (`<crate>/src/lib.rs`) or to any `mod.rs` requires the user's explicit approval
   before the edit, unless the item is a `mod name;` declaration that refers to another file or directory. This covers
   functions (proc-macro entry points included), types, traits, impls, constants, statics, macros, re-exports, and inline

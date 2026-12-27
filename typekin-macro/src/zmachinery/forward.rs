@@ -2,7 +2,7 @@
 //!
 //! Each one is a row in a table. It says everything the macro has to know: the
 //! parameters, the result, whether it is `const`, and whether it can panic.
-//! `integral::forward` writes the methods from these tables. A `domain` such as
+//! `numeric::forward` writes the methods from these tables. A `domain` such as
 //! `count_ones in 1..=3` uses them too.
 //!
 //! A row is written with small functions:

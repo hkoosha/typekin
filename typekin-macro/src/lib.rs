@@ -9,13 +9,13 @@ use syn::{
 
 use crate::storage::packed;
 use crate::typ::float::maker::expand_float;
-use crate::typ::integral::overlay::{
+use crate::typ::numeric::overlay::{
     OverlayKind,
-    overlaid_integral,
+    overlaid_numeric,
 };
 use crate::typ::{
     bitflag,
-    integral,
+    numeric,
     text,
 };
 use crate::typing::{
@@ -783,8 +783,8 @@ pub fn integral(
     return expand_hideable(
         attr,
         item,
-        syn::parse2::<integral::cfg::Cfg>,
-        |attr, item: ItemStruct| integral::maker::ekran(Box::new(attr), item),
+        syn::parse2::<numeric::cfg::Cfg>,
+        |attr, item: ItemStruct| numeric::maker::ekran(Box::new(attr), item),
     );
 }
 
@@ -929,7 +929,7 @@ pub fn ieee_float(
     attr: proc_macro::TokenStream,
     item: proc_macro::TokenStream,
 ) -> proc_macro::TokenStream {
-    return expand_float(attr, item, integral::cfg::Cfg::parse_ieee_float);
+    return expand_float(attr, item, numeric::cfg::Cfg::parse_ieee_float);
 }
 
 /// Generates an `f32` or `f64` newtype ordered by the primitive's
@@ -968,7 +968,7 @@ pub fn total_float(
     attr: proc_macro::TokenStream,
     item: proc_macro::TokenStream,
 ) -> proc_macro::TokenStream {
-    return expand_float(attr, item, integral::cfg::Cfg::parse_total_float);
+    return expand_float(attr, item, numeric::cfg::Cfg::parse_total_float);
 }
 
 /// Generates an `f32` or `f64` newtype that rejects NaN and stores `-0.0`
@@ -1014,11 +1014,7 @@ pub fn normalized_float(
     attr: proc_macro::TokenStream,
     item: proc_macro::TokenStream,
 ) -> proc_macro::TokenStream {
-    return expand_float(
-        attr,
-        item,
-        integral::cfg::Cfg::parse_normalized_float,
-    );
+    return expand_float(attr, item, numeric::cfg::Cfg::parse_normalized_float);
 }
 
 /// Generates an integral newtype with the fixed `circular` overlay.
@@ -1030,7 +1026,7 @@ pub fn circular(
     attr: proc_macro::TokenStream,
     item: proc_macro::TokenStream,
 ) -> proc_macro::TokenStream {
-    return overlaid_integral(OverlayKind::Circular, attr, item);
+    return overlaid_numeric(OverlayKind::Circular, attr, item);
 }
 
 /// Generates an integral newtype with the fixed `delta` overlay.
@@ -1042,7 +1038,7 @@ pub fn delta(
     attr: proc_macro::TokenStream,
     item: proc_macro::TokenStream,
 ) -> proc_macro::TokenStream {
-    return overlaid_integral(OverlayKind::Delta, attr, item);
+    return overlaid_numeric(OverlayKind::Delta, attr, item);
 }
 
 /// Generates an integral newtype with the fixed `sequential` overlay.
@@ -1054,7 +1050,7 @@ pub fn sequential(
     attr: proc_macro::TokenStream,
     item: proc_macro::TokenStream,
 ) -> proc_macro::TokenStream {
-    return overlaid_integral(OverlayKind::Sequential, attr, item);
+    return overlaid_numeric(OverlayKind::Sequential, attr, item);
 }
 
 /// Generates an integral newtype with the fixed `wrapping` overlay.
@@ -1066,7 +1062,7 @@ pub fn wrapping(
     attr: proc_macro::TokenStream,
     item: proc_macro::TokenStream,
 ) -> proc_macro::TokenStream {
-    return overlaid_integral(OverlayKind::Wrapping, attr, item);
+    return overlaid_numeric(OverlayKind::Wrapping, attr, item);
 }
 
 /// Generates an integral or float newtype with the fixed `point` overlay.
@@ -1083,7 +1079,7 @@ pub fn point(
     attr: proc_macro::TokenStream,
     item: proc_macro::TokenStream,
 ) -> proc_macro::TokenStream {
-    return overlaid_integral(OverlayKind::Point, attr, item);
+    return overlaid_numeric(OverlayKind::Point, attr, item);
 }
 
 /// Generates an integral newtype with the fixed `nominal` overlay: a value
@@ -1113,7 +1109,7 @@ pub fn nominal(
     attr: proc_macro::TokenStream,
     item: proc_macro::TokenStream,
 ) -> proc_macro::TokenStream {
-    return overlaid_integral(OverlayKind::Nominal, attr, item);
+    return overlaid_numeric(OverlayKind::Nominal, attr, item);
 }
 
 /// Generates an integral newtype with the fixed `counter` overlay: a value
@@ -1151,7 +1147,7 @@ pub fn counter(
     attr: proc_macro::TokenStream,
     item: proc_macro::TokenStream,
 ) -> proc_macro::TokenStream {
-    return overlaid_integral(OverlayKind::Counter, attr, item);
+    return overlaid_numeric(OverlayKind::Counter, attr, item);
 }
 
 /// Generates an integral newtype with the fixed `limit` overlay: a bound that
@@ -1184,7 +1180,7 @@ pub fn limit(
     attr: proc_macro::TokenStream,
     item: proc_macro::TokenStream,
 ) -> proc_macro::TokenStream {
-    return overlaid_integral(OverlayKind::Limit, attr, item);
+    return overlaid_numeric(OverlayKind::Limit, attr, item);
 }
 
 /// Generates an integral newtype with the fixed `saturating` overlay: a
@@ -1224,7 +1220,7 @@ pub fn saturating(
     attr: proc_macro::TokenStream,
     item: proc_macro::TokenStream,
 ) -> proc_macro::TokenStream {
-    return overlaid_integral(OverlayKind::Saturating, attr, item);
+    return overlaid_numeric(OverlayKind::Saturating, attr, item);
 }
 
 /// Generates a sealed hierarchy of marker traits and zero-sized leaf structs.

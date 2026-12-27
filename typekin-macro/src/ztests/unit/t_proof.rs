@@ -3,9 +3,9 @@ mod tests {
     use quote::format_ident;
 
     use crate::domain::float::MathProvider;
-    use crate::typ::integral::cfg::Cfg;
-    use crate::typ::integral::maker::ekran_with;
-    use crate::typ::integral::storage::StoragePlan;
+    use crate::typ::numeric::cfg::Cfg;
+    use crate::typ::numeric::maker::ekran_with;
+    use crate::typ::numeric::storage::StoragePlan;
     use crate::zmachinery::values::N;
 
     fn expansion_of(

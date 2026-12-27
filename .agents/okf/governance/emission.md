@@ -12,7 +12,7 @@ sources:
 - Keep emitted names and ordering deterministic. Use the existing primitive metadata and naming helpers rather than
   duplicating type tables.
 - Names are types, not strings. Strongly prefer an enum for a family of names that logic compares, matches, stores, or
-  looks up: function names (`FnName`), flags (`IntegralFlag`, `TextFlag`, `BitFlag`, each implementing `Flag`),
+  looks up: function names (`FnName`), flags (`NumericFlag`, `TextFlag`, `BitFlag`, each implementing `Flag`),
   constness groups (`Konsts`), capabilities (`Capability`), overlays (`OverlayKind`), attribute keys (`Key`), primitive
   types (`N`, `F`), and operators. Its text lives in one row table and nowhere else: `Named::TABLE` rows of
   `(variant, text)` with the default `name()` and `of()` (`zmachinery::lib::Named`; callers import the trait), `FlagRow`
@@ -30,7 +30,7 @@ sources:
   - a constness group: a `Konsts` variant and its `KonstRow`;
   - a type-wide key: a `Key` row, a `TypeWide` field with its `parse_attr` arm, and a `REJECTIONS` row for each
     site that does not use it or does not let it be chosen there (a rejection is reported at the key);
-  - an operator: an `OpSpec` row in `OPS`, its `IntegralFlag::of_op` arm, and its flag and `Konsts` variants;
+  - an operator: an `OpSpec` row in `OPS`, its `NumericFlag::of_op` arm, and its flag and `Konsts` variants;
   - an integral or float forward: a `CoreFwd` row, not a new `quote!` block;
   - an overlay: a `OverlayKind` variant with its name and `OverlaySpec` rows;
   - a storage kind: a `Base` arm of `StoragePlan`, the only path that reads or writes the value field;
@@ -39,9 +39,9 @@ sources:
 
 ## Generated names
 
-- Generated names come from the family's names table (`zmachinery::names`; key enums `IntegralName`, `BitflagName`,
+- Generated names come from the family's names table (`zmachinery::names`; key enums `NumericName`, `BitflagName`,
   `TextName`, `FriendsName`): an emitter that spells a generated public name, or one a user can choose, writes `let seal
-  = names.get(IntegralName::SealTrait);` rather than `format_ident!`. The table keeps the defaults and their spans, and
+  = names.get(NumericName::SealTrait);` rather than `format_ident!`. The table keeps the defaults and their spans, and
   no logic compares a generated name; decisions use the key, except `zmachinery::names::check_beside`, which
   `Envelope::export` (and standalone `friend`'s `seal`) runs: a name a user chose (`error = Name`, `value_name`, `seal`) that names
   the type, another item beside it, or another chosen name, or that starts with `__`, is an error at the key. A name
@@ -63,7 +63,7 @@ sources:
   differences between local and shared bodies for diagnostics, layout, constness and cost. Sharing a generation rule
   does not require a runtime helper: an extra call can change optimized code even for a short condition.
 - An emitter is a `&self` method that returns one generated trait or impl group, with its flag check as an early return.
-  The orchestrators (integral's `ekran` with its sections `ekran_declarations`, `ekran_items`, and `ekran_impls`; text's
+  The orchestrators (numeric's `ekran` with its sections `ekran_declarations`, `ekran_items`, and `ekran_impls`; text's
   and bitflag's `ekran`) are section lists: after the annotated item come declarations, protocol traits, inherent items,
   and trait impls. Inside a section the order follows the tables: rows in table order (`OPS`, the forward rows), each
   row's slots in slot order (same type, then friends or the raw amount), and each slot's forms in form order (regular,

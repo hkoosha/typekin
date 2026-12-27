@@ -23,16 +23,16 @@ use syn::{
     braced,
 };
 
-use crate::typ::integral::cfg::{
+use crate::typ::numeric::cfg::{
     Cfg,
     Kind,
 };
-use crate::typ::integral::flags::{
-    IntegralFlag,
-    IntegralFlags,
+use crate::typ::numeric::flags::{
+    NumericFlag,
+    NumericFlags,
 };
-use crate::typ::integral::maker::ekran;
-use crate::typ::integral::produce::Produce;
+use crate::typ::numeric::maker::ekran;
+use crate::typ::numeric::produce::Produce;
 use crate::zmachinery::flags::FlagSettings;
 use crate::zmachinery::friend::Capability;
 use crate::zmachinery::hide::expand_hideable;
@@ -135,12 +135,12 @@ enum PrimitiveSay {
 /// A group of flags that an overlay turns on or off. This also replaces what an
 /// earlier overlay said in its `with` or `without`.
 enum FlagSay {
-    On(&'static [IntegralFlag]),
-    Off(&'static [IntegralFlag]),
+    On(&'static [NumericFlag]),
+    Off(&'static [NumericFlag]),
 }
 
 impl FlagSay {
-    fn setting(&self) -> (&'static [IntegralFlag], bool) {
+    fn setting(&self) -> (&'static [NumericFlag], bool) {
         return match self {
             Self::On(flags) => (flags, true),
             Self::Off(flags) => (flags, false),
@@ -162,18 +162,18 @@ pub(crate) struct OverlaySpec {
 
 /// All operators and methods, and ordering.
 const FULL: &[FlagSay] = &[
-    FlagSay::On(IntegralFlag::ADDITIVE_MATH),
-    FlagSay::On(IntegralFlag::RESTRICTED_OPERATORS),
-    FlagSay::On(IntegralFlag::RESTRICTED_METHODS),
-    FlagSay::On(IntegralFlag::ORDERING),
+    FlagSay::On(NumericFlag::ADDITIVE_MATH),
+    FlagSay::On(NumericFlag::RESTRICTED_OPERATORS),
+    FlagSay::On(NumericFlag::RESTRICTED_METHODS),
+    FlagSay::On(NumericFlag::ORDERING),
 ];
 
 /// Only `+`, `-` and `-x`, and no ordering.
 const CIRCULAR: &[FlagSay] = &[
-    FlagSay::On(IntegralFlag::ADDITIVE_MATH),
-    FlagSay::Off(IntegralFlag::RESTRICTED_OPERATORS),
-    FlagSay::Off(IntegralFlag::RESTRICTED_METHODS),
-    FlagSay::Off(IntegralFlag::ORDERING),
+    FlagSay::On(NumericFlag::ADDITIVE_MATH),
+    FlagSay::Off(NumericFlag::RESTRICTED_OPERATORS),
+    FlagSay::Off(NumericFlag::RESTRICTED_METHODS),
+    FlagSay::Off(NumericFlag::ORDERING),
 ];
 
 /// All overlays, in the order of `OverlayKind`.
@@ -206,10 +206,10 @@ const OVERLAYS: [OverlaySpec; 12] = [
         kind: OverlayKind::Sequential,
         arithmetic: ArithmeticSay::Linear(Arithmetic::Checked),
         flags: &[
-            FlagSay::On(IntegralFlag::ADDITIVE_MATH),
-            FlagSay::Off(IntegralFlag::RESTRICTED_OPERATORS),
-            FlagSay::Off(IntegralFlag::RESTRICTED_METHODS),
-            FlagSay::On(IntegralFlag::ORDERING),
+            FlagSay::On(NumericFlag::ADDITIVE_MATH),
+            FlagSay::Off(NumericFlag::RESTRICTED_OPERATORS),
+            FlagSay::Off(NumericFlag::RESTRICTED_METHODS),
+            FlagSay::On(NumericFlag::ORDERING),
         ],
         primitive: PrimitiveSay::Only(&[]),
         float: false,
@@ -227,9 +227,9 @@ const OVERLAYS: [OverlaySpec; 12] = [
         kind: OverlayKind::Point,
         arithmetic: ArithmeticSay::Inherit,
         flags: &[
-            FlagSay::Off(IntegralFlag::POINT_OFF),
-            FlagSay::Off(IntegralFlag::RESTRICTED_OPERATORS),
-            FlagSay::Off(IntegralFlag::RESTRICTED_METHODS),
+            FlagSay::Off(NumericFlag::POINT_OFF),
+            FlagSay::Off(NumericFlag::RESTRICTED_OPERATORS),
+            FlagSay::Off(NumericFlag::RESTRICTED_METHODS),
         ],
         primitive: PrimitiveSay::Only(&[]),
         float: true,
@@ -239,14 +239,14 @@ const OVERLAYS: [OverlaySpec; 12] = [
         kind: OverlayKind::Nominal,
         arithmetic: ArithmeticSay::Inherit,
         flags: &[
-            FlagSay::Off(IntegralFlag::ADDITIVE_MATH),
-            FlagSay::Off(IntegralFlag::RESTRICTED_OPERATORS),
-            FlagSay::Off(IntegralFlag::RESTRICTED_METHODS),
-            FlagSay::Off(IntegralFlag::ORDERING),
-            FlagSay::Off(IntegralFlag::FALLIBLE_CONVERSIONS),
-            FlagSay::Off(IntegralFlag::COUNTER),
-            FlagSay::Off(IntegralFlag::CLAMPED),
-            FlagSay::Off(IntegralFlag::NOMINAL_OFF),
+            FlagSay::Off(NumericFlag::ADDITIVE_MATH),
+            FlagSay::Off(NumericFlag::RESTRICTED_OPERATORS),
+            FlagSay::Off(NumericFlag::RESTRICTED_METHODS),
+            FlagSay::Off(NumericFlag::ORDERING),
+            FlagSay::Off(NumericFlag::FALLIBLE_CONVERSIONS),
+            FlagSay::Off(NumericFlag::COUNTER),
+            FlagSay::Off(NumericFlag::CLAMPED),
+            FlagSay::Off(NumericFlag::NOMINAL_OFF),
         ],
         primitive: PrimitiveSay::Only(&[]),
         float: false,
@@ -256,11 +256,11 @@ const OVERLAYS: [OverlaySpec; 12] = [
         kind: OverlayKind::Counter,
         arithmetic: ArithmeticSay::Linear(Arithmetic::Checked),
         flags: &[
-            FlagSay::Off(IntegralFlag::ADDITIVE_MATH),
-            FlagSay::Off(IntegralFlag::RESTRICTED_OPERATORS),
-            FlagSay::Off(IntegralFlag::RESTRICTED_METHODS),
-            FlagSay::On(IntegralFlag::ORDERING),
-            FlagSay::On(IntegralFlag::COUNTER),
+            FlagSay::Off(NumericFlag::ADDITIVE_MATH),
+            FlagSay::Off(NumericFlag::RESTRICTED_OPERATORS),
+            FlagSay::Off(NumericFlag::RESTRICTED_METHODS),
+            FlagSay::On(NumericFlag::ORDERING),
+            FlagSay::On(NumericFlag::COUNTER),
         ],
         primitive: PrimitiveSay::Only(&[]),
         float: false,
@@ -270,10 +270,10 @@ const OVERLAYS: [OverlaySpec; 12] = [
         kind: OverlayKind::Limit,
         arithmetic: ArithmeticSay::Inherit,
         flags: &[
-            FlagSay::Off(IntegralFlag::ADDITIVE_MATH),
-            FlagSay::Off(IntegralFlag::RESTRICTED_OPERATORS),
-            FlagSay::Off(IntegralFlag::RESTRICTED_METHODS),
-            FlagSay::Off(IntegralFlag::FALLIBLE_CONVERSIONS),
+            FlagSay::Off(NumericFlag::ADDITIVE_MATH),
+            FlagSay::Off(NumericFlag::RESTRICTED_OPERATORS),
+            FlagSay::Off(NumericFlag::RESTRICTED_METHODS),
+            FlagSay::Off(NumericFlag::FALLIBLE_CONVERSIONS),
         ],
         primitive: PrimitiveSay::Only(&[Capability::Rel]),
         float: false,
@@ -283,14 +283,14 @@ const OVERLAYS: [OverlaySpec; 12] = [
         kind: OverlayKind::Saturating,
         arithmetic: ArithmeticSay::Linear(Arithmetic::Saturating),
         flags: &[
-            FlagSay::On(IntegralFlag::ADDITIVE_MATH),
+            FlagSay::On(NumericFlag::ADDITIVE_MATH),
             FlagSay::On(&[
-                IntegralFlag::MathMul,
-                IntegralFlag::MathDiv,
+                NumericFlag::MathMul,
+                NumericFlag::MathDiv,
             ]),
-            FlagSay::Off(IntegralFlag::UNSATURATED),
-            FlagSay::Off(IntegralFlag::RESTRICTED_METHODS),
-            FlagSay::On(IntegralFlag::ORDERING),
+            FlagSay::Off(NumericFlag::UNSATURATED),
+            FlagSay::Off(NumericFlag::RESTRICTED_METHODS),
+            FlagSay::On(NumericFlag::ORDERING),
         ],
         primitive: PrimitiveSay::Only(&[]),
         float: false,
@@ -377,7 +377,7 @@ impl Parse for OverlayKind {
 #[derive(Clone)]
 pub(crate) struct Overlay {
     kind: OverlayKind,
-    settings: FlagSettings<IntegralFlag>,
+    settings: FlagSettings<NumericFlag>,
     /// Where you wrote it. For `#[typekin::sequential]` that is the macro
     /// itself.
     span: Span,
@@ -420,7 +420,7 @@ impl Overlay {
         return self.kind.spec().float;
     }
 
-    pub(crate) fn settings(&self) -> &FlagSettings<IntegralFlag> {
+    pub(crate) fn settings(&self) -> &FlagSettings<NumericFlag> {
         return &self.settings;
     }
 
@@ -428,7 +428,7 @@ impl Overlay {
     /// says, then as its own `with` and `without` say.
     pub(crate) fn apply(
         &self,
-        flags: &mut IntegralFlags,
+        flags: &mut NumericFlags,
         primitive: &mut &'static [Capability],
         all: &'static [Capability],
     ) {
@@ -450,7 +450,7 @@ impl Overlay {
     /// Whether the overlay itself turns `flag` on or off.
     fn sets(
         &self,
-        flag: IntegralFlag,
+        flag: NumericFlag,
     ) -> bool {
         return self.kind.spec().flags.iter().any(|say| {
             let (group, _) = say.setting();
@@ -562,7 +562,7 @@ impl Overlays {
     /// you didn't, or if a later overlay changed it again.
     pub(crate) fn explicit_flag(
         &self,
-        flag: IntegralFlag,
+        flag: NumericFlag,
     ) -> Option<(bool, Span)> {
         for overlay in self.0.iter().rev() {
             if let Some(setting) = overlay.settings.flag(flag) {
@@ -652,7 +652,7 @@ impl Slots {
 }
 
 /// Expands a fixed-overlay entry point, such as `sequential`.
-pub(crate) fn overlaid_integral(
+pub(crate) fn overlaid_numeric(
     overlay: OverlayKind,
     attr: proc_macro::TokenStream,
     item: proc_macro::TokenStream,
@@ -684,7 +684,7 @@ pub(crate) fn overlay_kind(
     overlay: OverlayKind,
     item: &TokenStream,
 ) -> syn::Result<Kind> {
-    return match (float_field(item), overlay) {
+    return match (float_field_span(item), overlay) {
         (None, _) => Ok(Kind::Int),
         (Some(_), OverlayKind::Point) => Ok(Kind::IeeeFloat),
         (Some(span), overlay) => Err(syn::Error::new(
@@ -698,7 +698,7 @@ pub(crate) fn overlay_kind(
 }
 
 /// The span of the item's first field type when it is `f32` or `f64`.
-fn float_field(item: &TokenStream) -> Option<Span> {
+fn float_field_span(item: &TokenStream) -> Option<Span> {
     let item = syn::parse2::<ItemStruct>(item.clone()).ok()?;
     let field = item.fields.iter().next()?;
     return match zz::peeled(&field.ty) {

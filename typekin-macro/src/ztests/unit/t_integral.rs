@@ -7,19 +7,19 @@ mod tests {
     use quote::format_ident;
     use syn::parse::Parser as _;
 
-    use crate::typ::integral::cfg::{
+    use crate::typ::numeric::cfg::{
         Cfg,
         UnsafeCode,
     };
-    use crate::typ::integral::maker::{
+    use crate::typ::numeric::maker::{
         ekran,
         ekran_with,
     };
-    use crate::typ::integral::overlay::{
+    use crate::typ::numeric::overlay::{
         OverlayKind,
         overlay_kind,
     };
-    use crate::typ::integral::storage::StoragePlan;
+    use crate::typ::numeric::storage::StoragePlan;
     use crate::zmachinery::lib::{
         Konst,
         Konsts,
@@ -2232,8 +2232,8 @@ mod storage_type {
         ItemStruct,
     };
 
-    use crate::typ::integral::cfg::Cfg;
-    use crate::typ::integral::maker::ekran;
+    use crate::typ::numeric::cfg::Cfg;
+    use crate::typ::numeric::maker::ekran;
     use crate::zmachinery::hide::HideIn;
 
     fn storage_of(
@@ -2286,7 +2286,7 @@ mod storage_type {
 
 #[cfg(test)]
 mod wording {
-    use crate::typ::integral::cfg::Cfg;
+    use crate::typ::numeric::cfg::Cfg;
 
     /// The error of parsing `input`, which must fail at `at`.
     fn error_at(
@@ -2365,8 +2365,8 @@ mod wording {
 
 #[cfg(test)]
 mod item_attributes {
-    use crate::typ::integral::cfg::Cfg;
-    use crate::typ::integral::maker::ekran;
+    use crate::typ::numeric::cfg::Cfg;
+    use crate::typ::numeric::maker::ekran;
 
     /// The error of expanding `source`, which must fail at `at`.
     fn error_at(
@@ -2457,8 +2457,8 @@ mod item_attributes {
 /// narrow, and only where it can report the values that do not fit.
 #[cfg(test)]
 mod primitive_friends {
-    use crate::typ::integral::cfg::Cfg;
-    use crate::typ::integral::maker::ekran;
+    use crate::typ::numeric::cfg::Cfg;
+    use crate::typ::numeric::maker::ekran;
 
     fn error(
         config: &str,
@@ -2516,7 +2516,7 @@ mod primitive_friends {
 /// place of the type under `mapped`.
 #[cfg(test)]
 mod friend_grammar {
-    use crate::typ::integral::cfg::Cfg;
+    use crate::typ::numeric::cfg::Cfg;
 
     fn error(input: &str) -> syn::Error {
         let this = syn::parse_str::<Cfg>(input);

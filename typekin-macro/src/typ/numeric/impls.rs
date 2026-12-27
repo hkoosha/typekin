@@ -15,30 +15,30 @@ use syn::parse_quote;
 use syn::spanned::Spanned as _;
 
 use crate::typ::float::maker::explicit_float_order;
-use crate::typ::integral::cfg::{
+use crate::typ::numeric::cfg::{
     Kind,
     Translation,
     translate,
 };
-use crate::typ::integral::compute::{
+use crate::typ::numeric::compute::{
     Body,
     OpRef,
     Placement,
     arithmetic_panics,
 };
-use crate::typ::integral::flags::{
-    IntegralFlag,
-    IntegralName,
+use crate::typ::numeric::flags::{
+    NumericFlag,
+    NumericName,
 };
-use crate::typ::integral::forward::{
+use crate::typ::numeric::forward::{
     CheckedItems,
     OptionHelpers,
     Site,
     map_some,
 };
-use crate::typ::integral::items::Miss;
-use crate::typ::integral::maker::Maker;
-use crate::typ::integral::overlay::Slot;
+use crate::typ::numeric::items::Miss;
+use crate::typ::numeric::maker::Maker;
+use crate::typ::numeric::overlay::Slot;
 use crate::zmachinery::facet::base::{
     BaseParts,
     Conversions,
@@ -100,12 +100,12 @@ pub(crate) struct RhsForms {
 }
 
 /// The formatting traits of an integer, in the order they are written.
-const FMT_TRAITS: [(IntegralFlag, &str); 5] = [
-    (IntegralFlag::Display, "Display"),
-    (IntegralFlag::FmtBinary, "Binary"),
-    (IntegralFlag::FmtOctal, "Octal"),
-    (IntegralFlag::FmtHexLower, "LowerHex"),
-    (IntegralFlag::FmtHexUpper, "UpperHex"),
+const FMT_TRAITS: [(NumericFlag, &str); 5] = [
+    (NumericFlag::Display, "Display"),
+    (NumericFlag::FmtBinary, "Binary"),
+    (NumericFlag::FmtOctal, "Octal"),
+    (NumericFlag::FmtHexLower, "LowerHex"),
+    (NumericFlag::FmtHexUpper, "UpperHex"),
 ];
 
 /// The `cfg` of an impl (empty if it always applies), and its methods.
@@ -175,7 +175,7 @@ impl Maker {
         &self
     ) -> syn::Result<Option<[(Int, Int); Width::COUNT]>> {
         let validation = &self.ctx.cfg.validation;
-        if !self.ctx.cfg.flags.has(IntegralFlag::Range)
+        if !self.ctx.cfg.flags.has(NumericFlag::Range)
             || !validation.has_validation()
         {
             return Ok(None);
@@ -191,7 +191,7 @@ impl Maker {
 
     /// `Step`, which lets you write `for it in a..b`.
     pub(crate) fn make_range(&self) -> TokenStream {
-        if !self.ctx.cfg.flags.has(IntegralFlag::Range) {
+        if !self.ctx.cfg.flags.has(NumericFlag::Range) {
             return TokenStream::new();
         }
         let hulls = self.step_hulls;
@@ -378,7 +378,7 @@ impl Maker {
     /// `AsRef` for the primitive. Only if the value is stored as it is, because
     /// there is nothing to borrow otherwise.
     pub(crate) fn make_as_ref(&self) -> TokenStream {
-        if !self.ctx.cfg.flags.has(IntegralFlag::AsRef) {
+        if !self.ctx.cfg.flags.has(NumericFlag::AsRef) {
             return TokenStream::new();
         }
         let Some(self_raw_ref) = self.storage.extract_ref(quote! { self.0 })
@@ -403,14 +403,14 @@ impl Maker {
     /// `FromStr`: reads the number and checks that it is valid. The error is
     /// `()`, or `{Type}ParseError` with `error = Name`.
     pub(crate) fn make_from_str(&self) -> TokenStream {
-        if !self.ctx.cfg.flags.has(IntegralFlag::FromStr) {
+        if !self.ctx.cfg.flags.has(NumericFlag::FromStr) {
             return TokenStream::new();
         }
 
         let el = &self.el;
         let error = match &self.ctx.error {
             Some(_) => {
-                let name = self.ctx.names.get(IntegralName::ParseError);
+                let name = self.ctx.names.get(NumericName::ParseError);
                 quote! { #name }
             }
             None => quote! { () },
@@ -464,7 +464,7 @@ impl Maker {
     /// `Serialize` writes the raw value. `Deserialize` reads it and rejects an
     /// invalid one. With `external`, the facet crate does both.
     pub(crate) fn make_serde(&self) -> TokenStream {
-        if !self.ctx.cfg.flags.has(IntegralFlag::Serde) {
+        if !self.ctx.cfg.flags.has(NumericFlag::Serde) {
             return TokenStream::new();
         }
 
@@ -566,14 +566,14 @@ impl Maker {
     ) -> TokenStream {
         let (flag, konsts) = match safe {
             true => (
-                IntegralFlag::Into,
+                NumericFlag::Into,
                 [
                     Konsts::Into,
                     Konsts::Conversion,
                 ],
             ),
             false => (
-                IntegralFlag::TryInto,
+                NumericFlag::TryInto,
                 [
                     Konsts::TryInto,
                     Konsts::Conversion,
@@ -610,7 +610,7 @@ impl Maker {
         for (target, cfg) in self.cast_targets(safe) {
             let body = match (safe, facet) {
                 (true, Some(_)) => {
-                    let raw = self.ctx.names.get(IntegralName::RawFn);
+                    let raw = self.ctx.names.get(NumericName::RawFn);
                     quote! {
                         #[inline(always)]
                         fn from(__value: #ty) -> Self {
@@ -619,7 +619,7 @@ impl Maker {
                     }
                 }
                 (true, None) => {
-                    let conv = self.ctx.names.get(IntegralName::Into(target));
+                    let conv = self.ctx.names.get(NumericName::Into(target));
                     quote! {
                         #[inline(always)]
                         fn from(__value: #ty) -> Self {
@@ -628,8 +628,7 @@ impl Maker {
                     }
                 }
                 (false, _) => {
-                    let conv =
-                        self.ctx.names.get(IntegralName::TryInto(target));
+                    let conv = self.ctx.names.get(NumericName::TryInto(target));
                     quote! {
                         type Error = ();
 
@@ -654,7 +653,7 @@ impl Maker {
 
     /// `Debug`, such as `Percent(5)`.
     pub(crate) fn make_debug(&self) -> TokenStream {
-        if !self.ctx.cfg.flags.has(IntegralFlag::Debug) {
+        if !self.ctx.cfg.flags.has(NumericFlag::Debug) {
             return TokenStream::new();
         }
 
@@ -682,7 +681,7 @@ impl Maker {
     /// zero is already known to be valid. With `default_or_panic` it is checked
     /// when the program runs, and panics if it is not valid.
     pub(crate) fn make_default(&self) -> TokenStream {
-        let or_panic = self.ctx.cfg.flags.has(IntegralFlag::DefaultOrPanic);
+        let or_panic = self.ctx.cfg.flags.has(NumericFlag::DefaultOrPanic);
         if !or_panic && self.ctx.cfg.derived_default.is_none() {
             return TokenStream::new();
         }
@@ -731,7 +730,7 @@ impl Maker {
         let parts = BaseParts {
             raw: quote! { #el },
             error: self.rejection(),
-            conversions: if self.ctx.cfg.flags.has(IntegralFlag::Into) {
+            conversions: if self.ctx.cfg.flags.has(NumericFlag::Into) {
                 &self.casts
             }
             else {
@@ -833,7 +832,7 @@ impl Maker {
 
     /// `Hash`, of the raw value.
     pub(crate) fn make_hash(&self) -> TokenStream {
-        if !self.ctx.cfg.flags.has(IntegralFlag::Hash) {
+        if !self.ctx.cfg.flags.has(NumericFlag::Hash) {
             return TokenStream::new();
         }
 
@@ -871,7 +870,7 @@ impl Maker {
     /// is written here.
     fn derived(
         &self,
-        flag: IntegralFlag,
+        flag: NumericFlag,
     ) -> bool {
         return self
             .ctx
@@ -882,8 +881,8 @@ impl Maker {
 
     /// `Eq`, unless it is derived.
     pub(crate) fn make_eq(&self) -> TokenStream {
-        if !self.ctx.cfg.flags.has(IntegralFlag::Eq)
-            || self.derived(IntegralFlag::Eq)
+        if !self.ctx.cfg.flags.has(NumericFlag::Eq)
+            || self.derived(NumericFlag::Eq)
         {
             return TokenStream::new();
         }
@@ -903,8 +902,8 @@ impl Maker {
     /// with `storage = niche`, because the stored numbers are in a different
     /// order than the values.
     pub(crate) fn make_ord(&self) -> TokenStream {
-        if !self.ctx.cfg.flags.has(IntegralFlag::Ord)
-            || self.derived(IntegralFlag::Ord)
+        if !self.ctx.cfg.flags.has(NumericFlag::Ord)
+            || self.derived(NumericFlag::Ord)
         {
             return TokenStream::new();
         }
@@ -996,7 +995,7 @@ impl Maker {
         &self,
         operator: &OpSpec,
     ) -> bool {
-        let all = self.ctx.cfg.flags.has(IntegralFlag::CheckedAll);
+        let all = self.ctx.cfg.flags.has(NumericFlag::CheckedAll);
         return self.ctx.cfg.slots.of(operator.op).iter().any(|slot| {
             return all || self.can_fail(operator, slot);
         });
@@ -1056,7 +1055,7 @@ impl Maker {
             if !checked {
                 continue;
             }
-            let name = self.ctx.names.get(IntegralName::from(operator.checked));
+            let name = self.ctx.names.get(NumericName::from(operator.checked));
             match per_type {
                 Some(slot) => {
                     self.inline_checked_form(operator, slot, &name, out)
@@ -1403,7 +1402,7 @@ impl Maker {
     /// The formatting traits whose flag is on. Each one formats the raw value.
     pub(crate) fn make_fmt_traits(
         &self,
-        traits: &[(IntegralFlag, &str)],
+        traits: &[(NumericFlag, &str)],
     ) -> TokenStream {
         let raw_fn = &self.ctx.raw_fn;
 
@@ -1438,7 +1437,7 @@ impl Maker {
     /// `PartialEq` for every `Rel` friend. The type's own `==` is normally
     /// derived. If it can't be, the type is one of these friends.
     pub(crate) fn make_partial_eq(&self) -> TokenStream {
-        if !self.ctx.cfg.flags.has(IntegralFlag::PartialEq) {
+        if !self.ctx.cfg.flags.has(NumericFlag::PartialEq) {
             return TokenStream::new();
         }
 
@@ -1476,7 +1475,7 @@ impl Maker {
     /// `PartialOrd` for every `Rel` friend, and for the type itself where it is
     /// not derived.
     pub(crate) fn make_partial_ord(&self) -> TokenStream {
-        if !self.ctx.cfg.flags.has(IntegralFlag::PartialOrd) {
+        if !self.ctx.cfg.flags.has(NumericFlag::PartialOrd) {
             return TokenStream::new();
         }
 
@@ -1528,7 +1527,7 @@ impl Maker {
             &quote! { #raw_fn(*__rhs) },
         );
         let structural = self.ctx.cfg.structural_eq(self.target.has_generics());
-        let same = match (structural, self.derived(IntegralFlag::PartialOrd)) {
+        let same = match (structural, self.derived(NumericFlag::PartialOrd)) {
             (false, _) => Vec::new(),
             (true, true) => match self.el {
                 Num::Int(_) => Vec::new(),
@@ -1639,14 +1638,14 @@ impl Maker {
     /// Only with `with = primitive_left`.
     pub(crate) fn make_primitive_comparisons(&self) -> TokenStream {
         let flags = &self.ctx.cfg.flags;
-        if !flags.has(IntegralFlag::PrimitiveLeft) {
+        if !flags.has(NumericFlag::PrimitiveLeft) {
             return TokenStream::new();
         }
 
         let ty = &self.ctx.ty;
         // `Self` is the primitive in these impls.
         let raw_fn = self.target.qualify_path(&self.ctx.raw_fn);
-        let eq = flags.has(IntegralFlag::PartialEq).then(|| {
+        let eq = flags.has(NumericFlag::PartialEq).then(|| {
             let is_konst = self.ctx.cfg.konst_for(&[
                 Konsts::PartialEq,
                 Konsts::Comparison,
@@ -1665,7 +1664,7 @@ impl Maker {
                 },
             );
         });
-        let ord = flags.has(IntegralFlag::PartialOrd).then(|| {
+        let ord = flags.has(NumericFlag::PartialOrd).then(|| {
             let is_konst = self.ctx.cfg.konst_for(&[
                 Konsts::PartialOrd,
                 Konsts::Comparison,

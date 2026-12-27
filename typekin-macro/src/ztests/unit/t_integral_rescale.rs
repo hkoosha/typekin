@@ -10,8 +10,8 @@ mod expand {
         ParseStream,
     };
 
-    use crate::typ::integral::cfg::Cfg;
-    use crate::typ::integral::maker::ekran;
+    use crate::typ::numeric::cfg::Cfg;
+    use crate::typ::numeric::maker::ekran;
 
     /// An integral or float configuration (`ieee_float`) expanded for `source`.
     fn expansion(

@@ -1,6 +1,6 @@
 //! The flags in `with = …` and `without = …`.
 //!
-//! Each kind of type has its own flags, such as `IntegralFlag` or `TextFlag`. A
+//! Each kind of type has its own flags, such as `NumericFlag` or `TextFlag`. A
 //! table lists their names, and which of them are on by default. This file has
 //! the code that all of them share: reading them, and storing which are on.
 

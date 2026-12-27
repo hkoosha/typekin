@@ -35,16 +35,16 @@ use typekin_proof::internal::closure::{
 use crate::domain::closure::Closure;
 use crate::domain::int::ResolvedDomain;
 use crate::domain::within::Form;
-use crate::typ::integral::flags::{
-    IntegralFlag,
-    IntegralName,
+use crate::typ::numeric::flags::{
+    NumericFlag,
+    NumericName,
 };
-use crate::typ::integral::friend_proofs::{
+use crate::typ::numeric::friend_proofs::{
     of_sign,
     per_width_const,
 };
-use crate::typ::integral::maker::Maker;
-use crate::typ::integral::overlay::{
+use crate::typ::numeric::maker::Maker;
+use crate::typ::numeric::overlay::{
     Arithmetic,
     RhsKind,
     Slot,
@@ -164,7 +164,7 @@ impl Maker {
             && cfg.owns_value()
             && !cfg.validation.callbacks.is_empty()
             && !cfg.wide.panic_at.fallible()
-            && cfg.flags.has(IntegralFlag::Proven)
+            && cfg.flags.has(NumericFlag::Proven)
             && self.validation_konst()
             && self.enumeration_candidates().is_some();
     }
@@ -265,10 +265,10 @@ impl Maker {
         let names = &self.ctx.names;
         let items = &self.ctx.items;
         let closure = Facet::internal(self.ctx.cfg.facet.as_ref(), "closure");
-        let values = names.get(IntegralName::ClosureValues);
+        let values = names.get(NumericName::ClosureValues);
         let verdict = self.ctx.cfg.validation.verdict().unwrap_or_default();
         let proofs = self.enumerations.iter().enumerate().map(|(index, it)| {
-            let name = names.get(IntegralName::ClosureProof(index));
+            let name = names.get(NumericName::ClosureProof(index));
             let question = it.question;
             let op = format_ident!("{}", format!("{:?}", question.op));
             let policy = format_ident!("{}", format!("{:?}", question.policy));
@@ -352,7 +352,7 @@ impl Maker {
         rhs: Operand,
         policy: OverflowPolicy,
     ) -> bool {
-        if !self.ctx.cfg.flags.has(IntegralFlag::Proven) {
+        if !self.ctx.cfg.flags.has(NumericFlag::Proven) {
             return false;
         }
         let question = Question { op, rhs, policy };
@@ -400,7 +400,7 @@ impl Maker {
     fn proof_work(&self) -> usize {
         let cfg = &self.ctx.cfg;
         return match !cfg.prove.is_empty()
-            || cfg.flags.has(IntegralFlag::MaxProofBudget)
+            || cfg.flags.has(NumericFlag::MaxProofBudget)
         {
             true => MAX_WORK,
             false => DEFAULT_WORK,
@@ -418,7 +418,7 @@ impl Maker {
         return matches!(self.el, Num::Int(_))
             && cfg.owns_value()
             && !cfg.wide.panic_at.fallible()
-            && cfg.flags.has(IntegralFlag::Proven)
+            && cfg.flags.has(NumericFlag::Proven)
             && cfg
                 .validation
                 .resolved()
@@ -657,7 +657,7 @@ impl Maker {
             let arithmetic = self.ctx.cfg.overlay.arithmetic();
             let (op, policy, rhs) =
                 op_closure(operator, overflow_policy(arithmetic));
-            let flag = IntegralFlag::of_op(operator.op);
+            let flag = NumericFlag::of_op(operator.op);
             return Some(ProveTarget {
                 op,
                 policy,

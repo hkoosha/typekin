@@ -11,8 +11,8 @@ use crate::domain::within::{
     Form,
     Opaque,
 };
-use crate::typ::integral::friend_proofs::of_sign;
-use crate::typ::integral::maker::Maker;
+use crate::typ::numeric::friend_proofs::of_sign;
+use crate::typ::numeric::maker::Maker;
 use crate::zmachinery::facet::base::{
     DomainConsts,
     Facet,

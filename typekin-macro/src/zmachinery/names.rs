@@ -1,7 +1,7 @@
 //! The names of everything that typekin generates.
 //!
-//! Each kind of type has a list of names, for example `IntegralName`. All code
-//! asks this list for a name (`names.get(IntegralName::Items)`) instead of
+//! Each kind of type has a list of names, for example `NumericName`. All code
+//! asks this list for a name (`names.get(NumericName::Items)`) instead of
 //! writing it itself. So a name is only decided in one place, and a setting
 //! such as `error = MyError` can change it.
 //!
@@ -23,7 +23,7 @@ use crate::zmachinery::quote::{
 };
 use crate::zmachinery::runner::MkErr as _;
 
-/// A list of names, such as `IntegralName`, `BitflagName`, `TextName` or
+/// A list of names, such as `NumericName`, `BitflagName`, `TextName` or
 /// `FriendsName`.
 pub(crate) trait NameKey: Copy + Ord {
     /// What the names are made of. Mostly that is the name of your type.

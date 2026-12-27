@@ -12,11 +12,11 @@ use quote::ToTokens as _;
 use syn::Visibility;
 use syn::ext::IdentExt as _;
 
-use crate::typ::integral::flags::{
-    IntegralFlag,
-    IntegralName,
+use crate::typ::numeric::flags::{
+    NumericFlag,
+    NumericName,
 };
-use crate::typ::integral::maker::Maker;
+use crate::typ::numeric::maker::Maker;
 use crate::zmachinery::lib::{
     ErrorArm,
     ErrorEnum,
@@ -36,9 +36,9 @@ impl Maker {
     pub(crate) fn error_names(&self) -> Vec<ItemName> {
         let mut names = Vec::new();
         if self.ctx.error.is_some() {
-            names.push(self.ctx.names.item(IntegralName::Error));
-            if self.ctx.cfg.flags.has(IntegralFlag::FromStr) {
-                names.push(self.ctx.names.item(IntegralName::ParseError));
+            names.push(self.ctx.names.item(NumericName::Error));
+            if self.ctx.cfg.flags.has(NumericFlag::FromStr) {
+                names.push(self.ctx.names.item(NumericName::ParseError));
             }
         }
         return names;
@@ -55,9 +55,9 @@ impl Maker {
         };
         let enumeration = self.error_enum(error, visibility);
         let rejected_by = self.rejected_by(error);
-        let parse = self.ctx.cfg.flags.has(IntegralFlag::FromStr).then(|| {
+        let parse = self.ctx.cfg.flags.has(NumericFlag::FromStr).then(|| {
             return unit_parse_error(
-                &self.ctx.names.get(IntegralName::ParseError),
+                &self.ctx.names.get(NumericName::ParseError),
                 visibility,
                 &self.target.ident,
                 &self.ctx.messages,

@@ -34,7 +34,7 @@ sources:
   `FromStr::Err`; text's own `Name` is zero-sized, except beside several callbacks, declarative constraints, or `parsed`: then an enum
   of what failed (`Length`, `Chars`/`Forbid`/`Case` with the character and its offset, `Parse(T::Err)`, and one variant
   per callback, named after it: `IsShort`), and carrying `T::Err` is the one exception to "no `Result` may grow". `try_into_*` and `TryInto` keep `()`. No `Result` may grow: a payload is never wider than the raw type, and a
-  payload-free error is zero-sized. Each error has `message()` (const by `konst_try_make`), `Display` (`message()`, then
+  payload-free error is zero-sized. Each error has `message()` (const by `Konsts::TryMake`), `Display` (`message()`, then
   `:` and the value), and `core::error::Error`, derives `Clone`, `Copy`, `Debug`, `PartialEq`, and `Eq` as far
   as its payload allows (a float drops `Eq`, a foreign payload drops them all) and never `Hash`, and is declared beside
   the item (outside the lint scope) and re-exported from the hidden module. A path, another type, or a configuration

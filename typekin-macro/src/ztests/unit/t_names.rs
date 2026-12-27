@@ -37,8 +37,8 @@ mod integral {
     use syn::ItemStruct;
 
     use super::check::rejected;
-    use crate::typ::integral::cfg::Cfg;
-    use crate::typ::integral::maker::ekran;
+    use crate::typ::numeric::cfg::Cfg;
+    use crate::typ::numeric::maker::ekran;
 
     fn integral(
         config: &str,
@@ -118,8 +118,8 @@ mod float {
     };
 
     use super::check::rejected;
-    use crate::typ::integral::cfg::Cfg;
-    use crate::typ::integral::maker::ekran;
+    use crate::typ::numeric::cfg::Cfg;
+    use crate::typ::numeric::maker::ekran;
 
     struct FloatCfg(Cfg);
 

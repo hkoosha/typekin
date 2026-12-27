@@ -10,8 +10,8 @@ mod tests {
         parse_quote,
     };
 
-    use crate::typ::integral::cfg::Cfg;
-    use crate::typ::integral::maker::ekran;
+    use crate::typ::numeric::cfg::Cfg;
+    use crate::typ::numeric::maker::ekran;
     use crate::zmachinery::hide::{
         Anchor,
         inner_visibility,

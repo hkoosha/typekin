@@ -15,7 +15,7 @@ sources:
     `external_path = PATH`, and forwards to them only where that costs no stable constness: every function `const` on stable
     in the inline expansion stays inherent and inline (its `Placement` stays `Inline`);
   - **facet, nightly** (`konst = nightly` beside the facet crate; `typekin`'s `facet_nightly`): `const` facet traits
-    (`konst_facet`), keeping a constant call inherent when the shared trait cannot express it;
+    (`Konsts::Facet`), keeping a constant call inherent when the shared trait cannot express it;
   - **inline** (`without = external`): the inline expansion, naming no `typekin-facet` item; `external_path` beside it is an error.
 - `with = nightly` (nightly-only items) is independent of the modes. No Cargo feature changes a declaration's mode:
   feature unification would let another crate change it (`TYPEKIN_NO_UNSAFE`, not a feature, changes `unsafe_code`,
@@ -28,7 +28,7 @@ sources:
   or `Typekin` trait; their inline versions stay, and the mode needs only `typekin-macro` and `typekin-proof`
   (`typekin` with `default-features = false`).
 - Placement is decided once per row, slot, and counter (`Maker::forward_placement`, `slot_plan`, `counter_placement`,
-  and the `facet_forwards`/`facet_counter`/`facet_map`/`facet_conversions` predicates in `integral/cfg.rs`), by mode: the default
+  and the `facet_forwards`/`facet_counter`/`facet_map`/`facet_conversions` predicates in `numeric/cfg.rs`), by mode: the default
   moves only what is non-const anyway or has no inline form worth keeping. Nightly uses const traits where they
   preserve the selected calls. Inline moves nothing. The rules below apply where a function moves to a facet.
 
@@ -43,7 +43,7 @@ sources:
   the constness supported by the declaration, not a weaker level imposed by the trait.
 - Everything the facet crate needs from a type is a public, documented trait item: never `#[doc(hidden)]` or a name that
   pretends to be internal.
-- `konst_facet` (nightly-only, on in the nightly mode) emits `const impl`; the facet crate declares `const trait`s under its
+- `Konsts::Facet` (nightly-only, on in the nightly mode) emits `const impl`; the facet crate declares `const trait`s under its
   `nightly` feature (`facet_nightly` on `typekin`). Stable rejects `const trait` even where a `cfg` removes it, so the
   facet holds each trait in `zz_gen_stable.rs` and `zz_gen_nightly.rs` and loads one. A group the facet crate provides is
   as `const` as its impls.
@@ -69,7 +69,7 @@ sources:
   `Wrapping`, `Sequential`, `Saturating`, `Float`; `Level`: `Panics` or `Reports` with `Reported`; `Produce`:
   `Validated`, `RawResult`, or a generated `Producer`) and `Saturation`, and each slot is an empty `{Op}Slot<R, Token>`
   marker, whose one facet impl of `{Op}Rhs<R, Token>` holds the body; `Unary<Token>` and `Shift<Token>` take the unary
-  operators and shifts. A slot whose body the domain decides (`_proven`, `check_free`, U3) overrides `{Op}Rhs` with the
+  operators and shifts. A slot whose body the domain decides (`make_proven`, `check_free`, U3) overrides `{Op}Rhs` with the
   inline body, once per declared friend type, never over a parameter (it would overlap the facet crate's impl, E0119); a
   domain-decided unary or shift keeps its inline impl. A saturating clamp into a validated `Self` is such a proof. A
   `checked` type with a named error also overrides its binary slots to build that error directly. A `saturating` type
@@ -94,14 +94,14 @@ sources:
 - Text of every owner implements `Text` (its field as `as_str`; no facet feature), and a `String` text also
   `TextString` (its field as `as_string`) and `TextEdit` from the facet crate's `alloc` feature (`facet_alloc`);
   `try_construct` is `try_make`'s body, so the edits validate as the inline ones do (appends through
-  `try_construct_appended`, overridden where the inline appends check only what they append). `konst_facet` is off for
+  `try_construct_appended`, overridden where the inline appends check only what they append). `Konsts::Facet` is off for
   owners whose reads or destructor are not `const` (`Box<str>`, `Arc<str>`).
 - A bitflag enum implements `FlagEnum` (its `name`, `items`, `from_name`, and `raw`, moved from its inherent functions,
   and its Serde failure messages) and its value type `FlagSet`, with the text grammar and iterators in `facet::flags`. The
   variant constants, the root's `core::ops` impls, and the literal macro stay generated; the root's friend protocol is
   the facet crate's, under its own token. The value type has no float conversions, so it keeps its own `try_into_*` and
   implements no `TryIntoPrim` (`Cfg::facet_conversions`).
-- A packed record's integral core implements `Typekin` (`Cfg::embed_facet` forwards `external` into an embedded integral, as for
+- A packed record's numeric core implements `Typekin` (`Cfg::embed_facet` forwards `external` into the embedded core, as for
   bitflag); everything packed-specific stays generated.
 - With `serde`, the Serde impls of a facet-mode type forward to `facet::serde` (the facet crate's `serde` feature,
   `facet_serde`, which the consumer enables beside its own `serde`); a text's `Deserialize` stays generated.
