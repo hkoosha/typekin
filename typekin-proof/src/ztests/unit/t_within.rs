@@ -18,6 +18,12 @@ mod steps {
         IntValue,
     };
 
+    #[test]
+    fn zero_is_never_negative() {
+        assert_eq!(IntValue::lte0(0), IntValue::gte0(0));
+        assert_eq!(IntValue::lte0(5), IntValue::new(-5));
+    }
+
     /// `lo, lo + step, …`, `count` steps long.
     fn piece(
         lo: i128,

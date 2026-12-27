@@ -1,7 +1,8 @@
-//! What an integral type publishes through `IntKin` (`domain::within`, ADR
-//! 0026): its raw type, its form per pointer width (or why it has none), and
-//! for 8-bit raw types the table of its validation, all from its domain, and
-//! whether it vouches for them. `friend_proofs` reads it on the other side.
+//! What an integer type tells other types about its values (ADR 0026).
+//!
+//! It implements `IntKin`, which says which numbers the type can hold. Types
+//! that have it as a friend read this, so that they can skip their own checks.
+//! `friend_proofs` does that.
 
 use proc_macro2::TokenStream;
 use syn::ext::IdentExt as _;
@@ -19,14 +20,15 @@ use crate::zmachinery::lib::unsafe_block;
 use crate::zmachinery::lit::declaration;
 use crate::zmachinery::quote::quote;
 use crate::zmachinery::values::{
+    Int,
     N,
     Width,
     by_width,
 };
 
 impl Maker {
-    /// A type's domain, with its extremes: a visible field widens the form
-    /// and the table to every raw value, not the extremes.
+    /// The impl of `IntKin`. If `unsafe` code is allowed, the type also
+    /// promises that all of this is right. Only then do other types rely on it.
     pub(crate) fn make_int_kin(
         &self,
         extremes: Option<&DomainConsts>,
@@ -54,7 +56,8 @@ impl Maker {
             if !cfg.generates_unsafe(self.el) {
                 return value;
             }
-            // Only the promise is unsafe, not validation or user callbacks.
+            // Only the promise is in the `unsafe` block, not your own
+            // functions.
             let vouched =
                 unsafe_block(ty.span(), quote! { __domain.vouched() });
             return quote! { { let __domain = #value; #vouched } };
@@ -69,9 +72,9 @@ impl Maker {
         );
     }
 
-    /// `IntDomain::new` already covers every raw value. Narrow it only
-    /// for an owned field: to a generated validation's own form (packed's)
-    /// or what the domain admits.
+    /// The numbers that the type can hold, as ranges, or why there are none. If
+    /// the field is not private, other code can store any number, so nothing is
+    /// said here.
     fn source_form(
         &self,
         width: Width,
@@ -100,8 +103,7 @@ impl Maker {
         return quote! { .with_form(#form) };
     }
 
-    /// What validation admits at `width`; a generated
-    /// validation (packed's) gives its own reason for having no form.
+    /// The valid numbers as ranges, or why there are none.
     pub(crate) fn validation_form(
         &self,
         width: Width,
@@ -111,9 +113,20 @@ impl Maker {
         return form.map_err(|it| cfg.opaque.clone().unwrap_or(it));
     }
 
-    /// An 8-bit integer-backed type's validation at every raw value, as
-    /// `source_form` publishes it, when it is const-callable: entry `i`
-    /// holds raw `i` (`u8`) or `i - 128` (`i8`).
+    /// The smallest and the largest valid number at each pointer width. An
+    /// error if a number in between is not valid.
+    pub(crate) fn interval_hulls(
+        &self
+    ) -> Result<[(Int, Int); Width::COUNT], String> {
+        let cfg = &self.ctx.cfg;
+        return cfg
+            .validation
+            .interval_hulls(self.repr(), cfg.opaque.as_ref());
+    }
+
+    /// For `u8` and `i8`: a table that says for each of the 256 numbers whether
+    /// it is valid. This also works if the domain calls your own functions, but
+    /// they must be `const`.
     fn validation_table(&self) -> TokenStream {
         let cfg = &self.ctx.cfg;
         let decode = match self.repr() {
@@ -145,10 +158,8 @@ impl Maker {
         };
     }
 
-    /// Whether validation runs in const items: a domain alone always does,
-    /// and callbacks do when a generated `const fn` (`try_make`,
-    /// `or_panic`) already runs them, so rustc already requires them to be
-    /// const.
+    /// Whether the check for a valid value can run in constants. If it calls
+    /// your own functions, that is only so if they had to be `const` anyway.
     pub(crate) fn validation_konst(&self) -> bool {
         let cfg = &self.ctx.cfg;
         return cfg.validation.callbacks.is_empty()

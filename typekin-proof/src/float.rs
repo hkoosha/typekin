@@ -404,7 +404,7 @@ impl<T> FloatDomain<T> {
     /// [`min`](Self::min) and [`max`](Self::max), `raw()` must return a float
     /// of the published type. It must be
     ///
-    /// - in the ranges, if there are any, and it is a number other than zero,
+    /// - in the ranges, if it is a number other than zero and there are ranges,
     /// - and allowed by the flags, if it is NaN or a zero. This also applies
     ///   without ranges.
     ///

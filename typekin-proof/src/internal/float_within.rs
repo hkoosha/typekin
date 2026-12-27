@@ -614,11 +614,11 @@ const fn outside_piece(
                 // The flags decide about zero, so stop at -1. Otherwise round
                 // down: -2.5 becomes -3.
                 if upper >= 0.0 {
-                    IntValue::lt0(1)
+                    IntValue::lte0(1)
                 }
                 else {
                     let whole = -upper as u128;
-                    IntValue::lt0(whole + ((whole as f64) < -upper) as u128)
+                    IntValue::lte0(whole + ((whole as f64) < -upper) as u128)
                 }
             }
             else {

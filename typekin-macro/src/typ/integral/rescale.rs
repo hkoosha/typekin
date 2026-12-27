@@ -1,15 +1,13 @@
-//! `Rescale` friends of integral targets (ADR 0027): a source's hull mapped
-//! linearly onto the target's, without validation.
+//! `Rescale` friends: turns a number into the same place on another scale (ADR
+//! 0027). From `0..=255` to `0..=100`, 128 becomes 50.
 //!
-//! Both hulls must be one interval at every pointer width. The target's is
-//! decided here, at expansion, from its validation's form. A primitive
-//! source's hull is its whole type; a typekin source's comes from the form
-//! it publishes for `Within`, read in a constant that
-//! rustc evaluates and that fails to compile where the form is missing or
-//! not one interval. In `typekin_proof::internal`, `rescale` finds the hull
-//! and `hot` maps the value.
+//! This needs the range of both types. The range of this type is known here.
+//! The range of a friend is what it publishes, so the compiler reads it in a
+//! constant. The result is always valid, so it needs no check. The calculation
+//! itself is in `typekin_proof::internal::hot`.
 
 use proc_macro2::{
+    Ident,
     Literal,
     TokenStream,
 };
@@ -40,7 +38,7 @@ use crate::zmachinery::values::{
     Width,
 };
 
-/// The hull `lo..=hi` as a `hot::Scale`.
+/// A range, as it is written in the generated code.
 fn scale_tokens(
     facet: Option<&Facet>,
     (lo, hi): (Int, Int),
@@ -52,13 +50,8 @@ fn scale_tokens(
 }
 
 impl Maker {
-    // -------------------------------------------------------------------------
-    // Planning
-
-    /// The `Rescale` friends, once the target and every source are known
-    /// to have a hull: the target's validation one interval at every
-    /// pointer width, and integer sources other than the target.
-    /// `round` without a `Rescale` friend is an error.
+    /// The `Rescale` friends. This stops the build if one of them can't work,
+    /// or if the domain of this type is not a single range.
     pub(crate) fn plan_rescale(&self) -> syn::Result<Vec<Friend>> {
         let friends = self
             .ctx
@@ -92,7 +85,7 @@ impl Maker {
         return Ok(friends);
     }
 
-    /// A source other than the target, an integer where it is primitive.
+    /// Stops the build if the friend is a float or the type itself.
     fn check_rescale_source(
         &self,
         friend: &Friend,
@@ -111,19 +104,7 @@ impl Maker {
         return Ok(());
     }
 
-    /// The hull `lo..=hi` validation admits at each
-    /// pointer width, every raw value without validation; or why it is not
-    /// one interval at some width (the first such, named where others are).
-    pub(crate) fn interval_hulls(
-        &self
-    ) -> Result<[(Int, Int); Width::COUNT], String> {
-        let cfg = &self.ctx.cfg;
-        return cfg
-            .validation
-            .interval_hulls(self.repr(), cfg.opaque.as_ref());
-    }
-
-    /// The number of `friend` among the `Rescale` friends.
+    /// The position of `friend` among the `Rescale` friends.
     fn rescale_index(
         &self,
         friend: &Friend,
@@ -135,13 +116,10 @@ impl Maker {
             .expect("`Rescale` friends are planned");
     }
 
-    // -------------------------------------------------------------------------
-    // Emission
-
-    /// Force each typekin source's proof during `cargo check`: a non-generic
-    /// target's hulls, and a generic target's where the source does not
-    /// mention its parameters (or `Self`). A generic target proves other
-    /// sources where its `make` is instantiated.
+    /// Makes `cargo check` look at the ranges of all friends, so that a mistake
+    /// is found even if `rescale` is never called. That is not possible for a
+    /// friend that uses a generic parameter of this type. It is checked where
+    /// `rescale` is called.
     pub(crate) fn ekran_rescale(&self) -> TokenStream {
         if self.rescale.is_empty() {
             return TokenStream::new();
@@ -166,24 +144,15 @@ impl Maker {
                     return !self.target.uses_generic_names(path);
                 })
                 .map(|(_, friend)| {
-                    return per_width_const(
-                        &TokenStream::new(),
-                        &format_ident!("_"),
-                        &self.scales_type(),
-                        self.rescale_hull_values(friend),
-                    );
+                    return self.rescale_const(&format_ident!("_"), friend);
                 })
                 .collect(),
         };
     }
 
-    /// `RESCALE_{n}`, per `Rescale` friend: its source hull and
-    /// the target's, `(source least, source span, target least, target
-    /// span)` as two's-complement bits, per pointer width.
+    /// The constants `RESCALE_0`, `RESCALE_1` and so on: the range of each
+    /// friend, and the range of this type.
     pub(crate) fn make_rescale_hulls(&self) -> TokenStream {
-        if self.rescale.is_empty() {
-            return TokenStream::new();
-        }
         return self
             .rescale
             .iter()
@@ -191,43 +160,43 @@ impl Maker {
             .map(|(index, friend)| {
                 let name =
                     self.ctx.names.get(IntegralName::RescaleHulls(index));
-                return per_width_const(
-                    &TokenStream::new(),
-                    &name,
-                    &self.scales_type(),
-                    self.rescale_hull_values(friend),
-                );
+                return self.rescale_const(&name, friend);
             })
             .collect();
     }
 
-    /// The type of `RESCALE_{n}`: the source's scale, then the target's.
+    /// The type of these constants.
     fn scales_type(&self) -> TokenStream {
         let hot = Facet::internal(self.ctx.cfg.facet.as_ref(), "hot");
         return quote! { (#hot::Scale, #hot::Scale) };
     }
 
-    /// `friend`'s hulls at each pointer width, as `make_rescale_hulls`
-    /// publishes them.
-    fn rescale_hull_values(
+    /// One such constant.
+    fn rescale_const(
         &self,
+        name: &Ident,
         friend: &Friend,
-    ) -> [TokenStream; Width::COUNT] {
+    ) -> TokenStream {
         let targets = self
             .interval_hulls()
             .expect("`plan_rescale` found the target's hulls");
-        return Width::ALL.map(|width| {
-            let facet = self.ctx.cfg.facet.as_ref();
-            let target = scale_tokens(facet, targets[width.index()]);
+        let facet = self.ctx.cfg.facet.as_ref();
+        let values = Width::ALL.map(|width| {
             let source = self.rescale_source_hull(friend, width);
+            let target = scale_tokens(facet, targets[width.index()]);
             return quote! { (#source, #target) };
         });
+        return per_width_const(
+            &TokenStream::new(),
+            name,
+            &self.scales_type(),
+            values,
+        );
     }
 
-    /// The source hull of `friend` at `width`: a
-    /// primitive's whole type, else what its published form gives, which
-    /// fails to compile where the form is missing, has holes, or holds a
-    /// single value.
+    /// The range of `friend`. For a primitive, that is all of its values. For a
+    /// typekin type, the compiler finds it out, and stops the build if there is
+    /// no range, or only a single value.
     fn rescale_source_hull(
         &self,
         friend: &Friend,
@@ -252,15 +221,14 @@ impl Maker {
         };
     }
 
-    /// How `friend`'s `make` rescales: the source's raw value as
-    /// two's-complement bits, mapped onto the target's hull, then built
-    /// through `rescaled`. Where the storage tests its hull on release
-    /// writes (`StoragePlan::tests_hull_on_write`), the map's steps are clamped to the
-    /// target's span: they never exceed it, and the clamp shows the
-    /// optimizer that the value lies in the hull, so the test and its panic
-    /// fold away. Other storage keeps the map alone, without the `cmov`. A
-    /// source that does not vouch for its values is first checked against
-    /// its hull.
+    /// The code that rescales one friend.
+    ///
+    /// If other code may have made an invalid friend, its value is checked
+    /// first (`unvouched`).
+    ///
+    /// Some types check a number again when they store it. The result can't be
+    /// too large, but the compiler doesn't see that. So the code limits it once
+    /// more, and then the compiler removes the check.
     pub(crate) fn rescale_make(
         &self,
         friend: &Friend,
@@ -273,11 +241,7 @@ impl Maker {
         let value = self.source_raw(friend, quote! { ::core::primitive::u128 });
         let signed = self.repr().is_signed();
         let hot = Facet::internal(self.ctx.cfg.facet.as_ref(), "hot");
-        let round = match self.round() {
-            Round::HalfAway => quote! { #hot::Round::HalfAway },
-            Round::Floor => quote! { #hot::Round::Floor },
-            Round::Ceil => quote! { #hot::Round::Ceil },
-        };
+        let round = format_ident!("{}", format!("{:?}", self.round()));
         let rescaled = names.get(IntegralName::RescaledFn);
         let constructor = quote! { #items::#rescaled };
         let map = quote! {
@@ -286,7 +250,7 @@ impl Maker {
                 __source,
                 __target,
                 #signed,
-                #round,
+                #hot::Round::#round,
             )
         };
         let bits = match self.storage.tests_hull_on_write() {
@@ -314,6 +278,8 @@ impl Maker {
                 }
             };
         });
+        let doc = " Cannot fail validation: the source's hull maps linearly \
+            onto the target's domain.";
         return RescaleMake {
             raw: quote! {
                 {
@@ -326,13 +292,12 @@ impl Maker {
                 }
             },
             constructor,
-            doc: Self::rescale_friend_doc(),
+            doc: quote! { #[doc = #doc] },
             panics: self.rescale_panics(friend),
         };
     }
 
-    /// Whether `friend`'s `make` can panic: in the storage's write test, or
-    /// on a value its type does not vouch for.
+    /// Whether rescaling this friend can panic.
     fn rescale_panics(
         &self,
         friend: &Friend,
@@ -340,20 +305,13 @@ impl Maker {
         return self.storage.write_panics() || self.reads_published(friend);
     }
 
-    /// `round`, `half_away` by default.
+    /// How to round. By default to the nearest number, and a half away from
+    /// zero.
     fn round(&self) -> Round {
         return self.ctx.cfg.wide.round.map_or(Round::HalfAway, |it| it.0);
     }
 
-    /// The doc line on a `Rescale` friend's `make`.
-    fn rescale_friend_doc() -> TokenStream {
-        let doc = " Cannot fail validation: the source's hull maps linearly \
-            onto the target's domain.";
-        return quote! { #[doc = #doc] };
-    }
-
-    /// `rescale<T>(it: T) -> Self` over the `Rescale` friends, whose `make`
-    /// it calls; `const` like `of`.
+    /// `rescale`: makes the type from a `Rescale` friend.
     pub(crate) fn make_rescale(&self) -> TokenStream {
         if self.rescale.is_empty() {
             return TokenStream::new();
@@ -378,8 +336,8 @@ impl Maker {
         );
     }
 
-    /// The constructor of rescaled values (`rescaled`): no validation,
-    /// which a `debug_assert!` still checks.
+    /// `rescaled`: makes the type from the result, which is always valid. Only
+    /// debug builds check it.
     pub(crate) fn make_rescaled(&self) -> TokenStream {
         if self.rescale.is_empty() {
             return TokenStream::new();

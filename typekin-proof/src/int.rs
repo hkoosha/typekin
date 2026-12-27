@@ -42,11 +42,12 @@ impl IntValue {
         };
     }
 
+    /// An integer that is zero or less, by its distance from zero: 5 stands for
+    /// -5.
     #[must_use]
-    pub(crate) const fn lt0(magnitude: u128) -> Self {
-        assert!(magnitude != 0, "negative integer zero is not valid");
+    pub(crate) const fn lte0(magnitude: u128) -> Self {
         return Self {
-            negative: true,
+            negative: magnitude != 0,
             magnitude,
         };
     }
@@ -95,7 +96,7 @@ impl IntValue {
         if distance >= self.magnitude {
             return Some(Self::gte0(distance - self.magnitude));
         }
-        return Some(Self::lt0(self.magnitude - distance));
+        return Some(Self::lte0(self.magnitude - distance));
     }
 
     /// How far it is up to `other`. `None` if `other` is smaller, or if the
