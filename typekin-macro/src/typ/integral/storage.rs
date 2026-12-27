@@ -1006,7 +1006,7 @@ impl Cfg {
 
     /// The range that reads may assume (U1). `None` if it is not known or
     /// covers the whole primitive.
-    pub(crate) fn assumed_hull(
+    fn assumed_hull(
         &self,
         raw: Num,
     ) -> Option<(Int, Int)> {
@@ -1015,7 +1015,7 @@ impl Cfg {
 
     /// The primitive for `storage = narrow`: the smallest one with the same
     /// sign that holds the domain at every pointer width.
-    pub(crate) fn settle_narrow_storage(
+    fn settle_narrow_storage(
         &mut self,
         raw: Num,
     ) -> syn::Result<Option<N>> {
@@ -1069,7 +1069,7 @@ impl Cfg {
 
     /// The range for `storage = pattern`. It needs nightly and `unsafe_code =
     /// allow`.
-    pub(crate) fn settle_pattern_storage(
+    fn settle_pattern_storage(
         &mut self,
         raw: Num,
     ) -> syn::Result<Option<(Int, Int)>> {
