@@ -8,7 +8,7 @@ fixture-crates = { max-threads = 1 }
 
 [[profile.default.overrides]]
 filter = '''
-test(/^test_(compile_fail|compile_pass|no_std|pointer_width_compile)::/)
+test(/^test_(compile_fail|compile_pass|hot|no_std|pointer_width_compile)::/)
 | test(/^test_\w+_asm::/)
 '''
 test-group = 'fixture-crates'
