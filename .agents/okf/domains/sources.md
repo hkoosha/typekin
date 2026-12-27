@@ -13,7 +13,9 @@ Paths beginning with `src/` are relative to `typekin-macro/`. See the [workspace
 
 ### Family entry points
 
-- `src/lib.rs`: proc-macro entry points.
+- `src/lib.rs`: proc-macro entry points only; the helpers they call live in `typ/float/maker.rs` (`expand_float`),
+  `typ/integral/overlay.rs` (`overlaid_integral`), `zmachinery/hide.rs` (`expand_hideable`), and `zmachinery/runner.rs`
+  (`expand`).
 - `src/typ/bitflag/`, `src/typ/float/`, `src/typ/integral/`, `src/typ/text/`, `src/storage/`, and `src/typing/`: parsing
   and emission for each macro family.
 - `src/typ/bitflag/`: `maker.rs` holds the bitflag entry (`ekran`) and its emitter (`Maker`); `cfg.rs` its configuration

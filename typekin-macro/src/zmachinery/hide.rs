@@ -1163,6 +1163,33 @@ impl Envelope {
     }
 }
 
+/// Parses `attr` and `item`; where the family hides, parses them again with
+/// `self::`/`super::` paths re-anchored for the private module. Then expands
+/// them; an error becomes `compile_error!`.
+pub(crate) fn expand_hideable<C, I>(
+    attr: proc_macro::TokenStream,
+    item: proc_macro::TokenStream,
+    parse_attr: impl Fn(TokenStream) -> syn::Result<C>,
+    ekran: impl Fn(C, I) -> syn::Result<TokenStream>,
+) -> proc_macro::TokenStream
+where
+    C: HideCfg,
+    I: Hideable,
+{
+    let attr = TokenStream::from(attr);
+    let item = TokenStream::from(item);
+    let expand = || {
+        let cfg = parse_attr(attr.clone())?;
+        let parsed = syn::parse2::<I>(item.clone())?;
+        let (cfg, item) = match cfg.hide_in().module_for(parsed.ident()) {
+            None => (cfg, parsed),
+            Some(_) => reparse(attr.clone(), item.clone(), &parse_attr)?,
+        };
+        return ekran(cfg, item);
+    };
+    return expand().unwrap_or_else(|it| it.to_compile_error()).into();
+}
+
 /// Reads the attribute and the type again, after `self::` and `super::` were
 /// changed.
 pub(crate) fn reparse<A, I>(

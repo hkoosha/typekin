@@ -7,6 +7,7 @@
 //! - `make_clamped`, and methods whose answer is already known, such as
 //!   `is_nan` if NaN is never valid.
 //! - `Sum` and `Product`.
+//! - `expand_float`, which the float entry points in `lib.rs` call.
 
 use proc_macro2::{
     Ident,
@@ -15,8 +16,13 @@ use proc_macro2::{
 };
 use quote::format_ident;
 use syn::ext::IdentExt as _;
+use syn::parse::{
+    ParseStream,
+    Parser as _,
+};
 use syn::{
     GenericParam,
+    ItemStruct,
     Lifetime,
     LifetimeParam,
     Path,
@@ -36,6 +42,7 @@ use typekin_proof::{
 use crate::domain::float::FloatForm;
 use crate::domain::within::Opaque;
 use crate::typ::integral::cfg::{
+    Cfg,
     Kind,
     Translation,
     UnsafeCode,
@@ -52,7 +59,10 @@ use crate::typ::integral::flags::{
 };
 use crate::typ::integral::friend_proofs::WithinProof;
 use crate::typ::integral::items::CLAMPED_DOC;
-use crate::typ::integral::maker::Maker;
+use crate::typ::integral::maker::{
+    Maker,
+    ekran,
+};
 use crate::zmachinery::facet::base::{
     DomainConsts,
     Facet,
@@ -65,6 +75,7 @@ use crate::zmachinery::friend::{
     Capability,
     Friend,
 };
+use crate::zmachinery::hide::expand_hideable;
 use crate::zmachinery::lib::{
     Check,
     Failure,
@@ -92,6 +103,20 @@ use crate::zmachinery::values::{
     OpSpec,
     Width,
 };
+
+/// Expands a float entry point, whose configuration `parse` reads.
+pub(crate) fn expand_float(
+    attr: proc_macro::TokenStream,
+    item: proc_macro::TokenStream,
+    parse: fn(ParseStream) -> syn::Result<Cfg>,
+) -> proc_macro::TokenStream {
+    return expand_hideable(
+        attr,
+        item,
+        |attr| parse.parse2(attr),
+        |attr, item: ItemStruct| ekran(Box::new(attr), item),
+    );
+}
 
 /// `Sum` and `Product`: the flag, the operator, and the names of the trait and
 /// its method.

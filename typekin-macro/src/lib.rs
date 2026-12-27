@@ -1,9 +1,5 @@
 extern crate core;
 
-use syn::parse::{
-    Parse,
-    Parser as _,
-};
 use syn::{
     Item,
     ItemEnum,
@@ -12,7 +8,11 @@ use syn::{
 };
 
 use crate::storage::packed;
-use crate::typ::integral::overlay::OverlayKind;
+use crate::typ::float::maker::expand_float;
+use crate::typ::integral::overlay::{
+    OverlayKind,
+    overlaid_integral,
+};
 use crate::typ::{
     bitflag,
     integral,
@@ -22,9 +22,8 @@ use crate::typing::{
     friendship,
     marker_tree,
 };
-use crate::zmachinery::hide;
-use crate::zmachinery::lib::Named as _;
-use crate::zmachinery::values::F;
+use crate::zmachinery::hide::expand_hideable;
+use crate::zmachinery::runner::expand;
 
 pub(crate) mod domain;
 pub(crate) mod storage;
@@ -1022,19 +1021,6 @@ pub fn normalized_float(
     );
 }
 
-fn expand_float(
-    attr: proc_macro::TokenStream,
-    item: proc_macro::TokenStream,
-    parse: fn(syn::parse::ParseStream) -> syn::Result<integral::cfg::Cfg>,
-) -> proc_macro::TokenStream {
-    return expand_hideable(
-        attr,
-        item,
-        |attr| parse.parse2(attr),
-        |attr, item: ItemStruct| integral::maker::ekran(Box::new(attr), item),
-    );
-}
-
 /// Generates an integral newtype with the fixed `circular` overlay.
 ///
 /// Equivalent to `#[typekin::integral(overlay = circular, ...)]`: it takes the
@@ -1819,121 +1805,4 @@ pub fn friend(
     item: proc_macro::TokenStream,
 ) -> proc_macro::TokenStream {
     return expand::<friendship::Cfg, Item>(attr, item, friendship::ekran);
-}
-
-fn overlaid_integral(
-    overlay: OverlayKind,
-    attr: proc_macro::TokenStream,
-    item: proc_macro::TokenStream,
-) -> proc_macro::TokenStream {
-    let item = proc_macro2::TokenStream::from(item);
-    let kind = match overlay_kind(overlay, &item) {
-        Ok(kind) => kind,
-        Err(error) => return error.into_compile_error().into(),
-    };
-
-    let parser = move |attr: proc_macro2::TokenStream| {
-        let parser = |input: syn::parse::ParseStream| {
-            return integral::cfg::Cfg::parse_kind_with_overlay(
-                input,
-                overlay,
-                kind,
-            );
-        };
-        return parser.parse2(attr);
-    };
-
-    return expand_hideable(attr, item.into(), parser, |attr, item| {
-        integral::maker::ekran(Box::new(attr), item)
-    });
-}
-
-/// The value kind a fixed-overlay entry point expands `item` as.
-///
-/// The kind decides friend expansion and flag defaults, so it is read from
-/// the value field before the configuration is parsed. Only `point` accepts
-/// an `f32`/`f64` field.
-fn overlay_kind(
-    overlay: OverlayKind,
-    item: &proc_macro2::TokenStream,
-) -> syn::Result<integral::cfg::Kind> {
-    return match (float_field(item), overlay) {
-        (None, _) => Ok(integral::cfg::Kind::Int),
-        (Some(_), OverlayKind::Point) => Ok(integral::cfg::Kind::IeeeFloat),
-        (Some(span), overlay) => Err(syn::Error::new(
-            span,
-            format!(
-                "the {} overlay requires an integer value field",
-                overlay.name()
-            ),
-        )),
-    };
-}
-
-/// The span of the item's first field type when it is `f32` or `f64`.
-fn float_field(item: &proc_macro2::TokenStream) -> Option<proc_macro2::Span> {
-    let item = syn::parse2::<ItemStruct>(item.clone()).ok()?;
-    let field = item.fields.iter().next()?;
-    return match crate::zmachinery::lib::peeled(&field.ty) {
-        syn::Type::Path(path)
-            if path
-                .path
-                .get_ident()
-                .is_some_and(|it| F::of(&it.to_string()).is_some()) =>
-        {
-            Some(syn::spanned::Spanned::span(&field.ty))
-        }
-        _ => None,
-    };
-}
-
-/// Parses `attr` and `item`, then expands them; an error becomes
-/// `compile_error!`.
-fn expand<C, I>(
-    attr: proc_macro::TokenStream,
-    item: proc_macro::TokenStream,
-    ekran: fn(C, I) -> syn::Result<proc_macro2::TokenStream>,
-) -> proc_macro::TokenStream
-where
-    C: Parse,
-    I: Parse,
-{
-    let attr = match syn::parse::<C>(attr) {
-        Ok(it) => it,
-        Err(error) => return error.into_compile_error().into(),
-    };
-    let item = match syn::parse::<I>(item) {
-        Ok(it) => it,
-        Err(error) => return error.into_compile_error().into(),
-    };
-    return ekran(attr, item)
-        .unwrap_or_else(|it| it.to_compile_error())
-        .into();
-}
-
-/// Parses `attr` and `item`; where the family hides, parses them again with
-/// `self::`/`super::` paths re-anchored for the private module. Then expands
-/// them; an error becomes `compile_error!`.
-fn expand_hideable<C, I>(
-    attr: proc_macro::TokenStream,
-    item: proc_macro::TokenStream,
-    parse_attr: impl Fn(proc_macro2::TokenStream) -> syn::Result<C>,
-    ekran: impl Fn(C, I) -> syn::Result<proc_macro2::TokenStream>,
-) -> proc_macro::TokenStream
-where
-    C: hide::HideCfg,
-    I: hide::Hideable,
-{
-    let attr = proc_macro2::TokenStream::from(attr);
-    let item = proc_macro2::TokenStream::from(item);
-    let expand = || {
-        let cfg = parse_attr(attr.clone())?;
-        let parsed = syn::parse2::<I>(item.clone())?;
-        let (cfg, item) = match cfg.hide_in().module_for(parsed.ident()) {
-            None => (cfg, parsed),
-            Some(_) => hide::reparse(attr.clone(), item.clone(), &parse_attr)?,
-        };
-        return ekran(cfg, item);
-    };
-    return expand().unwrap_or_else(|it| it.to_compile_error()).into();
 }

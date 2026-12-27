@@ -1,4 +1,4 @@
-//! Small helpers for text, errors and lists.
+//! Small helpers for text, errors and lists, and for running a macro.
 
 use std::collections::BTreeSet;
 use std::fmt::Display;
@@ -6,7 +6,34 @@ use std::fmt::Display;
 use proc_macro2::Span;
 use quote::ToTokens;
 use syn::Error;
+use syn::parse::Parse;
 use syn::spanned::Spanned;
+
+/// Parses `attr` and `item`, then expands them; an error becomes
+/// `compile_error!`.
+pub(crate) fn expand<C, I>(
+    attr: proc_macro::TokenStream,
+    item: proc_macro::TokenStream,
+    ekran: fn(C, I) -> syn::Result<proc_macro2::TokenStream>,
+) -> proc_macro::TokenStream
+where
+    C: Parse,
+    I: Parse,
+{
+    let attr = match syn::parse::<C>(attr) {
+        Ok(it) => it,
+        Err(error) => return error.into_compile_error().into(),
+    };
+    let item = match syn::parse::<I>(item) {
+        Ok(it) => it,
+        Err(error) => return error.into_compile_error().into(),
+    };
+    return ekran(attr, item)
+        .unwrap_or_else(|it| it.to_compile_error())
+        .into();
+}
+
+// -------------------------------------
 
 /// The name in snake case: `HTTPServer` becomes `http_server`. An underscore
 /// stays, so `My_Type` becomes `my__type`. That is intended.

@@ -9,20 +9,33 @@ use std::collections::BTreeMap;
 use proc_macro2::{
     Ident,
     Span,
+    TokenStream,
 };
-use syn::braced;
 use syn::parse::{
     Parse,
     ParseStream,
+    Parser as _,
+};
+use syn::spanned::Spanned as _;
+use syn::{
+    ItemStruct,
+    Type,
+    braced,
 };
 
+use crate::typ::integral::cfg::{
+    Cfg,
+    Kind,
+};
 use crate::typ::integral::flags::{
     IntegralFlag,
     IntegralFlags,
 };
+use crate::typ::integral::maker::ekran;
 use crate::typ::integral::produce::Produce;
 use crate::zmachinery::flags::FlagSettings;
 use crate::zmachinery::friend::Capability;
+use crate::zmachinery::hide::expand_hideable;
 use crate::zmachinery::lib::{
     self as zz,
     Key,
@@ -34,7 +47,10 @@ use crate::zmachinery::runner::{
     MkErr,
     snake_case_of,
 };
-use crate::zmachinery::values::Op;
+use crate::zmachinery::values::{
+    F,
+    Op,
+};
 
 /// How the operators calculate.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -633,4 +649,67 @@ impl Slots {
     ) {
         self.rows.insert(op, slots);
     }
+}
+
+/// Expands a fixed-overlay entry point, such as `sequential`.
+pub(crate) fn overlaid_integral(
+    overlay: OverlayKind,
+    attr: proc_macro::TokenStream,
+    item: proc_macro::TokenStream,
+) -> proc_macro::TokenStream {
+    let item = TokenStream::from(item);
+    let kind = match overlay_kind(overlay, &item) {
+        Ok(kind) => kind,
+        Err(error) => return error.into_compile_error().into(),
+    };
+
+    let parser = move |attr: TokenStream| {
+        let parser = |input: ParseStream| {
+            return Cfg::parse_kind_with_overlay(input, overlay, kind);
+        };
+        return parser.parse2(attr);
+    };
+
+    return expand_hideable(attr, item.into(), parser, |attr, item| {
+        ekran(Box::new(attr), item)
+    });
+}
+
+/// The value kind a fixed-overlay entry point expands `item` as.
+///
+/// The kind decides friend expansion and flag defaults, so it is read from
+/// the value field before the configuration is parsed. Only `point` accepts
+/// an `f32`/`f64` field.
+pub(crate) fn overlay_kind(
+    overlay: OverlayKind,
+    item: &TokenStream,
+) -> syn::Result<Kind> {
+    return match (float_field(item), overlay) {
+        (None, _) => Ok(Kind::Int),
+        (Some(_), OverlayKind::Point) => Ok(Kind::IeeeFloat),
+        (Some(span), overlay) => Err(syn::Error::new(
+            span,
+            format!(
+                "the {} overlay requires an integer value field",
+                overlay.name()
+            ),
+        )),
+    };
+}
+
+/// The span of the item's first field type when it is `f32` or `f64`.
+fn float_field(item: &TokenStream) -> Option<Span> {
+    let item = syn::parse2::<ItemStruct>(item.clone()).ok()?;
+    let field = item.fields.iter().next()?;
+    return match zz::peeled(&field.ty) {
+        Type::Path(path)
+            if path
+                .path
+                .get_ident()
+                .is_some_and(|it| F::of(&it.to_string()).is_some()) =>
+        {
+            Some(field.ty.span())
+        }
+        _ => None,
+    };
 }

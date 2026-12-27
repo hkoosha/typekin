@@ -408,7 +408,10 @@ mod expand {
 
     use super::oracle;
     use crate::storage::packed;
-    use crate::typ::integral::overlay::OverlayKind;
+    use crate::typ::integral::overlay::{
+        OverlayKind,
+        overlay_kind,
+    };
     use crate::typ::{
         bitflag,
         integral,
@@ -474,7 +477,7 @@ mod expand {
             overlay => {
                 let overlay = OverlayKind::of(overlay)
                     .unwrap_or_else(|| panic!("no family {overlay}"));
-                let kind = crate::overlay_kind(overlay, &item)?;
+                let kind = overlay_kind(overlay, &item)?;
                 hideable(
                     attr,
                     item,
@@ -496,7 +499,7 @@ mod expand {
         };
     }
 
-    /// As `lib.rs`'s `expand_hideable` expands.
+    /// As `zmachinery::hide::expand_hideable` expands.
     fn hideable<C, I>(
         attr: TokenStream,
         item: TokenStream,

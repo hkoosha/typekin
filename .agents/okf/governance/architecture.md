@@ -38,6 +38,12 @@ sources:
   child named for what it holds (`integral/maker.rs`, `domain/syntax.rs`, `facet/base.rs`), never in `mod.rs` and never
   in a child named after its parent. A crate root is `lib.rs` or `main.rs` (`src/ztests/e2e/main.rs`). Children drop
   their parent's prefix (`integral/cfg.rs`); a part split off a file at the root is named after it with a suffix.
+- Adding an item to a crate root `lib.rs` (`<crate>/src/lib.rs`) or to any `mod.rs` requires the user's explicit approval
+  before the edit, unless the item is a `mod name;` declaration that refers to another file or directory. This covers
+  functions (proc-macro entry points included), types, traits, impls, constants, statics, macros, re-exports, and inline
+  `mod name { … }` blocks, whether new or moved from elsewhere. Private `use` imports that existing items need are
+  exempt. Put helpers in the module that owns them instead. Approval for such an item does not relax the other rules
+  here, and a new `mod name;` still follows the rule on hierarchy levels above.
 - `src/zmachinery/` holds shared machinery, never a macro entry point. Shared machinery (its files, `src/domain/`, and
   `src/zmachinery/facet/` apart from the test-only `render/`) never imports a family module; a file of
   `src/zmachinery/` that serves one family ends with that family's name and imports only that family. A module that

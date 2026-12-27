@@ -20,7 +20,10 @@ mod tests {
         ekran,
         ekran_with,
     };
-    use crate::typ::integral::overlay::OverlayKind;
+    use crate::typ::integral::overlay::{
+        OverlayKind,
+        overlay_kind,
+    };
     use crate::typ::integral::storage::StoragePlan;
     use crate::zmachinery::values::{
         F,
@@ -1305,7 +1308,7 @@ mod tests {
     #[test]
     fn circular_entry_point_rejects_a_float_field() {
         let item = quote! { struct Angle(f64); };
-        let kind = crate::overlay_kind(OverlayKind::Circular, &item);
+        let kind = overlay_kind(OverlayKind::Circular, &item);
         let error = kind.unwrap_err();
 
         assert_eq!(

@@ -30,7 +30,8 @@ These are typekin's project rules. Apply the [other policies in scope](index.md)
 - ADRs are not set in stone. When an ADR prevents better code on any dimension (length, safety, performance, …), suggest
   changing that ADR to the user as an alternative. Never bypass an ADR's decision without the user's explicit
   permission, and never change an ADR without the user's explicit permission.
-- Follow the [module rules](architecture.md#module-boundaries) before introducing a new code hierarchy level.
+- Follow the [module rules](architecture.md#module-boundaries) before introducing a new code hierarchy level, and before
+  adding anything but a `mod name;` declaration to a crate root `lib.rs` or any `mod.rs`: both need the user's approval.
 - Follow the [documentation rules](documentation.md) for README edits and example expansions. Never hand-edit generated facet modules or example expansions. Keep the [CI pipeline](automation.md) disabled.
 - Before a long implementation or investigation, ask whether a tool or capability would shorten it: a script, a `just`
   recipe, a narrower test filter, a probe, an `lsp` or editor capability, or a setting only the user can enable. When

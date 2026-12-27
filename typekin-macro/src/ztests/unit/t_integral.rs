@@ -15,7 +15,10 @@ mod tests {
         ekran,
         ekran_with,
     };
-    use crate::typ::integral::overlay::OverlayKind;
+    use crate::typ::integral::overlay::{
+        OverlayKind,
+        overlay_kind,
+    };
     use crate::typ::integral::storage::StoragePlan;
     use crate::zmachinery::lib::{
         Konst,
@@ -133,7 +136,7 @@ mod tests {
         let source = "struct Ratio(f64);";
         let tokens = source.parse::<proc_macro2::TokenStream>();
         assert!(tokens.is_ok(), "{source}");
-        let this = crate::overlay_kind(OverlayKind::Nominal, &tokens.unwrap());
+        let this = overlay_kind(OverlayKind::Nominal, &tokens.unwrap());
         let error = this.unwrap_err();
 
         assert_eq!(
@@ -147,7 +150,7 @@ mod tests {
         let source = "struct Ratio(f64);";
         let tokens = source.parse::<proc_macro2::TokenStream>();
         assert!(tokens.is_ok(), "{source}");
-        let this = crate::overlay_kind(OverlayKind::Counter, &tokens.unwrap());
+        let this = overlay_kind(OverlayKind::Counter, &tokens.unwrap());
         let error = this.unwrap_err();
 
         assert_eq!(
@@ -161,7 +164,7 @@ mod tests {
         let source = "struct Ratio(f64);";
         let tokens = source.parse::<proc_macro2::TokenStream>();
         assert!(tokens.is_ok(), "{source}");
-        let this = crate::overlay_kind(OverlayKind::Limit, &tokens.unwrap());
+        let this = overlay_kind(OverlayKind::Limit, &tokens.unwrap());
         let error = this.unwrap_err();
 
         assert_eq!(
@@ -2176,8 +2179,7 @@ mod tests {
         let source = "struct Ratio(f64);";
         let tokens = source.parse::<proc_macro2::TokenStream>();
         assert!(tokens.is_ok(), "{source}");
-        let this =
-            crate::overlay_kind(OverlayKind::Saturating, &tokens.unwrap());
+        let this = overlay_kind(OverlayKind::Saturating, &tokens.unwrap());
         let error = this.unwrap_err();
 
         assert_eq!(
