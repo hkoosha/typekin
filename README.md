@@ -1416,7 +1416,7 @@ strings. Do not also derive the same Serde traits on a type using this option.
 A typekin type accepts a key only where it uses it and lets you choose its value; any other key is an error at the key.
 
 Generation of individual features can be disabled with `without`; see the flag lists in
-[integral](typekin-macro/src/typ/integral/flags.rs), [bitflag](typekin-macro/src/typ/bitflag/cfg.rs),
+[integral](typekin-macro/src/typ/numeric/flags.rs), [bitflag](typekin-macro/src/typ/bitflag/cfg.rs),
 [packed](typekin-macro/src/storage/packed.rs), and [text](typekin-macro/src/typ/text/cfg.rs).
 
 A `with` that the rest of the configuration turns off again (`bit_access` on a signed type, `float_math` without a
