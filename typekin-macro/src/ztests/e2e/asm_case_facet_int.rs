@@ -1,8 +1,8 @@
 //! Exercise the default facet's methods explicitly: method syntax could
 //! instead pick a stable-const inherent method. They must inline into the
 //! hand-written check, and a proven override into the bare operation. `Rescale`
-//! calls `proof::internal::hot::map` in both modes; the same code should result, and
-//! match the hand-written arithmetic of the same map. The
+//! calls `proof::internal::hot::rescale` in both modes; the same code should result,
+//! and match the hand-written arithmetic of the same map. The
 //! facet panics through `Option::expect` with the type's message
 //! (the facet crate's `fail`), written out here; the probes that panic take their
 //! caller's location (`#[track_caller]`, so the Rust ABI). The code stays safe
@@ -266,14 +266,16 @@ pub fn wrapped_rescale_primitive(it: Gauge) -> u8 {
 }
 
 /// `GaugeHalf`'s map written by hand: the source value times the target's
-/// span over the source's, rounded half up, in `u128` as the map computes
+/// span over the source's, rounded half up, in `u32` as the map computes
 /// it.
 #[unsafe(no_mangle)]
 #[inline(never)]
 pub fn raw_rescale_written(it: Gauge) -> u8 {
-    let product = u128::from(it.raw()) * 100;
+    let product = u32::from(it.raw()) * 100;
     let (quotient, remainder) = (product / 200, product % 200);
-    return (quotient + u128::from(remainder >= 200 - remainder)) as u8;
+    let rest = 200 - remainder;
+    let up = (remainder > rest) | (remainder == rest);
+    return (quotient + u32::from(up)) as u8;
 }
 
 /// A primitive-storage target's map with its steps clamped to the target's

@@ -2619,7 +2619,7 @@ mod percent {
                         )
                     }
                     let bits: u128 = {
-                        let steps = typekin::proof::internal::hot::map(
+                        let steps = typekin::proof::internal::hot::rescale(
                             value,
                             source,
                             target,
@@ -2657,7 +2657,7 @@ mod percent {
                         )
                     }
                     let bits: u128 = {
-                        let steps = typekin::proof::internal::hot::map(
+                        let steps = typekin::proof::internal::hot::rescale(
                             value,
                             source,
                             target,
@@ -2685,7 +2685,7 @@ mod percent {
                     let (source, target) = PercentItems::RESCALE_1;
                     let value = self as u128;
                     let bits: u128 = {
-                        let steps = typekin::proof::internal::hot::map(
+                        let steps = typekin::proof::internal::hot::rescale(
                             value,
                             source,
                             target,
@@ -2714,7 +2714,7 @@ mod percent {
                     let (source, target) = PercentItems::RESCALE_1;
                     let value = self as u128;
                     let bits: u128 = {
-                        let steps = typekin::proof::internal::hot::map(
+                        let steps = typekin::proof::internal::hot::rescale(
                             value,
                             source,
                             target,
@@ -4839,7 +4839,7 @@ mod digit {
                     let (source, target) = DigitItems::RESCALE_0;
                     let value = self as u128;
                     let bits: u128 = {
-                        let steps = typekin::proof::internal::hot::map(
+                        let steps = typekin::proof::internal::hot::rescale(
                             value,
                             source,
                             target,

@@ -140,6 +140,17 @@ mod tests {
         return domain.unwrap().query(function);
     }
 
+    /// `1_f32.to_degrees()` rounds to the excluded value, `1_f64`'s does not.
+    #[test]
+    fn f32_domain_rounds_methods_as_f32() {
+        let input = "domain = to_degrees !in {57.29578}";
+        let config = resolved(input, F::F032);
+        let domain = config.validation.float_domain().unwrap();
+
+        assert!(!domain.contains(1.0), "{input}");
+        assert!(!domain.signum_closed(), "{input}");
+    }
+
     // -------------------------------------------------------------------------
     // Domain forms
 

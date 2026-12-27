@@ -182,7 +182,7 @@ pub(crate) static EMITTED: LazyLock<BTreeSet<String>> = LazyLock::new(|| {
 });
 
 /// The path within `typekin-proof` of a listed function, without generic
-/// arguments: `internal::hot::map`. `None` for a function of another crate,
+/// arguments: `internal::hot::rescale`. `None` for a function of another crate,
 /// which includes a consumer's impl of a proof trait.
 fn proof_function(item: &str) -> Option<String> {
     let (path, _) = item.split_once(" @@ ").unwrap_or((item, ""));

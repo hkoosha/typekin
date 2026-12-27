@@ -244,8 +244,8 @@ impl Maker {
         let round = format_ident!("{}", format!("{:?}", self.round()));
         let rescaled = names.get(IntegralName::RescaledFn);
         let constructor = quote! { #items::#rescaled };
-        let map = quote! {
-            #hot::map(
+        let rescaled_bits = quote! {
+            #hot::rescale(
                 __value,
                 __source,
                 __target,
@@ -255,7 +255,8 @@ impl Maker {
         };
         let bits = match self.storage.tests_hull_on_write() {
             true => quote! {
-                let __steps = #map.wrapping_sub(__target.least);
+                let __steps =
+                    #rescaled_bits.wrapping_sub(__target.least);
                 let __steps = if __steps > __target.span {
                     __target.span
                 }
@@ -264,7 +265,7 @@ impl Maker {
                 };
                 __target.least.wrapping_add(__steps)
             },
-            false => map,
+            false => rescaled_bits,
         };
         let force = self.forced_friend_proof(friend);
         let checked = self.reads_published(friend).then(|| {

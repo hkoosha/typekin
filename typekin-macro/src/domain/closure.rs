@@ -1,26 +1,45 @@
-//! Closure proofs: whether every result of an operation on valid operands is
-//! valid, decided per pointer width over the domain's exact form.
+//! Proves that the result of an operation is always valid, so that it doesn't
+//! have to be checked.
 //!
-//! A domain is eligible when, at every width, its values have a form
-//! (`domain::within`): its plain intervals on the value are one of modulus
-//! 1, and holes, lenses, and periodic atoms such as `mul` are read by
-//! sampling. Each piece of the form is an operand part: the members of one
-//! residue class in a range, split at zero. Every pair of parts gets a
-//! sound result hull (exact corners where the operation is monotone on the
-//! pair) and a congruence (where written evidence covers the operation ),
-//! the arithmetic policy maps both into the type, and the operation is
-//! proven when every result part lies in the exact form, by the subset
-//! check `Within` proofs share. A wrong proof lets release builds store an
-//! invalid value, so every rule must stay a sound over-approximation;
-//! anything else is "not proven". When the proof fails, concrete operands
-//! near piece ends are evaluated exactly to find a counterexample.
+//! For `..=100`, `a / b` can never be more than 100. So the generated code just
+//! divides. But `a + b` can be 200, so it has to be checked. With
+//! `prove = [add]` that is an error, and the message shows an example:
+//! `1 + 100 = 101`.
+//!
+//! # How it works
+//!
+//! Trying all values would take too long. So this works with ranges instead: if
+//! `a` is in `0..=100` and `b` in `1..=100`, then `a / b` is in `0..=100`. The
+//! steps are:
+//!
+//! 1. **Split:** take the ranges of the domain from `within`, and split them
+//!    into negative and other numbers. Most rules are only simple if the sign
+//!    is known.
+//! 2. **Calculate:** find the range of the result for each pair of ranges.
+//! 3. **Overflow:** change that range as the type does it. For `wrapping`, a
+//!    result that is too large could be anything.
+//! 4. **Check:** the operation is proven if every result is in the domain.
+//!
+//! A range alone is often not enough. Two multiples of 4 always add up to a
+//! multiple of 4. And if the lowest bit of `a` is 0, it is also 0 in `a & b`.
+//! So these facts are tracked too (`Congruence` and `KnownBits`).
+//!
+//! The range of the results can be too large, but never too small. So the proof
+//! can miss something that is true. But it must never say yes if the answer is
+//! no, because then a type could hold a value that is not valid.
+//!
+//! If there is no proof, this file looks for an example where the result is not
+//! valid. It only tries values near the ends of the ranges, so it doesn't
+//! always find one.
+//!
+//! The numbers E1 to E27 are the reasons why each rule is right. They are
+//! explained in `.agents/okf/domains/closure.md`.
 
 use std::cell::{
     OnceCell,
     RefCell,
 };
 
-use proc_macro2::TokenStream;
 use typekin_proof::IntPiece;
 use typekin_proof::internal::closure::{
     IntOp,
@@ -43,6 +62,7 @@ use crate::domain::within::{
     first_member,
     last_member,
 };
+use crate::zmachinery::runner::spelled;
 use crate::zmachinery::values::{
     Int,
     IntTy,
@@ -50,12 +70,12 @@ use crate::zmachinery::values::{
     Width,
 };
 
-/// The pieces whose ends supply counterexample candidates.
+/// How many ranges are used to look for an example.
 const CANDIDATE_PIECES: usize = 16;
 
-/// How many parts the domain's operands may have for `work` part pairs
-/// (E27): a same-type right-hand side ranges over the domain too, so the
-/// pairs are its square; any other is one part, or none.
+/// How many ranges an operand may have, if `work` pairs may be checked. If both
+/// sides are values of the type, their number is multiplied. If there are more
+/// ranges, some of them are merged (E27).
 fn parts(
     rhs: Operand,
     work: usize,
@@ -67,17 +87,16 @@ fn parts(
     .max(1);
 }
 
+/// The answer.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) enum Closure {
-    /// Every result of a valid operand is valid, at every pointer width.
+    /// Every result is valid.
     Proven,
-    /// The domain's values have no form at some width (`within::Opaque`);
-    /// holds the first atom without one, rendered approximately as written
-    /// (e.g. `count_ones in {1}`).
+    /// Nothing can be said, because the domain can't be written as ranges. This
+    /// is the part of it that is the reason, such as `count_ones in {1}`.
     Ineligible(String),
-    /// A concrete counterexample: operands in range, result outside the
-    /// domain. `all_widths`: the same operands give the same invalid result
-    /// at every pointer width.
+    /// Not proven, and this is an example. `all_widths` says whether it is one
+    /// for a `usize` of any size.
     Refuted {
         lhs: Int,
         rhs: Option<Int>,
@@ -85,25 +104,23 @@ pub(crate) enum Closure {
         width: Width,
         all_widths: bool,
     },
-    /// No proof and no counterexample found: results may reach `lo..=hi`.
+    /// Not proven, but there is no example. The results are somewhere in
+    /// `lo..=hi`.
     Unknown { lo: Int, hi: Int, width: Width },
 }
 
-/// What a row of written evidence licenses (ADR 0005, "written evidence").
+/// What is known about a result (ADR 0005).
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum Rule {
-    /// Result hulls: the interval analysis and the policy (E1-E8, E16,
-    /// E21), which every proof needs.
+    /// Its range (E1 to E8, E16, E21). Every proof needs that.
     Intervals,
-    /// Result congruences (E17-E20); without, a result part has none.
+    /// What it is a multiple of (E17 to E20).
     Congruences,
-    /// Known bits of results (E22-E24, E26); without, a result part's bits
-    /// are unknown.
+    /// Which of its bits are always 0 or 1 (E22 to E24, E26).
     KnownBits,
 }
 
-/// One row of written evidence: the rule, and the combinations of an
-/// operation, the policies and the right-hand sides its lemmas cover.
+/// For which operations a rule can be used.
 struct Evidence {
     rule: Rule,
     ops: &'static [IntOp],
@@ -111,10 +128,9 @@ struct Evidence {
     rhs: &'static [Operand],
 }
 
-/// The combinations with written evidence. Only these may be proven, and
-/// every combination the prover asks is one of them. Each lemma holds
-/// under every policy (E8 and E20 map a result through each), so a row
-/// lists the operations it covers and their right-hand sides.
+/// All rules that can be used. A rule that is not in this list is not used, so
+/// nothing is proven without a written reason. A unit test checks that every
+/// case the macro asks for is here.
 const EVIDENCE: &[Evidence] = {
     use IntOp::*;
     use Operand::*;
@@ -165,7 +181,7 @@ const EVIDENCE: &[Evidence] = {
             policies: EVERY,
             rhs: BINARY,
         },
-        // E1, E2, E6, E8, E16, E21: E6 bounds any set of amounts.
+        // E1, E2, E6, E8, E16, E21.
         Evidence {
             rule: Intervals,
             ops: &[
@@ -175,7 +191,7 @@ const EVIDENCE: &[Evidence] = {
             policies: EVERY,
             rhs: &[ShiftAmount],
         },
-        // E1, E2, E6, E8, E16, E21, E25: the left-shift hull.
+        // E1, E2, E6, E8, E16, E21, E25.
         Evidence {
             rule: Intervals,
             ops: &[
@@ -240,8 +256,7 @@ const EVIDENCE: &[Evidence] = {
     ]
 };
 
-/// Whether written evidence covers `rule` for `op` under `policy` with
-/// `rhs`.
+/// Whether this rule can be used for this operation.
 pub(crate) fn evidenced(
     rule: Rule,
     op: IntOp,
@@ -256,12 +271,12 @@ pub(crate) fn evidenced(
     });
 }
 
-/// Whether `op` takes no right operand.
+/// Whether there is only one operand, as in `-a`.
 fn is_unary(op: IntOp) -> bool {
     return matches!(op, IntOp::Neg | IntOp::Not | IntOp::Abs | IntOp::Isqrt);
 }
 
-/// Whether `op` takes a shift amount on the right.
+/// Whether it is a shift.
 pub(crate) fn is_shift(op: IntOp) -> bool {
     return matches!(
         op,
@@ -269,17 +284,18 @@ pub(crate) fn is_shift(op: IntOp) -> bool {
     );
 }
 
-/// Whether amounts at or beyond the width act as the width itself.
+/// Whether a shift by more bits than the type has is allowed. The result is
+/// then 0, or -1.
 fn unbounded(op: IntOp) -> bool {
     return matches!(op, IntOp::UnboundedShr | IntOp::UnboundedShl);
 }
 
-/// Whether `op` shifts towards the high bits.
+/// Whether it is a shift to the left.
 fn shifts_left(op: IntOp) -> bool {
     return matches!(op, IntOp::Shl | IntOp::UnboundedShl);
 }
 
-/// Whether the divisor of `op` must not be zero.
+/// Whether the right side must not be 0.
 fn divides(op: IntOp) -> bool {
     return matches!(
         op,
@@ -287,7 +303,7 @@ fn divides(op: IntOp) -> bool {
     );
 }
 
-/// Whether the exact result of `op` can leave the type's range.
+/// Whether the result can be too large or too small for the type.
 fn overflows(op: IntOp) -> bool {
     return matches!(
         op,
@@ -304,7 +320,8 @@ fn overflows(op: IntOp) -> bool {
 // =============================================================================
 // Exact semantics
 
-/// A result bound: exact, or beyond every `Int` in one direction.
+/// A number. It can also be larger or smaller than anything that fits into 128
+/// bits.
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 enum Ext {
     Below,
@@ -313,6 +330,7 @@ enum Ext {
 }
 
 impl Ext {
+    /// A number that is too large, or too small.
     fn beyond(negative: bool) -> Self {
         return match negative {
             true => Self::Below,
@@ -320,7 +338,7 @@ impl Ext {
         };
     }
 
-    /// The bound within `ty`.
+    /// The nearest value of the type.
     fn clamped(
         self,
         ty: IntTy,
@@ -332,6 +350,7 @@ impl Ext {
         };
     }
 
+    /// The number, if it is known that it fits.
     fn exact(self) -> Int {
         let Self::Exact(it) = self
         else {
@@ -341,9 +360,8 @@ impl Ext {
     }
 }
 
-/// The mathematical result of a non-shift operation, before the policy;
-/// `None` when the operation has no value (zero divisor, `isqrt` of a
-/// negative).
+/// The result as on paper, before anything overflows. `None` if there is none,
+/// as for a division by zero. Shifts are not included.
 fn exact(
     op: IntOp,
     ty: IntTy,
@@ -380,7 +398,8 @@ fn exact(
         IntOp::Neg => Some(Ext::Exact(lhs.negate())),
         IntOp::Not => Some(Ext::Exact(ty.wrap(!lhs.pattern()))),
         IntOp::Abs => Some(Ext::Exact(Int::NonNegative(lhs.magnitude()))),
-        // Signed rounds towards zero, unsigned down; never overflows.
+        // Signed types round towards zero, unsigned ones down. It never
+        // overflows.
         IntOp::Midpoint => Some(Ext::Exact(match ty.signed {
             true => Int::from_i128(lhs.to_i128().midpoint(right().to_i128())),
             false => {
@@ -394,6 +413,7 @@ fn exact(
     };
 }
 
+/// The result of a shift. `None` if there is none.
 fn shift(
     op: IntOp,
     policy: OverflowPolicy,
@@ -412,7 +432,7 @@ fn shift(
             true => amount.magnitude() as u32,
             false => return None,
         },
-        // A negative amount converted to `u32` is at least the width.
+        // A negative number is very large as a `u32`.
         (true, _) => match in_range {
             true => amount.magnitude() as u32,
             false => ty.bits,
@@ -424,9 +444,8 @@ fn shift(
     });
 }
 
-/// Exact semantics of one operation on concrete operands of the type `ty`;
-/// `None` when the operation yields no value (panic or `None`). `rhs` is
-/// `None` for unary operations and the amount for shifts.
+/// The result as the type calculates it. `None` if the operation panics or
+/// returns `None`. For a shift, `rhs` is the number of bits.
 pub(crate) fn eval(
     op: IntOp,
     policy: OverflowPolicy,
@@ -473,11 +492,8 @@ pub(crate) fn eval(
 // Eligibility
 
 impl ResolvedDomain {
-    /// Every result of `op` on valid operands is valid at every width, a
-    /// counterexample, or neither, with at most `work` operand part pairs
-    /// at each width (operands over it are widened, E27). Every combination
-    /// the prover asks has written evidence (`EVIDENCE`; a unit test checks
-    /// the reachable ones).
+    /// Whether every result of this operation is valid. `work` limits how many
+    /// pairs of ranges are checked for each width.
     pub(crate) fn closure(
         &self,
         op: IntOp,
@@ -517,8 +533,8 @@ impl ResolvedDomain {
         return analyze(op, rhs, policy, types, forms, work, &self.operands);
     }
 
-    /// Every valid value below the type's maximum has a valid successor at
-    /// every width: the domain is one interval up to the maximum there.
+    /// Whether `x + 1` is always valid, except for the largest value of the
+    /// primitive. That is so if the domain is one range up to that value.
     pub(crate) fn successor_closed(&self) -> bool {
         return self.every_width(|_, ty, form| {
             return form.modulus == 1
@@ -526,9 +542,8 @@ impl ResolvedDomain {
         });
     }
 
-    /// Every valid value's `signum` is valid at every width: the domain
-    /// holds `-1` where it has a negative value and `1` where it has a
-    /// positive one (`0`'s is itself).
+    /// Whether `x.signum()` is always valid: 1 must be valid if there are
+    /// positive values, and -1 if there are negative ones.
     pub(crate) fn signum_closed(&self) -> bool {
         let zero = Int::NonNegative(0);
         return self.every_width(|_, _, form| {
@@ -541,10 +556,8 @@ impl ResolvedDomain {
         });
     }
 
-    /// The domain's values at `width` as closure proofs read them: its
-    /// plain intervals on the value as a form of modulus 1, else its exact
-    /// form (E15, E16), else the first atom without a form. Computed once
-    /// per `analysis`.
+    /// The valid values as ranges, or the part of the domain that is the reason
+    /// why that's not possible. Only computed once.
     pub(crate) fn closure_form(
         &self,
         width: Width,
@@ -567,8 +580,8 @@ impl ResolvedDomain {
             .as_ref();
     }
 
-    /// At every width, the domain has a form that `holds` accepts with the
-    /// width's type.
+    /// Whether `holds` is true for every width. `false` if the domain can't be
+    /// written as ranges.
     fn every_width(
         &self,
         holds: impl Fn(Width, IntTy, &Form) -> bool,
@@ -584,11 +597,8 @@ impl ResolvedDomain {
         });
     }
 
-    /// Every exact result of `op` on valid operands (`rhs`) lies in the
-    /// type at every width (E13): `op` cannot overflow, so its wrapping form
-    /// computes it exactly. A zero divisor yields nothing here; the caller
-    /// excludes it. The hulls of the operand parts, widened to `work`
-    /// (E27), hold every valid value.
+    /// Whether the result always fits into the primitive, valid or not (E13).
+    /// Then there is no overflow. A division by zero is not considered here.
     pub(crate) fn fits(
         &self,
         op: IntOp,
@@ -604,7 +614,8 @@ impl ResolvedDomain {
                 form,
                 parts(rhs, work),
                 |parts| {
-                    // E13 uses the interval hulls, not closure of wrapped values.
+                    // The result before an overflow counts, not the one after
+                    // it.
                     let hulls = parts.hulls.get_or_init(|| {
                         let ranges =
                             parts.raw.iter().map(|it| it.hull()).collect();
@@ -616,8 +627,7 @@ impl ResolvedDomain {
         });
     }
 
-    /// The domain rejects, at every width, the value `value` gives for that
-    /// width's type (0, `MIN`, -1), by exact membership (E14).
+    /// Whether a value, such as 0 or `MIN`, is not valid for any width (E14).
     pub(crate) fn excludes_in(
         &self,
         value: impl Fn(IntTy) -> Int,
@@ -628,13 +638,9 @@ impl ResolvedDomain {
     }
 }
 
-/// The analysis behind `ResolvedDomain::closure`, on the domain's exact
-/// form `forms` at each pointer width, whose types are `types`, with at
-/// most `work` operand part pairs: the operation is proven, refuted, or
-/// unknown. Any width of type works, so typekin's own tests verify the
-/// prover once on every domain of types narrower than `u8` (ADR 0005); the
-/// caller has checked the evidence.
-/// `operands` belongs to these same forms and types across all queries.
+/// Does the work of `closure`. It accepts integers of any size. So the tests
+/// can try every possible domain for very small ones. `operands` must always be
+/// used with the same `types` and `forms`.
 pub(crate) fn analyze(
     op: IntOp,
     rhs: Operand,
@@ -654,8 +660,7 @@ pub(crate) fn analyze(
         congruent: evidenced(Rule::Congruences, op, policy, rhs),
         known: evidenced(Rule::KnownBits, op, policy, rhs),
     };
-    // A width with the type and the form of an earlier one (every width of
-    // a fixed-width type) has its verdict and its counterexamples.
+    // If two widths have the same type and values, the answer is the same.
     let same = Width::ALL.map(|width| {
         let index = width.index();
         return (0..index).find(|it| {
@@ -692,8 +697,7 @@ pub(crate) fn analyze(
     return Closure::Unknown { lo, hi, width };
 }
 
-/// Every exact result of `op` on operands of `domain` (`rhs`) lies in `ty`
-/// (E13); a zero divisor yields nothing here, which the caller excludes.
+/// The same as `fits`, for one type and these ranges.
 pub(crate) fn fits_in(
     op: IntOp,
     rhs: Operand,
@@ -735,8 +739,7 @@ pub(crate) fn fits_in(
     });
 }
 
-/// `node` as inclusive intervals on a value of `ty`, in any order; `None`
-/// where some atom is not one.
+/// The ranges of a domain that is nothing but ranges. `None` otherwise.
 pub(crate) fn plain_intervals(
     node: &RNode,
     ty: IntTy,
@@ -763,9 +766,8 @@ pub(crate) fn plain_intervals(
     };
 }
 
-/// The first atom of `node`, which `plain_intervals` rejects, that has no
-/// form (`readable`): an `&&` of plain intervals is one atom, and a list
-/// whose items each have one but which together have none is its own.
+/// The part of the domain that can't be written as ranges, as text. If only the
+/// whole is the problem, this is all of it.
 fn blocking_atom(
     node: &RNode,
     ty: IntTy,
@@ -788,37 +790,29 @@ fn blocking_atom(
 // -----------------------------------------------------------------------------
 // Rendering of the blocking atom
 
-fn text(tokens: &TokenStream) -> String {
-    let text = tokens.to_string().replace(" :: ", "::");
-    return match text.strip_prefix("- ") {
-        Some(rest) => format!("-{rest}"),
-        None => text,
-    };
-}
-
-/// `lo..hi` as written; a lower end that `!{c}` made exclusive adds
-/// `& !{c}`.
+/// A range as text. `1.. & !{1}` was simplified to `> 1`, so it is written back
+/// like that.
 fn render_range(
     lo: &Option<Bound>,
     hi: &Option<Bound>,
 ) -> String {
     let hi_part = |it: &Bound| {
         let op = if it.inclusive { "..=" } else { ".." };
-        return format!("{op}{}", text(&it.tokens));
+        return format!("{op}{}", spelled(&it.tokens));
     };
     return match (lo, hi) {
         (Some(lo), Some(hi)) if lo.value == hi.value && lo.inclusive => {
-            format!("{{{}}}", text(&lo.tokens))
+            format!("{{{}}}", spelled(&lo.tokens))
         }
         (Some(lo), hi) => {
             let range = format!(
                 "{}{}",
-                text(&lo.tokens),
+                spelled(&lo.tokens),
                 hi.as_ref().map_or(String::from(".."), hi_part)
             );
             match lo.inclusive {
                 true => range,
-                false => format!("{range} & !{{{}}}", text(&lo.tokens)),
+                false => format!("{range} & !{{{}}}", spelled(&lo.tokens)),
             }
         }
         (None, Some(hi)) => hi_part(hi),
@@ -826,8 +820,7 @@ fn render_range(
     };
 }
 
-/// Lists parenthesize what would otherwise mix `|` and `&` or follow an
-/// image: nested lists, images, and ranges rendered with `& !{c}`.
+/// A part as text, in parentheses if needed.
 fn render_operand(node: &RNode) -> String {
     let compound = match node {
         RNode::Or(_) | RNode::And(_) => true,
@@ -845,7 +838,7 @@ fn render_operand(node: &RNode) -> String {
     };
 }
 
-/// A resolved node, approximately as written.
+/// The domain as text. It is close to what you wrote, but not always the same.
 fn render(node: &RNode) -> String {
     let image = |operand: &crate::domain::int::Operand, values: String| {
         return match (operand.is_subject(), values.contains(" & ")) {
@@ -854,25 +847,21 @@ fn render(node: &RNode) -> String {
             (false, true) => format!("{} in ({values})", operand.key.text()),
         };
     };
+    let list = |items: &[RNode], separator: &str| {
+        let items = items.iter().map(render_operand).collect::<Vec<_>>();
+        return items.join(separator);
+    };
     return match node {
         RNode::Const(value) => value.to_string(),
-        RNode::Or(items) => items
-            .iter()
-            .map(render_operand)
-            .collect::<Vec<_>>()
-            .join(" | "),
-        RNode::And(items) => items
-            .iter()
-            .map(render_operand)
-            .collect::<Vec<_>>()
-            .join(" & "),
+        RNode::Or(items) => list(items, " | "),
+        RNode::And(items) => list(items, " & "),
         RNode::Not(inner) => format!("!({})", render(inner)),
         RNode::Interval { operand, lo, hi } => {
             image(operand, render_range(lo, hi))
         }
         RNode::Ne {
             operand, tokens, ..
-        } => image(operand, format!("!{{{}}}", text(tokens))),
+        } => image(operand, format!("!{{{}}}", spelled(tokens))),
         RNode::Divisible {
             operand,
             tokens,
@@ -880,7 +869,7 @@ fn render(node: &RNode) -> String {
             ..
         } => {
             let bang = if *negated { "!" } else { "" };
-            image(operand, format!("{bang}mul({})", text(tokens)))
+            image(operand, format!("{bang}mul({})", spelled(tokens)))
         }
         RNode::Predicate { name, .. } => name.to_string(),
     };
@@ -889,22 +878,23 @@ fn render(node: &RNode) -> String {
 // =============================================================================
 // Parts and congruences
 
-/// What every value of a part leaves modulo a modulus (E17-E20): `Exact`
-/// for a part of one value (modulus 0 in the lemmas), and a modulus of 1
-/// (`ANY`) says nothing.
+/// What the numbers of a range have in common: `Class` with modulus 4 and
+/// residue 1 is 1, 5, 9 and so on. `Exact` is a single number.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum Congruence {
     Exact(Int),
     Class { modulus: u128, residue: u128 },
 }
 
+/// Nothing is known.
 const ANY: Congruence = Congruence::Class {
     modulus: 1,
     residue: 0,
 };
 
 impl Congruence {
-    /// The modulus and a member: modulus 0 for an exact value.
+    /// The modulus and one of the numbers. The modulus is 0 for a single
+    /// number.
     fn pair(self) -> (u128, Int) {
         return match self {
             Self::Exact(it) => (0, it),
@@ -914,8 +904,8 @@ impl Congruence {
         };
     }
 
-    /// `x ≡ value (mod modulus)`, `x = value` for modulus 0; `ANY` where
-    /// `value` overflowed `Int`.
+    /// All numbers that differ from `value` by a multiple of `modulus`. `ANY`
+    /// if `value` is not known.
     fn of(
         modulus: u128,
         value: Option<Int>,
@@ -936,7 +926,8 @@ impl Congruence {
         };
     }
 
-    /// E17: `a + b` and `a - b` modulo `gcd(m₁, m₂)`.
+    /// For `a + b`, or for `a - b` if `negated` (E17). A multiple of 4 plus a
+    /// multiple of 6 is a multiple of 2.
     fn add(
         self,
         that: Self,
@@ -950,9 +941,7 @@ impl Congruence {
         return Self::of(gcd(m1, m2), value);
     }
 
-    /// E18: `a · b` modulo `gcd(m₁m₂, m₁x₂, m₂x₁)` for members `x₁`, `x₂`;
-    /// for an exact `b = k` (E19) that is `m₁·|k|`. `ANY` where a product
-    /// overflows.
+    /// For `a * b` (E18, E19). A multiple of 4 times 3 is a multiple of 12.
     fn mul(
         self,
         that: Self,
@@ -973,8 +962,9 @@ impl Congruence {
         return Self::of(modulus, x1.checked_mul(x2));
     }
 
-    /// E20: wrapping subtracts multiples of `2^bits`, which keep a class
-    /// whose modulus divides `2^bits` (a power of two up to it).
+    /// What is still true after an overflow (E20). For a `u8`, 256 is
+    /// subtracted. That is a multiple of 4, but not of 3. So only powers of two
+    /// are kept.
     fn wrapped(
         self,
         ty: IntTy,
@@ -990,8 +980,7 @@ impl Congruence {
         };
     }
 
-    /// E27: one congruence of two parts' values, `gcd(m₁, m₂, x₁ - x₂)`
-    /// for members `x₁`, `x₂`: both classes lie in it.
+    /// What the numbers of both have in common (E27).
     fn join(
         self,
         that: Self,
@@ -1003,8 +992,8 @@ impl Congruence {
     }
 }
 
-/// The members of a congruence in `lo..=hi` (E16), whose ends are
-/// members; an exact congruence has `lo = hi`.
+/// One range of numbers, and what they have in common. Both ends are always
+/// such numbers (E16).
 #[derive(Clone, Copy, Debug)]
 struct Part {
     lo: Int,
@@ -1013,12 +1002,13 @@ struct Part {
 }
 
 impl Part {
+    /// Whether there are negative and other numbers in it.
     fn crosses_zero(&self) -> bool {
         return self.lo.is_negative() && !self.hi.is_negative();
     }
 
-    /// The members of `congruence` in `lo..=hi`, the ends tightened to
-    /// members; one member makes it exact. `None` without members.
+    /// Moves the ends to the nearest numbers of this kind. `None` if there are
+    /// none.
     fn new(
         lo: Int,
         hi: Int,
@@ -1041,19 +1031,20 @@ impl Part {
         return Some(Self { lo, hi, congruence });
     }
 
-    /// Every value of `ty`.
+    /// Every value of the type.
     fn full(ty: IntTy) -> Self {
         return Self::new(ty.min, ty.max, ANY).expect("a type has values");
     }
 
+    /// The two ends.
     fn hull(self) -> (Int, Int) {
         return (self.lo, self.hi);
     }
 
-    /// E21: every member lies in the target `form` of `ty`: ends that are
-    /// no members refute it, a plain range inside one piece of a form of
-    /// modulus 1 holds it, and otherwise the subset check of `Within` proofs
-    /// (E11) decides, on the target's pieces as it takes them (`target`).
+    /// Whether all of these numbers are valid (E21). First it tries a few of
+    /// them, because that is fast. If they are valid, the check for `Within`
+    /// friends decides (E11). `target` keeps the ranges in the format that
+    /// check needs.
     fn within(
         self,
         form: &Form,
@@ -1067,8 +1058,7 @@ impl Part {
             Congruence::Exact(_) => return true,
             Congruence::Class { modulus, .. } => modulus,
         };
-        // Members inside the part that are no members of the form refute
-        // it before the walk.
+        // Try a few more numbers before the full check.
         let step = Int::NonNegative(source_modulus);
         let middle = self
             .hi
@@ -1113,8 +1103,8 @@ impl Part {
         );
     }
 
-    /// The part narrowed to the values `bits` allows (E26): their hull,
-    /// and their class where the part has none.
+    /// Makes the range smaller, if some bits are known (E26). `None` if nothing
+    /// is left.
     fn knowing(
         self,
         bits: Option<KnownBits>,
@@ -1133,7 +1123,7 @@ impl Part {
     }
 }
 
-/// The pieces of `form` as parts (E16).
+/// The ranges of a domain (E16).
 fn form_parts(form: &Form) -> Vec<Part> {
     return form
         .pieces
@@ -1148,10 +1138,9 @@ fn form_parts(form: &Form) -> Vec<Part> {
         .collect();
 }
 
-/// E27: the pieces of `form` as at most `count` parts, merged across the
-/// nearest gaps (overlapping pieces of different residues first, ties from
-/// the lowest): each merged part is the hull of its pieces in their joined
-/// congruence, so it holds every member of each.
+/// The same, but at most `count` of them. The ones that are closest to each
+/// other are merged first (E27). That adds numbers that are not valid, so the
+/// proof gets weaker, but not wrong.
 fn widened(
     form: &Form,
     count: usize,
@@ -1189,12 +1178,12 @@ fn widened(
     return result;
 }
 
-/// One resolved domain owns this cache. Widths sharing a form and type
-/// use the first width's entry. Budgets that do not widen share it too.
+/// The ranges of a domain, prepared once for all operations.
 #[derive(Clone, Default)]
 pub(crate) struct OperandCache(RefCell<Vec<(Width, usize, Prepared)>>);
 
 impl OperandCache {
+    /// Calls `use_parts` with the prepared ranges, at most `limit` of them.
     fn with<T>(
         &self,
         width: Width,
@@ -1217,19 +1206,26 @@ impl OperandCache {
     }
 }
 
-/// Shifts read the original hulls. Other operations split at zero (E1),
-/// and only division and remainder exclude zero from the right (E3).
+/// The ranges in different versions. Each one is only made if an operation
+/// needs it.
 #[derive(Clone)]
 struct Prepared {
+    /// As they are in the domain.
     raw: Vec<Part>,
+    /// Split at zero (E1). `None` if that changes nothing.
     signed: OnceCell<Option<Vec<Part>>>,
+    /// The same without 0 (E3).
     divisors: OnceCell<Vec<Part>>,
+    /// Only the ends.
     hulls: OnceCell<IntervalSet>,
+    /// Every value of the primitive.
     full: OnceCell<Vec<Part>>,
+    /// The same without 0.
     full_divisors: OnceCell<Vec<Part>>,
 }
 
 impl Prepared {
+    /// No version is made yet.
     fn new(raw: Vec<Part>) -> Self {
         return Self {
             raw,
@@ -1241,6 +1237,7 @@ impl Prepared {
         };
     }
 
+    /// The ranges, split at zero.
     fn split(&self) -> &[Part] {
         let split = self.signed.get_or_init(|| {
             let crosses = self.raw.iter().any(Part::crosses_zero);
@@ -1253,9 +1250,8 @@ impl Prepared {
 // =============================================================================
 // Known bits
 
-/// The bits every value of a part has in common, in the two's-complement
-/// pattern of its type (E22-E24, E26): `zeros` clear, `ones` set; a bit in
-/// neither is unknown.
+/// Which bits are the same for all numbers of a range: 0 (`zeros`) or 1
+/// (`ones`). All others are not known.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 struct KnownBits {
     zeros: u128,
@@ -1263,10 +1259,9 @@ struct KnownBits {
 }
 
 impl KnownBits {
-    /// E22: the bits a sign-homogeneous part fixes. Its patterns are
-    /// ordered as its values, so every one agrees with both ends above the
-    /// highest bit where they differ; and a class whose modulus `2^t`
-    /// divides fixes the low `t` bits to its residue's.
+    /// The bits that are the same for all numbers of a range (E22). Between 64
+    /// and 127, bit 6 is always 1. For multiples of 4, the lowest two bits are
+    /// always 0.
     fn of(
         part: Part,
         ty: IntTy,
@@ -1277,10 +1272,9 @@ impl KnownBits {
         let mut known = mask & !free.unwrap_or(0);
         let mut ones = lo & known;
         if let Congruence::Class { modulus, residue } = part.congruence {
-            let low = (1u128 << modulus.trailing_zeros().min(ty.bits - 1)) - 1;
-            let low = match modulus.trailing_zeros() >= ty.bits {
-                true => mask,
-                false => low,
+            let low = match modulus.trailing_zeros() {
+                it if it >= ty.bits => mask,
+                it => (1u128 << it) - 1,
             };
             known |= low;
             ones |= residue & low;
@@ -1291,7 +1285,7 @@ impl KnownBits {
         };
     }
 
-    /// E23: a bit of `a & b` is set where both are, clear where either is.
+    /// For `a & b` (E23).
     fn and(
         self,
         that: Self,
@@ -1302,7 +1296,7 @@ impl KnownBits {
         };
     }
 
-    /// E23: a bit of `a | b` is set where either is, clear where both are.
+    /// For `a | b` (E23).
     fn or(
         self,
         that: Self,
@@ -1313,7 +1307,7 @@ impl KnownBits {
         };
     }
 
-    /// E23: a bit of `a ^ b` is known where both are.
+    /// For `a ^ b` (E23).
     fn xor(
         self,
         that: Self,
@@ -1326,7 +1320,7 @@ impl KnownBits {
         };
     }
 
-    /// What two sets of values both fix (E24: over every amount).
+    /// What is known for both.
     fn join(
         self,
         that: Self,
@@ -1337,10 +1331,8 @@ impl KnownBits {
         };
     }
 
-    /// E24: the bits after a shift by `amount`, at most the width. A right
-    /// shift of a signed type fills with the sign bit, of an unsigned one
-    /// with zeros; a left shift fills the low bits with zeros and loses
-    /// the high ones.
+    /// After a shift by `amount` bits (E24). New bits are 0. Only if a negative
+    /// number is shifted to the right, they are 1.
     fn shifted(
         self,
         op: IntOp,
@@ -1367,10 +1359,8 @@ impl KnownBits {
         return Self { zeros, ones };
     }
 
-    /// E26: the values with these bits: their hull (a known sign bit
-    /// orders the patterns as the values; an unknown one puts the negative
-    /// half first), and their class modulo `2^t` for the `t` lowest bits,
-    /// all known.
+    /// The smallest and the largest number with these bits (E26). If the lowest
+    /// bits are known, the numbers also have a remainder in common.
     fn bounds(
         self,
         ty: IntTy,
@@ -1395,10 +1385,8 @@ impl KnownBits {
     }
 }
 
-/// E25: `x << s` on a sign-homogeneous part `lo..=hi` over the amounts
-/// `min..=max`: where every `x · 2^s` lies in the type, no bit is lost and
-/// the shift is that product, monotone in `x` and, by the sign, in `s`;
-/// otherwise any value of the type.
+/// The range of `x << s` (E25). If nothing overflows, this is a multiplication
+/// by a power of two. Otherwise it can be anything.
 fn shl_hull(
     (lo, hi): (Int, Int),
     (min, max): (u32, u32),
@@ -1421,33 +1409,32 @@ fn shl_hull(
 // =============================================================================
 // Analysis
 
+/// The question, for all widths.
 struct Analysis<'a> {
     op: IntOp,
     rhs: Operand,
     policy: OverflowPolicy,
-    /// The subject's type at each pointer width.
+    /// The type for each width.
     types: [IntTy; Width::COUNT],
-    /// The domain's exact form per pointer width: the operands' values and
-    /// the target of the results.
+    /// The valid values for each width.
     forms: [&'a Form; Width::COUNT],
-    /// The most parts an operand of the domain may have (E27).
+    /// How many ranges an operand may have (E27).
     parts: usize,
-    /// Written evidence covers the congruence rules (`Rule::Congruences`).
+    /// Whether `Rule::Congruences` can be used.
     congruent: bool,
-    /// Written evidence covers the known-bits rules (`Rule::KnownBits`).
+    /// Whether `Rule::KnownBits` can be used.
     known: bool,
 }
 
 impl Analysis<'_> {
-    /// Shifts take unsplit amounts; other binary operations borrow the
-    /// same sign-split parts as the left operand or the whole primitive.
+    /// The ranges of the right side. Empty if there is none, and for shifts
+    /// (see `amounts`).
     fn rhs_parts<'a>(
         &self,
         ty: IntTy,
         parts: &'a Prepared,
     ) -> &'a [Part] {
         let (rhs, divisors) = match self.rhs {
-            Operand::Valid if is_shift(self.op) => return &parts.raw,
             Operand::Valid => (parts.split(), &parts.divisors),
             Operand::Every => {
                 let full = parts.full.get_or_init(|| {
@@ -1455,16 +1442,7 @@ impl Analysis<'_> {
                 });
                 (full.as_slice(), &parts.full_divisors)
             }
-            Operand::ShiftAmount => {
-                return &[
-                    Part {
-                        lo: Int::NonNegative(0),
-                        hi: Int::NonNegative(u128::MAX),
-                        congruence: ANY,
-                    },
-                ];
-            }
-            Operand::Unary => return &[],
+            Operand::ShiftAmount | Operand::Unary => return &[],
         };
         if divides(self.op) {
             return divisors.get_or_init(|| without_zero(rhs));
@@ -1472,8 +1450,8 @@ impl Analysis<'_> {
         return rhs;
     }
 
-    /// `Ok` when every result at this width is valid; otherwise the hull of
-    /// the possible results.
+    /// Whether every result is valid for this width. If not, the error is the
+    /// range of the results.
     fn prove(
         &self,
         width: Width,
@@ -1481,12 +1459,11 @@ impl Analysis<'_> {
     ) -> Result<(), (Int, Int)> {
         let ty = self.types[width.index()];
         let form = self.forms[width.index()];
-        // Every operation yields a value of the type, if any.
+        // If everything is valid, the result is too.
         if form.pieces.is_empty() || form.interval() == Some((ty.min, ty.max)) {
             return Ok(());
         }
-        // Above the pieces a form may have, no proof: such a domain is a
-        // roster or many intervals written out (E27).
+        // Too many ranges, for example a long `{…}` (E27).
         if form.pieces.len() > MAX_PIECES {
             return Err((ty.min, ty.max));
         }
@@ -1503,7 +1480,7 @@ impl Analysis<'_> {
         return Err((lo, hi));
     }
 
-    /// The result parts within the type, one or more per operand pair.
+    /// The ranges of the results.
     fn results(
         &self,
         ty: IntTy,
@@ -1513,12 +1490,7 @@ impl Analysis<'_> {
         let mut result = Vec::new();
 
         if is_shift(self.op) {
-            let amounts =
-                IntervalSet::new(rhs.iter().map(|it| it.hull()).collect());
-            let Some((min, max)) = self.amounts(ty, &amounts)
-            else {
-                return result;
-            };
+            let (min, max) = self.amounts(ty);
             for part in lhs {
                 let (lo, hi) = part.hull();
                 let (lo, hi) = match (shifts_left(self.op), lo.is_negative()) {
@@ -1566,8 +1538,7 @@ impl Analysis<'_> {
         return result;
     }
 
-    /// The known bits of `a op b` for a bit operation where written
-    /// evidence covers them (E22, E23), else none.
+    /// The bits that are known for the result of `&`, `|` or `^`.
     fn bits(
         &self,
         a: Part,
@@ -1586,8 +1557,7 @@ impl Analysis<'_> {
         };
     }
 
-    /// The congruence of `a op b` where written evidence covers it, else
-    /// none.
+    /// What the results of `+`, `-` or `*` have in common.
     fn congruence(
         &self,
         a: Congruence,
@@ -1604,58 +1574,21 @@ impl Analysis<'_> {
         };
     }
 
-    /// Effective shift amounts `min..=max`; `None` when no amount yields a
-    /// value.
+    /// By how many bits a shift can move, at least and at most. Larger amounts
+    /// panic, are reduced to these, or give the same result as the largest one
+    /// (E6).
     fn amounts(
         &self,
         ty: IntTy,
-        rhs: &IntervalSet,
-    ) -> Option<(u32, u32)> {
-        let bits = Int::NonNegative(ty.bits as u128);
-        let last = Int::NonNegative(ty.bits as u128 - 1);
-        let in_range = |(lo, hi): &(Int, Int)| {
-            return !lo.is_negative() && *hi <= last;
+    ) -> (u32, u32) {
+        return match unbounded(self.op) {
+            true => (0, ty.bits),
+            false => (0, ty.bits - 1),
         };
-        let small = |it: Int| it.magnitude() as u32;
-        let ranges = match (unbounded(self.op), self.policy) {
-            // Masked: any amount below the width unless all are already.
-            (false, OverflowPolicy::Wrapping) => match rhs.iter().all(in_range)
-            {
-                true => rhs.to_vec(),
-                false => vec![(Int::NonNegative(0), last)],
-            },
-            (false, _) => rhs
-                .iter()
-                .map(|(lo, hi)| {
-                    ((*lo).max(Int::NonNegative(0)), (*hi).min(last))
-                })
-                .filter(|(lo, hi)| lo <= hi)
-                .collect(),
-            // Amounts at or beyond the width, and negative ones, act as the
-            // width itself.
-            (true, _) => rhs
-                .iter()
-                .flat_map(|(lo, hi)| {
-                    let mut parts = Vec::with_capacity(2);
-                    if lo.is_negative() {
-                        parts.push((bits, bits));
-                    }
-                    if !hi.is_negative() {
-                        parts.push((
-                            (*lo).max(Int::NonNegative(0)).min(bits),
-                            (*hi).min(bits),
-                        ));
-                    }
-                    return parts;
-                })
-                .collect(),
-        };
-        let min = ranges.iter().map(|it| it.0).min()?;
-        let max = ranges.iter().map(|it| it.1).max()?;
-        return Some((small(min), small(max)));
     }
 
-    /// Applies the policy to a raw hull and its congruence (E8, E20).
+    /// Changes the range of the results as the type does it if they don't fit
+    /// (E8, E20).
     fn settle(
         &self,
         ty: IntTy,
@@ -1694,8 +1627,8 @@ impl Analysis<'_> {
             }
             return;
         }
-        // Signed `MIN / -1`, `-MIN`, and `abs(MIN)` are exactly MAX + 1 and
-        // wrap to MIN; nothing else of these operations overflows.
+        // These only overflow for `MIN / -1`, `-MIN` and `abs(MIN)`. The result
+        // is then always `MIN`.
         let above = ty.max.successor().map(Ext::Exact);
         if matches!(
             self.op,
@@ -1710,16 +1643,17 @@ impl Analysis<'_> {
             push(ty.min, ty.min, Congruence::Exact(ty.min));
             return;
         }
-        // Wrapped: any value of the type, in the wrapped class (E20).
+        // After an overflow it can be any value, but they may still have
+        // something in common (E20).
         push(ty.min, ty.max, congruence.wrapped(ty));
     }
 
     // -------------------------------------------------------------------------
     // Counterexamples
 
-    /// Values near the type's ends and zero, and near the ends of the
-    /// domain's pieces (`neighbors`: also just outside them), that
-    /// `admits` accepts.
+    /// Values to try: those near 0, near the ends of the type, and near the
+    /// ends of the ranges. `neighbors` also adds the ones just outside of the
+    /// ranges.
     fn candidates(
         &self,
         width: Width,
@@ -1761,6 +1695,8 @@ impl Analysis<'_> {
         return values;
     }
 
+    /// Looks for operands with a result that is not valid. If possible, one
+    /// that works for every width.
     fn refute(
         &self,
         width: Width,
@@ -1813,6 +1749,7 @@ impl Analysis<'_> {
         return first;
     }
 
+    /// Whether this is an example for every width.
     fn refutes_everywhere(
         &self,
         lhs: Int,
@@ -1837,7 +1774,8 @@ impl Analysis<'_> {
     }
 }
 
-/// Splits parts at zero so every part has one sign (E1, E16).
+/// Splits the ranges at zero, so that all numbers of a range have the same sign
+/// (E1, E16).
 fn split(parts: &[Part]) -> Vec<Part> {
     let mut result = Vec::with_capacity(parts.len() + 1);
     for part in parts {
@@ -1853,7 +1791,7 @@ fn split(parts: &[Part]) -> Vec<Part> {
     return result;
 }
 
-/// A divisor's sign-split parts without zero, which yields nothing (E3).
+/// The ranges without 0 (E3).
 fn without_zero(parts: &[Part]) -> Vec<Part> {
     let (zero, one) = (Int::NonNegative(0), Int::NonNegative(1));
     return parts
@@ -1866,7 +1804,8 @@ fn without_zero(parts: &[Part]) -> Vec<Part> {
         .collect();
 }
 
-/// Exact results at the corners of a sign-split pair.
+/// The range of the results, if the smallest and the largest one always come
+/// from the ends of the operands.
 fn corners(
     op: IntOp,
     ty: IntTy,
@@ -1886,8 +1825,7 @@ fn corners(
     ));
 }
 
-/// Raw result hull of a binary operation on a sign-split pair; `None` when
-/// the pair yields no value.
+/// The range of `a op b`. `None` if there is no result.
 fn binary(
     op: IntOp,
     ty: IntTy,
@@ -1895,7 +1833,8 @@ fn binary(
     b: (Int, Int),
 ) -> Option<(Ext, Ext)> {
     return match op {
-        // Monotone in each operand (bilinear for `*`): corners are exact.
+        // If one side gets larger, the result always moves in the same
+        // direction. So only the ends matter (E3).
         IntOp::Add
         | IntOp::Sub
         | IntOp::Mul
@@ -1910,6 +1849,7 @@ fn binary(
     };
 }
 
+/// For `%` and `rem_euclid` (E4).
 fn rem_hull(
     op: IntOp,
     (al, ah): (Int, Int),
@@ -1925,7 +1865,7 @@ fn rem_hull(
     let b_min_int = Int::NonNegative(b_min);
     let b_max_less = Int::NonNegative(b_max - 1);
     return match (a_negative, op) {
-        // |a| < |b|: the remainder is `a` itself.
+        // If `|a| < |b|`, the remainder is `a` itself.
         (false, _) if ah.magnitude() < b_min => Some((point(al), point(ah))),
         (false, _) => {
             Some((point(Int::NonNegative(0)), point(ah.min(b_max_less))))
@@ -1940,7 +1880,7 @@ fn rem_hull(
             )),
             point(Int::NonNegative(0)),
         )),
-        // |a| <= |b|: the remainder is `a + |b|`.
+        // If `|a| <= |b|`, the remainder is `a + |b|`.
         (true, _) if al.magnitude() <= b_min => Some((
             sum(al.checked_add(b_min_int)),
             sum(ah.checked_add(Int::NonNegative(b_max))),
@@ -1949,6 +1889,7 @@ fn rem_hull(
     };
 }
 
+/// For `&` (E5).
 fn bitand_hull(
     (al, ah): (Int, Int),
     (bl, bh): (Int, Int),
@@ -1958,7 +1899,7 @@ fn bitand_hull(
         (false, false) => (point(Int::NonNegative(0)), point(ah.min(bh))),
         (false, true) => (point(Int::NonNegative(0)), point(ah)),
         (true, false) => (point(Int::NonNegative(0)), point(bh)),
-        // Bits above both lower bounds' ones stay set.
+        // The highest bits are 1 in both, so they stay 1.
         (true, true) => {
             let bits = al
                 .bitwise_not()
@@ -1970,6 +1911,7 @@ fn bitand_hull(
     };
 }
 
+/// For `|` (E5).
 fn bitor_hull(
     (al, ah): (Int, Int),
     (bl, bh): (Int, Int),
@@ -1983,7 +1925,8 @@ fn bitor_hull(
     };
 }
 
-/// `a ^ b = !(a ^ !b)`, and `!x` of a negative is non-negative.
+/// For `^` (E5). If an operand is negative, this uses `a ^ b == !(a ^ !b)`,
+/// because `!b` is not negative.
 fn bitxor_hull(
     (al, ah): (Int, Int),
     (bl, bh): (Int, Int),
@@ -2008,7 +1951,7 @@ fn bitxor_hull(
     };
 }
 
-/// Raw result hull of a unary operation on a sign-split interval.
+/// The range of `op a` (E7).
 fn unary(
     op: IntOp,
     ty: IntTy,

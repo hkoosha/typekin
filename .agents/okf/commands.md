@@ -50,9 +50,10 @@ Use `just` and Bash from the root. `TYPEKIN_NIGHTLY` selects the nightly for tes
   the host. Add `--asm --levels 3` for the four assembly targets instead. Both use the offline scratch crate tools.
 - `python3 xscript/benchmarks/proof_forms/bench.py` compares the compile time of `Within` and `Rescale` proofs across
   revisions. Its `README.md` holds the cases and results. A full run takes minutes: narrow it with `--revs`, `--cases`.
-- `python3 xscript/hot_FN/inline.py` measures what inlining `hot::FN` of `typekin-proof` is worth (`same`,
-  `map`), and `xscript/hot_same/bench.py` ways to compare texts. The `README.md` beside each holds
-  the results: measure again when changing the function.
+- `python3 xscript/hot_same/inline.py` and `xscript/hot_map/inline.py` measure what inlining `hot::same` and
+  `hot::rescale` of `typekin-proof` is worth, `xscript/hot_same/bench.py` ways to compare texts, and
+  `xscript/hot_map_exact/bench.py` `hot::rescale` against the same calculation in `u128`. The `README.md` beside each holds the results: measure again when changing the
+  function.
 - Run the affected slow module instead of the whole suite: `just test-fixtures`
   (compile-fail and compile-pass cases, which proof functions run at runtime (`test_hot`), `no_std`, pointer widths, vendored `quote`; tens of seconds warm),
   `just test-asm` (every assembly comparison), `just test-miri` (Miri and the operator sweep). Each accepts additional

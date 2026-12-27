@@ -223,12 +223,12 @@ mod tokens {
     }
 
     #[test]
-    fn primitive_sources_call_only_the_map() {
+    fn primitive_sources_call_only_the_calculation() {
         let config = "domain = ..=100, friend = Rescale for u8";
         let expansion = expanded(config, "pub struct Percent(u8);");
 
         assert!(
-            expansion.contains("proof :: internal :: hot :: map ("),
+            expansion.contains("proof :: internal :: hot :: rescale ("),
             "{config}: {expansion}"
         );
         assert!(

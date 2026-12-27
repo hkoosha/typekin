@@ -1,13 +1,24 @@
-//! The domain language over `f32`/`f64` subjects.
+//! What a domain means for a float type.
 //!
-//! Same syntax as integers. Ranges, rosters, and multiples never hold NaN, and
-//! complement is taken within the type, so `!{0.5}` admits NaN. A domain is
-//! NaN-free when both NaN probes evaluate to false; that drives the `ieee_float`
-//! attribute's `Eq`/`Ord`/`Hash`. The `core` queries (`is_nan`, `is_normal`,
-//! …) become constants when the domain admits values of one answer only.
-//! Functions beyond stable `core` need a math provider: `math = std`
-//! (inherent methods) or `with = nightly` (`::core::fNN::math::f(…)`,
-//! no_std).
+//! This works like `int`: check the types, simplify, and write the code. But
+//! floats have some special rules:
+//!
+//! - **NaN** is in no range, no `{…}` and no `mul(…)`. So it is always in their
+//!   opposite: `!{0.5}` contains NaN. If NaN is not valid, an `ieee_float` can
+//!   have `Eq`, `Ord` and `Hash`.
+//! - **Zero** exists twice. `-0.0 == 0.0`, so both are in `0.0..`. Only
+//!   `is_sign_negative` and a few others can tell them apart.
+//! - **Rounding:** 0.1 doesn't exactly exist as a float. That is fine for a
+//!   range, but not for `mul(0.1)`. It would test for multiples of a slightly
+//!   different number, so it is an error.
+//! - **Methods:** `floor`, `sqrt` and some others are not in stable `core`.
+//!   They need `math = std` or `with = nightly`.
+//!
+//! The macro often needs to know which values are valid, for example the
+//! smallest and the largest one. There are too many floats to try them all. But
+//! the answer can only change at the numbers in the domain, and at a few
+//! special ones such as infinity. So it is enough to test these and their
+//! neighbors (`candidates`).
 
 use std::collections::BTreeMap;
 use std::num::FpCategory;
@@ -65,14 +76,16 @@ use crate::zmachinery::values::{
 // =============================================================================
 // Math provider
 
-/// Where non-`core` float functions come from (`math = …`).
+/// Where methods such as `sqrt` come from (`math = …`).
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub(crate) enum MathProvider {
+    /// Only what stable `core` has.
     #[default]
     Core,
+    /// The standard library.
     Std,
-    /// `::core::fNN::math`: `with = nightly` selects it, so `math` names no
-    /// row of it (ADR 0010).
+    /// `core::f64::math`, which only nightly has. You get it by
+    /// `with = nightly`, so it can't be written after `math =` (ADR 0010).
     Nightly,
 }
 
@@ -96,12 +109,11 @@ impl Parse for MathProvider {
 }
 
 // =============================================================================
-// Untyped NaN probe (parse time; exact for floats)
+// Can NaN be valid?
 
 impl Domain {
-    /// Whether some NaN passes the domain. Ranges, rosters, and multiples
-    /// reject NaN, their complements accept it, every whitelisted function
-    /// maps NaN to NaN, so the answer does not depend on `f32`/`f64`.
+    /// Whether NaN can be valid. This doesn't need the type, because the answer
+    /// is the same for `f32` and `f64`.
     pub(crate) fn admits_nan_untyped(&self) -> bool {
         return [
             false,
@@ -112,6 +124,8 @@ impl Domain {
     }
 }
 
+/// Whether NaN is valid. `negative` is the sign of the NaN, because
+/// `is_sign_negative` can see it.
 fn nan_node(
     node: &Node,
     negative: bool,
@@ -124,6 +138,7 @@ fn nan_node(
     };
 }
 
+/// The same for one test. If a method is called first, NaN stays NaN.
 fn nan_atom(
     atom: &Atom,
     negative: bool,
@@ -147,37 +162,44 @@ fn nan_atom(
 // =============================================================================
 // Typing
 
+/// What a method needs.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum Provided {
-    /// Stable `core` inherent method.
+    /// Nothing, it is in stable `core`.
     Core,
-    /// Needs `math = std` or `with = nightly`.
+    /// `math = std` or `with = nightly`.
     Provider,
 }
 
+/// What is tested: the value itself, or the result of a method.
 #[derive(Clone)]
 struct Operand {
-    /// `None` for the value itself.
+    /// The call. `None` for the value itself.
     call: Option<Call>,
+    /// Tests with the same key can be merged.
     key: OperandKey,
 }
 
 impl Operand {
-    /// The value itself, not a function application.
+    /// Whether the value itself is tested.
     fn is_subject(&self) -> bool {
         return self.key == OperandKey::Subject;
     }
 }
 
+/// The call of a method, such as `copysign(1.0)`.
 #[derive(Clone)]
 struct Call {
     name: Ident,
     function: FnName,
+    /// The arguments as you wrote them.
     args: Vec<TokenStream>,
+    /// The same as numbers.
     values: Vec<f64>,
     provided: Provided,
 }
 
+/// The value itself.
 fn subject() -> Operand {
     return Operand {
         call: None,
@@ -185,7 +207,7 @@ fn subject() -> Operand {
     };
 }
 
-/// The row of `rows` that `lens` names, if a domain uses it as `used`.
+/// The entry of a method in the table `rows`, if a domain can use it like this.
 fn domain_row(
     rows: &'static [CoreFwd],
     lens: &Lens,
@@ -194,6 +216,7 @@ fn domain_row(
     return CoreFwd::of(rows, lens.function?).filter(|it| it.lens == used);
 }
 
+/// Checks a method and its arguments.
 fn type_lens(
     lens: &Lens,
     subject: F,
@@ -222,8 +245,7 @@ fn type_lens(
     });
 }
 
-/// The row of the function `lens` names and where it comes from, if a
-/// domain may apply it under `math`.
+/// Finds the method, and where it comes from.
 fn float_function(
     lens: &Lens,
     subject: F,
@@ -264,7 +286,7 @@ fn float_function(
     };
 }
 
-/// The argument values, checked for `function`.
+/// The arguments as numbers. Stops the build if one of them makes no sense.
 fn float_args(
     lens: &Lens,
     function: FnName,
@@ -274,9 +296,6 @@ fn float_args(
     for arg in &lens.args {
         let value = float_value(arg, subject)?;
         match function {
-            FnName::Copysign if value.is_nan() => {
-                return arg.span.fail("copysign needs a non-NaN constant");
-            }
             FnName::RemEuclid | FnName::DivEuclid => {
                 check_divisor(arg, value, subject)?
             }
@@ -290,7 +309,8 @@ fn float_args(
     return Ok(values);
 }
 
-/// The constant's value in the subject type, widened to `f64` exactly.
+/// The number, as it is after rounding to the type. A number that becomes
+/// infinity or 0 that way is an error.
 fn float_value(
     constant: &Const,
     subject: F,
@@ -318,7 +338,7 @@ fn float_value(
             if value.is_infinite() {
                 return constant.span.fail(format!(
                     "{} overflows {} to infinity",
-                    constant.tokens,
+                    constant.text(),
                     subject.name()
                 ));
             }
@@ -363,6 +383,7 @@ fn float_value(
     return Ok(value);
 }
 
+/// Reads the digits as an `f32` or `f64`.
 fn parse_in(
     digits: &str,
     subject: F,
@@ -373,79 +394,59 @@ fn parse_in(
     };
 }
 
+/// The value of `f64::MAX` and similar constants.
 fn bound_value(
     subject: F,
     name: &str,
 ) -> Option<f64> {
-    return Some(match (subject, name) {
-        (F::F032, "MIN") => f64::from(f32::MIN),
-        (F::F032, "MAX") => f64::from(f32::MAX),
-        (F::F032, "MIN_POSITIVE") => f64::from(f32::MIN_POSITIVE),
-        (F::F032, "EPSILON") => f64::from(f32::EPSILON),
-        (F::F064, "MIN") => f64::MIN,
-        (F::F064, "MAX") => f64::MAX,
-        (F::F064, "MIN_POSITIVE") => f64::MIN_POSITIVE,
-        (F::F064, "EPSILON") => f64::EPSILON,
-        (_, "INFINITY") => f64::INFINITY,
-        (_, "NEG_INFINITY") => f64::NEG_INFINITY,
-        _ => return None,
-    });
+    macro_rules! find {
+        ($($name:ident)*) => {
+            match (name, subject) {
+                $(
+                    (stringify!($name), F::F032) => f64::from(f32::$name),
+                    (stringify!($name), F::F064) => f64::$name,
+                )*
+                _ => return None,
+            }
+        };
+    }
+    return Some(find!(
+        MIN MAX MIN_POSITIVE EPSILON INFINITY NEG_INFINITY
+    ));
 }
 
+/// The value of `f64::consts::PI` and similar constants.
 fn const_value(
     subject: F,
     name: &str,
 ) -> Option<f64> {
-    return Some(match (subject, name) {
-        (F::F032, "PI") => f64::from(core::f32::consts::PI),
-        (F::F032, "TAU") => f64::from(core::f32::consts::TAU),
-        (F::F032, "E") => f64::from(core::f32::consts::E),
-        (F::F032, "SQRT_2") => f64::from(core::f32::consts::SQRT_2),
-        (F::F032, "FRAC_1_SQRT_2") => {
-            f64::from(core::f32::consts::FRAC_1_SQRT_2)
-        }
-        (F::F032, "FRAC_PI_2") => f64::from(core::f32::consts::FRAC_PI_2),
-        (F::F032, "FRAC_PI_3") => f64::from(core::f32::consts::FRAC_PI_3),
-        (F::F032, "FRAC_PI_4") => f64::from(core::f32::consts::FRAC_PI_4),
-        (F::F032, "FRAC_PI_6") => f64::from(core::f32::consts::FRAC_PI_6),
-        (F::F032, "FRAC_PI_8") => f64::from(core::f32::consts::FRAC_PI_8),
-        (F::F032, "FRAC_1_PI") => f64::from(core::f32::consts::FRAC_1_PI),
-        (F::F032, "FRAC_2_PI") => f64::from(core::f32::consts::FRAC_2_PI),
-        (F::F032, "FRAC_2_SQRT_PI") => {
-            f64::from(core::f32::consts::FRAC_2_SQRT_PI)
-        }
-        (F::F032, "LN_2") => f64::from(core::f32::consts::LN_2),
-        (F::F032, "LN_10") => f64::from(core::f32::consts::LN_10),
-        (F::F032, "LOG2_E") => f64::from(core::f32::consts::LOG2_E),
-        (F::F032, "LOG10_E") => f64::from(core::f32::consts::LOG10_E),
-        (F::F032, "LOG2_10") => f64::from(core::f32::consts::LOG2_10),
-        (F::F032, "LOG10_2") => f64::from(core::f32::consts::LOG10_2),
-        (F::F064, "PI") => core::f64::consts::PI,
-        (F::F064, "TAU") => core::f64::consts::TAU,
-        (F::F064, "E") => core::f64::consts::E,
-        (F::F064, "SQRT_2") => core::f64::consts::SQRT_2,
-        (F::F064, "FRAC_1_SQRT_2") => core::f64::consts::FRAC_1_SQRT_2,
-        (F::F064, "FRAC_PI_2") => core::f64::consts::FRAC_PI_2,
-        (F::F064, "FRAC_PI_3") => core::f64::consts::FRAC_PI_3,
-        (F::F064, "FRAC_PI_4") => core::f64::consts::FRAC_PI_4,
-        (F::F064, "FRAC_PI_6") => core::f64::consts::FRAC_PI_6,
-        (F::F064, "FRAC_PI_8") => core::f64::consts::FRAC_PI_8,
-        (F::F064, "FRAC_1_PI") => core::f64::consts::FRAC_1_PI,
-        (F::F064, "FRAC_2_PI") => core::f64::consts::FRAC_2_PI,
-        (F::F064, "FRAC_2_SQRT_PI") => core::f64::consts::FRAC_2_SQRT_PI,
-        (F::F064, "LN_2") => core::f64::consts::LN_2,
-        (F::F064, "LN_10") => core::f64::consts::LN_10,
-        (F::F064, "LOG2_E") => core::f64::consts::LOG2_E,
-        (F::F064, "LOG10_E") => core::f64::consts::LOG10_E,
-        (F::F064, "LOG2_10") => core::f64::consts::LOG2_10,
-        (F::F064, "LOG10_2") => core::f64::consts::LOG10_2,
-        _ => return None,
-    });
+    use core::{
+        f32,
+        f64,
+    };
+
+    macro_rules! find {
+        ($($name:ident)*) => {
+            match (name, subject) {
+                $(
+                    (stringify!($name), F::F032) => {
+                        f32::consts::$name.into()
+                    }
+                    (stringify!($name), F::F064) => f64::consts::$name,
+                )*
+                _ => return None,
+            }
+        };
+    }
+    return Some(find!(
+        PI TAU E SQRT_2 FRAC_1_SQRT_2 FRAC_PI_2 FRAC_PI_3 FRAC_PI_4 FRAC_PI_6
+        FRAC_PI_8 FRAC_1_PI FRAC_2_PI FRAC_2_SQRT_PI LN_2 LN_10 LOG2_E LOG10_E
+        LOG2_10 LOG10_2
+    ));
 }
 
-/// `mul(c)`, `rem_euclid(c)`, `div_euclid(c)`: finite, positive, and exactly
-/// the written decimal (ADR 0002): `mul(0.1)` would test a different
-/// divisor than written.
+/// Checks the number in `mul(…)`, `rem_euclid(…)` and `div_euclid(…)`. It must
+/// exist exactly as a float (ADR 0002). 0.125 does, but 0.1 doesn't.
 fn check_divisor(
     divisor: &Const,
     value: f64,
@@ -474,8 +475,8 @@ fn check_divisor(
     return Ok(());
 }
 
-/// Significant digits and the decimal exponent of a decimal string such as
-/// `1e-3`, `0.125`, or `12.50`.
+/// The digits without zeros at the ends, and where the point is. So `12.50` and
+/// `1.25e1` are the same.
 fn canonical_decimal(text: &str) -> (String, i64) {
     let text = text.replace('_', "");
     let (mantissa, exponent) = match text.find([
@@ -496,6 +497,7 @@ fn canonical_decimal(text: &str) -> (String, i64) {
     return (digits.to_owned(), exponent - leading as i64);
 }
 
+/// All digits of a float. For 0.1 there are 55 of them.
 fn exact_decimal(value: f64) -> String {
     let text = format!("{value:.1100}");
     let text = text.trim_end_matches('0');
@@ -503,8 +505,9 @@ fn exact_decimal(value: f64) -> String {
 }
 
 // =============================================================================
-// Resolved form
+// The domain for one type
 
+/// One end of a range.
 #[derive(Clone)]
 struct Bound {
     value: f64,
@@ -512,13 +515,14 @@ struct Bound {
     inclusive: bool,
 }
 
+/// The domain, after all numbers are known.
 #[derive(Clone)]
 enum FNode {
     Const(bool),
     Or(Vec<FNode>),
     And(Vec<FNode>),
     Not(Box<FNode>),
-    /// Non-NaN values between the bounds; no bounds means `!is_nan`.
+    /// A range. Without ends it contains everything but NaN.
     Interval {
         operand: Operand,
         lo: Option<Bound>,
@@ -541,7 +545,7 @@ enum FNode {
     },
 }
 
-/// A float domain resolved for one subject type.
+/// A domain for `f32` or `f64`.
 #[derive(Clone)]
 pub(crate) struct ResolvedFloatDomain {
     subject: F,
@@ -549,9 +553,8 @@ pub(crate) struct ResolvedFloatDomain {
     root: FNode,
 }
 
-/// Expansion-time counterpart of `typekin_proof::FloatForm`. Interval ends
-/// carry the subject's bits, not the bits of its widened probe value. The
-/// three flags decide membership independently of the intervals.
+/// The valid values as ranges, in the format of `typekin-proof`. The flags say
+/// whether NaN and the two zeros are valid. The ranges say nothing about them.
 #[derive(Debug)]
 pub(crate) struct FloatForm {
     pub(crate) intervals: Vec<FloatInterval>,
@@ -559,6 +562,8 @@ pub(crate) struct FloatForm {
 }
 
 impl Domain {
+    /// Makes the domain for this type. It is an error if no value is valid, or
+    /// if all are.
     pub(crate) fn resolve_float(
         &self,
         subject: F,
@@ -582,6 +587,7 @@ impl Domain {
     }
 }
 
+/// Checks the types in the whole domain.
 fn type_node(
     node: &Node,
     subject: F,
@@ -607,6 +613,7 @@ fn type_node(
     });
 }
 
+/// Checks the types in one test.
 fn type_atom(
     atom: &Atom,
     subject: F,
@@ -665,6 +672,7 @@ fn type_atom(
     });
 }
 
+/// Checks a test such as `is_finite`.
 fn type_predicate(
     lens: &Lens,
     subject: F,
@@ -694,6 +702,7 @@ fn type_predicate(
     });
 }
 
+/// Stops the build if a range is empty, such as `2.0..1.0`.
 fn check_empty_range(
     atom: &Atom,
     lo: &Option<Bound>,
@@ -707,7 +716,8 @@ fn check_empty_range(
     return Ok(());
 }
 
-/// Infinite bounds that include infinity add nothing beyond `!is_nan`.
+/// Drops the ends of a range that say nothing, such as `..=f64::INFINITY`. An
+/// empty range becomes `false`.
 fn clamp(node: FNode) -> FNode {
     let FNode::Interval { operand, lo, hi } = node
     else {
@@ -725,8 +735,9 @@ fn clamp(node: FNode) -> FNode {
 }
 
 // -----------------------------------------------------------------------------
-// Normalization
+// Simplifying
 
+/// Simplifies the domain.
 fn normalize(node: FNode) -> FNode {
     return match node {
         FNode::Or(items) => normalize_or(items),
@@ -739,6 +750,8 @@ fn normalize(node: FNode) -> FNode {
     };
 }
 
+/// Simplifies the parts. `a | (b | c)` becomes `a | b | c`, and the same for
+/// `&` (if `or` is false).
 fn flatten(
     items: Vec<FNode>,
     or: bool,
@@ -755,6 +768,7 @@ fn flatten(
     return result;
 }
 
+/// Which range starts first.
 fn cmp_lo(
     left: &Option<Bound>,
     right: &Option<Bound>,
@@ -771,7 +785,7 @@ fn cmp_lo(
     };
 }
 
-/// The grouping key of an interval; other nodes are not grouped.
+/// Ranges with the same key can be merged. `None` if it is not a range.
 fn interval_key(node: &FNode) -> Option<&OperandKey> {
     return match node {
         FNode::Interval { operand, .. } => Some(&operand.key),
@@ -779,6 +793,7 @@ fn interval_key(node: &FNode) -> Option<&OperandKey> {
     };
 }
 
+/// Simplifies parts that are combined by `|`.
 fn normalize_or(items: Vec<FNode>) -> FNode {
     let items = flatten(items, true);
     if items.iter().any(|it| matches!(it, FNode::Const(true))) {
@@ -789,7 +804,7 @@ fn normalize_or(items: Vec<FNode>) -> FNode {
         .filter(|it| !matches!(it, FNode::Const(false)))
         .collect::<Vec<_>>();
 
-    // N3: per operand, sort and merge overlapping or touching intervals.
+    // Merge the ranges that test the same thing.
     let (order, mut groups) = group_in_order(items, interval_key);
 
     let mut result = Vec::new();
@@ -803,9 +818,10 @@ fn normalize_or(items: Vec<FNode>) -> FNode {
     return collapse(result, FNode::Const(false), FNode::Or);
 }
 
-/// One operand's intersected interval: the operand and its two ends.
+/// A range: what is tested, and its two ends.
 type Ends = (Operand, Option<Bound>, Option<Bound>);
 
+/// Takes a range apart.
 fn parts(node: FNode) -> Ends {
     let FNode::Interval { operand, lo, hi } = node
     else {
@@ -814,11 +830,13 @@ fn parts(node: FNode) -> Ends {
     return (operand, lo, hi);
 }
 
+/// Merges ranges that overlap or touch: `0.0..1.0 | 1.0..2.0` becomes
+/// `0.0..2.0`.
 fn merge_union(intervals: Vec<FNode>) -> Vec<FNode> {
     let mut parts = intervals.into_iter().map(parts).collect::<Vec<_>>();
     parts.sort_by(|left, right| cmp_lo(&left.1, &right.1));
 
-    let mut merged = Vec::<(Operand, Option<Bound>, Option<Bound>)>::new();
+    let mut merged = Vec::<Ends>::new();
     for next in parts {
         let Some(current) = merged.last_mut()
         else {
@@ -855,6 +873,7 @@ fn merge_union(intervals: Vec<FNode>) -> Vec<FNode> {
         .collect();
 }
 
+/// Simplifies parts that are combined by `&`.
 fn normalize_and(items: Vec<FNode>) -> FNode {
     let items = flatten(items, false);
     if items.iter().any(|it| matches!(it, FNode::Const(false))) {
@@ -865,7 +884,7 @@ fn normalize_and(items: Vec<FNode>) -> FNode {
         .filter(|it| !matches!(it, FNode::Const(true)))
         .collect::<Vec<_>>();
 
-    // N4: per operand, intersect intervals at the first one's position.
+    // The same for `&`.
     let (order, groups) = group_in_order(items, interval_key);
     let mut ends = BTreeMap::<OperandKey, Ends>::new();
     for (key, group) in groups {
@@ -902,8 +921,7 @@ fn normalize_and(items: Vec<FNode>) -> FNode {
     return collapse(result, FNode::Const(true), FNode::And);
 }
 
-/// Keeps the greater lower and the smaller upper end; on equal values the
-/// exclusive one, else the left one.
+/// Makes a range smaller, so that it also fits into a second one.
 fn intersect_ends(
     ends: &mut Ends,
     lo: Option<Bound>,
@@ -933,8 +951,8 @@ fn intersect_ends(
     };
 }
 
-/// N8: `!{c}` at an inclusive end of an AND-sibling interval on the same
-/// operand makes that end exclusive; N7 then drops the `!{c}`.
+/// Removes the end of a range if `!{…}` excludes exactly that value:
+/// `0.0.. & !{0.0}` becomes `> 0.0`.
 fn exclusive_ends(
     order: &[Result<OperandKey, FNode>],
     ends: &mut BTreeMap<OperandKey, Ends>,
@@ -962,7 +980,7 @@ fn exclusive_ends(
     }
 }
 
-/// N5 probe: the value itself lies in a finite interval.
+/// Whether the value is in a range with two finite ends.
 fn finite_subject(ends: &BTreeMap<OperandKey, Ends>) -> bool {
     return ends.get(&OperandKey::Subject).is_some_and(|(_, lo, hi)| {
         return lo.as_ref().is_some_and(|it| it.value.is_finite())
@@ -970,14 +988,15 @@ fn finite_subject(ends: &BTreeMap<OperandKey, Ends>) -> bool {
     });
 }
 
-/// N7 and N5: an AND item its sibling intervals already imply.
+/// Whether a test says nothing new, because a range already excludes these
+/// values. An example is `0.0..1.0 & is_finite`.
 fn redundant(
     item: &FNode,
     ends: &BTreeMap<OperandKey, Ends>,
     finite_subject: bool,
 ) -> bool {
     return match item {
-        // N7: `!= c` outside an AND-sibling interval is redundant.
+        // `!{…}` for a value that is not in the range anyway.
         FNode::Ne { operand, value, .. } => {
             ends.get(&operand.key).is_some_and(|(_, lo, hi)| {
                 lo.as_ref().is_some_and(|lo| {
@@ -987,7 +1006,7 @@ fn redundant(
                 })
             })
         }
-        // N5: a finite interval on the value already implies these.
+        // Everything in a range with finite ends is finite.
         FNode::Predicate {
             function: FnName::IsFinite,
             ..
@@ -997,46 +1016,63 @@ fn redundant(
 }
 
 // -----------------------------------------------------------------------------
-// Exact evaluation (probes)
+// Testing values in the macro itself
 
+/// Calls the method, with the precision of the type. An `f32` rounds
+/// differently than an `f64`. If the macro used the wrong one, it could think
+/// that a value is valid when it is not.
 fn apply(
     call: &Call,
     value: f64,
+    subject: F,
 ) -> f64 {
-    let arg = |index: usize| call.values[index];
-    return match call.function {
-        FnName::Abs => value.abs(),
-        FnName::Signum => value.signum(),
-        FnName::Copysign => value.copysign(arg(0)),
-        FnName::Recip => value.recip(),
-        FnName::ToDegrees => value.to_degrees(),
-        FnName::ToRadians => value.to_radians(),
-        FnName::Floor => value.floor(),
-        FnName::Ceil => value.ceil(),
-        FnName::Round => value.round(),
-        FnName::RoundTiesEven => value.round_ties_even(),
-        FnName::Trunc => value.trunc(),
-        FnName::Fract => value.fract(),
-        FnName::MulAdd => value.mul_add(arg(0), arg(1)),
-        FnName::Sqrt => value.sqrt(),
-        FnName::Cbrt => value.cbrt(),
-        FnName::RemEuclid => value.rem_euclid(arg(0)),
-        FnName::DivEuclid => value.div_euclid(arg(0)),
-        _ => f64::NAN,
+    macro_rules! apply {
+        ($float:ident) => {{
+            let value = value as $float;
+            let arg = |index: usize| call.values[index] as $float;
+            let result = match call.function {
+                FnName::Abs => value.abs(),
+                FnName::Signum => value.signum(),
+                FnName::Copysign => value.copysign(arg(0)),
+                FnName::Recip => value.recip(),
+                FnName::ToDegrees => value.to_degrees(),
+                FnName::ToRadians => value.to_radians(),
+                FnName::Floor => value.floor(),
+                FnName::Ceil => value.ceil(),
+                FnName::Round => value.round(),
+                FnName::RoundTiesEven => value.round_ties_even(),
+                FnName::Trunc => value.trunc(),
+                FnName::Fract => value.fract(),
+                FnName::MulAdd => value.mul_add(arg(0), arg(1)),
+                FnName::Sqrt => value.sqrt(),
+                FnName::Cbrt => value.cbrt(),
+                FnName::RemEuclid => value.rem_euclid(arg(0)),
+                FnName::DivEuclid => value.div_euclid(arg(0)),
+                _ => unreachable!("no domain uses {}", call.function.name()),
+            };
+            f64::from(result)
+        }};
+    }
+    return match subject {
+        F::F032 => apply!(f32),
+        F::F064 => apply!(f64),
     };
 }
 
+/// What is tested: `value` itself, or the result of the method.
 fn operand_value(
     operand: &Operand,
     value: f64,
+    subject: F,
 ) -> f64 {
     return match &operand.call {
         None => value,
-        Some(call) => apply(call, value),
+        Some(call) => apply(call, value, subject),
     };
 }
 
-/// Membership of `value`, a `subject` value widened to `f64` exactly.
+/// Whether `value` is valid. An `f32` is passed as an `f64`, which can hold it
+/// exactly.
 fn eval(
     node: &FNode,
     value: f64,
@@ -1048,7 +1084,7 @@ fn eval(
         FNode::And(items) => items.iter().all(|it| eval(it, value, subject)),
         FNode::Not(inner) => !eval(inner, value, subject),
         FNode::Interval { operand, lo, hi } => {
-            let it = operand_value(operand, value);
+            let it = operand_value(operand, value, subject);
             !it.is_nan()
                 && lo.as_ref().is_none_or(|lo| match lo.inclusive {
                     true => it >= lo.value,
@@ -1063,21 +1099,23 @@ fn eval(
             operand,
             value: other,
             ..
-        } => operand_value(operand, value) != *other,
+        } => operand_value(operand, value, subject) != *other,
         FNode::Divisible {
             operand,
             divisor,
             negated,
             ..
-        } => (operand_value(operand, value) % divisor == 0.0) != *negated,
+        } => {
+            (operand_value(operand, value, subject) % divisor == 0.0)
+                != *negated
+        }
         FNode::Predicate { function, .. } => {
             predicate(*function, Class::of(value, subject).witness())
         }
     };
 }
 
-/// The `core` query `function` on `value`; typing admits only the
-/// predicate rows of `CORE_FLOAT`.
+/// The answer of a method such as `is_nan`.
 fn predicate(
     function: FnName,
     value: f64,
@@ -1094,8 +1132,7 @@ fn predicate(
     };
 }
 
-/// The `subject` value next to `value` (a `subject` value widened to `f64`
-/// exactly), upward or downward, widened again.
+/// The next float above or below `value`.
 fn step(
     value: f64,
     subject: F,
@@ -1109,9 +1146,8 @@ fn step(
     };
 }
 
-/// Adds the values where a test on the value itself may change its truth
-/// (interval ends, `!=` values) to `breakpoints`; or says why some test
-/// changes it elsewhere too.
+/// Collects the numbers where the answer can change. If a method or `mul` is
+/// used, they are not known. Then the error says why.
 fn breakpoints_of(
     node: &FNode,
     breakpoints: &mut Vec<f64>,
@@ -1147,8 +1183,8 @@ fn breakpoints_of(
     return Ok(());
 }
 
-/// The intervals on the value whose union `node` is, as `(lo, hi)` ends
-/// (`None` unbounded); `None` where it is not such a union.
+/// The ranges of a domain that is nothing but ranges. `None` otherwise. An end
+/// that is `None` is open.
 fn value_intervals(
     node: &FNode
 ) -> Option<Vec<(Option<&Bound>, Option<&Bound>)>> {
@@ -1170,8 +1206,8 @@ fn value_intervals(
 }
 
 impl ResolvedFloatDomain {
-    /// The normalized union, retaining the original bound tokens and
-    /// exclusive ends rather than rounding to adjacent float values.
+    /// The ranges as text, such as `0.0..=0.5 | 1.0..`. `None` if they can't be
+    /// written like that.
     pub(crate) fn interval_text(&self) -> Option<String> {
         let mut text = String::new();
         for (lo, hi) in value_intervals(&self.root)? {
@@ -1198,8 +1234,7 @@ impl ResolvedFloatDomain {
         return (!text.is_empty()).then_some(text);
     }
 
-    /// Membership of `value` (an exact `f32` value when the subject is
-    /// `f32`).
+    /// Whether `value` is valid.
     pub(crate) fn contains(
         &self,
         value: f64,
@@ -1207,12 +1242,9 @@ impl ResolvedFloatDomain {
         return eval(&self.root, value, self.subject);
     }
 
-    /// The values where a test on the value itself may change its truth
-    /// (both signs of the breakpoints: interval ends and `!=` values, both
-    /// zeros, `MIN_POSITIVE`, `MAX`, and the infinities), each with its
-    /// neighbours: between consecutive breakpoints every such test is
-    /// constant, so these values stand for every number. Function lenses
-    /// and `mul` are not constant there.
+    /// Values that are enough to test: all numbers where the answer can change,
+    /// both with plus and minus, and their neighbors. Between two of these the
+    /// answer is always the same.
     fn candidates(
         &self,
         node: &FNode,
@@ -1244,21 +1276,20 @@ impl ResolvedFloatDomain {
             .collect());
     }
 
+    /// The same in order, and each only once. `-0.0` and `0.0` are both kept.
     fn sorted_candidates(
         &self,
         node: &FNode,
     ) -> Result<Vec<f64>, String> {
         let mut candidates = self.candidates(node)?;
         candidates.sort_unstable_by(f64::total_cmp);
-        // Keep both signs of zero for sign tests.
+        // `==` would drop one of the zeros.
         candidates.dedup_by(|a, b| a.to_bits() == b.to_bits());
         return Ok(candidates);
     }
 
-    /// `Some(true)` where every value passes, NaN included, `Some(false)`
-    /// where none does: decided over the `candidates` and both NaNs where
-    /// the candidates stand for every number, else from the normalized tree
-    /// alone.
+    /// `Some(true)` if every value is valid, `Some(false)` if none is. `None`
+    /// otherwise, or if it is not known.
     fn uniform(&self) -> Option<bool> {
         if let FNode::Const(it) = self.root {
             return Some(it);
@@ -1275,10 +1306,8 @@ impl ResolvedFloatDomain {
         return verdicts.all(|it| it == first).then_some(first);
     }
 
-    /// The `candidates` in ascending `total_cmp` order, each with whether
-    /// it is a member. A union of intervals on the value marks the run of
-    /// candidates each interval covers, found by binary search; any other
-    /// domain evaluates each candidate.
+    /// All candidates, and whether they are valid. If the domain only has
+    /// ranges, this is faster than testing each one.
     fn members(&self) -> Result<Vec<(f64, bool)>, String> {
         let candidates = self.sorted_candidates(&self.root)?;
         let Some(intervals) = value_intervals(&self.root)
@@ -1288,9 +1317,8 @@ impl ResolvedFloatDomain {
                 .map(|it| (it, self.contains(it)))
                 .collect());
         };
-        // Interval tests are monotone along the order: `-0.0` and `0.0`,
-        // the one pair it splits that compares equal, pass alike, and no
-        // candidate is NaN.
+        // The candidates are sorted, so each range covers some of them in a
+        // row. NaN is not one of them, and both zeros are in the same ranges.
         let mut covers = vec![0isize; candidates.len() + 1];
         for (lo, hi) in intervals {
             let start = candidates.partition_point(|&it| {
@@ -1321,12 +1349,12 @@ impl ResolvedFloatDomain {
             .collect());
     }
 
-    /// An exact form for publication or a proof target, or the reason no
-    /// such form represents this domain.
+    /// The valid values as ranges, or why that's not possible.
     pub(crate) fn form(&self) -> Result<FloatForm, String> {
         return self.form_of(&self.root);
     }
 
+    /// The same for a part of the domain.
     fn form_of(
         &self,
         node: &FNode,
@@ -1334,8 +1362,8 @@ impl ResolvedFloatDomain {
         let passes = |value| eval(node, value, self.subject);
         let nan = passes(f64::NAN);
         if nan != passes(-f64::NAN) {
-            // One flag cannot express this exactly, and widening a NaN
-            // need not preserve its sign.
+            // There is only one flag for NaN, and its sign can change when an
+            // `f32` becomes an `f64`.
             return Err("the domain distinguishes NaNs by sign".to_string());
         }
 
@@ -1345,10 +1373,8 @@ impl ResolvedFloatDomain {
         };
         let mut intervals = Vec::new();
         if let Some(ranges) = value_intervals(node) {
-            // Normalization sorted and merged these. End each at its least
-            // and greatest member, dropping empty gaps between adjacent
-            // floats and beyond the infinities, even inside a nonempty
-            // union.
+            // These are already sorted and merged. Move each end to the last
+            // value that is still valid. If nothing is left, drop the range.
             for (lo, hi) in ranges {
                 let (lo, left) = lo.map_or((f64::NEG_INFINITY, true), |it| {
                     (it.value, it.inclusive)
@@ -1381,10 +1407,10 @@ impl ResolvedFloatDomain {
             }
         }
         else {
-            // Every transition is between adjacent candidates: the cuts
-            // include both neighbours of every bound and class boundary.
-            // A run therefore covers all intervening subject values, with
-            // the two zero signs decided separately below.
+            // The answer only changes between two candidates that are
+            // neighbors. So everything between two valid ones in a row is valid
+            // too. The zeros are not included, because they have their own
+            // flags.
             let mut run = None;
             for value in self.sorted_candidates(node)? {
                 if value == 0.0 {
@@ -1411,14 +1437,13 @@ impl ResolvedFloatDomain {
         });
     }
 
-    /// The least and the greatest member that is a number, `+0.0` rather
-    /// than `-0.0` where both pass; or why they are not found at
-    /// expansion. Each extreme is one of the `candidates`.
+    /// The smallest and the largest valid number, or why they are not known. If
+    /// both zeros are valid, this uses `0.0`.
     pub(crate) fn extremes(&self) -> Result<(f64, f64), String> {
         return self.extremes_of(&self.members()?);
     }
 
-    /// `extremes` among `members`, in `members`' order.
+    /// The same for these candidates.
     fn extremes_of(
         &self,
         members: &[(f64, bool)],
@@ -1439,12 +1464,11 @@ impl ResolvedFloatDomain {
         return Ok((positive_zero(least), positive_zero(greatest)));
     }
 
-    /// The extremes, where the members are every number between them (both
-    /// zeros where zero lies between) and no NaN: then clamping a number
-    /// into them yields a member. `None` otherwise, or where the
-    /// `candidates` do not stand for every number.
+    /// The same as `extremes`, but only if there are no gaps and NaN is not
+    /// valid. Then a number outside can be moved to the nearest end
+    /// (`make_clamped`).
     pub(crate) fn interval(&self) -> Option<(f64, f64)> {
-        if self.contains(f64::NAN) || self.contains(-f64::NAN) {
+        if self.admits_nan() {
             return None;
         }
         let members = self.members().ok()?;
@@ -1456,13 +1480,14 @@ impl ResolvedFloatDomain {
             .then_some((least, greatest));
     }
 
-    /// Some NaN passes.
+    /// Whether NaN is valid.
     pub(crate) fn admits_nan(&self) -> bool {
         return self.contains(f64::NAN) || self.contains(-f64::NAN);
     }
 
-    /// Whether this zero can pass, even when the form is opaque. Do not
-    /// rely on evaluating the target's math provider on the macro host.
+    /// Whether `0.0` is valid, or `-0.0` (`negative`). It also says yes if that
+    /// is not known. The macro can't be sure what a method of `math` returns on
+    /// the machine where your code runs.
     pub(crate) fn admits_zero(
         &self,
         negative: bool,
@@ -1476,27 +1501,25 @@ impl ResolvedFloatDomain {
             != Some(false);
     }
 
-    /// Every valid `x` and `y` have a valid `min`, `max`, and `clamp`: each
-    /// returns one of its operands, except a NaN, whose sign `core` leaves
-    /// open, so a NaN must pass whatever its sign, or none may.
+    /// Whether `min`, `max` and `clamp` always return a valid value. They
+    /// return one of their operands. Only the sign of a NaN can change.
     pub(crate) fn select_closed(&self) -> bool {
         return self.contains(f64::NAN) == self.contains(-f64::NAN);
     }
 
-    /// Every valid `x` has a valid `-x`, proven per atom; `!`, `&&`, and
-    /// `||` keep the property.
+    /// Whether `-x` is valid for every valid `x`. `false` can also mean that it
+    /// didn't find out.
     pub(crate) fn neg_closed(&self) -> bool {
         return symmetric(&self.root);
     }
 
-    /// Every valid `x` has a valid `abs(x)`.
+    /// The same for `x.abs()`.
     pub(crate) fn abs_closed(&self) -> bool {
         return abs_closed(&self.root);
     }
 
-    /// Every valid `x` has a valid `signum(x)`: `1.0` or `-1.0` by its sign,
-    /// and for a NaN, whose sign `core` leaves open. Each sign ×
-    /// category class the domain may admit asks for its answer.
+    /// The same for `x.signum()`. The result is 1.0 or -1.0, or NaN with any
+    /// sign.
     pub(crate) fn signum_closed(&self) -> bool {
         return Class::all()
             .filter(|class| {
@@ -1511,8 +1534,8 @@ impl ResolvedFloatDomain {
             });
     }
 
-    /// The answer every valid value gives to the `core` query `function`
-    /// (`is_nan`, `is_normal`, …), when the domain decides it.
+    /// The answer of a method such as `is_nan`, if it is the same for every
+    /// valid value.
     pub(crate) fn query(
         &self,
         function: FnName,
@@ -1526,6 +1549,7 @@ impl ResolvedFloatDomain {
         return answers.all(|it| it == first).then_some(first);
     }
 
+    /// The code that tests `value`.
     pub(crate) fn emit(
         &self,
         value: &TokenStream,
@@ -1534,13 +1558,14 @@ impl ResolvedFloatDomain {
     }
 }
 
-/// `abs` and `copysign` ignore the sign of their input.
+/// Whether the method returns the same for `x` and `-x`.
 fn sign_blind(operand: &Operand) -> bool {
     return operand.call.as_ref().is_some_and(|it| {
         matches!(it.function, FnName::Abs | FnName::Copysign)
     });
 }
 
+/// Whether every test gives the same answer for `x` and `-x`.
 fn symmetric(node: &FNode) -> bool {
     return match node {
         FNode::Const(_) => true,
@@ -1565,7 +1590,7 @@ fn symmetric(node: &FNode) -> bool {
         FNode::Ne { operand, value, .. } if operand.is_subject() => {
             *value == 0.0
         }
-        // `fmod` takes the dividend's sign; `-0.0 == 0.0`.
+        // `%` keeps the sign of the value, and `-0.0 == 0.0`.
         FNode::Divisible { operand, .. } => operand.is_subject(),
         FNode::Predicate { function, .. } => {
             !matches!(function, FnName::IsSignPositive | FnName::IsSignNegative)
@@ -1574,13 +1599,14 @@ fn symmetric(node: &FNode) -> bool {
     };
 }
 
+/// Whether every test that is true for `x` is also true for `x.abs()`.
 fn abs_closed(node: &FNode) -> bool {
     if symmetric(node) {
         return true;
     }
     return match node {
         FNode::Or(items) | FNode::And(items) => items.iter().all(abs_closed),
-        // `x >= 0` (`-0.0` included) makes `abs(x) == x` as compared.
+        // For these values, `x.abs() == x`.
         FNode::Interval {
             operand,
             lo: Some(lo),
@@ -1594,10 +1620,11 @@ fn abs_closed(node: &FNode) -> bool {
 }
 
 // -----------------------------------------------------------------------------
-// Query answers
+// Kinds of floats
 
-/// The `core` queries tell values apart only by sign and category: each
-/// query answers alike on every value of a class.
+/// A kind of float: its sign, and whether it is NaN, infinite, zero, subnormal
+/// or normal. Methods such as `is_nan` return the same for all floats of one
+/// kind.
 #[derive(Clone, Copy)]
 struct Class {
     negative: bool,
@@ -1605,6 +1632,7 @@ struct Class {
 }
 
 impl Class {
+    /// All ten of them.
     fn all() -> impl Iterator<Item = Self> {
         return [
             FpCategory::Nan,
@@ -1623,8 +1651,8 @@ impl Class {
         });
     }
 
-    /// The class of `value`, a `subject` value widened to `f64` exactly: an
-    /// `f32` subnormal is a normal `f64`.
+    /// The kind of `value`. The type matters, because a subnormal `f32` is a
+    /// normal `f64`.
     fn of(
         value: f64,
         subject: F,
@@ -1639,10 +1667,8 @@ impl Class {
         };
     }
 
-    /// An `f64` of this class, answering every query as the class does.
-    /// NaN (whatever its payload), the infinity, and the zero also behave
-    /// alike in both widths and under every domain function, so they probe
-    /// the domain exactly; the other classes span many values.
+    /// A float of this kind. For NaN, infinity and zero, there is no other that
+    /// could give a different answer. For the other two it is only an example.
     fn witness(self) -> f64 {
         let it = match self.category {
             FpCategory::Nan => f64::NAN,
@@ -1654,8 +1680,8 @@ impl Class {
         return if self.negative { -it } else { it };
     }
 
-    /// The least and greatest `subject` values of a subnormal or normal
-    /// class, widened to `f64` exactly.
+    /// The smallest and the largest float of this kind. `None` for NaN,
+    /// infinity and zero, which need no range.
     fn span(
         self,
         subject: F,
@@ -1680,8 +1706,8 @@ impl Class {
         });
     }
 
-    /// Whether every value of this class passes `node` (`Some(true)`), none
-    /// does (`Some(false)`), or the analysis cannot tell.
+    /// Whether all floats of this kind are valid (`Some(true)`), or none
+    /// (`Some(false)`). `None` if only some are, or if it is not known.
     fn verdict(
         self,
         node: &FNode,
@@ -1695,9 +1721,8 @@ impl Class {
         };
     }
 
-    /// Sound over the values `first..=last`: interval and `!=` tests on the
-    /// value itself are decided, predicates are constant on the class, and
-    /// everything else is unknown.
+    /// The same for all floats from `first` to `last`, which must be of this
+    /// kind.
     fn span_verdict(
         self,
         node: &FNode,
@@ -1732,7 +1757,7 @@ impl Class {
                 if below || above {
                     Some(false)
                 }
-                // Intervals are convex.
+                // If both ends are in the range, so is everything between them.
                 else if eval(node, first, subject)
                     && eval(node, last, subject)
                 {
@@ -1753,6 +1778,7 @@ impl Class {
     }
 }
 
+/// The code of what is tested: the value, or the call of a method.
 fn operand_tokens(
     operand: &Operand,
     value: &TokenStream,
@@ -1774,6 +1800,7 @@ fn operand_tokens(
     };
 }
 
+/// The code of a part. It gets parentheses if it is a list.
 fn emit_operand(
     node: &FNode,
     value: &TokenStream,
@@ -1787,6 +1814,7 @@ fn emit_operand(
     };
 }
 
+/// The code of the domain.
 fn emit(
     node: &FNode,
     value: &TokenStream,

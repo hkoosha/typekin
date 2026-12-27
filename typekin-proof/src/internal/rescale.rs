@@ -1,5 +1,5 @@
 //! Where the scale of a `Rescale` friend starts, and how long it is.
-//! [`map`](crate::internal::hot::map) does the calculation.
+//! [`hot::rescale`](crate::internal::hot::rescale) does the calculation.
 
 use crate::internal::hot::Scale;
 use crate::internal::int_within::{

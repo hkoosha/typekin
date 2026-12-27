@@ -1,4 +1,4 @@
-//! The callers of `hot::map` that `inline.py` measures: a `Rescale` friend's
+//! The callers of `hot::rescale` that `inline.py` measures: a `Rescale` friend's
 //! conversion, from and onto spans of each size.
 
 #![allow(unexpected_cfgs)]
@@ -16,7 +16,7 @@ use typekin_proof::internal::hot::{
     Scale,
 };
 
-/// `hot::map` inlined as it is, or through a call.
+/// `hot::rescale` inlined as it is, or through a call.
 #[cfg_attr(inlined, inline(always))]
 #[cfg_attr(called, inline(never))]
 fn measured(
@@ -26,7 +26,7 @@ fn measured(
     signed: bool,
     round: Round,
 ) -> u128 {
-    return hot::map(value, source, target, signed, round);
+    return hot::rescale(value, source, target, signed, round);
 }
 
 macro_rules! conversions {
