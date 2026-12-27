@@ -26,13 +26,15 @@ use crate::typ::integral::flags::{
     IntegralFlag,
     IntegralName,
 };
-use crate::typ::integral::maker::IntegralTarget;
+use crate::typ::integral::target::IntegralTarget;
 use crate::zmachinery::facet::base::Facet;
 use crate::zmachinery::flags::Flag as _;
 use crate::zmachinery::lib::{
     Failure,
     Named as _,
     derive_attr,
+    panic_with,
+    unsafe_block,
 };
 use crate::zmachinery::names::Names;
 use crate::zmachinery::quote::quote;
@@ -246,7 +248,7 @@ pub(crate) enum Base {
         enumerated: Option<(Int, Int, Ident)>,
     },
     /// A `NonZero` that holds the value in a changed form, so that a value
-    /// outside the domain becomes 0 (`storage = niche`, ADR 0034).
+    /// outside the domain becomes 0 (`storage = niche`, ADR 0012).
     Niche([Niche; Width::COUNT]),
     /// A `pattern_type!` from `lo` to `hi`, of any size (`storage = pattern`,
     /// nightly only).
@@ -308,10 +310,12 @@ pub(crate) struct StoragePlan {
 }
 
 impl StoragePlan {
+    /// Stores the primitive itself.
     pub(crate) fn primitive(raw: impl Into<Num>) -> Self {
         return Self::new(raw, false);
     }
 
+    /// Stores the primitive itself, or a `NonZero`.
     pub(crate) fn new(
         raw: impl Into<Num>,
         non_zero: bool,
@@ -385,7 +389,7 @@ impl StoragePlan {
         &self,
         body: TokenStream,
     ) -> TokenStream {
-        return crate::zmachinery::lib::unsafe_block(self.unsafe_span, body);
+        return unsafe_block(self.unsafe_span, body);
     }
 
     /// Whether the field holds something else than the primitive.
@@ -396,7 +400,7 @@ impl StoragePlan {
     /// Whether a write can panic. Only the primitive takes every value. With
     /// `unsafe_code = allow`, most storage checks only in debug builds.
     pub(crate) fn write_panics(&self) -> bool {
-        return self.base != Base::Plain;
+        return self.rewrites_field();
     }
 
     /// Which error a write panics with if the value can't be stored.
@@ -431,6 +435,7 @@ impl StoragePlan {
         };
     }
 
+    /// The name of the matching `NonZero`, such as `NonZeroU8`.
     fn non_zero_name(&self) -> &'static str {
         return self
             .raw
@@ -439,6 +444,7 @@ impl StoragePlan {
             .non_zero_rust_name();
     }
 
+    /// The type of the field.
     pub(crate) fn field_type(&self) -> TokenStream {
         let raw = self.raw;
         return match &self.base {
@@ -523,7 +529,7 @@ impl StoragePlan {
         raw: TokenStream,
         unstorable: &str,
     ) -> TokenStream {
-        let panic = crate::zmachinery::lib::panic_with(unstorable);
+        let panic = panic_with(unstorable);
         let checked = |stored: TokenStream| {
             return quote! {
                 match #stored {
@@ -888,6 +894,8 @@ impl StoragePlan {
         };
     }
 
+    /// The code that stops the build if the type doesn't have the size and
+    /// alignment that it should have.
     pub(crate) fn layout_assertions(
         &self,
         target: &TokenStream,
@@ -902,8 +910,8 @@ impl StoragePlan {
     }
 }
 
-/// Checks that `target` has the size and alignment of `held`. This is also used
-/// in the facet crate's `assert_layout`.
+/// Stops the build unless `target` has the size and alignment of `held`. The
+/// facet crate's `assert_layout` uses this too.
 pub(crate) fn layout_checks(
     target: &TokenStream,
     held: &impl quote::ToTokens,
@@ -1072,7 +1080,7 @@ impl Cfg {
         if UnsafeCode::DISABLED {
             return span.fail(
                 "storage = pattern needs `unsafe_code = allow`, but \
-                TYPEKIN_NO_UNSAFE=1 is set for this build",
+                TYPEKIN_NO_UNSAFE is on for this build",
             );
         }
         if !self.flags.has(IntegralFlag::Nightly) {

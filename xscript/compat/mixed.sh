@@ -26,7 +26,6 @@ for package in typekin typekin-macro typekin-facet; do
     cp "$root/$package/Cargo.toml" "$other/$package/"
     ln -s "$root/$package/src" "$other/$package/src"
 done
-cp "$root/typekin-macro/build.rs" "$other/typekin-macro/"
 cd "$work/graph"
 
 library() {

@@ -7,7 +7,10 @@ mod tests {
     use quote::format_ident;
     use syn::parse::Parser as _;
 
-    use crate::typ::integral::cfg::Cfg;
+    use crate::typ::integral::cfg::{
+        Cfg,
+        UnsafeCode,
+    };
     use crate::typ::integral::maker::{
         ekran,
         ekran_with,
@@ -613,7 +616,7 @@ mod tests {
 
         // The ordinary build uses unchecked reads and writes and vouches
         // for the domain. The certification build must remove every block.
-        assert_eq!(blocks == 0, cfg!(typekin_no_unsafe), "{input}");
+        assert_eq!(blocks == 0, UnsafeCode::DISABLED, "{input}");
     }
 
     #[test]
@@ -641,7 +644,7 @@ mod tests {
         let expansion = item_expansion(input, source);
 
         // Only vouching for the published domain (U8) needs a block.
-        let expected = usize::from(!cfg!(typekin_no_unsafe));
+        let expected = usize::from(!UnsafeCode::DISABLED);
         assert_eq!(unsafe_blocks(expansion), expected, "{input}");
     }
 

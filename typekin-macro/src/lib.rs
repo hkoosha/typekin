@@ -639,9 +639,11 @@ mod ztests;
 /// `[env]`), is a kill switch: every typekin type of every crate in that
 /// build, dependencies included, expands as `unsafe_code = deny`, over the
 /// per-type key and the manifest (precedence: the variable, key, manifest,
-/// `allow`). Only unset and `1` are accepted; changing it rebuilds this
-/// crate. A per-type `unsafe_code = allow` is overridden, not an error;
-/// `storage = pattern` stays an error that names `TYPEKIN_NO_UNSAFE`. Narrow storage then loses its enum (`Option` may grow),
+/// `allow`). `1`, `true`, `TRUE`, and `True` turn it on; unset, `0`, `false`,
+/// `FALSE`, and `False` leave it off; any other value fails the build. Changing
+/// it rebuilds this crate. A per-type `unsafe_code = allow` is overridden, not
+/// an error; `storage = pattern` stays an error that names
+/// `TYPEKIN_NO_UNSAFE`. Narrow storage then loses its enum (`Option` may grow),
 /// and unchecked reads and arithmetic become checked. No type
 /// vouches in such a build, so every `friend` is checked like a `mapped` type.
 ///

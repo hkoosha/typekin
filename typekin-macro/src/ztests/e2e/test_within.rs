@@ -289,10 +289,6 @@ mod text_friends {
     }
 
     #[test]
-    #[cfg_attr(
-        typekin_no_unsafe,
-        should_panic(expected = "Paint: friend value not in")
-    )]
     fn implied_source_skips_validation() {
         let outside = color_outside("purple");
 
@@ -324,7 +320,7 @@ mod text_friends {
 
         let paint = Paint::try_of(outside);
 
-        assert_eq!(paint.is_ok(), !cfg!(typekin_no_unsafe));
+        assert!(paint.is_ok());
     }
 
     #[test]
@@ -363,7 +359,7 @@ mod unvouched {
     fn ordinary_source_vouches() {
         let domain = Centile::DOMAIN;
 
-        assert_eq!(domain.is_vouched(), !cfg!(typekin_no_unsafe));
+        assert!(domain.is_vouched());
     }
 
     #[test]

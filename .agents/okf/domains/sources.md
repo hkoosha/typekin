@@ -26,8 +26,8 @@ Paths beginning with `src/` are relative to `typekin-macro/`. See the [workspace
   `PartialOrd` (`explicit_float_order`), and the unsupported float names; `cfg.rs` the float-only `impl Cfg` items: the
   entry parsers (`parse_ieee_float`, `parse_total_float`, `parse_normalized_float`) and the float defaults, totality, and
   zero checks of resolution. Float domain analysis stays shared in `src/domain/float.rs`.
-- `src/typ/integral/`: `maker.rs` holds the integral entry (`ekran`, `ekran_with`), the target model, and the emitter
-  orchestration; its siblings hold the rest: `cfg.rs` (configuration, the type-wide settings `TypeWide`,
+- `src/typ/integral/`: `maker.rs` holds the integral entry (`ekran`, `ekran_with`) and the emitter orchestration,
+  `target.rs` the target model (`IntegralTarget`: generics, markers, and `Self`); its siblings hold the rest: `cfg.rs` (configuration, the type-wide settings `TypeWide`,
   resolution, the slot builder, and `translate`), `flags.rs` (`IntegralFlag` with its `FlagRow` table and `IntegralName`
   with its names table), `storage.rs` (the value field's storage: `Base`, `Niche`, `StoragePlan`, the one path that
   reads or writes it, and the `impl Cfg` methods that settle it), `compute.rs` (`Maker::compute`: the one writer of an

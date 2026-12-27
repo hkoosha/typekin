@@ -1129,10 +1129,6 @@ mod typekin_friends {
     }
 
     #[test]
-    #[cfg_attr(
-        typekin_no_unsafe,
-        should_panic(expected = "Phrase: friend value rejected by len, chars")
-    )]
     fn implied_source_skips_validation() {
         let outside = word_outside("NOT A WORD!");
 
@@ -1159,12 +1155,6 @@ mod typekin_friends {
     }
 
     #[test]
-    #[cfg_attr(
-        typekin_no_unsafe,
-        should_panic(
-            expected = "Command: friend value rejected by len, chars"
-        )
-    )]
     fn implied_constraints_skip_only_the_declarative_part() {
         let outside = word_outside("NOT A WORD!");
 
@@ -1184,10 +1174,6 @@ mod typekin_friends {
     }
 
     #[test]
-    #[cfg_attr(
-        typekin_no_unsafe,
-        should_panic(expected = "Tint: friend value rejected by len, chars")
-    )]
     fn literal_source_whose_values_pass_is_implied() {
         let outside = hue_outside("NOT A HUE!");
 
@@ -1197,10 +1183,6 @@ mod typekin_friends {
     }
 
     #[test]
-    #[cfg_attr(
-        typekin_no_unsafe,
-        should_panic(expected = "Paint: friend value not in")
-    )]
     fn literal_subset_skips_the_membership_check() {
         let text = "purple";
         let outside = hue_outside(text);
@@ -1236,10 +1218,8 @@ mod typekin_friends {
 
         let command = Command::try_of(outside);
 
-        assert_eq!(command.is_ok(), !cfg!(typekin_no_unsafe));
-        if let Ok(command) = command {
-            assert_eq!(command.as_str(), "NOT A WORD!");
-        }
+        assert!(command.is_ok());
+        assert_eq!(command.unwrap().as_str(), "NOT A WORD!");
     }
 
     #[test]
@@ -1324,7 +1304,7 @@ mod unvouched_sources {
     fn an_ordinary_text_vouches() {
         let domain = Word::DOMAIN;
 
-        assert_eq!(domain.is_vouched(), !cfg!(typekin_no_unsafe));
+        assert!(domain.is_vouched());
         assert_eq!(domain.length(), (1..=8).into());
         assert_eq!(domain.chars(), &[97..=122]);
     }

@@ -437,12 +437,6 @@ mod friends {
     }
 
     #[test]
-    #[cfg_attr(
-        typekin_no_unsafe,
-        should_panic(
-            expected = "BoxLabel: friend value rejected by len, chars"
-        )
-    )]
     fn implied_string_source_skips_validation_into_box_str() {
         let outside = string_tag_outside("NOT A TAG!");
 
@@ -452,12 +446,6 @@ mod friends {
     }
 
     #[test]
-    #[cfg_attr(
-        typekin_no_unsafe,
-        should_panic(
-            expected = "BoxLabel: friend value rejected by len, chars"
-        )
-    )]
     fn implied_static_source_skips_validation_into_box_str() {
         let outside = static_tag_outside("NOT A TAG!");
 

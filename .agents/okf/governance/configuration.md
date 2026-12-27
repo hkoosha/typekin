@@ -3,7 +3,7 @@ type: governance
 title: "Configuration"
 description: "Accepted keys, item attributes, flag resolution and unsafe-code precedence."
 sources:
-  - resource: "typekin macro configuration and attribute checks, typekin-macro/build.rs and workspace manifests"
+  - resource: "typekin macro configuration and attribute checks, and workspace manifests"
 ---
 # Configuration
 
@@ -52,11 +52,13 @@ default is not a Cargo feature: feature unification would change other crates' t
 The kill switch is the environment variable `TYPEKIN_NO_UNSAFE`, set by whoever builds (CI, a certification build, or
 the workspace's own `.cargo/config.toml` `[env]`, which Cargo applies only to the build at hand, never to dependents),
 so a published crate cannot impose it; it is not a Cargo feature, since unification would let any crate impose it.
-`build.rs` prints `cargo:rerun-if-env-changed=TYPEKIN_NO_UNSAFE`, accepts only unset or `1` (any other value fails the
-build with a clear message), and sets a `cfg` the macro reads at its own compile time, so changing the variable
-rebuilds `typekin-macro` and re-expands every dependent. Never read the variable during expansion (untracked on
-stable; `proc_macro::tracked_env` is nightly-only); `RUSTFLAGS --cfg` does not reach proc macros under `--target`. Set
-to `1`, every typekin type of every crate in that build, dependencies included, expands as `deny`, overriding the key
+`UnsafeCode::DISABLED` reads it with `option_env!` when `typekin-macro` itself compiles. rustc records the read in the
+crate's dep-info and Cargo tracks it, so changing the variable rebuilds `typekin-macro` and re-expands every dependent
+without a build script. `1`, `true`, `TRUE`, and `True` turn it on; unset, `0`, `false`, `FALSE`, and `False` leave it
+off; any other value, the empty one included, fails the build of `typekin-macro` with a clear message. Never read the
+variable during expansion (untracked on stable; `proc_macro::tracked_env` is nightly-only); `RUSTFLAGS --cfg` does not
+reach proc macros under `--target`. When on, every typekin type of every crate in that build, dependencies included,
+expands as `deny`, overriding the key
 and the manifest (precedence: the variable, then the per-type key, then the manifest, then `allow`); it changes no
 mode. A per-type `allow` under it is overridden, not an error (a deliberate exception to targeted diagnostics: a
 switch that broke dependencies' builds would be unusable); requests that exist only with `unsafe`

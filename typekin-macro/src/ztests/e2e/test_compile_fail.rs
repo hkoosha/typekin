@@ -61,10 +61,10 @@ mod generated_unsafe {
 
     #[test]
     fn switch_rejects_invalid_values_at_build_time() {
-        let checked = check_switch(Some("0"));
+        let checked = check_switch(Some("yes"));
         assert_build_failure(
             &checked,
-            "switch must be unset or have the exact value of `1`: TYPEKIN_NO_UNSAFE",
+            "TYPEKIN_NO_UNSAFE must be unset or one of",
         );
     }
 
@@ -75,8 +75,16 @@ mod generated_unsafe {
     fn valid_switch_fails_the_build_failure_assertion() {
         assert_build_failure(
             &SWITCH_ON,
-            "switch must be unset or have the exact value of `1`: TYPEKIN_NO_UNSAFE",
+            "TYPEKIN_NO_UNSAFE must be unset or one of",
         );
+    }
+
+    /// Negative control: an error inside a case is no failure of a dependency,
+    /// even when its message matches.
+    #[test]
+    #[should_panic(expected = "expected a build failure")]
+    fn rejected_case_fails_the_build_failure_assertion() {
+        assert_build_failure(&SWITCH_ERRORS, SWITCH_PATTERN.expected);
     }
 
     #[test]

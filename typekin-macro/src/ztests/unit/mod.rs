@@ -33,6 +33,8 @@ mod t_marker_tree;
 #[cfg(test)]
 mod t_names;
 #[cfg(test)]
+mod t_no_unsafe;
+#[cfg(test)]
 mod t_order;
 #[cfg(test)]
 mod t_packed;

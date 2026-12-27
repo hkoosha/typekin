@@ -15,3 +15,4 @@ pub(crate) mod proof;
 pub(crate) mod publish;
 pub(crate) mod rescale;
 pub(crate) mod storage;
+pub(crate) mod target;

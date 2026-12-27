@@ -169,10 +169,28 @@ impl Named for UnsafeCode {
 in_order!(UnsafeCode::TABLE, 0);
 
 impl UnsafeCode {
-    /// Whether `TYPEKIN_NO_UNSAFE=1` is set. That wins even over an explicit
-    /// `allow`. The variable is read by `build.rs`, so that Cargo notices when
-    /// it changes.
-    pub(crate) const DISABLED: bool = cfg!(typekin_no_unsafe);
+    /// Whether the variable `TYPEKIN_NO_UNSAFE` is on. That wins even over an
+    /// explicit `allow`. rustc records that it read the variable, so Cargo
+    /// notices when it changes.
+    pub(crate) const DISABLED: bool =
+        Self::is_disabled_by(option_env!("TYPEKIN_NO_UNSAFE"));
+
+    /// Whether this value of `TYPEKIN_NO_UNSAFE` turns `unsafe` off. An unknown
+    /// value stops the build of this crate.
+    pub(crate) const fn is_disabled_by(value: Option<&str>) -> bool {
+        let Some(value) = value
+        else {
+            return false;
+        };
+        return match value.as_bytes() {
+            b"1" | b"true" | b"TRUE" | b"True" => true,
+            b"0" | b"false" | b"FALSE" | b"False" => false,
+            _ => panic!(
+                "TYPEKIN_NO_UNSAFE must be unset or one of: \
+                0, 1, true, false, TRUE, FALSE, True, False"
+            ),
+        };
+    }
 
     /// The setting to use: what you wrote, or else what the lints of your crate
     /// say about `unsafe_code`.

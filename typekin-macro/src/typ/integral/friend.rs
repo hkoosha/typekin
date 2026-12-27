@@ -638,15 +638,10 @@ impl Maker {
             true => {
                 // This impl is not on the type itself, so it can't make a value
                 // directly. It uses `or_panic` instead.
+                let constructor = self.constructor(body.fails, translation);
                 let constructor =
-                    match self.constructor(body.fails, translation) {
-                        Constructor::Panicking(path)
-                        | Constructor::Reporting(path)
-                        | Constructor::Unvalidated(path)
-                        | Constructor::Proven(path) => path,
-                        Constructor::Direct => self.ctx.fp_or_panic.clone(),
-                    };
-                let constructor = self.target.qualify_path(&constructor);
+                    constructor.path().unwrap_or(&self.ctx.fp_or_panic);
+                let constructor = self.target.qualify_path(constructor);
                 quote! {
                     let __value = #constructor(__value);
                     return __value;

@@ -191,7 +191,7 @@ pub(crate) const SWITCH_REJECTIONS: Fixture = Fixture {
 
 pub(crate) const SWITCH_PATTERN: Rejection = Rejection {
     name: "switch_rejects_pattern",
-    expected: "needs `unsafe_code = allow`, but TYPEKIN_NO_UNSAFE=1",
+    expected: "needs `unsafe_code = allow`, but TYPEKIN_NO_UNSAFE is on",
     source: "
 #[typekin::integral(
     domain = 1..=100,

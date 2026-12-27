@@ -41,8 +41,8 @@ The repository is a Cargo workspace of five crates:
   `typekin-facet` as `typekin::facet`. `typekin::prelude` holds the facet prelude (with `facet`) and the traits `IntKin`,
   `FloatKin`, and `TextKin` (ADR 0041).
 - `typekin-example/`: the unpublished package that owns `examples/` and rejects use as a dependency.
-- `typekin-macro/`: the `typekin-macro` proc-macro crate and its tests. Its `build.rs` tracks the
-  [unsafe-code kill switch](../governance/configuration.md#unsafe-code-precedence).
+- `typekin-macro/`: the `typekin-macro` proc-macro crate and its tests. It has no build script: `UnsafeCode::DISABLED`
+  reads the [unsafe-code kill switch](../governance/configuration.md#unsafe-code-precedence) with `option_env!`.
 - `typekin-proof/`: the compile-time proof crate every expansion mode depends on (ADR 0026; `no_std`, stable Rust in every
   mode, `#![deny(unsafe_code)]` except the three `vouched` declarations, versioned
   separately and slowly, so every typekin version in a graph shares its domain types and traits): the domain types

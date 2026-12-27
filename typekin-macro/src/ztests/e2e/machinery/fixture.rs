@@ -901,14 +901,18 @@ pub fn assert_rejected_at(
     );
 }
 
-/// A build script failed, before rustc could diagnose any case.
+/// A dependency failed to compile with `expected`, before rustc could
+/// diagnose any case.
 pub fn assert_build_failure(
     checked: &Checked,
     expected: &str,
 ) {
     assert!(!checked.success, "fixture compiled; {}", checked.report());
+    let expected_only = checked.errors.iter().all(|it| {
+        return checked.case_of(it).is_none() && it.message.contains(expected);
+    });
     assert!(
-        checked.errors.is_empty() && checked.stderr.contains(expected),
+        !checked.errors.is_empty() && expected_only,
         "expected a build failure containing `{expected}`; {}",
         checked.report()
     );

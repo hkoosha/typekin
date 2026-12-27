@@ -275,7 +275,7 @@ mod domain {
     fn a_record_vouches_by_default() {
         let domain = Gapped::DOMAIN;
 
-        assert_eq!(domain.is_vouched(), !cfg!(typekin_no_unsafe));
+        assert!(domain.is_vouched());
     }
 
     #[test]
