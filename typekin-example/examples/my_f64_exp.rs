@@ -967,14 +967,12 @@ mod __key {
             #[must_use]
             #[inline(always)]
             pub const fn abs(self) -> Self {
-                let it = Self::raw(self).abs();
-                return KeyItems::result_or_panic(it);
+                return KeyItems::result_or_panic(Self::raw(self).abs());
             }
             #[must_use]
             #[inline(always)]
             pub const fn signum(self) -> Self {
-                let it = Self::raw(self).signum();
-                return KeyItems::result_or_panic(it);
+                return KeyItems::result_or_panic(Self::raw(self).signum());
             }
             #[must_use]
             #[inline(always)]
@@ -982,38 +980,34 @@ mod __key {
                 self,
                 sign: Self,
             ) -> Self {
-                let it = Self::raw(self).copysign(Self::raw(sign));
-                return KeyItems::result_or_panic(it);
+                return KeyItems::result_or_panic(
+                    Self::raw(self).copysign(Self::raw(sign)),
+                );
             }
             #[must_use]
             #[inline(always)]
             pub const fn recip(self) -> Self {
-                let it = Self::raw(self).recip();
-                return KeyItems::result_or_panic(it);
+                return KeyItems::result_or_panic(Self::raw(self).recip());
             }
             #[must_use]
             #[inline(always)]
             pub const fn to_degrees(self) -> Self {
-                let it = Self::raw(self).to_degrees();
-                return KeyItems::result_or_panic(it);
+                return KeyItems::result_or_panic(Self::raw(self).to_degrees());
             }
             #[must_use]
             #[inline(always)]
             pub const fn to_radians(self) -> Self {
-                let it = Self::raw(self).to_radians();
-                return KeyItems::result_or_panic(it);
+                return KeyItems::result_or_panic(Self::raw(self).to_radians());
             }
             #[must_use]
             #[inline(always)]
             pub const fn next_up(self) -> Self {
-                let it = Self::raw(self).next_up();
-                return KeyItems::result_or_panic(it);
+                return KeyItems::result_or_panic(Self::raw(self).next_up());
             }
             #[must_use]
             #[inline(always)]
             pub const fn next_down(self) -> Self {
-                let it = Self::raw(self).next_down();
-                return KeyItems::result_or_panic(it);
+                return KeyItems::result_or_panic(Self::raw(self).next_down());
             }
             #[must_use]
             #[inline(always)]
@@ -1021,8 +1015,9 @@ mod __key {
                 self,
                 that: Self,
             ) -> Self {
-                let it = Self::raw(self).midpoint(Self::raw(that));
-                return KeyItems::result_or_panic(it);
+                return KeyItems::result_or_panic(
+                    Self::raw(self).midpoint(Self::raw(that)),
+                );
             }
             #[must_use]
             #[inline(always)]

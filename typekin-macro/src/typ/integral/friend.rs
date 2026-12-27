@@ -25,7 +25,6 @@ use crate::typ::integral::compute::{
     OpRef,
     Placement,
 };
-use crate::typ::integral::conv::Produce;
 use crate::typ::integral::flags::{
     IntegralFlag,
     IntegralName,
@@ -52,6 +51,7 @@ use crate::typ::integral::overlay::{
     RhsKind,
     Slot,
 };
+use crate::typ::integral::produce::Produce;
 use crate::zmachinery::facet::base::Facet;
 use crate::zmachinery::facet::rows::MathOps;
 use crate::zmachinery::friend::{

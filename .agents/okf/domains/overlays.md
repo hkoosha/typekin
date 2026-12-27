@@ -37,7 +37,7 @@ sources:
   construction and every width excludes zero, never on that basis for arbitrary friends. Require one interval at every
   width without callbacks. Report an error at the first callback, otherwise at the domain. The overlay enables
   `+`, `-`, `*`, `/` and disables `%`, bitwise operators (`UNSATURATED`) and the same groups as `sequential`
-  (`SATURATING_OFF`). `checked_*` forms keep core's checked arithmetic and validate;
+  (`RESTRICTED_METHODS`). `checked_*` forms keep core's checked arithmetic and validate;
   `Step` (the `step` overlay) stops at the domain's ends.
 - `make_clamped` and `from_f64_clamped` are overlay-only (ADR 0027). Require one known linear interval at every pointer
   width. Nominal and circular roles, bitflag values and packed records

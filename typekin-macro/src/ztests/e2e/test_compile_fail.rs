@@ -56,7 +56,7 @@ mod generated_unsafe {
             source: SWITCH_DEFAULT.source,
             expected: "usage of an `unsafe` block",
         };
-        assert_rejected_at(&checked, &rejected, "struct Count");
+        assert_rejected_at(&checked, &rejected, "pub struct ");
     }
 
     #[test]

@@ -1,3 +1,9 @@
+//! What each overlay means, such as `overlay = sequential`. An overlay chooses
+//! how a type calculates, and turns groups of methods and operators on or off.
+//!
+//! There can be several, such as `overlay = [counter, checked]`. They work like
+//! layers: a later one wins, but only for what it changes.
+
 use std::collections::BTreeMap;
 
 use proc_macro2::{
@@ -10,11 +16,11 @@ use syn::parse::{
     ParseStream,
 };
 
-use crate::typ::integral::conv::Produce;
 use crate::typ::integral::flags::{
     IntegralFlag,
     IntegralFlags,
 };
+use crate::typ::integral::produce::Produce;
 use crate::zmachinery::flags::FlagSettings;
 use crate::zmachinery::friend::Capability;
 use crate::zmachinery::lib::{
@@ -22,6 +28,7 @@ use crate::zmachinery::lib::{
     Key,
     Named,
     Site,
+    in_order,
 };
 use crate::zmachinery::runner::{
     MkErr,
@@ -29,26 +36,29 @@ use crate::zmachinery::runner::{
 };
 use crate::zmachinery::values::Op;
 
+/// How the operators calculate.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum Arithmetic {
+    /// Like the primitive: an overflow panics in debug builds and wraps around
+    /// in release builds.
     Primitive,
+    /// An overflow always wraps around.
     PrimitiveWrapping,
+    /// An overflow always panics.
     Checked,
-    /// The primitive's `saturating_*`, then clamped to the hull of the
-    /// domain: every result is valid (ADR 0016).
+    /// The result stops at the end of the domain (ADR 0016).
     Saturating,
 }
 
-/// One of the facet crate's arithmetic types (ADR 0038): the operators of an
-/// `external` type compute as the one its `Aspects::Arith` names.
+/// An arithmetic of the facet crate (ADR 0038). A type names one of them, and
+/// gets its operators from there.
 pub(crate) struct FacetArith {
     pub(crate) name: &'static str,
-    /// The arithmetic it computes as; `None` for floats, whose one
-    /// arithmetic is the operator itself.
+    /// `None` for floats, which have only one.
     pub(crate) arithmetic: Option<Arithmetic>,
 }
 
-/// The facet crate's arithmetic types.
+/// Every arithmetic of the facet crate.
 pub(crate) const FACET_ARITHS: &[FacetArith] = &[
     FacetArith {
         name: "Primitive",
@@ -73,8 +83,7 @@ pub(crate) const FACET_ARITHS: &[FacetArith] = &[
 ];
 
 impl FacetArith {
-    /// The facet type of an integer's `arithmetic`, or of a float's
-    /// (`None`).
+    /// The facet crate's name for `arithmetic`.
     pub(crate) fn of(arithmetic: Option<Arithmetic>) -> &'static Self {
         return FACET_ARITHS
             .iter()
@@ -83,24 +92,32 @@ impl FacetArith {
     }
 }
 
-/// Arithmetic, circularity, and `precedes` come from the same layer.
+/// What an overlay changes about the arithmetic.
 #[derive(Clone, Copy)]
 enum ArithmeticSay {
     Inherit,
+    /// Numbers from small to large, calculated like this.
     Linear(Arithmetic),
-    Circular { precedes: bool },
+    /// Numbers that start again at the beginning, like a clock. `precedes` says
+    /// whether the type gets the method with that name.
+    Circular {
+        precedes: bool,
+    },
 }
 
-/// An overlay can restore the primitive's capabilities for the field's
-/// kind, restrict them (possibly to none), or leave them alone.
+/// What an overlay changes about the primitive as a friend. By default, you can
+/// write `a + 1u8` and `a == 1u8`.
 enum PrimitiveSay {
     Inherit,
+    /// The primitive can do everything again.
     All,
+    /// The primitive can do only this. If the list is empty, it is no friend at
+    /// all.
     Only(&'static [Capability]),
 }
 
-/// Sparse rows: an unlisted flag inherits the layer below, including any
-/// explicit setting there. A listed flag replaces that setting.
+/// A group of flags that an overlay turns on or off. This also replaces what an
+/// earlier overlay said in its `with` or `without`.
 enum FlagSay {
     On(&'static [IntegralFlag]),
     Off(&'static [IntegralFlag]),
@@ -115,34 +132,35 @@ impl FlagSay {
     }
 }
 
-/// One row of [`OVERLAYS`] per [`OverlayKind`] (ADR 0014).
+/// Everything that an overlay changes (ADR 0014).
 pub(crate) struct OverlaySpec {
     kind: OverlayKind,
     arithmetic: ArithmeticSay,
     flags: &'static [FlagSay],
     primitive: PrimitiveSay,
-    /// Whether an `f32`/`f64` value field accepts the overlay.
+    /// Whether floats can use it.
     float: bool,
-    /// Reports every failure (`PanicAt::Nothing`, ADR 0008). Only `checked`
-    /// has a say here, so it combines with the others in either order.
+    /// Whether it returns errors instead of panicking (ADR 0008).
     checked: bool,
 }
 
+/// All operators and methods, and ordering.
 const FULL: &[FlagSay] = &[
     FlagSay::On(IntegralFlag::ADDITIVE_MATH),
     FlagSay::On(IntegralFlag::RESTRICTED_OPERATORS),
-    FlagSay::On(IntegralFlag::SATURATING_OFF),
+    FlagSay::On(IntegralFlag::RESTRICTED_METHODS),
     FlagSay::On(IntegralFlag::ORDERING),
 ];
 
+/// Only `+`, `-` and `-x`, and no ordering.
 const CIRCULAR: &[FlagSay] = &[
     FlagSay::On(IntegralFlag::ADDITIVE_MATH),
     FlagSay::Off(IntegralFlag::RESTRICTED_OPERATORS),
-    FlagSay::Off(IntegralFlag::SATURATING_OFF),
+    FlagSay::Off(IntegralFlag::RESTRICTED_METHODS),
     FlagSay::Off(IntegralFlag::ORDERING),
 ];
 
-/// Every overlay's row, at its kind's index.
+/// All overlays, in the order of `OverlayKind`.
 const OVERLAYS: [OverlaySpec; 12] = [
     OverlaySpec {
         kind: OverlayKind::Int,
@@ -174,7 +192,7 @@ const OVERLAYS: [OverlaySpec; 12] = [
         flags: &[
             FlagSay::On(IntegralFlag::ADDITIVE_MATH),
             FlagSay::Off(IntegralFlag::RESTRICTED_OPERATORS),
-            FlagSay::Off(IntegralFlag::SATURATING_OFF),
+            FlagSay::Off(IntegralFlag::RESTRICTED_METHODS),
             FlagSay::On(IntegralFlag::ORDERING),
         ],
         primitive: PrimitiveSay::Only(&[]),
@@ -195,7 +213,7 @@ const OVERLAYS: [OverlaySpec; 12] = [
         flags: &[
             FlagSay::Off(IntegralFlag::POINT_OFF),
             FlagSay::Off(IntegralFlag::RESTRICTED_OPERATORS),
-            FlagSay::Off(IntegralFlag::SATURATING_OFF),
+            FlagSay::Off(IntegralFlag::RESTRICTED_METHODS),
         ],
         primitive: PrimitiveSay::Only(&[]),
         float: true,
@@ -207,9 +225,11 @@ const OVERLAYS: [OverlaySpec; 12] = [
         flags: &[
             FlagSay::Off(IntegralFlag::ADDITIVE_MATH),
             FlagSay::Off(IntegralFlag::RESTRICTED_OPERATORS),
-            FlagSay::Off(IntegralFlag::SATURATING_OFF),
+            FlagSay::Off(IntegralFlag::RESTRICTED_METHODS),
             FlagSay::Off(IntegralFlag::ORDERING),
             FlagSay::Off(IntegralFlag::FALLIBLE_CONVERSIONS),
+            FlagSay::Off(IntegralFlag::COUNTER),
+            FlagSay::Off(IntegralFlag::CLAMPED),
             FlagSay::Off(IntegralFlag::NOMINAL_OFF),
         ],
         primitive: PrimitiveSay::Only(&[]),
@@ -222,7 +242,7 @@ const OVERLAYS: [OverlaySpec; 12] = [
         flags: &[
             FlagSay::Off(IntegralFlag::ADDITIVE_MATH),
             FlagSay::Off(IntegralFlag::RESTRICTED_OPERATORS),
-            FlagSay::Off(IntegralFlag::SATURATING_OFF),
+            FlagSay::Off(IntegralFlag::RESTRICTED_METHODS),
             FlagSay::On(IntegralFlag::ORDERING),
             FlagSay::On(IntegralFlag::COUNTER),
         ],
@@ -236,7 +256,7 @@ const OVERLAYS: [OverlaySpec; 12] = [
         flags: &[
             FlagSay::Off(IntegralFlag::ADDITIVE_MATH),
             FlagSay::Off(IntegralFlag::RESTRICTED_OPERATORS),
-            FlagSay::Off(IntegralFlag::SATURATING_OFF),
+            FlagSay::Off(IntegralFlag::RESTRICTED_METHODS),
             FlagSay::Off(IntegralFlag::FALLIBLE_CONVERSIONS),
         ],
         primitive: PrimitiveSay::Only(&[Capability::Rel]),
@@ -253,7 +273,7 @@ const OVERLAYS: [OverlaySpec; 12] = [
                 IntegralFlag::MathDiv,
             ]),
             FlagSay::Off(IntegralFlag::UNSATURATED),
-            FlagSay::Off(IntegralFlag::SATURATING_OFF),
+            FlagSay::Off(IntegralFlag::RESTRICTED_METHODS),
             FlagSay::On(IntegralFlag::ORDERING),
         ],
         primitive: PrimitiveSay::Only(&[]),
@@ -279,16 +299,9 @@ const OVERLAYS: [OverlaySpec; 12] = [
     },
 ];
 
-// Every row of `OVERLAYS` is at its kind's index.
-const _: () = {
-    let mut index = 0;
-    while index < OVERLAYS.len() {
-        assert!(OVERLAYS[index].kind as usize == index);
-        index += 1;
-    }
-};
+in_order!(&OVERLAYS, kind);
 
-/// An overlay name: `overlay = NAME` or a fixed-overlay macro.
+/// The name of an overlay.
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub(crate) enum OverlayKind {
     Int,
@@ -326,15 +339,7 @@ impl Named for OverlayKind {
     }
 }
 
-// Every row of `TABLE` is at its variant's index.
-const _: () = {
-    let table = OverlayKind::TABLE;
-    let mut index = 0;
-    while index < table.len() {
-        assert!(table[index].0 as usize == index);
-        index += 1;
-    }
-};
+in_order!(OverlayKind::TABLE, 0);
 
 impl OverlayKind {
     pub(crate) fn spec(self) -> &'static OverlaySpec {
@@ -352,13 +357,13 @@ impl Parse for OverlayKind {
     }
 }
 
-/// A selected overlay: its kind and the settings of its body.
+/// An overlay as you wrote it, such as `sequential { with = display }`.
 #[derive(Clone)]
 pub(crate) struct Overlay {
     kind: OverlayKind,
     settings: FlagSettings<IntegralFlag>,
-    /// Where the overlay is named; a fixed-overlay macro's is the call
-    /// site.
+    /// Where you wrote it. For `#[typekin::sequential]` that is the macro
+    /// itself.
     span: Span,
 }
 
@@ -385,12 +390,12 @@ impl Overlay {
         return Ok(true);
     }
 
-    /// Whether the overlay reports every failure (`checked`).
+    /// Whether this is `checked`.
     pub(crate) fn checks(&self) -> bool {
         return self.kind.spec().checked;
     }
 
-    /// Where the overlay is named.
+    /// Where you wrote it.
     pub(crate) fn span(&self) -> Span {
         return self.span;
     }
@@ -403,7 +408,8 @@ impl Overlay {
         return &self.settings;
     }
 
-    /// Applies this layer's says, then its body.
+    /// Changes the flags and what the primitive can do: first as the overlay
+    /// says, then as its own `with` and `without` say.
     pub(crate) fn apply(
         &self,
         flags: &mut IntegralFlags,
@@ -425,6 +431,7 @@ impl Overlay {
         self.settings.apply(flags);
     }
 
+    /// Whether the overlay itself turns `flag` on or off.
     fn sets(
         &self,
         flag: IntegralFlag,
@@ -454,6 +461,7 @@ impl Parse for Overlay {
     }
 }
 
+/// All overlays of a type, in the order you wrote them.
 #[derive(Default, Clone)]
 pub(crate) struct Overlays(Vec<Overlay>);
 
@@ -462,7 +470,7 @@ impl Overlays {
         return Self(vec![it]);
     }
 
-    /// The last layer with a say about arithmetic.
+    /// The arithmetic of the last overlay that has one.
     fn effective(&self) -> ArithmeticSay {
         return self
             .0
@@ -481,14 +489,17 @@ impl Overlays {
         };
     }
 
+    /// Whether the numbers start again at the beginning.
     pub(crate) fn is_circular(&self) -> bool {
         return matches!(self.effective(), ArithmeticSay::Circular { .. });
     }
 
+    /// Whether there is no overlay.
     pub(crate) fn is_default(&self) -> bool {
         return self.0.is_empty();
     }
 
+    /// Whether the type gets `precedes`.
     pub(crate) fn emits_precedes(&self) -> bool {
         return matches!(
             self.effective(),
@@ -500,7 +511,7 @@ impl Overlays {
         return self.0.iter();
     }
 
-    /// Where the `step` overlay is named, if it is.
+    /// Where you wrote `step`, if you did.
     pub(crate) fn step_span(&self) -> Option<Span> {
         return self
             .0
@@ -509,9 +520,9 @@ impl Overlays {
             .map(|overlay| overlay.span);
     }
 
-    /// The later layer in a resolved conflict: the one turning on `other`
-    /// or the one selecting the incompatible arithmetic. For a step that
-    /// can fail, `checked` also participates.
+    /// Where to report two overlays that don't go together: at the later one.
+    /// `other` lists what is part of the conflict. Overlays that choose an
+    /// arithmetic always are.
     pub(crate) fn conflict_span(
         &self,
         other: &[OverlayKind],
@@ -531,8 +542,8 @@ impl Overlays {
             .span;
     }
 
-    /// The explicit setting of `flag` that survives the layers in order.
-    /// Each body wins over its own layer's says.
+    /// Whether you turned `flag` on or off in an overlay, and where. `None` if
+    /// you didn't, or if a later overlay changed it again.
     pub(crate) fn explicit_flag(
         &self,
         flag: IntegralFlag,
@@ -549,7 +560,7 @@ impl Overlays {
     }
 }
 
-/// One overlay or a list; an overlay listed twice is an error at the second.
+/// One overlay or a list. Each one can be there only once.
 impl Parse for Overlays {
     fn parse(input: ParseStream) -> syn::Result<Self> {
         let mut overlays = Vec::<Overlay>::new();
@@ -563,43 +574,39 @@ impl Parse for Overlays {
     }
 }
 
-/// What stands on an operator's right-hand side.
+/// What is on the right of an operator.
 #[derive(Clone, Copy, Eq, PartialEq)]
 pub(crate) enum RhsKind {
-    /// The type itself: `Add for Ty`.
+    /// The type itself.
     Same,
-    /// A raw `u32` amount: a shift's bits.
+    /// A `u32`, for `<<` and `>>`.
     ShiftAmount,
-    /// Any friend holding the capability, converted by the seal. Facet
-    /// operators admit these operands through a local eligibility trait.
+    /// Every friend with this capability.
     Friend(Capability),
-    /// Nothing: a unary operator.
+    /// Nothing, as in `-x`.
     Unary,
 }
 
-/// One right-hand side of an operator: who stands there, the arithmetic
-/// that combines the raw values, and what the result is produced as. The
-/// root's flags also say which forms it gets.
+/// One operator with one kind of right-hand side: how it calculates, and what
+/// it returns.
 #[derive(Clone)]
 pub(crate) struct Slot {
     pub(crate) rhs: RhsKind,
     pub(crate) arithmetic: Arithmetic,
     pub(crate) produce: Produce,
-    /// `{Op}Assign`: a binary operator, the root has `assign` on, and the
-    /// output is `Self`.
+    /// Whether there is also an assignment, such as `+=`.
     pub(crate) assign: bool,
 }
 
-/// Every operator's right-hand sides: one ordered slot list per operator,
-/// built once from the root configuration. Slot order is the same type
-/// first, then the friends as the configuration keeps them.
+/// All slots of a type, by operator. The type itself comes first, then its
+/// friends.
 #[derive(Default)]
 pub(crate) struct Slots {
     rows: BTreeMap<Op, Vec<Slot>>,
 }
 
 impl Slots {
-    /// `op`'s slots, in slot order; none when nothing generates `op`.
+    /// The slots of `op`. Empty if the type doesn't have that operator.
     pub(crate) fn of(
         &self,
         op: Op,
@@ -607,7 +614,7 @@ impl Slots {
         return self.rows.get(&op).map(Vec::as_slice).unwrap_or_default();
     }
 
-    /// Whether some slot computes with `arithmetic`.
+    /// Whether some operator calculates like this.
     pub(crate) fn uses(
         &self,
         arithmetic: Arithmetic,

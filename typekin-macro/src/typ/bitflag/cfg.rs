@@ -43,6 +43,7 @@ use crate::zmachinery::lib as zz;
 use crate::zmachinery::lib::{
     Key,
     Named,
+    in_order,
 };
 use crate::zmachinery::names::NameKey;
 use crate::zmachinery::runner::{
@@ -384,12 +385,4 @@ impl Flag for BitFlag {
     }
 }
 
-// Every row of `ROWS` is at its variant's index.
-const _: () = {
-    let rows = <BitFlag as Flag>::ROWS;
-    let mut index = 0;
-    while index < rows.len() {
-        assert!(rows[index].flag as usize == index);
-        index += 1;
-    }
-};
+in_order!(<BitFlag as Flag>::ROWS, flag);

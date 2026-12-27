@@ -696,6 +696,27 @@ mod tests {
     }
 
     #[test]
+    fn prove_accepts_every_saturating_operator() {
+        let input = "overlay = saturating, domain = 1..=100, prove = [add, sub, mul, div]";
+        let expansion = expansion_of(input, N::U008);
+        assert!(expansion.is_ok(), "{input}: {:?}", expansion.err());
+    }
+
+    #[test]
+    fn prove_still_checks_a_method_of_a_saturating_type() {
+        let input = "overlay = saturating, domain = 1..=100, \
+            with = core_saturating, prove = saturating_add";
+        let expansion = expansion_of(input, N::U008);
+        assert!(expansion.is_err(), "{input}");
+
+        assert_eq!(
+            expansion.unwrap_err().to_string(),
+            "`Percent::saturating_add` is not closed: saturating_add(1, 100) \
+            = 101 is outside `1..=100`"
+        );
+    }
+
+    #[test]
     fn prove_rejects_a_right_hand_side_that_is_not_a_friend() {
         let input = "domain = ..=100, prove = div(Other)";
         let expansion = expansion_of(input, N::U008);

@@ -1,7 +1,8 @@
-//! The error types of `error = Name`: the enum of fallible results, whose
-//! payload is never wider than the raw type, and `{Type}ParseError`,
-//! `FromStr`'s zero-sized error. Their messages are the type's failure
-//! literals; only `Display` formats, appending the rejected value.
+//! The error types of `error = Name`. `Name` is an enum that says why a value
+//! could not be made. `{Type}ParseError` is the error of `parse()`.
+//!
+//! The error only stores the invalid number. The message is put together when
+//! it is printed.
 
 use proc_macro2::{
     Ident,
@@ -30,7 +31,8 @@ use crate::zmachinery::quote::quote;
 use crate::zmachinery::values::Num;
 
 impl Maker {
-    /// The error types `ekran_errors` declares, which `hide_in` re-exports.
+    /// The names of the error types, so that they can be used outside the
+    /// hidden module.
     pub(crate) fn error_names(&self) -> Vec<ItemName> {
         let mut names = Vec::new();
         if self.ctx.error.is_some() {
@@ -42,8 +44,7 @@ impl Maker {
         return names;
     }
 
-    /// The error types of `error = Name`, declared with `visibility` beside
-    /// the type: in its lint scope callers could not name them.
+    /// Declares the error types.
     pub(crate) fn ekran_errors(
         &self,
         visibility: &Visibility,
@@ -70,9 +71,9 @@ impl Maker {
         };
     }
 
-    /// The enum: `Invalid(Raw)` where there is validation, `Arithmetic`
-    /// under `checked` (ADR 0019); `message()` is const like
-    /// `try_make`.
+    /// The enum: `Invalid(5)` if the value was not valid, and `Arithmetic` if
+    /// there was no result, such as after an overflow under `checked` (ADR
+    /// 0007).
     fn error_enum(
         &self,
         error: &Ident,
@@ -118,9 +119,9 @@ impl Maker {
         .tokens();
     }
 
-    /// Whether the error can run the functions of the domain again: not
-    /// packed's own, nor one that names a parameter of a generic type,
-    /// which the error does not have.
+    /// Whether the error can call your functions again, to find out which one
+    /// rejected the value. It can't if a function uses a generic parameter of
+    /// the type, because the error has none. It also doesn't for packed types.
     fn reruns_callbacks(&self) -> bool {
         let cfg = &self.ctx.cfg;
         return cfg.verdict.is_none()
@@ -132,8 +133,8 @@ impl Maker {
                 }));
     }
 
-    /// `rejected_by`: the name of the function that rejected the value, for
-    /// code that tells failures apart; found as `failed_part` finds it.
+    /// `rejected_by()`: the name of your function that rejected the value. Only
+    /// if the domain calls functions.
     fn rejected_by(
         &self,
         error: &Ident,
@@ -142,9 +143,9 @@ impl Maker {
         if validation.callbacks.is_empty() || !self.reruns_callbacks() {
             return TokenStream::new();
         }
-        let sets = validation.parts(&quote! { *__value }).len()
-            - validation.callbacks.len();
         let checks = validation.parts(&quote! { *__value });
+        // The callbacks come last.
+        let sets = checks.len() - validation.callbacks.len();
         let checks = checks.into_iter().enumerate().map(|(index, (it, _))| {
             let name = match index.checked_sub(sets) {
                 None => quote! { ::core::option::Option::None },
@@ -179,13 +180,11 @@ impl Maker {
         };
     }
 
-    /// The message head of the first check that rejects `value`, a rejected
-    /// raw value: `Phone: value rejected by is_known: `. Validation joins
-    /// its checks into one condition, which cannot tell; only `Display`
-    /// asks, and runs them again. The whole verdict where all pass now, as
-    /// a function may change its answer. `None` where one check, or
-    /// `message = ".."`, leaves nothing to tell apart, or where the error
-    /// cannot run them (`reruns_callbacks`).
+    /// The start of the message, which names the check that failed, such as
+    /// `Phone: value rejected by is_known: `. For that it runs the checks
+    /// again, one by one. If all of them pass this time, the message names them
+    /// all. `None` if there is only one check, or if you set the message
+    /// yourself.
     fn failed_part(
         &self,
         value: &TokenStream,

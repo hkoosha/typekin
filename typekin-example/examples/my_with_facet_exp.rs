@@ -978,8 +978,7 @@ mod count {
             pub const fn try_into_usize(self) -> Result<usize, ()> {
                 let r = Self::raw(self);
                 let t = r as usize;
-                let s = t as u32;
-                return if s == r && true { Ok(t) } else { Err(()) };
+                return if t as u32 == r { Ok(t) } else { Err(()) };
             }
             #[cfg(any(
                 target_pointer_width = "16",
@@ -989,43 +988,57 @@ mod count {
             pub const fn try_into_isize(self) -> Result<isize, ()> {
                 let r = Self::raw(self);
                 let t = r as isize;
-                let s = t as u32;
-                return if s == r && t >= 0 { Ok(t) } else { Err(()) };
+                return if t as u32 == r && t >= 0 {
+                    Ok(t)
+                }
+                else {
+                    Err(())
+                };
             }
             #[inline(always)]
             pub const fn try_into_u8(self) -> Result<u8, ()> {
                 let r = Self::raw(self);
                 let t = r as u8;
-                let s = t as u32;
-                return if s == r && true { Ok(t) } else { Err(()) };
+                return if t as u32 == r { Ok(t) } else { Err(()) };
             }
             #[inline(always)]
             pub const fn try_into_u16(self) -> Result<u16, ()> {
                 let r = Self::raw(self);
                 let t = r as u16;
-                let s = t as u32;
-                return if s == r && true { Ok(t) } else { Err(()) };
+                return if t as u32 == r { Ok(t) } else { Err(()) };
             }
             #[inline(always)]
             pub const fn try_into_i8(self) -> Result<i8, ()> {
                 let r = Self::raw(self);
                 let t = r as i8;
-                let s = t as u32;
-                return if s == r && t >= 0 { Ok(t) } else { Err(()) };
+                return if t as u32 == r && t >= 0 {
+                    Ok(t)
+                }
+                else {
+                    Err(())
+                };
             }
             #[inline(always)]
             pub const fn try_into_i16(self) -> Result<i16, ()> {
                 let r = Self::raw(self);
                 let t = r as i16;
-                let s = t as u32;
-                return if s == r && t >= 0 { Ok(t) } else { Err(()) };
+                return if t as u32 == r && t >= 0 {
+                    Ok(t)
+                }
+                else {
+                    Err(())
+                };
             }
             #[inline(always)]
             pub const fn try_into_i32(self) -> Result<i32, ()> {
                 let r = Self::raw(self);
                 let t = r as i32;
-                let s = t as u32;
-                return if s == r && t >= 0 { Ok(t) } else { Err(()) };
+                return if t as u32 == r && t >= 0 {
+                    Ok(t)
+                }
+                else {
+                    Err(())
+                };
             }
             #[inline(always)]
             pub const fn try_into_f32(self) -> Result<f32, ()> {
@@ -3030,8 +3043,7 @@ mod share {
             #[must_use]
             #[inline(always)]
             pub const fn abs(self) -> Self {
-                let it = Self::raw(self).abs();
-                return Self(it);
+                return Self(Self::raw(self).abs());
             }
             #[must_use]
             #[inline(always)]
@@ -3045,8 +3057,7 @@ mod share {
             #[inline(always)]
             #[track_caller]
             pub const fn signum(self) -> Self {
-                let it = Self::raw(self).signum();
-                return ShareItems::result_or_panic(it);
+                return ShareItems::result_or_panic(Self::raw(self).signum());
             }
             #[must_use]
             #[inline(always)]
@@ -3063,8 +3074,9 @@ mod share {
                 self,
                 sign: Self,
             ) -> Self {
-                let it = Self::raw(self).copysign(Self::raw(sign));
-                return ShareItems::result_or_panic(it);
+                return ShareItems::result_or_panic(
+                    Self::raw(self).copysign(Self::raw(sign)),
+                );
             }
             #[must_use]
             #[inline(always)]
@@ -3081,8 +3093,7 @@ mod share {
             #[inline(always)]
             #[track_caller]
             pub const fn recip(self) -> Self {
-                let it = Self::raw(self).recip();
-                return ShareItems::result_or_panic(it);
+                return ShareItems::result_or_panic(Self::raw(self).recip());
             }
             #[must_use]
             #[inline(always)]
@@ -3096,8 +3107,9 @@ mod share {
             #[inline(always)]
             #[track_caller]
             pub const fn to_degrees(self) -> Self {
-                let it = Self::raw(self).to_degrees();
-                return ShareItems::result_or_panic(it);
+                return ShareItems::result_or_panic(
+                    Self::raw(self).to_degrees(),
+                );
             }
             #[must_use]
             #[inline(always)]
@@ -3111,8 +3123,9 @@ mod share {
             #[inline(always)]
             #[track_caller]
             pub const fn to_radians(self) -> Self {
-                let it = Self::raw(self).to_radians();
-                return ShareItems::result_or_panic(it);
+                return ShareItems::result_or_panic(
+                    Self::raw(self).to_radians(),
+                );
             }
             #[must_use]
             #[inline(always)]
@@ -3126,8 +3139,7 @@ mod share {
             #[inline(always)]
             #[track_caller]
             pub const fn next_up(self) -> Self {
-                let it = Self::raw(self).next_up();
-                return ShareItems::result_or_panic(it);
+                return ShareItems::result_or_panic(Self::raw(self).next_up());
             }
             #[must_use]
             #[inline(always)]
@@ -3141,8 +3153,9 @@ mod share {
             #[inline(always)]
             #[track_caller]
             pub const fn next_down(self) -> Self {
-                let it = Self::raw(self).next_down();
-                return ShareItems::result_or_panic(it);
+                return ShareItems::result_or_panic(
+                    Self::raw(self).next_down(),
+                );
             }
             #[must_use]
             #[inline(always)]
@@ -3159,8 +3172,9 @@ mod share {
                 self,
                 that: Self,
             ) -> Self {
-                let it = Self::raw(self).midpoint(Self::raw(that));
-                return ShareItems::result_or_panic(it);
+                return ShareItems::result_or_panic(
+                    Self::raw(self).midpoint(Self::raw(that)),
+                );
             }
             #[must_use]
             #[inline(always)]
@@ -3179,8 +3193,7 @@ mod share {
                 self,
                 that: Self,
             ) -> Self {
-                let it = Self::raw(self).min(Self::raw(that));
-                return Self(it);
+                return Self(Self::raw(self).min(Self::raw(that)));
             }
             #[must_use]
             #[inline(always)]
@@ -3199,8 +3212,7 @@ mod share {
                 self,
                 that: Self,
             ) -> Self {
-                let it = Self::raw(self).max(Self::raw(that));
-                return Self(it);
+                return Self(Self::raw(self).max(Self::raw(that)));
             }
             #[must_use]
             #[inline(always)]
@@ -3221,8 +3233,9 @@ mod share {
                 min: Self,
                 max: Self,
             ) -> Self {
-                let it = Self::raw(self).clamp(Self::raw(min), Self::raw(max));
-                return Self(it);
+                return Self(
+                    Self::raw(self).clamp(Self::raw(min), Self::raw(max)),
+                );
             }
             #[must_use]
             #[inline(always)]
@@ -4153,8 +4166,7 @@ mod share {
             }
             #[inline(always)]
             fn abs(self) -> Self {
-                let it = Self::raw(self).abs();
-                return Self(it);
+                return Self(Self::raw(self).abs());
             }
             #[inline(always)]
             fn checked_abs(self) -> Option<Self> {
@@ -4170,8 +4182,7 @@ mod share {
                 self,
                 that: Self,
             ) -> Self {
-                let it = Self::raw(self).min(Self::raw(that));
-                return Self(it);
+                return Self(Self::raw(self).min(Self::raw(that)));
             }
             #[inline(always)]
             fn checked_min(
@@ -4188,8 +4199,7 @@ mod share {
                 self,
                 that: Self,
             ) -> Self {
-                let it = Self::raw(self).max(Self::raw(that));
-                return Self(it);
+                return Self(Self::raw(self).max(Self::raw(that)));
             }
             #[inline(always)]
             fn checked_max(
@@ -4208,8 +4218,9 @@ mod share {
                 min: Self,
                 max: Self,
             ) -> Self {
-                let it = Self::raw(self).clamp(Self::raw(min), Self::raw(max));
-                return Self(it);
+                return Self(
+                    Self::raw(self).clamp(Self::raw(min), Self::raw(max)),
+                );
             }
         }
         impl typekin::facet::TypekinCore for Share {
@@ -5128,8 +5139,12 @@ mod perm {
             pub const fn try_into_i8(self) -> Result<i8, ()> {
                 let r = Self::raw(self);
                 let t = r as i8;
-                let s = t as u8;
-                return if s == r && t >= 0 { Ok(t) } else { Err(()) };
+                return if t as u8 == r && t >= 0 {
+                    Ok(t)
+                }
+                else {
+                    Err(())
+                };
             }
             #[inline(always)]
             pub const fn try_make(it: u8) -> Result<Self, u8> {

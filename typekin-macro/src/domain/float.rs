@@ -49,6 +49,7 @@ use crate::zmachinery::forward::{
 };
 use crate::zmachinery::lib::{
     Named,
+    in_order,
     parse_choice,
 };
 use crate::zmachinery::quote::quote;
@@ -86,15 +87,7 @@ impl Named for MathProvider {
     }
 }
 
-// Every row of `TABLE` is at its variant's index.
-const _: () = {
-    let table = MathProvider::TABLE;
-    let mut index = 0;
-    while index < table.len() {
-        assert!(table[index].0 as usize == index);
-        index += 1;
-    }
-};
+in_order!(MathProvider::TABLE, 0);
 
 impl Parse for MathProvider {
     fn parse(input: ParseStream) -> syn::Result<Self> {

@@ -59,8 +59,8 @@ impl FloatInterval {
 
     /// Every number of a float type, as one range.
     #[must_use]
-    pub(crate) const fn full(kind: FloatKind) -> &'static [Self] {
-        return match kind {
+    pub(crate) const fn full(it: FloatKind) -> &'static [Self] {
+        return match it {
             FloatKind::F32 => Self::ALL_F32,
             FloatKind::F64 => Self::ALL_F64,
         };
@@ -299,14 +299,14 @@ impl<T> FloatDomain<T> {
     #[must_use]
     pub const fn with_form(
         mut self,
-        form: FloatForm,
+        it: FloatForm,
     ) -> Self {
         assert!(
-            self.kind as u8 == form.kind as u8,
+            self.kind as u8 == it.kind as u8,
             "typekin float kind mismatch"
         );
-        self.intervals = Ok(form.intervals);
-        self.flags = form.flags;
+        self.intervals = Ok(it.intervals);
+        self.flags = it.flags;
         self.vouch = None;
         return self;
     }
@@ -404,7 +404,7 @@ impl<T> FloatDomain<T> {
     /// [`min`](Self::min) and [`max`](Self::max), `raw()` must return a float
     /// of the published type. It must be
     ///
-    /// - in the ranges, if there are any and it is a number other than zero,
+    /// - in the ranges, if there are any, and it is a number other than zero,
     /// - and allowed by the flags, if it is NaN or a zero. This also applies
     ///   without ranges.
     ///

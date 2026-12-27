@@ -855,29 +855,40 @@ mod port {
             pub const fn try_into_isize(self) -> Result<isize, ()> {
                 let r = Self::raw(self);
                 let t = r as isize;
-                let s = t as u16;
-                return if s == r && t >= 0 { Ok(t) } else { Err(()) };
+                return if t as u16 == r && t >= 0 {
+                    Ok(t)
+                }
+                else {
+                    Err(())
+                };
             }
             #[inline(always)]
             pub const fn try_into_u8(self) -> Result<u8, ()> {
                 let r = Self::raw(self);
                 let t = r as u8;
-                let s = t as u16;
-                return if s == r && true { Ok(t) } else { Err(()) };
+                return if t as u16 == r { Ok(t) } else { Err(()) };
             }
             #[inline(always)]
             pub const fn try_into_i8(self) -> Result<i8, ()> {
                 let r = Self::raw(self);
                 let t = r as i8;
-                let s = t as u16;
-                return if s == r && t >= 0 { Ok(t) } else { Err(()) };
+                return if t as u16 == r && t >= 0 {
+                    Ok(t)
+                }
+                else {
+                    Err(())
+                };
             }
             #[inline(always)]
             pub const fn try_into_i16(self) -> Result<i16, ()> {
                 let r = Self::raw(self);
                 let t = r as i16;
-                let s = t as u16;
-                return if s == r && t >= 0 { Ok(t) } else { Err(()) };
+                return if t as u16 == r && t >= 0 {
+                    Ok(t)
+                }
+                else {
+                    Err(())
+                };
             }
             #[inline(always)]
             #[track_caller]
@@ -2565,8 +2576,7 @@ mod packet {
             pub const fn try_into_usize(self) -> Result<usize, ()> {
                 let r = Self::raw(self);
                 let t = r as usize;
-                let s = t as u32;
-                return if s == r && true { Ok(t) } else { Err(()) };
+                return if t as u32 == r { Ok(t) } else { Err(()) };
             }
             #[cfg(any(
                 target_pointer_width = "16",
@@ -2576,43 +2586,57 @@ mod packet {
             pub const fn try_into_isize(self) -> Result<isize, ()> {
                 let r = Self::raw(self);
                 let t = r as isize;
-                let s = t as u32;
-                return if s == r && t >= 0 { Ok(t) } else { Err(()) };
+                return if t as u32 == r && t >= 0 {
+                    Ok(t)
+                }
+                else {
+                    Err(())
+                };
             }
             #[inline(always)]
             pub const fn try_into_u8(self) -> Result<u8, ()> {
                 let r = Self::raw(self);
                 let t = r as u8;
-                let s = t as u32;
-                return if s == r && true { Ok(t) } else { Err(()) };
+                return if t as u32 == r { Ok(t) } else { Err(()) };
             }
             #[inline(always)]
             pub const fn try_into_u16(self) -> Result<u16, ()> {
                 let r = Self::raw(self);
                 let t = r as u16;
-                let s = t as u32;
-                return if s == r && true { Ok(t) } else { Err(()) };
+                return if t as u32 == r { Ok(t) } else { Err(()) };
             }
             #[inline(always)]
             pub const fn try_into_i8(self) -> Result<i8, ()> {
                 let r = Self::raw(self);
                 let t = r as i8;
-                let s = t as u32;
-                return if s == r && t >= 0 { Ok(t) } else { Err(()) };
+                return if t as u32 == r && t >= 0 {
+                    Ok(t)
+                }
+                else {
+                    Err(())
+                };
             }
             #[inline(always)]
             pub const fn try_into_i16(self) -> Result<i16, ()> {
                 let r = Self::raw(self);
                 let t = r as i16;
-                let s = t as u32;
-                return if s == r && t >= 0 { Ok(t) } else { Err(()) };
+                return if t as u32 == r && t >= 0 {
+                    Ok(t)
+                }
+                else {
+                    Err(())
+                };
             }
             #[inline(always)]
             pub const fn try_into_i32(self) -> Result<i32, ()> {
                 let r = Self::raw(self);
                 let t = r as i32;
-                let s = t as u32;
-                return if s == r && t >= 0 { Ok(t) } else { Err(()) };
+                return if t as u32 == r && t >= 0 {
+                    Ok(t)
+                }
+                else {
+                    Err(())
+                };
             }
             #[inline(always)]
             pub const fn try_into_f32(self) -> Result<f32, ()> {
@@ -3137,7 +3161,7 @@ mod packet {
                 &self,
                 that: &Self,
             ) -> core::cmp::Ordering {
-                return self.partial_cmp(that).unwrap();
+                return Ord::cmp(&Self::raw(*self), &Self::raw(*that));
             }
         }
         impl<D: Direction> typekin::facet::AddRhs<Packet<D>, Token> for Packet<D> {

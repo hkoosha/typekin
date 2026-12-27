@@ -19,9 +19,10 @@ sources:
   parts (E27) and checking results against the exact domain; a form of more than `MAX_PIECES` pieces gets no proof.
   `prove = [...]` lists operations that must be proven (beside `without = proven` it is an error): expansion fails with
   a counterexample when one is not closed over the domain, or when the emitters still validate it (`slot_proven`,
-  `core_fwd_closed`); a right-hand side type (`div(u8)`) must be a friend holding the
-  operator's capability, the type's own primitive by default. `Neg`/`abs`'s structural proofs don't depend on the
-  flag. Proven results construct through `_proven`, which skips validation in release builds, and a proof also removes
+  `core_fwd_closed`). A saturating operator is always closed: its result is clamped to the domain. A right-hand side
+  type (`div(u8)`) must be a friend holding the operator's capability, the type's own primitive by default.
+  `Neg`/`abs`'s structural proofs don't depend on the flag. Proven results construct through `_proven`, which skips
+  validation in release builds, and a proof also removes
   checks the domain makes impossible (`check_free`: `sequential`'s overflow tests and its `Neg` test), so a wrong proof
   stores an invalid value, or reaches undefined behavior under `unsafe_code = allow` (the default): keep proofs sound
   over-approximations, keep the exhaustive `u8`/`i8` soundness tests and the prover verification of

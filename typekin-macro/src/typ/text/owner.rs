@@ -11,6 +11,7 @@ use crate::zmachinery::facet::base::Facet;
 use crate::zmachinery::lib::{
     Konst,
     Konsts,
+    in_order,
 };
 use crate::zmachinery::quote::quote;
 
@@ -331,15 +332,7 @@ impl TextOwner {
     }
 }
 
-// Every row of `ROWS` is at its variant's index.
-const _: () = {
-    let rows = TextOwner::ROWS;
-    let mut index = 0;
-    while index < rows.len() {
-        assert!(rows[index].owner as usize == index);
-        index += 1;
-    }
-};
+in_order!(TextOwner::ROWS, owner);
 
 /// Whether `ty` is the unqualified `str`.
 fn is_str(ty: &Type) -> bool {

@@ -270,12 +270,22 @@ pub const fn gcd(
 /// A primitive integer type: `i16` is signed with 16 bits.
 #[derive(Clone, Copy)]
 pub struct RawInt {
-    pub signed: bool,
+    pub(crate) signed: bool,
 
-    pub bits: u32,
+    pub(crate) bits: u32,
 }
 
 impl RawInt {
+    // A function, so that generated code doesn't name the field `bits`. It
+    // would clash with its own variables of that name.
+    #[must_use]
+    pub const fn new(
+        signed: bool,
+        bits: u32,
+    ) -> Self {
+        return Self { signed, bits };
+    }
+
     /// The smallest and the largest value of the type.
     #[must_use]
     const fn bounds(self) -> (IntValue, IntValue) {

@@ -49,6 +49,7 @@ use crate::zmachinery::lib::{
     self as zz,
     Key,
     Named,
+    in_order,
 };
 use crate::zmachinery::quote::quote;
 use crate::zmachinery::runner::{
@@ -101,15 +102,7 @@ impl Named for CharClass {
     }
 }
 
-// Every row of `TABLE` is at its variant's index.
-const _: () = {
-    let table = CharClass::TABLE;
-    let mut index = 0;
-    while index < table.len() {
-        assert!(table[index].0 as usize == index);
-        index += 1;
-    }
-};
+in_order!(CharClass::TABLE, 0);
 
 impl CharClass {
     /// Whether the class holds `byte`, by `u8`'s method of the class's
@@ -157,15 +150,7 @@ impl Named for Case {
     }
 }
 
-// Every row of `TABLE` is at its variant's index.
-const _: () = {
-    let table = Case::TABLE;
-    let mut index = 0;
-    while index < table.len() {
-        assert!(table[index].0 as usize == index);
-        index += 1;
-    }
-};
+in_order!(Case::TABLE, 0);
 
 impl Case {
     /// The letters of the other case, which the case rejects.

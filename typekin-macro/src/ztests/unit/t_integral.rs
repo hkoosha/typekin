@@ -813,7 +813,7 @@ mod tests {
         assert_eq!(
             error,
             "integral value field must be a concrete primitive integer; \
-            use #[typekin::ieee_float] for f32/f64",
+            use #[typekin::normalized_float] for f32/f64",
         );
     }
 

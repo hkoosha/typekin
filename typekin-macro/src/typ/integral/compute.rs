@@ -1,3 +1,9 @@
+//! Writes the calculation behind an operator or method: what `a + b` does with
+//! the two raw numbers, whether that can fail, and whether it can panic.
+//!
+//! Making a value of the type from the result, and checking that it is valid,
+//! happens elsewhere (`Maker::constructed`).
+
 use proc_macro2::{
     Ident,
     TokenStream,
@@ -40,104 +46,91 @@ use crate::zmachinery::values::{
     Width,
 };
 
-/// The operation `Maker::compute` writes.
+/// What to calculate.
 #[derive(Clone, Copy)]
 pub(crate) enum OpRef<'a> {
-    /// An operator's row of `OPS`, for the right-hand side `slot`.
+    /// An operator such as `+`, for one right-hand side.
     Operator { spec: &'a OpSpec, slot: &'a Slot },
-    /// A forward's row of `flag`'s table: the call of the primitive
-    /// function of its name, on the forward's receiver and parameters.
+    /// A method of the primitive, such as `count_ones`.
     Forward {
         row: &'a CoreFwd,
         flag: IntegralFlag,
     },
-    /// The checked form of an operator's row for `slot`: the raw result
-    /// as an `Option`, `None` wherever the regular form fails or panics
-    /// before it validates.
+    /// The checked variant of an operator, such as `checked_add`. It gives an
+    /// `Option`, which is `None` instead of a panic.
     Checked { spec: &'a OpSpec, slot: &'a Slot },
-    /// The generated `checked_{name}` form of a forward's row: its call
-    /// as an `Option`, `None` where the primitive function would panic.
+    /// The checked variant of a method of the primitive. It gives an `Option`,
+    /// which is `None` instead of a panic.
     CheckedForward {
         row: &'a CoreFwd,
         flag: IntegralFlag,
     },
-    /// `Sum` or `Product` of `items`, an iterator of raw values: `spec`
-    /// (`+` or `*`) folded from the first item, which is what `core`
-    /// computes for floats, and `+0.0` or `1.0` for no items (`core`'s
-    /// empty float sum is `-0.0`).
+    /// The sum or product of floats. `items` is an iterator of raw values. It
+    /// starts with the first item, like the standard library does. Without
+    /// items the result is `0.0` or `1.0`, while the standard library's empty
+    /// sum is `-0.0`.
     Fold {
         spec: &'a OpSpec,
         items: &'a TokenStream,
     },
-    /// One step of that fold: `spec` (`+` or `*`) on the raw values of
-    /// `folded`, the fold so far, and of `item`, both type values named
-    /// outside an impl of the target.
+    /// One step of that sum or product, for types under `checked`, where every
+    /// step is checked. `item` and the result so far are values of the type
+    /// here, not raw ones.
     FoldStep {
         spec: &'a OpSpec,
         item: &'a TokenStream,
     },
-    /// The `core::iter::Step` method of this name: the raw `start` stepped
-    /// by `count`.
+    /// The method of the standard library's `Step` with this name.
     Step(&'a Ident),
-    /// `Step::forward` or `Step::backward`, by this name: the raw `start`
-    /// stepped by `count`, overflowing as the overlay's arithmetic does.
-    /// `int` follows the primitive's own (a panic under `overflow-checks`,
-    /// a wrap otherwise), the wrapping overlays wrap, `sequential` panics
-    /// with its `overflow` message, and `saturating` stops at the raw
-    /// type's end (`forward`: its maximum). Where `checked` would report
-    /// that overflow, `range` is rejected (`Cfg::settle`).
+    /// `Step::forward` or `Step::backward`. If the number gets too large, it
+    /// does what `+` of the type does: it panics, wraps around, or stops at the
+    /// end.
     StepOrPanic { direction: &'a Ident, forward: bool },
-    /// `next`, or `saturating_next`, which keeps `self` where `next`
-    /// fails: the raw `lhs` plus `rhs`, which the form binds to one.
+    /// `next`, or `saturating_next` and `checked_next` if `saturating` is set.
+    /// All of them add 1.
     Next { saturating: bool },
 }
 
-/// Where an operator, a forward or a counter body lives (ADR 0038).
+/// Where the code of an operator or method is (ADR 0038).
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum Placement {
-    /// In the type's own impls, including stable const methods whose
-    /// facet traits remain available to generic callers.
+    /// In the type's own impls.
     Inline,
-    /// The facet crate's default body (`{Op}Operand`, `Unary`, `Shift`), selected
-    /// by an empty marker: the body depends on nothing but the type's
-    /// aspects.
+    /// In the facet crate. The type uses the shared code as it is.
     FacetDefault,
-    /// Under the facet crate, an override with the inline body, per declared
-    /// right-hand type: a proof (`proven`) or a removed check
-    /// (`check_free`) makes the regular or the checked body the domain's.
+    /// The type uses the facet crate's trait, but with its own code. For
+    /// example because a proof shows that a check can be skipped.
     FacetOverride,
 }
 
-/// What proofs over the domain decided for one slot: the evidence
-/// behind every check its forms skip.
+/// Which checks can be skipped for one operator and one right-hand side,
+/// because a proof shows that they never fail.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct SlotProofs {
-    /// The regular form's `Self` result is valid (`slot_proven`): it builds
-    /// through `proven`.
+    /// The result of the operator is always valid.
     pub(crate) regular: bool,
-    /// The checked form's `Self` result is valid (`checked_slot_proven`).
+    /// The result of the checked variant is always valid. That is easier to
+    /// prove, because an overflow gives `None` there.
     pub(crate) checked: bool,
-    /// `sequential` drops its overflow check or `int` uses U3: the
-    /// operation cannot overflow on valid operands (`has_check_free`).
+    /// The calculation never overflows. So `sequential` needs no overflow
+    /// check, and `int` can use `unchecked_add`.
     pub(crate) check_free: bool,
 }
 
-/// The decisions about one operator slot, made once (`Maker::slot_plan`):
-/// which proofs hold and where the body lives. `compute` writes the body
-/// from it, and every emitter (the inline impls, the facet crate's overrides
-/// and markers, the checked forms) reads it instead of asking again.
+/// Everything that is decided about one operator and one right-hand side. It is
+/// decided once and then used everywhere, so the operator and its variants
+/// can't disagree.
 #[derive(Clone, Copy)]
 pub(crate) struct SlotPlan {
     pub(crate) proofs: SlotProofs,
     pub(crate) placement: Placement,
 }
 
-/// The slot plans a `Maker` already made, each with its slot: a slot
-/// belongs to one operator, so it identifies the plan.
+/// The plans made so far. The address of a slot is its key.
 pub(crate) type PlanMemo = std::cell::RefCell<Vec<(*const Slot, SlotPlan)>>;
 
 impl Maker {
-    /// The plan of `slot` of `operator`, made once.
+    /// The plan for `slot`, which is one right-hand side of `operator`.
     pub(crate) fn slot_plan(
         &self,
         operator: &OpSpec,
@@ -153,9 +146,8 @@ impl Maker {
         return plan;
     }
 
-    /// `Counter` can replace the inherent forms only when doing so keeps
-    /// their constness. Generic callers still get the trait, including
-    /// overrides when the domain proves a successor valid.
+    /// Where `next` and its variants are. They stay on the type itself if they
+    /// are `const` there but can't be in the facet crate.
     pub(crate) fn counter_placement(
         &self,
         site: Site,
@@ -168,13 +160,13 @@ impl Maker {
         {
             return Placement::Inline;
         }
-        if self.ctx.cfg.validation.has_validation() && self.next_proven() {
+        if cfg.validation.has_validation() && self.next_proven() {
             return Placement::FacetOverride;
         }
         return Placement::FacetDefault;
     }
 
-    /// `slot_plan`'s decisions.
+    /// Makes the plan for `slot_plan`.
     fn plan_slot(
         &self,
         operator: &OpSpec,
@@ -185,60 +177,48 @@ impl Maker {
             checked: self.checked_slot_proven(operator, slot),
             check_free: self.has_check_free(operator, slot),
         };
-        let placement = if !self.facet_operators() {
-            Placement::Inline
-        }
-        // This includes saturation: the clamp proves the result valid.
-        // Revalidating it in the default body can leave a panic path at
-        // O1 or change multiplication's overflow branches at O2 and O3.
-        // A named reporting error likewise has a type-specific encoding:
-        // construct Invalid/Arithmetic directly instead of round-tripping
-        // the payload through the facet crate's option (asm_case_error).
-        else if proofs.regular
+        // The type uses its own code if it can skip a check. That includes
+        // saturation, whose results are always valid. If the facet crate
+        // checked them again, the compiler would not always remove that check.
+        // The type also uses its own code to return a named error, because
+        // going through the facet crate's `Option` is slower
+        // (`asm_case_error`).
+        let named_error =
+            self.ctx.error.is_some() && self.ctx.cfg.wide.panic_at.fallible();
+        let special = proofs.regular
             || proofs.checked
             || proofs.check_free
-            || (self.ctx.error.is_some()
-                && self.ctx.cfg.wide.panic_at.fallible())
-        {
-            Placement::FacetOverride
-        }
-        else {
-            Placement::FacetDefault
+            || named_error;
+        let placement = match (self.facet_operators(), special) {
+            (false, _) => Placement::Inline,
+            (true, true) => Placement::FacetOverride,
+            (true, false) => Placement::FacetDefault,
         };
         return SlotPlan { proofs, placement };
     }
 }
 
-/// An operation on the raw values.
+/// A calculation with raw numbers.
 pub(crate) struct Body {
-    /// The raw result, an expression of the raw operands (`lhs` and `rhs`;
-    /// a step's `start` and `count`; those its `OpRef` names). At
-    /// `checked` an operator's is an `Option` of that result:
-    /// `None` where there is none.
+    /// The code. It uses the variables that `OpRef` names, normally `lhs` and
+    /// `rhs`. For an operator that returns a `Result`, it gives an `Option`,
+    /// which is `None` if there is no result.
     pub(crate) tokens: TokenStream,
-    /// Whether the result can fail: it may be invalid, or there may be none.
+    /// Whether it can fail: the result may not be valid, or there may be none.
     pub(crate) fails: bool,
-    /// Whether the computation itself can panic: rustc's overflow and
-    /// shift checks, division, `sequential`'s overflow panic, the
-    /// primitive function a forward calls.
+    /// Whether the calculation itself can panic, such as by an overflow or a
+    /// division by zero.
     pub(crate) panics: bool,
 }
 
 impl Maker {
-    /// What `row` computes, whether that can fail and whether it can
-    /// panic. An operator follows its slot's arithmetic. Without `checked`
-    /// it panics as that arithmetic does, and its result fails unless the
-    /// type is unvalidated, a proof shows the result valid, or the slot
-    /// produces its output from the raw result, which no `Self` validates.
-    /// Under `checked` every operator reports through `or_err` (a raw
-    /// `produce`: its missing result), so each counts as failing. A
-    /// forward's failure is `forward_fails`, and it panics
-    /// as its row says. A fold is a float's: it never panics and no proof
-    /// covers it. A step is the raw type's own checked or overflowing one,
-    /// whatever the arithmetic; only validation could reject it. `next` is
-    /// `+ 1` with checked arithmetic, whatever the overlay's, panicking or
-    /// reporting overflow as `sequential` does; `saturating_next`'s sum is
-    /// an `Option` at every level, and only validation can reject it.
+    /// Writes the calculation `row`.
+    ///
+    /// Without `checked`, an operator can only fail because its result is not
+    /// valid. A proof can rule that out. So can your own `produce` function,
+    /// because then no value of the type is made. Under `checked`, every
+    /// operator returns a `Result`, so all of them count as able to fail.
+    /// Saturating operators are the exception (`saturated`).
     pub(crate) fn compute(
         &self,
         row: OpRef,
@@ -360,11 +340,8 @@ impl Maker {
         };
     }
 
-    /// Whether a form can panic that computes a body which `computes` says
-    /// can and builds `Self` from the result as `translation` says: in the
-    /// computation, on an invalid value (`Unwrap`), or in the storage's
-    /// write test, which `or_err` (a body that `fails`, passed on) can
-    /// join to its rejection. A proof's `debug_assert!` does not count.
+    /// Whether a finished operator or method can panic: in the calculation
+    /// (`computes`), because of an invalid result, or while storing the value.
     pub(crate) fn form_panics(
         &self,
         computes: bool,
@@ -379,11 +356,8 @@ impl Maker {
         return computes || writes;
     }
 
-    /// Whether a forward's result can fail: a validated `Self` (also in an
-    /// `Option` or a tuple) unless the row is closed, and, where `level`
-    /// checks such input, a row whose primitive function panics (`ilog*`),
-    /// which then has no result. A raw result is never invalid, and an
-    /// unvalidated `Self` is not either, with or without `checked`.
+    /// Whether a method of the primitive can fail: its result may not be valid,
+    /// or it would panic and `checked` doesn't allow that.
     pub(crate) fn forward_fails(
         &self,
         row: &CoreFwd,
@@ -399,9 +373,9 @@ impl Maker {
         return invalid || (level.fallible() && row.panics != Panics::Never);
     }
 
-    /// `spec` on the raw `lhs` (and `rhs`), and whether that can panic. Bit
-    /// operators cannot fail and floats never panic: both are the raw
-    /// operator at every level. `check_free` is the slot's overflow proof.
+    /// The code of an operator, and whether it can panic. Bit operators and
+    /// floats never fail, so for them it is always just the operator of the
+    /// primitive.
     fn operator(
         &self,
         spec: &OpSpec,
@@ -423,24 +397,20 @@ impl Maker {
                 self.panicking(arithmetic, spec, check_free),
                 arithmetic_panics(arithmetic, spec),
             ),
-            true => self.reported(arithmetic, spec, level),
+            true => (reported(arithmetic, spec), false),
         };
     }
 
-    /// `spec` saturating at the domain's bounds (ADR 0016): the
-    /// primitive's `saturating_*`, then clamped to the domain's hull, so
-    /// every result is valid, with and without `checked`. Only a division
-    /// can fail, on a zero divisor the domain does not exclude for `rhs`:
-    /// it panics as division does, or reports no result where the level
-    /// checks division. Signed `MIN / -1` is `saturating_div`'s.
+    /// A saturating operator (ADR 0016). The result is limited to the domain,
+    /// so it is always valid, also under `checked`. Only a division can still
+    /// fail, if the divisor can be zero.
     fn saturated(
         &self,
         spec: &OpSpec,
         rhs: Operand,
     ) -> Body {
-        let method = format_ident!("saturating_{}", spec.method);
-        let operand = method_rhs(spec);
-        let value = self.clamped_to_domain(quote! { __lhs.#method(#operand) });
+        let value =
+            self.clamped_to_domain(computed(Arithmetic::Saturating, spec));
         let zero = Int::NonNegative(0);
         let zero_free = rhs == Operand::Valid
             && self.ctx.cfg.owns_value()
@@ -456,14 +426,7 @@ impl Maker {
         }
         if self.ctx.cfg.wide.panic_at.fallible() {
             return Body {
-                tokens: quote! {
-                    if __rhs == 0 {
-                        ::core::option::Option::None
-                    }
-                    else {
-                        ::core::option::Option::Some(#value)
-                    }
-                },
+                tokens: none_if(&quote! { __rhs == 0 }, &some(value)),
                 fails: true,
                 panics: false,
             };
@@ -475,11 +438,9 @@ impl Maker {
         };
     }
 
-    /// The hull of the domain at each pointer width that
-    /// saturating arithmetic clamps into (ADR 0016); `None` where no slot
-    /// saturates or there is no domain. The domain must be one interval at
-    /// every width, without callbacks: else an error at the first
-    /// callback, or at the domain.
+    /// The range that saturating operators limit their results to, at each
+    /// pointer width. `None` if there are no such operators, or no domain. The
+    /// domain must be a single range, otherwise this stops the build.
     pub(crate) fn plan_saturation(
         &self
     ) -> syn::Result<Option<[(Int, Int); Width::COUNT]>> {
@@ -502,12 +463,9 @@ impl Maker {
         ));
     }
 
-    /// `spec` on the raw operands under `arithmetic`, panicking where that
-    /// arithmetic does. rustc checks the raw and wrapping operators;
-    /// `sequential` checks with its own `checked_*`, failing with
-    /// `DivisionByZero` on a zero divisor and `Overflow` otherwise
-    /// (`MIN / -1` included), except where a proof shows that check
-    /// never fails. `int` uses the same proof for U3.
+    /// An operator for a type without `checked`: it gives the result directly
+    /// and panics on failure. `sequential` checks for an overflow itself, so it
+    /// also panics in release builds. With `check_free`, no check is needed.
     fn panicking(
         &self,
         arithmetic: Arithmetic,
@@ -515,7 +473,7 @@ impl Maker {
         check_free: bool,
     ) -> TokenStream {
         if check_free {
-            return self.unproven(spec).unwrap_or_else(|| {
+            return self.unchecked_operator(spec).unwrap_or_else(|| {
                 computed(Arithmetic::PrimitiveWrapping, spec)
             });
         }
@@ -542,9 +500,9 @@ impl Maker {
         };
     }
 
-    /// A proof that changes the operator body must also select a facet
-    /// override, even for raw outputs that need no validation. `int` only
-    /// changes for U3; `sequential` can also use safe wrapping arithmetic.
+    /// Whether a proof shows that the calculation never overflows, and the code
+    /// gets better by that. `sequential` can leave out its own check. `int` has
+    /// no own check, so it only helps if `unsafe` code is allowed.
     pub(crate) fn has_check_free(
         &self,
         spec: &OpSpec,
@@ -564,9 +522,8 @@ impl Maker {
         };
     }
 
-    /// Whether an obligation (ADR 0005 E13) shows that `spec`, `+`, `-` or
-    /// `*`, cannot overflow the raw type on valid operands, `rhs` ranging as
-    /// a proof says.
+    /// Whether a proof shows that `+`, `-` or `*` never overflows for valid
+    /// values (ADR 0005 E13).
     fn fits(
         &self,
         spec: &OpSpec,
@@ -578,87 +535,40 @@ impl Maker {
             });
     }
 
-    /// A proven `spec` (no overflow) in the form that tells LLVM so, under
-    /// `unsafe_code = allow`: `unchecked_add`/`sub`/`mul` (U3). The proof
-    /// holds of valid operands only, so the type must own its value field
-    /// (`Cfg::owns_value`). Debug builds test the fact first. `None` under
-    /// `deny`, for a visible field, or for an operation without such a
-    /// form.
-    fn unproven(
+    /// `unchecked_add`, `unchecked_sub` or `unchecked_mul`, for an operator
+    /// that is proven not to overflow (U3). Debug builds still check it. `None`
+    /// if `unsafe` code is not allowed, or if someone else could change the
+    /// stored value, because the proof only covers valid values.
+    fn unchecked_operator(
         &self,
         spec: &OpSpec,
     ) -> Option<TokenStream> {
         let cfg = &self.ctx.cfg;
-        if !cfg.generates_unsafe(self.el) || !cfg.owns_value() {
+        if !matches!(spec.op, Op::Add | Op::Sub | Op::Mul)
+            || !cfg.generates_unsafe(self.el)
+            || !cfg.owns_value()
+        {
             return None;
         }
-        let checked = format_ident!("{}", spec.checked.name());
-        let fact = quote! { __lhs.#checked(__rhs).is_some() };
-        let form = match spec.op {
-            Op::Add | Op::Sub | Op::Mul => {
-                let unchecked = format_ident!("unchecked_{}", spec.method);
-                let call = crate::zmachinery::lib::unsafe_block(
-                    self.target.ident.span(),
-                    quote! { __lhs.#unchecked(__rhs) },
-                );
-                quote! {
-                    // SAFETY: a proof (ADR 0005 E13) shows the result fits.
-                    #call
-                }
-            }
-            _ => return None,
-        };
+        let checked = checked(spec);
+        let unchecked = format_ident!("unchecked_{}", spec.method);
+        let call = crate::zmachinery::lib::unsafe_block(
+            self.target.ident.span(),
+            quote! { __lhs.#unchecked(__rhs) },
+        );
         return Some(quote! {
             {
-                ::core::debug_assert!(#fact, "typekin proof violated");
-                #form
+                ::core::debug_assert!(
+                    #checked.is_some(),
+                    "typekin proof violated"
+                );
+                // SAFETY: a proof (ADR 0005 E13) shows the result fits.
+                #call
             }
         });
     }
 
-    /// `spec` on the raw operands as an `Option` of the raw result: `None`
-    /// where `level` reports a failure instead of panicking; and whether the
-    /// expression can still panic. `sequential` always checks; `int` checks
-    /// division (zero and `MIN / -1`) and overflow at `nothing`; the wrapping
-    /// overlays only have division by zero to check. A failure `level` leaves
-    /// to panic is `panicking`'s.
-    fn reported(
-        &self,
-        arithmetic: Arithmetic,
-        spec: &OpSpec,
-        level: PanicAt,
-    ) -> (TokenStream, bool) {
-        let division = is_division(spec);
-        let is_checked = match arithmetic {
-            Arithmetic::Checked | Arithmetic::Saturating => true,
-            Arithmetic::Primitive => level.fallible(),
-            Arithmetic::PrimitiveWrapping => false,
-        };
-        if is_checked {
-            return (checked(spec), false);
-        }
-        if division && level.fallible() {
-            let value = some(computed(arithmetic, spec));
-            let guarded = quote! {
-                if __rhs == 0 {
-                    ::core::option::Option::None
-                }
-                else {
-                    #value
-                }
-            };
-            return (guarded, false);
-        }
-        return (
-            some(self.panicking(arithmetic, spec, false)),
-            arithmetic_panics(arithmetic, spec),
-        );
-    }
-
-    /// `Step::forward` or `Step::backward` (`direction`; `forward` says
-    /// which) on the raw `start` and `count`, as the root overlay's
-    /// arithmetic overflows, and whether that can panic: `sequential`
-    /// checks first, and `saturating` stops at the raw type's end.
+    /// The code of `StepOrPanic`, and whether it can panic.
     fn step_or_panic(
         &self,
         direction: &Ident,
@@ -699,62 +609,89 @@ impl Maker {
         };
     }
 
-    /// A forward's call as an `Option` of its raw result, for its
-    /// generated checked form: `None` where the primitive function would
-    /// panic (a zero `rhs`, an amount `n` past the width).
+    /// The code of `CheckedForward`. It tests for the input that would panic,
+    /// such as a divisor of zero, and gives `None` then.
     fn checked_forward_call(
         &self,
         row: &CoreFwd,
         flag: IntegralFlag,
     ) -> TokenStream {
         let value = some(self.core_fwd_call(row, flag));
-        let none_if = |test: TokenStream| {
-            return quote! {
-                if #test {
-                    ::core::option::Option::None
-                }
-                else {
-                    #value
-                }
-            };
-        };
-        return match row.panics {
-            Panics::Never => value.clone(),
+        let test = match row.panics {
+            Panics::Never => return value,
             Panics::RhsZero => {
                 let raw_fn = &self.ctx.raw_fn;
-                none_if(quote! { #raw_fn(__rhs) == 0 })
+                quote! { #raw_fn(__rhs) == 0 }
             }
             Panics::AmountPastBits => {
                 let el = &self.el;
-                none_if(quote! { __n >= #el::BITS })
+                quote! { __n >= #el::BITS }
             }
             Panics::Unchecked => {
                 unreachable!("an unchecked panic has no generated form")
             }
         };
+        return none_if(&test, &value);
     }
 }
 
+/// `Some(value)`.
 fn some(value: TokenStream) -> TokenStream {
     return quote! { ::core::option::Option::Some(#value) };
 }
 
-/// Whether `spec` divides: `/` and `%`, which fail on a zero divisor and
-/// on `MIN / -1`.
+/// An operator for a type under `checked`: an `Option` that is `None` instead
+/// of a panic. If the type wraps around, only a division by zero can fail.
+fn reported(
+    arithmetic: Arithmetic,
+    spec: &OpSpec,
+) -> TokenStream {
+    if arithmetic != Arithmetic::PrimitiveWrapping {
+        return checked(spec);
+    }
+    let value = some(computed(arithmetic, spec));
+    return match is_division(spec) {
+        true => none_if(&quote! { __rhs == 0 }, &value),
+        false => value,
+    };
+}
+
+/// `None` if `test` is true, otherwise `value`.
+fn none_if(
+    test: &TokenStream,
+    value: &TokenStream,
+) -> TokenStream {
+    return quote! {
+        if #test {
+            ::core::option::Option::None
+        }
+        else {
+            #value
+        }
+    };
+}
+
+/// Whether this is `/` or `%`.
 pub(crate) fn is_division(spec: &OpSpec) -> bool {
     return matches!(spec.op, Op::Div | Op::Rem);
 }
 
-/// The right-hand argument of the primitive's `wrapping_*` and `checked_*`
-/// methods: a unary operator takes none.
-fn method_rhs(spec: &OpSpec) -> TokenStream {
+/// Calls a method of the primitive on the raw values, such as `wrapping_add`
+/// for the prefix `wrapping`.
+fn method_call(
+    prefix: &str,
+    spec: &OpSpec,
+) -> TokenStream {
+    let method = format_ident!("{}_{}", prefix, spec.method);
     return match spec.kind {
-        OpKind::Unary => TokenStream::new(),
-        OpKind::Arith | OpKind::Bitwise | OpKind::Shift => quote! { __rhs },
+        OpKind::Unary => quote! { __lhs.#method() },
+        OpKind::Arith | OpKind::Bitwise | OpKind::Shift => {
+            quote! { __lhs.#method(__rhs) }
+        }
     };
 }
 
-/// The raw operator on the raw operands, as Rust defines it.
+/// The operator of the primitive, on the raw values.
 pub(crate) fn raw_operator(spec: &OpSpec) -> TokenStream {
     let symbol = spec.token();
     return match spec.kind == OpKind::Unary {
@@ -763,32 +700,22 @@ pub(crate) fn raw_operator(spec: &OpSpec) -> TokenStream {
     };
 }
 
-/// `spec` on the raw operands as `arithmetic` computes it with rustc's
-/// checks alone: the raw operator (also `sequential`'s, whose own check is
-/// `checked`'s), or a wrapping one.
+/// The operator with the given arithmetic, without any check by typekin. For
+/// `sequential` that is just the operator, because its check is added by
+/// `panicking`.
 pub(crate) fn computed(
     arithmetic: Arithmetic,
     spec: &OpSpec,
 ) -> TokenStream {
     return match arithmetic {
         Arithmetic::Primitive | Arithmetic::Checked => raw_operator(spec),
-        Arithmetic::PrimitiveWrapping => {
-            let method = format_ident!("wrapping_{}", spec.method);
-            let rhs = method_rhs(spec);
-            quote! { __lhs.#method(#rhs) }
-        }
-        Arithmetic::Saturating => {
-            let method = format_ident!("saturating_{}", spec.method);
-            let rhs = method_rhs(spec);
-            quote! { __lhs.#method(#rhs) }
-        }
+        Arithmetic::PrimitiveWrapping => method_call("wrapping", spec),
+        Arithmetic::Saturating => method_call("saturating", spec),
     };
 }
 
-/// Whether `panicking`'s expression can panic for an integer operator that
-/// is not a bit operator: rustc checks the raw operator (overflow, a zero
-/// divisor, the shift amount), wrapping arithmetic still divides by zero,
-/// and `sequential` panics on overflow itself.
+/// Whether an operator can panic with this arithmetic. Not for floats and bit
+/// operators, which never do.
 pub(crate) fn arithmetic_panics(
     arithmetic: Arithmetic,
     spec: &OpSpec,
@@ -801,9 +728,7 @@ pub(crate) fn arithmetic_panics(
     };
 }
 
-/// `checked_{method}` of the raw operands.
+/// `checked_add` and so on, on the raw values.
 pub(crate) fn checked(spec: &OpSpec) -> TokenStream {
-    let method = format_ident!("checked_{}", spec.method);
-    let rhs = method_rhs(spec);
-    return quote! { __lhs.#method(#rhs) };
+    return method_call("checked", spec);
 }

@@ -38,10 +38,6 @@ use crate::typ::integral::cfg::{
     Translation,
     translate,
 };
-use crate::typ::integral::conv::{
-    OperatorOutput,
-    Produce,
-};
 use crate::typ::integral::flags::{
     IntegralFlag,
     IntegralName,
@@ -49,6 +45,10 @@ use crate::typ::integral::flags::{
 use crate::typ::integral::forward::OptionHelpers;
 use crate::typ::integral::friend_proofs::WithinProof;
 use crate::typ::integral::overlay::Slot;
+use crate::typ::integral::produce::{
+    OperatorOutput,
+    Produce,
+};
 use crate::typ::integral::proof::{
     Enumeration,
     ProofMemo,
@@ -680,12 +680,11 @@ impl IntegralTarget {
                 (ty, Some(self.qualify_path(&anchor_path(conversion))))
             }
         };
-        return OperatorOutput::of(
-            configuration,
-            ty,
+        return OperatorOutput {
+            produced: ty,
             conversion,
-            failure.cloned(),
-        );
+            failure: failure.cloned(),
+        };
     }
 
     pub(crate) fn is_target(

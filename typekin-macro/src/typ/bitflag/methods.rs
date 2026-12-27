@@ -13,6 +13,7 @@ use quote::format_ident;
 use crate::zmachinery::lib::{
     Failure,
     Named,
+    in_order,
 };
 use crate::zmachinery::quote::{
     quote,
@@ -886,15 +887,7 @@ impl Named for ParseFailure {
     }
 }
 
-// Every row of `TABLE` is at its variant's index.
-const _: () = {
-    let table = ParseFailure::TABLE;
-    let mut index = 0;
-    while index < table.len() {
-        assert!(table[index].0 as usize == index);
-        index += 1;
-    }
-};
+in_order!(ParseFailure::TABLE, 0);
 
 impl ParseFailure {
     /// The facet crate's `Rejection` variant.
@@ -964,15 +957,7 @@ impl Named for SerdeRepr {
     }
 }
 
-// Every row of `TABLE` is at its variant's index.
-const _: () = {
-    let table = <SerdeRepr as Named>::TABLE;
-    let mut index = 0;
-    while index < table.len() {
-        assert!(table[index].0 as usize == index);
-        index += 1;
-    }
-};
+in_order!(<SerdeRepr as Named>::TABLE, 0);
 
 impl SerdeRepr {
     /// The facet crate's `FlagRepr` variant: the name, capitalized.

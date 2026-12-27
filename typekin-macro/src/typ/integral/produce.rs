@@ -1,3 +1,7 @@
+//! `produce = ...`: what an operator returns. Normally `a + b` returns the type
+//! itself. With `produce = u32` it returns the plain number. It can also call
+//! your function with the number and return the result.
+
 use proc_macro2::{
     Ident,
     Span,
@@ -22,17 +26,15 @@ use crate::zmachinery::runner::{
 };
 use crate::zmachinery::values::Num;
 
-/// What an operator outputs (`produce`): the type, its primitive, or a
-/// callback's type. The last two receive the operation's raw result, never
-/// validated as `Self`.
+/// What an operator returns. Only `Self` is checked to be valid.
 #[derive(Clone)]
 pub(crate) enum Produce {
-    /// `Self`, the default: the result, validated as a value of the type.
+    /// The type itself. This is the default.
     Type(Span),
-    /// The type's primitive by name (`produce = f64`): the raw result
-    /// itself.
+    /// The primitive of the type, such as `produce = u32`.
     Raw { num: Num, ty: Ident },
-    /// `conversion(_) -> target`: the callback on the raw result.
+    /// The result of your function, such as
+    /// `produce = Meters::new(_) -> Meters`.
     Callback {
         conversion: Box<Path>,
         target: Box<Type>,
@@ -118,11 +120,13 @@ impl Parse for Produce {
 }
 
 impl Produce {
+    /// Whether operators return the type itself.
     pub(crate) fn is_self(&self) -> bool {
         return matches!(self, Self::Type(_));
     }
 
-    /// Rejects a primitive other than the type's own, `raw`.
+    /// Stops the build if `produce` names another primitive than `raw`, the one
+    /// of the type.
     pub(crate) fn check_raw(
         &self,
         raw: Num,
@@ -144,36 +148,20 @@ impl Produce {
     }
 }
 
-#[derive(Clone)]
+/// What one operator returns, as code.
 pub(crate) struct OperatorOutput {
-    cfg: Produce,
-    ty: TokenStream,
-    /// The callback on the raw result; `None` outputs it as it is.
-    conversion: Option<TokenStream>,
-    /// The error in the output when the operator's form passes a failure on
-    /// instead of panicking: `Option<Raw>`.
-    failure: Option<TokenStream>,
+    /// The type that is returned if nothing fails.
+    pub(crate) produced: TokenStream,
+    /// Your function, if there is one.
+    pub(crate) conversion: Option<TokenStream>,
+    /// The error type, if the operator returns a `Result`.
+    pub(crate) failure: Option<TokenStream>,
 }
 
 impl OperatorOutput {
-    pub(crate) fn of(
-        configuration: &Produce,
-        ty: TokenStream,
-        conversion: Option<TokenStream>,
-        failure: Option<TokenStream>,
-    ) -> Self {
-        return Self {
-            cfg: configuration.clone(),
-            ty,
-            conversion,
-            failure,
-        };
-    }
-
-    /// The output type: the produced type, in a `Result` when operations
-    /// report failure.
+    /// The return type of the operator.
     pub(crate) fn ty(&self) -> TokenStream {
-        let ty = &self.ty;
+        let ty = &self.produced;
         return match &self.failure {
             Some(failure) => quote! {
                 ::core::result::Result<#ty, #failure>
@@ -182,10 +170,9 @@ impl OperatorOutput {
         };
     }
 
-    /// `raw`, the operation's raw result, as it is or through the callback,
-    /// never validated as `Self`: the target validates. Where the form
-    /// passes failures on, `raw` is an `Option`, and a missing result is
-    /// the error `none`.
+    /// The code that returns the calculated number `raw`, by your function if
+    /// there is one. If the operator returns a `Result`, then `raw` is an
+    /// `Option`, and `none` is the error if there is no number.
     pub(crate) fn produce(
         &self,
         raw: TokenStream,
@@ -209,11 +196,5 @@ impl OperatorOutput {
                 }
             }
         };
-    }
-}
-
-impl MySpanned for OperatorOutput {
-    fn my_span(&self) -> Span {
-        return self.cfg.my_span();
     }
 }

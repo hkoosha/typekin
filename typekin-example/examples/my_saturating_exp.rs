@@ -1372,43 +1372,67 @@ mod balance {
             pub const fn try_into_usize(self) -> Result<usize, ()> {
                 let r = Self::raw(self);
                 let t = r as usize;
-                let s = t as i16;
-                return if s == r && r >= 0 { Ok(t) } else { Err(()) };
+                return if t as i16 == r && r >= 0 {
+                    Ok(t)
+                }
+                else {
+                    Err(())
+                };
             }
             #[inline(always)]
             pub const fn try_into_u8(self) -> Result<u8, ()> {
                 let r = Self::raw(self);
                 let t = r as u8;
-                let s = t as i16;
-                return if s == r && r >= 0 { Ok(t) } else { Err(()) };
+                return if t as i16 == r && r >= 0 {
+                    Ok(t)
+                }
+                else {
+                    Err(())
+                };
             }
             #[inline(always)]
             pub const fn try_into_u16(self) -> Result<u16, ()> {
                 let r = Self::raw(self);
                 let t = r as u16;
-                let s = t as i16;
-                return if s == r && r >= 0 { Ok(t) } else { Err(()) };
+                return if t as i16 == r && r >= 0 {
+                    Ok(t)
+                }
+                else {
+                    Err(())
+                };
             }
             #[inline(always)]
             pub const fn try_into_u32(self) -> Result<u32, ()> {
                 let r = Self::raw(self);
                 let t = r as u32;
-                let s = t as i16;
-                return if s == r && r >= 0 { Ok(t) } else { Err(()) };
+                return if t as i16 == r && r >= 0 {
+                    Ok(t)
+                }
+                else {
+                    Err(())
+                };
             }
             #[inline(always)]
             pub const fn try_into_u64(self) -> Result<u64, ()> {
                 let r = Self::raw(self);
                 let t = r as u64;
-                let s = t as i16;
-                return if s == r && r >= 0 { Ok(t) } else { Err(()) };
+                return if t as i16 == r && r >= 0 {
+                    Ok(t)
+                }
+                else {
+                    Err(())
+                };
             }
             #[inline(always)]
             pub const fn try_into_u128(self) -> Result<u128, ()> {
                 let r = Self::raw(self);
                 let t = r as u128;
-                let s = t as i16;
-                return if s == r && r >= 0 { Ok(t) } else { Err(()) };
+                return if t as i16 == r && r >= 0 {
+                    Ok(t)
+                }
+                else {
+                    Err(())
+                };
             }
             #[doc = " Clamps the value to the type's domain."]
             #[must_use]

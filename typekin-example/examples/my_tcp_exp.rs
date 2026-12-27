@@ -267,8 +267,7 @@ mod seq_point {
             pub const fn try_into_usize(self) -> Result<usize, ()> {
                 let r = Self::raw(self);
                 let t = r as usize;
-                let s = t as u32;
-                return if s == r && true { Ok(t) } else { Err(()) };
+                return if t as u32 == r { Ok(t) } else { Err(()) };
             }
             #[cfg(any(
                 target_pointer_width = "16",
@@ -278,43 +277,57 @@ mod seq_point {
             pub const fn try_into_isize(self) -> Result<isize, ()> {
                 let r = Self::raw(self);
                 let t = r as isize;
-                let s = t as u32;
-                return if s == r && t >= 0 { Ok(t) } else { Err(()) };
+                return if t as u32 == r && t >= 0 {
+                    Ok(t)
+                }
+                else {
+                    Err(())
+                };
             }
             #[inline(always)]
             pub const fn try_into_u8(self) -> Result<u8, ()> {
                 let r = Self::raw(self);
                 let t = r as u8;
-                let s = t as u32;
-                return if s == r && true { Ok(t) } else { Err(()) };
+                return if t as u32 == r { Ok(t) } else { Err(()) };
             }
             #[inline(always)]
             pub const fn try_into_u16(self) -> Result<u16, ()> {
                 let r = Self::raw(self);
                 let t = r as u16;
-                let s = t as u32;
-                return if s == r && true { Ok(t) } else { Err(()) };
+                return if t as u32 == r { Ok(t) } else { Err(()) };
             }
             #[inline(always)]
             pub const fn try_into_i8(self) -> Result<i8, ()> {
                 let r = Self::raw(self);
                 let t = r as i8;
-                let s = t as u32;
-                return if s == r && t >= 0 { Ok(t) } else { Err(()) };
+                return if t as u32 == r && t >= 0 {
+                    Ok(t)
+                }
+                else {
+                    Err(())
+                };
             }
             #[inline(always)]
             pub const fn try_into_i16(self) -> Result<i16, ()> {
                 let r = Self::raw(self);
                 let t = r as i16;
-                let s = t as u32;
-                return if s == r && t >= 0 { Ok(t) } else { Err(()) };
+                return if t as u32 == r && t >= 0 {
+                    Ok(t)
+                }
+                else {
+                    Err(())
+                };
             }
             #[inline(always)]
             pub const fn try_into_i32(self) -> Result<i32, ()> {
                 let r = Self::raw(self);
                 let t = r as i32;
-                let s = t as u32;
-                return if s == r && t >= 0 { Ok(t) } else { Err(()) };
+                return if t as u32 == r && t >= 0 {
+                    Ok(t)
+                }
+                else {
+                    Err(())
+                };
             }
             #[inline(always)]
             pub const fn try_into_f32(self) -> Result<f32, ()> {
@@ -874,65 +887,86 @@ mod seq_offset {
             pub const fn try_into_usize(self) -> Result<usize, ()> {
                 let r = Self::raw(self);
                 let t = r as usize;
-                let s = t as i32;
-                return if s == r && r >= 0 { Ok(t) } else { Err(()) };
+                return if t as i32 == r && r >= 0 {
+                    Ok(t)
+                }
+                else {
+                    Err(())
+                };
             }
             #[cfg(target_pointer_width = "16")]
             #[inline(always)]
             pub const fn try_into_isize(self) -> Result<isize, ()> {
                 let r = Self::raw(self);
                 let t = r as isize;
-                let s = t as i32;
-                return if s == r && true { Ok(t) } else { Err(()) };
+                return if t as i32 == r { Ok(t) } else { Err(()) };
             }
             #[inline(always)]
             pub const fn try_into_u8(self) -> Result<u8, ()> {
                 let r = Self::raw(self);
                 let t = r as u8;
-                let s = t as i32;
-                return if s == r && r >= 0 { Ok(t) } else { Err(()) };
+                return if t as i32 == r && r >= 0 {
+                    Ok(t)
+                }
+                else {
+                    Err(())
+                };
             }
             #[inline(always)]
             pub const fn try_into_u16(self) -> Result<u16, ()> {
                 let r = Self::raw(self);
                 let t = r as u16;
-                let s = t as i32;
-                return if s == r && r >= 0 { Ok(t) } else { Err(()) };
+                return if t as i32 == r && r >= 0 {
+                    Ok(t)
+                }
+                else {
+                    Err(())
+                };
             }
             #[inline(always)]
             pub const fn try_into_u32(self) -> Result<u32, ()> {
                 let r = Self::raw(self);
                 let t = r as u32;
-                let s = t as i32;
-                return if s == r && r >= 0 { Ok(t) } else { Err(()) };
+                return if t as i32 == r && r >= 0 {
+                    Ok(t)
+                }
+                else {
+                    Err(())
+                };
             }
             #[inline(always)]
             pub const fn try_into_u64(self) -> Result<u64, ()> {
                 let r = Self::raw(self);
                 let t = r as u64;
-                let s = t as i32;
-                return if s == r && r >= 0 { Ok(t) } else { Err(()) };
+                return if t as i32 == r && r >= 0 {
+                    Ok(t)
+                }
+                else {
+                    Err(())
+                };
             }
             #[inline(always)]
             pub const fn try_into_u128(self) -> Result<u128, ()> {
                 let r = Self::raw(self);
                 let t = r as u128;
-                let s = t as i32;
-                return if s == r && r >= 0 { Ok(t) } else { Err(()) };
+                return if t as i32 == r && r >= 0 {
+                    Ok(t)
+                }
+                else {
+                    Err(())
+                };
             }
             #[inline(always)]
             pub const fn try_into_i8(self) -> Result<i8, ()> {
                 let r = Self::raw(self);
                 let t = r as i8;
-                let s = t as i32;
-                return if s == r && true { Ok(t) } else { Err(()) };
+                return if t as i32 == r { Ok(t) } else { Err(()) };
             }
             #[inline(always)]
             pub const fn try_into_i16(self) -> Result<i16, ()> {
                 let r = Self::raw(self);
                 let t = r as i16;
-                let s = t as i32;
-                return if s == r && true { Ok(t) } else { Err(()) };
+                return if t as i32 == r { Ok(t) } else { Err(()) };
             }
             #[inline(always)]
             pub const fn try_into_f32(self) -> Result<f32, ()> {

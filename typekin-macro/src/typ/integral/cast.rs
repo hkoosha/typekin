@@ -1,7 +1,9 @@
-//! The bodies of the fallible conversions `try_into_{target}`: a value `r`
-//! of one primitive as another, `Ok` only where it survives exactly. The
-//! integer-backed types and the facet crate's primitive layer
-//! (`facet::render`) emit the same bodies.
+//! Writes the body of `try_into_u8` and so on: converts `r` to another
+//! primitive, and returns an error if that changes the value.
+//!
+//! All of them work the same way: convert, convert back, and compare. That
+//! misses a few cases, so some bodies have one more condition. The facet crate
+//! uses the same bodies.
 
 use proc_macro2::{
     Span,
@@ -16,57 +18,77 @@ use crate::zmachinery::values::{
     Width,
     by_width_grouped,
     pointer_width_cfg,
+    pow2_literal,
 };
 
-/// The bodies converting `r` of `source` to `target` where the conversion
-/// is lossy, each with its `cfg`: `cfg` is the lossy widths' own, which the
-/// float cases replace; `lossless` says at which widths every value the
-/// source can hold converts exactly.
+/// The bodies that convert `source` to `target`, each with its `cfg`.
+///
+/// `cfg` says where not every value fits, and `lossless` says where every value
+/// does. There is more than one body if the condition depends on the pointer
+/// width.
 pub(crate) fn lossy_bodies(
     source: Num,
     target: Num,
     cfg: TokenStream,
     lossless: impl Fn(Width) -> bool,
 ) -> Vec<(TokenStream, TokenStream)> {
-    let (source_ident, target_ident) = (&source, &target);
+    let body = |also: TokenStream| round_trip(source, target, &also);
     return match (source, target) {
-        (Num::Int(repr), Num::Int(it)) => {
-            vec![
-                (
-                    cfg,
-                    lossy_int_to_int_body(repr, it, source_ident, target_ident),
-                ),
-            ]
+        // `200u8 as i8 as u8` is 200 again, although `200u8 as i8` is -56.
+        (Num::Int(from), Num::Int(to)) => {
+            let also = match (from.is_signed(), to.is_signed()) {
+                (false, true) => quote! { && __t >= 0 },
+                (true, false) => quote! { && __r >= 0 },
+                (true, true) | (false, false) => TokenStream::new(),
+            };
+            vec![(cfg, body(also))]
         }
+        // NaN is not equal to itself, but it can be converted (ADR 0004).
         (Num::Float(_), Num::Float(_)) => {
-            vec![(cfg, lossy_float_to_float_body(source_ident, target_ident))]
+            vec![(cfg, body(quote! { || __r.is_nan() }))]
         }
-        (Num::Float(float), Num::Int(it)) => {
+        // A float that is too large becomes `MAX`. Converted back, that is a
+        // different number, unless `MAX` is rounded up: `u64::MAX as f64` is
+        // 2^64. So 2^64 would seem to fit.
+        (Num::Float(float), Num::Int(int)) => {
             assert!(
                 cfg.is_empty(),
                 "float to integer conversions are lossy at every width",
             );
-            float_to_int_bodies(float, it, source_ident, target_ident)
+            let max_is_exact = |width: Width| {
+                return int.magnitude_bits_for_pointer_width(width)
+                    <= float.mantissa_digits();
+            };
+            let bounded = upper_bounds(int, float, |it| !max_is_exact(it))
+                .into_iter()
+                .map(|(cfg, end)| (cfg, body(quote! { && __r < #end })));
+            pointer_width_cfg(max_is_exact)
+                .map(|cfg| (cfg, body(TokenStream::new())))
+                .into_iter()
+                .chain(bounded)
+                .collect()
         }
-        (Num::Int(repr), Num::Float(float)) => int_to_float_bodies(
-            repr,
-            float,
-            source_ident,
-            target_ident,
-            |width| !lossless(width),
-        ),
+        // The same the other way round: `u64::MAX` becomes 2^64, which becomes
+        // `u64::MAX` again.
+        (Num::Int(int), Num::Float(float)) => {
+            upper_bounds(int, float, |width| !lossless(width))
+                .into_iter()
+                .map(|(cfg, end)| (cfg, body(quote! { && __t < #end })))
+                .collect()
+        }
     };
 }
 
-/// `#prelude return if #condition { Ok(t) } else { Err(()) };`
-fn cast_result(
-    prelude: TokenStream,
-    condition: TokenStream,
+/// Converts, converts back, and compares. `also` is one more condition.
+fn round_trip(
+    source: Num,
+    target: Num,
+    also: &TokenStream,
 ) -> TokenStream {
     return quote! {
-        #prelude
+        let __t = __r as #target;
 
-        return if #condition {
+        return if __t as #source == __r #also {
             ::core::result::Result::Ok(__t)
         }
         else {
@@ -75,130 +97,30 @@ fn cast_result(
     };
 }
 
-/// The round trip, plus the sign where only one side is signed.
-fn lossy_int_to_int_body(
-    repr: N,
-    it: N,
-    source: &Num,
-    target: &Num,
-) -> TokenStream {
-    let sign_check = match (repr.is_signed(), it.is_signed()) {
-        (false, true) => quote! { __t >= 0 },
-        (true, false) => quote! { __r >= 0 },
-        _ => quote! { true },
-    };
-    return cast_result(
-        quote! {
-            let __t = __r as #target;
-            let __s = __t as #source;
-        },
-        quote! { __s == __r && #sign_check },
-    );
-}
-
-/// Narrowing keeps NaN (ADR 0004) and infinities; a finite value must
-/// survive the round trip.
-fn lossy_float_to_float_body(
-    source: &Num,
-    target: &Num,
-) -> TokenStream {
-    return cast_result(
-        quote! { let __t = __r as #target; },
-        quote! { __t as #source == __r || __r.is_nan() },
-    );
-}
-
-/// `as` saturates to `MIN`/`MAX` and maps NaN to zero. When `MAX` is
-/// exactly representable in the float, the round trip alone rejects every
-/// out-of-range value, NaN, and fractions (a saturated result only equals
-/// `r` when `r` is `MIN` or `MAX` itself). Otherwise, `MAX` rounds up to
-/// `2^bits` (`2^(bits-1)` signed), which also needs the exclusive upper
-/// bound; `MIN` is a power of two and always exact. `usize` and `isize` get
-/// one variant per pointer width.
-fn float_to_int_bodies(
-    float: F,
-    it: N,
-    source: &Num,
-    target: &Num,
-) -> Vec<(TokenStream, TokenStream)> {
-    let exact = |width: Width| {
-        return it.magnitude_bits_for_pointer_width(width)
-            <= float.mantissa_digits();
-    };
-    let round_trip = cast_result(
-        quote! { let __t = __r as #target; },
-        quote! { __t as #source == __r },
-    );
-    let bounded = upper_bounds(it, float, |width| !exact(width))
-        .into_iter()
-        .map(|(cfg, hi)| {
-            return (
-                cfg,
-                cast_result(
-                    quote! { let __t = __r as #target; },
-                    quote! { __t as #source == __r && __r < #hi },
-                ),
-            );
-        });
-    return pointer_width_cfg(exact)
-        .map(|cfg| (cfg, round_trip))
-        .into_iter()
-        .chain(bounded)
-        .collect();
-}
-
-/// A round trip catches rounding, except where `MAX` rounds up to `2^bits`
-/// (`2^(bits-1)` signed) and saturates back to `MAX`; one body per width
-/// where the conversion is `lossy`.
-fn int_to_float_bodies(
-    repr: N,
-    float: F,
-    source: &Num,
-    target: &Num,
-    lossy: impl Fn(Width) -> bool,
-) -> Vec<(TokenStream, TokenStream)> {
-    return upper_bounds(repr, float, lossy)
-        .into_iter()
-        .map(|(cfg, hi)| {
-            return (
-                cfg,
-                cast_result(
-                    quote! { let __t = __r as #target; },
-                    quote! { __t as #source == __r && __t < #hi },
-                ),
-            );
-        })
-        .collect();
-}
-
-/// The exclusive upper bound `2^bits` (`2^(bits-1)` signed) of `it` as a
-/// `float` literal, one entry per distinct value over the widths where
-/// `applies`. `2^128` overflows `f32` to infinity, which bounds every finite
-/// `f32`.
+/// The first power of two that is too large for `int`, as a float: 2^64 for a
+/// `u64`, 2^63 for an `i64`. One for each different pointer width where
+/// `applies` is true. 2^128 is too large for an `f32`, so there it is infinity.
 fn upper_bounds(
-    it: N,
+    int: N,
     float: F,
     applies: impl Fn(Width) -> bool,
 ) -> Vec<(TokenStream, TokenStream)> {
-    let literal = |width: Width| {
-        let exponent = it.magnitude_bits_for_pointer_width(width);
-        return match (float, exponent) {
-            (F::F032, 128..) => None,
-            _ => Some(crate::zmachinery::values::pow2_literal(exponent)),
-        };
-    };
-    let values = Width::ALL.map(|width| applies(width).then(|| literal(width)));
-    return by_width_grouped(values)
+    let exponents = Width::ALL.map(|width| {
+        return applies(width)
+            .then(|| int.magnitude_bits_for_pointer_width(width));
+    });
+    return by_width_grouped(exponents)
         .into_iter()
-        .filter_map(|(cfg, value)| {
-            let hi = match value? {
-                Some(value) => {
-                    let value = syn::LitFloat::new(&value, Span::call_site());
-                    quote! { #value }
+        .filter_map(|(cfg, exponent)| {
+            let end = match (float, exponent?) {
+                (F::F032, 128..) => quote! { ::core::primitive::f32::INFINITY },
+                (_, exponent) => {
+                    let end = pow2_literal(exponent);
+                    let end = syn::LitFloat::new(&end, Span::call_site());
+                    quote! { #end }
                 }
-                None => quote! { ::core::primitive::f32::INFINITY },
             };
-            return Some((cfg, hi));
+            return Some((cfg, end));
         })
         .collect();
 }

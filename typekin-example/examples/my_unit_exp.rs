@@ -174,8 +174,7 @@ mod unit {
             #[must_use]
             #[inline(always)]
             pub const fn abs(self) -> Self {
-                let it = Self::raw(self).abs();
-                return Self(it + 0.0);
+                return Self(Self::raw(self).abs() + 0.0);
             }
             #[must_use]
             #[inline(always)]
@@ -189,8 +188,7 @@ mod unit {
             #[inline(always)]
             #[track_caller]
             pub const fn signum(self) -> Self {
-                let it = Self::raw(self).signum();
-                return UnitItems::result_or_panic(it);
+                return UnitItems::result_or_panic(Self::raw(self).signum());
             }
             #[must_use]
             #[inline(always)]
@@ -207,8 +205,9 @@ mod unit {
                 self,
                 sign: Self,
             ) -> Self {
-                let it = Self::raw(self).copysign(Self::raw(sign));
-                return UnitItems::result_or_panic(it);
+                return UnitItems::result_or_panic(
+                    Self::raw(self).copysign(Self::raw(sign)),
+                );
             }
             #[must_use]
             #[inline(always)]
@@ -225,8 +224,7 @@ mod unit {
             #[inline(always)]
             #[track_caller]
             pub const fn recip(self) -> Self {
-                let it = Self::raw(self).recip();
-                return UnitItems::result_or_panic(it);
+                return UnitItems::result_or_panic(Self::raw(self).recip());
             }
             #[must_use]
             #[inline(always)]
@@ -240,8 +238,9 @@ mod unit {
             #[inline(always)]
             #[track_caller]
             pub const fn to_degrees(self) -> Self {
-                let it = Self::raw(self).to_degrees();
-                return UnitItems::result_or_panic(it);
+                return UnitItems::result_or_panic(
+                    Self::raw(self).to_degrees(),
+                );
             }
             #[must_use]
             #[inline(always)]
@@ -255,8 +254,9 @@ mod unit {
             #[inline(always)]
             #[track_caller]
             pub const fn to_radians(self) -> Self {
-                let it = Self::raw(self).to_radians();
-                return UnitItems::result_or_panic(it);
+                return UnitItems::result_or_panic(
+                    Self::raw(self).to_radians(),
+                );
             }
             #[must_use]
             #[inline(always)]
@@ -270,8 +270,7 @@ mod unit {
             #[inline(always)]
             #[track_caller]
             pub const fn next_up(self) -> Self {
-                let it = Self::raw(self).next_up();
-                return UnitItems::result_or_panic(it);
+                return UnitItems::result_or_panic(Self::raw(self).next_up());
             }
             #[must_use]
             #[inline(always)]
@@ -285,8 +284,7 @@ mod unit {
             #[inline(always)]
             #[track_caller]
             pub const fn next_down(self) -> Self {
-                let it = Self::raw(self).next_down();
-                return UnitItems::result_or_panic(it);
+                return UnitItems::result_or_panic(Self::raw(self).next_down());
             }
             #[must_use]
             #[inline(always)]
@@ -303,8 +301,9 @@ mod unit {
                 self,
                 that: Self,
             ) -> Self {
-                let it = Self::raw(self).midpoint(Self::raw(that));
-                return UnitItems::result_or_panic(it);
+                return UnitItems::result_or_panic(
+                    Self::raw(self).midpoint(Self::raw(that)),
+                );
             }
             #[must_use]
             #[inline(always)]
@@ -1179,8 +1178,7 @@ mod unit {
             }
             #[inline(always)]
             fn abs(self) -> Self {
-                let it = Self::raw(self).abs();
-                return Self(it + 0.0);
+                return Self(Self::raw(self).abs() + 0.0);
             }
             #[inline(always)]
             fn checked_abs(self) -> Option<Self> {

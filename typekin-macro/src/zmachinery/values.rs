@@ -16,6 +16,7 @@ use typekin_proof::internal::closure::IntOp;
 use crate::zmachinery::lib::{
     Konsts,
     Named,
+    in_order,
 };
 use crate::zmachinery::quote::quote;
 
@@ -153,15 +154,7 @@ impl Named for N {
     }
 }
 
-// Every row of `TABLE` is at its variant's index.
-const _: () = {
-    let table = N::TABLE;
-    let mut index = 0;
-    while index < table.len() {
-        assert!(table[index].0 as usize == index);
-        index += 1;
-    }
-};
+in_order!(N::TABLE, 0);
 
 impl N {
     /// The unsigned type of the same width; itself when unsigned.
@@ -358,15 +351,7 @@ impl Named for F {
     }
 }
 
-// Every row of `TABLE` is at its variant's index.
-const _: () = {
-    let table = F::TABLE;
-    let mut index = 0;
-    while index < table.len() {
-        assert!(table[index].0 as usize == index);
-        index += 1;
-    }
-};
+in_order!(F::TABLE, 0);
 
 impl F {
     pub fn bits(&self) -> u32 {
@@ -1504,12 +1489,4 @@ impl Named for FnName {
     }
 }
 
-// Every row of `TABLE` is at its variant's index.
-const _: () = {
-    let table = FnName::TABLE;
-    let mut index = 0;
-    while index < table.len() {
-        assert!(table[index].0 as usize == index);
-        index += 1;
-    }
-};
+in_order!(FnName::TABLE, 0);

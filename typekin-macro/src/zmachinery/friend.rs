@@ -42,6 +42,7 @@ use crate::zmachinery::lib::{
     Named,
     Output,
     PathIdentity,
+    in_order,
 };
 use crate::zmachinery::quote::{
     quote,
@@ -107,15 +108,7 @@ impl Named for Capability {
     }
 }
 
-// Every row of `TABLE` is at its variant's index.
-const _: () = {
-    let table = Capability::TABLE;
-    let mut index = 0;
-    while index < table.len() {
-        assert!(table[index].0 as usize == index);
-        index += 1;
-    }
-};
+in_order!(Capability::TABLE, 0);
 
 impl Capability {
     /// The capability a written identifier names: the one conversion from

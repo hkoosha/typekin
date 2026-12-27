@@ -873,7 +873,7 @@ fn raw_int(
 ) -> TokenStream {
     let within = Facet::internal(facet, "int_within");
     let signed = el.int().is_some_and(|it| it.is_signed());
-    return quote! { #within::RawInt { signed: #signed, bits: #el::BITS } };
+    return quote! { #within::RawInt::new(#signed, #el::BITS) };
 }
 
 /// The statement of a constant that fails unless every value of `domain`,

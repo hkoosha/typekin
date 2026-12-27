@@ -3000,29 +3000,40 @@ mod port {
             pub const fn try_into_isize(self) -> Result<isize, ()> {
                 let r = Self::raw(self);
                 let t = r as isize;
-                let s = t as u16;
-                return if s == r && t >= 0 { Ok(t) } else { Err(()) };
+                return if t as u16 == r && t >= 0 {
+                    Ok(t)
+                }
+                else {
+                    Err(())
+                };
             }
             #[inline(always)]
             pub const fn try_into_u8(self) -> Result<u8, ()> {
                 let r = Self::raw(self);
                 let t = r as u8;
-                let s = t as u16;
-                return if s == r && true { Ok(t) } else { Err(()) };
+                return if t as u16 == r { Ok(t) } else { Err(()) };
             }
             #[inline(always)]
             pub const fn try_into_i8(self) -> Result<i8, ()> {
                 let r = Self::raw(self);
                 let t = r as i8;
-                let s = t as u16;
-                return if s == r && t >= 0 { Ok(t) } else { Err(()) };
+                return if t as u16 == r && t >= 0 {
+                    Ok(t)
+                }
+                else {
+                    Err(())
+                };
             }
             #[inline(always)]
             pub const fn try_into_i16(self) -> Result<i16, ()> {
                 let r = Self::raw(self);
                 let t = r as i16;
-                let s = t as u16;
-                return if s == r && t >= 0 { Ok(t) } else { Err(()) };
+                return if t as u16 == r && t >= 0 {
+                    Ok(t)
+                }
+                else {
+                    Err(())
+                };
             }
             #[inline(always)]
             #[track_caller]
@@ -5022,8 +5033,12 @@ mod byte {
             pub const fn try_into_i8(self) -> Result<i8, ()> {
                 let r = Self::raw(self);
                 let t = r as i8;
-                let s = t as u16;
-                return if s == r && t >= 0 { Ok(t) } else { Err(()) };
+                return if t as u16 == r && t >= 0 {
+                    Ok(t)
+                }
+                else {
+                    Err(())
+                };
             }
             #[doc = " Clamps the value to the type's domain."]
             #[must_use]
@@ -5146,10 +5161,10 @@ mod byte {
                     &<super::Percent as typekin::proof::IntKin>::DOMAIN;
                 if let Some(table) = typekin::proof::internal::int_within::table(
                     source,
-                    typekin::proof::internal::int_within::RawInt {
-                        signed: false,
-                        bits: u16::BITS,
-                    },
+                    typekin::proof::internal::int_within::RawInt::new(
+                        false,
+                        u16::BITS,
+                    ),
                     Some("Percent not within Byte: value outside u16: "),
                 ) {
                     let mut values = table;
@@ -5165,10 +5180,10 @@ mod byte {
                 else {
                     typekin::proof::internal::int_within::int_from_int(
                         source,
-                        typekin::proof::internal::int_within::RawInt {
-                            signed: false,
-                            bits: u16::BITS,
-                        },
+                        typekin::proof::internal::int_within::RawInt::new(
+                            false,
+                            u16::BITS,
+                        ),
                         Ok(&[typekin::proof::IntPiece::new(0, 255)]),
                         (
                             "Percent not within Byte: value outside u16: ",
@@ -7200,29 +7215,40 @@ mod positive {
             pub const fn try_into_isize(self) -> Result<isize, ()> {
                 let r = Self::raw(self);
                 let t = r as isize;
-                let s = t as u16;
-                return if s == r && t >= 0 { Ok(t) } else { Err(()) };
+                return if t as u16 == r && t >= 0 {
+                    Ok(t)
+                }
+                else {
+                    Err(())
+                };
             }
             #[inline(always)]
             pub const fn try_into_u8(self) -> Result<u8, ()> {
                 let r = Self::raw(self);
                 let t = r as u8;
-                let s = t as u16;
-                return if s == r && true { Ok(t) } else { Err(()) };
+                return if t as u16 == r { Ok(t) } else { Err(()) };
             }
             #[inline(always)]
             pub const fn try_into_i8(self) -> Result<i8, ()> {
                 let r = Self::raw(self);
                 let t = r as i8;
-                let s = t as u16;
-                return if s == r && t >= 0 { Ok(t) } else { Err(()) };
+                return if t as u16 == r && t >= 0 {
+                    Ok(t)
+                }
+                else {
+                    Err(())
+                };
             }
             #[inline(always)]
             pub const fn try_into_i16(self) -> Result<i16, ()> {
                 let r = Self::raw(self);
                 let t = r as i16;
-                let s = t as u16;
-                return if s == r && t >= 0 { Ok(t) } else { Err(()) };
+                return if t as u16 == r && t >= 0 {
+                    Ok(t)
+                }
+                else {
+                    Err(())
+                };
             }
             #[doc = " Clamps the value to the type's domain."]
             #[must_use]
@@ -7361,10 +7387,10 @@ mod positive {
                 let source = &<super::Port as typekin::proof::IntKin>::DOMAIN;
                 if let Some(table) = typekin::proof::internal::int_within::table(
                     source,
-                    typekin::proof::internal::int_within::RawInt {
-                        signed: false,
-                        bits: u16::BITS,
-                    },
+                    typekin::proof::internal::int_within::RawInt::new(
+                        false,
+                        u16::BITS,
+                    ),
                     Some("Port not within Positive: value outside u16: "),
                 ) {
                     let mut values = table;
@@ -7380,10 +7406,10 @@ mod positive {
                 else {
                     typekin::proof::internal::int_within::int_from_int(
                         source,
-                        typekin::proof::internal::int_within::RawInt {
-                            signed: false,
-                            bits: u16::BITS,
-                        },
+                        typekin::proof::internal::int_within::RawInt::new(
+                            false,
+                            u16::BITS,
+                        ),
                         Ok(&[typekin::proof::IntPiece::new(1, 65535)]),
                         (
                             "Port not within Positive: value outside u16: ",
@@ -9448,10 +9474,10 @@ mod score {
                 <super::Percent as typekin::proof::IntKin>::DOMAIN.is_vouched()
                     && typekin::proof::internal::int_within::int_implies(
                         &<super::Percent as typekin::proof::IntKin>::DOMAIN,
-                        typekin::proof::internal::int_within::RawInt {
-                            signed: false,
-                            bits: u8::BITS,
-                        },
+                        typekin::proof::internal::int_within::RawInt::new(
+                            false,
+                            u8::BITS,
+                        ),
                         &[typekin::proof::IntPiece::new(1, 100)],
                     );
             #[must_use]
@@ -10269,8 +10295,7 @@ mod share {
             #[must_use]
             #[inline(always)]
             pub const fn abs(self) -> Self {
-                let it = Self::raw(self).abs();
-                return Self(it);
+                return Self(Self::raw(self).abs());
             }
             #[must_use]
             #[inline(always)]
@@ -10284,8 +10309,7 @@ mod share {
             #[inline(always)]
             #[track_caller]
             pub const fn signum(self) -> Self {
-                let it = Self::raw(self).signum();
-                return ShareItems::result_or_panic(it);
+                return ShareItems::result_or_panic(Self::raw(self).signum());
             }
             #[must_use]
             #[inline(always)]
@@ -10302,8 +10326,9 @@ mod share {
                 self,
                 sign: Self,
             ) -> Self {
-                let it = Self::raw(self).copysign(Self::raw(sign));
-                return ShareItems::result_or_panic(it);
+                return ShareItems::result_or_panic(
+                    Self::raw(self).copysign(Self::raw(sign)),
+                );
             }
             #[must_use]
             #[inline(always)]
@@ -10320,8 +10345,7 @@ mod share {
             #[inline(always)]
             #[track_caller]
             pub const fn recip(self) -> Self {
-                let it = Self::raw(self).recip();
-                return ShareItems::result_or_panic(it);
+                return ShareItems::result_or_panic(Self::raw(self).recip());
             }
             #[must_use]
             #[inline(always)]
@@ -10335,8 +10359,9 @@ mod share {
             #[inline(always)]
             #[track_caller]
             pub const fn to_degrees(self) -> Self {
-                let it = Self::raw(self).to_degrees();
-                return ShareItems::result_or_panic(it);
+                return ShareItems::result_or_panic(
+                    Self::raw(self).to_degrees(),
+                );
             }
             #[must_use]
             #[inline(always)]
@@ -10350,8 +10375,9 @@ mod share {
             #[inline(always)]
             #[track_caller]
             pub const fn to_radians(self) -> Self {
-                let it = Self::raw(self).to_radians();
-                return ShareItems::result_or_panic(it);
+                return ShareItems::result_or_panic(
+                    Self::raw(self).to_radians(),
+                );
             }
             #[must_use]
             #[inline(always)]
@@ -10365,8 +10391,7 @@ mod share {
             #[inline(always)]
             #[track_caller]
             pub const fn next_up(self) -> Self {
-                let it = Self::raw(self).next_up();
-                return ShareItems::result_or_panic(it);
+                return ShareItems::result_or_panic(Self::raw(self).next_up());
             }
             #[must_use]
             #[inline(always)]
@@ -10380,8 +10405,9 @@ mod share {
             #[inline(always)]
             #[track_caller]
             pub const fn next_down(self) -> Self {
-                let it = Self::raw(self).next_down();
-                return ShareItems::result_or_panic(it);
+                return ShareItems::result_or_panic(
+                    Self::raw(self).next_down(),
+                );
             }
             #[must_use]
             #[inline(always)]
@@ -10398,8 +10424,9 @@ mod share {
                 self,
                 that: Self,
             ) -> Self {
-                let it = Self::raw(self).midpoint(Self::raw(that));
-                return ShareItems::result_or_panic(it);
+                return ShareItems::result_or_panic(
+                    Self::raw(self).midpoint(Self::raw(that)),
+                );
             }
             #[must_use]
             #[inline(always)]
@@ -10418,8 +10445,7 @@ mod share {
                 self,
                 that: Self,
             ) -> Self {
-                let it = Self::raw(self).min(Self::raw(that));
-                return Self(it);
+                return Self(Self::raw(self).min(Self::raw(that)));
             }
             #[must_use]
             #[inline(always)]
@@ -10438,8 +10464,7 @@ mod share {
                 self,
                 that: Self,
             ) -> Self {
-                let it = Self::raw(self).max(Self::raw(that));
-                return Self(it);
+                return Self(Self::raw(self).max(Self::raw(that)));
             }
             #[must_use]
             #[inline(always)]
@@ -10460,8 +10485,9 @@ mod share {
                 min: Self,
                 max: Self,
             ) -> Self {
-                let it = Self::raw(self).clamp(Self::raw(min), Self::raw(max));
-                return Self(it);
+                return Self(
+                    Self::raw(self).clamp(Self::raw(min), Self::raw(max)),
+                );
             }
             #[must_use]
             #[inline(always)]
@@ -11303,8 +11329,7 @@ mod share {
             }
             #[inline(always)]
             fn abs(self) -> Self {
-                let it = Self::raw(self).abs();
-                return Self(it);
+                return Self(Self::raw(self).abs());
             }
             #[inline(always)]
             fn checked_abs(self) -> Option<Self> {
@@ -11320,8 +11345,7 @@ mod share {
                 self,
                 that: Self,
             ) -> Self {
-                let it = Self::raw(self).min(Self::raw(that));
-                return Self(it);
+                return Self(Self::raw(self).min(Self::raw(that)));
             }
             #[inline(always)]
             fn checked_min(
@@ -11338,8 +11362,7 @@ mod share {
                 self,
                 that: Self,
             ) -> Self {
-                let it = Self::raw(self).max(Self::raw(that));
-                return Self(it);
+                return Self(Self::raw(self).max(Self::raw(that)));
             }
             #[inline(always)]
             fn checked_max(
@@ -11358,8 +11381,9 @@ mod share {
                 min: Self,
                 max: Self,
             ) -> Self {
-                let it = Self::raw(self).clamp(Self::raw(min), Self::raw(max));
-                return Self(it);
+                return Self(
+                    Self::raw(self).clamp(Self::raw(min), Self::raw(max)),
+                );
             }
         }
         impl typekin::facet::TypekinCore for Share {
@@ -11656,8 +11680,7 @@ mod level {
             #[must_use]
             #[inline(always)]
             pub const fn abs(self) -> Self {
-                let it = Self::raw(self).abs();
-                return Self(it);
+                return Self(Self::raw(self).abs());
             }
             #[must_use]
             #[inline(always)]
@@ -11671,8 +11694,7 @@ mod level {
             #[inline(always)]
             #[track_caller]
             pub const fn signum(self) -> Self {
-                let it = Self::raw(self).signum();
-                return LevelItems::result_or_panic(it);
+                return LevelItems::result_or_panic(Self::raw(self).signum());
             }
             #[must_use]
             #[inline(always)]
@@ -11689,8 +11711,9 @@ mod level {
                 self,
                 sign: Self,
             ) -> Self {
-                let it = Self::raw(self).copysign(Self::raw(sign));
-                return LevelItems::result_or_panic(it);
+                return LevelItems::result_or_panic(
+                    Self::raw(self).copysign(Self::raw(sign)),
+                );
             }
             #[must_use]
             #[inline(always)]
@@ -11707,8 +11730,7 @@ mod level {
             #[inline(always)]
             #[track_caller]
             pub const fn recip(self) -> Self {
-                let it = Self::raw(self).recip();
-                return LevelItems::result_or_panic(it);
+                return LevelItems::result_or_panic(Self::raw(self).recip());
             }
             #[must_use]
             #[inline(always)]
@@ -11722,8 +11744,9 @@ mod level {
             #[inline(always)]
             #[track_caller]
             pub const fn to_degrees(self) -> Self {
-                let it = Self::raw(self).to_degrees();
-                return LevelItems::result_or_panic(it);
+                return LevelItems::result_or_panic(
+                    Self::raw(self).to_degrees(),
+                );
             }
             #[must_use]
             #[inline(always)]
@@ -11737,8 +11760,9 @@ mod level {
             #[inline(always)]
             #[track_caller]
             pub const fn to_radians(self) -> Self {
-                let it = Self::raw(self).to_radians();
-                return LevelItems::result_or_panic(it);
+                return LevelItems::result_or_panic(
+                    Self::raw(self).to_radians(),
+                );
             }
             #[must_use]
             #[inline(always)]
@@ -11752,8 +11776,7 @@ mod level {
             #[inline(always)]
             #[track_caller]
             pub const fn next_up(self) -> Self {
-                let it = Self::raw(self).next_up();
-                return LevelItems::result_or_panic(it);
+                return LevelItems::result_or_panic(Self::raw(self).next_up());
             }
             #[must_use]
             #[inline(always)]
@@ -11767,8 +11790,9 @@ mod level {
             #[inline(always)]
             #[track_caller]
             pub const fn next_down(self) -> Self {
-                let it = Self::raw(self).next_down();
-                return LevelItems::result_or_panic(it);
+                return LevelItems::result_or_panic(
+                    Self::raw(self).next_down(),
+                );
             }
             #[must_use]
             #[inline(always)]
@@ -11785,8 +11809,9 @@ mod level {
                 self,
                 that: Self,
             ) -> Self {
-                let it = Self::raw(self).midpoint(Self::raw(that));
-                return LevelItems::result_or_panic(it);
+                return LevelItems::result_or_panic(
+                    Self::raw(self).midpoint(Self::raw(that)),
+                );
             }
             #[must_use]
             #[inline(always)]
@@ -11805,8 +11830,7 @@ mod level {
                 self,
                 that: Self,
             ) -> Self {
-                let it = Self::raw(self).min(Self::raw(that));
-                return Self(it);
+                return Self(Self::raw(self).min(Self::raw(that)));
             }
             #[must_use]
             #[inline(always)]
@@ -11825,8 +11849,7 @@ mod level {
                 self,
                 that: Self,
             ) -> Self {
-                let it = Self::raw(self).max(Self::raw(that));
-                return Self(it);
+                return Self(Self::raw(self).max(Self::raw(that)));
             }
             #[must_use]
             #[inline(always)]
@@ -11847,8 +11870,9 @@ mod level {
                 min: Self,
                 max: Self,
             ) -> Self {
-                let it = Self::raw(self).clamp(Self::raw(min), Self::raw(max));
-                return Self(it);
+                return Self(
+                    Self::raw(self).clamp(Self::raw(min), Self::raw(max)),
+                );
             }
             #[must_use]
             #[inline(always)]
@@ -12707,8 +12731,7 @@ mod level {
             }
             #[inline(always)]
             fn abs(self) -> Self {
-                let it = Self::raw(self).abs();
-                return Self(it);
+                return Self(Self::raw(self).abs());
             }
             #[inline(always)]
             fn checked_abs(self) -> Option<Self> {
@@ -12724,8 +12747,7 @@ mod level {
                 self,
                 that: Self,
             ) -> Self {
-                let it = Self::raw(self).min(Self::raw(that));
-                return Self(it);
+                return Self(Self::raw(self).min(Self::raw(that)));
             }
             #[inline(always)]
             fn checked_min(
@@ -12742,8 +12764,7 @@ mod level {
                 self,
                 that: Self,
             ) -> Self {
-                let it = Self::raw(self).max(Self::raw(that));
-                return Self(it);
+                return Self(Self::raw(self).max(Self::raw(that)));
             }
             #[inline(always)]
             fn checked_max(
@@ -12762,8 +12783,9 @@ mod level {
                 min: Self,
                 max: Self,
             ) -> Self {
-                let it = Self::raw(self).clamp(Self::raw(min), Self::raw(max));
-                return Self(it);
+                return Self(
+                    Self::raw(self).clamp(Self::raw(min), Self::raw(max)),
+                );
             }
         }
         impl typekin::facet::TypekinCore for Level {

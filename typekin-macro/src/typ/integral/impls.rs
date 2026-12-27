@@ -1,3 +1,10 @@
+//! The trait impls of an integer or float type: `Debug`, `Display`, `FromStr`,
+//! `Default`, `Hash`, the comparisons, the operators, `From` for primitives,
+//! Serde and `Step`.
+//!
+//! What an operator calculates is decided in `compute`. The code for each
+//! right-hand side is in `friend`.
+
 use proc_macro2::{
     Ident,
     TokenStream,
@@ -27,6 +34,7 @@ use crate::typ::integral::forward::{
     CheckedItems,
     OptionHelpers,
     Site,
+    map_some,
 };
 use crate::typ::integral::items::Miss;
 use crate::typ::integral::maker::Maker;
@@ -66,25 +74,24 @@ use crate::zmachinery::values::{
     pointer_width_cfg,
 };
 
-/// One form a slot gets: the operator by value (`type Output`) or its
-/// assignment.
+/// An operator such as `+`, or its assignment `+=`, for one right-hand side.
 #[derive(Clone, Copy)]
 pub(crate) struct SlotForm {
-    /// What the form does with a failing body.
+    /// What happens if the calculation fails: panic, or return a `Result`.
     pub(crate) translation: Translation,
-    /// Whether the form can panic: its body does, or its translation.
+    /// Whether it can panic, in the calculation or because of `translation`.
     pub(crate) panics: bool,
 }
 
-/// The forms a slot can get: the operator, whose output is free, and the
-/// assignment, where the slot has one and its fixed output allows it.
+/// The operator, and its assignment if there is one. `+=` can't return a
+/// `Result`, so it is missing if `+` returns one.
 struct SlotForms {
     value: SlotForm,
     assign: Option<SlotForm>,
 }
 
-/// The public forwards of a binary operator. Facet slots share an output
-/// and assignment policy, but may differ in panic paths and proofs.
+/// What the operator impl of a type looks like from the outside. With the facet
+/// crate, all right-hand sides share one impl.
 pub(crate) struct RhsForms {
     pub(crate) output: TokenStream,
     pub(crate) panics: bool,
@@ -92,7 +99,7 @@ pub(crate) struct RhsForms {
     pub(crate) doc: TokenStream,
 }
 
-/// The integral `core::fmt` traits, in output order.
+/// The formatting traits of an integer, in the order they are written.
 const FMT_TRAITS: [(IntegralFlag, &str); 5] = [
     (IntegralFlag::Display, "Display"),
     (IntegralFlag::FmtBinary, "Binary"),
@@ -101,30 +108,24 @@ const FMT_TRAITS: [(IntegralFlag, &str); 5] = [
     (IntegralFlag::FmtHexUpper, "UpperHex"),
 ];
 
-/// One impl's `cfg` attribute (empty where the impl holds everywhere) and
-/// its methods.
+/// The `cfg` of an impl (empty if it always applies), and its methods.
 type Gated = (TokenStream, TokenStream);
 
 impl Maker {
-    /// The integral `core::fmt` traits.
+    /// The formatting traits of an integer.
     pub(crate) fn make_fmt(&self) -> TokenStream {
         return self.make_fmt_traits(&FMT_TRAITS);
     }
 
-    /// One impl of `path(R)` for each `Rel` friend `R`, once per form of
-    /// `forms(R, raw)` (a `cfg` attribute and the impl's methods), `raw`
-    /// being the friend's raw value of `rhs`. Each impl names its friend,
-    /// never a parameter: a caller's own comparison with another type
-    /// overlaps none of them (ADR 0020). The friend's seal impl is
-    /// `[const]` under `is_konst`, as its conversion must be. A friend that
-    /// names the target's parameters (the generic type itself) is
-    /// bounded on its seal and `Copy`, so its impls exist where those hold.
-    /// A concrete friend is bounded on `Copy` alone: the bound names no
-    /// parameter, and without `Copy` it is false, which makes the impl
-    /// ill-formed, so rustc reports the missing `Copy` (as `assert_copy`
-    /// does at the declaration) and skips borrow-checking the body, whose
-    /// `*__rhs` would add a "cannot move out of a shared reference". Its
-    /// seal bound would hold or fail with the seal impl, so it is left out.
+    /// Writes the trait `path(R)` for each `Rel` friend `R`. `forms` gives the
+    /// methods. It gets the friend and the code that reads its raw value.
+    ///
+    /// There is one impl per friend, not one for all of them. So you can still
+    /// write your own comparison with another type (ADR 0020).
+    ///
+    /// Each impl requires the friend to be `Copy`. Without that, the compiler
+    /// would complain about moving out of a reference, instead of saying that
+    /// `Copy` is missing.
     fn impl_rel_friends(
         &self,
         is_konst: bool,
@@ -166,10 +167,10 @@ impl Maker {
         return stream;
     }
 
-    /// The hull of a validated `step` type at each pointer width: its
-    /// domain must be one interval at every width, so the raw
-    /// steps between two valid values are all valid and the primitive's
-    /// `steps_between` counts them.
+    /// The range of a type with the `step` overlay, at each pointer width. The
+    /// domain must be a single range, because then every number between two
+    /// valid ones is valid too. Anything else stops the build. `None` if there
+    /// is nothing to check.
     pub(crate) fn plan_step(
         &self
     ) -> syn::Result<Option<[(Int, Int); Width::COUNT]>> {
@@ -188,7 +189,7 @@ impl Maker {
         };
     }
 
-    /// `Step`, whose methods step the raw value by a count.
+    /// `Step`, which lets you write `for it in a..b`.
     pub(crate) fn make_range(&self) -> TokenStream {
         if !self.ctx.cfg.flags.has(IntegralFlag::Range) {
             return TokenStream::new();
@@ -228,13 +229,13 @@ impl Maker {
         );
     }
 
-    /// `Step`'s methods in one direction (`forward`, else `backward`),
-    /// each a step by a count: the checked and overflowing ones, then the
-    /// one that overflows as the overlay's arithmetic does. `Step` fixes
-    /// their outputs: `None` where a step could fail and may not panic.
-    /// With the hulls of a validated domain, the checked step is `None`
-    /// past the domain, and the overflowing one stops at its end there,
-    /// as saturating steps do, which keeps `Step`'s fold invariant.
+    /// The three methods of `Step` for one direction, here forwards:
+    ///
+    /// - `forward_checked` returns `None` past the end of the domain.
+    /// - `forward_overflowing` stops at the end of the domain.
+    /// - `forward` fails like `+` does.
+    ///
+    /// `None` if a step can fail but the type may not panic.
     fn step_direction(
         &self,
         forward: bool,
@@ -374,8 +375,8 @@ impl Maker {
         });
     }
 
-    /// `AsRef<raw>`, where the storage holds the raw value
-    /// (`StoragePlan::extract_ref`).
+    /// `AsRef` for the primitive. Only if the value is stored as it is, because
+    /// there is nothing to borrow otherwise.
     pub(crate) fn make_as_ref(&self) -> TokenStream {
         if !self.ctx.cfg.flags.has(IntegralFlag::AsRef) {
             return TokenStream::new();
@@ -399,8 +400,8 @@ impl Maker {
         );
     }
 
-    /// `FromStr`: the raw type's, then validation. Its error is `()`, or
-    /// `{Type}ParseError` under `error = Name`, for every failure.
+    /// `FromStr`: reads the number and checks that it is valid. The error is
+    /// `()`, or `{Type}ParseError` with `error = Name`.
     pub(crate) fn make_from_str(&self) -> TokenStream {
         if !self.ctx.cfg.flags.has(IntegralFlag::FromStr) {
             return TokenStream::new();
@@ -415,9 +416,10 @@ impl Maker {
             None => quote! { () },
         };
         let body = match self.ctx.cfg.facet.as_ref() {
-            // `facet::parse` erases the construction error through `Option`.
-            // For validated input the extra branch survives optimization
-            // even at O3 (asm_case_error). Emit the single validation here.
+            // `facet::parse` turns the error into an `Option` first. With
+            // validation, that costs an extra branch even at the highest
+            // optimization level (`asm_case_error`), so the code is written
+            // here instead.
             Some(facet) if !self.ctx.cfg.validation.has_validation() => {
                 let parse = facet.item("parse");
                 quote! { return #parse::<Self>(__source).ok_or(#error); }
@@ -459,9 +461,8 @@ impl Maker {
         );
     }
 
-    /// `Serialize` as the raw value; `Deserialize` reads the raw value and
-    /// validates it, rejecting with the type's `Value` message and the value.
-    /// Under `external`, both bodies are the facet crate's (`facet::serde`).
+    /// `Serialize` writes the raw value. `Deserialize` reads it and rejects an
+    /// invalid one. With `external`, the facet crate does both.
     pub(crate) fn make_serde(&self) -> TokenStream {
         if !self.ctx.cfg.flags.has(IntegralFlag::Serde) {
             return TokenStream::new();
@@ -472,12 +473,19 @@ impl Maker {
         let serializer = generated("__S");
         let deserializer = generated("__D");
         let de = lifetime("__de");
-        let (serialized, deserialized) = match self.ctx.cfg.facet.as_ref() {
+        let (serialized, deserialized, track_caller) = match self
+            .ctx
+            .cfg
+            .facet
+            .as_ref()
+        {
             Some(facet) => {
                 let serde = facet.item("serde");
                 (
                     quote! { return #serde::serialize_raw(self, __serializer); },
                     quote! { return #serde::deserialize_raw(__deserializer); },
+                    // A call of the facet crate cannot panic here.
+                    None,
                 )
             }
             None => {
@@ -507,6 +515,7 @@ impl Maker {
 
                         #result
                     },
+                    self.track_write(),
                 )
             }
         };
@@ -522,15 +531,6 @@ impl Maker {
                 #serialized
             }
         };
-        // Under `external`, the body is a call that panics nowhere generated.
-        let track_caller = self
-            .ctx
-            .cfg
-            .facet
-            .as_ref()
-            .is_none()
-            .then(|| self.track_write())
-            .flatten();
         let deserialize = quote! {
             #[inline(always)]
             #track_caller
@@ -557,10 +557,9 @@ impl Maker {
         return stream;
     }
 
-    /// `From<Ty>` (`safe`, the lossless targets) or `TryFrom<Ty>` (the lossy
-    /// ones) for each primitive cast target, under its pointer-width `#cfg`:
-    /// core's blanket impls give the type `Into` and `TryInto`. The
-    /// orphan rule allows them because the type is local.
+    /// `From<Percent> for u32` for every primitive that can hold all values
+    /// (`safe`), and `TryFrom` for the others. That also gives the type
+    /// `into()` and `try_into()`.
     pub(crate) fn make_cast_impls(
         &self,
         safe: bool,
@@ -585,8 +584,8 @@ impl Maker {
             return TokenStream::new();
         }
 
-        // The facet crate's lossless extensions call `Into` (through `From`);
-        // for fallible conversions `TryFrom` calls `TryIntoPrim` instead.
+        // With the facet crate, `TryFrom` calls `TryIntoPrim`. `From` is still
+        // written here, because the facet crate itself uses it.
         let facet = self.ctx.cfg.facet.as_ref().filter(|_| {
             return safe || self.ctx.cfg.facet_conversions();
         });
@@ -653,12 +652,13 @@ impl Maker {
         return stream;
     }
 
+    /// `Debug`, such as `Percent(5)`.
     pub(crate) fn make_debug(&self) -> TokenStream {
         if !self.ctx.cfg.flags.has(IntegralFlag::Debug) {
             return TokenStream::new();
         }
 
-        let self_raw = &self.self_raw();
+        let self_raw = self.self_raw();
         let name = self.target.ident.unraw().to_string();
         return self.impl_trait(
             false,
@@ -678,11 +678,9 @@ impl Maker {
         );
     }
 
-    /// `Default` from the primitive's default (`0`, `+0.0`): built without
-    /// a runtime check for a consumed `#[derive(Default)]`, whose validation
-    /// `settle` showed admits it, or validated and panicking on rejection
-    /// for `with = default_or_panic`. A `const impl` by `konst_default`,
-    /// whose validation it writes inline rather than through a helper.
+    /// `Default`, with the default of the primitive. For `#[derive(Default)]`,
+    /// zero is already known to be valid. With `default_or_panic` it is checked
+    /// when the program runs, and panics if it is not valid.
     pub(crate) fn make_default(&self) -> TokenStream {
         let or_panic = self.ctx.cfg.flags.has(IntegralFlag::DefaultOrPanic);
         if !or_panic && self.ctx.cfg.derived_default.is_none() {
@@ -719,8 +717,8 @@ impl Maker {
         );
     }
 
-    /// The facet crate's base traits (ADR 0038): `Typekin`, and
-    /// `Construct` where `make` exists; `const impl` by `konst_facet`.
+    /// The basic traits of the facet crate (ADR 0038): `Typekin`, and
+    /// `Construct` if the type has `make`.
     pub(crate) fn make_facet(&self) -> TokenStream {
         let Some(facet) = self.ctx.cfg.facet.as_ref()
         else {
@@ -729,7 +727,7 @@ impl Maker {
 
         let is_konst = self.ctx.cfg.konst_for(&[Konsts::Facet]);
         let el = &self.el;
-        let self_raw = &self.self_raw();
+        let self_raw = self.self_raw();
         let parts = BaseParts {
             raw: quote! { #el },
             error: self.rejection(),
@@ -769,10 +767,9 @@ impl Maker {
         };
     }
 
-    /// The facet crate's `TryIntoPrim` (`facet_conversions`): its default methods
-    /// convert the raw value. Where the type's domain makes a target
-    /// lossless that the raw type is not, at a pointer width, the method
-    /// is overridden there with the plain cast.
+    /// The methods of the facet crate's `TryIntoPrim` that can be simpler for
+    /// this type. A `u32` may not fit into a `u8`, but with the domain
+    /// `1..=100` it always does. So `try_into_u8` needs no check.
     pub(crate) fn facet_conversion_overrides(&self) -> TokenStream {
         let raw_fn = &self.ctx.raw_fn;
         let mut overrides = TokenStream::new();
@@ -796,9 +793,9 @@ impl Maker {
         return overrides;
     }
 
-    /// The facet crate's `Counter` (`facet_counter`): its default methods check
-    /// and validate `self + 1`. Where the domain's shape proves the sum
-    /// valid, the inline bodies override all three.
+    /// The facet crate's `Counter`, with `next` and its variants. Its methods
+    /// check the result. If the result is known to be valid, they are replaced
+    /// by ones that don't.
     pub(crate) fn make_facet_counter(&self) -> TokenStream {
         let Some(facet) = self.ctx.cfg.facet.as_ref()
         else {
@@ -806,46 +803,46 @@ impl Maker {
         };
         let overrides = match self.counter_placement(Site::Trait) {
             Placement::Inline => return TokenStream::new(),
-            Placement::FacetDefault => None,
-            Placement::FacetOverride => Some(()),
+            Placement::FacetDefault => TokenStream::new(),
+            Placement::FacetOverride => {
+                let next =
+                    self.next_tokens(&format_ident!("next"), Site::Trait);
+                let saturating = self.bounded_next_tokens(
+                    &format_ident!("saturating_next"),
+                    Site::Trait,
+                    Miss::Saturate,
+                );
+                let checked = self.bounded_next_tokens(
+                    &format_ident!("checked_next"),
+                    Site::Trait,
+                    Miss::Check,
+                );
+                quote! {
+                    #next
+                    #saturating
+                    #checked
+                }
+            }
         };
-        let overrides = overrides.map(|()| {
-            let name =
-                |it: &str| Ident::new(it, proc_macro2::Span::call_site());
-            let next = self.next_tokens(&name("next"), Site::Trait);
-            let saturating = self.bounded_next_tokens(
-                &name("saturating_next"),
-                Site::Trait,
-                Miss::Saturate,
-            );
-            let checked = self.bounded_next_tokens(
-                &name("checked_next"),
-                Site::Trait,
-                Miss::Check,
-            );
-            return quote! {
-                #next
-                #saturating
-                #checked
-            };
-        });
         return self.impl_trait(
             self.ctx.cfg.konst_for(&[Konsts::Facet]),
             facet.item("Counter"),
-            overrides.unwrap_or_default(),
+            overrides,
         );
     }
 
+    /// `Hash`, of the raw value.
     pub(crate) fn make_hash(&self) -> TokenStream {
         if !self.ctx.cfg.flags.has(IntegralFlag::Hash) {
             return TokenStream::new();
         }
 
-        let self_raw = &self.self_raw();
+        let self_raw = self.self_raw();
         let hasher = generated("__H");
-        // `total_float` tells the zeros and every NaN payload apart by
-        // their bits; a type with primitive equality has totality only
-        // where it holds one zero and no NaN, so its bits decide too.
+        // Equal values must have equal hashes. `total_float` compares the bits,
+        // so hashing the bits is right. The other floats have `Hash` only if
+        // they can't be NaN and have only one zero, so equal values have equal
+        // bits.
         let hashed = match self.ctx.cfg.kind {
             Kind::Int => quote! { #self_raw },
             Kind::IeeeFloat | Kind::TotalFloat | Kind::NormalizedFloat => {
@@ -870,8 +867,8 @@ impl Maker {
         );
     }
 
-    /// Whether the declaration derives the same-type comparison `flag`
-    /// (`Cfg::derived_comparison`), so no impl of it is written.
+    /// Whether the type gets the comparison `flag` by a `derive`. Then no impl
+    /// is written here.
     fn derived(
         &self,
         flag: IntegralFlag,
@@ -883,8 +880,7 @@ impl Maker {
             .is_some();
     }
 
-    /// `Eq` where the declaration does not derive it: a float, and a
-    /// type that compares with itself as a `Rel` friend.
+    /// `Eq`, unless it is derived.
     pub(crate) fn make_eq(&self) -> TokenStream {
         if !self.ctx.cfg.flags.has(IntegralFlag::Eq)
             || self.derived(IntegralFlag::Eq)
@@ -903,8 +899,9 @@ impl Maker {
         );
     }
 
-    /// `Ord` where the declaration does not derive it: a float, and a
-    /// type whose ordering is not structural (`Cfg::structural_ord`).
+    /// `Ord`, unless it is derived. A float can't derive it. Neither can a type
+    /// with `storage = niche`, because the stored numbers are in a different
+    /// order than the values.
     pub(crate) fn make_ord(&self) -> TokenStream {
         if !self.ctx.cfg.flags.has(IntegralFlag::Ord)
             || self.derived(IntegralFlag::Ord)
@@ -916,17 +913,20 @@ impl Maker {
             Konsts::Ord,
             Konsts::Comparison,
         ]);
+        let raw_fn = &self.ctx.raw_fn;
         let body = match self.ctx.cfg.kind {
             Kind::Int => quote! {
-                return self.partial_cmp(__that).unwrap();
+                return ::core::cmp::Ord::cmp(
+                    &#raw_fn(*self),
+                    &#raw_fn(*__that),
+                );
             },
-            Kind::TotalFloat => {
-                let raw = &self.ctx.raw_fn;
-                quote! { return #raw(*self).total_cmp(&#raw(*__that)); }
-            }
-            // NaN-free: no panic path, const on every konst mode.
+            Kind::TotalFloat => quote! {
+                return #raw_fn(*self).total_cmp(&#raw_fn(*__that));
+            },
+            // There is no NaN here, so this needs no `unwrap`, and it can
+            // always be `const`.
             Kind::IeeeFloat | Kind::NormalizedFloat => {
-                let raw_fn = &self.ctx.raw_fn;
                 let compared = Self::float_cmp();
                 quote! {
                     let __lhs = #raw_fn(*self);
@@ -947,9 +947,8 @@ impl Maker {
         );
     }
 
-    /// The layout assertions, and the `Copy` of each declared `Rel` friend
-    /// at its declaration (a primitive always has it, and the type
-    /// compares with itself only where it has it).
+    /// Checks that the compiler does: the type has the expected size, and each
+    /// `Rel` friend is `Copy`.
     pub(crate) fn make_assertions(&self) -> TokenStream {
         let ty = &self.ctx.ty;
         let mut assertions = self
@@ -978,8 +977,7 @@ impl Maker {
         });
     }
 
-    /// The operator impls: rows in `OPS` order, each row's slots in slot
-    /// order, each slot's forms in form order.
+    /// All operators of the type.
     pub(crate) fn make_operators(
         &self,
         helpers: &mut OptionHelpers,
@@ -991,9 +989,9 @@ impl Maker {
         return stream.tokens;
     }
 
-    /// Whether `operator` has a checked form (`checked_add`): the operator
-    /// is generated, and one of its right-hand sides can fail before
-    /// proofs, or `checked_all` asks for one.
+    /// Whether there is a checked variant of `operator`, such as `checked_add`:
+    /// only if the operator can fail, or if you asked for all of them with
+    /// `checked_all`.
     pub(crate) fn has_checked_form(
         &self,
         operator: &OpSpec,
@@ -1004,10 +1002,9 @@ impl Maker {
         });
     }
 
-    /// Whether `operator` can fail for `slot` before proofs: its `Self`
-    /// result may be invalid, or its computation may panic (overflow,
-    /// division, the shift amount), which bit operators and floats never
-    /// do.
+    /// Whether `operator` can fail for `slot`, without looking at proofs.
+    /// Either the result may not be valid, or the calculation itself may fail,
+    /// such as by an overflow. Bit operators and floats never do the latter.
     fn can_fail(
         &self,
         operator: &OpSpec,
@@ -1020,9 +1017,9 @@ impl Maker {
             || (!plain && arithmetic_panics(slot.arithmetic, operator));
     }
 
-    /// Select facet dispatch and checked extensions together. Binary
-    /// forms use `{Op}Rhs` even for proof overrides. A unary or shift
-    /// proof instead needs an inherent checked body.
+    /// Writes the checked variants of all operators, such as `checked_add`, and
+    /// the facet crate's operator traits. With the facet crate, most checked
+    /// variants come from there.
     pub(crate) fn operator_checked_forms(
         &self,
         out: &mut CheckedItems<'_>,
@@ -1045,8 +1042,8 @@ impl Maker {
             if let Some(facet) = facet
                 && default_body
             {
-                // Binary slots need Aspects for their output even when
-                // every body is overridden and no checked form is enabled.
+                // `Aspects` also says what the operators return, so it is
+                // needed even if nothing else comes from the facet crate.
                 aspects = Some(facet);
                 match operator.kind {
                     OpKind::Unary => operations.unary = true,
@@ -1072,9 +1069,8 @@ impl Maker {
         }
     }
 
-    /// The checked form, named `name`, of a unary operator or a shift by a
-    /// raw `u32` amount: the operator checked first, then its result
-    /// validated into an `Option`. `const` exactly when the operator is.
+    /// The checked variant of a unary operator or of a shift, such as
+    /// `checked_neg` and `checked_shl`.
     fn inline_checked_form(
         &self,
         operator: &OpSpec,
@@ -1116,17 +1112,16 @@ impl Maker {
         };
     }
 
-    /// Under the facet crate's operators, the per-type trait a unary
-    /// operator or a shift computes through where its slot computes as
-    /// the facet crate does: `facet::Unary::<Token>`.
+    /// The facet crate's trait that calculates a unary operator or a shift.
+    /// `None` if this type has its own code for it.
     fn facet_per_type(
         &self,
         operator: &OpSpec,
         slot: &Slot,
     ) -> Option<TokenStream> {
-        match self.slot_plan(operator, slot).placement {
-            Placement::FacetDefault => {}
-            Placement::Inline | Placement::FacetOverride => return None,
+        let placement = self.slot_plan(operator, slot).placement;
+        if placement != Placement::FacetDefault {
+            return None;
         }
         let protocol = self.ctx.friends.facet()?;
         let name = protocol.facet.item(match operator.kind {
@@ -1137,10 +1132,9 @@ impl Maker {
         return Some(quote! { #name::<#token> });
     }
 
-    /// The end of a checked form's body: its computation's `Option` of the
-    /// raw result validated into an `Option` of the form's value (`make`,
-    /// or `make_proven` where proven), or handed to the slot's `produce`
-    /// callback. `external`: named outside an impl of the target.
+    /// The end of a checked variant: checks the calculated number and returns
+    /// it in an `Option`. `external` means that the code is outside an impl of
+    /// the type, so it can't say `Self`.
     pub(crate) fn checked_result(
         &self,
         operator: &OpSpec,
@@ -1149,7 +1143,6 @@ impl Maker {
         external: bool,
         helpers: &mut OptionHelpers,
     ) -> TokenStream {
-        let value = &body.tokens;
         let produced = match slot.produce.is_self() {
             true => {
                 let constructor = self.option_constructor(
@@ -1171,16 +1164,12 @@ impl Maker {
                 quote! { ::core::option::Option::Some(#produced) }
             }
         };
-        return quote! {
-            return match #value {
-                ::core::option::Option::Some(__value @ _) => #produced,
-                ::core::option::Option::None => ::core::option::Option::None,
-            };
-        };
+        let result = map_some(&body.tokens, &produced);
+        return quote! { return #result; };
     }
 
-    /// Keep computation and proofs per slot. Inline operators forward per
-    /// operand; facet operators share one forward across eligible slots.
+    /// Writes one operator, for each of its right-hand sides. With the facet
+    /// crate, they share one impl of `Add`. Without it, each one has its own.
     fn make_operator(
         &self,
         operator: &OpSpec,
@@ -1253,10 +1242,9 @@ impl Maker {
         }
     }
 
-    /// The forms `slot` can get, each with what it does with `body` failing
-    /// and whether it can panic: the operator, whose `Output` is free, then
-    /// the assignment, whose output is fixed. A slot that produces from the raw result
-    /// builds no `Self`, so only its computation can panic.
+    /// The operator and its assignment for `slot`, and whether they can panic.
+    /// If your own `produce` function takes the result, no value of the type is
+    /// made, so only the calculation can panic.
     fn slot_forms(
         &self,
         slot: &Slot,
@@ -1280,8 +1268,7 @@ impl Maker {
         };
     }
 
-    /// A unary operator's impl, or a shift's by a raw amount and its
-    /// assignment, which is const exactly when the operator is.
+    /// A unary operator, or a shift and its assignment.
     fn make_inline_operator(
         &self,
         operator: &OpSpec,
@@ -1307,9 +1294,7 @@ impl Maker {
         }
     }
 
-    /// A unary operator, or a shift by a raw `u32` amount: the raw
-    /// operands, `body`, then the construction `form` asks for, or the
-    /// slot's `produce` callback on the raw result.
+    /// The impl of a unary operator, or of a shift by a `u32`.
     fn inline_value_impl(
         &self,
         operator: &OpSpec,
@@ -1382,7 +1367,7 @@ impl Maker {
         );
     }
 
-    /// A shift's assignment uses its operator, including any proof.
+    /// The assignment of a shift, such as `<<=`. It uses the shift itself.
     fn inline_assign_impl(
         &self,
         operator: &OpSpec,
@@ -1415,8 +1400,7 @@ impl Maker {
         );
     }
 
-    /// The `core::fmt` traits whose flag is on, each formatting the raw
-    /// value: `(flag, trait name)` rows.
+    /// The formatting traits whose flag is on. Each one formats the raw value.
     pub(crate) fn make_fmt_traits(
         &self,
         traits: &[(IntegralFlag, &str)],
@@ -1451,9 +1435,8 @@ impl Maker {
         return stream;
     }
 
-    /// `PartialEq<R>` for every `Rel` friend `R`. The type is one of them
-    /// unless its own `==` is structural (`Cfg::structural_eq`), which its
-    /// declaration derives.
+    /// `PartialEq` for every `Rel` friend. The type's own `==` is normally
+    /// derived. If it can't be, the type is one of these friends.
     pub(crate) fn make_partial_eq(&self) -> TokenStream {
         if !self.ctx.cfg.flags.has(IntegralFlag::PartialEq) {
             return TokenStream::new();
@@ -1490,10 +1473,8 @@ impl Maker {
         );
     }
 
-    /// `PartialOrd<R>` for every `Rel` friend `R`, and same-type
-    /// `PartialOrd` where `==` is structural (the type is then no `Rel`
-    /// friend) and the declaration does not derive it: ordering is not
-    /// structural, or a float on the targets of `explicit_float_order`.
+    /// `PartialOrd` for every `Rel` friend, and for the type itself where it is
+    /// not derived.
     pub(crate) fn make_partial_ord(&self) -> TokenStream {
         if !self.ctx.cfg.flags.has(IntegralFlag::PartialOrd) {
             return TokenStream::new();
@@ -1505,9 +1486,9 @@ impl Maker {
             Konsts::Comparison,
         ]);
         let lhs = quote! { #raw_fn(*self) };
-        // The facet's Compare forwards primitive PartialOrd, which is
-        // unordered for NaN. Use the raw total order in every mode, even
-        // if the user turned off Ord or the core_float forwards.
+        // The facet crate compares floats with the ordinary `<`, which has no
+        // answer for NaN. `total_float` needs one, so it never uses the facet
+        // crate for this.
         if self.ctx.cfg.kind == Kind::TotalFloat {
             return self.impl_rel_friends(
                 is_konst,
@@ -1576,13 +1557,9 @@ impl Maker {
         };
     }
 
-    /// The forms of one `PartialOrd` impl with `rhs` on the right, each a
-    /// `cfg` attribute and the impl's methods: `explicit`, written out
-    /// (`partial_ord_body`); or under `external`, `partial_cmp` returning
-    /// `forward(compare)`, a call of the facet crate's `Compare<Token>`, beside
-    /// core's default `lt`, `le`, `gt`, and `ge`, as the operators forward
-    /// to the facet crate. A float keeps `explicit` on the targets of
-    /// `explicit_float_order` and forwards elsewhere.
+    /// The methods of one `PartialOrd` impl. Without the facet crate they are
+    /// `explicit`. With it, they call the facet crate through `forward`. A
+    /// float uses both, each on its own targets (`explicit_float_order`).
     fn partial_ord_forms(
         &self,
         rhs: &TokenStream,
@@ -1615,9 +1592,8 @@ impl Maker {
         };
     }
 
-    /// `PartialOrd<#rhs>`'s methods, `#lhs` against `#rhs_raw` as raw
-    /// values: `partial_cmp`, and `lt`, `le`, `gt`, and `ge` written out,
-    /// where core's defaults would cost instructions
+    /// The methods of `PartialOrd`, written out. `lt`, `le`, `gt` and `ge` are
+    /// there because the default ones are slower for floats on some targets
     /// (`explicit_float_order`).
     fn partial_ord_body(
         rhs: &TokenStream,
@@ -1659,11 +1635,8 @@ impl Maker {
         };
     }
 
-    /// `PartialEq<Ty>` and `PartialOrd<Ty>` for the primitive under
-    /// `primitive_left`, which needs the primitive as a `Rel` friend
-    /// (`Maker::fix_friendship`): `len > limit` beside `limit < len`. The
-    /// orphan rule allows them because the type is local; they follow
-    /// the type's own comparison flags and constness.
+    /// The comparisons with the primitive on the left, such as `len > limit`.
+    /// Only with `with = primitive_left`.
     pub(crate) fn make_primitive_comparisons(&self) -> TokenStream {
         let flags = &self.ctx.cfg.flags;
         if !flags.has(IntegralFlag::PrimitiveLeft) {
@@ -1723,9 +1696,8 @@ impl Maker {
         };
     }
 
-    /// `#konst impl<..> #path for #el where .. { #body }`: an impl on the
-    /// primitive over the target's generics, which `#path` names; `Self` in
-    /// them means the target (`external_header`).
+    /// An impl of the trait `path` for the primitive. `Self` is the primitive
+    /// there, not the type.
     fn impl_on_primitive(
         &self,
         is_konst: bool,

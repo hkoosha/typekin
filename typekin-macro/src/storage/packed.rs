@@ -89,6 +89,7 @@ use crate::zmachinery::lib::{
     StdTrait,
     check_attributes,
     derive_attr,
+    in_order,
     lint_scope,
     one_or_list,
     parse_inner,
@@ -1655,12 +1656,4 @@ impl Flag for PackedFlag {
     }
 }
 
-// Every row of `ROWS` is at its variant's index.
-const _: () = {
-    let rows = <PackedFlag as Flag>::ROWS;
-    let mut index = 0;
-    while index < rows.len() {
-        assert!(rows[index].flag as usize == index);
-        index += 1;
-    }
-};
+in_order!(<PackedFlag as Flag>::ROWS, flag);

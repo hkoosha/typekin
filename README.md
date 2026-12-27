@@ -331,7 +331,7 @@ fn main() {
 
 Integer-backed types generate `try_map`, which returns the rejected final raw value, and `map`, which panics when final
 validation fails. The closure runs once and intermediate primitive values are not validated. Primitive overflow and
-closure panics retain their normal Rust behavior. Use `without = [map]` to omit both methods.
+closure panics retain their normal Rust behavior. The `nominal` overlay leaves out both methods.
 
 Operations that cannot leave the domain skip the check. For every integer, typekin decides at expansion, per operation
 and right-hand-side type and at every pointer width, whether every result is valid. A proof needs written evidence for
@@ -342,8 +342,9 @@ to it (8-bit types can have `prove` enumerate them, below). Proven operations co
 "Cannot fail validation"; a proof also drops the overflow or division-by-zero test the domain rules out. The rest keep
 their check. Under `checked` nothing is proven. `prove` lists operations that must be proven and fails expansion with a
 counterexample. It checks that the operation is closed over `domain`, then that the generated operation really skips
-validation; naming a right-hand side the type has no operator for (`div(u64)` on a `u8`-backed type without a `u64`
-`Math` friend) is an error too:
+validation; the operators of a `saturating` type always pass, as they stop at the bounds of the domain. Naming a
+right-hand side the type has no operator for (`div(u64)` on a `u8`-backed type without a `u64` `Math` friend) is an
+error too:
 
 ```rust
 #[typekin::integral(domain = ..=100, prove = [div, rem, midpoint])]

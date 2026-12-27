@@ -2976,29 +2976,40 @@ mod port {
             pub const fn try_into_isize(self) -> Result<isize, ()> {
                 let r = Self::raw(self);
                 let t = r as isize;
-                let s = t as u16;
-                return if s == r && t >= 0 { Ok(t) } else { Err(()) };
+                return if t as u16 == r && t >= 0 {
+                    Ok(t)
+                }
+                else {
+                    Err(())
+                };
             }
             #[inline(always)]
             pub const fn try_into_u8(self) -> Result<u8, ()> {
                 let r = Self::raw(self);
                 let t = r as u8;
-                let s = t as u16;
-                return if s == r && true { Ok(t) } else { Err(()) };
+                return if t as u16 == r { Ok(t) } else { Err(()) };
             }
             #[inline(always)]
             pub const fn try_into_i8(self) -> Result<i8, ()> {
                 let r = Self::raw(self);
                 let t = r as i8;
-                let s = t as u16;
-                return if s == r && t >= 0 { Ok(t) } else { Err(()) };
+                return if t as u16 == r && t >= 0 {
+                    Ok(t)
+                }
+                else {
+                    Err(())
+                };
             }
             #[inline(always)]
             pub const fn try_into_i16(self) -> Result<i16, ()> {
                 let r = Self::raw(self);
                 let t = r as i16;
-                let s = t as u16;
-                return if s == r && t >= 0 { Ok(t) } else { Err(()) };
+                return if t as u16 == r && t >= 0 {
+                    Ok(t)
+                }
+                else {
+                    Err(())
+                };
             }
             #[inline(always)]
             #[track_caller]
@@ -4225,8 +4236,7 @@ mod spread {
             #[inline(always)]
             #[track_caller]
             pub const fn abs(self) -> Self {
-                let it = Self::raw(self).abs();
-                return SpreadItems::proven(it);
+                return SpreadItems::proven(Self::raw(self).abs());
             }
             #[must_use]
             #[inline(always)]
@@ -4244,8 +4254,7 @@ mod spread {
             #[must_use]
             #[inline(always)]
             pub const fn signum(self) -> Self {
-                let it = Self::raw(self).signum();
-                return SpreadItems::proven(it);
+                return SpreadItems::proven(Self::raw(self).signum());
             }
             #[must_use]
             #[inline(always)]
@@ -4494,50 +4503,73 @@ mod spread {
             pub const fn try_into_usize(self) -> Result<usize, ()> {
                 let r = Self::raw(self);
                 let t = r as usize;
-                let s = t as i32;
-                return if s == r && r >= 0 { Ok(t) } else { Err(()) };
+                return if t as i32 == r && r >= 0 {
+                    Ok(t)
+                }
+                else {
+                    Err(())
+                };
             }
             #[inline(always)]
             pub const fn try_into_u8(self) -> Result<u8, ()> {
                 let r = Self::raw(self);
                 let t = r as u8;
-                let s = t as i32;
-                return if s == r && r >= 0 { Ok(t) } else { Err(()) };
+                return if t as i32 == r && r >= 0 {
+                    Ok(t)
+                }
+                else {
+                    Err(())
+                };
             }
             #[inline(always)]
             pub const fn try_into_u16(self) -> Result<u16, ()> {
                 let r = Self::raw(self);
                 let t = r as u16;
-                let s = t as i32;
-                return if s == r && r >= 0 { Ok(t) } else { Err(()) };
+                return if t as i32 == r && r >= 0 {
+                    Ok(t)
+                }
+                else {
+                    Err(())
+                };
             }
             #[inline(always)]
             pub const fn try_into_u32(self) -> Result<u32, ()> {
                 let r = Self::raw(self);
                 let t = r as u32;
-                let s = t as i32;
-                return if s == r && r >= 0 { Ok(t) } else { Err(()) };
+                return if t as i32 == r && r >= 0 {
+                    Ok(t)
+                }
+                else {
+                    Err(())
+                };
             }
             #[inline(always)]
             pub const fn try_into_u64(self) -> Result<u64, ()> {
                 let r = Self::raw(self);
                 let t = r as u64;
-                let s = t as i32;
-                return if s == r && r >= 0 { Ok(t) } else { Err(()) };
+                return if t as i32 == r && r >= 0 {
+                    Ok(t)
+                }
+                else {
+                    Err(())
+                };
             }
             #[inline(always)]
             pub const fn try_into_u128(self) -> Result<u128, ()> {
                 let r = Self::raw(self);
                 let t = r as u128;
-                let s = t as i32;
-                return if s == r && r >= 0 { Ok(t) } else { Err(()) };
+                return if t as i32 == r && r >= 0 {
+                    Ok(t)
+                }
+                else {
+                    Err(())
+                };
             }
             #[inline(always)]
             pub const fn try_into_i8(self) -> Result<i8, ()> {
                 let r = Self::raw(self);
                 let t = r as i8;
-                let s = t as i32;
-                return if s == r && true { Ok(t) } else { Err(()) };
+                return if t as i32 == r { Ok(t) } else { Err(()) };
             }
             #[doc = " Clamps the value to the type's domain."]
             #[must_use]
@@ -5539,13 +5571,11 @@ mod spread {
             #[inline(always)]
             #[track_caller]
             fn abs(self) -> Self {
-                let it = Self::raw(self).abs();
-                return SpreadItems::proven(it);
+                return SpreadItems::proven(Self::raw(self).abs());
             }
             #[inline(always)]
             fn signum(self) -> Self {
-                let it = Self::raw(self).signum();
-                return SpreadItems::proven(it);
+                return SpreadItems::proven(Self::raw(self).signum());
             }
             #[inline(always)]
             fn checked_signum(self) -> Option<Self> {
@@ -6486,8 +6516,12 @@ mod even {
             pub const fn try_into_i8(self) -> Result<i8, ()> {
                 let r = Self::raw(self);
                 let t = r as i8;
-                let s = t as u8;
-                return if s == r && t >= 0 { Ok(t) } else { Err(()) };
+                return if t as u8 == r && t >= 0 {
+                    Ok(t)
+                }
+                else {
+                    Err(())
+                };
             }
             #[inline(always)]
             pub const fn try_make(it: u8) -> Result<Self, u8> {

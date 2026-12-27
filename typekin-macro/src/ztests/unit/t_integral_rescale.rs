@@ -214,9 +214,9 @@ mod tokens {
 
         assert!(
             !expansion.contains(
-                "const _ : (:: core :: primitive :: u128 , :: core :: \
-                primitive :: u128 , :: core :: primitive :: u128 , :: core :: \
-                primitive :: u128) = self :: PercentItems :: RESCALE_0 ;"
+                "const _ : (:: typekin :: proof :: internal :: hot :: Scale , \
+                :: typekin :: proof :: internal :: hot :: Scale) = self :: \
+                PercentItems :: RESCALE_0 ;"
             ),
             "{config}: {expansion}"
         );
@@ -260,9 +260,9 @@ mod tokens {
 
         assert!(
             expansion.contains(
-                "const _ : (:: core :: primitive :: u128 , :: core :: \
-                primitive :: u128 , :: core :: primitive :: u128 , :: core :: \
-                primitive :: u128) = self :: PercentItems :: RESCALE_0 ;"
+                "const _ : (:: typekin :: proof :: internal :: hot :: Scale , \
+                :: typekin :: proof :: internal :: hot :: Scale) = self :: \
+                PercentItems :: RESCALE_0 ;"
             ),
             "{config}: {expansion}"
         );

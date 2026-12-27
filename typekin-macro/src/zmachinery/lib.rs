@@ -109,6 +109,22 @@ impl Ord for PathIdentity {
     }
 }
 
+/// Stops the build if a table is not in the order of its enum: row 0 must be
+/// for the first variant, and so on. `$field` is where a row has the variant.
+macro_rules! in_order {
+    ($table:expr, $field:tt) => {
+        const _: () = {
+            let table = $table;
+            let mut index = 0;
+            while index < table.len() {
+                assert!(table[index].$field as usize == index);
+                index += 1;
+            }
+        };
+    };
+}
+pub(crate) use in_order;
+
 /// A family of names that logic compares, matches, or looks up: an enum
 /// whose text lives in one row table. `of` is the parse boundary.
 pub(crate) trait Named: Copy + 'static {
@@ -290,15 +306,7 @@ impl Konsts {
     ];
 }
 
-// Every row of `ROWS` is at its variant's index.
-const _: () = {
-    let rows = Konsts::ROWS;
-    let mut index = 0;
-    while index < rows.len() {
-        assert!(rows[index].konst as usize == index);
-        index += 1;
-    }
-};
+in_order!(Konsts::ROWS, konst);
 
 /// In increasing capability order. Only registered names are parsed; the
 /// workspace MSRV selects a level only when the key is omitted.
@@ -323,15 +331,7 @@ impl Named for Konst {
     }
 }
 
-// Every row of `TABLE` is at its variant's index.
-const _: () = {
-    let table = Konst::TABLE;
-    let mut index = 0;
-    while index < table.len() {
-        assert!(table[index].0 as usize == index);
-        index += 1;
-    }
-};
+in_order!(Konst::TABLE, 0);
 
 impl Default for Konst {
     fn default() -> Self {
@@ -786,15 +786,7 @@ impl Named for Failure {
     }
 }
 
-// Every row of `TABLE` is at its variant's index.
-const _: () = {
-    let table = Failure::TABLE;
-    let mut index = 0;
-    while index < table.len() {
-        assert!(table[index].0 as usize == index);
-        index += 1;
-    }
-};
+in_order!(Failure::TABLE, 0);
 
 impl Failure {
     /// Whether the message ends in the type's verdict: not for failures
@@ -1989,15 +1981,7 @@ impl StdTrait {
     }
 }
 
-// Every row of `ROWS` is at its variant's index.
-const _: () = {
-    let rows = StdTrait::ROWS;
-    let mut index = 0;
-    while index < rows.len() {
-        assert!(rows[index].0 as usize == index);
-        index += 1;
-    }
-};
+in_order!(StdTrait::ROWS, 0);
 
 /// Removes the first `#[derive]` entry naming `std` and returns it as
 /// written: bare, or by its full `core::`/`std::` path. A `derive` it
@@ -2292,15 +2276,7 @@ impl Named for Key {
     }
 }
 
-// Every row of `TABLE` is at its variant's index.
-const _: () = {
-    let table = Key::TABLE;
-    let mut index = 0;
-    while index < table.len() {
-        assert!(table[index].0 as usize == index);
-        index += 1;
-    }
-};
+in_order!(Key::TABLE, 0);
 
 /// Where a `key = value` list is parsed, which decides the keys
 /// [`rejection`] rules out there.

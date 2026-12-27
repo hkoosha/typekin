@@ -525,7 +525,8 @@ mod ztests;
 /// `<<`, `>>` and the bit operators also use the known bits of the domain.
 /// `without = proven` turns proofs off. `prove = [..]` lists operations that
 /// must be proven (and raises the work too) and fails expansion with a
-/// counterexample otherwise.
+/// counterexample otherwise. The operators of a `saturating` type always pass:
+/// they stop at the bounds of the domain.
 /// Under `checked` nothing is proven.
 ///
 /// The functions of a domain are opaque to typekin's proofs, but on a `u8` or `i8`

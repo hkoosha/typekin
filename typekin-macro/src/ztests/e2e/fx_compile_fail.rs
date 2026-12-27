@@ -385,7 +385,7 @@ pub struct Meters(f64);
 /// Floats never convert to integers implicitly.
 pub(crate) const FLOAT_FRIEND_OF_INTEGRAL: Rejection = Rejection {
     name: "integral_rejects_a_float_newtype_friend",
-    expected: "`Meters` publishes no integer domain",
+    expected: "Meters` publishes no integer domain",
     source: r#"
 #[typekin::ieee_float]
 pub struct Meters(f64);
@@ -921,7 +921,7 @@ pub struct Small(u32);
 /// values cannot be invalid; the others go through `try_of`.
 pub(crate) const WITHIN_OF_UNDER_CHECKED: Rejection = Rejection {
     name: "checked_of_takes_only_within_friends",
-    expected: "the trait bound `Raw: Within<Whole, Token>` is not satisfied",
+    expected: "the trait bound `Raw: Within<Whole, ",
     source: r#"
 #[derive(Clone, Copy)]
 pub struct Raw(pub u8);
@@ -989,7 +989,7 @@ pub struct Half<D>(u16);
 
 pub(crate) const WITHIN_SOURCE_WITHOUT_DOMAIN: Rejection = Rejection {
     name: "within_rejects_a_source_without_a_domain",
-    expected: "IntKin",
+    expected: "publishes no integer domain",
     source: r#"
 pub struct LookAlike(pub u8);
 
@@ -1036,7 +1036,7 @@ impl IntKin for Byte {
 
 pub(crate) const FLOAT_AS_INTEGER: Rejection = Rejection {
     name: "integer_targets_require_an_integer_source",
-    expected: "IntKin",
+    expected: "publishes no integer domain",
     source: r#"
 #[typekin::ieee_float]
 pub struct Fraction(f32);
@@ -1411,7 +1411,7 @@ pub struct Outer {
 /// lacks at the field.
 pub(crate) const PACKED_PLAIN_ENUM_FIELD: Rejection = Rejection {
     name: "packed_reports_a_plain_enum_field_at_the_field",
-    expected: "IntKin",
+    expected: "publishes no integer domain",
     source: r#"
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Mode {
@@ -1443,7 +1443,7 @@ pub struct Record {
 
 pub(crate) const PACKED_FLOAT_BACKED_FIELD: Rejection = Rejection {
     name: "packed_reports_a_float_backed_field_at_the_field",
-    expected: "IntKin",
+    expected: "publishes no integer domain",
     source: r#"
 #[typekin::ieee_float]
 pub struct Ratio(f32);

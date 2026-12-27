@@ -9099,8 +9099,7 @@ impl TryIntoPrim for usize {
     fn try_into_isize(self) -> ::core::result::Result<isize, ()> {
         let __r = self;
         let __t = __r as ::core::primitive::isize;
-        let __s = __t as ::core::primitive::usize;
-        return if __s == __r && __t >= 0 {
+        return if __t as ::core::primitive::usize == __r && __t >= 0 {
             ::core::result::Result::Ok(__t)
         }
         else {
@@ -9112,8 +9111,7 @@ impl TryIntoPrim for usize {
     fn try_into_u8(self) -> ::core::result::Result<u8, ()> {
         let __r = self;
         let __t = __r as ::core::primitive::u8;
-        let __s = __t as ::core::primitive::usize;
-        return if __s == __r && true {
+        return if __t as ::core::primitive::usize == __r {
             ::core::result::Result::Ok(__t)
         }
         else {
@@ -9133,8 +9131,7 @@ impl TryIntoPrim for usize {
     fn try_into_u16(self) -> ::core::result::Result<u16, ()> {
         let __r = self;
         let __t = __r as ::core::primitive::u16;
-        let __s = __t as ::core::primitive::usize;
-        return if __s == __r && true {
+        return if __t as ::core::primitive::usize == __r {
             ::core::result::Result::Ok(__t)
         }
         else {
@@ -9154,8 +9151,7 @@ impl TryIntoPrim for usize {
     fn try_into_u32(self) -> ::core::result::Result<u32, ()> {
         let __r = self;
         let __t = __r as ::core::primitive::u32;
-        let __s = __t as ::core::primitive::usize;
-        return if __s == __r && true {
+        return if __t as ::core::primitive::usize == __r {
             ::core::result::Result::Ok(__t)
         }
         else {
@@ -9179,8 +9175,7 @@ impl TryIntoPrim for usize {
     fn try_into_i8(self) -> ::core::result::Result<i8, ()> {
         let __r = self;
         let __t = __r as ::core::primitive::i8;
-        let __s = __t as ::core::primitive::usize;
-        return if __s == __r && __t >= 0 {
+        return if __t as ::core::primitive::usize == __r && __t >= 0 {
             ::core::result::Result::Ok(__t)
         }
         else {
@@ -9192,8 +9187,7 @@ impl TryIntoPrim for usize {
     fn try_into_i16(self) -> ::core::result::Result<i16, ()> {
         let __r = self;
         let __t = __r as ::core::primitive::i16;
-        let __s = __t as ::core::primitive::usize;
-        return if __s == __r && __t >= 0 {
+        return if __t as ::core::primitive::usize == __r && __t >= 0 {
             ::core::result::Result::Ok(__t)
         }
         else {
@@ -9213,8 +9207,7 @@ impl TryIntoPrim for usize {
     fn try_into_i32(self) -> ::core::result::Result<i32, ()> {
         let __r = self;
         let __t = __r as ::core::primitive::i32;
-        let __s = __t as ::core::primitive::usize;
-        return if __s == __r && __t >= 0 {
+        return if __t as ::core::primitive::usize == __r && __t >= 0 {
             ::core::result::Result::Ok(__t)
         }
         else {
@@ -9234,8 +9227,7 @@ impl TryIntoPrim for usize {
     fn try_into_i64(self) -> ::core::result::Result<i64, ()> {
         let __r = self;
         let __t = __r as ::core::primitive::i64;
-        let __s = __t as ::core::primitive::usize;
-        return if __s == __r && __t >= 0 {
+        return if __t as ::core::primitive::usize == __r && __t >= 0 {
             ::core::result::Result::Ok(__t)
         }
         else {
@@ -9312,8 +9304,7 @@ impl TryIntoPrim for isize {
     fn try_into_usize(self) -> ::core::result::Result<usize, ()> {
         let __r = self;
         let __t = __r as ::core::primitive::usize;
-        let __s = __t as ::core::primitive::isize;
-        return if __s == __r && __r >= 0 {
+        return if __t as ::core::primitive::isize == __r && __r >= 0 {
             ::core::result::Result::Ok(__t)
         }
         else {
@@ -9331,8 +9322,7 @@ impl TryIntoPrim for isize {
     fn try_into_u8(self) -> ::core::result::Result<u8, ()> {
         let __r = self;
         let __t = __r as ::core::primitive::u8;
-        let __s = __t as ::core::primitive::isize;
-        return if __s == __r && __r >= 0 {
+        return if __t as ::core::primitive::isize == __r && __r >= 0 {
             ::core::result::Result::Ok(__t)
         }
         else {
@@ -9344,8 +9334,7 @@ impl TryIntoPrim for isize {
     fn try_into_u16(self) -> ::core::result::Result<u16, ()> {
         let __r = self;
         let __t = __r as ::core::primitive::u16;
-        let __s = __t as ::core::primitive::isize;
-        return if __s == __r && __r >= 0 {
+        return if __t as ::core::primitive::isize == __r && __r >= 0 {
             ::core::result::Result::Ok(__t)
         }
         else {
@@ -9357,8 +9346,7 @@ impl TryIntoPrim for isize {
     fn try_into_u32(self) -> ::core::result::Result<u32, ()> {
         let __r = self;
         let __t = __r as ::core::primitive::u32;
-        let __s = __t as ::core::primitive::isize;
-        return if __s == __r && __r >= 0 {
+        return if __t as ::core::primitive::isize == __r && __r >= 0 {
             ::core::result::Result::Ok(__t)
         }
         else {
@@ -9370,8 +9358,7 @@ impl TryIntoPrim for isize {
     fn try_into_u64(self) -> ::core::result::Result<u64, ()> {
         let __r = self;
         let __t = __r as ::core::primitive::u64;
-        let __s = __t as ::core::primitive::isize;
-        return if __s == __r && __r >= 0 {
+        return if __t as ::core::primitive::isize == __r && __r >= 0 {
             ::core::result::Result::Ok(__t)
         }
         else {
@@ -9383,8 +9370,7 @@ impl TryIntoPrim for isize {
     fn try_into_u128(self) -> ::core::result::Result<u128, ()> {
         let __r = self;
         let __t = __r as ::core::primitive::u128;
-        let __s = __t as ::core::primitive::isize;
-        return if __s == __r && __r >= 0 {
+        return if __t as ::core::primitive::isize == __r && __r >= 0 {
             ::core::result::Result::Ok(__t)
         }
         else {
@@ -9396,8 +9382,7 @@ impl TryIntoPrim for isize {
     fn try_into_i8(self) -> ::core::result::Result<i8, ()> {
         let __r = self;
         let __t = __r as ::core::primitive::i8;
-        let __s = __t as ::core::primitive::isize;
-        return if __s == __r && true {
+        return if __t as ::core::primitive::isize == __r {
             ::core::result::Result::Ok(__t)
         }
         else {
@@ -9417,8 +9402,7 @@ impl TryIntoPrim for isize {
     fn try_into_i16(self) -> ::core::result::Result<i16, ()> {
         let __r = self;
         let __t = __r as ::core::primitive::i16;
-        let __s = __t as ::core::primitive::isize;
-        return if __s == __r && true {
+        return if __t as ::core::primitive::isize == __r {
             ::core::result::Result::Ok(__t)
         }
         else {
@@ -9438,8 +9422,7 @@ impl TryIntoPrim for isize {
     fn try_into_i32(self) -> ::core::result::Result<i32, ()> {
         let __r = self;
         let __t = __r as ::core::primitive::i32;
-        let __s = __t as ::core::primitive::isize;
-        return if __s == __r && true {
+        return if __t as ::core::primitive::isize == __r {
             ::core::result::Result::Ok(__t)
         }
         else {
@@ -9564,8 +9547,7 @@ impl TryIntoPrim for u8 {
     fn try_into_i8(self) -> ::core::result::Result<i8, ()> {
         let __r = self;
         let __t = __r as ::core::primitive::i8;
-        let __s = __t as ::core::primitive::u8;
-        return if __s == __r && __t >= 0 {
+        return if __t as ::core::primitive::u8 == __r && __t >= 0 {
             ::core::result::Result::Ok(__t)
         }
         else {
@@ -9629,8 +9611,7 @@ impl TryIntoPrim for u16 {
     fn try_into_isize(self) -> ::core::result::Result<isize, ()> {
         let __r = self;
         let __t = __r as ::core::primitive::isize;
-        let __s = __t as ::core::primitive::u16;
-        return if __s == __r && __t >= 0 {
+        return if __t as ::core::primitive::u16 == __r && __t >= 0 {
             ::core::result::Result::Ok(__t)
         }
         else {
@@ -9642,8 +9623,7 @@ impl TryIntoPrim for u16 {
     fn try_into_u8(self) -> ::core::result::Result<u8, ()> {
         let __r = self;
         let __t = __r as ::core::primitive::u8;
-        let __s = __t as ::core::primitive::u16;
-        return if __s == __r && true {
+        return if __t as ::core::primitive::u16 == __r {
             ::core::result::Result::Ok(__t)
         }
         else {
@@ -9679,8 +9659,7 @@ impl TryIntoPrim for u16 {
     fn try_into_i8(self) -> ::core::result::Result<i8, ()> {
         let __r = self;
         let __t = __r as ::core::primitive::i8;
-        let __s = __t as ::core::primitive::u16;
-        return if __s == __r && __t >= 0 {
+        return if __t as ::core::primitive::u16 == __r && __t >= 0 {
             ::core::result::Result::Ok(__t)
         }
         else {
@@ -9692,8 +9671,7 @@ impl TryIntoPrim for u16 {
     fn try_into_i16(self) -> ::core::result::Result<i16, ()> {
         let __r = self;
         let __t = __r as ::core::primitive::i16;
-        let __s = __t as ::core::primitive::u16;
-        return if __s == __r && __t >= 0 {
+        return if __t as ::core::primitive::u16 == __r && __t >= 0 {
             ::core::result::Result::Ok(__t)
         }
         else {
@@ -9745,8 +9723,7 @@ impl TryIntoPrim for u32 {
     fn try_into_usize(self) -> ::core::result::Result<usize, ()> {
         let __r = self;
         let __t = __r as ::core::primitive::usize;
-        let __s = __t as ::core::primitive::u32;
-        return if __s == __r && true {
+        return if __t as ::core::primitive::u32 == __r {
             ::core::result::Result::Ok(__t)
         }
         else {
@@ -9766,8 +9743,7 @@ impl TryIntoPrim for u32 {
     fn try_into_isize(self) -> ::core::result::Result<isize, ()> {
         let __r = self;
         let __t = __r as ::core::primitive::isize;
-        let __s = __t as ::core::primitive::u32;
-        return if __s == __r && __t >= 0 {
+        return if __t as ::core::primitive::u32 == __r && __t >= 0 {
             ::core::result::Result::Ok(__t)
         }
         else {
@@ -9779,8 +9755,7 @@ impl TryIntoPrim for u32 {
     fn try_into_u8(self) -> ::core::result::Result<u8, ()> {
         let __r = self;
         let __t = __r as ::core::primitive::u8;
-        let __s = __t as ::core::primitive::u32;
-        return if __s == __r && true {
+        return if __t as ::core::primitive::u32 == __r {
             ::core::result::Result::Ok(__t)
         }
         else {
@@ -9792,8 +9767,7 @@ impl TryIntoPrim for u32 {
     fn try_into_u16(self) -> ::core::result::Result<u16, ()> {
         let __r = self;
         let __t = __r as ::core::primitive::u16;
-        let __s = __t as ::core::primitive::u32;
-        return if __s == __r && true {
+        return if __t as ::core::primitive::u32 == __r {
             ::core::result::Result::Ok(__t)
         }
         else {
@@ -9823,8 +9797,7 @@ impl TryIntoPrim for u32 {
     fn try_into_i8(self) -> ::core::result::Result<i8, ()> {
         let __r = self;
         let __t = __r as ::core::primitive::i8;
-        let __s = __t as ::core::primitive::u32;
-        return if __s == __r && __t >= 0 {
+        return if __t as ::core::primitive::u32 == __r && __t >= 0 {
             ::core::result::Result::Ok(__t)
         }
         else {
@@ -9836,8 +9809,7 @@ impl TryIntoPrim for u32 {
     fn try_into_i16(self) -> ::core::result::Result<i16, ()> {
         let __r = self;
         let __t = __r as ::core::primitive::i16;
-        let __s = __t as ::core::primitive::u32;
-        return if __s == __r && __t >= 0 {
+        return if __t as ::core::primitive::u32 == __r && __t >= 0 {
             ::core::result::Result::Ok(__t)
         }
         else {
@@ -9849,8 +9821,7 @@ impl TryIntoPrim for u32 {
     fn try_into_i32(self) -> ::core::result::Result<i32, ()> {
         let __r = self;
         let __t = __r as ::core::primitive::i32;
-        let __s = __t as ::core::primitive::u32;
-        return if __s == __r && __t >= 0 {
+        return if __t as ::core::primitive::u32 == __r && __t >= 0 {
             ::core::result::Result::Ok(__t)
         }
         else {
@@ -9902,8 +9873,7 @@ impl TryIntoPrim for u64 {
     fn try_into_usize(self) -> ::core::result::Result<usize, ()> {
         let __r = self;
         let __t = __r as ::core::primitive::usize;
-        let __s = __t as ::core::primitive::u64;
-        return if __s == __r && true {
+        return if __t as ::core::primitive::u64 == __r {
             ::core::result::Result::Ok(__t)
         }
         else {
@@ -9915,8 +9885,7 @@ impl TryIntoPrim for u64 {
     fn try_into_isize(self) -> ::core::result::Result<isize, ()> {
         let __r = self;
         let __t = __r as ::core::primitive::isize;
-        let __s = __t as ::core::primitive::u64;
-        return if __s == __r && __t >= 0 {
+        return if __t as ::core::primitive::u64 == __r && __t >= 0 {
             ::core::result::Result::Ok(__t)
         }
         else {
@@ -9928,8 +9897,7 @@ impl TryIntoPrim for u64 {
     fn try_into_u8(self) -> ::core::result::Result<u8, ()> {
         let __r = self;
         let __t = __r as ::core::primitive::u8;
-        let __s = __t as ::core::primitive::u64;
-        return if __s == __r && true {
+        return if __t as ::core::primitive::u64 == __r {
             ::core::result::Result::Ok(__t)
         }
         else {
@@ -9941,8 +9909,7 @@ impl TryIntoPrim for u64 {
     fn try_into_u16(self) -> ::core::result::Result<u16, ()> {
         let __r = self;
         let __t = __r as ::core::primitive::u16;
-        let __s = __t as ::core::primitive::u64;
-        return if __s == __r && true {
+        return if __t as ::core::primitive::u64 == __r {
             ::core::result::Result::Ok(__t)
         }
         else {
@@ -9954,8 +9921,7 @@ impl TryIntoPrim for u64 {
     fn try_into_u32(self) -> ::core::result::Result<u32, ()> {
         let __r = self;
         let __t = __r as ::core::primitive::u32;
-        let __s = __t as ::core::primitive::u64;
-        return if __s == __r && true {
+        return if __t as ::core::primitive::u64 == __r {
             ::core::result::Result::Ok(__t)
         }
         else {
@@ -9979,8 +9945,7 @@ impl TryIntoPrim for u64 {
     fn try_into_i8(self) -> ::core::result::Result<i8, ()> {
         let __r = self;
         let __t = __r as ::core::primitive::i8;
-        let __s = __t as ::core::primitive::u64;
-        return if __s == __r && __t >= 0 {
+        return if __t as ::core::primitive::u64 == __r && __t >= 0 {
             ::core::result::Result::Ok(__t)
         }
         else {
@@ -9992,8 +9957,7 @@ impl TryIntoPrim for u64 {
     fn try_into_i16(self) -> ::core::result::Result<i16, ()> {
         let __r = self;
         let __t = __r as ::core::primitive::i16;
-        let __s = __t as ::core::primitive::u64;
-        return if __s == __r && __t >= 0 {
+        return if __t as ::core::primitive::u64 == __r && __t >= 0 {
             ::core::result::Result::Ok(__t)
         }
         else {
@@ -10005,8 +9969,7 @@ impl TryIntoPrim for u64 {
     fn try_into_i32(self) -> ::core::result::Result<i32, ()> {
         let __r = self;
         let __t = __r as ::core::primitive::i32;
-        let __s = __t as ::core::primitive::u64;
-        return if __s == __r && __t >= 0 {
+        return if __t as ::core::primitive::u64 == __r && __t >= 0 {
             ::core::result::Result::Ok(__t)
         }
         else {
@@ -10018,8 +9981,7 @@ impl TryIntoPrim for u64 {
     fn try_into_i64(self) -> ::core::result::Result<i64, ()> {
         let __r = self;
         let __t = __r as ::core::primitive::i64;
-        let __s = __t as ::core::primitive::u64;
-        return if __s == __r && __t >= 0 {
+        return if __t as ::core::primitive::u64 == __r && __t >= 0 {
             ::core::result::Result::Ok(__t)
         }
         else {
@@ -10067,8 +10029,7 @@ impl TryIntoPrim for u128 {
     fn try_into_usize(self) -> ::core::result::Result<usize, ()> {
         let __r = self;
         let __t = __r as ::core::primitive::usize;
-        let __s = __t as ::core::primitive::u128;
-        return if __s == __r && true {
+        return if __t as ::core::primitive::u128 == __r {
             ::core::result::Result::Ok(__t)
         }
         else {
@@ -10080,8 +10041,7 @@ impl TryIntoPrim for u128 {
     fn try_into_isize(self) -> ::core::result::Result<isize, ()> {
         let __r = self;
         let __t = __r as ::core::primitive::isize;
-        let __s = __t as ::core::primitive::u128;
-        return if __s == __r && __t >= 0 {
+        return if __t as ::core::primitive::u128 == __r && __t >= 0 {
             ::core::result::Result::Ok(__t)
         }
         else {
@@ -10093,8 +10053,7 @@ impl TryIntoPrim for u128 {
     fn try_into_u8(self) -> ::core::result::Result<u8, ()> {
         let __r = self;
         let __t = __r as ::core::primitive::u8;
-        let __s = __t as ::core::primitive::u128;
-        return if __s == __r && true {
+        return if __t as ::core::primitive::u128 == __r {
             ::core::result::Result::Ok(__t)
         }
         else {
@@ -10106,8 +10065,7 @@ impl TryIntoPrim for u128 {
     fn try_into_u16(self) -> ::core::result::Result<u16, ()> {
         let __r = self;
         let __t = __r as ::core::primitive::u16;
-        let __s = __t as ::core::primitive::u128;
-        return if __s == __r && true {
+        return if __t as ::core::primitive::u128 == __r {
             ::core::result::Result::Ok(__t)
         }
         else {
@@ -10119,8 +10077,7 @@ impl TryIntoPrim for u128 {
     fn try_into_u32(self) -> ::core::result::Result<u32, ()> {
         let __r = self;
         let __t = __r as ::core::primitive::u32;
-        let __s = __t as ::core::primitive::u128;
-        return if __s == __r && true {
+        return if __t as ::core::primitive::u128 == __r {
             ::core::result::Result::Ok(__t)
         }
         else {
@@ -10132,8 +10089,7 @@ impl TryIntoPrim for u128 {
     fn try_into_u64(self) -> ::core::result::Result<u64, ()> {
         let __r = self;
         let __t = __r as ::core::primitive::u64;
-        let __s = __t as ::core::primitive::u128;
-        return if __s == __r && true {
+        return if __t as ::core::primitive::u128 == __r {
             ::core::result::Result::Ok(__t)
         }
         else {
@@ -10151,8 +10107,7 @@ impl TryIntoPrim for u128 {
     fn try_into_i8(self) -> ::core::result::Result<i8, ()> {
         let __r = self;
         let __t = __r as ::core::primitive::i8;
-        let __s = __t as ::core::primitive::u128;
-        return if __s == __r && __t >= 0 {
+        return if __t as ::core::primitive::u128 == __r && __t >= 0 {
             ::core::result::Result::Ok(__t)
         }
         else {
@@ -10164,8 +10119,7 @@ impl TryIntoPrim for u128 {
     fn try_into_i16(self) -> ::core::result::Result<i16, ()> {
         let __r = self;
         let __t = __r as ::core::primitive::i16;
-        let __s = __t as ::core::primitive::u128;
-        return if __s == __r && __t >= 0 {
+        return if __t as ::core::primitive::u128 == __r && __t >= 0 {
             ::core::result::Result::Ok(__t)
         }
         else {
@@ -10177,8 +10131,7 @@ impl TryIntoPrim for u128 {
     fn try_into_i32(self) -> ::core::result::Result<i32, ()> {
         let __r = self;
         let __t = __r as ::core::primitive::i32;
-        let __s = __t as ::core::primitive::u128;
-        return if __s == __r && __t >= 0 {
+        return if __t as ::core::primitive::u128 == __r && __t >= 0 {
             ::core::result::Result::Ok(__t)
         }
         else {
@@ -10190,8 +10143,7 @@ impl TryIntoPrim for u128 {
     fn try_into_i64(self) -> ::core::result::Result<i64, ()> {
         let __r = self;
         let __t = __r as ::core::primitive::i64;
-        let __s = __t as ::core::primitive::u128;
-        return if __s == __r && __t >= 0 {
+        return if __t as ::core::primitive::u128 == __r && __t >= 0 {
             ::core::result::Result::Ok(__t)
         }
         else {
@@ -10203,8 +10155,7 @@ impl TryIntoPrim for u128 {
     fn try_into_i128(self) -> ::core::result::Result<i128, ()> {
         let __r = self;
         let __t = __r as ::core::primitive::i128;
-        let __s = __t as ::core::primitive::u128;
-        return if __s == __r && __t >= 0 {
+        return if __t as ::core::primitive::u128 == __r && __t >= 0 {
             ::core::result::Result::Ok(__t)
         }
         else {
@@ -10246,8 +10197,7 @@ impl TryIntoPrim for i8 {
     fn try_into_usize(self) -> ::core::result::Result<usize, ()> {
         let __r = self;
         let __t = __r as ::core::primitive::usize;
-        let __s = __t as ::core::primitive::i8;
-        return if __s == __r && __r >= 0 {
+        return if __t as ::core::primitive::i8 == __r && __r >= 0 {
             ::core::result::Result::Ok(__t)
         }
         else {
@@ -10265,8 +10215,7 @@ impl TryIntoPrim for i8 {
     fn try_into_u8(self) -> ::core::result::Result<u8, ()> {
         let __r = self;
         let __t = __r as ::core::primitive::u8;
-        let __s = __t as ::core::primitive::i8;
-        return if __s == __r && __r >= 0 {
+        return if __t as ::core::primitive::i8 == __r && __r >= 0 {
             ::core::result::Result::Ok(__t)
         }
         else {
@@ -10278,8 +10227,7 @@ impl TryIntoPrim for i8 {
     fn try_into_u16(self) -> ::core::result::Result<u16, ()> {
         let __r = self;
         let __t = __r as ::core::primitive::u16;
-        let __s = __t as ::core::primitive::i8;
-        return if __s == __r && __r >= 0 {
+        return if __t as ::core::primitive::i8 == __r && __r >= 0 {
             ::core::result::Result::Ok(__t)
         }
         else {
@@ -10291,8 +10239,7 @@ impl TryIntoPrim for i8 {
     fn try_into_u32(self) -> ::core::result::Result<u32, ()> {
         let __r = self;
         let __t = __r as ::core::primitive::u32;
-        let __s = __t as ::core::primitive::i8;
-        return if __s == __r && __r >= 0 {
+        return if __t as ::core::primitive::i8 == __r && __r >= 0 {
             ::core::result::Result::Ok(__t)
         }
         else {
@@ -10304,8 +10251,7 @@ impl TryIntoPrim for i8 {
     fn try_into_u64(self) -> ::core::result::Result<u64, ()> {
         let __r = self;
         let __t = __r as ::core::primitive::u64;
-        let __s = __t as ::core::primitive::i8;
-        return if __s == __r && __r >= 0 {
+        return if __t as ::core::primitive::i8 == __r && __r >= 0 {
             ::core::result::Result::Ok(__t)
         }
         else {
@@ -10317,8 +10263,7 @@ impl TryIntoPrim for i8 {
     fn try_into_u128(self) -> ::core::result::Result<u128, ()> {
         let __r = self;
         let __t = __r as ::core::primitive::u128;
-        let __s = __t as ::core::primitive::i8;
-        return if __s == __r && __r >= 0 {
+        return if __t as ::core::primitive::i8 == __r && __r >= 0 {
             ::core::result::Result::Ok(__t)
         }
         else {
@@ -10374,8 +10319,7 @@ impl TryIntoPrim for i16 {
     fn try_into_usize(self) -> ::core::result::Result<usize, ()> {
         let __r = self;
         let __t = __r as ::core::primitive::usize;
-        let __s = __t as ::core::primitive::i16;
-        return if __s == __r && __r >= 0 {
+        return if __t as ::core::primitive::i16 == __r && __r >= 0 {
             ::core::result::Result::Ok(__t)
         }
         else {
@@ -10393,8 +10337,7 @@ impl TryIntoPrim for i16 {
     fn try_into_u8(self) -> ::core::result::Result<u8, ()> {
         let __r = self;
         let __t = __r as ::core::primitive::u8;
-        let __s = __t as ::core::primitive::i16;
-        return if __s == __r && __r >= 0 {
+        return if __t as ::core::primitive::i16 == __r && __r >= 0 {
             ::core::result::Result::Ok(__t)
         }
         else {
@@ -10406,8 +10349,7 @@ impl TryIntoPrim for i16 {
     fn try_into_u16(self) -> ::core::result::Result<u16, ()> {
         let __r = self;
         let __t = __r as ::core::primitive::u16;
-        let __s = __t as ::core::primitive::i16;
-        return if __s == __r && __r >= 0 {
+        return if __t as ::core::primitive::i16 == __r && __r >= 0 {
             ::core::result::Result::Ok(__t)
         }
         else {
@@ -10419,8 +10361,7 @@ impl TryIntoPrim for i16 {
     fn try_into_u32(self) -> ::core::result::Result<u32, ()> {
         let __r = self;
         let __t = __r as ::core::primitive::u32;
-        let __s = __t as ::core::primitive::i16;
-        return if __s == __r && __r >= 0 {
+        return if __t as ::core::primitive::i16 == __r && __r >= 0 {
             ::core::result::Result::Ok(__t)
         }
         else {
@@ -10432,8 +10373,7 @@ impl TryIntoPrim for i16 {
     fn try_into_u64(self) -> ::core::result::Result<u64, ()> {
         let __r = self;
         let __t = __r as ::core::primitive::u64;
-        let __s = __t as ::core::primitive::i16;
-        return if __s == __r && __r >= 0 {
+        return if __t as ::core::primitive::i16 == __r && __r >= 0 {
             ::core::result::Result::Ok(__t)
         }
         else {
@@ -10445,8 +10385,7 @@ impl TryIntoPrim for i16 {
     fn try_into_u128(self) -> ::core::result::Result<u128, ()> {
         let __r = self;
         let __t = __r as ::core::primitive::u128;
-        let __s = __t as ::core::primitive::i16;
-        return if __s == __r && __r >= 0 {
+        return if __t as ::core::primitive::i16 == __r && __r >= 0 {
             ::core::result::Result::Ok(__t)
         }
         else {
@@ -10458,8 +10397,7 @@ impl TryIntoPrim for i16 {
     fn try_into_i8(self) -> ::core::result::Result<i8, ()> {
         let __r = self;
         let __t = __r as ::core::primitive::i8;
-        let __s = __t as ::core::primitive::i16;
-        return if __s == __r && true {
+        return if __t as ::core::primitive::i16 == __r {
             ::core::result::Result::Ok(__t)
         }
         else {
@@ -10509,8 +10447,7 @@ impl TryIntoPrim for i32 {
     fn try_into_usize(self) -> ::core::result::Result<usize, ()> {
         let __r = self;
         let __t = __r as ::core::primitive::usize;
-        let __s = __t as ::core::primitive::i32;
-        return if __s == __r && __r >= 0 {
+        return if __t as ::core::primitive::i32 == __r && __r >= 0 {
             ::core::result::Result::Ok(__t)
         }
         else {
@@ -10530,8 +10467,7 @@ impl TryIntoPrim for i32 {
     fn try_into_isize(self) -> ::core::result::Result<isize, ()> {
         let __r = self;
         let __t = __r as ::core::primitive::isize;
-        let __s = __t as ::core::primitive::i32;
-        return if __s == __r && true {
+        return if __t as ::core::primitive::i32 == __r {
             ::core::result::Result::Ok(__t)
         }
         else {
@@ -10543,8 +10479,7 @@ impl TryIntoPrim for i32 {
     fn try_into_u8(self) -> ::core::result::Result<u8, ()> {
         let __r = self;
         let __t = __r as ::core::primitive::u8;
-        let __s = __t as ::core::primitive::i32;
-        return if __s == __r && __r >= 0 {
+        return if __t as ::core::primitive::i32 == __r && __r >= 0 {
             ::core::result::Result::Ok(__t)
         }
         else {
@@ -10556,8 +10491,7 @@ impl TryIntoPrim for i32 {
     fn try_into_u16(self) -> ::core::result::Result<u16, ()> {
         let __r = self;
         let __t = __r as ::core::primitive::u16;
-        let __s = __t as ::core::primitive::i32;
-        return if __s == __r && __r >= 0 {
+        return if __t as ::core::primitive::i32 == __r && __r >= 0 {
             ::core::result::Result::Ok(__t)
         }
         else {
@@ -10569,8 +10503,7 @@ impl TryIntoPrim for i32 {
     fn try_into_u32(self) -> ::core::result::Result<u32, ()> {
         let __r = self;
         let __t = __r as ::core::primitive::u32;
-        let __s = __t as ::core::primitive::i32;
-        return if __s == __r && __r >= 0 {
+        return if __t as ::core::primitive::i32 == __r && __r >= 0 {
             ::core::result::Result::Ok(__t)
         }
         else {
@@ -10582,8 +10515,7 @@ impl TryIntoPrim for i32 {
     fn try_into_u64(self) -> ::core::result::Result<u64, ()> {
         let __r = self;
         let __t = __r as ::core::primitive::u64;
-        let __s = __t as ::core::primitive::i32;
-        return if __s == __r && __r >= 0 {
+        return if __t as ::core::primitive::i32 == __r && __r >= 0 {
             ::core::result::Result::Ok(__t)
         }
         else {
@@ -10595,8 +10527,7 @@ impl TryIntoPrim for i32 {
     fn try_into_u128(self) -> ::core::result::Result<u128, ()> {
         let __r = self;
         let __t = __r as ::core::primitive::u128;
-        let __s = __t as ::core::primitive::i32;
-        return if __s == __r && __r >= 0 {
+        return if __t as ::core::primitive::i32 == __r && __r >= 0 {
             ::core::result::Result::Ok(__t)
         }
         else {
@@ -10608,8 +10539,7 @@ impl TryIntoPrim for i32 {
     fn try_into_i8(self) -> ::core::result::Result<i8, ()> {
         let __r = self;
         let __t = __r as ::core::primitive::i8;
-        let __s = __t as ::core::primitive::i32;
-        return if __s == __r && true {
+        return if __t as ::core::primitive::i32 == __r {
             ::core::result::Result::Ok(__t)
         }
         else {
@@ -10621,8 +10551,7 @@ impl TryIntoPrim for i32 {
     fn try_into_i16(self) -> ::core::result::Result<i16, ()> {
         let __r = self;
         let __t = __r as ::core::primitive::i16;
-        let __s = __t as ::core::primitive::i32;
-        return if __s == __r && true {
+        return if __t as ::core::primitive::i32 == __r {
             ::core::result::Result::Ok(__t)
         }
         else {
@@ -10672,8 +10601,7 @@ impl TryIntoPrim for i64 {
     fn try_into_usize(self) -> ::core::result::Result<usize, ()> {
         let __r = self;
         let __t = __r as ::core::primitive::usize;
-        let __s = __t as ::core::primitive::i64;
-        return if __s == __r && __r >= 0 {
+        return if __t as ::core::primitive::i64 == __r && __r >= 0 {
             ::core::result::Result::Ok(__t)
         }
         else {
@@ -10693,8 +10621,7 @@ impl TryIntoPrim for i64 {
     fn try_into_isize(self) -> ::core::result::Result<isize, ()> {
         let __r = self;
         let __t = __r as ::core::primitive::isize;
-        let __s = __t as ::core::primitive::i64;
-        return if __s == __r && true {
+        return if __t as ::core::primitive::i64 == __r {
             ::core::result::Result::Ok(__t)
         }
         else {
@@ -10706,8 +10633,7 @@ impl TryIntoPrim for i64 {
     fn try_into_u8(self) -> ::core::result::Result<u8, ()> {
         let __r = self;
         let __t = __r as ::core::primitive::u8;
-        let __s = __t as ::core::primitive::i64;
-        return if __s == __r && __r >= 0 {
+        return if __t as ::core::primitive::i64 == __r && __r >= 0 {
             ::core::result::Result::Ok(__t)
         }
         else {
@@ -10719,8 +10645,7 @@ impl TryIntoPrim for i64 {
     fn try_into_u16(self) -> ::core::result::Result<u16, ()> {
         let __r = self;
         let __t = __r as ::core::primitive::u16;
-        let __s = __t as ::core::primitive::i64;
-        return if __s == __r && __r >= 0 {
+        return if __t as ::core::primitive::i64 == __r && __r >= 0 {
             ::core::result::Result::Ok(__t)
         }
         else {
@@ -10732,8 +10657,7 @@ impl TryIntoPrim for i64 {
     fn try_into_u32(self) -> ::core::result::Result<u32, ()> {
         let __r = self;
         let __t = __r as ::core::primitive::u32;
-        let __s = __t as ::core::primitive::i64;
-        return if __s == __r && __r >= 0 {
+        return if __t as ::core::primitive::i64 == __r && __r >= 0 {
             ::core::result::Result::Ok(__t)
         }
         else {
@@ -10745,8 +10669,7 @@ impl TryIntoPrim for i64 {
     fn try_into_u64(self) -> ::core::result::Result<u64, ()> {
         let __r = self;
         let __t = __r as ::core::primitive::u64;
-        let __s = __t as ::core::primitive::i64;
-        return if __s == __r && __r >= 0 {
+        return if __t as ::core::primitive::i64 == __r && __r >= 0 {
             ::core::result::Result::Ok(__t)
         }
         else {
@@ -10758,8 +10681,7 @@ impl TryIntoPrim for i64 {
     fn try_into_u128(self) -> ::core::result::Result<u128, ()> {
         let __r = self;
         let __t = __r as ::core::primitive::u128;
-        let __s = __t as ::core::primitive::i64;
-        return if __s == __r && __r >= 0 {
+        return if __t as ::core::primitive::i64 == __r && __r >= 0 {
             ::core::result::Result::Ok(__t)
         }
         else {
@@ -10771,8 +10693,7 @@ impl TryIntoPrim for i64 {
     fn try_into_i8(self) -> ::core::result::Result<i8, ()> {
         let __r = self;
         let __t = __r as ::core::primitive::i8;
-        let __s = __t as ::core::primitive::i64;
-        return if __s == __r && true {
+        return if __t as ::core::primitive::i64 == __r {
             ::core::result::Result::Ok(__t)
         }
         else {
@@ -10784,8 +10705,7 @@ impl TryIntoPrim for i64 {
     fn try_into_i16(self) -> ::core::result::Result<i16, ()> {
         let __r = self;
         let __t = __r as ::core::primitive::i16;
-        let __s = __t as ::core::primitive::i64;
-        return if __s == __r && true {
+        return if __t as ::core::primitive::i64 == __r {
             ::core::result::Result::Ok(__t)
         }
         else {
@@ -10797,8 +10717,7 @@ impl TryIntoPrim for i64 {
     fn try_into_i32(self) -> ::core::result::Result<i32, ()> {
         let __r = self;
         let __t = __r as ::core::primitive::i32;
-        let __s = __t as ::core::primitive::i64;
-        return if __s == __r && true {
+        return if __t as ::core::primitive::i64 == __r {
             ::core::result::Result::Ok(__t)
         }
         else {
@@ -10852,8 +10771,7 @@ impl TryIntoPrim for i128 {
     fn try_into_usize(self) -> ::core::result::Result<usize, ()> {
         let __r = self;
         let __t = __r as ::core::primitive::usize;
-        let __s = __t as ::core::primitive::i128;
-        return if __s == __r && __r >= 0 {
+        return if __t as ::core::primitive::i128 == __r && __r >= 0 {
             ::core::result::Result::Ok(__t)
         }
         else {
@@ -10865,8 +10783,7 @@ impl TryIntoPrim for i128 {
     fn try_into_isize(self) -> ::core::result::Result<isize, ()> {
         let __r = self;
         let __t = __r as ::core::primitive::isize;
-        let __s = __t as ::core::primitive::i128;
-        return if __s == __r && true {
+        return if __t as ::core::primitive::i128 == __r {
             ::core::result::Result::Ok(__t)
         }
         else {
@@ -10878,8 +10795,7 @@ impl TryIntoPrim for i128 {
     fn try_into_u8(self) -> ::core::result::Result<u8, ()> {
         let __r = self;
         let __t = __r as ::core::primitive::u8;
-        let __s = __t as ::core::primitive::i128;
-        return if __s == __r && __r >= 0 {
+        return if __t as ::core::primitive::i128 == __r && __r >= 0 {
             ::core::result::Result::Ok(__t)
         }
         else {
@@ -10891,8 +10807,7 @@ impl TryIntoPrim for i128 {
     fn try_into_u16(self) -> ::core::result::Result<u16, ()> {
         let __r = self;
         let __t = __r as ::core::primitive::u16;
-        let __s = __t as ::core::primitive::i128;
-        return if __s == __r && __r >= 0 {
+        return if __t as ::core::primitive::i128 == __r && __r >= 0 {
             ::core::result::Result::Ok(__t)
         }
         else {
@@ -10904,8 +10819,7 @@ impl TryIntoPrim for i128 {
     fn try_into_u32(self) -> ::core::result::Result<u32, ()> {
         let __r = self;
         let __t = __r as ::core::primitive::u32;
-        let __s = __t as ::core::primitive::i128;
-        return if __s == __r && __r >= 0 {
+        return if __t as ::core::primitive::i128 == __r && __r >= 0 {
             ::core::result::Result::Ok(__t)
         }
         else {
@@ -10917,8 +10831,7 @@ impl TryIntoPrim for i128 {
     fn try_into_u64(self) -> ::core::result::Result<u64, ()> {
         let __r = self;
         let __t = __r as ::core::primitive::u64;
-        let __s = __t as ::core::primitive::i128;
-        return if __s == __r && __r >= 0 {
+        return if __t as ::core::primitive::i128 == __r && __r >= 0 {
             ::core::result::Result::Ok(__t)
         }
         else {
@@ -10930,8 +10843,7 @@ impl TryIntoPrim for i128 {
     fn try_into_u128(self) -> ::core::result::Result<u128, ()> {
         let __r = self;
         let __t = __r as ::core::primitive::u128;
-        let __s = __t as ::core::primitive::i128;
-        return if __s == __r && __r >= 0 {
+        return if __t as ::core::primitive::i128 == __r && __r >= 0 {
             ::core::result::Result::Ok(__t)
         }
         else {
@@ -10943,8 +10855,7 @@ impl TryIntoPrim for i128 {
     fn try_into_i8(self) -> ::core::result::Result<i8, ()> {
         let __r = self;
         let __t = __r as ::core::primitive::i8;
-        let __s = __t as ::core::primitive::i128;
-        return if __s == __r && true {
+        return if __t as ::core::primitive::i128 == __r {
             ::core::result::Result::Ok(__t)
         }
         else {
@@ -10956,8 +10867,7 @@ impl TryIntoPrim for i128 {
     fn try_into_i16(self) -> ::core::result::Result<i16, ()> {
         let __r = self;
         let __t = __r as ::core::primitive::i16;
-        let __s = __t as ::core::primitive::i128;
-        return if __s == __r && true {
+        return if __t as ::core::primitive::i128 == __r {
             ::core::result::Result::Ok(__t)
         }
         else {
@@ -10969,8 +10879,7 @@ impl TryIntoPrim for i128 {
     fn try_into_i32(self) -> ::core::result::Result<i32, ()> {
         let __r = self;
         let __t = __r as ::core::primitive::i32;
-        let __s = __t as ::core::primitive::i128;
-        return if __s == __r && true {
+        return if __t as ::core::primitive::i128 == __r {
             ::core::result::Result::Ok(__t)
         }
         else {
@@ -10982,8 +10891,7 @@ impl TryIntoPrim for i128 {
     fn try_into_i64(self) -> ::core::result::Result<i64, ()> {
         let __r = self;
         let __t = __r as ::core::primitive::i64;
-        let __s = __t as ::core::primitive::i128;
-        return if __s == __r && true {
+        return if __t as ::core::primitive::i128 == __r {
             ::core::result::Result::Ok(__t)
         }
         else {

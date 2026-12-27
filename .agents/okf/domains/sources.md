@@ -33,11 +33,12 @@ Paths beginning with `src/` are relative to `typekin-macro/`. See the [workspace
   reads or writes it, and the `impl Cfg` methods that settle it), `compute.rs` (`Maker::compute`: the one writer of an
   operation's computation), `friend.rs` (friend protocol and operator dispatch), `impls.rs` (trait and operator impls),
   `items.rs` (inherent items), `forward.rs` (the emitter of the `core` forwards, integer and float, from their rows),
-  `proof.rs` (closure-proof use and `prove`), `error.rs` (the error types of `error = Name`), `within.rs` (`Within`
-  friends and the domain each type publishes for them), `rescale.rs` (`Rescale` friends; their map and hull check are
-  `typekin-proof`'s `rescale` engine), `overlay.rs` and `conv.rs` (the integral overlay table `OverlayKind` and
-  `OVERLAYS`, and operator-output conversion), and `cast.rs` (the bodies of the fallible `try_into_*` conversions: round
-  trip, sign, `2^bits` bounds per pointer width; the integer-backed types and the facet's `TryIntoPrim` share them).
+  `proof.rs` (closure-proof use and `prove`), `error.rs` (the error types of `error = Name`), `publish.rs` (the domain
+  each type publishes for its friends), `friend_proofs.rs` (the checks of `Within` friends), `rescale.rs` (`Rescale`
+  friends; their map and hull check are `typekin-proof`'s `rescale` engine), `overlay.rs` (the integral overlay table
+  `OverlayKind` and `OVERLAYS`), `produce.rs` (operator outputs, `produce = ...`), and `cast.rs` (the bodies of the
+  fallible `try_into_*` conversions: round trip, sign, `2^bits` bounds per pointer width; the integer-backed types and
+  the facet's `TryIntoPrim` share them).
 - `src/typ/text/`: `maker.rs` holds the text entry (`ekran`) and its emitter (`TextMaker`); `cfg.rs` its configuration
   (`TextFlag`, callbacks, `TextValidation`, `Cfg`, `TextName`); `constraints.rs` its declarative constraints (their
   parsing, character sets, and emitted scan); `owner.rs` its owners, `TextOwner`, with every capability that differs

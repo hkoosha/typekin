@@ -54,7 +54,7 @@ sources:
 - The integer forwards come in groups, one table each (ADR 0018): `core_bits` (bit queries and operations, `BITS`),
   `core_bytes` (byte order), and `core_math` (`abs`, `pow`, `div_euclid`, `midpoint`, …) are on by default;
   `core_wrapping`, `core_saturating`, `core_overflowing`, and `core_strict` are opt-in; the restricted overlays turn
-  them all off (`SATURATING_OFF`). The operators' checked forms follow the operators and `checked_all`, not a group.
+  them all off (`RESTRICTED_METHODS`). The operators' checked forms follow the operators and `checked_all`, not a group.
   `bit_access` (unsigned only) numbers `byte{i}`, `word{i}`, `dword{i}`, `qword{i}` from the least significant end
   regardless of byte order, without separate high and low halves. Emit the impl only where a part exists.
 - `with = core_ascii` (opt-in, `u8` only; an error elsewhere) forwards `u8`'s stable ASCII methods from the `CORE_ASCII`

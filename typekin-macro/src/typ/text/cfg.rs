@@ -64,6 +64,7 @@ use crate::zmachinery::lib::{
     Konst,
     Konsts,
     Named as _,
+    in_order,
 };
 use crate::zmachinery::lit::LitCfg;
 use crate::zmachinery::names::NameKey;
@@ -116,15 +117,7 @@ impl Flag for TextFlag {
     }
 }
 
-// Every row of `ROWS` is at its variant's index.
-const _: () = {
-    let rows = <TextFlag as Flag>::ROWS;
-    let mut index = 0;
-    while index < rows.len() {
-        assert!(rows[index].flag as usize == index);
-        index += 1;
-    }
-};
+in_order!(<TextFlag as Flag>::ROWS, flag);
 
 /// What the `domain` of a text demands: one of its literals, or that each
 /// of the consumer's functions (callbacks) admits the value.

@@ -46,6 +46,7 @@ use crate::zmachinery::hide::{
 use crate::zmachinery::lib::{
     self as zz,
     Named as _,
+    in_order,
 };
 use crate::zmachinery::quote::{
     Readable,
@@ -110,15 +111,7 @@ impl Flag for TreeFlag {
     }
 }
 
-// Every row of `ROWS` is at its variant's index.
-const _: () = {
-    let rows = <TreeFlag as Flag>::ROWS;
-    let mut index = 0;
-    while index < rows.len() {
-        assert!(rows[index].flag as usize == index);
-        index += 1;
-    }
-};
+in_order!(<TreeFlag as Flag>::ROWS, flag);
 
 impl TreeFlag {
     /// `(flag, needed)`: the trait of `flag` requires the trait of `needed`.

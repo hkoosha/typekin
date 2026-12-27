@@ -1,4 +1,16 @@
-use proc_macro2::TokenStream;
+//! Gives a type the methods of its primitive, such as `count_ones`, `midpoint`
+//! and `wrapping_add`. In the code, such a method is called a forward.
+//!
+//! Each one gets the raw value, calls the method of the primitive, and checks
+//! the result if it is a value of the type. The tables of methods are in
+//! `zmachinery::forward`.
+
+use std::fmt::Display;
+
+use proc_macro2::{
+    Ident,
+    TokenStream,
+};
 use quote::format_ident;
 use syn::{
     Path,
@@ -61,8 +73,8 @@ use crate::zmachinery::quote::{
 };
 use crate::zmachinery::values::FnName;
 
-/// The forward tables in emission order; `IntegralFlag::of_table` names
-/// the flag that generates each one's rows.
+/// The tables of methods, in the order they are written. Each one has a flag
+/// that turns it on, such as `core_math`.
 const FORWARDS: [Table; 10] = [
     Table::CoreBits,
     Table::CoreBytes,
@@ -76,9 +88,8 @@ const FORWARDS: [Table; 10] = [
     Table::FloatMath,
 ];
 
-/// Where a generated function is written: an inherent function, or under
-/// `external` the override of a facet trait's default method, whose impl
-/// decides its visibility and constness.
+/// Where a method is written: on the type itself, or in an impl of a facet
+/// trait.
 #[derive(Clone, Copy, Eq, PartialEq)]
 pub(crate) enum Site {
     Inherent,
@@ -86,8 +97,8 @@ pub(crate) enum Site {
 }
 
 impl Site {
-    /// The function's `pub`, `const` (`konst`), and `#[must_use]`: a
-    /// trait method has none of its own.
+    /// The `pub`, `const` and `#[must_use]` of a method. In a trait impl it
+    /// can't have them.
     pub(crate) fn decorations(
         self,
         konst: Option<TokenStream>,
@@ -104,23 +115,26 @@ impl Site {
     }
 }
 
-/// The result constructors referenced by the bodies emitted so far.
+/// Which of the private helper functions are used. Only those are written.
 #[derive(Default)]
 pub(crate) struct OptionHelpers {
-    /// `None` if unused, otherwise whether any caller is constant.
+    /// `result_or_panic`: `None` if it is not used, otherwise whether it must
+    /// be `const`.
     result: Option<bool>,
+    /// The same for `make`.
     make: Option<bool>,
+    /// Whether `make_proven` is used.
     proven: bool,
 }
 
-/// A section of emitted methods or impls, recording its helper calls as it
-/// writes them. Facet defaults emit no body and record no calls.
+/// The code written so far, and the helper functions it uses.
 pub(crate) struct CheckedItems<'a> {
     pub(crate) tokens: TokenStream,
     pub(crate) helpers: &'a mut OptionHelpers,
 }
 
 impl OptionHelpers {
+    /// Starts a new piece of code.
     pub(crate) fn section(&mut self) -> CheckedItems<'_> {
         return CheckedItems {
             tokens: TokenStream::new(),
@@ -130,7 +144,7 @@ impl OptionHelpers {
 }
 
 impl Maker {
-    /// Either the numeric family's route or the general value route.
+    /// Whether these methods are `const`.
     fn core_konst(&self) -> bool {
         let family = match self.ctx.cfg.kind {
             Kind::Int => Konsts::CoreInt,
@@ -144,7 +158,7 @@ impl Maker {
         ]);
     }
 
-    /// `BITS`, inherent wherever `core_bits` keeps its const reads.
+    /// `BITS`: the number of bits of the primitive.
     pub(crate) fn make_core_bits(&self) -> TokenStream {
         if !self.ctx.cfg.inherent_bits() {
             return TokenStream::new();
@@ -161,8 +175,8 @@ impl Maker {
         };
     }
 
-    /// The integer forward row for `name` with the flag of its group, when
-    /// this type has the function.
+    /// The table row of an integer method, and the flag that turns it on.
+    /// `None` if the type can't have the method.
     pub(crate) fn core_forward(
         &self,
         name: FnName,
@@ -177,8 +191,7 @@ impl Maker {
             .filter(|(_, it)| self.core_fwd_exists(it.when));
     }
 
-    /// `name`'s group flag is on, and its row applies to this type and
-    /// has a form.
+    /// Whether the type has the method `name`.
     pub(crate) fn forward_generated(
         &self,
         name: FnName,
@@ -192,7 +205,8 @@ impl Maker {
         });
     }
 
-    /// The row's sign and gate hold for this type.
+    /// Whether a method makes sense for this type. Some are only for signed or
+    /// unsigned integers, and some float methods need the standard library.
     fn core_fwd_exists(
         &self,
         when: When,
@@ -206,7 +220,7 @@ impl Maker {
         return self.sign_holds(when.sign) && gate;
     }
 
-    /// The raw type has `sign`.
+    /// Whether the primitive has this sign.
     fn sign_holds(
         &self,
         sign: Sign,
@@ -218,12 +232,10 @@ impl Maker {
         };
     }
 
-    /// What a forward does with a body that `fails`; `None` where it is
-    /// not generated. A function never changes its signature, so a
-    /// forward's output is fixed: one that would have to report a failure
-    /// is left out, be that an invalid `Self` or a raw result the
-    /// primitive function would panic for. An `Option` reports it as
-    /// `None`.
+    /// What a method does if its result is not valid. `None` if the type can't
+    /// have the method: under `checked` nothing may panic, but a method keeps
+    /// the return type that it has on the primitive. If it returns an `Option`
+    /// anyway, an invalid result is `None`.
     fn core_fwd_form(
         &self,
         row: &CoreFwd,
@@ -237,15 +249,10 @@ impl Maker {
         };
     }
 
-    /// One forward from a row of `flag`'s table: the
-    /// signature and the attributes around `core_fwd_body`. A forward is an
-    /// inherent function that returns a value. It can panic where the
-    /// primitive function does (the row's `panics`), and one that builds
-    /// `Self` also as its form does.
+    /// Writes one method.
     fn core_fwd_tokens(
         &self,
         row: &CoreFwd,
-        flag: IntegralFlag,
         translation: Translation,
         body: &Body,
         site: Site,
@@ -277,7 +284,7 @@ impl Maker {
         } = FnAttrs::of(panics, returned);
         let (visibility, konst, must_use) = site.decorations(konst, must_use);
         let (doc, body) =
-            self.core_fwd_body(row, flag, translation, body, out.helpers);
+            self.core_fwd_body(row, translation, body, out.helpers);
 
         quote_into! { &mut out.tokens =>
             #doc
@@ -290,8 +297,8 @@ impl Maker {
         }
     }
 
-    /// A primitive's additional requirement cannot be bypassed by the
-    /// family setting. The checked twin has the same prerequisites.
+    /// Whether a method is `const`. Some methods of the primitive are only
+    /// `const` on newer compilers, or never.
     fn fwd_konst(
         &self,
         row: &CoreFwd,
@@ -306,19 +313,20 @@ impl Maker {
         };
     }
 
-    /// The parameters' declarations after the receiver.
+    /// The parameters after `self`.
     fn core_fwd_parameters(
         &self,
         row: &CoreFwd,
     ) -> impl Iterator<Item = TokenStream> {
         let params = row.params(|it| it.concrete(self.el));
         return params.into_iter().map(|(name, ty)| {
-            let name = binding(&format!("__{name}"));
+            let name = local(name);
             return quote! { #name: #ty };
         });
     }
 
-    /// The argument a forward passes on for a parameter.
+    /// What is passed to the primitive for a parameter. If it is a value of the
+    /// type, that is its raw value.
     fn core_fwd_passed(
         &self,
         arg: Arg,
@@ -326,23 +334,22 @@ impl Maker {
         let raw_fn = &self.ctx.raw_fn;
         return match arg {
             Arg::Wrapped(name) => {
-                let name = binding(&format!("__{name}"));
+                let name = local(name);
                 quote! { #raw_fn(#name) }
             }
             Arg::Ref(name) => {
-                let name = binding(&format!("__{name}"));
+                let name = local(name);
                 quote! { &#raw_fn(*#name) }
             }
             Arg::Plain(name, _) => {
-                let name = binding(&format!("__{name}"));
+                let name = local(name);
                 quote! { #name }
             }
         };
     }
 
-    /// The call of the primitive function of the row's name. `float_math`
-    /// follows the `math` provider: `std` has inherent methods, `nightly`
-    /// the free functions of `::core::fNN::math`.
+    /// The call of the primitive's method. The methods of `float_math`, such as
+    /// `sin`, are in the standard library, or in `core` on nightly.
     pub(crate) fn core_fwd_call(
         &self,
         row: &CoreFwd,
@@ -375,10 +382,9 @@ impl Maker {
         };
     }
 
-    /// A row's result needs no validation: by its closure proof, or by
-    /// the domain's shape where validation that it may skip is configured
-    /// (a domain and the generated `or_panic`) over a value field the
-    /// type owns (`Cfg::owns_value`).
+    /// Whether the result of a method is always valid, so that it needs no
+    /// check. Either a proof shows it, or the shape of the domain does: if the
+    /// domain is symmetric, `abs` is always valid.
     pub(crate) fn core_fwd_closed(
         &self,
         row: &CoreFwd,
@@ -395,9 +401,8 @@ impl Maker {
             });
     }
 
-    /// The constructor of an `Option` result: the carrier's `make`, whose
-    /// `None` reports an invalid value. A result that cannot fail skips
-    /// validation through `make_proven` where the type has `proven`.
+    /// The function that makes an `Option` from a result: `make` checks it, and
+    /// `make_proven` doesn't need to.
     pub(crate) fn option_constructor(
         &self,
         fails: bool,
@@ -417,13 +422,10 @@ impl Maker {
         };
     }
 
-    /// A forward's doc line and its body: the primitive call `body`
-    /// computes, and the construction `translation` asks for of each
-    /// validated `Self` in its result.
+    /// The body of a method, and its doc line.
     fn core_fwd_body(
         &self,
         row: &CoreFwd,
-        flag: IntegralFlag,
         translation: Translation,
         body: &Body,
         helpers: &mut OptionHelpers,
@@ -437,30 +439,12 @@ impl Maker {
         {
             *helpers.result.get_or_insert(false) |= self.fwd_konst(row);
         }
-        // The doc line belongs to the rows closure proofs cover, where
-        // validation exists and the result cannot fail it.
-        let doc = self.proof_doc(
-            row.proof.is_some()
-                && self.ctx.cfg.validation.has_validation()
-                && !body.fails,
-        );
+        let doc = self.forward_proof_doc(row, body.fails);
         let constructed = |value: TokenStream| {
             return self.result_constructed(body.fails, translation, value);
         };
-        // A validated `Self` has two spellings: a structural row and the
-        // `core_float` methods bind the raw result to `it` first, the
-        // other rows pass the call to the constructor.
-        let binds = row.structural.is_some()
-            || (flag == IntegralFlag::CoreFloat && row.recv != Recv::Assoc);
         let tokens = match row.ret {
             Ret::Raw(_) => quote! { return #call; },
-            Ret::Wrap if binds => {
-                let result = constructed(quote! { __it });
-                quote! {
-                    let __it = #call;
-                    return #result;
-                }
-            }
             Ret::Wrap => {
                 let result = constructed(quote! { #call });
                 quote! { return #result; }
@@ -471,16 +455,8 @@ impl Maker {
                     self.fwd_konst(row),
                     helpers,
                 );
-                quote! {
-                    return match #call {
-                        ::core::option::Option::Some(__value @ _) => {
-                            #constructor(__value)
-                        }
-                        ::core::option::Option::None => {
-                            ::core::option::Option::None
-                        }
-                    };
-                }
+                let result = map_some(call, &quote! { #constructor(__value) });
+                quote! { return #result; }
             }
             Ret::Pair(first, second) => {
                 let (names, results): (Vec<_>, Vec<_>) = [
@@ -490,11 +466,11 @@ impl Maker {
                 .into_iter()
                 .map(|it| match it {
                     RetEl::Wrap(name) => {
-                        let name = binding(&format!("__{name}"));
+                        let name = local(name);
                         (quote! { #name }, constructed(quote! { #name }))
                     }
                     RetEl::Bool(name) => {
-                        let name = binding(&format!("__{name}"));
+                        let name = local(name);
                         (quote! { #name }, quote! { #name })
                     }
                 })
@@ -508,10 +484,21 @@ impl Maker {
         return (doc, tokens);
     }
 
-    /// The forwarded `core` functions of every group flag that is on, in
-    /// table order: each row that applies to this type and has a form,
-    /// with its generated checked form; then the operators' checked forms.
-    /// Runtime checked opt-ins go beside the other trait impls.
+    /// The doc line that says that a result is always valid.
+    fn forward_proof_doc(
+        &self,
+        row: &CoreFwd,
+        fails: bool,
+    ) -> TokenStream {
+        return self.proof_doc(
+            row.proof.is_some()
+                && self.ctx.cfg.validation.has_validation()
+                && !fails,
+        );
+    }
+
+    /// Writes all methods from the tables, and the checked variants of the
+    /// operators, such as `checked_add`.
     pub(crate) fn make_forwards(
         &self,
         helpers: &mut OptionHelpers,
@@ -536,7 +523,6 @@ impl Maker {
                 if let Some(translation) = self.core_fwd_form(it, body.fails) {
                     self.core_fwd_tokens(
                         it,
-                        flag,
                         translation,
                         &body,
                         Site::Inherent,
@@ -569,8 +555,9 @@ impl Maker {
         };
     }
 
-    /// Bundle the facet crate's default map, forward and conversion impls.
-    /// A trait with even one proven override keeps its own impl instead.
+    /// Turns on the methods that come from the facet crate. If a method can be
+    /// better for this type, such as because it needs no check, the type gets
+    /// its own impl of that trait.
     pub(crate) fn make_facet_forwards(
         &self,
         helpers: &mut OptionHelpers,
@@ -655,9 +642,10 @@ impl Maker {
         return stream;
     }
 
-    /// An inherent forward and its checked twin stay inline if the group
-    /// has no facet impl or a move would cost constness. The facet trait still serves generic code:
-    /// proofs and domain-decided float queries override its defaults.
+    /// Where a method is. On the type itself if the facet crate doesn't have
+    /// it, or if it would not be `const` there. In the facet trait, the type
+    /// uses its own code if the result needs no check, or if the answer is
+    /// already known.
     pub(crate) fn forward_placement(
         &self,
         table: Table,
@@ -681,8 +669,8 @@ impl Maker {
         return Placement::FacetDefault;
     }
 
-    /// Whether validation exists and `row` is closed over the domain, so
-    /// its result skips validation.
+    /// Whether the type has a domain and the result of the method is always
+    /// valid.
     fn forward_closed(
         &self,
         row: &CoreFwd,
@@ -691,9 +679,8 @@ impl Maker {
             && self.core_fwd_closed(row);
     }
 
-    /// The overrides of `row`'s method, a `FacetOverride`
-    /// (`forward_placement`), and of its checked form where the row is
-    /// closed.
+    /// The type's own code for a method of a facet trait, and for its checked
+    /// variant.
     fn facet_overrides(
         &self,
         row: &CoreFwd,
@@ -706,15 +693,15 @@ impl Maker {
         else {
             return;
         };
-        self.core_fwd_tokens(row, flag, translation, &body, Site::Trait, out);
+        self.core_fwd_tokens(row, translation, &body, Site::Trait, out);
         if closed && row.checked == CheckedForm::Generated {
             self.checked_fwd_tokens(row, flag, Site::Trait, out);
         }
     }
 
-    /// Whether `row` gets a generated `checked_{name}`: where its form can
-    /// fail before proofs (an invalid result, or a panicking primitive
-    /// function), or `checked_all` asks for one.
+    /// Whether a method also gets a checked variant, such as
+    /// `checked_midpoint`: if it can fail, or if you asked for all of them with
+    /// `checked_all`.
     fn has_checked_forward(
         &self,
         row: &CoreFwd,
@@ -725,9 +712,8 @@ impl Maker {
             && (can_fail || self.ctx.cfg.flags.has(IntegralFlag::CheckedAll));
     }
 
-    /// The generated `checked_{name}` of a forward: the
-    /// call, `None` where the primitive function would panic, validated
-    /// into an `Option`. Its parameters and constness are the forward's.
+    /// Writes the checked variant of a method. It returns `None` if the result
+    /// is not valid, or if the primitive would panic.
     fn checked_fwd_tokens(
         &self,
         row: &CoreFwd,
@@ -755,14 +741,10 @@ impl Maker {
             track_caller,
         } = FnAttrs::of(self.storage.write_panics(), Output::Value);
         let (visibility, konst, must_use) = site.decorations(konst, must_use);
-        let doc = self.proof_doc(
-            row.proof.is_some()
-                && self.ctx.cfg.validation.has_validation()
-                && !body.fails,
-        );
+        let doc = self.forward_proof_doc(row, body.fails);
         let constructor =
             self.option_constructor(body.fails, is_konst, out.helpers);
-        let value = &body.tokens;
+        let result = map_some(&body.tokens, &quote! { #constructor(__value) });
         quote_into! { &mut out.tokens =>
             #doc
             #must_use
@@ -772,22 +754,13 @@ impl Maker {
                 #receiver,
                 #(#declared),*
             ) -> ::core::option::Option<Self> {
-                return match #value {
-                    ::core::option::Option::Some(__value @ _) => {
-                        #constructor(__value)
-                    }
-                    ::core::option::Option::None => {
-                        ::core::option::Option::None
-                    }
-                };
+                return #result;
             }
         }
     }
 
-    /// `result_or_panic` validates an operation's raw result for the
-    /// forwards, `Sum` and `Product`. Its output is fixed, so it only
-    /// exists where an invalid value may panic, or where it cannot panic:
-    /// an unvalidated type's forwards build through it under `checked` too.
+    /// `result_or_panic`: makes a value from a result and panics if it is not
+    /// valid. Also used by `Sum` and `Product`.
     fn make_result_helpers(
         &self,
         forwards: Option<bool>,
@@ -821,9 +794,8 @@ impl Maker {
         };
     }
 
-    /// The forwards' result helper, then the `Option` constructors their
-    /// bodies and the checked operators call. `make` validates; it is
-    /// `const` where its callers are. `make_proven` skips validation.
+    /// The private helper functions that are used: `result_or_panic`, `make`
+    /// and `make_proven`.
     pub(crate) fn forward_items(
         &self,
         helpers: OptionHelpers,
@@ -873,4 +845,22 @@ impl Maker {
         }
         return stream;
     }
+}
+
+/// The name of a variable in the generated code.
+fn local(name: impl Display) -> Ident {
+    return binding(&format!("__{name}"));
+}
+
+/// Applies `found` to the value in `option`. `found` is code that uses `value`.
+pub(crate) fn map_some(
+    option: &TokenStream,
+    found: &TokenStream,
+) -> TokenStream {
+    return quote! {
+        match #option {
+            ::core::option::Option::Some(__value @ _) => #found,
+            ::core::option::Option::None => ::core::option::Option::None,
+        }
+    };
 }

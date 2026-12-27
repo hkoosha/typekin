@@ -1,3 +1,10 @@
+//! The settings of an integer or float type: everything you write in
+//! `#[typekin::integral(...)]`.
+//!
+//! They are read first. Then each part that depends on something else is
+//! decided, such as what `checked` turns off. Settings that don't go together
+//! stop the build.
+
 use std::collections::BTreeSet;
 use std::fmt::{
     Debug,
@@ -19,8 +26,11 @@ use typekin_proof::internal::hot::Round;
 
 use crate::domain::float::MathProvider;
 use crate::domain::syntax::Domain;
+use crate::domain::within::{
+    Form,
+    Opaque,
+};
 use crate::typ::float::maker::explicit_float_order;
-use crate::typ::integral::conv::Produce;
 use crate::typ::integral::flags::{
     IntegralFlag,
     IntegralFlags,
@@ -34,6 +44,7 @@ use crate::typ::integral::overlay::{
     Slot,
     Slots,
 };
+use crate::typ::integral::produce::Produce;
 use crate::typ::integral::proof::ProveItem;
 use crate::typing::marker_tree;
 use crate::zmachinery::facet::base::Facet;
@@ -66,6 +77,7 @@ use crate::zmachinery::lib::{
     Site,
     ValidationCfg,
     derive_attr,
+    in_order,
 };
 use crate::zmachinery::lit::LitCfg;
 use crate::zmachinery::quote::quote;
@@ -78,30 +90,34 @@ use crate::zmachinery::values::{
     OpSpec,
 };
 
+/// Whether the value is stored as a `NonZero`, so that an `Option` of it needs
+/// no extra space.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub(crate) enum NonZeroPolicy {
+    /// Yes, if zero is not valid.
     #[default]
     Infer,
+    /// Always. Packed types use this.
     Require,
+    /// Never: `without = non_zero`.
     Suppress,
 }
 
-/// The entry point fixes the numeric family and comparison semantics.
+/// Which macro was used, and so how values are compared.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub(crate) enum Kind {
+    /// `integral`, and the macros for a single overlay.
     #[default]
     Int,
-    /// `ieee_float`: primitive equality and order; values keep the sign of
-    /// zero.
+    /// `ieee_float`: compares like `f64`. `-0.0` stays `-0.0`.
     IeeeFloat,
-    /// `total_float`: `total_cmp` order and bitwise equality.
+    /// `total_float`: compares with `total_cmp`, so NaN is equal to itself.
     TotalFloat,
-    /// `normalized_float`: rejects NaN and stores `-0.0` as `+0.0`, so
-    /// primitive and bitwise equality agree on every stored value.
+    /// `normalized_float`: NaN is not valid, and `-0.0` is stored as `0.0`.
     NormalizedFloat,
 }
 
-/// The same-type comparison traits, in derive order.
+/// The traits that compare two values of the type.
 const COMPARISONS: [IntegralFlag; 4] = [
     IntegralFlag::PartialEq,
     IntegralFlag::Eq,
@@ -109,52 +125,30 @@ const COMPARISONS: [IntegralFlag; 4] = [
     IntegralFlag::Ord,
 ];
 
-/// What generated code may still panic on: `Nothing` under the `checked`
-/// overlay, else `Anything`.
-/// At `nothing`, an operation that could fail returns
-/// `Result<T, Option<Raw>>` (`error = Name`: `Result<T, Name>`): `Some(raw)`
-/// for an invalid result, `None` when there is no result (division by zero,
-/// checked overflow), and a function that would have to panic is left out.
+/// When the generated code may panic.
+///
+/// Under `checked` it never may. An operation that can fail then returns an
+/// error: `Some(5)` if the result was not valid, and `None` if there was no
+/// result, such as after an overflow. With `error = Name` it is that enum.
+/// Functions that would have to panic are left out.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub(crate) enum PanicAt {
-    /// Validation failures and arithmetic panic.
+    /// An invalid result and an overflow panic.
     #[default]
     Anything,
-    /// Nothing panics: every failure is reported.
+    /// Nothing panics. This is the `checked` overlay.
     Nothing,
 }
 
-impl Named for PanicAt {
-    const TABLE: &'static [(Self, &'static str)] = &[
-        (Self::Anything, "anything"),
-        (Self::Nothing, "nothing"),
-    ];
-
-    fn index(self) -> usize {
-        return self as usize;
-    }
-}
-
-// Every row of `TABLE` is at its variant's index.
-const _: () = {
-    let table = PanicAt::TABLE;
-    let mut index = 0;
-    while index < table.len() {
-        assert!(table[index].0 as usize == index);
-        index += 1;
-    }
-};
-
 impl PanicAt {
-    /// Whether operations that could fail return `Result` instead of
-    /// panicking.
+    /// Whether operations return an error instead of panicking.
     pub(crate) fn fallible(self) -> bool {
         return self == Self::Nothing;
     }
 }
 
-/// `unsafe_code = allow | deny`: whether generated code may use `unsafe`
-/// where it buys an optimization no safe form gives (ADR 0011).
+/// `unsafe_code = allow` or `deny`: whether the generated code may use `unsafe`
+/// where that makes it faster (ADR 0011).
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum UnsafeCode {
     Allow,
@@ -172,21 +166,16 @@ impl Named for UnsafeCode {
     }
 }
 
-// Every row of `TABLE` is at its variant's index.
-const _: () = {
-    let table = UnsafeCode::TABLE;
-    let mut index = 0;
-    while index < table.len() {
-        assert!(table[index].0 as usize == index);
-        index += 1;
-    }
-};
+in_order!(UnsafeCode::TABLE, 0);
 
 impl UnsafeCode {
-    /// The build switch overrides even an explicit `allow`. Only `build.rs`
-    /// reads the variable: Cargo tracks it there, not during expansion.
+    /// Whether `TYPEKIN_NO_UNSAFE=1` is set. That wins even over an explicit
+    /// `allow`. The variable is read by `build.rs`, so that Cargo notices when
+    /// it changes.
     pub(crate) const DISABLED: bool = cfg!(typekin_no_unsafe);
 
+    /// The setting to use: what you wrote, or else what the lints of your crate
+    /// say about `unsafe_code`.
     fn resolve(written: Option<Self>) -> Self {
         if Self::DISABLED {
             return Self::Deny;
@@ -195,16 +184,15 @@ impl UnsafeCode {
             return policy;
         }
 
-        // rustc expands one crate per process.
+        // The compiler starts once per crate, so this never changes.
         static DEFAULT: LazyLock<UnsafeCode> =
             LazyLock::new(|| UnsafeCode::from_args(&rustc_args()));
         return *DEFAULT;
     }
 
-    /// Cargo passes the package's `[lints]` (`[lints] workspace = true`
-    /// included) to rustc as `--forbid=unsafe_code` and the like, ordered by
-    /// priority; `RUSTFLAGS` adds its own. As in rustc, the last level given
-    /// for the lint holds.
+    /// Reads the lint level of `unsafe_code` from the arguments of the
+    /// compiler. Cargo turns `[lints]` in your `Cargo.toml` into arguments such
+    /// as `--forbid=unsafe_code`. If there are several, the last one counts.
     fn from_args(args: &[String]) -> Self {
         const LEVELS: [(&str, &str, UnsafeCode); 5] = [
             ("-A", "--allow", UnsafeCode::Allow),
@@ -234,7 +222,7 @@ impl UnsafeCode {
                 else {
                     continue;
                 };
-                // rustc reads `-` in a lint name as `_`.
+                // `unsafe-code` is the same lint.
                 if name
                     .bytes()
                     .map(|it| if it == b'-' { b'_' } else { it })
@@ -249,9 +237,8 @@ impl UnsafeCode {
     }
 }
 
-/// The macro runs inside rustc, so the process arguments are rustc's, with
-/// an `@path` argument file (Cargo's fallback for a long command line)
-/// expanded to its lines.
+/// The arguments of the compiler, which this macro is a part of. If they are
+/// too long, Cargo writes them to a file and passes `@path`.
 fn rustc_args() -> Vec<String> {
     let mut args = Vec::new();
     for arg in std::env::args().skip(1) {
@@ -280,8 +267,8 @@ impl Parse for UnsafeCode {
     }
 }
 
-/// `round = half_away | floor | ceil`: how a `Rescale` friend's value
-/// rounds where it falls between two integers of the target.
+/// `round = half_away`, `floor` or `ceil`: how a `Rescale` friend is rounded if
+/// the result is not a whole number.
 impl Named for Round {
     const TABLE: &'static [(Self, &'static str)] = &[
         (Self::HalfAway, "half_away"),
@@ -294,35 +281,25 @@ impl Named for Round {
     }
 }
 
-// Every row of `TABLE` is at its variant's index.
-const _: () = {
-    let table = Round::TABLE;
-    let mut index = 0;
-    while index < table.len() {
-        assert!(table[index].0 as usize == index);
-        index += 1;
-    }
-};
+in_order!(Round::TABLE, 0);
 
-/// `storage = default | enum | narrow | niche | pattern`: what the private
-/// value field holds. Omitted, typekin chooses: enum storage where its
-/// default applies, else `default`.
+/// `storage = ...`: how the value is stored. If you don't say, typekin chooses
+/// `Enum` for small domains, and `Default` otherwise.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum Storage {
-    /// The primitive, or `NonZero` for a domain without zero; never enum
-    /// storage.
+    /// As the primitive, or as a `NonZero` if zero is not valid.
     Default,
-    /// An enum over the domain's hull, so that rustc and LLVM know it.
-    /// `ENUM_STORAGE_MAX` bounds both explicit and automatic enum storage.
+    /// As an enum with one variant for each number, so that the compiler knows
+    /// which ones are valid. Only for small domains (`ENUM_STORAGE_MAX`).
     Enum,
-    /// The narrowest primitive of the raw type's signedness that holds the
-    /// domain's hull: `size_of` changes.
+    /// As the smallest primitive that can hold every valid value. A `u32` with
+    /// `domain = 0..=100` is stored as a `u8`.
     Narrow,
-    /// `NonZero` with an excluded value moved onto 0 (ADR 0012): `Option`
-    /// keeps the size, reads decode.
+    /// As a `NonZero`, although zero is valid. Some other number is not, so the
+    /// stored numbers are changed until that one is 0 (ADR 0012).
     Niche,
-    /// A pattern type over the domain's hull (U6): nightly `pattern_types`,
-    /// `unsafe_code = allow`.
+    /// As a pattern type, which only a nightly compiler has. It needs `unsafe`
+    /// (U6).
     Pattern,
 }
 
@@ -340,31 +317,21 @@ impl Named for Storage {
     }
 }
 
-// Every row of `TABLE` is at its variant's index.
-const _: () = {
-    let table = Storage::TABLE;
-    let mut index = 0;
-    while index < table.len() {
-        assert!(table[index].0 as usize == index);
-        index += 1;
-    }
-};
+in_order!(Storage::TABLE, 0);
 
-/// What a form does with a body that may fail.
+/// What an operator or method does if its calculation can fail.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum Translation {
-    /// The body's value is the form's output: nothing can fail, or the
-    /// form returns the `Result`.
+    /// Nothing: it can't fail, or it returns the error.
     Pass,
-    /// A failure panics.
+    /// It panics.
     Unwrap,
 }
 
-/// How a form whose body `fails` (an invalid result, or none) turns it into
-/// its output; `None` when no such form is generated. Without `checked` a
-/// failure panics. Under it a form returns the `Result`, unless its output
-/// is fixed (an assignment, `of`, `map`, `Step`): a function never changes
-/// its signature with `checked`, so that form is left out.
+/// What to do if a calculation `fails`. Without `checked` it panics. Under
+/// `checked` it returns a `Result`. If the return type can't change, as for
+/// `+=` or `Step`, there is no way to report the error. Then this is `None`,
+/// and the operator or method is left out.
 pub(crate) fn translate(
     fails: bool,
     panic_at: PanicAt,
@@ -382,34 +349,29 @@ pub(crate) fn translate(
     };
 }
 
-/// The settings that hold for a whole type: `konst`, the `checked`
-/// overlay's `panic_at`, `error`, `unsafe_code`, `storage`, the failure
-/// messages' `noun` and `message`, `Rescale`'s `round`, and the facet crate's
-/// `external_path`.
+/// The settings that hold for the whole type.
 #[derive(Default)]
 pub(crate) struct TypeWide {
     pub(crate) konst: Konst,
-    /// What generated code may still panic on: `Nothing` under the
-    /// `checked` overlay, else `Anything` (no key sets it).
+    /// When the generated code may panic. Only the `checked` overlay changes
+    /// this.
     pub(crate) panic_at: PanicAt,
-    /// `error = ...`: the error type of fallible results.
+    /// `error = ...`: the error type of everything that can fail.
     pub(crate) error: zz::ErrorChoice,
-    /// The resolved policy, including the build switch and crate default.
+    /// `unsafe_code = ...`, or what the lints say.
     pub(crate) unsafe_code: UnsafeCode,
-    /// `storage = ...` with the span of its value; `None` lets typekin
-    /// choose.
+    /// `storage = ...`, and where you wrote it.
     pub(crate) storage: Option<(Storage, Span)>,
-    /// `noun = "..."` and `message = "..."`.
+    /// `noun` and `message`, for error messages.
     pub(crate) wording: zz::Wording,
-    /// `round = ...` with the span of its value; `None` is the default,
-    /// `half_away`.
+    /// `round = ...`, and where you wrote it.
     pub(crate) round: Option<(Round, Span)>,
-    /// `external_path = PATH`: where to find the facet traits.
+    /// `external_path = ...`: where the facet crate is.
     pub(crate) external_path: Option<Path>,
 }
 
 impl TypeWide {
-    /// Parses the value of a type-wide key; `false` for any other key.
+    /// Reads one of these settings. `false` if it is another one.
     pub(crate) fn parse_attr(
         &mut self,
         attr: Key,
@@ -433,9 +395,8 @@ impl TypeWide {
         return Ok(true);
     }
 
-    /// Takes the constness, `unsafe_code`, and wording of the `outer`
-    /// family this type is nested in. `panic_at` stays: no outer family
-    /// has a `checked` overlay; so does `error`.
+    /// Takes over the settings of the type that this one is a part of, such as
+    /// a bitflag.
     pub(crate) fn embed(
         &mut self,
         outer: &Self,
@@ -446,7 +407,7 @@ impl TypeWide {
     }
 }
 
-/// The root configuration as it opens operator slots.
+/// What is needed to decide which operators there are.
 struct Level<'a> {
     flags: IntegralFlags,
     arithmetic: Arithmetic,
@@ -454,9 +415,8 @@ struct Level<'a> {
 }
 
 impl Level<'_> {
-    /// The root's slot of `operator` for `rhs`, where its `math_*` flag is
-    /// on. Its assignment exists beside it: a binary operator with a `Self`
-    /// output, while `assign` is on.
+    /// `operator` with `rhs` on the right, if the type has it. `+=` comes along
+    /// with `+`, unless `+` returns something else than the type.
     fn slot(
         &self,
         operator: &OpSpec,
@@ -477,22 +437,21 @@ impl Level<'_> {
     }
 }
 
+/// All settings of a type.
 #[derive(Default)]
 pub(crate) struct Cfg {
     pub(crate) wide: TypeWide,
-    /// A packed record's integral core: no `of` and `try_of`, so no `Make`
-    /// friendship of the record with itself (`packed::integral_cfg`).
+    /// Whether to leave out `of` and `try_of`. Packed types do.
     pub(crate) without_of: bool,
-    /// The capabilities the type's own primitive gets without being
-    /// declared a friend: `Math`, `Bit` (integers), and `Rel`, as the
-    /// overlays leave them. A declared friend adds to them.
+    /// What the primitive can do as a friend, without being named as one.
     pub(crate) primitive: &'static [Capability],
+    /// The `with` and `without` of the type itself.
     root: FlagSettings<IntegralFlag>,
-    /// The first explicit `with` settlement turned off, and why
-    /// (`deny_flags`); `check_denied` reports it at the flag.
+    /// The first flag that you turned on but that the type can't have, and why
+    /// not. This becomes an error later.
     denied: Option<(Span, String)>,
-    /// The `Default` taken from the item's `#[derive]`, which typekin
-    /// generates instead.
+    /// The `Default` in your `#[derive]`. Typekin removes it there and writes
+    /// the impl itself.
     pub(crate) derived_default: Option<Path>,
     pub(crate) tree: Option<marker_tree::Cfg>,
     pub(crate) validation: ValidationCfg,
@@ -501,49 +460,49 @@ pub(crate) struct Cfg {
     pub(crate) non_zero: NonZeroPolicy,
     pub(crate) ty_out: Produce,
     pub(crate) overlay: Overlays,
-    /// Every operator's slots, built after resolving friendships.
+    /// All operators, for each right-hand side.
     pub(crate) slots: Slots,
-    /// Set by bitflag, whose named values are `const` items built through
-    /// `or_panic`: its validation must stay const-callable.
+    /// Whether the check must be `const` in any case. Bitflags need that for
+    /// their constants.
     pub(crate) const_validation_required: bool,
-    /// Set by bitflag when the user declares the value type (`without =
-    /// make_value`): typekin cannot add a derive to it.
+    /// Whether you wrote the struct yourself (`without = make_value` of a
+    /// bitflag). Then typekin can't add a `derive` to it.
     pub(crate) user_declared: bool,
-    pub(crate) hide_in: crate::zmachinery::hide::HideIn,
-    /// The attribute's identifiers as written ([`HideCfg::written`]).
+    pub(crate) hide_in: HideIn,
+    /// The names that you used, as you wrote them.
     pub(crate) written: Written,
     /// `lit_name` and `lit_path`.
     pub(crate) lit: LitCfg,
-    /// `prove = [...]`: operations that must be proven closed.
+    /// `prove = [...]`: operations whose result must always be valid.
     pub(crate) prove: Vec<ProveItem>,
     pub(crate) kind: Kind,
-    /// `math = core | std | nightly` (floats only).
+    /// `math = ...`: where functions such as `sin` come from. Only for floats.
     pub(crate) math: MathProvider,
-    /// The value field is not private: code outside the generated API can
-    /// store any raw value in it (`owns_value`).
+    /// Whether the field of the struct is not private. Then other code can
+    /// store an invalid value.
     pub(crate) visible_value: bool,
     math_span: Option<Span>,
-    /// The verdict of failure messages when the validation's own would
-    /// show a generated callback: packed sets it.
+    /// Set by packed types: what error messages say about an invalid value,
+    /// instead of naming a generated function.
     pub(crate) verdict: Option<String>,
-    /// The published domain text when the validation's own would show a
-    /// generated callback: packed's fields.
+    /// Set by packed types: the domain to publish, instead of a generated
+    /// function.
     pub(crate) domain_dsl: Option<String>,
-    /// What the type's text holds when it is no raw number: bitflag's
-    /// `{Enum} names and hex bits`, which its value type's messages name.
+    /// Set by bitflags: what a text must look like for `parse()`, if not a
+    /// number.
     pub(crate) syntax: Option<String>,
-    /// Why the validation has no `Within` form when the validation's own
-    /// reason would name a generated callback: packed sets it.
-    pub(crate) opaque: Option<crate::domain::within::Opaque>,
-    /// The `Within` source form when validation is a generated callback,
-    /// holding every value the type can hold: packed's claimed bits.
-    pub(crate) source_form: Option<crate::domain::within::Form>,
-    /// The facet crate this type implements (ADR 0038, ADR 0041), at
-    /// `external_path` or `::typekin::facet`.
+    /// Set by packed types: why the domain has no ranges, instead of naming a
+    /// generated function.
+    pub(crate) opaque: Option<Opaque>,
+    /// Set by packed types: the ranges to publish, although a generated
+    /// function checks the value.
+    pub(crate) source_form: Option<Form>,
+    /// Where the facet crate is, if the type uses it (ADR 0038).
     pub(crate) facet: Option<Facet>,
 }
 
 impl Cfg {
+    /// Whether the value is stored as a `NonZero`.
     pub(crate) fn requires_non_zero_storage(&self) -> bool {
         return match self.non_zero {
             NonZeroPolicy::Infer => self.validation.domain_excludes_zero(),
@@ -552,27 +511,23 @@ impl Cfg {
         };
     }
 
-    /// Whether the value field holds only values typekin validated: it is
-    /// private, the item is hidden (ADR 0013), and typekin declares it (a
-    /// bitflag value type the user declares is not). Whatever trusts a
-    /// stored value reads this: the storage's assumed hull (U1) and
-    /// rewritten storage (enum, narrow, niche, pattern), unchecked
-    /// arithmetic (U3), closure and structural proofs (`proven` and the
-    /// checks they remove), the bounds `Maker::held` converts within, the
-    /// published `Within` form and table, and the float queries a domain
-    /// decides.
+    /// Whether only typekin can store a value, so that every stored value is
+    /// valid. That is so if the field is private, the type is in its hidden
+    /// module (ADR 0013), and typekin wrote the struct. Everything that skips a
+    /// check relies on this.
     pub(crate) fn owns_value(&self) -> bool {
         return !self.visible_value
             && !self.user_declared
             && self.hide_in != HideIn::Off;
     }
 
-    /// The verdict of failure messages: the override, else validation's.
+    /// What error messages say about an invalid value, such as `not in
+    /// 0..=100`.
     pub(crate) fn verdict(&self) -> Option<String> {
         return self.verdict.clone().or_else(|| self.validation.verdict());
     }
 
-    /// The failure messages of `ty`, whose raw type is `raw`.
+    /// The error messages of the type.
     pub(crate) fn messages(
         &self,
         ty: &Ident,
@@ -590,8 +545,7 @@ impl Cfg {
         );
     }
 
-    /// An integral another family embeds (a bitflag's value type, a packed
-    /// record) takes the outer `external` and `external_path`.
+    /// Uses the facet crate only if the type does that this one is a part of.
     pub(crate) fn embed_facet(
         &mut self,
         facet: bool,
@@ -602,33 +556,34 @@ impl Cfg {
         return self.settle_facet();
     }
 
-    /// Resolve the facet crate after flag layers or embedding have settled.
+    /// Finds the facet crate.
     fn settle_facet(&mut self) -> syn::Result<()> {
         let enabled = self.flags.has(IntegralFlag::External);
         self.facet = Facet::of(enabled, self.wide.external_path.as_ref())?;
         return Ok(());
     }
 
-    /// Only the nightly facet can replace an inherent `const fn`.
+    /// Whether the methods of the facet crate are `const`. That needs a nightly
+    /// compiler. Without it, a `const` method must stay on the type itself.
     pub(crate) fn const_facet(&self) -> bool {
         return self.facet.is_some() && self.konst_for(&[Konsts::Facet]);
     }
 
-    /// `BITS` follows the always-const reads of `core_bits`.
+    /// Whether `BITS` is on the type itself, and not in the facet crate.
     pub(crate) fn inherent_bits(&self) -> bool {
         return self.flags.has(IntegralFlag::CoreBits)
             && !(self.facet_inline_bodies()
                 && self.konst_for(&[Konsts::Facet]));
     }
 
-    /// The flag granting `table`'s facet traits. Stable const methods
-    /// also stay inherent, row by row, beside the generic impls.
+    /// Whether the facet crate has the methods of `table`, and the flag that
+    /// turns them on. Methods that must be `const` are also on the type itself.
     pub(crate) fn facet_forwards(
         &self,
         table: Table,
     ) -> Option<IntegralFlag> {
-        // `FloatMath: CoreFloat`. Turning off the latter must neither
-        // re-enable its API nor silently drop the former's non-const rows.
+        // The facet crate's `FloatMath` needs its `CoreFloat`. If that is off,
+        // the methods stay on the type itself.
         if table == Table::FloatMath && !self.flags.has(IntegralFlag::CoreFloat)
         {
             return None;
@@ -638,22 +593,23 @@ impl Cfg {
             .then_some(flag);
     }
 
-    /// `TryIntoPrim` needs every target, unlike bitflag value types.
-    /// Its methods remain available to generic callers in both facet
-    /// modes; only the const facet replaces the inherent conversions.
+    /// Whether `try_into_u8` and so on are in the facet crate. Its trait has
+    /// all of them, so the type must have all of them too. Bitflags have none
+    /// to floats.
     pub(crate) fn facet_conversions(&self) -> bool {
         return self.facet.is_some()
             && self.flags.has(IntegralFlag::TryInto)
             && self.flags.has(IntegralFlag::IntoFloat);
     }
 
+    /// Whether `try_into_u8` and so on are on the type itself.
     pub(crate) fn inherent_try_into(&self) -> bool {
         return self.flags.has(IntegralFlag::TryInto)
             && !(self.facet_conversions() && self.konst_for(&[Konsts::Facet]));
     }
 
-    /// Whether all three successor operations support `Counter`'s fixed
-    /// signatures. Stable const successors stay inherent as well.
+    /// Whether `next` and its variants are in the facet crate. Its trait has
+    /// all three.
     pub(crate) fn facet_counter(&self) -> bool {
         return self.facet_inline_bodies()
             && self.flags.has(IntegralFlag::FnNext)
@@ -661,19 +617,15 @@ impl Cfg {
             && self.flags.has(IntegralFlag::FnCheckedNext);
     }
 
-    /// `external` where the generated bodies are the facet crate's default methods:
-    /// no `checked` (at `nothing`, failures are results).
+    /// Whether the code of the methods is in the facet crate. Not under
+    /// `checked`, where they have other return types.
     fn facet_inline_bodies(&self) -> bool {
         return self.facet.is_some() && !self.wide.panic_at.fallible();
     }
 
-    /// Whether same-type `==` is a derived `PartialEq`, so that constants
-    /// of the type match as patterns; the type is then not its own
-    /// `Rel` friend, whose impls would overlap the derive. Not where
-    /// typekin cannot derive it: on a generic type the derive would bound
-    /// the parameters, the user declares the item, or the field is a
-    /// pattern type, which has no `PartialEq`. `total_float` needs bitwise
-    /// equality. These types compare with themselves as a `Rel` friend.
+    /// Whether `==` is derived. Only then can constants of the type be used in
+    /// a `match`. A derive is not possible for generic types, for `storage =
+    /// pattern`, for `total_float`, and if you wrote the struct yourself.
     pub(crate) fn structural_eq(
         &self,
         generic: bool,
@@ -685,11 +637,9 @@ impl Cfg {
             && self.storage_span(Storage::Pattern).is_none();
     }
 
-    /// Whether typekin derives `Copy` and `Clone` on the item rather than
-    /// writing them: not on a generic type, where a derive would bound
-    /// the parameters, nor on pattern storage, whose derived `Clone` would
-    /// call the pattern type's `Clone`, which rustc 1.102 cannot
-    /// instantiate (an internal compiler error).
+    /// Whether `Copy` and `Clone` are derived. For a generic type, a derive
+    /// would also require `T: Copy`. For `storage = pattern`, it crashes the
+    /// compiler (rustc 1.102).
     pub(crate) fn derives_copy_clone(
         &self,
         generic: bool,
@@ -697,10 +647,8 @@ impl Cfg {
         return !generic && self.storage_span(Storage::Pattern).is_none();
     }
 
-    /// Whether same-type ordering is structural too, so that `PartialOrd`
-    /// (and on integers `Ord`) derives: `==` is, and the stored field
-    /// orders as the raw value does. Niche storage encodes the value, so
-    /// its order is not the raw order.
+    /// Whether `<` is derived. Not for `storage = niche`, because the stored
+    /// numbers are in a different order than the values.
     pub(crate) fn structural_ord(
         &self,
         generic: bool,
@@ -709,13 +657,9 @@ impl Cfg {
             && self.storage_span(Storage::Niche).is_none();
     }
 
-    /// The `derive` (`derive_const` where the trait is const) of the
-    /// same-type comparison `flag` (`PartialEq`, `Eq`, `PartialOrd`, `Ord`)
-    /// where typekin derives it: `PartialEq` and `Eq` where `==` is
-    /// structural, `PartialOrd` and `Ord` where ordering is
-    /// (`structural_ord`). A float has no `Eq` or `Ord` to derive, and
-    /// derives `PartialOrd` only off the targets of
-    /// `float::maker::explicit_float_order`, where its methods are written out.
+    /// The `derive` of one comparison, or `None` if its impl must be written by
+    /// hand. A float can't derive `Eq` and `Ord`. It derives `PartialOrd` only
+    /// where that is as fast as a written one (`explicit_float_order`).
     pub(crate) fn derived_comparison(
         &self,
         generic: bool,
@@ -760,8 +704,7 @@ impl Cfg {
         return Some(quote! { #[#meta] });
     }
 
-    /// Every same-type comparison typekin derives on the declaration
-    /// (`derived_comparison`).
+    /// The `derive` of all comparisons that can be derived.
     pub(crate) fn derive_comparisons(
         &self,
         generic: bool,
@@ -772,9 +715,8 @@ impl Cfg {
             .collect();
     }
 
-    /// The comparisons enum storage's enum derives: the type's own,
-    /// whose derives compare the enum, and `PartialEq` and `Eq` always,
-    /// for the type's other traits, which compare it as well.
+    /// The comparisons of the enum that the value is stored as. `PartialEq` and
+    /// `Eq` are always there, because the other traits of the type need them.
     pub(crate) fn storage_comparisons(&self) -> TokenStream {
         return COMPARISONS
             .iter()
@@ -794,9 +736,8 @@ impl Cfg {
             .collect();
     }
 
-    /// Build slots only for actual operands, after `fix_friendship` has
-    /// added the primitive and generic `Self` capabilities. A generic
-    /// type uses the friend slot for `Self` to avoid overlapping impls.
+    /// Decides which operators there are, once all friends are known. A generic
+    /// type is its own friend here, because two impls would conflict otherwise.
     pub(crate) fn settle_slots(
         &mut self,
         generic: bool,
@@ -850,6 +791,7 @@ impl Cfg {
         return self.check_denied();
     }
 
+    /// Whether you turned `flag` on or off, and where.
     pub(crate) fn explicit_flag(
         &self,
         flag: IntegralFlag,
@@ -860,7 +802,7 @@ impl Cfg {
             .or_else(|| self.overlay.explicit_flag(flag));
     }
 
-    /// The span of an explicit setting of `flag`, else the call site.
+    /// Where you wrote `flag`.
     pub(crate) fn explicit_span(
         &self,
         flag: IntegralFlag,
@@ -870,7 +812,7 @@ impl Cfg {
             .map_or_else(Span::call_site, |(_, span)| span);
     }
 
-    /// The first of `flags` explicitly turned on.
+    /// The first of `flags` that you turned on.
     fn first_explicit_on(
         &self,
         flags: &[IntegralFlag],
@@ -883,10 +825,9 @@ impl Cfg {
         });
     }
 
-    /// Turns `flags` off for `message(flag)`. Settlement turns a flag that
-    /// `with` can name off only through here, so that `check_denied`
-    /// reports an explicit `with` of one; an explicit `without` of an
-    /// absent flag stays accepted (ADR 0022).
+    /// Turns off `flags` because the type can't have them. If you turned one on
+    /// yourself, that is an error, and `message` says why. A `without` of it is
+    /// fine (ADR 0022).
     pub(crate) fn deny_flags(
         &mut self,
         flags: &[IntegralFlag],
@@ -900,9 +841,7 @@ impl Cfg {
         self.flags.clear(flags);
     }
 
-    /// The pass after resolution, after settlement for the declaration,
-    /// and before emission: the first explicit `with` that settlement
-    /// turned off is an error at the flag, with its reason.
+    /// Stops the build if you turned on a flag that the type can't have.
     pub(crate) fn check_denied(&self) -> syn::Result<()> {
         return match &self.denied {
             Some((span, reason)) => span.fail(reason),
@@ -910,7 +849,8 @@ impl Cfg {
         };
     }
 
-    /// Kind-dependent configuration that does not depend on flag resolution.
+    /// Stops the build for settings that need an integer or a float, if the
+    /// type is the other one.
     fn check_kind_settings(&self) -> syn::Result<()> {
         match self.kind {
             Kind::Int => {
@@ -956,10 +896,8 @@ impl Cfg {
         return Ok(());
     }
 
-    /// Types the domains for the value type `raw`: once per declaration,
-    /// before `settle`, by whoever learns the type first (the standalone
-    /// entry, or the family embedding the core, which checks its own rules
-    /// against the result before `integral::maker::ekran_with`).
+    /// Reads the domain, once the primitive is known: `..10` includes negative
+    /// numbers for an `i8`, but not for a `u8`.
     pub(crate) fn resolve_domain(
         &mut self,
         raw: Num,
@@ -967,10 +905,7 @@ impl Cfg {
         return self.validation.resolve(raw, self.math);
     }
 
-    /// Settles what depends on the declaration once its domain is resolved
-    /// for `raw` (`resolve_domain`): checks that a primitive `produce`
-    /// names it, then `Neg`'s, `bit_access`'s, `core_ascii`'s, `proven`'s,
-    /// and `AsRef`'s defaults, and the `Default` typekin generates.
+    /// Decides everything that depends on the primitive and the domain.
     pub(crate) fn settle(
         &mut self,
         raw: Num,
@@ -980,7 +915,7 @@ impl Cfg {
             "typekin resolve-before-settle invariant violated"
         );
         self.ty_out.check_raw(raw)?;
-        self.settle_neg(raw)?;
+        self.settle_neg(raw);
         self.settle_bit_access(raw);
         self.settle_ascii(raw);
         self.settle_proven(raw)?;
@@ -997,11 +932,9 @@ impl Cfg {
         return Ok(());
     }
 
-    /// The `Default` typekin generates, decided once the domain is resolved.
-    /// A consumed `#[derive(Default)]` builds the primitive's zero without a
-    /// runtime check, so validation must admit it: a domain holding zero at
-    /// every pointer width, and no callbacks. `with = default_or_panic`
-    /// validates zero at runtime instead, which only callbacks need.
+    /// Checks `Default`. With `#[derive(Default)]`, zero must be valid for
+    /// sure, so the domain can't call your own functions. `default_or_panic` is
+    /// for exactly that case: it checks zero when the program runs.
     fn settle_default(&self) -> syn::Result<()> {
         let zero = match self.kind {
             Kind::Int => "0",
@@ -1051,10 +984,8 @@ impl Cfg {
         return Ok(());
     }
 
-    /// Closure proofs (`proven`) are on by default for every integer; their
-    /// work (`Maker::proof_work`) bounds the operand parts each proof
-    /// evaluates, which `max_proof_budget` (implied by `prove = [..]`)
-    /// raises.
+    /// Turns on proofs for integers, unless you turned them off. Under
+    /// `checked` there are none, because every result is checked.
     fn settle_proven(
         &mut self,
         raw: Num,
@@ -1098,21 +1029,17 @@ impl Cfg {
         return Ok(());
     }
 
-    /// `Neg` exists for signed integers and floats. Unsigned types drop the
-    /// default, and asking for it is an error.
-    pub(crate) fn settle_neg(
+    /// Turns off `-x` for unsigned integers.
+    fn settle_neg(
         &mut self,
         raw: Num,
-    ) -> syn::Result<()> {
-        if !matches!(raw, Num::Int(it) if !it.is_signed()) {
-            return Ok(());
+    ) {
+        if matches!(raw, Num::Int(it) if !it.is_signed()) {
+            self.flags.clear(IntegralFlag::NEG);
         }
-        self.flags.clear(IntegralFlag::NEG);
-        return Ok(());
     }
 
-    /// The bit-access items split an unsigned value into parts: signed
-    /// types turn them off, and asking for them is an error.
+    /// Turns off `byte0` and so on for signed integers.
     fn settle_bit_access(
         &mut self,
         raw: Num,
@@ -1129,8 +1056,7 @@ impl Cfg {
         });
     }
 
-    /// The ASCII forwards exist for `u8` only: asking for them on another
-    /// type is an error.
+    /// Turns off the ASCII methods for everything but `u8`.
     fn settle_ascii(
         &mut self,
         raw: Num,
@@ -1144,9 +1070,8 @@ impl Cfg {
         });
     }
 
-    /// A visible value field lets code outside the type store NaN, which
-    /// would break `Eq`, `Ord`, and `Hash`; they default off, and asking for
-    /// them is an error.
+    /// Turns off `Eq`, `Ord` and `Hash` for a float whose field is not private,
+    /// because other code could store NaN.
     pub(crate) fn require_private_totality(&mut self) {
         self.deny_flags(IntegralFlag::TOTALITY_FLAGS, |flag| {
             let name = flag.name();
@@ -1156,6 +1081,7 @@ impl Cfg {
         });
     }
 
+    /// Decides everything that doesn't depend on the primitive.
     pub(crate) fn resolve(&mut self) -> syn::Result<()> {
         if self.overlay.iter().any(Overlay::checks) {
             self.wide.panic_at = PanicAt::Nothing;
@@ -1173,10 +1099,9 @@ impl Cfg {
         return self.check_denied();
     }
 
-    /// The `non_zero` storage policy: inferred from the domain unless
-    /// `without = non_zero` suppresses it. Only packed requires it, after
-    /// resolution; `with = non_zero`, at the root or in an overlay, is an
-    /// error.
+    /// Decides whether to use `NonZero`. Only `without = non_zero` is allowed.
+    /// `with` is an error, because the domain already says whether zero is
+    /// valid.
     fn resolve_non_zero(&mut self) -> syn::Result<()> {
         let flag = IntegralFlag::NonZero;
         let on = self
@@ -1202,12 +1127,12 @@ impl Cfg {
         return Ok(());
     }
 
-    /// The flag layers in order: defaults, kind defaults, each overlay
-    /// (its says, then its body), then the root settings.
+    /// Sets the flags, step by step: the defaults, then each overlay, then your
+    /// own `with` and `without`. The last one wins.
     fn resolve_layers(&mut self) {
         self.flags = IntegralFlags::default();
         match self.kind {
-            // Signedness is known once the value field is: `settle_neg`.
+            // Turned off again for unsigned integers (`settle_neg`).
             Kind::Int => {
                 for &flag in IntegralFlag::NEG {
                     self.flags.set(flag, true);
@@ -1227,8 +1152,9 @@ impl Cfg {
                 Capability::Math,
                 Capability::Rel,
             ],
-            // Raw float equality merges signed zeros. A mixed comparison
-            // would make equality non-transitive through the primitive.
+            // `0.0` and `-0.0` are different values of the type, but the same
+            // `f64`. If both were equal to the same `f64`, `==` would make no
+            // sense.
             Kind::TotalFloat => &[Capability::Math],
         };
         self.primitive = all;
@@ -1238,13 +1164,11 @@ impl Cfg {
         self.root.apply(&mut self.flags);
     }
 
-    /// What the layered flags rule out: float totality, linear ordering and
-    /// the counter API on circular overlays, a trait whose required trait
-    /// is off (`REQUIRES`), `range`, and assignment under `produce`.
+    /// Turns off what doesn't go together, such as sorting for numbers that
+    /// start again at the beginning.
     fn settle_flags(&mut self) -> syn::Result<()> {
         if self.kind != Kind::Int {
-            // `int` restores the integer flag groups too; they have no
-            // float surface. Explicit requests were checked above.
+            // The `int` overlay also turns on flags for integers.
             self.flags.clear(IntegralFlag::INT_ONLY_FLAGS);
             self.apply_float_totality();
             if self.kind == Kind::TotalFloat {
@@ -1269,7 +1193,7 @@ impl Cfg {
                 return "circular overlays do not support linear ordering"
                     .to_string();
             });
-            // No linear order to clamp into.
+            // There is no nearest value without an order.
             self.flags.clear(IntegralFlag::CLAMPED);
         }
 
@@ -1289,17 +1213,15 @@ impl Cfg {
             });
         }
 
-        // A form whose output is fixed cannot report a failure.
-        if translate(true, self.wide.panic_at, true).is_none() {
+        if self.wide.panic_at.fallible() {
             self.settle_panic_at();
         }
 
         return Ok(());
     }
 
-    /// What `with = nightly` turns on for floats: the float math provider
-    /// `::core::fNN::math`, with `float_math` unless turned off. Without a
-    /// provider, `float_math` is an error at the flag.
+    /// Decides where the functions of `float_math` come from. With `nightly`
+    /// they come from `core`. Without `nightly` or `math` there are none.
     fn settle_nightly(&mut self) -> syn::Result<()> {
         if self.kind == Kind::Int {
             return Ok(());
@@ -1325,11 +1247,9 @@ impl Cfg {
         return Ok(());
     }
 
-    /// The `step` overlay: `Step` (the overlay-only flag `range`) on a linear
-    /// integer under `with = nightly`, without callbacks, whose step cannot
-    /// report failure (`Step::forward` cannot return what the `checked`
-    /// overlay reports). `Maker::plan_step` checks that the domain is one
-    /// interval. Without the overlay there is no `Step`.
+    /// Checks the `step` overlay, and turns on `Step`. It needs a nightly
+    /// compiler and a domain without your own functions. It can't be used with
+    /// `checked`, because a step can't return an error.
     fn settle_step(&mut self) -> syn::Result<()> {
         let Some(span) = self.overlay.step_span()
         else {
@@ -1375,9 +1295,8 @@ impl Cfg {
         return Ok(());
     }
 
-    /// What the `checked` overlay rules out: assignment operators, which
-    /// cannot report failure, `float_math`, and the panicking
-    /// `default_or_panic`.
+    /// Turns off what `checked` rules out: `+=`, `float_math` and
+    /// `default_or_panic`, which would have to panic.
     fn settle_panic_at(&mut self) {
         self.deny_flags(&[IntegralFlag::FloatMath], |flag| {
             return format!(
@@ -1402,6 +1321,7 @@ impl Cfg {
         });
     }
 
+    /// Whether something is `const`, by the `konst` setting.
     pub(crate) fn konst_for(
         &self,
         flags: &[Konsts],
@@ -1409,15 +1329,14 @@ impl Cfg {
         return self.wide.konst.enables(flags);
     }
 
-    /// An unvalidated `try_make` only wraps the primitive.
+    /// Whether `try_make` is `const`. Without a domain it always is.
     pub(crate) fn try_make_konst(&self) -> bool {
         return !self.validation.has_validation()
             || self.konst_for(&[Konsts::TryMake]);
     }
 
-    /// The shared constructors `or_panic` and `or_err` must support each
-    /// constant caller. Named flags and unvalidated `make` need them even
-    /// under `none`. Forwards have their own result constructors.
+    /// Whether the private functions `or_panic` and `or_err` are `const`: if
+    /// anything that calls them is.
     pub(crate) fn helper_konst(&self) -> bool {
         return !self.validation.has_validation()
             || self.const_validation_required
@@ -1436,9 +1355,9 @@ impl Cfg {
             });
     }
 
-    /// Whether the literal macro (`zmachinery::lit`) is generated. It evaluates
-    /// `try_make` in a `const`, so it needs a const `try_make`; by default it
-    /// is generated exactly when there is something to check at compile time.
+    /// Whether the type gets a macro for literals. By default only if it has a
+    /// domain, so that there is something to check. The macro needs a `const`
+    /// `try_make`.
     pub(crate) fn lit_macro(&self) -> syn::Result<bool> {
         let const_try_make = self.try_make_konst();
         return self.lit.resolve(
@@ -1450,8 +1369,7 @@ impl Cfg {
         );
     }
 
-    /// Root friends: `Math` also grants `Make`, and `Bit` for integers;
-    /// `Bit` and `Within` also grant `Make`.
+    /// Reads `friend = ...` or `mapped = ...`.
     fn parse_friends(
         &mut self,
         declaration: Declaration,
@@ -1464,6 +1382,7 @@ impl Cfg {
         return policy.parse_into(&mut self.friends, declaration, input);
     }
 
+    /// Adds a friend whose value is read by the function `conv`.
     pub(crate) fn add_friend(
         &mut self,
         ty: &Ident,
@@ -1476,6 +1395,7 @@ impl Cfg {
         });
     }
 
+    /// Reads all settings.
     fn parse_attrs(
         &mut self,
         input: ParseStream,
@@ -1519,6 +1439,7 @@ impl Cfg {
         });
     }
 
+    /// For `#[typekin::sequential]` and so on, in tests.
     #[cfg(test)]
     pub(crate) fn parse_with_overlay(
         input: ParseStream,
@@ -1527,36 +1448,44 @@ impl Cfg {
         return Self::parse_kind_with_overlay(input, overlay, Kind::Int);
     }
 
+    /// Reads the settings of `#[typekin::integral]` or a float macro.
     pub(crate) fn parse_root(
         input: ParseStream,
         kind: Kind,
     ) -> syn::Result<Self> {
-        let mut this = Self {
-            kind,
-            written: Written::of(input),
-            ..Default::default()
-        };
-        this.parse_attrs(input, Site::Root)?;
-        this.resolve()?;
-        return Ok(this);
+        return Self::parse_all(input, kind, Overlays::default(), Site::Root);
     }
 
+    /// Reads the settings of a macro for a single overlay, such as
+    /// `#[typekin::sequential]`.
     pub(crate) fn parse_kind_with_overlay(
         input: ParseStream,
         overlay: OverlayKind,
         kind: Kind,
     ) -> syn::Result<Self> {
+        let overlay = Overlays::one(Overlay::from_name(overlay));
+        return Self::parse_all(input, kind, overlay, Site::FixedOverlay);
+    }
+
+    fn parse_all(
+        input: ParseStream,
+        kind: Kind,
+        overlay: Overlays,
+        site: Site,
+    ) -> syn::Result<Self> {
         let mut this = Self {
-            overlay: Overlays::one(Overlay::from_name(overlay)),
             kind,
+            overlay,
+            written: Written::of(input),
             ..Default::default()
         };
-        this.written = Written::of(input);
-        this.parse_attrs(input, Site::FixedOverlay)?;
+        this.parse_attrs(input, site)?;
         this.resolve()?;
         return Ok(this);
     }
 
+    /// Reads the settings of a type that is a part of another one. That one
+    /// decides the rest.
     pub(crate) fn parse_with_konst_unresolved(
         input: ParseStream
     ) -> syn::Result<Self> {
@@ -1565,6 +1494,8 @@ impl Cfg {
         return Ok(this);
     }
 
+    /// The settings of such a type before anything is read. Nothing is `const`
+    /// until the outer type says so.
     pub(crate) fn without_konst() -> Self {
         return Self {
             wide: TypeWide {

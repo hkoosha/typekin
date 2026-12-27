@@ -1,5 +1,8 @@
-//! The integral flags and generated names: `IntegralFlag` with its `FlagRow`
-//! table, `IntegralFlags`, and `IntegralName` with its `NameKey` table.
+//! The flags of integer and float types, which `with` and `without` turn on and
+//! off, and the names of everything that is generated.
+//!
+//! Some flags can't be used in `with` or `without`. Only overlays and typekin
+//! itself change those.
 
 use proc_macro2::Ident;
 use syn::ext::IdentExt as _;
@@ -15,6 +18,7 @@ use crate::zmachinery::friend::Capability;
 use crate::zmachinery::lib::{
     Form,
     Named as _,
+    in_order,
 };
 use crate::zmachinery::names::NameKey;
 use crate::zmachinery::runner::snake_case_of;
@@ -26,9 +30,8 @@ use crate::zmachinery::values::{
 };
 
 impl IntegralFlag {
-    /// The operators restricted math turns off: all but `+`, `-`, and `Neg`
-    /// (`ADDITIVE_MATH`); their assignments follow them. The restricted overlays
-    /// turn them off beside `SATURATING_OFF`.
+    /// The operators that `sequential` and similar overlays turn off. `+`, `-`
+    /// and `-x` are not here, see `ADDITIVE_MATH`.
     pub(crate) const RESTRICTED_OPERATORS: &'static [Self] = &[
         Self::MathAnd,
         Self::MathDiv,
@@ -41,9 +44,8 @@ impl IntegralFlag {
         Self::MathXor,
     ];
 
-    /// The operators `saturating` has no form of: a clamped remainder or
-    /// bit pattern means nothing. Its overlay turns them off, and no `with`
-    /// names them (ADR 0016).
+    /// The operators that a saturating type doesn't have. For `%` or `&` there
+    /// is no useful meaning of stopping at the end of the domain (ADR 0016).
     pub(crate) const UNSATURATED: &'static [Self] = &[
         Self::MathRem,
         Self::MathAnd,
@@ -54,11 +56,9 @@ impl IntegralFlag {
         Self::MathShr,
     ];
 
-    /// What restricted math turns off besides operators
-    /// (`RESTRICTED_OPERATORS`), as `sequential` has it; the `saturating`
-    /// overlay turns it off beyond `UNSATURATED`. These overlays also leave
-    /// the primitive no built-in capability (`OverlaySpec::primitive`).
-    pub(crate) const SATURATING_OFF: &'static [Self] = &[
+    /// The methods that `sequential` and similar overlays turn off, together
+    /// with `RESTRICTED_OPERATORS`.
+    pub(crate) const RESTRICTED_METHODS: &'static [Self] = &[
         Self::SelfBit,
         Self::BitAccess,
         Self::CoreBits,
@@ -70,7 +70,7 @@ impl IntegralFlag {
         Self::CoreStrict,
     ];
 
-    /// Integer-only flags: off for floats, and an error when enabled there.
+    /// Flags for integers only. With a float, `with` stops the build.
     pub(crate) const INT_ONLY_FLAGS: &'static [Self] = &[
         Self::BitAccess,
         Self::CoreBits,
@@ -103,7 +103,7 @@ impl IntegralFlag {
         Self::SelfBit,
     ];
 
-    /// Float-only flags: off for integers, and an error when enabled there.
+    /// Flags for floats only. With an integer, `with` stops the build.
     pub(crate) const FLOAT_ONLY_FLAGS: &'static [Self] = &[
         Self::CoreFloat,
         Self::FloatMath,
@@ -111,32 +111,32 @@ impl IntegralFlag {
         Self::Product,
     ];
 
-    /// With primitive float equality, totality needs a NaN-free type.
+    /// The traits that a float can only have if every value is equal to itself,
+    /// which NaN is not.
     pub(crate) const TOTALITY_FLAGS: &'static [Self] = &[
         Self::Eq,
         Self::Ord,
         Self::Hash,
     ];
 
-    /// `Neg`: on by default, settled by signedness.
+    /// `-x`. Only signed numbers have it.
     pub(crate) const NEG: &'static [Self] = &[Self::MathNeg];
 
-    /// Linear ordering, which circular overlays lack.
+    /// `<` and sorting. Numbers that start again at the beginning don't have
+    /// it.
     pub(crate) const ORDERING: &'static [Self] = &[
         Self::Ord,
         Self::PartialOrd,
     ];
 
-    /// Closure proofs and their raised budget, which operations that
-    /// report failure leave out.
+    /// The flags for proofs. `checked` turns them off.
     pub(crate) const PROOFS: &'static [Self] = &[
         Self::Proven,
         Self::MaxProofBudget,
     ];
 
-    /// `(flag, needed)`: the trait of `flag` requires the trait of
-    /// `needed`. Settlement turns off a `flag` whose `needed` is off, which
-    /// an explicit `with` of `flag` makes an error (`Cfg::deny_flags`).
+    /// Traits that need another trait: the first of a pair needs the second. If
+    /// the second is off, so is the first.
     pub(crate) const REQUIRES: &'static [(Self, Self)] = &[
         (Self::Eq, Self::PartialEq),
         (Self::PartialOrd, Self::PartialEq),
@@ -144,8 +144,7 @@ impl IntegralFlag {
         (Self::Ord, Self::Eq),
     ];
 
-    /// What the `counter` overlay turns on: the lowest value and the steps
-    /// from it. Circular overlays, which have no linear order, deny them.
+    /// What the `counter` overlay adds: `FIRST`, `next` and its variants.
     pub(crate) const COUNTER: &'static [Self] = &[
         Self::First,
         Self::FnNext,
@@ -153,29 +152,24 @@ impl IntegralFlag {
         Self::FnCheckedNext,
     ];
 
-    /// The clamping constructors: on where the domain is one interval at
-    /// every pointer width, an error where asked for otherwise.
+    /// The methods that use the nearest valid value. Only a domain that is a
+    /// single range has them.
     pub(crate) const CLAMPED: &'static [Self] = &[
         Self::FnMakeClamped,
         Self::FnFromF64Clamped,
     ];
 
-    /// The arithmetic `RESTRICTED_OPERATORS` leaves on: `+`, `-`, and
-    /// `Neg`. Counters only step by one; limits and
-    /// nominal values are never computed.
+    /// `+`, `-` and `-x`.
     pub(crate) const ADDITIVE_MATH: &'static [Self] = &[
         Self::MathAdd,
         Self::MathSub,
         Self::MathNeg,
     ];
 
-    /// The conversions that report failure: `TryFrom` and every
-    /// `try_into_*`, also those of the lossless targets, which `into_*`
-    /// covers (the `try_into` flag holds them all).
+    /// The conversions that can fail, such as `try_into_u8`.
     pub(crate) const FALLIBLE_CONVERSIONS: &'static [Self] = &[Self::TryInto];
 
-    /// The float kind's defaults beyond the rows that are `on`;
-    /// `float_math` follows the math provider.
+    /// What floats have in addition by default.
     pub(crate) const FLOAT_DEFAULT_ON: &'static [Self] = &[
         Self::MathNeg,
         Self::CoreFloat,
@@ -185,9 +179,8 @@ impl IntegralFlag {
         Self::Product,
     ];
 
-    /// What the `point` overlay turns off beyond the restricted math: points
-    /// are not added, negated, summed, or multiplied, and their float
-    /// functions follow the same restricted surface.
+    /// What the `point` overlay turns off besides the restricted operators and
+    /// methods. You can subtract two points, but not add or negate them.
     pub(crate) const POINT_OFF: &'static [Self] = &[
         Self::MathAdd,
         Self::MathNeg,
@@ -197,12 +190,8 @@ impl IntegralFlag {
         Self::Product,
     ];
 
-    /// What the `nominal` overlay turns off beyond the restricted math, the
-    /// additive math, linear ordering, and the fallible conversions: a
-    /// nominal value is only told apart from others, so it has no operator
-    /// left and none of the surface that reads it as a quantity (lossless
-    /// conversions, radix formatting, `AsRef`, `FromStr`, `map`, the
-    /// counter API, and the clamping constructors). `raw()` stays.
+    /// What only the `nominal` overlay turns off. Its values are just names, so
+    /// they can be compared, but not used as numbers. `raw()` still works.
     pub(crate) const NOMINAL_OFF: &'static [Self] = &[
         Self::FmtBinary,
         Self::FmtOctal,
@@ -212,15 +201,9 @@ impl IntegralFlag {
         Self::FromStr,
         Self::Map,
         Self::Into,
-        Self::First,
-        Self::FnNext,
-        Self::FnSaturatingNext,
-        Self::FnCheckedNext,
-        Self::FnMakeClamped,
-        Self::FnFromF64Clamped,
     ];
 
-    /// The flag of `op`'s operator (`math_*`).
+    /// The flag of an operator.
     pub(crate) fn of_op(op: Op) -> Self {
         return match op {
             Op::Add => Self::MathAdd,
@@ -238,8 +221,7 @@ impl IntegralFlag {
         };
     }
 
-    /// The flag of the forward group `table` holds (`core_bits`, …,
-    /// `float_math`): the one owner of that correspondence.
+    /// The flag of a table of methods, such as `core_math`.
     pub(crate) fn of_table(table: Table) -> Self {
         return match table {
             Table::CoreBits => Self::CoreBits,
@@ -256,106 +238,104 @@ impl IntegralFlag {
     }
 }
 
-/// A name integral and float generate.
+/// The name of something that is generated.
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub(crate) enum IntegralName {
+    /// The hidden trait that only friends have.
     SealTrait,
+    /// The trait of `Make` friends.
     MakeTrait,
+    /// The trait of `Math` friends.
     MathTrait,
+    /// The trait of `Bit` friends.
     BitTrait,
+    /// The trait of `Rel` friends.
     RelTrait,
-    /// `__Within`: the trait whose infallible `make` `of` calls where `Make`
-    /// reports failure.
+    /// The trait of `Within` friends, for `of` under `checked`.
     WithinTrait,
-    /// `__Rescale`: the trait whose infallible `make` `rescale` calls.
+    /// The trait of `Rescale` friends.
     RescaleTrait,
-    /// `__{Op}Rhs`: the trait a binary operator dispatches its right-hand
-    /// sides through.
+    /// The trait of everything that can be on the right of an operator, such as
+    /// `__AddRhs`.
     RhsTrait(Op),
-    /// The local eligibility traits for facet binary operators.
+    /// The same for all arithmetic operators, with the facet crate.
     MathRhs,
+    /// The same for all bit operators, with the facet crate.
     BitRhs,
-    /// `__Token`: the zero-sized seal of the facet crate's protocol and operators
-    /// (ADR 0038).
+    /// An empty type that shows which type a friend of the facet crate's traits
+    /// belongs to (ADR 0038).
     Token,
-    /// `__Producer`: the facet crate's `Produce` of a `produce` callback.
+    /// An empty type that calls your `produce` function, with the facet crate.
     Producer,
-    /// `conv_{snake}`: the seal's conversion.
+    /// The method of the hidden trait that reads a friend's raw value.
     Conversion,
-    /// `make`: the value-type constructor `fn_make` generates.
+    /// `make`
     MakeFn,
-    /// `of`: the friend constructor.
+    /// `of`
     OfFn,
-    /// `try_of`: the friend constructor reporting failure.
+    /// `try_of`
     TryOfFn,
-    /// `or_panic`: the validating, panicking constructor.
+    /// `or_panic`: makes a value, or panics if it is not valid.
     OrPanic,
-    /// `or_err`: validates an operation's `Option` of a raw result.
+    /// `or_err`: makes a value from the result of an operator, or returns an
+    /// error.
     OrErr,
-    /// `try_make_friend`: validates a friend's raw value and reports a
-    /// rejection, where `make` panics on it (`Make::try_make`).
+    /// `try_make_friend`: makes a value from a friend, or returns an error.
     TryMakeFriendFn,
-    /// `into_{type}`: a lossless conversion.
+    /// `into_u32` and so on.
     Into(Num),
-    /// `try_into_{type}`: a checked conversion.
+    /// `try_into_u8` and so on.
     TryInto(Num),
-    /// `byte{i}`, `word{i}`, `dword{i}`, `qword{i}`: the index-th part of
-    /// type `part` (`u8` … `u64`).
+    /// `byte0`, `word1` and so on: a part of the value.
     BitPart(N, usize),
-    /// A forward: the name of the function it forwards to.
+    /// A method of the primitive, under its own name.
     Fn(FnName),
-    /// `checked_{name}`: a forward's checked form where core has none.
+    /// The checked variant of such a method, if the primitive has none.
     CheckedFn(FnName),
-    /// `proven`: the constructor of results a closure proof, or saturation
-    /// into the domain, shows valid.
+    /// `proven`: makes a value that is known to be valid.
     ProvenFn,
-    /// `is_valid`: the type's validation of a raw value, which every
-    /// validating constructor calls.
+    /// `is_valid`: whether a raw value is valid.
     IsValidFn,
-    /// `within`: the constructor for proven `Within` sources.
+    /// `within`: makes a value from a `Within` friend.
     WithinFn,
-    /// `WITHIN_PROOF_{n}`: the `n`th `Within` friend's proof.
+    /// The constant that checks a `Within` friend.
     WithinProof(usize),
-    /// `raw`: the value as its primitive, under this name on every
-    /// type.
+    /// `raw`
     RawFn,
-    /// `{Type}Items`: the carrier, beside the item (ADR 0026).
+    /// `{Type}Items`: the hidden type that has the private helper functions
+    /// (ADR 0026).
     Items,
-    /// `FRIEND_PROOF_{n}`: that the values of the `n`th friend with a
-    /// published domain fit the raw type, where they must.
+    /// The constant that checks that the values of a friend fit into the
+    /// primitive.
     FriendProof(usize),
-    /// `IMPLIED_{n}`: whether that friend vouches for a domain that proves
-    /// the validation.
+    /// The constant that says whether the values of a friend are always valid,
+    /// so that they need no check.
     Implied(usize),
-    /// `CLOSURE_PROOF_{n}`: the `n`th enumerated `prove` entry's
-    /// proof.
+    /// The constant that checks an entry of `prove`.
     ClosureProof(usize),
-    /// `__{Type}Storage`: the enum of enum storage.
+    /// The enum that some types are stored as.
     StorageEnum,
-    /// `FIRST`: a counter's lowest valid value.
+    /// `FIRST`
     FirstConst,
-    /// `next`: the value after a counter's.
+    /// `next`
     NextFn,
-    /// `saturating_next`: `next`, or the value itself where `next` fails.
+    /// `saturating_next`
     SaturatingNextFn,
-    /// `checked_next`: `next` as an `Option`, `None` where `next` fails.
+    /// `checked_next`
     CheckedNextFn,
-    /// `rescale`: the constructor from a `Rescale` friend.
+    /// `rescale`
     RescaleFn,
-    /// `rescaled`: the constructor of rescaled values, which skips
-    /// validation.
+    /// `rescaled`: makes a value that was rescaled, without a check.
     RescaledFn,
-    /// `RESCALE_{n}`: the `n`th `Rescale` friend's source and
-    /// target hulls.
+    /// The constant with the ranges of a `Rescale` friend and of the type.
     RescaleHulls(usize),
-    /// `make_clamped`: the raw value clamped into the domain.
+    /// `make_clamped`
     MakeClampedFn,
-    /// `from_f64_clamped`: an `f64` rounded and clamped into the domain.
+    /// `from_f64_clamped`
     FromF64ClampedFn,
-    /// `error = Name`: the error enum of fallible results. Only a chosen
-    /// name is generated.
+    /// The error type, if you gave it a name with `error = Name`.
     Error,
-    /// `{Type}ParseError`: `FromStr::Err` under `error = Name`.
+    /// The error type of `parse()`, if you use `error = Name`.
     ParseError,
 }
 
@@ -453,31 +433,42 @@ impl From<(Form, FnName)> for IntegralName {
 
 pub(crate) type IntegralFlags = Flags<IntegralFlag>;
 
-/// An integral `with`/`without` flag.
+/// A flag for `with` and `without`. `ROWS` says which ones are on by default,
+/// and which ones only overlays can change.
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub(crate) enum IntegralFlag {
+    /// `Step`, for `a..b` as an iterator. The `step` overlay turns it on.
     Range,
+    /// `AsRef` for the primitive.
     AsRef,
+    /// `byte0`, `word1` and so on.
     BitAccess,
+    /// `Debug`
     Debug,
-    /// `Default` through validation, panicking when it rejects zero: for
-    /// callbacks, which typekin cannot decide.
+    /// `Default`, which panics if zero is not valid. For domains that call your
+    /// own functions, because typekin can't know their answer.
     DefaultOrPanic,
+    /// `Display`
     Display,
+    /// `Hash`
     Hash,
+    /// `Eq`
     Eq,
+    /// `{:b}`
     FmtBinary,
+    /// `{:x}`
     FmtHexLower,
+    /// `{:X}`
     FmtHexUpper,
+    /// `{:o}`
     FmtOctal,
+    /// `FromStr`, for `parse()`.
     FromStr,
-    /// The bit queries and bit-level operations (`count_ones`, `ilog2`,
-    /// `rotate_left`, …) and `BITS`.
+    /// Methods for bits, such as `count_ones` and `rotate_left`, and `BITS`.
     CoreBits,
-    /// The byte-order conversions (`to_be_bytes`, `from_le`, …).
+    /// Conversions to and from bytes, such as `to_be_bytes`.
     CoreBytes,
-    /// The arithmetic beyond the operators (`abs`, `pow`, `div_euclid`,
-    /// `midpoint`, …) and its checked forms.
+    /// More arithmetic, such as `abs`, `pow` and `midpoint`.
     CoreMath,
     /// `wrapping_*`.
     CoreWrapping,
@@ -487,57 +478,68 @@ pub(crate) enum IntegralFlag {
     CoreOverflowing,
     /// `strict_*`.
     CoreStrict,
-    /// The `u8` ASCII forwards (`is_ascii_digit`, `to_ascii_uppercase`, …).
+    /// The ASCII methods of `u8`, such as `is_ascii_digit`.
     CoreAscii,
+    /// `From<Type> for u32` and `into_u32`, for primitives that can hold every
+    /// value.
     Into,
+    /// `map` and `try_map`.
     Map,
+    /// `Ord`
     Ord,
+    /// `PartialEq`
     PartialEq,
+    /// `PartialOrd`
     PartialOrd,
-    /// `PartialEq<W>` and `PartialOrd<W>` for the primitive (`u8 == W`)
-    /// where it is a `Rel` friend; opt-in, since an impl on a primitive
-    /// breaks the inference of `u8 == "5".parse().unwrap()` in every crate
-    /// that sees it (ADR 0024).
+    /// Comparisons with the primitive on the left, such as `5u8 == value`. Off
+    /// by default: such an impl can break code like `5u8 ==
+    /// "5".parse().unwrap()` in other crates (ADR 0024).
     PrimitiveLeft,
+    /// `Serialize` and `Deserialize`.
     Serde,
+    /// `TryFrom<Type> for u8` and `try_into_u8`.
     TryInto,
-    /// `f32` and `f64` among the targets of `into` and `try_into`: the
-    /// bitflag value type turns this off (ADR 0028).
+    /// Whether these conversions include floats. The number type of a bitflag
+    /// has none (ADR 0028).
     IntoFloat,
+    /// The macro for literals that are checked when the program is compiled.
     LitMacro,
+    /// If zero is not valid, stores the value so that an `Option` of it needs
+    /// no extra space. That is automatic, so only `without` can name it.
     NonZero,
-    /// Closure proofs, on by default for every integer.
+    /// Skips checks that a proof shows to be unnecessary. On for every integer.
     Proven,
-    /// The closure-proof work raised from `DEFAULT_WORK` to `MAX_WORK`
-    /// operand part pairs at every width.
+    /// Lets proofs do more work, for domains with many ranges.
     MaxProofBudget,
-    /// A checked form (`checked_*`) for every operation, also those that
-    /// cannot fail.
+    /// A checked variant for every operation, also for those that can't fail.
     CheckedAll,
-    /// `FIRST`, the lowest valid value.
+    /// `FIRST`
     First,
-    /// `next`: `self + 1`, checked and validated.
+    /// `next`
     FnNext,
-    /// `saturating_next`: `next`, or `self` where `next` fails.
+    /// `saturating_next`
     FnSaturatingNext,
-    /// `checked_next`: `next`, or `None` where `next` fails.
+    /// `checked_next`
     FnCheckedNext,
-    /// `make_clamped`: the raw value clamped into a domain that is one
-    /// interval.
+    /// `make_clamped`
     FnMakeClamped,
-    /// `from_f64_clamped`: an `f64` rounded half away from zero and clamped
-    /// into a domain that is one interval.
+    /// `from_f64_clamped`
     FnFromF64Clamped,
-    // Float kind: on by default for floats (see `Kind::IeeeFloat`), rejected
-    // or opt-in for integers.
+    /// `-x`. On for signed integers and floats.
     MathNeg,
+    /// The methods of floats, such as `is_nan` and `abs`. On for floats.
     CoreFloat,
+    /// More methods of floats, such as `sin` and `sqrt`.
     FloatMath,
+    /// `{:e}`. On for floats.
     FmtExpLower,
+    /// `{:E}`. On for floats.
     FmtExpUpper,
+    /// `Sum`. On for floats.
     Sum,
+    /// `Product`. On for floats.
     Product,
-    /// `+=` and the other assignments, each beside its operator.
+    /// Assignments such as `+=`, for every operator that the type has.
     Assign,
     MathAdd,
     MathAnd,
@@ -550,14 +552,17 @@ pub(crate) enum IntegralFlag {
     MathShr,
     MathSub,
     MathXor,
+    /// Arithmetic operators between two values of the type.
     SelfMath,
+    /// Bit operators between two values of the type.
     SelfBit,
-    /// The facet traits' impls (ADR 0038).
+    /// Uses the traits of the facet crate (ADR 0038).
     External,
-    /// Every nightly-only item that is no constness (ADR 0010): `Step`
-    /// where a step cannot fail, `::core::fNN::math` as the float math
-    /// provider, and `storage = pattern`. `konst = nightly` stays separate.
+    /// Allows what only a nightly compiler can do, such as `Step` (ADR 0010).
+    /// `const` functions have their own setting, `konst = nightly`.
     Nightly,
+    /// Leaves out the `__` in front of generated names, so that the generated
+    /// code is easier to read.
     HumanReadable,
 }
 
@@ -635,12 +640,4 @@ impl Flag for IntegralFlag {
     }
 }
 
-// Every row of `ROWS` is at its variant's index.
-const _: () = {
-    let rows = <IntegralFlag as Flag>::ROWS;
-    let mut index = 0;
-    while index < rows.len() {
-        assert!(rows[index].flag as usize == index);
-        index += 1;
-    }
-};
+in_order!(<IntegralFlag as Flag>::ROWS, flag);
