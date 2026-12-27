@@ -1,6 +1,12 @@
-//! The friends of an integral type: which ones there are, and what its
-//! operators and protocol traits do for each. `friend_proofs` decides what is
-//! proven about their values, `zmachinery::friend` writes the protocol.
+//! The friends of an integer or float type: other types that it works with, as
+//! in `friend = Math for Meters`.
+//!
+//! First this decides which friends a type has, because some come without being
+//! named, such as its primitive. Then it writes the traits that `of`, the
+//! operators and the comparisons use to accept them.
+//!
+//! `friend_proofs` decides which friends need no check. `zmachinery::friend`
+//! writes the traits that all kinds of types share.
 
 use std::collections::BTreeMap;
 
@@ -16,7 +22,6 @@ use syn::{
 };
 
 use crate::typ::integral::cfg::{
-    Cfg,
     Kind,
     Translation,
 };
@@ -53,7 +58,10 @@ use crate::typ::integral::overlay::{
 };
 use crate::typ::integral::produce::Produce;
 use crate::zmachinery::facet::base::Facet;
-use crate::zmachinery::facet::rows::MathOps;
+use crate::zmachinery::facet::rows::{
+    MathOps,
+    SLOT_GROUPS,
+};
 use crate::zmachinery::friend::{
     Capability,
     Construction,
@@ -102,8 +110,7 @@ use crate::zmachinery::values::{
     pointer_width_cfg,
 };
 
-/// The friend protocol's capability traits that integral declares where
-/// something uses them, in declaration order; then `Within` and `Rescale`.
+/// The traits for friends, in the order they are written.
 const PROTOCOL_TRAITS: &[Capability] = &[
     Capability::Make,
     Capability::Math,
@@ -113,96 +120,29 @@ const PROTOCOL_TRAITS: &[Capability] = &[
     Capability::Rescale,
 ];
 
-/// How the impls of one slot take its right-hand side.
+/// The right-hand side of an operator, as it is written in an impl.
 struct RhsSide {
-    /// The impl's generic parameters.
+    /// The generic parameters of the impl.
     parameters: TokenStream,
-    /// The impl's where clause.
+    /// The `where` of the impl.
     where_clause: TokenStream,
-    /// The right-hand type.
+    /// The type on the right.
     ty: TokenStream,
-    /// The raw operand of the right-hand side `rhs`.
+    /// The code that reads its raw value.
     raw: TokenStream,
 }
 
-/// A `Make` source whose value must be checked before its primitive cast.
+/// A friend whose value may be too large for the primitive of this type, so it
+/// must be checked before the cast.
 enum NarrowSource {
-    /// A type whose domain says whether its raw type is signed.
+    /// A typekin type.
     Published,
     Primitive(N),
 }
 
-/// The friend a built-in friendship is granted to.
-#[derive(Clone, Copy)]
-struct Builtin {
-    is_target: bool,
-    is_generic: bool,
-    is_validated: bool,
-    /// The target's same-type `==` is a derived `PartialEq`
-    /// (`Cfg::structural_eq`): it is not its own `Rel` friend.
-    structural_eq: bool,
-}
-
-/// A capability every built-in friend gets when `applies` holds.
-struct BuiltinRule {
-    capability: Capability,
-    applies: fn(&Cfg, Builtin) -> bool,
-}
-
-/// Generic Self operations share the RHS protocol: separate Self impls would
-/// overlap when downstream parameters satisfy it.
-const BUILTIN_RULES: &[BuiltinRule] = &[
-    // The primitive constructs an unvalidated type (`make`); the type
-    // is its own `Make` friend for `of`.
-    BuiltinRule {
-        capability: Capability::Make,
-        applies: |cfg, it| {
-            return !it.is_validated && (!it.is_target || !cfg.without_of);
-        },
-    },
-    BuiltinRule {
-        capability: Capability::Math,
-        applies: |cfg, it| {
-            return !it.is_target && cfg.primitive.contains(&Capability::Math);
-        },
-    },
-    BuiltinRule {
-        capability: Capability::Rel,
-        applies: |cfg, it| {
-            return match it.is_target {
-                true => !it.structural_eq,
-                false => cfg.primitive.contains(&Capability::Rel),
-            };
-        },
-    },
-    BuiltinRule {
-        capability: Capability::Bit,
-        applies: |cfg, it| {
-            return !it.is_target && cfg.primitive.contains(&Capability::Bit);
-        },
-    },
-    BuiltinRule {
-        capability: Capability::Math,
-        applies: |cfg, it| {
-            return it.is_generic
-                && it.is_target
-                && cfg.flags.has(IntegralFlag::SelfMath);
-        },
-    },
-    BuiltinRule {
-        capability: Capability::Bit,
-        applies: |cfg, it| {
-            return it.is_generic
-                && it.is_target
-                && cfg.flags.has(IntegralFlag::SelfBit);
-        },
-    },
-];
-
 impl Maker {
-    /// The conversion of a friend's seal: the target's raw value, a `mapped`
-    /// type's function, else the friend's own raw value
-    /// (`published_conversion`).
+    /// The code that reads the raw value of a friend: with its `raw`, or with
+    /// your function if it is `mapped`.
     fn friend_conversion(
         &self,
         friend: &Friend,
@@ -218,9 +158,10 @@ impl Maker {
         return self.published_conversion(friend);
     }
 
-    /// Rejects the declared friends that cannot work, then adds the ones every
-    /// type has: itself, its primitive (`BUILTIN_RULES`) and, without
-    /// validation, each primitive that fits.
+    /// Decides which friends there are. It stops the build for friends that
+    /// can't work. Then it adds the ones that nobody has to name: the type
+    /// itself, its primitive, and every primitive that always fits, if there is
+    /// no domain.
     pub(crate) fn fix_friendship(&mut self) -> syn::Result<()> {
         let target: Path = syn::parse2(self.target.ty())
             .expect("integral targets emit valid type paths");
@@ -239,48 +180,57 @@ impl Maker {
             .unwrap_or_else(|| Friend::from(&target));
         self.reject_self_operator_friend(&target_friend)?;
 
+        let cfg = &self.ctx.cfg;
         let is_generic = self.target.has_generics();
-        let structural_eq = self.ctx.cfg.structural_eq(is_generic);
-        for (f_def, is_validated) in [
-            (target_friend, false),
+        let is_derived = cfg.structural_eq(is_generic);
+        let own = [
+            (Capability::Make, !cfg.without_of),
+            (Capability::Rel, !is_derived),
+            // Two sets of impls would conflict for a generic type, so its
+            // operators treat it as one more friend.
             (
-                Friend::from(self.el),
-                self.ctx.cfg.validation.has_validation(),
+                Capability::Math,
+                is_generic && cfg.flags.has(IntegralFlag::SelfMath),
             ),
-        ] {
-            let builtin = Builtin {
-                is_target: self.target.is_target(f_def.ty.path()),
-                is_generic,
-                is_validated,
-                structural_eq,
-            };
-            let granted = BUILTIN_RULES
-                .iter()
-                .filter(|rule| (rule.applies)(&self.ctx.cfg, builtin))
-                .map(|rule| rule.capability)
-                .vec();
-            upsert_friend(&mut self.ctx.cfg.friends, f_def, |it| {
-                for capability in granted {
-                    it.capabilities.insert(capability.ident());
-                }
-                // A declared `Rel for Self` says what the derive does;
-                // its impls would overlap the derived ones.
-                if builtin.is_target && builtin.structural_eq {
-                    it.capabilities.retain(|capability| {
-                        return Capability::of(capability)
-                            != Some(Capability::Rel);
-                    });
-                }
-            });
-        }
+            (
+                Capability::Bit,
+                is_generic && cfg.flags.has(IntegralFlag::SelfBit),
+            ),
+        ]
+        .into_iter()
+        .filter_map(|(capability, granted)| granted.then_some(capability))
+        .vec();
+        // Without validation, every value of the primitive is valid.
+        let primitive = (!cfg.validation.has_validation())
+            .then_some(Capability::Make)
+            .into_iter()
+            .chain(cfg.primitive.iter().copied())
+            .vec();
+
+        let friends = &mut self.ctx.cfg.friends;
+        upsert_friend(friends, target_friend, |it| {
+            it.capabilities
+                .extend(own.into_iter().map(Capability::ident));
+            // `==` is derived, so a declared `Rel for Self` must not write a
+            // second impl.
+            if is_derived {
+                it.capabilities.retain(|capability| {
+                    return Capability::of(capability) != Some(Capability::Rel);
+                });
+            }
+        });
+        upsert_friend(friends, Friend::from(self.el), |it| {
+            it.capabilities
+                .extend(primitive.into_iter().map(Capability::ident));
+        });
 
         self.add_safe_cast_make_friends();
 
         return self.reject_primitive_left();
     }
 
-    /// `primitive_left` puts the primitive on the left of the comparisons
-    /// its `Rel` friendship gives the type; without it there are none.
+    /// Stops the build if `primitive_left` is on, but the type can't be
+    /// compared with its primitive at all.
     fn reject_primitive_left(&self) -> syn::Result<()> {
         let cfg = &self.ctx.cfg;
         if !cfg.flags.has(IntegralFlag::PrimitiveLeft) {
@@ -300,7 +250,7 @@ impl Maker {
         ));
     }
 
-    /// The type converts to its raw value by itself.
+    /// Stops the build if the type is `mapped` to itself.
     fn reject_mapped_self(&self) -> syn::Result<()> {
         for friend in &self.ctx.cfg.friends {
             let path = friend.ty.path();
@@ -313,7 +263,8 @@ impl Maker {
         return Ok(());
     }
 
-    /// Self operators come from `self_math`/`self_bit`, not from a friend.
+    /// Stops the build for `friend = Math for Self`. Operators between two
+    /// values of the type have their own flags.
     fn reject_self_operator_friend(
         &self,
         target_friend: &Friend,
@@ -337,8 +288,8 @@ impl Maker {
         return Ok(());
     }
 
-    /// Every primitive that casts safely into the target becomes a `Make`
-    /// friend, gated by `cfg` when only some pointer widths allow it.
+    /// Without a domain, `of` accepts every primitive whose values always fit.
+    /// A `usize` only fits a `u32` on some targets, so that one gets a `cfg`.
     fn add_safe_cast_make_friends(&mut self) {
         if self.ctx.cfg.validation.has_validation() {
             return;
@@ -369,12 +320,9 @@ impl Maker {
         }
     }
 
-    /// A primitive `friend` converts with `as`, which may round into a float
-    /// or truncate into an integer. `Make` allows that: a float rounds, and an
-    /// integer is range-checked first (`friend_narrow`). Comparisons,
-    /// arithmetic, and bit operations must not silently change a value, so
-    /// `Rel`, `Math`, and `Bit` need a source that the raw type holds exactly
-    /// at every pointer width.
+    /// Stops the build for operators and comparisons with a primitive that
+    /// doesn't always fit. The value would change silently, because they can't
+    /// report an error. `of` and `try_of` can, so they accept it.
     fn reject_lossy_relations(&self) -> syn::Result<()> {
         for friend in &self.ctx.cfg.friends {
             let Some(source) = friend.source_primitive()
@@ -435,9 +383,8 @@ impl Maker {
         return Ok(());
     }
 
-    /// A `Make` friend whose value may not fit the raw type
-    /// (`friend_narrow`) reports it as an invalid value, which a type
-    /// without validation has no `error = Name` variant for.
+    /// Stops the build if `try_of` would have an error to report, but the error
+    /// enum of the type has no variant for it. That is so without a domain.
     fn reject_unreported_narrowing(&self) -> syn::Result<()> {
         if self.ctx.cfg.validation.has_validation() || self.ctx.error.is_none()
         {
@@ -461,9 +408,8 @@ impl Maker {
         };
     }
 
-    /// What can overflow the raw type on a width where this `Make` exists.
-    /// An automatic, width-gated `Make` exists only on lossless widths; an
-    /// unconditional friendship has to fit on every width.
+    /// Whether a value of this friend may be too large for the primitive of
+    /// this type.
     fn narrow_source(
         &self,
         friend: &Friend,
@@ -495,8 +441,8 @@ impl Maker {
         return Some(NarrowSource::Primitive(integer));
     }
 
-    /// The range test shared by the panicking and reporting construction
-    /// methods, on the source's value before a lossy cast can truncate it.
+    /// The check whether it is too large. It comes before the cast, because the
+    /// cast would change the number.
     fn friend_narrow(
         &self,
         friend: &Friend,
@@ -520,12 +466,8 @@ impl Maker {
         });
     }
 
-    /// The `{Op}Rhs` traits of the binary operators that have slots, in
-    /// `OPS` order: every right-hand side of such an operator dispatches
-    /// through one. Each is as visible as the items beside the annotated
-    /// one (`visibility`): the operator impls name its `Output`, and a
-    /// friend's blanket impl of a more visible trait would make that
-    /// `Output` part of a more visible interface than the operator's.
+    /// The traits such as `__AddRhs`, one for each operator with a right-hand
+    /// side. Not used with the facet crate, which has its own.
     fn make_rhs_traits(
         &self,
         visibility: &Visibility,
@@ -541,7 +483,7 @@ impl Maker {
         return stream;
     }
 
-    /// The `{Op}Rhs` trait a binary operator dispatches through.
+    /// The name of such a trait.
     fn rhs_trait(
         &self,
         operator: Op,
@@ -549,8 +491,7 @@ impl Maker {
         return self.ctx.names.get(IntegralName::RhsTrait(operator));
     }
 
-    /// Whether `operator` is const: its `{Op}Rhs` trait and impls, its
-    /// checked forms, and its assignments, which forward to them.
+    /// Whether an operator is `const`.
     pub(crate) fn rhs_konst(
         &self,
         operator: &OpSpec,
@@ -558,7 +499,10 @@ impl Maker {
         return self.ctx.cfg.konst_for(&operator.konsts());
     }
 
-    /// The `{Op}Rhs` trait of `operator`, declared with `visibility`.
+    /// Declares one such trait. Everything that can be on the right of `+`
+    /// implements `__AddRhs`. It is only as visible as the type itself,
+    /// otherwise the compiler would complain about a private type in a public
+    /// trait.
     fn rhs_trait_decl(
         &self,
         operator: &OpSpec,
@@ -600,10 +544,8 @@ impl Maker {
         };
     }
 
-    /// How the impls of `slot` take its right-hand side: their generics
-    /// (the target's, outside an impl of it, and a friend's `T`), the
-    /// right-hand type, and its raw operand. A facet capability already
-    /// requires the seal; a const conversion still needs its `[const]` bound.
+    /// How an impl takes this right-hand side: a value of the type, or any
+    /// friend `T`.
     fn rhs_side(
         &self,
         slot: &Slot,
@@ -649,10 +591,7 @@ impl Maker {
         };
     }
 
-    /// Whether `slot`'s `{Op}Rhs` impl can panic: its `form` can, or it
-    /// validates where nothing can fail, but it has no `proven` to skip
-    /// validation through. Only `Self` can be built directly, and the impl
-    /// is not one of the target.
+    /// Whether the operator can panic for this right-hand side.
     pub(crate) fn rhs_panics(
         &self,
         slot: &Slot,
@@ -667,10 +606,8 @@ impl Maker {
         return form.panics || (unproven && self.validation_panics());
     }
 
-    /// `slot`'s `{Op}Rhs` impl, its operator's regular form: the raw
-    /// operands, `body`, then the construction `form` asks for and the
-    /// slot's `Self` output, or the slot's `produce` callback on the raw
-    /// result.
+    /// The impl of the operator for one right-hand side: reads both raw values,
+    /// calculates, and makes the result.
     pub(crate) fn rhs_impl(
         &self,
         operator: &OpSpec,
@@ -679,10 +616,10 @@ impl Maker {
         form: &SlotForm,
         out: &mut CheckedItems<'_>,
     ) {
-        // A default body is selected with its siblings in `facet_slot_group`.
-        match self.slot_plan(operator, slot).placement {
-            Placement::FacetDefault => return,
-            Placement::Inline | Placement::FacetOverride => {}
+        // Then the facet crate has the code, see `facet_slot_group`.
+        let placement = self.slot_plan(operator, slot).placement;
+        if placement == Placement::FacetDefault {
+            return;
         }
         let translation = form.translation;
         let is_konst = self.rhs_konst(operator);
@@ -699,8 +636,8 @@ impl Maker {
         let operation = &body.tokens;
         let result = match slot.produce.is_self() {
             true => {
-                // The impl is not one of the target, which alone can build
-                // `Self` directly: a direct build validates instead.
+                // This impl is not on the type itself, so it can't make a value
+                // directly. It uses `or_panic` instead.
                 let constructor =
                     match self.constructor(body.fails, translation) {
                         Constructor::Panicking(path)
@@ -778,9 +715,8 @@ impl Maker {
                 }
             };
         };
-        // The facet crate's dispatch takes the right-hand type as a parameter:
-        // an override over every friend `T` would overlap the facet crate's
-        // impl for a type a downstream crate could add, so it names each.
+        // With the facet crate, one impl for every friend `T` would conflict
+        // with the ones in that crate. So each friend gets its own.
         if self.facet_operators() && matches!(slot.rhs, RhsKind::Friend(_)) {
             let seal = self.ctx.friends.seal_with_arguments();
             for ty in self.rhs_types(slot) {
@@ -799,7 +735,8 @@ impl Maker {
         }
     }
 
-    /// The dispatch path of a facet operand, default or overridden.
+    /// The facet crate's trait for this right-hand side. `None` if the type
+    /// doesn't use it for operators.
     fn facet_dispatch(
         &self,
         operator: &OpSpec,
@@ -813,10 +750,10 @@ impl Maker {
         return Some(facet.path(&format!("{name}Rhs"), rhs_ty));
     }
 
-    /// Whether the operators go through the facet crate (ADR 0038): in both
-    /// facet modes except on a `saturating` type under `checked`, whose
-    /// operators other than a division cannot fail and so return no
-    /// `Result`, which the facet crate's level would.
+    /// Whether the operators come from the facet crate (ADR 0038). Not for a
+    /// saturating type under `checked`: there only division can fail, so only
+    /// division returns a `Result`. In the facet crate, either all operators do
+    /// or none.
     pub(crate) fn facet_operators(&self) -> bool {
         let cfg = &self.ctx.cfg;
         let saturating_reports = cfg.overlay.arithmetic()
@@ -825,10 +762,7 @@ impl Maker {
         return self.ctx.friends.facet().is_some() && !saturating_reports;
     }
 
-    /// `slot`'s `{Op}Rhs` method of the operator's checked form: the raw
-    /// operands, `operator` checked first, then the result validated into
-    /// an `Option` of the operator's value, or handed to the slot's
-    /// `produce` callback.
+    /// The checked variant in the same impl, such as `checked_add`.
     fn rhs_checked_method(
         &self,
         operator: &OpSpec,
@@ -877,8 +811,8 @@ impl Maker {
         };
     }
 
-    /// An inherent checked form for each right-hand side admitted by the
-    /// inline `{Op}Rhs` trait, `const` exactly when the operator is.
+    /// The method that you call for it, such as `a.checked_add(b)`. It accepts
+    /// everything that `+` accepts.
     pub(crate) fn rhs_checked_form(
         &self,
         operator: &OpSpec,
@@ -914,8 +848,8 @@ impl Maker {
         };
     }
 
-    /// The right-hand types of `slot`: the target, or every friend holding
-    /// its capability, in the friends' order.
+    /// All types that this right-hand side stands for: the type itself, or
+    /// every friend that has the capability.
     fn rhs_types(
         &self,
         slot: &Slot,
@@ -939,11 +873,7 @@ impl Maker {
         };
     }
 
-    /// The header of the `core::ops` impls for the target with the
-    /// right-hand type `rhs_ty` of `slot`. A friend's `{Op}Rhs` impl is
-    /// `const` where its seal impl is, so under `is_konst` a friend's impls
-    /// are `[const]` on the seal, as that impl is. A bound on the `{Op}Rhs`
-    /// trait itself would shadow the `Output` of its impl.
+    /// The generic parameters and the `where` of an operator impl.
     fn rhs_operator_header(
         &self,
         slot: &Slot,
@@ -963,6 +893,9 @@ impl Maker {
         return self.target.external_header(&[], &bounds);
     }
 
+    /// The name of the trait for everything that can be on the right of an
+    /// operator, with the facet crate: one for arithmetic, and one for bit
+    /// operators.
     fn eligibility(
         &self,
         kind: OpKind,
@@ -974,18 +907,17 @@ impl Maker {
         });
     }
 
-    /// Only the expansion names these traits. Cover the marker parameters
-    /// with the complete type, so `Other<D>` is not a potential operand
-    /// just because a downstream crate owns `D` (ADR 0020).
+    /// Writes these traits and their impls. They list every friend by name, so
+    /// that no other crate can add one (ADR 0020).
     fn facet_operand_sets(&self) -> TokenStream {
         let mut out = TokenStream::new();
         let protocol = self.ctx.friends.facet().expect("facet operator");
         let aspects = protocol.facet.item("Aspects");
         let target = self.target.ty();
         let (parameters, clause) = self.target.external_header(&[], &[]);
-        for (kind, name) in crate::zmachinery::facet::rows::SLOT_GROUPS {
-            // `settle_slots` gives all enabled rows of a kind the same
-            // operands. Disabled rows still need a selection in the group.
+        for (kind, name) in SLOT_GROUPS {
+            // All arithmetic operators accept the same types, and so do all bit
+            // operators. So one trait is enough for each group.
             let rows = OPS.iter().filter(|row| {
                 row.kind == kind && !self.ctx.cfg.slots.of(row.op).is_empty()
             });
@@ -994,8 +926,8 @@ impl Maker {
                 continue;
             };
             let marker = self.eligibility(kind);
-            // A bound on `__W` in a where clause is not implied by the
-            // marker. Supertraits on the operand are, including `[const]`.
+            // The requirements must be written after the `:` of the trait. In a
+            // `where`, everyone who uses the trait would have to repeat them.
             let konst = Konst::konst(self.rhs_konst(first));
             let bounds = rows.map(|row| {
                 let path = protocol.path(&row.apply_trait(), &quote! { __W });
@@ -1017,8 +949,8 @@ impl Maker {
         return out;
     }
 
-    /// One selector impl per kind and operand group. No impl is needed
-    /// when every row is disabled or supplies its own concrete body.
+    /// Tells the facet crate for each operator whether to use its own code, the
+    /// code of this type, or nothing.
     fn facet_slot_group(
         &self,
         kind: OpKind,
@@ -1073,8 +1005,8 @@ impl Maker {
         };
     }
 
-    /// The same forwarding methods for concrete inline operands and for
-    /// the facet crate's eligible operands. Keep all assignments after values.
+    /// The impls of `Add` and `AddAssign` and so on. They only call the traits
+    /// above.
     pub(crate) fn rhs_forwards(
         &self,
         operator: &OpSpec,
@@ -1157,7 +1089,8 @@ impl Maker {
         out.extend(assignments);
     }
 
-    /// The protocol and the inherent reporting helper its bodies call, if any.
+    /// Writes everything for friends. The second part is `try_make_friend`, a
+    /// private function that this needs.
     pub(crate) fn ekran_friendship(
         &self,
         visibility: &Visibility,
@@ -1166,8 +1099,8 @@ impl Maker {
         let raw_fn = &self.ctx.raw_fn;
         let capabilities = self.protocol_capabilities();
         let facet = self.ctx.friends.facet().cloned();
-        // Under the facet crate's operators the type's own seal is the
-        // same-type right-hand side's conversion.
+        // With the facet crate, `a + b` reads the raw value of `b` like that of
+        // a friend.
         let same_slot = facet.is_some()
             && self.facet_operators()
             && OPS.iter().any(|operator| {
@@ -1227,9 +1160,9 @@ impl Maker {
         return (quote! { #protocol #grants #rhs_traits }, helper);
     }
 
-    /// One grant replaces a built-in source's seal and default capability
-    /// impls. A custom source keeps its entire protocol together: in
-    /// particular, no runtime cast can bypass a callback or a fit test.
+    /// Accepts a friend with a single line, `impl Grant`, instead of writing
+    /// all traits for it. That works for the type itself and for primitives
+    /// that always fit. All others may need a check, so they return `false`.
     fn facet_grant(
         &self,
         protocol: &FacetProtocol,
@@ -1294,8 +1227,7 @@ impl Maker {
         return true;
     }
 
-    /// The capability traits the protocol declares, in declaration order:
-    /// each one something uses (`protocol_trait_used`).
+    /// The traits for friends that this type needs.
     fn protocol_capabilities(&self) -> Vec<ProtocolCapability> {
         return PROTOCOL_TRAITS
             .iter()
@@ -1309,8 +1241,7 @@ impl Maker {
             .vec();
     }
 
-    /// Whether the type is its own friend with a protocol trait, and so
-    /// implements its own seal.
+    /// Whether the type is its own friend.
     fn own_friendship(&self) -> bool {
         return self
             .ctx
@@ -1323,8 +1254,8 @@ impl Maker {
             });
     }
 
-    /// Whether something uses `capability`'s protocol trait: a friend
-    /// holding it, or `of` and `try_of` (`Make`).
+    /// Whether some friend needs this trait. `of` and `try_of` always need the
+    /// one for `Make`.
     fn protocol_trait_used(
         &self,
         capability: Capability,
@@ -1334,10 +1265,8 @@ impl Maker {
             || (capability == Capability::Make && !cfg.without_of);
     }
 
-    /// The protocol trait of `capability`. `Within` changes how `Make`
-    /// constructs; it has a trait of its own only where `Make` reports
-    /// failure, keeping the `make` that cannot fail for the `of` its
-    /// friends keep.
+    /// The name of the trait for a capability. `Within` only has one under
+    /// `checked`. Otherwise a `Within` friend uses the one for `Make`.
     fn emitted_trait(
         &self,
         capability: Capability,
@@ -1348,8 +1277,7 @@ impl Maker {
         return Some(self.ctx.friends.of(capability).clone());
     }
 
-    /// The capabilities of `friend` that get a protocol impl, with their
-    /// traits, in the order of the capabilities' names.
+    /// The traits that `friend` implements.
     fn emitted_capabilities(
         &self,
         friend: &Friend,
@@ -1366,8 +1294,7 @@ impl Maker {
             .vec();
     }
 
-    /// What the protocol emits for `friend`: its conversion and its
-    /// constructors. `None`: it has no capability with a trait.
+    /// Everything that is needed to write the traits of one friend.
     fn protocol_friend(
         &self,
         friend: &Friend,
@@ -1402,8 +1329,7 @@ impl Maker {
         }
         else if let Some(rescale) = rescale.as_ref().filter(|_| rescale_only)
         {
-            // The seal of a friend that only rescales converts as `make`
-            // does: no other conversion is declared.
+            // If a friend can only be rescaled, reading its value rescales it.
             let raw = &rescale.raw;
             Some(quote! { return #raw; })
         }
@@ -1443,10 +1369,8 @@ impl Maker {
         });
     }
 
-    /// The `make` doc and the constructors `make` and `try_make` call in
-    /// place of `or_panic` and the target's reporting one: a `Within`
-    /// friend's `make` calls `within`, which its `try_make` wraps in `Ok`
-    /// where `make` exists beside it.
+    /// Which functions make a value from this friend. For a `Within` friend
+    /// that is `within`, which checks nothing.
     fn friend_constructors(
         &self,
         friend: &Friend,
@@ -1467,12 +1391,7 @@ impl Maker {
         );
     }
 
-    /// Whether `friend`'s `make` can panic: in its conversion
-    /// (`conversion_panics`), else by the constructor it calls.
-    /// `or_err`, where construction reports failure, can panic only in the
-    /// storage's write test, and the constructor of a `Within` friend only
-    /// writes the storage; every other friend goes through `or_panic`,
-    /// after its range test where it has one (`friend_narrow`).
+    /// Whether `of` can panic for this friend.
     fn make_panics(
         &self,
         friend: &Friend,
@@ -1494,10 +1413,9 @@ impl Maker {
         };
     }
 
-    /// Whether `friend`'s `Make::try_make` can panic: as `make` where it
-    /// reports failure instead; beside `make`, only in the storage's write
-    /// test (`try_make_friend` rejects what the storage refuses, a `Within`
-    /// friend's builds through `within`).
+    /// Whether `try_of` can panic for this friend. It returns an error for an
+    /// invalid value, so only storing the value can panic, or reading it from a
+    /// friend whose published values may be wrong.
     fn try_make_panics(
         &self,
         friend: &Friend,
@@ -1514,8 +1432,7 @@ impl Maker {
         return self.rejecting_write_panics();
     }
 
-    /// Whether `of` over the friends holding `capability` can panic: some
-    /// such friend's `make` can.
+    /// Whether `of` can panic for any friend.
     pub(crate) fn of_panics(
         &self,
         capability: Capability,
@@ -1525,16 +1442,14 @@ impl Maker {
         });
     }
 
-    /// Whether `try_of` can panic: some `Make` friend's `try_make` can.
+    /// Whether `try_of` can panic for any friend.
     pub(crate) fn try_of_panics(&self) -> bool {
         return self.ctx.cfg.friends.iter().any(|it| {
             return it.has(Capability::Make) && self.try_make_panics(it);
         });
     }
 
-    /// The target's constructors the `Make` and `Within` impls call:
-    /// `or_panic` for `make`, and for `try_make` `try_make_friend` beside it or,
-    /// where an invalid value may not panic, `or_err` instead of it.
+    /// Which functions make a value from any other friend.
     fn protocol_construction(&self) -> Construction {
         let or_panic = self.ctx.fp_or_panic.to_token_stream();
         let items = &self.ctx.items;
@@ -1548,8 +1463,7 @@ impl Maker {
             )),
         };
         let error = self.ctx.error.as_ref().map(|it| quote! { #it });
-        // The provided `make` and `try_make` (`Construction`): as those of
-        // a friend without a constructor or a range test of its own.
+        // For a friend that needs no special treatment.
         let make_panics = match self.fixed_form() {
             None => self.rejecting_write_panics(),
             Some(_) => self.validation_panics(),
@@ -1563,10 +1477,9 @@ impl Maker {
         };
     }
 
-    /// The type's facet aspects and what they need (ADR 0038):
-    /// `Aspects`, `Reported` under `checked`, `Saturation` for saturating
-    /// arithmetic, the `produce` callback's `Producer`, and the type's
-    /// single `TypekinMath` selection.
+    /// Tells the facet crate how the operators of this type work: how they
+    /// calculate, whether they panic or return an error, and what they return
+    /// (ADR 0038).
     pub(crate) fn make_facet_operators(
         &self,
         protocol: &FacetProtocol,
@@ -1630,28 +1543,22 @@ impl Maker {
         };
     }
 
-    /// The facet crate's `Produce` of the root's `produce`: `Validated`,
-    /// `RawResult`, or the declared `Producer`, whose impl calls the
-    /// callback on the raw result.
+    /// What the operators return, for the facet crate: the type itself, the
+    /// plain number, or the result of your `produce` function.
     fn facet_produce(
         &self,
         facet: &Facet,
         is_konst: bool,
     ) -> (TokenStream, TokenStream) {
-        let slot = OPS
-            .iter()
-            .flat_map(|operator| self.ctx.cfg.slots.of(operator.op))
-            .next()
-            .expect("the facet crate's operators have a slot");
-        return match &slot.produce {
+        let produce = &self.ctx.cfg.ty_out;
+        return match produce {
             Produce::Type(_) => (facet.item("Validated"), TokenStream::new()),
             Produce::Raw { .. } => {
                 (facet.item("RawResult"), TokenStream::new())
             }
             Produce::Callback { .. } => {
                 let name = self.ctx.names.get(IntegralName::Producer);
-                let output =
-                    self.output_of(slot, true, false, Translation::Unwrap);
+                let output = self.target.operator_output(produce, true, None);
                 let ty = output.ty();
                 let produced =
                     output.produce(quote! { __raw }, &self.no_result());
@@ -1681,8 +1588,8 @@ impl Maker {
         };
     }
 
-    /// The facet crate's `Reported`: the error a failing operator returns
-    /// under `checked`, as `or_err` builds it.
+    /// The error that the operators return under `checked`, for the facet
+    /// crate.
     fn facet_reported(
         &self,
         facet: &Facet,
@@ -1706,8 +1613,8 @@ impl Maker {
                 };
             },
             (true, None) => quote! { return __raw; },
-            // Without validation every raw result is the type: only a
-            // missing one fails.
+            // Without a domain, every number is valid. So the only error is
+            // that there is no result.
             (false, _) => quote! {
                 let _ = __raw;
                 return #none;
