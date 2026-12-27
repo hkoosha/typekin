@@ -1,10 +1,11 @@
-//! Renders the facet crate's primitive layer, `typekin::facet::num` (ADR 0038): the
-//! primitives as traits, so that facet code generic over a type's raw
-//! type calls the functions typekin forwards. One method per row of the
-//! forward tables (`CORE_BITS`, …, `CORE_FLOAT`, `CORE_ASCII`), core's
-//! checked operators, the primitives' constants, and the `try_into_*`
-//! conversions, whose bodies are the integer-backed types' own
-//! (`integral::cast`).
+//! Writes the module `typekin::facet::num`: traits for primitives.
+//!
+//! The facet crate has methods for all of your types, so it doesn't know the
+//! primitive. With the trait `Int`, it can still call `raw.count_ones()`. There
+//! is one method for each row in the tables of `forward.rs`, and a few more.
+//!
+//! It also writes the trait `TryIntoPrim` with `try_into_u8` and so on. Its
+//! code is the same that types without the facet crate get (`integral::cast`).
 
 use proc_macro2::TokenStream;
 use quote::format_ident;
@@ -34,12 +35,13 @@ use crate::zmachinery::values::{
     OPS,
     Op,
     OpKind,
+    OpSpec,
     pointer_width_cfg,
 };
 
 impl RowTrait {
-    /// The associated types this trait's rows use that no supertrait
-    /// declares.
+    /// The associated types that this trait needs, without those of the traits
+    /// above it.
     pub(crate) fn assoc_types(&self) -> Vec<Assoc> {
         let mut used = Vec::new();
         for row in self.rows() {
@@ -58,7 +60,8 @@ impl RowTrait {
         return used;
     }
 
-    /// The primitive trait of this trait's chain that declares `assoc`.
+    /// The trait that declares this associated type. It can be one above this
+    /// trait.
     pub(crate) fn assoc_owner(
         &'static self,
         assoc: Assoc,
@@ -74,19 +77,22 @@ impl RowTrait {
     }
 }
 
-/// An associated type of the primitive layer: a type a row names that
-/// differs per primitive.
+/// A type that is different for each primitive. In the trait, it is an
+/// associated type.
 #[derive(Clone, Copy, Eq, PartialEq)]
 pub(crate) enum Assoc {
-    /// The unsigned integer of the same width; a float's bits.
+    /// The unsigned type of the same size. For a float, that is the type of its
+    /// bits.
     Unsigned,
-    /// The signed integer of the same width.
+    /// The signed type of the same size.
     Signed,
-    /// `[u8; size_of::<Self>()]`.
+    /// `[u8; N]`, with the size of the primitive.
     Bytes,
 }
 
 impl Assoc {
+    /// The associated type for this type. `None` if it is the same for all
+    /// primitives.
     pub(crate) fn of(plain: Plain) -> Option<Self> {
         return match plain {
             Plain::Unsigned => Some(Self::Unsigned),
@@ -96,6 +102,7 @@ impl Assoc {
         };
     }
 
+    /// Its name.
     pub(crate) fn ident(self) -> proc_macro2::Ident {
         let name = match self {
             Self::Unsigned => "Unsigned",
@@ -105,7 +112,7 @@ impl Assoc {
         return format_ident!("{name}");
     }
 
-    /// The type it stands for.
+    /// The type that it stands for.
     fn plain(self) -> Plain {
         return match self {
             Self::Unsigned => Plain::Unsigned,
@@ -115,7 +122,7 @@ impl Assoc {
     }
 }
 
-/// The associated types `row` names.
+/// The associated types that a method needs.
 fn row_assocs(row: &CoreFwd) -> Vec<Assoc> {
     let args = row.args.iter().filter_map(|it| match it {
         Arg::Plain(_, plain) => Assoc::of(*plain),
@@ -128,8 +135,7 @@ fn row_assocs(row: &CoreFwd) -> Vec<Assoc> {
     return args.chain(ret).collect();
 }
 
-/// A plain type as the trait names it: one that follows the primitive by
-/// its associated type.
+/// A type as the trait writes it: `u32`, or `Self::Unsigned`.
 pub(crate) fn plain(it: Plain) -> TokenStream {
     if let Some(fixed) = it.fixed() {
         return fixed;
@@ -139,17 +145,19 @@ pub(crate) fn plain(it: Plain) -> TokenStream {
     return quote! { Self::#ident };
 }
 
-/// A method: its signature, and the arguments its impl passes on.
+/// A method of a trait.
 struct Method {
     name: proc_macro2::Ident,
     receiver: Option<TokenStream>,
     params: Vec<(proc_macro2::Ident, TokenStream)>,
     ret: TokenStream,
-    /// The impl's body; `None`: the primitive's function of the same name.
+    /// Its code. `None` if it calls the method of the primitive with the same
+    /// name.
     body: Option<TokenStream>,
 }
 
 impl Method {
+    /// A method from the tables.
     fn of_row(row: &CoreFwd) -> Self {
         return Self {
             name: format_ident!("{}", row.name.name()),
@@ -160,8 +168,8 @@ impl Method {
         };
     }
 
-    /// Core's checked form of an operator: arithmetic, shifts, and
-    /// negation have one.
+    /// A method such as `checked_add`. `None` if the primitive has none, as for
+    /// `&`.
     fn checked_operator(op: Op) -> Option<Self> {
         let spec = op.spec();
         let params = match spec.kind {
@@ -181,8 +189,8 @@ impl Method {
         });
     }
 
-    /// `is_zero`, which facet code compares with instead of needing
-    /// `PartialEq` on the primitive.
+    /// Whether the number is 0. The code of the facet crate can't write `== 0`,
+    /// because it doesn't know the primitive.
     fn is_zero() -> Self {
         return Self {
             name: format_ident!("is_zero"),
@@ -193,9 +201,8 @@ impl Method {
         };
     }
 
-    /// `bit_and`, `bit_or`, `bit_xor`, and `bit_not`: the bitwise
-    /// operators of `OPS` as methods, for facet code (`FlagSet`) generic
-    /// over the raw type, where `const` operator traits are unstable.
+    /// A method such as `bit_and`. The code of the facet crate can't write `&`,
+    /// because it doesn't know the primitive.
     fn bitwise(op: Op) -> Option<Self> {
         let spec = op.spec();
         let binary = match (spec.kind, op) {
@@ -204,8 +211,7 @@ impl Method {
             (OpKind::Arith | OpKind::Shift | OpKind::Unary, _) => return None,
         };
         let token = spec.token();
-        let name =
-            format_ident!("bit_{}", spec.method.trim_start_matches("bit"));
+        let name = bit_method(spec);
         let (params, body) = match binary {
             true => (
                 vec![(format_ident!("__rhs"), quote! { Self })],
@@ -222,8 +228,8 @@ impl Method {
         });
     }
 
-    /// `from_hex_bits`: the bits of hexadecimal digits, as the unsigned
-    /// type of the width reads them (`bitflag` text).
+    /// Reads a hexadecimal number, for bitflags as text. An `i8` can be
+    /// negative, so the bits are read as a `u8`.
     fn from_hex_bits() -> Self {
         return Self {
             name: format_ident!("from_hex_bits"),
@@ -243,8 +249,7 @@ impl Method {
         };
     }
 
-    /// `unsigned_bits`: the bits as the unsigned type of the width, widened
-    /// to `u128`, which `bitflag` text writes in hexadecimal.
+    /// The bits as a `u128`, for writing them as a hexadecimal number.
     fn unsigned_bits() -> Self {
         return Self {
             name: format_ident!("unsigned_bits"),
@@ -262,6 +267,7 @@ impl Method {
         };
     }
 
+    /// The method without its code.
     fn signature(&self) -> TokenStream {
         let name = &self.name;
         let receiver = self.receiver.iter();
@@ -272,11 +278,12 @@ impl Method {
         };
     }
 
-    /// The impl for `prim`: the primitive's function of the same name. A
-    /// method is called on a reference to `self`, so that method lookup
-    /// finds the primitive's own function before this trait's, whether it
-    /// takes `self` or `&self` (the ASCII queries, `total_cmp`). `math`:
-    /// the free function of `::core::fNN::math` instead.
+    /// The method for this primitive. With `math`, it calls the function in
+    /// `core::f64::math`.
+    ///
+    /// It writes `(&self).count_ones()` and not `self.count_ones()`. Rust then
+    /// always finds the method of the primitive first, even if that one takes
+    /// `&self`. Otherwise the method could call itself forever.
     fn forward(
         &self,
         prim: Num,
@@ -306,7 +313,12 @@ impl Method {
     }
 }
 
-/// `trait.extras`' methods.
+/// The name of the method for a bit operator: `bit_and` for `&`.
+pub(crate) fn bit_method(spec: &OpSpec) -> proc_macro2::Ident {
+    return format_ident!("bit_{}", spec.method.trim_start_matches("bit"));
+}
+
+/// The methods that are not in the tables.
 fn extra_methods(extras: Extras) -> Vec<Method> {
     return match extras {
         Extras::Int => OPS
@@ -323,16 +335,16 @@ fn extra_methods(extras: Extras) -> Vec<Method> {
     };
 }
 
-/// A constant of the primitive layer.
+/// A constant of a trait.
 struct Const {
     name: proc_macro2::Ident,
     ty: TokenStream,
-    /// Its value for every primitive; `None`: the primitive's own constant
-    /// of the same name.
+    /// Its value. `None` if the primitive has a constant with this name.
     literal: Option<TokenStream>,
 }
 
 impl Const {
+    /// A constant that the primitive has too.
     fn own(
         name: &str,
         ty: TokenStream,
@@ -344,11 +356,13 @@ impl Const {
         };
     }
 
+    /// The constant in the trait.
     fn declaration(&self) -> TokenStream {
         let Self { name, ty, .. } = self;
         return quote! { const #name: #ty; };
     }
 
+    /// The constant in the impl for this primitive.
     fn definition(
         &self,
         prim: Num,
@@ -363,7 +377,7 @@ impl Const {
     }
 }
 
-/// `trait.extras`' constants.
+/// The constants of a trait.
 fn extra_consts(extras: Extras) -> Vec<Const> {
     let literal = |name: &str, value: TokenStream| {
         return Const {
@@ -383,17 +397,14 @@ fn extra_consts(extras: Extras) -> Vec<Const> {
     };
 }
 
-/// One trait and its impls.
+/// A trait and its impls for all primitives.
 fn prim_trait(
     it: &RowTrait,
     variant: Variant,
 ) -> TokenStream {
     let name = format_ident!("{}", it.name);
     let doc = doc(it.doc);
-    let konst = match it.konst {
-        true => variant.konst(),
-        false => TokenStream::new(),
-    };
+    let konst = variant.only_if(it.konst).konst();
     let std = it
         .needs_std(variant.nightly())
         .then(|| quote! { #[cfg(feature = "std")] });
@@ -401,10 +412,7 @@ fn prim_trait(
     let supertrait = match it.supertrait {
         Some(supertrait) => {
             let supertrait = format_ident!("{supertrait}");
-            match it.konst {
-                true => variant.bound(quote! { #supertrait }),
-                false => quote! { #supertrait },
-            }
+            variant.only_if(it.konst).bound(quote! { #supertrait })
         }
         None => quote! { ::core::marker::Copy },
     };
@@ -455,8 +463,8 @@ fn prim_trait(
     };
 }
 
-/// `TryIntoPrim`: every primitive as every other, `Ok` only where the value
-/// survives exactly, with the integer-backed types' bodies.
+/// The trait `TryIntoPrim`: converts every primitive to every other one, or
+/// returns an error if that would change the value.
 fn try_into_prim(variant: Variant) -> TokenStream {
     let konst = variant.konst();
     let method = |target: Num| {
@@ -519,7 +527,7 @@ fn try_into_prim(variant: Variant) -> TokenStream {
     };
 }
 
-/// `zz_gen_num_stable.rs` or `zz_gen_num_nightly.rs`: the primitive layer.
+/// The whole file `zz_gen_num_stable.rs` or `zz_gen_num_nightly.rs`.
 pub(crate) fn num(variant: Variant) -> TokenStream {
     let traits = ROW_TRAITS.iter().map(|it| prim_trait(it, variant));
     let try_into = try_into_prim(variant);

@@ -1,7 +1,9 @@
-//! The facet crate's Serde helpers (ADR 0038), feature `serde`: the bodies of
-//! the `Serialize` and `Deserialize` impls typekin generates under `external`.
-//! A rejection states the type's static message (a `FAILURE_*` constant),
-//! then `: ` and what was read, as the inline impls do (ADR 0007).
+//! Writes the module `typekin::facet::serde`, for the feature `serde`.
+//!
+//! Each type has its own small impls of `Serialize` and `Deserialize`. They
+//! call the functions in this module, which do the work. The error messages are
+//! the same as without the facet crate: the message of the type, and then what
+//! was read (ADR 0007).
 
 use proc_macro2::TokenStream;
 
@@ -13,7 +15,7 @@ use crate::typ::bitflag::methods::{
 use crate::zmachinery::lib::Named as _;
 use crate::zmachinery::quote::quote;
 
-/// `typekin::facet::serde`, the same in both trait modules.
+/// The whole module. It is the same for stable and nightly Rust.
 pub(crate) fn serde_module() -> TokenStream {
     let raw = raw_fns();
     let text = text_fns();
@@ -41,7 +43,7 @@ pub(crate) fn serde_module() -> TokenStream {
     };
 }
 
-/// A typekin value as its raw value.
+/// The functions for numbers. They are read and written like the primitive.
 fn raw_fns() -> TokenStream {
     return quote! {
         /// `__value` as its raw value.
@@ -95,8 +97,8 @@ fn raw_fns() -> TokenStream {
     };
 }
 
-/// A text of any owner as `str`. Reading stays in the text's own impl,
-/// which validates before it gives the `String` away.
+/// The function that writes a text type. Each type reads its text itself,
+/// because it checks the text before it takes the `String`.
 fn text_fns() -> TokenStream {
     return quote! {
         /// `__value` as `str`.
@@ -114,8 +116,7 @@ fn text_fns() -> TokenStream {
     };
 }
 
-/// A bitflag enum by name or raw value, and a value by its names and
-/// hexadecimal bits or its bits.
+/// The functions for bitflags: as names, or as a number.
 fn flag_fns() -> TokenStream {
     let int = quote! { crate::num::Int };
     let raw = quote! { <__F::Value as Typekin>::Raw };

@@ -257,9 +257,9 @@ fn lit_macro(
 
 /// Derives that you can write yourself, and the flag that turns off ours. All
 /// others are always generated.
-const ITEM_ATTRS: [(zz::ItemAttr, BitFlag); 2] = [
-    (zz::ItemAttr::Derive(zz::StdTrait::Debug), BitFlag::Debug),
-    (zz::ItemAttr::Derive(zz::StdTrait::Hash), BitFlag::Hash),
+const ITEM_ATTRS: [(zz::StdTrait, BitFlag); 2] = [
+    (zz::StdTrait::Debug, BitFlag::Debug),
+    (zz::StdTrait::Hash, BitFlag::Hash),
 ];
 
 /// Text for the value type. This is written here and not by `integral`, because

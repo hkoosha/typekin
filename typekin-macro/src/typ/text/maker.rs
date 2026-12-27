@@ -116,11 +116,11 @@ pub(crate) fn ekran(
 
 /// Derives that you can write yourself, and the flag that turns off ours.
 /// `Copy` is only possible for a `&'static str`.
-const ITEM_ATTRS: [(zz::ItemAttr, TextFlag); 4] = [
-    (zz::ItemAttr::Derive(zz::StdTrait::Clone), TextFlag::Clone),
-    (zz::ItemAttr::Derive(zz::StdTrait::Copy), TextFlag::Clone),
-    (zz::ItemAttr::Derive(zz::StdTrait::Debug), TextFlag::Debug),
-    (zz::ItemAttr::Derive(zz::StdTrait::Hash), TextFlag::Hash),
+const ITEM_ATTRS: [(zz::StdTrait, TextFlag); 4] = [
+    (zz::StdTrait::Clone, TextFlag::Clone),
+    (zz::StdTrait::Copy, TextFlag::Clone),
+    (zz::StdTrait::Debug, TextFlag::Debug),
+    (zz::StdTrait::Hash, TextFlag::Hash),
 ];
 
 /// Which check failed: a rule, or one of your functions.
@@ -304,10 +304,7 @@ impl TextMaker {
         cfg.check_default(default.as_ref())?;
         let owned = ITEM_ATTRS
             .into_iter()
-            .filter(|(it, _)| {
-                owner.is_copy()
-                    || *it != zz::ItemAttr::Derive(zz::StdTrait::Copy)
-            })
+            .filter(|(it, _)| owner.is_copy() || *it != zz::StdTrait::Copy)
             .vec();
         zz::check_attributes(&item, &zz::LINT_ATTRIBUTES, &owned, cfg.flags)?;
         zz::reject_needless_error(

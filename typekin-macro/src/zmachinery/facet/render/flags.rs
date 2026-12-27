@@ -1,8 +1,14 @@
-//! The facet crate's bitflag traits (ADR 0038): `FlagEnum` and
-//! `FlagEnumNonConst` for the enum, `FlagSet` and `FlagSetNonConst` for the
-//! value type, and the module `flags` with the text grammar and the
-//! iterators. Their bodies are the bitflag method table's
-//! (`bitflag::methods`) facet instance.
+//! Writes the traits for bitflags in the facet crate.
+//!
+//! - `FlagEnum` is for the enum: `Perm::Read`.
+//! - `FlagSet` is for its values: `Perm::Read | Perm::Write`.
+//! - The module `flags` reads and writes them as text, and has the iterators.
+//!
+//! Some methods can't be `const`, such as those that return an iterator. They
+//! are in traits of their own, for example `FlagSetNonConst`.
+//!
+//! The code of the methods comes from `bitflag::methods`, which is also used
+//! without the facet crate.
 
 use proc_macro2::{
     Ident,
@@ -27,14 +33,12 @@ use crate::zmachinery::facet::render::traits::{
 use crate::zmachinery::lib::Named as _;
 use crate::zmachinery::quote::quote;
 
-/// The primitive layer's `Int`, which the generic bodies call.
+/// The path of the trait `Int` for primitives.
 fn int() -> TokenStream {
     return quote! { crate::num::Int };
 }
 
-/// `FlagEnum`: the variants, their names and bits, and the messages of
-/// their Serde failures; the rest builds values of `Value`.
-/// `FlagEnumNonConst`: the iterators.
+/// The traits for the enum.
 fn flag_enum(variant: Variant) -> TokenStream {
     let konst = variant.konst();
     let set = variant.bound(quote! { FlagSet<Flag = Self> });
@@ -143,8 +147,7 @@ fn flag_enum(variant: Variant) -> TokenStream {
     };
 }
 
-/// `FlagSet`: the set algebra over the value type's bits, built through
-/// `try_construct`; `FlagSetNonConst`: its iterators and `contains`.
+/// The traits for the values.
 fn flag_set(variant: Variant) -> TokenStream {
     let konst = variant.konst();
     let raw = variant.bound(int());
@@ -213,8 +216,7 @@ fn flag_set(variant: Variant) -> TokenStream {
     };
 }
 
-/// `Rejection`: why a text is not flag names and bits, with the messages
-/// the inline grammar reports.
+/// The enum `Rejection`: why a text is not a valid value.
 fn rejection() -> TokenStream {
     let variants = ParseFailure::items().map(|it| it.variant());
     let arms = ParseFailure::items().map(|it| {
@@ -248,16 +250,17 @@ fn rejection() -> TokenStream {
     };
 }
 
-/// An iterator struct of `flags` and its `Iterator` impl; `generics`
-/// bound `T` on both.
+/// An iterator: a struct and its impl. `generics` is its type parameter with
+/// its bound.
 fn iterator(
     kind: IterKind,
-    name: &Ident,
+    name: &str,
     fields: TokenStream,
     generics: TokenStream,
     item: TokenStream,
     flag: TokenStream,
 ) -> TokenStream {
+    let name = format_ident!("{name}");
     let int = int();
     let ops = BitOps {
         int: Some(int.clone()),
@@ -283,8 +286,7 @@ fn iterator(
     };
 }
 
-/// `flags`: the text grammar (`format`, `parse`, `Rejection`) and the
-/// iterators the traits return.
+/// The module `flags`.
 fn flags_module() -> TokenStream {
     let int = int();
     let ops = BitOps {
@@ -318,19 +320,9 @@ fn flags_module() -> TokenStream {
         },
     );
     let rejection = rejection();
-    let [
-        items,
-        flags,
-        values,
-    ] = [
-        "IterItems",
-        "IterFlags",
-        "IterValues",
-    ]
-    .map(|it| format_ident!("{it}"));
     let items = iterator(
         IterKind::Items,
-        &items,
+        "IterItems",
         quote! {
             pub(super) index: ::core::primitive::usize,
             pub(super) flag: ::core::marker::PhantomData<__T>,
@@ -346,7 +338,7 @@ fn flags_module() -> TokenStream {
     };
     let flags = iterator(
         IterKind::Flags,
-        &flags,
+        "IterFlags",
         value_fields.clone(),
         quote! { __T: FlagSet },
         quote! { __T::Flag },
@@ -354,7 +346,7 @@ fn flags_module() -> TokenStream {
     );
     let values = iterator(
         IterKind::Values,
-        &values,
+        "IterValues",
         value_fields,
         quote! { __T: FlagSet },
         quote! { __T },
@@ -414,7 +406,7 @@ fn flags_module() -> TokenStream {
     };
 }
 
-/// The bitflag traits and `flags`, and the names the prelude re-exports.
+/// Everything in this file, and the names of the traits for the prelude.
 pub(crate) fn flag_traits(variant: Variant) -> (TokenStream, Vec<Ident>) {
     let flag_enum = flag_enum(variant);
     let flag_set = flag_set(variant);

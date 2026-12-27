@@ -1,6 +1,5 @@
 pub(crate) mod base;
-// Renders `typekin-facet`'s generated modules; only their staleness tests run
-// it.
+// Writes the facet crate. Only `just facet-gen` and a test need it.
 #[cfg(test)]
 pub(crate) mod render;
 pub(crate) mod rows;

@@ -95,7 +95,6 @@ use crate::zmachinery::lib::{
     Check,
     Failure,
     FnAttrs,
-    ItemAttr,
     Key,
     Konst,
     Konsts,
@@ -155,13 +154,13 @@ const POSITIONS: [&str; 2] = [
 const POSITION: &str = "each field needs one `#[bits(..)]` or `#[bit(..)]`";
 
 /// Derives that you can write yourself, and the flag that turns off ours.
-const ITEM_ATTRS: [(ItemAttr, PackedFlag); 6] = [
-    (ItemAttr::Derive(StdTrait::Debug), PackedFlag::Debug),
-    (ItemAttr::Derive(StdTrait::Eq), PackedFlag::Eq),
-    (ItemAttr::Derive(StdTrait::Hash), PackedFlag::Hash),
-    (ItemAttr::Derive(StdTrait::Ord), PackedFlag::Ord),
-    (ItemAttr::Derive(StdTrait::PartialEq), PackedFlag::Eq),
-    (ItemAttr::Derive(StdTrait::PartialOrd), PackedFlag::Ord),
+const ITEM_ATTRS: [(StdTrait, PackedFlag); 6] = [
+    (StdTrait::Debug, PackedFlag::Debug),
+    (StdTrait::Eq, PackedFlag::Eq),
+    (StdTrait::Hash, PackedFlag::Hash),
+    (StdTrait::Ord, PackedFlag::Ord),
+    (StdTrait::PartialEq, PackedFlag::Eq),
+    (StdTrait::PartialOrd, PackedFlag::Ord),
 ];
 
 /// The type that needs only one bit.

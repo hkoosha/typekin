@@ -344,7 +344,7 @@ pub(crate) enum Sign {
 }
 
 /// Another setting that it depends on.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Eq, PartialEq)]
 pub(crate) enum Gate {
     Always,
     /// `math = std`, because nightly's `core::f64::math` doesn't have it.

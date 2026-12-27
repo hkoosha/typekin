@@ -1,3 +1,15 @@
+//! Things that several kinds of types need. From top to bottom:
+//!
+//! - [`Named`]: words that you can write in the attribute, such as
+//!   `storage = enum`.
+//! - [`Konst`]: what can be `const`, depending on your version of Rust.
+//! - [`FnAttrs`], [`ScopeLint`]: attributes of the generated code.
+//! - [`Failure`], [`Messages`]: the text of all error messages.
+//! - [`ErrorEnum`]: the error types.
+//! - [`Validation`], [`ValidationCfg`]: the check of a value.
+//! - [`check_attributes`]: which other attributes your type can have.
+//! - [`Key`], [`parse_inner`]: all settings, and how they are read.
+
 use std::cmp::Ordering;
 use std::collections::BTreeSet;
 use std::sync::LazyLock;
@@ -9,6 +21,7 @@ use proc_macro2::{
     TokenTree,
 };
 use quote::ToTokens;
+use syn::ext::IdentExt as _;
 use syn::parse::{
     Parse,
     ParseStream,
@@ -57,6 +70,7 @@ use crate::zmachinery::values::{
     Width,
 };
 
+/// A path that can be compared and sorted, by the way you wrote it.
 #[derive(Clone)]
 pub(crate) struct PathIdentity {
     path: Path,
@@ -64,6 +78,7 @@ pub(crate) struct PathIdentity {
 }
 
 impl PathIdentity {
+    /// Prepares it.
     pub(crate) fn new(path: Path) -> Self {
         return Self {
             identity: path.to_token_stream().to_string(),
@@ -71,10 +86,12 @@ impl PathIdentity {
         };
     }
 
+    /// The path.
     pub(crate) fn path(&self) -> &Path {
         return &self.path;
     }
 
+    /// The path as text.
     pub(crate) fn identity(&self) -> &str {
         return &self.identity;
     }
@@ -125,20 +142,20 @@ macro_rules! in_order {
 }
 pub(crate) use in_order;
 
-/// A family of names that logic compares, matches, or looks up: an enum
-/// whose text lives in one row table. `of` is the parse boundary.
+/// An enum whose variants have a name. All names of an enum are in one table.
 pub(crate) trait Named: Copy + 'static {
-    /// Every variant with its text, in declaration order:
-    /// `TABLE[i].0 as usize == i`, which each enum asserts at compile time.
+    /// All variants and their names, in the order of the enum.
     const TABLE: &'static [(Self, &'static str)];
 
-    /// `self as usize`: the position in `TABLE`.
+    /// The row in the table.
     fn index(self) -> usize;
 
+    /// The name of this variant.
     fn name(self) -> &'static str {
         return Self::TABLE[self.index()].1;
     }
 
+    /// The variant with this name.
     fn of(name: &str) -> Option<Self> {
         return Self::TABLE
             .iter()
@@ -146,18 +163,15 @@ pub(crate) trait Named: Copy + 'static {
             .map(|(it, _)| *it);
     }
 
-    /// Every variant, in `TABLE` order.
+    /// All variants.
     fn items() -> impl Iterator<Item = Self> {
         return Self::TABLE.iter().map(|(it, _)| *it);
     }
 }
 
-/// "expected `a`, `b`, or `c`": the names of `T`, in `TABLE` order.
+/// An error message with all names: ``expected `a`, `b`, or `c` ``.
 pub(crate) fn expected_choice<T: Named>() -> String {
-    let names = T::TABLE
-        .iter()
-        .map(|(_, name)| format!("`{name}`"))
-        .collect::<Vec<_>>();
+    let names = T::TABLE.iter().map(|(_, name)| format!("`{name}`")).vec();
     return match names.as_slice() {
         [] => String::from("expected nothing"),
         [only] => format!("expected {only}"),
@@ -174,19 +188,17 @@ pub(crate) fn expected_choice<T: Named>() -> String {
     };
 }
 
-/// One name of `T`, which may be a keyword (`storage = enum`). Any other
-/// name is "expected `a`, `b`, or `c`" at the name; a token that is no
-/// identifier is syn's "expected identifier".
+/// Reads one of the names. Keywords work too, such as in `storage = enum`.
 pub(crate) fn parse_choice<T: Named>(input: ParseStream) -> syn::Result<T> {
-    let name = input.call(<Ident as syn::ext::IdentExt>::parse_any)?;
-    return match T::of(&name.to_string()) {
+    let span = input.span();
+    let name = input.call(Ident::parse_any).ok();
+    return match name.and_then(|it| T::of(&it.to_string())) {
         Some(it) => Ok(it),
-        None => name.span().fail(expected_choice::<T>()),
+        None => span.fail(expected_choice::<T>()),
     };
 }
 
-/// `parse_choice` with the span of its name, for diagnostics at the key's
-/// value.
+/// The same, and where you wrote it.
 pub(crate) fn parse_spanned_choice<T: Named>(
     input: ParseStream
 ) -> syn::Result<(T, Span)> {
@@ -194,8 +206,8 @@ pub(crate) fn parse_spanned_choice<T: Named>(
     return Ok((parse_choice(input)?, span));
 }
 
-/// Shared const requirements (ADR 0010). An operation may have alternative
-/// routes to a const implementation, each with its own prerequisites.
+/// Something that may be `const`. It depends on your version of Rust (ADR
+/// 0010).
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub(crate) enum Konsts {
     Add,
@@ -225,8 +237,7 @@ pub(crate) enum Konsts {
     PartialEq,
     PartialOrd,
     Rem,
-    /// The impls of the facet traits (`with = external`, ADR 0038): `const impl`
-    /// needs nightly.
+    /// The impls for the traits of the facet crate.
     Facet,
     Shl,
     Shr,
@@ -241,17 +252,19 @@ pub(crate) enum Konsts {
     Xor,
 }
 
-/// The first compiler level supporting a shared requirement.
+/// The first version of Rust in which it works.
 struct KonstRow {
     konst: Konsts,
     since: Konst,
 }
 
 impl KonstRow {
+    /// Only in nightly.
     const fn nightly(konst: Konsts) -> Self {
         return Self::since(konst, Konst::Nightly);
     }
 
+    /// From this version on.
     const fn since(
         konst: Konsts,
         since: Konst,
@@ -261,8 +274,7 @@ impl KonstRow {
 }
 
 impl Konsts {
-    /// Every variant's row, in declaration order:
-    /// `ROWS[i].konst as usize == i`.
+    /// A row for every variant, in the order of the enum.
     const ROWS: &[KonstRow] = &[
         KonstRow::nightly(Self::Add),
         KonstRow::nightly(Self::And),
@@ -308,8 +320,9 @@ impl Konsts {
 
 in_order!(Konsts::ROWS, konst);
 
-/// In increasing capability order. Only registered names are parsed; the
-/// workspace MSRV selects a level only when the key is omitted.
+/// The setting `konst`: which version of Rust the `const` functions must work
+/// with. From the oldest to the newest. If you don't set it, typekin uses the
+/// oldest version that it supports.
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub(crate) enum Konst {
     None,
@@ -335,7 +348,7 @@ in_order!(Konst::TABLE, 0);
 
 impl Default for Konst {
     fn default() -> Self {
-        // Cargo sets this when compiling typekin-macro, not its consumer.
+        // Cargo sets this for typekin and not for your crate.
         static DEFAULT: LazyLock<Konst> = LazyLock::new(|| {
             let mut parts = env!("CARGO_PKG_RUST_VERSION").split('.');
             let mut number = || parts.next().unwrap().parse::<u32>().unwrap();
@@ -347,17 +360,13 @@ impl Default for Konst {
 
 impl Parse for Konst {
     fn parse(input: ParseStream) -> syn::Result<Self> {
-        if !input.peek(syn::Ident) {
-            return input.span().fail(expected_choice::<Self>());
-        }
-
         return parse_choice(input);
     }
 }
 
 impl Konst {
-    /// Resolve the default numerically, using the registered spellings as
-    /// the single source of version numbers. Never round an explicit pin.
+    /// The setting for a version of Rust: the newest one that is not newer than
+    /// it.
     pub(crate) fn for_rust(version: (u32, u32)) -> Self {
         return Self::TABLE
             .iter()
@@ -371,8 +380,8 @@ impl Konst {
             .expect("typekin MSRV must support a registered konst level");
     }
 
-    /// Any one of these routes suffices. Check independent prerequisites
-    /// separately, e.g. both the forward and its primitive must be const.
+    /// Whether one of these can be `const`. If you need all of them, ask for
+    /// each one separately.
     pub(crate) fn enables(
         self,
         flags: &[Konsts],
@@ -382,28 +391,23 @@ impl Konst {
             .any(|&flag| self >= Konsts::ROWS[flag as usize].since);
     }
 
+    /// `[const]`, or nothing. For bounds: `T: [const] Add`.
     pub(crate) fn bonst(is_const: bool) -> Option<TokenStream> {
-        return match is_const {
-            true => Some(quote! { [const] }),
-            false => None,
-        };
+        return is_const.then(|| quote! { [const] });
     }
 
+    /// `const`, or nothing.
     pub(crate) fn konst(is_const: bool) -> Option<TokenStream> {
-        return match is_const {
-            true => Some(quote! { const }),
-            false => None,
-        };
+        return is_const.then(|| quote! { const });
     }
 
+    /// `+ [const] Destruct`, or nothing. A `const` function needs it to drop a
+    /// value of a generic type.
     pub(crate) fn destruct(is_const: bool) -> Option<TokenStream> {
-        return match is_const {
-            true => Some(quote! { + [const] ::core::marker::Destruct }),
-            false => None,
-        };
+        return is_const.then(|| quote! { + [const] ::core::marker::Destruct });
     }
 
-    /// `[const] #bound + [const] Destruct` when `is_const`, else `#bound`.
+    /// A bound with both of them.
     pub(crate) fn bound(
         is_const: bool,
         bound: TokenStream,
@@ -413,7 +417,7 @@ impl Konst {
         return quote! { #bonst #bound #destruct };
     }
 
-    /// Derived and hand-written `Clone` have the same requirement.
+    /// The derive for `Clone`.
     pub(crate) fn derive_clone(self) -> TokenStream {
         return Self::derive_when(
             self.enables(&[Konsts::Clone]),
@@ -421,8 +425,7 @@ impl Konst {
         );
     }
 
-    /// `#[derive_const(traits)]` when `is_konst`, else `#[derive(traits)]`,
-    /// by full path as `derive_attr`.
+    /// `#[derive_const(…)]` or `#[derive(…)]`.
     pub(crate) fn derive_when(
         is_konst: bool,
         traits: TokenStream,
@@ -431,7 +434,7 @@ impl Konst {
         return quote! { #[#meta] };
     }
 
-    /// `derive_when`'s attribute without its brackets, for a `cfg_attr`.
+    /// The same without `#[…]`, for a `cfg_attr`.
     pub(crate) fn derive_meta(
         is_konst: bool,
         traits: TokenStream,
@@ -443,22 +446,19 @@ impl Konst {
     }
 }
 
-/// `#[derive(traits)]` by its full path: `derive` is a prelude macro, which
-/// a caller's item of that name would shadow (built-in attributes such as
-/// `inline`, `repr` and `doc` cannot be shadowed).
+/// `#[derive(…)]` with the full path. You could have a macro called `derive`
+/// yourself.
 pub(crate) fn derive_attr(traits: impl ToTokens) -> TokenStream {
     return quote! { #[::core::prelude::v1::derive(#traits)] };
 }
 
-/// `#[repr(transparent)]`: every typekin type's layout is its field's.
+/// `#[repr(transparent)]`: your type has the same layout as its field.
 pub(crate) fn repr_transparent() -> TokenStream {
     return quote! { #[repr(transparent)] };
 }
 
-/// `Serialize` for `ty` around `serialize`'s body (of `self` and
-/// `serializer`), and `Deserialize` around `deserialize`'s (of
-/// `deserializer`) where there is one. Every Serde function typekin
-/// generates is `#[inline(always)]`.
+/// The impls of `Serialize` and `Deserialize` around these bodies. Without
+/// `deserialize`, there is only the first one.
 pub(crate) fn serde_impls(
     ty: &impl ToTokens,
     serialize: &TokenStream,
@@ -497,33 +497,28 @@ pub(crate) fn serde_impls(
     };
 }
 
-/// What a generated function returns, as far as `#[must_use]` goes.
+/// What a function returns. That decides whether it gets `#[must_use]`.
 #[derive(Clone, Copy)]
 pub(crate) enum Output {
-    /// A trait method's output, which is the trait's to mark, or nothing.
+    /// Nothing, or it is the method of a trait. No `#[must_use]`.
     Unmarked,
-    /// An inherent function's value.
+    /// A value.
     Value,
-    /// An inherent function's value of a type that is `#[must_use]` itself
-    /// (`Result`, `impl Iterator`): a second attribute adds nothing, and
-    /// `clippy::double_must_use` reports it in expanded source.
+    /// A type such as `Result`, which has a `#[must_use]` already.
     MustUseType,
 }
 
-/// The attributes one rule gives every generated function, from two facts:
-/// whether its body can panic, and what it returns.
+/// The attributes of a generated function.
 pub(crate) struct FnAttrs {
-    /// `#[must_use]` on an inherent function that returns a value; written
-    /// before `#[inline(always)]`.
+    /// `#[must_use]`, if it returns a value.
     pub(crate) must_use: Option<TokenStream>,
-    /// `#[track_caller]` on a function or trait method whose body can
-    /// panic, so that the panic reports the caller; written after
-    /// `#[inline(always)]`. A function that calls one that can panic can
-    /// panic: the location passes only through an unbroken chain.
+    /// `#[track_caller]`, if it can panic. The panic then shows the line in
+    /// your code. Every function in between needs it too.
     pub(crate) track_caller: Option<TokenStream>,
 }
 
 impl FnAttrs {
+    /// The attributes for a function that can panic and returns this.
     pub(crate) fn of(
         panics: bool,
         output: Output,
@@ -536,43 +531,37 @@ impl FnAttrs {
     }
 }
 
-/// A lint a family allows on the `const _` scope of its generated code,
-/// and on any generated item it declares outside that scope.
+/// A lint that is turned off for generated code.
 #[derive(Clone, Copy)]
 pub(crate) enum ScopeLint {
     DeadCode,
     UnusedQualifications,
     PrivateBounds,
     UnnecessaryCast,
-    /// Domain checks compare bounds explicitly: `RangeInclusive::contains`
-    /// is not `const`.
+    /// `RangeInclusive::contains` is not `const`, so the code compares by hand.
     ManualRangeContains,
-    /// Generated bindings in refutable patterns are written `__name @ _`,
-    /// so that a caller's constant of the name is an error, not a pattern
-    /// (ADR 0013).
+    /// The code writes `__value @ _`. If you have a constant with this name, it
+    /// is an error and not silently a pattern (ADR 0013).
     RedundantPattern,
-    /// Validation and `next` match an `Option` with `let ... else`, which
-    /// `?` cannot write in a `const fn` on the `rust-version`.
+    /// `?` doesn't work in a `const fn`.
     QuestionMark,
-    /// A generated function may share its name with a type the caller
-    /// named (`make`, `or_panic`); the name is typekin's, the type's is theirs.
+    /// Your type can have the same name as a generated function, such as
+    /// `make`.
     SelfNamedConstructors,
-    /// Code `with = nightly` asks for uses items stable after the
-    /// `rust-version`; it compiles on nightly only, and the `rust-version`
-    /// lane (`xscript/msrv.sh`) checks the default output on it.
+    /// With `konst = nightly`, the code uses functions that older versions
+    /// don't have.
     IncompatibleMsrv,
-    /// A proof that fails at compile time is a `panic!` inside the `const`
-    /// expression it guards.
+    /// A proof that fails is a `panic!` inside of a constant.
     DivergingSubExpression,
-    /// Generated impls repeat the caller's generics as written, a bound
-    /// both inline and in the `where` clause included.
+    /// Your generic parameters are copied as you wrote them.
     MultipleBoundLocations,
-    /// A NaN-free float derives `PartialOrd` and writes `Ord` (no float
-    /// has a derivable `Ord`); both order as its domain's raw values do.
+    /// A float without NaN derives `PartialOrd`, but `Ord` is written by hand.
+    /// Both have the same order.
     DeriveOrdXorPartialOrd,
 }
 
 impl ScopeLint {
+    /// The name of the lint as code.
     fn path(self) -> TokenStream {
         return match self {
             Self::DeadCode => quote! { dead_code },
@@ -601,7 +590,7 @@ impl ScopeLint {
     }
 }
 
-/// The scope lints of the numeric families (integral, float, bitflag).
+/// The lints for integers, floats and bitflags.
 pub(crate) const NUMERIC_LINTS: &[ScopeLint] = &[
     ScopeLint::DeadCode,
     ScopeLint::UnusedQualifications,
@@ -617,7 +606,7 @@ pub(crate) const NUMERIC_LINTS: &[ScopeLint] = &[
     ScopeLint::DeriveOrdXorPartialOrd,
 ];
 
-/// The scope lints of text.
+/// The lints for text.
 pub(crate) const TEXT_LINTS: &[ScopeLint] = &[
     ScopeLint::DeadCode,
     ScopeLint::UnusedQualifications,
@@ -627,13 +616,14 @@ pub(crate) const TEXT_LINTS: &[ScopeLint] = &[
     ScopeLint::MultipleBoundLocations,
 ];
 
-/// One `#[allow(..)]` per lint, in order.
+/// An `#[allow(…)]` for each of them.
 pub(crate) fn lint_allows(lints: &[ScopeLint]) -> TokenStream {
     let lints = lints.iter().map(|it| it.path());
     return quote! { #(#[allow(#lints)])* };
 }
 
-/// `const _: () = { items };` under `lint_allows(lints)`.
+/// Puts code into a `const _: () = { … };`, so that its names don't clash with
+/// yours.
 pub(crate) fn lint_scope(
     lints: &[ScopeLint],
     items: TokenStream,
@@ -647,11 +637,8 @@ pub(crate) fn lint_scope(
     };
 }
 
-/// `unsafe { body }` with the keyword and the braces at `span`, the
-/// annotated type's name (ADR 0011): rustc's `unsafe_code` lint, which
-/// skips what an external macro's own spans cover, reports typekin's
-/// `unsafe` there, so `#![forbid(unsafe_code)]` rejects it. `body` keeps
-/// its spans.
+/// `unsafe { … }` that belongs to the name of your type. So
+/// `#![forbid(unsafe_code)]` works for generated code too (ADR 0011).
 pub(crate) fn unsafe_block(
     span: Span,
     body: TokenStream,
@@ -659,11 +646,8 @@ pub(crate) fn unsafe_block(
     return quote_spanned! { span=> unsafe { #body } };
 }
 
-/// `::core::panic!` with `message`, a literal built at expansion, as a
-/// format string with its braces escaped: the code is the code of a
-/// literal `panic!`, which `"{}"` with an argument is not. The invocation
-/// carries the macro's own edition (`mixed_site`), whose `panic!` always
-/// formats, so the escapes hold in a 2015 or 2018 caller too.
+/// A `panic!` with this message. `{` and `}` are doubled, because the message
+/// is a format string.
 pub(crate) fn panic_with(message: &str) -> TokenStream {
     let escaped = message.replace('{', "{{").replace('}', "}}");
     return quote_spanned! { Span::mixed_site()=>
@@ -671,7 +655,7 @@ pub(crate) fn panic_with(message: &str) -> TokenStream {
     };
 }
 
-/// `expr`'s `Ok` value; its `Err` panics with `message`.
+/// The value in `Ok`. For `Err`, it panics with this message.
 pub(crate) fn unwrap_or_panic(
     expr: TokenStream,
     message: &str,
@@ -687,7 +671,7 @@ pub(crate) fn unwrap_or_panic(
     };
 }
 
-/// `expr`'s `Some` value; `None` panics with `message`.
+/// The value in `Some`. For `None`, it panics with this message.
 pub(crate) fn fail_on_none(
     expr: TokenStream,
     message: &str,
@@ -703,55 +687,48 @@ pub(crate) fn fail_on_none(
     };
 }
 
-/// What failed: the subject of a generated message, `{Type}: {subject}
-/// {verdict}`. One message per type and kind (ADR 0007); `#[track_caller]`
-/// already names the operation's line.
+/// What went wrong. A message looks like `Port: value not in 1..=1023`. The
+/// part after the name is different for each of these (ADR 0007).
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum Failure {
-    /// Validation rejected a raw value on ingress (`or_panic`).
+    /// The value is invalid.
     Value,
-    /// Validation rejected the result of a named operation
-    /// (`result_or_panic`).
+    /// The result of an operation is invalid.
     Result,
-    /// Validation rejected `map`'s value.
+    /// The result of `map` is invalid.
     Map,
-    /// Validation rejected the default (`with = default_or_panic`).
+    /// The default value is invalid.
     Default,
-    /// `sequential`'s checked arithmetic overflowed.
+    /// The result is too large (overlay `sequential`).
     Overflow,
-    /// `sequential`'s checked division (`/`, `%`) had a zero divisor.
+    /// A division by zero (overlay `sequential`).
     DivisionByZero,
-    /// `NonZero` storage was handed zero.
+    /// A `NonZero` can't store 0.
     Zero,
-    /// Enum storage was handed a value outside its hull.
+    /// The storage can't hold the value, for example with `storage = enum`.
     Unstorable,
-    /// Validation rejected the result of text `+`.
+    /// The result of `+` for text is invalid.
     TextAdd,
-    /// Validation rejected an untrusted text friend's value.
+    /// The value of a text friend is invalid.
     TextFriend,
-    /// The literal macro's constant, whose tokens follow the message.
+    /// The value in the macro for literals is invalid. It is added to the
+    /// message.
     Literal,
-    /// An operation has no result (`Name::Arithmetic`).
+    /// There is no result, but it is not known why.
     Arithmetic,
-    /// `FromStr` failed: the text does not parse, or validation rejected
-    /// its value (`{Type}ParseError`).
+    /// The text can't be read, or the value in it is invalid.
     Parse,
-    /// A bitflag value's `FromStr` or Serde read text that is no names and
-    /// hex bits; the message names the syntax
-    /// (`text not Perm names and hex bits`) and never the validation.
+    /// The text is not a valid bitflag.
     Syntax,
-    /// A bitflag enum's Serde read a name no variant has (ADR 0028).
+    /// The bitflag has no variant with this name.
     FlagName,
-    /// A bitflag enum's Serde read a raw value no variant has (ADR 0028).
+    /// The bitflag has no variant with this value.
     FlagValue,
-    /// A text's byte length lies outside its `len` (ADR 0032); its verdict
-    /// is the range, given to `Messages::rejection`.
+    /// The text is too short or too long (`len`).
     TextLength,
-    /// A text's character constraints (`chars`, `forbid`, `case`) reject
-    /// one of its characters (ADR 0032); the verdict names the key.
+    /// The text has a character that is not allowed.
     TextCharacter,
-    /// A text does not parse as its `parsed = T` (ADR 0033); the verdict
-    /// names `T`.
+    /// The text is not a valid `T` (`parsed = T`).
     TextParsed,
 }
 
@@ -789,8 +766,8 @@ impl Named for Failure {
 in_order!(Failure::TABLE, 0);
 
 impl Failure {
-    /// Whether the message ends in the type's verdict: not for failures
-    /// that are not validation's.
+    /// Whether the message says which values are valid. That makes no sense for
+    /// some of them, such as a division by zero.
     fn has_verdict(self) -> bool {
         return !matches!(
             self,
@@ -806,20 +783,17 @@ impl Failure {
     }
 }
 
-/// `noun = "..."` and `message = "..."`: the consumer's words for the static
-/// part of failure messages (ADR 0007). Both are literals checked at the
-/// key: not blank, and without a quote or a backtick.
+/// Your own words for messages: the settings `noun` and `message`.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Wording {
-    /// Replaces `{Type}: value` in the ingress message and `{Type}` in
-    /// every other one.
+    /// `noun = "port"` replaces the name of the type.
     noun: Option<String>,
-    /// Replaces the ingress message's whole static part.
+    /// `message = "…"` replaces the whole message for an invalid value.
     pub(crate) message: Option<String>,
 }
 
 impl Wording {
-    /// Parses the value of `noun` or `message`; `false` for any other key.
+    /// Reads `noun` or `message`. `false` for any other setting.
     pub(crate) fn parse_attr(
         &mut self,
         key: Key,
@@ -834,8 +808,7 @@ impl Wording {
     }
 }
 
-/// A `noun` or `message` literal: it is written into failure messages as
-/// it stands, so it holds no quote or backtick (ADR 0007) and some text.
+/// Reads your words. Quotes and backticks are not allowed in messages.
 fn parse_words(input: ParseStream) -> syn::Result<String> {
     let words: syn::LitStr = input.parse()?;
     let value = words.value();
@@ -852,22 +825,22 @@ fn parse_words(input: ParseStream) -> syn::Result<String> {
     return Ok(value);
 }
 
-/// The failure messages of one type, built once from its name, its
-/// validation's verdict, and its `noun` and `message`: string literals,
-/// never formatted at run time. Context (the rejected value, a callback's
-/// reason) is only ever appended after `: ` by the code that has it.
+/// All messages of a type. They are fixed texts, which are ready when your code
+/// is compiled. Details, such as the invalid value, are added at the end.
 #[derive(Clone)]
 pub(crate) struct Messages {
+    /// The name of the type.
     ty: String,
-    /// `not in 1..=9`, `rejected by is_even`, both, or `None` without
-    /// validation.
+    /// Which values are valid: `not in 1..=9`, or `rejected by is_even`.
     verdict: Option<String>,
-    /// What `FromStr` reads: `a u32`, `Perm names and hex bits`.
+    /// What a text must look like: `a u32`.
     syntax: String,
+    /// Your own words.
     wording: Wording,
 }
 
 impl Messages {
+    /// Prepares all messages.
     pub(crate) fn new(
         ty: &Ident,
         verdict: Option<String>,
@@ -875,20 +848,19 @@ impl Messages {
         wording: &Wording,
     ) -> Self {
         return Self {
-            ty: syn::ext::IdentExt::unraw(ty).to_string(),
+            ty: ty.unraw().to_string(),
             verdict,
             syntax,
             wording: wording.clone(),
         };
     }
 
-    /// What leads every message but the ingress one: `noun`, else the
-    /// type's name.
+    /// How a message starts: with `noun`, or else the name of the type.
     pub(crate) fn lead(&self) -> &str {
         return self.wording.noun.as_deref().unwrap_or(&self.ty);
     }
 
-    /// `syntax` for text that should hold a `raw`: `a u32`, `an i8`.
+    /// The name of a primitive with its article: `a u32`, `an i8`.
     pub(crate) fn raw_syntax(raw: Num) -> String {
         let name = raw.name();
         let article = match name.starts_with([
@@ -901,17 +873,13 @@ impl Messages {
         return format!("{article} {name}");
     }
 
-    /// The verdict, or `rejected` where nothing validates.
+    /// Which values are valid. `rejected` if there is no rule.
     fn verdict(&self) -> &str {
         return self.verdict.as_deref().unwrap_or("rejected");
     }
 
-    /// The literal a `failure` panics with, which is also the static part
-    /// of every other message of that kind (an error's `message()`, the
-    /// start of its `Display`, Serde's rejection, the literal macro's
-    /// error): `IntervalMs: value not in 200..=60000`. `message` replaces
-    /// the ingress (`Value`) literal, `noun` its `{Type}: value` and the
-    /// `{Type}` of every other literal.
+    /// The message for this failure: `Port: value not in 1..=1023`. It is used
+    /// everywhere: for panics, errors, Serde and the macro for literals.
     pub(crate) fn panic(
         &self,
         failure: Failure,
@@ -919,18 +887,13 @@ impl Messages {
         let lead = self.lead();
         let subject = failure.name();
         let verdict = self.verdict();
-        let value = Failure::Value.name();
         return match failure {
-            Failure::Value => match (&self.wording.message, &self.wording.noun)
-            {
-                (Some(message), _) => message.clone(),
-                (None, Some(noun)) => format!("{noun} {verdict}"),
-                (None, None) => format!("{}: {value} {verdict}", self.ty),
-            },
+            Failure::Value => self.rejection(failure, verdict),
             Failure::Parse => {
                 let syntax = &self.syntax;
                 match &self.verdict {
                     Some(verdict) => {
+                        let value = Failure::Value.name();
                         format!(
                             "{lead}: {subject} {syntax} or {value} {verdict}"
                         )
@@ -944,7 +907,7 @@ impl Messages {
         };
     }
 
-    /// The literal before appended context: `failure`'s message and `: `.
+    /// The same with `: ` at the end, for adding details.
     pub(crate) fn head(
         &self,
         failure: Failure,
@@ -952,13 +915,9 @@ impl Messages {
         return format!("{}: ", self.panic(failure));
     }
 
-    /// The static part of one ingress rejection whose verdict is its own,
-    /// not the type's: a text whose validation has several parts rejects
-    /// with the part that failed (`DisplayName: length not in 3..=30`,
-    /// `Username: value rejected by check`; ADR 0032). `message` replaces
-    /// every such literal, as it replaces the ingress message; `noun`
-    /// replaces `{Type}: value` for `Value` and `{Type}` otherwise, as in
-    /// [`Messages::panic`].
+    /// The same with another text for which values are valid. A text type uses
+    /// it, because it can say what exactly is wrong: `Name: length not in
+    /// 3..=30`.
     pub(crate) fn rejection(
         &self,
         failure: Failure,
@@ -968,25 +927,23 @@ impl Messages {
         return match (&self.wording.message, &self.wording.noun, failure) {
             (Some(message), _, _) => message.clone(),
             (None, Some(noun), Failure::Value) => format!("{noun} {verdict}"),
-            (None, noun, _) => {
-                let lead = noun.as_deref().unwrap_or(&self.ty);
-                format!("{lead}: {subject} {verdict}")
-            }
+            _ => format!("{}: {subject} {verdict}", self.lead()),
         };
     }
 }
 
-/// `error = ...`: the error type of fallible results.
+/// The setting `error`.
 #[derive(Clone, Debug, Default)]
 pub(crate) enum ErrorChoice {
-    /// `error = ()`, the default: the raw value or `()`.
+    /// `error = ()`, the default. The error is the invalid value, or `()`.
     #[default]
     Unit,
-    /// `error = Name`: typekin generates `Name`.
+    /// `error = PortError`. typekin generates this type.
     Named(Ident),
 }
 
 impl ErrorChoice {
+    /// The name of the error type, if there is one.
     pub(crate) fn named(&self) -> Option<&Ident> {
         return match self {
             Self::Unit => None,
@@ -995,7 +952,7 @@ impl ErrorChoice {
     }
 }
 
-/// `()` or the identifier of the error type to generate.
+/// Reads the setting `error`.
 pub(crate) fn parse_error(input: ParseStream) -> syn::Result<ErrorChoice> {
     let error: Type = input.parse()?;
     return match peeled(&error) {
@@ -1015,8 +972,7 @@ pub(crate) fn parse_error(input: ParseStream) -> syn::Result<ErrorChoice> {
     };
 }
 
-/// Fails at `name` when nothing could be rejected: `error = Name` would
-/// generate an error nothing returns.
+/// Stops the build if you want an error type but every value is valid.
 pub(crate) fn reject_needless_error(
     error: &ErrorChoice,
     rejects: bool,
@@ -1030,9 +986,8 @@ pub(crate) fn reject_needless_error(
     };
 }
 
-/// What a generated error derives as far as its payload allows (ADR
-/// 0007): `Clone`, `Copy`, `Debug`, `PartialEq`, and `Eq` where `eq` (a
-/// float payload has no `Eq`); never `Hash`.
+/// The derives of an error type. `eq` is `false` for floats, because they have
+/// no `Eq`.
 pub(crate) fn error_derive(eq: bool) -> TokenStream {
     let eq = eq.then(|| quote! { ::core::cmp::Eq, });
     return derive_attr(quote! {
@@ -1044,8 +999,7 @@ pub(crate) fn error_derive(eq: bool) -> TokenStream {
     });
 }
 
-/// A zero-sized error with one fixed message (ADR 0007): the layout of
-/// `()`, plus `message()`, `Display` and `core::error::Error`.
+/// An error type that has no data and always the same message.
 pub(crate) fn unit_error(
     name: &Ident,
     visibility: &impl ToTokens,
@@ -1082,8 +1036,7 @@ pub(crate) fn unit_error(
     };
 }
 
-/// `{Type}ParseError`, `FromStr`'s zero-sized error under `error = Name`:
-/// why text did not parse as `ty`, with its `Parse` message.
+/// The error type of `FromStr`, for text that can't be read.
 pub(crate) fn unit_parse_error(
     name: &Ident,
     visibility: &impl ToTokens,
@@ -1091,51 +1044,52 @@ pub(crate) fn unit_parse_error(
     messages: &Messages,
     konst: bool,
 ) -> TokenStream {
-    let ty = syn::ext::IdentExt::unraw(ty);
+    let ty = ty.unraw();
     let doc = format!(" Why text did not parse as a [`{ty}`].");
     let message = messages.panic(Failure::Parse);
     return unit_error(name, visibility, &doc, &message, konst);
 }
 
-/// One variant of a generated error enum.
+/// One variant of an error type.
 #[derive(Clone)]
 pub(crate) struct ErrorArm {
-    /// The variant as declared, with its documentation.
+    /// The variant and its documentation.
     pub(crate) declaration: TokenStream,
-    /// The pattern `message()` matches it by: `Self::Invalid(_)`.
+    /// The pattern for `message()`: `Self::Invalid(_)`.
     pub(crate) pattern: TokenStream,
-    /// What `message()` returns for it.
+    /// What `message()` returns.
     pub(crate) message: String,
-    /// The pattern `Display` matches it by, binding what `context` reads:
-    /// `Self::Invalid(value)`.
+    /// The pattern for `Display`: `Self::Invalid(value)`.
     pub(crate) display: TokenStream,
-    /// What `Display` writes after the message and `: `; `None` writes the
-    /// message alone.
+    /// The code that adds details to the message. `None` if there are none.
     pub(crate) context: Option<TokenStream>,
-    /// Where `Display` can say more than `message()`: the expression of a
-    /// `&'static str` that replaces the message and `: `, over `display`'s
-    /// bindings.
+    /// A more exact message for `Display`, if there is one.
     pub(crate) head: Option<TokenStream>,
 }
 
-/// An error enum of `arms` (ADR 0007): `message()`, `Display` (the
-/// message, then `: ` and the arm's context), and `core::error::Error`.
+/// An error type with several variants. It has a method `message()`, and can be
+/// printed with `{}`. Then it also shows details, such as the invalid value.
 pub(crate) struct ErrorEnum<'a> {
+    /// Its name.
     pub(crate) name: &'a Ident,
+    /// Its visibility.
     pub(crate) visibility: &'a Visibility,
+    /// Its documentation.
     pub(crate) doc: &'a str,
-    /// `error_derive`'s, `None` where the payload allows none.
+    /// Its derives.
     pub(crate) derive: Option<TokenStream>,
     /// Whether `message()` is `const`.
     pub(crate) konst: bool,
-    /// A hand-written `Debug` impl where nothing is derived.
+    /// A `Debug` written by hand, if it can't be derived.
     pub(crate) debug: Option<TokenStream>,
-    /// Whether the impls match on `*self` rather than `self`.
+    /// Whether the code matches on `*self` instead of `self`.
     pub(crate) deref: bool,
+    /// Its variants.
     pub(crate) arms: Vec<ErrorArm>,
 }
 
 impl ErrorEnum<'_> {
+    /// Writes the type and its impls.
     pub(crate) fn tokens(&self) -> TokenStream {
         let Self {
             name,
@@ -1208,43 +1162,45 @@ impl ErrorEnum<'_> {
     }
 }
 
-/// When a constructor evaluates its validation.
+/// When a value is checked.
 #[derive(Clone)]
 pub(crate) enum Check {
+    /// Always.
     Validate,
-    /// Only with `debug_assertions` (a clamped value, valid unless NaN):
-    /// release builds construct unchecked, except for this test of an
-    /// invalid value, which runs in every build (a NaN-free float's NaN).
+    /// Only in debug builds, because the value should be valid. This one
+    /// condition is still always checked, for example that a float is not NaN.
     Guarded(TokenStream),
-    /// In a `debug_assert!` with this message: a proof shows the value
-    /// valid, so release builds construct unchecked.
+    /// Only in debug builds, because there is a proof that the value is valid.
+    /// This is the message if it isn't.
     DebugOnly(&'static str),
 }
 
-/// The `debug_assert!` message of a clamped value outside the domain.
+/// The message if a value is invalid after `clamp`.
 pub(crate) const CLAMP_VIOLATED: &str = "typekin clamp violated";
 
-/// What a constructor returns for an invalid value; that also fixes how it
-/// returns the valid one (`Ok`, `Some`, or the bare value).
+/// What a function returns if the value is invalid. That also says how it
+/// returns a valid one.
 pub(crate) enum OnInvalid {
+    /// `Err` with this error, or `Ok`.
     Err(TokenStream),
+    /// `None`, or `Some`.
     None,
-    /// A panic with this literal.
+    /// It panics with this message, or returns the value.
     Panic(String),
-    /// This value instead; the valid one is returned bare.
+    /// This other value, or the value itself.
     Else(TokenStream),
 }
 
-/// The validation of one raw value, an ordered list of conjuncts: the
-/// domain's condition, then each callback's call. As tokens it is their
-/// short-circuit conjunction (`true` without conjuncts), the callbacks
-/// grouped as one operand beside the domain.
+/// The condition for a valid value: the domain, and then your functions.
 pub(crate) struct Validation {
+    /// The condition for the domain.
     domain: Option<TokenStream>,
+    /// The calls of your functions.
     callbacks: Vec<TokenStream>,
 }
 
 impl Validation {
+    /// The condition for this value.
     pub(crate) fn new(
         domain: Option<TokenStream>,
         callbacks: &[Path],
@@ -1257,8 +1213,7 @@ impl Validation {
         };
     }
 
-    /// A validation without a domain whose callbacks' conditions the
-    /// caller wrote, in order.
+    /// A condition that only consists of these calls.
     pub(crate) fn calls(calls: Vec<TokenStream>) -> Self {
         return Self {
             domain: None,
@@ -1266,19 +1221,16 @@ impl Validation {
         };
     }
 
-    /// The statements ending a constructor's body: check the raw value,
-    /// return `constructed` (built from it), else fail as `on_invalid`
-    /// says. Without anything to check there is no invalid branch, whose
-    /// error might name a variant the configuration leaves out (ADR 0019).
-    /// `Check::Guarded` and `Check::DebugOnly` check only in debug builds,
-    /// and only when there is something to check.
+    /// The end of a function that makes a value: it checks the value and
+    /// returns it. If there is nothing to check, there is no code for an
+    /// invalid value.
     pub(crate) fn construct(
         &self,
         check: Check,
         on_invalid: OnInvalid,
         constructed: TokenStream,
     ) -> TokenStream {
-        let (valid, invalid, diverges) = on_invalid.branches(constructed);
+        let (valid, invalid, fail) = on_invalid.branches(constructed);
         let checked = self.checks();
         return match check {
             Check::Validate if !checked => quote! { return #valid; },
@@ -1291,10 +1243,6 @@ impl Validation {
                 };
             },
             Check::Guarded(always) => {
-                let fail = match diverges {
-                    true => invalid,
-                    false => quote! { return #invalid; },
-                };
                 let always = quote! {
                     if #always {
                         #fail
@@ -1327,17 +1275,14 @@ impl Validation {
         };
     }
 
-    /// Whether there is anything to check: a domain or a callback.
+    /// Whether there is anything to check.
     pub(crate) fn checks(&self) -> bool {
         return self.domain.is_some() || !self.callbacks.is_empty();
     }
 
-    /// `construct` under `Check::Validate` for a value the storage may
-    /// still refuse: `stored` is the storage's safe constructor, an
-    /// `Option`, and `constructed` is built from its `Some`, bound to
-    /// `value`. Its `None` takes the one invalid branch with the values
-    /// validation rejects, where LLVM merges the two tests, rather than
-    /// panicking on its own. Only for a validation that `checks`.
+    /// The same if the storage can also refuse the value, such as a `NonZero`.
+    /// `stored` is the code that tries to store it. Both cases return the same
+    /// error, so the compiler can turn them into one check.
     pub(crate) fn construct_stored(
         &self,
         on_invalid: OnInvalid,
@@ -1345,11 +1290,7 @@ impl Validation {
         constructed: TokenStream,
     ) -> TokenStream {
         assert!(self.checks(), "a refused write needs an invalid branch");
-        let (valid, invalid, diverges) = on_invalid.branches(constructed);
-        let fail = match diverges {
-            true => invalid,
-            false => quote! { return #invalid; },
-        };
+        let (valid, _, fail) = on_invalid.branches(constructed);
         return quote! {
             if #self {
                 if let ::core::option::Option::Some(__value @ _) = #stored {
@@ -1362,12 +1303,12 @@ impl Validation {
 }
 
 impl OnInvalid {
-    /// A constructor's valid and invalid results for `constructed`, and
-    /// whether the invalid one diverges (a panic).
+    /// The code for a valid value and for an invalid one. The third one is the
+    /// second as a statement that leaves the function.
     fn branches(
         self,
         constructed: TokenStream,
-    ) -> (TokenStream, TokenStream, bool) {
+    ) -> (TokenStream, TokenStream, TokenStream) {
         let diverges = matches!(self, Self::Panic(_));
         let (valid, invalid) = match self {
             Self::Err(error) => (
@@ -1381,7 +1322,11 @@ impl OnInvalid {
             Self::Panic(message) => (constructed, panic_with(&message)),
             Self::Else(value) => (constructed, value),
         };
-        return (valid, invalid, diverges);
+        let fail = match diverges {
+            true => invalid.clone(),
+            false => quote! { return #invalid; },
+        };
+        return (valid, invalid, fail);
     }
 }
 
@@ -1398,25 +1343,17 @@ impl ToTokens for Validation {
     }
 }
 
-/// The most tokens a validation condition has where the checks that run in
-/// release builds repeat it (`inlines_validation`). Every domain of the
-/// assembly cases stays below it (the largest, `(-5..12 | 87..) & !{10} &
-/// !mul(3)`, has 45), where a call would lengthen optimized code (ADR
-/// 0001); a domain above it, such as a roster of a dozen values or
-/// more, costs more as copies than as one call.
+/// How long a condition can be before it gets its own function. Short ones are
+/// faster if they are copied (ADR 0001). Long ones, such as a list of many
+/// values, would make your program larger.
 const INLINE_VALIDATION_TOKENS: usize = 128;
 
-/// Whether the checks that run in release builds repeat `condition`, a
-/// validation (`ValidationCfg::emit`), rather than call the owner's function
-/// holding it (`ValidationCfg::emit_call`): while it is small. A
-/// bool-returning call costs optimized code, since LLVM folds the
-/// condition's short circuits into selects; a check that runs only in debug
-/// builds or in constant evaluation always calls.
+/// Whether the condition is short enough to be copied.
 pub(crate) fn inlines_validation(condition: &TokenStream) -> bool {
     return token_count(condition.clone()) <= INLINE_VALIDATION_TOKENS;
 }
 
-/// The tokens of `tokens`, a group's delimiters as one.
+/// How long the code is.
 fn token_count(tokens: TokenStream) -> usize {
     return tokens
         .into_iter()
@@ -1429,7 +1366,7 @@ fn token_count(tokens: TokenStream) -> usize {
         .sum();
 }
 
-/// A domain resolved for its value type.
+/// A domain, once it is known whether it is for integers or floats.
 #[derive(Clone)]
 #[allow(clippy::large_enum_variant)]
 pub(crate) enum Resolved {
@@ -1438,7 +1375,7 @@ pub(crate) enum Resolved {
 }
 
 impl Resolved {
-    /// The domain's membership condition on `value`.
+    /// The condition for a value in the domain.
     fn emit(
         &self,
         value: &TokenStream,
@@ -1449,7 +1386,7 @@ impl Resolved {
         };
     }
 
-    /// The domain is symmetric, so negation stays inside it.
+    /// Whether `-x` is always in the domain.
     fn neg_closed(&self) -> bool {
         return match self {
             Self::Int(it) => it.neg_closed(),
@@ -1457,7 +1394,7 @@ impl Resolved {
         };
     }
 
-    /// `abs` of a member is a member.
+    /// Whether `x.abs()` is always in the domain.
     fn abs_closed(&self) -> bool {
         return match self {
             Self::Int(it) => it.abs_closed(),
@@ -1465,7 +1402,7 @@ impl Resolved {
         };
     }
 
-    /// `signum` of a member is a member.
+    /// Whether `x.signum()` is always in the domain.
     fn signum_closed(&self) -> bool {
         return match self {
             Self::Int(it) => it.signum_closed(),
@@ -1474,27 +1411,25 @@ impl Resolved {
     }
 }
 
-/// A type's validation: a set, the consumer's functions (callbacks) that
-/// narrow it, or both.
+/// Which values are valid: the domain, and your functions in it.
 #[derive(Default, Clone)]
 pub(crate) struct ValidationCfg {
-    /// The functions of `domain`, in the order written.
+    /// Your functions.
     pub(crate) callbacks: Vec<Function>,
-    /// The annotated type, which `Self` names in a callback's path.
+    /// Your type, for functions such as `Self::check(_)`.
     owner: Option<TokenStream>,
-    /// The set of `domain`, without its callbacks.
+    /// The domain without your functions.
     pub(crate) domain: Option<Domain>,
-    /// The set, resolved.
+    /// The same, once the primitive is known.
     resolved: Option<Resolved>,
+    /// Whether 0 is invalid. Only for packed types with `with = non_zero`.
     non_zero: bool,
-    /// The value type `resolve` typed the domain for, once it has.
+    /// The primitive, once it is known.
     subject: Option<Num>,
 }
 
-/// The call of `callback`, a function a domain names, on `value`. The path
-/// is anchored where the code is hidden
-/// ([`crate::zmachinery::hide::anchor_path`]), and `Self` becomes `owner`,
-/// the annotated type: the call may stand in another type's impl.
+/// The code that calls one of your functions. `Self::check` becomes
+/// `<Port>::check`, because the code can be in an impl of another type.
 pub(crate) fn call_callback(
     callback: &Function,
     owner: Option<&TokenStream>,
@@ -1513,7 +1448,7 @@ pub(crate) fn call_callback(
 }
 
 impl ValidationCfg {
-    /// Names the annotated type, for callbacks written `Self::check(_)`.
+    /// Sets your type.
     pub(crate) fn bind_owner(
         &mut self,
         owner: TokenStream,
@@ -1521,7 +1456,7 @@ impl ValidationCfg {
         self.owner = Some(owner);
     }
 
-    /// The call of `callback` on `value` ([`call_callback`]).
+    /// The code that calls one of your functions.
     pub(crate) fn call(
         &self,
         callback: &Function,
@@ -1530,8 +1465,7 @@ impl ValidationCfg {
         return call_callback(callback, self.owner.as_ref(), value);
     }
 
-    /// The checks of `value` in the order `emit` runs them, each with the
-    /// verdict of its failure: the set, then each callback.
+    /// All conditions one by one, each with its text for the error message.
     pub(crate) fn parts(
         &self,
         value: &TokenStream,
@@ -1545,9 +1479,8 @@ impl ValidationCfg {
         return set.into_iter().chain(callbacks).collect();
     }
 
-    /// The validation of `value`: the domain first, then callbacks in
-    /// declaration order (ADR 0002), so callbacks only see values the domain
-    /// admits.
+    /// The whole condition. The domain comes first, so your functions only get
+    /// values that are in it (ADR 0002).
     pub(crate) fn emit(
         &self,
         value: &TokenStream,
@@ -1564,9 +1497,7 @@ impl ValidationCfg {
         };
     }
 
-    /// `emit` as one call of `function` on `value`: the owner's function
-    /// holding the validation (integral's `is_valid`), so that each
-    /// constructor does not repeat it. Nothing to check without validation.
+    /// The same as a call of a function that has the whole condition.
     pub(crate) fn emit_call(
         &self,
         function: &TokenStream,
@@ -1576,9 +1507,7 @@ impl ValidationCfg {
         return Validation::calls(call.into_iter().collect());
     }
 
-    /// Types the domain (and `non_zero`) for the value type, once, where
-    /// the type is first known (`Cfg::resolve_domain`); every later step
-    /// reads the result (`resolved_for`).
+    /// Checks the domain for this primitive. This is only done once.
     pub(crate) fn resolve(
         &mut self,
         subject: Num,
@@ -1600,13 +1529,12 @@ impl ValidationCfg {
         return Ok(());
     }
 
-    /// The value type the domain was resolved for, `None` before
-    /// `resolve`.
+    /// The primitive, once it is known.
     pub(crate) fn resolved_for(&self) -> Option<Num> {
         return self.subject;
     }
 
-    /// The resolved integer domain, if any.
+    /// The domain, if it is for integers.
     pub(crate) fn resolved(&self) -> Option<&ResolvedDomain> {
         return match self.resolved.as_ref() {
             Some(Resolved::Int(it)) => Some(it),
@@ -1614,7 +1542,7 @@ impl ValidationCfg {
         };
     }
 
-    /// The resolved float domain, if any.
+    /// The domain, if it is for floats.
     pub(crate) fn float_domain(&self) -> Option<&ResolvedFloatDomain> {
         return match self.resolved.as_ref() {
             Some(Resolved::Float(it)) => Some(it),
@@ -1622,36 +1550,33 @@ impl ValidationCfg {
         };
     }
 
-    /// Some NaN passes the domain (exact before the float width is known).
-    /// No domain admits every value, NaN included.
+    /// Whether NaN can be valid. Your functions are not asked.
     pub(crate) fn admits_nan(&self) -> bool {
         return self.domain.as_ref().is_none_or(Domain::admits_nan_untyped);
     }
 
-    /// Negating a valid value always gives a valid value, so `Neg` needs no
-    /// check. Callbacks are opaque: any callback rules this out.
+    /// Whether `-x` is always valid. If you have a function in the domain,
+    /// nobody knows, so it is `false`. The same goes for the next ones.
     pub(crate) fn neg_closed(&self) -> bool {
         return self.callbacks.is_empty()
             && self.resolved.as_ref().is_some_and(Resolved::neg_closed);
     }
 
-    /// `abs` of a valid value is always valid, so `abs` needs no check.
+    /// Whether `x.abs()` is always valid.
     pub(crate) fn abs_closed(&self) -> bool {
         return self.callbacks.is_empty()
             && self.resolved.as_ref().is_some_and(Resolved::abs_closed);
     }
 
-    /// `signum` of a valid value is always valid, so `signum` needs no
-    /// check. Callbacks are opaque: any callback rules this out.
+    /// Whether `x.signum()` is always valid.
     pub(crate) fn signum_closed(&self) -> bool {
         return self.callbacks.is_empty()
             && self.resolved.as_ref().is_some_and(Resolved::signum_closed);
     }
 
-    /// A float `min`, `max`, or `clamp` of valid values is always valid, so
-    /// they need no check: each returns one of its operands, except a NaN
-    /// of either sign. Callbacks are opaque, so they rule this out where a
-    /// NaN passes the domain.
+    /// Whether `min`, `max` and `clamp` of floats always return a valid value.
+    /// They return one of their operands, but NaN can change its sign. So if
+    /// NaN is valid, there must be no function of yours.
     pub(crate) fn select_closed(&self) -> bool {
         return self.float_domain().is_some_and(|it| {
             return it.select_closed()
@@ -1659,9 +1584,8 @@ impl ValidationCfg {
         });
     }
 
-    /// `x + 1` of a valid `x` is valid wherever it does not overflow, so
-    /// `next` needs no check. Callbacks are opaque: any callback rules this
-    /// out.
+    /// Whether `x + 1` is always valid, if it isn't too large for the
+    /// primitive.
     pub(crate) fn successor_closed(&self) -> bool {
         return self.callbacks.is_empty()
             && self
@@ -1669,8 +1593,7 @@ impl ValidationCfg {
                 .is_some_and(ResolvedDomain::successor_closed);
     }
 
-    /// The set as written, for generated documentation and failure messages.
-    /// `!{0}` for `with = non_zero`, which has no domain beside it.
+    /// The domain as you wrote it, without your functions.
     pub(crate) fn domain_text(&self) -> String {
         return match (&self.domain, self.non_zero) {
             (Some(domain), _) => domain.text().to_string(),
@@ -1679,9 +1602,8 @@ impl ValidationCfg {
         };
     }
 
-    /// The domain as a domain expression, callbacks included:
-    /// `(1..=9 | 20..) & self::is_even(_)`. The set comes first, as
-    /// validation checks it. `_` without validation.
+    /// The domain with your functions: `1..=9 & self::is_even(_)`. `_` if every
+    /// value is valid.
     pub(crate) fn domain_dsl(&self) -> String {
         let set = match &self.domain {
             Some(set) if !self.callbacks.is_empty() => set.operand(),
@@ -1697,9 +1619,7 @@ impl ValidationCfg {
         return parts.join(" & ");
     }
 
-    /// What validation demands, for failure messages: `not in {domain}`,
-    /// `rejected by {callbacks}` (each by its last segment), or both;
-    /// `None` without validation.
+    /// The text for error messages: `not in 1..=9 or rejected by is_even`.
     pub(crate) fn verdict(&self) -> Option<String> {
         let domain = self.domain_text();
         let callbacks = self.callbacks.is_empty();
@@ -1714,8 +1634,8 @@ impl ValidationCfg {
         };
     }
 
-    /// Prefer a shorter equivalent set for documentation only. Messages
-    /// and the public `DOMAIN` constant keep the caller's spelling.
+    /// The domain for the documentation. If there is a shorter way to write it,
+    /// that one is used.
     fn doc_domain(&self) -> String {
         let written = self.domain_text();
         let compact = match &self.resolved {
@@ -1736,7 +1656,7 @@ impl ValidationCfg {
             .unwrap_or(written);
     }
 
-    /// The accepted set, intersected with any opaque callbacks.
+    /// The domain and your functions for the documentation.
     pub(crate) fn summary(&self) -> Option<String> {
         if !self.has_validation() {
             return None;
@@ -1758,35 +1678,15 @@ impl ValidationCfg {
         }
         return Some(text);
     }
-}
 
-/// `rejected by is_even, is_small`: the verdict of callbacks.
-pub(crate) fn rejected_by<'a>(
-    callbacks: impl IntoIterator<Item = &'a Function>
-) -> String {
-    return format!("rejected by {}", callback_names(callbacks));
-}
-
-/// `is_even, is_small`: each callback by its last segment.
-pub(crate) fn callback_names<'a>(
-    callbacks: impl IntoIterator<Item = &'a Function>
-) -> String {
-    return callbacks
-        .into_iter()
-        .map(|it| it.name().to_string())
-        .collect::<Vec<_>>()
-        .join(", ");
-}
-
-impl ValidationCfg {
+    /// Whether a value can be invalid.
     pub(crate) fn has_validation(&self) -> bool {
         return !self.callbacks.is_empty()
             || self.domain.is_some()
             || self.non_zero;
     }
 
-    /// Fails with `message` about the validation: at its first callback,
-    /// else at the domain's set.
+    /// An error that points to your function, or else to the domain.
     pub(crate) fn fail_at<T>(
         &self,
         message: String,
@@ -1800,8 +1700,7 @@ impl ValidationCfg {
         };
     }
 
-    /// Zero is rejected at every pointer width. Exact: it reads the
-    /// resolved domain (with `non_zero`), so it runs after resolution.
+    /// Whether 0 is never valid.
     pub(crate) fn domain_excludes_zero(&self) -> bool {
         return match &self.resolved {
             Some(Resolved::Int(it)) => it.excludes_in(|_| Int::NonNegative(0)),
@@ -1816,9 +1715,7 @@ impl ValidationCfg {
         };
     }
 
-    /// The domain (with `non_zero`) admits the primitive's default, `0` or
-    /// `+0.0`, at every pointer width; callbacks are not consulted. Exact
-    /// once resolved, which callers need.
+    /// Whether 0 is always valid. Your functions are not asked.
     pub(crate) fn domain_admits_zero(&self) -> bool {
         return match &self.resolved {
             Some(Resolved::Int(it)) => Width::ALL
@@ -1835,6 +1732,7 @@ impl ValidationCfg {
         };
     }
 
+    /// Sets whether 0 is invalid.
     pub(crate) fn require_non_zero(
         &mut self,
         required: bool,
@@ -1842,6 +1740,7 @@ impl ValidationCfg {
         self.non_zero = required;
     }
 
+    /// Reads `domain`. `false` for any other setting.
     pub(crate) fn parse_attr(
         &mut self,
         attr: Key,
@@ -1857,8 +1756,25 @@ impl ValidationCfg {
     }
 }
 
-/// Fails with `message` at the generic parameters, else at the `where`
-/// clause, of an item that may have neither.
+/// The text for a value that your functions refused: `rejected by is_even`.
+pub(crate) fn rejected_by<'a>(
+    callbacks: impl IntoIterator<Item = &'a Function>
+) -> String {
+    return format!("rejected by {}", callback_names(callbacks));
+}
+
+/// The names of your functions, without the path.
+pub(crate) fn callback_names<'a>(
+    callbacks: impl IntoIterator<Item = &'a Function>
+) -> String {
+    return callbacks
+        .into_iter()
+        .map(|it| it.name().to_string())
+        .vec()
+        .join(", ");
+}
+
+/// Stops the build if the type has generic parameters or a `where`.
 pub(crate) fn reject_generics(
     generics: &syn::Generics,
     message: &str,
@@ -1872,8 +1788,8 @@ pub(crate) fn reject_generics(
     return Ok(());
 }
 
-/// The one field of a tuple struct, else `shape` (the expected shape) at
-/// the item's name or fields.
+/// The only field of a struct. If there are more or none, `shape` is the error
+/// message.
 pub(crate) fn sole_field<'a>(
     item: &'a syn::ItemStruct,
     shape: &str,
@@ -1887,8 +1803,8 @@ pub(crate) fn sole_field<'a>(
     };
 }
 
-/// `ty` as its shape checks see it: without the invisible groups a
-/// `macro_rules!` fragment (`$t:ty`) wraps it in, and without parentheses.
+/// The type without parentheses. If your own macro writes the type, there can
+/// also be invisible ones.
 pub(crate) fn peeled(ty: &Type) -> &Type {
     let mut ty = ty;
     loop {
@@ -1900,6 +1816,7 @@ pub(crate) fn peeled(ty: &Type) -> &Type {
     }
 }
 
+/// The name and visibility of the type for `#[typekin::friend]`.
 pub(crate) fn get_concrete_type(
     item: &syn::Item
 ) -> syn::Result<(&Ident, &Visibility)> {
@@ -1921,7 +1838,7 @@ pub(crate) fn get_concrete_type(
     return Ok((target, visibility));
 }
 
-/// A standard trait an annotated item may name in its `#[derive]`.
+/// A trait that you may derive.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum StdTrait {
     Clone,
@@ -1936,8 +1853,7 @@ pub(crate) enum StdTrait {
 }
 
 impl StdTrait {
-    /// Every variant with its path under `core` and `std`, module and name,
-    /// in declaration order: `ROWS[i].0 as usize == i`.
+    /// The trait, its module and its name, in the order of the enum.
     const ROWS: &'static [(Self, &'static str, &'static str)] = &[
         (Self::Clone, "clone", "Clone"),
         (Self::Copy, "marker", "Copy"),
@@ -1950,8 +1866,7 @@ impl StdTrait {
         (Self::PartialOrd, "cmp", "PartialOrd"),
     ];
 
-    /// The trait `path` names: its name alone, or its whole path under
-    /// `core` or `std`.
+    /// The trait with this path: `Clone`, or `core::clone::Clone`.
     fn of(path: &Path) -> Option<Self> {
         let segments = path.segments.iter().map(|it| &it.ident).vec();
         return Self::ROWS
@@ -1972,6 +1887,7 @@ impl StdTrait {
             .map(|(it, ..)| *it);
     }
 
+    /// Its name.
     fn name(self) -> &'static str {
         return Self::ROWS[self as usize].2;
     }
@@ -1979,9 +1895,8 @@ impl StdTrait {
 
 in_order!(StdTrait::ROWS, 0);
 
-/// Removes the first `#[derive]` entry naming `std` and returns it as
-/// written: bare, or by its full `core::`/`std::` path. A `derive` it
-/// empties is removed.
+/// Removes a trait from your `#[derive(…)]`, because typekin writes it. Returns
+/// it as you wrote it.
 pub(crate) fn take_derive(
     attrs: &mut Vec<Attribute>,
     std: StdTrait,
@@ -2016,15 +1931,7 @@ pub(crate) fn take_derive(
 
 const DERIVE: &str = "derive";
 
-/// What an annotated item may write itself once `without = FLAG` turns
-/// typekin's own off.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(crate) enum ItemAttr {
-    /// `#[derive(Trait)]`, in place of typekin's impl.
-    Derive(StdTrait),
-}
-
-/// The lint attributes an annotated item takes.
+/// Attributes for lints. Your type can have all of them.
 pub(crate) const LINT_ATTRIBUTES: [&str; 5] = [
     "allow",
     "deny",
@@ -2033,16 +1940,14 @@ pub(crate) const LINT_ATTRIBUTES: [&str; 5] = [
     "warn",
 ];
 
-/// Rejects every attribute of an annotated item that typekin does not
-/// handle: another macro or derive could change the type or build it
-/// without validation. The item takes doc comments, lint attributes, and
-/// what `owned` lists while its flag is off, each with the flag of
-/// typekin's own; its fields and variants take doc comments and `nested`.
-/// Runs after `take_derive` has consumed what typekin generates instead.
+/// Stops the build if your type has an attribute that typekin doesn't know. It
+/// could change the type, or make values without a check. `owned` are the
+/// traits that you can derive if you turn off the flag next to them. `nested`
+/// are the attributes that fields and variants can have.
 pub(crate) fn check_attributes<F: Flag>(
     item: &impl Hideable,
     nested: &[&str],
-    owned: &[(ItemAttr, F)],
+    owned: &[(StdTrait, F)],
     flags: Flags<F>,
 ) -> syn::Result<()> {
     for attribute in item.attrs() {
@@ -2061,14 +1966,23 @@ pub(crate) fn check_attributes<F: Flag>(
         let traits = attribute
             .parse_args_with(Punctuated::<Path, Token![,]>::parse_terminated)?;
         for written in &traits {
-            let Some(std) = StdTrait::of(written)
+            let own = StdTrait::of(written)
+                .and_then(|std| owned.iter().find(|(it, _)| *it == std));
+            let Some((std, flag)) = own
             else {
                 return written.fail(format!(
                     "typekin types do not support `#[derive({})]`",
                     spelled(written),
                 ));
             };
-            admit(written, ItemAttr::Derive(std), owned, flags)?;
+            if flags.has(*flag) {
+                return written.fail(format!(
+                    "typekin generates `{}`; `without = {}` lets the item \
+                    derive it",
+                    std.name(),
+                    flag.name(),
+                ));
+            }
         }
     }
     for attribute in item.nested_attributes() {
@@ -2080,7 +1994,7 @@ pub(crate) fn check_attributes<F: Flag>(
     return Ok(());
 }
 
-/// `attribute` is none typekin handles.
+/// The error for an unknown attribute.
 fn unsupported(attribute: &Attribute) -> syn::Result<()> {
     return attribute.fail(format!(
         "typekin types do not support `#[{}]`",
@@ -2088,32 +2002,7 @@ fn unsupported(attribute: &Attribute) -> syn::Result<()> {
     ));
 }
 
-/// Accepts `attr`, written at `at`, where `owned` lists it and its flag is
-/// off.
-fn admit<F: Flag>(
-    at: &impl Spanned,
-    attr: ItemAttr,
-    owned: &[(ItemAttr, F)],
-    flags: Flags<F>,
-) -> syn::Result<()> {
-    let flag = owned
-        .iter()
-        .find(|(it, _)| *it == attr)
-        .map(|(_, flag)| *flag);
-    return match (flag, attr) {
-        (Some(flag), _) if !flags.has(flag) => Ok(()),
-        (Some(flag), ItemAttr::Derive(std)) => at.fail(format!(
-            "typekin generates `{}`; `without = {}` lets the item derive it",
-            std.name(),
-            flag.name(),
-        )),
-        (None, ItemAttr::Derive(std)) => at.fail(format!(
-            "typekin types do not support `#[derive({})]`",
-            std.name(),
-        )),
-    };
-}
-
+/// Reads `[a, b]`.
 pub(crate) fn list<T: Parse>(
     stream: ParseStream
 ) -> syn::Result<impl Iterator<Item = T>> {
@@ -2126,7 +2015,7 @@ pub(crate) fn list<T: Parse>(
     return Ok(items);
 }
 
-/// `{a, b}`: a braced, comma-separated set.
+/// Reads `{a, b}`.
 pub(crate) fn set<T: Parse>(
     stream: ParseStream
 ) -> syn::Result<impl Iterator<Item = T>> {
@@ -2139,6 +2028,7 @@ pub(crate) fn set<T: Parse>(
     return Ok(items);
 }
 
+/// Reads `a` or `[a, b]`.
 pub(crate) fn one_or_list<T: Parse>(
     stream: ParseStream
 ) -> syn::Result<impl Iterator<Item = T>> {
@@ -2152,6 +2042,7 @@ pub(crate) fn one_or_list<T: Parse>(
     return Ok(one.into_iter().chain(many.into_iter().flatten()));
 }
 
+/// Reads `(a, b)`.
 pub(crate) fn tuple<T: Parse>(
     stream: ParseStream
 ) -> syn::Result<impl Iterator<Item = T>> {
@@ -2162,21 +2053,19 @@ pub(crate) fn tuple<T: Parse>(
     return Ok(many);
 }
 
-/// The form of a generated function beside the method it forwards to.
+/// The versions of a generated method.
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub(crate) enum Form {
-    /// `{name}`: the method's own name.
+    /// `pow`
     Regular,
-    /// `try_{name}`: the method's effect, validated into a `Result`.
+    /// `try_pow`: returns a `Result`.
     Try,
-    /// `checked_{name}`: the operation checked first and validated into an
-    /// `Option`, for a method core has no checked form of.
+    /// `checked_pow`: returns an `Option`.
     Checked,
 }
 
 impl Form {
-    /// What the form puts before the method's name in the generated
-    /// function's name.
+    /// What the name starts with.
     pub(crate) fn prefix(self) -> &'static str {
         return match self {
             Self::Regular => "",
@@ -2186,7 +2075,7 @@ impl Form {
     }
 }
 
-/// A configuration argument key, `key = ...`, as read by [`parse_inner`].
+/// All settings that an attribute can have.
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub(crate) enum Key {
     Allow,
@@ -2274,24 +2163,20 @@ impl Named for Key {
 
 in_order!(Key::TABLE, 0);
 
-/// Where a `key = value` list is parsed, which decides the keys
-/// [`rejection`] rules out there.
+/// Where settings are read. Some are not allowed everywhere.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum Site {
-    /// A macro's own arguments or an overlay body: no rule rejects a key, and
-    /// the family reports a key it does not take as an unknown attribute.
+    /// In an ordinary attribute.
     Root,
-    /// The arguments of a fixed-overlay macro (`circular`, `point`, …).
+    /// In a macro that already has an overlay, such as `point`.
     FixedOverlay,
-    /// Bitflag's `integral = [..]`.
+    /// In `integral = […]` of a bitflag.
     Nested,
-    /// The arguments of `packed`.
+    /// In `packed`.
     Packed,
-    /// The arguments of `text`.
-    Text,
 }
 
-/// A key a site rejects, with its message.
+/// Settings that are not allowed somewhere, and why.
 const REJECTIONS: &[(Site, Key, &str)] = &[
     (
         Site::FixedOverlay,
@@ -2330,21 +2215,19 @@ const REJECTIONS: &[(Site, Key, &str)] = &[
     ),
 ];
 
-/// Why `site` rejects `key`, when a rule says it does. [`parse_inner`] asks
-/// before the family sees the key and reports the answer at the key.
-pub(crate) fn rejection(
-    site: Site,
-    key: Key,
-) -> Option<&'static str> {
-    return REJECTIONS
-        .iter()
-        .find(|(at, rejected, _)| *at == site && *rejected == key)
-        .map(|(_, _, message)| *message);
-}
-
 impl Site {
-    /// What a key the family does not take is called here: `packed` names
-    /// it, and the other sites report an unknown attribute.
+    /// Why this key is not allowed here.
+    fn rejection(
+        self,
+        key: Key,
+    ) -> Option<&'static str> {
+        return REJECTIONS
+            .iter()
+            .find(|(site, rejected, _)| *site == self && *rejected == key)
+            .map(|(_, _, message)| *message);
+    }
+
+    /// The error for a setting that is unknown here. `None` for the usual one.
     fn unsupported(
         self,
         key: Key,
@@ -2353,19 +2236,14 @@ impl Site {
             Self::Packed => {
                 Some(format!("`packed` does not support `{}`", key.name()))
             }
-            Self::Root | Self::FixedOverlay | Self::Nested | Self::Text => None,
+            Self::Root | Self::FixedOverlay | Self::Nested => None,
         };
     }
 }
 
-/// Parses `key = value, ...` at `site`. A repeated key is a duplicated arg,
-/// a key [`rejection`] rules out at `site` fails with the rule's message,
-/// and a key `on_attr` rejects fails as [`Site::unsupported`] names it, or
-/// like a name outside [`Key`] as an unknown attribute; all at the key span.
-///
-/// `on_attr` parses the value after `=` and returns `Ok(true)`, or returns
-/// `Ok(false)` to reject the key; it must reject before consuming any
-/// input.
+/// Reads the settings of an attribute. `on_attr` gets each one and reads its
+/// value. If it returns `Ok(false)`, the setting is unknown. Then it must not
+/// have read anything.
 pub(crate) fn parse_inner(
     stream: ParseStream,
     site: Site,
@@ -2375,14 +2253,14 @@ pub(crate) fn parse_inner(
 
     while !stream.is_empty() {
         let here = stream.span();
-        let key = parse_key(stream)?;
+        let key = Key::of(&stream.call(Ident::parse_any)?.to_string());
         if key.is_some_and(|key| !seen.insert(key)) {
             return here.fail("duplicated arg");
         }
 
         stream.parse::<Token![=]>()?;
 
-        if let Some(message) = key.and_then(|key| rejection(site, key)) {
+        if let Some(message) = key.and_then(|key| site.rejection(key)) {
             return here.fail(message);
         }
         if !key.map_or(Ok(false), |key| on_attr(key, stream))? {
@@ -2397,24 +2275,4 @@ pub(crate) fn parse_inner(
         }
     }
     return Ok(());
-}
-
-/// [`Key::of`] an identifier; `None` for `_`, `mod`, `in` and other names.
-/// `mod` and `in` are keywords `Ident` rejects, so they read as unknown
-/// keys; other keywords stay "expected identifier".
-fn parse_key(stream: ParseStream) -> syn::Result<Option<Key>> {
-    if stream.peek(Token![_]) {
-        let _: Token![_] = stream.parse()?;
-        return Ok(None);
-    }
-    if stream.peek(Token![mod]) {
-        let _: Token![mod] = stream.parse()?;
-        return Ok(None);
-    }
-    if stream.peek(Token![in]) {
-        let _: Token![in] = stream.parse()?;
-        return Ok(None);
-    }
-    let key: Ident = stream.parse()?;
-    return Ok(Key::of(&key.to_string()));
 }

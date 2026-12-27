@@ -1,6 +1,13 @@
-//! The facet traits (ADR 0038, ADR 0041): where they are found, the
-//! failure messages they carry, the body of the base trait's impl that
-//! every family shares, and the published domain's extremes.
+//! What a type needs to use the facet crate (ADR 0038).
+//!
+//! The facet crate has traits with ready-made methods. A type only has to say
+//! what is special about it, for example how to check a value. It does that in
+//! its impl of the trait `Typekin`, and this file writes what is in there.
+//! Everything else comes from the crate, so much less code is generated for each
+//! type.
+//!
+//! `without = external` turns this off. Then everything is generated for each
+//! type.
 
 use std::sync::LazyLock;
 
@@ -24,19 +31,19 @@ use crate::zmachinery::values::{
     by_width_grouped,
 };
 
-/// One of the base trait's failure constants: the failure kind whose literal
-/// it holds, its name, and its documentation.
+/// An error message that the methods of the facet crate need.
 pub(crate) struct FacetFailure {
+    /// What went wrong.
     pub(crate) failure: Failure,
+    /// The name of the constant in `Typekin`.
     pub(crate) name: &'static str,
-    /// Read by the generator alone (`facet::render`).
+    /// Its documentation. Only the generator of the facet crate needs it.
     #[cfg_attr(not(test), allow(dead_code))]
     pub(crate) doc: &'static str,
 }
 
-/// The failure kinds facet code panics with, each a `&'static str`
-/// constant of the base trait (ADR 0038): the generator declares them from
-/// this table and every impl defines them from the same rows.
+/// All of these messages. The generator declares a constant for each of them,
+/// and each type sets them to its own text.
 pub(crate) const FACET_FAILURES: &[FacetFailure] = &[
     FacetFailure {
         failure: Failure::Value,
@@ -76,24 +83,27 @@ pub(crate) const FACET_FAILURES: &[FacetFailure] = &[
     },
 ];
 
-/// The path to the facet traits: `external_path`, else `typekin`'s
-/// re-export of `typekin-facet`.
+/// Where the facet crate is.
 #[derive(Clone)]
 pub(crate) struct Facet {
-    /// `external_path` as written; `None` for `::typekin::facet`.
+    /// The setting `external_path`. `None` for `::typekin::facet`.
     path: Option<Path>,
 }
 
-/// Lossless primitive targets in `Num::items()` order at each pointer width.
-/// `From` and the facet descriptor read the same selection.
+/// How many primitives there are.
 const TARGET_COUNT: usize = N::TABLE.len() + F::TABLE.len();
 
+/// To which primitives a type can always be converted, without losing anything.
+/// A `usize` has a different size on each platform, so there is one list for
+/// each size.
 #[derive(PartialEq)]
 pub(crate) struct Conversions([[bool; TARGET_COUNT]; Width::COUNT]);
 
 impl Conversions {
+    /// To none of them.
     pub(crate) const NONE: Self = Self([[false; TARGET_COUNT]; Width::COUNT]);
 
+    /// To all primitives for which `selected` returns `true`.
     pub(crate) fn new(selected: impl Fn(Num, Width) -> bool) -> Self {
         return Self(Width::ALL.map(|width| {
             let mut slots = [false; TARGET_COUNT];
@@ -104,6 +114,7 @@ impl Conversions {
         }));
     }
 
+    /// Whether it can be converted to this primitive.
     pub(crate) fn has(
         &self,
         target: Num,
@@ -116,7 +127,8 @@ impl Conversions {
         return self.0[width.index()][index];
     }
 
-    /// One descriptor per distinct selection, behind its pointer widths.
+    /// The lists as code. Platforms with the same list share it, and the others
+    /// get a `#[cfg(…)]`.
     pub(crate) fn grouped(
         &self
     ) -> impl Iterator<Item = (TokenStream, [bool; TARGET_COUNT])> {
@@ -124,15 +136,17 @@ impl Conversions {
     }
 }
 
-/// The shared suffix of `IntoUsize` and `conversions::Usize`.
+/// The name of the primitive with a capital letter, for names such as
+/// `IntoUsize`.
 pub(crate) fn primitive_suffix(target: Num) -> String {
     let name = target.name();
     let first = char::from(name.as_bytes()[0]).to_ascii_uppercase();
     return format!("{first}{}", &name[1..]);
 }
 
-/// Both the facet renderer and the macro use these exact sets. Match all
-/// widths together so even a pointer-dependent alias costs just one path.
+/// Short names for common lists. `conversions::U8` is easier to read than a
+/// list of many `true` and `false`. The facet crate declares them, and the
+/// generated code uses them.
 pub(crate) static CONVERSION_ALIASES: LazyLock<Vec<(String, Conversions)>> =
     LazyLock::new(|| {
         let mut aliases = Vec::with_capacity(TARGET_COUNT + 2);
@@ -147,23 +161,30 @@ pub(crate) static CONVERSION_ALIASES: LazyLock<Vec<(String, Conversions)>> =
         return aliases;
     });
 
-/// What a family supplies to the base trait's impl.
+/// What a type has to say about itself.
 pub(crate) struct BaseParts<'a> {
+    /// The primitive, or `String`.
     pub(crate) raw: TokenStream,
+    /// The error for an invalid value.
     pub(crate) error: TokenStream,
+    /// To which primitives it can be converted.
     pub(crate) conversions: &'a Conversions,
+    /// The code that checks a value, and `#[track_caller]` if it can panic.
     pub(crate) try_construct: (Option<TokenStream>, TokenStream),
+    /// The code that returns the value.
     pub(crate) raw_body: TokenStream,
 }
 
-/// The domain's extremes (ADR 0023). A width with no accepted
-/// value contributes no builder call.
+/// The smallest and the largest valid value, for the domain that other types
+/// can see (ADR 0023). They can be different for each size of `usize`.
 pub(crate) struct DomainConsts {
+    /// The code for each size. Empty if no value is valid.
     builders: [TokenStream; Width::COUNT],
 }
 
 impl DomainConsts {
-    /// Build each distinct pair only once, without validation.
+    /// Writes the code. `build` turns a number into a value of your type. Sizes
+    /// with the same numbers get the same code.
     pub(crate) fn new<T: Copy + PartialEq>(
         hulls: [Option<(T, T)>; Width::COUNT],
         build: impl Fn(T) -> TokenStream,
@@ -187,6 +208,7 @@ impl DomainConsts {
         return Self { builders };
     }
 
+    /// The code for this size.
     pub(crate) fn builder(
         &self,
         width: Width,
@@ -196,14 +218,8 @@ impl DomainConsts {
 }
 
 impl Facet {
-    fn new(path: Option<&Path>) -> Self {
-        return Self {
-            path: path.cloned(),
-        };
-    }
-
-    /// Resolve the facet crate at `external_path` or `::typekin::facet`. Only the
-    /// explicit inline mode has no facet to redirect.
+    /// The facet crate, if the type uses it. Without it, `external_path` makes
+    /// no sense and is an error.
     pub(crate) fn of(
         enabled: bool,
         path: Option<&Path>,
@@ -215,11 +231,12 @@ impl Facet {
                 "`external_path` requires `external`; remove `without = external`",
             );
         }
-        return Ok(enabled.then(|| Self::new(path)));
+        return Ok(enabled.then(|| Self {
+            path: path.cloned(),
+        }));
     }
 
-    /// An item of `typekin-proof`. A custom `external_path` provides its own
-    /// re-export; otherwise all modes use `::typekin::proof` directly.
+    /// The path of something in the crate `typekin-proof`.
     pub(crate) fn proof(
         facet: Option<&Self>,
         name: &str,
@@ -234,7 +251,8 @@ impl Facet {
         };
     }
 
-    /// A module of `typekin-proof` that only expansions use, or an item in it.
+    /// The path of something in `typekin-proof` that is only meant for
+    /// generated code.
     pub(crate) fn internal(
         facet: Option<&Self>,
         name: &str,
@@ -244,8 +262,7 @@ impl Facet {
         return quote! { #internal::#name };
     }
 
-    /// `{path}::{name}`, a relative `external_path` anchored where the code is
-    /// hidden ([`anchor_path`]).
+    /// The path of something in the facet crate.
     pub(crate) fn item(
         &self,
         name: &str,
@@ -260,7 +277,7 @@ impl Facet {
         };
     }
 
-    /// The failure constants: one literal per `FACET_FAILURES` row.
+    /// The constants with the error messages.
     fn failures(messages: &Messages) -> TokenStream {
         return FACET_FAILURES
             .iter()
@@ -272,6 +289,7 @@ impl Facet {
             .collect();
     }
 
+    /// The list of primitives, by its short name if it has one.
     fn conversions(
         &self,
         targets: &Conversions,
@@ -295,8 +313,7 @@ impl Facet {
             .collect();
     }
 
-    /// The items of the base trait's impl (`Typekin`), inside the family's
-    /// impl header.
+    /// Everything that is in the impl of `Typekin`.
     pub(crate) fn base_items(
         &self,
         parts: BaseParts<'_>,

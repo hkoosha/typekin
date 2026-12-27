@@ -1,7 +1,24 @@
-//! Renders the facet crate's type traits (ADR 0038) into its trait modules:
-//! the type side of each row trait (`CoreBits`, `CoreAscii`, …), whose
-//! default methods call the raw type's primitive trait and validate every
-//! `Self` result; the lossless `Into*` traits; `TryIntoPrim`; and `Counter`.
+//! Writes the methods of your types in the facet crate.
+//!
+//! Most of them are passed on to the primitive. This is what `rotate_left`
+//! looks like:
+//!
+//! ```text
+//! fn rotate_left(self, n: u32) -> Self {
+//!     let raw = Int::rotate_left(self.raw(), n);
+//!     return match Self::try_construct(raw) {
+//!         Ok(it) => it,
+//!         Err(_) => fail(Self::FAILURE_RESULT),
+//!     };
+//! }
+//! ```
+//!
+//! The tables in `forward.rs` and `rows.rs` say which methods there are. The
+//! file also writes:
+//!
+//! - the conversions `into_u32` and `try_into_u8`
+//! - `next` for counters
+//! - the methods for text, with the code from `text::methods`
 
 use proc_macro2::{
     Ident,
@@ -45,7 +62,7 @@ use crate::zmachinery::lib::Named as _;
 use crate::zmachinery::quote::quote;
 use crate::zmachinery::values::Num;
 
-/// `match Self::try_construct(value) { Ok(it) => it, Err(_) => fail }`.
+/// Makes a value of your type. If it is invalid, it panics.
 fn built(value: TokenStream) -> TokenStream {
     return quote! {
         match Self::try_construct(#value) {
@@ -57,7 +74,7 @@ fn built(value: TokenStream) -> TokenStream {
     };
 }
 
-/// `value` as an `Option<Self>`: `None` for an invalid value.
+/// The same as an `Option`: `None` if it is invalid.
 fn built_ok(value: TokenStream) -> TokenStream {
     return quote! {
         match Self::try_construct(#value) {
@@ -67,8 +84,7 @@ fn built_ok(value: TokenStream) -> TokenStream {
     };
 }
 
-/// `value`, an `Option` of the raw type, as an `Option<Self>`: `None` also
-/// for an invalid value.
+/// The same if the primitive already returned an `Option`.
 fn built_option(value: TokenStream) -> TokenStream {
     let built = built_ok(quote! { __value });
     return quote! {
@@ -81,9 +97,8 @@ fn built_option(value: TokenStream) -> TokenStream {
     };
 }
 
-/// The bounds a method that builds `Self` needs in a `const trait`, where
-/// dropping the rejection must be `const`, and `Copy` where it reads a
-/// borrowed type.
+/// The `where` of a method. In nightly, a `const` method must be able to drop
+/// an error. With `copies`, the type must be `Copy`.
 fn method_where(
     konst: bool,
     builds: bool,
@@ -102,7 +117,7 @@ fn method_where(
     return quote! { where #destruct #copy };
 }
 
-/// A row's method on the type.
+/// A method from the tables.
 struct RowMethod<'a> {
     row: &'a CoreFwd,
     owner: &'static RowTrait,
@@ -110,7 +125,7 @@ struct RowMethod<'a> {
 }
 
 impl RowMethod<'_> {
-    /// A type a row passes through, as the type trait names it.
+    /// A type that is not yours, such as `u32`.
     fn plain(
         &self,
         it: Plain,
@@ -124,6 +139,7 @@ impl RowMethod<'_> {
         return quote! { <Self::Raw as crate::num::#owner>::#assoc };
     }
 
+    /// The parameters.
     fn params(&self) -> Vec<TokenStream> {
         let params = self.row.params(|it| self.plain(it));
         return params
@@ -132,13 +148,14 @@ impl RowMethod<'_> {
             .collect();
     }
 
-    /// Whether it reads a borrowed type, which needs `Copy`.
+    /// Whether it reads a value behind a reference. The type must then be
+    /// `Copy`.
     fn copies(&self) -> bool {
         return self.row.recv == Recv::Ref
             || self.row.args.iter().any(|it| matches!(it, Arg::Ref(_)));
     }
 
-    /// The raw values of the wrapped arguments, bound to their names.
+    /// The code that turns the parameters into primitives.
     fn bindings(&self) -> TokenStream {
         return self
             .row
@@ -160,7 +177,7 @@ impl RowMethod<'_> {
             .collect();
     }
 
-    /// The primitive trait's function on the raw values.
+    /// The call of the primitive's method.
     fn call(&self) -> TokenStream {
         let prim = format_ident!("{}", self.owner.name);
         let name = format_ident!("{}", self.row.name.name());
@@ -187,10 +204,12 @@ impl RowMethod<'_> {
         };
     }
 
+    /// What it returns.
     fn output(&self) -> TokenStream {
         return self.row.ret.output(|it| self.plain(it));
     }
 
+    /// The code of the method.
     fn body(&self) -> TokenStream {
         let call = self.call();
         return match self.row.ret {
@@ -224,7 +243,7 @@ impl RowMethod<'_> {
         };
     }
 
-    /// The method with its default body.
+    /// The method itself.
     fn method(&self) -> TokenStream {
         let name = format_ident!("{}", self.row.name.name());
         let builds = !matches!(self.row.ret, Ret::Raw(_));
@@ -233,8 +252,8 @@ impl RowMethod<'_> {
         return self.render(&name, self.output(), builds, panics, self.body());
     }
 
-    /// `checked_{name}`, where the row has a generated checked form: `None`
-    /// where the primitive function would panic or the result is invalid.
+    /// Its version that returns `None`, if typekin has to write that. It first
+    /// tests everything for which the primitive would panic.
     fn checked(&self) -> Option<TokenStream> {
         if self.row.checked != CheckedForm::Generated {
             return None;
@@ -266,6 +285,7 @@ impl RowMethod<'_> {
         return Some(self.render(&name, output, true, false, body));
     }
 
+    /// Puts a method together.
     fn render(
         &self,
         name: &Ident,
@@ -277,7 +297,7 @@ impl RowMethod<'_> {
         let receiver = self.row.recv.receiver().into_iter();
         let params = self.params();
         let bindings = self.bindings();
-        let konst = self.variant.nightly() && self.owner.konst;
+        let konst = self.variant.only_if(self.owner.konst).nightly();
         let bounds = method_where(konst, builds, self.copies());
         let track_caller = panics.then(|| quote! { #[track_caller] });
         return quote! {
@@ -293,25 +313,20 @@ impl RowMethod<'_> {
     }
 }
 
-/// The supertraits of `type_trait`, a type trait of `it`: its parent's (or
-/// `Typekin`), with the raw type bound to the primitive trait, `[const]` in
-/// a `const trait`.
+/// What a trait needs: the trait above it, and that the primitive has these
+/// methods.
 fn type_trait_bounds(
     it: &RowTrait,
     type_trait: &TypeTrait,
     variant: Variant,
 ) -> TokenStream {
-    let konst = it.konst && variant.nightly();
-    let maybe = |bound: TokenStream| match konst {
-        true => quote! { [const] #bound },
-        false => bound,
-    };
+    let variant = variant.only_if(it.konst);
     let prim = format_ident!("{}", it.name);
-    let raw = maybe(quote! { crate::num::#prim });
-    let typekin = maybe(quote! { Typekin<Raw: #raw> });
+    let raw = variant.bound(quote! { crate::num::#prim });
+    let typekin = variant.bound(quote! { Typekin<Raw: #raw> });
     let parent = type_trait.supertrait.map(|parent| {
         let name = format_ident!("{parent}");
-        return maybe(quote! { #name });
+        return variant.bound(quote! { #name });
     });
     return match parent {
         Some(parent) => quote! { #parent + #typekin },
@@ -319,8 +334,8 @@ fn type_trait_bounds(
     };
 }
 
-/// The primitive's constants `type_trait`, a type trait of `it`, repeats:
-/// `BITS` of an integer (its `MIN` and `MAX` are the domain's).
+/// The constants of a trait, such as `BITS`. `MIN` and `MAX` are not there,
+/// because those of your type depend on its domain.
 fn type_trait_consts(
     it: &RowTrait,
     type_trait: &TypeTrait,
@@ -340,8 +355,7 @@ fn type_trait_consts(
         .collect();
 }
 
-/// `type_trait`, a type trait of `it`, under the facet feature its
-/// primitive trait needs.
+/// A whole trait, such as `CoreBits`.
 fn row_type_trait(
     it: &'static RowTrait,
     type_trait: &TypeTrait,
@@ -349,10 +363,7 @@ fn row_type_trait(
 ) -> TokenStream {
     let name = format_ident!("{}", type_trait.name);
     let doc = doc(type_trait.doc);
-    let konst = match it.konst {
-        true => variant.konst(),
-        false => TokenStream::new(),
-    };
+    let konst = variant.only_if(it.konst).konst();
     let std = it
         .needs_std(variant.nightly())
         .then(|| quote! { #[cfg(feature = "std")] });
@@ -381,8 +392,7 @@ fn row_type_trait(
     };
 }
 
-/// A boolean per target avoids generic const expressions in trait bounds.
-/// Each `Supports` impl fixes just its own slot to `true`.
+/// The list `Targets`: to which primitives a type can always be converted.
 fn conversions() -> TokenStream {
     let parameter =
         |it: Num| format_ident!("{}", it.name().to_ascii_uppercase());
@@ -433,8 +443,9 @@ fn conversions() -> TokenStream {
     };
 }
 
-/// Both the descriptor and `Into` are required: a caller's own `From`
-/// alone must not add a named method.
+/// A trait such as `IntoU32`. A type must have an `Into<u32>` and also `u32` in
+/// its list. If you write a `From` yourself, you don't get a new method by
+/// accident.
 fn into_prim(
     variant: Variant,
     target: Num,
@@ -475,7 +486,7 @@ fn into_prim(
     return (name, tokens);
 }
 
-/// `TryIntoPrim`: the type's `try_into_*`, the raw value's conversions.
+/// The trait `TryIntoPrim` with `try_into_u8` and so on.
 fn try_into_prim(variant: Variant) -> TokenStream {
     let konst = variant.konst();
     let raw = variant.bound(quote! { crate::num::TryIntoPrim });
@@ -506,8 +517,7 @@ fn try_into_prim(variant: Variant) -> TokenStream {
     };
 }
 
-/// `Counter`: `next`, `saturating_next`, and `checked_next`, `self + 1`
-/// checked and validated.
+/// The trait `Counter` with `next`, `saturating_next` and `checked_next`.
 fn counter(variant: Variant) -> TokenStream {
     let konst = variant.konst();
     let raw = variant.bound(quote! { crate::num::Int });
@@ -566,12 +576,8 @@ fn counter(variant: Variant) -> TokenStream {
     };
 }
 
-/// `Text`, `TextString`, and `TextEdit`: the text family's methods
-/// (`text::methods`) as default methods, on the `&str` every owner lends
-/// (`as_str`), and on the `String` a `String` text lends (`as_string`) or
-/// gives up (`Typekin::raw`), rebuilt through `try_construct`, which
-/// validates the whole `String`. `Text` needs no feature; the other two
-/// need `alloc`.
+/// The traits for text. `Text` is for all of them. `TextString` and `TextEdit`
+/// are for types with a `String`, and need the feature `alloc`.
 fn text(variant: Variant) -> TokenStream {
     let site = TextSite {
         take: quote! { Typekin::raw(self) },
@@ -637,8 +643,9 @@ fn text(variant: Variant) -> TokenStream {
     };
 }
 
-/// Only empty impls come from `TypekinCore`. Match a single right by
-/// equality so a direct impl with overrides is disjoint from the blanket.
+/// The list `CoreOps`: which of these traits a type takes from the facet crate.
+/// It can also write the impl itself, for example if a proof makes a check
+/// unnecessary.
 fn core_ops(variant: Variant) -> TokenStream {
     let slots = core_slots()
         .map(|slot| format_ident!("{}", slot.name().to_ascii_uppercase()))
@@ -655,9 +662,7 @@ fn core_ops(variant: Variant) -> TokenStream {
                 variant.bound(quote! { Typekin<Raw: #raw> })
             }
             CoreSlot::Forward(owner, type_trait) => {
-                if !owner.konst {
-                    konst = TokenStream::new();
-                }
+                konst = variant.only_if(owner.konst).konst();
                 std = owner
                     .needs_std(variant.nightly())
                     .then(|| quote! { #[cfg(feature = "std")] });
@@ -697,8 +702,8 @@ fn core_ops(variant: Variant) -> TokenStream {
     };
 }
 
-/// The type traits of `zz_gen_stable.rs` or `zz_gen_nightly.rs`, and the
-/// names the prelude re-exports, each with the facet feature it needs.
+/// Everything in this file, and the names of the traits for the prelude. Some
+/// of them need a feature.
 pub(crate) fn type_traits(
     variant: Variant
 ) -> (TokenStream, Vec<(Ident, Option<&'static str>)>) {

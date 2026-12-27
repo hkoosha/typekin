@@ -1,9 +1,34 @@
-//! The facet crate's friend protocols and operators (ADR 0038): the protocol
-//! traits a friend implements for its target and the target's token, the
-//! aspects an `external` type computes with (`Arith`, `Level`, `Produce`), and
-//! per operator of `OPS` its dispatch trait with the one impl that holds
-//! the body. The arithmetic bodies are `compute.rs`'s, so the inline
-//! expansion and the facet crate compute alike.
+//! Writes the operators and the friend traits of the facet crate (ADR 0038).
+//!
+//! Your type has `impl Add for Port`, but the code in it only calls the facet
+//! crate. There, an operator has three steps:
+//!
+//! 1. Turn both sides into the primitive. A friend does that with the trait
+//!    `Seal`.
+//! 2. Calculate. How depends on the overlay: it can wrap around, stop at the
+//!    largest value, or panic (`Arith`).
+//! 3. Make the result: check it, and return it or an error (`Produce` and
+//!    `Level`).
+//!
+//! A type says what it wants for steps 2 and 3 in its impl of `Aspects`. The
+//! facet crate has one struct for each choice, and not one for each overlay.
+//!
+//! The code for step 2 comes from `compute.rs`, which is also used without the
+//! facet crate. So both always calculate the same.
+//!
+//! # Who can use an operator
+//!
+//! A type of yours has private friends. So most traits here have a parameter
+//! `Token`, a type that only the generated code of your type can name. It keeps
+//! the friends of different types apart.
+//!
+//! # Why there are so many `bool`s
+//!
+//! In Rust, a trait can't have two impls that could both fit the same type. So
+//! a type has a list such as `MathOps<true, false, …>`, which says what it
+//! takes from the facet crate. Each impl asks for `true` at one place in the
+//! list ([`require_slot`]). If there is `false`, the type can write its own
+//! impl.
 
 use proc_macro2::{
     Ident,
@@ -22,11 +47,15 @@ use crate::typ::integral::overlay::{
     FACET_ARITHS,
     FacetArith,
 };
+use crate::zmachinery::facet::render::num::bit_method;
 use crate::zmachinery::facet::render::traits::{
     Variant,
     doc,
 };
-use crate::zmachinery::facet::rows::MathOps;
+use crate::zmachinery::facet::rows::{
+    MathOps,
+    SLOT_GROUPS,
+};
 use crate::zmachinery::friend::{
     Capability,
     Grant,
@@ -45,9 +74,7 @@ use crate::zmachinery::values::{
     pointer_width_cfg,
 };
 
-/// The protocol traits, the aspects, the arithmetic types and their impls,
-/// the operator markers (`op`), each operator's dispatch, and the checked
-/// extensions whose names the prelude re-exports.
+/// Everything in this file, and the names of the traits for the prelude.
 pub(crate) fn ops(variant: Variant) -> (TokenStream, Vec<Ident>) {
     let protocol = protocol(variant);
     let grants = grants(variant);
@@ -72,24 +99,17 @@ pub(crate) fn ops(variant: Variant) -> (TokenStream, Vec<Ident>) {
         tokens: TokenStream::new(),
         names: Vec::with_capacity(OPS.len()),
     };
-    let groups =
-        crate::zmachinery::facet::rows::SLOT_GROUPS.map(|(kind, name)| {
-            let slots = format_ident!("{name}");
-            return slot_group(
-                variant,
-                kind,
-                &quote! { #slots },
-                &mut extensions,
-            );
-        });
+    let groups = SLOT_GROUPS.map(|(kind, name)| {
+        let slots = format_ident!("{name}");
+        return slot_group(variant, kind, &quote! { #slots }, &mut extensions);
+    });
     let unary = per_type(variant, OpKind::Unary, &mut extensions);
     let shift = per_type(variant, OpKind::Shift, &mut extensions);
     let math = math_ops(variant);
     let compare = compare(variant);
     let checked = extensions.tokens;
     let tokens = quote! {
-        // The arithmetic bodies call the primitive layer's methods on the
-        // raw values, as `compute.rs` writes them.
+        // The code from `compute.rs` calls methods of these traits.
         use crate::num::{
             Int as _,
             SignedInt as _,
@@ -126,17 +146,16 @@ pub(crate) fn ops(variant: Variant) -> (TokenStream, Vec<Ident>) {
     return (tokens, extensions.names);
 }
 
-/// `[const] Destruct` in the nightly module: what a `const` body drops.
+/// `[const] Destruct` for nightly. A `const` function needs it to drop a value.
 fn destruct(variant: Variant) -> Option<TokenStream> {
     return variant
         .nightly()
         .then(|| quote! { [const] ::core::marker::Destruct });
 }
 
-/// `Compare`: the bodies a type's `PartialOrd` impls forward to under
-/// `external`, as its operators forward to `{Op}Rhs` (ADR 0038). Only
-/// `partial_cmp` forwards; `lt`, `le`, `gt`, and `ge` are core's defaults.
-/// Every `Copy` type has it.
+/// The trait `Compare`, for `<` and `>=` with your own type, friends and
+/// primitives. The impl of `PartialOrd` for your type calls it. `==` is not in
+/// here.
 fn compare(variant: Variant) -> TokenStream {
     let konst = variant.konst();
     let typekin = variant.bound(quote! { Typekin });
@@ -183,14 +202,14 @@ fn compare(variant: Variant) -> TokenStream {
             }
         }
 
-        // Short enough that rustfmt keeps it on one line in both modules.
+        // The names are short, so that rustfmt keeps it on one line in both
+        // files.
         #konst impl<W: #typekin + Copy, Token> Compare<Token> for W {}
     };
 }
 
-/// `Seal`, `TryMake`, `Make`, the capability markers, `Within`, and
-/// `Rescale` (ADR 0024): what a friend implements for a target `W` and the
-/// target's private `Token`.
+/// The traits for friends (ADR 0024). `Seal` turns a friend into the primitive,
+/// and the others say what the friend can be used for.
 fn protocol(variant: Variant) -> TokenStream {
     let konst = variant.konst();
     let seal = variant.bound(quote! { Seal<W, Token> });
@@ -269,9 +288,12 @@ fn protocol(variant: Variant) -> TokenStream {
     };
 }
 
-/// Concrete primitive pairs are disjoint from `W` itself: no primitive
-/// implements `Typekin`. The raw parameter distinguishes the `as` casts
-/// without relying on disjoint associated-type bounds for coherence.
+/// The trait `Builtin`: primitives and your type itself, which are friends
+/// without being declared. A primitive only counts if it always fits, such as a
+/// `u8` for a `u32`.
+///
+/// The parameter `Raw` looks unnecessary, but without it Rust thinks that the
+/// impls overlap.
 fn builtin_sources(variant: Variant) -> TokenStream {
     let konst = variant.konst();
     let typekin = variant.bound(quote! { Typekin });
@@ -309,7 +331,9 @@ fn builtin_sources(variant: Variant) -> TokenStream {
     };
 }
 
-/// The other flags stay free; this impl requires just the selected right.
+/// The parameters of an impl that asks for `true` at one place of a list. The
+/// first part declares all other places as `const X: bool`. The second one is
+/// the whole list.
 pub(super) fn require_slot(
     slots: &[Ident],
     index: usize,
@@ -328,8 +352,8 @@ pub(super) fn require_slot(
     return (quote! { #(#free),* }, quote! { #(#selection),* });
 }
 
-/// Only dispatch and method availability move here. The bodies, including
-/// their per-operand and const bounds, stay on the original traits.
+/// The list `MathOps`: which operators and `checked_*` methods a type takes
+/// from the facet crate.
 fn math_ops(variant: Variant) -> TokenStream {
     let konst = variant.konst();
     let aspects = variant.bound(quote! { Aspects });
@@ -379,10 +403,9 @@ fn math_ops(variant: Variant) -> TokenStream {
     };
 }
 
-/// Fix one slot by equality, not a marker bound: rustc must be able to
-/// rule out `Math<W, Token> for W` beside a separate same-type slot.
-/// `Builtin` also keeps these impls disjoint from downstream local friends
-/// that implement a capability for every token (ADR 0038).
+/// The list `Rights`: what a built-in friend can be used for. The impls are
+/// only for `Builtin` types, so that they never overlap with an impl for a
+/// friend of yours.
 fn grants(variant: Variant) -> TokenStream {
     let konst = variant.konst();
     let typekin = variant.bound(quote! { Typekin });
@@ -436,8 +459,8 @@ fn grants(variant: Variant) -> TokenStream {
     };
 }
 
-/// `Aspects` with `Level`, `Produce`, `Reported`, and `Saturation`, and
-/// their facet types.
+/// The trait `Aspects` and all choices for it: how a type calculates, what
+/// happens if there is no valid result, and what an operator returns.
 fn aspects(variant: Variant) -> TokenStream {
     let konst = variant.konst();
     let typekin = variant.bound(quote! { Typekin });
@@ -453,9 +476,6 @@ fn aspects(variant: Variant) -> TokenStream {
     let error_destruct = destruct
         .as_ref()
         .map(|it| quote! { W: #it, W::Error: #it, });
-    let out_destruct_decl = destruct
-        .as_ref()
-        .map(|it| quote! { where P::Out: #it, W::Raw: #it });
     let out_destruct = destruct
         .as_ref()
         .map(|it| quote! { where P::Out: #it, W::Raw: #it, });
@@ -538,13 +558,13 @@ fn aspects(variant: Variant) -> TokenStream {
 
             /// The output of a raw result.
             fn finish<P: #produce_w>(__raw: W::Raw) -> Self::Out<P::Out>
-            #out_destruct_decl;
+            #out_destruct;
 
             /// The output of a raw result, `None` where there is none.
             fn finish_report<P: #produce_w>(
                 __raw: ::core::option::Option<W::Raw>,
             ) -> Self::Out<P::Out>
-            #out_destruct_decl;
+            #out_destruct;
         }
 
         /// Failures panic: with `W::FAILURE_VALUE` on a rejected result,
@@ -635,8 +655,12 @@ fn aspects(variant: Variant) -> TokenStream {
     };
 }
 
-/// `Arith`, `ArithAmount`, and `ArithUnary`: an arithmetic's three forms
-/// of an operator on raw values, and the arithmetic types.
+/// The traits for calculating, and a struct for each way to do it. Each trait
+/// has three methods:
+///
+/// - `compute`: may panic.
+/// - `report`: returns `None` if there is no result. For the overlay `checked`.
+/// - `checked`: for methods such as `checked_add`.
 fn arith_traits(variant: Variant) -> TokenStream {
     let konst = variant.konst();
     let forms = |args: TokenStream| {
@@ -699,12 +723,12 @@ fn arith_traits(variant: Variant) -> TokenStream {
     };
 }
 
-/// `Some(value)`.
+/// `Some(…)`
 fn some(value: TokenStream) -> TokenStream {
     return quote! { ::core::option::Option::Some(#value) };
 }
 
-/// `value` when the divisor `rhs` is not zero, else `None`.
+/// The value, or `None` if the right side is 0.
 fn unless_zero(value: TokenStream) -> TokenStream {
     return quote! {
         if <W::Raw as crate::num::Int>::is_zero(__rhs) {
@@ -716,23 +740,18 @@ fn unless_zero(value: TokenStream) -> TokenStream {
     };
 }
 
-/// The primitive layer's bit method of a bitwise operator.
-fn bit_method(spec: &OpSpec) -> TokenStream {
-    let method = match spec.op {
-        Op::BitAnd => "bit_and",
-        Op::BitOr => "bit_or",
-        Op::BitXor => "bit_xor",
-        Op::Not => "bit_not",
-        _ => unreachable!("only bit operators have a bit method"),
-    };
-    let method = format_ident!("{method}");
-    return match spec.kind == OpKind::Unary {
-        true => quote! { <W::Raw as crate::num::Int>::#method(__lhs) },
-        false => quote! { <W::Raw as crate::num::Int>::#method(__lhs, __rhs) },
+/// The value, or `None` if it is a division by zero.
+fn reported(
+    spec: &OpSpec,
+    value: &TokenStream,
+) -> TokenStream {
+    return match is_division(spec) {
+        true => unless_zero(value.clone()),
+        false => some(value.clone()),
     };
 }
 
-/// `value` clamped into the type's `Saturation` hull.
+/// The nearest valid value, for the overlay `saturating`.
 fn clamped(value: TokenStream) -> TokenStream {
     return quote! {
         {
@@ -750,8 +769,7 @@ fn clamped(value: TokenStream) -> TokenStream {
     };
 }
 
-/// The core operator trait `spec`'s raw operator needs, as a bound on the
-/// raw type.
+/// The bound that an operator of the primitive needs, such as `Add`.
 fn core_bound(
     variant: Variant,
     spec: &OpSpec,
@@ -766,8 +784,8 @@ fn core_bound(
     return variant.bound(bound);
 }
 
-/// `arith`'s three forms of `spec`, with the bounds they need on the raw
-/// type; `None` where the arithmetic has no such operator.
+/// The code of the three methods for an operator, and the bounds it needs.
+/// `None` if there is no such operator, for example `<<` for floats.
 fn arith_bodies(
     variant: Variant,
     arith: &FacetArith,
@@ -778,7 +796,7 @@ fn arith_bodies(
         matches!(spec.op, Op::BitAnd | Op::BitOr | Op::BitXor | Op::Not);
     let Some(arithmetic) = arith.arithmetic
     else {
-        // Floats: the operator, which never fails to produce a result.
+        // Floats always have a result.
         if bitwise || spec.kind == OpKind::Shift {
             return None;
         }
@@ -796,7 +814,14 @@ fn arith_bodies(
         if arithmetic == Arithmetic::Saturating {
             return None;
         }
-        let value = bit_method(spec);
+        let method = bit_method(spec);
+        let args = match spec.kind {
+            OpKind::Unary => quote! { __lhs },
+            _ => quote! { __lhs, __rhs },
+        };
+        let value = quote! {
+            <W::Raw as crate::num::Int>::#method(#args)
+        };
         return Some((
             [
                 value.clone(),
@@ -821,10 +846,7 @@ fn arith_bodies(
         )),
         Arithmetic::PrimitiveWrapping => {
             let value = computed(arithmetic, spec);
-            let report = match is_division(spec) {
-                true => unless_zero(value.clone()),
-                false => some(value.clone()),
-            };
+            let report = reported(spec, &value);
             Some((
                 [
                     value,
@@ -835,8 +857,8 @@ fn arith_bodies(
             ))
         }
         Arithmetic::Checked => {
-            // A zero divisor is division by zero; any other `None`
-            // (`MIN / -1` too) overflowed.
+            // If the right side is 0, it is a division by zero. In all other
+            // cases, the result is too large, also for `MIN / -1`.
             let zero = is_division(spec).then(|| {
                 return quote! {
                     ::core::option::Option::None
@@ -870,10 +892,7 @@ fn arith_bodies(
                 return None;
             }
             let value = clamped(computed(Arithmetic::Saturating, spec));
-            let report = match is_division(spec) {
-                true => unless_zero(value.clone()),
-                false => some(value.clone()),
-            };
+            let report = reported(spec, &value);
             let mut bounds = vec![
                 int,
                 variant.bound(quote! { ::core::cmp::PartialOrd }),
@@ -893,8 +912,7 @@ fn arith_bodies(
     };
 }
 
-/// `arith`'s impl of its arithmetic trait for `spec`, where it has the
-/// operator.
+/// The impl for one operator and one way to calculate.
 fn arith_impl(
     variant: Variant,
     arith: &FacetArith,
@@ -948,7 +966,8 @@ fn arith_impl(
     });
 }
 
-/// The output types of an operator of `W`: `(output, value)`.
+/// What an operator returns, and the value in it. With the overlay `checked`,
+/// the first one is a `Result`.
 fn outputs(w: &TokenStream) -> (TokenStream, TokenStream) {
     let produced = quote! { <<#w as Aspects>::Produce as Produce<#w>>::Out };
     return (
@@ -957,8 +976,7 @@ fn outputs(w: &TokenStream) -> (TokenStream, TokenStream) {
     );
 }
 
-/// The where clause every operator body needs in the nightly module: what
-/// it drops is `const`.
+/// The bounds that the code of an operator needs in nightly.
 fn body_destruct(
     variant: Variant,
     w: &TokenStream,
@@ -974,9 +992,8 @@ fn body_destruct(
     };
 }
 
-/// The body of an operator with raw operands `lhs` (and `rhs`): `compute`
-/// or `report` by the level, then the level's output; and the body of its
-/// checked form.
+/// The code of an operator, and of its `checked_*` method. Both calculate and
+/// then make the result.
 fn bodies(
     w: &TokenStream,
     arith: &TokenStream,
@@ -1002,14 +1019,15 @@ fn bodies(
     return (value, checked);
 }
 
-/// Each checked form has its own opt-in. Only these extensions go in
-/// the prelude, not the dispatch traits with the same method names.
+/// The traits for `checked_add` and so on. There is one for each operator, so
+/// that a type only gets those it wants. They are in the prelude.
 struct CheckedExtensions {
     tokens: TokenStream,
     names: Vec<Ident>,
 }
 
 impl CheckedExtensions {
+    /// Adds the trait for an operator.
     fn push(
         &mut self,
         variant: Variant,
@@ -1038,8 +1056,8 @@ impl CheckedExtensions {
     }
 }
 
-/// One selection per operator, sharing the type and operand but not
-/// the choice of body. Only `DefaultBody` enables the facet impl.
+/// The trait `MathSlots` or `BitSlots`. For each operator, a type chooses the
+/// code of the facet crate, its own, or none.
 fn slot_group(
     variant: Variant,
     kind: OpKind,
@@ -1077,7 +1095,8 @@ fn slot_group(
     };
 }
 
-/// A binary operator's `{Op}Rhs` and its impl for every slot that opts in.
+/// The trait for an operator with two sides, such as `AddRhs`, and its impl.
+/// The impl is only for types that want the code of the facet crate.
 fn dispatch(
     variant: Variant,
     spec: &OpSpec,
@@ -1164,8 +1183,10 @@ fn dispatch(
     };
 }
 
-/// Put dispatch on the operand so a local supertrait bound implies it.
-/// The type still owns the computation, including proof overrides.
+/// The same operator from the other side: this trait is implemented for the
+/// right side. The generated code has a private trait for all friends of a type,
+/// and this one is its supertrait. So Rust knows that the operator exists for
+/// each of them. The calculation is still in the trait of your type.
 fn operand_dispatch(
     variant: Variant,
     spec: &OpSpec,
@@ -1204,8 +1225,7 @@ fn operand_dispatch(
     };
 }
 
-/// `Unary` or `Shift` (by `kind`): the operators of that kind as default
-/// methods of the type, each where its arithmetic has it.
+/// The trait `Unary` with `-` and `!`, or `Shift` with `<<` and `>>`.
 fn per_type(
     variant: Variant,
     kind: OpKind,

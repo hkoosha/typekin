@@ -37,6 +37,9 @@
 //! `typekin`'s `external` enables), except for the [`proof`] re-export.
 
 #![no_std]
+// A method of a primitive trait calls the primitive's own method of the same
+// name. If it found itself instead, it would never return.
+#![deny(unconditional_recursion)]
 #![cfg_attr(
     feature = "nightly",
     feature(

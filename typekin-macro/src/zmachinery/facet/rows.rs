@@ -1,10 +1,19 @@
-//! The facet crate's traits over the forward rows (ADR 0038): each row of the
-//! integer tables (`CORE_BITS`, …), `CORE_FLOAT`, `FLOAT_MATH`, and
-//! `CORE_ASCII` is a method of one primitive trait (`typekin::facet::num`) and,
-//! where a family's type forwards it under `external`, of the type trait of
-//! its table on that primitive trait, whose default method calls the
-//! primitive's. The generator writes both from this table; the integral
-//! emitter reads which type trait holds a row.
+//! The traits of the facet crate for methods such as `count_ones`.
+//!
+//! `forward.rs` has a table with all methods that are passed on to the
+//! primitive. In the facet crate, there are two traits for them:
+//!
+//! 1. One for primitives, in `typekin::facet::num`: `Int` has `count_ones`, and
+//!    `u8` implements it.
+//! 2. One for your types: `CoreBits` also has `count_ones`. It calls the one of
+//!    the primitive.
+//!
+//! This file says which method belongs to which traits. Both the generator of
+//! the facet crate and the macro read it.
+//!
+//! There is not just one pair of traits, because a type doesn't get all
+//! methods. Some are only for signed integers, some need `math = std`. And if a
+//! trait should be `const`, all of its methods must be.
 
 use std::sync::LazyLock;
 
@@ -15,6 +24,7 @@ use crate::zmachinery::forward::{
     Table,
 };
 use crate::zmachinery::lib::Named as _;
+use crate::zmachinery::runner::ToCollection as _;
 use crate::zmachinery::values::{
     F,
     N,
@@ -24,25 +34,29 @@ use crate::zmachinery::values::{
     OpKind,
 };
 
-/// Binary dispatch groups shared by the facet renderer and the type.
-/// A group's associated types follow its rows in `OPS` order.
+/// Two groups of operators, and the traits of the facet crate for them. Each
+/// trait has an associated type for every operator of its group, in the order of
+/// `OPS`.
 pub(crate) const SLOT_GROUPS: [(OpKind, &str); 2] = [
     (OpKind::Arith, "MathSlots"),
     (OpKind::Bitwise, "BitSlots"),
 ];
 
-/// One type's facet dispatch and checked extensions. The checked
-/// slots follow `OPS`, independently of the order the traits are rendered.
+/// Which operators a type takes from the facet crate.
 #[derive(Clone, Copy, Default, PartialEq, Eq)]
 pub(crate) struct MathOps {
+    /// Whether `-` and `!` come from there.
     pub(crate) unary: bool,
+    /// Whether `<<` and `>>` come from there.
     pub(crate) shift: bool,
+    /// The same for methods such as `checked_add`, in the order of `OPS`.
     pub(crate) checked: [bool; OPS.len()],
 }
 
 impl MathOps {
-    /// Short spellings for common selections. Match the actual routes,
-    /// not the overlay: proofs and disabled operators can change them.
+    /// Short names for common selections. They are compared with what a type
+    /// really uses, because the overlay alone doesn't tell: a proof, for
+    /// example, replaces some operators.
     pub(crate) const ALIASES: &[(&str, Self)] = &{
         let mut shifts = Self {
             unary: false,
@@ -77,6 +91,7 @@ impl MathOps {
         ]
     };
 
+    /// All of them as a list.
     pub(crate) fn flags(&self) -> impl Iterator<Item = bool> {
         return [
             self.unary,
@@ -87,7 +102,7 @@ impl MathOps {
     }
 }
 
-/// The primitives a primitive trait is implemented for.
+/// The primitives that implement a trait.
 #[derive(Clone, Copy)]
 #[cfg_attr(not(test), allow(dead_code))]
 pub(crate) enum Prims {
@@ -95,18 +110,19 @@ pub(crate) enum Prims {
     SignedInts,
     UnsignedInts,
     Floats,
-    /// `u8`, the ASCII byte.
+    /// Only `u8`, for ASCII.
     Byte,
 }
 
 #[cfg_attr(not(test), allow(dead_code))]
 impl Prims {
+    /// The primitives themselves.
     pub(crate) fn items(self) -> Vec<Num> {
         let ints = |signed: Option<bool>| {
             return N::items()
                 .filter(|it| signed.is_none_or(|it_is| it.is_signed() == it_is))
                 .map(Num::Int)
-                .collect::<Vec<_>>();
+                .vec();
         };
         return match self {
             Self::Ints => ints(None),
@@ -118,68 +134,71 @@ impl Prims {
     }
 }
 
-/// What a primitive trait holds besides its rows.
+/// What the trait for primitives has besides the methods in the table.
 #[derive(Clone, Copy)]
 #[cfg_attr(not(test), allow(dead_code))]
 pub(crate) enum Extras {
     None,
-    /// `BITS`, `MIN`, `MAX`, `ZERO`, `ONE`, `is_zero`, and core's checked
-    /// operators.
+    /// Constants such as `MAX`, and methods such as `is_zero` and
+    /// `checked_add`.
     Int,
 }
 
-/// Where the primitive functions of a trait's rows come from, and so what
-/// the facet crate needs for them.
+/// Where the methods of the primitives come from.
 #[derive(Clone, Copy, Eq, PartialEq)]
 #[cfg_attr(not(test), allow(dead_code))]
 pub(crate) enum Provider {
-    /// `core`'s inherent methods: always there.
+    /// From `core`, so they always exist.
     Core,
-    /// The float math `::core::fNN::math` has: the facet crate's `nightly`
-    /// module calls it, the stable one `std`'s inherent methods, under the
-    /// facet's `std` feature.
+    /// From `core::f64::math` in nightly. In stable Rust from `std`, so the
+    /// facet crate needs its feature `std`.
     Math,
-    /// `std`'s inherent float methods only: the facet crate's `std` feature.
+    /// Always from `std`.
     Std,
 }
 
-/// A type trait of a row trait: a type whose raw type implements the
-/// primitive trait gets the rows of `table` as default methods, where the
-/// table's flag is on.
+/// A trait for your types, such as `CoreBits`.
 #[cfg_attr(not(test), allow(dead_code))]
 pub(crate) struct TypeTrait {
+    /// Which methods it has.
     pub(crate) table: Table,
+    /// Its name.
     pub(crate) name: &'static str,
+    /// Its documentation.
     pub(crate) doc: &'static str,
-    /// The type trait it extends; `None`: only `Typekin`.
+    /// The trait that it needs. `None` if it only needs `Typekin`.
     pub(crate) supertrait: Option<&'static str>,
-    /// The primitive's constants it repeats, each with its type.
+    /// Constants of the primitive that it also has, and their types.
     pub(crate) consts: &'static [(&'static str, &'static str)],
 }
 
-/// The rows of `sign` and `gate` whose primitive function is `const`
-/// (`konst`) or not, of the tables its type traits hold: a `const impl`
-/// needs every method `const`, so the others get traits of their own, and a
-/// type implements a gated trait only where its gate holds.
+/// A trait for primitives, such as `Int`, and the traits for your types that
+/// belong to it.
 #[cfg_attr(not(test), allow(dead_code))]
 pub(crate) struct RowTrait {
-    /// The primitive trait, in `typekin::facet::num`.
+    /// Its name.
     pub(crate) name: &'static str,
+    /// Its documentation.
     pub(crate) doc: &'static str,
-    /// The primitive trait it extends; `Copy` for a root.
+    /// The trait that it needs. `None` if it only needs `Copy`.
     pub(crate) supertrait: Option<&'static str>,
+    /// Whether its methods are for signed or unsigned integers.
     pub(crate) sign: Sign,
-    /// The gate of its rows: `Always`, `Unordered`, or `Std`.
+    /// The setting that its methods need.
     pub(crate) gate: Gate,
+    /// Whether its methods are `const`.
     pub(crate) konst: bool,
+    /// Where its methods come from.
     pub(crate) provider: Provider,
+    /// The primitives that implement it.
     pub(crate) prims: Prims,
+    /// What else it has.
     pub(crate) extras: Extras,
-    /// One per table, in output order.
+    /// The traits for your types, one for each table.
     pub(crate) type_traits: &'static [TypeTrait],
 }
 
-/// A type trait without constants.
+/// A trait for your types that has no constants.
 const fn type_trait(
     table: Table,
     name: &'static str,
@@ -195,7 +214,7 @@ const fn type_trait(
     };
 }
 
-/// The row traits, in output order; a supertrait comes first.
+/// All traits. If one needs another, the other one comes first.
 pub(crate) const ROW_TRAITS: &[RowTrait] = &[
     RowTrait {
         name: "Int",
@@ -530,8 +549,9 @@ pub(crate) const ROW_TRAITS: &[RowTrait] = &[
     },
 ];
 
-/// One independent right per type trait, not per table: a proof can
-/// override `CoreFloat` without overriding `CoreFloatNonConst`.
+/// Something that a type can take from the facet crate, or write itself. There
+/// is one for each trait and not for each table, because a proof can replace
+/// the methods of only one trait.
 #[derive(Clone, Copy)]
 pub(crate) enum CoreSlot {
     TryMap,
@@ -541,6 +561,7 @@ pub(crate) enum CoreSlot {
 }
 
 impl CoreSlot {
+    /// Its name.
     pub(crate) fn name(self) -> &'static str {
         return match self {
             Self::TryMap => "TryMap",
@@ -551,6 +572,7 @@ impl CoreSlot {
     }
 }
 
+/// How many there are.
 const CORE_COUNT: usize = {
     let mut count = 3;
     let mut i = 0;
@@ -561,6 +583,7 @@ const CORE_COUNT: usize = {
     count
 };
 
+/// All of them.
 pub(crate) fn core_slots() -> impl Iterator<Item = CoreSlot> {
     let rows = ROW_TRAITS.iter().flat_map(|owner| {
         owner
@@ -577,10 +600,13 @@ pub(crate) fn core_slots() -> impl Iterator<Item = CoreSlot> {
     .chain(rows);
 }
 
+/// Which of them a type takes from the facet crate, in the order of
+/// [`core_slots`].
 #[derive(Default, PartialEq, Eq)]
 pub(crate) struct CoreOps(pub(crate) [bool; CORE_COUNT]);
 
 impl CoreOps {
+    /// Adds one of them.
     fn enable(
         &mut self,
         name: &str,
@@ -592,8 +618,8 @@ impl CoreOps {
     }
 }
 
-/// The emitter and facet use the same aliases, including when a
-/// type supplies its own conversion or float-query bodies.
+/// Short names for common selections. The facet crate declares them, and the
+/// generated code uses them.
 pub(crate) static CORE_ALIASES: LazyLock<[(&str, CoreOps); 5]> =
     LazyLock::new(|| {
         let mapped = |extra: &[&str]| {
@@ -651,27 +677,19 @@ pub(crate) static CORE_ALIASES: LazyLock<[(&str, CoreOps); 5]> =
     });
 
 impl RowTrait {
-    /// Whether `row` of `table` is a method of this trait: a table one of its
-    /// type traits holds, and the row's sign, gate, and constness.
+    /// Whether the trait has this method.
     pub(crate) fn includes(
         &self,
         table: Table,
         row: &CoreFwd,
     ) -> bool {
-        let konst = row.const_trait();
-        let gated = matches!(
-            (row.when.gate, self.gate),
-            (Gate::Always, Gate::Always)
-                | (Gate::Unordered, Gate::Unordered)
-                | (Gate::Std, Gate::Std)
-        );
         return self.type_trait(table).is_some()
             && row.when.sign == self.sign
-            && konst == self.konst
-            && gated;
+            && row.when.gate == self.gate
+            && row.const_trait() == self.konst;
     }
 
-    /// The type trait holding `table`'s rows of this trait.
+    /// The trait for your types that has the methods of this table.
     pub(crate) fn type_trait(
         &self,
         table: Table,
@@ -679,13 +697,14 @@ impl RowTrait {
         return self.type_traits.iter().find(|it| it.table == table);
     }
 
+    /// The trait that it needs.
     #[cfg_attr(not(test), allow(dead_code))]
     pub(crate) fn supertrait(&self) -> Option<&'static RowTrait> {
         let name = self.supertrait?;
         return ROW_TRAITS.iter().find(|it| it.name == name);
     }
 
-    /// The rows of `table` this trait holds.
+    /// The methods it has from this table.
     pub(crate) fn rows_of(
         &self,
         table: Table,
@@ -696,7 +715,7 @@ impl RowTrait {
             .filter(move |row| self.includes(table, row));
     }
 
-    /// Every row this trait holds, its type traits' tables in order.
+    /// All of its methods.
     #[cfg_attr(not(test), allow(dead_code))]
     pub(crate) fn rows(&self) -> impl Iterator<Item = &'static CoreFwd> {
         return self
@@ -705,9 +724,7 @@ impl RowTrait {
             .flat_map(move |it| self.rows_of(it.table));
     }
 
-    /// The facet feature its stable or nightly module needs for it:
-    /// `std`'s float methods, except where the nightly module reads
-    /// `::core::fNN::math`.
+    /// Whether the facet crate needs its feature `std` for it.
     #[cfg_attr(not(test), allow(dead_code))]
     pub(crate) fn needs_std(
         &self,

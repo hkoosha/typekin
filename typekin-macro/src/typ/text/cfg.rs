@@ -510,7 +510,7 @@ impl Parse for Cfg {
         this.written = Written::of(input);
         let mut external_path = None;
 
-        zz::parse_inner(input, zz::Site::Text, |attr, rest| {
+        zz::parse_inner(input, zz::Site::Root, |attr, rest| {
             match attr {
                 Key::Std => this.std = rest.parse::<LitBool>()?.value,
                 Key::Konst => {

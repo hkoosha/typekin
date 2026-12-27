@@ -69,7 +69,6 @@ use crate::zmachinery::lib::{
     Check,
     Failure,
     FnAttrs,
-    ItemAttr,
     Konst,
     Konsts,
     LINT_ATTRIBUTES,
@@ -111,19 +110,13 @@ use crate::zmachinery::values::{
 
 /// What you may derive yourself, and the flag that you have to turn off for
 /// that.
-const ITEM_ATTRS: [(ItemAttr, IntegralFlag); 6] = [
-    (ItemAttr::Derive(StdTrait::Debug), IntegralFlag::Debug),
-    (ItemAttr::Derive(StdTrait::Eq), IntegralFlag::Eq),
-    (ItemAttr::Derive(StdTrait::Hash), IntegralFlag::Hash),
-    (ItemAttr::Derive(StdTrait::Ord), IntegralFlag::Ord),
-    (
-        ItemAttr::Derive(StdTrait::PartialEq),
-        IntegralFlag::PartialEq,
-    ),
-    (
-        ItemAttr::Derive(StdTrait::PartialOrd),
-        IntegralFlag::PartialOrd,
-    ),
+const ITEM_ATTRS: [(StdTrait, IntegralFlag); 6] = [
+    (StdTrait::Debug, IntegralFlag::Debug),
+    (StdTrait::Eq, IntegralFlag::Eq),
+    (StdTrait::Hash, IntegralFlag::Hash),
+    (StdTrait::Ord, IntegralFlag::Ord),
+    (StdTrait::PartialEq, IntegralFlag::PartialEq),
+    (StdTrait::PartialOrd, IntegralFlag::PartialOrd),
 ];
 
 /// Writes everything for `#[typekin::integral]` and the float macros.
