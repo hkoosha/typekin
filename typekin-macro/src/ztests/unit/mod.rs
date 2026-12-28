@@ -8,17 +8,17 @@ mod t_bitflag;
 #[cfg(test)]
 mod t_domain;
 
-/// Whether the result of an operation is always valid.
+/// Whether the result of an integer operation is always valid.
 #[cfg(test)]
-mod t_domain_closure;
+mod t_domain_int_closure;
+
+/// The valid values as a list of ranges.
+#[cfg(test)]
+mod t_domain_int_form;
 
 /// The same proofs, compared with a second and simpler calculation.
 #[cfg(test)]
 mod t_domain_prover;
-
-/// The valid values as a list of ranges.
-#[cfg(test)]
-mod t_domain_within;
 
 /// The settings `external` and `external_path`.
 #[cfg(test)]

@@ -11,7 +11,7 @@ use proc_macro2::{
 use quote::format_ident;
 use typekin_proof::internal::closure::Operand;
 
-use crate::domain::within::Opaque;
+use crate::domain::int_form::Opaque;
 use crate::typ::numeric::cfg::{
     PanicAt,
     Translation,

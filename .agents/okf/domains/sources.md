@@ -102,9 +102,9 @@ Paths beginning with `src/` are relative to `typekin-macro/`. See the [workspace
 
 - `src/domain/`: the `domain` expression language. `syntax.rs` holds its grammar, syntax, and parser; `int.rs` types,
   folds per pointer width, normalizes, evaluates, and emits integer domains; `float.rs` types, normalizes, probes, and
-  emits float domains; `closure.rs` proves operations closed over integer interval domains (closure proofs); `within.rs`
+  emits float domains; `int_closure.rs` proves operations closed over integer interval domains (closure proofs); `int_form.rs`
   reduces integer domains to residue-class forms for `Within` proofs, whose subset check and enumeration engine live in
-  `typekin-proof` (`within` and `closure`).
+  `typekin-proof` (`int_within` and `closure`).
 
 ### Test targets
 

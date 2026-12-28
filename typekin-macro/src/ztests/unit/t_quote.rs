@@ -584,7 +584,14 @@ mod expand {
 
 #[cfg(test)]
 mod tests {
-    use std::path::Path;
+    use std::path::{
+        Path,
+        PathBuf,
+    };
+    use std::sync::atomic::{
+        AtomicUsize,
+        Ordering,
+    };
 
     use proc_macro2::{
         TokenStream,
@@ -701,12 +708,10 @@ mod tests {
         }
     }
 
-    /// Every typekin-attributed item in the `e2e` sources, and how many
-    /// files hold one.
-    fn fixtures() -> (Vec<Fixture>, usize) {
-        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/ztests/e2e");
+    /// The Rust sources under `root`.
+    fn sources(root: &Path) -> Vec<PathBuf> {
         let mut paths = Vec::new();
-        let mut pending = vec![root.clone()];
+        let mut pending = vec![root.to_path_buf()];
         while let Some(dir) = pending.pop() {
             for entry in std::fs::read_dir(&dir).expect("the e2e sources") {
                 let path = entry.expect("an e2e source").path();
@@ -718,52 +723,108 @@ mod tests {
                 }
             }
         }
-        paths.sort();
-        let mut found = Vec::new();
-        let mut files = 0;
-        for path in paths {
-            let source = std::fs::read_to_string(&path).expect("a source");
-            if !source.contains("#[typekin::") {
-                continue;
-            }
-            let mut file = syn::parse_file(&source)
-                .unwrap_or_else(|it| panic!("{}: {it}", path.display()));
-            let name = path.strip_prefix(&root).expect("under e2e");
-            let name = name.display().to_string();
-            let mut collect = Collect {
-                file: &name,
-                found: Vec::new(),
-            };
-            collect.visit_file_mut(&mut file);
-            files += usize::from(!collect.found.is_empty());
-            found.extend(collect.found);
+        return paths;
+    }
+
+    /// Every typekin-attributed item in the source at `path`.
+    fn fixtures(
+        root: &Path,
+        path: &Path,
+    ) -> Vec<Fixture> {
+        let source = std::fs::read_to_string(path).expect("a source");
+        if !source.contains("#[typekin::") {
+            return Vec::new();
         }
-        return (found, files);
+        let mut file = syn::parse_file(&source)
+            .unwrap_or_else(|it| panic!("{}: {it}", path.display()));
+        let name = path.strip_prefix(root).expect("under e2e");
+        let name = name.display().to_string();
+        let mut collect = Collect {
+            file: &name,
+            found: Vec::new(),
+        };
+        collect.visit_file_mut(&mut file);
+        return collect.found;
+    }
+
+    /// How many items were compared, how many files held one, and the
+    /// items whose expansions differ.
+    #[derive(Default)]
+    struct Compared {
+        items: usize,
+        files: usize,
+        failures: Vec<String>,
+    }
+
+    impl Compared {
+        fn add(
+            &mut self,
+            fixtures: &[Fixture],
+        ) {
+            self.items += fixtures.len();
+            self.files += usize::from(!fixtures.is_empty());
+            for it in fixtures {
+                let (written, oracle) = both(&it.family, &it.attr, &it.item);
+                if written != oracle {
+                    let difference = difference(&written, &oracle);
+                    self.failures.push(format!("{}\n{difference}", it.name));
+                }
+            }
+        }
+
+        fn merge(
+            mut self,
+            other: Self,
+        ) -> Self {
+            self.items += other.items;
+            self.files += other.files;
+            self.failures.extend(other.failures);
+            return self;
+        }
+    }
+
+    /// Compares the items of every source under `root`, spread over the
+    /// machine's threads by file: tokens cannot leave their thread.
+    fn compare(root: &Path) -> Compared {
+        let paths = sources(root);
+        let next = AtomicUsize::new(0);
+        let work = || {
+            let mut compared = Compared::default();
+            while let Some(path) =
+                paths.get(next.fetch_add(1, Ordering::Relaxed))
+            {
+                compared.add(&fixtures(root, path));
+            }
+            return compared;
+        };
+        let threads =
+            std::thread::available_parallelism().map_or(1, |it| it.get());
+        let mut compared = std::thread::scope(|scope| {
+            let workers =
+                (0..threads).map(|_| scope.spawn(work)).collect::<Vec<_>>();
+            return workers
+                .into_iter()
+                .map(|it| it.join().expect("a worker"))
+                .fold(Compared::default(), Compared::merge);
+        });
+        compared.failures.sort();
+        return compared;
     }
 
     #[test]
     fn every_fixture_item_expands_as_the_release_pass_had_it() {
-        let (fixtures, files) = fixtures();
-        assert!(fixtures.len() > 1000, "{} items", fixtures.len());
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/ztests/e2e");
+        let Compared {
+            items,
+            files,
+            failures,
+        } = compare(&root);
+        assert!(items > 1000, "{items} items");
         assert!(files > 50, "{files} files");
-        let failures = fixtures
-            .iter()
-            .filter_map(|it| {
-                let (written, oracle) = both(&it.family, &it.attr, &it.item);
-                return (written != oracle).then(|| {
-                    return format!(
-                        "{}\n{}",
-                        it.name,
-                        difference(&written, &oracle)
-                    );
-                });
-            })
-            .collect::<Vec<_>>();
         assert!(
             failures.is_empty(),
-            "{} of {} items differ:\n{}",
+            "{} of {items} items differ:\n{}",
             failures.len(),
-            fixtures.len(),
             failures.join("\n\n"),
         );
     }

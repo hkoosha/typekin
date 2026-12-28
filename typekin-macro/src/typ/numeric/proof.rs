@@ -32,9 +32,9 @@ use typekin_proof::internal::closure::{
     OverflowPolicy,
 };
 
-use crate::domain::closure::Closure;
 use crate::domain::int::ResolvedDomain;
-use crate::domain::within::Form;
+use crate::domain::int_closure::Closure;
+use crate::domain::int_form::Form;
 use crate::typ::numeric::flags::{
     NumericFlag,
     NumericName,

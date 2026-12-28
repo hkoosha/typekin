@@ -57,12 +57,12 @@ use syn::{
     parse_quote,
 };
 
-use crate::domain::syntax::Function;
-use crate::domain::within::{
+use crate::domain::int_form::{
     Form,
     Opaque,
     Piece,
 };
+use crate::domain::syntax::Function;
 use crate::typ::numeric;
 use crate::typ::numeric::cfg::{
     NonZeroPolicy,

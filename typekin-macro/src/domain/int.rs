@@ -25,7 +25,11 @@ use proc_macro2::{
     TokenStream,
 };
 
-use crate::domain::closure::OperandCache;
+use crate::domain::int_closure::OperandCache;
+use crate::domain::int_form::{
+    Form,
+    Opaque,
+};
 use crate::domain::syntax::{
     Atom,
     Const,
@@ -40,10 +44,6 @@ use crate::domain::syntax::{
     collapse,
     group_in_order,
     listing,
-};
-use crate::domain::within::{
-    Form,
-    Opaque,
 };
 use crate::zmachinery::forward::{
     CoreFwd,

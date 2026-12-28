@@ -1,5 +1,5 @@
 //! The closure prover, verified once in typekin's own tests (ADR 0005): the
-//! interval analysis (`closure::analyze`) against an independent reference
+//! interval analysis (`int_closure::analyze`) against an independent reference
 //! evaluator, on every domain of one and two intervals of 4- to 6-bit types
 //! and on sampled domains of 64- and 128-bit ones, and the facts the
 //! `unsafe` forms assume: `fits_in` (U3), the domain's intervals and hull
@@ -23,11 +23,11 @@ mod machinery {
         OverflowPolicy,
     };
 
-    use crate::domain::closure::{
+    use crate::domain::int_closure::{
         Closure,
         analyze,
     };
-    use crate::domain::within::{
+    use crate::domain::int_form::{
         Form,
         Piece,
         first_member,
@@ -814,7 +814,11 @@ mod machinery {
             &Default::default(),
         ) {
             Closure::Proven => {
-                for ty in types {
+                for (index, ty) in types.into_iter().enumerate() {
+                    // An equal width repeats the same check.
+                    if types[..index].iter().any(|it| it.bits == ty.bits) {
+                        continue;
+                    }
                     let right = operands.rhs(ty, domain, rhs);
                     for lhs in operands.lhs(ty, domain) {
                         for operand in &right {
@@ -912,7 +916,7 @@ mod machinery {
 }
 
 /// The reference against Rust's own `u8` and `i8` operations, value by
-/// value, and against `eval` (which `t_domain_closure` pins to Rust) at
+/// value, and against `eval` (which `t_domain_int_closure` pins to Rust) at
 /// every narrow width and on samples of wide ones.
 #[cfg(test)]
 mod reference {
@@ -922,7 +926,7 @@ mod reference {
     };
 
     use super::machinery::*;
-    use crate::domain::closure::eval;
+    use crate::domain::int_closure::eval;
     use crate::zmachinery::values::{
         Int,
         IntTy,
@@ -1442,10 +1446,10 @@ mod facts {
     };
 
     use super::machinery::*;
-    use crate::domain::closure::fits_in;
     use crate::domain::int::ResolvedDomain;
+    use crate::domain::int_closure::fits_in;
+    use crate::domain::int_form::Form;
     use crate::domain::syntax::Domain;
-    use crate::domain::within::Form;
     use crate::typ::numeric::proof::DEFAULT_WORK;
     use crate::zmachinery::values::{
         Int,
@@ -2099,7 +2103,7 @@ mod float_facts {
 #[cfg(test)]
 mod wide {
     use super::machinery::*;
-    use crate::domain::within::{
+    use crate::domain::int_form::{
         Form,
         Piece,
         first_member,
@@ -2329,7 +2333,7 @@ mod enumeration {
     };
 
     use super::machinery::*;
-    use crate::domain::within::{
+    use crate::domain::int_form::{
         Form,
         Piece,
         first_member,

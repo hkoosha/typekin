@@ -6,8 +6,8 @@
 #[cfg(test)]
 mod forms {
     use crate::domain::int::ResolvedDomain;
+    use crate::domain::int_form::Form;
     use crate::domain::syntax::Domain;
-    use crate::domain::within::Form;
     use crate::zmachinery::values::{
         Int,
         N,
@@ -399,7 +399,7 @@ mod wide_forms {
 #[cfg(test)]
 mod opaque {
     use super::forms::resolved;
-    use crate::domain::within::Opaque;
+    use crate::domain::int_form::Opaque;
     use crate::typ::numeric::cfg::Cfg;
     use crate::zmachinery::values::{
         FnName,
@@ -672,7 +672,7 @@ mod subset {
         contains,
         resolved,
     };
-    use crate::domain::within::{
+    use crate::domain::int_form::{
         Form,
         subset,
     };

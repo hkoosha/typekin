@@ -7,7 +7,7 @@
 use proc_macro2::TokenStream;
 use syn::ext::IdentExt as _;
 
-use crate::domain::within::{
+use crate::domain::int_form::{
     Form,
     Opaque,
 };

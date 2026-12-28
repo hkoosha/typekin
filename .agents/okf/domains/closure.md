@@ -9,7 +9,7 @@ sources:
 
 ## Interval proofs and proof requests
 
-- Closure proofs (`domain::closure`) decide at expansion time that an operation on valid operands always yields a valid
+- Closure proofs (`domain::int_closure`) decide at expansion time that an operation on valid operands always yields a valid
   result, at every pointer width. Only integer domains with an exact form at every width (`closure_form`: plain
   intervals, holes, lenses, and periodic atoms such as `mul`), without callbacks, qualify; results carry a
   congruence (`+`, `-`, `*`) and known bits (`&`, `|`, `^`, `>>`, `<<`) beside their interval (E16–E26 below). Every
@@ -58,7 +58,7 @@ Check the [numeric domain](numeric-domains.md#published-and-accepted-values), th
 
 ## Soundness arguments
 
-The E numbers identify the obligations used in `src/domain/closure.rs`, its callers and the proof sweeps. They
+The E numbers identify the obligations used in `src/domain/int_closure.rs`, its callers and the proof sweeps. They
 support the distinction between closure and arithmetic safety in ADR 0005. Preserve those identifiers when adding
 evidence. A structural shortcut needs a proof for the entire validation, including callbacks and, for float
 operations, exceptional values such as NaN.

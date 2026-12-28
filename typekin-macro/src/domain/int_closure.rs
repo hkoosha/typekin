@@ -12,7 +12,7 @@
 //! `a` is in `0..=100` and `b` in `1..=100`, then `a / b` is in `0..=100`. The
 //! steps are:
 //!
-//! 1. **Split:** take the ranges of the domain from `within`, and split them
+//! 1. **Split:** take the ranges of the domain from `int_form`, and split them
 //!    into negative and other numbers. Most rules are only simple if the sign
 //!    is known.
 //! 2. **Calculate:** find the range of the result for each pair of ranges.
@@ -53,7 +53,7 @@ use crate::domain::int::{
     RNode,
     ResolvedDomain,
 };
-use crate::domain::within::{
+use crate::domain::int_form::{
     Form,
     MAX_PIECES,
     first_member,

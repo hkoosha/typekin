@@ -40,7 +40,7 @@ use typekin_proof::{
 };
 
 use crate::domain::float::FloatForm;
-use crate::domain::within::Opaque;
+use crate::domain::int_form::Opaque;
 use crate::typ::numeric::cfg::{
     Cfg,
     Kind,

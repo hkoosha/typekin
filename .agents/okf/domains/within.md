@@ -3,13 +3,13 @@ type: domain
 title: "Published domains and friend proofs"
 description: "Within, exact widening, Rescale and implied validation across typekin types."
 sources:
-  - resource: "typekin-proof, domain and integral proof engines, text friends, t_domain_within, t_integral_rescale and test_rescale; ADRs 0025–0027"
+  - resource: "typekin-proof, domain and integral proof engines, text friends, t_domain_int_form, t_integral_rescale and test_rescale; ADRs 0025–0027"
 ---
 # Published domains and friend proofs
 
 ## Within and domain publication
 
-- `Within` friends (`Within for Source`, `domain::within`) require a proof of exact conversion from the published
+- `Within` friends (`Within for Source`, `domain::int_form`) require a proof of exact conversion from the published
   source set into the target's domain.
 - Every integer-backed type, fixed-overlay entry point, bitflag value type and packed record implements
   `typekin::proof::IntKin`, a float-backed type `FloatKin` (ADR 0026), in every mode (ADR 0041): its
@@ -47,9 +47,9 @@ sources:
   Constant trait calls are not a prerequisite for consuming a published constant across compiler baselines.
 - Integer `Form` pieces are disjoint, bounded progressions by residue. Each domain leaf must have constant truth
   between breakpoints within each residue class of the combined period. Keep `MAX_MODULUS`, `MAX_EVALUATIONS` and
-  `MAX_PIECES` in `domain/within.rs` and the shared subset work budget distinct from refutations: an exceeded limit
+  `MAX_PIECES` in `domain/int_form.rs` and the shared subset work budget distinct from refutations: an exceeded limit
   supplies no proof, not a counterexample. Report an offending value when known. Check exact forms, tables and
-  subset decisions independently against membership, including the exhaustive sweeps in `ztests/unit/t_domain_within.rs`.
+  subset decisions independently against membership, including the exhaustive sweeps in `ztests/unit/t_domain_int_form.rs`.
 - A published `IntPiece` carries its own step, and the pieces of an `IntForm` are sorted by `lo` and may overlap: never
   count members to decide coverage. A target's pieces are checked unvalidated, so their order is the expansion's duty.
   `Form::data` joins residue classes that interleave into a smaller step, always into disjoint pieces: overlapping

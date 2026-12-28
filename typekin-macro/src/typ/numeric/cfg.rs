@@ -25,11 +25,11 @@ use syn::parse::{
 use typekin_proof::internal::hot::Round;
 
 use crate::domain::float::MathProvider;
-use crate::domain::syntax::Domain;
-use crate::domain::within::{
+use crate::domain::int_form::{
     Form,
     Opaque,
 };
+use crate::domain::syntax::Domain;
 use crate::typ::float::maker::explicit_float_order;
 use crate::typ::numeric::flags::{
     NumericFlag,

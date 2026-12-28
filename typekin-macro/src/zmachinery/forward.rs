@@ -20,8 +20,8 @@ use typekin_proof::internal::closure::{
     OverflowPolicy,
 };
 
-use crate::domain::closure::is_shift;
 use crate::domain::int::LensKind;
+use crate::domain::int_closure::is_shift;
 use crate::zmachinery::lib::{
     Konst,
     Konsts,

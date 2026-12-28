@@ -44,7 +44,6 @@ use typekin_proof::{
     IntValue,
 };
 
-use crate::domain::closure::plain_intervals;
 use crate::domain::int::{
     LensKind,
     Operand,
@@ -53,6 +52,7 @@ use crate::domain::int::{
     eval,
     test_holds,
 };
+use crate::domain::int_closure::plain_intervals;
 use crate::domain::syntax::Function;
 use crate::zmachinery::facet::base::Facet;
 use crate::zmachinery::lib::{

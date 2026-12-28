@@ -25,7 +25,7 @@ use typekin_proof::internal::int_within::{
 };
 use typekin_proof::internal::message::Message;
 
-use crate::domain::within::{
+use crate::domain::int_form::{
     Form,
     subset,
 };

@@ -12,7 +12,7 @@ use proc_macro2::{
 };
 use syn::LitInt;
 
-use crate::domain::within::Opaque;
+use crate::domain::int_form::Opaque;
 use crate::typ::numeric::cast;
 use crate::typ::numeric::cfg::{
     Translation,

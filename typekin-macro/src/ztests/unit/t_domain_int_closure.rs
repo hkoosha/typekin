@@ -6,13 +6,13 @@ mod tests {
         OverflowPolicy,
     };
 
-    use crate::domain::closure::{
+    use crate::domain::int::ResolvedDomain;
+    use crate::domain::int_closure::{
         Closure,
         Rule,
         eval,
         evidenced,
     };
-    use crate::domain::int::ResolvedDomain;
     use crate::domain::syntax::Domain;
     use crate::typ::numeric::proof::{
         DEFAULT_WORK,

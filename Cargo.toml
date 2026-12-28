@@ -29,6 +29,13 @@ typekin-macro = { version = "=0.18.0", path = "typekin-macro", default-features 
 typekin-proof = { version = "0.1.0", path = "typekin-proof" }
 typekin-facet = { version = "=0.18.0", path = "typekin-facet", default-features = false }
 
+# The proof sweeps of typekin-macro's unit tests evaluate too many operand pairs
+# for unoptimized code. Optimizing must not drop the checks, so they are pinned.
+[profile.test.package.typekin-macro]
+opt-level = 1
+debug-assertions = true
+overflow-checks = true
+
 [workspace.lints.clippy]
 must_use_candidate = "warn"
 needless_return = "allow"
