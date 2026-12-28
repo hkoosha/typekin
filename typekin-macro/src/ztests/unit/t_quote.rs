@@ -588,6 +588,7 @@ mod tests {
         Path,
         PathBuf,
     };
+    use std::sync::OnceLock;
     use std::sync::atomic::{
         AtomicUsize,
         Ordering,
@@ -759,16 +760,15 @@ mod tests {
     impl Compared {
         fn add(
             &mut self,
-            fixtures: &[Fixture],
+            fixture: &Fixture,
         ) {
-            self.items += fixtures.len();
-            self.files += usize::from(!fixtures.is_empty());
-            for it in fixtures {
-                let (written, oracle) = both(&it.family, &it.attr, &it.item);
-                if written != oracle {
-                    let difference = difference(&written, &oracle);
-                    self.failures.push(format!("{}\n{difference}", it.name));
-                }
+            self.items += 1;
+            let (written, oracle) =
+                both(&fixture.family, &fixture.attr, &fixture.item);
+            if written != oracle {
+                let difference = difference(&written, &oracle);
+                self.failures
+                    .push(format!("{}\n{difference}", fixture.name));
             }
         }
 
@@ -783,25 +783,67 @@ mod tests {
         }
     }
 
+    /// A source whose items several threads compare: each takes the next one.
+    struct Shared {
+        path: PathBuf,
+        next: AtomicUsize,
+        /// How many items the source holds, once a thread has read it.
+        items: OnceLock<usize>,
+    }
+
+    impl Shared {
+        fn new(path: PathBuf) -> Self {
+            return Self {
+                path,
+                next: AtomicUsize::new(0),
+                items: OnceLock::new(),
+            };
+        }
+
+        /// Whether every item is taken.
+        fn exhausted(&self) -> bool {
+            let next = self.next.load(Ordering::Relaxed);
+            return self.items.get().is_some_and(|it| *it <= next);
+        }
+    }
+
     /// Compares the items of every source under `root`, spread over the
-    /// machine's threads by file: tokens cannot leave their thread.
+    /// machine's threads by item. Tokens cannot leave their thread, so each
+    /// thread reads the sources it takes items from.
     fn compare(root: &Path) -> Compared {
-        let paths = sources(root);
-        let next = AtomicUsize::new(0);
-        let work = || {
+        let sources = sources(root)
+            .into_iter()
+            .map(Shared::new)
+            .collect::<Vec<_>>();
+        let threads =
+            std::thread::available_parallelism().map_or(1, |it| it.get());
+        let work = |worker: usize| {
             let mut compared = Compared::default();
-            while let Some(path) =
-                paths.get(next.fetch_add(1, Ordering::Relaxed))
-            {
-                compared.add(&fixtures(root, path));
+            // Each thread starts at another source, so few read the same one.
+            let start = worker * sources.len() / threads;
+            let (before, after) = sources.split_at(start);
+            for source in after.iter().chain(before) {
+                if source.exhausted() {
+                    continue;
+                }
+                let found = fixtures(root, &source.path);
+                source.items.get_or_init(|| found.len());
+                loop {
+                    let index = source.next.fetch_add(1, Ordering::Relaxed);
+                    let Some(fixture) = found.get(index)
+                    else {
+                        break;
+                    };
+                    compared.files += usize::from(index == 0);
+                    compared.add(fixture);
+                }
             }
             return compared;
         };
-        let threads =
-            std::thread::available_parallelism().map_or(1, |it| it.get());
         let mut compared = std::thread::scope(|scope| {
-            let workers =
-                (0..threads).map(|_| scope.spawn(work)).collect::<Vec<_>>();
+            let workers = (0..threads)
+                .map(|worker| scope.spawn(move || work(worker)))
+                .collect::<Vec<_>>();
             return workers
                 .into_iter()
                 .map(|it| it.join().expect("a worker"))

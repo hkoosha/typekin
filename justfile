@@ -9,6 +9,9 @@ baseline := "nightly-2026-12-14"
 nightly := env("TYPEKIN_NIGHTLY", "nightly")
 targets := "wasm32-unknown-unknown aarch64-unknown-linux-gnu armv7-unknown-linux-gnueabihf i686-unknown-linux-gnu"
 dir-examples := "typekin-example/examples"
+# Many `e2e` tests wait for one fixture crate and hold their thread meanwhile, so
+# a thread per core leaves cores idle while other crates could build.
+test-threads := env("RUST_TEST_THREADS", "512")
 time := '' # = 'time'
 export RUST_BACKTRACE := 'full'
 # export RUSTFLAGS := '-Zmacro-backtrace'
@@ -68,7 +71,7 @@ fmt: fmt-arena fmt-markdown fmt-rust
 test *what:
   {{ time }} cargo +{{ nightly }} fmt -- --check
   {{ time }} cargo +{{ nightly }} clippy --locked --workspace --all-targets -- -D warnings
-  {{ time }} TYPEKIN_NIGHTLY={{ nightly }} cargo +{{ nightly }} test --locked {{ what }}
+  {{ time }} TYPEKIN_NIGHTLY={{ nightly }} RUST_TEST_THREADS={{ test-threads }} cargo +{{ nightly }} test --locked {{ what }}
 
 [group("test")]
 test-nextest *what:
@@ -95,11 +98,11 @@ test-slow: (test "-- slow::")
 # that can move what it checks, rather than waiting for `just test`.
 [group("test")]
 test-fixtures *what:
-  TYPEKIN_NIGHTLY={{ nightly }} cargo +{{ nightly }} test --locked --test e2e -- test_compile_fail_slow:: test_compile_pass_slow:: test_hot_slow:: test_no_std_slow:: test_pointer_width_compile_slow:: test_vendored_quote_slow:: {{ what }}
+  TYPEKIN_NIGHTLY={{ nightly }} RUST_TEST_THREADS={{ test-threads }} cargo +{{ nightly }} test --locked --test e2e -- test_compile_fail_slow:: test_compile_pass_slow:: test_hot_slow:: test_no_std_slow:: test_pointer_width_compile_slow:: test_vendored_quote_slow:: {{ what }}
 
 [group("test")]
 test-asm *what:
-  TYPEKIN_NIGHTLY={{ nightly }} cargo +{{ nightly }} test --locked --test e2e -- _asm_slow:: {{ what }}
+  TYPEKIN_NIGHTLY={{ nightly }} RUST_TEST_THREADS={{ test-threads }} cargo +{{ nightly }} test --locked --test e2e -- _asm_slow:: {{ what }}
 
 [group("test")]
 test-miri *what:

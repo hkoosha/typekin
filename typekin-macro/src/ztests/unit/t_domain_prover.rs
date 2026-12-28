@@ -12,6 +12,7 @@
 /// generators, and the verification of one verdict.
 #[cfg(test)]
 mod machinery {
+    use std::sync::OnceLock;
     use std::sync::atomic::{
         AtomicUsize,
         Ordering,
@@ -580,9 +581,16 @@ mod machinery {
         return result;
     }
 
+    /// Every shift amount up to twice the width of `ty`: the semantics repeat
+    /// beyond it.
+    fn shift_amounts(ty: IntTy) -> Vec<Option<Int>> {
+        return (0..=2 * ty.bits as u128 + 1)
+            .map(|it| Some(Int::NonNegative(it)))
+            .collect();
+    }
+
     /// Every right-hand operand of a small domain of `ty`: the domain's
-    /// members, every value of `ty`, every shift amount up to twice the
-    /// width (the semantics repeat beyond it), or none.
+    /// members, every value of `ty`, every one of `shift_amounts`, or none.
     fn operands(
         ty: IntTy,
         domain: &Form,
@@ -591,9 +599,7 @@ mod machinery {
         return match rhs {
             Operand::Valid => members(domain).into_iter().map(Some).collect(),
             Operand::Every => values(ty).into_iter().map(Some).collect(),
-            Operand::ShiftAmount => (0..=2 * ty.bits as u128 + 1)
-                .map(|it| Some(Int::NonNegative(it)))
-                .collect(),
+            Operand::ShiftAmount => shift_amounts(ty),
             Operand::Unary => vec![None],
         };
     }
@@ -785,14 +791,96 @@ mod machinery {
         return result;
     }
 
+    /// The reference's results of one combination on every operand pair of a
+    /// type of at most 8 bits, computed once for all domains of a sweep. A
+    /// result is its value's place in `values`, and `None` where there is none.
+    pub(crate) struct Table {
+        /// How many right-hand operands each left-hand one has.
+        width: usize,
+        results: Vec<Option<u8>>,
+    }
+
+    impl Table {
+        fn new(
+            (op, rhs, policy): (IntOp, Operand, OverflowPolicy),
+            ty: IntTy,
+        ) -> Self {
+            let right = match rhs {
+                Operand::Valid | Operand::Every => {
+                    values(ty).into_iter().map(Some).collect()
+                }
+                Operand::ShiftAmount => shift_amounts(ty),
+                Operand::Unary => vec![None],
+            };
+            let mut results = Vec::new();
+            for lhs in values(ty) {
+                for operand in &right {
+                    let result = reference(op, policy, ty, lhs, *operand);
+                    results.push(result.map(|it| {
+                        return u8::try_from(place(ty, it))
+                            .expect("a value of at most 8 bits");
+                    }));
+                }
+            }
+            return Self {
+                width: right.len(),
+                results,
+            };
+        }
+
+        /// Whether `domain` holds every result on its members and the
+        /// right-hand operands `rhs` admits.
+        fn closed(
+            &self,
+            ty: IntTy,
+            domain: &Form,
+            rhs: Operand,
+        ) -> bool {
+            let valid = values(ty)
+                .into_iter()
+                .map(|it| holds(domain, it))
+                .collect::<Vec<_>>();
+            let members = members(domain)
+                .into_iter()
+                .map(|it| place(ty, it))
+                .collect::<Vec<_>>();
+            let accepted = |result: &Option<u8>| {
+                return result.is_none_or(|it| valid[usize::from(it)]);
+            };
+            return members.iter().all(|lhs| {
+                let row = &self.results[lhs * self.width..][..self.width];
+                return match rhs {
+                    Operand::Valid => {
+                        members.iter().all(|it| accepted(&row[*it]))
+                    }
+                    _ => row.iter().all(accepted),
+                };
+            });
+        }
+    }
+
+    /// The place of `value` in `values(ty)`.
+    fn place(
+        ty: IntTy,
+        value: Int,
+    ) -> usize {
+        let offset = value.to_i128() - ty.min.to_i128();
+        return usize::try_from(offset).expect("a value of the type");
+    }
+
+    /// A combination's `Table` for each pointer width.
+    type Tables = [OnceLock<Table>; Width::COUNT];
+
     /// The prover's verdict on `domain` at each pointer width (`types`; the
     /// domain lies in the narrowest), with at most `work` operand part
-    /// pairs, checked against the reference on `operands`.
+    /// pairs, checked against the reference on `operands`: by `tables` where
+    /// those are every pair.
     pub(crate) fn verify(
         types: [IntTy; Width::COUNT],
         domain: &Form,
         combo: (IntOp, Operand, OverflowPolicy),
         (operands, work): (Operands, usize),
+        tables: &Tables,
         tally: &Tally,
     ) {
         let (op, rhs, policy) = combo;
@@ -819,6 +907,15 @@ mod machinery {
                     if types[..index].iter().any(|it| it.bits == ty.bits) {
                         continue;
                     }
+                    let every = matches!(operands, Operands::Every);
+                    if every
+                        && tables[index]
+                            .get_or_init(|| Table::new(combo, ty))
+                            .closed(ty, domain, rhs)
+                    {
+                        continue;
+                    }
+                    // Samples, or a failure, whose operands this names.
                     let right = operands.rhs(ty, domain, rhs);
                     for lhs in operands.lhs(ty, domain) {
                         for operand in &right {
@@ -838,6 +935,7 @@ mod machinery {
                             );
                         }
                     }
+                    assert!(!every, "{}: only the table fails", case());
                 }
                 tally.proven.fetch_add(1, Ordering::Relaxed);
             }
@@ -890,6 +988,8 @@ mod machinery {
         work: usize,
     ) -> Tally {
         let combos = combos();
+        let tables =
+            combos.iter().map(|_| Tables::default()).collect::<Vec<_>>();
         let tally = Tally::default();
         let next = AtomicUsize::new(0);
         let total = combos.len() * domains.len();
@@ -903,10 +1003,16 @@ mod machinery {
                         if index >= total {
                             return;
                         }
-                        let combo = combos[index % combos.len()];
-                        let domain = &domains[index / combos.len()];
-                        let operands = (operands, work);
-                        verify(types, domain, combo, operands, &tally);
+                        let (domain, combo) =
+                            (index / combos.len(), index % combos.len());
+                        verify(
+                            types,
+                            &domains[domain],
+                            combos[combo],
+                            (operands, work),
+                            &tables[combo],
+                            &tally,
+                        );
                     }
                 });
             }

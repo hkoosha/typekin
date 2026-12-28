@@ -639,7 +639,9 @@ impl Build {
         let binary = match target {
             None => target_dir.join("release").join(name),
             Some(target) => {
-                let object = directory.join(format!("{name}.o"));
+                // In the target directory, so it goes when Cargo's own output
+                // does: Cargo does not know this file.
+                let object = target_dir.join(format!("{name}.o"));
                 command
                     .arg("--target")
                     .arg(target)
@@ -649,7 +651,11 @@ impl Build {
                     // address, as they do in a linked binary.
                     .arg("-Zfunction-sections=no")
                     // Cargo still requests a link; skip it.
-                    .arg("-Clinker=true");
+                    .arg(concat!(
+                        "-Clinker=",
+                        env!("CARGO_MANIFEST_DIR"),
+                        "/src/ztests/e2e/machinery/skip_link.sh",
+                    ));
                 object
             }
         };
