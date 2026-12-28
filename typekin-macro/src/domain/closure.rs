@@ -31,9 +31,6 @@
 //! If there is no proof, this file looks for an example where the result is not
 //! valid. It only tries values near the ends of the ranges, so it doesn't
 //! always find one.
-//!
-//! The numbers E1 to E27 are the reasons why each rule is right. They are
-//! explained in `.agents/okf/domains/closure.md`.
 
 use std::cell::{
     OnceCell,
@@ -75,7 +72,7 @@ const CANDIDATE_PIECES: usize = 16;
 
 /// How many ranges an operand may have, if `work` pairs may be checked. If both
 /// sides are values of the type, their number is multiplied. If there are more
-/// ranges, some of them are merged (E27).
+/// ranges, some of them are merged.
 fn parts(
     rhs: Operand,
     work: usize,
@@ -92,9 +89,11 @@ fn parts(
 pub(crate) enum Closure {
     /// Every result is valid.
     Proven,
+
     /// Nothing can be said, because the domain can't be written as ranges. This
     /// is the part of it that is the reason, such as `count_ones in {1}`.
     Ineligible(String),
+
     /// Not proven, and this is an example. `all_widths` says whether it is one
     /// for a `usize` of any size.
     Refuted {
@@ -104,6 +103,7 @@ pub(crate) enum Closure {
         width: Width,
         all_widths: bool,
     },
+
     /// Not proven, but there is no example. The results are somewhere in
     /// `lo..=hi`.
     Unknown { lo: Int, hi: Int, width: Width },
@@ -1386,7 +1386,7 @@ impl KnownBits {
 }
 
 /// The range of `x << s` (E25). If nothing overflows, this is a multiplication
-/// by a power of two. Otherwise it can be anything.
+/// by a power of two. Otherwise, it can be anything.
 fn shl_hull(
     (lo, hi): (Int, Int),
     (min, max): (u32, u32),

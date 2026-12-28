@@ -1,5 +1,5 @@
-//! The `domain` of a number type: which values are valid, and what follows from
-//! that.
+//! The `domain` of a number type; that is, which values are valid, and what
+//! follows from that.
 
 /// Whether the result of an operation such as `+` is always valid.
 pub(crate) mod closure;
