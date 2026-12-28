@@ -1,6 +1,6 @@
 //! The only functions here that run in your finished program, so the only ones
 //! that have to be fast. Everything else runs while compiling, unless you call
-//! something on a `DOMAIN` yourself. `test_hot` checks this.
+//! something on a `DOMAIN` yourself. `test_hot_slow` checks this.
 //!
 //! Every integer is passed as `value as u128`, so one function works for all
 //! types. A negative number then looks very large, but `wrapping_sub` still

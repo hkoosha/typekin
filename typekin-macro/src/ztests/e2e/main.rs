@@ -146,49 +146,26 @@ mod test_text_constraints;
 mod test_text_owners;
 mod test_within;
 
-#[cfg(feature = "default")]
-mod test_asm_layout;
-#[cfg(feature = "default")]
-mod test_compile_fail;
-#[cfg(feature = "default")]
-mod test_compile_pass;
-#[cfg(feature = "default")]
-mod test_compile_time_asm;
-#[cfg(feature = "default")]
-mod test_cross_asm;
-#[cfg(feature = "default")]
-mod test_domain_asm;
-#[cfg(feature = "default")]
-mod test_error_asm;
-#[cfg(feature = "default")]
-mod test_facet_asm;
-#[cfg(feature = "default")]
-mod test_flag_ops_asm;
-#[cfg(feature = "default")]
-mod test_float_asm;
-#[cfg(feature = "default")]
-mod test_hot;
-#[cfg(feature = "default")]
-mod test_integral_asm;
-#[cfg(feature = "default")]
-mod test_miri;
-#[cfg(feature = "default")]
-mod test_no_std;
-#[cfg(feature = "default")]
-mod test_packed_asm;
-#[cfg(feature = "default")]
-mod test_partial_ord_asm;
-#[cfg(feature = "default")]
-mod test_pointer_width_compile;
-#[cfg(feature = "default")]
-mod test_proof_sweep;
-#[cfg(feature = "default")]
-mod test_saturating_asm;
-#[cfg(feature = "default")]
-mod test_storage_asm;
-#[cfg(feature = "default")]
-mod test_text_scan_asm;
-#[cfg(feature = "default")]
-mod test_vendored_quote;
-#[cfg(feature = "default")]
-mod test_within_asm;
+mod test_asm_layout_slow;
+mod test_compile_fail_slow;
+mod test_compile_pass_slow;
+mod test_compile_time_asm_slow;
+mod test_cross_asm_slow;
+mod test_domain_asm_slow;
+mod test_error_asm_slow;
+mod test_facet_asm_slow;
+mod test_flag_ops_asm_slow;
+mod test_float_asm_slow;
+mod test_hot_slow;
+mod test_integral_asm_slow;
+mod test_miri_slow;
+mod test_no_std_slow;
+mod test_packed_asm_slow;
+mod test_partial_ord_asm_slow;
+mod test_pointer_width_compile_slow;
+mod test_proof_sweep_slow;
+mod test_saturating_asm_slow;
+mod test_storage_asm_slow;
+mod test_text_scan_asm_slow;
+mod test_vendored_quote_slow;
+mod test_within_asm_slow;

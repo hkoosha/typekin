@@ -361,7 +361,7 @@ fn infallible_trait(value: FlagValue) -> u32 {
 "#,
 };
 
-/// A `usize` source fits `u32` at 32 bits; `test_compile_fail` rejects the
+/// A `usize` source fits `u32` at 32 bits; `test_compile_fail_slow` rejects the
 /// same edge on the 64-bit host.
 pub(crate) const WITHIN_USIZE_INTO_U32: Case = Case {
     name: "wasm32_usize_source_is_within_u32",

@@ -224,22 +224,6 @@ mod forms {
     }
 
     #[test]
-    fn interleaved_classes_are_exact() {
-        for subject in [
-            N::U008,
-            N::I008,
-            N::U016,
-            N::I016,
-        ] {
-            assert_exact("mul(2) | mul(3)", subject);
-            assert_exact("(mul(2) & ..=50) | mul(3)", subject);
-            assert_exact("(mul(4) | mul(6)) & !{12}", subject);
-            assert_exact("(rem_euclid(12) in ..7) & ..=100", subject);
-            assert_exact("mul(5) | 100..", subject);
-        }
-    }
-
-    #[test]
     fn lens_with_multiples_is_exact() {
         assert_exact("(abs in ..=100) & !mul(7)", N::I016);
     }
@@ -289,6 +273,26 @@ mod forms {
                 domain.contains(it, Width::W16),
                 "{source}: {value}"
             );
+        }
+    }
+
+    mod slow {
+        use super::*;
+
+        #[test]
+        fn interleaved_classes_are_exact() {
+            for subject in [
+                N::U008,
+                N::I008,
+                N::U016,
+                N::I016,
+            ] {
+                assert_exact("mul(2) | mul(3)", subject);
+                assert_exact("(mul(2) & ..=50) | mul(3)", subject);
+                assert_exact("(mul(4) | mul(6)) & !{12}", subject);
+                assert_exact("(rem_euclid(12) in ..7) & ..=100", subject);
+                assert_exact("mul(5) | 100..", subject);
+            }
         }
     }
 }

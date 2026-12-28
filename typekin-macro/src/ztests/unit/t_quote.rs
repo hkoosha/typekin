@@ -812,24 +812,6 @@ mod tests {
     }
 
     #[test]
-    fn every_fixture_item_expands_as_the_release_pass_had_it() {
-        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/ztests/e2e");
-        let Compared {
-            items,
-            files,
-            failures,
-        } = compare(&root);
-        assert!(items > 1000, "{items} items");
-        assert!(files > 50, "{files} files");
-        assert!(
-            failures.is_empty(),
-            "{} of {items} items differ:\n{}",
-            failures.len(),
-            failures.join("\n\n"),
-        );
-    }
-
-    #[test]
     fn broken_release_fails_the_oracle() {
         let attr = "domain = self::value(_)".parse::<TokenStream>().unwrap();
         let item = "struct Level(u8);".parse::<TokenStream>().unwrap();
@@ -882,29 +864,6 @@ mod tests {
         assert!(expansion.contains("macro_rules ! value"), "{expansion}");
         assert!(expansion.contains("make (value)"), "{expansion}");
         assert!(!expansion.contains("make (__value)"), "{expansion}");
-    }
-
-    /// `__Make` stays where the attribute names a caller's `Make`, which
-    /// the module's code meets anchored, as `__Math` does beside the
-    /// capability `Math`; traits the attribute does not name drop their
-    /// `__`.
-    #[test]
-    fn caller_item_named_like_a_generated_trait_keeps_it_reserved() {
-        let attr =
-            "without = external, domain = 1..=100, friend = Math for Make";
-        let item = "struct Level(u8);";
-        assert_agrees("integral", attr, item);
-        let expansion =
-            expansion("integral", attr.parse().unwrap(), item.parse().unwrap());
-        let expansion = expansion.unwrap().to_string();
-
-        assert!(expansion.contains("trait __Make : Seal"), "{expansion}");
-        assert!(
-            expansion.contains("impl __Make for super :: Make"),
-            "{expansion}",
-        );
-        assert!(!expansion.contains("trait Make"), "{expansion}");
-        assert!(expansion.contains("trait Rel : Seal"), "{expansion}");
     }
 
     /// `__T` stays beside `struct W<T>`, and only there.
@@ -1091,5 +1050,54 @@ mod tests {
 
         assert_eq!(released.to_string(), "Some (value) => value");
         assert_eq!(reserved.to_string(), "Some (__value @ _) => __value");
+    }
+
+    mod slow {
+        use super::*;
+
+        /// `__Make` stays where the attribute names a caller's `Make`, which
+        /// the module's code meets anchored, as `__Math` does beside the
+        /// capability `Math`; traits the attribute does not name drop their
+        /// `__`.
+        #[test]
+        fn caller_item_named_like_a_generated_trait_keeps_it_reserved() {
+            let attr =
+                "without = external, domain = 1..=100, friend = Math for Make";
+            let item = "struct Level(u8);";
+            assert_agrees("integral", attr, item);
+            let expansion = expansion(
+                "integral",
+                attr.parse().unwrap(),
+                item.parse().unwrap(),
+            );
+            let expansion = expansion.unwrap().to_string();
+
+            assert!(expansion.contains("trait __Make : Seal"), "{expansion}");
+            assert!(
+                expansion.contains("impl __Make for super :: Make"),
+                "{expansion}",
+            );
+            assert!(!expansion.contains("trait Make"), "{expansion}");
+            assert!(expansion.contains("trait Rel : Seal"), "{expansion}");
+        }
+
+        #[test]
+        fn every_fixture_item_expands_as_the_release_pass_had_it() {
+            let root =
+                Path::new(env!("CARGO_MANIFEST_DIR")).join("src/ztests/e2e");
+            let Compared {
+                items,
+                files,
+                failures,
+            } = compare(&root);
+            assert!(items > 1000, "{items} items");
+            assert!(files > 50, "{files} files");
+            assert!(
+                failures.is_empty(),
+                "{} of {items} items differ:\n{}",
+                failures.len(),
+                failures.join("\n\n"),
+            );
+        }
     }
 }

@@ -7,10 +7,11 @@ tests use.
 Run it when an `asm_case_*.rs` is added or the nightly toolchain moves, from
 the repository root: `python3 xscript/asm_layout.py`.
 
-It runs the ignored e2e test `test_asm_layout::layout::batched_matches_alone`
-(`machinery/asm.rs`, `compare_layouts`), which builds both layouts for the
-host and every cross target of `test_cross_asm.rs` at opt-levels 0, 1, 2, 3,
-s and z under `target/typekin-fixtures/` (the single-case crates in
+It runs the ignored e2e test
+`test_asm_layout_slow::layout::batched_matches_alone` (`machinery/asm.rs`,
+`compare_layouts`), which builds both layouts for the host and every cross
+target of `test_cross_asm_slow.rs` at opt-levels 0, 1, 2, 3, s and z under
+`target/typekin-fixtures/` (the single-case crates in
 `asm_<target>_o<level>_alone/`, sharing one target directory per
 combination). It prints one line per combination, the known differences, and
 a summary; any other difference fails with its diff. Known: every probe
@@ -60,7 +61,7 @@ def main() -> int:
             "--ignored",
             "--exact",
             "--nocapture",
-            "test_asm_layout::layout::batched_matches_alone",
+            "test_asm_layout_slow::layout::batched_matches_alone",
         ],
         cwd=ROOT,
         check=False,

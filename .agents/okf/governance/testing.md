@@ -51,12 +51,10 @@ Test behavior at the layer where it is observable:
   `use crate::fx_<name>::*;`.
 - Machinery and fixtures are unconditional: they compile in every build. Gate one only when compiling it needs something
   the environment does not otherwise provide (a pointer width, a target, a binary required at compile time).
-- Gate tests on modules, never on a `#[test]` function. `src/ztests/e2e/main.rs` declares the fast test modules
-  unconditionally and the slow ones (fixture crates, assembly, other targets) under `#[cfg(feature = "default")]`, so
-  `--no-default-features` runs the fast set and a plain `cargo test` runs everything. Every inline test module in a
-  `test_*.rs` file carries `#[cfg(test)]`. A test needing an extra condition moves into an inline module that adds it
-  (`mod pointer_width_64`). Apart from those `cfg`s, its crate-level `#![…]` attributes, and `extern crate alloc` (for
-  `text(std = false)`), `src/ztests/e2e/main.rs` only declares modules and re-exports the machinery.
+- Gate tests on modules, never on a `#[test]` function. Every inline test module in a `test_*.rs` file carries
+  `#[cfg(test)]`. A test needing an extra condition moves into an inline module that adds it (`mod pointer_width_64`).
+  Apart from its crate-level `#![…]` attributes and `extern crate alloc` (for `text(std = false)`),
+  `src/ztests/e2e/main.rs` only declares modules and re-exports the machinery.
 - Every test lives in an inline module of its `test_*.rs` file, even a module with a single test; no test function sits
   at the file's top level. Group tests with modules rather than separator comments: a section that would get a `// ----`
   heading is a module named after that heading. Prefer few modules; do not split a group that has no distinct subject.
@@ -66,6 +64,19 @@ Test behavior at the layer where it is observable:
 - Keep fixture builds independent of ambient compiler flags and concurrent writes. Share builds within a run, not
   mutable output between independent runs. For rejection cases, verify that the harness rejects unrelated errors
   and errors attributed to the wrong case; see [fixture execution](../commands.md#fixture-crates-and-toolchains).
+
+## Fast and slow tests
+
+- A test is slow when it takes 30 ms or more by itself, under the workspace's test profile and with nothing else
+  running, or when it needs a fixture crate, whose build the first test of a run pays for. Every other test is fast.
+- The name of a slow test's module ends in `slow`, so its path contains `slow::`. That is the only marker:
+  `just test-fast` skips it and `just test-slow` selects it, so every test is in exactly one of them. `just test`
+  filters nothing.
+- A `test_*.rs` file whose tests all build fixture crates is named `test_<name>_slow.rs`. Elsewhere a slow test goes into
+  an inline module: `slow` inside the module whose helpers it uses, or `<name>_slow` when the whole module is slow.
+- An unmarked test runs in the fast set, however long it takes. Measure a new test that sweeps or expands many inputs:
+  `cargo +nightly test --locked -- -Zunstable-options --report-time --test-threads=1 <filter>`. Tests running beside it
+  inflate the time several times over.
 
 ## Cases and boundaries
 

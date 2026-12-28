@@ -22,5 +22,5 @@ cd "$work"
 cargo "+$toolchain" update
 export CARGO_TARGET_DIR="$root/target/latest-deps"
 cargo "+$toolchain" clippy --locked --lib -- -D warnings
-cargo "+$toolchain" test --locked --no-default-features
+cargo "+$toolchain" test --locked -- --skip slow::
 echo "the newest compatible dependencies pass on $toolchain"

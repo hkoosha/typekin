@@ -11,9 +11,6 @@ repository.workspace = true
 keywords.workspace = true
 categories.workspace = true
 
-[features]
-default = []
-
 [dependencies]
 typekin-proof.workspace = true
 quote = "1"

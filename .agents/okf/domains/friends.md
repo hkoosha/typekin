@@ -81,7 +81,7 @@ sources:
   and pattern storage (a pattern type has no `PartialEq`) keep comparing with themselves as a `Rel` friend; what is not
   derived is written by hand. A float has no derivable `Eq` or `Ord`, and derives `PartialOrd` only off AArch64 and ARM:
   there core's default `ge` costs instructions, so every float `PartialOrd` impl writes `lt`, `le`, `gt`, and `ge` out
-  (`impls::explicit_float_order`, guarded by `test_partial_ord_asm.rs`). Text derives all four.
+  (`impls::explicit_float_order`, guarded by `test_partial_ord_asm_slow.rs`). Text derives all four.
   In the `>=` comparison at levels `1` and `s`, the default took eight instructions instead of three on AArch64
   and eleven instead of five on ARMv7. Keep direct comparisons on those targets, including at `z`.
 - Integer- and float-backed types are always `Copy` and `Clone`, typekin's (ADR 0019): generated code reads

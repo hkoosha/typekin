@@ -905,7 +905,7 @@ pub struct Wide(u32);
 };
 
 /// A `usize` source that fits `u32` only on 32-bit targets
-/// (`test_pointer_width_compile` accepts it there).
+/// (`test_pointer_width_compile_slow` accepts it there).
 pub(crate) const WITHIN_POINTER_WIDTH: Rejection = Rejection {
     name: "within_refutes_a_usize_source_on_64_bit_targets",
     expected: "Index not within Small: value outside u32: 4294967296",
@@ -950,7 +950,7 @@ pub fn whole(raw: Raw) -> Whole {
 
 /// A generic target proves a friend that mentions its parameters where it
 /// is instantiated; `cargo check` accepts the same code
-/// (`test_compile_pass`), which is why this case is built. `no_mangle`
+/// (`test_compile_pass_slow`), which is why this case is built. `no_mangle`
 /// makes `half` a codegen root of the private case module.
 pub(crate) const WITHIN_GENERIC_SOURCE: &str = r#"
 #[typekin::integral(domain = ..=100)]

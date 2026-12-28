@@ -203,26 +203,6 @@ mod tests {
         );
     }
 
-    #[test]
-    fn facet_stable_traits_are_current() {
-        assert_current("zz_gen_stable.rs", traits(Variant::Stable));
-    }
-
-    #[test]
-    fn facet_nightly_traits_are_current() {
-        assert_current("zz_gen_nightly.rs", traits(Variant::Nightly));
-    }
-
-    #[test]
-    fn facet_stable_primitives_are_current() {
-        assert_current("zz_gen_num_stable.rs", num(Variant::Stable));
-    }
-
-    #[test]
-    fn facet_nightly_primitives_are_current() {
-        assert_current("zz_gen_num_nightly.rs", num(Variant::Nightly));
-    }
-
     /// Every row of `table` is a method of exactly one row trait.
     fn assert_one_trait_per_row(table: Table) {
         for row in table.rows() {
@@ -252,5 +232,29 @@ mod tests {
     #[test]
     fn every_float_math_forward_has_one_primitive_trait() {
         assert_one_trait_per_row(Table::FloatMath);
+    }
+
+    mod slow {
+        use super::*;
+
+        #[test]
+        fn facet_nightly_primitives_are_current() {
+            assert_current("zz_gen_num_nightly.rs", num(Variant::Nightly));
+        }
+
+        #[test]
+        fn facet_nightly_traits_are_current() {
+            assert_current("zz_gen_nightly.rs", traits(Variant::Nightly));
+        }
+
+        #[test]
+        fn facet_stable_primitives_are_current() {
+            assert_current("zz_gen_num_stable.rs", num(Variant::Stable));
+        }
+
+        #[test]
+        fn facet_stable_traits_are_current() {
+            assert_current("zz_gen_stable.rs", traits(Variant::Stable));
+        }
     }
 }

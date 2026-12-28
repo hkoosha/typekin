@@ -62,6 +62,8 @@ fmt-rust:
 fmt: fmt-arena fmt-markdown fmt-rust
 
 # ==============================================================================
+# Every test, unfiltered: `test-fast` and `test-slow` split the same run by name,
+# so together they cover it.
 [group("test")]
 test *what:
   {{ time }} cargo +{{ nightly }} fmt -- --check
@@ -78,9 +80,13 @@ test-nextest *what:
 test-baseline *what:
   TYPEKIN_NIGHTLY={{ baseline }} just test {{ what }}
 
+# The tests that finish within 30 ms alone, and the others. A module whose name
+# ends in `slow` marks its tests as slow; every other test counts as fast.
 [group("test")]
-test-fast:
-  just test --no-default-features
+test-fast: (test "-- --skip slow::")
+
+[group("test")]
+test-slow: (test "-- slow::")
 
 # The slow `e2e` modules by kind, each alone (ADR 0039): the fixture crates
 # (compile-fail and compile-pass cases, `no_std`, other pointer widths, the
@@ -89,15 +95,15 @@ test-fast:
 # that can move what it checks, rather than waiting for `just test`.
 [group("test")]
 test-fixtures *what:
-  TYPEKIN_NIGHTLY={{ nightly }} cargo +{{ nightly }} test --locked --test e2e -- test_compile_fail:: test_compile_pass:: test_hot:: test_no_std:: test_pointer_width_compile:: test_vendored_quote:: {{ what }}
+  TYPEKIN_NIGHTLY={{ nightly }} cargo +{{ nightly }} test --locked --test e2e -- test_compile_fail_slow:: test_compile_pass_slow:: test_hot_slow:: test_no_std_slow:: test_pointer_width_compile_slow:: test_vendored_quote_slow:: {{ what }}
 
 [group("test")]
 test-asm *what:
-  TYPEKIN_NIGHTLY={{ nightly }} cargo +{{ nightly }} test --locked --test e2e -- _asm:: {{ what }}
+  TYPEKIN_NIGHTLY={{ nightly }} cargo +{{ nightly }} test --locked --test e2e -- _asm_slow:: {{ what }}
 
 [group("test")]
 test-miri *what:
-  TYPEKIN_NIGHTLY={{ nightly }} cargo +{{ nightly }} test --locked --test e2e -- test_miri:: test_proof_sweep:: {{ what }}
+  TYPEKIN_NIGHTLY={{ nightly }} cargo +{{ nightly }} test --locked --test e2e -- test_miri_slow:: test_proof_sweep_slow:: {{ what }}
 
 [group("test")]
 msrv:

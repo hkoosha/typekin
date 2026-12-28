@@ -43,7 +43,7 @@ without its enum, no pattern storage (an error)); validated construction rejects
 its manifest or `unsafe_code = deny` on that type; never emit `unsafe` another way, and never `allow(unsafe_code)`. An
 unsound proof or a wrong storage hull is undefined behavior under `allow`: the prover and the facts the forms assume are
 verified once in `src/ztests/unit/t_domain_prover.rs` (ADR 0005); keep those sweeps, their reference evaluator, the Miri
-tests, and the operator sweep (`test_proof_sweep.rs`) passing. The `STORAGE` assembly case pins why U5 exists
+tests, and the operator sweep (`test_proof_sweep_slow.rs`) passing. The `STORAGE` assembly case pins why U5 exists
 (`STORAGE_MATCH_OPERATIONS`).
 
 See [configuration](configuration.md#unsafe-code-precedence) for the kill switch, manifest and per-type precedence. Use [proof sweeps and Miri](../commands.md) for safety and [assembly comparisons](assembly.md) for codegen claims.

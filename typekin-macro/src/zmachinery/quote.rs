@@ -38,7 +38,7 @@
 //! license, whose notice follows. Typekin's changes stand between
 //! `// typekin: begin` and `// typekin: end`; outside them, the copy reads
 //! as upstream does but for the path, visibility, and lint rewrites and the
-//! items left out that the `e2e` test `test_vendored_quote` lists, which
+//! items left out that the `e2e` test `test_vendored_quote_slow` lists, which
 //! compares the copy with the `quote` source `Cargo.lock` selects and fails
 //! when they part or when the version moves. Its public traits (`ToTokens`,
 //! `TokenStreamExt`) and `format_ident!` come from the `quote` dependency.
@@ -85,8 +85,8 @@ use quote::TokenStreamExt;
 use crate::zmachinery::carrier::HANDLE;
 
 /// The `quote` release this copy follows; `Cargo.lock` must select it
-/// (`test_vendored_quote`).
-#[expect(dead_code, reason = "read by the e2e test `test_vendored_quote`")]
+/// (`test_vendored_quote_slow`).
+#[expect(dead_code, reason = "read by the e2e test `test_vendored_quote_slow`")]
 const UPSTREAM: &str = "1.0.47";
 
 // =============================================================================

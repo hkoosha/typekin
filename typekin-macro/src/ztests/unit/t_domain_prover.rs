@@ -919,7 +919,7 @@ mod machinery {
 /// value, and against `eval` (which `t_domain_int_closure` pins to Rust) at
 /// every narrow width and on samples of wide ones.
 #[cfg(test)]
-mod reference {
+mod reference_slow {
     use typekin_proof::internal::closure::{
         IntOp,
         OverflowPolicy,
@@ -1170,9 +1170,9 @@ mod reference {
     }
 }
 
-/// The prover against the reference on every domain of one interval, and
-/// of two, of narrow types, and on every form of one residue class: the
-/// slice the fast set runs.
+/// The prover against the reference on every domain of one interval of 4- and
+/// 5-bit types, and on every form of one residue class of the same ones,
+/// pointer-sized types included: the slice the fast set runs.
 #[cfg(test)]
 mod sweeps {
     use super::machinery::*;
@@ -1190,18 +1190,6 @@ mod sweeps {
         let ty = IntTy::of(true, 4);
         sweep([ty; 3], &forms(intervals(ty)), Operands::Every)
             .assert_decisive();
-    }
-
-    #[test]
-    fn unsigned_four_bit_unions() {
-        let ty = IntTy::of(false, 4);
-        sweep([ty; 3], &forms(unions(ty)), Operands::Every).assert_decisive();
-    }
-
-    #[test]
-    fn signed_four_bit_unions() {
-        let ty = IntTy::of(true, 4);
-        sweep([ty; 3], &forms(unions(ty)), Operands::Every).assert_decisive();
     }
 
     /// Pointer-sized types: the domain of the narrowest width, 4, 5, and 6
@@ -1264,32 +1252,6 @@ mod sweeps {
         sweep(types, &classes(types[0]), Operands::Every).assert_decisive();
     }
 
-    /// Widened to one part (E27): every operand is the hull of the domain
-    /// in its joined class, checked against the exact domain.
-    #[test]
-    fn unsigned_four_bit_unions_widened() {
-        let ty = IntTy::of(false, 4);
-        let domains = forms(unions(ty));
-        sweep_widened([ty; 3], &domains, Operands::Every, 1).assert_decisive();
-    }
-
-    #[test]
-    fn signed_four_bit_unions_widened() {
-        let ty = IntTy::of(true, 4);
-        let domains = forms(unions(ty));
-        sweep_widened([ty; 3], &domains, Operands::Every, 1).assert_decisive();
-    }
-}
-
-/// The full sweep, which the slow set runs: every domain of one interval of
-/// 5- and 6-bit types, of two of 5-bit ones, and pointer-sized unions; every
-/// form of one residue class of 5- and 6-bit types, and of two of 4- and
-/// 5-bit ones.
-#[cfg(all(test, feature = "default"))]
-mod full_sweeps {
-    use super::machinery::*;
-    use crate::zmachinery::values::IntTy;
-
     #[test]
     fn unsigned_five_bit_intervals() {
         let ty = IntTy::of(false, 5);
@@ -1303,6 +1265,27 @@ mod full_sweeps {
         sweep([ty; 3], &forms(intervals(ty)), Operands::Every)
             .assert_decisive();
     }
+
+    #[test]
+    fn unsigned_five_bit_classes() {
+        let ty = IntTy::of(false, 5);
+        sweep([ty; 3], &classes(ty), Operands::Every).assert_decisive();
+    }
+
+    #[test]
+    fn signed_five_bit_classes() {
+        let ty = IntTy::of(true, 5);
+        sweep([ty; 3], &classes(ty), Operands::Every).assert_decisive();
+    }
+}
+
+/// The sweeps the slow set runs: every domain of one interval of 6- and 8-bit
+/// types, and of two of 4- and 5-bit and pointer-sized ones; every form of one
+/// residue class of 6-bit types, and of two of 4- and 5-bit ones.
+#[cfg(test)]
+mod sweeps_slow {
+    use super::machinery::*;
+    use crate::zmachinery::values::IntTy;
 
     #[test]
     fn unsigned_six_bit_intervals() {
@@ -1369,18 +1352,6 @@ mod full_sweeps {
     }
 
     #[test]
-    fn unsigned_five_bit_classes() {
-        let ty = IntTy::of(false, 5);
-        sweep([ty; 3], &classes(ty), Operands::Every).assert_decisive();
-    }
-
-    #[test]
-    fn signed_five_bit_classes() {
-        let ty = IntTy::of(true, 5);
-        sweep([ty; 3], &classes(ty), Operands::Every).assert_decisive();
-    }
-
-    #[test]
     fn unsigned_six_bit_classes() {
         let ty = IntTy::of(false, 6);
         sweep([ty; 3], &classes(ty), Operands::Every).assert_decisive();
@@ -1429,17 +1400,45 @@ mod full_sweeps {
         let domains = class_unions(ty);
         sweep_widened([ty; 3], &domains, Operands::Every, 1).assert_decisive();
     }
+
+    #[test]
+    fn signed_four_bit_unions() {
+        let ty = IntTy::of(true, 4);
+        sweep([ty; 3], &forms(unions(ty)), Operands::Every).assert_decisive();
+    }
+
+    #[test]
+    fn signed_four_bit_unions_widened() {
+        let ty = IntTy::of(true, 4);
+        let domains = forms(unions(ty));
+        sweep_widened([ty; 3], &domains, Operands::Every, 1).assert_decisive();
+    }
+
+    #[test]
+    fn unsigned_four_bit_unions() {
+        let ty = IntTy::of(false, 4);
+        sweep([ty; 3], &forms(unions(ty)), Operands::Every).assert_decisive();
+    }
+
+    /// Widened to one part (E27): every operand is the hull of the domain
+    /// in its joined class, checked against the exact domain.
+    #[test]
+    fn unsigned_four_bit_unions_widened() {
+        let ty = IntTy::of(false, 4);
+        let domains = forms(unions(ty));
+        sweep_widened([ty; 3], &domains, Operands::Every, 1).assert_decisive();
+    }
 }
 
 /// The facts the `unsafe` forms assume besides closure: `fits_in` (U3, no
 /// overflow) on every domain of narrow types; on a corpus of written domains
 /// of 8- and 16-bit types, `fits` (8-bit), `excludes_in` at `MIN` (`Neg`'s
-/// check), `neg_closed`, `abs_closed`, and `signum_closed` against the exact
-/// or wrapped result of every valid value; and on that corpus, every value: the
-/// intervals the prover reads agree with membership, and the hull (U1, enum
-/// and pattern storage) holds every accepted value.
+/// check), and `signum_closed` against the exact result of every valid value;
+/// and on that corpus, every value: the intervals the prover reads agree with
+/// membership, and the hull (U1, enum and pattern storage) holds every accepted
+/// value. `facts` checks `neg_closed` and `abs_closed`.
 #[cfg(test)]
-mod facts {
+mod facts_slow {
     use typekin_proof::internal::closure::{
         IntOp,
         Operand,
@@ -1521,7 +1520,7 @@ mod facts {
 
     /// Every source with every subject it resolves for (a domain that
     /// admits every value or none is an error, a literal may not fit).
-    fn corpus() -> Vec<(&'static str, N, ResolvedDomain)> {
+    pub(crate) fn corpus() -> Vec<(&'static str, N, ResolvedDomain)> {
         let mut result = Vec::new();
         for source in SOURCES {
             let domain = parsed(source);
@@ -1763,6 +1762,48 @@ mod facts {
         assert!(excluding > 0 && admitting > 0, "{excluding} {admitting}");
     }
 
+    /// Wherever `signum_closed` holds of a corpus domain, every valid
+    /// value's sign (`-1`, `0`, `1`) is valid at every width. Every subject
+    /// checks the rule: unsigned ones, which have no `signum`, its positive
+    /// half.
+    #[test]
+    fn signum_closed_holds_on_every_value() {
+        let mut proven = 0;
+        let mut open = 0;
+        for (source, subject, domain) in corpus() {
+            if !domain.signum_closed() {
+                open += 1;
+                continue;
+            }
+            proven += 1;
+            for width in Width::ALL {
+                let valid = values(subject.at(width))
+                    .into_iter()
+                    .filter(|it| domain.contains(*it, width));
+                for value in valid {
+                    let result = Int::from_i128(value.to_i128().signum());
+
+                    assert!(
+                        domain.contains(result, width),
+                        "{source} as {subject:?}: signum({value}) is {result} \
+                        at {width} bits"
+                    );
+                }
+            }
+        }
+        assert!(proven > 0 && open > 0, "{proven} {open}");
+    }
+}
+
+/// `neg_closed` and `abs_closed` on the signed domains of the corpus of
+/// `facts_slow`, against the wrapped result of every valid value.
+#[cfg(test)]
+mod facts {
+    use super::facts_slow::corpus;
+    use super::machinery::*;
+    use crate::domain::int::ResolvedDomain;
+    use crate::zmachinery::values::Width;
+
     /// Wherever `closed` says a domain of a signed corpus subject is closed
     /// under `unary` (wrapping, as `-MIN` and `MIN.abs()` are in a release
     /// build), every valid value's result is valid. Only signed integers
@@ -1809,38 +1850,6 @@ mod facts {
     #[test]
     fn abs_closed_holds_on_signed_types() {
         assert_unary_closed(ResolvedDomain::abs_closed, i128::abs);
-    }
-
-    /// Wherever `signum_closed` holds of a corpus domain, every valid
-    /// value's sign (`-1`, `0`, `1`) is valid at every width. Every subject
-    /// checks the rule: unsigned ones, which have no `signum`, its positive
-    /// half.
-    #[test]
-    fn signum_closed_holds_on_every_value() {
-        let mut proven = 0;
-        let mut open = 0;
-        for (source, subject, domain) in corpus() {
-            if !domain.signum_closed() {
-                open += 1;
-                continue;
-            }
-            proven += 1;
-            for width in Width::ALL {
-                let valid = values(subject.at(width))
-                    .into_iter()
-                    .filter(|it| domain.contains(*it, width));
-                for value in valid {
-                    let result = Int::from_i128(value.to_i128().signum());
-
-                    assert!(
-                        domain.contains(result, width),
-                        "{source} as {subject:?}: signum({value}) is {result} \
-                        at {width} bits"
-                    );
-                }
-            }
-        }
-        assert!(proven > 0 && open > 0, "{proven} {open}");
     }
 }
 
@@ -2054,16 +2063,6 @@ mod float_facts {
         );
     }
 
-    #[test]
-    fn select_closed_holds_for_min_and_max() {
-        assert_closed_over(ResolvedFloatDomain::select_closed, 2, 128, |it| {
-            let (a, b) = (it[0], it[1]);
-            let mut results = selected(a, b, a.min(b));
-            results.extend(selected(a, b, a.max(b)));
-            return results;
-        });
-    }
-
     /// `clamp` on valid bounds in order: `self` where it is NaN, as a NaN of
     /// either sign, and a zero of either sign where the operands hold both.
     #[test]
@@ -2091,6 +2090,25 @@ mod float_facts {
                 false => vec![actual],
             };
         });
+    }
+
+    mod slow {
+        use super::*;
+
+        #[test]
+        fn select_closed_holds_for_min_and_max() {
+            assert_closed_over(
+                ResolvedFloatDomain::select_closed,
+                2,
+                128,
+                |it| {
+                    let (a, b) = (it[0], it[1]);
+                    let mut results = selected(a, b, a.min(b));
+                    results.extend(selected(a, b, a.max(b)));
+                    return results;
+                },
+            );
+        }
     }
 }
 
@@ -2280,8 +2298,8 @@ mod wide {
 }
 
 /// The wide differential with more domains, which the slow set runs.
-#[cfg(all(test, feature = "default"))]
-mod full_wide {
+#[cfg(test)]
+mod wide_slow {
     use super::machinery::*;
     use super::wide::domains;
     use crate::zmachinery::values::IntTy;
@@ -2431,36 +2449,6 @@ mod enumeration {
             }
         }
         assert!(compared > 0, "nothing compared");
-    }
-
-    #[test]
-    fn operations_match_the_reference_on_u8() {
-        let ty = IntTy::of(false, 8);
-        assert_apply(ty, &values(ty));
-    }
-
-    #[test]
-    fn operations_match_the_reference_on_i8() {
-        let ty = IntTy::of(true, 8);
-        assert_apply(ty, &values(ty));
-    }
-
-    #[test]
-    fn operations_match_the_reference_on_wide_types() {
-        for bits in [
-            16,
-            32,
-            64,
-            128,
-        ] {
-            for signed in [
-                false,
-                true,
-            ] {
-                let ty = IntTy::of(signed, bits);
-                assert_apply(ty, &pool(ty));
-            }
-        }
     }
 
     /// The members of `form`, counted one by one.
@@ -2707,14 +2695,6 @@ mod enumeration {
         assert_closed(ty, &valid);
     }
 
-    #[test]
-    fn closed_matches_the_search_on_every_i8() {
-        let (ty, valid) = accepted(true, |_| true);
-
-        let closed = assert_closed(ty, &valid);
-        assert_eq!(closed, operations(ty).len() * POLICIES.len());
-    }
-
     /// splitmix64 with a fixed seed: the same values on every run.
     fn sampler(seed: u64) -> impl FnMut() -> u64 {
         let mut state = seed;
@@ -2727,61 +2707,103 @@ mod enumeration {
         };
     }
 
-    #[test]
-    fn closed_matches_the_search_on_sampled_tables() {
-        let mut next = sampler(0xE0_0008);
-        for signed in [
-            false,
-            true,
-        ] {
-            for _ in 0..4 {
-                // Dense tables, so that some operations are closed.
-                let (ty, valid) = accepted(signed, |_| next() % 16 != 0);
-                assert_closed(ty, &valid);
-            }
-        }
-    }
+    mod slow {
+        use super::*;
 
-    #[test]
-    fn closed_matches_the_search_on_wide_types() {
-        let mut next = sampler(0xE0_0128);
-        for bits in [
-            16,
-            32,
-            64,
-            128,
-        ] {
+        #[test]
+        fn closed_matches_the_search_on_every_i8() {
+            let (ty, valid) = accepted(true, |_| true);
+
+            let closed = assert_closed(ty, &valid);
+            assert_eq!(closed, operations(ty).len() * POLICIES.len());
+        }
+
+        #[test]
+        fn closed_matches_the_search_on_sampled_tables() {
+            let mut next = sampler(0xE0_0008);
             for signed in [
                 false,
                 true,
             ] {
-                let ty = IntTy::of(signed, bits);
-                // Near the ends of the type, where results overflow.
-                let mut sets = vec![pool(ty)];
-                for form in wide_forms(ty) {
-                    sets.push(listed(&form));
+                for _ in 0..4 {
+                    // Dense tables, so that some operations are closed.
+                    let (ty, valid) = accepted(signed, |_| next() % 16 != 0);
+                    assert_closed(ty, &valid);
                 }
-                // Small values, where few results leave them.
-                sets.push((0..=255).map(Int::NonNegative).collect());
-                sets.push(vec![
-                    Int::NonNegative(0),
-                    Int::NonNegative(1),
-                ]);
-                let sampled = sets
-                    .iter()
-                    .map(|set| {
-                        return set
-                            .iter()
-                            .copied()
-                            .filter(|_| next() % 4 != 0)
-                            .collect::<Vec<_>>();
-                    })
-                    .collect::<Vec<_>>();
-                let mut closed = 0;
-                for valid in sets.iter().chain(&sampled) {
-                    closed += assert_closed(ty, valid);
+            }
+        }
+
+        #[test]
+        fn closed_matches_the_search_on_wide_types() {
+            let mut next = sampler(0xE0_0128);
+            for bits in [
+                16,
+                32,
+                64,
+                128,
+            ] {
+                for signed in [
+                    false,
+                    true,
+                ] {
+                    let ty = IntTy::of(signed, bits);
+                    // Near the ends of the type, where results overflow.
+                    let mut sets = vec![pool(ty)];
+                    for form in wide_forms(ty) {
+                        sets.push(listed(&form));
+                    }
+                    // Small values, where few results leave them.
+                    sets.push((0..=255).map(Int::NonNegative).collect());
+                    sets.push(vec![
+                        Int::NonNegative(0),
+                        Int::NonNegative(1),
+                    ]);
+                    let sampled = sets
+                        .iter()
+                        .map(|set| {
+                            return set
+                                .iter()
+                                .copied()
+                                .filter(|_| next() % 4 != 0)
+                                .collect::<Vec<_>>();
+                        })
+                        .collect::<Vec<_>>();
+                    let mut closed = 0;
+                    for valid in sets.iter().chain(&sampled) {
+                        closed += assert_closed(ty, valid);
+                    }
+                    assert!(closed > 0, "nothing closed on {bits} bits");
                 }
-                assert!(closed > 0, "nothing closed on {bits} bits");
+            }
+        }
+
+        #[test]
+        fn operations_match_the_reference_on_i8() {
+            let ty = IntTy::of(true, 8);
+            assert_apply(ty, &values(ty));
+        }
+
+        #[test]
+        fn operations_match_the_reference_on_u8() {
+            let ty = IntTy::of(false, 8);
+            assert_apply(ty, &values(ty));
+        }
+
+        #[test]
+        fn operations_match_the_reference_on_wide_types() {
+            for bits in [
+                16,
+                32,
+                64,
+                128,
+            ] {
+                for signed in [
+                    false,
+                    true,
+                ] {
+                    let ty = IntTy::of(signed, bits);
+                    assert_apply(ty, &pool(ty));
+                }
             }
         }
     }

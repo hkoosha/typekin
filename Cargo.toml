@@ -21,10 +21,7 @@ categories = ["data-structures"]
 
 [workspace.dependencies]
 typekin = { version = "=0.18.0", path = "typekin" }
-# Without `default`: typekin-macro' `default` feature only selects its slow
-# tests, and `typekin` enabling it would turn them on under
-# `--no-default-features`.
-typekin-macro = { version = "=0.18.0", path = "typekin-macro", default-features = false }
+typekin-macro = { version = "=0.18.0", path = "typekin-macro" }
 # Proof domains are shared across compatible versions of the facade.
 typekin-proof = { version = "0.1.0", path = "typekin-proof" }
 typekin-facet = { version = "=0.18.0", path = "typekin-facet", default-features = false }

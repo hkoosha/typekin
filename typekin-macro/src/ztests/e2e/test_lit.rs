@@ -1,5 +1,5 @@
 //! Per-type literal macros (`Port` → `port!`): constants checked at compile
-//! time. Rejections are covered in `test_compile_fail.rs`.
+//! time. Rejections are covered in `test_compile_fail_slow.rs`.
 
 use typekin::prelude::*;
 

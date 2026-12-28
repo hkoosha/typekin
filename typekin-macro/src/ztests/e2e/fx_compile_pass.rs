@@ -817,7 +817,7 @@ pub fn positive(port: Port) -> Positive {
 "#,
 };
 
-/// The negative control of `test_compile_fail`'s built case: `cargo check`
+/// The negative control of `test_compile_fail_slow`'s built case: `cargo check`
 /// never instantiates the generic target, so it accepts the refuted edge of
 /// a friend that mentions the target's parameters.
 pub(crate) const WITHIN_GENERIC_UNINSTANTIATED: Case = Case {

@@ -208,8 +208,8 @@ fn primitive_verdict(
 /// of the default ones (ADR 0019). There, the default ones are slower: on
 /// AArch64 they need 8 instructions instead of 3.
 ///
-/// `test_partial_ord_asm.rs` fails as soon as the compiler gets better at this.
-/// Then this can be removed.
+/// `test_partial_ord_asm_slow.rs` fails as soon as the compiler gets better at
+/// this. Then this can be removed.
 pub(crate) fn explicit_float_order() -> TokenStream {
     return quote! { any(target_arch = "aarch64", target_arch = "arm") };
 }

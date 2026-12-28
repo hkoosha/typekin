@@ -646,22 +646,6 @@ mod tests {
     }
 
     #[test]
-    fn long_run_of_complements_cancels_in_pairs() {
-        let source = format!("{}{{1}}", "!".repeat(200_000));
-        let emitted = emitted(&source, N::U008);
-
-        assert_eq!(emitted, "(it == (1))");
-    }
-
-    #[test]
-    fn odd_run_of_complements_complements() {
-        let source = format!("{}{{1}}", "!".repeat(200_001));
-        let emitted = emitted(&source, N::U008);
-
-        assert_eq!(emitted, "(it != (1))");
-    }
-
-    #[test]
     fn complement_run_before_an_image_suggests_not_in() {
         let source = "!!!abs in ..3";
         let error = parse_error(source);
@@ -815,6 +799,26 @@ mod tests {
         let zero = Int::NonNegative(0);
 
         assert!(resolved.unwrap().contains(zero, Width::W16), "{source}");
+    }
+
+    mod slow {
+        use super::*;
+
+        #[test]
+        fn long_run_of_complements_cancels_in_pairs() {
+            let source = format!("{}{{1}}", "!".repeat(200_000));
+            let emitted = emitted(&source, N::U008);
+
+            assert_eq!(emitted, "(it == (1))");
+        }
+
+        #[test]
+        fn odd_run_of_complements_complements() {
+            let source = format!("{}{{1}}", "!".repeat(200_001));
+            let emitted = emitted(&source, N::U008);
+
+            assert_eq!(emitted, "(it != (1))");
+        }
     }
 }
 

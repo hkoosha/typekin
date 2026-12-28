@@ -75,39 +75,6 @@ mod steps {
     }
 
     #[test]
-    fn subset_names_the_least_uncovered_member() {
-        let (min, max) = (IntValue::new(-32), IntValue::new(31));
-        pairs(|target| {
-            let covered = members(&target);
-            for lo in -3..=3 {
-                for step in 1..=5 {
-                    for count in [
-                        0,
-                        1,
-                        4,
-                    ] {
-                        let source = [piece(lo, step, count)];
-                        let missing = members(&source) & !covered;
-                        let expected = match missing {
-                            0 => None,
-                            _ => Some(missing.trailing_zeros() as i128 - 32),
-                        };
-                        let actual = match subset(&source, &target, min, max) {
-                            Verdict::Proven => None,
-                            Verdict::Domain(it) => Some(signed(it)),
-                            _ => panic!("{source:?} against {target:?}"),
-                        };
-                        assert_eq!(
-                            actual, expected,
-                            "{source:?} against {target:?}"
-                        );
-                    }
-                }
-            }
-        });
-    }
-
-    #[test]
     fn subset_checks_every_source_piece() {
         let (min, max) = (IntValue::new(-32), IntValue::new(31));
         let target = [
@@ -203,6 +170,48 @@ mod steps {
             IntPiece::new(0, 3 << 40).with_step(3),
         ];
         assert!(matches!(hull(&pieces), Hull::Unknown));
+    }
+
+    mod slow {
+        use super::*;
+
+        #[test]
+        fn subset_names_the_least_uncovered_member() {
+            let (min, max) = (IntValue::new(-32), IntValue::new(31));
+            pairs(|target| {
+                let covered = members(&target);
+                for lo in -3..=3 {
+                    for step in 1..=5 {
+                        for count in [
+                            0,
+                            1,
+                            4,
+                        ] {
+                            let source = [piece(lo, step, count)];
+                            let missing = members(&source) & !covered;
+                            let expected = match missing {
+                                0 => None,
+                                _ => {
+                                    Some(missing.trailing_zeros() as i128 - 32)
+                                }
+                            };
+                            let actual =
+                                match subset(&source, &target, min, max) {
+                                    Verdict::Proven => None,
+                                    Verdict::Domain(it) => Some(signed(it)),
+                                    _ => {
+                                        panic!("{source:?} against {target:?}")
+                                    }
+                                };
+                            assert_eq!(
+                                actual, expected,
+                                "{source:?} against {target:?}"
+                            );
+                        }
+                    }
+                }
+            });
+        }
     }
 }
 

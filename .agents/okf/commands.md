@@ -13,9 +13,9 @@ Run project commands from the workspace root. Use rustup with the named toolchai
 
 | Scope | Invocation | Coverage and prerequisites |
 | --- | --- | --- |
-| [Text append rejection](domains/project.md#example-a-forbidden-character-appended-to-a-string) | `cargo +nightly test --locked -p typekin-macro --no-default-features --test e2e -- test_text_constraints::appending::push_reports_forbid test_text_constraints::appending_facet::push_reports_forbid --exact` | Expect two tests: inline and default facet. The macro crate's dev dependency enables `facet_std` and `facet_serde`. |
+| [Text append rejection](domains/project.md#example-a-forbidden-character-appended-to-a-string) | `cargo +nightly test --locked -p typekin-macro --test e2e -- test_text_constraints::appending::push_reports_forbid test_text_constraints::appending_facet::push_reports_forbid --exact` | Expect two tests: inline and default facet. The macro crate's dev dependency enables `facet_std` and `facet_serde`. |
 | Macro analysis or diagnostics | `cargo +nightly test --locked -p typekin-macro --lib -- t_domain_prover::` | Proof sweeps; replace the filter with the affected unit module, e.g. `t_facet_gen::` for facet freshness. |
-| Downstream behavior | `cargo +nightly test --locked -p typekin-macro --no-default-features --test e2e -- test_text_constraints::` | Substitute the affected module. Disabling the macro package's default feature omits slow modules, not the facade's facet dependency. Check actual test counts. |
+| Downstream behavior | `cargo +nightly test --locked -p typekin-macro --test e2e -- test_text_constraints::` | Substitute the affected module. Check actual test counts. |
 | Static checks | `just check-fmt` or the workspace Clippy command below | Nightly rustfmt or Clippy respectively. `just clippy` is not the all-target warnings-as-errors check. |
 
 ## Workspace commands
@@ -25,7 +25,7 @@ Use these commands from the repository root:
 ```sh
 cargo +nightly fmt -- --check
 cargo +nightly clippy --locked --workspace --all-targets -- -D warnings
-cargo +nightly test --locked --no-default-features
+cargo +nightly test --locked -- --skip slow::
 cargo +nightly test --locked
 cargo +stable run --locked --example my_text
 cargo +1.101.0 check --locked -p typekin-proof
@@ -43,7 +43,7 @@ corresponding feature gates.
 
 Use `just` and Bash from the root. `TYPEKIN_NIGHTLY` selects the nightly for test recipes and nested builds. See `justfile` for toolchain and target setup; `just init` installs tools and targets, not a check.
 
-- `just test-fast` runs format, Clippy, unit tests and fast downstream modules. `just test` adds slow modules. `just test-baseline` uses the dated nightly from `justfile`. Run only the lanes needed.
+- `just test` runs format, Clippy and every test. `just test-fast` and `just test-slow` run format, Clippy and the tests that are [not marked slow](governance/testing.md#fast-and-slow-tests), or that are. `just test-baseline` uses the dated nightly from `justfile`. Run only the lanes needed.
 - `just msrv` checks downstream MSRV consumers. `just compat-mixed` exercises modes together. `just compat-latest-deps` resolves newer dependencies in a copy and may need network access.
 - For a declaration, a scratch snippet, an LLVM probe or a before/after comparison use [generated code inspection](recipes/inspect-generated.md). Snippet tools require Python 3.
 - `python3 xscript/float_cmp_bench.py` compares NaN-free `ieee_float` ordering with equality followed by `total_cmp` on
@@ -55,15 +55,15 @@ Use `just` and Bash from the root. `TYPEKIN_NIGHTLY` selects the nightly for tes
   `xscript/hot_map_exact/bench.py` `hot::rescale` against the same calculation in `u128`. The `README.md` beside each holds the results: measure again when changing the
   function.
 - Run the affected slow module instead of the whole suite: `just test-fixtures`
-  (compile-fail and compile-pass cases, which proof functions run at runtime (`test_hot`), `no_std`, pointer widths, vendored `quote`; tens of seconds warm),
+  (compile-fail and compile-pass cases, which proof functions run at runtime (`test_hot_slow`), `no_std`, pointer widths, vendored `quote`; tens of seconds warm),
   `just test-asm` (every assembly comparison), `just test-miri` (Miri and the operator sweep). Each accepts additional
   test-name filters. A fixture crate holds all its cases, so one case cannot be built alone. Rustc-only
   diagnostics surface here, not in the fast set.
 
 ## Fixture crates and toolchains
 
-The `e2e` target requires nightly. `--no-default-features` runs the unit tests and the fast `e2e` modules; a plain
-`cargo test` adds the fixture crates, the host assembly comparisons (opt-level z included), and the other targets. A
+The `e2e` target requires nightly. `cargo test -- --skip slow::` runs the fast tests; a plain `cargo test` adds the
+slow unit tests, the fixture crates, the host assembly comparisons (opt-level z included), and the other targets. A
 fixture crate holds many cases, one module each, and is checked once (`check`), or built once (`compile`) for errors
 only monomorphization reports, such as a generic target's `Within` proof of a friend that names its parameters; a
 rejection must report its expected error inside its own case module, and every error there must match it; errors are
@@ -72,7 +72,7 @@ every rejection of the fixture. Fixture crates and their target directories live
 `TYPEKIN_FIXTURE_ROOT` to isolate an independent run; each starts from the workspace's `Cargo.lock`, uses offline Cargo,
 and requires cached dependencies, and some use stable. Nested nightly commands use `TYPEKIN_NIGHTLY` (default
 `nightly`). The 32-bit pointer-width fixtures require the nightly `wasm32-unknown-unknown` target; they fail rather than
-skip when the target is missing. The Miri fixture (`src/ztests/e2e/test_miri.rs`, `fixture::miri`) runs
+skip when the target is missing. The Miri fixture (`src/ztests/e2e/test_miri_slow.rs`, `fixture::miri`) runs
 `cargo miri test --release` over the `unsafe` forms and requires the nightly `miri` component.
 
 Assembly cases
@@ -90,7 +90,7 @@ See [assembly verification](governance/assembly.md) for level-specific requireme
 
 ## Command effects
 
-`just test`, `just test-fast`, `just test-nextest`, `just test-baseline` (every command on the pinned nightly),
+`just test`, `just test-fast`, `just test-slow`, `just test-nextest`, `just test-baseline` (every command on the pinned nightly),
 `just test-fixtures`, `just test-asm`, `just test-miri`, `just check-fmt`, `just build`, `just clippy`, `just msrv`,
 `just compat-mixed`, and `just compat-latest-deps` rewrite nothing; `just expand-one` and `just asm-probe` write only
 under `target/typekin-scratch/`.

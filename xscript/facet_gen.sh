@@ -43,7 +43,7 @@ echo 'pub mod prelude {}' > "$copy/typekin-facet/src/zz_gen_stable.rs"
 
 TYPEKIN_FACET_STAGE="$stage" CARGO_TARGET_DIR="$target" \
     cargo "+$nightly" test --locked --manifest-path "$copy/Cargo.toml" \
-    -p typekin-macro --lib ztests::unit::t_facet_gen::tests::facet_
+    -p typekin-macro --lib ztests::unit::t_facet_gen::tests::slow::facet_
 
 for module in "${modules[@]}"; do
     cp "$stage/$module" "$copy/typekin-facet/src/$module"

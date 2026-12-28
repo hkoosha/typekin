@@ -10,7 +10,7 @@ mod aarch64 {
     use super::*;
 
     /// The negative control of the AArch64 build at level 0; see
-    /// `test_integral_asm`'s, which `my_i32` relies on here too.
+    /// `test_integral_asm_slow`'s, which `my_i32` relies on here too.
     #[test]
     fn unoptimized_integral_aarch64_level0() {
         assert_cross(
