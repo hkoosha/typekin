@@ -72,7 +72,7 @@ use crate::zmachinery::lib::{
     Konst,
     Konsts,
     Named as _,
-    in_order,
+    assert_in_order,
 };
 use crate::zmachinery::lit::LitCfg;
 use crate::zmachinery::names::NameKey;
@@ -128,7 +128,7 @@ impl Flag for TextFlag {
     }
 }
 
-in_order!(<TextFlag as Flag>::ROWS, flag);
+assert_in_order!(<TextFlag as Flag>::ROWS, flag);
 
 /// The `domain`.
 #[derive(Clone)]

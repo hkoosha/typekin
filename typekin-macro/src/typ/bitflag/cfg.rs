@@ -50,7 +50,7 @@ use crate::zmachinery::lib as zz;
 use crate::zmachinery::lib::{
     Key,
     Named,
-    in_order,
+    assert_in_order,
 };
 use crate::zmachinery::names::NameKey;
 use crate::zmachinery::runner::{
@@ -406,4 +406,4 @@ impl Flag for BitFlag {
     }
 }
 
-in_order!(<BitFlag as Flag>::ROWS, flag);
+assert_in_order!(<BitFlag as Flag>::ROWS, flag);

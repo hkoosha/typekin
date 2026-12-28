@@ -105,9 +105,9 @@ use crate::zmachinery::lib::{
     Site,
     StdTrait,
     Validation,
+    assert_in_order,
     check_attributes,
     derive_attr,
-    in_order,
     lint_scope,
     one_or_list,
     panic_with,
@@ -1549,14 +1549,14 @@ fn reject_numeric_flags(input: ParseStream) -> syn::Result<()> {
 // =============================================================================
 
 /// What the names are made of: the type and its fields.
-pub(crate) struct PackedOwner {
+struct PackedOwner {
     ty: Ident,
     fields: Vec<Ident>,
 }
 
 /// The names of generated items.
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
-pub(crate) enum PackedName {
+enum PackedName {
     /// `HeaderValues` for a type `Header`. `value_name` can change it.
     Values,
     /// `make`: makes the struct from its values.
@@ -1601,11 +1601,11 @@ impl NameKey for PackedName {
 }
 
 /// Which flags are on.
-pub(crate) type PackedFlags = Flags<PackedFlag>;
+type PackedFlags = Flags<PackedFlag>;
 
 /// Everything that can be in `with = …` and `without = …`.
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
-pub(crate) enum PackedFlag {
+enum PackedFlag {
     Debug,
     Eq,
     Hash,
@@ -1640,4 +1640,4 @@ impl Flag for PackedFlag {
     }
 }
 
-in_order!(<PackedFlag as Flag>::ROWS, flag);
+assert_in_order!(<PackedFlag as Flag>::ROWS, flag);

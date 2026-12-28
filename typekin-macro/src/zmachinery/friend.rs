@@ -66,7 +66,7 @@ use crate::zmachinery::lib::{
     Named,
     Output,
     PathIdentity,
-    in_order,
+    assert_in_order,
 };
 use crate::zmachinery::quote::{
     quote,
@@ -131,7 +131,7 @@ impl Named for Capability {
     }
 }
 
-in_order!(Capability::TABLE, 0);
+assert_in_order!(Capability::TABLE, 0);
 
 impl Capability {
     /// The capability with this name.

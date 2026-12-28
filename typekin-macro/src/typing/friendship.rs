@@ -65,7 +65,7 @@ use crate::zmachinery::lib::{
     Key,
     Named as _,
     PathIdentity,
-    in_order,
+    assert_in_order,
     one_or_list,
 };
 use crate::zmachinery::names::{
@@ -164,7 +164,7 @@ impl Flag for FriendsFlag {
     }
 }
 
-in_order!(<FriendsFlag as Flag>::ROWS, flag);
+assert_in_order!(<FriendsFlag as Flag>::ROWS, flag);
 
 /// All settings of `#[typekin::friend]`.
 pub(crate) struct Cfg {

@@ -60,7 +60,7 @@ use crate::zmachinery::forward::{
 };
 use crate::zmachinery::lib::{
     Named,
-    in_order,
+    assert_in_order,
     parse_choice,
 };
 use crate::zmachinery::quote::quote;
@@ -82,10 +82,12 @@ pub(crate) enum MathProvider {
     /// Only what stable `core` has.
     #[default]
     Core,
+
     /// The standard library.
     Std,
+
     /// `core::f64::math`, which only nightly has. You get it by
-    /// `with = nightly`, so it can't be written after `math =` (ADR 0010).
+    /// `with = nightly`, so it can't be written after `math =`.
     Nightly,
 }
 
@@ -100,7 +102,7 @@ impl Named for MathProvider {
     }
 }
 
-in_order!(MathProvider::TABLE, 0);
+assert_in_order!(MathProvider::TABLE, 0);
 
 impl Parse for MathProvider {
     fn parse(input: ParseStream) -> syn::Result<Self> {

@@ -18,7 +18,7 @@ use crate::zmachinery::friend::Capability;
 use crate::zmachinery::lib::{
     Form,
     Named as _,
-    in_order,
+    assert_in_order,
 };
 use crate::zmachinery::names::NameKey;
 use crate::zmachinery::runner::snake_case_of;
@@ -643,4 +643,4 @@ impl Flag for NumericFlag {
     }
 }
 
-in_order!(<NumericFlag as Flag>::ROWS, flag);
+assert_in_order!(<NumericFlag as Flag>::ROWS, flag);

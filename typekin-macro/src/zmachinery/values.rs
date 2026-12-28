@@ -30,7 +30,7 @@ use typekin_proof::internal::closure::IntOp;
 use crate::zmachinery::lib::{
     Konsts,
     Named,
-    in_order,
+    assert_in_order,
 };
 use crate::zmachinery::quote::quote;
 
@@ -170,7 +170,7 @@ impl Named for N {
     }
 }
 
-in_order!(N::TABLE, 0);
+assert_in_order!(N::TABLE, 0);
 
 impl N {
     /// The unsigned type of the same size: `u8` for `i8`.
@@ -364,7 +364,7 @@ impl Named for F {
     }
 }
 
-in_order!(F::TABLE, 0);
+assert_in_order!(F::TABLE, 0);
 
 impl F {
     /// The number of bits.
@@ -1081,7 +1081,7 @@ pub(crate) const OPS: &[OpSpec] = &[
     },
 ];
 
-in_order!(OPS, op);
+assert_in_order!(OPS, op);
 // No operator is missing.
 const _: () = assert!(OPS.len() == Op::Not as usize + 1);
 
@@ -1511,4 +1511,4 @@ impl Named for FnName {
     }
 }
 
-in_order!(FnName::TABLE, 0);
+assert_in_order!(FnName::TABLE, 0);

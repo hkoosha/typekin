@@ -18,7 +18,7 @@ use crate::zmachinery::facet::base::Facet;
 use crate::zmachinery::lib::{
     Konst,
     Konsts,
-    in_order,
+    assert_in_order,
     peeled,
 };
 use crate::zmachinery::quote::quote;
@@ -319,7 +319,7 @@ impl TextOwner {
     }
 }
 
-in_order!(TextOwner::ROWS, owner);
+assert_in_order!(TextOwner::ROWS, owner);
 
 /// Whether these are the arguments `<str>`.
 fn holds_str(arguments: &PathArguments) -> bool {

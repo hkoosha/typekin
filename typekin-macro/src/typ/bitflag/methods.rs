@@ -16,7 +16,7 @@ use quote::format_ident;
 use crate::zmachinery::lib::{
     Failure,
     Named,
-    in_order,
+    assert_in_order,
 };
 use crate::zmachinery::quote::{
     quote,
@@ -886,7 +886,7 @@ impl Named for ParseFailure {
     }
 }
 
-in_order!(ParseFailure::TABLE, 0);
+assert_in_order!(ParseFailure::TABLE, 0);
 
 impl ParseFailure {
     /// The name in the facet crate.
@@ -955,7 +955,7 @@ impl Named for SerdeRepr {
     }
 }
 
-in_order!(<SerdeRepr as Named>::TABLE, 0);
+assert_in_order!(<SerdeRepr as Named>::TABLE, 0);
 
 impl SerdeRepr {
     /// The name in the facet crate.

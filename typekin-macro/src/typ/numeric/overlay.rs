@@ -41,7 +41,7 @@ use crate::zmachinery::lib::{
     Key,
     Named,
     Site,
-    in_order,
+    assert_in_order,
 };
 use crate::zmachinery::runner::{
     MkErr,
@@ -315,7 +315,7 @@ const OVERLAYS: [OverlaySpec; 12] = [
     },
 ];
 
-in_order!(&OVERLAYS, kind);
+assert_in_order!(&OVERLAYS, kind);
 
 /// The name of an overlay.
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
@@ -355,7 +355,7 @@ impl Named for OverlayKind {
     }
 }
 
-in_order!(OverlayKind::TABLE, 0);
+assert_in_order!(OverlayKind::TABLE, 0);
 
 impl OverlayKind {
     pub(crate) fn spec(self) -> &'static OverlaySpec {

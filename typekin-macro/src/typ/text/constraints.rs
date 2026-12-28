@@ -57,7 +57,7 @@ use crate::zmachinery::lib::{
     self as zz,
     Key,
     Named,
-    in_order,
+    assert_in_order,
 };
 use crate::zmachinery::quote::quote;
 use crate::zmachinery::runner::{
@@ -110,7 +110,7 @@ impl Named for CharClass {
     }
 }
 
-in_order!(CharClass::TABLE, 0);
+assert_in_order!(CharClass::TABLE, 0);
 
 impl CharClass {
     /// Whether the character is in the group.
@@ -158,7 +158,7 @@ impl Named for Case {
     }
 }
 
-in_order!(Case::TABLE, 0);
+assert_in_order!(Case::TABLE, 0);
 
 impl Case {
     /// The letters that are not allowed. For `lower` these are `A` to `Z`.

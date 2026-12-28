@@ -76,8 +76,8 @@ use crate::zmachinery::lib::{
     Named,
     Site,
     ValidationCfg,
+    assert_in_order,
     derive_attr,
-    in_order,
 };
 use crate::zmachinery::lit::LitCfg;
 use crate::zmachinery::quote::quote;
@@ -166,7 +166,7 @@ impl Named for UnsafeCode {
     }
 }
 
-in_order!(UnsafeCode::TABLE, 0);
+assert_in_order!(UnsafeCode::TABLE, 0);
 
 impl UnsafeCode {
     /// Whether the variable `TYPEKIN_NO_UNSAFE` is on. That wins even over an
@@ -299,7 +299,7 @@ impl Named for Round {
     }
 }
 
-in_order!(Round::TABLE, 0);
+assert_in_order!(Round::TABLE, 0);
 
 /// `storage = ...`: how the value is stored. If you don't say, typekin chooses
 /// `Enum` for small domains, and `Default` otherwise.
@@ -335,7 +335,7 @@ impl Named for Storage {
     }
 }
 
-in_order!(Storage::TABLE, 0);
+assert_in_order!(Storage::TABLE, 0);
 
 /// What an operator or method does if its calculation can fail.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

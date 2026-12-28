@@ -128,7 +128,7 @@ impl Ord for PathIdentity {
 
 /// Stops the build if a table is not in the order of its enum: row 0 must be
 /// for the first variant, and so on. `$field` is where a row has the variant.
-macro_rules! in_order {
+macro_rules! assert_in_order {
     ($table:expr, $field:tt) => {
         const _: () = {
             let table = $table;
@@ -140,7 +140,7 @@ macro_rules! in_order {
         };
     };
 }
-pub(crate) use in_order;
+pub(crate) use assert_in_order;
 
 /// An enum whose variants have a name. All names of an enum are in one table.
 pub(crate) trait Named: Copy + 'static {
@@ -318,7 +318,7 @@ impl Konsts {
     ];
 }
 
-in_order!(Konsts::ROWS, konst);
+assert_in_order!(Konsts::ROWS, konst);
 
 /// The setting `konst`: which version of Rust the `const` functions must work
 /// with. From the oldest to the newest. If you don't set it, typekin uses the
@@ -344,7 +344,7 @@ impl Named for Konst {
     }
 }
 
-in_order!(Konst::TABLE, 0);
+assert_in_order!(Konst::TABLE, 0);
 
 impl Default for Konst {
     fn default() -> Self {
@@ -763,7 +763,7 @@ impl Named for Failure {
     }
 }
 
-in_order!(Failure::TABLE, 0);
+assert_in_order!(Failure::TABLE, 0);
 
 impl Failure {
     /// Whether the message says which values are valid. That makes no sense for
@@ -1893,7 +1893,7 @@ impl StdTrait {
     }
 }
 
-in_order!(StdTrait::ROWS, 0);
+assert_in_order!(StdTrait::ROWS, 0);
 
 /// Removes a trait from your `#[derive(…)]`, because typekin writes it. Returns
 /// it as you wrote it.
@@ -2161,7 +2161,7 @@ impl Named for Key {
     }
 }
 
-in_order!(Key::TABLE, 0);
+assert_in_order!(Key::TABLE, 0);
 
 /// Where settings are read. Some are not allowed everywhere.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

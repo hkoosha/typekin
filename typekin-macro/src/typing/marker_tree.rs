@@ -81,7 +81,7 @@ use crate::zmachinery::hide::{
 use crate::zmachinery::lib::{
     self as zz,
     Named as _,
-    in_order,
+    assert_in_order,
 };
 use crate::zmachinery::quote::{
     Readable,
@@ -152,7 +152,7 @@ impl Flag for TreeFlag {
     }
 }
 
-in_order!(<TreeFlag as Flag>::ROWS, flag);
+assert_in_order!(<TreeFlag as Flag>::ROWS, flag);
 
 impl TreeFlag {
     /// Which derive needs another one: there is no `Copy` without `Clone`.
