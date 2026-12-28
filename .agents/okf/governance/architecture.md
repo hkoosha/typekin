@@ -26,10 +26,10 @@ sources:
 ### Module boundaries
 
 - No new code hierarchy level shall be added unless the user approves. For a new family of generators, a new nested
-  module at the root level is allowed (`src/storage/`, `src/typing/`, `src/foo/`, …); for anything else, creating any
+  module at the root level is allowed (`src/typing/`, `src/foo/`, …); for anything else, creating any
   nested module (a directory, a module file under another module, a `mod` declared from a non-root module, or a
   `#[path]` module) requires the user's approval. The approved levels are `src/typ/` with its `bitflag/`, `float/`,
-  `numeric/`, and `text/`, `src/storage/`, `src/typing/`, `src/domain/`, `src/zmachinery/` with its `facet/` and that
+  `numeric/`, `packed/`, and `text/`, `src/typing/`, `src/domain/`, `src/zmachinery/` with its `facet/` and that
   one's `render/`, and `src/ztests/`, which holds the tests: `unit/` of `t_*.rs` files, and `e2e/` with its `machinery/`
   directory of helper modules (tests and fixtures stay directly in `src/ztests/e2e`). Inline test modules inside
   `test_*.rs` files and inline `mod name { … }` blocks that `fx_*.rs` files use as scopes for declarations under test

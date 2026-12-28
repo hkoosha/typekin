@@ -3,7 +3,7 @@
 
 #[cfg(test)]
 mod expand {
-    use crate::storage::packed::{
+    use crate::typ::packed::maker::{
         Cfg,
         PackedItem,
         ekran,
@@ -169,7 +169,7 @@ mod configuration {
     #[test]
     fn rejects_operator_flag_at_its_span() {
         let it = "repr = u32, with = [ord, core_bits]";
-        let this = syn::parse_str::<crate::storage::packed::Cfg>(it);
+        let this = syn::parse_str::<crate::typ::packed::maker::Cfg>(it);
         assert!(this.is_err(), "{it}");
         let error = this.unwrap_err();
 
@@ -216,7 +216,7 @@ mod configuration {
     #[test]
     fn rejects_value_name_without_values_struct() {
         let it = "repr = u8, value_name = Parts, without = values_struct";
-        let this = syn::parse_str::<crate::storage::packed::Cfg>(it);
+        let this = syn::parse_str::<crate::typ::packed::maker::Cfg>(it);
         assert!(this.is_err(), "{it}");
 
         let error = this.unwrap_err();
@@ -247,7 +247,7 @@ mod configuration {
     #[test]
     fn rejects_read_konst_at_the_value() {
         let it = "repr = u32, konst = read";
-        let this = syn::parse_str::<crate::storage::packed::Cfg>(it);
+        let this = syn::parse_str::<crate::typ::packed::maker::Cfg>(it);
         assert!(this.is_err(), "{it}");
         let error = this.unwrap_err();
 

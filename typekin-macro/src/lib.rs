@@ -7,7 +7,6 @@ use syn::{
     ItemTrait,
 };
 
-use crate::storage::packed;
 use crate::typ::float::maker::expand_float;
 use crate::typ::numeric::overlay::{
     OverlayKind,
@@ -16,6 +15,7 @@ use crate::typ::numeric::overlay::{
 use crate::typ::{
     bitflag,
     numeric,
+    packed,
     text,
 };
 use crate::typing::{
@@ -26,7 +26,6 @@ use crate::zmachinery::hide::expand_hideable;
 use crate::zmachinery::runner::expand;
 
 pub(crate) mod domain;
-pub(crate) mod storage;
 pub(crate) mod typ;
 pub(crate) mod typing;
 pub(crate) mod zmachinery;
@@ -1418,8 +1417,10 @@ pub fn packed(
     return expand_hideable(
         attr,
         item,
-        syn::parse2::<packed::Cfg>,
-        |attr, item: packed::PackedItem| packed::ekran(Box::new(attr), item),
+        syn::parse2::<packed::maker::Cfg>,
+        |attr, item: packed::maker::PackedItem| {
+            packed::maker::ekran(Box::new(attr), item)
+        },
     );
 }
 

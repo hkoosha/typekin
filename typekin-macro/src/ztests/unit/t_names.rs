@@ -203,7 +203,7 @@ mod bitflag {
 #[cfg(test)]
 mod packed {
     use super::check::rejected;
-    use crate::storage::packed::{
+    use crate::typ::packed::maker::{
         Cfg,
         PackedItem,
         ekran,

@@ -407,7 +407,6 @@ mod expand {
     };
 
     use super::oracle;
-    use crate::storage::packed;
     use crate::typ::numeric::overlay::{
         OverlayKind,
         overlay_kind,
@@ -415,6 +414,7 @@ mod expand {
     use crate::typ::{
         bitflag,
         numeric,
+        packed,
         text,
     };
     use crate::zmachinery::hide::{
@@ -463,9 +463,9 @@ mod expand {
             "packed" => hideable(
                 attr,
                 item,
-                syn::parse2::<packed::Cfg>,
-                |cfg, item: packed::PackedItem| {
-                    return packed::ekran(Box::new(cfg), item);
+                syn::parse2::<packed::maker::Cfg>,
+                |cfg, item: packed::maker::PackedItem| {
+                    return packed::maker::ekran(Box::new(cfg), item);
                 },
             ),
             "text" => hideable(

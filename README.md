@@ -1417,7 +1417,7 @@ A typekin type accepts a key only where it uses it and lets you choose its value
 
 Generation of individual features can be disabled with `without`; see the flag lists in
 [integral](typekin-macro/src/typ/numeric/flags.rs), [bitflag](typekin-macro/src/typ/bitflag/cfg.rs),
-[packed](typekin-macro/src/storage/packed.rs), and [text](typekin-macro/src/typ/text/cfg.rs).
+[packed](typekin-macro/src/typ/packed/maker.rs), and [text](typekin-macro/src/typ/text/cfg.rs).
 
 A `with` that the rest of the configuration turns off again (`bit_access` on a signed type, `float_math` without a
 `math` provider) is an error at the flag. A flag that is on only by default drops silently when what it needs is

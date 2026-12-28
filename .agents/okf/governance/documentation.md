@@ -15,7 +15,11 @@ sources:
   toolchain requirements, and unavailable mutable text APIs.
 - Keep configuration examples explicit and compilable.
 - Public generated-API changes require coordinated updates to implementation, parser and consumer tests, and source
-  examples and expansions as applicable. Modify `README.md` only when the user explicitly asks to change that README.
+  examples and expansions as applicable.
+- Modify `README.md` only when the user explicitly asks to change that README. The only exemption: after moving or
+  renaming files, fix the README links and references to them that the move broke, without asking. Change only the
+  link or path itself, or its title. Nothing else is exempt: no rewording, reformatting, added or removed text, or
+  other corrections, not even in the same line.
 
 ## Examples and expansions
 

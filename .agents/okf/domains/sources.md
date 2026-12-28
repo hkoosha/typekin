@@ -16,8 +16,8 @@ Paths beginning with `src/` are relative to `typekin-macro/`. See the [workspace
 - `src/lib.rs`: proc-macro entry points only; the helpers they call live in `typ/float/maker.rs` (`expand_float`),
   `typ/numeric/overlay.rs` (`overlaid_numeric`), `zmachinery/hide.rs` (`expand_hideable`), and `zmachinery/runner.rs`
   (`expand`).
-- `src/typ/bitflag/`, `src/typ/float/`, `src/typ/numeric/`, `src/typ/text/`, `src/storage/`, and `src/typing/`: parsing
-  and emission for each macro family.
+- `src/typ/bitflag/`, `src/typ/float/`, `src/typ/numeric/`, `src/typ/packed/`, `src/typ/text/`, and `src/typing/`:
+  parsing and emission for each macro family.
 - `src/typ/bitflag/`: `maker.rs` holds the bitflag entry (`ekran`) and its emitter (`Maker`); `cfg.rs` its configuration
   (`Cfg`, `BitflagName`, `BitFlag`); `methods.rs` (the value type's methods, the flag text grammar, and the iterators)
   serves bitflag and the facet crate's `FlagSet` and `facet::flags` the way `src/typ/text/methods.rs` serves text and
@@ -47,7 +47,7 @@ Paths beginning with `src/` are relative to `typekin-macro/`. See the [workspace
   between them; and `methods.rs` its methods as one table (`TextSite`), in groups (`TextGroup`: every owner's reads, a
   `String`'s reads, its edits): the inline forwards and the facet crate's `Text`, `TextString`, and `TextEdit` defaults
   are instances of it.
-- `src/storage/packed.rs`: the packed record: field windows, the `{Type}Values` struct and accessors, the validation
+- `src/typ/packed/maker.rs`: the packed record: field windows, the `{Type}Values` struct and accessors, the validation
   callback it hands `numeric::maker::ekran_with`, and the fit and `non_zero` proofs.
 - `src/typing/`: `friendship.rs` holds the `friend` macro; `marker_tree.rs` standalone and embedded marker-tree
   generation.
