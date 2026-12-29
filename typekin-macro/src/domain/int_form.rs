@@ -71,10 +71,10 @@ use crate::zmachinery::values::{
 
 /// If a domain only repeats after more values than this, it gets no list. There
 /// would be too many remainders to check.
-pub(crate) const MAX_MODULUS: u128 = 1024;
+const MAX_MODULUS: u128 = 1024;
 /// A domain that needs more tests than this gets no list. Otherwise the macro
 /// would be slow.
-pub(crate) const MAX_EVALUATIONS: u128 = 65_536;
+const MAX_EVALUATIONS: u128 = 65_536;
 /// A domain with more ranges than this gets no list. Otherwise the generated
 /// code would be very long.
 pub(crate) const MAX_PIECES: usize = 256;

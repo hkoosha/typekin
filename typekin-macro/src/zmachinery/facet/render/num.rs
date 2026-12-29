@@ -43,7 +43,7 @@ use crate::zmachinery::values::{
 impl RowTrait {
     /// The associated types that this trait needs, without those of the traits
     /// above it.
-    pub(crate) fn assoc_types(&self) -> Vec<Assoc> {
+    fn assoc_types(&self) -> Vec<Assoc> {
         let mut used = Vec::new();
         for row in self.rows() {
             for assoc in row_assocs(row) {

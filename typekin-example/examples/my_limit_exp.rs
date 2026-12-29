@@ -1,3 +1,6 @@
+// Expanded by `just expand`: generated code as source, which lints
+// typekin's macro output is exempt from would otherwise reach.
+#![allow(clippy::all, unused, non_shorthand_field_patterns)]
 //! Limits are compared and converted, never computed: no operator can leave
 //! the domain at run time.
 

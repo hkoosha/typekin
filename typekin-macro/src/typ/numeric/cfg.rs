@@ -490,7 +490,7 @@ pub(crate) struct Cfg {
     pub(crate) user_declared: bool,
     pub(crate) hide_in: HideIn,
     /// The names that you used, as you wrote them.
-    pub(crate) written: Written,
+    written: Written,
     /// `lit_name` and `lit_path`.
     pub(crate) lit: LitCfg,
     /// `prove = [...]`: operations whose result must always be valid.
@@ -543,7 +543,7 @@ impl Cfg {
 
     /// What error messages say about an invalid value, such as `not in
     /// 0..=100`.
-    pub(crate) fn verdict(&self) -> Option<String> {
+    fn verdict(&self) -> Option<String> {
         return self.verdict.clone().or_else(|| self.validation.verdict());
     }
 
@@ -669,7 +669,7 @@ impl Cfg {
 
     /// Whether `<` is derived. Not for `storage = niche`, because the stored
     /// numbers are in a different order than the values.
-    pub(crate) fn structural_ord(
+    fn structural_ord(
         &self,
         generic: bool,
     ) -> bool {

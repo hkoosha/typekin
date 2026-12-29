@@ -9,6 +9,12 @@ baseline := "nightly-2026-12-14"
 nightly := env("TYPEKIN_NIGHTLY", "nightly")
 targets := "wasm32-unknown-unknown aarch64-unknown-linux-gnu armv7-unknown-linux-gnueabihf i686-unknown-linux-gnu"
 dir-examples := "typekin-example/examples"
+# Every line goes to the top of each `_exp.rs` file.
+expand-header := """
+  // Expanded by `just expand`: generated code as source, which lints
+  // typekin's macro output is exempt from would otherwise reach.
+  #![allow(clippy::all, unused, non_shorthand_field_patterns)]
+"""
 # Many `e2e` tests wait for one fixture crate and hold their thread meanwhile, so
 # a thread per core leaves cores idle while other crates could build.
 test-threads := env("RUST_TEST_THREADS", "512")
@@ -146,6 +152,9 @@ compat-latest-deps:
 [group("build")]
 expand:
   expandem --daemon --timed --fix -g '{{ dir-examples }}/**:_exp' 'typekin::**'
+  @for file in '{{ dir-examples }}/'*_exp.rs; do \
+    { printf '%s' {{ quote(expand-header) }}; cat "$file"; } > "$file.tmp"; \
+    mv "$file.tmp" "$file"; done
 
 [group("build")]
 clean:

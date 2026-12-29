@@ -646,7 +646,7 @@ impl Maker {
     /// it, or if it would not be `const` there. In the facet trait, the type
     /// uses its own code if the result needs no check, or if the answer is
     /// already known.
-    pub(crate) fn forward_placement(
+    fn forward_placement(
         &self,
         table: Table,
         row: &CoreFwd,

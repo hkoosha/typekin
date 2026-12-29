@@ -6,7 +6,7 @@ use testable::testable;
 pub(crate) mod cfg;
 
 /// The rules, such as `len = 1..=8` or `chars = ascii_digit`.
-pub(crate) mod constraints;
+mod constraints;
 
 /// Writes the code of a text type.
 pub(crate) mod maker;
@@ -16,4 +16,4 @@ pub(crate) mod maker;
 mod methods;
 
 /// The string types that a text type can hold, such as `String`.
-pub(crate) mod owner;
+mod owner;

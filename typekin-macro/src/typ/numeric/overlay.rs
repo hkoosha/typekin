@@ -152,7 +152,7 @@ impl FlagSay {
 }
 
 /// Everything that an overlay changes (ADR 0014).
-pub(crate) struct OverlaySpec {
+struct OverlaySpec {
     kind: OverlayKind,
     arithmetic: ArithmeticSay,
     flags: &'static [FlagSay],
@@ -361,7 +361,7 @@ impl Named for OverlayKind {
 assert_in_order!(OverlayKind::TABLE, 0);
 
 impl OverlayKind {
-    pub(crate) fn spec(self) -> &'static OverlaySpec {
+    fn spec(self) -> &'static OverlaySpec {
         return &OVERLAYS[self as usize];
     }
 }
@@ -395,7 +395,7 @@ impl Overlay {
         };
     }
 
-    pub(crate) fn parse_attr(
+    fn parse_attr(
         &mut self,
         attr: Key,
         rest: ParseStream,

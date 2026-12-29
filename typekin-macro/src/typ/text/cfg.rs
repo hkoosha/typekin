@@ -84,7 +84,7 @@ use crate::zmachinery::runner::{
 use crate::zmachinery::values::FnName;
 
 /// Which flags are on.
-pub(crate) type TextFlags = Flags<TextFlag>;
+type TextFlags = Flags<TextFlag>;
 
 /// Everything that can be in `with = …` and `without = …`.
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
@@ -219,7 +219,7 @@ pub(crate) struct Cfg {
     /// on. Only typekin's own tests can turn it off.
     pub(crate) hide_in: HideIn,
     /// All names in the attribute, as you wrote them.
-    pub(crate) written: Written,
+    written: Written,
     /// `error = …`: the name of the error type.
     pub(crate) error: zz::ErrorChoice,
     /// `noun = …` and `message = …`: your own words for error messages.

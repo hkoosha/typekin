@@ -106,10 +106,10 @@ pub(crate) struct SlotProofs {
     pub(crate) regular: bool,
     /// The result of the checked variant is always valid. That is easier to
     /// prove, because an overflow gives `None` there.
-    pub(crate) checked: bool,
+    checked: bool,
     /// The calculation never overflows. So `sequential` needs no overflow
     /// check, and `int` can use `unchecked_add`.
-    pub(crate) check_free: bool,
+    check_free: bool,
 }
 
 /// Everything that is decided about one operator and one right-hand side. It is
@@ -349,7 +349,7 @@ impl Maker {
 
     /// Whether a method of the primitive can fail: its result may not be valid,
     /// or it would panic and `checked` doesn't allow that.
-    pub(crate) fn forward_fails(
+    fn forward_fails(
         &self,
         row: &CoreFwd,
         level: PanicAt,
@@ -494,7 +494,7 @@ impl Maker {
     /// Whether a proof shows that the calculation never overflows, and the code
     /// gets better by that. `sequential` can leave out its own check. `int` has
     /// no own check, so it only helps if `unsafe` code is allowed.
-    pub(crate) fn has_check_free(
+    fn has_check_free(
         &self,
         spec: &OpSpec,
         slot: &Slot,

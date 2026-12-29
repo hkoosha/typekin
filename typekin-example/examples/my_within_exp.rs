@@ -1,3 +1,6 @@
+// Expanded by `just expand`: generated code as source, which lints
+// typekin's macro output is exempt from would otherwise reach.
+#![allow(clippy::all, unused, non_shorthand_field_patterns)]
 //! Proven friendship: `Within for Source` builds the target without
 //! validation, because rustc proves at compile time that every value of the
 //! source lies in the target's domain. `of` compiles to a plain cast.

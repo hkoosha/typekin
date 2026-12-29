@@ -63,7 +63,7 @@ impl Carrier {
     }
 
     /// The carrier as a type: `self::PortItems<T>`.
-    pub(crate) fn ty(&self) -> TokenStream {
+    fn ty(&self) -> TokenStream {
         let name = &self.name;
         let (_, arguments, _) = self.generics.split_for_impl();
         return quote! { self::#name #arguments };
@@ -147,7 +147,7 @@ impl Carrier {
 
     /// Your type, as the functions of the carrier have to write it:
     /// `Port::<T>`.
-    pub(crate) fn target(&self) -> TokenStream {
+    fn target(&self) -> TokenStream {
         let ty = &self.ty;
         if self.generics.params.is_empty() {
             return quote! { #ty };

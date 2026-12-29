@@ -387,7 +387,7 @@ impl F {
     }
 
     /// Whether every value also fits into `to`.
-    pub(crate) fn can_safe_cast_to(
+    fn can_safe_cast_to(
         self,
         to: Self,
     ) -> bool {
@@ -395,7 +395,7 @@ impl F {
     }
 
     /// Whether it can hold every value of the integer type exactly.
-    pub(crate) fn represents_every(
+    fn represents_every(
         self,
         int: N,
         width: Width,
@@ -912,7 +912,7 @@ pub(crate) struct OpSpec {
     /// The setting in `konst` for all operators of this kind.
     pub(crate) family: Konsts,
     /// The setting in `konst` for only this one.
-    pub(crate) konst: Konsts,
+    konst: Konsts,
     /// The same operator in `typekin-proof`.
     pub(crate) closure: IntOp,
     /// How it is written, such as `+`.

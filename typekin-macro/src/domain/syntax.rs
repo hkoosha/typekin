@@ -175,7 +175,7 @@ pub(crate) enum Node {
 pub(crate) struct Atom {
     pub(crate) lens: Option<Lens>,
     pub(crate) test: Test,
-    pub(crate) span: Span,
+    span: Span,
 }
 
 /// The method in `abs in 1..5`, or in `is_nan`.
@@ -1364,7 +1364,7 @@ pub(crate) fn kleene(
 
 /// Items in groups. The first part is the order: an item without a group, or
 /// the place of a group.
-pub(crate) type Grouped<K, T> = (Vec<Result<K, T>>, BTreeMap<K, Vec<T>>);
+type Grouped<K, T> = (Vec<Result<K, T>>, BTreeMap<K, Vec<T>>);
 
 /// Puts items with the same key into one group. Everything stays in the order
 /// in which it first appeared.

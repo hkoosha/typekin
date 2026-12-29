@@ -25,10 +25,10 @@ use crate::typing::{
 use crate::zmachinery::hide::expand_hideable;
 use crate::zmachinery::runner::expand;
 
-pub(crate) mod domain;
-pub(crate) mod typ;
-pub(crate) mod typing;
-pub(crate) mod zmachinery;
+mod domain;
+mod typ;
+mod typing;
+mod zmachinery;
 
 #[cfg(test)]
 mod ztests;

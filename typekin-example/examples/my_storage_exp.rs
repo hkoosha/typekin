@@ -1,3 +1,6 @@
+// Expanded by `just expand`: generated code as source, which lints
+// typekin's macro output is exempt from would otherwise reach.
+#![allow(clippy::all, unused, non_shorthand_field_patterns)]
 //! Storage that gives `Option` a niche where the domain leaves one.
 //! `storage = niche` stores the value in `NonZero` with an excluded value
 //! moved onto 0 (here `!raw`, since `u32::MAX` is excluded): stable, one

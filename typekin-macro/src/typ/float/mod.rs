@@ -2,7 +2,7 @@
 //! `numeric`.
 
 /// The settings that only floats have.
-pub(crate) mod cfg;
+mod cfg;
 
 /// The parts that integers don't have, or that work differently.
 pub(crate) mod maker;

@@ -371,7 +371,7 @@ impl NameKey for BitflagName {
 }
 
 /// Which flags are on.
-pub(crate) type BitFlags = Flags<BitFlag>;
+type BitFlags = Flags<BitFlag>;
 
 /// Everything that can be in `with = …` and `without = …`.
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]

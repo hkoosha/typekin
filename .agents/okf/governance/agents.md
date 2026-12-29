@@ -41,6 +41,11 @@ These are typekin's project rules. Apply the [other policies in scope](index.md)
   unasked, and do not hold the task back waiting for an answer when the work can proceed without it. Tools that prove
   useful belong in `xscript/` and the `justfile`, see the [command catalog](../commands.md).
 
+## Background processes
+
+- Never stop an `expandem` daemon, not even one you started: no `expandem --daemon-stop`, no `kill`, no cleanup at the
+  end of a task. Leave it running, so that later runs stay fast.
+
 ## Compatibility before 1.0
 
 - Before 1.0.0, typekin offers no backward compatibility, not even between minor releases: assume the crates have no

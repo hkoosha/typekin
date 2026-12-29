@@ -171,7 +171,7 @@ pub(crate) trait Named: Copy + 'static {
 }
 
 /// An error message with all names: ``expected `a`, `b`, or `c` ``.
-pub(crate) fn expected_choice<T: Named>() -> String {
+fn expected_choice<T: Named>() -> String {
     let names = T::TABLE.iter().map(|(_, name)| format!("`{name}`")).vec();
     return match names.as_slice() {
         [] => String::from("expected nothing"),
@@ -405,7 +405,7 @@ impl Konst {
 
     /// `+ [const] Destruct`, or nothing. A `const` function needs it to drop a
     /// value of a generic type.
-    pub(crate) fn destruct(is_const: bool) -> Option<TokenStream> {
+    fn destruct(is_const: bool) -> Option<TokenStream> {
         return is_const.then(|| quote! { + [const] ::core::marker::Destruct });
     }
 
@@ -858,7 +858,7 @@ impl Messages {
     }
 
     /// How a message starts: with `noun`, or else the name of the type.
-    pub(crate) fn lead(&self) -> &str {
+    fn lead(&self) -> &str {
         return self.wording.noun.as_deref().unwrap_or(&self.ty);
     }
 
@@ -1371,7 +1371,7 @@ fn token_count(tokens: TokenStream) -> usize {
 /// A domain, once it is known whether it is for integers or floats.
 #[derive(Clone)]
 #[allow(clippy::large_enum_variant)]
-pub(crate) enum Resolved {
+enum Resolved {
     Int(ResolvedDomain),
     Float(ResolvedFloatDomain),
 }
@@ -1459,7 +1459,7 @@ impl ValidationCfg {
     }
 
     /// The code that calls one of your functions.
-    pub(crate) fn call(
+    fn call(
         &self,
         callback: &Function,
         value: &TokenStream,
@@ -2005,9 +2005,7 @@ fn unsupported(attribute: &Attribute) -> syn::Result<()> {
 }
 
 /// Reads `[a, b]`.
-pub(crate) fn list<T: Parse>(
-    stream: ParseStream
-) -> syn::Result<impl Iterator<Item = T>> {
+fn list<T: Parse>(stream: ParseStream) -> syn::Result<impl Iterator<Item = T>> {
     let content;
     let _ = bracketed!(content in stream);
 

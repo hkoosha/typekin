@@ -198,7 +198,7 @@ impl Maker {
     }
 
     /// Who proves this `Within` friend.
-    pub(crate) fn within_proof(
+    fn within_proof(
         &self,
         friend: &Friend,
     ) -> WithinProof {

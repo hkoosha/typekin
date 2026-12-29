@@ -1,3 +1,6 @@
+// Expanded by `just expand`: generated code as source, which lints
+// typekin's macro output is exempt from would otherwise reach.
+#![allow(clippy::all, unused, non_shorthand_field_patterns)]
 //! `error = Name`: generated error types instead of the raw value and `()`,
 //! each with a fixed message that names the type and its validation. The
 //! message is static; `Display` appends the rejected value after `: ` and

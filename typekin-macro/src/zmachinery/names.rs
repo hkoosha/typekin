@@ -127,7 +127,7 @@ impl<K: NameKey> ResolvedNames<K> {
 #[derive(Clone, Debug)]
 pub(crate) struct ItemName {
     pub(crate) name: Ident,
-    pub(crate) chosen: bool,
+    chosen: bool,
 }
 
 impl ItemName {

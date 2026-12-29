@@ -89,7 +89,7 @@ use crate::zmachinery::{
 
 /// The names of generated items.
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
-pub(crate) enum FriendsName {
+enum FriendsName {
     /// The private trait: `Seal`, or `IdSeal` if it is next to the type `Id`.
     Seal,
     /// The trait of all friends: `Make` or `IdMake`.
@@ -102,7 +102,7 @@ pub(crate) enum FriendsName {
 }
 
 /// What the names are made of.
-pub(crate) struct FriendsOwner {
+struct FriendsOwner {
     /// The name of the relation, without its path.
     relation: Option<Ident>,
     /// The type, if the traits are next to it (`scope = self`). Two types in

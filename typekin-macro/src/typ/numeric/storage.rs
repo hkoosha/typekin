@@ -362,7 +362,7 @@ impl StoragePlan {
 
     /// The same storage, but every write adds `0.0`. That turns `-0.0` into
     /// `+0.0` and changes no other value.
-    pub(crate) fn positive_zero(self) -> Self {
+    fn positive_zero(self) -> Self {
         return Self {
             positive_zero: true,
             ..self

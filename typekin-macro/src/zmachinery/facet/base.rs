@@ -36,7 +36,7 @@ use crate::zmachinery::values::{
 #[testable(level = 1)]
 struct FacetFailure {
     /// What went wrong.
-    pub(crate) failure: Failure,
+    failure: Failure,
     /// The name of the constant in `Typekin`.
     name: &'static str,
     /// Its documentation. Only the generator of the facet crate needs it.

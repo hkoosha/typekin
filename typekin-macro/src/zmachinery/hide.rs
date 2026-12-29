@@ -115,7 +115,7 @@ pub(crate) enum HideIn {
 
 /// The name of the module: `__port` for `Port`.
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
-pub(crate) struct ModuleName;
+struct ModuleName;
 
 impl NameKey for ModuleName {
     type Owner = Ident;
@@ -399,7 +399,7 @@ thread_local! {
 
 /// Keeps [`ANCHOR`] set. When it is dropped, the previous one is back.
 #[must_use]
-pub(crate) struct Anchored {
+struct Anchored {
     previous: Option<Anchor>,
 }
 
@@ -462,7 +462,7 @@ impl Anchor {
     }
 
     /// Changes the generic parameters and the `where`.
-    pub(crate) fn generics(
+    fn generics(
         &self,
         generics: &mut Generics,
     ) {
@@ -477,7 +477,7 @@ impl Anchor {
     ///   your constant or a new variable, and typekin can't tell. If it is a
     ///   constant, it doesn't exist in the module. Rust would then take it as a
     ///   variable, and the value would be wrong.
-    pub(crate) fn expr(
+    fn expr(
         &self,
         expr: &Expr,
     ) -> syn::Result<Expr> {
@@ -491,7 +491,7 @@ impl Anchor {
     }
 
     /// Sets this anchor.
-    pub(crate) fn enter(self) -> Anchored {
+    fn enter(self) -> Anchored {
         return Anchored {
             previous: ANCHOR.replace(Some(self)),
         };
@@ -781,7 +781,7 @@ fn rewrite_field_visibility(fields: &mut Fields) {
 }
 
 /// The `use` that makes the type visible where you declared it.
-pub(crate) fn reexport(
+fn reexport(
     visibility: &impl ToTokens,
     module: &Ident,
     name: &Ident,

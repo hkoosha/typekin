@@ -501,7 +501,7 @@ impl FriendTraits {
     }
 
     /// The trait `name` of the facet crate, for friends of this type.
-    pub(crate) fn external_trait_path(
+    fn external_trait_path(
         &self,
         name: &str,
     ) -> Option<TokenStream> {
@@ -577,7 +577,7 @@ pub(crate) struct Ctx {
     pub(crate) rhs_ty: Ident,
     /// Whether the check for a valid value is small enough to be written
     /// wherever it is needed. Otherwise it is in one function, `is_valid`.
-    pub(crate) inline_validation: bool,
+    inline_validation: bool,
     /// `Self::raw`.
     pub(crate) raw_fn: Path,
     /// The hidden type with the private functions, such as `PercentItems`.
@@ -1055,7 +1055,7 @@ impl Maker {
 
     /// The check for release builds. A small one is written right here, because
     /// that is faster than a call.
-    pub(crate) fn validate(
+    fn validate(
         &self,
         raw: &TokenStream,
     ) -> Validation {

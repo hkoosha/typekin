@@ -1,3 +1,6 @@
+// Expanded by `just expand`: generated code as source, which lints
+// typekin's macro output is exempt from would otherwise reach.
+#![allow(clippy::all, unused, non_shorthand_field_patterns)]
 //! Generic parameters only tell types apart: they take no space, and every
 //! method and operator works for each of them. `Offset<Sent>` and
 //! `Offset<Received>` hold the same number, but can't be mixed up.

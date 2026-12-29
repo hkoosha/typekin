@@ -1,3 +1,6 @@
+// Expanded by `just expand`: generated code as source, which lints
+// typekin's macro output is exempt from would otherwise reach.
+#![allow(clippy::all, unused, non_shorthand_field_patterns)]
 //! The default mode implements the facet traits. The prelude brings
 //! methods such as `checked_add` into scope; operators need no import.
 

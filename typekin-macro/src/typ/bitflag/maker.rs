@@ -303,7 +303,7 @@ impl FlagKonst {
 }
 
 /// Everything that is needed to write the code.
-pub(crate) struct Maker {
+struct Maker {
     /// The primitive that holds the bits, such as `u8`.
     el: N,
     /// The enum.
@@ -336,7 +336,7 @@ pub(crate) struct Maker {
 
 impl Maker {
     /// Prepares names, messages and friends.
-    pub(crate) fn new(
+    fn new(
         ty: Ident,
         el: N,
         mut cfg: Box<Cfg>,
@@ -463,7 +463,7 @@ impl Maker {
 
     /// All generated code but the enum itself, and the names of the error types,
     /// which have to be exported if the code is in another module.
-    pub(crate) fn ekran(
+    fn ekran(
         mut self,
         envelope: &Envelope,
     ) -> syn::Result<(TokenStream, Vec<ItemName>)> {

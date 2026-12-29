@@ -154,16 +154,16 @@ impl Capability {
 /// all others.
 pub(crate) struct CapabilityPolicy {
     /// Those that are known.
-    pub(crate) accepts: &'static [Capability],
+    accepts: &'static [Capability],
     /// What you get if you don't write any. If that is not allowed, the error
     /// message.
-    pub(crate) defaults: Result<&'static [Capability], &'static str>,
+    defaults: Result<&'static [Capability], &'static str>,
     /// Capabilities that include others.
-    pub(crate) implies: &'static [(Capability, &'static [Capability])],
+    implies: &'static [(Capability, &'static [Capability])],
     /// Those that are known but not possible here, and why.
-    pub(crate) rejects: &'static [(Capability, &'static str)],
+    rejects: &'static [(Capability, &'static str)],
     /// The error for all other names.
-    pub(crate) unknown: &'static str,
+    unknown: &'static str,
 }
 
 /// All of them.

@@ -504,7 +504,7 @@ pub(crate) struct ResolvedDomain {
 
 impl ResolvedDomain {
     /// `tree` makes the domain for one width.
-    pub(super) fn new(
+    fn new(
         subject: N,
         mut tree: impl FnMut(Width) -> RNode,
     ) -> Self {

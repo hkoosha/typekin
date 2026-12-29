@@ -217,7 +217,7 @@ enum Anchor {
 /// The name of the macro: `lit_name`, or else the name of the type in snake
 /// case.
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
-pub(crate) struct LitMacroName;
+struct LitMacroName;
 
 impl NameKey for LitMacroName {
     type Owner = Ident;

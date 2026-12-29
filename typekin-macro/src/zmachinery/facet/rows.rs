@@ -700,7 +700,7 @@ impl RowTrait {
     }
 
     /// The trait for your types that has the methods of this table.
-    pub(crate) fn type_trait(
+    fn type_trait(
         &self,
         table: Table,
     ) -> Option<&'static TypeTrait> {

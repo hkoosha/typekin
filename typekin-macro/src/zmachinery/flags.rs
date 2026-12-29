@@ -19,11 +19,11 @@ use crate::zmachinery::runner::MkErr;
 /// A flag, its name, and whether it is on by default.
 pub(crate) struct FlagRow<F> {
     pub(crate) flag: F,
-    pub(crate) name: &'static str,
-    pub(crate) on: bool,
+    name: &'static str,
+    on: bool,
     /// Whether you can write it in `with` or `without`. Some flags only exist
     /// for the overlays.
-    pub(crate) user: bool,
+    user: bool,
 }
 
 impl<F> FlagRow<F> {

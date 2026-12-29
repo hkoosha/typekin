@@ -1,3 +1,6 @@
+// Expanded by `just expand`: generated code as source, which lints
+// typekin's macro output is exempt from would otherwise reach.
+#![allow(clippy::all, unused, non_shorthand_field_patterns)]
 //! Packed records: a named-field struct becomes a transparent `u32` whose
 //! fields are typed bit windows. `make` and the `with_*` setters never
 //! validate: each field value is already valid, and rustc proves that every

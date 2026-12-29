@@ -137,7 +137,7 @@ impl Maker {
     /// domain, without your own functions, and not under `checked`. Nobody else
     /// may change the stored value, because a proof only holds for valid
     /// values.
-    pub(crate) fn proofs_available(&self) -> bool {
+    fn proofs_available(&self) -> bool {
         let cfg = &self.ctx.cfg;
         return matches!(self.el, Num::Int(_))
             && cfg.owns_value()
@@ -161,7 +161,7 @@ impl Maker {
     /// Whether the compiler can try every value: only if your functions are
     /// `const`, and there are at most 256 values to try. Without your own
     /// functions there is no need for it, because typekin calculates the proof.
-    pub(crate) fn enumerable(&self) -> bool {
+    fn enumerable(&self) -> bool {
         let cfg = &self.ctx.cfg;
         return matches!(self.el, Num::Int(_))
             && cfg.owns_value()
@@ -885,7 +885,7 @@ fn closure_failure(
 /// One entry of `prove`: `add`, `add(u8)`, or the name of a method.
 pub(crate) struct ProveItem {
     pub(crate) name: Ident,
-    pub(crate) rhs: Option<Path>,
+    rhs: Option<Path>,
 }
 
 impl Parse for ProveItem {

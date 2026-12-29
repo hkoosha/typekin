@@ -3,21 +3,21 @@
 use testable::testable;
 
 /// The traits for bitflags.
-pub(crate) mod flags;
+mod flags;
 
 /// The module `typekin::facet::num`: traits for primitives.
 #[testable]
 mod num;
 
 /// The operators and the friend traits.
-pub(crate) mod ops;
+mod ops;
 
 /// The module `typekin::facet::serde`.
-pub(crate) mod serde;
+mod serde;
 
 /// The main part, with the trait `Typekin`.
 #[testable]
 mod traits;
 
 /// The methods of your types.
-pub(crate) mod wrap;
+mod wrap;

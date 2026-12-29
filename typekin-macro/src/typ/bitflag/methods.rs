@@ -33,7 +33,7 @@ pub(crate) struct BitOps {
 
 impl BitOps {
     /// `a & b`
-    pub(crate) fn and(
+    fn and(
         &self,
         a: &TokenStream,
         b: &TokenStream,
@@ -45,7 +45,7 @@ impl BitOps {
     }
 
     /// `a | b`
-    pub(crate) fn or(
+    fn or(
         &self,
         a: &TokenStream,
         b: &TokenStream,
@@ -57,7 +57,7 @@ impl BitOps {
     }
 
     /// `a ^ b`
-    pub(crate) fn xor(
+    fn xor(
         &self,
         a: &TokenStream,
         b: &TokenStream,
@@ -69,7 +69,7 @@ impl BitOps {
     }
 
     /// `!a`
-    pub(crate) fn not(
+    fn not(
         &self,
         a: &TokenStream,
     ) -> TokenStream {
@@ -80,7 +80,7 @@ impl BitOps {
     }
 
     /// `a == 0`
-    pub(crate) fn is_zero(
+    fn is_zero(
         &self,
         a: &TokenStream,
     ) -> TokenStream {
@@ -91,7 +91,7 @@ impl BitOps {
     }
 
     /// `a != 0`
-    pub(crate) fn nonzero(
+    fn nonzero(
         &self,
         a: &TokenStream,
     ) -> TokenStream {
@@ -102,7 +102,7 @@ impl BitOps {
     }
 
     /// `a == b`
-    pub(crate) fn eq(
+    fn eq(
         &self,
         a: &TokenStream,
         b: &TokenStream,
@@ -114,7 +114,7 @@ impl BitOps {
     }
 
     /// `target &= value;`
-    pub(crate) fn and_assign(
+    fn and_assign(
         &self,
         target: &TokenStream,
         value: &TokenStream,
@@ -126,7 +126,7 @@ impl BitOps {
     }
 
     /// `target |= value;`
-    pub(crate) fn or_assign(
+    fn or_assign(
         &self,
         target: &TokenStream,
         value: &TokenStream,
@@ -138,7 +138,7 @@ impl BitOps {
     }
 
     /// `a.count_ones()`
-    pub(crate) fn count_ones(
+    fn count_ones(
         &self,
         a: &TokenStream,
     ) -> TokenStream {

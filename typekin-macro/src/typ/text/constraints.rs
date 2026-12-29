@@ -76,7 +76,7 @@ const CHAR_MAX: u32 = 0x10_FFFF;
 /// A named group of characters. Each one is named like the method of `char`:
 /// `ascii_digit` is `char::is_ascii_digit`.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(crate) enum CharClass {
+enum CharClass {
     Ascii,
     AsciiAlphabetic,
     AsciiUppercase,
@@ -142,7 +142,7 @@ impl CharClass {
 
 /// `case = lower` or `case = upper`.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(crate) enum Case {
+enum Case {
     Lower,
     Upper,
 }
@@ -173,7 +173,7 @@ impl Case {
 /// A set of characters, stored as ranges of numbers. They are sorted and don't
 /// touch. Some numbers are not a valid `char`, but that doesn't matter here.
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub(crate) struct CharSet(Vec<(u32, u32)>);
+struct CharSet(Vec<(u32, u32)>);
 
 impl CharSet {
     /// The set of these ranges. They can overlap and be in any order.
@@ -462,7 +462,7 @@ impl CharList {
 
 /// `len = …`
 #[derive(Clone)]
-pub(crate) struct LenRange {
+struct LenRange {
     /// The smallest length.
     lo: u64,
     /// The largest length. `None` if there is no limit.
@@ -915,7 +915,7 @@ impl Constraints {
     }
 
     /// All characters that are allowed. `None` if there is no rule about them.
-    pub(crate) fn accepted(&self) -> Option<&CharSet> {
+    fn accepted(&self) -> Option<&CharSet> {
         return self
             .accepted
             .get_or_init(|| {

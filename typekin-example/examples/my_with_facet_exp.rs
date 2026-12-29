@@ -1,3 +1,6 @@
+// Expanded by `just expand`: generated code as source, which lints
+// typekin's macro output is exempt from would otherwise reach.
+#![allow(clippy::all, unused, non_shorthand_field_patterns)]
 //! The default mode implements `typekin::facet` traits for generic callers.
 //! Enable `typekin`'s `facet_std` for `std` float math and `String` text,
 //! or just `facet_alloc` for `String` text alone.

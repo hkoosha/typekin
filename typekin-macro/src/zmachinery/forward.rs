@@ -666,7 +666,7 @@ pub(crate) fn int_row(function: FnName) -> Option<&'static CoreFwd> {
 
 /// `core_bits`. Those that a `domain` can use come first, because error
 /// messages list them in this order.
-pub(crate) const CORE_BITS: &[CoreFwd] = {
+const CORE_BITS: &[CoreFwd] = {
     use InDomain::*;
     use IntOp::*;
     use LensKind as L;
@@ -720,7 +720,7 @@ pub(crate) const CORE_BITS: &[CoreFwd] = {
 };
 
 /// `core_bytes`
-pub(crate) const CORE_BYTES: &[CoreFwd] = {
+const CORE_BYTES: &[CoreFwd] = {
     use Plain::*;
     use Ret::*;
     &[
@@ -738,7 +738,7 @@ pub(crate) const CORE_BYTES: &[CoreFwd] = {
 };
 
 /// `core_math`, also with those for a `domain` first.
-pub(crate) const CORE_MATH: &[CoreFwd] = {
+const CORE_MATH: &[CoreFwd] = {
     use InDomain::*;
     use IntOp::*;
     use LensKind as L;
@@ -808,7 +808,7 @@ pub(crate) const CORE_MATH: &[CoreFwd] = {
 };
 
 /// `core_wrapping`
-pub(crate) const CORE_WRAPPING: &[CoreFwd] = {
+const CORE_WRAPPING: &[CoreFwd] = {
     use IntOp::*;
     use Ret::*;
     &[
@@ -828,7 +828,7 @@ pub(crate) const CORE_WRAPPING: &[CoreFwd] = {
 };
 
 /// `core_saturating`
-pub(crate) const CORE_SATURATING: &[CoreFwd] = {
+const CORE_SATURATING: &[CoreFwd] = {
     use IntOp::*;
     use Ret::*;
     &[
@@ -843,7 +843,7 @@ pub(crate) const CORE_SATURATING: &[CoreFwd] = {
 };
 
 /// `core_overflowing`
-pub(crate) const CORE_OVERFLOWING: &[CoreFwd] = {
+const CORE_OVERFLOWING: &[CoreFwd] = {
     use IntOp::*;
     &[
         proven(FnName::OverflowingAdd, OVERFLOWING, SAME, Add, W),
@@ -874,7 +874,7 @@ pub(crate) const CORE_OVERFLOWING: &[CoreFwd] = {
 };
 
 /// `core_strict`. All of these can panic.
-pub(crate) const CORE_STRICT: &[CoreFwd] = {
+const CORE_STRICT: &[CoreFwd] = {
     use IntOp::*;
     use Ret::*;
     &[
@@ -961,7 +961,7 @@ pub(crate) const CORE_FLOAT: &[CoreFwd] = {
 };
 
 /// `core_ascii`, only for `u8`.
-pub(crate) const CORE_ASCII: &[CoreFwd] = {
+const CORE_ASCII: &[CoreFwd] = {
     use Plain::*;
     const OTHER: &[Arg] = &[Arg::Ref("other")];
     &[

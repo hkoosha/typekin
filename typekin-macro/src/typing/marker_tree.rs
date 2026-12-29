@@ -113,12 +113,12 @@ impl Debug for Cfg {
 }
 
 /// Which derives are on.
-pub(crate) type TreeFlags = Flags<TreeFlag>;
+type TreeFlags = Flags<TreeFlag>;
 
 /// Everything that can be in `without = …`: the derives of the structs. Also
 /// `human_readable`, which is only allowed in `#[typekin::tree]`.
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
-pub(crate) enum TreeFlag {
+enum TreeFlag {
     Clone,
     Copy,
     Debug,

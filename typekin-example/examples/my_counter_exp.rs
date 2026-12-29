@@ -1,3 +1,6 @@
+// Expanded by `just expand`: generated code as source, which lints
+// typekin's macro output is exempt from would otherwise reach.
+#![allow(clippy::all, unused, non_shorthand_field_patterns)]
 //! Counters only step by one: `FIRST`, `next`, `saturating_next`, and
 //! `checked_next`, with linear ordering and no arithmetic operators.
 
