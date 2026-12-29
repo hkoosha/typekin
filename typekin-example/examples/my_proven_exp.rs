@@ -1,6 +1,3 @@
-// Expanded by `just expand`: generated code as source, which lints
-// typekin's macro output is exempt from would otherwise reach.
-#![allow(clippy::all, unused, non_shorthand_field_patterns)]
 //! Closure proofs: operations that cannot leave the domain skip their check.
 //! They are on by default for every integer. `prove = [...]` lists operations
 //! that must be proven: expansion fails with a counterexample otherwise.

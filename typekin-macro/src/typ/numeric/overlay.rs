@@ -22,6 +22,7 @@ use syn::{
     Type,
     braced,
 };
+use testable::testable;
 
 use crate::typ::numeric::cfg::{
     Cfg,
@@ -68,14 +69,16 @@ pub(crate) enum Arithmetic {
 
 /// An arithmetic of the facet crate (ADR 0038). A type names one of them, and
 /// gets its operators from there.
+#[testable(level = 1)]
 pub(crate) struct FacetArith {
     pub(crate) name: &'static str,
     /// `None` for floats, which have only one.
-    pub(crate) arithmetic: Option<Arithmetic>,
+    arithmetic: Option<Arithmetic>,
 }
 
 /// Every arithmetic of the facet crate.
-pub(crate) const FACET_ARITHS: &[FacetArith] = &[
+#[testable]
+const FACET_ARITHS: &[FacetArith] = &[
     FacetArith {
         name: "Primitive",
         arithmetic: Some(Arithmetic::Primitive),
@@ -680,7 +683,8 @@ pub(crate) fn overlaid_numeric(
 /// The kind decides friend expansion and flag defaults, so it is read from
 /// the value field before the configuration is parsed. Only `point` accepts
 /// an `f32`/`f64` field.
-pub(crate) fn overlay_kind(
+#[testable]
+fn overlay_kind(
     overlay: OverlayKind,
     item: &TokenStream,
 ) -> syn::Result<Kind> {

@@ -38,6 +38,7 @@ use syn::{
     bracketed,
     parenthesized,
 };
+use testable::testable;
 
 use crate::domain::float::{
     MathProvider,
@@ -367,7 +368,8 @@ impl Parse for Konst {
 impl Konst {
     /// The setting for a version of Rust: the newest one that is not newer than
     /// it.
-    pub(crate) fn for_rust(version: (u32, u32)) -> Self {
+    #[testable]
+    fn for_rust(version: (u32, u32)) -> Self {
         return Self::TABLE
             .iter()
             .rev()

@@ -16,6 +16,7 @@ typekin-proof.workspace = true
 quote = "1"
 syn = { version = "3", features = ["full", "visit-mut"] }
 proc-macro2 = { version = "1", features = ["span-locations"] }
+testable = "0.1"
 
 [dev-dependencies]
 typekin = { workspace = true, features = ["facet_std", "facet_serde"] }

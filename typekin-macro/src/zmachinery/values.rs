@@ -24,6 +24,7 @@ use proc_macro2::{
     TokenStream,
 };
 use quote::ToTokens;
+use testable::testable;
 use typekin_proof::IntValue;
 use typekin_proof::internal::closure::IntOp;
 
@@ -252,7 +253,8 @@ pub(crate) struct IntTy {
 impl IntTy {
     /// The type with this many bits, from 1 to 128. Rust has no `i3`, but the
     /// tests use such types, because they can try every value (ADR 0005).
-    pub(crate) fn of(
+    #[testable]
+    fn of(
         signed: bool,
         bits: u32,
     ) -> Self {
@@ -320,7 +322,8 @@ impl N {
     }
 
     /// Whether every value also fits into `to`.
-    pub(crate) fn can_safe_cast_to(
+    #[testable]
+    fn can_safe_cast_to(
         self,
         to: Self,
         width: Width,

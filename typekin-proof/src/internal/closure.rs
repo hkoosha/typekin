@@ -5,6 +5,8 @@
 //! of the domain admits. The macro answers the question itself for a domain
 //! without your own functions, at any width.
 
+use testable::testable;
+
 use crate::internal::int_within::RawInt;
 use crate::internal::message::Message;
 use crate::{
@@ -108,17 +110,17 @@ pub enum Operand {
 }
 
 /// Two values whose result is not valid.
-// FIXME: public only because `closed` returns it.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct Counterexample {
+#[testable(level = 1)]
+struct Counterexample {
     /// The value on the left.
-    pub lhs: IntValue,
+    lhs: IntValue,
 
     /// The value on the right, `None` if the operation takes only one.
-    pub rhs: Option<IntValue>,
+    rhs: Option<IntValue>,
 
     /// The result that is not valid.
-    pub result: IntValue,
+    result: IntValue,
 }
 
 /// How many values [`Values`] can hold. Trying every pair of them takes at
@@ -381,9 +383,9 @@ pub const fn prove_closed(
 /// # Panics
 ///
 /// With [`Operand::Every`], if the type doesn't have 8 bits.
-// FIXME: public only for the tests in `t_domain_prover.rs`.
 #[must_use]
-pub const fn closed(
+#[testable]
+const fn closed(
     valid: &Values,
     op: IntOp,
     policy: OverflowPolicy,
@@ -449,9 +451,10 @@ pub const fn closed(
 /// The result of `op` on `lhs` and `rhs`, or `None` if there is none. The
 /// values are bits as in [`Values`], of a type with `signed` and `bits`. For
 /// a shift, `rhs` is the amount; an operation with only one value ignores it.
-// FIXME: public only for the tests in `t_domain_prover.rs`.
+#[cfg(test)]
 #[must_use]
-pub const fn apply(
+#[testable]
+const fn apply(
     op: IntOp,
     policy: OverflowPolicy,
     signed: bool,

@@ -14,6 +14,7 @@ use proc_macro2::{
     TokenStream,
 };
 use quote::format_ident;
+use testable::testable;
 
 use crate::domain::int::ResolvedDomain;
 use crate::typ::numeric::cfg::{
@@ -912,7 +913,8 @@ impl StoragePlan {
 
 /// Stops the build unless `target` has the size and alignment of `held`. The
 /// facet crate's `assert_layout` uses this too.
-pub(crate) fn layout_checks(
+#[testable]
+fn layout_checks(
     target: &TokenStream,
     held: &impl quote::ToTokens,
 ) -> TokenStream {

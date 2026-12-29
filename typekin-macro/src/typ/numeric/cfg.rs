@@ -22,6 +22,7 @@ use syn::parse::{
     Parse,
     ParseStream,
 };
+use testable::testable;
 use typekin_proof::internal::hot::Round;
 
 use crate::domain::float::MathProvider;
@@ -177,7 +178,8 @@ impl UnsafeCode {
 
     /// Whether this value of `TYPEKIN_NO_UNSAFE` turns `unsafe` off. An unknown
     /// value stops the build of this crate.
-    pub(crate) const fn is_disabled_by(value: Option<&str>) -> bool {
+    #[testable]
+    const fn is_disabled_by(value: Option<&str>) -> bool {
         let Some(value) = value
         else {
             return false;
@@ -1458,7 +1460,8 @@ impl Cfg {
 
     /// For `#[typekin::sequential]` and so on, in tests.
     #[cfg(test)]
-    pub(crate) fn parse_with_overlay(
+    #[testable]
+    fn parse_with_overlay(
         input: ParseStream,
         overlay: OverlayKind,
     ) -> syn::Result<Self> {

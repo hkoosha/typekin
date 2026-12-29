@@ -785,7 +785,8 @@ impl Grant {
 
     /// Its name.
     #[cfg(test)]
-    pub(crate) fn name(self) -> &'static str {
+    #[testable::testable]
+    fn name(self) -> &'static str {
         return match self {
             Self::TryMake => "TryMake",
             Self::Direct(it) => it.name(),

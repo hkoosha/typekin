@@ -26,6 +26,7 @@ use syn::parse::{
     Parse,
     ParseStream,
 };
+use testable::testable;
 use typekin_proof::internal::closure::{
     IntOp,
     Operand,
@@ -83,11 +84,13 @@ pub(crate) struct ProofMemo(RefCell<Vec<(Question, Closure)>>);
 /// How many pairs of ranges a proof may look at. 64 is enough for 8 ranges on
 /// each side. A domain with more ranges is simplified first, so a proof may
 /// then fail although the result is always valid.
-pub(crate) const DEFAULT_WORK: usize = 64;
+#[testable]
+const DEFAULT_WORK: usize = 64;
 
 /// The limit with `max_proof_budget` or `prove`. 256 is enough for 16 ranges on
 /// each side.
-pub(crate) const MAX_WORK: usize = 256;
+#[testable]
+const MAX_WORK: usize = 256;
 
 /// The most values that enumeration tries, so that it tries at most 65536
 /// pairs.
@@ -771,7 +774,8 @@ fn overflow_policy(arithmetic: Arithmetic) -> OverflowPolicy {
 }
 
 /// The question to ask about `operator`. Bit operators can't overflow, so they always count as wrapping.
-pub(crate) fn op_closure(
+#[testable]
+fn op_closure(
     operator: &OpSpec,
     arithmetic: OverflowPolicy,
 ) -> (IntOp, OverflowPolicy, Operand) {

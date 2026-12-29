@@ -1,6 +1,8 @@
 //! Where the scale of a `Rescale` friend starts, and how long it is.
 //! [`hot::rescale`](crate::internal::hot::rescale) does the calculation.
 
+use testable::testable;
+
 use crate::internal::hot::Scale;
 use crate::internal::int_within::{
     Verdict,
@@ -17,9 +19,8 @@ use crate::{
 };
 
 /// The scale of a type, if it has one.
-// FIXME: `pub(crate)` only because `hull` returns it. Make both private
-// together.
-pub(crate) enum Hull {
+#[testable]
+enum Hull {
     /// Every number from the smallest to the largest is there.
     Interval(Scale),
     /// A number in between is missing.
@@ -33,10 +34,9 @@ pub(crate) enum Hull {
 /// Finds the scale, and checks that no number in between is missing. The
 /// numbers can't just be counted, because pieces may overlap. `pieces` must be
 /// sorted by `lo`.
-// FIXME: `pub(crate)` only for the tests in `t_rescale`. Make it private once
-// they check it through `source_hull`.
 #[must_use]
-pub(crate) const fn hull(pieces: &[IntPiece]) -> Hull {
+#[testable]
+const fn hull(pieces: &[IntPiece]) -> Hull {
     let Some(first) = pieces.first()
     else {
         return Hull::Point;

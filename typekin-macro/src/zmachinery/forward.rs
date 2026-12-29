@@ -14,6 +14,7 @@ use proc_macro2::{
     TokenStream,
 };
 use quote::format_ident;
+use testable::testable;
 use typekin_proof::internal::closure::{
     IntOp,
     Operand,
@@ -219,7 +220,8 @@ pub(crate) enum Plain {
 
 impl Plain {
     /// The type as code. `None` if it depends on the primitive.
-    pub(crate) fn fixed(self) -> Option<TokenStream> {
+    #[testable]
+    fn fixed(self) -> Option<TokenStream> {
         return match self {
             Self::Bool => Some(quote! { ::core::primitive::bool }),
             Self::U32 => Some(quote! { ::core::primitive::u32 }),

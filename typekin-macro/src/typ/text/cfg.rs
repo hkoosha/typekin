@@ -32,6 +32,7 @@ use syn::{
     Path,
     Token,
 };
+use testable::testable;
 
 use crate::domain::syntax::{
     EVERY,
@@ -457,7 +458,8 @@ impl Cfg {
     }
 
     /// The settings before anything is read.
-    pub(crate) fn new(
+    #[testable]
+    fn new(
         konst: Konst,
         std: bool,
     ) -> Self {

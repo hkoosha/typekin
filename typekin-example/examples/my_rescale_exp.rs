@@ -1,6 +1,3 @@
-// Expanded by `just expand`: generated code as source, which lints
-// typekin's macro output is exempt from would otherwise reach.
-#![allow(clippy::all, unused, non_shorthand_field_patterns)]
 //! Rescaling and clamping: `Rescale for Source` maps the hull of the
 //! source's domain linearly onto the target's, rounding half away from zero
 //! (or as `round` says). Both domains must be single intervals.

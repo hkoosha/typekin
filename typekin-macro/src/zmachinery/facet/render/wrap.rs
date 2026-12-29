@@ -25,6 +25,7 @@ use proc_macro2::{
     TokenStream,
 };
 use quote::format_ident;
+use testable::testable;
 
 use crate::typ::text::methods::{
     TextGroup,
@@ -704,7 +705,8 @@ fn core_ops(variant: Variant) -> TokenStream {
 
 /// Everything in this file, and the names of the traits for the prelude. Some
 /// of them need a feature.
-pub(crate) fn type_traits(
+#[testable]
+fn type_traits(
     variant: Variant
 ) -> (TokenStream, Vec<(Ident, Option<&'static str>)>) {
     let rows = ROW_TRAITS.iter().flat_map(|it| {

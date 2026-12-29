@@ -14,6 +14,7 @@ use std::sync::LazyLock;
 use proc_macro2::TokenStream;
 use quote::format_ident;
 use syn::Path;
+use testable::testable;
 
 use crate::zmachinery::hide::anchor_path;
 use crate::zmachinery::lib::{
@@ -32,19 +33,21 @@ use crate::zmachinery::values::{
 };
 
 /// An error message that the methods of the facet crate need.
-pub(crate) struct FacetFailure {
+#[testable(level = 1)]
+struct FacetFailure {
     /// What went wrong.
     pub(crate) failure: Failure,
     /// The name of the constant in `Typekin`.
-    pub(crate) name: &'static str,
+    name: &'static str,
     /// Its documentation. Only the generator of the facet crate needs it.
     #[cfg_attr(not(test), allow(dead_code))]
-    pub(crate) doc: &'static str,
+    doc: &'static str,
 }
 
 /// All of these messages. The generator declares a constant for each of them,
 /// and each type sets them to its own text.
-pub(crate) const FACET_FAILURES: &[FacetFailure] = &[
+#[testable]
+const FACET_FAILURES: &[FacetFailure] = &[
     FacetFailure {
         failure: Failure::Value,
         name: "FAILURE_VALUE",
@@ -129,7 +132,8 @@ impl Conversions {
 
     /// The lists as code. Platforms with the same list share it, and the others
     /// get a `#[cfg(…)]`.
-    pub(crate) fn grouped(
+    #[testable]
+    fn grouped(
         &self
     ) -> impl Iterator<Item = (TokenStream, [bool; TARGET_COUNT])> {
         return by_width_grouped(self.0).into_iter();
@@ -138,7 +142,8 @@ impl Conversions {
 
 /// The name of the primitive with a capital letter, for names such as
 /// `IntoUsize`.
-pub(crate) fn primitive_suffix(target: Num) -> String {
+#[testable]
+fn primitive_suffix(target: Num) -> String {
     let name = target.name();
     let first = char::from(name.as_bytes()[0]).to_ascii_uppercase();
     return format!("{first}{}", &name[1..]);
@@ -147,7 +152,8 @@ pub(crate) fn primitive_suffix(target: Num) -> String {
 /// Short names for common lists. `conversions::U8` is easier to read than a
 /// list of many `true` and `false`. The facet crate declares them, and the
 /// generated code uses them.
-pub(crate) static CONVERSION_ALIASES: LazyLock<Vec<(String, Conversions)>> =
+#[testable]
+static CONVERSION_ALIASES: LazyLock<Vec<(String, Conversions)>> =
     LazyLock::new(|| {
         let mut aliases = Vec::with_capacity(TARGET_COUNT + 2);
         aliases.push(("None".into(), Conversions::NONE));

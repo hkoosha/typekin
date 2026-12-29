@@ -70,6 +70,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "testable"
+version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "05d5cdea3739250a1caea0ae27d360bc75a0b69c2fef2d631e6d9dd161bdc0cd"
+dependencies = [
+ "quote",
+ "syn",
+]
+
+[[package]]
 name = "typekin"
 version = "0.18.0"
 dependencies = [
@@ -102,6 +112,7 @@ dependencies = [
  "serde",
  "serde_test",
  "syn",
+ "testable",
  "typekin",
  "typekin-proof",
 ]
@@ -109,6 +120,9 @@ dependencies = [
 [[package]]
 name = "typekin-proof"
 version = "0.1.0"
+dependencies = [
+ "testable",
+]
 
 [[package]]
 name = "unicode-ident"

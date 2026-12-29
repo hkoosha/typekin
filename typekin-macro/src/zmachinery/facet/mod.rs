@@ -5,7 +5,8 @@ pub(crate) mod base;
 
 /// Writes the facet crate. Only `just facet-gen` and a test need it.
 #[cfg(test)]
-pub(crate) mod render;
+#[testable::testable]
+mod render;
 
 /// The traits of the facet crate for methods such as `count_ones`.
 pub(crate) mod rows;

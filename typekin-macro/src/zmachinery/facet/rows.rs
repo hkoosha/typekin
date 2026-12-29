@@ -17,6 +17,8 @@
 
 use std::sync::LazyLock;
 
+use testable::testable;
+
 use crate::zmachinery::forward::{
     CoreFwd,
     Gate,
@@ -105,7 +107,8 @@ impl MathOps {
 /// The primitives that implement a trait.
 #[derive(Clone, Copy)]
 #[cfg_attr(not(test), allow(dead_code))]
-pub(crate) enum Prims {
+#[testable]
+enum Prims {
     Ints,
     SignedInts,
     UnsignedInts,
@@ -117,7 +120,8 @@ pub(crate) enum Prims {
 #[cfg_attr(not(test), allow(dead_code))]
 impl Prims {
     /// The primitives themselves.
-    pub(crate) fn items(self) -> Vec<Num> {
+    #[testable]
+    fn items(self) -> Vec<Num> {
         let ints = |signed: Option<bool>| {
             return N::items()
                 .filter(|it| signed.is_none_or(|it_is| it.is_signed() == it_is))
@@ -137,7 +141,8 @@ impl Prims {
 /// What the trait for primitives has besides the methods in the table.
 #[derive(Clone, Copy)]
 #[cfg_attr(not(test), allow(dead_code))]
-pub(crate) enum Extras {
+#[testable]
+enum Extras {
     None,
     /// Constants such as `MAX`, and methods such as `is_zero` and
     /// `checked_add`.
@@ -147,7 +152,8 @@ pub(crate) enum Extras {
 /// Where the methods of the primitives come from.
 #[derive(Clone, Copy, Eq, PartialEq)]
 #[cfg_attr(not(test), allow(dead_code))]
-pub(crate) enum Provider {
+#[testable]
+enum Provider {
     /// From `core`, so they always exist.
     Core,
     /// From `core::f64::math` in nightly. In stable Rust from `std`, so the
@@ -159,29 +165,31 @@ pub(crate) enum Provider {
 
 /// A trait for your types, such as `CoreBits`.
 #[cfg_attr(not(test), allow(dead_code))]
+#[testable(level = 1)]
 pub(crate) struct TypeTrait {
     /// Which methods it has.
     pub(crate) table: Table,
     /// Its name.
-    pub(crate) name: &'static str,
+    name: &'static str,
     /// Its documentation.
-    pub(crate) doc: &'static str,
+    doc: &'static str,
     /// The trait that it needs. `None` if it only needs `Typekin`.
-    pub(crate) supertrait: Option<&'static str>,
+    supertrait: Option<&'static str>,
     /// Constants of the primitive that it also has, and their types.
-    pub(crate) consts: &'static [(&'static str, &'static str)],
+    consts: &'static [(&'static str, &'static str)],
 }
 
 /// A trait for primitives, such as `Int`, and the traits for your types that
 /// belong to it.
 #[cfg_attr(not(test), allow(dead_code))]
+#[testable(level = 1)]
 pub(crate) struct RowTrait {
     /// Its name.
-    pub(crate) name: &'static str,
+    name: &'static str,
     /// Its documentation.
-    pub(crate) doc: &'static str,
+    doc: &'static str,
     /// The trait that it needs. `None` if it only needs `Copy`.
-    pub(crate) supertrait: Option<&'static str>,
+    supertrait: Option<&'static str>,
     /// Whether its methods are for signed or unsigned integers.
     pub(crate) sign: Sign,
     /// The setting that its methods need.
@@ -189,13 +197,13 @@ pub(crate) struct RowTrait {
     /// Whether its methods are `const`.
     pub(crate) konst: bool,
     /// Where its methods come from.
-    pub(crate) provider: Provider,
+    provider: Provider,
     /// The primitives that implement it.
-    pub(crate) prims: Prims,
+    prims: Prims,
     /// What else it has.
-    pub(crate) extras: Extras,
+    extras: Extras,
     /// The traits for your types, one for each table.
-    pub(crate) type_traits: &'static [TypeTrait],
+    type_traits: &'static [TypeTrait],
 }
 
 /// A trait for your types that has no constants.
@@ -215,7 +223,8 @@ const fn type_trait(
 }
 
 /// All traits. If one needs another, the other one comes first.
-pub(crate) const ROW_TRAITS: &[RowTrait] = &[
+#[testable]
+const ROW_TRAITS: &[RowTrait] = &[
     RowTrait {
         name: "Int",
         doc: "A primitive integer: the functions typekin forwards for every \
@@ -678,7 +687,8 @@ pub(crate) static CORE_ALIASES: LazyLock<[(&str, CoreOps); 5]> =
 
 impl RowTrait {
     /// Whether the trait has this method.
-    pub(crate) fn includes(
+    #[testable]
+    fn includes(
         &self,
         table: Table,
         row: &CoreFwd,
@@ -699,7 +709,8 @@ impl RowTrait {
 
     /// The trait that it needs.
     #[cfg_attr(not(test), allow(dead_code))]
-    pub(crate) fn supertrait(&self) -> Option<&'static RowTrait> {
+    #[testable]
+    fn supertrait(&self) -> Option<&'static RowTrait> {
         let name = self.supertrait?;
         return ROW_TRAITS.iter().find(|it| it.name == name);
     }
@@ -717,7 +728,8 @@ impl RowTrait {
 
     /// All of its methods.
     #[cfg_attr(not(test), allow(dead_code))]
-    pub(crate) fn rows(&self) -> impl Iterator<Item = &'static CoreFwd> {
+    #[testable]
+    fn rows(&self) -> impl Iterator<Item = &'static CoreFwd> {
         return self
             .type_traits
             .iter()
@@ -726,7 +738,8 @@ impl RowTrait {
 
     /// Whether the facet crate needs its feature `std` for it.
     #[cfg_attr(not(test), allow(dead_code))]
-    pub(crate) fn needs_std(
+    #[testable]
+    fn needs_std(
         &self,
         nightly: bool,
     ) -> bool {

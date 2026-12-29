@@ -9,6 +9,7 @@ use proc_macro2::{
     TokenStream,
 };
 use quote::format_ident;
+use testable::testable;
 use typekin_proof::internal::closure::Operand;
 
 use crate::domain::int_form::Opaque;
@@ -669,7 +670,8 @@ fn none_if(
 }
 
 /// Whether this is `/` or `%`.
-pub(crate) fn is_division(spec: &OpSpec) -> bool {
+#[testable]
+fn is_division(spec: &OpSpec) -> bool {
     return matches!(spec.op, Op::Div | Op::Rem);
 }
 
@@ -689,7 +691,8 @@ fn method_call(
 }
 
 /// The operator of the primitive, on the raw values.
-pub(crate) fn raw_operator(spec: &OpSpec) -> TokenStream {
+#[testable]
+fn raw_operator(spec: &OpSpec) -> TokenStream {
     let symbol = spec.token();
     return match spec.kind == OpKind::Unary {
         true => quote! { #symbol __lhs },
@@ -700,7 +703,8 @@ pub(crate) fn raw_operator(spec: &OpSpec) -> TokenStream {
 /// The operator with the given arithmetic, without any check by typekin. For
 /// `sequential` that is just the operator, because its check is added by
 /// `panicking`.
-pub(crate) fn computed(
+#[testable]
+fn computed(
     arithmetic: Arithmetic,
     spec: &OpSpec,
 ) -> TokenStream {
@@ -726,6 +730,7 @@ pub(crate) fn arithmetic_panics(
 }
 
 /// `checked_add` and so on, on the raw values.
-pub(crate) fn checked(spec: &OpSpec) -> TokenStream {
+#[testable]
+fn checked(spec: &OpSpec) -> TokenStream {
     return method_call("checked", spec);
 }

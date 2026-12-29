@@ -1,6 +1,3 @@
-// Expanded by `just expand`: generated code as source, which lints
-// typekin's macro output is exempt from would otherwise reach.
-#![allow(clippy::all, unused, non_shorthand_field_patterns)]
 //! Omit `konst` to follow typekin's minimum Rust version. Pin the compiler
 //! baseline here so a later minimum does not add new const requirements.
 //! Use `konst = none` for a runtime validator. `with = nightly` permits

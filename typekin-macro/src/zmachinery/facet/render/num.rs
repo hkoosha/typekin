@@ -9,6 +9,7 @@
 
 use proc_macro2::TokenStream;
 use quote::format_ident;
+use testable::testable;
 
 use crate::typ::numeric::cast;
 use crate::zmachinery::facet::render::traits::{
@@ -62,7 +63,8 @@ impl RowTrait {
 
     /// The trait that declares this associated type. It can be one above this
     /// trait.
-    pub(crate) fn assoc_owner(
+    #[testable]
+    fn assoc_owner(
         &'static self,
         assoc: Assoc,
     ) -> &'static str {
@@ -80,7 +82,8 @@ impl RowTrait {
 /// A type that is different for each primitive. In the trait, it is an
 /// associated type.
 #[derive(Clone, Copy, Eq, PartialEq)]
-pub(crate) enum Assoc {
+#[testable]
+enum Assoc {
     /// The unsigned type of the same size. For a float, that is the type of its
     /// bits.
     Unsigned,
@@ -93,7 +96,8 @@ pub(crate) enum Assoc {
 impl Assoc {
     /// The associated type for this type. `None` if it is the same for all
     /// primitives.
-    pub(crate) fn of(plain: Plain) -> Option<Self> {
+    #[testable]
+    fn of(plain: Plain) -> Option<Self> {
         return match plain {
             Plain::Unsigned => Some(Self::Unsigned),
             Plain::Signed => Some(Self::Signed),
@@ -103,7 +107,8 @@ impl Assoc {
     }
 
     /// Its name.
-    pub(crate) fn ident(self) -> proc_macro2::Ident {
+    #[testable]
+    fn ident(self) -> proc_macro2::Ident {
         let name = match self {
             Self::Unsigned => "Unsigned",
             Self::Signed => "Signed",
@@ -136,7 +141,8 @@ fn row_assocs(row: &CoreFwd) -> Vec<Assoc> {
 }
 
 /// A type as the trait writes it: `u32`, or `Self::Unsigned`.
-pub(crate) fn plain(it: Plain) -> TokenStream {
+#[testable]
+fn plain(it: Plain) -> TokenStream {
     if let Some(fixed) = it.fixed() {
         return fixed;
     }
@@ -314,7 +320,8 @@ impl Method {
 }
 
 /// The name of the method for a bit operator: `bit_and` for `&`.
-pub(crate) fn bit_method(spec: &OpSpec) -> proc_macro2::Ident {
+#[testable]
+fn bit_method(spec: &OpSpec) -> proc_macro2::Ident {
     return format_ident!("bit_{}", spec.method.trim_start_matches("bit"));
 }
 
@@ -528,7 +535,8 @@ fn try_into_prim(variant: Variant) -> TokenStream {
 }
 
 /// The whole file `zz_gen_num_stable.rs` or `zz_gen_num_nightly.rs`.
-pub(crate) fn num(variant: Variant) -> TokenStream {
+#[testable]
+fn num(variant: Variant) -> TokenStream {
     let traits = ROW_TRAITS.iter().map(|it| prim_trait(it, variant));
     let try_into = try_into_prim(variant);
     let nightly_only = match variant {

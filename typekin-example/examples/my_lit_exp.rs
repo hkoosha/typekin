@@ -1,6 +1,3 @@
-// Expanded by `just expand`: generated code as source, which lints
-// typekin's macro output is exempt from would otherwise reach.
-#![allow(clippy::all, unused, non_shorthand_field_patterns)]
 //! Literal macros: every validated type gets a macro named after its
 //! snake-cased type, which checks a constant at compile time.
 

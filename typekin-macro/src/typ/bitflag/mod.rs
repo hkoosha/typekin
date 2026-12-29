@@ -1,5 +1,7 @@
 //! `#[typekin::bitflag]`: an enum of flags, and the type for a set of them.
 
+use testable::testable;
+
 /// The settings.
 pub(crate) mod cfg;
 
@@ -7,4 +9,5 @@ pub(crate) mod cfg;
 pub(crate) mod maker;
 
 /// The methods, such as `contains_all`, `insert` and `iter`.
-pub(crate) mod methods;
+#[testable]
+mod methods;

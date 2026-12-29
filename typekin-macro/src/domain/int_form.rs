@@ -587,7 +587,8 @@ impl ResolvedDomain {
     /// For tests: the places where the answer can change, and after how many
     /// values the domain repeats.
     #[cfg(test)]
-    pub(crate) fn segments(
+    #[testable::testable]
+    fn segments(
         &self,
         width: Width,
     ) -> Result<(Vec<Int>, u128), Opaque> {

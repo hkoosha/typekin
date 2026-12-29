@@ -35,6 +35,7 @@ use proc_macro2::{
     TokenStream,
 };
 use quote::format_ident;
+use testable::testable;
 
 use crate::typ::numeric::compute::{
     checked,
@@ -75,7 +76,8 @@ use crate::zmachinery::values::{
 };
 
 /// Everything in this file, and the names of the traits for the prelude.
-pub(crate) fn ops(variant: Variant) -> (TokenStream, Vec<Ident>) {
+#[testable]
+fn ops(variant: Variant) -> (TokenStream, Vec<Ident>) {
     let protocol = protocol(variant);
     let grants = grants(variant);
     let aspects = aspects(variant);

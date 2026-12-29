@@ -45,8 +45,9 @@ sources:
   (`Small + Small not closed: result rejected by is_small: 1 + 100 = 101`), forced for a non-generic type by
   `cargo check` and for a generic one by every constructor (`forced_proofs`). The entry then builds through `make_proven` (`Maker::proven`
   asks `Enumeration::covers`); only listed entries do, since a constant that fails fails the build. Keep the engine's
-  verification in `t_domain_prover.rs` (`enumeration`: every 8-bit operand and sampled wide operands against the
-  reference evaluator, candidate lists against form members, and `closed` against an exhaustive search).
+  verification in `typekin-proof`'s `src/ztests/unit/t_closure.rs` (every 8-bit operand and sampled wide operands
+  against Rust's own arithmetic, and `closed` against an exhaustive search) and in `t_domain_prover.rs`
+  (`enumeration`: candidate lists against form members).
 
 ## Negation and absolute value
 

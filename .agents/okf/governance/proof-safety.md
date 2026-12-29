@@ -42,8 +42,9 @@ without its enum, no pattern storage (an error)); validated construction rejects
 `zmachinery::lib::unsafe_block`, which writes the keyword and braces at the annotated type's name, so rustc's `unsafe_code` lint reports it there and a `#![forbid(unsafe_code)]` consumer sets the lint in
 its manifest or `unsafe_code = deny` on that type; never emit `unsafe` another way, and never `allow(unsafe_code)`. An
 unsound proof or a wrong storage hull is undefined behavior under `allow`: the prover and the facts the forms assume are
-verified once in `src/ztests/unit/t_domain_prover.rs` (ADR 0005); keep those sweeps, their reference evaluator, the Miri
-tests, and the operator sweep (`test_proof_sweep_slow.rs`) passing. The `STORAGE` assembly case pins why U5 exists
+verified once in `src/ztests/unit/t_domain_prover.rs`, and the enumeration over callbacks in `typekin-proof`'s
+`src/ztests/unit/t_closure.rs` (ADR 0005); keep those sweeps, their reference evaluators, the Miri tests, and the
+operator sweep (`test_proof_sweep_slow.rs`) passing. The `STORAGE` assembly case pins why U5 exists
 (`STORAGE_MATCH_OPERATIONS`).
 
 See [configuration](configuration.md#unsafe-code-precedence) for the kill switch, manifest and per-type precedence. Use [proof sweeps and Miri](../commands.md) for safety and [assembly comparisons](assembly.md) for codegen claims.

@@ -1,5 +1,7 @@
 //! `#[typekin::text]`: strings that are always valid.
 
+use testable::testable;
+
 /// The settings.
 pub(crate) mod cfg;
 
@@ -10,7 +12,8 @@ pub(crate) mod constraints;
 pub(crate) mod maker;
 
 /// The methods, such as `as_str`, `len` and `try_push`.
-pub(crate) mod methods;
+#[testable]
+mod methods;
 
 /// The string types that a text type can hold, such as `String`.
 pub(crate) mod owner;

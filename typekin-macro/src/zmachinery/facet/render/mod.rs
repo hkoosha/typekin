@@ -1,10 +1,13 @@
 //! Writes the files `typekin-facet/src/zz_gen_*.rs`.
 
+use testable::testable;
+
 /// The traits for bitflags.
 pub(crate) mod flags;
 
 /// The module `typekin::facet::num`: traits for primitives.
-pub(crate) mod num;
+#[testable]
+mod num;
 
 /// The operators and the friend traits.
 pub(crate) mod ops;
@@ -13,7 +16,8 @@ pub(crate) mod ops;
 pub(crate) mod serde;
 
 /// The main part, with the trait `Typekin`.
-pub(crate) mod traits;
+#[testable]
+mod traits;
 
 /// The methods of your types.
 pub(crate) mod wrap;

@@ -1,5 +1,9 @@
 //! Tests of the proofs and calculations.
 
+/// Whether the result of an operation is always valid, tried on every value.
+#[cfg(test)]
+mod t_closure;
+
 /// Whether every value of a type fits a float type.
 #[cfg(test)]
 mod t_float_within;

@@ -144,11 +144,8 @@ compat-latest-deps:
   xscript/compat/latest_deps.sh {{ nightly }}
 
 [group("build")]
-expand-one *args:
-  python3 xscript/expand_one.py "$@"
-
-[group("build")]
-expand: z-expand fmt-rust
+expand:
+  expandem --daemon --timed --fix -g '{{ dir-examples }}/**:_exp' 'typekin::**'
 
 [group("build")]
 clean:
@@ -172,29 +169,3 @@ fix-all:
 facet-gen:
   xscript/facet_gen.sh
 
-# ==============================================================================
-
-[group("z")]
-z-expand:
-  just z-expand-files "$(mktemp -d)"
-
-# rustfmt can leave expandem's trailing blanks in long match expressions.
-[group("z")]
-z-expand-files out:
-  sources=''; for file in '{{ dir-examples }}/'*'.rs'; do \
-    case "$file" in *_exp.rs) ;; *) sources="$sources --file $file" ;; esac done; \
-  {{ time }} expandem --daemon --fix --out-dir '{{ out }}' $sources 'typekin::**'
-  for file in '{{ out }}/{{ dir-examples }}/'*'.rs'; do \
-    name="$(basename "$file")"; \
-    { printf '%s\n' \
-        '// Expanded by `just expand`: generated code as source, which lints' \
-        '// typekin'"'"'s macro output is exempt from would otherwise reach.' \
-        '#![allow(clippy::all, unused, non_shorthand_field_patterns)]'; \
-      sed -E 's/[[:blank:]]+$//' "$file"; } > "{{ dir-examples }}/${name%.rs}_exp.rs"; \
-    rm "$file"; done
-
-[group("z")]
-z-new it:
-  file="$(printf '%s' '{{ it }}' | tr '-' '_')"; \
-  printf 'fn main(){}\n' > "{{ dir-examples }}/my_$file.rs"; \
-  printf 'fn main(){}\n' > "{{ dir-examples }}/my_${file}_exp.rs"

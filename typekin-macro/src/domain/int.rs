@@ -24,6 +24,7 @@ use proc_macro2::{
     Literal,
     TokenStream,
 };
+use testable::testable;
 
 use crate::domain::int_closure::OperandCache;
 use crate::domain::int_form::{
@@ -1326,7 +1327,8 @@ fn redundant_ne(
 // Testing values in the macro itself
 
 /// What the method returns for `value`. For the value itself, that is `value`.
-pub(crate) fn lens_value(
+#[testable]
+fn lens_value(
     operand: &Operand,
     value: Int,
     width: Width,

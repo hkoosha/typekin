@@ -81,6 +81,7 @@ use proc_macro2::{
 };
 pub(crate) use quote::ToTokens;
 use quote::TokenStreamExt;
+use testable::testable;
 
 use crate::zmachinery::carrier::HANDLE;
 
@@ -99,7 +100,8 @@ const UPSTREAM: &str = "1.0.47";
 /// of the name stays reserved wherever it stands.
 /// The unit test `t_quote` checks the list against every fixture's
 /// expansion.
-pub(crate) const NEVER_RELEASED: [&str; 9] = [
+#[testable]
+const NEVER_RELEASED: [&str; 9] = [
     "bytes",
     "character",
     "hi",
@@ -251,14 +253,16 @@ pub(crate) fn generated_name(text: &str) -> Option<&str> {
 
 /// `text` without its `__`, where it is a generated binding's name: a
 /// generated name ([`generated_name`]) a lower-case letter starts.
-pub(crate) fn reserved(text: &str) -> Option<&str> {
+#[testable]
+fn reserved(text: &str) -> Option<&str> {
     return generated_name(text)
         .filter(|it| it.starts_with(|it: char| it.is_ascii_lowercase()));
 }
 
 /// The name `text` is written as in the current emission, where it is a
 /// released generated name: `text` without its `__`.
-pub(crate) fn released(text: &str) -> Option<&str> {
+#[testable]
+fn released(text: &str) -> Option<&str> {
     let name = generated_name(text)?;
     #[cfg(test)]
     match MODE.get() {
@@ -290,7 +294,8 @@ fn valid_ident(name: &str) -> bool {
 /// says, or for every binding alike, whatever the emission.
 #[cfg(test)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(crate) enum Mode {
+#[testable]
+enum Mode {
     Emission,
     /// Every binding stays reserved: the expansion as it was before
     /// release, for the oracle.
@@ -308,7 +313,8 @@ thread_local! {
 
 /// Runs `run` with [`released`] deciding by `mode`.
 #[cfg(test)]
-pub(crate) fn with_mode<T>(
+#[testable]
+fn with_mode<T>(
     mode: Mode,
     run: impl FnOnce() -> T,
 ) -> T {

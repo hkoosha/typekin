@@ -37,6 +37,7 @@ use syn::{
     ItemStruct,
     Path,
 };
+use testable::testable;
 
 use crate::domain::syntax::Function;
 use crate::typ::numeric::cfg::UnsafeCode;
@@ -260,7 +261,8 @@ impl ErrorVariant {
 type TextPart = fn(&TextMaker) -> TokenStream;
 
 /// Everything that is needed to write the code.
-pub(crate) struct TextMaker {
+#[testable]
+struct TextMaker {
     item: ItemStruct,
     ty: Ident,
     /// The string type of the field (ADR 0031).
@@ -283,7 +285,8 @@ pub(crate) struct TextMaker {
 
 impl TextMaker {
     /// Checks the struct and prepares names and messages.
-    pub(crate) fn new(
+    #[testable]
+    fn new(
         mut item: ItemStruct,
         mut cfg: Cfg,
     ) -> syn::Result<Self> {

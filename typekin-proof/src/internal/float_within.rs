@@ -3,6 +3,8 @@
 
 use core::fmt;
 
+use testable::testable;
+
 use crate::internal::int_within::{
     self,
     RawInt,
@@ -655,7 +657,8 @@ impl FloatVerdict {
     }
 
     #[must_use]
-    pub const fn message(
+    #[testable]
+    const fn message(
         self,
         head: &str,
     ) -> Message {

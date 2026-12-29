@@ -12,6 +12,7 @@ use proc_macro2::{
     TokenStream,
 };
 use quote::format_ident;
+use testable::testable;
 
 use crate::zmachinery::lib::{
     Failure,
@@ -891,7 +892,8 @@ assert_in_order!(ParseFailure::TABLE, 0);
 impl ParseFailure {
     /// The name in the facet crate.
     #[cfg_attr(not(test), allow(dead_code))]
-    pub(crate) fn variant(self) -> Ident {
+    #[testable]
+    fn variant(self) -> Ident {
         let name = match self {
             Self::Empty => "Empty",
             Self::InvalidHex => "InvalidHex",
@@ -909,11 +911,12 @@ pub(crate) const SERDE_FLAGS_EXPECTED: &str =
 
 /// An error when Serde reads a flag (ADR 0007), and the name of the constant
 /// that holds its message.
+#[testable(level = 1)]
 pub(crate) struct EnumFailure {
     pub(crate) failure: Failure,
     pub(crate) name: &'static str,
     #[cfg_attr(not(test), allow(dead_code))]
-    pub(crate) doc: &'static str,
+    doc: &'static str,
 }
 
 /// There is no flag with this name, or with this number.

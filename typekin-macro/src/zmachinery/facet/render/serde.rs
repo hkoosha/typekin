@@ -6,6 +6,7 @@
 //! was read (ADR 0007).
 
 use proc_macro2::TokenStream;
+use testable::testable;
 
 use crate::typ::bitflag::methods::{
     SERDE_FLAG_EXPECTED,
@@ -16,7 +17,8 @@ use crate::zmachinery::lib::Named as _;
 use crate::zmachinery::quote::quote;
 
 /// The whole module. It is the same for stable and nightly Rust.
-pub(crate) fn serde_module() -> TokenStream {
+#[testable]
+fn serde_module() -> TokenStream {
     let raw = raw_fns();
     let text = text_fns();
     let flags = flag_fns();

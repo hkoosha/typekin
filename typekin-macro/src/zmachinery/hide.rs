@@ -71,6 +71,7 @@ use syn::{
     Visibility,
     parse_quote,
 };
+use testable::testable;
 
 use crate::zmachinery::carrier::items_name;
 use crate::zmachinery::lib::{
@@ -133,7 +134,8 @@ impl NameKey for ModuleName {
 
 impl HideIn {
     /// The module for this type. `None` if it is not hidden.
-    pub(crate) fn module_for(
+    #[testable]
+    fn module_for(
         &self,
         ty: &Ident,
     ) -> Option<Ident> {
@@ -1192,7 +1194,8 @@ where
 
 /// Reads the attribute and the type again, after `self::` and `super::` were
 /// changed.
-pub(crate) fn reparse<A, I>(
+#[testable]
+fn reparse<A, I>(
     attr: TokenStream,
     item: TokenStream,
     parse_attr: impl FnOnce(TokenStream) -> syn::Result<A>,

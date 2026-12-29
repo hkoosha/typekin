@@ -37,6 +37,7 @@ use std::cell::{
     RefCell,
 };
 
+use testable::testable;
 use typekin_proof::IntPiece;
 use typekin_proof::internal::closure::{
     IntOp,
@@ -111,7 +112,8 @@ pub(crate) enum Closure {
 
 /// What is known about a result (ADR 0005).
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(crate) enum Rule {
+#[testable]
+enum Rule {
     /// Its range (E1 to E8, E16, E21). Every proof needs that.
     Intervals,
     /// What it is a multiple of (E17 to E20).
@@ -257,7 +259,8 @@ const EVIDENCE: &[Evidence] = {
 };
 
 /// Whether this rule can be used for this operation.
-pub(crate) fn evidenced(
+#[testable]
+fn evidenced(
     rule: Rule,
     op: IntOp,
     policy: OverflowPolicy,
@@ -446,7 +449,8 @@ fn shift(
 
 /// The result as the type calculates it. `None` if the operation panics or
 /// returns `None`. For a shift, `rhs` is the number of bits.
-pub(crate) fn eval(
+#[testable]
+fn eval(
     op: IntOp,
     policy: OverflowPolicy,
     ty: IntTy,
@@ -558,7 +562,8 @@ impl ResolvedDomain {
 
     /// The valid values as ranges, or the part of the domain that is the reason
     /// why that's not possible. Only computed once.
-    pub(crate) fn closure_form(
+    #[testable]
+    fn closure_form(
         &self,
         width: Width,
     ) -> Result<&Form, &String> {
@@ -641,7 +646,8 @@ impl ResolvedDomain {
 /// Does the work of `closure`. It accepts integers of any size. So the tests
 /// can try every possible domain for very small ones. `operands` must always be
 /// used with the same `types` and `forms`.
-pub(crate) fn analyze(
+#[testable]
+fn analyze(
     op: IntOp,
     rhs: Operand,
     policy: OverflowPolicy,
@@ -698,7 +704,8 @@ pub(crate) fn analyze(
 }
 
 /// The same as `fits`, for one type and these ranges.
-pub(crate) fn fits_in(
+#[testable]
+fn fits_in(
     op: IntOp,
     rhs: Operand,
     ty: IntTy,

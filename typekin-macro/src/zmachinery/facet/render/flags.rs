@@ -15,6 +15,7 @@ use proc_macro2::{
     TokenStream,
 };
 use quote::format_ident;
+use testable::testable;
 
 use crate::typ::bitflag::methods::{
     self,
@@ -407,7 +408,8 @@ fn flags_module() -> TokenStream {
 }
 
 /// Everything in this file, and the names of the traits for the prelude.
-pub(crate) fn flag_traits(variant: Variant) -> (TokenStream, Vec<Ident>) {
+#[testable]
+fn flag_traits(variant: Variant) -> (TokenStream, Vec<Ident>) {
     let flag_enum = flag_enum(variant);
     let flag_set = flag_set(variant);
     let flags = flags_module();

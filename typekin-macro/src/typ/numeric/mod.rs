@@ -1,7 +1,10 @@
 //! Integer types, and everything that float types share with them.
 
+use testable::testable;
+
 /// The body of `try_into_u8` and so on.
-pub(crate) mod cast;
+#[testable]
+mod cast;
 
 /// The settings: everything you write in `#[typekin::integral(...)]`.
 pub(crate) mod cfg;
@@ -40,7 +43,8 @@ pub(crate) mod overlay;
 pub(crate) mod produce;
 
 /// Whether the result of an operation needs a check.
-pub(crate) mod proof;
+#[testable]
+mod proof;
 
 /// What a type tells other types about its values.
 pub(crate) mod publish;
