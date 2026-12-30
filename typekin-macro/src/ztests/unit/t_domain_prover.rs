@@ -1905,10 +1905,21 @@ mod facts_slow {
 /// `facts_slow`, against the wrapped result of every valid value.
 #[cfg(test)]
 mod facts {
+    use typekin_proof::internal::closure::{
+        IntOp,
+        Operand,
+    };
+
     use super::facts_slow::corpus;
     use super::machinery::*;
     use crate::domain::int::ResolvedDomain;
-    use crate::zmachinery::values::Width;
+    use crate::domain::int_closure::fits_in;
+    use crate::zmachinery::values::{
+        Int,
+        IntTy,
+        IntervalSet,
+        Width,
+    };
 
     /// Wherever `closed` says a domain of a signed corpus subject is closed
     /// under `unary` (wrapping, as `-MIN` and `MIN.abs()` are in a release
@@ -1956,6 +1967,25 @@ mod facts {
     #[test]
     fn abs_closed_holds_on_signed_types() {
         assert_unary_closed(ResolvedDomain::abs_closed, i128::abs);
+    }
+
+    #[test]
+    fn fits_in_never_holds_for_a_shift() {
+        let ty = IntTy::of(false, 8);
+        let one = Int::NonNegative(1);
+        let domain = IntervalSet::new(vec![(one, one)]);
+
+        assert!(!fits_in(IntOp::Shl, Operand::ShiftAmount, ty, &domain));
+        assert!(!fits_in(IntOp::Shr, Operand::Valid, ty, &domain));
+    }
+
+    #[test]
+    fn fits_in_never_holds_for_the_remainder_of_min_by_minus_one() {
+        let ty = IntTy::of(true, 8);
+        let domain = IntervalSet::new(vec![(ty.min, ty.max)]);
+
+        assert!(!fits_in(IntOp::Rem, Operand::Valid, ty, &domain));
+        assert!(!fits_in(IntOp::RemEuclid, Operand::Every, ty, &domain));
     }
 }
 

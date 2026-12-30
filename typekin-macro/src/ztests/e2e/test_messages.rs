@@ -465,6 +465,25 @@ mod functions {
     }
 
     #[test]
+    fn function_that_changes_its_answer_blames_no_other() {
+        let raw = 7;
+        let error = FicklePair::try_make(raw).unwrap_err();
+        assert_eq!(
+            error.to_string(),
+            "FicklePair: value not in ..=9 or rejected by refuses_first, \
+            is_not_seven: 7",
+        );
+        assert_no_method!(FicklePairError, rejected_by);
+    }
+
+    #[test]
+    fn set_beside_functions_that_may_change_is_named() {
+        let raw = 10;
+        let error = FicklePair::try_make(raw).unwrap_err();
+        assert_eq!(error.to_string(), "FicklePair: value not in ..=9: 10");
+    }
+
+    #[test]
     fn function_of_a_generic_type_sees_its_parameter() {
         let raw = 50;
         let narrow = Slot::<50>::try_make(raw);

@@ -1158,3 +1158,9 @@ pub const CORE_DEFAULT_GE_OPERATIONS: &[Operation] = &[
         "wrapped_core_default_ge_f64",
     ),
 ];
+
+/// The same instructions reading different data (`Expect::DiffEach`).
+pub const DATA_OPERATIONS: &[Operation] = &[
+    Operation::new("data table", "raw_data_table", "wrapped_data_table"),
+    Operation::new("data literal", "raw_data_literal", "wrapped_data_literal"),
+];

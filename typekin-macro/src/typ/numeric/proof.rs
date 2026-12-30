@@ -35,7 +35,10 @@ use typekin_proof::internal::closure::{
 
 use crate::domain::int::ResolvedDomain;
 use crate::domain::int_closure::Closure;
-use crate::domain::int_form::Form;
+use crate::domain::int_form::{
+    Form,
+    Opaque,
+};
 use crate::typ::numeric::flags::{
     NumericFlag,
     NumericName,
@@ -879,6 +882,10 @@ fn closure_failure(
                 outside `{domain}`"
             ))
         }
+        Closure::TooManyPieces => name.fail(format!(
+            "cannot prove `{expression}`: {}",
+            Opaque::Pieces.cause()
+        )),
     };
 }
 

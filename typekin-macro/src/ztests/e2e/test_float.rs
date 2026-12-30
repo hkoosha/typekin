@@ -335,6 +335,26 @@ mod totality_of_nan_free_types {
     }
 
     #[test]
+    fn function_rejects_the_zero_that_negative_zero_is_stored_as() {
+        let raw = -0.0;
+        let result = NegativeSign::try_make(raw);
+
+        let error = result.unwrap_err();
+        assert_eq!(error.rejected_by(), Some("has_negative_sign"), "{raw}");
+    }
+
+    #[test]
+    fn function_accepts_the_zero_that_negative_zero_is_stored_as() {
+        let raw = -0.0;
+        let result = PositiveSign::try_make(raw);
+
+        assert!(result.is_ok(), "{raw}");
+        let stored = result.unwrap().raw();
+        assert_eq!(stored.to_bits(), 0.0_f64.to_bits());
+        assert!(PositiveSign::try_make(stored).is_ok(), "{stored}");
+    }
+
+    #[test]
     fn normalized_float_rejects_nan_without_a_domain() {
         let nan = f64::NAN;
 

@@ -266,13 +266,12 @@ fn iterator(
     let ops = BitOps {
         int: Some(int.clone()),
     };
-    let track_caller = quote! { #[track_caller] };
     let fns = methods::iter_fns(
         kind,
         &flag,
         &quote! { <__T::Raw as #int>::ZERO },
         &ops,
-        Some(&track_caller),
+        &quote! { __T::try_construct },
     );
     return quote! {
         pub struct #name<#generics> {
@@ -382,7 +381,7 @@ fn flags_module() -> TokenStream {
             }
 
             /// The bits of `__source`, names of the variants of `F` and
-            /// hexadecimal bits separated by `|`.
+            /// hexadecimal bits separated by ` | `, without any other spaces.
             // A loop over every name, so `#[inline]`, not `always`: the
             // optimizer decides.
             #[inline]

@@ -165,8 +165,8 @@ def tree(
             input=patch,
             check=True,
         )
-    # As `just facet-gen`: the facet crate is a dev-dependency of the test that
-    # writes it, so its generated modules are emptied first.
+    # The facet crate is a dev-dependency of the test that writes it, so its
+    # generated modules are emptied first.
     for module in (target / "typekin-rt" / "src").glob("zz_gen_*.rs"):
         module.write_text("")
     quiet(

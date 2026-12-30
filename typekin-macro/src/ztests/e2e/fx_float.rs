@@ -56,6 +56,25 @@ pub struct NotHalf(f64);
 #[typekin::normalized_float(konst = stable_1_97)]
 pub struct Stable(f64);
 
+pub(crate) const fn has_negative_sign(value: f64) -> bool {
+    return value.is_sign_negative();
+}
+
+pub(crate) const fn has_positive_sign(value: f64) -> bool {
+    return value.is_sign_positive();
+}
+
+/// A function that would accept only the zero that is never stored.
+#[typekin::normalized_float(
+    domain = self::has_negative_sign(_),
+    error = NegativeSignError,
+)]
+pub(crate) struct NegativeSign(f64);
+
+/// A function that accepts only the zero that is stored.
+#[typekin::normalized_float(domain = self::has_positive_sign(_))]
+pub(crate) struct PositiveSign(f64);
+
 #[typekin::ieee_float(konst = none, domain = 0.0..=1.0, with = [display, serde])]
 pub struct SerdeUnit(f64);
 

@@ -981,8 +981,9 @@ impl SerdeRepr {
     }
 }
 
-/// The code that reads a text such as `Read | Write | 0x80`. `fail` is the
-/// error to return, and `hex` reads the number.
+/// The code that reads a text such as `Read | Write | 0x80`, exactly as it is
+/// written. Other spaces are an error. `fail` is the error to return, and `hex`
+/// reads the number.
 pub(crate) fn parse_body(
     flag: &TokenStream,
     raw: &TokenStream,
@@ -1001,8 +1002,7 @@ pub(crate) fn parse_body(
         let mut __bits: #raw = #zero;
 
         if !__source.is_empty() {
-            for __part in __source.split('|') {
-                let __part = __part.trim();
+            for __part in __source.split(" | ") {
                 if __part.is_empty() {
                     return ::core::result::Result::Err(#empty);
                 }
@@ -1034,7 +1034,7 @@ pub(crate) fn parse_body(
 
 /// The three iterators: over all flags of the enum, over the flags of a set,
 /// and over a set as smaller sets. Only the last one also returns bits that
-/// belong to no flag.
+/// belong to no flag, if they are a valid set by themselves.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum IterKind {
     Items,
@@ -1042,13 +1042,14 @@ pub(crate) enum IterKind {
     Values,
 }
 
-/// The code of an iterator.
+/// The code of an iterator. `try_make` is the function that checks bits and
+/// makes a set of them.
 pub(crate) fn iter_fns(
     kind: IterKind,
     flag: &TokenStream,
     zero: &TokenStream,
     ops: &BitOps,
-    track_caller: Option<&TokenStream>,
+    try_make: &TokenStream,
 ) -> TokenStream {
     let remaining = quote! { self.remaining };
     let (named, clear) = named_flag(ops, &quote! { self.source }, &remaining);
@@ -1093,16 +1094,20 @@ pub(crate) fn iter_fns(
         IterKind::Values => {
             let named = named_items(quote! { __flag.into_value() });
             quote! {
-                #track_caller
                 fn next(&mut self) -> ::core::option::Option<Self::Item> {
                     #named
 
                     if #left {
                         let __unknown = self.remaining;
                         self.remaining = #zero;
-                        return ::core::option::Option::Some(
-                            <Self::Item>::from_bits_retain(__unknown),
-                        );
+                        return match #try_make(__unknown) {
+                            ::core::result::Result::Ok(__it @ _) => {
+                                ::core::option::Option::Some(__it)
+                            }
+                            ::core::result::Result::Err(_) => {
+                                ::core::option::Option::None
+                            }
+                        };
                     }
 
                     return ::core::option::Option::None;
@@ -1123,22 +1128,13 @@ pub(crate) fn iter_fns(
                 return (__left, ::core::option::Option::Some(__left));
             }
         },
-        IterKind::Flags => quote! {
+        // The bits that are left may be no valid set, and then nothing follows.
+        IterKind::Flags | IterKind::Values => quote! {
             #[inline(always)]
             fn size_hint(
                 &self,
             ) -> (::core::primitive::usize, ::core::option::Option<::core::primitive::usize>) {
                 return (0, ::core::option::Option::Some(#count as ::core::primitive::usize));
-            }
-        },
-        IterKind::Values => quote! {
-            #[inline(always)]
-            fn size_hint(
-                &self,
-            ) -> (::core::primitive::usize, ::core::option::Option<::core::primitive::usize>) {
-                let __most = #count as ::core::primitive::usize;
-                let __least = if __most == 0 { 0 } else { 1 };
-                return (__least, ::core::option::Option::Some(__most));
             }
         },
     };

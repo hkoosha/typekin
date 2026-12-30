@@ -1110,6 +1110,7 @@ impl Cfg {
             let domain = self.validation.domain.take();
             self.validation.domain =
                 Some(Domain::without_nan(domain, Span::call_site()));
+            self.validation.positive_zero = true;
         }
         self.resolve_non_zero()?;
         self.check_kind_settings()?;

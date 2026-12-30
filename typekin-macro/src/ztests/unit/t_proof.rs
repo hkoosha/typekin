@@ -528,6 +528,22 @@ mod tests {
     }
 
     #[test]
+    fn prove_reports_a_domain_of_too_many_pieces() {
+        // Multiples of 4, so every result is valid and there is no example.
+        let values = (0..=256).map(|it| (4 * it).to_string());
+        let values = values.collect::<Vec<_>>().join(", ");
+        let input = format!("domain = {{{values}}}, prove = bitand");
+        let expansion = expansion_of(&input, N::U016);
+        assert!(expansion.is_err(), "{input}");
+
+        assert_eq!(
+            expansion.unwrap_err().to_string(),
+            "cannot prove `Percent & Percent`: the domain has more than 256 \
+            pieces, the limit"
+        );
+    }
+
+    #[test]
     fn prove_reports_a_counterexample_in_a_hole() {
         let input = "domain = ..=100 & !{50}, prove = div";
         let expansion = expansion_of(input, N::U008);

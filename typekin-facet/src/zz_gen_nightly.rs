@@ -8350,7 +8350,7 @@ pub mod flags {
         return ::core::result::Result::Ok(());
     }
     /// The bits of `__source`, names of the variants of `F` and
-    /// hexadecimal bits separated by `|`.
+    /// hexadecimal bits separated by ` | `, without any other spaces.
     #[inline]
     pub fn parse<__F: FlagEnum>(
         __source: &::core::primitive::str
@@ -8358,8 +8358,7 @@ pub mod flags {
         let mut __bits: <__F::Value as Typekin>::Raw =
             <<__F::Value as Typekin>::Raw as crate::num::Int>::ZERO;
         if !__source.is_empty() {
-            for __part in __source.split('|') {
-                let __part = __part.trim();
+            for __part in __source.split(" | ") {
                 if __part.is_empty() {
                     return ::core::result::Result::Err(Rejection::Empty);
                 }
@@ -8474,7 +8473,6 @@ pub mod flags {
     }
     impl<__T: FlagSet> ::core::iter::Iterator for IterValues<__T> {
         type Item = __T;
-        #[track_caller]
         fn next(&mut self) -> ::core::option::Option<Self::Item> {
             let __items = __T::Flag::items();
             while self.index < __items.len()
@@ -8500,9 +8498,14 @@ pub mod flags {
             if !crate::num::Int::is_zero(self.remaining) {
                 let __unknown = self.remaining;
                 self.remaining = <__T::Raw as crate::num::Int>::ZERO;
-                return ::core::option::Option::Some(
-                    <Self::Item>::from_bits_retain(__unknown),
-                );
+                return match __T::try_construct(__unknown) {
+                    ::core::result::Result::Ok(__it @ _) => {
+                        ::core::option::Option::Some(__it)
+                    }
+                    ::core::result::Result::Err(_) => {
+                        ::core::option::Option::None
+                    }
+                };
             }
             return ::core::option::Option::None;
         }
@@ -8513,10 +8516,13 @@ pub mod flags {
             ::core::primitive::usize,
             ::core::option::Option<::core::primitive::usize>,
         ) {
-            let __most = crate::num::Int::count_ones(self.remaining)
-                as ::core::primitive::usize;
-            let __least = if __most == 0 { 0 } else { 1 };
-            return (__least, ::core::option::Option::Some(__most));
+            return (
+                0,
+                ::core::option::Option::Some(crate::num::Int::count_ones(
+                    self.remaining,
+                )
+                    as ::core::primitive::usize),
+            );
         }
     }
 }
@@ -8789,7 +8795,6 @@ pub mod serde {
         where
             __E: ::serde::de::Error,
         {
-            let __source = __source.trim();
             let __bits = match flags::parse::<V::Flag>(__source) {
                 ::core::result::Result::Ok(__bits) => __bits,
                 ::core::result::Result::Err(_) => {

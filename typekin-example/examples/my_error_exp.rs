@@ -6293,7 +6293,7 @@ mod step {
         #[doc = r" The name of the first function in the domain that"]
         #[doc = r" rejects the value; `None` where another check does. The"]
         #[doc = r" functions run again, so one that changes its answer can"]
-        #[doc = r" hide the failure."]
+        #[doc = r" hide the failure, but never blames another."]
         #[must_use]
         pub fn rejected_by(&self) -> Option<&'static str> {
             return match self {

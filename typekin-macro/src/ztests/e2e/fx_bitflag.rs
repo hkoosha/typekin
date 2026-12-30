@@ -383,6 +383,29 @@ pub(crate) enum OffThreeFlag {
     High = 0b100,
 }
 
+/// The same with the iterators in this crate.
+#[typekin::bitflag(
+    repr = u8,
+    without = external,
+    integral = [domain = abs_diff(5) in !mul(3)],
+)]
+pub(crate) enum OffThreeInlineFlag {
+    Low = 0b001,
+    High = 0b100,
+}
+
+/// Text and Serde generated in this crate.
+#[typekin::bitflag(
+    repr = u8,
+    without = external,
+    with = display,
+    serde = auto,
+)]
+pub(crate) enum InlineTextFlag {
+    Read = 1,
+    Write = 2,
+}
+
 // =============================================================================
 
 /// Every valid value is one flag or none: the variants' union, 7, is not.

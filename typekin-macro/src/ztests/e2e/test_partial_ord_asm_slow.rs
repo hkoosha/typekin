@@ -16,33 +16,30 @@ mod aarch64 {
 
     #[test]
     fn core_default_ge_costs_level1() {
-        assert_cross(
+        assert_cross_longer(
             &PARTIAL_ORD,
             AARCH64,
             OptLevel::O1,
-            Expect::DiffEach,
             CORE_DEFAULT_GE_OPERATIONS,
         );
     }
 
     #[test]
     fn core_default_ge_costs_level_s() {
-        assert_cross(
+        assert_cross_longer(
             &PARTIAL_ORD,
             AARCH64,
             OptLevel::Os,
-            Expect::DiffEach,
             CORE_DEFAULT_GE_OPERATIONS,
         );
     }
 
     #[test]
     fn core_default_ge_costs_level_z() {
-        assert_cross(
+        assert_cross_longer(
             &PARTIAL_ORD,
             AARCH64,
             OptLevel::Oz,
-            Expect::DiffEach,
             CORE_DEFAULT_GE_OPERATIONS,
         );
     }
@@ -54,33 +51,30 @@ mod armv7 {
 
     #[test]
     fn core_default_ge_costs_level1() {
-        assert_cross(
+        assert_cross_longer(
             &PARTIAL_ORD,
             ARMV7,
             OptLevel::O1,
-            Expect::DiffEach,
             CORE_DEFAULT_GE_OPERATIONS,
         );
     }
 
     #[test]
     fn core_default_ge_costs_level_s() {
-        assert_cross(
+        assert_cross_longer(
             &PARTIAL_ORD,
             ARMV7,
             OptLevel::Os,
-            Expect::DiffEach,
             CORE_DEFAULT_GE_OPERATIONS,
         );
     }
 
     #[test]
     fn core_default_ge_costs_level_z() {
-        assert_cross(
+        assert_cross_longer(
             &PARTIAL_ORD,
             ARMV7,
             OptLevel::Oz,
-            Expect::DiffEach,
             CORE_DEFAULT_GE_OPERATIONS,
         );
     }

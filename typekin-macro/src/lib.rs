@@ -330,6 +330,9 @@ mod ztests;
 /// that rejects the value. They run the checks again to find it, so
 /// validation itself pays nothing. For a function that has changed its
 /// answer since, `Display` lists every check, as `message()` always does.
+/// Under `konst = none`, functions need not be `const fn`, so a second run
+/// cannot tell several of them apart: `Display` then names only the set or
+/// lists every check, and there is no `rejected_by()`.
 ///
 /// ```
 /// const fn has_known_prefix(value: u32) -> bool {
@@ -986,7 +989,8 @@ pub fn total_float(
 ///   validates `!is_nan`. `try_make` therefore always reports failure.
 /// - Every write stores `-0.0` as `+0.0`, results that skip validation
 ///   included, so equal values have equal bits. The domain must admit
-///   both zeros or neither.
+///   both zeros or neither, and a function in it gets the value as it is
+///   stored, never `-0.0`.
 /// - `Eq`, `Ord`, and `Hash` default on; hashing uses `to_bits()`. As for
 ///   [`ieee_float`], they need a private value field.
 ///
@@ -1349,6 +1353,13 @@ pub fn tree(
 /// a variant named like a constant it gets (`BITS` with `core_bits`) is an
 /// error, and with validation `cargo check` rejects a variant the nested
 /// validation excludes.
+///
+/// `parse()` and Serde read text as `Display` writes it, `Read | Write | 0x8`.
+/// Any other spacing is an error: `" Read "` and `"Read|Write"` are no flags.
+///
+/// The value type's `iter()` yields each flag, then the bits that no flag
+/// accounts for. If the nested `domain` rejects those bits by themselves, it
+/// leaves them out; `bits()` still has them.
 #[proc_macro_attribute]
 pub fn bitflag(
     attr: proc_macro::TokenStream,

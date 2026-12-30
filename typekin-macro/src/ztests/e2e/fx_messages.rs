@@ -215,6 +215,26 @@ pub(crate) fn refuses_once(raw: u32) -> bool {
 )]
 pub(crate) struct Fickle(u32);
 
+static PAIR_REFUSALS: AtomicU32 = AtomicU32::new(0);
+
+/// Rejects 7 once, then never again.
+pub(crate) fn refuses_first(raw: u32) -> bool {
+    return raw != 7 || PAIR_REFUSALS.fetch_add(1, Ordering::Relaxed) != 0;
+}
+
+/// Always rejects 7, but never sees it while `refuses_first` does.
+pub(crate) fn is_not_seven(raw: u32) -> bool {
+    return raw != 7;
+}
+
+/// Two functions, the first of which changes its answer.
+#[typekin::integral(
+    konst = none,
+    domain = ..=9 & self::refuses_first(_) & self::is_not_seven(_),
+    error = FicklePairError,
+)]
+pub(crate) struct FicklePair(u32);
+
 /// `Self` with a parameter, which the error does not have.
 #[typekin::integral(domain = 1..=100 & Self::fits(_), error = SlotError)]
 pub(crate) struct Slot<const LIMIT: u32>(u32);

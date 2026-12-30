@@ -26,7 +26,10 @@ sources:
   errors in `integral = [..]`. Its methods have one name each, the `bitflags` crate's where it has one (ADR 0028); add
   no alias.
 - Bitflag text uses an allocation-free retain grammar: names separated by ` | ` and hexadecimal unknown bits round-trip
-  subject to nested validation. Hexadecimal bits take no sign: `0x+5` is an error. `Display` and the flag iterators follow the `bitflags` rule: a flag is named while the
+  subject to nested validation. Parsing and Serde trim nothing: a space outside the ` | ` separator, or a `|` without
+  its spaces, is an error. Hexadecimal bits take no sign: `0x+5` is an error. `Display` and the flag iterators follow the `bitflags` rule: a flag is named while the
   value holds all of it and the bits not named yet some of it, so a zero flag never is.
+- The value iterator (`iter`) yields the bits no flag accounts for as a last set, and leaves them out where the nested
+  validation rejects them by themselves. It never panics on a valid value.
 
 Check [root and nested friends](friends.md), [integral overlays](overlays.md), [storage](storage.md), [Serde](backed-types.md) and [FlagSet](facets.md#family-specific-traits) for interactions.

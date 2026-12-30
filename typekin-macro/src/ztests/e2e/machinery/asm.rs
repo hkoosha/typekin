@@ -150,13 +150,18 @@ pub const PARTIAL_ORD: AsmCase = AsmCase {
     source: include_str!("../asm_case_partial_ord.rs"),
 };
 
+pub const DATA: AsmCase = AsmCase {
+    name: "data",
+    source: include_str!("../asm_case_data.rs"),
+};
+
 /// The cases also compile as ordinary modules of the e2e test binary,
 /// which uses the default facet. `main_source` sets the same constant
 /// for the fixture so raw probes can use the corresponding panic path.
 pub const WITH_FACET: bool = true;
 
 /// Every case, before selecting a mode.
-const CASES: [&AsmCase; 21] = [
+const CASES: [&AsmCase; 22] = [
     &MY_U32,
     &MY_U64_CONST,
     &MY_SEQUENCE,
@@ -178,12 +183,13 @@ const CASES: [&AsmCase; 21] = [
     &FLAG_OPS,
     &TEXT_SCAN,
     &PARTIAL_ORD,
+    &DATA,
 ];
 
 /// ADR 0040: run the existing comparisons unchanged in each applicable
-/// mode. `partial_ord` has no typekin declarations. The two facet-only
-/// cases exercise facet traits directly, including `facet_int`'s comparison
-/// of an inline and a facet `Rescale` target.
+/// mode. `partial_ord` and `data` have no typekin declarations. The two
+/// facet-only cases exercise facet traits directly, including `facet_int`'s
+/// comparison of an inline and a facet `Rescale` target.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 enum Mode {
     Default,
@@ -209,6 +215,7 @@ impl Mode {
                     && case.name != FACET_KINDS.name
                     && case.name != FACET_OPS.name
                     && case.name != PARTIAL_ORD.name
+                    && case.name != DATA.name
             }
             Self::Nightly => {
                 case.name == FACET_OPS.name || case.name == MY_U64_CONST.name
@@ -561,6 +568,8 @@ pub struct Build {
     /// The `(address, line)` instructions of the function at a
     /// `(section, address)`, each followed by its relocations.
     functions: HashMap<(String, u64), Vec<(u64, String)>>,
+    /// The data of an object; `None` for a linked binary.
+    data: Option<ObjectData>,
 }
 
 impl fmt::Display for Build {
@@ -686,6 +695,7 @@ impl Build {
             symbols.insert(name, key);
         }
         let functions = functions(&disassemble(&binary));
+        let data = is_object(&binary).then(|| ObjectData::read(&binary));
         return Self {
             label,
             crate_name: crate_name.to_owned(),
@@ -694,6 +704,7 @@ impl Build {
             aliases,
             sizes,
             functions,
+            data,
         };
     }
 
@@ -741,7 +752,7 @@ impl Build {
             &lines,
             &self.aliases[key],
             &self.crate_name,
-            !is_object(&self.binary),
+            self.data.as_ref(),
         );
     }
 
@@ -1012,6 +1023,116 @@ fn functions(disassembly: &str) -> HashMap<(String, u64), Vec<(u64, String)>> {
     return result;
 }
 
+/// The section prefix of pooled constants; their size in bytes follows it.
+const POOL: &str = ".rodata.cst";
+
+/// Where the data of a relocatable object is, and its pooled constants.
+struct ObjectData {
+    /// The `(section, offset)` of every local label (`.LCPI3_0`).
+    labels: HashMap<String, (String, i64)>,
+    /// The bytes of every section of pooled constants (`.rodata.cst16`).
+    pools: HashMap<String, Vec<u8>>,
+}
+
+impl ObjectData {
+    fn read(binary: &Path) -> Self {
+        let mut command = Command::new(llvm_tool("llvm-objdump"));
+        command
+            .args([
+                "--syms",
+                "--full-contents",
+            ])
+            .arg(binary);
+        let mut labels = HashMap::new();
+        let mut pools: HashMap<String, Vec<u8>> = HashMap::new();
+        let mut pool = None;
+        for line in exe("read_data", command).lines() {
+            if let Some(it) = line.strip_prefix("Contents of section ") {
+                let section = it.trim_end_matches(':');
+                pool = section
+                    .starts_with(POOL)
+                    .then(|| pools.entry(section.to_owned()).or_default());
+            }
+            else if let Some(pool) = &mut pool {
+                // ` 0010 00000000 0000e03f  .......?`
+                let Some((_, rest)) = line.trim_start().split_once(' ')
+                else {
+                    continue;
+                };
+                let words = rest.split_once("  ").map_or(rest, |it| it.0);
+                let digits = words.replace(' ', "");
+                pool.extend((0..digits.len()).step_by(2).map(|it| {
+                    return u8::from_str_radix(&digits[it..it + 2], 16)
+                        .expect("a dump of bytes");
+                }));
+            }
+            // `00000010 l     O .rodata.cst8	00000008 .LCPI3_0`
+            else if let Some((head, tail)) = line.split_once('\t')
+                && let Some(name) = tail.split_whitespace().next_back()
+                && name.starts_with(".L")
+                && let Some((address, rest)) = head.split_once(' ')
+                && let Ok(address) = i64::from_str_radix(address, 16)
+                && let Some(section) = rest.split_whitespace().next_back()
+            {
+                labels.insert(name.to_owned(), (section.to_owned(), address));
+            }
+        }
+        return Self { labels, pools };
+    }
+
+    /// What `addend` bytes past `symbol`, a section or a local label, is. A
+    /// pooled constant is its bytes, because each function has its own copy
+    /// until the linker merges them. Anything else is its place.
+    fn target(
+        &self,
+        symbol: &str,
+        addend: i64,
+    ) -> String {
+        let (section, start) = match self.labels.get(symbol) {
+            Some((section, start)) => (section.as_str(), *start),
+            None => (symbol, 0),
+        };
+        let offset = start + addend;
+        let size = section
+            .strip_prefix(POOL)
+            .and_then(|it| it.parse::<usize>().ok());
+        let Some(size) = size
+        else {
+            return format!("{section}+{offset:#x}");
+        };
+        let offset = usize::try_from(offset).expect("an offset in its pool");
+        let (index, inner) = (offset / size, offset % size);
+        let bytes = &self.pools[section][index * size..][..size];
+        return format!("{bytes:02x?}+{inner}");
+    }
+}
+
+/// `-0x4` of `symbol-0x4`, or 0.
+fn parse_offset(text: &str) -> i64 {
+    let (negative, digits) = match text.strip_prefix('-') {
+        Some(it) => (true, it),
+        None => (false, text.trim_start_matches('+')),
+    };
+    let value = digits
+        .strip_prefix("0x")
+        .and_then(|it| i64::from_str_radix(it, 16).ok())
+        .unwrap_or(0);
+    return if negative { -value } else { value };
+}
+
+/// `0x14` of `movl 0x14(%ebx), %eax`: i686 keeps an addend in the
+/// instruction, and does not print a zero.
+fn displacement(instruction: &str) -> i64 {
+    let Some((before, _)) = instruction.split_once('(')
+    else {
+        return 0;
+    };
+    let start = before
+        .rfind(|it: char| it.is_whitespace() || it == ',')
+        .map_or(0, |it| it + 1);
+    return parse_offset(&before[start..]);
+}
+
 /// One function's instructions, comparable across builds.
 #[derive(Debug, Default, Eq, PartialEq)]
 pub struct Disassembly {
@@ -1019,10 +1140,10 @@ pub struct Disassembly {
     /// the function are relative to its start; other symbols lose the crate
     /// name and crate-wide numbering; trailing alignment padding is dropped.
     pub lines: Vec<String>,
-    /// The addresses a linked binary's instructions refer to outside the
-    /// function, so the same instructions referring to different code or
-    /// data still differ. An object refers through relocations instead.
-    pub targets: Vec<u64>,
+    /// What the instructions refer to outside the function, so the same
+    /// instructions referring to different code or data still differ: the
+    /// addresses in a linked binary, `ObjectData::target` in an object.
+    pub targets: Vec<String>,
     /// The symbols the instructions refer to outside the function.
     pub references: Vec<String>,
 }
@@ -1031,7 +1152,7 @@ fn normalize(
     raw: &[&str],
     own: &[String],
     crate_name: &str,
-    linked: bool,
+    object: Option<&ObjectData>,
 ) -> Disassembly {
     let mut result = Disassembly::default();
     let mut lines = raw.iter().copied().peekable();
@@ -1041,8 +1162,18 @@ fn normalize(
             let (kind, target) =
                 it.split_once(char::is_whitespace).unwrap_or((it, ""));
             let (symbol, addend) = split_addend(target.trim());
+            if let Some(object) = object
+                && symbol.starts_with('.')
+            {
+                let offset = match kind {
+                    "R_386_GOTOFF" => displacement(instruction),
+                    _ => parse_offset(addend),
+                };
+                result.targets.push(object.target(symbol, offset));
+            }
             let symbol = canonical(symbol, crate_name);
-            // A section's addend places the item among the others.
+            // A section's addend places the item among the others, which
+            // `targets` compares.
             let addend = if symbol.starts_with('.') { "" } else { addend };
             relocations.push(format!("{kind} {symbol}{addend}"));
             result.references.push(symbol);
@@ -1051,7 +1182,7 @@ fn normalize(
             instruction,
             own,
             crate_name,
-            linked,
+            object.is_none(),
             !relocations.is_empty(),
             &mut result,
         );
@@ -1114,13 +1245,13 @@ fn operands(
             write!(line, "<self{offset}>").unwrap();
         }
         else if linked && !offset.is_empty() {
-            result.targets.push(address);
+            result.targets.push(format!("{address:#x}"));
             line.push_str("<address>");
         }
         else {
             let symbol = canonical(symbol, crate_name);
             if linked {
-                result.targets.push(address);
+                result.targets.push(format!("{address:#x}"));
             }
             write!(line, "<{symbol}{offset}>").unwrap();
             result.references.push(symbol);
@@ -1290,8 +1421,8 @@ pub fn text_diff(
 
     write_line_diff(&mut result, &raw.lines, &wrapped.lines);
     if raw.targets != wrapped.targets {
-        writeln!(result, "- targets {:x?}", raw.targets).unwrap();
-        writeln!(result, "+ targets {:x?}", wrapped.targets).unwrap();
+        writeln!(result, "- targets {:?}", raw.targets).unwrap();
+        writeln!(result, "+ targets {:?}", wrapped.targets).unwrap();
     }
 
     return result;

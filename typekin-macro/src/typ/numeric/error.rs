@@ -133,14 +133,27 @@ impl Maker {
                 }));
     }
 
+    /// Whether running your functions again tells which one rejected the value.
+    /// If there is only one, it must have been that one. Several must be `const
+    /// fn`, because only those always give the same answer. Otherwise the first
+    /// one could accept the value this time, and the next one, which never saw
+    /// it before, would get the blame.
+    fn tells_callbacks_apart(&self) -> bool {
+        return self.ctx.cfg.validation.callbacks.len() < 2
+            || self.is_valid_konst();
+    }
+
     /// `rejected_by()`: the name of your function that rejected the value. Only
-    /// if the domain calls functions.
+    /// if the domain calls functions, and if it is certain which one it was.
     fn rejected_by(
         &self,
         error: &Ident,
     ) -> TokenStream {
         let validation = &self.ctx.cfg.validation;
-        if validation.callbacks.is_empty() || !self.reruns_callbacks() {
+        if validation.callbacks.is_empty()
+            || !self.reruns_callbacks()
+            || !self.tells_callbacks_apart()
+        {
             return TokenStream::new();
         }
         let checks = validation.parts(&quote! { *__value });
@@ -164,7 +177,7 @@ impl Maker {
                 /// The name of the first function in the domain that
                 /// rejects the value; `None` where another check does. The
                 /// functions run again, so one that changes its answer can
-                /// hide the failure.
+                /// hide the failure, but never blames another.
                 #[must_use]
                 pub fn rejected_by(
                     &self
@@ -182,19 +195,26 @@ impl Maker {
 
     /// The start of the message, which names the check that failed, such as
     /// `Phone: value rejected by is_known: `. For that it runs the checks
-    /// again, one by one. If all of them pass this time, the message names them
-    /// all. `None` if there is only one check, or if you set the message
-    /// yourself.
+    /// again, one by one. If all of them pass this time, or if it is not certain
+    /// which of your functions it was, the message names them all. `None` if
+    /// there is nothing to tell apart, or if you set the message yourself.
     fn failed_part(
         &self,
         value: &TokenStream,
     ) -> Option<TokenStream> {
         let cfg = &self.ctx.cfg;
-        let parts = cfg.validation.parts(value);
+        let mut parts = cfg.validation.parts(value);
         if parts.len() < 2
             || cfg.wide.wording.message.is_some()
             || !self.reruns_callbacks()
         {
+            return None;
+        }
+        if !self.tells_callbacks_apart() {
+            // The callbacks come last.
+            parts.truncate(parts.len() - cfg.validation.callbacks.len());
+        }
+        if parts.is_empty() {
             return None;
         }
         let messages = &self.ctx.messages;

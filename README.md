@@ -1,178 +1,208 @@
 # Typekin
 
-Typekin is a Rust procedural-macro crate for defining transparent newtypes and explicit relationships between them. It
-makes construction, permitted operations, and validation boundaries explicit while staying zero-cost.
-
-Friendship controls construction and cross-type operations. Friend conversions consume their input. Once a value enters
-the validated graph through an ordinary safe path, generated construction and transformation APIs preserve its
-invariant. Friendship is an infallible contract, not an expected-failure conversion mechanism. If conversion failure is
-expected, Rust's `TryFrom` or `TryInto` is likely better suited.
-
-By default, generated types implement the traits in `typekin::facet` (see [Facet traits](#facet-traits)) and publishes
-its domain through `typekin::proof`, the compile-time-only crate every expansion names (see
-[Proofs between types](#proofs-between-types)); `without = external` makes an expansion self-contained beyond
-`typekin::proof`. Optimized assembly comparisons for covered integral and float operations verify that typekin code
-matches primitive equivalents after inlining. The annotated type is re-exported where it is declared, so additional
-inherent implementations and derives remain available (see [Hiding](#hiding)). Currently, Typekin provides:
-
-- friendship protocols for capability-gated construction and operations;
-- integer newtypes with validation and generated conversions, mathematical operations, and bitwise operations;
-- `f32`/`f64` newtypes with the same configuration, NaN-aware validation, and `Eq`/`Ord`/`Hash` when validation rules
-  NaN out;
-- enum-backed bitflags modeled after the [`bitflags`](https://crates.io/crates/bitflags) crate;
-- packed records: named-field structs stored as one unsigned integer, each field a typed bit window whose fit rustc
-  proves at compile time;
-- validated text newtypes over a `String`, `Box<str>`, `Arc<str>`, or `&'static str`, which allocate only when their
-  owner's operation does;
-- configurable const support. By default, all stable const features are enabled. Additional constness for math
-  operations requires `konst = nightly`;
-- allocation-free generated integral, float, bitflag, and packed code: it requires neither `std` nor `alloc` (except
-  float `math = std`) and does not allocate. Allocation in caller-provided callbacks, conversions, or Serde backends is
-  outside Typekin's generated code;
-- individual feature flags for disabling generation of specific features;
-- a `TYPEKIN_NO_UNSAFE` build environment switch that removes all generated `unsafe` from a build (see
-  [Generated `unsafe` code](#generated-unsafe-code)).
-
-Working examples are available in the repository's [examples](typekin-example/examples) directory. This crate makes no
-backward-compatibility guarantees before version 1.0.0.
-
-## Workspace crates
-
-Add `typekin` to your `Cargo.toml`. You don't need to depend on the other workspace crates directly.
-
-| Crate             | Role                                                                                    |
-| ----------------- | --------------------------------------------------------------------------------------- |
-| `typekin`         | Re-exports the macros, `typekin::proof`, and, by default, `typekin::facet`.             |
-| `typekin-macro`   | Implements the procedural macros that turn annotated Rust items into types and APIs.    |
-| `typekin-proof`   | Defines domains and checks proofs at compile time, even with `without = external`.      |
-| `typekin-facet`   | Provides shared traits and methods for generated types. The `facet` feature enables it. |
-| `typekin-example` | Holds runnable examples and their macro expansions. It cannot be used as a dependency.  |
-
-## Examples
-
-### Example 0 - Integers
+Most numbers in a program follow a rule that only a comment knows:
 
 ```rust
-#[typekin::integral]
-struct Quantity(usize);
-
-fn main() {
-    let this: Quantity = Quantity::make(321);
-    let that: Quantity = Quantity::make(123);
-    let it: Quantity = this + that + 222usize;
-    // 321 + 123 + 222 = 666
-    assert_eq!(it.into_u64(), 666u64);
+struct Session {
+    port: u16,  // 1..=1023 or 49152..=65535
+    volume: u8, // 1..=100
+    user: u64,  // an id: no arithmetic
+    seq: u32,   // wraps: do not compare with `<`
 }
 ```
 
-### Example 1 - Friendship
-
-With friendships, one can have full control over _how_ different types are cast to each other and how they interact. For
-example, if `PageId(u8)`, `PageState(u8)` and `PageData(u8)` are to be combined into a single `PageHeader(u32)` before
-being written to disk:
+Rust enforces one such rule itself. A `NonZeroU32` is checked once, cannot become zero afterwards, and lets
+`Option<NonZeroU32>` fit in four bytes. Typekin is a procedural-macro crate that does the same for the rules you write:
 
 ```rust
-// `mapped` takes any type: [CAPABILITY + ... for] FUNCTION(TYPE).
-// With no capability, the default (`Math`) is assumed.
-#[typekin::integral(mapped = [
-    Math + Rel for id_to_header(PageId),
-    state_to_header(PageState),
-    PageData::to_header(PageData),
-])]
-struct PageHeader(u32);
-// VALUE:   0b00000000_00000000_00000000_00000000;
-// FORMAT:  ^ID......^ ^STATE.^ ^UNUSED^ ^DATA..^
+#[typekin::integral(domain = 1..=1023 | 49_152..=65_535)]
+pub struct Port(u16);
 
-#[derive(Copy, Clone)]
-struct PageId(u8);
-#[inline(always)]
-fn id_to_header(it: PageId) -> u32 { (it.0 as u32) << 24 }
+#[typekin::saturating(domain = 1..=100)]
+pub struct Volume(u8);
 
-#[derive(Copy, Clone)]
-struct PageState(u8);
-#[inline(always)]
-fn state_to_header(it: PageState) -> u32 { (it.0 as u32) << 16 }
+#[typekin::nominal]
+pub struct UserId(u64);
 
-#[derive(Copy, Clone)]
-struct PageData(u8);
-impl PageData {
-    #[inline(always)]
-    fn to_header(self) -> u32 { self.0 as u32 }
-}
+#[typekin::circular]
+pub struct Seq(u32);
+
+const HTTPS: Port = port!(443); // `port!(0)` fails the build
 
 fn main() {
-    let id = PageId(0b0000_0101);
-    let state = PageState(0b1010_1010);
-    let data = PageData(0b1111_1111);
+    // One rule, checked at every way in: `try_make`, `FromStr`, operator results, Serde.
+    assert_eq!(Port::try_make(0), Err(0));
+    assert!("0".parse::<Port>().is_err());
+    assert_eq!(HTTPS.raw(), 443);
+    // Zero is not a port, so `None` is stored there.
+    assert_eq!(size_of::<Option<Port>>(), size_of::<Port>());
 
-    // Each conversion places its source in a separate byte of the header:
-    let mut header = PageHeader::make(0);
-    header |= id;
-    header |= state;
-    header |= data;
-    let expected = 0b00000101_10101010_00000000_11111111;
-    assert_eq!(header.raw(), expected);
-    // FORMAT:     ^ID......^ ^STATE.^ ^UNUSED^ ^DATA..^
+    // Stops at 100, not at 255.
+    let loud = Volume::try_make(90).unwrap();
+    assert_eq!((loud + loud).raw(), 100);
 
-    assert!(header > PageId(0));
+    // On a number that wraps, `u32::MAX` comes right before 0.
+    assert!(Seq::make(u32::MAX).precedes(Seq::make(0)));
 }
 ```
 
-### Example 2 - Friendship
+These lines no longer compile:
 
-`#[typekin::friend]` declares a conversion protocol. The conversion consumes its source, and `Target::of` passes the
-resulting relation to `Target::of_parts`. The `mapped` argument accepts one declaration or a bracketed list:
+| The line        | Why it is rejected                                                |
+| --------------- | ----------------------------------------------------------------- |
+| `Port(0)`       | the field is unreachable, even in the module that declares `Port` |
+| `user_id + 1`   | an id has no arithmetic                                           |
+| `seq_a < seq_b` | a number that wraps has no `<`; `precedes` handles the wrap       |
+
+A `domain` says which values a type holds. An overlay, such as `saturating`, `nominal`, or `circular`, says which
+operations it has. A friend says which other types it works with.
+
+## A wrong claim fails the build
+
+Each declaration below makes a claim that `cargo check` proves: `/` and `%` cannot leave `..=100`, every `Percent` is a
+valid `Byte`, and every `Version` fits in six bits.
 
 ```rust
-#[typekin::friend(
-    // The two types talk to each other over `u8`-typed values.
-    relation = u8,
-    // `Source` can participate in `Make` operations with `Target`. That is, its value can be used to construct new `Target`
-    // instances. The conversion happens through `Source::into_relation`.
-    mapped = Make for Source::into_relation(Source),
-)]
-struct Target(u8);
+#[typekin::integral(domain = ..=100, prove = [div, rem])]
+pub struct Percent(u8);
 
-impl Target {
-    fn of_parts(relation: u8) -> Self { Self(relation) }
-}
+#[typekin::integral(domain = ..=255, friend = Within for Percent)]
+pub struct Byte(u16);
 
-struct Source(u8);
-impl Source {
-    fn into_relation(self) -> u8 { self.0 }
+#[typekin::integral(domain = ..64)]
+pub struct Version(u8);
+
+#[typekin::packed(repr = u8)]
+pub struct Tag {
+    #[bits(0..6)]
+    pub version: Version,
+    #[bit(7)]
+    pub sealed: bool,
 }
 
 fn main() {
-    // The generated `of` method accepts instances of `Source` and knows how to
-    // extract the relation value and construct a Target using the defined
-    // `of_parts`
-    let source = Source(7);
-    let target = Target::of(source);
-    assert_eq!(target.0, 7);
+    let half = Percent::try_make(50).unwrap();
+    let version = Version::try_make(3).unwrap();
+    // Proven, so a release build validates none of these three results:
+    assert_eq!((half / half).raw(), 1);
+    assert_eq!(Byte::of(half).raw(), 50);
+    assert_eq!(Tag::make(TagValues { version, sealed: true }).raw(), 0b1000_0011);
 }
 ```
 
-## Attribute Macro Inventory and Item Requirements
+A claim that is false is a compile error that names a value that breaks it:
 
-The supported public attribute macros are:
+```text
+// `add` added to `prove`:
+error: `Percent + Percent` is not closed: 1 + 100 = 101 is outside `..=100`
 
-- `#[typekin::integral]`: over a one-field tuple struct whose field is a primitive integer. Generic declarations require
-  a private value field.
-- `#[typekin::sequential]`, `#[typekin::wrapping]`, `#[typekin::circular]`, `#[typekin::delta]`, `#[typekin::nominal]`,
-  `#[typekin::counter]`, `#[typekin::limit]`, and `#[typekin::saturating]`: `integral` with a fixed overlay.
-- `#[typekin::normalized_float]`, `#[typekin::ieee_float]`, and `#[typekin::total_float]`: over a one-field tuple struct
-  whose field is `f32` or `f64`. Generic declarations require a private value field.
-- `#[typekin::point]`: the fixed `point` overlay over either an integer or a float field.
-- `#[typekin::bitflag]`: over a non-generic unit enum with an integral `repr`.
-- `#[typekin::packed]`: over a non-generic struct with named fields, each carrying one `#[bits(LO..HI)]`,
-  `#[bits(LO..=HI)]`, or `#[bit(N)]`, with `repr = u8 | u16 | u32 | u64 | u128`.
-- `#[typekin::text]`: over a non-generic one-field tuple struct whose field is an unqualified `String`, `Box<str>`,
-  `Arc<str>`, or `&'static str`.
-- `#[typekin::tree]`: over an empty, non-generic marker trait; it emits branch traits and zero-sized marker leaves.
-- `#[typekin::friend]`: over concrete, non-generic structs, enums, or unions. This is the underlying machinery of other
-  macros.
+// `domain = 1..=255` on `Byte`:
+error[E0080]: evaluation panicked: Percent not within Byte: value not in 1..=255: 0
 
-## Domain
+// `domain = ..=64` on `Version`:
+error[E0080]: evaluation panicked: Version does not fit bits 0..6 of Tag: value needs more than 6 bits: 64
+```
+
+What typekin cannot prove keeps its check. Optimized assembly comparisons for covered integral and float operations
+verify that typekin code matches primitive equivalents after inlining. On x86-64, adding two `u32` values restricted to
+multiples of four takes two instructions with the proof, the same as raw addition, and ten with the check
+([ADR 0005](adr/adr0005__closure_proofs.md)).
+
+## Find your comment
+
+| The comment | The declaration | What you get |
+| --- | --- | --- |
+| `// never 0` | `integral(domain = 1..)` | `NonZero` storage: `Option<T>` is no larger than `T` |
+| `// 0..=100` | `integral(domain = ..=100)` | one check at every way in; operations proven to stay inside skip it |
+| `// clamped to 1..=100` | `saturating(domain = 1..=100)` | `+`, `-`, `*`, and `/` stop at the bounds |
+| `// an id` | `nominal` | `==` and hashing; no arithmetic, no ordering |
+| `// wraps` | `circular` | wrapping `+` and `-`, and `precedes`; no `<` |
+| `// must not overflow` | `sequential` | `+` and `-` panic on overflow in every build |
+| `// a position, not a length` | `point` with `produce`, and `delta` | `a - b` is a `delta`; `a + b` does not compile |
+| `// a cap on sizes` | `limit` | `limit < len` compiles; `limit * 2` does not |
+| `// a revision: only goes up` | `counter` | `FIRST` and `next()`; no operators |
+| `// bit 0 = read, bit 1 = write` | `bitflag` on an enum | named flags, set operations, and text as in the `bitflags` crate |
+| `// the low 6 bits` | `packed` with `#[bits(0..6)]` | a typed field; a type that may not fit is a compile error |
+| `// never NaN` | `normalized_float` | `Eq`, `Ord`, and `Hash`: a float that can be a map key |
+| `// 3 to 30 letters or digits` | `text(len = 3..=30, chars = [ascii_alphanumeric])` | one pass, no allocation of its own; edits are checked again |
+| `/// Valid: 200..=60000` | `domain = 200..=60000, error = Name` | the rustdoc paragraph and the error text come from the rule |
+
+`integral` and `domain` are described under [What a type holds](#what-a-type-holds-domain), and the overlays, from
+`saturating` to `counter`, under [Integral production and overlays](#integral-production-and-overlays). The other kinds
+of types are [floats](#floats-typekinnormalized_float), [text](#text-typekintext), [bitflags](#bitflag-typekinbitflag),
+and [packed records](#packed-records-typekinpacked).
+
+## Types that meet
+
+A newtype is isolated on purpose, but real code crosses between types. By hand, a crossing is `.raw()` out and a
+constructor back in: the check runs again, or someone skips it. A friend is a crossing that the target type approves
+once:
+
+```rust
+#[typekin::integral(domain = ..=100)]
+pub struct Percent(u8);
+
+#[typekin::integral(domain = ..=1000, friend = Make + Rel for Percent)]
+pub struct Score(u16);
+
+fn main() {
+    let percent = Percent::try_make(70).unwrap();
+    // No check: every `Percent` is a valid `Score`.
+    let score = Score::of(percent);
+    // `Rel` grants comparison. `score + percent` does not compile: `Math` was not granted.
+    assert!(score >= percent);
+}
+```
+
+See [Who a type knows](#who-a-type-knows-friends) for the capabilities, for friends that need a conversion function, and
+for the proofs between types.
+
+## What it costs
+
+- An operator on a type with a `domain` panics, in every build, when its result leaves the domain. Overflow follows
+  `overflow-checks`, as in plain Rust. The `checked_*` forms return `Option`, and the `checked` overlay turns every
+  failure into a `Result`.
+- The check runs after every operator: `a + b - c` panics on an invalid `a + b`, even where the final value would be
+  valid. `map` checks once, at the end.
+- A check that is not proven runs on every construction and every operation.
+- Integer and bitflag types use generated `unsafe` by default, to tell the compiler the range. A value that your own
+  `unsafe` code builds outside its domain is then undefined behavior. `unsafe_code = deny` on a type, or
+  `TYPEKIN_NO_UNSAFE=1` for a whole build, leaves no generated `unsafe`.
+- The macros run on every rebuild of the crate that uses them. 100 integer declarations expand to about 4.8 MB and take
+  about 1.3 s of warm `cargo check` ([ADR 0041](adr/adr0041__expansion_modes.md)).
+- Operators in constants need nightly (`konst = nightly`). Construction, `raw`, and the literal macros are `const` on
+  stable.
+- It needs Rust 1.101 or newer, and it makes no backward-compatibility guarantees before version 1.0.0.
+
+[The Catch](#the-catch), [Generated `unsafe` code](#generated-unsafe-code), and [Const mode](#const-mode) have the
+details.
+
+## Getting started
+
+Add `typekin` to your `Cargo.toml`. You don't need to depend on the other [workspace crates](#workspace-crates)
+directly.
+
+Integers, floats, bitflags, and packed records work with the default features. A `String` text needs the `facet_alloc`
+feature, float `math = std` needs `facet_std`, and `with = serde` needs `facet_serde` (see
+[Facet traits](#facet-traits)).
+
+Generated integral, float, bitflag, and packed code requires neither `std` nor `alloc` (except float `math = std`) and
+does not allocate. Allocation in caller-provided callbacks, conversions, or Serde backends is outside Typekin's
+generated code.
+
+Working examples are available in the repository's [examples](typekin-example/examples) directory. Each `my_*.rs` there
+has its macro expansion checked in beside it as `my_*_exp.rs`, so you can read what a declaration generates.
+
+The rest of this document is the reference. It follows three questions about a type:
+[what it holds](#what-a-type-holds-domain), [what it does](#what-a-type-does-operators-and-overlays), and
+[who it knows](#who-a-type-knows-friends). The other kinds of types come next, then the settings shared by all of them.
+
+## What a type holds: `domain`
+
+A handwritten `Port::new` checks its rule in one place. The rule then has to be repeated wherever else a value can come
+from: `FromStr`, a derived `Deserialize`, the result of every operator, and the declaring module itself, where `Port(0)`
+compiles. A `domain` states the rule once. Every generated way into the type runs it, and [hiding](#hiding) closes the
+others.
 
 ### Validation
 
@@ -267,7 +297,7 @@ fn main() {
 A domain with holes or functions, no domain, the `nominal` and circular overlays, and bitflag value types get neither
 clamping constructor. Floats have only `make_clamped`, which panics on NaN.
 
-## Error types
+### Error types
 
 `error = Name` replaces the raw value and `()` in the fallible results with generated types: the enum `Name`
 (`Invalid(Raw)`, and `Arithmetic` under `checked`) for `try_make`, `try_map`, `try_of`, and `checked` operators, and the
@@ -290,7 +320,102 @@ fn main() {
 }
 ```
 
-## The Catch
+### Compile-time literals
+
+Every validated `integral`, float, and bitflag value type with a const `try_make` gets a literal macro named after its
+snake-cased type (`Port` → `port!`, `PermValue` → `perm_value!`). It builds the value from a constant; an invalid
+constant fails the build, including under `cargo check`, and a valid one leaves no panic path.
+
+```rust
+#[typekin::integral(domain = 1..=1023 | 49_152..=65_535)]
+pub struct Port(u16);
+
+const HTTPS: Port = port!(443);
+
+fn main() {
+    let ssh = port!(22);
+    assert_eq!((HTTPS.raw(), ssh.raw()), (443, 22));
+}
+```
+
+```text
+error[E0080]: evaluation panicked: Port: literal not in 1..=1023 | 49_152..=65_535: 0
+```
+
+- `port!(EXPR)` checks `EXPR` in a block-level `const` item. `port!(const EXPR)` uses an inline `const` block, which
+  generic code needs: `packet!(const 1)` infers `Packet<D>`'s arguments, `packet!([Out]: 7)` names them. `cargo check`
+  does not report an invalid inline form in a fn body; `cargo build` does.
+- The expansion names the type as written, so import the type beside the macro, or set `lit_path = crate::net::Port` to
+  make the macro self-contained. Two `pub` types of one name declared by the same `macro_rules!` call would export the
+  same macro; that is an error asking for `lit_path`.
+- `lit_name = name` renames the macro; a type whose macro name would be a keyword or shadow a prelude macro (`Ref`,
+  `Line`) must set it, and a chosen name follows the same rule. `without = lit_macro` omits the macro.
+
+### Hiding
+
+`integral` (and its overlay entry points), the float macros, `text`, `bitflag`, and `packed` place the annotated type
+and everything generated for it in a private module and re-export the type (and a bitflag's value type or a packed
+record's values struct) where the macro was written. The tuple constructor and a private value field are then
+unreachable even from the defining module, so the only ways in are the generated, validating constructors. Because of
+the re-export, additional inherent implementations and derives remain available.
+
+```rust
+#[typekin::integral(domain = 1..=1023)]
+pub struct Port(u16);
+// expands roughly to:
+//   mod __port { pub struct Port(u16); /* impls */ }
+//   pub use __port::Port;
+
+fn main() {
+    let port = Port::try_make(443).unwrap();
+    assert_eq!(port.raw(), 443);
+    // `Port(5)` and `port.0` do not compile, even in this module.
+}
+```
+
+- The module is `__` plus the snake-cased type name (`PageHeader` → `__page_header`). Hiding cannot be turned off: code
+  that reached the field could store a value outside the domain, which the generated code trusts. Two types whose
+  snake-cased names match (`HTTPServer` and `HttpServer`) cannot share a module.
+- Generic parameters, protocol traits, and helpers typekin generates beside or inside the type start with `__`, and so
+  does every local wherever one of the defining module's names could reach it; primitives are written
+  `::core::primitive::u8`. So the defining module's own names (a type `T` or `Make`, a `const value`, a `type u8 = u16`)
+  never collide with them. Names you choose (`error = Name`, `value_name`) must not start with `__` or repeat another
+  name generated beside the type.
+- The defining module's names reach the hidden module wherever the expansion names them (a `use super::*` beside a
+  callback, in the scope of the impls that name a friend type, or in the module itself), so callbacks, friend types, and
+  private helpers of the defining module resolve as usual. `self::` and `super::` paths in the configuration and item
+  are adjusted for the extra level; paths inside string literals are not, so a non-doc attribute string starting with
+  `super::` is rejected.
+- A declaration inside a function body cannot see items declared in that function from the module; move them to module
+  level.
+- Place additional `derive` attributes below the Typekin attribute. A derive written above it cannot reach the private
+  field.
+
+## What a type does: operators and overlays
+
+Without a `domain` or an overlay, a typekin type behaves like its primitive: `a + b` returns the type, and a primitive
+operand works too.
+
+```rust
+#[typekin::integral]
+struct Quantity(usize);
+
+fn main() {
+    let this: Quantity = Quantity::make(321);
+    let that: Quantity = Quantity::make(123);
+    let it: Quantity = this + that + 222usize;
+    // 321 + 123 + 222 = 666
+    assert_eq!(it.into_u64(), 666u64);
+}
+```
+
+Two things change that. A `domain` makes every operator check its result, which is [the catch](#the-catch). An overlay
+says what kind of number the type is and leaves out the operators that kind does not have. A `u64` id that is
+multiplied, and two wrapping sequence numbers compared with `<`, both compile on primitives and both are bugs; under
+`nominal` and `circular` neither compiles (see
+[Integral production and overlays](#integral-production-and-overlays)).
+
+### The Catch
 
 Mathematical and bitwise operations can produce results rejected by a configured validator. Instead of returning a
 `Result`, these operations panic on invalid output. They can be disabled, leaving callers to extract raw values, operate
@@ -431,329 +556,6 @@ Every operation that can fail has a `checked_op` form returning `Option<T>`, whe
 (`Self`, or the `produce` target), and `None` for overflow, division by zero, and an invalid result alike.
 `with = checked_all` adds checked forms for the operations that cannot fail. Besides it there is one regular form: the
 trait impl (`a + b`, `-a`, `a += b`; no inherent `add()`) or, without a trait, the named method (`pow()`).
-
-## Friendship
-
-### Friendship is consuming
-
-Friend capabilities gate construction and operations. Integral automatically includes itself and its backing integer for
-operations, and grants raw/widening construction when unvalidated; bitflag registers its enum/value pair. Further types
-are declared explicitly, under `friend` or `mapped`. Conversions consume their inputs. Text compares with itself and
-with a string slice on its right (`name == "abc"`), with no friend, so a text `Rel` friend is an error; integral
-comparisons against another type require a `Rel` friend.
-
-### `friend` and `mapped`
-
-Two keys declare which other types may take part, and what they may do. Both read like an `impl` line:
-
-| Key | Accepts | Checks |
-| --------------------------------------------- | ----------------------------------------------- | ------------------------------ |
-| `friend = Make for Percent` | primitives and types that publish their values | skipped only where proven |
-| `mapped = Make for self::minutes(Duration)` | any type, through your own function | always run |
-
-```rust
-use std::time::Duration;
-
-#[typekin::integral(domain = ..=100)]
-pub struct Percent(u8);
-
-const fn minutes(it: Duration) -> u16 { (it.as_secs() / 60) as u16 }
-
-#[typekin::integral(
-    domain = ..=1000,
-    friend = [Make + Rel for Percent, u16],
-    mapped = Make for self::minutes(Duration),
-)]
-pub struct Score(u16);
-
-fn main() {
-    // Every `Percent` is a valid `Score`, so nothing is checked.
-    assert_eq!(Score::of(Percent::try_make(7).unwrap()).raw(), 7);
-    // The result of `minutes` is always checked.
-    assert_eq!(Score::of(Duration::from_secs(120)).raw(), 2);
-    assert!(Score::try_of(Duration::from_secs(60 * 1001)).is_err());
-}
-```
-
-The syntax is `[CAPABILITY + ... for] TYPE`, one entry or a bracketed list, with `FUNCTION(TYPE)` in place of the type
-under `mapped`. Without a capability, integers and floats grant `Math`; text needs `Make` and a bitflag's root needs
-`Bit`. `of` panics on an invalid value and `try_of` returns `try_make`'s error.
-
-A `friend` must publish its values. That is a primitive, whose domain is its whole type, or a type that implements
-`IntKin`, `FloatKin`, or `TextKin`, as every typekin type does. Its value is its own `raw()`, or for text
-`into_inner()`. Anything else is a compile error that points to `mapped`. `Within` and `Rescale` need a proof, so only
-`friend` takes them.
-
-A check is skipped only for a friend that also vouches for its values (see
-[Proofs between types](#proofs-between-types)). One that does not is checked like a `mapped` type. Which of the two it
-is, is known at compile time.
-
-- `Make` skips validation where a vouched friend's domain proves the target's, and otherwise validates all of it. Your
-  own functions and `parsed` always run. A value that the raw type cannot hold is rejected before the cast.
-- `Rel`, `Math`, and `Bit` have no way to reject a value, so rustc proves that every value of the friend fits the raw
-  type. A float target needs that for `Make` too, since a rounded value would be another number.
-
-Text takes other text types the same way, whatever owns the text:
-
-```rust
-#[typekin::text(domain = {"draft", "published"})]
-pub struct Stage(String);
-
-// Every `Stage` is a valid `Status`, so nothing is checked again.
-#[typekin::text(
-    domain = {"draft", "published", "archived"},
-    friend = Make for Stage,
-)]
-pub struct Status(String);
-
-fn main() {
-    let stage = Stage::try_from_str("draft").unwrap();
-    assert_eq!(Status::of(stage).raw(), "draft");
-}
-```
-
-A type with a public field publishes every value of its raw type, since any value can be written into it, so such a
-friend is validated.
-
-Standalone `#[typekin::friend]` generates `Self::of` for the relation and every `mapped` type; targets provide
-`fn of_parts(relation) -> Self`, and `scope` controls where the generated protocol is placed. A relation has no domain
-to prove anything against, so there is no `friend` key, and the configured `of_parts` function always runs, including
-its own checks. Relations and inputs can both be non-`Copy`. A type declared twice must name the same function both
-times. `value = T` converts the relation with `Into<T>`, and `method = IDENT` names the generated conversion method.
-Under `scope = self` the protocol's traits are named after the item (`VolumeSeal`, `VolumeMake`), so two protocols fit
-in one module.
-
-### Proven friendship (`Within`)
-
-`Within for Source` implies `Make` and builds the target without validation, because rustc proves at compile time that
-every value of the source lies in the target's domain. `of` compiles to a plain cast, and a failed proof is a compile
-error naming the least counterexample:
-
-```rust
-#[typekin::integral(domain = ..=100)]
-pub struct Percent(u8);
-
-#[typekin::integral(
-    domain = ..=255,
-    friend = [Within for Percent, Within for u8],
-)]
-pub struct Byte(u16);
-
-// `Within for Byte` on `domain = 1..` fails with:
-// Byte not within Positive: value not in 1..: 0
-```
-
-Sources are integer-backed types, bitflag value types, packed records, or primitive integers. A float target takes only
-exact sources: float sources of its own primitive kind, whose bits move unchanged, `f32` into `f64`, which is always
-exact (±0, infinities, and NaN included), and integer sources whose every value the target represents exactly (magnitude
-up to 2^24 for `f32` and 2^53 for `f64`, or larger values the source's domain proves are multiples of a sufficient power
-of two; `u16`/`i16` into `f32`, `u32`/`i32` into `f64`). The refutation names the first inexact value. A proof never
-rounds, so `f64` into `f32` and a float source into an integer target are errors at the capability. Typekin types
-publish their domain as `<T as IntKin>::DOMAIN` (`FloatKin` for floats), and the proof reads the value through `raw()`,
-which every typekin type has. Functions are opaque to the proof except for 8-bit sources, whose validation table rustc
-checks against the target's own validation. A generic target whose proof does not depend on its parameters (the source
-type and the target's functions name none of them) proves during `cargo check`, as a non-generic one does. Otherwise, it
-proves where it is instantiated, so `cargo build`, not `cargo check`, reports its failures; `Rescale` follows the same
-rule.
-
-### Rescaling friends (`Rescale`)
-
-`Rescale for Source` maps the source's range linearly onto the target's: `Percent::rescale(channel)` instead of
-`(v * 100 + 127) / 255` and an `expect`.
-
-```rust
-#[typekin::integral(domain = ..=255)]
-pub struct Channel(u16);
-
-#[typekin::integral(
-    domain = ..=100,
-    friend = [Rescale for Channel, Rescale for u64],
-)]
-pub struct Percent(u8);
-
-fn main() {
-    let channel = Channel::try_make(128).unwrap();
-    assert_eq!(Percent::rescale(channel).raw(), 50);
-    assert_eq!(Percent::rescale(u64::MAX).raw(), 100);
-}
-```
-
-A primitive source spans its whole type, a typekin source its published domain, and the target its domain (or its raw
-type without one). The value rounds half away from zero (`round = floor | ceil` changes that for every `Rescale` friend
-of the type), is computed exactly in 128 bits (256 where a span exceeds 64), and is built without a runtime check. The
-catches: both sides must be one interval at every pointer width, so a source with holes or a single value is a compile
-error, and a target with functions in its domain or holes, and floats on either side, reject it. `Rescale` grants no
-`Make`: `of` would cast, not scale.
-
-### Proofs between types
-
-Friends and packed fields read another type's published domain, `<T as IntKin>::DOMAIN` (`FloatKin` for floats,
-`TextKin` for text), and remove checks on that evidence only where the domain is vouched for (`DOMAIN.is_vouched()`).
-Vouching is the domain's `unsafe` `vouched()` builder call, whose contract is that every value safe code can obtain as
-the type lies in the domain. Every typekin type publishes its domain and vouches for it under `unsafe_code = allow` (the
-default). Under `unsafe_code = deny` it does not vouch. It can still be a `friend`, with every compile-time proof, but
-its values are checked at run time too: `Make` and `Within` validate them, `Rel`, `Math`, and `Bit` test that they fit
-the raw type, and `Rescale` that they lie in the published range. Except for `Make`, a value that fails is one its type
-published wrongly, and it panics, under `checked` as well. A handwritten type can be a `friend` too: it needs a `raw()`
-(or `into_inner()`) method and an `IntKin`, `FloatKin`, or `TextKin` impl; `vouched()` is its author's choice. The
-traits and domain types live in `typekin::proof` (the `typekin-proof` crate, re-exported by `typekin::prelude`), which
-is compile-time only and part of `typekin` whatever its features, so types in every mode prove each other.
-
-```rust
-use typekin::prelude::*;
-
-#[typekin::integral(domain = 1..=50, unsafe_code = deny)]
-pub struct Level(u8);
-
-// Proven at compile time, and checked at run time: `Level` does not vouch.
-#[typekin::integral(domain = 1..=100, friend = Within for Level)]
-pub struct Score(u8);
-
-fn main() {
-    assert!(!<Level as IntKin>::DOMAIN.is_vouched());
-    assert_eq!(Score::of(Level::try_make(50).unwrap()).raw(), 50);
-}
-```
-
-## Hiding
-
-`integral` (and its overlay entry points), the float macros, `text`, `bitflag`, and `packed` place the annotated type
-and everything generated for it in a private module and re-export the type (and a bitflag's value type or a packed
-record's values struct) where the macro was written. The tuple constructor and a private value field are then
-unreachable even from the defining module, so the only ways in are the generated, validating constructors.
-
-```rust
-#[typekin::integral(domain = 1..=1023)]
-pub struct Port(u16);
-// expands roughly to:
-//   mod __port { pub struct Port(u16); /* impls */ }
-//   pub use __port::Port;
-
-fn main() {
-    let port = Port::try_make(443).unwrap();
-    assert_eq!(port.raw(), 443);
-    // `Port(5)` and `port.0` do not compile, even in this module.
-}
-```
-
-- The module is `__` plus the snake-cased type name (`PageHeader` → `__page_header`). Hiding cannot be turned off: code
-  that reached the field could store a value outside the domain, which the generated code trusts. Two types whose
-  snake-cased names match (`HTTPServer` and `HttpServer`) cannot share a module.
-- Generic parameters, protocol traits, and helpers typekin generates beside or inside the type start with `__`, and so
-  does every local wherever one of the defining module's names could reach it; primitives are written
-  `::core::primitive::u8`. So the defining module's own names (a type `T` or `Make`, a `const value`, a `type u8 = u16`)
-  never collide with them. Names you choose (`error = Name`, `value_name`) must not start with `__` or repeat another
-  name generated beside the type.
-- The defining module's names reach the hidden module wherever the expansion names them (a `use super::*` beside a
-  callback, in the scope of the impls that name a friend type, or in the module itself), so callbacks, friend types, and
-  private helpers of the defining module resolve as usual. `self::` and `super::` paths in the configuration and item
-  are adjusted for the extra level; paths inside string literals are not, so a non-doc attribute string starting with
-  `super::` is rejected.
-- A declaration inside a function body cannot see items declared in that function from the module; move them to module
-  level.
-- Place additional `derive` attributes below the Typekin attribute. A derive written above it cannot reach the private
-  field.
-
-## Integral - `#[typekin::integral]`
-
-### Generic integral identities
-
-```rust
-#[typekin::integral]
-struct Tagged<'a, T: ?Sized = (), const SPACE: u8 = 7>(u32)
-where
-    T: 'a;
-
-fn main() {
-    let value = Tagged::<'static, str, 7>::make(42);
-    let copied = value;
-    assert_eq!(copied.raw(), value.raw());
-    assert_eq!(core::mem::size_of_val(&value), core::mem::size_of::<u32>());
-}
-```
-
-Integral declarations accept lifetimes, types, and const parameters, preserving their attributes, bounds, defaults, and
-`where` clauses. The source must still have exactly one concrete primitive integer field, not a generic numeric field.
-For generic declarations that field must be private: Typekin appends one private `core::marker::PhantomData` tuple field
-per parameter, in declaration order, so direct tuple construction has a different arity. Use `make`, `try_make`, or `of`
-rather than the tuple constructor.
-
-Lifetime markers use `PhantomData<&'a ()>`, type markers use `PhantomData<T>`, and const parameters use private marker
-types with the declared const type. Const-parameter types requiring nightly features need those gates in the consumer.
-Type markers have Rust's normal ownership, variance, drop-check, `Send`, and `Sync` behavior. The generated `Copy` and
-`Clone` impls, which every integer-backed and float-backed type has, do not require marker types to implement either
-trait; user-written bounds still apply. Formatting, hashing, parsing, and Serde likewise operate only on the numeric
-value.
-
-Markers add no runtime state, size, alignment, allocation, or wire data. Storage selection still affects only field
-zero, and `raw()` returns the primitive even with `NonZero` storage. Friendship protocols and operators retain all
-generic arguments, so a friend of one instantiation is not implicitly a friend of another. Non-generic declarations
-acquire no marker fields. This generic support is specific to `integral` and the float macros, not `text`, standalone
-`friend`, `bitflag`, or `packed`.
-
-### Compile-time literals
-
-Every validated `integral`, float, and bitflag value type with a const `try_make` gets a literal macro named after its
-snake-cased type (`Port` → `port!`, `PermValue` → `perm_value!`). It builds the value from a constant; an invalid
-constant fails the build, including under `cargo check`, and a valid one leaves no panic path.
-
-```rust
-#[typekin::integral(domain = 1..=1023 | 49_152..=65_535)]
-pub struct Port(u16);
-
-const HTTPS: Port = port!(443);
-
-fn main() {
-    let ssh = port!(22);
-    assert_eq!((HTTPS.raw(), ssh.raw()), (443, 22));
-}
-```
-
-```text
-error[E0080]: evaluation panicked: Port: literal not in 1..=1023 | 49_152..=65_535: 0
-```
-
-- `port!(EXPR)` checks `EXPR` in a block-level `const` item. `port!(const EXPR)` uses an inline `const` block, which
-  generic code needs: `packet!(const 1)` infers `Packet<D>`'s arguments, `packet!([Out]: 7)` names them. `cargo check`
-  does not report an invalid inline form in a fn body; `cargo build` does.
-- The expansion names the type as written, so import the type beside the macro, or set `lit_path = crate::net::Port` to
-  make the macro self-contained. Two `pub` types of one name declared by the same `macro_rules!` call would export the
-  same macro; that is an error asking for `lit_path`.
-- `lit_name = name` renames the macro; a type whose macro name would be a keyword or shadow a prelude macro (`Ref`,
-  `Line`) must set it, and a chosen name follows the same rule. `without = lit_macro` omits the macro.
-
-### Conversions and ASCII
-
-`into_*` and `From` on the primitive (`u8::from(digit)`, `digit.into()`) exist for every primitive that holds all values
-the type can hold; the other targets get a checked `try_into_*` and `TryFrom` (`u8::try_from(wide)`, `wide.try_into()`,
-`Error = ()`). With a private value field the domain decides, not just the raw type:
-
-```rust
-#[typekin::integral(domain = 0..=9)]
-struct Digit(u128);
-
-fn main() {
-    let digit = Digit::try_make(7).unwrap();
-    let small: u8 = digit.into();
-    assert_eq!(small, 7);
-    assert_eq!(u16::from(digit), 7);
-    assert_eq!(digit.into_i8(), 7);
-}
-```
-
-A public value field can hold any raw value, so it keeps the raw type's conversions. So does a domain typekin cannot
-bound, such as one using `count_ones`; functions only reject more and do not widen the bounds.
-
-An integer-backed type forwards the primitive's methods in groups: `core_bits` (`count_ones`, `rotate_left`, `ilog2`, …,
-and `BITS`), `core_bytes` (`to_be_bytes`, `from_le`, …), and `core_math` (`abs`, `pow`, `div_euclid`, `midpoint`, …) are
-on by default; `with = [core_wrapping, core_saturating, core_overflowing, core_strict]` adds the `wrapping_*`,
-`saturating_*`, `overflowing_*`, and `strict_*` methods. Unsigned integer-backed types also read their raw value in
-parts (`byte0`, `word1`, …; `without = bit_access` removes them). Only unsigned types have `funnel_shl` and
-`funnel_shr`; calling them in a constant needs `konst = stable_1_101`, the default, or later.
-
-`with = core_ascii` forwards `u8`'s ASCII methods: the `is_ascii*` queries, `eq_ignore_ascii_case`, `escape_ascii`, and
-`to_ascii_uppercase` and `to_ascii_lowercase`, which return `Self` and validate it. It is off by default and an error on
-any type other than `u8`.
 
 ### Integral production and overlays
 
@@ -1015,7 +817,229 @@ fn main() {
 }
 ```
 
-### Combined configuration
+### Conversions and ASCII
+
+`into_*` and `From` on the primitive (`u8::from(digit)`, `digit.into()`) exist for every primitive that holds all values
+the type can hold; the other targets get a checked `try_into_*` and `TryFrom` (`u8::try_from(wide)`, `wide.try_into()`,
+`Error = ()`). With a private value field the domain decides, not just the raw type:
+
+```rust
+#[typekin::integral(domain = 0..=9)]
+struct Digit(u128);
+
+fn main() {
+    let digit = Digit::try_make(7).unwrap();
+    let small: u8 = digit.into();
+    assert_eq!(small, 7);
+    assert_eq!(u16::from(digit), 7);
+    assert_eq!(digit.into_i8(), 7);
+}
+```
+
+A public value field can hold any raw value, so it keeps the raw type's conversions. So does a domain typekin cannot
+bound, such as one using `count_ones`; functions only reject more and do not widen the bounds.
+
+An integer-backed type forwards the primitive's methods in groups: `core_bits` (`count_ones`, `rotate_left`, `ilog2`, …,
+and `BITS`), `core_bytes` (`to_be_bytes`, `from_le`, …), and `core_math` (`abs`, `pow`, `div_euclid`, `midpoint`, …) are
+on by default; `with = [core_wrapping, core_saturating, core_overflowing, core_strict]` adds the `wrapping_*`,
+`saturating_*`, `overflowing_*`, and `strict_*` methods. Unsigned integer-backed types also read their raw value in
+parts (`byte0`, `word1`, …; `without = bit_access` removes them). Only unsigned types have `funnel_shl` and
+`funnel_shr`; calling them in a constant needs `konst = stable_1_101`, the default, or later.
+
+`with = core_ascii` forwards `u8`'s ASCII methods: the `is_ascii*` queries, `eq_ignore_ascii_case`, `escape_ascii`, and
+`to_ascii_uppercase` and `to_ascii_lowercase`, which return `Self` and validate it. It is off by default and an error on
+any type other than `u8`.
+
+## Who a type knows: friends
+
+`From<A> for B` tells the whole program that an `A` becomes a `B`, in one way, for every use. A friend is declared on
+the target type and says what one other type may do with it: construct it (`Make`), compare with it (`Rel`), or take
+part in its arithmetic (`Math`) or its bitwise operations (`Bit`). The same source type can be a friend of two targets
+through two different conversions.
+
+Friendship is an infallible contract, not an expected-failure conversion mechanism. If conversion failure is expected,
+Rust's `TryFrom` or `TryInto` is likely better suited.
+
+### Friendship is consuming
+
+Friend capabilities gate construction and operations. Integral automatically includes itself and its backing integer for
+operations, and grants raw/widening construction when unvalidated; bitflag registers its enum/value pair. Further types
+are declared explicitly, under `friend` or `mapped`. Conversions consume their inputs. Text compares with itself and
+with a string slice on its right (`name == "abc"`), with no friend, so a text `Rel` friend is an error; integral
+comparisons against another type require a `Rel` friend.
+
+### `friend` and `mapped`
+
+Two keys declare which other types may take part, and what they may do. Both read like an `impl` line:
+
+| Key | Accepts | Checks |
+| --------------------------------------------- | ----------------------------------------------- | ------------------------------ |
+| `friend = Make for Percent` | primitives and types that publish their values | skipped only where proven |
+| `mapped = Make for self::minutes(Duration)` | any type, through your own function | always run |
+
+```rust
+use std::time::Duration;
+
+#[typekin::integral(domain = ..=100)]
+pub struct Percent(u8);
+
+const fn minutes(it: Duration) -> u16 { (it.as_secs() / 60) as u16 }
+
+#[typekin::integral(
+    domain = ..=1000,
+    friend = [Make + Rel for Percent, u16],
+    mapped = Make for self::minutes(Duration),
+)]
+pub struct Score(u16);
+
+fn main() {
+    // Every `Percent` is a valid `Score`, so nothing is checked.
+    assert_eq!(Score::of(Percent::try_make(7).unwrap()).raw(), 7);
+    // The result of `minutes` is always checked.
+    assert_eq!(Score::of(Duration::from_secs(120)).raw(), 2);
+    assert!(Score::try_of(Duration::from_secs(60 * 1001)).is_err());
+}
+```
+
+The syntax is `[CAPABILITY + ... for] TYPE`, one entry or a bracketed list, with `FUNCTION(TYPE)` in place of the type
+under `mapped`. Without a capability, integers and floats grant `Math`; text needs `Make` and a bitflag's root needs
+`Bit`. `of` panics on an invalid value and `try_of` returns `try_make`'s error.
+
+A `friend` must publish its values. That is a primitive, whose domain is its whole type, or a type that implements
+`IntKin`, `FloatKin`, or `TextKin`, as every typekin type does. Its value is its own `raw()`, or for text
+`into_inner()`. Anything else is a compile error that points to `mapped`. `Within` and `Rescale` need a proof, so only
+`friend` takes them.
+
+A check is skipped only for a friend that also vouches for its values (see
+[Proofs between types](#proofs-between-types)). One that does not is checked like a `mapped` type. Which of the two it
+is, is known at compile time.
+
+- `Make` skips validation where a vouched friend's domain proves the target's, and otherwise validates all of it. Your
+  own functions and `parsed` always run. A value that the raw type cannot hold is rejected before the cast.
+- `Rel`, `Math`, and `Bit` have no way to reject a value, so rustc proves that every value of the friend fits the raw
+  type. A float target needs that for `Make` too, since a rounded value would be another number.
+
+Text takes other text types the same way, whatever owns the text:
+
+```rust
+#[typekin::text(domain = {"draft", "published"})]
+pub struct Stage(String);
+
+// Every `Stage` is a valid `Status`, so nothing is checked again.
+#[typekin::text(
+    domain = {"draft", "published", "archived"},
+    friend = Make for Stage,
+)]
+pub struct Status(String);
+
+fn main() {
+    let stage = Stage::try_from_str("draft").unwrap();
+    assert_eq!(Status::of(stage).raw(), "draft");
+}
+```
+
+A type with a public field publishes every value of its raw type, since any value can be written into it, so such a
+friend is validated.
+
+#### Example: operators with `mapped` types
+
+With friendships, one can have full control over _how_ different types are cast to each other and how they interact. For
+example, if `PageId(u8)`, `PageState(u8)` and `PageData(u8)` are to be combined into a single `PageHeader(u32)` before
+being written to disk:
+
+```rust
+// `mapped` takes any type: [CAPABILITY + ... for] FUNCTION(TYPE).
+// With no capability, the default (`Math`) is assumed.
+#[typekin::integral(mapped = [
+    Math + Rel for id_to_header(PageId),
+    state_to_header(PageState),
+    PageData::to_header(PageData),
+])]
+struct PageHeader(u32);
+// VALUE:   0b00000000_00000000_00000000_00000000;
+// FORMAT:  ^ID......^ ^STATE.^ ^UNUSED^ ^DATA..^
+
+#[derive(Copy, Clone)]
+struct PageId(u8);
+#[inline(always)]
+fn id_to_header(it: PageId) -> u32 { (it.0 as u32) << 24 }
+
+#[derive(Copy, Clone)]
+struct PageState(u8);
+#[inline(always)]
+fn state_to_header(it: PageState) -> u32 { (it.0 as u32) << 16 }
+
+#[derive(Copy, Clone)]
+struct PageData(u8);
+impl PageData {
+    #[inline(always)]
+    fn to_header(self) -> u32 { self.0 as u32 }
+}
+
+fn main() {
+    let id = PageId(0b0000_0101);
+    let state = PageState(0b1010_1010);
+    let data = PageData(0b1111_1111);
+
+    // Each conversion places its source in a separate byte of the header:
+    let mut header = PageHeader::make(0);
+    header |= id;
+    header |= state;
+    header |= data;
+    let expected = 0b00000101_10101010_00000000_11111111;
+    assert_eq!(header.raw(), expected);
+    // FORMAT:     ^ID......^ ^STATE.^ ^UNUSED^ ^DATA..^
+
+    assert!(header > PageId(0));
+}
+```
+
+For a fixed bit layout, a [packed record](#packed-records-typekinpacked) proves at compile time that every field fits
+its bits.
+
+### Standalone protocols: `#[typekin::friend]`
+
+`#[typekin::friend]` declares a conversion protocol. The conversion consumes its source, and `Target::of` passes the
+resulting relation to `Target::of_parts`. The `mapped` argument accepts one declaration or a bracketed list:
+
+```rust
+#[typekin::friend(
+    // The two types talk to each other over `u8`-typed values.
+    relation = u8,
+    // `Source` can participate in `Make` operations with `Target`. That is, its value can be used to construct new `Target`
+    // instances. The conversion happens through `Source::into_relation`.
+    mapped = Make for Source::into_relation(Source),
+)]
+struct Target(u8);
+
+impl Target {
+    fn of_parts(relation: u8) -> Self { Self(relation) }
+}
+
+struct Source(u8);
+impl Source {
+    fn into_relation(self) -> u8 { self.0 }
+}
+
+fn main() {
+    // The generated `of` method accepts instances of `Source` and knows how to
+    // extract the relation value and construct a Target using the defined
+    // `of_parts`
+    let source = Source(7);
+    let target = Target::of(source);
+    assert_eq!(target.0, 7);
+}
+```
+
+Standalone `#[typekin::friend]` generates `Self::of` for the relation and every `mapped` type; targets provide
+`fn of_parts(relation) -> Self`, and `scope` controls where the generated protocol is placed. A relation has no domain
+to prove anything against, so there is no `friend` key, and the configured `of_parts` function always runs, including
+its own checks. Relations and inputs can both be non-`Copy`. A type declared twice must name the same function both
+times. `value = T` converts the relation with `Into<T>`, and `method = IDENT` names the generated conversion method.
+Under `scope = self` the protocol's traits are named after the item (`VolumeSeal`, `VolumeMake`), so two protocols fit
+in one module.
+
+### Capabilities
 
 ```rust
 #![feature(const_cmp)]
@@ -1054,27 +1078,103 @@ The type's own primitive is a `Rel` friend under `int`, `wrapping`, and `limit` 
 compiles. The mirrored `5u8 == percent` needs `with = primitive_left`: an impl on a primitive is seen by every crate
 that links the type's, and beside `u8`'s own `PartialEq<u8>` it makes `byte == "5".parse().unwrap()` ambiguous there.
 
-### Embedded marker trees
+### Proven friendship (`Within`)
 
-`integral`, the float macros, `bitflag`, and `text` accept `tree = NODE` for one root node or `tree = [NODE, ...]` for
-several. `NODE` uses `tree`'s node grammar. An embedded tree creates a private `MarkerTreeRoot` seal in a hidden
-generated module and re-exports its nodes beside the annotated type, so the nodes can be used in the rest of the
-enclosing module while remaining sealed.
-
-Omitted root-node visibility inherits the annotated type's visibility; omitted descendants inherit their parent.
-Explicit visibility overrides that rule.
+`Within for Source` implies `Make` and builds the target without validation, because rustc proves at compile time that
+every value of the source lies in the target's domain. `of` compiles to a plain cast, and a failed proof is a compile
+error naming the least counterexample:
 
 ```rust
+#[typekin::integral(domain = ..=100)]
+pub struct Percent(u8);
+
 #[typekin::integral(
-    tree = Direction {
-        In,
-        pub(crate) Out,
-    },
+    domain = ..=255,
+    friend = [Within for Percent, Within for u8],
 )]
-pub struct PacketNumber<D: Direction>(u32);
+pub struct Byte(u16);
+
+// `Within for Byte` on `domain = 1..` fails with:
+// Byte not within Positive: value not in 1..: 0
 ```
 
-## Floats - `#[typekin::normalized_float]`
+Sources are integer-backed types, bitflag value types, packed records, or primitive integers. A float target takes only
+exact sources: float sources of its own primitive kind, whose bits move unchanged, `f32` into `f64`, which is always
+exact (±0, infinities, and NaN included), and integer sources whose every value the target represents exactly (magnitude
+up to 2^24 for `f32` and 2^53 for `f64`, or larger values the source's domain proves are multiples of a sufficient power
+of two; `u16`/`i16` into `f32`, `u32`/`i32` into `f64`). The refutation names the first inexact value. A proof never
+rounds, so `f64` into `f32` and a float source into an integer target are errors at the capability. Typekin types
+publish their domain as `<T as IntKin>::DOMAIN` (`FloatKin` for floats), and the proof reads the value through `raw()`,
+which every typekin type has. Functions are opaque to the proof except for 8-bit sources, whose validation table rustc
+checks against the target's own validation. A generic target whose proof does not depend on its parameters (the source
+type and the target's functions name none of them) proves during `cargo check`, as a non-generic one does. Otherwise, it
+proves where it is instantiated, so `cargo build`, not `cargo check`, reports its failures; `Rescale` follows the same
+rule.
+
+### Rescaling friends (`Rescale`)
+
+`Rescale for Source` maps the source's range linearly onto the target's: `Percent::rescale(channel)` instead of
+`(v * 100 + 127) / 255` and an `expect`.
+
+```rust
+#[typekin::integral(domain = ..=255)]
+pub struct Channel(u16);
+
+#[typekin::integral(
+    domain = ..=100,
+    friend = [Rescale for Channel, Rescale for u64],
+)]
+pub struct Percent(u8);
+
+fn main() {
+    let channel = Channel::try_make(128).unwrap();
+    assert_eq!(Percent::rescale(channel).raw(), 50);
+    assert_eq!(Percent::rescale(u64::MAX).raw(), 100);
+}
+```
+
+A primitive source spans its whole type, a typekin source its published domain, and the target its domain (or its raw
+type without one). The value rounds half away from zero (`round = floor | ceil` changes that for every `Rescale` friend
+of the type), is computed exactly in 128 bits (256 where a span exceeds 64), and is built without a runtime check. The
+catches: both sides must be one interval at every pointer width, so a source with holes or a single value is a compile
+error, and a target with functions in its domain or holes, and floats on either side, reject it. `Rescale` grants no
+`Make`: `of` would cast, not scale.
+
+### Proofs between types
+
+Friends and packed fields read another type's published domain, `<T as IntKin>::DOMAIN` (`FloatKin` for floats,
+`TextKin` for text), and remove checks on that evidence only where the domain is vouched for (`DOMAIN.is_vouched()`).
+Vouching is the domain's `unsafe` `vouched()` builder call, whose contract is that every value safe code can obtain as
+the type lies in the domain. Every typekin type publishes its domain and vouches for it under `unsafe_code = allow` (the
+default). Under `unsafe_code = deny` it does not vouch. It can still be a `friend`, with every compile-time proof, but
+its values are checked at run time too: `Make` and `Within` validate them, `Rel`, `Math`, and `Bit` test that they fit
+the raw type, and `Rescale` that they lie in the published range. Except for `Make`, a value that fails is one its type
+published wrongly, and it panics, under `checked` as well. A handwritten type can be a `friend` too: it needs a `raw()`
+(or `into_inner()`) method and an `IntKin`, `FloatKin`, or `TextKin` impl; `vouched()` is its author's choice. The
+traits and domain types live in `typekin::proof` (the `typekin-proof` crate, re-exported by `typekin::prelude`), which
+is compile-time only and part of `typekin` whatever its features, so types in every mode prove each other.
+
+```rust
+use typekin::prelude::*;
+
+#[typekin::integral(domain = 1..=50, unsafe_code = deny)]
+pub struct Level(u8);
+
+// Proven at compile time, and checked at run time: `Level` does not vouch.
+#[typekin::integral(domain = 1..=100, friend = Within for Level)]
+pub struct Score(u8);
+
+fn main() {
+    assert!(!<Level as IntKin>::DOMAIN.is_vouched());
+    assert_eq!(Score::of(Level::try_make(50).unwrap()).raw(), 50);
+}
+```
+
+## Floats: `#[typekin::normalized_float]`
+
+`f64` has no `Eq`, `Ord`, or `Hash`, because NaN is not equal to itself. So a float cannot be a map key, and sorting
+needs `total_cmp` or an `unwrap`. The float macros give `f32` and `f64` newtypes the same configuration as integers,
+NaN-aware validation, and `Eq`, `Ord`, and `Hash` when validation rules NaN out.
 
 There are three float macros. They differ only in how they treat NaN and `-0.0`:
 
@@ -1157,7 +1257,11 @@ The catches:
   `std`; `with = nightly` uses `core::f64::math` instead (no_std, `#![feature(core_float_math)]`). Divisors such as
   `mul(0.25)` must be exactly representable; `mul(0.1)` is an error.
 
-## Text - `#[typekin::text]`
+## Text: `#[typekin::text]`
+
+A `String` that passed a check is still a `String`: the next function cannot tell that it did, and one `push_str` can
+break the rule. A text type is validated when it is created and again after every edit, and it allocates only when its
+owner's operation does.
 
 `text` creates a validated text newtype. Its field is the owner, written unqualified, and decides what the text can do:
 
@@ -1254,9 +1358,10 @@ The catches:
 - `parsed()` panics when a text its `FromStr` once accepted no longer parses, so `T::from_str` must be deterministic.
   `parsed` beside a `&'static str` owner's `const` `try_make` is an error.
 
----
+## Bitflag: `#[typekin::bitflag]`
 
-## Bitflag - `#[typekin::bitflag]`
+Flags kept in a bare integer have no names: `mode & 0b100` does not say which flag bit 2 is, and the set prints as a
+number.
 
 Apply `bitflag` to a unit enum with an integral `repr`. It generates the enum, a `{Enum}Value` type that represents
 combined or unknown bits, and flag/value helpers such as `name()`, `items()`, `from_name()`, and `contains()`. It is
@@ -1317,7 +1422,10 @@ fn main() {
   before it validates.
 - Parse and Serde failures use the type's message (`Perm: unknown flag name: Delete`).
 
-## Packed records - `#[typekin::packed]`
+## Packed records: `#[typekin::packed]`
+
+A header packed by hand is shifts and masks, such as `(id as u32) << 24 | (state as u32) << 16`. A shift that is off by
+one, or a value that is one bit too wide, overwrites the neighboring field without an error.
 
 Apply `packed` to a struct with named fields to store it as one transparent unsigned integer. Each field takes a bit
 window, bit 0 being the least significant, and keeps its own type:
@@ -1400,6 +1508,66 @@ may not overlap, and field docs and visibility carry over to the accessors.
   published domain (see [Proofs between types](#proofs-between-types)), its one `unsafe`.
 - Unless `konst = none`, the accessors are `const`, so each typekin field type needs a const `try_make`; a field
   declared with `konst = none` needs `konst = none` on the record too.
+
+## Generics and marker trees
+
+Type parameters and marker types tell apart values that share a representation, such as the two directions of a
+connection.
+
+### Generic integral identities
+
+```rust
+#[typekin::integral]
+struct Tagged<'a, T: ?Sized = (), const SPACE: u8 = 7>(u32)
+where
+    T: 'a;
+
+fn main() {
+    let value = Tagged::<'static, str, 7>::make(42);
+    let copied = value;
+    assert_eq!(copied.raw(), value.raw());
+    assert_eq!(core::mem::size_of_val(&value), core::mem::size_of::<u32>());
+}
+```
+
+Integral declarations accept lifetimes, types, and const parameters, preserving their attributes, bounds, defaults, and
+`where` clauses. The source must still have exactly one concrete primitive integer field, not a generic numeric field.
+For generic declarations that field must be private: Typekin appends one private `core::marker::PhantomData` tuple field
+per parameter, in declaration order, so direct tuple construction has a different arity. Use `make`, `try_make`, or `of`
+rather than the tuple constructor.
+
+Lifetime markers use `PhantomData<&'a ()>`, type markers use `PhantomData<T>`, and const parameters use private marker
+types with the declared const type. Const-parameter types requiring nightly features need those gates in the consumer.
+Type markers have Rust's normal ownership, variance, drop-check, `Send`, and `Sync` behavior. The generated `Copy` and
+`Clone` impls, which every integer-backed and float-backed type has, do not require marker types to implement either
+trait; user-written bounds still apply. Formatting, hashing, parsing, and Serde likewise operate only on the numeric
+value.
+
+Markers add no runtime state, size, alignment, allocation, or wire data. Storage selection still affects only field
+zero, and `raw()` returns the primitive even with `NonZero` storage. Friendship protocols and operators retain all
+generic arguments, so a friend of one instantiation is not implicitly a friend of another. Non-generic declarations
+acquire no marker fields. This generic support is specific to `integral` and the float macros, not `text`, standalone
+`friend`, `bitflag`, or `packed`.
+
+### Embedded marker trees
+
+`integral`, the float macros, `bitflag`, and `text` accept `tree = NODE` for one root node or `tree = [NODE, ...]` for
+several. `NODE` uses `tree`'s node grammar. An embedded tree creates a private `MarkerTreeRoot` seal in a hidden
+generated module and re-exports its nodes beside the annotated type, so the nodes can be used in the rest of the
+enclosing module while remaining sealed.
+
+Omitted root-node visibility inherits the annotated type's visibility; omitted descendants inherit their parent.
+Explicit visibility overrides that rule.
+
+```rust
+#[typekin::integral(
+    tree = Direction {
+        In,
+        pub(crate) Out,
+    },
+)]
+pub struct PacketNumber<D: Direction>(u32);
+```
 
 ## Serde
 
@@ -1651,3 +1819,33 @@ not `const` on stable anyway (`map`, the `checked_*` forms, a text's edits, a bi
 methods, which callers bring into scope with `use typekin::prelude::*`; operators keep their syntax and need no import.
 The nightly mode moves everything to `const` facet traits. `typekin::prelude` also brings `IntKin`, `FloatKin`, and
 `TextKin`. `external_path = PATH` overrides `::typekin::facet`. It cannot be combined with `without = external`.
+
+## Attribute Macro Inventory and Item Requirements
+
+The supported public attribute macros are:
+
+- `#[typekin::integral]`: over a one-field tuple struct whose field is a primitive integer. Generic declarations require
+  a private value field.
+- `#[typekin::sequential]`, `#[typekin::wrapping]`, `#[typekin::circular]`, `#[typekin::delta]`, `#[typekin::nominal]`,
+  `#[typekin::counter]`, `#[typekin::limit]`, and `#[typekin::saturating]`: `integral` with a fixed overlay.
+- `#[typekin::normalized_float]`, `#[typekin::ieee_float]`, and `#[typekin::total_float]`: over a one-field tuple struct
+  whose field is `f32` or `f64`. Generic declarations require a private value field.
+- `#[typekin::point]`: the fixed `point` overlay over either an integer or a float field.
+- `#[typekin::bitflag]`: over a non-generic unit enum with an integral `repr`.
+- `#[typekin::packed]`: over a non-generic struct with named fields, each carrying one `#[bits(LO..HI)]`,
+  `#[bits(LO..=HI)]`, or `#[bit(N)]`, with `repr = u8 | u16 | u32 | u64 | u128`.
+- `#[typekin::text]`: over a non-generic one-field tuple struct whose field is an unqualified `String`, `Box<str>`,
+  `Arc<str>`, or `&'static str`.
+- `#[typekin::tree]`: over an empty, non-generic marker trait; it emits branch traits and zero-sized marker leaves.
+- `#[typekin::friend]`: over concrete, non-generic structs, enums, or unions. This is the underlying machinery of other
+  macros.
+
+## Workspace crates
+
+| Crate             | Role                                                                                    |
+| ----------------- | --------------------------------------------------------------------------------------- |
+| `typekin`         | Re-exports the macros, `typekin::proof`, and, by default, `typekin::facet`.             |
+| `typekin-macro`   | Implements the procedural macros that turn annotated Rust items into types and APIs.    |
+| `typekin-proof`   | Defines domains and checks proofs at compile time, even with `without = external`.      |
+| `typekin-facet`   | Provides shared traits and methods for generated types. The `facet` feature enables it. |
+| `typekin-example` | Holds runnable examples and their macro expansions. It cannot be used as a dependency.  |

@@ -196,7 +196,7 @@ mod text {
 
     #[test]
     fn from_str_reads_names_and_bits() {
-        let text = " Read | 0x8 ";
+        let text = "Read | 0x8";
         let value = text.parse::<PermValue>().unwrap();
         assert_eq!(value.bits(), 0b1001);
     }

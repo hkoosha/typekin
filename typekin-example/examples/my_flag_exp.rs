@@ -1551,14 +1551,13 @@ mod my_flag {
             type Err = ();
             #[inline(always)]
             fn from_str(source: &str) -> Result<Self, Self::Err> {
-                return Self::from_name(source.trim()).ok_or(());
+                return Self::from_name(source).ok_or(());
             }
         }
         impl core::str::FromStr for MyFlags {
             type Err = ();
             #[inline(always)]
             fn from_str(source: &str) -> Result<Self, Self::Err> {
-                let source = source.trim();
                 let bits = match typekin::facet::flags::parse::<MyFlag>(source)
                 {
                     Ok(bits) => bits,

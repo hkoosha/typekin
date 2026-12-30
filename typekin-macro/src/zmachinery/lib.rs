@@ -1426,6 +1426,9 @@ pub(crate) struct ValidationCfg {
     resolved: Option<Resolved>,
     /// Whether 0 is invalid. Only for packed types with `with = non_zero`.
     non_zero: bool,
+    /// `normalized_float`: `-0.0` is stored as `0.0`, so your functions get
+    /// `0.0` too.
+    pub(crate) positive_zero: bool,
     /// The primitive, once it is known.
     subject: Option<Num>,
 }
@@ -1458,13 +1461,19 @@ impl ValidationCfg {
         self.owner = Some(owner);
     }
 
-    /// The code that calls one of your functions.
+    /// The code that calls one of your functions. It gets the value as it will
+    /// be stored. Otherwise it could accept a `-0.0` and reject the `0.0` that
+    /// is stored instead (ADR 0004).
     fn call(
         &self,
         callback: &Function,
         value: &TokenStream,
     ) -> TokenStream {
-        return call_callback(callback, self.owner.as_ref(), value);
+        let owner = self.owner.as_ref();
+        if self.positive_zero {
+            return call_callback(callback, owner, &quote! { #value + 0.0 });
+        }
+        return call_callback(callback, owner, value);
     }
 
     /// All conditions one by one, each with its text for the error message.

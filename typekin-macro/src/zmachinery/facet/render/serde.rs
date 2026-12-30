@@ -309,7 +309,6 @@ fn flag_fns() -> TokenStream {
             where
                 __E: ::serde::de::Error,
             {
-                let __source = __source.trim();
                 let __bits = match flags::parse::<V::Flag>(__source) {
                     ::core::result::Result::Ok(__bits) => __bits,
                     ::core::result::Result::Err(_) => {

@@ -1,9 +1,6 @@
 #[cfg(test)]
 mod tests {
-    use std::path::{
-        Path,
-        PathBuf,
-    };
+    use std::path::PathBuf;
     use std::process::Command;
 
     use proc_macro2::{
@@ -137,17 +134,13 @@ mod tests {
         }
     }
 
-    /// Renders `generated` into `directory` as `name`, formatted, doc
-    /// attributes as `///`. Never a checked-in file: `xscript/facet_gen.sh`
-    /// validates the staged set before it publishes any of it.
-    fn stage(
-        directory: &Path,
+    /// Writes `generated` as the checked-in module `name`, formatted, doc
+    /// attributes as `///`.
+    fn write(
         name: &str,
         generated: &TokenStream,
     ) {
-        let created = std::fs::create_dir_all(directory);
-        assert!(created.is_ok(), "cannot create {}", directory.display());
-        let path = directory.join(name);
+        let path = facet_file(name);
         let written = std::fs::write(&path, generated.to_string());
         assert!(written.is_ok(), "cannot write {}", path.display());
         let toolchain = std::env::var("TYPEKIN_NIGHTLY")
@@ -169,16 +162,15 @@ mod tests {
         );
     }
 
-    /// The checked-in module `name` holds `generated`, read and compared,
-    /// never written. With `TYPEKIN_FACET_STAGE` set (by `just facet-gen`), the
-    /// module is rendered into that directory instead and nothing is
-    /// compared.
+    /// The checked-in module `name` holds `generated`, read and compared. With
+    /// `TYPEKIN_FACET_WRITE` set (by `just facet-gen`), the module is written
+    /// instead and nothing is compared.
     fn assert_current(
         name: &str,
         generated: TokenStream,
     ) {
-        if let Some(directory) = std::env::var_os("TYPEKIN_FACET_STAGE") {
-            stage(Path::new(&directory), name, &generated);
+        if std::env::var_os("TYPEKIN_FACET_WRITE").is_some() {
+            write(name, &generated);
             return;
         }
         let path = facet_file(name);

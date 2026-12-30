@@ -868,7 +868,6 @@ impl Maker {
         };
 
         return quote! {
-            let __source = __source.trim();
             #parts
 
             #parsed
@@ -926,7 +925,7 @@ impl Maker {
                 fn from_str(
                     __source: &::core::primitive::str,
                 ) -> ::core::result::Result<Self, Self::Err> {
-                    return Self::from_name(__source.trim()).ok_or(());
+                    return Self::from_name(__source).ok_or(());
                 }
             }
 
@@ -1652,7 +1651,6 @@ impl Maker {
         let vl = &self.vl;
         let el = &self.el;
         let konst = &self.konst.iterator;
-        let track_caller = self.track_retain();
         let ops = BitOps { int: None };
         let [
             items,
@@ -1669,7 +1667,7 @@ impl Maker {
                 &quote! { #ty },
                 &quote! { 0 },
                 &ops,
-                track_caller.as_ref(),
+                &quote! { #vl::try_make },
             );
         });
 

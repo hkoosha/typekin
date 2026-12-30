@@ -29,6 +29,7 @@ pub use machinery::proc::*;
 pub mod machinery;
 
 mod asm_case_compile_time;
+mod asm_case_data;
 mod asm_case_domain_int;
 mod asm_case_error;
 mod asm_case_facet_int;
@@ -151,6 +152,7 @@ mod test_compile_fail_slow;
 mod test_compile_pass_slow;
 mod test_compile_time_asm_slow;
 mod test_cross_asm_slow;
+mod test_data_asm_slow;
 mod test_domain_asm_slow;
 mod test_error_asm_slow;
 mod test_facet_asm_slow;

@@ -1627,7 +1627,7 @@ mod tests {
                         "{source}: a fixed-width counterexample applies at every width"
                     );
                 }
-                Closure::Unknown { .. } => {}
+                Closure::Unknown { .. } | Closure::TooManyPieces => {}
                 Closure::Ineligible(atom) => {
                     panic!("{source}: ineligible at {atom}")
                 }

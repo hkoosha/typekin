@@ -398,7 +398,7 @@ mod tests {
         let combined = ThingyValue::ReadThing | ThingyValue::WritersBlock;
         assert_eq!(combined.to_string(), "ReadThing | WritersBlock");
         assert_eq!(
-            ThingyValue::from_str(" ReadThing | WritersBlock "),
+            ThingyValue::from_str("ReadThing | WritersBlock"),
             Ok(combined),
         );
 
@@ -424,6 +424,41 @@ mod tests {
         assert_eq!(ThingyValue::from_str("0x-8"), Err(()));
         assert_eq!(ThingyValue::from_str("0x100"), Err(()));
         assert_eq!(Thingy1Holder::from_str("0x8"), Err(()));
+    }
+
+    #[test]
+    fn text_with_outer_spaces_is_rejected() {
+        let text = " ReadThing ";
+        assert_eq!(Thingy::from_str(text), Err(()), "{text:?}");
+        assert_eq!(ThingyValue::from_str(text), Err(()), "{text:?}");
+    }
+
+    #[test]
+    fn inline_text_with_outer_spaces_is_rejected() {
+        let text = " Read ";
+        assert_eq!(InlineTextFlag::from_str(text), Err(()), "{text:?}");
+        assert_eq!(InlineTextFlagValue::from_str(text), Err(()), "{text:?}");
+    }
+
+    #[test]
+    fn text_with_other_spaces_around_the_separator_is_rejected() {
+        let (narrow, wide) = ("ReadThing|WritersBlock", "ReadThing  | 0x8");
+        assert_eq!(ThingyValue::from_str(narrow), Err(()), "{narrow:?}");
+        assert_eq!(ThingyValue::from_str(wide), Err(()), "{wide:?}");
+    }
+
+    #[test]
+    fn text_of_spaces_is_not_the_empty_set() {
+        let text = " ";
+        assert_eq!(ThingyValue::from_str(text), Err(()), "{text:?}");
+    }
+
+    #[test]
+    fn inline_text_reads_what_display_writes() {
+        let value = InlineTextFlagValue::from_bits_retain(0b1011);
+        let text = value.to_string();
+        assert_eq!(text, "Read | Write | 0x8");
+        assert_eq!(InlineTextFlagValue::from_str(&text), Ok(value));
     }
 
     #[test]
@@ -476,6 +511,28 @@ mod tests {
             &[Token::Str("Read | Nope")],
             "AutoSerdeFlagValue: text not AutoSerdeFlag names and hex bits: \
             Read | Nope",
+        );
+    }
+
+    #[test]
+    fn bitflag_serde_rejects_outer_spaces() {
+        assert_de_tokens_error::<Readable<AutoSerdeFlag>>(
+            &[Token::Str(" Read ")],
+            "AutoSerdeFlag: unknown flag name:  Read ",
+        );
+        assert_de_tokens_error::<Readable<AutoSerdeFlagValue>>(
+            &[Token::Str(" Read ")],
+            "AutoSerdeFlagValue: text not AutoSerdeFlag names and hex bits:  \
+            Read ",
+        );
+    }
+
+    #[test]
+    fn inline_bitflag_serde_rejects_outer_spaces() {
+        assert_de_tokens_error::<Readable<InlineTextFlagValue>>(
+            &[Token::Str(" Read ")],
+            "InlineTextFlagValue: text not InlineTextFlag names and hex \
+            bits:  Read ",
         );
     }
 
@@ -1233,6 +1290,56 @@ mod nested_domain {
 
         assert_eq!(values, [value], "{value:?}");
         assert_eq!(empty, 0);
+    }
+
+    #[test]
+    fn value_iterator_leaves_out_unknown_bits_invalid_alone() {
+        let bits = 0b1001;
+        let value = OffThreeFlagValue::try_make(bits);
+        assert!(value.is_ok(), "{bits:#b}");
+        let values = value.unwrap().iter().collect::<Vec<_>>();
+
+        assert_eq!(values, [OffThreeFlagValue::Low], "{bits:#b}");
+    }
+
+    #[test]
+    fn inline_value_iterator_leaves_out_unknown_bits_invalid_alone() {
+        let bits = 0b1001;
+        let value = OffThreeInlineFlagValue::try_make(bits);
+        assert!(value.is_ok(), "{bits:#b}");
+        let values = value.unwrap().iter().collect::<Vec<_>>();
+
+        assert_eq!(values, [OffThreeInlineFlagValue::Low], "{bits:#b}");
+    }
+
+    #[test]
+    fn value_iterator_yields_unknown_bits_valid_alone() {
+        let bits = 0b11_0001;
+        let value = OffThreeFlagValue::try_make(bits);
+        assert!(value.is_ok(), "{bits:#b}");
+        let values = value
+            .unwrap()
+            .iter()
+            .map(OffThreeFlagValue::raw)
+            .collect::<Vec<_>>();
+
+        assert_eq!(
+            values,
+            [
+                0b1,
+                0b11_0000
+            ]
+        );
+    }
+
+    #[test]
+    fn value_iterator_hint_allows_for_bits_left_out() {
+        let value = OffThreeFlagValue::try_make(0b1001).unwrap();
+        let ((least, most), left) = hint_after_first(value.iter());
+
+        assert_eq!(left, 0);
+        assert_eq!(least, 0);
+        assert!(most.is_some_and(|it| left <= it), "{left} <= {most:?}");
     }
 
     #[test]

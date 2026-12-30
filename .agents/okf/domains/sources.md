@@ -94,9 +94,8 @@ Paths beginning with `src/` are relative to `typekin-macro/`. See the [workspace
   and `Shift`), `num.rs` (the primitive layer `typekin::facet::num`), `wrap.rs` (the typekin-type traits: `CoreBits`, …,
   `TryIntoPrim`, `Counter`, `Text`, `TextString`, `TextEdit`), `flags.rs` (`FlagEnum`, `FlagSet`, `facet::flags`), and
   `serde.rs` (`facet::serde`); the unit test `src/ztests/unit/t_facet_gen.rs` only compares and fails when they are
-  stale, and `just facet-gen` (`xscript/facet_gen.sh`) renders them in a disposable copy of the workspace, builds and
-  checks the staged set there, and only then copies the changed files in, so a failed run leaves them untouched. Never
-  edit the generated modules by hand.
+  stale, and `just facet-gen` (`xscript/facet_gen.sh`) runs it with `TYPEKIN_FACET_WRITE` set, which writes them in
+  place. Never edit the generated modules by hand.
 
 ### Domain analysis
 

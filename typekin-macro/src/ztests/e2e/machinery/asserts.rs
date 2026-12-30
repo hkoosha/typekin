@@ -126,6 +126,34 @@ pub mod slow_asserts {
         }
     }
 
+    /// Each `wrapped` probe of `case` has more instructions than its `raw`
+    /// counterpart, on a cross target.
+    pub fn assert_cross_longer(
+        case: &'static AsmCase,
+        target: &'static str,
+        opt_level: OptLevel,
+        operations: &[Operation],
+    ) {
+        for build in builds(case, Some(target), opt_level) {
+            build.assert_isolated(case, operations);
+            for it in operations {
+                let raw = build.disassembly(it.raw).lines;
+                let wrapped = build.disassembly(it.wrapped).lines;
+                assert!(
+                    wrapped.len() > raw.len(),
+                    "case `{}` ({build}), {}: {} is not longer than {}\n\
+                    {}\n\n{}",
+                    case.name,
+                    it.name,
+                    it.wrapped,
+                    it.raw,
+                    wrapped.join("\n"),
+                    raw.join("\n"),
+                );
+            }
+        }
+    }
+
     fn assert_length(
         build: &Build,
         case: &AsmCase,

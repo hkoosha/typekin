@@ -108,6 +108,10 @@ pub(crate) enum Closure {
     /// Not proven, but there is no example. The results are somewhere in
     /// `lo..=hi`.
     Unknown { lo: Int, hi: Int, width: Width },
+
+    /// Not proven and without an example, because the domain has more ranges
+    /// than `MAX_PIECES`. Nothing is known about the results.
+    TooManyPieces,
 }
 
 /// What is known about a result (ADR 0005).
@@ -604,6 +608,8 @@ impl ResolvedDomain {
 
     /// Whether the result always fits into the primitive, valid or not (E13).
     /// Then there is no overflow. A division by zero is not considered here.
+    /// Shifts and remainders are never said to fit: a shift fails by its amount,
+    /// and `MIN % -1` panics although its result is 0.
     pub(crate) fn fits(
         &self,
         op: IntOp,
@@ -676,7 +682,8 @@ fn analyze(
                 && std::ptr::eq(forms[*it], forms[index]);
         });
     });
-    let mut verdicts = Vec::<Result<(), (Int, Int)>>::with_capacity(3);
+    let mut verdicts =
+        Vec::<Result<(), Option<(Int, Int)>>>::with_capacity(Width::COUNT);
     for width in Width::ALL {
         verdicts.push(match same[width.index()] {
             Some(it) => verdicts[it],
@@ -699,8 +706,10 @@ fn analyze(
             return refuted;
         }
     }
-    let (width, (lo, hi)) = failures[0];
-    return Closure::Unknown { lo, hi, width };
+    return match failures[0] {
+        (width, Some((lo, hi))) => Closure::Unknown { lo, hi, width },
+        (_, None) => Closure::TooManyPieces,
+    };
 }
 
 /// The same as `fits`, for one type and these ranges.
@@ -711,6 +720,9 @@ fn fits_in(
     ty: IntTy,
     domain: &IntervalSet,
 ) -> bool {
+    if is_shift(op) || matches!(op, IntOp::Rem | IntOp::RemEuclid) {
+        return false;
+    }
     let parts = domain
         .iter()
         .filter_map(|(lo, hi)| Part::new(*lo, *hi, ANY))
@@ -1458,12 +1470,12 @@ impl Analysis<'_> {
     }
 
     /// Whether every result is valid for this width. If not, the error is the
-    /// range of the results.
+    /// range of the results, or `None` if the domain has too many ranges.
     fn prove(
         &self,
         width: Width,
         operands: &OperandCache,
-    ) -> Result<(), (Int, Int)> {
+    ) -> Result<(), Option<(Int, Int)>> {
         let ty = self.types[width.index()];
         let form = self.forms[width.index()];
         // If everything is valid, the result is too.
@@ -1472,7 +1484,7 @@ impl Analysis<'_> {
         }
         // Too many ranges, for example a long `{…}` (E27).
         if form.pieces.len() > MAX_PIECES {
-            return Err((ty.min, ty.max));
+            return Err(None);
         }
         let results = operands.with(width, form, self.parts, |parts| {
             let rhs = self.rhs_parts(ty, parts);
@@ -1484,7 +1496,7 @@ impl Analysis<'_> {
         }
         let lo = results.iter().map(|it| it.lo).min().expect("a result");
         let hi = results.iter().map(|it| it.hi).max().expect("a result");
-        return Err((lo, hi));
+        return Err(Some((lo, hi)));
     }
 
     /// The ranges of the results.

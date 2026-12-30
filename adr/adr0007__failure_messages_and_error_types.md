@@ -53,7 +53,9 @@ one condition. For three small checks on a `u32`, that took 20 instructions with
 and a loop over many values was no longer vectorized. A numeric error already holds the rejected number. Its `Display`
 and `rejected_by()` therefore run the checks again, one by one, when somebody asks. Validation pays nothing and no
 result grows. A function may answer differently the second time; then the whole rule is reported, as `message()` and
-panics always do.
+panics always do. Several functions that need not be `const fn` cannot be told apart this way: if the first one accepts
+the value now, the next one would get the blame. Such an error names only the set or the whole rule and has no
+`rejected_by()`.
 
 **Text (G4).** Retaining an input buffer can cost more than explaining its rejection, so a text error cannot ask again.
 It records the failure instead: a named error identifies the first failed constraint and its location where applicable,
