@@ -11,10 +11,7 @@ use crate::domain::int_form::{
     Form,
     Opaque,
 };
-use crate::machinery::facet::base::{
-    DomainConsts,
-    Facet,
-};
+use crate::machinery::facet::base::DomainConsts;
 use crate::machinery::lib::unsafe_block;
 use crate::machinery::lit::declaration;
 use crate::machinery::quote::quote;
@@ -35,10 +32,9 @@ impl Maker {
         extremes: Option<&DomainConsts>,
     ) -> TokenStream {
         let cfg = &self.ctx.cfg;
-        let facet = cfg.facet.as_ref();
         let el = &self.el;
         let of_sign = of_sign(self.repr().is_signed());
-        let domain = Facet::proof(facet, "IntDomain");
+        let domain = quote! { ::typekin::proof::IntDomain };
         let table = self.validation_table();
         let ty = &self.target.ident;
         let hash = declaration(ty);
@@ -68,7 +64,7 @@ impl Maker {
         });
         return self.impl_trait(
             false,
-            Facet::proof(facet, "IntKin"),
+            quote! { ::typekin::proof::IntKin },
             quote! { #(#constants)* },
         );
     }
@@ -84,13 +80,12 @@ impl Maker {
         if !cfg.owns_value() {
             return TokenStream::new();
         }
-        let facet = cfg.facet.as_ref();
         let form = if let Some(form) = &cfg.source_form {
-            form.published(facet)
+            form.published()
         }
         else if cfg.validation.has_validation() {
             match self.validation_form(width) {
-                Ok(form) => form.published(facet),
+                Ok(form) => form.published(),
                 Err(reason) => {
                     let ty = self.target.ident.unraw().to_string();
                     let reason = reason.describe(&ty);

@@ -71,8 +71,9 @@ impl Maker {
         };
     }
 
-    /// The enum: `Invalid(5)` if the value was not valid, and `Arithmetic` if
-    /// there was no result, such as after an overflow under `checked` (ADR
+    /// The enum: `Invalid(5)` if the value was not valid, `Unrepresentable` if
+    /// the value of a friend doesn't fit into the primitive, and `Arithmetic`
+    /// if there was no result, such as after an overflow under `checked` (ADR
     /// 0007).
     fn error_enum(
         &self,
@@ -91,6 +92,16 @@ impl Maker {
                     quote! { ::core::write!(__formatter, "{}", __value) },
                 ),
                 head: self.failed_part(&quote! { *__value }),
+            });
+        }
+        if self.narrows() {
+            arms.push(ErrorArm {
+                declaration: quote! { Unrepresentable, },
+                pattern: quote! { Self::Unrepresentable },
+                message: self.message(Failure::Value),
+                display: quote! { Self::Unrepresentable },
+                context: None,
+                head: None,
             });
         }
         if self.ctx.cfg.wide.panic_at.fallible() {
@@ -169,6 +180,11 @@ impl Maker {
             };
             return quote! { if !(#it) { #name } else };
         });
+        let unrepresentable = self.narrows().then(|| {
+            return quote! {
+                Self::Unrepresentable => ::core::option::Option::None,
+            };
+        });
         let arithmetic = self.ctx.cfg.wide.panic_at.fallible().then(|| {
             return quote! { Self::Arithmetic => ::core::option::Option::None, };
         });
@@ -186,6 +202,7 @@ impl Maker {
                         Self::Invalid(__value @ _) => {
                             #(#checks)* { ::core::option::Option::None }
                         }
+                        #unrepresentable
                         #arithmetic
                     };
                 }

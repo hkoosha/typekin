@@ -117,7 +117,17 @@ mod my_flag {
             }
         }
         impl typekin::facet::Bit<MyFlags, Token> for MyFlag {}
-        impl typekin::facet::TryMake<MyFlags, Token> for MyFlag {}
+        impl typekin::facet::TryMake<MyFlags, Token> for MyFlag {
+            type Rejection = u128;
+            #[inline(always)]
+            fn try_make(self) -> Result<MyFlags, u128> {
+                return <MyFlags as typekin::facet::Typekin>::try_construct(
+                    <Self as typekin::facet::Seal<MyFlags, Token>>::conversion(
+                        self,
+                    ),
+                );
+            }
+        }
         impl typekin::facet::Make<MyFlags, Token> for MyFlag {}
         impl typekin::facet::Grant<(Token, Self)> for MyFlags {
             type Rights =
@@ -406,7 +416,7 @@ mod my_flag {
             #[inline(always)]
             pub fn try_of<T>(it: T) -> Result<MyFlags, u128>
             where
-                T: typekin::facet::TryMake<MyFlags, Token>,
+                T: typekin::facet::TryMake<MyFlags, Token, Rejection = u128>,
             {
                 return<T as typekin::facet::TryMake<MyFlags, Token> > ::try_make(it);
             }

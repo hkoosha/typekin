@@ -137,7 +137,12 @@ impl<X> Seal<SeqPoint<Inbound>, X> for Local {
     fn conversion(self) -> u32 { self.0 }
 }
 impl<X> Math<SeqPoint<Inbound>, X> for Local {}
-impl<X> typekin::facet::TryMake<SeqPoint<Inbound>, X> for Local {}
+impl<X> typekin::facet::TryMake<SeqPoint<Inbound>, X> for Local {
+    type Rejection = u32;
+    fn try_make(self) -> Result<SeqPoint<Inbound>, u32> {
+        return typekin::facet::Typekin::try_construct(self.0);
+    }
+}
 impl<X> typekin::facet::Make<SeqPoint<Inbound>, X> for Local {}
 
 pub fn from_local(value: Local) -> SeqPoint<Inbound> {
@@ -464,6 +469,21 @@ pub const BOTH: u8 = Perm::Read.inserted(Perm::Write).bits();
 pub const NAMED: Option<PermValue> = PermValue::from_name("Write");
 pub const KNOWN: u8 = PermValue::from_bits_retain(0b1101).known_bits();
 pub const FLAG: Result<Perm, PermValue> = PermValue::Exec.into_flag();
+
+#[typekin::bitflag(
+    repr = u8,
+    konst = nightly,
+    with = external,
+    integral = [domain = {0, 1, 2, 4}],
+)]
+pub enum Mode {
+    A = 1,
+    B = 2,
+    C = 4,
+}
+
+pub const REJECTED: Option<ModeValue> = ModeValue::from_bits(3);
+const _: () = assert!(REJECTED.is_none());
 "#,
 };
 

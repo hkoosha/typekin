@@ -40,8 +40,9 @@ sources:
   literals or functions, and text ANDs its declarative constraints (`len`, `chars`, `forbid`/`allow`,
   `case`; ADR 0032) and `parsed = T` (ADR 0033) with the functions, in that order; literals exclude them all.
 - Infallible operators and untrusted friend construction panic on invalid results. Integral `try_make`, `try_map`, and
-  `try_of` return the rejected raw value; `try_map` validates only the final mapped value, while `map` panics on
-  failure.
+  `try_of` return the rejected raw value, except that `try_of` returns an `Option` of it for a
+  [friend whose value may not fit](friends.md#construction-and-capabilities); `try_map` validates only the final mapped
+  value, while `map` panics on failure.
 - Select Serde on the declaration (`with = serde`), not by enabling a dependency feature. For conditional support,
   use `cfg_attr` to select the appropriate typekin attribute on the declaration. The consumer needs a direct `serde`
   dependency; its `derive` feature is unnecessary. For shared helpers see [facet features](facets.md#family-specific-traits).

@@ -725,7 +725,7 @@ mod port {
             #[track_caller]
             pub fn try_of<T>(it: T) -> Result<Port, u16>
             where
-                T: typekin::facet::TryMake<Port, Token>,
+                T: typekin::facet::TryMake<Port, Token, Rejection = u16>,
             {
                 return <T as typekin::facet::TryMake<Port, Token>>::try_make(
                     it,
@@ -2473,7 +2473,7 @@ mod packet {
             #[track_caller]
             pub fn try_of<T>(it: T) -> Result<Packet<D>, u32>
             where
-                T: typekin::facet::TryMake<Packet<D>, Token>,
+                T: typekin::facet::TryMake<Packet<D>, Token, Rejection = u32>,
             {
                 return<T as typekin::facet::TryMake<Packet<D> , Token> > ::try_make(it);
             }

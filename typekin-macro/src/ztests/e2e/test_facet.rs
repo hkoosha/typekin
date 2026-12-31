@@ -152,20 +152,24 @@ mod construct {
 }
 
 #[cfg(test)]
-mod external_path {
+mod friend {
     use super::*;
 
     #[test]
-    fn external_path_names_the_facet() {
-        let raw = 3;
-        let this = rebuild::<Elsewhere>(raw);
-        assert!(this.is_ok(), "{raw}");
-        assert_eq!(raw_of(this.unwrap()), raw);
+    fn a_positive_percentage_converts_to_a_count() {
+        let raw = 1;
+        let percent = Percent::try_make(raw).unwrap();
+        let count = Count::try_of(percent);
+
+        assert_eq!(count.map(raw_of), Ok(u32::from(raw)));
     }
 
     #[test]
-    fn external_path_self_is_the_declaring_module() {
+    fn a_percentage_of_zero_is_rejected_before_non_zero_storage() {
         let raw = 0;
-        assert_eq!(rebuild::<Nearby>(raw).map(raw_of), Err(raw));
+        let percent = Percent::try_make(raw).unwrap();
+        let count = Count::try_of(percent);
+
+        assert_eq!(count.unwrap_err(), Some(u32::from(raw)));
     }
 }

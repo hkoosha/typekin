@@ -91,7 +91,7 @@ mod position {
             #[inline(always)]
             pub fn try_of<T>(it: T) -> Result<Position, f32>
             where
-                T: typekin::facet::TryMake<Position, Token>,
+                T: typekin::facet::TryMake<Position, Token, Rejection = f32>,
             {
                 return<T as typekin::facet::TryMake<Position, Token> > ::try_make(it);
             }

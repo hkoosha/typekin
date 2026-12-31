@@ -285,15 +285,26 @@ impl Maker {
     }
 
     /// `try_of`: like `of`, but returns an error for an invalid value. The
-    /// error is the value itself, or the enum of `error = Name`.
+    /// error is the value itself, or the enum of `error = Name`. If the value
+    /// of a friend may not fit into the primitive and there is no enum, each
+    /// friend has its own error type: `Some(raw)` is an invalid value, and
+    /// `None` means that it doesn't fit.
     fn fn_conv_try_of(&self) -> TokenStream {
         let ty = &self.ctx.ty;
-        let rejection = self.rejection();
         let is_konst = self.konst_of();
         let konst = Konst::konst(is_konst);
         let what = self.ctx.friends.try_bound();
-        let bound = Konst::bound(is_konst, what.clone());
         let parameter = generated("__T");
+        let differs = self.ctx.error.is_none() && self.narrows();
+        let (required, rejection) = match differs {
+            true => (what.clone(), quote! { <#parameter as #what>::Rejection }),
+            false => {
+                let rejection = self.rejection();
+                let friends = &self.ctx.friends;
+                (friends.try_bound_rejecting(&rejection), rejection)
+            }
+        };
+        let bound = Konst::bound(is_konst, required);
         let fn_try_of = self.ctx.names.get(NumericName::TryOfFn);
         let FnAttrs { track_caller, .. } =
             FnAttrs::of(self.try_of_panics(), Output::MustUseType);
@@ -415,7 +426,7 @@ impl Maker {
             return TokenStream::new();
         }
 
-        let facet = self.ctx.cfg.facet.as_ref().is_some();
+        let facet = self.ctx.cfg.facet().is_some();
         let el = &self.el;
         let raw_fn = &self.ctx.raw_fn;
         let is_konst = self.ctx.cfg.konst_for(&[Konsts::Map]);

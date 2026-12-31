@@ -386,8 +386,6 @@ pub(crate) struct TypeWide {
     pub(crate) wording: zz::Wording,
     /// `round = ...`, and where you wrote it.
     pub(crate) round: Option<(Round, Span)>,
-    /// `external_path = ...`: where the facet crate is.
-    pub(crate) external_path: Option<Path>,
 }
 
 impl TypeWide {
@@ -408,7 +406,6 @@ impl TypeWide {
                 self.storage = Some(zz::parse_spanned_choice(rest)?)
             }
             Key::Round => self.round = Some(zz::parse_spanned_choice(rest)?),
-            Key::ExternalPath => self.external_path = Some(rest.parse()?),
             _ => return Ok(false),
         }
 
@@ -517,8 +514,6 @@ pub(crate) struct Cfg {
     /// Set by packed types: the ranges to publish, although a generated
     /// function checks the value.
     pub(crate) source_form: Option<Form>,
-    /// Where the facet crate is, if the type uses it (ADR 0038).
-    pub(crate) facet: Option<Facet>,
 }
 
 impl Cfg {
@@ -565,28 +560,15 @@ impl Cfg {
         );
     }
 
-    /// Uses the facet crate only if the type does that this one is a part of.
-    pub(crate) fn embed_facet(
-        &mut self,
-        facet: bool,
-        external_path: Option<Path>,
-    ) -> syn::Result<()> {
-        self.wide.external_path = external_path;
-        self.flags.set(NumericFlag::External, facet);
-        return self.settle_facet();
-    }
-
-    /// Finds the facet crate.
-    fn settle_facet(&mut self) -> syn::Result<()> {
-        let enabled = self.flags.has(NumericFlag::External);
-        self.facet = Facet::of(enabled, self.wide.external_path.as_ref())?;
-        return Ok(());
+    /// The shared traits are available in the two facet modes (ADR 0041).
+    pub(crate) fn facet(&self) -> Option<Facet> {
+        return self.flags.has(NumericFlag::External).then_some(Facet);
     }
 
     /// Whether the methods of the facet crate are `const`. That needs a nightly
     /// compiler. Without it, a `const` method must stay on the type itself.
     pub(crate) fn const_facet(&self) -> bool {
-        return self.facet.is_some() && self.konst_for(&[Konsts::Facet]);
+        return self.facet().is_some() && self.konst_for(&[Konsts::Facet]);
     }
 
     /// Whether `BITS` is on the type itself, and not in the facet crate.
@@ -617,7 +599,7 @@ impl Cfg {
     /// all of them, so the type must have all of them too. Bitflags have none
     /// to floats.
     pub(crate) fn facet_conversions(&self) -> bool {
-        return self.facet.is_some()
+        return self.facet().is_some()
             && self.flags.has(NumericFlag::TryInto)
             && self.flags.has(NumericFlag::IntoFloat);
     }
@@ -640,7 +622,7 @@ impl Cfg {
     /// Whether the code of the methods is in the facet crate. Not under
     /// `checked`, where they have other return types.
     fn facet_inline_bodies(&self) -> bool {
-        return self.facet.is_some() && !self.wide.panic_at.fallible();
+        return self.facet().is_some() && !self.wide.panic_at.fallible();
     }
 
     /// Whether `==` is derived. Only then can constants of the type be used in
@@ -1116,7 +1098,6 @@ impl Cfg {
         self.check_kind_settings()?;
         self.resolve_layers();
         self.settle_flags()?;
-        self.settle_facet()?;
         return self.check_denied();
     }
 

@@ -1041,7 +1041,7 @@ mod channel {
             #[inline(always)]
             pub fn try_of<T>(it: T) -> Result<Channel, u16>
             where
-                T: typekin::facet::TryMake<Channel, Token>,
+                T: typekin::facet::TryMake<Channel, Token, Rejection = u16>,
             {
                 return<T as typekin::facet::TryMake<Channel, Token> > ::try_make(it);
             }
@@ -3406,7 +3406,7 @@ mod percent {
             #[inline(always)]
             pub fn try_of<T>(it: T) -> Result<Percent, u8>
             where
-                T: typekin::facet::TryMake<Percent, Token>,
+                T: typekin::facet::TryMake<Percent, Token, Rejection = u8>,
             {
                 return<T as typekin::facet::TryMake<Percent, Token> > ::try_make(it);
             }
@@ -5518,7 +5518,7 @@ mod digit {
             #[inline(always)]
             pub fn try_of<T>(it: T) -> Result<Digit, u8>
             where
-                T: typekin::facet::TryMake<Digit, Token>,
+                T: typekin::facet::TryMake<Digit, Token, Rejection = u8>,
             {
                 return <T as typekin::facet::TryMake<Digit, Token>>::try_make(
                     it,
@@ -7227,7 +7227,7 @@ mod unit {
             #[inline(always)]
             pub fn try_of<T>(it: T) -> Result<Unit, f64>
             where
-                T: typekin::facet::TryMake<Unit, Token>,
+                T: typekin::facet::TryMake<Unit, Token, Rejection = f64>,
             {
                 return <T as typekin::facet::TryMake<Unit, Token>>::try_make(
                     it,

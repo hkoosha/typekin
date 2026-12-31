@@ -88,7 +88,11 @@ mod control_revision {
             #[track_caller]
             pub fn try_of<T>(it: T) -> Result<ControlRevision, u64>
             where
-                T: typekin::facet::TryMake<ControlRevision, Token>,
+                T: typekin::facet::TryMake<
+                        ControlRevision,
+                        Token,
+                        Rejection = u64,
+                    >,
             {
                 return <T as typekin::facet::TryMake<
                     ControlRevision,
@@ -937,7 +941,7 @@ mod retry {
             #[inline(always)]
             pub fn try_of<T>(it: T) -> Result<Retry, u8>
             where
-                T: typekin::facet::TryMake<Retry, Token>,
+                T: typekin::facet::TryMake<Retry, Token, Rejection = u8>,
             {
                 return <T as typekin::facet::TryMake<Retry, Token>>::try_make(
                     it,

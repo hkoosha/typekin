@@ -248,12 +248,13 @@ fn protocol(variant: Variant) -> TokenStream {
 
         /// A friend `W`'s `try_of` takes: its value, validated.
         pub #konst trait TryMake<W: #typekin, Token>: #seal + ::core::marker::Sized {
-            /// The friend as `W`, or what `W`'s `try_make` rejects.
-            #[inline(always)]
-            #[track_caller]
-            fn try_make(self) -> ::core::result::Result<W, W::Error> {
-                return W::try_construct(<Self as Seal<W, Token>>::conversion(self));
-            }
+            /// Why `W` rejects the friend: `W::Error`, or `Option<W::Raw>` where
+            /// the friend's value may not fit `W::Raw` and `W` has no named error.
+            /// `None` is a value that does not fit.
+            type Rejection;
+
+            /// The friend as `W`, or why `W` rejects it.
+            fn try_make(self) -> ::core::result::Result<W, Self::Rejection>;
         }
 
         /// A friend `W`'s `of` takes: its value, validated, panicking on a
@@ -424,12 +425,27 @@ fn grants(variant: Variant) -> TokenStream {
         else {
             variant.bound(quote! { Seal<W, Token> })
         };
+        // `Make` has a default, but `TryMake` can't: only the friend knows its
+        // error.
+        let body = matches!(grant, Grant::TryMake).then(|| {
+            return quote! {
+                type Rejection = W::Error;
+
+                #[inline(always)]
+                #[track_caller]
+                fn try_make(self) -> ::core::result::Result<W, W::Error> {
+                    return W::try_construct(<Self as Seal<W, Token>>::conversion(self));
+                }
+            };
+        });
         return quote! {
             #konst impl<W, Token, P, #free> #name<W, Token> for P
             where
                 W: #typekin + Grant<(Token, P), Rights = Rights<#selection>>,
                 P: Builtin<W, W::Raw> + #parent,
-            {}
+            {
+                #body
+            }
         };
     });
     return quote! {

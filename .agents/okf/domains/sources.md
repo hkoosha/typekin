@@ -85,7 +85,7 @@ Paths beginning with `src/` are relative to `typekin-macro/`. See the [workspace
 
 ### Facet generation
 
-- `src/machinery/facet/`: the shared traits for facet modes (ADR 0038, ADR 0041). `base.rs` holds its path (`Facet`),
+- `src/machinery/facet/`: the shared traits for facet modes (ADR 0038, ADR 0041). `base.rs` holds the `Facet` marker,
   the failure kinds whose `FAILURE_*` constants `Typekin` holds (`FACET_FAILURES`), the base trait impl every family
   shares (`BaseParts`), and the domain's extremes (`DomainConsts`), from which the published domain's `with_extremes` is
   written; `rows.rs` places each forward row in one primitive trait and its type trait (`ROW_TRAITS`). `render/`,

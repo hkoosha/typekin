@@ -628,12 +628,13 @@ mod inherent {
     }
 
     #[test]
-    fn renamed_facet_prelude_supplies_checked_methods() {
-        use crate::fx_facet::Nearby;
-        use crate::fx_facet::kin::prelude::*;
+    fn facet_prelude_supplies_checked_methods() {
+        use typekin::prelude::*;
 
-        let one = Nearby::try_make(1).unwrap();
-        assert_eq!(one.checked_add(2_u8).map(Nearby::raw), Some(3));
-        assert_eq!(Nearby::checked_sub(one, one), None);
+        use crate::fx_facet::Count;
+
+        let one = Count::try_make(1).unwrap();
+        assert_eq!(one.checked_add(2_u32).map(Count::raw), Some(3));
+        assert_eq!(Count::checked_sub(one, one), None);
     }
 }

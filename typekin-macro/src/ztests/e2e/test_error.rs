@@ -1,6 +1,10 @@
 use typekin::prelude::*;
 
 use crate::fx_error::*;
+use crate::fx_friendship::{
+    CheckedNarrow,
+    NamedNarrow,
+};
 use crate::*;
 
 #[cfg(test)]
@@ -409,6 +413,13 @@ mod sizes {
             size_of::<Result<Slot128, Slot128Error>>(),
             size_of::<Result<PlainSlot128, u128>>(),
         );
+    }
+
+    #[test]
+    fn try_of_a_friend_that_may_not_fit_keeps_its_size() {
+        let plain = size_of::<Result<CheckedNarrow, u8>>();
+        assert_eq!(size_of_output(|| CheckedNarrow::try_of(1i16)), plain);
+        assert_eq!(size_of_output(|| NamedNarrow::try_of(1i16)), plain);
     }
 
     #[test]

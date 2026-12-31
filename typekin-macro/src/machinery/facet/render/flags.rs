@@ -21,6 +21,7 @@ use crate::machinery::facet::render::traits::{
     Variant,
     doc,
 };
+use crate::machinery::facet::render::wrap::built_ok;
 use crate::machinery::lib::Named as _;
 use crate::machinery::quote::quote;
 use crate::typ::bitflag::methods::{
@@ -61,6 +62,7 @@ fn flag_enum(variant: Variant) -> TokenStream {
         visibility: None,
         konst: None,
         track_caller: Some(quote! { #[track_caller] }),
+        track_rejecting: Some(quote! { #[track_caller] }),
         docs: true,
         value: quote! { <Self::Value as FlagSet> },
         output: quote! { Self::Value },
@@ -168,6 +170,7 @@ fn flag_set(variant: Variant) -> TokenStream {
         konst_conversion: None,
         konst_iterator: None,
         track_caller: Some(quote! { #[track_caller] }),
+        track_rejecting: Some(quote! { #[track_caller] }),
         raw: quote! { Self::Raw },
         flag: quote! { Self::Flag },
         bits: quote! { Typekin::raw(self) },
@@ -177,6 +180,7 @@ fn flag_set(variant: Variant) -> TokenStream {
                 ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_VALUE),
             }
         },
+        try_from_bits: built_ok(quote! { __bits }),
         known: quote! { Self::ALL },
         zero: quote! { <Self::Raw as #int>::ZERO },
         iter_flags: quote! { flags::IterFlags::<Self> },

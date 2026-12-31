@@ -989,9 +989,10 @@ fn fold_divisible(
     };
 }
 
-/// `mul(d)`, if `d` is larger than every value. Then only 0 is a multiple. For
-/// signed types there can be one more: `-128` is a multiple of `128`, which is
-/// not an `i8`.
+/// `mul(d)`, if `d` is larger than every value. That only happens for `usize`
+/// and `isize`, because `d` must fit for at least one width. Then only 0 is a
+/// multiple. For `isize` there can be one more: with 16 bits, `-32_768` is a
+/// multiple of `32_768`, which is too large itself.
 fn beyond_divisor(
     operand: &Operand,
     divisor: Int,

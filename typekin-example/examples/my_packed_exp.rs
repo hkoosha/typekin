@@ -1024,7 +1024,7 @@ mod page_id {
             #[inline(always)]
             pub fn try_of<T>(it: T) -> Result<PageId, u8>
             where
-                T: typekin::facet::TryMake<PageId, Token>,
+                T: typekin::facet::TryMake<PageId, Token, Rejection = u8>,
             {
                 return <T as typekin::facet::TryMake<PageId, Token>>::try_make(
                     it,
@@ -2879,7 +2879,7 @@ mod version {
             #[inline(always)]
             pub fn try_of<T>(it: T) -> Result<Version, u8>
             where
-                T: typekin::facet::TryMake<Version, Token>,
+                T: typekin::facet::TryMake<Version, Token, Rejection = u8>,
             {
                 return<T as typekin::facet::TryMake<Version, Token> > ::try_make(it);
             }
@@ -4235,7 +4235,13 @@ mod page_state {
             }
         }
         impl typekin::facet::Bit<PageStateValue, Token> for PageState {}
-        impl typekin::facet::TryMake<PageStateValue, Token> for PageState {}
+        impl typekin::facet::TryMake<PageStateValue, Token> for PageState {
+            type Rejection = u8;
+            #[inline(always)]
+            fn try_make(self) -> Result<PageStateValue, u8> {
+                return<PageStateValue as typekin::facet::Typekin> ::try_construct(<Self as typekin::facet::Seal<PageStateValue, Token> > ::conversion(self),);
+            }
+        }
         impl typekin::facet::Make<PageStateValue, Token> for PageState {}
         impl typekin::facet::Grant<(Token, Self)> for PageStateValue {
             type Rights =
@@ -4506,7 +4512,11 @@ mod page_state {
             #[inline(always)]
             pub fn try_of<T>(it: T) -> Result<PageStateValue, u8>
             where
-                T: typekin::facet::TryMake<PageStateValue, Token>,
+                T: typekin::facet::TryMake<
+                        PageStateValue,
+                        Token,
+                        Rejection = u8,
+                    >,
             {
                 return<T as typekin::facet::TryMake<PageStateValue, Token> > ::try_make(it);
             }

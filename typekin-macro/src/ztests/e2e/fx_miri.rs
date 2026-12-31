@@ -293,7 +293,8 @@ fn int_operations_match_the_primitive() {
 };
 
 /// Operations rustc proves by enumeration over a callback build through
-/// `proven`, here into `NonZero` storage (U2), which the domain infers.
+/// `proven`, here into `NonZero` storage (U2). `storage = default` keeps it:
+/// a hull this small would otherwise get enum storage, whose writes check.
 pub(crate) const MIRI_ENUMERATED_OPERATIONS: Case = Case {
     name: "enumerated_operations",
     source: r#"
@@ -301,7 +302,11 @@ const fn is_odd(raw: u8) -> bool {
     return raw % 2 == 1;
 }
 
-#[typekin::integral(domain = 1.. & self::is_odd(_), prove = [mul, bitor(u8)])]
+#[typekin::integral(
+    domain = 1.. & self::is_odd(_),
+    storage = default,
+    prove = [mul, bitor(u8)],
+)]
 pub struct Odd(u8);
 
 #[test]
@@ -370,8 +375,9 @@ impl Liar {
     }
 }
 
-/// `NonZero` storage written unchecked after validation (U2).
-#[typekin::integral(domain = 1..=100, friend = Within for Liar)]
+/// `NonZero` storage written unchecked after validation (U2), which
+/// `storage = default` keeps instead of enum storage.
+#[typekin::integral(domain = 1..=100, storage = default, friend = Within for Liar)]
 pub struct Present(u8);
 
 /// Enum storage (U5) read with its hull assumed (U1).
@@ -384,6 +390,13 @@ pub struct Pair {
     pub liar: Liar,
     #[bits(8..16)]
     pub present: Present,
+}
+
+#[test]
+fn within_constructs_a_valid_value_from_a_liar() {
+    for raw in [1, 100] {
+        assert_eq!(Present::of(Liar(raw)).raw(), raw);
+    }
 }
 
 #[test]

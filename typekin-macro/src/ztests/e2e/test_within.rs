@@ -270,7 +270,7 @@ mod validated_friends {
 
         let sparse = Sparse::try_of(three);
 
-        assert_eq!(sparse.unwrap_err(), 3, "{three:?}");
+        assert_eq!(sparse.unwrap_err(), Some(3), "{three:?}");
     }
 }
 
@@ -402,7 +402,7 @@ mod unvouched {
 
         let share = Share::try_of(lying);
 
-        assert_eq!(share.unwrap_err(), 200, "{lying:?}");
+        assert_eq!(share.unwrap_err(), Some(200), "{lying:?}");
     }
 
     #[test]

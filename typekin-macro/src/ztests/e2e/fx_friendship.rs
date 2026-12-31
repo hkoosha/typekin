@@ -569,3 +569,47 @@ pub(crate) struct Word(u32);
     friend = [Make for i16, Make for u8],
 )]
 pub(crate) struct CheckedNarrow(u8);
+
+/// Under `without = external`, a narrowing friend beside a `mapped` one,
+/// which keeps the plain raw value as its error.
+#[typekin::integral(
+    domain = 1..=10,
+    without = external,
+    friend = Make for i16,
+    mapped = Make for probe_raw(Probe),
+)]
+pub(crate) struct InlineNarrow(u8);
+
+/// A narrowing friend with `error = Name`.
+#[typekin::integral(
+    domain = 1..=10,
+    error = NamedNarrowError,
+    friend = Make for i16,
+)]
+pub(crate) struct NamedNarrow(u8);
+
+/// `error = Name` without validation: only a value that does not fit is
+/// rejected.
+#[typekin::integral(
+    overlay = checked,
+    error = CheckedCountError,
+    friend = Make for u64,
+)]
+pub(crate) struct CheckedCount(u8);
+
+/// A source wider than the raw type of `FromWide`.
+#[typekin::integral]
+pub(crate) struct WideSample(u16);
+
+/// A narrowing friend that is a typekin type.
+#[typekin::integral(domain = ..=10, friend = Make for WideSample)]
+pub(crate) struct FromWide(u8);
+
+/// A narrowing friend in constants.
+#[typekin::integral(
+    domain = 1..=10,
+    konst = nightly,
+    without = external,
+    friend = Make for i16,
+)]
+pub(crate) struct ConstNarrow(u8);

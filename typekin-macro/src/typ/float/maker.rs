@@ -41,10 +41,7 @@ use typekin_proof::{
 
 use crate::domain::float::FloatForm;
 use crate::domain::int_form::Opaque;
-use crate::machinery::facet::base::{
-    DomainConsts,
-    Facet,
-};
+use crate::machinery::facet::base::DomainConsts;
 use crate::machinery::forward::{
     CoreFwd,
     InDomain,
@@ -252,10 +249,9 @@ impl Maker {
 
     /// The same as code.
     fn float_kind_tokens(&self) -> TokenStream {
-        let kind = Facet::proof(self.ctx.cfg.facet.as_ref(), "FloatKind");
         return match self.float_kind() {
-            FloatKind::F32 => quote! { #kind::F32 },
-            FloatKind::F64 => quote! { #kind::F64 },
+            FloatKind::F32 => quote! { ::typekin::proof::FloatKind::F32 },
+            FloatKind::F64 => quote! { ::typekin::proof::FloatKind::F64 },
         };
     }
 
@@ -264,9 +260,8 @@ impl Maker {
         &self,
         form: &FloatForm,
     ) -> TokenStream {
-        let ty = Facet::proof(self.ctx.cfg.facet.as_ref(), "FloatForm");
         let (constructor, set) = self.float_set_tokens(form);
-        return quote! { #ty::#constructor(#set) };
+        return quote! { ::typekin::proof::FloatForm::#constructor(#set) };
     }
 
     /// The values that are valid for this type, as an argument for a proof.
@@ -274,11 +269,11 @@ impl Maker {
         &self,
         form: &FloatForm,
     ) -> TokenStream {
-        let within =
-            Facet::internal(self.ctx.cfg.facet.as_ref(), "float_within");
         let kind = self.float_kind_tokens();
         let (_, set) = self.float_set_tokens(form);
-        return quote! { #within::FloatSet::new(#kind, #set) };
+        return quote! {
+            ::typekin::proof::internal::float_within::FloatSet::new(#kind, #set)
+        };
     }
 
     /// The ranges and the flags as code, and the name of the function that
@@ -287,8 +282,7 @@ impl Maker {
         &self,
         form: &FloatForm,
     ) -> (TokenStream, TokenStream) {
-        let interval =
-            Facet::proof(self.ctx.cfg.facet.as_ref(), "FloatInterval");
+        let interval = quote! { ::typekin::proof::FloatInterval };
         let kind = self.float_kind();
         let constructor = format_ident!("{}", self.el.name());
         let FloatForm { intervals, flags } = form;
@@ -297,7 +291,7 @@ impl Maker {
             let (lo, hi) = (end(it.lo), end(it.hi));
             return quote! { #interval::#constructor(#lo, #hi) };
         });
-        let flags = self.float_flags_tokens(*flags);
+        let flags = Self::float_flags_tokens(*flags);
         let set = quote! {
             &[#(#intervals),*], #flags
         };
@@ -305,11 +299,8 @@ impl Maker {
     }
 
     /// The flags as code: whether NaN and the two zeros are included.
-    fn float_flags_tokens(
-        &self,
-        flags: FloatFlags,
-    ) -> TokenStream {
-        let ty = Facet::proof(self.ctx.cfg.facet.as_ref(), "FloatFlags");
+    fn float_flags_tokens(flags: FloatFlags) -> TokenStream {
+        let ty = quote! { ::typekin::proof::FloatFlags };
         let FloatFlags {
             nan,
             neg_zero,
@@ -376,7 +367,7 @@ impl Maker {
                         neg_zero: domain.admits_zero(true),
                         pos_zero: domain.admits_zero(false),
                     });
-                    let flags = self.float_flags_tokens(flags);
+                    let flags = Self::float_flags_tokens(flags);
                     quote! { .with_flags(#flags) }
                 });
                 quote! { .without_form(#why) #flags }
@@ -391,8 +382,7 @@ impl Maker {
         extremes: Option<&DomainConsts>,
     ) -> TokenStream {
         let cfg = &self.ctx.cfg;
-        let kin = Facet::proof(cfg.facet.as_ref(), "FloatKin");
-        let domain = Facet::proof(cfg.facet.as_ref(), "FloatDomain");
+        let domain = quote! { ::typekin::proof::FloatDomain };
         let kind = self.float_kind_tokens();
         let shape = self.float_source_shape();
         let extremes = extremes.map(|it| it.builder(Width::ALL[0]));
@@ -415,7 +405,7 @@ impl Maker {
         };
         return self.impl_trait(
             false,
-            kin,
+            quote! { ::typekin::proof::FloatKin },
             quote! { const DOMAIN: #domain<Self> = #value; },
         );
     }
@@ -487,14 +477,11 @@ impl Maker {
 
     /// What a friend published. It can be an integer or a float, and the
     /// compiler finds out which.
-    pub(crate) fn float_friend_domain(
-        &self,
-        friend: &Friend,
-    ) -> TokenStream {
-        let within =
-            Facet::internal(self.ctx.cfg.facet.as_ref(), "float_within");
+    pub(crate) fn float_friend_domain(friend: &Friend) -> TokenStream {
         let path = friend.source_path();
-        return quote! { <#path as #within::Source<_>>::DOMAIN };
+        return quote! {
+            <#path as ::typekin::proof::internal::float_within::Source<_>>::DOMAIN
+        };
     }
 
     /// The start of a proof: what the friend published. It also checks that the
@@ -505,8 +492,7 @@ impl Maker {
         friend: &Friend,
     ) -> TokenStream {
         if let Some(Num::Int(primitive)) = friend.source_primitive() {
-            let within =
-                Facet::internal(self.ctx.cfg.facet.as_ref(), "float_within");
+            let within = quote! { ::typekin::proof::internal::float_within };
             let source = self.int_within_source(friend, Some(primitive));
             return quote! {
                 let __source = &#within::SourceDomain::Int(#source);
@@ -514,7 +500,7 @@ impl Maker {
         }
         let path = friend.source_path();
         let raw = friend.reader(self.ctx.names.get(NumericName::RawFn));
-        let domain = self.float_friend_domain(friend);
+        let domain = Self::float_friend_domain(friend);
         return quote! {
             let __source = &#domain;
             __source.check_raw(<#path>::#raw);
@@ -530,10 +516,10 @@ impl Maker {
         let source = self.float_proof_source(friend);
         let kind = self.float_kind_tokens();
         let head = self.float_within_head(friend);
-        let within =
-            Facet::internal(self.ctx.cfg.facet.as_ref(), "float_within");
         let target = match self.float_form() {
-            Ok(None) => quote! { #within::FloatSet::full(#kind) },
+            Ok(None) => quote! {
+                ::typekin::proof::internal::float_within::FloatSet::full(#kind)
+            },
             Ok(Some(form)) => self.float_target_set(&form),
             Err(why) => {
                 let table = self.float_table_proof(friend, &head, &why);
@@ -574,7 +560,7 @@ impl Maker {
         &self,
         friend: &Friend,
     ) -> TokenStream {
-        let source = self.float_friend_domain(friend);
+        let source = Self::float_friend_domain(friend);
         let form = self
             .float_form()
             .expect("`implies` found the form")

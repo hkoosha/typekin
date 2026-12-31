@@ -58,8 +58,8 @@ The repository is a Cargo workspace of five crates:
   `same` for text lists). `test_hot_slow` checks it against the functions rustc emits for a consumer (`fx_hot`): extend
   that consumer with a new kind of generated code. Evaluate every other proof call, domain accessors included, in a
   `const`.
-- `typekin-facet/`: the facet traits that the facet modes implement (`no_std`; behind its default feature `traits`); it
-  re-exports `typekin-proof` as `proof`, so `{external_path}::proof` resolves.
+- `typekin-facet/`: the facet traits that the facet modes implement (`no_std`; behind its default feature `traits`).
+  Generated code reaches the proof crate through `typekin`, independently of the facet traits.
 
 The workspace root holds the shared manifest and lock file, the docs (`*.md`, `adr/`, `arena/`), `xscript/`, the
 `justfile`, and `target/`, with the fixture crates in `target/typekin-fixtures/`. Fixture crates depend on `typekin/`

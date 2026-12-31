@@ -300,7 +300,8 @@ clamping constructor. Floats have only `make_clamped`, which panics on NaN.
 ### Error types
 
 `error = Name` replaces the raw value and `()` in the fallible results with generated types: the enum `Name`
-(`Invalid(Raw)`, and `Arithmetic` under `checked`) for `try_make`, `try_map`, `try_of`, and `checked` operators, and the
+(`Invalid(Raw)`, `Unrepresentable` with a friend whose value may not fit the raw type, and `Arithmetic` under `checked`)
+for `try_make`, `try_map`, `try_of`, and `checked` operators, and the
 zero-sized `{Type}ParseError` for `FromStr`. Each has `message()`, `Display`, and `core::error::Error`, and no `Result`
 grows. `noun = "retry limit"` words the messages for your users (`retry limit not in 1..=10`); `message = "..."`
 replaces the ingress message.
@@ -903,7 +904,9 @@ fn main() {
 
 The syntax is `[CAPABILITY + ... for] TYPE`, one entry or a bracketed list, with `FUNCTION(TYPE)` in place of the type
 under `mapped`. Without a capability, integers and floats grant `Math`; text needs `Make` and a bitflag's root needs
-`Bit`. `of` panics on an invalid value and `try_of` returns `try_make`'s error.
+`Bit`. `of` panics on an invalid value and `try_of` returns `try_make`'s error. For an integer friend whose value may
+not fit the raw type, the error is an `Option`: `Some` holds the rejected raw value, and `None` means that the value does
+not fit. A named error has `Unrepresentable` instead.
 
 A `friend` must publish its values. That is a primitive, whose domain is its whole type, or a type that implements
 `IntKin`, `FloatKin`, or `TextKin`, as every typekin type does. Its value is its own `raw()`, or for text

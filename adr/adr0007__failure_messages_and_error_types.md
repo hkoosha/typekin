@@ -34,9 +34,9 @@ needs more than a bare number, but not a copy of the message with each number. T
 between the default and named forms.
 
 Returned errors carry data rather than the explanation. By default that means the rejected raw number, an optional
-number when arithmetic itself can fail (ADR 0008), or `()` when there is no payload. `error = Name` gives the
-declaration its own concrete `core::error::Error` with a static `message()`. Naming a numeric failure preserves the size
-of its result; a failure without data needs no storage.
+number when arithmetic itself can fail (ADR 0008) or a friend's value may not fit the primitive (ADR 0024), or `()` when
+there is no payload. `error = Name` gives the declaration its own concrete `core::error::Error` with a static
+`message()`. Naming a numeric failure preserves the size of its result; a failure without data needs no storage.
 
 The distinction between retaining data and collecting a report is measurable. In the original integer probe, adding a
 backtrace turned an eight-byte result into a 56-byte result returned through memory. Even a caller that immediately took

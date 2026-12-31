@@ -234,14 +234,10 @@ mod configuration {
     }
 
     #[test]
-    fn rejects_external_path_without_external() {
-        let it = "repr = u32, without = external, external_path = ::my_facet";
+    fn rejects_a_caller_supplied_proof_path() {
+        let it = "repr = u32, external_path = ::my_facet";
         let error = error(it, RECORD);
-        assert_eq!(
-            error,
-            "`external_path` requires `external`; remove `without = external`",
-            "{it}",
-        );
+        assert_eq!(error, "unknown attribute", "{it}");
     }
 
     #[test]

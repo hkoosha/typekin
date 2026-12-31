@@ -76,7 +76,7 @@ fn built(value: TokenStream) -> TokenStream {
 }
 
 /// The same as an `Option`: `None` if it is invalid.
-fn built_ok(value: TokenStream) -> TokenStream {
+pub(crate) fn built_ok(value: TokenStream) -> TokenStream {
     return quote! {
         match Self::try_construct(#value) {
             ::core::result::Result::Ok(__it) => ::core::option::Option::Some(__it),

@@ -44,7 +44,13 @@ mod my_u32_with_facet {
                 return super::MyFriend::my_conv(self);
             }
         }
-        impl typekin::facet::TryMake<MyU32WithFacet, Token> for super::MyFriend {}
+        impl typekin::facet::TryMake<MyU32WithFacet, Token> for super::MyFriend {
+            type Rejection = u32;
+            #[inline(always)]
+            fn try_make(self) -> Result<MyU32WithFacet, u32> {
+                return<MyU32WithFacet as typekin::facet::Typekin> ::try_construct(<Self as typekin::facet::Seal<MyU32WithFacet, Token> > ::conversion(self),);
+            }
+        }
         impl typekin::facet::Make<MyU32WithFacet, Token> for super::MyFriend {}
         impl typekin::facet::Grant<(Token, Self)> for MyU32WithFacet {
             type Rights =
@@ -584,7 +590,11 @@ mod my_u32_with_facet {
             #[inline(always)]
             pub fn try_of<T>(it: T) -> Result<MyU32WithFacet, u32>
             where
-                T: typekin::facet::TryMake<MyU32WithFacet, Token>,
+                T: typekin::facet::TryMake<
+                        MyU32WithFacet,
+                        Token,
+                        Rejection = u32,
+                    >,
             {
                 return<T as typekin::facet::TryMake<MyU32WithFacet, Token> > ::try_make(it);
             }

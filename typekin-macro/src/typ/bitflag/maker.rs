@@ -117,6 +117,7 @@ use crate::typ::numeric::flags::{
 };
 use crate::typ::numeric::friend_proofs::{
     exact_int,
+    int_domain,
     outside_published,
     published_fits,
 };
@@ -242,7 +243,7 @@ fn lit_macro(
             declared,
             &int.lit,
             &maker.messages,
-            Facet::proof(int.facet.as_ref(), "IntKin"),
+            quote! { ::typekin::proof::IntKin },
         )?)),
         true => Ok(None),
         false => {
@@ -653,7 +654,7 @@ impl Maker {
     /// come from the traits of the facet crate. On stable, a trait can't have
     /// `const` functions, so these are always written.
     fn inline_values(&self) -> bool {
-        return self.cfg.int.facet.is_none()
+        return self.cfg.int.facet().is_none()
             || (self.konst.value.is_some()
                 && !self.cfg.int.konst_for(&[Konsts::Facet]));
     }
@@ -663,7 +664,7 @@ impl Maker {
         let vl = &self.vl;
         let named = self.vl_named_values();
         let methods = self.inline_values().then(|| {
-            let target = match self.cfg.int.facet {
+            let target = match self.cfg.int.facet() {
                 None => FlagMethods::Inline,
                 Some(_) => FlagMethods::Stable,
             };
@@ -690,10 +691,12 @@ impl Maker {
             konst_conversion: self.konst.conversion.clone(),
             konst_iterator: self.konst.iterator.clone(),
             track_caller: self.track_retain(),
+            track_rejecting: self.track_rejecting(),
             raw: quote! { #el },
             flag: quote! { #ty },
             bits: quote! { #raw(self) },
             from_bits: self.vl_from_bits_body(),
+            try_from_bits: self.vl_try_from_bits_body(),
             known: quote! { #known },
             zero: quote! { 0 },
             iter_flags: quote! { __IterFlags },
@@ -788,11 +791,38 @@ impl Maker {
         );
     }
 
+    /// The body of `from_bits` once the bits are known: `None` if they are not
+    /// valid.
+    fn vl_try_from_bits_body(&self) -> TokenStream {
+        if !self.cfg.int.validation.has_validation() {
+            return quote! {
+                ::core::option::Option::Some(Self::from_bits_retain(__bits))
+            };
+        }
+
+        return quote! {
+            match Self::try_make(__bits) {
+                ::core::result::Result::Ok(__value @ _) => {
+                    ::core::option::Option::Some(__value)
+                }
+                ::core::result::Result::Err(_) => ::core::option::Option::None,
+            }
+        };
+    }
+
     /// `#[track_caller]` for functions that could panic. They only can if there
     /// is a `domain`.
     fn track_retain(&self) -> Option<TokenStream> {
         let validated = self.cfg.int.validation.has_validation();
         return FnAttrs::of(validated, Output::Unmarked).track_caller;
+    }
+
+    /// `#[track_caller]` for `from_bits`. Invalid bits give `None`, so it can
+    /// only panic when it stores valid ones.
+    fn track_rejecting(&self) -> Option<TokenStream> {
+        let validated = self.cfg.int.validation.has_validation();
+        let panics = self.storage.rejecting_write_panics(validated);
+        return FnAttrs::of(panics, Output::Unmarked).track_caller;
     }
 
     /// The code that writes a set as text: `Read | Write | 0x80`. The last part
@@ -802,7 +832,7 @@ impl Maker {
         bits: TokenStream,
     ) -> TokenStream {
         let ty = &self.ty;
-        if let Some(facet) = self.cfg.int.facet.as_ref() {
+        if let Some(facet) = self.cfg.int.facet() {
             let flags = facet.item("flags");
             return quote! {
                 return #flags::format::<#ty>(#bits, __formatter);
@@ -833,7 +863,7 @@ impl Maker {
             zz::OnInvalid::Err(fail(Failure::Value)),
             ok,
         );
-        let parts = match self.cfg.int.facet.as_ref() {
+        let parts = match self.cfg.int.facet() {
             Some(facet) => {
                 let flags = facet.item("flags");
                 let rejected = fail(Failure::Syntax);
@@ -962,7 +992,7 @@ impl Maker {
         else {
             return TokenStream::new();
         };
-        let (bodies, helpers) = match self.cfg.int.facet.as_ref() {
+        let (bodies, helpers) = match self.cfg.int.facet() {
             Some(facet) => {
                 (self.facet_serde_bodies(facet, repr), TokenStream::new())
             }
@@ -1000,7 +1030,7 @@ impl Maker {
     /// The same with the facet crate, which does the work.
     fn facet_serde_bodies(
         &self,
-        facet: &Facet,
+        facet: Facet,
         repr: SerdeRepr,
     ) -> [(TokenStream, TokenStream); 2] {
         let serde = facet.item("serde");
@@ -1248,7 +1278,7 @@ impl Maker {
 
     /// The iterators of the enum. With the facet crate they are in a trait.
     fn ty_iterators(&self) -> TokenStream {
-        if self.cfg.int.facet.is_some() {
+        if self.cfg.int.facet().is_some() {
             return TokenStream::new();
         }
         let vl = &self.vl;
@@ -1288,6 +1318,7 @@ impl Maker {
             visibility: Some(quote! { pub }),
             konst: self.konst.value.clone(),
             track_caller: self.track_retain(),
+            track_rejecting: self.track_rejecting(),
             docs: false,
             value: quote! { #vl },
             output: quote! { #vl },
@@ -1310,7 +1341,7 @@ impl Maker {
         let must_use = inherent.then(|| quote! { #[must_use] });
         let konst = self.konst.value.as_ref().filter(|_| inherent);
         let from_name =
-            (!inherent || self.cfg.int.facet.is_none()).then(|| {
+            (!inherent || self.cfg.int.facet().is_none()).then(|| {
                 let from_konst =
                     self.konst.conversion.as_ref().filter(|_| inherent);
                 let arms = self.items.iter().map(|it| {
@@ -1644,7 +1675,7 @@ impl Maker {
 
     /// The iterators. With the facet crate they come from there.
     fn ekran_iter(&self) -> TokenStream {
-        if self.cfg.int.facet.is_some() {
+        if self.cfg.int.facet().is_some() {
             return TokenStream::new();
         }
         let ty = &self.ty;
@@ -1710,7 +1741,7 @@ impl Maker {
 
     /// The traits of the facet crate for both types.
     fn make_facet_flags(&self) -> TokenStream {
-        let Some(facet) = self.cfg.int.facet.as_ref()
+        let Some(facet) = self.cfg.int.facet()
         else {
             return TokenStream::new();
         };
@@ -1760,7 +1791,7 @@ impl Maker {
 
     /// Imports these traits, if the generated code calls their methods.
     fn facet_imports(&self) -> TokenStream {
-        let Some(facet) = self.cfg.int.facet.as_ref()
+        let Some(facet) = self.cfg.int.facet()
         else {
             return TokenStream::new();
         };
@@ -1822,8 +1853,6 @@ impl Maker {
 
     /// The proofs that every value of a friend fits into the primitive.
     fn friend_proofs(&self) -> TokenStream {
-        let facet = self.cfg.int.facet.as_ref();
-        let kin = Facet::proof(facet, "IntKin");
         let target = self.ty.unraw().to_string();
         return self
             .cfg
@@ -1831,11 +1860,10 @@ impl Maker {
             .iter()
             .filter(|it| it.conv.is_none() && it.source_primitive().is_none())
             .map(|friend| {
-                let path = friend.source_path();
-                let domain = quote! { <#path as #kin>::DOMAIN };
+                let domain = int_domain(friend.source_path());
                 let source = friend.spelled();
                 let el = Num::Int(self.el);
-                let exact = exact_int(&domain, el, &source, &target, facet);
+                let exact = exact_int(&domain, el, &source, &target);
                 return quote! { const _: () = { #exact }; };
             })
             .collect();
@@ -1845,7 +1873,7 @@ impl Maker {
     /// own token, so that they are not mixed up with the friends of the value
     /// type (ADR 0038).
     fn root_facet(&self) -> Option<FacetProtocol> {
-        return self.cfg.int.facet.clone().map(|facet| {
+        return self.cfg.int.facet().map(|facet| {
             return FacetProtocol {
                 facet,
                 token: self.names.get(BitflagName::Token),
@@ -1885,9 +1913,7 @@ impl Maker {
             None => {
                 let source = friend.source_path();
                 let raw = friend.reader(format_ident!("raw"));
-                let facet = self.cfg.int.facet.as_ref();
-                let kin = Facet::proof(facet, "IntKin");
-                let domain = quote! { <#source as #kin>::DOMAIN };
+                let domain = int_domain(&source);
                 let fits = published_fits(Num::Int(self.el), &domain);
                 let target = self.ty.unraw().to_string();
                 let panic = outside_published(friend, &target);

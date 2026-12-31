@@ -33,9 +33,13 @@ number is outside a particular instrument's operating range. Making the friend r
 value would either expose its private representation or repeat the target's validation policy.
 
 The conversion is infallible by contract; acceptance of the result belongs to the target. A `Make` friend can therefore
-supply an invalid reading. `try_of` reports the target's rejection in either error mode. Ordinary `of` panics on
-rejection, so under `checked` it is restricted to `Within` friends (ADR 0026). Fallible source conversion belongs to
-`TryFrom`, outside the protocol.
+supply an invalid reading. `try_of` reports the target's rejection in either error mode. A friend can also hold a number
+that the target's primitive cannot represent. Casting `-255` to `u8` gives `1`, which can even be valid, so the cast
+result says nothing about the rejection. For a friend whose values may not fit, `try_of` separates the two cases as a
+reporting operator does (ADR 0008): `Some` is a rejected number, and `None` means that the primitive has none. The
+declaration decides the error type, never the value or an optional proof. Ordinary `of` panics on rejection, so under
+`checked` it is restricted to `Within` friends (ADR 0026). Fallible source conversion belongs to `TryFrom`, outside the
+protocol.
 
 The same ownership applies to standalone `friend`: the author defines the relation and capabilities together, and each
 `mapped` type supplies a value to the author's `of_parts`. Every one of them, including the relation itself, has `Make`.
@@ -83,6 +87,9 @@ never evidence that validation can be omitted.
 - **Replacement of implicit primitive grants.** Adding a comparison could remove arithmetic granted by the overlay.
 - **`try_of` only under `checked`.** Reporting an invalid input would require changing how every operator reports
   failure, even though the caller only needs a fallible constructor.
+- **The friend's own number, the nearest representable number, or a required named error for a value that does not fit.**
+  The first can make the result larger than the primitive needs, the second can be valid, and the third burdens callers
+  that only use `of`.
 - **Automatic reverse operations.** They can overlap another target's interpretation. Even a reverse comparison on `u8`
   can make `byte == "5".parse().unwrap()` ambiguous in unrelated code. `primitive_left` is an explicit exception for the
   raw primitive with `Rel`.

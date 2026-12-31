@@ -94,7 +94,11 @@ mod reply_payload_limit {
             #[track_caller]
             pub fn try_of<T>(it: T) -> Result<ReplyPayloadLimit, usize>
             where
-                T: typekin::facet::TryMake<ReplyPayloadLimit, Token>,
+                T: typekin::facet::TryMake<
+                        ReplyPayloadLimit,
+                        Token,
+                        Rejection = usize,
+                    >,
             {
                 return <T as typekin::facet::TryMake<
                     ReplyPayloadLimit,

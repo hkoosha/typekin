@@ -161,6 +161,9 @@ pub(crate) struct FlagSite {
     pub(crate) konst_iterator: Option<TokenStream>,
     /// `#[track_caller]` for methods that make a value, because they can panic.
     pub(crate) track_caller: Option<TokenStream>,
+    /// `#[track_caller]` for `from_bits`, which returns `None` for invalid
+    /// bits. It can only panic when it stores them.
+    pub(crate) track_rejecting: Option<TokenStream>,
     /// The type of the bits.
     pub(crate) raw: TokenStream,
     /// The enum.
@@ -169,6 +172,9 @@ pub(crate) struct FlagSite {
     pub(crate) bits: TokenStream,
     /// The code that makes a value of `__bits`.
     pub(crate) from_bits: TokenStream,
+    /// The code that makes an `Option` of `__bits`: `None` if they are not
+    /// valid.
+    pub(crate) try_from_bits: TokenStream,
     /// The bits of all flags.
     pub(crate) known: TokenStream,
     /// The number 0.
@@ -285,6 +291,8 @@ impl FlagSite {
     ) {
         let (visibility, konst, track_caller, raw) =
             (&self.visibility, &self.konst, &self.track_caller, &self.raw);
+        let (track_rejecting, try_from_bits) =
+            (&self.track_rejecting, &self.try_from_bits);
         let known_mask = &self.known;
         let unknown_mask = self.ops.not(known_mask);
         let bits = quote! { self.bits() };
@@ -331,13 +339,13 @@ impl FlagSite {
 
             #[must_use]
             #[inline(always)]
-            #track_caller
+            #track_rejecting
             #visibility #konst fn from_bits(__bits: #raw) -> ::core::option::Option<Self> {
                 return if #retains_unknown {
                     ::core::option::Option::None
                 }
                 else {
-                    ::core::option::Option::Some(Self::from_bits_retain(__bits))
+                    #try_from_bits
                 };
             }
 
@@ -696,6 +704,8 @@ pub(crate) struct EnumSite {
     pub(crate) konst: Option<TokenStream>,
     /// `#[track_caller]`, because they can panic.
     pub(crate) track_caller: Option<TokenStream>,
+    /// The same for `from_bits`, which returns `None` for invalid bits.
+    pub(crate) track_rejecting: Option<TokenStream>,
     /// Whether the functions get documentation. Only in the facet crate.
     pub(crate) docs: bool,
     /// The value type, for calling its functions.
@@ -715,12 +725,12 @@ impl EnumSite {
     fn function(
         &self,
         doc: &'static str,
+        track_caller: Option<&TokenStream>,
         signature: TokenStream,
         body: &TokenStream,
         out: &mut TokenStream,
     ) {
-        let (visibility, konst, track_caller) =
-            (&self.visibility, &self.konst, &self.track_caller);
+        let (visibility, konst) = (&self.visibility, &self.konst);
         let doc = self.docs.then(|| quote! { #[doc = #doc] });
         quote_into! { out =>
             #doc
@@ -739,6 +749,7 @@ impl EnumSite {
         let mut method = TokenStream::new();
         self.function(
             " Every variant.",
+            self.track_caller.as_ref(),
             quote! { all() -> #output },
             &self.all,
             &mut method,
@@ -752,6 +763,7 @@ impl EnumSite {
         let mut method = TokenStream::new();
         self.function(
             " Both variants.",
+            self.track_caller.as_ref(),
             quote! { inserted(self, __that: Self) -> #output },
             &quote! { return self.into_value().inserted(__that.into_value()); },
             &mut method,
@@ -766,24 +778,28 @@ impl EnumSite {
         let mut methods = TokenStream::new();
         self.function(
             " `Value::from_bits_retain`.",
+            self.track_caller.as_ref(),
             quote! { from_bits_retain(__bits: #raw) -> #output },
             &quote! { return #value::from_bits_retain(__bits); },
             &mut methods,
         );
         self.function(
             " `Value::empty`.",
+            self.track_caller.as_ref(),
             quote! { empty() -> #output },
             &quote! { return #value::empty(); },
             &mut methods,
         );
         self.function(
             " `Value::all_unknown`.",
+            self.track_caller.as_ref(),
             quote! { all_unknown() -> #output },
             &quote! { return #all_unknown; },
             &mut methods,
         );
         self.function(
             " `Value::from_bits`.",
+            self.track_rejecting.as_ref(),
             quote! {
                 from_bits(__bits: #raw) -> ::core::option::Option<#output>
             },
@@ -792,6 +808,7 @@ impl EnumSite {
         );
         self.function(
             " `Value::from_bits_truncate`.",
+            self.track_caller.as_ref(),
             quote! { from_bits_truncate(__bits: #raw) -> #output },
             &quote! { return #value::from_bits_truncate(__bits); },
             &mut methods,

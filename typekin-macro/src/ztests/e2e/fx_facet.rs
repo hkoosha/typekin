@@ -32,18 +32,9 @@ pub(crate) struct Tagged<T>(u32);
 #[typekin::integral(domain = 1..=1023, without = external)]
 pub(crate) struct WithoutFacet(u16);
 
-/// The facet crate under another path.
-pub(crate) mod kin {
-    pub(crate) use typekin::facet::*;
-}
-
-#[typekin::integral(domain = 1.., external_path = crate::fx_facet::kin)]
-pub(crate) struct Elsewhere(u8);
-
-/// `self::` is this module's, as written, although hiding moves the
-/// generated code one level down.
-#[typekin::integral(domain = 1.., with = external, external_path = self::kin)]
-pub(crate) struct Nearby(u8);
+/// A percentage can be zero, but a count stored in `NonZeroU32` cannot.
+#[typekin::integral(domain = 1.., with = external, friend = Make for Percent)]
+pub(crate) struct Count(u32);
 
 /// What generic code reaches through the facet crate alone.
 pub(crate) fn rebuild<T: Typekin>(raw: T::Raw) -> Result<T, T::Error> {

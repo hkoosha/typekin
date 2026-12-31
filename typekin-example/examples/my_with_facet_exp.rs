@@ -118,7 +118,7 @@ mod port {
             #[track_caller]
             pub fn try_of<T>(it: T) -> Result<Port, u16>
             where
-                T: typekin::facet::TryMake<Port, Token>,
+                T: typekin::facet::TryMake<Port, Token, Rejection = u16>,
             {
                 return <T as typekin::facet::TryMake<Port, Token>>::try_make(
                     it,
@@ -875,7 +875,7 @@ mod count {
             #[inline(always)]
             pub fn try_of<T>(it: T) -> Result<Count, u32>
             where
-                T: typekin::facet::TryMake<Count, Token>,
+                T: typekin::facet::TryMake<Count, Token, Rejection = u32>,
             {
                 return <T as typekin::facet::TryMake<Count, Token>>::try_make(
                     it,
@@ -1726,7 +1726,7 @@ mod retries {
             #[inline(always)]
             pub fn try_of<T>(it: T) -> Result<Retries, u8>
             where
-                T: typekin::facet::TryMake<Retries, Token>,
+                T: typekin::facet::TryMake<Retries, Token, Rejection = u8>,
             {
                 return<T as typekin::facet::TryMake<Retries, Token> > ::try_make(it);
             }
@@ -2326,7 +2326,7 @@ mod ticket {
             #[inline(always)]
             pub fn try_of<T>(it: T) -> Result<Ticket, u8>
             where
-                T: typekin::facet::TryMake<Ticket, Token>,
+                T: typekin::facet::TryMake<Ticket, Token, Rejection = u8>,
             {
                 return <T as typekin::facet::TryMake<Ticket, Token>>::try_make(
                     it,
@@ -3412,7 +3412,7 @@ mod share {
             #[inline(always)]
             pub fn try_of<T>(it: T) -> Result<Share, f64>
             where
-                T: typekin::facet::TryMake<Share, Token>,
+                T: typekin::facet::TryMake<Share, Token, Rejection = f64>,
             {
                 return <T as typekin::facet::TryMake<Share, Token>>::try_make(
                     it,
@@ -4751,7 +4751,13 @@ mod perm {
             }
         }
         impl typekin::facet::Bit<PermValue, Token> for Perm {}
-        impl typekin::facet::TryMake<PermValue, Token> for Perm {}
+        impl typekin::facet::TryMake<PermValue, Token> for Perm {
+            type Rejection = u8;
+            #[inline(always)]
+            fn try_make(self) -> Result<PermValue, u8> {
+                return<PermValue as typekin::facet::Typekin> ::try_construct(<Self as typekin::facet::Seal<PermValue, Token> > ::conversion(self),);
+            }
+        }
         impl typekin::facet::Make<PermValue, Token> for Perm {}
         impl typekin::facet::Grant<(Token, Self)> for PermValue {
             type Rights =
@@ -5022,7 +5028,7 @@ mod perm {
             #[inline(always)]
             pub fn try_of<T>(it: T) -> Result<PermValue, u8>
             where
-                T: typekin::facet::TryMake<PermValue, Token>,
+                T: typekin::facet::TryMake<PermValue, Token, Rejection = u8>,
             {
                 return<T as typekin::facet::TryMake<PermValue, Token> > ::try_make(it);
             }

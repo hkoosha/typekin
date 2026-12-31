@@ -146,10 +146,9 @@ impl Parse for Cfg {
         // The code of both types is in the same module.
         this.int.hide_in = this.hide_in.clone();
         // `external` counts for both types.
-        this.int.embed_facet(
-            this.bit.has(BitFlag::External),
-            this.wide.external_path.take(),
-        )?;
+        this.int
+            .flags
+            .set(NumericFlag::External, this.bit.has(BitFlag::External));
 
         return Ok(this);
     }
@@ -178,11 +177,9 @@ impl Cfg {
         rest: ParseStream,
     ) -> syn::Result<bool> {
         match attr {
-            Key::Konst
-            | Key::UnsafeCode
-            | Key::Noun
-            | Key::Message
-            | Key::ExternalPath => return self.wide.parse_attr(attr, rest),
+            Key::Konst | Key::UnsafeCode | Key::Noun | Key::Message => {
+                return self.wide.parse_attr(attr, rest);
+            }
             Key::Repr => {
                 let repr: Ident = rest.parse()?;
                 self.repr = N::of(&repr.to_string());

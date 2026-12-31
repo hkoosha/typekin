@@ -782,7 +782,7 @@ mod reading {
             #[track_caller]
             pub fn try_of<T>(it: T) -> Result<Reading, u32>
             where
-                T: typekin::facet::TryMake<Reading, Token>,
+                T: typekin::facet::TryMake<Reading, Token, Rejection = u32>,
             {
                 return<T as typekin::facet::TryMake<Reading, Token> > ::try_make(it);
             }
@@ -3006,7 +3006,7 @@ mod sample {
             #[track_caller]
             pub fn try_of<T>(it: T) -> Result<Sample, u32>
             where
-                T: typekin::facet::TryMake<Sample, Token>,
+                T: typekin::facet::TryMake<Sample, Token, Rejection = u32>,
             {
                 return <T as typekin::facet::TryMake<Sample, Token>>::try_make(
                     it,

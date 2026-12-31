@@ -173,7 +173,7 @@ mod seq_point {
             #[inline(always)]
             pub fn try_of<T>(it: T) -> Result<SeqPoint<D>, u32>
             where
-                T: typekin::facet::TryMake<SeqPoint<D>, Token>,
+                T: typekin::facet::TryMake<SeqPoint<D>, Token, Rejection = u32>,
             {
                 return<T as typekin::facet::TryMake<SeqPoint<D> , Token> > ::try_make(it);
             }
@@ -817,7 +817,11 @@ mod seq_offset {
             #[inline(always)]
             pub fn try_of<T>(it: T) -> Result<SeqOffset<D>, i32>
             where
-                T: typekin::facet::TryMake<SeqOffset<D>, Token>,
+                T: typekin::facet::TryMake<
+                        SeqOffset<D>,
+                        Token,
+                        Rejection = i32,
+                    >,
             {
                 return<T as typekin::facet::TryMake<SeqOffset<D> , Token> > ::try_make(it);
             }
@@ -1553,7 +1557,11 @@ mod wrapping_counter {
             #[inline(always)]
             pub fn try_of<T>(it: T) -> Result<WrappingCounter, u32>
             where
-                T: typekin::facet::TryMake<WrappingCounter, Token>,
+                T: typekin::facet::TryMake<
+                        WrappingCounter,
+                        Token,
+                        Rejection = u32,
+                    >,
             {
                 return <T as typekin::facet::TryMake<
                     WrappingCounter,
@@ -2497,7 +2505,11 @@ mod non_zero_serial {
             #[track_caller]
             pub fn try_of<T>(it: T) -> Result<NonZeroSerial, u32>
             where
-                T: typekin::facet::TryMake<NonZeroSerial, Token>,
+                T: typekin::facet::TryMake<
+                        NonZeroSerial,
+                        Token,
+                        Rejection = u32,
+                    >,
             {
                 return<T as typekin::facet::TryMake<NonZeroSerial, Token> > ::try_make(it);
             }

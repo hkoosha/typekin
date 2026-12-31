@@ -660,6 +660,15 @@ impl StoragePlan {
         return self.refusable(&TokenStream::new()).is_some();
     }
 
+    /// Whether a function that returns an error can still panic when it stores
+    /// the value. Not if a value that can't be stored is never valid anyway.
+    pub(crate) fn rejecting_write_panics(
+        &self,
+        validated: bool,
+    ) -> bool {
+        return self.write_panics() && !(self.refuses() && validated);
+    }
+
     /// Reads the raw value from the field. If the range is known (`assumed`),
     /// the compiler is told about it, and debug builds check it.
     pub(crate) fn extract(
@@ -900,7 +909,7 @@ impl StoragePlan {
     pub(crate) fn layout_assertions(
         &self,
         target: &TokenStream,
-        facet: Option<&Facet>,
+        facet: Option<Facet>,
     ) -> TokenStream {
         let held = self.held();
         if let Some(facet) = facet {

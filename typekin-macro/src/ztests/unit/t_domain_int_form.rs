@@ -528,12 +528,12 @@ mod written {
 
         assert_eq!(form.data(), [piece], "{source}");
         assert_eq!(
-            form.published(None).to_string().replace(path, "proof ::"),
+            form.published().to_string().replace(path, "proof ::"),
             format!("proof :: IntForm :: new (& [{expected}])"),
             "{source}"
         );
         assert_eq!(
-            form.borrowed(None).to_string().replace(path, "proof ::"),
+            form.borrowed().to_string().replace(path, "proof ::"),
             format!("& [{expected}]"),
             "{source}"
         );

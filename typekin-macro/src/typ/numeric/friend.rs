@@ -134,7 +134,7 @@ struct RhsSide {
 
 /// A friend whose value may be too large for the primitive of this type, so it
 /// must be checked before the cast.
-enum NarrowSource {
+pub(crate) enum NarrowSource {
     /// A typekin type.
     Published,
     Primitive(N),
@@ -168,7 +168,6 @@ impl Maker {
 
         self.reject_mapped_self()?;
         self.reject_lossy_relations()?;
-        self.reject_unreported_narrowing()?;
 
         let target_friend = self
             .ctx
@@ -383,34 +382,9 @@ impl Maker {
         return Ok(());
     }
 
-    /// Stops the build if `try_of` would have an error to report, but the error
-    /// enum of the type has no variant for it. That is so without a domain.
-    fn reject_unreported_narrowing(&self) -> syn::Result<()> {
-        if self.ctx.cfg.validation.has_validation() || self.ctx.error.is_none()
-        {
-            return Ok(());
-        }
-        let narrowing = self
-            .ctx
-            .cfg
-            .friends
-            .iter()
-            .find(|it| self.narrow_source(it).is_some());
-        return match narrowing {
-            Some(friend) => friend.ty.path().fail(format!(
-                "`{}` may not fit `{}`, and without validation `error = {}` \
-                has no `Invalid` variant to report it",
-                friend.spelled(),
-                self.el.name(),
-                self.ctx.error.as_ref().expect("an error type"),
-            )),
-            None => Ok(()),
-        };
-    }
-
     /// Whether a value of this friend may be too large for the primitive of
     /// this type.
-    fn narrow_source(
+    pub(crate) fn narrow_source(
         &self,
         friend: &Friend,
     ) -> Option<NarrowSource> {
@@ -462,7 +436,7 @@ impl Maker {
             wide: self.source_value(friend),
             fits,
             panic: panic_with(&self.message(Failure::Value)),
-            rejected: self.rejected(quote! { __raw }),
+            rejected: self.unrepresentable(),
         });
     }
 
@@ -1480,7 +1454,7 @@ impl Maker {
         protocol: &FacetProtocol,
         operations: MathOps,
     ) -> TokenStream {
-        let facet = &protocol.facet;
+        let facet = protocol.facet;
         let is_konst = self.ctx.cfg.konst_for(&[Konsts::Facet]);
         let arithmetic = match self.el {
             Num::Float(_) => None,
@@ -1542,7 +1516,7 @@ impl Maker {
     /// plain number, or the result of your `produce` function.
     fn facet_produce(
         &self,
-        facet: &Facet,
+        facet: Facet,
         is_konst: bool,
     ) -> (TokenStream, TokenStream) {
         let produce = &self.ctx.cfg.ty_out;
@@ -1587,7 +1561,7 @@ impl Maker {
     /// crate.
     fn facet_reported(
         &self,
-        facet: &Facet,
+        facet: Facet,
         is_konst: bool,
     ) -> TokenStream {
         let el = &self.el;

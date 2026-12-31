@@ -691,7 +691,7 @@ pub(crate) struct Narrow {
     pub(crate) fits: TokenStream,
     /// What `make` does if it doesn't fit.
     pub(crate) panic: TokenStream,
-    /// The error of `try_make` if it doesn't fit.
+    /// The error of `try_make` that says that the value doesn't fit.
     pub(crate) rejected: TokenStream,
 }
 
@@ -830,6 +830,18 @@ impl FacetProtocol {
         let token = &self.token;
         return quote! { #path<#token> };
     }
+
+    /// `TryMake` for `target`, but only for friends that it rejects with this
+    /// error.
+    pub(crate) fn try_make_bound(
+        &self,
+        target: &dyn ToTokens,
+        rejection: &dyn ToTokens,
+    ) -> TokenStream {
+        let path = self.facet.item("TryMake");
+        let token = &self.token;
+        return quote! { #path<#target, #token, Rejection = #rejection> };
+    }
 }
 
 /// Everything that is needed to write the traits.
@@ -930,24 +942,44 @@ impl Protocol {
         return self.construction.is_some() && capability == Capability::Make;
     }
 
-    /// Whether `Make` needs a default for these methods. Not if every friend
-    /// has its own.
+    /// Whether each friend says what its error is, with `type Rejection`. In
+    /// the facet crate, every friend does. Here, only if the errors differ:
+    /// a friend whose value may not fit has `Option<u8>` instead of `u8`.
+    fn names_rejection(&self) -> bool {
+        return self.facet.is_some()
+            || self.construction.as_ref().is_some_and(|it| {
+                return it.error.is_none()
+                    && self.friends.iter().any(|it| it.narrow.is_some());
+            });
+    }
+
+    /// Whether `Make` needs a default for `make`, or for `try_make` if that can
+    /// have one. Not if every friend has its own.
     fn provides(&self) -> bool {
         return self.friends.iter().any(|friend| {
             let mut capabilities = friend.capabilities.iter();
             return capabilities.any(|(_, it)| *it == Capability::Make)
-                && !(custom_make(friend) && custom_try_make(friend));
+                && !(custom_make(friend)
+                    && (self.names_rejection() || custom_try_make(friend)));
         });
     }
 
-    /// The error type of `try_make`.
-    fn error(&self) -> TokenStream {
+    /// The error type of `try_make`: the one from `error = …`, or the value. If
+    /// the value of the friend may not fit, there may be none to return, so it
+    /// is an `Option`.
+    fn rejection(
+        &self,
+        friend: Option<&ProtocolFriend>,
+    ) -> TokenStream {
         let relation = &self.relation;
-        return self
-            .construction
-            .as_ref()
-            .and_then(|it| it.error.as_ref())
-            .map_or_else(|| quote! { #relation }, |it| quote! { #it });
+        let error = self.construction.as_ref().and_then(|it| it.error.as_ref());
+        return match error {
+            Some(error) => quote! { #error },
+            None if friend.is_some_and(|it| it.narrow.is_some()) => {
+                quote! { ::core::option::Option<#relation> }
+            }
+            None => quote! { #relation },
+        };
     }
 }
 
@@ -1053,7 +1085,18 @@ fn emit_capability_declaration(
             None => quote! { fn make(self) -> #target; },
         };
     });
+    let names_rejection =
+        capability == Capability::Make && protocol.names_rejection();
     let try_make = protocol.tries(capability).then(|| {
+        if names_rejection {
+            return quote! {
+                type Rejection;
+
+                fn try_make(
+                    self,
+                ) -> ::core::result::Result<#target, Self::Rejection>;
+            };
+        }
         return match provided {
             Some(construction) => emit_friend_try_make(
                 protocol,
@@ -1063,16 +1106,21 @@ fn emit_capability_declaration(
                 &mut out.try_make_friend,
             ),
             None => {
-                let error = protocol.error();
+                let error = protocol.rejection(None);
                 quote! {
                     fn try_make(self) -> ::core::result::Result<#target, #error>;
                 }
             }
         };
     });
+    // `try_of` returns `Rejection`, so its callers must be allowed to see the
+    // trait. They still can't name it.
+    let visibility = names_rejection.then(|| {
+        return quote! { #[allow(private_interfaces)] pub };
+    });
 
     quote_into! { &mut out.tokens =>
-        #konst trait #name #parameters:
+        #visibility #konst trait #name #parameters:
             #bonst #seal #arguments
         #where_clause {
             #make
@@ -1156,17 +1204,16 @@ fn emit_friend_capability(
         });
     });
     let try_make = protocol.construction.as_ref().and_then(|construction| {
-        return (protocol.tries(capability) && custom_try_make(friend)).then(
-            || {
-                emit_friend_try_make(
-                    protocol,
-                    header,
-                    Some(friend),
-                    construction,
-                    &mut out.try_make_friend,
-                )
-            },
-        );
+        let custom = custom_try_make(friend) || protocol.names_rejection();
+        return (protocol.tries(capability) && custom).then(|| {
+            emit_friend_try_make(
+                protocol,
+                header,
+                Some(friend),
+                construction,
+                &mut out.try_make_friend,
+            )
+        });
     });
 
     quote_into! { &mut out.tokens =>
@@ -1179,8 +1226,9 @@ fn emit_friend_capability(
     };
 }
 
-/// The same with the facet crate. Its traits already have methods that check
-/// the value. So only friends that need something else get their own.
+/// The same with the facet crate. There, every friend says what its error is,
+/// so it has its own `try_make`. But `make` has a default that checks the value,
+/// and only friends that need something else get their own.
 fn emit_facet_capability(
     protocol: &Protocol,
     header: &ProtocolHeader,
@@ -1213,16 +1261,14 @@ fn emit_facet_capability(
         return implementation(capability.name(), None);
     };
     if capability == Capability::Make {
-        let method = custom_try_make(friend).then(|| {
-            return emit_friend_try_make(
-                protocol,
-                header,
-                Some(friend),
-                construction,
-                &mut out.try_make_friend,
-            );
-        });
-        implementation("TryMake", method);
+        let method = emit_friend_try_make(
+            protocol,
+            header,
+            Some(friend),
+            construction,
+            &mut out.try_make_friend,
+        );
+        implementation("TryMake", Some(method));
         if !protocol.makes(capability) {
             return;
         }
@@ -1352,7 +1398,7 @@ fn emit_friend_try_make(
     try_make_friend: &mut bool,
 ) -> TokenStream {
     let target = &protocol.target;
-    let error = protocol.error();
+    let error = protocol.rejection(friend);
     let raw = friend_raw(protocol, header, friend, |it| {
         let rejected = &it.rejected;
         return quote! { return ::core::result::Result::Err(#rejected); };
@@ -1360,6 +1406,29 @@ fn emit_friend_try_make(
     let panics =
         friend.map_or(construction.try_make_panics, |it| it.try_make_panics);
     let FnAttrs { track_caller, .. } = FnAttrs::of(panics, Output::Unmarked);
+    let rejection = friend
+        .filter(|_| protocol.names_rejection())
+        .map(|_| quote! { type Rejection = #error; });
+    if let (Some(facet), Some(friend)) = (&protocol.facet, friend)
+        && !custom_try_make(friend)
+    {
+        let typekin = facet.facet.item("Typekin");
+        let seal = protocol.seal_path(header);
+        let conversion = protocol.conversion_name();
+        return quote! {
+            #rejection
+
+            #[inline(always)]
+            #track_caller
+            fn try_make(
+                self,
+            ) -> ::core::result::Result<#target, #error> {
+                return <#target as #typekin>::try_construct(
+                    <Self as #seal>::#conversion(self),
+                );
+            }
+        };
+    }
     let try_make_with =
         friend.map_or(TryMakeWith::Target, |it| it.try_make_with);
     let make_with = friend.and_then(|it| it.make_with.as_ref());
@@ -1371,18 +1440,35 @@ fn emit_friend_try_make(
             Some(it)
         }
     };
-    let body = match (reporting, &construction.reporting, &construction.error) {
-        (None, ..) => {
+    // Whether the error is `Some` of the value.
+    let optional = construction.error.is_none()
+        && friend.is_some_and(|it| it.narrow.is_some());
+    let body = match (reporting, &construction.reporting) {
+        (None, _) => {
             let constructor = make_with.unwrap_or(&construction.or_panic);
             quote! { ::core::result::Result::Ok(#constructor(__raw)) }
         }
-        (Some(constructor), Reporting::Beside(_), _) => {
+        (Some(constructor), Reporting::Beside(_)) if optional => quote! {
+            match #constructor(__raw) {
+                ::core::result::Result::Ok(__it @ _) => {
+                    ::core::result::Result::Ok(__it)
+                }
+                ::core::result::Result::Err(_) => {
+                    ::core::result::Result::Err(
+                        ::core::option::Option::Some(__raw),
+                    )
+                }
+            }
+        },
+        (Some(constructor), Reporting::Beside(_)) => {
             quote! { #constructor(__raw) }
         }
-        (Some(constructor), Reporting::Instead(_), Some(_)) => quote! {
-            #constructor(::core::option::Option::Some(__raw))
-        },
-        (Some(constructor), Reporting::Instead(_), None) => quote! {
+        (Some(constructor), Reporting::Instead(_))
+            if optional || construction.error.is_some() =>
+        {
+            quote! { #constructor(::core::option::Option::Some(__raw)) }
+        }
+        (Some(constructor), Reporting::Instead(_)) => quote! {
             match #constructor(::core::option::Option::Some(__raw)) {
                 ::core::result::Result::Ok(__it @ _) => {
                     ::core::result::Result::Ok(__it)
@@ -1402,6 +1488,8 @@ fn emit_friend_try_make(
         return quote! { ::core::result::Result::Ok(#it) };
     });
     return quote! {
+        #rejection
+
         #doc
         #[inline(always)]
         #track_caller

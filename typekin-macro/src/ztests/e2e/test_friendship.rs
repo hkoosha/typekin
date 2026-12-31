@@ -291,7 +291,7 @@ mod try_of {
 
         let percent = Percent::try_of(sample);
 
-        assert_eq!(percent.unwrap_err(), 200, "{sample:?}");
+        assert_eq!(percent.unwrap_err(), Some(200), "{sample:?}");
     }
 
     #[test]
@@ -365,19 +365,128 @@ mod primitive_friends {
 
         let narrow = Narrow::try_of(raw);
 
-        assert!(narrow.is_err(), "{raw}");
+        assert_eq!(narrow.unwrap_err(), None, "{raw}");
     }
 
     #[test]
     fn checked_signed_friend_rejects_a_negative_that_casts_in_domain() {
-        assert_eq!(CheckedNarrow::try_of(-255i16).unwrap_err(), 1);
+        assert_eq!(CheckedNarrow::try_of(-255i16).unwrap_err(), None);
         assert_eq!(CheckedNarrow::try_of(1i16).map(CheckedNarrow::raw), Ok(1));
     }
 
     #[test]
     fn checked_narrowing_and_default_report_the_rejected_raw_value() {
-        assert_eq!(CheckedNarrow::try_of(11i16).unwrap_err(), 11);
+        assert_eq!(CheckedNarrow::try_of(11i16).unwrap_err(), Some(11));
         assert_eq!(CheckedNarrow::try_of(11u8).unwrap_err(), 11);
+    }
+}
+
+/// What `try_of` reports for a friend whose value may not fit the raw type:
+/// a value that does not fit is told apart from one that fits but is invalid,
+/// also where casting it would give a valid value.
+#[cfg(test)]
+mod narrowing_friends {
+    use super::*;
+
+    #[test]
+    fn inline_friend_that_does_not_fit_has_no_raw_value() {
+        let raw = -255i16;
+
+        let narrow = InlineNarrow::try_of(raw);
+
+        assert_eq!(narrow.unwrap_err(), None, "{raw}");
+    }
+
+    #[test]
+    fn inline_friend_that_fits_reports_the_rejected_raw_value() {
+        let raw = 11i16;
+
+        let narrow = InlineNarrow::try_of(raw);
+
+        assert_eq!(narrow.unwrap_err(), Some(11), "{raw}");
+    }
+
+    #[test]
+    fn inline_friend_accepts_a_valid_value() {
+        let raw = 1i16;
+
+        let narrow = InlineNarrow::try_of(raw);
+
+        assert_eq!(narrow.map(InlineNarrow::raw), Ok(1), "{raw}");
+    }
+
+    #[test]
+    fn mapped_friend_beside_a_narrowing_one_reports_the_plain_raw_value() {
+        let probe = Probe(11);
+
+        let narrow = InlineNarrow::try_of(probe);
+
+        assert_eq!(narrow.unwrap_err(), 11, "{probe:?}");
+    }
+
+    #[test]
+    fn named_error_reports_a_value_that_does_not_fit() {
+        let raw = -255i16;
+
+        let error = NamedNarrow::try_of(raw).unwrap_err();
+
+        assert_eq!(error, NamedNarrowError::Unrepresentable, "{raw}");
+        assert_eq!(error.message(), "NamedNarrow: value not in 1..=10");
+        assert_eq!(error.to_string(), "NamedNarrow: value not in 1..=10");
+    }
+
+    #[test]
+    fn named_error_reports_a_value_that_fits_but_is_invalid() {
+        let raw = 11i16;
+
+        let error = NamedNarrow::try_of(raw).unwrap_err();
+
+        assert_eq!(error, NamedNarrowError::Invalid(11), "{raw}");
+    }
+
+    #[test]
+    fn named_error_without_validation_reports_the_first_overflow() {
+        let raw = 256u64;
+
+        let error = CheckedCount::try_of(raw).unwrap_err();
+
+        assert_eq!(error, CheckedCountError::Unrepresentable, "{raw}");
+    }
+
+    #[test]
+    fn named_error_without_validation_accepts_the_last_fitting_value() {
+        let raw = 255u64;
+
+        let count = CheckedCount::try_of(raw);
+
+        assert_eq!(count.map(CheckedCount::raw), Ok(255), "{raw}");
+    }
+
+    #[test]
+    fn typekin_friend_that_does_not_fit_has_no_raw_value() {
+        // Cast to `u8`, it would be a valid 7.
+        let sample = WideSample::make(263);
+
+        let narrow = FromWide::try_of(sample);
+
+        assert_eq!(narrow.unwrap_err(), None, "{sample:?}");
+    }
+
+    #[test]
+    fn typekin_friend_that_fits_reports_the_rejected_raw_value() {
+        let sample = WideSample::make(11);
+
+        let narrow = FromWide::try_of(sample);
+
+        assert_eq!(narrow.unwrap_err(), Some(11), "{sample:?}");
+    }
+
+    #[test]
+    fn constant_evaluation_reports_a_value_that_does_not_fit() {
+        const REJECTED: Result<ConstNarrow, Option<u8>> =
+            ConstNarrow::try_of(-255i16);
+
+        assert_eq!(REJECTED.unwrap_err(), None);
     }
 }
 
@@ -410,7 +519,7 @@ mod pointer_width_64 {
     fn explicit_usize_friend_reports_the_first_overflow() {
         let overflow = u32::MAX as usize + 1;
         let rejected = Word::try_of(overflow);
-        assert_eq!(rejected.unwrap_err(), 0);
+        assert_eq!(rejected.unwrap_err(), None);
     }
 
     #[test]

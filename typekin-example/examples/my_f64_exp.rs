@@ -116,7 +116,7 @@ mod meters {
             #[inline(always)]
             pub fn try_of<T>(it: T) -> Result<Meters, f64>
             where
-                T: typekin::facet::TryMake<Meters, Token>,
+                T: typekin::facet::TryMake<Meters, Token, Rejection = f64>,
             {
                 return <T as typekin::facet::TryMake<Meters, Token>>::try_make(
                     it,
@@ -1083,7 +1083,7 @@ mod __key {
             #[inline(always)]
             pub fn try_of<T>(it: T) -> Result<Key, f64>
             where
-                T: typekin::facet::TryMake<Key, Token>,
+                T: typekin::facet::TryMake<Key, Token, Rejection = f64>,
             {
                 return <T as typekin::facet::TryMake<Key, Token>>::try_make(
                     it,

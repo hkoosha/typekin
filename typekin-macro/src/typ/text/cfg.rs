@@ -224,8 +224,6 @@ pub(crate) struct Cfg {
     pub(crate) error: zz::ErrorChoice,
     /// `noun = …` and `message = …`: your own words for error messages.
     pub(crate) wording: zz::Wording,
-    /// The path of the facet crate. `None` with `without = external`.
-    pub(crate) facet: Option<Facet>,
     /// `unsafe_code = …`: whether the type may promise that its published
     /// domain is right. That is the only `unsafe` in a text type.
     pub(crate) unsafe_code: UnsafeCode,
@@ -234,6 +232,11 @@ pub(crate) struct Cfg {
 }
 
 impl Cfg {
+    /// The shared traits are available in the two facet modes (ADR 0041).
+    pub(crate) fn facet(&self) -> Option<Facet> {
+        return self.flags.has(TextFlag::External).then_some(Facet);
+    }
+
     /// Whether all of these can be used in constants.
     pub(crate) fn konst_for(
         &self,
@@ -476,7 +479,6 @@ impl Cfg {
             written: Written::default(),
             error: zz::ErrorChoice::Unit,
             wording: zz::Wording::default(),
-            facet: None,
             unsafe_code: UnsafeCode::default(),
             lit: LitCfg::default(),
         };
@@ -510,7 +512,6 @@ impl Parse for Cfg {
     fn parse(input: ParseStream) -> syn::Result<Self> {
         let mut this = Self::new(Konst::default(), true);
         this.written = Written::of(input);
-        let mut external_path = None;
 
         zz::parse_inner(input, zz::Site::Root, |attr, rest| {
             match attr {
@@ -546,9 +547,6 @@ impl Parse for Cfg {
                 Key::Tree => {
                     this.tree = Some(marker_tree::Cfg::parse_attribute(rest)?);
                 }
-                Key::ExternalPath => {
-                    external_path = Some(rest.parse::<Path>()?)
-                }
                 Key::LitName | Key::LitPath => {
                     return this.lit.parse_attr(attr, rest);
                 }
@@ -561,10 +559,6 @@ impl Parse for Cfg {
         })?;
         this.settings.apply(&mut this.flags);
         this.constraints.check()?;
-        this.facet = Facet::of(
-            this.flags.has(TextFlag::External),
-            external_path.as_ref(),
-        )?;
 
         return Ok(this);
     }

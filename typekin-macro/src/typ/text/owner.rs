@@ -13,7 +13,6 @@ use syn::{
     Type,
 };
 
-use crate::machinery::facet::base::Facet;
 use crate::machinery::lib::{
     Konst,
     Konsts,
@@ -151,11 +150,8 @@ impl TextOwner {
     }
 
     /// The name in `typekin-proof`, as code.
-    pub(crate) fn tag(
-        self,
-        facet: Option<&Facet>,
-    ) -> TokenStream {
-        let owner = Facet::proof(facet, "TextOwner");
+    pub(crate) fn tag(self) -> TokenStream {
+        let owner = quote! { ::typekin::proof::TextOwner };
         return match self {
             Self::String => quote! { #owner::String },
             Self::BoxStr => quote! { #owner::BoxStr },

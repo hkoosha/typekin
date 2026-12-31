@@ -17,9 +17,9 @@ sources:
   `of_unsigned(bits)`, per-width `with_form` or `without_form` why it has none, an 8-bit `with_table`, `with_extremes`,
   `with_declaration`, and under `unsafe_code = allow` the `unsafe` `vouched()`). Forms and tables cover every value the type can
   hold. The [extremes](numeric-domains.md#published-extremes) describe accepted values. No flag withdraws
-  publication. Generated code reads a source fully qualified, `<Src as ::typekin::proof::IntKin>::DOMAIN`
-  (`{external_path}::proof` under `external_path`), so no import is needed and no user inherent item collides, and reads the raw
-  value through `raw()`. A target proves each type source in a constant that rustc evaluates by calling the engines
+  publication. Generated code reads `<Src as ::typekin::proof::IntKin>::DOMAIN` without an import or a collision
+  with an inherent item, and reads the raw value through `raw()`. A target proves each type source in a constant
+  that rustc evaluates by calling the engines
   of `typekin-proof` (`int_within::int_from_int`, `float_within::float_from_float`, `float_within::float_from_int`): the source's table against the
   target's own validation when both are const-callable, else the two forms with the shared subset check. Non-generic
   targets force it during `cargo check`, and so do generic ones whose proof names none of their parameters (a free

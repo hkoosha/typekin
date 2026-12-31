@@ -187,8 +187,11 @@ mod my_u32 {
             #[inline(always)]
             pub const fn try_of<T>(it: T) -> Result<MyU32, u32>
             where
-                T: [const] typekin::facet::TryMake<MyU32, Token>
-                    + [const] core::marker::Destruct,
+                T: [const] typekin::facet::TryMake<
+                        MyU32,
+                        Token,
+                        Rejection = u32,
+                    > + [const] core::marker::Destruct,
             {
                 return <T as typekin::facet::TryMake<MyU32, Token>>::try_make(
                     it,

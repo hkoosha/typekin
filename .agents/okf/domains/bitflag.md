@@ -15,11 +15,12 @@ sources:
   error.
 - Bitflag's nested integral configuration uses only the default overlay and rejects non-`Self` output and nonzero
   storage. Its declared domain must include zero. Masks, queries, and iterators read raw bits (`KNOWN`, the variants'
-  union) and never build `all()`; `from_bits` rejects unknown bits and `from_bits_truncate` clears them before
-  validating. `from_bits_retain` keeps unknown bits and validates the result. Complement discards unknown bits and
-  inverts the known ones. Combine raw operand bits and validate only the resulting set; a friend's bits need not
-  form a valid set. With validation, a `const _` per variant evaluates its constant, so `cargo check` rejects a flag
-  the nested validation excludes.
+  union) and never build `all()`; `from_bits` returns `None` for unknown bits and for known bits the nested validation
+  rejects; `from_bits_truncate` clears unknown bits before validating and panics if the result is invalid.
+  `from_bits_retain` keeps unknown bits and validates the result. Complement discards unknown bits and inverts the
+  known ones. Combine raw operand bits and validate only the resulting set; a friend's bits need not form a valid set.
+  With validation, a `const _` per variant evaluates its constant, so `cargo check` rejects a flag the nested
+  validation excludes.
 - A bitflag value type is a set, not a number: its nested configuration clears `+`, `-`, `*`, `/`, `%` (their
   assignments follow) and the conversions to `f32` and `f64` beside `Neg` (`bitflag::parse_integral`); the bitwise
   operators and shifts stay. Of the `core_*` groups it keeps only `core_bits`; the others, `core_ascii` included, are

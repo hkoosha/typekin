@@ -562,7 +562,7 @@ impl Maker {
         &self,
         helpers: &mut OptionHelpers,
     ) -> TokenStream {
-        let Some(facet) = self.ctx.cfg.facet.as_ref()
+        let Some(facet) = self.ctx.cfg.facet()
         else {
             return TokenStream::new();
         };

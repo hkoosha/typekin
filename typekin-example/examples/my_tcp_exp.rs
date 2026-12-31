@@ -166,7 +166,7 @@ mod seq_point {
             #[inline(always)]
             pub fn try_of<T>(it: T) -> Result<SeqPoint<D>, u32>
             where
-                T: typekin::facet::TryMake<SeqPoint<D>, Token>,
+                T: typekin::facet::TryMake<SeqPoint<D>, Token, Rejection = u32>,
             {
                 return<T as typekin::facet::TryMake<SeqPoint<D> , Token> > ::try_make(it);
             }
@@ -816,7 +816,11 @@ mod seq_offset {
             #[inline(always)]
             pub fn try_of<T>(it: T) -> Result<SeqOffset<D>, i32>
             where
-                T: typekin::facet::TryMake<SeqOffset<D>, Token>,
+                T: typekin::facet::TryMake<
+                        SeqOffset<D>,
+                        Token,
+                        Rejection = i32,
+                    >,
             {
                 return<T as typekin::facet::TryMake<SeqOffset<D> , Token> > ::try_make(it);
             }

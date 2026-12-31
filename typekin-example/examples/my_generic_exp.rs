@@ -760,7 +760,7 @@ mod chunk_len {
             #[track_caller]
             pub fn try_of<T>(it: T) -> Result<ChunkLen, u16>
             where
-                T: typekin::facet::TryMake<ChunkLen, Token>,
+                T: typekin::facet::TryMake<ChunkLen, Token, Rejection = u16>,
             {
                 return<T as typekin::facet::TryMake<ChunkLen, Token> > ::try_make(it);
             }
@@ -1973,6 +1973,7 @@ mod offset {
         impl<Direction> typekin::facet::TryMake<Offset<Direction>, Token>
             for super::ChunkLen
         {
+            type Rejection = u32;
             #[doc = " Cannot fail validation: every value of the source lies in the target's domain."]
             #[inline(always)]
             #[track_caller]
@@ -2036,7 +2037,11 @@ mod offset {
             #[track_caller]
             pub fn try_of<T>(it: T) -> Result<Offset<Direction>, u32>
             where
-                T: typekin::facet::TryMake<Offset<Direction>, Token>,
+                T: typekin::facet::TryMake<
+                        Offset<Direction>,
+                        Token,
+                        Rejection = u32,
+                    >,
             {
                 return <T as typekin::facet::TryMake<
                     Offset<Direction>,
@@ -3033,6 +3038,7 @@ mod confirmed {
         impl<Direction> typekin::facet::TryMake<Confirmed<Direction>, Token>
             for super::Offset<Direction>
         {
+            type Rejection = u64;
             #[doc = " Cannot fail validation: every value of the source lies in the target's domain."]
             #[inline(always)]
             #[track_caller]
@@ -3725,7 +3731,11 @@ mod confirmed {
             #[track_caller]
             pub fn try_of<T>(it: T) -> Result<Confirmed<Direction>, u64>
             where
-                T: typekin::facet::TryMake<Confirmed<Direction>, Token>,
+                T: typekin::facet::TryMake<
+                        Confirmed<Direction>,
+                        Token,
+                        Rejection = u64,
+                    >,
             {
                 return <T as typekin::facet::TryMake<
                     Confirmed<Direction>,

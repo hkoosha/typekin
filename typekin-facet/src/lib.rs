@@ -18,7 +18,7 @@
 //! skips a check only where the source vouches for its published domain.
 //!
 //! [`num`] holds the primitives as traits, for facet code generic over a
-//! type's raw type. [`proof`] holds the shared compile-time engines.
+//! type's raw type.
 //!
 //! Bring the traits' methods into scope with `use typekin::prelude::*`.
 //! Named lossless conversions and facet-backed checked operators use
@@ -33,8 +33,8 @@
 //! its rows, where the inline type has one only for a forward that can
 //! fail or under `checked_all`.
 //!
-//! Everything above needs the `traits` feature (on by default, and what
-//! `typekin`'s `external` enables), except for the [`proof`] re-export.
+//! The `traits` feature is on by default. `typekin` enables it through
+//! its `facet` feature.
 
 #![no_std]
 // A method of a primitive trait calls the primitive's own method of the same
@@ -60,8 +60,6 @@ extern crate std;
 // `String`, for the `String` text traits (`TextString`, `TextEdit`).
 #[cfg(feature = "alloc")]
 extern crate alloc;
-
-pub use typekin_proof as proof;
 
 #[cfg(all(feature = "traits", feature = "nightly"))]
 mod zz_gen_nightly;

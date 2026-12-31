@@ -28,9 +28,11 @@ sources:
 ## Error types and size
 
 - `error = ()` is the default. `error = Name` (integral, float, the fixed-overlay entry points, `text`, `packed`,
-  bitflag's `integral = [..]`) generates the error: an enum with `Invalid(Raw)` where there is validation and
+  bitflag's `integral = [..]`) generates the error: an enum with `Invalid(Raw)` where there is validation,
+  `Unrepresentable` where a `Make` friend's value may not fit the raw type, and
   `Arithmetic` under `checked` (variants follow the configuration), replacing `Raw` in `try_make`, `try_map`, `try_of`
-  and the friend `Make::try_make`, and `Option<Raw>` in operator results; a zero-sized `{Type}ParseError` as
+  and the friend's `try_make`, and `Option<Raw>` in operator results and in `try_of` of such a friend (`Some` is the
+  rejected raw value, `None` a value that does not fit; never report the cast result); a zero-sized `{Type}ParseError` as
   `FromStr::Err`; text's own `Name` is zero-sized, except beside several callbacks, declarative constraints, or `parsed`: then an enum
   of what failed (`Length`, `Chars`/`Forbid`/`Case` with the character and its offset, `Parse(T::Err)`, and one variant
   per callback, named after it: `IsShort`), and carrying `T::Err` is the one exception to "no `Result` may grow". `try_into_*` and `TryInto` keep `()`. No `Result` may grow: a payload is never wider than the raw type, and a

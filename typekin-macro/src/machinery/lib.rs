@@ -2111,7 +2111,6 @@ pub(crate) enum Key {
     Relation,
     Repr,
     Round,
-    ExternalPath,
     Scope,
     Seal,
     Serde,
@@ -2151,7 +2150,6 @@ impl Named for Key {
         (Self::Relation, "relation"),
         (Self::Repr, "repr"),
         (Self::Round, "round"),
-        (Self::ExternalPath, "external_path"),
         (Self::Scope, "scope"),
         (Self::Seal, "seal"),
         (Self::Serde, "serde"),
@@ -2201,11 +2199,6 @@ const REJECTIONS: &[(Site, Key, &str)] = &[
         Site::Nested,
         Key::Tree,
         "bitflag integral configuration does not support tree",
-    ),
-    (
-        Site::Nested,
-        Key::ExternalPath,
-        "external_path belongs on the bitflag root, not in integral = [..]",
     ),
     (
         Site::Nested,

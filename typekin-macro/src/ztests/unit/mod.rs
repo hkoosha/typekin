@@ -20,7 +20,7 @@ mod t_domain_int_form;
 #[cfg(test)]
 mod t_domain_prover;
 
-/// The settings `external` and `external_path`.
+/// The `external` flag and fixed dependency paths.
 #[cfg(test)]
 mod t_facet;
 

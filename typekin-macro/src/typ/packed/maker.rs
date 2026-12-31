@@ -64,7 +64,6 @@ use crate::domain::int_form::{
 };
 use crate::domain::syntax::Function;
 use crate::machinery::carrier::path_of;
-use crate::machinery::facet::base::Facet;
 use crate::machinery::flags::{
     Flag,
     FlagRow,
@@ -189,6 +188,7 @@ const FORWARDED: &[(PackedFlag, &[NumericFlag])] = &[
             NumericFlag::Eq,
         ],
     ),
+    (PackedFlag::External, &[NumericFlag::External]),
     (PackedFlag::Hash, &[NumericFlag::Hash]),
     (
         PackedFlag::Ord,
@@ -846,12 +846,9 @@ impl Maker {
 
     /// What the field's type publishes about its values. If it publishes
     /// nothing, the error points to the field.
-    fn field_kin(
-        &self,
-        field: &Field,
-    ) -> TokenStream {
+    fn field_kin(field: &Field) -> TokenStream {
         let ty = &field.ty;
-        let kin = Facet::proof(self.int.facet.as_ref(), "IntKin");
+        let kin = quote! { ::typekin::proof::IntKin };
         return quote_spanned! {ty.span()=> <#ty as #kin> };
     }
 
@@ -866,7 +863,7 @@ impl Maker {
         let bits = self.bits(field, raw);
         let pad = Self::amount(repr_bits(self.el) - field.window.width());
         let signed = self.el.signed();
-        let kin = self.field_kin(field);
+        let kin = Self::field_kin(field);
         return quote! {
             if const { #kin::DOMAIN.signed() } {
                 (((#bits << #pad) as #signed) >> #pad) as _
@@ -903,7 +900,7 @@ impl Maker {
     /// can optimize `make` better.
     fn all_vouched(&self) -> TokenStream {
         let vouched = self.backed_fields().map(|field| {
-            let kin = self.field_kin(field);
+            let kin = Self::field_kin(field);
             return quote! { #kin::DOMAIN.is_vouched() };
         });
         return quote! { const { true #(&& #vouched)* } };
@@ -931,7 +928,7 @@ impl Maker {
                     field,
                     self.numeric.get(NumericName::RawFn),
                 );
-                let kin = self.field_kin(field);
+                let kin = Self::field_kin(field);
                 let ones = Self::mask(ones(field.window.width()));
                 quote! {
                     ({
@@ -1271,10 +1268,10 @@ impl Maker {
         &self,
         field: &Field,
     ) -> TokenStream {
-        let kin = self.field_kin(field);
+        let kin = Self::field_kin(field);
         let width = Self::amount(field.window.width());
         let FitTexts { head, wide, cannot } = FitTexts::new(self, field);
-        let within = Facet::internal(self.int.facet.as_ref(), "int_within");
+        let within = quote! { ::typekin::proof::internal::int_within };
         return quote! {
             const _: () = #within::assert_window(
                 &#kin::DOMAIN, #width, (#head, #wide, #cannot),
@@ -1289,9 +1286,9 @@ impl Maker {
             return None;
         }
 
-        let within = Facet::internal(self.int.facet.as_ref(), "int_within");
+        let within = quote! { ::typekin::proof::internal::int_within };
         let excludes = self.backed_fields().map(|field| {
-            let kin = self.field_kin(field);
+            let kin = Self::field_kin(field);
             return quote! { #within::excludes_zero(&#kin::DOMAIN) };
         });
         let message = format!(
@@ -1382,12 +1379,6 @@ fn numeric_cfg(
         ],
     });
     int.hide_in = cfg.hide_in.clone();
-    // With `external`, the facet crate's trait for all types is implemented
-    // too.
-    int.embed_facet(
-        cfg.flags.has(PackedFlag::External),
-        cfg.wide.external_path.clone(),
-    )?;
     int.resolve_domain(Num::Int(repr))?;
     return Ok(Box::new(int));
 }
@@ -1482,7 +1473,6 @@ impl Cfg {
             | Key::Error
             | Key::Noun
             | Key::Message
-            | Key::ExternalPath
             | Key::UnsafeCode => {
                 return self.wide.parse_attr(key, rest);
             }

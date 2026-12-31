@@ -54,7 +54,6 @@ use crate::domain::int::{
 };
 use crate::domain::int_closure::plain_intervals;
 use crate::domain::syntax::Function;
-use crate::machinery::facet::base::Facet;
 use crate::machinery::lib::{
     Named as _,
     ValidationCfg,
@@ -306,21 +305,14 @@ impl Form {
     }
 
     /// The code that the type publishes: `IntForm::new(&[…])`.
-    pub(crate) fn published(
-        &self,
-        facet: Option<&Facet>,
-    ) -> TokenStream {
-        let form = Facet::proof(facet, "IntForm");
-        let pieces = self.borrowed(facet);
-        return quote! { #form::new(#pieces) };
+    pub(crate) fn published(&self) -> TokenStream {
+        let pieces = self.borrowed();
+        return quote! { ::typekin::proof::IntForm::new(#pieces) };
     }
 
     /// The ranges as code: `&[…]`.
-    pub(crate) fn borrowed(
-        &self,
-        facet: Option<&Facet>,
-    ) -> TokenStream {
-        let ty = Facet::proof(facet, "IntPiece");
+    pub(crate) fn borrowed(&self) -> TokenStream {
+        let ty = quote! { ::typekin::proof::IntPiece };
         let end = |it: IntValue| {
             let magnitude = Literal::u128_unsuffixed(it.magnitude);
             return match it.negative {

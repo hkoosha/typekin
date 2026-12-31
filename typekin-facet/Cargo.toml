@@ -26,7 +26,6 @@ std = ["alloc"]
 serde = ["traits", "dep:serde"]
 
 [dependencies]
-typekin-proof.workspace = true
 serde = { version = "1", default-features = false, optional = true }
 
 [lints]

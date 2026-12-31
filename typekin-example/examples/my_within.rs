@@ -2,7 +2,8 @@
 //! validation, because rustc proves at compile time that every value of the
 //! source lies in the target's domain. `of` compiles to a plain cast.
 //! `Make for Source` validates what the source's domain does not prove: `of`
-//! panics on an invalid value, `try_of` returns it.
+//! panics on an invalid value, `try_of` returns it: `Some(0)`, because
+//! `None` would mean a value that does not fit `u8`.
 
 #[typekin::integral(
     domain = ..=100,
@@ -67,9 +68,10 @@ fn main() {
     let positive = Positive::of(port);
     let level_from_percent = Level::of(percent);
     let level_from_share = Level::of(Share::try_make(0.5).unwrap());
-    // Zero is a `Percent` but no `Score`: `try_of` reports it.
+    // Zero is a `Percent` but no `Score`: `try_of` reports it. `None` would
+    // mean a value that does not fit `u8`.
     let zero = Percent::try_make(0).unwrap();
-    assert_eq!(Score::try_of(zero).map(Score::raw), Err(0));
+    assert_eq!(Score::try_of(zero).map(Score::raw), Err(Some(0)));
     assert_eq!(Score::try_of(percent).map(Score::raw), Ok(42));
 
     println!("{} {}", from_percent.raw(), from_u8.raw());

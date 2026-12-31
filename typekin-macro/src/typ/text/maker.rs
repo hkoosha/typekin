@@ -44,7 +44,6 @@ use crate::machinery::carrier::Carrier;
 use crate::machinery::facet::base::{
     BaseParts,
     Conversions,
-    Facet,
 };
 use crate::machinery::friend::{
     Capability,
@@ -595,18 +594,17 @@ impl TextMaker {
     /// The condition for a `domain` that is a list. In constants, texts can't
     /// be compared with `==` on stable, so `stable` compares the bytes.
     fn membership(
-        &self,
         values: &[syn::LitStr],
         stable: bool,
     ) -> TokenStream {
         if values.is_empty() {
             return quote! { false };
         }
-        let hot =
-            stable.then(|| Facet::internal(self.cfg.facet.as_ref(), "hot"));
-        let members = values.iter().map(|value| match &hot {
-            Some(hot) => quote! { #hot::same(__value, #value) },
-            None => quote! { __value == #value },
+        let members = values.iter().map(|value| match stable {
+            true => quote! {
+                ::typekin::proof::internal::hot::same(__value, #value)
+            },
+            false => quote! { __value == #value },
         });
         return quote! { #(#members)||* };
     }
@@ -614,7 +612,7 @@ impl TextMaker {
     /// The body of `is_valid`.
     fn validation_condition(&self) -> TokenStream {
         if let TextValidation::Values(values) = &self.cfg.validation {
-            return self.membership(values, self.ingress_konst());
+            return Self::membership(values, self.ingress_konst());
         }
         let value = quote! { __value };
         let mut conjuncts = self.declared_conditions(&value);
@@ -914,7 +912,7 @@ impl TextMaker {
 
     /// The traits of the facet crate.
     fn make_facet(&self) -> TokenStream {
-        let Some(facet) = self.cfg.facet.as_ref()
+        let Some(facet) = self.cfg.facet()
         else {
             return TokenStream::new();
         };
@@ -1119,7 +1117,7 @@ impl TextMaker {
         let value = quote! { __value };
         let conjuncts = match &self.cfg.validation {
             TextValidation::Values(values) => {
-                vec![self.membership(values, true)]
+                vec![Self::membership(values, true)]
             }
             TextValidation::Callbacks(_) | TextValidation::None => {
                 let mut conjuncts = self.declared_conditions(&value);
@@ -1222,7 +1220,7 @@ impl TextMaker {
             visibility,
             &self.cfg.lit,
             &self.messages,
-            Facet::proof(self.cfg.facet.as_ref(), "TextKin"),
+            quote! { ::typekin::proof::TextKin },
         )?;
         return Ok(Some(lit.building_with(
             self.names.get(TextName::LiteralCheck),
@@ -1241,7 +1239,7 @@ impl TextMaker {
         let ty = &self.ty;
         let has = |group| self.owner.has(group);
         let name = |form, name| self.names.get(TextName::from((form, name)));
-        let forwards = if self.cfg.facet.is_none() {
+        let forwards = if self.cfg.facet().is_none() {
             self.inline_site().methods(has, name)
         }
         else if self.access_konst() && !self.facet_konst() {
@@ -1652,7 +1650,7 @@ impl TextMaker {
         return self.cfg.konst_for(&[Konsts::Friendship])
             && self.owner.const_take(self.cfg.konst)
             && self.ingress_konst()
-            && (self.cfg.facet.is_none()
+            && (self.cfg.facet().is_none()
                 || self.cfg.konst_for(&[Konsts::Facet]));
     }
 
@@ -1694,7 +1692,8 @@ impl TextMaker {
                 let try_make = facet.path("TryMake", ty);
                 let made = quote! { <__T as #make>::make(__value) };
                 let tried = quote! { <__T as #try_make>::try_make(__value) };
-                (facet.declaration(), make, try_make, made, tried)
+                let bound = facet.try_make_bound(ty, error);
+                (facet.declaration(), make, bound, made, tried)
             }
             None => {
                 let seal = self.names.get(TextName::MakeTrait);
@@ -1757,7 +1756,7 @@ impl TextMaker {
 
     /// The facet crate's traits for friends (ADR 0038).
     fn facet(&self) -> Option<FacetProtocol> {
-        return self.cfg.facet.clone().map(|facet| {
+        return self.cfg.facet().map(|facet| {
             return FacetProtocol {
                 facet,
                 token: self.names.get(TextName::Token),
@@ -1768,19 +1767,19 @@ impl TextMaker {
     /// Stops the build if a friend owns its text, but this type is a
     /// `&'static str`. Only the compiler can see that.
     fn friend_checks(&self) -> TokenStream {
-        let facet = self.cfg.facet.as_ref();
-        let kin = Facet::proof(facet, "TextKin");
         let target = self.ty.unraw().to_string();
         let mut checks = TokenStream::new();
         for friend in self.published_friends() {
             let source = self.friend_type(friend);
             let written = friend.spelled();
-            let domain = quote! { <#source as #kin>::DOMAIN };
+            let domain = quote! {
+                <#source as ::typekin::proof::TextKin>::DOMAIN
+            };
             let mut arms = TokenStream::new();
             for owner in
                 TextOwner::all().filter(|it| !it.converts_to(self.owner))
             {
-                let tag = owner.tag(facet);
+                let tag = owner.tag();
                 let panic = zz::panic_with(&format!(
                     "{target}: cannot borrow a `{}` source for `'static`: \
                     {written}",
@@ -1867,8 +1866,7 @@ impl TextMaker {
         friend: &Friend,
     ) -> TokenStream {
         let source = self.friend_type(friend);
-        let kin = Facet::proof(self.cfg.facet.as_ref(), "TextKin");
-        let within = Facet::internal(self.cfg.facet.as_ref(), "text_within");
+        let kin = quote! { ::typekin::proof::TextKin };
         let ty = &self.ty;
         let target = match self.visible_value {
             true => self.text_domain(true),
@@ -1876,7 +1874,9 @@ impl TextMaker {
         };
         return quote! {
             <#source as #kin>::DOMAIN.is_vouched()
-                && #within::implies(&<#source as #kin>::DOMAIN, &#target)
+                && ::typekin::proof::internal::text_within::implies(
+                    &<#source as #kin>::DOMAIN, &#target,
+                )
         };
     }
 
@@ -1886,10 +1886,8 @@ impl TextMaker {
         &self,
         constrained: bool,
     ) -> TokenStream {
-        let facet = self.cfg.facet.as_ref();
-        let domain = Facet::proof(facet, "TextDomain");
         let ty = &self.ty;
-        let owner = self.owner.tag(facet);
+        let owner = self.owner.tag();
         let shape = constrained.then(|| match &self.cfg.validation {
             TextValidation::Values(values) => {
                 quote! { .with_values(&[#(#values),*]) }
@@ -1898,16 +1896,15 @@ impl TextMaker {
                 self.cfg.constraints.domain_builders()
             }
         });
-        return quote! { #domain::<#ty>::new(#owner) #shape };
+        return quote! {
+            ::typekin::proof::TextDomain::<#ty>::new(#owner) #shape
+        };
     }
 
     /// The impl of `TextKin`, which tells other types about the values of this
     /// one.
     fn make_typekin_source(&self) -> TokenStream {
         let ty = &self.ty;
-        let facet = self.cfg.facet.as_ref();
-        let kin = Facet::proof(facet, "TextKin");
-        let domain = Facet::proof(facet, "TextDomain");
         let shape = self.text_domain(!self.visible_value);
         let dsl = self.cfg.domain_dsl();
         let hash = declaration(ty);
@@ -1925,8 +1922,8 @@ impl TextMaker {
         };
         let literal = self.make_literal();
         return quote! {
-            impl #kin for #ty {
-                const DOMAIN: #domain<Self> = #value;
+            impl ::typekin::proof::TextKin for #ty {
+                const DOMAIN: ::typekin::proof::TextDomain<Self> = #value;
             }
 
             #literal
@@ -2022,25 +2019,13 @@ impl TextMaker {
             }
             return;
         };
-        // The facet crate has a `try_make` that checks everything. A friend may
-        // need less, so it gets its own.
         let raw = &self.raw;
         let (seal, try_make_trait, make_trait) = (
             facet.path("Seal", ty),
             facet.path("TryMake", ty),
             facet.path("Make", ty),
         );
-        let try_make = implied.is_some().then(|| {
-            let try_make = self.try_make_friend_body(&value, implied.as_ref());
-            return quote! {
-                #[inline(always)]
-                fn try_make(
-                    self,
-                ) -> ::core::result::Result<#ty, #error> {
-                    #try_make
-                }
-            };
-        });
+        let try_make = self.try_make_friend_body(&value, implied.as_ref());
         quote_into! { out =>
             #konst impl #seal for #friend_ty {
                 #[inline(always)]
@@ -2050,7 +2035,14 @@ impl TextMaker {
             }
 
             #konst impl #try_make_trait for #friend_ty {
-                #try_make
+                type Rejection = #error;
+
+                #[inline(always)]
+                fn try_make(
+                    self,
+                ) -> ::core::result::Result<#ty, #error> {
+                    #try_make
+                }
             }
 
             #konst impl #make_trait for #friend_ty {
@@ -2185,7 +2177,7 @@ impl TextMaker {
         let as_str = self.owner.as_str(&quote! { self.0 });
         // The facet crate can write a text. Reading is here, because the text
         // has to be checked.
-        let serialized = match self.cfg.facet.as_ref() {
+        let serialized = match self.cfg.facet() {
             Some(facet) => {
                 let serde = facet.item("serde");
                 quote! { return #serde::serialize_text(self, __serializer); }

@@ -18,7 +18,6 @@ use quote::{
 use syn::ext::IdentExt as _;
 use typekin_proof::internal::hot::Round;
 
-use crate::machinery::facet::base::Facet;
 use crate::machinery::friend::{
     Capability,
     Friend,
@@ -35,18 +34,19 @@ use crate::machinery::values::{
     Width,
 };
 use crate::typ::numeric::flags::NumericName;
-use crate::typ::numeric::friend_proofs::per_width_const;
+use crate::typ::numeric::friend_proofs::{
+    int_domain,
+    per_width_const,
+};
 use crate::typ::numeric::maker::Maker;
 
 /// A range, as it is written in the generated code.
-fn scale_tokens(
-    facet: Option<&Facet>,
-    (lo, hi): (Int, Int),
-) -> TokenStream {
-    let hot = Facet::internal(facet, "hot");
+fn scale_tokens((lo, hi): (Int, Int)) -> TokenStream {
     let least = Literal::u128_suffixed(lo.pattern());
     let span = Literal::u128_suffixed(hi.pattern().wrapping_sub(lo.pattern()));
-    return quote! { #hot::Scale { least: #least, span: #span } };
+    return quote! {
+        ::typekin::proof::internal::hot::Scale { least: #least, span: #span }
+    };
 }
 
 impl Maker {
@@ -135,7 +135,7 @@ impl Maker {
                 let names = typekin_sources.map(|(index, _)| {
                     self.ctx.names.get(NumericName::RescaleHulls(index))
                 });
-                let ty = self.scales_type();
+                let ty = Self::scales_type();
                 quote! { #(const _: #ty = #items::#names;)* }
             }
             true => typekin_sources
@@ -165,9 +165,9 @@ impl Maker {
     }
 
     /// The type of these constants.
-    fn scales_type(&self) -> TokenStream {
-        let hot = Facet::internal(self.ctx.cfg.facet.as_ref(), "hot");
-        return quote! { (#hot::Scale, #hot::Scale) };
+    fn scales_type() -> TokenStream {
+        let scale = quote! { ::typekin::proof::internal::hot::Scale };
+        return quote! { (#scale, #scale) };
     }
 
     /// One such constant.
@@ -179,16 +179,15 @@ impl Maker {
         let targets = self
             .interval_hulls()
             .expect("`plan_rescale` found the target's hulls");
-        let facet = self.ctx.cfg.facet.as_ref();
         let values = Width::ALL.map(|width| {
             let source = self.rescale_source_hull(friend, width);
-            let target = scale_tokens(facet, targets[width.index()]);
+            let target = scale_tokens(targets[width.index()]);
             return quote! { (#source, #target) };
         });
         return per_width_const(
             &TokenStream::new(),
             name,
-            &self.scales_type(),
+            &Self::scales_type(),
             values,
         );
     }
@@ -203,20 +202,18 @@ impl Maker {
     ) -> TokenStream {
         let path = friend.ty.path();
         if let Some(Num::Int(source)) = friend.source_primitive() {
-            return scale_tokens(
-                self.ctx.cfg.facet.as_ref(),
-                source.bounds_for_pointer_width(width),
-            );
+            return scale_tokens(source.bounds_for_pointer_width(width));
         }
-        let source = self.int_domain(friend.source_path());
+        let source = int_domain(friend.source_path());
         let ty = self.target.ident.unraw();
         let domain = spelled(path);
         let cannot = format!("cannot rescale {} onto {ty}: ", friend.spelled());
         let holes = format!("the domain of {domain} is not one interval");
         let point = format!("the domain of {domain} holds a single value");
-        let rescale = Facet::internal(self.ctx.cfg.facet.as_ref(), "rescale");
         return quote! {
-            #rescale::source_hull(&#source, #cannot, #holes, #point)
+            ::typekin::proof::internal::rescale::source_hull(
+                &#source, #cannot, #holes, #point,
+            )
         };
     }
 
@@ -239,7 +236,7 @@ impl Maker {
         let hulls = names.get(NumericName::RescaleHulls(index));
         let value = self.source_raw(friend, quote! { ::core::primitive::u128 });
         let signed = self.repr().is_signed();
-        let hot = Facet::internal(self.ctx.cfg.facet.as_ref(), "hot");
+        let hot = quote! { ::typekin::proof::internal::hot };
         let round = format_ident!("{}", format!("{:?}", self.round()));
         let rescaled = names.get(NumericName::RescaledFn);
         let constructor = quote! { #items::#rescaled };

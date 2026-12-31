@@ -29,7 +29,6 @@ use crate::domain::int_form::{
     Form,
     subset,
 };
-use crate::machinery::facet::base::Facet;
 use crate::machinery::friend::{
     Capability,
     Friend,
@@ -117,11 +116,6 @@ impl Maker {
             plan.push((friend.clone(), proof));
         }
         return Ok(plan);
-    }
-
-    /// The primitive of this type, as an argument for the proofs.
-    fn int_raw(&self) -> TokenStream {
-        return raw_int(self.el, self.ctx.cfg.facet.as_ref());
     }
 
     /// Whether every value of the primitive `source` is valid. `false` if only
@@ -316,21 +310,10 @@ impl Maker {
         friend: &Friend,
     ) -> TokenStream {
         if matches!(self.el, Num::Float(_)) {
-            return self.float_friend_domain(friend);
+            return Self::float_friend_domain(friend);
         }
         let path = friend.source_path();
-        return self
-            .int_domain(self.target.external_type(&parse_quote! { #path }));
-    }
-
-    /// What an integer type published. It names the trait, because the type may
-    /// have its own constant with the name `DOMAIN`.
-    pub(crate) fn int_domain(
-        &self,
-        source: impl ToTokens,
-    ) -> TokenStream {
-        let kin = Facet::proof(self.ctx.cfg.facet.as_ref(), "IntKin");
-        return quote! { <#source as #kin>::DOMAIN };
+        return int_domain(self.target.external_type(&parse_quote! { #path }));
     }
 
     /// The code that asks whether a friend's type doesn't promise that its
@@ -438,8 +421,8 @@ impl Maker {
     /// type, so that nothing is lost. This is so
     ///
     /// - for operators and comparisons, because they can't report an error,
-    /// - for floats, because the value would be rounded before it is checked,
-    /// - and if this type has an error enum that has no variant for it.
+    /// - and for floats, because the value would be rounded before it is
+    ///   checked.
     fn converts_exactly(
         &self,
         friend: &Friend,
@@ -451,11 +434,9 @@ impl Maker {
         ]
         .into_iter()
         .any(|it| friend.has(it));
-        let unreported = self.ctx.error.is_some()
-            && !self.ctx.cfg.validation.has_validation();
         return computes
             || (friend.has(Capability::Make)
-                && (matches!(self.el, Num::Float(_)) || unreported));
+                && matches!(self.el, Num::Float(_)));
     }
 
     /// Whether a value of `friend` may be too large for the primitive of this
@@ -539,14 +520,13 @@ impl Maker {
         if matches!(self.el, Num::Float(_)) {
             return self.float_float_within(friend);
         }
-        let source = self.int_domain(friend.source_path());
-        let raw = self.int_raw();
-        let facet = self.ctx.cfg.facet.as_ref();
-        let within = Facet::internal(facet, "int_within");
+        let source = int_domain(friend.source_path());
+        let raw = raw_int(self.el);
+        let within = quote! { ::typekin::proof::internal::int_within };
         let form = self
             .validation_form(width)
             .expect("`implies` found the form")
-            .borrowed(facet);
+            .borrowed();
         return quote! {
             {
                 let __target = #raw;
@@ -565,11 +545,10 @@ impl Maker {
         return match self.el {
             Num::Float(_) => self.float_exact(friend),
             Num::Int(_) => exact_int(
-                &self.int_domain(friend.source_path()),
+                &int_domain(friend.source_path()),
                 self.el,
                 &friend.spelled(),
                 &self.target.ident.unraw().to_string(),
-                self.ctx.cfg.facet.as_ref(),
             ),
         };
     }
@@ -699,12 +678,12 @@ impl Maker {
     ) -> TokenStream {
         let Some(source) = primitive
         else {
-            return self.int_domain(friend.source_path());
+            return int_domain(friend.source_path());
         };
-        let domain = Facet::proof(self.ctx.cfg.facet.as_ref(), "IntDomain");
         let of_sign = of_sign(source.is_signed());
         return quote! {
-            #domain::<()>::#of_sign(#source::BITS).with_table(&[true; 256])
+            ::typekin::proof::IntDomain::<()>::#of_sign(#source::BITS)
+                .with_table(&[true; 256])
         };
     }
 
@@ -720,8 +699,8 @@ impl Maker {
             return self.float_within_proof(friend);
         }
         let source = self.int_within_source(friend, primitive);
-        let raw = self.int_raw();
-        let within = Facet::internal(self.ctx.cfg.facet.as_ref(), "int_within");
+        let raw = raw_int(self.el);
+        let within = quote! { ::typekin::proof::internal::int_within };
         let ProofTexts {
             range,
             domain,
@@ -732,7 +711,7 @@ impl Maker {
             let checks = Width::ALL.map(|width| {
                 let target = match self.validation_form(width) {
                     Ok(it) => {
-                        let form = it.borrowed(self.ctx.cfg.facet.as_ref());
+                        let form = it.borrowed();
                         quote! { ::core::result::Result::Ok(#form) }
                     }
                     Err(it) => {
@@ -785,7 +764,7 @@ impl Maker {
         else {
             self.validate_call(&quote! { __value }).into_token_stream()
         };
-        let within = Facet::internal(self.ctx.cfg.facet.as_ref(), "int_within");
+        let within = quote! { ::typekin::proof::internal::int_within };
         let el = &self.el;
         return quote! {
             let mut __values = __table;
@@ -858,14 +837,17 @@ pub(crate) fn of_sign(signed: bool) -> Ident {
     };
 }
 
+/// Name the trait explicitly: the source may have its own `DOMAIN`.
+pub(crate) fn int_domain(source: impl ToTokens) -> TokenStream {
+    return quote! { <#source as ::typekin::proof::IntKin>::DOMAIN };
+}
+
 /// The primitive `el`, as an argument for the proofs.
-fn raw_int(
-    el: Num,
-    facet: Option<&Facet>,
-) -> TokenStream {
-    let within = Facet::internal(facet, "int_within");
+fn raw_int(el: Num) -> TokenStream {
     let of_sign = of_sign(el.int().is_some_and(|it| it.is_signed()));
-    return quote! { #within::RawInt::#of_sign(#el::BITS) };
+    return quote! {
+        ::typekin::proof::internal::int_within::RawInt::#of_sign(#el::BITS)
+    };
 }
 
 /// The proof that every value that a type published fits into `el`. `source`
@@ -875,16 +857,14 @@ pub(crate) fn exact_int(
     el: Num,
     source: &str,
     target: &str,
-    facet: Option<&Facet>,
 ) -> TokenStream {
-    let within = Facet::internal(facet, "int_within");
     let name = el.name();
-    let raw = raw_int(el, facet);
+    let raw = raw_int(el);
     let outside =
         format!("{source} -> {target} is lossy: value outside {name}: ");
     let cannot = format!("cannot prove {source} -> {target} lossless: ");
     return quote! {
-        #within::int_fits(
+        ::typekin::proof::internal::int_within::int_fits(
             &#domain, #raw, (#outside, #cannot),
         );
     };

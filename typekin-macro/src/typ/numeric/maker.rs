@@ -30,7 +30,6 @@ use crate::machinery::carrier::Carrier;
 use crate::machinery::facet::base::{
     Conversions,
     DomainConsts,
-    Facet,
 };
 use crate::machinery::friend::{
     Capability,
@@ -151,13 +150,10 @@ pub(crate) fn ekran(
             envelope.declared(),
             &attr.lit,
             &attr.messages(&item.ident, raw),
-            Facet::proof(
-                attr.facet.as_ref(),
-                match raw {
-                    Num::Int(_) => "IntKin",
-                    Num::Float(_) => "FloatKin",
-                },
-            ),
+            match raw {
+                Num::Int(_) => quote! { ::typekin::proof::IntKin },
+                Num::Float(_) => quote! { ::typekin::proof::FloatKin },
+            },
         )?),
         false => None,
     };
@@ -564,6 +560,18 @@ impl FriendTraits {
             .external_trait_path("TryMake")
             .unwrap_or_else(|| self.bound(Capability::Make));
     }
+
+    /// The same if every friend has this error. With the facet crate, the trait
+    /// must be told, so that `try_of` can return it.
+    pub(crate) fn try_bound_rejecting(
+        &self,
+        rejection: &TokenStream,
+    ) -> TokenStream {
+        return match &self.facet {
+            Some((protocol, ty)) => protocol.try_make_bound(ty, rejection),
+            None => self.try_bound(),
+        };
+    }
 }
 
 /// What all parts need: the settings, and names that they use again and again.
@@ -619,7 +627,7 @@ impl Ctx {
         let raw = names.get(NumericName::RawFn);
         let raw_fn = parse_quote! { Self::#raw };
         let rhs_ty = generated("__T");
-        let facet = cfg.facet.clone().map(|facet| {
+        let facet = cfg.facet().map(|facet| {
             let protocol = FacetProtocol {
                 facet,
                 token: names.get(NumericName::Token),
@@ -781,9 +789,9 @@ impl Maker {
     /// Whether a function that returns an error can still panic when it stores
     /// the value. Not if a value that can't be stored is never valid anyway.
     pub(crate) fn rejecting_write_panics(&self) -> bool {
-        let refused =
-            self.storage.refuses() && self.ctx.cfg.validation.has_validation();
-        return self.storage.write_panics() && !refused;
+        return self
+            .storage
+            .rejecting_write_panics(self.ctx.cfg.validation.has_validation());
     }
 
     /// The `#[track_caller]` for that.
@@ -978,8 +986,9 @@ impl Maker {
         return self.ctx.messages.panic(failure);
     }
 
-    /// The error type of `try_make`, `try_map` and `try_of`: the number itself,
-    /// or the enum of `error = Name`.
+    /// The error type of `try_make` and `try_map`: the number itself, or the
+    /// enum of `error = Name`. `try_of` has it too, except for a friend whose
+    /// value may not fit: without an enum, its error is an `Option`.
     pub(crate) fn rejection(&self) -> TokenStream {
         let el = &self.el;
         return match &self.ctx.error {
@@ -997,6 +1006,21 @@ impl Maker {
             Some(error) => quote! { #error::Invalid(#raw) },
             None => raw,
         };
+    }
+
+    /// The error if the value of a friend doesn't fit into the primitive, so
+    /// that there is no number to return.
+    pub(crate) fn unrepresentable(&self) -> TokenStream {
+        return match &self.ctx.error {
+            Some(error) => quote! { #error::Unrepresentable },
+            None => quote! { ::core::option::Option::None },
+        };
+    }
+
+    /// Whether there is a friend whose value may not fit into the primitive.
+    pub(crate) fn narrows(&self) -> bool {
+        let mut friends = self.ctx.cfg.friends.iter();
+        return friends.any(|it| self.narrow_source(it).is_some());
     }
 
     /// The error if there is no result, such as after an overflow.

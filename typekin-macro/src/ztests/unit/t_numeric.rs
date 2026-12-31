@@ -2453,8 +2453,8 @@ mod item_attributes {
     }
 }
 
-/// Primitive friends cast with `as`: only `Make` may
-/// narrow, and only where it can report the values that do not fit.
+/// Primitive friends cast with `as`: only `Make` may narrow, because only it
+/// can report the values that do not fit.
 #[cfg(test)]
 mod primitive_friends {
     use crate::typ::numeric::cfg::Cfg;
@@ -2494,19 +2494,6 @@ mod primitive_friends {
             error,
             "u64 -> usize is lossy at 16-bit pointer width; primitive `Math` \
             friends must convert exactly",
-            "{config}",
-        );
-    }
-
-    #[test]
-    fn rejects_a_narrowing_friend_without_an_invalid_variant() {
-        let config = "overlay = checked, error = AError, friend = Make for u64";
-        let error = error(config, "struct A(u8);");
-
-        assert_eq!(
-            error,
-            "`u64` may not fit `u8`, and without validation `error = AError` \
-            has no `Invalid` variant to report it",
             "{config}",
         );
     }

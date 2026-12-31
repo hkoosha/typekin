@@ -11,22 +11,22 @@ sources:
 
 - Every integral, float, text, bitflag, and packed declaration expands in one of three modes (ADR 0041), type-wide
   (bitflag: on the root, forwarded to the value type; a packed core embeds it), selected without a new key:
-  - **facet, stable const** (the default): implements the traits of `typekin-facet` at `::typekin::facet`, or at
-    `external_path = PATH`, and forwards to them only where that costs no stable constness: every function `const` on stable
+  - **facet, stable const** (the default): implements the traits of `typekin-facet` at `::typekin::facet` and
+    forwards to them only where that costs no stable constness: every function `const` on stable
     in the inline expansion stays inherent and inline (its `Placement` stays `Inline`);
   - **facet, nightly** (`konst = nightly` beside the facet crate; `typekin`'s `facet_nightly`): `const` facet traits
     (`Konsts::Facet`), keeping a constant call inherent when the shared trait cannot express it;
-  - **inline** (`without = external`): the inline expansion, naming no `typekin-facet` item; `external_path` beside it is an error.
+  - **inline** (`without = external`): the inline expansion, naming no `typekin-facet` item.
 - `with = nightly` (nightly-only items) is independent of the modes. No Cargo feature changes a declaration's mode:
   feature unification would let another crate change it (`TYPEKIN_NO_UNSAFE`, not a feature, changes `unsafe_code`,
   never a mode). A `typekin-macro` feature mirroring `typekin/facet` may only improve the diagnostic when the facet crate is
   missing.
 - Every mode depends on `typekin-proof` (compile time only: associated constants and `const fn`s, nothing in the
   binary), so every mode publishes domains and supports every proof: closure proofs, friends, packed
-  typekin-type fields. Generated code names `::typekin::proof` (`{external_path}::proof` with `external_path`), so types
-  of different modes prove each other. Inline mode means no facet forwards, operator dispatch, facet friend protocol,
-  or `Typekin` trait; their inline versions stay, and the mode needs only `typekin-macro` and `typekin-proof`
-  (`typekin` with `default-features = false`).
+  typekin-type fields. Generated code always names `::typekin::proof`, so types of different modes prove each other.
+  The dependency name is `typekin`; the declaration cannot select the proof implementation. Inline mode means no
+  facet forwards, operator dispatch, facet friend protocol, or `Typekin` trait; their inline versions stay, and the
+  mode needs only `typekin-macro` and `typekin-proof` (`typekin` with `default-features = false`).
 - Placement is decided once per row, slot, and counter (`Maker::forward_placement`, `slot_plan`, `counter_placement`,
   and the `facet_forwards`/`facet_counter`/`facet_map`/`facet_conversions` predicates in `numeric/cfg.rs`), by mode: the default
   moves only what is non-const anyway or has no inline form worth keeping. Nightly uses const traits where they
@@ -59,9 +59,10 @@ sources:
 - In a facet mode, the friend protocol is the facet crate's (`Seal`, `TryMake`, `Make`, `Math`, `Bit`, `Rel`, `Within`,
   `Rescale`), each `<W, Token>` with the item's `Token`, a `pub` zero-sized type in its `const _` scope that nothing
   outside can name (a bitflag root has its own, `FlagToken`): the expansion declares no protocol trait, implements the
-  facet's for each friend (empty `TryMake`/`Make` unless construction differs: a friend's implied checks, a
-  text friend's `make` message), and `of`/`try_of` bound on `facet::Make`/`facet::TryMake` (integral, float, bitflag values,
-  text).
+  facet's for each friend, and `of`/`try_of` bound on `facet::Make`/`facet::TryMake` (integral, float, bitflag values,
+  text). Each declared friend writes `TryMake` in full, `Rejection` and `try_make`, because stable Rust has no default
+  for an associated type. Only `Make` has a validating default, so its impl is empty unless construction differs: a
+  friend's implied checks, a value that may not fit, a text friend's `make` message.
   Do not treat the unnameable token as proof that a caller is an authorized operand: a downstream local type can
   implement a public protocol generically over tokens. Keep operator eligibility local and default construction
   validating. Restrict proof-based overrides to the concrete operands the proof covers.
@@ -101,8 +102,8 @@ sources:
   variant constants, the root's `core::ops` impls, and the literal macro stay generated; the root's friend protocol is
   the facet crate's, under its own token. The value type has no float conversions, so it keeps its own `try_into_*` and
   implements no `TryIntoPrim` (`Cfg::facet_conversions`).
-- A packed record's numeric core implements `Typekin` (`Cfg::embed_facet` forwards `external` into the embedded core, as for
-  bitflag); everything packed-specific stays generated.
+- A packed record's numeric core implements `Typekin` in facet modes (`packed::maker::FORWARDED` passes `external`
+  into the embedded core); everything packed-specific stays generated.
 - With `serde`, the Serde impls of a facet-mode type forward to `facet::serde` (the facet crate's `serde` feature,
   `facet_serde`, which the consumer enables beside its own `serde`); a text's `Deserialize` stays generated.
 

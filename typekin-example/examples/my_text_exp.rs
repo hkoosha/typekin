@@ -388,7 +388,14 @@ mod my_tag {
                 return super::into_my_tag(self);
             }
         }
-        impl typekin::facet::TryMake<MyTag, Token> for super::MyHeadline<'_> {}
+        impl typekin::facet::TryMake<MyTag, Token> for super::MyHeadline<'_> {
+            type Rejection = ();
+            #[inline(always)]
+            fn try_make(self) -> Result<MyTag, ()> {
+                let value = super::into_my_tag(self);
+                return MyTag::try_make(value);
+            }
+        }
         impl typekin::facet::Make<MyTag, Token> for super::MyHeadline<'_> {
             #[inline(always)]
             #[track_caller]
@@ -419,7 +426,7 @@ mod my_tag {
             #[inline(always)]
             pub fn try_of<T>(value: T) -> Result<Self, ()>
             where
-                T: typekin::facet::TryMake<MyTag, Token>,
+                T: typekin::facet::TryMake<MyTag, Token, Rejection = ()>,
             {
                 return <T as typekin::facet::TryMake<MyTag, Token>>::try_make(
                     value,
@@ -1149,6 +1156,7 @@ mod my_label {
             }
         }
         impl typekin::facet::TryMake<MyLabel, Token> for super::MyStage {
+            type Rejection = ();
             #[inline(always)]
             fn try_make(self) -> Result<MyLabel, ()> {
                 let value = TextOwnerInto::into_owner(
@@ -1195,7 +1203,7 @@ mod my_label {
             #[inline(always)]
             pub fn try_of<T>(value: T) -> Result<Self, ()>
             where
-                T: typekin::facet::TryMake<MyLabel, Token>,
+                T: typekin::facet::TryMake<MyLabel, Token, Rejection = ()>,
             {
                 return<T as typekin::facet::TryMake<MyLabel, Token> > ::try_make(value);
             }

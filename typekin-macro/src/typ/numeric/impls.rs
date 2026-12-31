@@ -415,7 +415,7 @@ impl Maker {
             }
             None => quote! { () },
         };
-        let body = match self.ctx.cfg.facet.as_ref() {
+        let body = match self.ctx.cfg.facet() {
             // `facet::parse` turns the error into an `Option` first. With
             // validation, that costs an extra branch even at the highest
             // optimization level (`asm_case_error`), so the code is written
@@ -476,8 +476,7 @@ impl Maker {
         let (serialized, deserialized, track_caller) = match self
             .ctx
             .cfg
-            .facet
-            .as_ref()
+            .facet()
         {
             Some(facet) => {
                 let serde = facet.item("serde");
@@ -586,7 +585,7 @@ impl Maker {
 
         // With the facet crate, `TryFrom` calls `TryIntoPrim`. `From` is still
         // written here, because the facet crate itself uses it.
-        let facet = self.ctx.cfg.facet.as_ref().filter(|_| {
+        let facet = self.ctx.cfg.facet().filter(|_| {
             return safe || self.ctx.cfg.facet_conversions();
         });
         let is_konst = match facet {
@@ -719,7 +718,7 @@ impl Maker {
     /// The basic traits of the facet crate (ADR 0038): `Typekin`, and
     /// `Construct` if the type has `make`.
     pub(crate) fn make_facet(&self) -> TokenStream {
-        let Some(facet) = self.ctx.cfg.facet.as_ref()
+        let Some(facet) = self.ctx.cfg.facet()
         else {
             return TokenStream::new();
         };
@@ -796,7 +795,7 @@ impl Maker {
     /// check the result. If the result is known to be valid, they are replaced
     /// by ones that don't.
     pub(crate) fn make_facet_counter(&self) -> TokenStream {
-        let Some(facet) = self.ctx.cfg.facet.as_ref()
+        let Some(facet) = self.ctx.cfg.facet()
         else {
             return TokenStream::new();
         };
@@ -950,9 +949,8 @@ impl Maker {
     /// `Rel` friend is `Copy`.
     pub(crate) fn make_assertions(&self) -> TokenStream {
         let ty = &self.ctx.ty;
-        let mut assertions = self
-            .storage
-            .layout_assertions(ty, self.ctx.cfg.facet.as_ref());
+        let mut assertions =
+            self.storage.layout_assertions(ty, self.ctx.cfg.facet());
         for friend in &self.ctx.cfg.friends {
             let path = friend.ty.path();
             if friend.has(Capability::Rel)

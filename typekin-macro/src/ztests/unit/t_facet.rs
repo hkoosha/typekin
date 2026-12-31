@@ -24,17 +24,14 @@ mod tests {
     }
 
     #[test]
-    fn external_path_needs_external() {
-        let input = "without = external, external_path = crate::kin";
+    fn integral_rejects_a_caller_supplied_proof_path() {
+        let input = "domain = 1.., external_path = crate::kin";
         let error = integral_error(input);
 
-        assert_eq!(
-            error.to_string(),
-            "`external_path` requires `external`; remove `without = external`"
-        );
+        assert_eq!(error.to_string(), "unknown attribute", "{input}");
         assert_eq!(
             error.span().start().column,
-            input.find("crate").unwrap(),
+            input.find("external_path").unwrap(),
             "{input}",
         );
     }
@@ -51,34 +48,26 @@ mod tests {
     }
 
     #[test]
-    fn bitflag_nested_external_path_belongs_on_the_root() {
+    fn bitflag_value_rejects_a_caller_supplied_path() {
         let input = "integral = [external_path = crate::kin]";
         let error = bitflag_error(input);
 
-        assert_eq!(
-            error.to_string(),
-            "external_path belongs on the bitflag root, not in integral = [..]"
-        );
+        assert_eq!(error.to_string(), "unknown attribute", "{input}");
     }
 
     #[test]
-    fn bitflag_external_path_needs_external() {
-        let input = "without = external, external_path = crate::kin";
+    fn bitflag_rejects_a_caller_supplied_path() {
+        let input = "external_path = crate::kin";
         let error = bitflag_error(input);
 
-        assert_eq!(
-            error.to_string(),
-            "`external_path` requires `external`; remove `without = external`"
-        );
+        assert_eq!(error.to_string(), "unknown attribute", "{input}");
     }
 
     #[test]
-    fn text_external_path_needs_external() {
-        let it = "without = external, external_path = ::my_facet";
-        let this = text_error(it);
-        assert_eq!(
-            this.to_string(),
-            "`external_path` requires `external`; remove `without = external`"
-        );
+    fn text_rejects_a_caller_supplied_path() {
+        let input = "with = external, external_path = ::my_facet";
+        let error = text_error(input);
+
+        assert_eq!(error.to_string(), "unknown attribute", "{input}");
     }
 }

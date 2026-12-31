@@ -242,7 +242,7 @@ mod volume {
             #[inline(always)]
             pub fn try_of<T>(it: T) -> Result<Volume, u8>
             where
-                T: typekin::facet::TryMake<Volume, Token>,
+                T: typekin::facet::TryMake<Volume, Token, Rejection = u8>,
             {
                 return <T as typekin::facet::TryMake<Volume, Token>>::try_make(
                     it,
@@ -1287,7 +1287,7 @@ mod balance {
             #[inline(always)]
             pub fn try_of<T>(it: T) -> Result<Balance, i16>
             where
-                T: typekin::facet::TryMake<Balance, Token>,
+                T: typekin::facet::TryMake<Balance, Token, Rejection = i16>,
             {
                 return<T as typekin::facet::TryMake<Balance, Token> > ::try_make(it);
             }

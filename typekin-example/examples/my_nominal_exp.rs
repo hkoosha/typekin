@@ -63,7 +63,7 @@ mod port {
             #[inline(always)]
             pub fn try_of<T>(it: T) -> Result<Port, u16>
             where
-                T: typekin::facet::TryMake<Port, Token>,
+                T: typekin::facet::TryMake<Port, Token, Rejection = u16>,
             {
                 return <T as typekin::facet::TryMake<Port, Token>>::try_make(
                     it,
@@ -221,7 +221,7 @@ mod echo_id {
             #[inline(always)]
             pub fn try_of<T>(it: T) -> Result<EchoId, u16>
             where
-                T: typekin::facet::TryMake<EchoId, Token>,
+                T: typekin::facet::TryMake<EchoId, Token, Rejection = u16>,
             {
                 return <T as typekin::facet::TryMake<EchoId, Token>>::try_make(
                     it,
@@ -427,7 +427,7 @@ mod header_words {
             #[inline(always)]
             pub fn try_of<T>(it: T) -> Result<HeaderWords, u8>
             where
-                T: typekin::facet::TryMake<HeaderWords, Token>,
+                T: typekin::facet::TryMake<HeaderWords, Token, Rejection = u8>,
             {
                 return<T as typekin::facet::TryMake<HeaderWords, Token> > ::try_make(it);
             }

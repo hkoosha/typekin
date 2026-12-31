@@ -549,7 +549,7 @@ mod percent {
             #[inline(always)]
             pub fn try_of<T>(it: T) -> Result<Percent, u8>
             where
-                T: typekin::facet::TryMake<Percent, Token>,
+                T: typekin::facet::TryMake<Percent, Token, Rejection = u8>,
             {
                 return<T as typekin::facet::TryMake<Percent, Token> > ::try_make(it);
             }
@@ -1724,7 +1724,7 @@ mod count {
             #[inline(always)]
             pub fn try_of<T>(it: T) -> Result<Count, u8>
             where
-                T: typekin::facet::TryMake<Count, Token>,
+                T: typekin::facet::TryMake<Count, Token, Rejection = u8>,
             {
                 return <T as typekin::facet::TryMake<Count, Token>>::try_make(
                     it,
@@ -2356,7 +2356,18 @@ mod permille {
                 return raw;
             }
         }
-        impl typekin::facet::TryMake<Permille, Token> for super::Percent {}
+        impl typekin::facet::TryMake<Permille, Token> for super::Percent {
+            type Rejection = u16;
+            #[inline(always)]
+            #[track_caller]
+            fn try_make(self) -> Result<Permille, u16> {
+                return <Permille as typekin::facet::Typekin>::try_construct(
+                    <Self as typekin::facet::Seal<Permille, Token>>::conversion(
+                        self,
+                    ),
+                );
+            }
+        }
         impl typekin::facet::Within<Permille, Token> for super::Percent {
             #[doc = " Cannot fail validation: every value of the source lies in the target's domain."]
             #[inline(always)]
@@ -2759,7 +2770,7 @@ mod permille {
             #[track_caller]
             pub fn try_of<T>(it: T) -> Result<Permille, u16>
             where
-                T: typekin::facet::TryMake<Permille, Token>,
+                T: typekin::facet::TryMake<Permille, Token, Rejection = u16>,
             {
                 return<T as typekin::facet::TryMake<Permille, Token> > ::try_make(it);
             }

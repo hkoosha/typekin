@@ -257,7 +257,7 @@ mod my_u16 {
             #[inline(always)]
             pub fn try_of<T>(it: T) -> Result<MyU16, u16>
             where
-                T: typekin::facet::TryMake<MyU16, Token>,
+                T: typekin::facet::TryMake<MyU16, Token, Rejection = u16>,
             {
                 return <T as typekin::facet::TryMake<MyU16, Token>>::try_make(
                     it,

@@ -13,17 +13,14 @@ use std::sync::LazyLock;
 
 use proc_macro2::TokenStream;
 use quote::format_ident;
-use syn::Path;
 use testable::testable;
 
-use crate::machinery::hide::anchor_path;
 use crate::machinery::lib::{
     Failure,
     Messages,
     Named as _,
 };
 use crate::machinery::quote::quote;
-use crate::machinery::runner::MkErr as _;
 use crate::machinery::values::{
     F,
     N,
@@ -86,12 +83,9 @@ const FACET_FAILURES: &[FacetFailure] = &[
     },
 ];
 
-/// Where the facet crate is.
-#[derive(Clone)]
-pub(crate) struct Facet {
-    /// The setting `external_path`. `None` for `::typekin::facet`.
-    path: Option<Path>,
-}
+/// Access to the shared traits when the declaration enables `external`.
+#[derive(Clone, Copy)]
+pub(crate) struct Facet;
 
 /// How many primitives there are.
 const TARGET_COUNT: usize = N::TABLE.len() + F::TABLE.len();
@@ -224,63 +218,13 @@ impl DomainConsts {
 }
 
 impl Facet {
-    /// The facet crate, if the type uses it. Without it, `external_path` makes
-    /// no sense and is an error.
-    pub(crate) fn of(
-        enabled: bool,
-        path: Option<&Path>,
-    ) -> syn::Result<Option<Self>> {
-        if let Some(path) = path
-            && !enabled
-        {
-            return path.fail(
-                "`external_path` requires `external`; remove `without = external`",
-            );
-        }
-        return Ok(enabled.then(|| Self {
-            path: path.cloned(),
-        }));
-    }
-
-    /// The path of something in the crate `typekin-proof`.
-    pub(crate) fn proof(
-        facet: Option<&Self>,
-        name: &str,
-    ) -> TokenStream {
-        let name = format_ident!("{name}");
-        return match facet.and_then(|facet| facet.path.as_ref()) {
-            Some(path) => {
-                let path = anchor_path(path);
-                quote! { #path::proof::#name }
-            }
-            None => quote! { ::typekin::proof::#name },
-        };
-    }
-
-    /// The path of something in `typekin-proof` that is only meant for
-    /// generated code.
-    pub(crate) fn internal(
-        facet: Option<&Self>,
-        name: &str,
-    ) -> TokenStream {
-        let internal = Self::proof(facet, "internal");
-        let name = format_ident!("{name}");
-        return quote! { #internal::#name };
-    }
-
     /// The path of something in the facet crate.
     pub(crate) fn item(
-        &self,
+        self,
         name: &str,
     ) -> TokenStream {
         let name = format_ident!("{name}");
-        return match &self.path {
-            Some(path) => {
-                let path = anchor_path(path);
-                quote! { #path::#name }
-            }
-            None => quote! { ::typekin::facet::#name },
-        };
+        return quote! { ::typekin::facet::#name };
     }
 
     /// The constants with the error messages.
@@ -297,7 +241,7 @@ impl Facet {
 
     /// The list of primitives, by its short name if it has one.
     fn conversions(
-        &self,
+        self,
         targets: &Conversions,
     ) -> TokenStream {
         if let Some((name, _)) =
@@ -321,7 +265,7 @@ impl Facet {
 
     /// Everything that is in the impl of `Typekin`.
     pub(crate) fn base_items(
-        &self,
+        self,
         parts: BaseParts<'_>,
         messages: &Messages,
     ) -> TokenStream {

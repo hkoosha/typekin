@@ -1241,6 +1241,71 @@ mod nested_domain {
     }
 
     #[test]
+    fn from_bits_rejects_known_bits_outside_the_domain() {
+        let bits = 0b011;
+        let result = NestedSingleValue::from_bits(bits);
+
+        assert_eq!(result, None, "{bits:#b}");
+    }
+
+    #[test]
+    fn from_bits_rejects_an_unknown_bit() {
+        let bits = 0b1000;
+        let result = NestedSingleValue::from_bits(bits);
+
+        assert_eq!(result, None, "{bits:#b}");
+    }
+
+    #[test]
+    fn from_bits_rejects_unknown_bits_the_domain_accepts() {
+        let bits = 0b1001;
+        let valid = OffThreeFlagValue::try_make(bits);
+        let result = OffThreeFlagValue::from_bits(bits);
+
+        assert!(valid.is_ok(), "{bits:#b}");
+        assert_eq!(result, None, "{bits:#b}");
+    }
+
+    #[test]
+    fn enum_from_bits_rejects_known_bits_outside_the_domain() {
+        let bits = 0b011;
+        let result = NestedSingle::from_bits(bits);
+
+        assert_eq!(result, None, "{bits:#b}");
+    }
+
+    #[test]
+    fn inline_from_bits_rejects_known_bits_outside_the_domain() {
+        let bits = 0b101;
+        let result = OffThreeInlineFlagValue::from_bits(bits);
+
+        assert_eq!(result, None, "{bits:#b}");
+    }
+
+    #[test]
+    fn facet_from_bits_rejects_known_bits_outside_the_domain() {
+        let bits = 0b011;
+        let result = <NestedSingleValue as FlagSet>::from_bits(bits);
+
+        assert!(result.is_none(), "{bits:#b}");
+    }
+
+    #[test]
+    fn from_bits_rejects_in_a_constant() {
+        const REJECTED: Option<NestedSingleValue> =
+            NestedSingleValue::from_bits(0b011);
+
+        assert_eq!(REJECTED, None);
+    }
+
+    #[test]
+    fn from_bits_retain_panics_outside_the_domain() {
+        let bits = 0b011;
+
+        assert_panics(|| NestedSingleValue::from_bits_retain(bits));
+    }
+
+    #[test]
     fn no_valid_value_is_all() {
         for value in nested_single_values() {
             assert!(!value.is_all(), "{value:?}");

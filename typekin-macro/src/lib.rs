@@ -82,7 +82,7 @@ mod ztests;
 ///   `with = nightly` permits every nightly-only item that is no constness
 ///   (`konst = nightly` stays separate): the `step` overlay,
 ///   `storage = pattern`, and for floats `core::fNN::math`
-/// - `without = external` and `external_path = PATH`: the expansion mode (below)
+/// - `without = external`: use the inline expansion mode (below)
 /// - `with = human_readable`: omit the reserved `__` prefix where generated
 ///   names keep it: the private module, and names the declaration's own
 ///   identifiers take (`__T` beside `struct W<T>`).
@@ -214,7 +214,8 @@ mod ztests;
 /// formatted and never carrying the value. `error = Name` generates error
 /// types for the fallible results instead of the raw value and `()`,
 /// without growing any `Result`: the enum `Name` (`Invalid(Raw)` where there
-/// is validation, `Arithmetic` under `checked`) for `try_make`,
+/// is validation, `Unrepresentable` with a friend whose value may not fit
+/// the raw type, `Arithmetic` under `checked`) for `try_make`,
 /// `try_map`, `try_of`, and operators under `checked`, and the zero-sized
 /// `{Type}ParseError` for `FromStr`. `try_into_*` keeps `()`. Each has
 /// `message()`, the panic literal, `Display`, and `core::error::Error`;
@@ -265,7 +266,7 @@ mod ztests;
 /// Every declaration expands in one of three modes:
 ///
 /// - **Facet, stable const** (the default): the type implements the
-///   traits of `typekin-facet` at `::typekin::facet` (or at `external_path = PATH`) and
+///   traits of `typekin-facet` at `::typekin::facet` and
 ///   forwards to them wherever that costs no constness on stable: every
 ///   function that is `const` on stable without the facet crate stays an
 ///   inherent `const fn`. It needs `typekin`'s `facet` feature, on by default.
@@ -273,11 +274,11 @@ mod ztests;
 ///   (`typekin`'s `facet_nightly` feature). A constant call stays inherent
 ///   when the corresponding trait is not const.
 /// - **Inline** (`without = external`): the inline expansion, which names no
-///   `typekin-facet` item; `external_path` beside it is an error.
+///   `typekin-facet` item.
 ///
-/// Every mode publishes the type's domain and supports every proof
-/// (friends, packed fields, closure proofs),
-/// so types of different modes prove each other. Import
+/// Every mode uses `::typekin::proof` to publish the type's domain and
+/// support proofs across modes (friends, packed fields, closure proofs).
+/// Keep the dependency name `typekin`. Import
 /// `typekin::prelude::*` for the facet traits' methods (including checked
 /// operators) and the domain traits `IntKin`, `FloatKin`, and `TextKin`. `From`,
 /// ordinary operators, and inherent `const fn`s such as `byte0()` need no
@@ -422,6 +423,9 @@ mod ztests;
 /// and `Bit` implies `Make`:
 /// `of(friend)` panics on an invalid one and `try_of(friend)` returns it
 /// (`Result<Self, Raw>`, or `error = Name`), with or without `checked`.
+/// For an integer friend whose value may not fit the raw type, the error is
+/// `Option<Raw>`: `Some` holds the rejected raw value, and `None` means that
+/// the value does not fit. `error = Name` has `Unrepresentable` instead.
 /// The type's own primitive is a friend without being declared: `Math`,
 /// `Bit` (integers), and `Rel` under `int` and `wrapping`, `Rel` under
 /// `limit`, nothing under the other overlays, and `Make` for an

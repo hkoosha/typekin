@@ -852,7 +852,11 @@ mod interval_ms {
             #[track_caller]
             pub fn try_of<T>(it: T) -> Result<IntervalMs, IntervalMsError>
             where
-                T: typekin::facet::TryMake<IntervalMs, Token>,
+                T: typekin::facet::TryMake<
+                        IntervalMs,
+                        Token,
+                        Rejection = IntervalMsError,
+                    >,
             {
                 return<T as typekin::facet::TryMake<IntervalMs, Token> > ::try_make(it);
             }
@@ -2797,7 +2801,11 @@ mod retry_limit {
             #[inline(always)]
             pub fn try_of<T>(it: T) -> Result<RetryLimit, RetryLimitError>
             where
-                T: typekin::facet::TryMake<RetryLimit, Token>,
+                T: typekin::facet::TryMake<
+                        RetryLimit,
+                        Token,
+                        Rejection = RetryLimitError,
+                    >,
             {
                 return<T as typekin::facet::TryMake<RetryLimit, Token> > ::try_make(it);
             }
@@ -4212,7 +4220,11 @@ mod gauge {
             #[inline(always)]
             pub fn try_of<T>(it: T) -> Result<Gauge, GaugeError>
             where
-                T: typekin::facet::TryMake<Gauge, Token>,
+                T: typekin::facet::TryMake<
+                        Gauge,
+                        Token,
+                        Rejection = GaugeError,
+                    >,
             {
                 return <T as typekin::facet::TryMake<Gauge, Token>>::try_make(
                     it,
@@ -7035,7 +7047,7 @@ mod step {
             #[inline(always)]
             pub fn try_of<T>(it: T) -> Result<Step, StepError>
             where
-                T: typekin::facet::TryMake<Step, Token>,
+                T: typekin::facet::TryMake<Step, Token, Rejection = StepError>,
             {
                 return <T as typekin::facet::TryMake<Step, Token>>::try_make(
                     it,

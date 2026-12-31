@@ -15,6 +15,7 @@ mod tests {
         LitCfg,
         LitMacro,
     };
+    use crate::machinery::quote::quote;
     use crate::typ::numeric::cfg::Cfg;
     use crate::typ::numeric::maker::ekran;
 
@@ -40,7 +41,7 @@ mod tests {
             visibility,
             &LitCfg::default(),
             &messages,
-            crate::machinery::facet::base::Facet::proof(None, "IntKin"),
+            quote! { ::typekin::proof::IntKin },
         );
     }
 

@@ -379,7 +379,7 @@ mod unit {
             #[inline(always)]
             pub fn try_of<T>(it: T) -> Result<Unit, f64>
             where
-                T: typekin::facet::TryMake<Unit, Token>,
+                T: typekin::facet::TryMake<Unit, Token, Rejection = f64>,
             {
                 return <T as typekin::facet::TryMake<Unit, Token>>::try_make(
                     it,

@@ -5,7 +5,8 @@
 //! validation, because rustc proves at compile time that every value of the
 //! source lies in the target's domain. `of` compiles to a plain cast.
 //! `Make for Source` validates what the source's domain does not prove: `of`
-//! panics on an invalid value, `try_of` returns it.
+//! panics on an invalid value, `try_of` returns it: `Some(0)`, because
+//! `None` would mean a value that does not fit `u8`.
 
 #[doc(hidden)]
 mod percent {
@@ -892,7 +893,7 @@ mod percent {
             #[inline(always)]
             pub fn try_of<T>(it: T) -> Result<Percent, u8>
             where
-                T: typekin::facet::TryMake<Percent, Token>,
+                T: typekin::facet::TryMake<Percent, Token, Rejection = u8>,
             {
                 return<T as typekin::facet::TryMake<Percent, Token> > ::try_make(it);
             }
@@ -2870,7 +2871,7 @@ mod port {
             #[track_caller]
             pub fn try_of<T>(it: T) -> Result<Port, u16>
             where
-                T: typekin::facet::TryMake<Port, Token>,
+                T: typekin::facet::TryMake<Port, Token, Rejection = u16>,
             {
                 return <T as typekin::facet::TryMake<Port, Token>>::try_make(
                     it,
@@ -4190,6 +4191,7 @@ mod byte {
             }
         }
         impl typekin::facet::TryMake<Byte, Token> for super::Percent {
+            type Rejection = u16;
             #[doc = " Cannot fail validation: every value of the source lies in the target's domain."]
             #[inline(always)]
             #[track_caller]
@@ -4220,6 +4222,7 @@ mod byte {
             }
         }
         impl typekin::facet::TryMake<Byte, Token> for u8 {
+            type Rejection = u16;
             #[doc = " Cannot fail validation: every value of the source lies in the target's domain."]
             #[inline(always)]
             #[track_caller]
@@ -4901,7 +4904,7 @@ mod byte {
             #[track_caller]
             pub fn try_of<T>(it: T) -> Result<Byte, u16>
             where
-                T: typekin::facet::TryMake<Byte, Token>,
+                T: typekin::facet::TryMake<Byte, Token, Rejection = u16>,
             {
                 return <T as typekin::facet::TryMake<Byte, Token>>::try_make(
                     it,
@@ -6399,6 +6402,7 @@ mod positive {
             }
         }
         impl typekin::facet::TryMake<Positive, Token> for super::Port {
+            type Rejection = u16;
             #[doc = " Cannot fail validation: every value of the source lies in the target's domain."]
             #[inline(always)]
             #[track_caller]
@@ -7085,7 +7089,7 @@ mod positive {
             #[track_caller]
             pub fn try_of<T>(it: T) -> Result<Positive, u16>
             where
-                T: typekin::facet::TryMake<Positive, Token>,
+                T: typekin::facet::TryMake<Positive, Token, Rejection = u16>,
             {
                 return<T as typekin::facet::TryMake<Positive, Token> > ::try_make(it);
             }
@@ -8486,9 +8490,10 @@ mod score {
             }
         }
         impl typekin::facet::TryMake<Score, Token> for super::Percent {
+            type Rejection = Option<u8>;
             #[inline(always)]
             #[track_caller]
-            fn try_make(self) -> Result<Score, u8> {
+            fn try_make(self) -> Result<Score, Option<u8>> {
                 if ScoreItems::IMPLIED_0 {
                     return Ok(
                         ScoreItems::within(<Self as typekin::facet::Seal<
@@ -8510,9 +8515,12 @@ mod score {
                 else {
                     wide as u128 <= u8::MAX as u128
                 } {
-                    return Err(raw);
+                    return Err(None);
                 }
-                return ScoreItems::try_make_friend(raw);
+                return match ScoreItems::try_make_friend(raw) {
+                    Ok(it) => Ok(it),
+                    Err(_) => Err(Some(raw)),
+                };
             }
         }
         impl typekin::facet::Make<Score, Token> for super::Percent {
@@ -9186,7 +9194,12 @@ mod score {
             }
             #[inline(always)]
             #[track_caller]
-            pub fn try_of<T>(it: T) -> Result<Score, u8>
+            pub fn try_of<T>(
+                it: T
+            ) -> Result<
+                Score,
+                <T as typekin::facet::TryMake<Score, Token>>::Rejection,
+            >
             where
                 T: typekin::facet::TryMake<Score, Token>,
             {
@@ -10550,7 +10563,7 @@ mod share {
             #[inline(always)]
             pub fn try_of<T>(it: T) -> Result<Share, f32>
             where
-                T: typekin::facet::TryMake<Share, Token>,
+                T: typekin::facet::TryMake<Share, Token, Rejection = f32>,
             {
                 return <T as typekin::facet::TryMake<Share, Token>>::try_make(
                     it,
@@ -11538,6 +11551,7 @@ mod level {
             }
         }
         impl typekin::facet::TryMake<Level, Token> for super::Percent {
+            type Rejection = f64;
             #[doc = " Cannot fail validation: every value of the source lies in the target's domain."]
             #[inline(always)]
             #[track_caller]
@@ -11578,6 +11592,7 @@ mod level {
             }
         }
         impl typekin::facet::TryMake<Level, Token> for super::Share {
+            type Rejection = f64;
             #[doc = " Cannot fail validation: every value of the source lies in the target's domain."]
             #[inline(always)]
             #[track_caller]
@@ -11936,7 +11951,7 @@ mod level {
             #[track_caller]
             pub fn try_of<T>(it: T) -> Result<Level, f64>
             where
-                T: typekin::facet::TryMake<Level, Token>,
+                T: typekin::facet::TryMake<Level, Token, Rejection = f64>,
             {
                 return <T as typekin::facet::TryMake<Level, Token>>::try_make(
                     it,
@@ -12842,9 +12857,10 @@ fn main() {
     let positive = Positive::of(port);
     let level_from_percent = Level::of(percent);
     let level_from_share = Level::of(Share::try_make(0.5).unwrap());
-    // Zero is a `Percent` but no `Score`: `try_of` reports it.
+    // Zero is a `Percent` but no `Score`: `try_of` reports it. `None` would
+    // mean a value that does not fit `u8`.
     let zero = Percent::try_make(0).unwrap();
-    assert_eq!(Score::try_of(zero).map(Score::raw), Err(0));
+    assert_eq!(Score::try_of(zero).map(Score::raw), Err(Some(0)));
     assert_eq!(Score::try_of(percent).map(Score::raw), Ok(42));
 
     println!("{} {}", from_percent.raw(), from_u8.raw());

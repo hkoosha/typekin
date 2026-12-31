@@ -1961,7 +1961,7 @@ mod label {
 
         impl LabelItems {
             #[doc(hidden)]
-            const IMPLIED_0: bool =  <super::DisplayName as typekin::proof::TextKin> ::DOMAIN.is_vouched()&& typekin::proof::internal::text_within::implies(& <super::DisplayName as typekin::proof::TextKin> ::DOMAIN, & <Label as typekin::proof::TextKin> ::DOMAIN);
+            const IMPLIED_0: bool =  <super::DisplayName as typekin::proof::TextKin> ::DOMAIN.is_vouched()&& typekin::proof::internal::text_within::implies(& <super::DisplayName as typekin::proof::TextKin> ::DOMAIN, & <Label as typekin::proof::TextKin> ::DOMAIN,);
         }
         const _: bool = LabelItems::IMPLIED_0;
         const _: () = {
@@ -2003,6 +2003,7 @@ mod label {
             }
         }
         impl typekin::facet::TryMake<Label, Token> for super::DisplayName {
+            type Rejection = ();
             #[inline(always)]
             fn try_make(self) -> Result<Label, ()> {
                 let value = TextOwnerInto::into_owner(
@@ -2049,7 +2050,7 @@ mod label {
             #[inline(always)]
             pub fn try_of<T>(value: T) -> Result<Self, ()>
             where
-                T: typekin::facet::TryMake<Label, Token>,
+                T: typekin::facet::TryMake<Label, Token, Rejection = ()>,
             {
                 return <T as typekin::facet::TryMake<Label, Token>>::try_make(
                     value,

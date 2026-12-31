@@ -39,7 +39,6 @@ use crate::domain::int_form::{
     Form,
     Opaque,
 };
-use crate::machinery::facet::base::Facet;
 use crate::machinery::forward::{
     CoreFwd,
     Structural,
@@ -270,7 +269,7 @@ impl Maker {
         }
         let names = &self.ctx.names;
         let items = &self.ctx.items;
-        let closure = Facet::internal(self.ctx.cfg.facet.as_ref(), "closure");
+        let closure = quote! { ::typekin::proof::internal::closure };
         let values = names.get(NumericName::ClosureValues);
         let verdict = self.ctx.cfg.validation.verdict().unwrap_or_default();
         let proofs = self.enumerations.iter().enumerate().map(|(index, it)| {
@@ -309,7 +308,6 @@ impl Maker {
         closure: &TokenStream,
         name: &Ident,
     ) -> TokenStream {
-        let facet = self.ctx.cfg.facet.as_ref();
         let el = &self.el;
         let of_sign = of_sign(self.repr().is_signed());
         let validation = self.validate_call(&quote! { __value });
@@ -317,7 +315,7 @@ impl Maker {
             .enumeration_candidates()
             .expect("`enumerable` found the candidates");
         let values = candidates.map(|form| {
-            let pieces = form.borrowed(facet);
+            let pieces = form.borrowed();
             return quote! {{
                 let __empty = #closure::Values::#of_sign(#el::BITS);
                 let __candidates = __empty.with_pieces(#pieces);

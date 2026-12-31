@@ -33,6 +33,11 @@ sources:
 - Friend conversions consume the friend and return the relation by value. Do not restore blanket forwarding through `&T`
   or `&mut T`. Friendship is an infallible contract; use Rust's `TryFrom`/`TryInto` for expected rejection.
 - Type `try_of` accepts every `Make` friend and reports the same rejection as the target's `try_make` (ADR 0024).
+  A friend whose value may not fit the raw type (`Maker::narrow_source`) reports `Option<Raw>` instead: `Some` for a
+  value that fits but is invalid, `None` for one that does not fit, and with `error = Name` `Invalid` and
+  `Unrepresentable`. The declaration alone decides that, so a published typekin friend counts even where all its values
+  fit, unless it is `Within` or converts exactly (`Rel`, `Math`, `Bit`). Each friend's impl names its error
+  (`Rejection`); the inline protocol has that associated type only where the errors differ.
   Ordinary `of` accepts the same friends and panics on rejection. Under `checked`, `try_of` stays available but `of`
   exists only for `Within` friends, even where a `Make` friend's domain proves validation. A packed record's raw core has neither
   (`Cfg::without_of`). The shared protocol emitter selects `Construction::reporting` (`or_err` instead of `make`, or

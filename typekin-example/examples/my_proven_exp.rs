@@ -890,7 +890,7 @@ mod percent {
             #[inline(always)]
             pub fn try_of<T>(it: T) -> Result<Percent, u8>
             where
-                T: typekin::facet::TryMake<Percent, Token>,
+                T: typekin::facet::TryMake<Percent, Token, Rejection = u8>,
             {
                 return<T as typekin::facet::TryMake<Percent, Token> > ::try_make(it);
             }
@@ -2846,7 +2846,7 @@ mod port {
             #[track_caller]
             pub fn try_of<T>(it: T) -> Result<Port, u16>
             where
-                T: typekin::facet::TryMake<Port, Token>,
+                T: typekin::facet::TryMake<Port, Token, Rejection = u16>,
             {
                 return <T as typekin::facet::TryMake<Port, Token>>::try_make(
                     it,
@@ -4418,7 +4418,7 @@ mod spread {
             #[inline(always)]
             pub fn try_of<T>(it: T) -> Result<Spread, i32>
             where
-                T: typekin::facet::TryMake<Spread, Token>,
+                T: typekin::facet::TryMake<Spread, Token, Rejection = i32>,
             {
                 return <T as typekin::facet::TryMake<Spread, Token>>::try_make(
                     it,
@@ -6385,7 +6385,7 @@ mod even {
             #[inline(always)]
             pub fn try_of<T>(it: T) -> Result<Even, u8>
             where
-                T: typekin::facet::TryMake<Even, Token>,
+                T: typekin::facet::TryMake<Even, Token, Rejection = u8>,
             {
                 return <T as typekin::facet::TryMake<Even, Token>>::try_make(
                     it,
@@ -7921,7 +7921,7 @@ mod slots {
             #[inline(always)]
             pub fn try_of<T>(it: T) -> Result<Slots, u16>
             where
-                T: typekin::facet::TryMake<Slots, Token>,
+                T: typekin::facet::TryMake<Slots, Token, Rejection = u16>,
             {
                 return <T as typekin::facet::TryMake<Slots, Token>>::try_make(
                     it,
