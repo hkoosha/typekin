@@ -52,7 +52,7 @@ sources:
 
 ## Derived and checked defaults
 
-- Consume a text item's `#[derive(Default)]` below the attribute (`zmachinery::lib::take_derive`; bare or qualified
+- Consume a text item's `#[derive(Default)]` below the attribute (`machinery::lib::take_derive`; bare or qualified
   through `core` or `std`). An ordinary derive inside the private module would bypass validation. Generate the owner's
   empty text without a runtime check only when the declaration admits `""`: no validation, a literal domain containing
   it, or declarative constraints whose `len` admits zero. Only `String` and `&'static str` also get `pub const EMPTY:

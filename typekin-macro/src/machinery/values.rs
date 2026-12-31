@@ -28,12 +28,12 @@ use testable::testable;
 use typekin_proof::IntValue;
 use typekin_proof::internal::closure::IntOp;
 
-use crate::zmachinery::lib::{
+use crate::machinery::lib::{
     Konsts,
     Named,
     assert_in_order,
 };
-use crate::zmachinery::quote::quote;
+use crate::machinery::quote::quote;
 
 /// How many bits a `usize` has.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

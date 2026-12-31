@@ -26,6 +26,61 @@ use syn::{
     parse_quote,
 };
 
+use crate::machinery::carrier::Carrier;
+use crate::machinery::facet::base::{
+    Conversions,
+    DomainConsts,
+    Facet,
+};
+use crate::machinery::friend::{
+    Capability,
+    FacetProtocol,
+    Friend,
+};
+use crate::machinery::hide::Envelope;
+use crate::machinery::lib::{
+    CLAMP_VIOLATED,
+    Check,
+    Failure,
+    FnAttrs,
+    Konst,
+    Konsts,
+    LINT_ATTRIBUTES,
+    Messages,
+    NUMERIC_LINTS,
+    Named as _,
+    OnInvalid,
+    Output,
+    StdTrait,
+    Validation,
+    check_attributes,
+    derive_attr,
+    inlines_validation,
+    lint_allows,
+    lint_scope,
+    peeled,
+    repr_transparent,
+    take_derive,
+};
+use crate::machinery::lit::LitMacro;
+use crate::machinery::names::{
+    Names,
+    ResolvedNames,
+};
+use crate::machinery::quote::{
+    Emission,
+    generated,
+    quote,
+    quote_into,
+};
+use crate::machinery::runner::MkErr;
+use crate::machinery::values::{
+    Int,
+    N,
+    Num,
+    Width,
+    pointer_width_cfg,
+};
 use crate::typ::float::maker::UNSUPPORTED_FLOATS;
 use crate::typ::numeric::cfg::{
     Cfg,
@@ -52,61 +107,6 @@ use crate::typ::numeric::storage::{
     storage_plan,
 };
 use crate::typ::numeric::target::NumericTarget;
-use crate::zmachinery::carrier::Carrier;
-use crate::zmachinery::facet::base::{
-    Conversions,
-    DomainConsts,
-    Facet,
-};
-use crate::zmachinery::friend::{
-    Capability,
-    FacetProtocol,
-    Friend,
-};
-use crate::zmachinery::hide::Envelope;
-use crate::zmachinery::lib::{
-    CLAMP_VIOLATED,
-    Check,
-    Failure,
-    FnAttrs,
-    Konst,
-    Konsts,
-    LINT_ATTRIBUTES,
-    Messages,
-    NUMERIC_LINTS,
-    Named as _,
-    OnInvalid,
-    Output,
-    StdTrait,
-    Validation,
-    check_attributes,
-    derive_attr,
-    inlines_validation,
-    lint_allows,
-    lint_scope,
-    peeled,
-    repr_transparent,
-    take_derive,
-};
-use crate::zmachinery::lit::LitMacro;
-use crate::zmachinery::names::{
-    Names,
-    ResolvedNames,
-};
-use crate::zmachinery::quote::{
-    Emission,
-    generated,
-    quote,
-    quote_into,
-};
-use crate::zmachinery::runner::MkErr;
-use crate::zmachinery::values::{
-    Int,
-    N,
-    Num,
-    Width,
-    pointer_width_cfg,
-};
 
 /// What you may derive yourself, and the flag that you have to turn off for
 /// that.

@@ -39,6 +39,32 @@ use crate::domain::int_form::{
     Form,
     Opaque,
 };
+use crate::machinery::facet::base::Facet;
+use crate::machinery::forward::{
+    CoreFwd,
+    Structural,
+};
+use crate::machinery::friend::{
+    Capability,
+    Friend,
+};
+use crate::machinery::lib::{
+    Konsts,
+    Named as _,
+    ValidationCfg,
+};
+use crate::machinery::quote::quote;
+use crate::machinery::runner::MkErr;
+use crate::machinery::values::{
+    FnName,
+    N,
+    Num,
+    OPS,
+    Op,
+    OpKind,
+    OpSpec,
+    Width,
+};
 use crate::typ::numeric::flags::{
     NumericFlag,
     NumericName,
@@ -52,32 +78,6 @@ use crate::typ::numeric::overlay::{
     Arithmetic,
     RhsKind,
     Slot,
-};
-use crate::zmachinery::facet::base::Facet;
-use crate::zmachinery::forward::{
-    CoreFwd,
-    Structural,
-};
-use crate::zmachinery::friend::{
-    Capability,
-    Friend,
-};
-use crate::zmachinery::lib::{
-    Konsts,
-    Named as _,
-    ValidationCfg,
-};
-use crate::zmachinery::quote::quote;
-use crate::zmachinery::runner::MkErr;
-use crate::zmachinery::values::{
-    FnName,
-    N,
-    Num,
-    OPS,
-    Op,
-    OpKind,
-    OpSpec,
-    Width,
 };
 
 /// The answers found so far, so that nothing is calculated twice.

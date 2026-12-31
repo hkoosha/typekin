@@ -61,7 +61,7 @@ sources:
   own comparison with another type compiles beside them (ADR 0020). A friend type naming the type's generic
   parameters bounds them on `R: Seal + Copy`; a concrete friend's on `R: Copy` alone, which a friend without `Copy`
   makes false, so rustc reports only that and skips borrow-checking the body. A declared friend's `Copy` is also
-  asserted where it is declared (`zmachinery::friend::assert_copy`), so a `Rel` friend without `Copy` fails there, even
+  asserted where it is declared (`machinery::friend::assert_copy`), so a `Rel` friend without `Copy` fails there, even
   where nothing compares with it.
 - `W == P` is the type's own primitive's `Rel` friend impl. The primitive compares on the left only with
   `with = primitive_left` (off by default; ADR 0024): typekin then emits `PartialEq<W> for P` and `PartialOrd<W> for P`

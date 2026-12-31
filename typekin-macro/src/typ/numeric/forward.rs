@@ -3,7 +3,7 @@
 //!
 //! Each one gets the raw value, calls the method of the primitive, and checks
 //! the result if it is a value of the type. The tables of methods are in
-//! `zmachinery::forward`.
+//! `machinery::forward`.
 
 use std::fmt::Display;
 
@@ -18,28 +18,13 @@ use syn::{
 };
 
 use crate::domain::float::MathProvider;
-use crate::typ::numeric::cfg::{
-    Kind,
-    Translation,
-    translate,
-};
-use crate::typ::numeric::compute::{
-    Body,
-    OpRef,
-    Placement,
-};
-use crate::typ::numeric::flags::{
-    NumericFlag,
-    NumericName,
-};
-use crate::typ::numeric::maker::Maker;
-use crate::zmachinery::facet::rows::{
+use crate::machinery::facet::rows::{
     CORE_ALIASES,
     CoreOps,
     CoreSlot,
     core_slots,
 };
-use crate::zmachinery::forward::{
+use crate::machinery::forward::{
     Arg,
     CheckedForm,
     CoreFwd,
@@ -55,7 +40,7 @@ use crate::zmachinery::forward::{
     Table,
     When,
 };
-use crate::zmachinery::lib::{
+use crate::machinery::lib::{
     Check,
     Failure,
     FnAttrs,
@@ -66,12 +51,27 @@ use crate::zmachinery::lib::{
     OnInvalid,
     Output,
 };
-use crate::zmachinery::quote::{
+use crate::machinery::quote::{
     binding,
     quote,
     quote_into,
 };
-use crate::zmachinery::values::FnName;
+use crate::machinery::values::FnName;
+use crate::typ::numeric::cfg::{
+    Kind,
+    Translation,
+    translate,
+};
+use crate::typ::numeric::compute::{
+    Body,
+    OpRef,
+    Placement,
+};
+use crate::typ::numeric::flags::{
+    NumericFlag,
+    NumericName,
+};
+use crate::typ::numeric::maker::Maker;
 
 /// The tables of methods, in the order they are written. Each one has a flag
 /// that turns it on, such as `core_math`.

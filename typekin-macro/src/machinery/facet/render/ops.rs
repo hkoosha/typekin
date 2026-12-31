@@ -37,6 +37,32 @@ use proc_macro2::{
 use quote::format_ident;
 use testable::testable;
 
+use crate::machinery::facet::render::num::bit_method;
+use crate::machinery::facet::render::traits::{
+    Variant,
+    doc,
+};
+use crate::machinery::facet::rows::{
+    MathOps,
+    SLOT_GROUPS,
+};
+use crate::machinery::friend::{
+    Capability,
+    Grant,
+};
+use crate::machinery::lib::Named as _;
+use crate::machinery::quote::{
+    quote,
+    quote_into,
+};
+use crate::machinery::values::{
+    Num,
+    OPS,
+    Op,
+    OpKind,
+    OpSpec,
+    pointer_width_cfg,
+};
 use crate::typ::numeric::compute::{
     checked,
     computed,
@@ -47,32 +73,6 @@ use crate::typ::numeric::overlay::{
     Arithmetic,
     FACET_ARITHS,
     FacetArith,
-};
-use crate::zmachinery::facet::render::num::bit_method;
-use crate::zmachinery::facet::render::traits::{
-    Variant,
-    doc,
-};
-use crate::zmachinery::facet::rows::{
-    MathOps,
-    SLOT_GROUPS,
-};
-use crate::zmachinery::friend::{
-    Capability,
-    Grant,
-};
-use crate::zmachinery::lib::Named as _;
-use crate::zmachinery::quote::{
-    quote,
-    quote_into,
-};
-use crate::zmachinery::values::{
-    Num,
-    OPS,
-    Op,
-    OpKind,
-    OpSpec,
-    pointer_width_cfg,
 };
 
 /// Everything in this file, and the names of the traits for the prelude.

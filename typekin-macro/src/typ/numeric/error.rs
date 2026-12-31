@@ -12,12 +12,7 @@ use quote::ToTokens as _;
 use syn::Visibility;
 use syn::ext::IdentExt as _;
 
-use crate::typ::numeric::flags::{
-    NumericFlag,
-    NumericName,
-};
-use crate::typ::numeric::maker::Maker;
-use crate::zmachinery::lib::{
+use crate::machinery::lib::{
     ErrorArm,
     ErrorEnum,
     Failure,
@@ -26,9 +21,14 @@ use crate::zmachinery::lib::{
     error_derive,
     unit_parse_error,
 };
-use crate::zmachinery::names::ItemName;
-use crate::zmachinery::quote::quote;
-use crate::zmachinery::values::Num;
+use crate::machinery::names::ItemName;
+use crate::machinery::quote::quote;
+use crate::machinery::values::Num;
+use crate::typ::numeric::flags::{
+    NumericFlag,
+    NumericName,
+};
+use crate::typ::numeric::maker::Maker;
 
 impl Maker {
     /// The names of the error types, so that they can be used outside the

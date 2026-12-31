@@ -51,21 +51,21 @@ use crate::domain::syntax::{
     EVERY,
     Function,
 };
-use crate::zmachinery::flags::{
+use crate::machinery::flags::{
     Flag,
     Flags,
 };
-use crate::zmachinery::hide::Hideable;
-use crate::zmachinery::quote::{
+use crate::machinery::hide::Hideable;
+use crate::machinery::quote::{
     quote,
     quote_spanned,
 };
-use crate::zmachinery::runner::{
+use crate::machinery::runner::{
     MkErr,
     ToCollection,
     spelled,
 };
-use crate::zmachinery::values::{
+use crate::machinery::values::{
     Int,
     Num,
     Width,
@@ -1440,7 +1440,7 @@ pub(crate) fn call_callback(
     owner: Option<&TokenStream>,
     value: &TokenStream,
 ) -> TokenStream {
-    let path = crate::zmachinery::hide::anchor_path(&callback.path);
+    let path = crate::machinery::hide::anchor_path(&callback.path);
     let own = path.leading_colon.is_none()
         && path.segments.first().is_some_and(|it| it.ident == "Self");
     return match owner {

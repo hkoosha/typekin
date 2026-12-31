@@ -8,7 +8,7 @@ mod forms {
     use crate::domain::int::ResolvedDomain;
     use crate::domain::int_form::Form;
     use crate::domain::syntax::Domain;
-    use crate::zmachinery::values::{
+    use crate::machinery::values::{
         Int,
         N,
         Width,
@@ -307,7 +307,7 @@ mod wide_forms {
         contains,
         resolved,
     };
-    use crate::zmachinery::values::{
+    use crate::machinery::values::{
         Int,
         N,
         Width,
@@ -404,12 +404,12 @@ mod wide_forms {
 mod opaque {
     use super::forms::resolved;
     use crate::domain::int_form::Opaque;
-    use crate::typ::numeric::cfg::Cfg;
-    use crate::zmachinery::values::{
+    use crate::machinery::values::{
         FnName,
         N,
         Width,
     };
+    use crate::typ::numeric::cfg::Cfg;
 
     fn reason(
         source: &str,
@@ -512,7 +512,7 @@ mod written {
     use typekin_proof::IntPiece;
 
     use super::forms::resolved;
-    use crate::zmachinery::values::{
+    use crate::machinery::values::{
         N,
         Width,
     };
@@ -594,7 +594,7 @@ mod joined {
     use typekin_proof::IntPiece;
 
     use super::forms::resolved;
-    use crate::zmachinery::values::{
+    use crate::machinery::values::{
         N,
         Width,
     };
@@ -680,7 +680,7 @@ mod subset {
         Form,
         subset,
     };
-    use crate::zmachinery::values::{
+    use crate::machinery::values::{
         Int,
         N,
         Width,

@@ -11,27 +11,26 @@ use proc_macro2::TokenStream;
 use quote::format_ident;
 use testable::testable;
 
-use crate::typ::numeric::cast;
-use crate::zmachinery::facet::render::traits::{
+use crate::machinery::facet::render::traits::{
     HEADER,
     Variant,
     doc,
 };
-use crate::zmachinery::facet::rows::{
+use crate::machinery::facet::rows::{
     Extras,
     Provider,
     ROW_TRAITS,
     RowTrait,
 };
-use crate::zmachinery::forward::{
+use crate::machinery::forward::{
     Arg,
     CoreFwd,
     Plain,
     Ret,
 };
-use crate::zmachinery::lib::Named as _;
-use crate::zmachinery::quote::quote;
-use crate::zmachinery::values::{
+use crate::machinery::lib::Named as _;
+use crate::machinery::quote::quote;
+use crate::machinery::values::{
     Num,
     OPS,
     Op,
@@ -39,6 +38,7 @@ use crate::zmachinery::values::{
     OpSpec,
     pointer_width_cfg,
 };
+use crate::typ::numeric::cast;
 
 impl RowTrait {
     /// The associated types that this trait needs, without those of the traits

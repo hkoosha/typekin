@@ -24,6 +24,24 @@ use syn::{
 };
 use testable::testable;
 
+use crate::machinery::flags::FlagSettings;
+use crate::machinery::friend::Capability;
+use crate::machinery::hide::expand_hideable;
+use crate::machinery::lib::{
+    self as zz,
+    Key,
+    Named,
+    Site,
+    assert_in_order,
+};
+use crate::machinery::runner::{
+    MkErr,
+    snake_case_of,
+};
+use crate::machinery::values::{
+    F,
+    Op,
+};
 use crate::typ::numeric::cfg::{
     Cfg,
     Kind,
@@ -34,24 +52,6 @@ use crate::typ::numeric::flags::{
 };
 use crate::typ::numeric::maker::ekran;
 use crate::typ::numeric::produce::Produce;
-use crate::zmachinery::flags::FlagSettings;
-use crate::zmachinery::friend::Capability;
-use crate::zmachinery::hide::expand_hideable;
-use crate::zmachinery::lib::{
-    self as zz,
-    Key,
-    Named,
-    Site,
-    assert_in_order,
-};
-use crate::zmachinery::runner::{
-    MkErr,
-    snake_case_of,
-};
-use crate::zmachinery::values::{
-    F,
-    Op,
-};
 
 /// How the operators calculate.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

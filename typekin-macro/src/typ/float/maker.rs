@@ -41,6 +41,46 @@ use typekin_proof::{
 
 use crate::domain::float::FloatForm;
 use crate::domain::int_form::Opaque;
+use crate::machinery::facet::base::{
+    DomainConsts,
+    Facet,
+};
+use crate::machinery::forward::{
+    CoreFwd,
+    InDomain,
+};
+use crate::machinery::friend::{
+    Capability,
+    Friend,
+};
+use crate::machinery::hide::expand_hideable;
+use crate::machinery::lib::{
+    Check,
+    Failure,
+    FnAttrs,
+    Konst,
+    Konsts,
+    OnInvalid,
+    Output,
+    panic_with,
+    unsafe_block,
+};
+use crate::machinery::lit;
+use crate::machinery::quote::{
+    generated,
+    lifetime,
+    quote,
+};
+use crate::machinery::runner::MkErr as _;
+use crate::machinery::values::{
+    F,
+    FnName,
+    N,
+    Num,
+    Op,
+    OpSpec,
+    Width,
+};
 use crate::typ::numeric::cfg::{
     Cfg,
     Kind,
@@ -62,46 +102,6 @@ use crate::typ::numeric::items::CLAMPED_DOC;
 use crate::typ::numeric::maker::{
     Maker,
     ekran,
-};
-use crate::zmachinery::facet::base::{
-    DomainConsts,
-    Facet,
-};
-use crate::zmachinery::forward::{
-    CoreFwd,
-    InDomain,
-};
-use crate::zmachinery::friend::{
-    Capability,
-    Friend,
-};
-use crate::zmachinery::hide::expand_hideable;
-use crate::zmachinery::lib::{
-    Check,
-    Failure,
-    FnAttrs,
-    Konst,
-    Konsts,
-    OnInvalid,
-    Output,
-    panic_with,
-    unsafe_block,
-};
-use crate::zmachinery::lit;
-use crate::zmachinery::quote::{
-    generated,
-    lifetime,
-    quote,
-};
-use crate::zmachinery::runner::MkErr as _;
-use crate::zmachinery::values::{
-    F,
-    FnName,
-    N,
-    Num,
-    Op,
-    OpSpec,
-    Width,
 };
 
 /// Expands a float entry point, whose configuration `parse` reads.

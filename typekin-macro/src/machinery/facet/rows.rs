@@ -19,15 +19,15 @@ use std::sync::LazyLock;
 
 use testable::testable;
 
-use crate::zmachinery::forward::{
+use crate::machinery::forward::{
     CoreFwd,
     Gate,
     Sign,
     Table,
 };
-use crate::zmachinery::lib::Named as _;
-use crate::zmachinery::runner::ToCollection as _;
-use crate::zmachinery::values::{
+use crate::machinery::lib::Named as _;
+use crate::machinery::runner::ToCollection as _;
+use crate::machinery::values::{
     F,
     N,
     Num,

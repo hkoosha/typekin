@@ -23,13 +23,13 @@ use typekin_proof::internal::closure::{
 
 use crate::domain::int::LensKind;
 use crate::domain::int_closure::is_shift;
-use crate::zmachinery::lib::{
+use crate::machinery::lib::{
     Konst,
     Konsts,
     ValidationCfg,
 };
-use crate::zmachinery::quote::quote;
-use crate::zmachinery::values::{
+use crate::machinery::quote::quote;
+use crate::machinery::values::{
     F,
     FnName,
     N,

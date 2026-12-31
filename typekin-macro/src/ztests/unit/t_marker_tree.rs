@@ -5,12 +5,12 @@ mod tests {
         parse_quote,
     };
 
+    use crate::machinery::hide::EmbeddedTree as _;
+    use crate::machinery::runner::ToCollection as _;
     use crate::typing::marker_tree::{
         Cfg,
         expand,
     };
-    use crate::zmachinery::hide::EmbeddedTree as _;
-    use crate::zmachinery::runner::ToCollection as _;
 
     fn expand_tree(
         configuration: &str,

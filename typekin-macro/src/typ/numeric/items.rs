@@ -13,6 +13,36 @@ use proc_macro2::{
 use syn::LitInt;
 
 use crate::domain::int_form::Opaque;
+use crate::machinery::facet::base::DomainConsts;
+use crate::machinery::friend::{
+    Capability,
+    Friend,
+    any_friend_has,
+};
+use crate::machinery::lib::{
+    CLAMP_VIOLATED,
+    Check,
+    Failure,
+    FnAttrs,
+    Konst,
+    Konsts,
+    OnInvalid,
+    Output,
+};
+use crate::machinery::quote::{
+    generated,
+    quote,
+    quote_into,
+};
+use crate::machinery::values::{
+    Int,
+    IntTy,
+    N,
+    Num,
+    Width,
+    by_width_grouped,
+    pointer_width_cfg,
+};
 use crate::typ::numeric::cast;
 use crate::typ::numeric::cfg::{
     Translation,
@@ -29,36 +59,6 @@ use crate::typ::numeric::flags::{
 use crate::typ::numeric::forward::Site;
 use crate::typ::numeric::maker::Maker;
 use crate::typ::numeric::storage::int_literal;
-use crate::zmachinery::facet::base::DomainConsts;
-use crate::zmachinery::friend::{
-    Capability,
-    Friend,
-    any_friend_has,
-};
-use crate::zmachinery::lib::{
-    CLAMP_VIOLATED,
-    Check,
-    Failure,
-    FnAttrs,
-    Konst,
-    Konsts,
-    OnInvalid,
-    Output,
-};
-use crate::zmachinery::quote::{
-    generated,
-    quote,
-    quote_into,
-};
-use crate::zmachinery::values::{
-    Int,
-    IntTy,
-    N,
-    Num,
-    Width,
-    by_width_grouped,
-    pointer_width_cfg,
-};
 
 /// The sizes that a value can be split into, such as the four `u8` of a `u32`.
 const BIT_PARTS: [N; 4] = [

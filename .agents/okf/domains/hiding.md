@@ -14,7 +14,7 @@ sources:
   (`__` + snake-cased name) that holds the item first, then the rest, and `$vis use` re-exports the type (bitflag: enum
   and value type) and the tree's nodes. No caller name reaches into the module by import: there is no `use super::*`,
   except `#[cfg(doc)]` for intra-doc links. Every caller path typekin writes there is anchored where it is emitted
-  (`zmachinery::hide::Anchor`): anchored paths and primitives stay, a first segment that is a prelude name, `core`,
+  (`machinery::hide::Anchor`): anchored paths and primitives stay, a first segment that is a prelude name, `core`,
   `alloc`, `std`, a generic parameter of the item, or a tree node stays bare, and every other path gains `super::`. So a
   bare path into a dependency crate (`uuid::Uuid`) fails to resolve (write `::uuid::Uuid` or import it); `self::Result`
   names a local alias shadowing the prelude. A macro call where a path must be anchored (a discriminant `consts!()`) is

@@ -1,6 +1,6 @@
 #[cfg(test)]
 mod tests {
-    use crate::zmachinery::values::{
+    use crate::machinery::values::{
         F,
         N,
         Num,

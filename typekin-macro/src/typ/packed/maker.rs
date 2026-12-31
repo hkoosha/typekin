@@ -63,27 +63,15 @@ use crate::domain::int_form::{
     Piece,
 };
 use crate::domain::syntax::Function;
-use crate::typ::numeric;
-use crate::typ::numeric::cfg::{
-    NonZeroPolicy,
-    TypeWide,
-};
-use crate::typ::numeric::flags::{
-    NumericFlag,
-    NumericFlags,
-    NumericName,
-};
-use crate::typ::numeric::storage::StoragePlan;
-use crate::typing::marker_tree;
-use crate::zmachinery::carrier::path_of;
-use crate::zmachinery::facet::base::Facet;
-use crate::zmachinery::flags::{
+use crate::machinery::carrier::path_of;
+use crate::machinery::facet::base::Facet;
+use crate::machinery::flags::{
     Flag,
     FlagRow,
     FlagSettings,
     Flags,
 };
-use crate::zmachinery::hide::{
+use crate::machinery::hide::{
     Envelope,
     HideCfg,
     HideIn,
@@ -91,7 +79,7 @@ use crate::zmachinery::hide::{
     Written,
     anchor_type,
 };
-use crate::zmachinery::lib::{
+use crate::machinery::lib::{
     Check,
     Failure,
     FnAttrs,
@@ -116,27 +104,39 @@ use crate::zmachinery::lib::{
     reject_generics,
     unwrap_or_panic,
 };
-use crate::zmachinery::names::{
+use crate::machinery::names::{
     ItemName,
     NameKey,
     Names,
     ResolvedNames,
 };
-use crate::zmachinery::quote::{
+use crate::machinery::quote::{
     quote,
     quote_spanned,
 };
-use crate::zmachinery::runner::{
+use crate::machinery::runner::{
     MkErr,
     spelled,
 };
-use crate::zmachinery::values::{
+use crate::machinery::values::{
     F,
     Int,
     N,
     Num,
     Width,
 };
+use crate::typ::numeric;
+use crate::typ::numeric::cfg::{
+    NonZeroPolicy,
+    TypeWide,
+};
+use crate::typ::numeric::flags::{
+    NumericFlag,
+    NumericFlags,
+    NumericName,
+};
+use crate::typ::numeric::storage::StoragePlan;
+use crate::typing::marker_tree;
 
 /// The error for anything that is not such a struct.
 const SHAPE: &str = "`packed` needs a non-generic struct with named fields";

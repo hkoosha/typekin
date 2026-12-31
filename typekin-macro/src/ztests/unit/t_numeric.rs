@@ -7,6 +7,15 @@ mod tests {
     use quote::format_ident;
     use syn::parse::Parser as _;
 
+    use crate::machinery::lib::{
+        Konst,
+        Konsts,
+    };
+    use crate::machinery::values::{
+        Int,
+        N,
+        Width,
+    };
     use crate::typ::numeric::cfg::{
         Cfg,
         UnsafeCode,
@@ -20,15 +29,6 @@ mod tests {
         overlay_kind,
     };
     use crate::typ::numeric::storage::StoragePlan;
-    use crate::zmachinery::lib::{
-        Konst,
-        Konsts,
-    };
-    use crate::zmachinery::values::{
-        Int,
-        N,
-        Width,
-    };
 
     fn item_expansion(
         input: &str,
@@ -2232,9 +2232,9 @@ mod storage_type {
         ItemStruct,
     };
 
+    use crate::machinery::hide::HideIn;
     use crate::typ::numeric::cfg::Cfg;
     use crate::typ::numeric::maker::ekran;
-    use crate::zmachinery::hide::HideIn;
 
     fn storage_of(
         config: &str,

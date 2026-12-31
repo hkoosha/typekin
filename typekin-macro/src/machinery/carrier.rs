@@ -21,7 +21,7 @@ use syn::{
     Generics,
 };
 
-use crate::zmachinery::quote::quote;
+use crate::machinery::quote::quote;
 
 /// The public constant for the macro for literals.
 pub(crate) const HANDLE: &str = "__TYPEKIN";

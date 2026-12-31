@@ -8,13 +8,13 @@ use proc_macro2::Span;
 use syn::parse::ParseStream;
 
 use crate::domain::float::MathProvider;
+use crate::machinery::flags::Flag as _;
+use crate::machinery::runner::MkErr as _;
 use crate::typ::numeric::cfg::{
     Cfg,
     Kind,
 };
 use crate::typ::numeric::flags::NumericFlag;
-use crate::zmachinery::flags::Flag as _;
-use crate::zmachinery::runner::MkErr as _;
 
 impl Cfg {
     /// Turns on what floats have by default. `float_math` is on if it is known

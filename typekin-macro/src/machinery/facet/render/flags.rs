@@ -17,6 +17,12 @@ use proc_macro2::{
 use quote::format_ident;
 use testable::testable;
 
+use crate::machinery::facet::render::traits::{
+    Variant,
+    doc,
+};
+use crate::machinery::lib::Named as _;
+use crate::machinery::quote::quote;
 use crate::typ::bitflag::methods::{
     self,
     BitOps,
@@ -27,12 +33,6 @@ use crate::typ::bitflag::methods::{
     IterKind,
     ParseFailure,
 };
-use crate::zmachinery::facet::render::traits::{
-    Variant,
-    doc,
-};
-use crate::zmachinery::lib::Named as _;
-use crate::zmachinery::quote::quote;
 
 /// The path of the trait `Int` for primitives.
 fn int() -> TokenStream {

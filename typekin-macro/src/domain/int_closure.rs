@@ -60,8 +60,8 @@ use crate::domain::int_form::{
     first_member,
     last_member,
 };
-use crate::zmachinery::runner::spelled;
-use crate::zmachinery::values::{
+use crate::machinery::runner::spelled;
+use crate::machinery::values::{
     Int,
     IntTy,
     IntervalSet,

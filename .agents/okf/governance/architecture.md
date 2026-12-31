@@ -29,7 +29,7 @@ sources:
   module at the root level is allowed (`src/typing/`, `src/foo/`, …); for anything else, creating any
   nested module (a directory, a module file under another module, a `mod` declared from a non-root module, or a
   `#[path]` module) requires the user's approval. The approved levels are `src/typ/` with its `bitflag/`, `float/`,
-  `numeric/`, `packed/`, and `text/`, `src/typing/`, `src/domain/`, `src/zmachinery/` with its `facet/` and that
+  `numeric/`, `packed/`, and `text/`, `src/typing/`, `src/domain/`, `src/machinery/` with its `facet/` and that
   one's `render/`, and `src/ztests/`, which holds the tests: `unit/` of `t_*.rs` files, and `e2e/` with its `machinery/`
   directory of helper modules (tests and fixtures stay directly in `src/ztests/e2e`). Inline test modules inside
   `test_*.rs` files and inline `mod name { … }` blocks that `fx_*.rs` files use as scopes for declarations under test
@@ -44,9 +44,9 @@ sources:
   `mod name { … }` blocks, whether new or moved from elsewhere. Private `use` imports that existing items need are
   exempt. Put helpers in the module that owns them instead. Approval for such an item does not relax the other rules
   here, and a new `mod name;` still follows the rule on hierarchy levels above.
-- `src/zmachinery/` holds shared machinery, never a macro entry point. Shared machinery (its files, `src/domain/`, and
-  `src/zmachinery/facet/` apart from the test-only `render/`) never imports a family module; a file of
-  `src/zmachinery/` that serves one family ends with that family's name and imports only that family. A module that
+- `src/machinery/` holds shared machinery, never a macro entry point. Shared machinery (its files, `src/domain/`, and
+  `src/machinery/facet/` apart from the test-only `render/`) never imports a family module; a file of
+  `src/machinery/` that serves one family ends with that family's name and imports only that family. A module that
   serves one family with a directory lives in that directory.
 
 Use the [source map](../domains/sources.md) for paths relative to `typekin-macro/`. For macro work read

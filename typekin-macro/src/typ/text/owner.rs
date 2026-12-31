@@ -13,15 +13,15 @@ use syn::{
     Type,
 };
 
-use crate::typ::text::methods::TextGroup;
-use crate::zmachinery::facet::base::Facet;
-use crate::zmachinery::lib::{
+use crate::machinery::facet::base::Facet;
+use crate::machinery::lib::{
     Konst,
     Konsts,
     assert_in_order,
     peeled,
 };
-use crate::zmachinery::quote::quote;
+use crate::machinery::quote::quote;
+use crate::typ::text::methods::TextGroup;
 
 /// One of the four string types.
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]

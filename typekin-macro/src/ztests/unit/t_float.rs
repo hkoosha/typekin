@@ -14,6 +14,11 @@ mod tests {
         FloatForm,
         MathProvider,
     };
+    use crate::machinery::values::{
+        F,
+        FnName,
+        Num,
+    };
     use crate::typ::numeric::cfg::Cfg;
     use crate::typ::numeric::flags::NumericFlag;
     use crate::typ::numeric::maker::{
@@ -25,11 +30,6 @@ mod tests {
         overlay_kind,
     };
     use crate::typ::numeric::storage::StoragePlan;
-    use crate::zmachinery::values::{
-        F,
-        FnName,
-        Num,
-    };
 
     struct FloatCfg(Cfg);
 

@@ -7,7 +7,7 @@
 //!
 //! Many names start with `__`, so that they can't be the same as one of yours.
 //! In the private module this is often not needed, and then the `__` is left
-//! out. `zmachinery::quote` decides that.
+//! out. `machinery::quote` decides that.
 
 use std::collections::BTreeMap;
 
@@ -17,11 +17,11 @@ use proc_macro2::{
 };
 use syn::ext::IdentExt as _;
 
-use crate::zmachinery::quote::{
+use crate::machinery::quote::{
     generated_spanned,
     kept_spanned,
 };
-use crate::zmachinery::runner::MkErr as _;
+use crate::machinery::runner::MkErr as _;
 
 /// A list of names, such as `NumericName`, `BitflagName`, `TextName` or
 /// `FriendsName`.

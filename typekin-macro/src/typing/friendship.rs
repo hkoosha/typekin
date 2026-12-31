@@ -46,43 +46,43 @@ use syn::{
     Type,
 };
 
-use crate::zmachinery::flags::{
+use crate::machinery::flags::{
     Flag,
     FlagRow,
     FlagSettings,
 };
-use crate::zmachinery::friend::{
+use crate::machinery::friend::{
     Capability,
     Declaration,
     Friend,
 };
-use crate::zmachinery::hide::{
+use crate::machinery::hide::{
     Anchor,
     inner_visibility,
     rewrite_child_paths,
 };
-use crate::zmachinery::lib::{
+use crate::machinery::lib::{
     Key,
     Named as _,
     PathIdentity,
     assert_in_order,
     one_or_list,
 };
-use crate::zmachinery::names::{
+use crate::machinery::names::{
     ItemName,
     NameKey,
     Names,
     ResolvedNames,
     check_beside,
 };
-use crate::zmachinery::quote::{
+use crate::machinery::quote::{
     Readable,
     quote,
     quote_into,
     quote_spanned,
 };
-use crate::zmachinery::runner::MkErr;
-use crate::zmachinery::{
+use crate::machinery::runner::MkErr;
+use crate::machinery::{
     lib as zz,
     runner,
 };

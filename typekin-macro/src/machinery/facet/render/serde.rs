@@ -8,13 +8,13 @@
 use proc_macro2::TokenStream;
 use testable::testable;
 
+use crate::machinery::lib::Named as _;
+use crate::machinery::quote::quote;
 use crate::typ::bitflag::methods::{
     SERDE_FLAG_EXPECTED,
     SERDE_FLAGS_EXPECTED,
     SerdeRepr,
 };
-use crate::zmachinery::lib::Named as _;
-use crate::zmachinery::quote::quote;
 
 /// The whole module. It is the same for stable and nightly Rust.
 #[testable]

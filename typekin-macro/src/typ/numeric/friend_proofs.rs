@@ -29,27 +29,27 @@ use crate::domain::int_form::{
     Form,
     subset,
 };
-use crate::typ::numeric::flags::NumericName;
-use crate::typ::numeric::maker::Maker;
-use crate::zmachinery::facet::base::Facet;
-use crate::zmachinery::friend::{
+use crate::machinery::facet::base::Facet;
+use crate::machinery::friend::{
     Capability,
     Friend,
 };
-use crate::zmachinery::lib::{
+use crate::machinery::lib::{
     Failure,
     Konsts,
     panic_with,
 };
-use crate::zmachinery::quote::quote;
-use crate::zmachinery::runner::MkErr;
-use crate::zmachinery::values::{
+use crate::machinery::quote::quote;
+use crate::machinery::runner::MkErr;
+use crate::machinery::values::{
     Int,
     N,
     Num,
     Width,
     by_width,
 };
+use crate::typ::numeric::flags::NumericName;
+use crate::typ::numeric::maker::Maker;
 
 /// Who proves that a `Within` friend is always valid.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

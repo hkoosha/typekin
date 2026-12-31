@@ -73,32 +73,32 @@ use syn::{
 };
 use testable::testable;
 
-use crate::zmachinery::carrier::items_name;
-use crate::zmachinery::lib::{
+use crate::machinery::carrier::items_name;
+use crate::machinery::lib::{
     Key,
     Named as _,
 };
-use crate::zmachinery::lit::LitMacro;
-use crate::zmachinery::names::{
+use crate::machinery::lit::LitMacro;
+use crate::machinery::names::{
     ItemName,
     NameKey,
     Names,
     check_beside,
 };
-use crate::zmachinery::quote::{
+use crate::machinery::quote::{
     Emission,
     Readable,
     generated_name,
     quote,
     quote_spanned,
 };
-use crate::zmachinery::runner::{
+use crate::machinery::runner::{
     MkErr,
     ToCollection,
     snake_case_of,
     spelled,
 };
-use crate::zmachinery::values::Num;
+use crate::machinery::values::Num;
 
 /// Whether a type is hidden.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]

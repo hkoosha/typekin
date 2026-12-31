@@ -10,13 +10,13 @@ sources:
 ## Static messages and context
 
 - Every message typekin generates is `{static}` or `{static}: {context}` (ADR 0007). The static part is a literal built
-  at expansion by `zmachinery::lib::Messages`: `{Type}: {subject} {verdict}`, the subject a `zmachinery::lib::Failure`
+  at expansion by `machinery::lib::Messages`: `{Type}: {subject} {verdict}`, the subject a `machinery::lib::Failure`
   row and the verdict the validation as written (`not in {domain}`, `rejected by {callbacks}`, both, a text set with
   members in `str` `Debug` form, packed's own). `noun = "..."` replaces `{Type}: value` in the ingress (`Value`) message
   and `{Type}` in the others; `message = "..."` replaces the whole ingress message. Both are type-wide (integral and its
   entry points, float, text, packed, and the bitflag root, which forwards them to its value type). Every runtime panic
   is the static part alone, never formatted and never carrying the value; code typekin emits writes it with
-  `zmachinery::lib::panic_with` (braces escaped, typekin's edition), not `panic!("{}", ..)`, which keeps a formatting
+  `machinery::lib::panic_with` (braces escaped, typekin's edition), not `panic!("{}", ..)`, which keeps a formatting
   argument in the code. Code in `typekin-facet` panics with `facet::fail(Self::FAILURE_VALUE)` (and the other
   `FAILURE_*` constants), an `Option::expect` on `None`: core prints the `&str` in its cold `expect_failed`, and the
   call site holds no `Display` (ADR 0038). Context is only appended after `:` (`Messages::head`): the value. The error's `Display` and typekin's Serde rejection append it, and the literal macro appends the

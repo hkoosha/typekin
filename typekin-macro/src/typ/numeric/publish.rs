@@ -11,21 +11,21 @@ use crate::domain::int_form::{
     Form,
     Opaque,
 };
-use crate::typ::numeric::friend_proofs::of_sign;
-use crate::typ::numeric::maker::Maker;
-use crate::zmachinery::facet::base::{
+use crate::machinery::facet::base::{
     DomainConsts,
     Facet,
 };
-use crate::zmachinery::lib::unsafe_block;
-use crate::zmachinery::lit::declaration;
-use crate::zmachinery::quote::quote;
-use crate::zmachinery::values::{
+use crate::machinery::lib::unsafe_block;
+use crate::machinery::lit::declaration;
+use crate::machinery::quote::quote;
+use crate::machinery::values::{
     Int,
     N,
     Width,
     by_width,
 };
+use crate::typ::numeric::friend_proofs::of_sign;
+use crate::typ::numeric::maker::Maker;
 
 impl Maker {
     /// The impl of `IntKin`. If `unsafe` code is allowed, the type also

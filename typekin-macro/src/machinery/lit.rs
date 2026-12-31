@@ -54,23 +54,23 @@ use syn::{
     Visibility,
 };
 
-use crate::zmachinery::carrier::HANDLE;
-use crate::zmachinery::lib::{
+use crate::machinery::carrier::HANDLE;
+use crate::machinery::lib::{
     Failure,
     Key,
     Messages,
     ScopeLint,
     lint_allows,
 };
-use crate::zmachinery::names::{
+use crate::machinery::names::{
     NameKey,
     Names,
 };
-use crate::zmachinery::quote::{
+use crate::machinery::quote::{
     generated,
     quote,
 };
-use crate::zmachinery::runner::{
+use crate::machinery::runner::{
     MkErr,
     snake_case_of,
 };

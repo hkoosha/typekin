@@ -126,11 +126,11 @@ use syn::{
     token,
 };
 
-use crate::zmachinery::hide::as_written;
-use crate::zmachinery::lib::Named as _;
-use crate::zmachinery::quote::quote;
-use crate::zmachinery::runner::MkErr;
-use crate::zmachinery::values::{
+use crate::machinery::hide::as_written;
+use crate::machinery::lib::Named as _;
+use crate::machinery::quote::quote;
+use crate::machinery::runner::MkErr;
+use crate::machinery::values::{
     F,
     FnName,
     Int,
@@ -182,7 +182,7 @@ pub(crate) struct Atom {
 #[derive(Clone)]
 pub(crate) struct Lens {
     pub(crate) name: Ident,
-    /// The method, if typekin knows it. Otherwise this becomes an error later.
+    /// The method, if typekin knows it. Otherwise, this becomes an error later.
     pub(crate) function: Option<FnName>,
     pub(crate) args: Vec<Const>,
 }
@@ -848,7 +848,7 @@ fn parse_image_parts(
     });
 }
 
-/// The same, and checks that no `|` or `&` comes after it. It would not be
+/// The same and checks that no `|` or `&` comes after it. It would not be
 /// clear what they belong to.
 fn parse_image(
     input: ParseStream,
@@ -1309,7 +1309,7 @@ fn bare_bound_error(name: &Ident) -> syn::Error {
 
 /// What is tested: the value itself, or the result of a method. Tests of the
 /// same thing can be merged.
-#[derive(Clone, Eq, Ord, PartialEq, PartialOrd)]
+#[derive(Debug, Clone, Eq, Ord, PartialEq, PartialOrd)]
 pub(crate) enum OperandKey {
     Subject,
     /// The method and its arguments.

@@ -20,6 +20,37 @@ use syn::parse::{
     Parser,
 };
 
+use crate::machinery::carrier::items_name;
+use crate::machinery::flags::{
+    Flag,
+    FlagRow,
+    FlagSettings,
+    Flags,
+};
+use crate::machinery::friend::{
+    BITFLAG_ROOT,
+    Capability,
+    Declaration,
+    Friend,
+};
+use crate::machinery::hide::{
+    HideCfg,
+    HideIn,
+    Written,
+};
+use crate::machinery::lib as zz;
+use crate::machinery::lib::{
+    Key,
+    Named,
+    assert_in_order,
+};
+use crate::machinery::names::NameKey;
+use crate::machinery::runner::{
+    self,
+    MkErr,
+    MySpanned,
+};
+use crate::machinery::values::N;
 use crate::typ::bitflag::methods::SerdeRepr;
 use crate::typ::numeric;
 use crate::typ::numeric::cfg::{
@@ -28,37 +59,6 @@ use crate::typ::numeric::cfg::{
 };
 use crate::typ::numeric::flags::NumericFlag;
 use crate::typing::marker_tree;
-use crate::zmachinery::carrier::items_name;
-use crate::zmachinery::flags::{
-    Flag,
-    FlagRow,
-    FlagSettings,
-    Flags,
-};
-use crate::zmachinery::friend::{
-    BITFLAG_ROOT,
-    Capability,
-    Declaration,
-    Friend,
-};
-use crate::zmachinery::hide::{
-    HideCfg,
-    HideIn,
-    Written,
-};
-use crate::zmachinery::lib as zz;
-use crate::zmachinery::lib::{
-    Key,
-    Named,
-    assert_in_order,
-};
-use crate::zmachinery::names::NameKey;
-use crate::zmachinery::runner::{
-    self,
-    MkErr,
-    MySpanned,
-};
-use crate::zmachinery::values::N;
 
 /// All settings of a bitflag.
 pub(crate) struct Cfg {

@@ -2,11 +2,11 @@
 mod tests {
     use quote::quote;
 
-    use crate::typ::numeric::maker::ekran;
-    use crate::zmachinery::values::{
+    use crate::machinery::values::{
         N,
         Width,
     };
+    use crate::typ::numeric::maker::ekran;
 
     #[test]
     fn u16_fits_a_16_bit_usize() {

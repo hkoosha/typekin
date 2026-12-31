@@ -14,17 +14,17 @@ mod tests {
         evidenced,
     };
     use crate::domain::syntax::Domain;
-    use crate::typ::numeric::proof::{
-        DEFAULT_WORK,
-        MAX_WORK,
-        op_closure,
-    };
-    use crate::zmachinery::forward::INT_TABLES;
-    use crate::zmachinery::values::{
+    use crate::machinery::forward::INT_TABLES;
+    use crate::machinery::values::{
         Int,
         N,
         OPS,
         Width,
+    };
+    use crate::typ::numeric::proof::{
+        DEFAULT_WORK,
+        MAX_WORK,
+        op_closure,
     };
 
     fn resolved(

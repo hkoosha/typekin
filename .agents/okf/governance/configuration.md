@@ -19,7 +19,7 @@ sources:
   (as `text` and `packed` did with `unsafe_code`, which decides whether they vouch), it accepts it.
 - An annotated item takes only the attributes typekin handles (integral and its entry points, float, text, bitflag,
   packed; `tree` and `friend` items are not checked). rustc hands typekin every attribute below its own, and inert ones
-  above it, as the item's attributes, so one shared check (`zmachinery::lib::check_attributes`, after `take_derive`)
+  above it, as the item's attributes, so one shared check (`machinery::lib::check_attributes`, after `take_derive`)
   sees them all: doc comments and lint attributes (`allow`, `expect`, `warn`, `deny`, `forbid`) on the item, its fields,
   and its variants (packed fields: doc comments and their position), and on the item `#[derive]` of a standard trait
   only where the family's `ITEM_ATTRS` row names the flag of typekin's own and that flag is off (`without = debug`

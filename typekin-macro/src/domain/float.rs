@@ -51,24 +51,24 @@ use crate::domain::syntax::{
     kleene,
     listing,
 };
-use crate::zmachinery::forward::{
+use crate::machinery::forward::{
     CORE_FLOAT,
     CoreFwd,
     FLOAT_MATH,
     InDomain,
     domain_functions,
 };
-use crate::zmachinery::lib::{
+use crate::machinery::lib::{
     Named,
     assert_in_order,
     parse_choice,
 };
-use crate::zmachinery::quote::quote;
-use crate::zmachinery::runner::{
+use crate::machinery::quote::quote;
+use crate::machinery::runner::{
     MkErr,
     spelled,
 };
-use crate::zmachinery::values::{
+use crate::machinery::values::{
     F,
     FnName,
 };
@@ -77,7 +77,7 @@ use crate::zmachinery::values::{
 // Math provider
 
 /// Where methods such as `sqrt` come from (`math = …`).
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[derive(Debug, Clone, Copy, Default, Eq, PartialEq)]
 pub(crate) enum MathProvider {
     /// Only what stable `core` has.
     #[default]

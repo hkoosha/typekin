@@ -54,13 +54,13 @@ use crate::domain::int::{
 };
 use crate::domain::int_closure::plain_intervals;
 use crate::domain::syntax::Function;
-use crate::zmachinery::facet::base::Facet;
-use crate::zmachinery::lib::{
+use crate::machinery::facet::base::Facet;
+use crate::machinery::lib::{
     Named as _,
     ValidationCfg,
 };
-use crate::zmachinery::quote::quote;
-use crate::zmachinery::values::{
+use crate::machinery::quote::quote;
+use crate::machinery::values::{
     FnName,
     Int,
     IntTy,

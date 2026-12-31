@@ -34,6 +34,64 @@ use syn::{
     parse_quote,
 };
 
+use crate::machinery::carrier::{
+    Carrier,
+    path_of,
+};
+use crate::machinery::facet::base::Facet;
+use crate::machinery::friend::{
+    Capability,
+    FacetProtocol,
+    Friend,
+    Protocol,
+    ProtocolCapability,
+    ProtocolFriend,
+    TryMakeWith,
+    emit_protocol,
+    upsert_friend,
+};
+use crate::machinery::hide::{
+    Envelope,
+    anchor_expr,
+    anchor_path,
+};
+use crate::machinery::lib as zz;
+use crate::machinery::lib::{
+    Failure,
+    FnAttrs,
+    Konst,
+    Konsts,
+    Messages,
+    NUMERIC_LINTS,
+    Named,
+    Output,
+    derive_attr,
+    reject_generics,
+    repr_transparent,
+};
+use crate::machinery::lit::LitMacro;
+use crate::machinery::names::{
+    ItemName,
+    Names,
+    ResolvedNames,
+};
+use crate::machinery::quote::{
+    Emission,
+    quote,
+    quote_into,
+    quote_spanned,
+};
+use crate::machinery::runner::{
+    MkErr,
+    ToCollection,
+};
+use crate::machinery::values::{
+    N,
+    Num,
+    OPS,
+    OpKind,
+    OpSpec,
+};
 use crate::typ::bitflag::cfg::{
     BitFlag,
     BitflagName,
@@ -63,64 +121,6 @@ use crate::typ::numeric::friend_proofs::{
     published_fits,
 };
 use crate::typ::numeric::storage::StoragePlan;
-use crate::zmachinery::carrier::{
-    Carrier,
-    path_of,
-};
-use crate::zmachinery::facet::base::Facet;
-use crate::zmachinery::friend::{
-    Capability,
-    FacetProtocol,
-    Friend,
-    Protocol,
-    ProtocolCapability,
-    ProtocolFriend,
-    TryMakeWith,
-    emit_protocol,
-    upsert_friend,
-};
-use crate::zmachinery::hide::{
-    Envelope,
-    anchor_expr,
-    anchor_path,
-};
-use crate::zmachinery::lib as zz;
-use crate::zmachinery::lib::{
-    Failure,
-    FnAttrs,
-    Konst,
-    Konsts,
-    Messages,
-    NUMERIC_LINTS,
-    Named,
-    Output,
-    derive_attr,
-    reject_generics,
-    repr_transparent,
-};
-use crate::zmachinery::lit::LitMacro;
-use crate::zmachinery::names::{
-    ItemName,
-    Names,
-    ResolvedNames,
-};
-use crate::zmachinery::quote::{
-    Emission,
-    quote,
-    quote_into,
-    quote_spanned,
-};
-use crate::zmachinery::runner::{
-    MkErr,
-    ToCollection,
-};
-use crate::zmachinery::values::{
-    N,
-    Num,
-    OPS,
-    OpKind,
-    OpSpec,
-};
 
 /// The start: turns the enum and its settings into code.
 pub(crate) fn ekran(

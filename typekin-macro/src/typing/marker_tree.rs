@@ -66,28 +66,28 @@ use syn::{
     parse_quote,
 };
 
-use crate::zmachinery::flags::{
+use crate::machinery::flags::{
     Flag,
     FlagRow,
     FlagSettings,
     Flags,
 };
-use crate::zmachinery::hide::{
+use crate::machinery::hide::{
     Anchor,
     Embedded,
     EmbeddedTree,
     inner_visibility,
 };
-use crate::zmachinery::lib::{
+use crate::machinery::lib::{
     self as zz,
     Named as _,
     assert_in_order,
 };
-use crate::zmachinery::quote::{
+use crate::machinery::quote::{
     Readable,
     quote,
 };
-use crate::zmachinery::runner::{
+use crate::machinery::runner::{
     MkErr,
     ToCollection,
 };

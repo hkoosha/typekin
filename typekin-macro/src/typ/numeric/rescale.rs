@@ -18,25 +18,25 @@ use quote::{
 use syn::ext::IdentExt as _;
 use typekin_proof::internal::hot::Round;
 
-use crate::typ::numeric::flags::NumericName;
-use crate::typ::numeric::friend_proofs::per_width_const;
-use crate::typ::numeric::maker::Maker;
-use crate::zmachinery::facet::base::Facet;
-use crate::zmachinery::friend::{
+use crate::machinery::facet::base::Facet;
+use crate::machinery::friend::{
     Capability,
     Friend,
     RescaleMake,
 };
-use crate::zmachinery::quote::quote;
-use crate::zmachinery::runner::{
+use crate::machinery::quote::quote;
+use crate::machinery::runner::{
     MkErr,
     spelled,
 };
-use crate::zmachinery::values::{
+use crate::machinery::values::{
     Int,
     Num,
     Width,
 };
+use crate::typ::numeric::flags::NumericName;
+use crate::typ::numeric::friend_proofs::per_width_const;
+use crate::typ::numeric::maker::Maker;
 
 /// A range, as it is written in the generated code.
 fn scale_tokens(

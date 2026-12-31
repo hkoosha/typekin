@@ -10,8 +10,8 @@ use proc_macro2::{
     TokenStream,
 };
 
-use crate::zmachinery::quote::quote;
-use crate::zmachinery::values::{
+use crate::machinery::quote::quote;
+use crate::machinery::values::{
     F,
     N,
     Num,

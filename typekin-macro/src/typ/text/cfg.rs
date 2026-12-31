@@ -41,33 +41,29 @@ use crate::domain::syntax::{
     parse_function,
     starts_function,
 };
-use crate::typ::numeric::cfg::UnsafeCode;
-use crate::typ::text::constraints::Constraints;
-use crate::typ::text::owner::alloc_path;
-use crate::typing::marker_tree;
-use crate::zmachinery::carrier::{
+use crate::machinery::carrier::{
     HANDLE,
     items_name,
 };
-use crate::zmachinery::facet::base::Facet;
-use crate::zmachinery::flags::{
+use crate::machinery::facet::base::Facet;
+use crate::machinery::flags::{
     Flag,
     FlagRow,
     FlagSettings,
     Flags,
 };
-use crate::zmachinery::friend::{
+use crate::machinery::friend::{
     Declaration,
     Friend,
     TEXT,
 };
-use crate::zmachinery::hide::{
+use crate::machinery::hide::{
     HideCfg,
     HideIn,
     Written,
 };
-use crate::zmachinery::lib as zz;
-use crate::zmachinery::lib::{
+use crate::machinery::lib as zz;
+use crate::machinery::lib::{
     Form,
     Key,
     Konst,
@@ -75,13 +71,17 @@ use crate::zmachinery::lib::{
     Named as _,
     assert_in_order,
 };
-use crate::zmachinery::lit::LitCfg;
-use crate::zmachinery::names::NameKey;
-use crate::zmachinery::runner::{
+use crate::machinery::lit::LitCfg;
+use crate::machinery::names::NameKey;
+use crate::machinery::runner::{
     MkErr,
     ToCollection,
 };
-use crate::zmachinery::values::FnName;
+use crate::machinery::values::FnName;
+use crate::typ::numeric::cfg::UnsafeCode;
+use crate::typ::text::constraints::Constraints;
+use crate::typ::text::owner::alloc_path;
+use crate::typing::marker_tree;
 
 /// Which flags are on.
 type TextFlags = Flags<TextFlag>;

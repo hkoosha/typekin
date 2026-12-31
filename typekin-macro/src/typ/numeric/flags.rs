@@ -7,22 +7,22 @@
 use proc_macro2::Ident;
 use syn::ext::IdentExt as _;
 
-use crate::zmachinery::carrier::items_name;
-use crate::zmachinery::flags::{
+use crate::machinery::carrier::items_name;
+use crate::machinery::flags::{
     Flag,
     FlagRow,
     Flags,
 };
-use crate::zmachinery::forward::Table;
-use crate::zmachinery::friend::Capability;
-use crate::zmachinery::lib::{
+use crate::machinery::forward::Table;
+use crate::machinery::friend::Capability;
+use crate::machinery::lib::{
     Form,
     Named as _,
     assert_in_order,
 };
-use crate::zmachinery::names::NameKey;
-use crate::zmachinery::runner::snake_case_of;
-use crate::zmachinery::values::{
+use crate::machinery::names::NameKey;
+use crate::machinery::runner::snake_case_of;
+use crate::machinery::values::{
     FnName,
     N,
     Num,

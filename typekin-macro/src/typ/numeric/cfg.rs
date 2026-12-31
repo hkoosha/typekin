@@ -31,6 +31,48 @@ use crate::domain::int_form::{
     Opaque,
 };
 use crate::domain::syntax::Domain;
+use crate::machinery::facet::base::Facet;
+use crate::machinery::flags::{
+    Flag,
+    FlagSettings,
+    needs,
+};
+use crate::machinery::forward::Table;
+use crate::machinery::friend::{
+    Capability,
+    Declaration,
+    FLOAT,
+    Friend,
+    INTEGRAL,
+    any_friend_has,
+    upsert_friend,
+};
+use crate::machinery::hide::{
+    HideCfg,
+    HideIn,
+    Written,
+};
+use crate::machinery::lib as zz;
+use crate::machinery::lib::{
+    Key,
+    Konst,
+    Konsts,
+    Named,
+    Site,
+    ValidationCfg,
+    assert_in_order,
+    derive_attr,
+};
+use crate::machinery::lit::LitCfg;
+use crate::machinery::quote::quote;
+use crate::machinery::runner::MkErr;
+use crate::machinery::values::{
+    N,
+    Num,
+    OPS,
+    OpKind,
+    OpSpec,
+};
 use crate::typ::float::maker::explicit_float_order;
 use crate::typ::numeric::flags::{
     NumericFlag,
@@ -48,48 +90,6 @@ use crate::typ::numeric::overlay::{
 use crate::typ::numeric::produce::Produce;
 use crate::typ::numeric::proof::ProveItem;
 use crate::typing::marker_tree;
-use crate::zmachinery::facet::base::Facet;
-use crate::zmachinery::flags::{
-    Flag,
-    FlagSettings,
-    needs,
-};
-use crate::zmachinery::forward::Table;
-use crate::zmachinery::friend::{
-    Capability,
-    Declaration,
-    FLOAT,
-    Friend,
-    INTEGRAL,
-    any_friend_has,
-    upsert_friend,
-};
-use crate::zmachinery::hide::{
-    HideCfg,
-    HideIn,
-    Written,
-};
-use crate::zmachinery::lib as zz;
-use crate::zmachinery::lib::{
-    Key,
-    Konst,
-    Konsts,
-    Named,
-    Site,
-    ValidationCfg,
-    assert_in_order,
-    derive_attr,
-};
-use crate::zmachinery::lit::LitCfg;
-use crate::zmachinery::quote::quote;
-use crate::zmachinery::runner::MkErr;
-use crate::zmachinery::values::{
-    N,
-    Num,
-    OPS,
-    OpKind,
-    OpSpec,
-};
 
 /// Whether the value is stored as a `NonZero`, so that an `Option` of it needs
 /// no extra space.

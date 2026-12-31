@@ -33,7 +33,7 @@ mod machinery {
         Piece,
         first_member,
     };
-    use crate::zmachinery::values::{
+    use crate::machinery::values::{
         Int,
         IntTy,
         IntervalSet,
@@ -1033,7 +1033,7 @@ mod reference_slow {
 
     use super::machinery::*;
     use crate::domain::int_closure::eval;
-    use crate::zmachinery::values::{
+    use crate::machinery::values::{
         Int,
         IntTy,
     };
@@ -1282,7 +1282,7 @@ mod reference_slow {
 #[cfg(test)]
 mod sweeps {
     use super::machinery::*;
-    use crate::zmachinery::values::IntTy;
+    use crate::machinery::values::IntTy;
 
     #[test]
     fn unsigned_four_bit_intervals() {
@@ -1391,7 +1391,7 @@ mod sweeps {
 #[cfg(test)]
 mod sweeps_slow {
     use super::machinery::*;
-    use crate::zmachinery::values::IntTy;
+    use crate::machinery::values::IntTy;
 
     #[test]
     fn unsigned_six_bit_intervals() {
@@ -1555,14 +1555,14 @@ mod facts_slow {
     use crate::domain::int_closure::fits_in;
     use crate::domain::int_form::Form;
     use crate::domain::syntax::Domain;
-    use crate::typ::numeric::proof::DEFAULT_WORK;
-    use crate::zmachinery::values::{
+    use crate::machinery::values::{
         Int,
         IntTy,
         IntervalSet,
         N,
         Width,
     };
+    use crate::typ::numeric::proof::DEFAULT_WORK;
 
     /// Written domains: intervals and unions, holes and lenses whose values
     /// are intervals, periodic forms, and bit-counting ones without a form.
@@ -1914,7 +1914,7 @@ mod facts {
     use super::machinery::*;
     use crate::domain::int::ResolvedDomain;
     use crate::domain::int_closure::fits_in;
-    use crate::zmachinery::values::{
+    use crate::machinery::values::{
         Int,
         IntTy,
         IntervalSet,
@@ -2001,7 +2001,7 @@ mod float_facts {
         ResolvedFloatDomain,
     };
     use crate::domain::syntax::Domain;
-    use crate::zmachinery::values::F;
+    use crate::machinery::values::F;
 
     const SOURCES: &[&str] = &[
         "-1.0..=1.0",
@@ -2263,7 +2263,7 @@ mod wide {
         first_member,
         last_member,
     };
-    use crate::zmachinery::values::{
+    use crate::machinery::values::{
         Int,
         IntTy,
         IntervalSet,
@@ -2438,7 +2438,7 @@ mod wide {
 mod wide_slow {
     use super::machinery::*;
     use super::wide::domains;
-    use crate::zmachinery::values::IntTy;
+    use crate::machinery::values::IntTy;
 
     const COUNT: usize = 3000;
 
@@ -2485,7 +2485,7 @@ mod enumeration {
         first_member,
         last_member,
     };
-    use crate::zmachinery::values::{
+    use crate::machinery::values::{
         Int,
         IntTy,
         IntervalSet,

@@ -6,9 +6,9 @@ use syn::{
     ItemStruct,
 };
 
+use crate::machinery::hide::HideIn;
 use crate::typ::numeric::cfg::Cfg;
 use crate::typ::numeric::maker::ekran;
-use crate::zmachinery::hide::HideIn;
 
 fn expand(source: &str) -> syn::Result<TokenStream> {
     let mut configuration = syn::parse_str::<Cfg>("konst = none")?;

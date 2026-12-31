@@ -5,7 +5,7 @@
 //! named, such as its primitive. Then it writes the traits that `of`, the
 //! operators and the comparisons use to accept them.
 //!
-//! `friend_proofs` decides which friends need no check. `zmachinery::friend`
+//! `friend_proofs` decides which friends need no check. `machinery::friend`
 //! writes the traits that all kinds of types share.
 
 use std::collections::BTreeMap;
@@ -21,6 +21,58 @@ use syn::{
     parse_quote,
 };
 
+use crate::machinery::facet::base::Facet;
+use crate::machinery::facet::rows::{
+    MathOps,
+    SLOT_GROUPS,
+};
+use crate::machinery::friend::{
+    Capability,
+    Construction,
+    FacetProtocol,
+    Friend,
+    Grant,
+    Implied,
+    Narrow,
+    Protocol,
+    ProtocolCapability,
+    ProtocolFriend,
+    Reporting,
+    TryMakeWith,
+    any_friend_has,
+    emit_protocol,
+    upsert_friend,
+};
+use crate::machinery::hide::anchor_path;
+use crate::machinery::lib::{
+    Failure,
+    FnAttrs,
+    Konst,
+    Konsts,
+    Named as _,
+    Output,
+    panic_with,
+};
+use crate::machinery::quote::{
+    ToTokens as _,
+    generated,
+    quote,
+    quote_into,
+};
+use crate::machinery::runner::{
+    MkErr,
+    ToCollection,
+};
+use crate::machinery::values::{
+    N,
+    Num,
+    OPS,
+    Op,
+    OpKind,
+    OpSpec,
+    Width,
+    pointer_width_cfg,
+};
 use crate::typ::numeric::cfg::{
     Kind,
     Translation,
@@ -57,58 +109,6 @@ use crate::typ::numeric::overlay::{
     Slot,
 };
 use crate::typ::numeric::produce::Produce;
-use crate::zmachinery::facet::base::Facet;
-use crate::zmachinery::facet::rows::{
-    MathOps,
-    SLOT_GROUPS,
-};
-use crate::zmachinery::friend::{
-    Capability,
-    Construction,
-    FacetProtocol,
-    Friend,
-    Grant,
-    Implied,
-    Narrow,
-    Protocol,
-    ProtocolCapability,
-    ProtocolFriend,
-    Reporting,
-    TryMakeWith,
-    any_friend_has,
-    emit_protocol,
-    upsert_friend,
-};
-use crate::zmachinery::hide::anchor_path;
-use crate::zmachinery::lib::{
-    Failure,
-    FnAttrs,
-    Konst,
-    Konsts,
-    Named as _,
-    Output,
-    panic_with,
-};
-use crate::zmachinery::quote::{
-    ToTokens as _,
-    generated,
-    quote,
-    quote_into,
-};
-use crate::zmachinery::runner::{
-    MkErr,
-    ToCollection,
-};
-use crate::zmachinery::values::{
-    N,
-    Num,
-    OPS,
-    Op,
-    OpKind,
-    OpSpec,
-    Width,
-    pointer_width_cfg,
-};
 
 /// The traits for friends, in the order they are written.
 const PROTOCOL_TRAITS: &[Capability] = &[

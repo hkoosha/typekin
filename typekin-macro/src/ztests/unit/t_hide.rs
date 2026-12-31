@@ -10,12 +10,12 @@ mod tests {
         parse_quote,
     };
 
-    use crate::typ::numeric::cfg::Cfg;
-    use crate::typ::numeric::maker::ekran;
-    use crate::zmachinery::hide::{
+    use crate::machinery::hide::{
         Anchor,
         inner_visibility,
     };
+    use crate::typ::numeric::cfg::Cfg;
+    use crate::typ::numeric::maker::ekran;
 
     /// `T` and `N` are the item's parameters.
     fn anchor() -> Anchor {

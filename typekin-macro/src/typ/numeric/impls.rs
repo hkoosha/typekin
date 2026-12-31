@@ -14,6 +14,40 @@ use syn::ext::IdentExt as _;
 use syn::parse_quote;
 use syn::spanned::Spanned as _;
 
+use crate::machinery::facet::base::{
+    BaseParts,
+    Conversions,
+};
+use crate::machinery::facet::rows::MathOps;
+use crate::machinery::friend::{
+    Capability,
+    assert_copy,
+    primitive,
+};
+use crate::machinery::lib::{
+    Check,
+    Failure,
+    FnAttrs,
+    Konst,
+    Konsts,
+    OnInvalid,
+    Output,
+};
+use crate::machinery::quote::{
+    generated,
+    lifetime,
+    quote,
+    quote_into,
+};
+use crate::machinery::values::{
+    Int,
+    Num,
+    OPS,
+    OpKind,
+    OpSpec,
+    Width,
+    pointer_width_cfg,
+};
 use crate::typ::float::maker::explicit_float_order;
 use crate::typ::numeric::cfg::{
     Kind,
@@ -39,40 +73,6 @@ use crate::typ::numeric::forward::{
 use crate::typ::numeric::items::Miss;
 use crate::typ::numeric::maker::Maker;
 use crate::typ::numeric::overlay::Slot;
-use crate::zmachinery::facet::base::{
-    BaseParts,
-    Conversions,
-};
-use crate::zmachinery::facet::rows::MathOps;
-use crate::zmachinery::friend::{
-    Capability,
-    assert_copy,
-    primitive,
-};
-use crate::zmachinery::lib::{
-    Check,
-    Failure,
-    FnAttrs,
-    Konst,
-    Konsts,
-    OnInvalid,
-    Output,
-};
-use crate::zmachinery::quote::{
-    generated,
-    lifetime,
-    quote,
-    quote_into,
-};
-use crate::zmachinery::values::{
-    Int,
-    Num,
-    OPS,
-    OpKind,
-    OpSpec,
-    Width,
-    pointer_width_cfg,
-};
 
 /// An operator such as `+`, or its assignment `+=`, for one right-hand side.
 #[derive(Clone, Copy)]

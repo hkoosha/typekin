@@ -14,7 +14,7 @@ Paths beginning with `src/` are relative to `typekin-macro/`. See the [workspace
 ### Family entry points
 
 - `src/lib.rs`: proc-macro entry points only; the helpers they call live in `typ/float/maker.rs` (`expand_float`),
-  `typ/numeric/overlay.rs` (`overlaid_numeric`), `zmachinery/hide.rs` (`expand_hideable`), and `zmachinery/runner.rs`
+  `typ/numeric/overlay.rs` (`overlaid_numeric`), `machinery/hide.rs` (`expand_hideable`), and `machinery/runner.rs`
   (`expand`).
 - `src/typ/bitflag/`, `src/typ/float/`, `src/typ/numeric/`, `src/typ/packed/`, `src/typ/text/`, and `src/typing/`:
   parsing and emission for each macro family.
@@ -54,38 +54,38 @@ Paths beginning with `src/` are relative to `typekin-macro/`. See the [workspace
 
 ### Shared machinery
 
-- `src/zmachinery/`: the shared machinery: one module each, and the facet crate's `facet/` (its `mod.rs` only
+- `src/machinery/`: the shared machinery: one module each, and the facet crate's `facet/` (its `mod.rs` only
   declares them).
-- `src/zmachinery/runner.rs`: shared parsing, diagnostic, and macro-runner helpers.
-- `src/zmachinery/forward.rs`: the `core` forwards as rows (`CoreFwd`; the tables `CORE_BITS`, `CORE_BYTES`,
+- `src/machinery/runner.rs`: shared parsing, diagnostic, and macro-runner helpers.
+- `src/machinery/forward.rs`: the `core` forwards as rows (`CoreFwd`; the tables `CORE_BITS`, `CORE_BYTES`,
   `CORE_MATH`, `CORE_WRAPPING`, `CORE_SATURATING`, `CORE_OVERFLOWING`, `CORE_STRICT` (the integer groups, `INT_TABLES`),
   `CORE_FLOAT`, `FLOAT_MATH`, and `CORE_ASCII`): every generated function that calls the primitive function of its own
   name. The forward emitter and the facet crate's primitive layer build the functions from them, and `domain` typing
   reads which functions an expression may apply.
-- `src/zmachinery/flags.rs`: typed `with`/`without` flags: the `Flag` trait each family's hand-written flag enum
+- `src/machinery/flags.rs`: typed `with`/`without` flags: the `Flag` trait each family's hand-written flag enum
   implements with its `FlagRow` table, the `Flags` bitset, and the per-level `FlagSettings`.
-- `src/zmachinery/names.rs`: generated-name tables: the `NameKey` trait each family's key enum implements, the names
+- `src/machinery/names.rs`: generated-name tables: the `NameKey` trait each family's key enum implements, the names
   a user chose (`Names`), the defaults with their spans (`ResolvedNames`), and the check that a chosen name is free
   beside its type (`ItemName`, `check_beside`).
-- `src/zmachinery/lib.rs`: shared name tables (`Named`, `parse_choice`), validation and construction emission
+- `src/machinery/lib.rs`: shared name tables (`Named`, `parse_choice`), validation and construction emission
   (`Validation`, `Check`, `OnInvalid`, `unwrap_or_panic`), constness (`Konst`, `Konsts`), list parsing (`Key`,
   `parse_inner`, and the `Site` table of the keys a site rejects), item-shape, item-attribute (`check_attributes`,
   `take_derive`), `repr`, and generated-function form (`Form`) helpers.
-- `src/zmachinery/friend.rs`: the friend capability model (`Friend`, `Capability`), which integral, float, bitflag,
+- `src/machinery/friend.rs`: the friend capability model (`Friend`, `Capability`), which integral, float, bitflag,
   text, and standalone `friend` share, and protocol emission (`Protocol`, `emit_protocol`), which integral and float
   (`numeric/friend.rs`) and bitflag call.
-- `src/zmachinery/values.rs`: primitive integer and float (`N`, `F`, `Num`), pointer width (`Width`, `IntTy`,
+- `src/machinery/values.rs`: primitive integer and float (`N`, `F`, `Num`), pointer width (`Width`, `IntTy`,
   `by_width`, `pointer_width_cfg`), interval-set (`IntervalSet`), operator (`Op`, `OpSpec`, `OPS`), and function-name
   (`FnName`) metadata.
-- `src/zmachinery/hide.rs`: hiding (`HideIn`), how far the caller's names reach into the module (`Imports`,
+- `src/machinery/hide.rs`: hiding (`HideIn`), how far the caller's names reach into the module (`Imports`,
   `callback`) and the release of generated bindings where they do not (`Envelope::emission`), path re-anchoring, and
   module wrapping.
-- `src/zmachinery/quote.rs`: typekin's copy of `quote!`, which writes each generated binding with its final name.
-- `src/zmachinery/lit.rs`: the per-type literal macro (`Port` → `port!`): naming, export shape, guard, and arms.
+- `src/machinery/quote.rs`: typekin's copy of `quote!`, which writes each generated binding with its final name.
+- `src/machinery/lit.rs`: the per-type literal macro (`Port` → `port!`): naming, export shape, guard, and arms.
 
 ### Facet generation
 
-- `src/zmachinery/facet/`: the shared traits for facet modes (ADR 0038, ADR 0041). `base.rs` holds its path (`Facet`),
+- `src/machinery/facet/`: the shared traits for facet modes (ADR 0038, ADR 0041). `base.rs` holds its path (`Facet`),
   the failure kinds whose `FAILURE_*` constants `Typekin` holds (`FACET_FAILURES`), the base trait impl every family
   shares (`BaseParts`), and the domain's extremes (`DomainConsts`), from which the published domain's `with_extremes` is
   written; `rows.rs` places each forward row in one primitive trait and its type trait (`ROW_TRAITS`). `render/`,

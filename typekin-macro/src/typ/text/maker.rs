@@ -40,6 +40,54 @@ use syn::{
 use testable::testable;
 
 use crate::domain::syntax::Function;
+use crate::machinery::carrier::Carrier;
+use crate::machinery::facet::base::{
+    BaseParts,
+    Conversions,
+    Facet,
+};
+use crate::machinery::friend::{
+    Capability,
+    FacetProtocol,
+    Friend,
+};
+use crate::machinery::hide::{
+    Envelope,
+    anchor_path,
+};
+use crate::machinery::lib as zz;
+use crate::machinery::lib::{
+    Failure,
+    FnAttrs,
+    Form,
+    Konst,
+    Konsts,
+    Named as _,
+    Output,
+    TEXT_LINTS,
+    derive_attr,
+    lint_allows,
+    lint_scope,
+    reject_generics,
+    repr_transparent,
+};
+use crate::machinery::lit::{
+    LitMacro,
+    declaration,
+};
+use crate::machinery::names::{
+    ItemName,
+    Names,
+    ResolvedNames,
+};
+use crate::machinery::quote::{
+    quote,
+    quote_into,
+};
+use crate::machinery::runner::{
+    MkErr,
+    ToCollection,
+};
 use crate::typ::numeric::cfg::UnsafeCode;
 use crate::typ::numeric::maker::is_private;
 use crate::typ::text::cfg::{
@@ -58,54 +106,6 @@ use crate::typ::text::methods::{
     TextSite,
 };
 use crate::typ::text::owner::TextOwner;
-use crate::zmachinery::carrier::Carrier;
-use crate::zmachinery::facet::base::{
-    BaseParts,
-    Conversions,
-    Facet,
-};
-use crate::zmachinery::friend::{
-    Capability,
-    FacetProtocol,
-    Friend,
-};
-use crate::zmachinery::hide::{
-    Envelope,
-    anchor_path,
-};
-use crate::zmachinery::lib as zz;
-use crate::zmachinery::lib::{
-    Failure,
-    FnAttrs,
-    Form,
-    Konst,
-    Konsts,
-    Named as _,
-    Output,
-    TEXT_LINTS,
-    derive_attr,
-    lint_allows,
-    lint_scope,
-    reject_generics,
-    repr_transparent,
-};
-use crate::zmachinery::lit::{
-    LitMacro,
-    declaration,
-};
-use crate::zmachinery::names::{
-    ItemName,
-    Names,
-    ResolvedNames,
-};
-use crate::zmachinery::quote::{
-    quote,
-    quote_into,
-};
-use crate::zmachinery::runner::{
-    MkErr,
-    ToCollection,
-};
 
 /// The start: turns the struct and its settings into code.
 pub(crate) fn ekran(

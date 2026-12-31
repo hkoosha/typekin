@@ -13,6 +13,27 @@ use testable::testable;
 use typekin_proof::internal::closure::Operand;
 
 use crate::domain::int_form::Opaque;
+use crate::machinery::forward::{
+    CoreFwd,
+    Panics,
+    Ret,
+};
+use crate::machinery::lib::{
+    Failure,
+    Konsts,
+    Named as _,
+    fail_on_none,
+    panic_with,
+};
+use crate::machinery::quote::quote;
+use crate::machinery::values::{
+    Int,
+    Num,
+    Op,
+    OpKind,
+    OpSpec,
+    Width,
+};
 use crate::typ::numeric::cfg::{
     PanicAt,
     Translation,
@@ -24,27 +45,6 @@ use crate::typ::numeric::overlay::{
     Arithmetic,
     OverlayKind,
     Slot,
-};
-use crate::zmachinery::forward::{
-    CoreFwd,
-    Panics,
-    Ret,
-};
-use crate::zmachinery::lib::{
-    Failure,
-    Konsts,
-    Named as _,
-    fail_on_none,
-    panic_with,
-};
-use crate::zmachinery::quote::quote;
-use crate::zmachinery::values::{
-    Int,
-    Num,
-    Op,
-    OpKind,
-    OpSpec,
-    Width,
 };
 
 /// What to calculate.
@@ -541,7 +541,7 @@ impl Maker {
         }
         let checked = checked(spec);
         let unchecked = format_ident!("unchecked_{}", spec.method);
-        let call = crate::zmachinery::lib::unsafe_block(
+        let call = crate::machinery::lib::unsafe_block(
             self.target.ident.span(),
             quote! { __lhs.#unchecked(__rhs) },
         );

@@ -16,15 +16,15 @@ use quote::format_ident;
 use syn::Path;
 use testable::testable;
 
-use crate::zmachinery::hide::anchor_path;
-use crate::zmachinery::lib::{
+use crate::machinery::hide::anchor_path;
+use crate::machinery::lib::{
     Failure,
     Messages,
     Named as _,
 };
-use crate::zmachinery::quote::quote;
-use crate::zmachinery::runner::MkErr as _;
-use crate::zmachinery::values::{
+use crate::machinery::quote::quote;
+use crate::machinery::runner::MkErr as _;
+use crate::machinery::values::{
     F,
     N,
     Num,

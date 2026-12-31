@@ -1,8 +1,8 @@
-//! Generated names written with their final spelling (`zmachinery::quote`):
+//! Generated names written with their final spelling (`machinery::quote`):
 //! every expansion agrees with the one typekin made when it wrote
 //! every generated name reserved and released them afterwards, in a pass
 //! over the finished hidden module (the oracle, `unreserve`, kept here as it
-//! ran for bindings, but given `zmachinery::quote::NEVER_RELEASED` and reading
+//! ran for bindings, but given `machinery::quote::NEVER_RELEASED` and reading
 //! `!=` as no macro's `!`, and extended to items, generic parameters, and
 //! lifetimes), so the list holds every name typekin's own code writes bare.
 
@@ -19,7 +19,7 @@ mod oracle {
         TokenTree,
     };
 
-    use crate::zmachinery::quote::{
+    use crate::machinery::quote::{
         NEVER_RELEASED,
         generated_name,
         reserved,
@@ -407,6 +407,16 @@ mod expand {
     };
 
     use super::oracle;
+    use crate::machinery::hide::{
+        HideCfg,
+        Hideable,
+        reparse,
+    };
+    use crate::machinery::lib::Named as _;
+    use crate::machinery::quote::{
+        Mode,
+        with_mode,
+    };
     use crate::typ::numeric::overlay::{
         OverlayKind,
         overlay_kind,
@@ -416,16 +426,6 @@ mod expand {
         numeric,
         packed,
         text,
-    };
-    use crate::zmachinery::hide::{
-        HideCfg,
-        Hideable,
-        reparse,
-    };
-    use crate::zmachinery::lib::Named as _;
-    use crate::zmachinery::quote::{
-        Mode,
-        with_mode,
     };
 
     /// `#[typekin::{family}(attr)] item` expanded as the attribute macro
@@ -499,7 +499,7 @@ mod expand {
         };
     }
 
-    /// As `zmachinery::hide::expand_hideable` expands.
+    /// As `machinery::hide::expand_hideable` expands.
     fn hideable<C, I>(
         attr: TokenStream,
         item: TokenStream,
@@ -607,7 +607,7 @@ mod tests {
         difference,
         expansion,
     };
-    use crate::zmachinery::quote::{
+    use crate::machinery::quote::{
         Emission,
         Mode,
         quote,

@@ -7,16 +7,16 @@ mod tests {
         Visibility,
     };
 
-    use crate::typ::numeric::cfg::Cfg;
-    use crate::typ::numeric::maker::ekran;
-    use crate::zmachinery::lib::{
+    use crate::machinery::lib::{
         Messages,
         Wording,
     };
-    use crate::zmachinery::lit::{
+    use crate::machinery::lit::{
         LitCfg,
         LitMacro,
     };
+    use crate::typ::numeric::cfg::Cfg;
+    use crate::typ::numeric::maker::ekran;
 
     fn expand(
         config: &str,
@@ -40,7 +40,7 @@ mod tests {
             visibility,
             &LitCfg::default(),
             &messages,
-            crate::zmachinery::facet::base::Facet::proof(None, "IntKin"),
+            crate::machinery::facet::base::Facet::proof(None, "IntKin"),
         );
     }
 

@@ -14,12 +14,12 @@ use proc_macro2::{
 use quote::format_ident;
 use testable::testable;
 
-use crate::zmachinery::lib::{
+use crate::machinery::lib::{
     Failure,
     Named,
     assert_in_order,
 };
-use crate::zmachinery::quote::{
+use crate::machinery::quote::{
     quote,
     quote_into,
 };

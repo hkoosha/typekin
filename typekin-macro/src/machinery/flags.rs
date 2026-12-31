@@ -13,8 +13,8 @@ use proc_macro2::{
 };
 use syn::parse::ParseStream;
 
-use crate::zmachinery::lib::one_or_list;
-use crate::zmachinery::runner::MkErr;
+use crate::machinery::lib::one_or_list;
+use crate::machinery::runner::MkErr;
 
 /// A flag, its name, and whether it is on by default.
 pub(crate) struct FlagRow<F> {

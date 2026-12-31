@@ -46,7 +46,7 @@ use crate::domain::syntax::{
     group_in_order,
     listing,
 };
-use crate::zmachinery::forward::{
+use crate::machinery::forward::{
     CoreFwd,
     INT_TABLES,
     InDomain,
@@ -54,10 +54,10 @@ use crate::zmachinery::forward::{
     domain_functions,
     int_row,
 };
-use crate::zmachinery::lib::Named as _;
-use crate::zmachinery::quote::quote;
-use crate::zmachinery::runner::MkErr;
-use crate::zmachinery::values::{
+use crate::machinery::lib::Named as _;
+use crate::machinery::quote::quote;
+use crate::machinery::runner::MkErr;
+use crate::machinery::values::{
     FnName,
     Int,
     IntTy,
@@ -82,19 +82,24 @@ fn bound_at(
 // Typing
 
 /// What is tested: the value itself, or the result of a method.
-#[derive(Clone)]
+#[derive(Debug, Clone)]
 pub(crate) struct Operand {
     /// The code of the call, such as `.abs_diff(3)`. `None` for the value
     /// itself.
     call: Option<TokenStream>,
+
     /// Tests with the same key can be merged.
     pub(crate) key: OperandKey,
+
     /// The type of what is tested.
     ty: N,
+
     /// The type of the value itself.
     subject: N,
+
     /// The method. `None` for the value itself.
     lens: Option<LensKind>,
+
     /// The arguments of the method, for each width.
     args: [Vec<Int>; Width::COUNT],
 }
@@ -454,7 +459,7 @@ pub(crate) struct Bound {
     /// The last value that is still in the range. For `> 4` that is 5.
     pub(crate) value: Int,
     pub(crate) tokens: TokenStream,
-    /// Whether the code uses `>=` or `<=` with `tokens`. Otherwise it uses `>`
+    /// Whether the code uses `>=` or `<=` with `tokens`. Otherwise, it uses `>`
     /// or `<`.
     pub(crate) inclusive: bool,
 }

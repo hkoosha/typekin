@@ -16,7 +16,7 @@
 //! `__name`: bindings, with `@ _` in refutable patterns, generic
 //! parameters and lifetimes (`__T`, `'__de`), and items (`__Seal`,
 //! `__{Type}Storage`). Inside the hidden module, which no caller name
-//! reaches (`zmachinery::hide`), an expansion releases them: each is written
+//! reaches (`machinery::hide`), an expansion releases them: each is written
 //! `name`, a binding drops its `@ _`, unless `name` is taken. The decision is
 //! made as each name is written ([`released`]: by [`push_binding`],
 //! [`push_forced`], [`binding`], [`generated`] and the names tables, and the
@@ -25,7 +25,7 @@
 //! capitalized name and a lifetime are released wherever they stand, a
 //! binding's `__lowercase` name only where a binding stands. A name is taken by
 //! the caller's identifiers, the item, its carrier, and the names exported
-//! beside it (`zmachinery::hide::Envelope::emission`), by a keyword, and by
+//! beside it (`machinery::hide::Envelope::emission`), by a keyword, and by
 //! what typekin's own code writes bare where a released binding would meet it,
 //! which [`NEVER_RELEASED`] lists. Some names keep their `__` wherever they
 //! stand ([`generated_name`], [`kept_spanned`]): the handle, the literal
@@ -83,7 +83,7 @@ pub(crate) use quote::ToTokens;
 use quote::TokenStreamExt;
 use testable::testable;
 
-use crate::zmachinery::carrier::HANDLE;
+use crate::machinery::carrier::HANDLE;
 
 /// The `quote` release this copy follows; `Cargo.lock` must select it
 /// (`test_vendored_quote_slow`).
@@ -379,17 +379,17 @@ pub(crate) fn push_forced(
 /// `push_name` for an identifier, at the call site or at `span`.
 macro_rules! name {
     ($tokens:ident $ident:ident) => {
-        $crate::zmachinery::quote::push_name(
+        $crate::machinery::quote::push_name(
             &mut $tokens,
-            $crate::zmachinery::quote::Span::call_site(),
-            $crate::zmachinery::quote::stringify!($ident),
+            $crate::machinery::quote::Span::call_site(),
+            $crate::machinery::quote::stringify!($ident),
         );
     };
     ($tokens:ident $ident:ident $span:ident) => {
-        $crate::zmachinery::quote::push_name(
+        $crate::machinery::quote::push_name(
             &mut $tokens,
             $span,
-            $crate::zmachinery::quote::stringify!($ident),
+            $crate::machinery::quote::stringify!($ident),
         );
     };
 }
@@ -398,53 +398,53 @@ macro_rules! name {
 /// an item keyword, else [`push_binding`]; at the call site or at `span`.
 macro_rules! after {
     ($tokens:ident . $ident:ident $($span:ident)?) => {
-        $crate::zmachinery::quote::name!($tokens $ident $($span)?);
+        $crate::machinery::quote::name!($tokens $ident $($span)?);
     };
     ($tokens:ident .. $ident:ident $($span:ident)?) => {
-        $crate::zmachinery::quote::name!($tokens $ident $($span)?);
+        $crate::machinery::quote::name!($tokens $ident $($span)?);
     };
     ($tokens:ident :: $ident:ident $($span:ident)?) => {
-        $crate::zmachinery::quote::name!($tokens $ident $($span)?);
+        $crate::machinery::quote::name!($tokens $ident $($span)?);
     };
     ($tokens:ident fn $ident:ident $($span:ident)?) => {
-        $crate::zmachinery::quote::name!($tokens $ident $($span)?);
+        $crate::machinery::quote::name!($tokens $ident $($span)?);
     };
     ($tokens:ident const $ident:ident $($span:ident)?) => {
-        $crate::zmachinery::quote::name!($tokens $ident $($span)?);
+        $crate::machinery::quote::name!($tokens $ident $($span)?);
     };
     ($tokens:ident static $ident:ident $($span:ident)?) => {
-        $crate::zmachinery::quote::name!($tokens $ident $($span)?);
+        $crate::machinery::quote::name!($tokens $ident $($span)?);
     };
     ($tokens:ident mod $ident:ident $($span:ident)?) => {
-        $crate::zmachinery::quote::name!($tokens $ident $($span)?);
+        $crate::machinery::quote::name!($tokens $ident $($span)?);
     };
     ($tokens:ident type $ident:ident $($span:ident)?) => {
-        $crate::zmachinery::quote::name!($tokens $ident $($span)?);
+        $crate::machinery::quote::name!($tokens $ident $($span)?);
     };
     ($tokens:ident struct $ident:ident $($span:ident)?) => {
-        $crate::zmachinery::quote::name!($tokens $ident $($span)?);
+        $crate::machinery::quote::name!($tokens $ident $($span)?);
     };
     ($tokens:ident enum $ident:ident $($span:ident)?) => {
-        $crate::zmachinery::quote::name!($tokens $ident $($span)?);
+        $crate::machinery::quote::name!($tokens $ident $($span)?);
     };
     ($tokens:ident union $ident:ident $($span:ident)?) => {
-        $crate::zmachinery::quote::name!($tokens $ident $($span)?);
+        $crate::machinery::quote::name!($tokens $ident $($span)?);
     };
     ($tokens:ident trait $ident:ident $($span:ident)?) => {
-        $crate::zmachinery::quote::name!($tokens $ident $($span)?);
+        $crate::machinery::quote::name!($tokens $ident $($span)?);
     };
     ($tokens:ident $before:tt $ident:ident) => {
-        $crate::zmachinery::quote::push_binding(
+        $crate::machinery::quote::push_binding(
             &mut $tokens,
-            $crate::zmachinery::quote::Span::call_site(),
-            $crate::zmachinery::quote::stringify!($ident),
+            $crate::machinery::quote::Span::call_site(),
+            $crate::machinery::quote::stringify!($ident),
         );
     };
     ($tokens:ident $before:tt $ident:ident $span:ident) => {
-        $crate::zmachinery::quote::push_binding(
+        $crate::machinery::quote::push_binding(
             &mut $tokens,
             $span,
-            $crate::zmachinery::quote::stringify!($ident),
+            $crate::machinery::quote::stringify!($ident),
         );
     };
 }
@@ -454,8 +454,8 @@ macro_rules! after {
 /// extending by an intermediate stream for each row.
 macro_rules! quote_into {
     ($out:expr => $($tt:tt)*) => {{
-        let mut _s: &mut $crate::zmachinery::quote::TokenStream = $out;
-        $crate::zmachinery::quote::quote_each_token!{_s $($tt)*}
+        let mut _s: &mut $crate::machinery::quote::TokenStream = $out;
+        $crate::machinery::quote::quote_each_token!{_s $($tt)*}
     }};
 }
 
@@ -466,20 +466,20 @@ macro_rules! quote_into {
 
 macro_rules! quote {
     () => {
-        $crate::zmachinery::quote::TokenStream::new()
+        $crate::machinery::quote::TokenStream::new()
     };
 
     // Special case rule for a single tt, for performance.
     ($tt:tt) => {{
-        let mut _s = $crate::zmachinery::quote::TokenStream::new();
-        $crate::zmachinery::quote::quote_token!{$tt _s}
+        let mut _s = $crate::machinery::quote::TokenStream::new();
+        $crate::machinery::quote::quote_token!{$tt _s}
         _s
     }};
 
     // Special case rules for two tts, for performance.
     (# $var:ident) => {{
-        let mut _s = $crate::zmachinery::quote::TokenStream::new();
-        $crate::zmachinery::quote::ToTokens::to_tokens(&$var, &mut _s);
+        let mut _s = $crate::machinery::quote::TokenStream::new();
+        $crate::machinery::quote::ToTokens::to_tokens(&$var, &mut _s);
         _s
     }};
     // typekin: begin
@@ -489,8 +489,8 @@ macro_rules! quote {
 
     // Rule for any other number of tokens.
     ($($tt:tt)*) => {{
-        let mut _s = $crate::zmachinery::quote::TokenStream::new();
-        $crate::zmachinery::quote::quote_each_token!{_s $($tt)*}
+        let mut _s = $crate::machinery::quote::TokenStream::new();
+        $crate::machinery::quote::quote_each_token!{_s $($tt)*}
         _s
     }};
 }
@@ -498,9 +498,9 @@ macro_rules! quote {
 macro_rules! quote_spanned {
     ($span:expr=> $($tt:tt)*) => {{
         // typekin: begin
-        let _span: $crate::zmachinery::quote::Span = $span;
+        let _span: $crate::machinery::quote::Span = $span;
         // typekin: end
-        $crate::zmachinery::quote::quote_spanned_with_expanded_span!{_span $($tt)*}
+        $crate::machinery::quote::quote_spanned_with_expanded_span!{_span $($tt)*}
     }};
 }
 
@@ -510,20 +510,20 @@ macro_rules! quote_spanned {
 // inner macro instead.
 macro_rules! quote_spanned_with_expanded_span {
     ($span:ident) => {
-        $crate::zmachinery::quote::TokenStream::new()
+        $crate::machinery::quote::TokenStream::new()
     };
 
     // Special case rule for a single tt, for performance.
     ($span:ident $tt:tt) => {
-        let mut _s = $crate::zmachinery::quote::TokenStream::new();
-        $crate::zmachinery::quote::quote_token_spanned!{$tt _s $span}
+        let mut _s = $crate::machinery::quote::TokenStream::new();
+        $crate::machinery::quote::quote_token_spanned!{$tt _s $span}
         _s
     };
 
     // Special case rules for two tts, for performance.
     ($span:ident # $var:ident) => {
-        let mut _s = $crate::zmachinery::quote::TokenStream::new();
-        $crate::zmachinery::quote::ToTokens::to_tokens(&$var, &mut _s);
+        let mut _s = $crate::machinery::quote::TokenStream::new();
+        $crate::machinery::quote::ToTokens::to_tokens(&$var, &mut _s);
         _s
     };
     // typekin: begin
@@ -532,8 +532,8 @@ macro_rules! quote_spanned_with_expanded_span {
 
     // Rule for any other number of tokens.
     ($span:ident $($tt:tt)*) => {
-        let mut _s = $crate::zmachinery::quote::TokenStream::new();
-        $crate::zmachinery::quote::quote_each_token_spanned!{_s $span $($tt)*}
+        let mut _s = $crate::machinery::quote::TokenStream::new();
+        $crate::machinery::quote::quote_each_token_spanned!{_s $span $($tt)*}
         _s
     };
 }
@@ -547,7 +547,7 @@ macro_rules! quote_spanned_with_expanded_span {
 //       then!(... e);
 macro_rules! pounded_var_names {
     ($call:ident! $extra:tt $($tts:tt)*) => {
-        $crate::zmachinery::quote::pounded_var_names_with_context!{$call! $extra
+        $crate::machinery::quote::pounded_var_names_with_context!{$call! $extra
             (@ $($tts)*)
             ($($tts)* @)
         }
@@ -557,26 +557,26 @@ macro_rules! pounded_var_names {
 macro_rules! pounded_var_names_with_context {
     ($call:ident! $extra:tt ($($b1:tt)*) ($($curr:tt)*)) => {
         $(
-            $crate::zmachinery::quote::pounded_var_with_context!{$call! $extra $b1 $curr}
+            $crate::machinery::quote::pounded_var_with_context!{$call! $extra $b1 $curr}
         )*
     };
 }
 
 macro_rules! pounded_var_with_context {
     ($call:ident! $extra:tt $b1:tt ( $($inner:tt)* )) => {
-        $crate::zmachinery::quote::pounded_var_names!{$call! $extra $($inner)*}
+        $crate::machinery::quote::pounded_var_names!{$call! $extra $($inner)*}
     };
 
     ($call:ident! $extra:tt $b1:tt [ $($inner:tt)* ]) => {
-        $crate::zmachinery::quote::pounded_var_names!{$call! $extra $($inner)*}
+        $crate::machinery::quote::pounded_var_names!{$call! $extra $($inner)*}
     };
 
     ($call:ident! $extra:tt $b1:tt { $($inner:tt)* }) => {
-        $crate::zmachinery::quote::pounded_var_names!{$call! $extra $($inner)*}
+        $crate::machinery::quote::pounded_var_names!{$call! $extra $($inner)*}
     };
 
     ($call:ident!($($extra:tt)*) # $var:ident) => {
-        $crate::zmachinery::quote::$call!($($extra)* $var);
+        $crate::machinery::quote::$call!($($extra)* $var);
     };
 
     ($call:ident! $extra:tt $b1:tt $curr:tt) => {};
@@ -594,7 +594,7 @@ macro_rules! quote_bind_into_iter {
 macro_rules! quote_bind_next_or_break {
     ($var:ident) => {
         let $var = match $var.next() {
-            Some(_x) => $crate::zmachinery::quote::RepInterp(_x),
+            Some(_x) => $crate::machinery::quote::RepInterp(_x),
             None => break,
         };
     };
@@ -670,7 +670,7 @@ macro_rules! quote_bind_next_or_break {
 //     correspond to one of the original input tokens, so turns into nothing.
 macro_rules! quote_each_token {
     ($tokens:ident $($tts:tt)*) => {
-        $crate::zmachinery::quote::quote_tokens_with_context!{$tokens
+        $crate::machinery::quote::quote_tokens_with_context!{$tokens
             (@ @ @ @ @ @ $($tts)*)
             (@ @ @ @ @ $($tts)* @)
             (@ @ @ @ $($tts)* @ @)
@@ -685,7 +685,7 @@ macro_rules! quote_each_token {
 // See the explanation on quote_each_token.
 macro_rules! quote_each_token_spanned {
     ($tokens:ident $span:ident $($tts:tt)*) => {
-        $crate::zmachinery::quote::quote_tokens_with_context_spanned!{$tokens $span
+        $crate::machinery::quote::quote_tokens_with_context_spanned!{$tokens $span
             (@ @ @ @ @ @ $($tts)*)
             (@ @ @ @ @ $($tts)* @)
             (@ @ @ @ $($tts)* @ @)
@@ -705,7 +705,7 @@ macro_rules! quote_tokens_with_context {
         ($($a1:tt)*) ($($a2:tt)*) ($($a3:tt)*)
     ) => {
         $(
-            $crate::zmachinery::quote::quote_token_with_context!{$tokens $b3 $b2 $b1 $curr $a1 $a2 $a3}
+            $crate::machinery::quote::quote_token_with_context!{$tokens $b3 $b2 $b1 $curr $a1 $a2 $a3}
         )*
     };
 }
@@ -718,7 +718,7 @@ macro_rules! quote_tokens_with_context_spanned {
         ($($a1:tt)*) ($($a2:tt)*) ($($a3:tt)*)
     ) => {
         $(
-            $crate::zmachinery::quote::quote_token_with_context_spanned!{$tokens $span $b3 $b2 $b1 $curr $a1 $a2 $a3}
+            $crate::machinery::quote::quote_token_with_context_spanned!{$tokens $span $b3 $b2 $b1 $curr $a1 $a2 $a3}
         )*
     };
 }
@@ -731,10 +731,10 @@ macro_rules! quote_token_with_context {
 
     // A repetition with no separator.
     ($tokens:ident $b3:tt $b2:tt $b1:tt (#) ( $($inner:tt)* ) * $a3:tt) => {{
-        use $crate::zmachinery::quote::ext::*;
-        let has_iter = $crate::zmachinery::quote::HasIterator::<false>;
-        $crate::zmachinery::quote::pounded_var_names!{quote_bind_into_iter!(has_iter) () $($inner)*}
-        <_ as $crate::zmachinery::quote::CheckHasIterator<true>>::check(has_iter);
+        use $crate::machinery::quote::ext::*;
+        let has_iter = $crate::machinery::quote::HasIterator::<false>;
+        $crate::machinery::quote::pounded_var_names!{quote_bind_into_iter!(has_iter) () $($inner)*}
+        <_ as $crate::machinery::quote::CheckHasIterator<true>>::check(has_iter);
         // This is `while true` instead of `loop` because if there are no
         // iterators used inside of this repetition then the body would not
         // contain any `break`, so the compiler would emit unreachable code
@@ -743,8 +743,8 @@ macro_rules! quote_token_with_context {
         // around the unneeded extra warning.
         #[allow(while_true)]
         while true {
-            $crate::zmachinery::quote::pounded_var_names!{quote_bind_next_or_break!() () $($inner)*}
-            $crate::zmachinery::quote::quote_each_token!{$tokens $($inner)*}
+            $crate::machinery::quote::pounded_var_names!{quote_bind_next_or_break!() () $($inner)*}
+            $crate::machinery::quote::quote_each_token!{$tokens $($inner)*}
         }
     }};
     // ... and one step later.
@@ -754,19 +754,19 @@ macro_rules! quote_token_with_context {
 
     // A repetition with separator.
     ($tokens:ident $b3:tt $b2:tt $b1:tt (#) ( $($inner:tt)* ) $sep:tt *) => {{
-        use $crate::zmachinery::quote::ext::*;
+        use $crate::machinery::quote::ext::*;
         let mut _first = true;
-        let has_iter = $crate::zmachinery::quote::HasIterator::<false>;
-        $crate::zmachinery::quote::pounded_var_names!{quote_bind_into_iter!(has_iter) () $($inner)*}
-        <_ as $crate::zmachinery::quote::CheckHasIterator<true>>::check(has_iter);
+        let has_iter = $crate::machinery::quote::HasIterator::<false>;
+        $crate::machinery::quote::pounded_var_names!{quote_bind_into_iter!(has_iter) () $($inner)*}
+        <_ as $crate::machinery::quote::CheckHasIterator<true>>::check(has_iter);
         #[allow(while_true)]
         while true {
-            $crate::zmachinery::quote::pounded_var_names!{quote_bind_next_or_break!() () $($inner)*}
+            $crate::machinery::quote::pounded_var_names!{quote_bind_next_or_break!() () $($inner)*}
             if !_first {
-                $crate::zmachinery::quote::quote_token!{$sep $tokens}
+                $crate::machinery::quote::quote_token!{$sep $tokens}
             }
             _first = false;
-            $crate::zmachinery::quote::quote_each_token!{$tokens $($inner)*}
+            $crate::machinery::quote::quote_each_token!{$tokens $($inner)*}
         }
     }};
     // ... and one step later.
@@ -777,14 +777,14 @@ macro_rules! quote_token_with_context {
     // repetition symbol and the second `*` is treated as an ordinary token.)
     ($tokens:ident # ( $($inner:tt)* ) * (*) $a1:tt $a2:tt $a3:tt) => {
         // https://github.com/dtolnay/quote/issues/130
-        $crate::zmachinery::quote::quote_token!{* $tokens}
+        $crate::machinery::quote::quote_token!{* $tokens}
     };
     // ... and one step later.
     ($tokens:ident # ( $($inner:tt)* ) $sep:tt (*) $a1:tt $a2:tt $a3:tt) => {};
 
     // A non-repetition interpolation.
     ($tokens:ident $b3:tt $b2:tt $b1:tt (#) $var:ident $a2:tt $a3:tt) => {
-        $crate::zmachinery::quote::ToTokens::to_tokens(&$var, &mut $tokens);
+        $crate::machinery::quote::ToTokens::to_tokens(&$var, &mut $tokens);
     };
     // ... and one step later.
     ($tokens:ident $b3:tt $b2:tt # ($var:ident) $a1:tt $a2:tt $a3:tt) => {};
@@ -792,21 +792,21 @@ macro_rules! quote_token_with_context {
     // typekin: begin
     // An interpolation followed by `@ _`: the `@ _` as written.
     ($tokens:ident $b3:tt # $b1:ident (@) _ $a2:tt $a3:tt) => {
-        $crate::zmachinery::quote::push_at_spanned(
+        $crate::machinery::quote::push_at_spanned(
             &mut $tokens,
-            $crate::zmachinery::quote::Span::call_site(),
+            $crate::machinery::quote::Span::call_site(),
         );
     };
     ($tokens:ident # $b2:ident @ (_) $a1:tt $a2:tt $a3:tt) => {
-        $crate::zmachinery::quote::push_underscore(&mut $tokens);
+        $crate::machinery::quote::push_underscore(&mut $tokens);
     };
     // An identifier followed by `@ _`: a binding forced to bind, written
     // whole or released (`push_forced`); then its `@ _`, written with it.
     ($tokens:ident $b3:tt $b2:tt $b1:tt ($ident:ident) @ _ $a3:tt) => {
-        $crate::zmachinery::quote::push_forced(
+        $crate::machinery::quote::push_forced(
             &mut $tokens,
-            $crate::zmachinery::quote::Span::call_site(),
-            $crate::zmachinery::quote::stringify!($ident),
+            $crate::machinery::quote::Span::call_site(),
+            $crate::machinery::quote::stringify!($ident),
         );
     };
     ($tokens:ident $b3:tt $b2:tt $b1:ident (@) _ $a2:tt $a3:tt) => {};
@@ -814,22 +814,22 @@ macro_rules! quote_token_with_context {
     // An identifier where no binding stands (`push_name`): after `.`, `..`,
     // `::`, or an item keyword, or before `::` or a macro's `!`.
     ($tokens:ident $b3:tt $b2:tt $b1:tt ($ident:ident) :: $a2:tt $a3:tt) => {
-        $crate::zmachinery::quote::name!($tokens $ident);
+        $crate::machinery::quote::name!($tokens $ident);
     };
     ($tokens:ident $b3:tt $b2:tt $b1:tt ($ident:ident) ! $a2:tt $a3:tt) => {
-        $crate::zmachinery::quote::name!($tokens $ident);
+        $crate::machinery::quote::name!($tokens $ident);
     };
     (
         $tokens:ident $b3:tt $b2:tt
         $b1:tt ($ident:ident) $a1:tt $a2:tt $a3:tt
     ) => {
-        $crate::zmachinery::quote::after!($tokens $b1 $ident);
+        $crate::machinery::quote::after!($tokens $b1 $ident);
     };
     // typekin: end
 
     // An ordinary token, not part of any interpolation.
     ($tokens:ident $b3:tt $b2:tt $b1:tt ($curr:tt) $a1:tt $a2:tt $a3:tt) => {
-        $crate::zmachinery::quote::quote_token!{$curr $tokens}
+        $crate::machinery::quote::quote_token!{$curr $tokens}
     };
 }
 
@@ -839,45 +839,45 @@ macro_rules! quote_token_with_context_spanned {
     ($tokens:ident $span:ident $b3:tt $b2:tt $b1:tt @ $a1:tt $a2:tt $a3:tt) => {};
 
     ($tokens:ident $span:ident $b3:tt $b2:tt $b1:tt (#) ( $($inner:tt)* ) * $a3:tt) => {{
-        use $crate::zmachinery::quote::ext::*;
-        let has_iter = $crate::zmachinery::quote::HasIterator::<false>;
-        $crate::zmachinery::quote::pounded_var_names!{quote_bind_into_iter!(has_iter) () $($inner)*}
-        <_ as $crate::zmachinery::quote::CheckHasIterator<true>>::check(has_iter);
+        use $crate::machinery::quote::ext::*;
+        let has_iter = $crate::machinery::quote::HasIterator::<false>;
+        $crate::machinery::quote::pounded_var_names!{quote_bind_into_iter!(has_iter) () $($inner)*}
+        <_ as $crate::machinery::quote::CheckHasIterator<true>>::check(has_iter);
         #[allow(while_true)]
         while true {
-            $crate::zmachinery::quote::pounded_var_names!{quote_bind_next_or_break!() () $($inner)*}
-            $crate::zmachinery::quote::quote_each_token_spanned!{$tokens $span $($inner)*}
+            $crate::machinery::quote::pounded_var_names!{quote_bind_next_or_break!() () $($inner)*}
+            $crate::machinery::quote::quote_each_token_spanned!{$tokens $span $($inner)*}
         }
     }};
     ($tokens:ident $span:ident $b3:tt $b2:tt # (( $($inner:tt)* )) * $a2:tt $a3:tt) => {};
     ($tokens:ident $span:ident $b3:tt # ( $($inner:tt)* ) (*) $a1:tt $a2:tt $a3:tt) => {};
 
     ($tokens:ident $span:ident $b3:tt $b2:tt $b1:tt (#) ( $($inner:tt)* ) $sep:tt *) => {{
-        use $crate::zmachinery::quote::ext::*;
+        use $crate::machinery::quote::ext::*;
         let mut _first = true;
-        let has_iter = $crate::zmachinery::quote::HasIterator::<false>;
-        $crate::zmachinery::quote::pounded_var_names!{quote_bind_into_iter!(has_iter) () $($inner)*}
-        <_ as $crate::zmachinery::quote::CheckHasIterator<true>>::check(has_iter);
+        let has_iter = $crate::machinery::quote::HasIterator::<false>;
+        $crate::machinery::quote::pounded_var_names!{quote_bind_into_iter!(has_iter) () $($inner)*}
+        <_ as $crate::machinery::quote::CheckHasIterator<true>>::check(has_iter);
         #[allow(while_true)]
         while true {
-            $crate::zmachinery::quote::pounded_var_names!{quote_bind_next_or_break!() () $($inner)*}
+            $crate::machinery::quote::pounded_var_names!{quote_bind_next_or_break!() () $($inner)*}
             if !_first {
-                $crate::zmachinery::quote::quote_token_spanned!{$sep $tokens $span}
+                $crate::machinery::quote::quote_token_spanned!{$sep $tokens $span}
             }
             _first = false;
-            $crate::zmachinery::quote::quote_each_token_spanned!{$tokens $span $($inner)*}
+            $crate::machinery::quote::quote_each_token_spanned!{$tokens $span $($inner)*}
         }
     }};
     ($tokens:ident $span:ident $b3:tt $b2:tt # (( $($inner:tt)* )) $sep:tt * $a3:tt) => {};
     ($tokens:ident $span:ident $b3:tt # ( $($inner:tt)* ) ($sep:tt) * $a2:tt $a3:tt) => {};
     ($tokens:ident $span:ident # ( $($inner:tt)* ) * (*) $a1:tt $a2:tt $a3:tt) => {
         // https://github.com/dtolnay/quote/issues/130
-        $crate::zmachinery::quote::quote_token_spanned!{* $tokens $span}
+        $crate::machinery::quote::quote_token_spanned!{* $tokens $span}
     };
     ($tokens:ident $span:ident # ( $($inner:tt)* ) $sep:tt (*) $a1:tt $a2:tt $a3:tt) => {};
 
     ($tokens:ident $span:ident $b3:tt $b2:tt $b1:tt (#) $var:ident $a2:tt $a3:tt) => {
-        $crate::zmachinery::quote::ToTokens::to_tokens(&$var, &mut $tokens);
+        $crate::machinery::quote::ToTokens::to_tokens(&$var, &mut $tokens);
     };
     ($tokens:ident $span:ident $b3:tt $b2:tt # ($var:ident) $a1:tt $a2:tt $a3:tt) => {};
 
@@ -886,13 +886,13 @@ macro_rules! quote_token_with_context_spanned {
         $tokens:ident $span:ident
         $b3:tt # $b1:ident (@) _ $a2:tt $a3:tt
     ) => {
-        $crate::zmachinery::quote::push_at_spanned(&mut $tokens, $span);
+        $crate::machinery::quote::push_at_spanned(&mut $tokens, $span);
     };
     (
         $tokens:ident $span:ident
         # $b2:ident @ (_) $a1:tt $a2:tt $a3:tt
     ) => {
-        $crate::zmachinery::quote::push_underscore_spanned(
+        $crate::machinery::quote::push_underscore_spanned(
             &mut $tokens,
             $span,
         );
@@ -901,10 +901,10 @@ macro_rules! quote_token_with_context_spanned {
         $tokens:ident $span:ident
         $b3:tt $b2:tt $b1:tt ($ident:ident) @ _ $a3:tt
     ) => {
-        $crate::zmachinery::quote::push_forced(
+        $crate::machinery::quote::push_forced(
             &mut $tokens,
             $span,
-            $crate::zmachinery::quote::stringify!($ident),
+            $crate::machinery::quote::stringify!($ident),
         );
     };
     (
@@ -919,24 +919,24 @@ macro_rules! quote_token_with_context_spanned {
         $tokens:ident $span:ident
         $b3:tt $b2:tt $b1:tt ($ident:ident) :: $a2:tt $a3:tt
     ) => {
-        $crate::zmachinery::quote::name!($tokens $ident $span);
+        $crate::machinery::quote::name!($tokens $ident $span);
     };
     (
         $tokens:ident $span:ident
         $b3:tt $b2:tt $b1:tt ($ident:ident) ! $a2:tt $a3:tt
     ) => {
-        $crate::zmachinery::quote::name!($tokens $ident $span);
+        $crate::machinery::quote::name!($tokens $ident $span);
     };
     (
         $tokens:ident $span:ident
         $b3:tt $b2:tt $b1:tt ($ident:ident) $a1:tt $a2:tt $a3:tt
     ) => {
-        $crate::zmachinery::quote::after!($tokens $b1 $ident $span);
+        $crate::machinery::quote::after!($tokens $b1 $ident $span);
     };
     // typekin: end
 
     ($tokens:ident $span:ident $b3:tt $b2:tt $b1:tt ($curr:tt) $a1:tt $a2:tt $a3:tt) => {
-        $crate::zmachinery::quote::quote_token_spanned!{$curr $tokens $span}
+        $crate::machinery::quote::quote_token_spanned!{$curr $tokens $span}
     };
 }
 
@@ -951,185 +951,185 @@ macro_rules! quote_token_with_context_spanned {
 macro_rules! quote_token {
     // typekin: begin
     ($ident:ident $tokens:ident) => {
-        $crate::zmachinery::quote::push_binding(
+        $crate::machinery::quote::push_binding(
             &mut $tokens,
-            $crate::zmachinery::quote::Span::call_site(),
-            $crate::zmachinery::quote::stringify!($ident),
+            $crate::machinery::quote::Span::call_site(),
+            $crate::machinery::quote::stringify!($ident),
         );
     };
     // typekin: end
 
     (:: $tokens:ident) => {
-        $crate::zmachinery::quote::push_colon2(&mut $tokens);
+        $crate::machinery::quote::push_colon2(&mut $tokens);
     };
 
     (( $($inner:tt)* ) $tokens:ident) => {
-        $crate::zmachinery::quote::push_group(
+        $crate::machinery::quote::push_group(
             &mut $tokens,
-            $crate::zmachinery::quote::Delimiter::Parenthesis,
-            $crate::zmachinery::quote::quote!($($inner)*),
+            $crate::machinery::quote::Delimiter::Parenthesis,
+            $crate::machinery::quote::quote!($($inner)*),
         );
     };
 
     ([ $($inner:tt)* ] $tokens:ident) => {
-        $crate::zmachinery::quote::push_group(
+        $crate::machinery::quote::push_group(
             &mut $tokens,
-            $crate::zmachinery::quote::Delimiter::Bracket,
-            $crate::zmachinery::quote::quote!($($inner)*),
+            $crate::machinery::quote::Delimiter::Bracket,
+            $crate::machinery::quote::quote!($($inner)*),
         );
     };
 
     ({ $($inner:tt)* } $tokens:ident) => {
-        $crate::zmachinery::quote::push_group(
+        $crate::machinery::quote::push_group(
             &mut $tokens,
-            $crate::zmachinery::quote::Delimiter::Brace,
-            $crate::zmachinery::quote::quote!($($inner)*),
+            $crate::machinery::quote::Delimiter::Brace,
+            $crate::machinery::quote::quote!($($inner)*),
         );
     };
 
     (# $tokens:ident) => {
-        $crate::zmachinery::quote::push_pound(&mut $tokens);
+        $crate::machinery::quote::push_pound(&mut $tokens);
     };
 
     (, $tokens:ident) => {
-        $crate::zmachinery::quote::push_comma(&mut $tokens);
+        $crate::machinery::quote::push_comma(&mut $tokens);
     };
 
     (. $tokens:ident) => {
-        $crate::zmachinery::quote::push_dot(&mut $tokens);
+        $crate::machinery::quote::push_dot(&mut $tokens);
     };
 
     (; $tokens:ident) => {
-        $crate::zmachinery::quote::push_semi(&mut $tokens);
+        $crate::machinery::quote::push_semi(&mut $tokens);
     };
 
     (: $tokens:ident) => {
-        $crate::zmachinery::quote::push_colon(&mut $tokens);
+        $crate::machinery::quote::push_colon(&mut $tokens);
     };
 
     (+ $tokens:ident) => {
-        $crate::zmachinery::quote::push_add(&mut $tokens);
+        $crate::machinery::quote::push_add(&mut $tokens);
     };
 
     (+= $tokens:ident) => {
-        $crate::zmachinery::quote::push_add_eq(&mut $tokens);
+        $crate::machinery::quote::push_add_eq(&mut $tokens);
     };
 
     (& $tokens:ident) => {
-        $crate::zmachinery::quote::push_and(&mut $tokens);
+        $crate::machinery::quote::push_and(&mut $tokens);
     };
 
     (&& $tokens:ident) => {
-        $crate::zmachinery::quote::push_and_and(&mut $tokens);
+        $crate::machinery::quote::push_and_and(&mut $tokens);
     };
 
     (&= $tokens:ident) => {
-        $crate::zmachinery::quote::push_and_eq(&mut $tokens);
+        $crate::machinery::quote::push_and_eq(&mut $tokens);
     };
 
     (! $tokens:ident) => {
-        $crate::zmachinery::quote::push_bang(&mut $tokens);
+        $crate::machinery::quote::push_bang(&mut $tokens);
     };
 
     (^ $tokens:ident) => {
-        $crate::zmachinery::quote::push_caret(&mut $tokens);
+        $crate::machinery::quote::push_caret(&mut $tokens);
     };
 
     (.. $tokens:ident) => {
-        $crate::zmachinery::quote::push_dot2(&mut $tokens);
+        $crate::machinery::quote::push_dot2(&mut $tokens);
     };
 
     (..= $tokens:ident) => {
-        $crate::zmachinery::quote::push_dot_dot_eq(&mut $tokens);
+        $crate::machinery::quote::push_dot_dot_eq(&mut $tokens);
     };
 
     (= $tokens:ident) => {
-        $crate::zmachinery::quote::push_eq(&mut $tokens);
+        $crate::machinery::quote::push_eq(&mut $tokens);
     };
 
     (== $tokens:ident) => {
-        $crate::zmachinery::quote::push_eq_eq(&mut $tokens);
+        $crate::machinery::quote::push_eq_eq(&mut $tokens);
     };
 
     (>= $tokens:ident) => {
-        $crate::zmachinery::quote::push_ge(&mut $tokens);
+        $crate::machinery::quote::push_ge(&mut $tokens);
     };
 
     (> $tokens:ident) => {
-        $crate::zmachinery::quote::push_gt(&mut $tokens);
+        $crate::machinery::quote::push_gt(&mut $tokens);
     };
 
     (<= $tokens:ident) => {
-        $crate::zmachinery::quote::push_le(&mut $tokens);
+        $crate::machinery::quote::push_le(&mut $tokens);
     };
 
     (< $tokens:ident) => {
-        $crate::zmachinery::quote::push_lt(&mut $tokens);
+        $crate::machinery::quote::push_lt(&mut $tokens);
     };
 
     (!= $tokens:ident) => {
-        $crate::zmachinery::quote::push_ne(&mut $tokens);
+        $crate::machinery::quote::push_ne(&mut $tokens);
     };
 
     (| $tokens:ident) => {
-        $crate::zmachinery::quote::push_or(&mut $tokens);
+        $crate::machinery::quote::push_or(&mut $tokens);
     };
 
     (|= $tokens:ident) => {
-        $crate::zmachinery::quote::push_or_eq(&mut $tokens);
+        $crate::machinery::quote::push_or_eq(&mut $tokens);
     };
 
     (|| $tokens:ident) => {
-        $crate::zmachinery::quote::push_or_or(&mut $tokens);
+        $crate::machinery::quote::push_or_or(&mut $tokens);
     };
 
     (? $tokens:ident) => {
-        $crate::zmachinery::quote::push_question(&mut $tokens);
+        $crate::machinery::quote::push_question(&mut $tokens);
     };
 
     (-> $tokens:ident) => {
-        $crate::zmachinery::quote::push_rarrow(&mut $tokens);
+        $crate::machinery::quote::push_rarrow(&mut $tokens);
     };
 
     (% $tokens:ident) => {
-        $crate::zmachinery::quote::push_rem(&mut $tokens);
+        $crate::machinery::quote::push_rem(&mut $tokens);
     };
 
     (=> $tokens:ident) => {
-        $crate::zmachinery::quote::push_fat_arrow(&mut $tokens);
+        $crate::machinery::quote::push_fat_arrow(&mut $tokens);
     };
 
     (<< $tokens:ident) => {
-        $crate::zmachinery::quote::push_shl(&mut $tokens);
+        $crate::machinery::quote::push_shl(&mut $tokens);
     };
 
     (>> $tokens:ident) => {
-        $crate::zmachinery::quote::push_shr(&mut $tokens);
+        $crate::machinery::quote::push_shr(&mut $tokens);
     };
 
     (* $tokens:ident) => {
-        $crate::zmachinery::quote::push_star(&mut $tokens);
+        $crate::machinery::quote::push_star(&mut $tokens);
     };
 
     (- $tokens:ident) => {
-        $crate::zmachinery::quote::push_sub(&mut $tokens);
+        $crate::machinery::quote::push_sub(&mut $tokens);
     };
 
     ($lifetime:lifetime $tokens:ident) => {
-        $crate::zmachinery::quote::push_lifetime(
+        $crate::machinery::quote::push_lifetime(
             &mut $tokens,
-            $crate::zmachinery::quote::stringify!($lifetime),
+            $crate::machinery::quote::stringify!($lifetime),
         );
     };
 
     (_ $tokens:ident) => {
-        $crate::zmachinery::quote::push_underscore(&mut $tokens);
+        $crate::machinery::quote::push_underscore(&mut $tokens);
     };
 
     ($other:tt $tokens:ident) => {
-        $crate::zmachinery::quote::parse(
+        $crate::machinery::quote::parse(
             &mut $tokens,
-            $crate::zmachinery::quote::stringify!($other),
+            $crate::machinery::quote::stringify!($other),
         );
     };
 }
@@ -1139,81 +1139,81 @@ macro_rules! quote_token {
 macro_rules! quote_token_spanned {
     // typekin: begin
     ($ident:ident $tokens:ident $span:ident) => {
-        $crate::zmachinery::quote::push_binding(
+        $crate::machinery::quote::push_binding(
             &mut $tokens,
             $span,
-            $crate::zmachinery::quote::stringify!($ident),
+            $crate::machinery::quote::stringify!($ident),
         );
     };
     // typekin: end
 
     (:: $tokens:ident $span:ident) => {
-        $crate::zmachinery::quote::push_colon2_spanned(&mut $tokens, $span);
+        $crate::machinery::quote::push_colon2_spanned(&mut $tokens, $span);
     };
 
     (( $($inner:tt)* ) $tokens:ident $span:ident) => {
-        $crate::zmachinery::quote::push_group_spanned(
+        $crate::machinery::quote::push_group_spanned(
             &mut $tokens,
             $span,
-            $crate::zmachinery::quote::Delimiter::Parenthesis,
+            $crate::machinery::quote::Delimiter::Parenthesis,
             {
-                $crate::zmachinery::quote::quote_spanned_with_expanded_span!{$span $($inner)*}
+                $crate::machinery::quote::quote_spanned_with_expanded_span!{$span $($inner)*}
             },
         );
     };
 
     ([ $($inner:tt)* ] $tokens:ident $span:ident) => {
-        $crate::zmachinery::quote::push_group_spanned(
+        $crate::machinery::quote::push_group_spanned(
             &mut $tokens,
             $span,
-            $crate::zmachinery::quote::Delimiter::Bracket,
+            $crate::machinery::quote::Delimiter::Bracket,
             {
-                $crate::zmachinery::quote::quote_spanned_with_expanded_span!{$span $($inner)*}
+                $crate::machinery::quote::quote_spanned_with_expanded_span!{$span $($inner)*}
             },
         );
     };
 
     ({ $($inner:tt)* } $tokens:ident $span:ident) => {
-        $crate::zmachinery::quote::push_group_spanned(
+        $crate::machinery::quote::push_group_spanned(
             &mut $tokens,
             $span,
-            $crate::zmachinery::quote::Delimiter::Brace,
+            $crate::machinery::quote::Delimiter::Brace,
             {
-                $crate::zmachinery::quote::quote_spanned_with_expanded_span!{$span $($inner)*}
+                $crate::machinery::quote::quote_spanned_with_expanded_span!{$span $($inner)*}
             },
         );
     };
 
     (; $tokens:ident $span:ident) => {
-        $crate::zmachinery::quote::push_semi_spanned(&mut $tokens, $span);
+        $crate::machinery::quote::push_semi_spanned(&mut $tokens, $span);
     };
 
     (: $tokens:ident $span:ident) => {
-        $crate::zmachinery::quote::push_colon_spanned(&mut $tokens, $span);
+        $crate::machinery::quote::push_colon_spanned(&mut $tokens, $span);
     };
 
     (@ $tokens:ident $span:ident) => {
-        $crate::zmachinery::quote::push_at_spanned(&mut $tokens, $span);
+        $crate::machinery::quote::push_at_spanned(&mut $tokens, $span);
     };
 
     (! $tokens:ident $span:ident) => {
-        $crate::zmachinery::quote::push_bang_spanned(&mut $tokens, $span);
+        $crate::machinery::quote::push_bang_spanned(&mut $tokens, $span);
     };
 
     (= $tokens:ident $span:ident) => {
-        $crate::zmachinery::quote::push_eq_spanned(&mut $tokens, $span);
+        $crate::machinery::quote::push_eq_spanned(&mut $tokens, $span);
     };
 
     (> $tokens:ident $span:ident) => {
-        $crate::zmachinery::quote::push_gt_spanned(&mut $tokens, $span);
+        $crate::machinery::quote::push_gt_spanned(&mut $tokens, $span);
     };
 
     (< $tokens:ident $span:ident) => {
-        $crate::zmachinery::quote::push_lt_spanned(&mut $tokens, $span);
+        $crate::machinery::quote::push_lt_spanned(&mut $tokens, $span);
     };
 
     (_ $tokens:ident $span:ident) => {
-        $crate::zmachinery::quote::push_underscore_spanned(&mut $tokens, $span);
+        $crate::machinery::quote::push_underscore_spanned(&mut $tokens, $span);
     };
 }
 

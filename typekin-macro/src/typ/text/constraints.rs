@@ -49,22 +49,22 @@ use crate::domain::syntax::{
     Node,
     Test,
 };
-use crate::zmachinery::hide::{
+use crate::machinery::hide::{
     anchor_type,
     as_written,
 };
-use crate::zmachinery::lib::{
+use crate::machinery::lib::{
     self as zz,
     Key,
     Named,
     assert_in_order,
 };
-use crate::zmachinery::quote::quote;
-use crate::zmachinery::runner::{
+use crate::machinery::quote::quote;
+use crate::machinery::runner::{
     MkErr,
     ToCollection,
 };
-use crate::zmachinery::values::{
+use crate::machinery::values::{
     F,
     Int,
     N,

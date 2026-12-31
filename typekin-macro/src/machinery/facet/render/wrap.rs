@@ -27,21 +27,17 @@ use proc_macro2::{
 use quote::format_ident;
 use testable::testable;
 
-use crate::typ::text::methods::{
-    TextGroup,
-    TextSite,
-};
-use crate::zmachinery::facet::base::{
+use crate::machinery::facet::base::{
     CONVERSION_ALIASES,
     primitive_suffix,
 };
-use crate::zmachinery::facet::render::num::Assoc;
-use crate::zmachinery::facet::render::ops::require_slot;
-use crate::zmachinery::facet::render::traits::{
+use crate::machinery::facet::render::num::Assoc;
+use crate::machinery::facet::render::ops::require_slot;
+use crate::machinery::facet::render::traits::{
     Variant,
     doc,
 };
-use crate::zmachinery::facet::rows::{
+use crate::machinery::facet::rows::{
     CORE_ALIASES,
     CoreSlot,
     ROW_TRAITS,
@@ -49,7 +45,7 @@ use crate::zmachinery::facet::rows::{
     TypeTrait,
     core_slots,
 };
-use crate::zmachinery::forward::{
+use crate::machinery::forward::{
     Arg,
     CheckedForm,
     CoreFwd,
@@ -59,9 +55,13 @@ use crate::zmachinery::forward::{
     Ret,
     RetEl,
 };
-use crate::zmachinery::lib::Named as _;
-use crate::zmachinery::quote::quote;
-use crate::zmachinery::values::Num;
+use crate::machinery::lib::Named as _;
+use crate::machinery::quote::quote;
+use crate::machinery::values::Num;
+use crate::typ::text::methods::{
+    TextGroup,
+    TextSite,
+};
 
 /// Makes a value of your type. If it is invalid, it panics.
 fn built(value: TokenStream) -> TokenStream {
@@ -133,7 +133,7 @@ impl RowMethod<'_> {
     ) -> TokenStream {
         let Some(assoc) = Assoc::of(it)
         else {
-            return crate::zmachinery::facet::render::num::plain(it);
+            return crate::machinery::facet::render::num::plain(it);
         };
         let owner = format_ident!("{}", self.owner.assoc_owner(assoc));
         let assoc = assoc.ident();

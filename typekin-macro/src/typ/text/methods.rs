@@ -13,16 +13,16 @@ use proc_macro2::{
     TokenStream,
 };
 
-use crate::zmachinery::lib::{
+use crate::machinery::lib::{
     FnAttrs,
     Form,
     Output,
 };
-use crate::zmachinery::quote::{
+use crate::machinery::quote::{
     quote,
     quote_into,
 };
-use crate::zmachinery::values::FnName;
+use crate::machinery::values::FnName;
 
 /// The methods in groups. Each group is a trait in the facet crate.
 #[derive(Clone, Copy, Eq, PartialEq)]

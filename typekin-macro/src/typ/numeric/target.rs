@@ -33,22 +33,22 @@ use syn::{
     parse_quote,
 };
 
+use crate::machinery::carrier::path_of;
+use crate::machinery::hide::{
+    anchor_path,
+    anchor_type,
+};
+use crate::machinery::names::Names;
+use crate::machinery::quote::{
+    generated,
+    quote,
+};
 use crate::typ::numeric::flags::NumericName;
 use crate::typ::numeric::produce::{
     OperatorOutput,
     Produce,
 };
 use crate::typ::numeric::storage::StoragePlan;
-use crate::zmachinery::carrier::path_of;
-use crate::zmachinery::hide::{
-    anchor_path,
-    anchor_type,
-};
-use crate::zmachinery::names::Names;
-use crate::zmachinery::quote::{
-    generated,
-    quote,
-};
 
 /// The type that is built.
 pub(crate) struct NumericTarget {

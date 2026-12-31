@@ -19,12 +19,12 @@ use syn::{
     parenthesized,
 };
 
-use crate::zmachinery::quote::quote;
-use crate::zmachinery::runner::{
+use crate::machinery::quote::quote;
+use crate::machinery::runner::{
     MkErr,
     MySpanned,
 };
-use crate::zmachinery::values::Num;
+use crate::machinery::values::Num;
 
 /// What an operator returns. Only `Self` is checked to be valid.
 #[derive(Clone)]
@@ -101,7 +101,7 @@ impl Parse for Produce {
         // `Self(_) -> Self` spells the default and calls nothing.
         if conversion.is_ident("Self") {
             if !matches!(
-                crate::zmachinery::lib::peeled(&target),
+                crate::machinery::lib::peeled(&target),
                 Type::Path(it) if it.qself.is_none() && it.path.is_ident("Self")
             ) {
                 return target.span().fail(

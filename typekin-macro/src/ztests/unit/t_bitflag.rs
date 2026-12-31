@@ -3,9 +3,9 @@ mod tests {
     use proc_macro2::TokenStream;
     use syn::ItemEnum;
 
+    use crate::machinery::lib::Konsts;
     use crate::typ::bitflag::cfg::Cfg;
     use crate::typ::bitflag::maker::ekran;
-    use crate::zmachinery::lib::Konsts;
 
     fn expand(source: &str) -> syn::Result<TokenStream> {
         let configuration = syn::parse_str::<Cfg>(
@@ -493,7 +493,7 @@ mod tests {
         ";
         let config = syn::parse_str::<Cfg>(it)
             .expect("top-level none konst should parse");
-        assert_eq!(config.int.wide.konst, crate::zmachinery::lib::Konst::None);
+        assert_eq!(config.int.wide.konst, crate::machinery::lib::Konst::None);
     }
 
     #[test]

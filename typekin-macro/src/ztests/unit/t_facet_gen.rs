@@ -11,17 +11,17 @@ mod tests {
     };
     use quote::ToTokens as _;
 
-    use crate::zmachinery::facet::render::num::num;
-    use crate::zmachinery::facet::render::traits::{
+    use crate::machinery::facet::render::num::num;
+    use crate::machinery::facet::render::traits::{
         Variant,
         traits,
     };
-    use crate::zmachinery::facet::rows::ROW_TRAITS;
-    use crate::zmachinery::forward::{
+    use crate::machinery::facet::rows::ROW_TRAITS;
+    use crate::machinery::forward::{
         INT_TABLES,
         Table,
     };
-    use crate::zmachinery::lib::Named as _;
+    use crate::machinery::lib::Named as _;
 
     /// The checked-in generated module `name` of `typekin-facet`.
     fn facet_file(name: &str) -> PathBuf {

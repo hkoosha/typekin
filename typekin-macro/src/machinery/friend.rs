@@ -57,10 +57,10 @@ use syn::{
     bracketed,
 };
 
-use crate::zmachinery::facet::base::Facet;
-use crate::zmachinery::hide::anchor_path;
-use crate::zmachinery::lib as zz;
-use crate::zmachinery::lib::{
+use crate::machinery::facet::base::Facet;
+use crate::machinery::hide::anchor_path;
+use crate::machinery::lib as zz;
+use crate::machinery::lib::{
     FnAttrs,
     Konst,
     Named,
@@ -68,17 +68,17 @@ use crate::zmachinery::lib::{
     PathIdentity,
     assert_in_order,
 };
-use crate::zmachinery::quote::{
+use crate::machinery::quote::{
     quote,
     quote_into,
     quote_spanned,
 };
-use crate::zmachinery::runner::{
+use crate::machinery::runner::{
     MkErr,
     ToCollection,
     spelled,
 };
-use crate::zmachinery::values::Num;
+use crate::machinery::values::Num;
 
 /// A friend.
 #[derive(Clone)]

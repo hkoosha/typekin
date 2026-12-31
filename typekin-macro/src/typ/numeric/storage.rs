@@ -17,6 +17,25 @@ use quote::format_ident;
 use testable::testable;
 
 use crate::domain::int::ResolvedDomain;
+use crate::machinery::facet::base::Facet;
+use crate::machinery::flags::Flag as _;
+use crate::machinery::lib::{
+    Failure,
+    Named as _,
+    derive_attr,
+    panic_with,
+    unsafe_block,
+};
+use crate::machinery::names::Names;
+use crate::machinery::quote::quote;
+use crate::machinery::runner::MkErr;
+use crate::machinery::values::{
+    Int,
+    N,
+    Num,
+    Width,
+    by_width,
+};
 use crate::typ::numeric::cfg::{
     Cfg,
     Kind,
@@ -28,25 +47,6 @@ use crate::typ::numeric::flags::{
     NumericName,
 };
 use crate::typ::numeric::target::NumericTarget;
-use crate::zmachinery::facet::base::Facet;
-use crate::zmachinery::flags::Flag as _;
-use crate::zmachinery::lib::{
-    Failure,
-    Named as _,
-    derive_attr,
-    panic_with,
-    unsafe_block,
-};
-use crate::zmachinery::names::Names;
-use crate::zmachinery::quote::quote;
-use crate::zmachinery::runner::MkErr;
-use crate::zmachinery::values::{
-    Int,
-    N,
-    Num,
-    Width,
-    by_width,
-};
 
 /// The most values that enum storage can have (ADR 0012).
 const ENUM_STORAGE_MAX: u128 = 256;

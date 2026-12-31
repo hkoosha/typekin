@@ -7,6 +7,8 @@ use syn::{
     ItemTrait,
 };
 
+use crate::machinery::hide::expand_hideable;
+use crate::machinery::runner::expand;
 use crate::typ::float::maker::expand_float;
 use crate::typ::numeric::overlay::{
     OverlayKind,
@@ -22,13 +24,11 @@ use crate::typing::{
     friendship,
     marker_tree,
 };
-use crate::zmachinery::hide::expand_hideable;
-use crate::zmachinery::runner::expand;
 
 mod domain;
+mod machinery;
 mod typ;
 mod typing;
-mod zmachinery;
 
 #[cfg(test)]
 mod ztests;

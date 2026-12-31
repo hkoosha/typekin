@@ -42,7 +42,7 @@ Cases (u32 unless noted):
   or 8000 distinct values;
 - `float4800`: one `f64` `ieee_float` whose domain is a union of 4800 intervals.
 
-The shapes of the binding release (`zmachinery::quote`), 100 each:
+The shapes of the binding release (`machinery::quote`), 100 each:
 - `int100`: `integral` without a domain;
 - `float100`: `f64` `float(domain = 0.0..=N)`;
 - `bitflag100`: `bitflag(repr = u8)` enums of three variants;
