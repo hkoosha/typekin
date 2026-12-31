@@ -196,9 +196,11 @@ caller's own `From` impls, together with the call-site context that typekin cann
 
 Serde support is requested per type with `with = [serde]`.
 
-There is no Typekin Cargo feature for Serde and no hidden transitive Serde dependency. The consuming crate is
+No Cargo feature gives a type Serde support, and Typekin adds no hidden Serde dependency. By default, the generated
+implementations call shared code that the consumer enables with the `facet_serde` feature. The consuming crate is
 responsible for:
 
+- enabling `facet_serde`, unless the declaration uses `without = external`;
 - adding and configuring its own `serde` dependency;
 - placing appropriate `cfg` attributes around macro use;
 - avoiding conflicting manual or derived implementations.

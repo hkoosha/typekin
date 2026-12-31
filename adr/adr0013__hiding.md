@@ -62,4 +62,6 @@ does not prove any particular range.
 
 Some paths need an explicit origin: `::uuid::Uuid` names a dependency, and `self::Result` distinguishes a local name
 from the prelude. A path inside an opaque macro call cannot be relocated. A child module cannot see function-local
-items, and two names such as `HTTPServer` and `HttpServer` can still collide at the generated module name.
+items, and two names such as `HTTPServer` and `HttpServer` can still collide at the generated module name. Author names
+that move into the child, such as the type's or that of a chosen error, cannot start with a lowercase letter: beside a
+tuple struct named `value`, generated code could not bind a variable of that name.

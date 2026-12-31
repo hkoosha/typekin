@@ -377,16 +377,18 @@ fn main() {
 - The module is `__` plus the snake-cased type name (`PageHeader` → `__page_header`). Hiding cannot be turned off: code
   that reached the field could store a value outside the domain, which the generated code trusts. Two types whose
   snake-cased names match (`HTTPServer` and `HttpServer`) cannot share a module.
-- Generic parameters, protocol traits, and helpers typekin generates beside or inside the type start with `__`, and so
-  does every local wherever one of the defining module's names could reach it; primitives are written
-  `::core::primitive::u8`. So the defining module's own names (a type `T` or `Make`, a `const value`, a `type u8 = u16`)
-  never collide with them. Names you choose (`error = Name`, `value_name`) must not start with `__` or repeat another
-  name generated beside the type.
-- The defining module's names reach the hidden module wherever the expansion names them (a `use super::*` beside a
-  callback, in the scope of the impls that name a friend type, or in the module itself), so callbacks, friend types, and
-  private helpers of the defining module resolve as usual. `self::` and `super::` paths in the configuration and item
-  are adjusted for the extra level; paths inside string literals are not, so a non-doc attribute string starting with
-  `super::` is rejected.
+- No name of the defining module reaches the generated code by import: there is no `use super::*`, except for rustdoc
+  links. Generated locals, generic parameters and traits therefore have plain names (`value`, `T`, `Make`), and
+  primitives are written `::core::primitive::u8`. The defining module's own names (a type `Make`, a `const value`, a
+  `type u8 = u16`) never collide with them. Beside a parameter of your own, as in `struct W<T>`, the generated one is
+  `__T`.
+- Names of yours that move into the module must not start with a lowercase letter, as generated locals do: the type's,
+  its `const` parameters', the nodes' of an embedded `tree`, and those you choose (`error = Name`, `value_name`). A
+  chosen name must also not start with `__` or repeat another name generated beside the type.
+- Callbacks, friend types, and private helpers of the defining module resolve as usual: the expansion writes `is_port`
+  as `super::is_port`, and adjusts `self::` and `super::` paths in the configuration and item for the extra level. Names
+  in the prelude stay as they are, so write `self::Result` for your own `Result`. A bare path into a dependency does not
+  resolve: write `::uuid::Uuid`, or import it.
 - A declaration inside a function body cannot see items declared in that function from the module; move them to module
   level.
 - Place additional `derive` attributes below the Typekin attribute. A derive written above it cannot reach the private
@@ -1657,7 +1659,7 @@ When the domain excludes zero, the generated private field uses the matching `co
 `with = non_zero` is an error; exclude zero in the domain instead.
 
 Without a `storage` key, a private validated field whose domain has one hull at every pointer width, of at most 256
-values and narrower than the raw type, is stored as a generated `__{Type}Storage` enum, so rustc knows the range;
+values and narrower than the raw type, is stored as a generated `{Type}Storage` enum, so rustc knows the range;
 `size_of` is unchanged. Under `unsafe_code = deny` that default is off. `storage` chooses instead:
 
 - `storage = default`: the primitive, or `NonZero` for a domain without zero; never an enum.

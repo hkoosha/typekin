@@ -70,7 +70,12 @@ pub(crate) static CHECKED: LazyLock<Checked> = LazyLock::new(|| {
             &WITHIN_GENERIC_TARGET_CHECKED,
             &WITHIN_SOURCE_WITHOUT_DOMAIN,
             &FOREIGN_DOMAIN,
-            &FORBIDDEN_VOUCH,
+            &HIGHER_RANKED_MARKER,
+            &SPLIT_LIFETIMES_MARKER,
+            &MERGED_LIFETIMES_MARKER,
+            &SAFE_INTEGER_VOUCH,
+            &SAFE_FLOAT_VOUCH,
+            &SAFE_TEXT_VOUCH,
             &FLOAT_AS_INTEGER,
             &FLOAT_NARROWING,
             &INTEGER_INEXACT,
@@ -470,6 +475,57 @@ fn tied_to<'a>(_: &'a str) -> Borrowed<'a> {
 fn forbidden() -> Borrowed<'static> {
     let owner = String::from("local");
     return tied_to(&owner);
+}
+"#,
+};
+
+/// `Loose` is a subtype of `Strict`, but a domain may depend on the marker: a
+/// value checked for one must not become a value of the other.
+pub(crate) const HIGHER_RANKED_MARKER: Rejection = Rejection {
+    name: "a_higher_ranked_marker_does_not_coerce",
+    expected: "mismatched types",
+    source: r#"
+type Loose = for<'a> fn(&'a ());
+type Strict = fn(&'static ());
+
+#[typekin::integral]
+pub struct Tagged<T>(u8);
+
+pub fn retag(loose: Tagged<Loose>) -> Tagged<Strict> {
+    return loose;
+}
+"#,
+};
+
+/// These two markers are subtypes of each other, yet distinct types.
+pub(crate) const SPLIT_LIFETIMES_MARKER: Rejection = Rejection {
+    name: "a_marker_with_split_lifetimes_does_not_coerce",
+    expected: "mismatched types",
+    source: r#"
+type Split = for<'a, 'b> fn(&'a (), &'b ());
+type Merged = for<'a> fn(&'a (), &'a ());
+
+#[typekin::integral]
+pub struct Tagged<T>(u8);
+
+pub fn retag(split: Tagged<Split>) -> Tagged<Merged> {
+    return split;
+}
+"#,
+};
+
+pub(crate) const MERGED_LIFETIMES_MARKER: Rejection = Rejection {
+    name: "a_marker_with_merged_lifetimes_does_not_coerce",
+    expected: "mismatched types",
+    source: r#"
+type Split = for<'a, 'b> fn(&'a (), &'b ());
+type Merged = for<'a> fn(&'a (), &'a ());
+
+#[typekin::integral]
+pub struct Tagged<T>(u8);
+
+pub fn retag(merged: Tagged<Merged>) -> Tagged<Split> {
+    return merged;
 }
 "#,
 };
@@ -1021,16 +1077,41 @@ impl typekin::proof::IntKin for LookAlike {
 "#,
 };
 
-pub(crate) const FORBIDDEN_VOUCH: Rejection = Rejection {
-    name: "safe_code_cannot_mint_trust",
-    expected: "usage of an `unsafe` block",
+pub(crate) const SAFE_INTEGER_VOUCH: Rejection = Rejection {
+    name: "safe_code_cannot_vouch_for_an_integer_domain",
+    expected: "vouched` is unsafe and requires unsafe",
     source: r#"
-#![forbid(unsafe_code)]
 use typekin::proof::{IntDomain, IntKin};
 
 pub struct Byte(u8);
 impl IntKin for Byte {
-    const DOMAIN: IntDomain<Self> = unsafe { IntDomain::of_unsigned(8).vouched() };
+    const DOMAIN: IntDomain<Self> = IntDomain::of_unsigned(8).vouched();
+}
+"#,
+};
+
+pub(crate) const SAFE_FLOAT_VOUCH: Rejection = Rejection {
+    name: "safe_code_cannot_vouch_for_a_float_domain",
+    expected: "vouched` is unsafe and requires unsafe",
+    source: r#"
+use typekin::proof::{FloatDomain, FloatKin, FloatKind};
+
+pub struct Ratio(f32);
+impl FloatKin for Ratio {
+    const DOMAIN: FloatDomain<Self> = FloatDomain::new(FloatKind::F32).vouched();
+}
+"#,
+};
+
+pub(crate) const SAFE_TEXT_VOUCH: Rejection = Rejection {
+    name: "safe_code_cannot_vouch_for_a_text_domain",
+    expected: "vouched` is unsafe and requires unsafe",
+    source: r#"
+use typekin::proof::{TextDomain, TextKin, TextOwner};
+
+pub struct Label(&'static str);
+impl TextKin for Label {
+    const DOMAIN: TextDomain<Self> = TextDomain::new(TextOwner::StaticStr).vouched();
 }
 "#,
 };

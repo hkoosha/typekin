@@ -21,8 +21,9 @@ sources:
   feature unification would let another crate change it (`TYPEKIN_NO_UNSAFE`, not a feature, changes `unsafe_code`,
   never a mode). A `typekin-macro` feature mirroring `typekin/facet` may only improve the diagnostic when the facet crate is
   missing.
-- Every mode depends on `typekin-proof` (compile time only: associated constants and `const fn`s, nothing in the
-  binary), so every mode publishes domains and supports every proof: closure proofs, friends, packed
+- Every mode depends on `typekin-proof` (associated constants and `const fn`s that run at compile time; only the
+  functions in `internal::hot` run in the binary, which `test_hot_slow` checks), so every mode publishes domains and
+  supports every proof: closure proofs, friends, packed
   typekin-type fields. Generated code always names `::typekin::proof`, so types of different modes prove each other.
   The dependency name is `typekin`; the declaration cannot select the proof implementation. Inline mode means no
   facet forwards, operator dispatch, facet friend protocol, or `Typekin` trait; their inline versions stay, and the

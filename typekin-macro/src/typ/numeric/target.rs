@@ -2,7 +2,8 @@
 //! write them.
 //!
 //! A type such as `Offset<D>(u32)` doesn't store a `D`, which Rust doesn't
-//! allow. So it gets a field for it that takes no space, `PhantomData<D>`.
+//! allow. So it gets a field for it that takes no space, a `PhantomData`. See
+//! `invariant_marker` for what is in it.
 //!
 //! Inside `impl Offset<D>`, code can say `Self`. In an impl for another type,
 //! such as `impl From<Offset<D>> for u32`, `Self` is something else. The
@@ -112,13 +113,82 @@ impl NumericTarget {
                 quote! { &#lifetime () }
             }
             GenericParam::Type(parameter) => {
-                let name = &parameter.ident;
-                quote! { #name }
+                Self::invariant_marker(&parameter.ident)
             }
             GenericParam::Const(parameter) => {
                 self.const_marker(index, parameter)
             }
         };
+    }
+
+    /// What is in the `PhantomData` field for a type parameter `T`. It stops
+    /// Rust from silently turning one of your types into another whose rule the
+    /// value never passed.
+    ///
+    /// # The problem
+    ///
+    /// `Src<T>` can have a different rule for each `T`. Take two:
+    ///
+    /// - `Src<Loose>` allows `0`.
+    /// - `Src<Strict>` forbids `0`. Other code trusts this and skips its own
+    ///   check.
+    ///
+    /// Rust sometimes converts between such types on its own:
+    ///
+    /// ```ignore
+    /// let a: Src<Loose> = Src::try_make(0).unwrap(); // fine, Loose allows 0
+    /// let b: Src<Strict> = a; // would compile, and no check runs
+    /// ```
+    ///
+    /// Now `b` holds a forbidden `0`, and the code that trusts `b` hits
+    /// undefined behavior.
+    ///
+    /// Rust does this only when a `Loose` can stand in for a `Strict`. That is
+    /// so for these two function types:
+    ///
+    /// - `Loose` is `for<'a> fn(&'a ())`, a function that accepts a reference
+    ///   with any lifetime.
+    /// - `Strict` is `fn(&'static ())`, a function that accepts only `'static`
+    ///   references.
+    ///
+    /// A function that accepts anything can do the stricter job, so swapping
+    /// the *functions* is safe. But `Src` holds no function. It holds a number
+    /// that was checked against the rule of `Loose`, so swapping `Src` is wrong.
+    ///
+    /// # Why `PhantomData<T>` is not enough
+    ///
+    /// It tells Rust: "treat me as if I contain a `T`". Rust then reasons: a
+    /// `Loose` can replace a `Strict`, so a `Src<Loose>` can replace a
+    /// `Src<Strict>`.
+    ///
+    /// # Why this one is
+    ///
+    /// `fn(T) -> T` tells Rust: "treat me as something that takes a `T` *and*
+    /// returns a `T`". To replace `Strict` with `Loose`, both halves must work:
+    ///
+    /// - It returns a `Loose`. Can that serve as a `Strict`? Yes.
+    /// - It is handed a `Strict`. Can that serve as a `Loose`? No.
+    ///
+    /// One half always blocks the swap, whichever direction you try. So Rust
+    /// demands exactly the same `T`, and `let b: Src<Strict> = a;` doesn't
+    /// compile. The name for this is *invariance*.
+    ///
+    /// No such function exists or runs. The marker takes zero bytes and only
+    /// informs the compiler.
+    ///
+    /// # Why it looks so ugly
+    ///
+    /// - The first part is the `fn(T) -> T` trick. The `PhantomData` around each
+    ///   `T` lets it work with unsized types such as `str`.
+    /// - The second part is the plain `PhantomData<T>`, kept on purpose.
+    ///   Function types are always `Send` and `Sync`. Without this part,
+    ///   `Src<T>` would be too, even when `T` is not.
+    ///
+    /// `Vouch` in `typekin-proof` uses the same trick, so that the promise about
+    /// a domain can't move from `Src<Loose>` to `Src<Strict>` either.
+    fn invariant_marker(name: &Ident) -> TokenStream {
+        let phantom = quote! { ::core::marker::PhantomData<#name> };
+        return quote! { (fn(#phantom) -> #phantom, #phantom) };
     }
 
     /// Declares the small type for one `const` parameter, and returns how to

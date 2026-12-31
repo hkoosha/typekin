@@ -38,11 +38,10 @@ sources:
 
 ## Generated domain and layout documentation
 
-- The annotated integral or float item's documentation gets generated paragraphs after its own doc comments
-  (`Maker::type_docs`, ADR 0012): `# Domain` on every validated type (`ValidationCfg::summary`: the domain as
-  written, the callbacks, and whether failing operations panic or, under `checked`, nothing
-  does) and `# Layout` where the stored bits are not the raw type's or reads assume a hull (`StoragePlan::layout_doc`:
-  what is stored, the valid bit patterns, that other bits are undefined behavior which rustc's `improper_ctypes` lints
-  do not flag, and the key that keeps the primitive). Change them with the storage or validation they describe.
+- The annotated integral or float item's documentation gets one generated line after its own doc comments
+  (`Maker::type_docs`, ADR 0012), on every validated type: ``domain = `1..`, storage = `NonZeroU64` ``. The first part
+  is the domain and the callbacks (`ValidationCfg::summary`), the second what the field holds
+  (`StoragePlan::layout_doc`), with the encoding of niche storage. Change them with the storage or validation they
+  describe.
 
 Consult [unsafe-code precedence](../governance/configuration.md#unsafe-code-precedence), [proof safety](../governance/proof-safety.md) and [numeric domains](numeric-domains.md#published-and-accepted-values).

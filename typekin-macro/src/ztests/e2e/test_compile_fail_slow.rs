@@ -194,6 +194,21 @@ mod generic_markers {
     fn bare_marker_gate_conflicts_with_caller_subtraction() {
         assert_rejected_at(&COHERENCE, &BARE_MARKER_OPERAND, "Sub<Other<D>>");
     }
+
+    #[test]
+    fn a_higher_ranked_marker_does_not_coerce() {
+        assert_rejected(&CHECKED, &HIGHER_RANKED_MARKER);
+    }
+
+    #[test]
+    fn a_marker_with_split_lifetimes_does_not_coerce() {
+        assert_rejected(&CHECKED, &SPLIT_LIFETIMES_MARKER);
+    }
+
+    #[test]
+    fn a_marker_with_merged_lifetimes_does_not_coerce() {
+        assert_rejected(&CHECKED, &MERGED_LIFETIMES_MARKER);
+    }
 }
 
 #[cfg(test)]
@@ -376,8 +391,18 @@ mod within {
     }
 
     #[test]
-    fn safe_code_cannot_mint_trust() {
-        assert_rejected(&CHECKED, &FORBIDDEN_VOUCH);
+    fn safe_code_cannot_vouch_for_an_integer_domain() {
+        assert_rejected(&CHECKED, &SAFE_INTEGER_VOUCH);
+    }
+
+    #[test]
+    fn safe_code_cannot_vouch_for_a_float_domain() {
+        assert_rejected(&CHECKED, &SAFE_FLOAT_VOUCH);
+    }
+
+    #[test]
+    fn safe_code_cannot_vouch_for_a_text_domain() {
+        assert_rejected(&CHECKED, &SAFE_TEXT_VOUCH);
     }
 
     #[test]

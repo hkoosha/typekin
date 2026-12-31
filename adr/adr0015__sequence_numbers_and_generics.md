@@ -42,8 +42,15 @@ is identical, so neither the bit width nor the choice between point and offset c
 Generic parameters distinguish sequence spaces without changing the arithmetic. `SeqPoint<In>` and `SeqPoint<Out>` are
 distinct types over the same private, concrete primitive, so its range and storage are known independently of the
 direction. Type, lifetime and const parameters carry identity without runtime state. Type markers have ownership
-semantics for variance, drop checking and auto traits, but the number's value operations do not depend on the marker's
-ability to copy or compare (ADR 0019).
+semantics for drop checking and auto traits, but the number's value operations do not depend on the marker's ability to
+copy or compare (ADR 0019).
+
+A type parameter can also decide which numbers are valid, because a domain function can read a constant from it.
+`Src<for<'a> fn(&'a ())>` may accept 0 while `Src<fn(&'static ())>` rejects it. Rust lets the first function type stand
+in for the second, and a marker that merely contains the parameter would extend this to the number. A 0 would become a
+value of the second type without a check, although that type vouches for its domain (ADR 0026). Type markers are
+therefore invariant: a value belongs to exactly the type it was checked for. Lifetime parameters keep their ordinary
+variance, because a constant cannot differ between two lifetimes.
 
 ## Rejected alternatives
 
@@ -55,6 +62,9 @@ ability to copy or compare (ADR 0019).
   the same type. Separate declarations duplicate the algebra for the two directions.
 - **A function-return marker such as `PhantomData<fn() -> T>`.** The type could be `Send` and `Sync` even when its
   marker is neither.
+- **A marker that only contains the parameter, `PhantomData<T>`.** It follows subtyping, so a value could change its type
+  without validation. An invariant marker also rejects harmless conversions, such as `Tagged<&'static str>` to
+  `Tagged<&'a str>`, but the declaration cannot tell which conversions are harmless.
 
 ## Consequences
 

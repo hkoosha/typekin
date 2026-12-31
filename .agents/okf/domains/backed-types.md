@@ -11,10 +11,12 @@ sources:
 
 - Annotated integral, float, and text tuple structs have exactly one field: a primitive integer, `f32`/`f64`, and an
   unqualified `String`, `Box<str>`, `Arc<str>`, or `&'static str`, respectively. Generic integral and float declarations
-  require a private value field. Append private zero-sized markers in parameter order (ADR 0015): `PhantomData<T>`
-  for a type, `PhantomData<&'a ()>` for a lifetime, and a marker carrying the const argument for a const parameter.
-  Preserve generic identity, bounds, variance, drop checking and `Send`/`Sync` without imposing extra marker bounds
-  on generated `Copy`, `Clone` or [comparisons](friends.md#relations-derives-and-copy).
+  require a private value field. Append private zero-sized markers in parameter order (ADR 0015): an invariant
+  `PhantomData` for a type (`NumericTarget::invariant_marker`), `PhantomData<&'a ()>` for a lifetime, and a marker
+  carrying the const argument for a const parameter. A type marker must stay invariant: the domain can depend on the
+  parameter, so a coercion would carry a value past its validation. Preserve generic identity, bounds, drop checking and
+  `Send`/`Sync` without imposing extra marker bounds on generated `Copy`, `Clone` or
+  [comparisons](friends.md#relations-derives-and-copy).
 - Every type is `#[repr(transparent)]`, and an item's own `#[repr]` is an error (ADR 0019). Generated types must
   add no runtime state.
 - The generated API cannot prevent direct access to a caller-declared public field. Keep validated value fields private

@@ -21,7 +21,7 @@ sources:
   an error, and so is a name declared there (`let`, an item, `match BASE { OTHER => 1, .. }`): a constant's pattern
   would silently become a binding. The caller names that do exist in the module (the item, its `const` parameters, chosen
   names such as `error = Name` and `value_name`, tree nodes) must not start with a lowercase letter
-  (`machinery::names::check_case`): a generated binding of that name would become a pattern. A private field is unreachable even from the defining module. Re-anchor the item's
+  (`machinery::names::check_case`): generated code could not bind a variable of that name. A private field is unreachable even from the defining module. Re-anchor the item's
   visibility one level deeper (private → `pub(super)`), never widening it. `self::`/`super::` paths in the configuration
   and item gain one level, except inside visibilities (`pub(in …)`): those stay as written, and each consumer re-anchors
   them where its item lands (`inner_visibility`: hidden fields, tree nodes; tree re-exports use them as written). A

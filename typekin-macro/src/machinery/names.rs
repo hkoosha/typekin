@@ -210,8 +210,8 @@ impl ItemName {
 }
 
 /// Stops the build if a name of yours starts with a lowercase letter. In the
-/// private module it could then be the same as a generated variable, and Rust
-/// would compare with your constant instead of making a new variable.
+/// private module it could then be the same as a generated variable. Rust
+/// doesn't make a variable with the name of a tuple struct or a constant.
 pub(crate) fn check_case(name: &Ident) -> syn::Result<()> {
     let text = name.unraw().to_string();
     if text.starts_with(|it: char| it.is_ascii_lowercase()) {
