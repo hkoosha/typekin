@@ -2,7 +2,7 @@
 // typekin's macro output is exempt from would otherwise reach.
 #![allow(clippy::all, unused, non_shorthand_field_patterns)]
 #[doc(hidden)]
-mod seq_point {
+mod __seq_point {
     #[repr(transparent)]
     #[doc = " `point - point` is generated and gives an offset; `point ± offset` keeps"]
     #[doc = " the point, an output of its own, so it is written by hand below."]
@@ -67,7 +67,6 @@ mod seq_point {
     #[allow(private_bounds)]
     #[allow(clippy::unnecessary_cast)]
     #[allow(clippy::manual_range_contains)]
-    #[allow(clippy::redundant_pattern)]
     #[allow(clippy::question_mark)]
     #[allow(clippy::self_named_constructors)]
     #[allow(clippy::incompatible_msrv)]
@@ -80,7 +79,6 @@ mod seq_point {
     #[allow(private_bounds)]
     #[allow(clippy::unnecessary_cast)]
     #[allow(clippy::manual_range_contains)]
-    #[allow(clippy::redundant_pattern)]
     #[allow(clippy::question_mark)]
     #[allow(clippy::self_named_constructors)]
     #[allow(clippy::incompatible_msrv)]
@@ -102,7 +100,6 @@ mod seq_point {
     #[allow(private_bounds)]
     #[allow(clippy::unnecessary_cast)]
     #[allow(clippy::manual_range_contains)]
-    #[allow(clippy::redundant_pattern)]
     #[allow(clippy::question_mark)]
     #[allow(clippy::self_named_constructors)]
     #[allow(clippy::incompatible_msrv)]
@@ -670,16 +667,16 @@ mod seq_point {
     };
 }
 #[allow(unused_imports)]
-use seq_point::Direction;
+use __seq_point::Direction;
 #[allow(unused_imports)]
-use seq_point::In;
+use __seq_point::In;
 #[allow(unused_imports)]
-use seq_point::Out;
+use __seq_point::Out;
 #[allow(unused_imports)]
-use seq_point::SeqPoint;
+use __seq_point::SeqPoint;
 
 #[doc(hidden)]
-mod seq_offset {
+mod __seq_offset {
     #[repr(transparent)]
     pub(super) struct SeqOffset<D: super::Direction>(
         i32,
@@ -696,7 +693,6 @@ mod seq_offset {
     #[allow(private_bounds)]
     #[allow(clippy::unnecessary_cast)]
     #[allow(clippy::manual_range_contains)]
-    #[allow(clippy::redundant_pattern)]
     #[allow(clippy::question_mark)]
     #[allow(clippy::self_named_constructors)]
     #[allow(clippy::incompatible_msrv)]
@@ -709,7 +705,6 @@ mod seq_offset {
     #[allow(private_bounds)]
     #[allow(clippy::unnecessary_cast)]
     #[allow(clippy::manual_range_contains)]
-    #[allow(clippy::redundant_pattern)]
     #[allow(clippy::question_mark)]
     #[allow(clippy::self_named_constructors)]
     #[allow(clippy::incompatible_msrv)]
@@ -731,7 +726,6 @@ mod seq_offset {
     #[allow(private_bounds)]
     #[allow(clippy::unnecessary_cast)]
     #[allow(clippy::manual_range_contains)]
-    #[allow(clippy::redundant_pattern)]
     #[allow(clippy::question_mark)]
     #[allow(clippy::self_named_constructors)]
     #[allow(clippy::incompatible_msrv)]
@@ -1343,7 +1337,7 @@ mod seq_offset {
     };
 }
 #[allow(unused_imports)]
-use seq_offset::SeqOffset;
+use __seq_offset::SeqOffset;
 
 impl<D: Direction> SeqPoint<D> {
     /// The raw wrapped difference of two points, as an offset.

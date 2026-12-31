@@ -3,7 +3,7 @@ type: domain
 title: "Hiding and literal macros"
 description: "Path anchoring, carriers, public exports and compile-time literal validation."
 sources:
-  - resource: "typekin macro hide, quote and lit machinery; ADRs 0013, 0026 and 0034"
+  - resource: "typekin macro hide, names and lit machinery; ADRs 0013, 0026 and 0034"
 ---
 # Hiding and literal macros
 
@@ -19,7 +19,9 @@ sources:
   bare path into a dependency crate (`uuid::Uuid`) fails to resolve (write `::uuid::Uuid` or import it); `self::Result`
   names a local alias shadowing the prelude. A macro call where a path must be anchored (a discriminant `consts!()`) is
   an error, and so is a name declared there (`let`, an item, `match BASE { OTHER => 1, .. }`): a constant's pattern
-  would silently become a binding. A private field is unreachable even from the defining module. Re-anchor the item's
+  would silently become a binding. The caller names that do exist in the module (the item, its `const` parameters, chosen
+  names such as `error = Name` and `value_name`, tree nodes) must not start with a lowercase letter
+  (`machinery::names::check_case`): a generated binding of that name would become a pattern. A private field is unreachable even from the defining module. Re-anchor the item's
   visibility one level deeper (private → `pub(super)`), never widening it. `self::`/`super::` paths in the configuration
   and item gain one level, except inside visibilities (`pub(in …)`): those stay as written, and each consumer re-anchors
   them where its item lands (`inner_visibility`: hidden fields, tree nodes; tree re-exports use them as written). A

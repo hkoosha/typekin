@@ -17,6 +17,7 @@ use proc_macro2::{
     Span,
     TokenStream,
 };
+use quote::quote;
 use syn::Path;
 use syn::parse::{
     Parse,
@@ -50,7 +51,6 @@ use crate::machinery::friend::{
 use crate::machinery::hide::{
     HideCfg,
     HideIn,
-    Written,
 };
 use crate::machinery::lib as zz;
 use crate::machinery::lib::{
@@ -64,7 +64,6 @@ use crate::machinery::lib::{
     derive_attr,
 };
 use crate::machinery::lit::LitCfg;
-use crate::machinery::quote::quote;
 use crate::machinery::runner::MkErr;
 use crate::machinery::values::{
     N,
@@ -486,8 +485,6 @@ pub(crate) struct Cfg {
     /// bitflag). Then typekin can't add a `derive` to it.
     pub(crate) user_declared: bool,
     pub(crate) hide_in: HideIn,
-    /// The names that you used, as you wrote them.
-    written: Written,
     /// `lit_name` and `lit_path`.
     pub(crate) lit: LitCfg,
     /// `prove = [...]`: operations whose result must always be valid.
@@ -1478,7 +1475,6 @@ impl Cfg {
         let mut this = Self {
             kind,
             overlay,
-            written: Written::of(input),
             ..Default::default()
         };
         this.parse_attrs(input, site)?;
@@ -1523,12 +1519,8 @@ impl HideCfg for Cfg {
         return &self.hide_in;
     }
 
-    fn human_readable(&self) -> bool {
-        return self.flags.has(NumericFlag::HumanReadable);
-    }
-
-    fn written(&self) -> &Written {
-        return &self.written;
+    fn chosen(&self) -> Vec<&Ident> {
+        return self.wide.error.named().into_iter().collect();
     }
 }
 

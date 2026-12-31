@@ -6,14 +6,13 @@ struct Sent;
 struct Received;
 
 /// How many bytes a chunk has.
-#[typekin::integral(domain = 1..=1400, with = human_readable)]
+#[typekin::integral(domain = 1..=1400)]
 struct ChunkLen(u16);
 
 /// How many bytes went in one direction.
 #[typekin::sequential(
     domain = ..=1_000_000,
     friend = Math + Within for ChunkLen,
-    with = human_readable,
 )]
 struct Offset<Direction>(u32);
 
@@ -22,7 +21,6 @@ struct Offset<Direction>(u32);
 #[typekin::integral(
     domain = ..=2_000_000,
     friend = Within for Offset<Direction>,
-    with = human_readable,
 )]
 struct Confirmed<Direction>(u64);
 

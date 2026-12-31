@@ -2,7 +2,7 @@
 // typekin's macro output is exempt from would otherwise reach.
 #![allow(clippy::all, unused, non_shorthand_field_patterns)]
 #[doc(hidden)]
-mod my_u16 {
+mod __my_u16 {
     #[repr(transparent)]
     #[derive(
         ::core::marker::Copy,
@@ -71,7 +71,6 @@ mod my_u16 {
     #[allow(private_bounds)]
     #[allow(clippy::unnecessary_cast)]
     #[allow(clippy::manual_range_contains)]
-    #[allow(clippy::redundant_pattern)]
     #[allow(clippy::question_mark)]
     #[allow(clippy::self_named_constructors)]
     #[allow(clippy::incompatible_msrv)]
@@ -908,13 +907,13 @@ mod my_u16 {
     };
 }
 #[allow(unused_imports)]
-pub use my_u16::Byte;
+pub use __my_u16::Byte;
 #[allow(unused_imports)]
-pub use my_u16::MyU16;
+pub use __my_u16::MyU16;
 #[allow(unused_imports)]
-pub use my_u16::Unit;
+pub use __my_u16::Unit;
 #[allow(unused_imports)]
-pub use my_u16::Word;
+pub use __my_u16::Word;
 
 fn main() {
     let lhs = 0b1101u16;

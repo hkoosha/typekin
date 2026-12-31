@@ -34,7 +34,11 @@ use proc_macro2::{
     Span,
     TokenStream,
 };
-use quote::ToTokens;
+use quote::{
+    ToTokens,
+    quote,
+    quote_spanned,
+};
 use syn::ext::IdentExt as _;
 use syn::parse::{
     Parse,
@@ -75,7 +79,6 @@ use crate::machinery::hide::{
     HideCfg,
     HideIn,
     Hideable,
-    Written,
     anchor_type,
 };
 use crate::machinery::lib::{
@@ -108,10 +111,6 @@ use crate::machinery::names::{
     NameKey,
     Names,
     ResolvedNames,
-};
-use crate::machinery::quote::{
-    quote,
-    quote_spanned,
 };
 use crate::machinery::runner::{
     MkErr,
@@ -225,7 +224,7 @@ pub(crate) fn ekran(
     let storage = maker.storage.field_type();
     item.fields = Fields::Unnamed(parse_quote! { (#storage) });
     item.semi_token = Some(Default::default());
-    let _emission = envelope.emission();
+    let _taken = envelope.taken();
     let (implementation, error_names) = maker.ekran(&envelope)?;
     for name in error_names {
         envelope.export(declared.clone(), name)?;
@@ -932,12 +931,12 @@ impl Maker {
                 let ones = Self::mask(ones(field.window.width()));
                 quote! {
                     ({
-                        let __bits = #raw(#value) as #el;
+                        let bits = #raw(#value) as #el;
                         if const { #kin::DOMAIN.signed() || !#kin::DOMAIN.is_vouched() } {
-                            __bits & #ones
+                            bits & #ones
                         }
                         else {
-                            __bits
+                            bits
                         }
                     } << #lo)
                 }
@@ -945,7 +944,7 @@ impl Maker {
         };
     }
 
-    /// The code that makes the struct from `__raw`. Only debug builds check it
+    /// The code that makes the struct from `raw`. Only debug builds check it
     /// again. If the type of a field promises nothing, release builds check it
     /// too.
     fn construct(&self) -> TokenStream {
@@ -956,12 +955,12 @@ impl Maker {
         };
         let messages = self.int.messages(&self.ty, Num::Int(self.el));
         let zero = messages.panic(Failure::Zero);
-        let storage = self.storage.storage_expression(quote! { __raw }, &zero);
+        let storage = self.storage.storage_expression(quote! { raw }, &zero);
         let violated = "typekin packed record invariant violated";
         let built = Validation::new(
             None,
             core::slice::from_ref(&valid),
-            &quote! { __raw },
+            &quote! { raw },
         )
         .construct(
             Check::DebugOnly(violated),
@@ -974,7 +973,7 @@ impl Maker {
         let vouched = self.all_vouched();
         let panic = panic_with(&messages.panic(Failure::Value));
         return quote! {
-            if !#vouched && !#valid(__raw) {
+            if !#vouched && !#valid(raw) {
                 #panic
             }
             #built
@@ -1043,12 +1042,12 @@ impl Maker {
         let items = &self.items;
         let valid = self.names.get(PackedName::ValidFn);
         let konst = &self.valid_konst;
-        let raw = quote! { __raw };
+        let raw = quote! { raw };
         let unclaimed = ones(repr_bits(self.el)) & !claimed(&self.fields);
         let gaps = (unclaimed != 0).then(|| {
             let unclaimed = Self::mask(unclaimed);
             quote! {
-                if __raw & #unclaimed != 0 {
+                if raw & #unclaimed != 0 {
                     return false;
                 }
             }
@@ -1066,7 +1065,7 @@ impl Maker {
             impl #items {
                 #[must_use]
                 #[inline(always)]
-                #konst fn #valid(__raw: #el) -> ::core::primitive::bool {
+                #konst fn #valid(raw: #el) -> ::core::primitive::bool {
                     #gaps
                     #(#checks)*
                     return true;
@@ -1120,7 +1119,7 @@ impl Maker {
         let fields = self.names.get(PackedName::FieldsFn);
         let parts = self.fields.iter().map(|field| {
             let name = &field.name;
-            return self.encode(field, &quote! { __values.#name });
+            return self.encode(field, &quote! { values.#name });
         });
         let names = self.fields.iter().map(|it| &it.name);
         let construct = self.construct();
@@ -1130,8 +1129,8 @@ impl Maker {
             #[must_use]
             #[inline(always)]
             #track_write
-            pub #konst fn #make(__values: #values) -> Self {
-                let __raw: #el = #(#parts)|*;
+            pub #konst fn #make(values: #values) -> Self {
+                let raw: #el = #(#parts)|*;
                 #construct
             }
 
@@ -1161,11 +1160,11 @@ impl Maker {
         let el = &self.el;
         let konst = &self.konst;
         let self_raw = self.storage.extract(quote! { self.0 });
-        let raw = quote! { __raw };
+        let raw = quote! { raw };
         let lo = Self::amount(field.window.lo);
         let body = match field.shape {
-            Shape::Bool => quote! { return ((__raw >> #lo) & 1) != 0; },
-            Shape::Primitive(_) => quote! { return (__raw >> #lo) as #ty; },
+            Shape::Bool => quote! { return ((raw >> #lo) & 1) != 0; },
+            Shape::Primitive(_) => quote! { return (raw >> #lo) as #ty; },
             Shape::Backed => {
                 let value = self.backed_raw(field, &raw);
                 let read = Self::read_field(field, value);
@@ -1179,7 +1178,7 @@ impl Maker {
             #[inline(always)]
             #track_caller
             #vis #konst fn #name(self) -> #ty {
-                let __raw: #el = #self_raw;
+                let raw: #el = #self_raw;
                 #body
             }
         };
@@ -1213,7 +1212,7 @@ impl Maker {
             #[inline(always)]
             #track_caller
             #vis #konst fn #setter(self, #name: #ty) -> Self {
-                let __raw: #el = (#self_raw & #kept) | #value;
+                let raw: #el = (#self_raw & #kept) | #value;
                 #construct
             }
         };
@@ -1239,9 +1238,9 @@ impl Maker {
                 #track_caller
                 fn fmt(
                     &self,
-                    __f: &mut ::core::fmt::Formatter<'_>,
+                    f: &mut ::core::fmt::Formatter<'_>,
                 ) -> ::core::fmt::Result {
-                    return __f.debug_struct(#text) #(#fields)* .finish();
+                    return f.debug_struct(#text) #(#fields)* .finish();
                 }
             }
         };
@@ -1392,8 +1391,6 @@ pub(crate) struct Cfg {
     /// The generated code goes into a private module of its own. This is always
     /// on. Only typekin's own tests can turn it off.
     pub(crate) hide_in: HideIn,
-    /// All names in the attribute, as you wrote them.
-    written: Written,
     /// `value_name = …`: the name of the struct with the values.
     value_name: Option<Ident>,
     /// Settings that `numeric` also knows, such as `konst` and `error`.
@@ -1418,12 +1415,12 @@ impl HideCfg for Cfg {
         return &self.hide_in;
     }
 
-    fn human_readable(&self) -> bool {
-        return self.flags.has(PackedFlag::HumanReadable);
-    }
-
-    fn written(&self) -> &Written {
-        return &self.written;
+    fn chosen(&self) -> Vec<&Ident> {
+        return self
+            .value_name
+            .iter()
+            .chain(self.wide.error.named())
+            .collect();
     }
 }
 
@@ -1432,7 +1429,6 @@ impl Parse for Cfg {
         let mut this = Self {
             repr: None,
             hide_in: HideIn::default(),
-            written: Written::of(input),
             value_name: None,
             wide: TypeWide::default(),
             settings: FlagSettings::default(),
@@ -1601,9 +1597,6 @@ enum PackedFlag {
     Hash,
     /// The struct with the values, and with it `make` and `fields`.
     ValuesStruct,
-    /// Leaves out the `__` in front of generated names, so that the generated
-    /// code is easier to read.
-    HumanReadable,
     /// The integer is never 0. So an `Option` of the type needs no extra space.
     NonZero,
     Ord,
@@ -1618,7 +1611,6 @@ impl Flag for PackedFlag {
         FlagRow::on(Self::Eq, "eq"),
         FlagRow::on(Self::Hash, "hash"),
         FlagRow::on(Self::ValuesStruct, "values_struct"),
-        FlagRow::off(Self::HumanReadable, "human_readable"),
         FlagRow::off(Self::NonZero, "non_zero"),
         FlagRow::off(Self::Ord, "ord"),
         FlagRow::on(Self::External, "external"),

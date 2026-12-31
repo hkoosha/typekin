@@ -45,11 +45,13 @@ sources:
   no logic compares a generated name; decisions use the key, except `machinery::names::check_beside`, which
   `Envelope::export` (and standalone `friend`'s `seal`) runs: a name a user chose (`error = Name`, `value_name`, `seal`) that names
   the type, another item beside it, or another chosen name, or that starts with `__`, is an error at the key. A name
-  generated code introduces inside the [hidden module](../domains/hiding.md) has no prefix: bindings (`value`, no `@
-  _`), generic parameters (`T`, `'de`), the `const _` scopes' traits and tokens (`Make`, `Seal`, `{Op}Rhs`, `Token`),
-  module-level helpers (`{Type}Storage`, `{Type}Items`), and the carrier's items. One equal to an identifier written in
-  the attribute or the item keeps the `__` spelling (`machinery::quote`, as it writes each name). Names a caller's code
-  can meet keep `__`: the hidden module, `__TYPEKIN`, `__{Type}Literal`, and the literal macro's export and arms (whose
+  generated code introduces inside the [hidden module](../domains/hiding.md) has no prefix. A binding (`value`, no `@
+  _`) and the carrier's items are written plainly in the template: no caller name in the module starts with a lowercase
+  letter. Generic parameters (`T`, `'de`), the `const _` scopes' traits and tokens (`Make`, `Seal`, `{Op}Rhs`,
+  `Token`), and module-level helpers (`{Type}Storage`) are interpolated, never written in the template: the names table
+  or `machinery::names::generated("__T")` drops the `__` unless the item, its generic parameters, a chosen name, or a
+  name beside the type is called that. Code outside a hidden module (`tree`, `friend`) and names a caller's code can
+  meet keep `__`: the hidden module, `__TYPEKIN`, `__{Type}Literal`, and the literal macro's export and arms (whose
   bindings stay `__value @ _`). `Self` names the type wherever the scope allows, and primitives are written
   `::core::primitive::u8` (the `ToTokens` of `N`, `F`, `Num`), never bare, except inside `#[repr(..)]`.
 

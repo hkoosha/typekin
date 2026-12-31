@@ -1,7 +1,6 @@
 use typekin::prelude::*;
 
 #[typekin::integral(
-    with = human_readable,
     konst = none,
     mapped = Make for MyFriend::my_conv(MyFriend),
 )]

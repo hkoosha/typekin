@@ -1,7 +1,8 @@
 //! Names a user chooses for items typekin declares beside a type (`error =
 //! Name`, `value_name`, `seal`): a clash with another name beside the type,
 //! or the reserved `__` prefix, is reported at the chosen name, not by
-//! rustc at the attribute.
+//! rustc at the attribute. Names that a generated variable could have are
+//! rejected, and a generated parameter keeps its `__` beside one of its name.
 
 #[cfg(test)]
 mod check {
@@ -308,5 +309,185 @@ mod friends {
             "`Make` is also the name of an item typekin generates beside \
             `Level`; choose another name",
         );
+    }
+}
+
+/// The type, a `const` parameter, a chosen name and a node of the tree exist
+/// in the private module, where a generated variable could have their name.
+#[cfg(test)]
+mod lowercase {
+    use proc_macro2::TokenStream;
+    use syn::{
+        ItemEnum,
+        ItemStruct,
+    };
+
+    use super::check::rejected;
+    use crate::typ::{
+        bitflag,
+        numeric,
+        packed,
+        text,
+    };
+
+    fn message(name: &str) -> String {
+        return format!(
+            "`{name}` starts with a lowercase letter, as the variables in the \
+            generated code do; choose another name"
+        );
+    }
+
+    fn integral(
+        config: &str,
+        source: &str,
+    ) -> syn::Result<TokenStream> {
+        let config = syn::parse_str::<numeric::cfg::Cfg>(config).unwrap();
+        let item = syn::parse_str::<ItemStruct>(source).unwrap();
+        return numeric::maker::ekran(Box::new(config), item);
+    }
+
+    #[test]
+    fn type_is_rejected_at_its_name() {
+        let source = "struct value(u8);";
+        let error = integral("domain = 1..=9", source).unwrap_err();
+
+        assert_eq!(error.to_string(), message("value"));
+        assert_eq!(error.span().start().column, source.find("value").unwrap());
+    }
+
+    #[test]
+    fn raw_type_is_rejected() {
+        let error = integral("domain = 1..=9", "struct r#type(u8);");
+        let error = error.unwrap_err();
+
+        assert_eq!(error.to_string(), message("type"));
+    }
+
+    #[test]
+    fn const_parameter_is_rejected_at_its_name() {
+        let source = "struct Level<const raw: u8>(u8);";
+        let error = integral("domain = 1..=9", source).unwrap_err();
+
+        assert_eq!(error.to_string(), message("raw"));
+        assert_eq!(error.span().start().column, source.find("raw").unwrap());
+    }
+
+    #[test]
+    fn integral_error_is_rejected_at_the_name() {
+        let message_at = rejected(
+            "domain = 1..=9, error = it",
+            "struct Level(u8);",
+            "it",
+            |config: numeric::cfg::Cfg, item: ItemStruct| {
+                return numeric::maker::ekran(Box::new(config), item);
+            },
+        );
+
+        assert_eq!(message_at, message("it"));
+    }
+
+    #[test]
+    fn text_error_is_rejected_at_the_name() {
+        let message_at = rejected(
+            "len = 1..=9, error = value",
+            "struct Name(String);",
+            "value",
+            text::maker::ekran,
+        );
+
+        assert_eq!(message_at, message("value"));
+    }
+
+    #[test]
+    fn bitflag_value_name_is_rejected_at_the_name() {
+        let message_at = rejected(
+            "repr = u8, value_name = bits",
+            "enum Level { Read = 1 }",
+            "bits",
+            |config: bitflag::cfg::Cfg, item: ItemEnum| {
+                return bitflag::maker::ekran(Box::new(config), item);
+            },
+        );
+
+        assert_eq!(message_at, message("bits"));
+    }
+
+    #[test]
+    fn bitflag_value_error_is_rejected_at_the_name() {
+        let message_at = rejected(
+            "repr = u8, integral = [domain = ..=1, error = bits]",
+            "enum Level { Read = 1 }",
+            "bits",
+            |config: bitflag::cfg::Cfg, item: ItemEnum| {
+                return bitflag::maker::ekran(Box::new(config), item);
+            },
+        );
+
+        assert_eq!(message_at, message("bits"));
+    }
+
+    #[test]
+    fn packed_value_name_is_rejected_at_the_name() {
+        let message_at = rejected(
+            "repr = u8, value_name = raw",
+            "struct Header { #[bits(0..8)] data: u8 }",
+            "raw",
+            |config: packed::maker::Cfg, item: packed::maker::PackedItem| {
+                return packed::maker::ekran(Box::new(config), item);
+            },
+        );
+
+        assert_eq!(message_at, message("raw"));
+    }
+
+    #[test]
+    fn tree_node_is_rejected_at_the_name() {
+        let message_at = rejected(
+            "tree = Unit { value }",
+            "struct Level(u8);",
+            "value",
+            |config: numeric::cfg::Cfg, item: ItemStruct| {
+                return numeric::maker::ekran(Box::new(config), item);
+            },
+        );
+
+        assert_eq!(message_at, message("value"));
+    }
+}
+
+/// Generated parameters beside those of the type.
+#[cfg(test)]
+mod parameters {
+    use syn::ItemStruct;
+
+    use crate::typ::numeric::cfg::Cfg;
+    use crate::typ::numeric::maker::ekran;
+
+    fn expand(source: &str) -> String {
+        let config = "without = external, domain = 1..=100";
+        let config = syn::parse_str::<Cfg>(config).unwrap();
+        let item = syn::parse_str::<ItemStruct>(source).unwrap();
+        return ekran(Box::new(config), item).unwrap().to_string();
+    }
+
+    #[test]
+    fn free_name_has_no_prefix() {
+        let expansion = expand("struct W(u32);");
+
+        assert!(expansion.contains("fn checked_add < T >"), "{expansion}");
+    }
+
+    #[test]
+    fn taken_name_keeps_the_prefix() {
+        let expansion = expand("struct W<T>(u32);");
+
+        assert!(expansion.contains("fn checked_add < __T >"), "{expansion}");
+    }
+
+    #[test]
+    fn name_taken_with_its_prefix_gets_a_longer_one() {
+        let expansion = expand("struct W<T, __T>(u32);");
+
+        assert!(expansion.contains("fn checked_add < ___T >"), "{expansion}");
     }
 }

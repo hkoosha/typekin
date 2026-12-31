@@ -9,8 +9,8 @@ use proc_macro2::{
     Span,
     TokenStream,
 };
+use quote::quote;
 
-use crate::machinery::quote::quote;
 use crate::machinery::values::{
     F,
     N,
@@ -37,15 +37,15 @@ pub(crate) fn lossy_bodies(
         // `200u8 as i8 as u8` is 200 again, although `200u8 as i8` is -56.
         (Num::Int(from), Num::Int(to)) => {
             let also = match (from.is_signed(), to.is_signed()) {
-                (false, true) => quote! { && __t >= 0 },
-                (true, false) => quote! { && __r >= 0 },
+                (false, true) => quote! { && t >= 0 },
+                (true, false) => quote! { && r >= 0 },
                 (true, true) | (false, false) => TokenStream::new(),
             };
             vec![(cfg, body(also))]
         }
         // NaN is not equal to itself, but it can be converted (ADR 0004).
         (Num::Float(_), Num::Float(_)) => {
-            vec![(cfg, body(quote! { || __r.is_nan() }))]
+            vec![(cfg, body(quote! { || r.is_nan() }))]
         }
         // A float that is too large becomes `MAX`. Converted back, that is a
         // different number, unless `MAX` is rounded up: `u64::MAX as f64` is
@@ -61,7 +61,7 @@ pub(crate) fn lossy_bodies(
             };
             let bounded = upper_bounds(int, float, |it| !max_is_exact(it))
                 .into_iter()
-                .map(|(cfg, end)| (cfg, body(quote! { && __r < #end })));
+                .map(|(cfg, end)| (cfg, body(quote! { && r < #end })));
             pointer_width_cfg(max_is_exact)
                 .map(|cfg| (cfg, body(TokenStream::new())))
                 .into_iter()
@@ -73,7 +73,7 @@ pub(crate) fn lossy_bodies(
         (Num::Int(int), Num::Float(float)) => {
             upper_bounds(int, float, |width| !lossless(width))
                 .into_iter()
-                .map(|(cfg, end)| (cfg, body(quote! { && __t < #end })))
+                .map(|(cfg, end)| (cfg, body(quote! { && t < #end })))
                 .collect()
         }
     };
@@ -86,10 +86,10 @@ fn round_trip(
     also: &TokenStream,
 ) -> TokenStream {
     return quote! {
-        let __t = __r as #target;
+        let t = r as #target;
 
-        return if __t as #source == __r #also {
-            ::core::result::Result::Ok(__t)
+        return if t as #source == r #also {
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())

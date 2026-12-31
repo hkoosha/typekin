@@ -246,49 +246,49 @@ pub const trait Int: ::core::marker::Copy {
     ) -> Self;
     fn checked_add(
         self,
-        __rhs: Self,
+        rhs: Self,
     ) -> ::core::option::Option<Self>;
     fn checked_sub(
         self,
-        __rhs: Self,
+        rhs: Self,
     ) -> ::core::option::Option<Self>;
     fn checked_mul(
         self,
-        __rhs: Self,
+        rhs: Self,
     ) -> ::core::option::Option<Self>;
     fn checked_div(
         self,
-        __rhs: Self,
+        rhs: Self,
     ) -> ::core::option::Option<Self>;
     fn checked_rem(
         self,
-        __rhs: Self,
+        rhs: Self,
     ) -> ::core::option::Option<Self>;
     fn checked_shl(
         self,
-        __rhs: ::core::primitive::u32,
+        rhs: ::core::primitive::u32,
     ) -> ::core::option::Option<Self>;
     fn checked_shr(
         self,
-        __rhs: ::core::primitive::u32,
+        rhs: ::core::primitive::u32,
     ) -> ::core::option::Option<Self>;
     fn checked_neg(self) -> ::core::option::Option<Self>;
     fn is_zero(self) -> ::core::primitive::bool;
     fn bit_and(
         self,
-        __rhs: Self,
+        rhs: Self,
     ) -> Self;
     fn bit_or(
         self,
-        __rhs: Self,
+        rhs: Self,
     ) -> Self;
     fn bit_xor(
         self,
-        __rhs: Self,
+        rhs: Self,
     ) -> Self;
     fn bit_not(self) -> Self;
     fn from_hex_bits(
-        __text: &::core::primitive::str
+        text: &::core::primitive::str
     ) -> ::core::option::Option<Self>;
     fn unsigned_bits(self) -> ::core::primitive::u128;
 }
@@ -767,51 +767,51 @@ const impl Int for usize {
     #[inline(always)]
     fn checked_add(
         self,
-        __rhs: Self,
+        rhs: Self,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_add(__rhs);
+        return (&self).checked_add(rhs);
     }
     #[inline(always)]
     fn checked_sub(
         self,
-        __rhs: Self,
+        rhs: Self,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_sub(__rhs);
+        return (&self).checked_sub(rhs);
     }
     #[inline(always)]
     fn checked_mul(
         self,
-        __rhs: Self,
+        rhs: Self,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_mul(__rhs);
+        return (&self).checked_mul(rhs);
     }
     #[inline(always)]
     fn checked_div(
         self,
-        __rhs: Self,
+        rhs: Self,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_div(__rhs);
+        return (&self).checked_div(rhs);
     }
     #[inline(always)]
     fn checked_rem(
         self,
-        __rhs: Self,
+        rhs: Self,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_rem(__rhs);
+        return (&self).checked_rem(rhs);
     }
     #[inline(always)]
     fn checked_shl(
         self,
-        __rhs: ::core::primitive::u32,
+        rhs: ::core::primitive::u32,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_shl(__rhs);
+        return (&self).checked_shl(rhs);
     }
     #[inline(always)]
     fn checked_shr(
         self,
-        __rhs: ::core::primitive::u32,
+        rhs: ::core::primitive::u32,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_shr(__rhs);
+        return (&self).checked_shr(rhs);
     }
     #[inline(always)]
     fn checked_neg(self) -> ::core::option::Option<Self> {
@@ -824,23 +824,23 @@ const impl Int for usize {
     #[inline(always)]
     fn bit_and(
         self,
-        __rhs: Self,
+        rhs: Self,
     ) -> Self {
-        return self & __rhs;
+        return self & rhs;
     }
     #[inline(always)]
     fn bit_or(
         self,
-        __rhs: Self,
+        rhs: Self,
     ) -> Self {
-        return self | __rhs;
+        return self | rhs;
     }
     #[inline(always)]
     fn bit_xor(
         self,
-        __rhs: Self,
+        rhs: Self,
     ) -> Self {
-        return self ^ __rhs;
+        return self ^ rhs;
     }
     #[inline(always)]
     fn bit_not(self) -> Self {
@@ -848,11 +848,11 @@ const impl Int for usize {
     }
     #[inline(always)]
     fn from_hex_bits(
-        __text: &::core::primitive::str
+        text: &::core::primitive::str
     ) -> ::core::option::Option<Self> {
-        return match <Self as Int>::Unsigned::from_str_radix(__text, 16) {
-            ::core::result::Result::Ok(__it) => {
-                ::core::option::Option::Some(__it as Self)
+        return match <Self as Int>::Unsigned::from_str_radix(text, 16) {
+            ::core::result::Result::Ok(it) => {
+                ::core::option::Option::Some(it as Self)
             }
             ::core::result::Result::Err(_) => ::core::option::Option::None,
         };
@@ -863,8 +863,8 @@ const impl Int for usize {
             clippy::unnecessary_cast,
             reason = "`u128` is its own unsigned type"
         )]
-        let __bits = self as <Self as Int>::Unsigned as ::core::primitive::u128;
-        return __bits;
+        let bits = self as <Self as Int>::Unsigned as ::core::primitive::u128;
+        return bits;
     }
 }
 const impl Int for isize {
@@ -1342,51 +1342,51 @@ const impl Int for isize {
     #[inline(always)]
     fn checked_add(
         self,
-        __rhs: Self,
+        rhs: Self,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_add(__rhs);
+        return (&self).checked_add(rhs);
     }
     #[inline(always)]
     fn checked_sub(
         self,
-        __rhs: Self,
+        rhs: Self,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_sub(__rhs);
+        return (&self).checked_sub(rhs);
     }
     #[inline(always)]
     fn checked_mul(
         self,
-        __rhs: Self,
+        rhs: Self,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_mul(__rhs);
+        return (&self).checked_mul(rhs);
     }
     #[inline(always)]
     fn checked_div(
         self,
-        __rhs: Self,
+        rhs: Self,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_div(__rhs);
+        return (&self).checked_div(rhs);
     }
     #[inline(always)]
     fn checked_rem(
         self,
-        __rhs: Self,
+        rhs: Self,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_rem(__rhs);
+        return (&self).checked_rem(rhs);
     }
     #[inline(always)]
     fn checked_shl(
         self,
-        __rhs: ::core::primitive::u32,
+        rhs: ::core::primitive::u32,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_shl(__rhs);
+        return (&self).checked_shl(rhs);
     }
     #[inline(always)]
     fn checked_shr(
         self,
-        __rhs: ::core::primitive::u32,
+        rhs: ::core::primitive::u32,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_shr(__rhs);
+        return (&self).checked_shr(rhs);
     }
     #[inline(always)]
     fn checked_neg(self) -> ::core::option::Option<Self> {
@@ -1399,23 +1399,23 @@ const impl Int for isize {
     #[inline(always)]
     fn bit_and(
         self,
-        __rhs: Self,
+        rhs: Self,
     ) -> Self {
-        return self & __rhs;
+        return self & rhs;
     }
     #[inline(always)]
     fn bit_or(
         self,
-        __rhs: Self,
+        rhs: Self,
     ) -> Self {
-        return self | __rhs;
+        return self | rhs;
     }
     #[inline(always)]
     fn bit_xor(
         self,
-        __rhs: Self,
+        rhs: Self,
     ) -> Self {
-        return self ^ __rhs;
+        return self ^ rhs;
     }
     #[inline(always)]
     fn bit_not(self) -> Self {
@@ -1423,11 +1423,11 @@ const impl Int for isize {
     }
     #[inline(always)]
     fn from_hex_bits(
-        __text: &::core::primitive::str
+        text: &::core::primitive::str
     ) -> ::core::option::Option<Self> {
-        return match <Self as Int>::Unsigned::from_str_radix(__text, 16) {
-            ::core::result::Result::Ok(__it) => {
-                ::core::option::Option::Some(__it as Self)
+        return match <Self as Int>::Unsigned::from_str_radix(text, 16) {
+            ::core::result::Result::Ok(it) => {
+                ::core::option::Option::Some(it as Self)
             }
             ::core::result::Result::Err(_) => ::core::option::Option::None,
         };
@@ -1438,8 +1438,8 @@ const impl Int for isize {
             clippy::unnecessary_cast,
             reason = "`u128` is its own unsigned type"
         )]
-        let __bits = self as <Self as Int>::Unsigned as ::core::primitive::u128;
-        return __bits;
+        let bits = self as <Self as Int>::Unsigned as ::core::primitive::u128;
+        return bits;
     }
 }
 const impl Int for u8 {
@@ -1917,51 +1917,51 @@ const impl Int for u8 {
     #[inline(always)]
     fn checked_add(
         self,
-        __rhs: Self,
+        rhs: Self,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_add(__rhs);
+        return (&self).checked_add(rhs);
     }
     #[inline(always)]
     fn checked_sub(
         self,
-        __rhs: Self,
+        rhs: Self,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_sub(__rhs);
+        return (&self).checked_sub(rhs);
     }
     #[inline(always)]
     fn checked_mul(
         self,
-        __rhs: Self,
+        rhs: Self,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_mul(__rhs);
+        return (&self).checked_mul(rhs);
     }
     #[inline(always)]
     fn checked_div(
         self,
-        __rhs: Self,
+        rhs: Self,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_div(__rhs);
+        return (&self).checked_div(rhs);
     }
     #[inline(always)]
     fn checked_rem(
         self,
-        __rhs: Self,
+        rhs: Self,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_rem(__rhs);
+        return (&self).checked_rem(rhs);
     }
     #[inline(always)]
     fn checked_shl(
         self,
-        __rhs: ::core::primitive::u32,
+        rhs: ::core::primitive::u32,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_shl(__rhs);
+        return (&self).checked_shl(rhs);
     }
     #[inline(always)]
     fn checked_shr(
         self,
-        __rhs: ::core::primitive::u32,
+        rhs: ::core::primitive::u32,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_shr(__rhs);
+        return (&self).checked_shr(rhs);
     }
     #[inline(always)]
     fn checked_neg(self) -> ::core::option::Option<Self> {
@@ -1974,23 +1974,23 @@ const impl Int for u8 {
     #[inline(always)]
     fn bit_and(
         self,
-        __rhs: Self,
+        rhs: Self,
     ) -> Self {
-        return self & __rhs;
+        return self & rhs;
     }
     #[inline(always)]
     fn bit_or(
         self,
-        __rhs: Self,
+        rhs: Self,
     ) -> Self {
-        return self | __rhs;
+        return self | rhs;
     }
     #[inline(always)]
     fn bit_xor(
         self,
-        __rhs: Self,
+        rhs: Self,
     ) -> Self {
-        return self ^ __rhs;
+        return self ^ rhs;
     }
     #[inline(always)]
     fn bit_not(self) -> Self {
@@ -1998,11 +1998,11 @@ const impl Int for u8 {
     }
     #[inline(always)]
     fn from_hex_bits(
-        __text: &::core::primitive::str
+        text: &::core::primitive::str
     ) -> ::core::option::Option<Self> {
-        return match <Self as Int>::Unsigned::from_str_radix(__text, 16) {
-            ::core::result::Result::Ok(__it) => {
-                ::core::option::Option::Some(__it as Self)
+        return match <Self as Int>::Unsigned::from_str_radix(text, 16) {
+            ::core::result::Result::Ok(it) => {
+                ::core::option::Option::Some(it as Self)
             }
             ::core::result::Result::Err(_) => ::core::option::Option::None,
         };
@@ -2013,8 +2013,8 @@ const impl Int for u8 {
             clippy::unnecessary_cast,
             reason = "`u128` is its own unsigned type"
         )]
-        let __bits = self as <Self as Int>::Unsigned as ::core::primitive::u128;
-        return __bits;
+        let bits = self as <Self as Int>::Unsigned as ::core::primitive::u128;
+        return bits;
     }
 }
 const impl Int for u16 {
@@ -2492,51 +2492,51 @@ const impl Int for u16 {
     #[inline(always)]
     fn checked_add(
         self,
-        __rhs: Self,
+        rhs: Self,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_add(__rhs);
+        return (&self).checked_add(rhs);
     }
     #[inline(always)]
     fn checked_sub(
         self,
-        __rhs: Self,
+        rhs: Self,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_sub(__rhs);
+        return (&self).checked_sub(rhs);
     }
     #[inline(always)]
     fn checked_mul(
         self,
-        __rhs: Self,
+        rhs: Self,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_mul(__rhs);
+        return (&self).checked_mul(rhs);
     }
     #[inline(always)]
     fn checked_div(
         self,
-        __rhs: Self,
+        rhs: Self,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_div(__rhs);
+        return (&self).checked_div(rhs);
     }
     #[inline(always)]
     fn checked_rem(
         self,
-        __rhs: Self,
+        rhs: Self,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_rem(__rhs);
+        return (&self).checked_rem(rhs);
     }
     #[inline(always)]
     fn checked_shl(
         self,
-        __rhs: ::core::primitive::u32,
+        rhs: ::core::primitive::u32,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_shl(__rhs);
+        return (&self).checked_shl(rhs);
     }
     #[inline(always)]
     fn checked_shr(
         self,
-        __rhs: ::core::primitive::u32,
+        rhs: ::core::primitive::u32,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_shr(__rhs);
+        return (&self).checked_shr(rhs);
     }
     #[inline(always)]
     fn checked_neg(self) -> ::core::option::Option<Self> {
@@ -2549,23 +2549,23 @@ const impl Int for u16 {
     #[inline(always)]
     fn bit_and(
         self,
-        __rhs: Self,
+        rhs: Self,
     ) -> Self {
-        return self & __rhs;
+        return self & rhs;
     }
     #[inline(always)]
     fn bit_or(
         self,
-        __rhs: Self,
+        rhs: Self,
     ) -> Self {
-        return self | __rhs;
+        return self | rhs;
     }
     #[inline(always)]
     fn bit_xor(
         self,
-        __rhs: Self,
+        rhs: Self,
     ) -> Self {
-        return self ^ __rhs;
+        return self ^ rhs;
     }
     #[inline(always)]
     fn bit_not(self) -> Self {
@@ -2573,11 +2573,11 @@ const impl Int for u16 {
     }
     #[inline(always)]
     fn from_hex_bits(
-        __text: &::core::primitive::str
+        text: &::core::primitive::str
     ) -> ::core::option::Option<Self> {
-        return match <Self as Int>::Unsigned::from_str_radix(__text, 16) {
-            ::core::result::Result::Ok(__it) => {
-                ::core::option::Option::Some(__it as Self)
+        return match <Self as Int>::Unsigned::from_str_radix(text, 16) {
+            ::core::result::Result::Ok(it) => {
+                ::core::option::Option::Some(it as Self)
             }
             ::core::result::Result::Err(_) => ::core::option::Option::None,
         };
@@ -2588,8 +2588,8 @@ const impl Int for u16 {
             clippy::unnecessary_cast,
             reason = "`u128` is its own unsigned type"
         )]
-        let __bits = self as <Self as Int>::Unsigned as ::core::primitive::u128;
-        return __bits;
+        let bits = self as <Self as Int>::Unsigned as ::core::primitive::u128;
+        return bits;
     }
 }
 const impl Int for u32 {
@@ -3067,51 +3067,51 @@ const impl Int for u32 {
     #[inline(always)]
     fn checked_add(
         self,
-        __rhs: Self,
+        rhs: Self,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_add(__rhs);
+        return (&self).checked_add(rhs);
     }
     #[inline(always)]
     fn checked_sub(
         self,
-        __rhs: Self,
+        rhs: Self,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_sub(__rhs);
+        return (&self).checked_sub(rhs);
     }
     #[inline(always)]
     fn checked_mul(
         self,
-        __rhs: Self,
+        rhs: Self,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_mul(__rhs);
+        return (&self).checked_mul(rhs);
     }
     #[inline(always)]
     fn checked_div(
         self,
-        __rhs: Self,
+        rhs: Self,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_div(__rhs);
+        return (&self).checked_div(rhs);
     }
     #[inline(always)]
     fn checked_rem(
         self,
-        __rhs: Self,
+        rhs: Self,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_rem(__rhs);
+        return (&self).checked_rem(rhs);
     }
     #[inline(always)]
     fn checked_shl(
         self,
-        __rhs: ::core::primitive::u32,
+        rhs: ::core::primitive::u32,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_shl(__rhs);
+        return (&self).checked_shl(rhs);
     }
     #[inline(always)]
     fn checked_shr(
         self,
-        __rhs: ::core::primitive::u32,
+        rhs: ::core::primitive::u32,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_shr(__rhs);
+        return (&self).checked_shr(rhs);
     }
     #[inline(always)]
     fn checked_neg(self) -> ::core::option::Option<Self> {
@@ -3124,23 +3124,23 @@ const impl Int for u32 {
     #[inline(always)]
     fn bit_and(
         self,
-        __rhs: Self,
+        rhs: Self,
     ) -> Self {
-        return self & __rhs;
+        return self & rhs;
     }
     #[inline(always)]
     fn bit_or(
         self,
-        __rhs: Self,
+        rhs: Self,
     ) -> Self {
-        return self | __rhs;
+        return self | rhs;
     }
     #[inline(always)]
     fn bit_xor(
         self,
-        __rhs: Self,
+        rhs: Self,
     ) -> Self {
-        return self ^ __rhs;
+        return self ^ rhs;
     }
     #[inline(always)]
     fn bit_not(self) -> Self {
@@ -3148,11 +3148,11 @@ const impl Int for u32 {
     }
     #[inline(always)]
     fn from_hex_bits(
-        __text: &::core::primitive::str
+        text: &::core::primitive::str
     ) -> ::core::option::Option<Self> {
-        return match <Self as Int>::Unsigned::from_str_radix(__text, 16) {
-            ::core::result::Result::Ok(__it) => {
-                ::core::option::Option::Some(__it as Self)
+        return match <Self as Int>::Unsigned::from_str_radix(text, 16) {
+            ::core::result::Result::Ok(it) => {
+                ::core::option::Option::Some(it as Self)
             }
             ::core::result::Result::Err(_) => ::core::option::Option::None,
         };
@@ -3163,8 +3163,8 @@ const impl Int for u32 {
             clippy::unnecessary_cast,
             reason = "`u128` is its own unsigned type"
         )]
-        let __bits = self as <Self as Int>::Unsigned as ::core::primitive::u128;
-        return __bits;
+        let bits = self as <Self as Int>::Unsigned as ::core::primitive::u128;
+        return bits;
     }
 }
 const impl Int for u64 {
@@ -3642,51 +3642,51 @@ const impl Int for u64 {
     #[inline(always)]
     fn checked_add(
         self,
-        __rhs: Self,
+        rhs: Self,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_add(__rhs);
+        return (&self).checked_add(rhs);
     }
     #[inline(always)]
     fn checked_sub(
         self,
-        __rhs: Self,
+        rhs: Self,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_sub(__rhs);
+        return (&self).checked_sub(rhs);
     }
     #[inline(always)]
     fn checked_mul(
         self,
-        __rhs: Self,
+        rhs: Self,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_mul(__rhs);
+        return (&self).checked_mul(rhs);
     }
     #[inline(always)]
     fn checked_div(
         self,
-        __rhs: Self,
+        rhs: Self,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_div(__rhs);
+        return (&self).checked_div(rhs);
     }
     #[inline(always)]
     fn checked_rem(
         self,
-        __rhs: Self,
+        rhs: Self,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_rem(__rhs);
+        return (&self).checked_rem(rhs);
     }
     #[inline(always)]
     fn checked_shl(
         self,
-        __rhs: ::core::primitive::u32,
+        rhs: ::core::primitive::u32,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_shl(__rhs);
+        return (&self).checked_shl(rhs);
     }
     #[inline(always)]
     fn checked_shr(
         self,
-        __rhs: ::core::primitive::u32,
+        rhs: ::core::primitive::u32,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_shr(__rhs);
+        return (&self).checked_shr(rhs);
     }
     #[inline(always)]
     fn checked_neg(self) -> ::core::option::Option<Self> {
@@ -3699,23 +3699,23 @@ const impl Int for u64 {
     #[inline(always)]
     fn bit_and(
         self,
-        __rhs: Self,
+        rhs: Self,
     ) -> Self {
-        return self & __rhs;
+        return self & rhs;
     }
     #[inline(always)]
     fn bit_or(
         self,
-        __rhs: Self,
+        rhs: Self,
     ) -> Self {
-        return self | __rhs;
+        return self | rhs;
     }
     #[inline(always)]
     fn bit_xor(
         self,
-        __rhs: Self,
+        rhs: Self,
     ) -> Self {
-        return self ^ __rhs;
+        return self ^ rhs;
     }
     #[inline(always)]
     fn bit_not(self) -> Self {
@@ -3723,11 +3723,11 @@ const impl Int for u64 {
     }
     #[inline(always)]
     fn from_hex_bits(
-        __text: &::core::primitive::str
+        text: &::core::primitive::str
     ) -> ::core::option::Option<Self> {
-        return match <Self as Int>::Unsigned::from_str_radix(__text, 16) {
-            ::core::result::Result::Ok(__it) => {
-                ::core::option::Option::Some(__it as Self)
+        return match <Self as Int>::Unsigned::from_str_radix(text, 16) {
+            ::core::result::Result::Ok(it) => {
+                ::core::option::Option::Some(it as Self)
             }
             ::core::result::Result::Err(_) => ::core::option::Option::None,
         };
@@ -3738,8 +3738,8 @@ const impl Int for u64 {
             clippy::unnecessary_cast,
             reason = "`u128` is its own unsigned type"
         )]
-        let __bits = self as <Self as Int>::Unsigned as ::core::primitive::u128;
-        return __bits;
+        let bits = self as <Self as Int>::Unsigned as ::core::primitive::u128;
+        return bits;
     }
 }
 const impl Int for u128 {
@@ -4217,51 +4217,51 @@ const impl Int for u128 {
     #[inline(always)]
     fn checked_add(
         self,
-        __rhs: Self,
+        rhs: Self,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_add(__rhs);
+        return (&self).checked_add(rhs);
     }
     #[inline(always)]
     fn checked_sub(
         self,
-        __rhs: Self,
+        rhs: Self,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_sub(__rhs);
+        return (&self).checked_sub(rhs);
     }
     #[inline(always)]
     fn checked_mul(
         self,
-        __rhs: Self,
+        rhs: Self,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_mul(__rhs);
+        return (&self).checked_mul(rhs);
     }
     #[inline(always)]
     fn checked_div(
         self,
-        __rhs: Self,
+        rhs: Self,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_div(__rhs);
+        return (&self).checked_div(rhs);
     }
     #[inline(always)]
     fn checked_rem(
         self,
-        __rhs: Self,
+        rhs: Self,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_rem(__rhs);
+        return (&self).checked_rem(rhs);
     }
     #[inline(always)]
     fn checked_shl(
         self,
-        __rhs: ::core::primitive::u32,
+        rhs: ::core::primitive::u32,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_shl(__rhs);
+        return (&self).checked_shl(rhs);
     }
     #[inline(always)]
     fn checked_shr(
         self,
-        __rhs: ::core::primitive::u32,
+        rhs: ::core::primitive::u32,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_shr(__rhs);
+        return (&self).checked_shr(rhs);
     }
     #[inline(always)]
     fn checked_neg(self) -> ::core::option::Option<Self> {
@@ -4274,23 +4274,23 @@ const impl Int for u128 {
     #[inline(always)]
     fn bit_and(
         self,
-        __rhs: Self,
+        rhs: Self,
     ) -> Self {
-        return self & __rhs;
+        return self & rhs;
     }
     #[inline(always)]
     fn bit_or(
         self,
-        __rhs: Self,
+        rhs: Self,
     ) -> Self {
-        return self | __rhs;
+        return self | rhs;
     }
     #[inline(always)]
     fn bit_xor(
         self,
-        __rhs: Self,
+        rhs: Self,
     ) -> Self {
-        return self ^ __rhs;
+        return self ^ rhs;
     }
     #[inline(always)]
     fn bit_not(self) -> Self {
@@ -4298,11 +4298,11 @@ const impl Int for u128 {
     }
     #[inline(always)]
     fn from_hex_bits(
-        __text: &::core::primitive::str
+        text: &::core::primitive::str
     ) -> ::core::option::Option<Self> {
-        return match <Self as Int>::Unsigned::from_str_radix(__text, 16) {
-            ::core::result::Result::Ok(__it) => {
-                ::core::option::Option::Some(__it as Self)
+        return match <Self as Int>::Unsigned::from_str_radix(text, 16) {
+            ::core::result::Result::Ok(it) => {
+                ::core::option::Option::Some(it as Self)
             }
             ::core::result::Result::Err(_) => ::core::option::Option::None,
         };
@@ -4313,8 +4313,8 @@ const impl Int for u128 {
             clippy::unnecessary_cast,
             reason = "`u128` is its own unsigned type"
         )]
-        let __bits = self as <Self as Int>::Unsigned as ::core::primitive::u128;
-        return __bits;
+        let bits = self as <Self as Int>::Unsigned as ::core::primitive::u128;
+        return bits;
     }
 }
 const impl Int for i8 {
@@ -4792,51 +4792,51 @@ const impl Int for i8 {
     #[inline(always)]
     fn checked_add(
         self,
-        __rhs: Self,
+        rhs: Self,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_add(__rhs);
+        return (&self).checked_add(rhs);
     }
     #[inline(always)]
     fn checked_sub(
         self,
-        __rhs: Self,
+        rhs: Self,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_sub(__rhs);
+        return (&self).checked_sub(rhs);
     }
     #[inline(always)]
     fn checked_mul(
         self,
-        __rhs: Self,
+        rhs: Self,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_mul(__rhs);
+        return (&self).checked_mul(rhs);
     }
     #[inline(always)]
     fn checked_div(
         self,
-        __rhs: Self,
+        rhs: Self,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_div(__rhs);
+        return (&self).checked_div(rhs);
     }
     #[inline(always)]
     fn checked_rem(
         self,
-        __rhs: Self,
+        rhs: Self,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_rem(__rhs);
+        return (&self).checked_rem(rhs);
     }
     #[inline(always)]
     fn checked_shl(
         self,
-        __rhs: ::core::primitive::u32,
+        rhs: ::core::primitive::u32,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_shl(__rhs);
+        return (&self).checked_shl(rhs);
     }
     #[inline(always)]
     fn checked_shr(
         self,
-        __rhs: ::core::primitive::u32,
+        rhs: ::core::primitive::u32,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_shr(__rhs);
+        return (&self).checked_shr(rhs);
     }
     #[inline(always)]
     fn checked_neg(self) -> ::core::option::Option<Self> {
@@ -4849,23 +4849,23 @@ const impl Int for i8 {
     #[inline(always)]
     fn bit_and(
         self,
-        __rhs: Self,
+        rhs: Self,
     ) -> Self {
-        return self & __rhs;
+        return self & rhs;
     }
     #[inline(always)]
     fn bit_or(
         self,
-        __rhs: Self,
+        rhs: Self,
     ) -> Self {
-        return self | __rhs;
+        return self | rhs;
     }
     #[inline(always)]
     fn bit_xor(
         self,
-        __rhs: Self,
+        rhs: Self,
     ) -> Self {
-        return self ^ __rhs;
+        return self ^ rhs;
     }
     #[inline(always)]
     fn bit_not(self) -> Self {
@@ -4873,11 +4873,11 @@ const impl Int for i8 {
     }
     #[inline(always)]
     fn from_hex_bits(
-        __text: &::core::primitive::str
+        text: &::core::primitive::str
     ) -> ::core::option::Option<Self> {
-        return match <Self as Int>::Unsigned::from_str_radix(__text, 16) {
-            ::core::result::Result::Ok(__it) => {
-                ::core::option::Option::Some(__it as Self)
+        return match <Self as Int>::Unsigned::from_str_radix(text, 16) {
+            ::core::result::Result::Ok(it) => {
+                ::core::option::Option::Some(it as Self)
             }
             ::core::result::Result::Err(_) => ::core::option::Option::None,
         };
@@ -4888,8 +4888,8 @@ const impl Int for i8 {
             clippy::unnecessary_cast,
             reason = "`u128` is its own unsigned type"
         )]
-        let __bits = self as <Self as Int>::Unsigned as ::core::primitive::u128;
-        return __bits;
+        let bits = self as <Self as Int>::Unsigned as ::core::primitive::u128;
+        return bits;
     }
 }
 const impl Int for i16 {
@@ -5367,51 +5367,51 @@ const impl Int for i16 {
     #[inline(always)]
     fn checked_add(
         self,
-        __rhs: Self,
+        rhs: Self,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_add(__rhs);
+        return (&self).checked_add(rhs);
     }
     #[inline(always)]
     fn checked_sub(
         self,
-        __rhs: Self,
+        rhs: Self,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_sub(__rhs);
+        return (&self).checked_sub(rhs);
     }
     #[inline(always)]
     fn checked_mul(
         self,
-        __rhs: Self,
+        rhs: Self,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_mul(__rhs);
+        return (&self).checked_mul(rhs);
     }
     #[inline(always)]
     fn checked_div(
         self,
-        __rhs: Self,
+        rhs: Self,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_div(__rhs);
+        return (&self).checked_div(rhs);
     }
     #[inline(always)]
     fn checked_rem(
         self,
-        __rhs: Self,
+        rhs: Self,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_rem(__rhs);
+        return (&self).checked_rem(rhs);
     }
     #[inline(always)]
     fn checked_shl(
         self,
-        __rhs: ::core::primitive::u32,
+        rhs: ::core::primitive::u32,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_shl(__rhs);
+        return (&self).checked_shl(rhs);
     }
     #[inline(always)]
     fn checked_shr(
         self,
-        __rhs: ::core::primitive::u32,
+        rhs: ::core::primitive::u32,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_shr(__rhs);
+        return (&self).checked_shr(rhs);
     }
     #[inline(always)]
     fn checked_neg(self) -> ::core::option::Option<Self> {
@@ -5424,23 +5424,23 @@ const impl Int for i16 {
     #[inline(always)]
     fn bit_and(
         self,
-        __rhs: Self,
+        rhs: Self,
     ) -> Self {
-        return self & __rhs;
+        return self & rhs;
     }
     #[inline(always)]
     fn bit_or(
         self,
-        __rhs: Self,
+        rhs: Self,
     ) -> Self {
-        return self | __rhs;
+        return self | rhs;
     }
     #[inline(always)]
     fn bit_xor(
         self,
-        __rhs: Self,
+        rhs: Self,
     ) -> Self {
-        return self ^ __rhs;
+        return self ^ rhs;
     }
     #[inline(always)]
     fn bit_not(self) -> Self {
@@ -5448,11 +5448,11 @@ const impl Int for i16 {
     }
     #[inline(always)]
     fn from_hex_bits(
-        __text: &::core::primitive::str
+        text: &::core::primitive::str
     ) -> ::core::option::Option<Self> {
-        return match <Self as Int>::Unsigned::from_str_radix(__text, 16) {
-            ::core::result::Result::Ok(__it) => {
-                ::core::option::Option::Some(__it as Self)
+        return match <Self as Int>::Unsigned::from_str_radix(text, 16) {
+            ::core::result::Result::Ok(it) => {
+                ::core::option::Option::Some(it as Self)
             }
             ::core::result::Result::Err(_) => ::core::option::Option::None,
         };
@@ -5463,8 +5463,8 @@ const impl Int for i16 {
             clippy::unnecessary_cast,
             reason = "`u128` is its own unsigned type"
         )]
-        let __bits = self as <Self as Int>::Unsigned as ::core::primitive::u128;
-        return __bits;
+        let bits = self as <Self as Int>::Unsigned as ::core::primitive::u128;
+        return bits;
     }
 }
 const impl Int for i32 {
@@ -5942,51 +5942,51 @@ const impl Int for i32 {
     #[inline(always)]
     fn checked_add(
         self,
-        __rhs: Self,
+        rhs: Self,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_add(__rhs);
+        return (&self).checked_add(rhs);
     }
     #[inline(always)]
     fn checked_sub(
         self,
-        __rhs: Self,
+        rhs: Self,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_sub(__rhs);
+        return (&self).checked_sub(rhs);
     }
     #[inline(always)]
     fn checked_mul(
         self,
-        __rhs: Self,
+        rhs: Self,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_mul(__rhs);
+        return (&self).checked_mul(rhs);
     }
     #[inline(always)]
     fn checked_div(
         self,
-        __rhs: Self,
+        rhs: Self,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_div(__rhs);
+        return (&self).checked_div(rhs);
     }
     #[inline(always)]
     fn checked_rem(
         self,
-        __rhs: Self,
+        rhs: Self,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_rem(__rhs);
+        return (&self).checked_rem(rhs);
     }
     #[inline(always)]
     fn checked_shl(
         self,
-        __rhs: ::core::primitive::u32,
+        rhs: ::core::primitive::u32,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_shl(__rhs);
+        return (&self).checked_shl(rhs);
     }
     #[inline(always)]
     fn checked_shr(
         self,
-        __rhs: ::core::primitive::u32,
+        rhs: ::core::primitive::u32,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_shr(__rhs);
+        return (&self).checked_shr(rhs);
     }
     #[inline(always)]
     fn checked_neg(self) -> ::core::option::Option<Self> {
@@ -5999,23 +5999,23 @@ const impl Int for i32 {
     #[inline(always)]
     fn bit_and(
         self,
-        __rhs: Self,
+        rhs: Self,
     ) -> Self {
-        return self & __rhs;
+        return self & rhs;
     }
     #[inline(always)]
     fn bit_or(
         self,
-        __rhs: Self,
+        rhs: Self,
     ) -> Self {
-        return self | __rhs;
+        return self | rhs;
     }
     #[inline(always)]
     fn bit_xor(
         self,
-        __rhs: Self,
+        rhs: Self,
     ) -> Self {
-        return self ^ __rhs;
+        return self ^ rhs;
     }
     #[inline(always)]
     fn bit_not(self) -> Self {
@@ -6023,11 +6023,11 @@ const impl Int for i32 {
     }
     #[inline(always)]
     fn from_hex_bits(
-        __text: &::core::primitive::str
+        text: &::core::primitive::str
     ) -> ::core::option::Option<Self> {
-        return match <Self as Int>::Unsigned::from_str_radix(__text, 16) {
-            ::core::result::Result::Ok(__it) => {
-                ::core::option::Option::Some(__it as Self)
+        return match <Self as Int>::Unsigned::from_str_radix(text, 16) {
+            ::core::result::Result::Ok(it) => {
+                ::core::option::Option::Some(it as Self)
             }
             ::core::result::Result::Err(_) => ::core::option::Option::None,
         };
@@ -6038,8 +6038,8 @@ const impl Int for i32 {
             clippy::unnecessary_cast,
             reason = "`u128` is its own unsigned type"
         )]
-        let __bits = self as <Self as Int>::Unsigned as ::core::primitive::u128;
-        return __bits;
+        let bits = self as <Self as Int>::Unsigned as ::core::primitive::u128;
+        return bits;
     }
 }
 const impl Int for i64 {
@@ -6517,51 +6517,51 @@ const impl Int for i64 {
     #[inline(always)]
     fn checked_add(
         self,
-        __rhs: Self,
+        rhs: Self,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_add(__rhs);
+        return (&self).checked_add(rhs);
     }
     #[inline(always)]
     fn checked_sub(
         self,
-        __rhs: Self,
+        rhs: Self,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_sub(__rhs);
+        return (&self).checked_sub(rhs);
     }
     #[inline(always)]
     fn checked_mul(
         self,
-        __rhs: Self,
+        rhs: Self,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_mul(__rhs);
+        return (&self).checked_mul(rhs);
     }
     #[inline(always)]
     fn checked_div(
         self,
-        __rhs: Self,
+        rhs: Self,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_div(__rhs);
+        return (&self).checked_div(rhs);
     }
     #[inline(always)]
     fn checked_rem(
         self,
-        __rhs: Self,
+        rhs: Self,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_rem(__rhs);
+        return (&self).checked_rem(rhs);
     }
     #[inline(always)]
     fn checked_shl(
         self,
-        __rhs: ::core::primitive::u32,
+        rhs: ::core::primitive::u32,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_shl(__rhs);
+        return (&self).checked_shl(rhs);
     }
     #[inline(always)]
     fn checked_shr(
         self,
-        __rhs: ::core::primitive::u32,
+        rhs: ::core::primitive::u32,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_shr(__rhs);
+        return (&self).checked_shr(rhs);
     }
     #[inline(always)]
     fn checked_neg(self) -> ::core::option::Option<Self> {
@@ -6574,23 +6574,23 @@ const impl Int for i64 {
     #[inline(always)]
     fn bit_and(
         self,
-        __rhs: Self,
+        rhs: Self,
     ) -> Self {
-        return self & __rhs;
+        return self & rhs;
     }
     #[inline(always)]
     fn bit_or(
         self,
-        __rhs: Self,
+        rhs: Self,
     ) -> Self {
-        return self | __rhs;
+        return self | rhs;
     }
     #[inline(always)]
     fn bit_xor(
         self,
-        __rhs: Self,
+        rhs: Self,
     ) -> Self {
-        return self ^ __rhs;
+        return self ^ rhs;
     }
     #[inline(always)]
     fn bit_not(self) -> Self {
@@ -6598,11 +6598,11 @@ const impl Int for i64 {
     }
     #[inline(always)]
     fn from_hex_bits(
-        __text: &::core::primitive::str
+        text: &::core::primitive::str
     ) -> ::core::option::Option<Self> {
-        return match <Self as Int>::Unsigned::from_str_radix(__text, 16) {
-            ::core::result::Result::Ok(__it) => {
-                ::core::option::Option::Some(__it as Self)
+        return match <Self as Int>::Unsigned::from_str_radix(text, 16) {
+            ::core::result::Result::Ok(it) => {
+                ::core::option::Option::Some(it as Self)
             }
             ::core::result::Result::Err(_) => ::core::option::Option::None,
         };
@@ -6613,8 +6613,8 @@ const impl Int for i64 {
             clippy::unnecessary_cast,
             reason = "`u128` is its own unsigned type"
         )]
-        let __bits = self as <Self as Int>::Unsigned as ::core::primitive::u128;
-        return __bits;
+        let bits = self as <Self as Int>::Unsigned as ::core::primitive::u128;
+        return bits;
     }
 }
 const impl Int for i128 {
@@ -7092,51 +7092,51 @@ const impl Int for i128 {
     #[inline(always)]
     fn checked_add(
         self,
-        __rhs: Self,
+        rhs: Self,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_add(__rhs);
+        return (&self).checked_add(rhs);
     }
     #[inline(always)]
     fn checked_sub(
         self,
-        __rhs: Self,
+        rhs: Self,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_sub(__rhs);
+        return (&self).checked_sub(rhs);
     }
     #[inline(always)]
     fn checked_mul(
         self,
-        __rhs: Self,
+        rhs: Self,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_mul(__rhs);
+        return (&self).checked_mul(rhs);
     }
     #[inline(always)]
     fn checked_div(
         self,
-        __rhs: Self,
+        rhs: Self,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_div(__rhs);
+        return (&self).checked_div(rhs);
     }
     #[inline(always)]
     fn checked_rem(
         self,
-        __rhs: Self,
+        rhs: Self,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_rem(__rhs);
+        return (&self).checked_rem(rhs);
     }
     #[inline(always)]
     fn checked_shl(
         self,
-        __rhs: ::core::primitive::u32,
+        rhs: ::core::primitive::u32,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_shl(__rhs);
+        return (&self).checked_shl(rhs);
     }
     #[inline(always)]
     fn checked_shr(
         self,
-        __rhs: ::core::primitive::u32,
+        rhs: ::core::primitive::u32,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_shr(__rhs);
+        return (&self).checked_shr(rhs);
     }
     #[inline(always)]
     fn checked_neg(self) -> ::core::option::Option<Self> {
@@ -7149,23 +7149,23 @@ const impl Int for i128 {
     #[inline(always)]
     fn bit_and(
         self,
-        __rhs: Self,
+        rhs: Self,
     ) -> Self {
-        return self & __rhs;
+        return self & rhs;
     }
     #[inline(always)]
     fn bit_or(
         self,
-        __rhs: Self,
+        rhs: Self,
     ) -> Self {
-        return self | __rhs;
+        return self | rhs;
     }
     #[inline(always)]
     fn bit_xor(
         self,
-        __rhs: Self,
+        rhs: Self,
     ) -> Self {
-        return self ^ __rhs;
+        return self ^ rhs;
     }
     #[inline(always)]
     fn bit_not(self) -> Self {
@@ -7173,11 +7173,11 @@ const impl Int for i128 {
     }
     #[inline(always)]
     fn from_hex_bits(
-        __text: &::core::primitive::str
+        text: &::core::primitive::str
     ) -> ::core::option::Option<Self> {
-        return match <Self as Int>::Unsigned::from_str_radix(__text, 16) {
-            ::core::result::Result::Ok(__it) => {
-                ::core::option::Option::Some(__it as Self)
+        return match <Self as Int>::Unsigned::from_str_radix(text, 16) {
+            ::core::result::Result::Ok(it) => {
+                ::core::option::Option::Some(it as Self)
             }
             ::core::result::Result::Err(_) => ::core::option::Option::None,
         };
@@ -7188,8 +7188,8 @@ const impl Int for i128 {
             clippy::unnecessary_cast,
             reason = "`u128` is its own unsigned type"
         )]
-        let __bits = self as <Self as Int>::Unsigned as ::core::primitive::u128;
-        return __bits;
+        let bits = self as <Self as Int>::Unsigned as ::core::primitive::u128;
+        return bits;
     }
 }
 /// A signed primitive integer: the functions only signed integers have.
@@ -9089,16 +9089,16 @@ const impl TryIntoPrim for usize {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_usize(self) -> ::core::result::Result<usize, ()> {
-        let __r = self;
-        return ::core::result::Result::Ok(__r as usize);
+        let r = self;
+        return ::core::result::Result::Ok(r as usize);
     }
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_isize(self) -> ::core::result::Result<isize, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::isize;
-        return if __t as ::core::primitive::usize == __r && __t >= 0 {
-            ::core::result::Result::Ok(__t)
+        let r = self;
+        let t = r as ::core::primitive::isize;
+        return if t as ::core::primitive::usize == r && t >= 0 {
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -9107,10 +9107,10 @@ const impl TryIntoPrim for usize {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u8(self) -> ::core::result::Result<u8, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::u8;
-        return if __t as ::core::primitive::usize == __r {
-            ::core::result::Result::Ok(__t)
+        let r = self;
+        let t = r as ::core::primitive::u8;
+        return if t as ::core::primitive::usize == r {
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -9120,17 +9120,17 @@ const impl TryIntoPrim for usize {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u16(self) -> ::core::result::Result<u16, ()> {
-        let __r = self;
-        return ::core::result::Result::Ok(__r as u16);
+        let r = self;
+        return ::core::result::Result::Ok(r as u16);
     }
     #[cfg(any(target_pointer_width = "32", target_pointer_width = "64"))]
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u16(self) -> ::core::result::Result<u16, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::u16;
-        return if __t as ::core::primitive::usize == __r {
-            ::core::result::Result::Ok(__t)
+        let r = self;
+        let t = r as ::core::primitive::u16;
+        return if t as ::core::primitive::usize == r {
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -9140,17 +9140,17 @@ const impl TryIntoPrim for usize {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u32(self) -> ::core::result::Result<u32, ()> {
-        let __r = self;
-        return ::core::result::Result::Ok(__r as u32);
+        let r = self;
+        return ::core::result::Result::Ok(r as u32);
     }
     #[cfg(target_pointer_width = "64")]
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u32(self) -> ::core::result::Result<u32, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::u32;
-        return if __t as ::core::primitive::usize == __r {
-            ::core::result::Result::Ok(__t)
+        let r = self;
+        let t = r as ::core::primitive::u32;
+        return if t as ::core::primitive::usize == r {
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -9159,22 +9159,22 @@ const impl TryIntoPrim for usize {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u64(self) -> ::core::result::Result<u64, ()> {
-        let __r = self;
-        return ::core::result::Result::Ok(__r as u64);
+        let r = self;
+        return ::core::result::Result::Ok(r as u64);
     }
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u128(self) -> ::core::result::Result<u128, ()> {
-        let __r = self;
-        return ::core::result::Result::Ok(__r as u128);
+        let r = self;
+        return ::core::result::Result::Ok(r as u128);
     }
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i8(self) -> ::core::result::Result<i8, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::i8;
-        return if __t as ::core::primitive::usize == __r && __t >= 0 {
-            ::core::result::Result::Ok(__t)
+        let r = self;
+        let t = r as ::core::primitive::i8;
+        return if t as ::core::primitive::usize == r && t >= 0 {
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -9183,10 +9183,10 @@ const impl TryIntoPrim for usize {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i16(self) -> ::core::result::Result<i16, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::i16;
-        return if __t as ::core::primitive::usize == __r && __t >= 0 {
-            ::core::result::Result::Ok(__t)
+        let r = self;
+        let t = r as ::core::primitive::i16;
+        return if t as ::core::primitive::usize == r && t >= 0 {
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -9196,17 +9196,17 @@ const impl TryIntoPrim for usize {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i32(self) -> ::core::result::Result<i32, ()> {
-        let __r = self;
-        return ::core::result::Result::Ok(__r as i32);
+        let r = self;
+        return ::core::result::Result::Ok(r as i32);
     }
     #[cfg(any(target_pointer_width = "32", target_pointer_width = "64"))]
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i32(self) -> ::core::result::Result<i32, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::i32;
-        return if __t as ::core::primitive::usize == __r && __t >= 0 {
-            ::core::result::Result::Ok(__t)
+        let r = self;
+        let t = r as ::core::primitive::i32;
+        return if t as ::core::primitive::usize == r && t >= 0 {
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -9216,17 +9216,17 @@ const impl TryIntoPrim for usize {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i64(self) -> ::core::result::Result<i64, ()> {
-        let __r = self;
-        return ::core::result::Result::Ok(__r as i64);
+        let r = self;
+        return ::core::result::Result::Ok(r as i64);
     }
     #[cfg(target_pointer_width = "64")]
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i64(self) -> ::core::result::Result<i64, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::i64;
-        return if __t as ::core::primitive::usize == __r && __t >= 0 {
-            ::core::result::Result::Ok(__t)
+        let r = self;
+        let t = r as ::core::primitive::i64;
+        return if t as ::core::primitive::usize == r && t >= 0 {
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -9235,24 +9235,24 @@ const impl TryIntoPrim for usize {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i128(self) -> ::core::result::Result<i128, ()> {
-        let __r = self;
-        return ::core::result::Result::Ok(__r as i128);
+        let r = self;
+        return ::core::result::Result::Ok(r as i128);
     }
     #[cfg(target_pointer_width = "16")]
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_f32(self) -> ::core::result::Result<f32, ()> {
-        let __r = self;
-        return ::core::result::Result::Ok(__r as f32);
+        let r = self;
+        return ::core::result::Result::Ok(r as f32);
     }
     #[cfg(target_pointer_width = "32")]
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_f32(self) -> ::core::result::Result<f32, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::f32;
-        return if __t as ::core::primitive::usize == __r && __t < 4294967296.0 {
-            ::core::result::Result::Ok(__t)
+        let r = self;
+        let t = r as ::core::primitive::f32;
+        return if t as ::core::primitive::usize == r && t < 4294967296.0 {
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -9262,12 +9262,12 @@ const impl TryIntoPrim for usize {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_f32(self) -> ::core::result::Result<f32, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::f32;
-        return if __t as ::core::primitive::usize == __r
-            && __t < 18446744073709551616.0
+        let r = self;
+        let t = r as ::core::primitive::f32;
+        return if t as ::core::primitive::usize == r
+            && t < 18446744073709551616.0
         {
-            ::core::result::Result::Ok(__t)
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -9277,19 +9277,19 @@ const impl TryIntoPrim for usize {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_f64(self) -> ::core::result::Result<f64, ()> {
-        let __r = self;
-        return ::core::result::Result::Ok(__r as f64);
+        let r = self;
+        return ::core::result::Result::Ok(r as f64);
     }
     #[cfg(target_pointer_width = "64")]
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_f64(self) -> ::core::result::Result<f64, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::f64;
-        return if __t as ::core::primitive::usize == __r
-            && __t < 18446744073709551616.0
+        let r = self;
+        let t = r as ::core::primitive::f64;
+        return if t as ::core::primitive::usize == r
+            && t < 18446744073709551616.0
         {
-            ::core::result::Result::Ok(__t)
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -9300,10 +9300,10 @@ const impl TryIntoPrim for isize {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_usize(self) -> ::core::result::Result<usize, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::usize;
-        return if __t as ::core::primitive::isize == __r && __r >= 0 {
-            ::core::result::Result::Ok(__t)
+        let r = self;
+        let t = r as ::core::primitive::usize;
+        return if t as ::core::primitive::isize == r && r >= 0 {
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -9312,16 +9312,16 @@ const impl TryIntoPrim for isize {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_isize(self) -> ::core::result::Result<isize, ()> {
-        let __r = self;
-        return ::core::result::Result::Ok(__r as isize);
+        let r = self;
+        return ::core::result::Result::Ok(r as isize);
     }
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u8(self) -> ::core::result::Result<u8, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::u8;
-        return if __t as ::core::primitive::isize == __r && __r >= 0 {
-            ::core::result::Result::Ok(__t)
+        let r = self;
+        let t = r as ::core::primitive::u8;
+        return if t as ::core::primitive::isize == r && r >= 0 {
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -9330,10 +9330,10 @@ const impl TryIntoPrim for isize {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u16(self) -> ::core::result::Result<u16, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::u16;
-        return if __t as ::core::primitive::isize == __r && __r >= 0 {
-            ::core::result::Result::Ok(__t)
+        let r = self;
+        let t = r as ::core::primitive::u16;
+        return if t as ::core::primitive::isize == r && r >= 0 {
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -9342,10 +9342,10 @@ const impl TryIntoPrim for isize {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u32(self) -> ::core::result::Result<u32, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::u32;
-        return if __t as ::core::primitive::isize == __r && __r >= 0 {
-            ::core::result::Result::Ok(__t)
+        let r = self;
+        let t = r as ::core::primitive::u32;
+        return if t as ::core::primitive::isize == r && r >= 0 {
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -9354,10 +9354,10 @@ const impl TryIntoPrim for isize {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u64(self) -> ::core::result::Result<u64, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::u64;
-        return if __t as ::core::primitive::isize == __r && __r >= 0 {
-            ::core::result::Result::Ok(__t)
+        let r = self;
+        let t = r as ::core::primitive::u64;
+        return if t as ::core::primitive::isize == r && r >= 0 {
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -9366,10 +9366,10 @@ const impl TryIntoPrim for isize {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u128(self) -> ::core::result::Result<u128, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::u128;
-        return if __t as ::core::primitive::isize == __r && __r >= 0 {
-            ::core::result::Result::Ok(__t)
+        let r = self;
+        let t = r as ::core::primitive::u128;
+        return if t as ::core::primitive::isize == r && r >= 0 {
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -9378,10 +9378,10 @@ const impl TryIntoPrim for isize {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i8(self) -> ::core::result::Result<i8, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::i8;
-        return if __t as ::core::primitive::isize == __r {
-            ::core::result::Result::Ok(__t)
+        let r = self;
+        let t = r as ::core::primitive::i8;
+        return if t as ::core::primitive::isize == r {
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -9391,17 +9391,17 @@ const impl TryIntoPrim for isize {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i16(self) -> ::core::result::Result<i16, ()> {
-        let __r = self;
-        return ::core::result::Result::Ok(__r as i16);
+        let r = self;
+        return ::core::result::Result::Ok(r as i16);
     }
     #[cfg(any(target_pointer_width = "32", target_pointer_width = "64"))]
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i16(self) -> ::core::result::Result<i16, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::i16;
-        return if __t as ::core::primitive::isize == __r {
-            ::core::result::Result::Ok(__t)
+        let r = self;
+        let t = r as ::core::primitive::i16;
+        return if t as ::core::primitive::isize == r {
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -9411,17 +9411,17 @@ const impl TryIntoPrim for isize {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i32(self) -> ::core::result::Result<i32, ()> {
-        let __r = self;
-        return ::core::result::Result::Ok(__r as i32);
+        let r = self;
+        return ::core::result::Result::Ok(r as i32);
     }
     #[cfg(target_pointer_width = "64")]
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i32(self) -> ::core::result::Result<i32, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::i32;
-        return if __t as ::core::primitive::isize == __r {
-            ::core::result::Result::Ok(__t)
+        let r = self;
+        let t = r as ::core::primitive::i32;
+        return if t as ::core::primitive::isize == r {
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -9430,30 +9430,30 @@ const impl TryIntoPrim for isize {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i64(self) -> ::core::result::Result<i64, ()> {
-        let __r = self;
-        return ::core::result::Result::Ok(__r as i64);
+        let r = self;
+        return ::core::result::Result::Ok(r as i64);
     }
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i128(self) -> ::core::result::Result<i128, ()> {
-        let __r = self;
-        return ::core::result::Result::Ok(__r as i128);
+        let r = self;
+        return ::core::result::Result::Ok(r as i128);
     }
     #[cfg(target_pointer_width = "16")]
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_f32(self) -> ::core::result::Result<f32, ()> {
-        let __r = self;
-        return ::core::result::Result::Ok(__r as f32);
+        let r = self;
+        return ::core::result::Result::Ok(r as f32);
     }
     #[cfg(target_pointer_width = "32")]
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_f32(self) -> ::core::result::Result<f32, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::f32;
-        return if __t as ::core::primitive::isize == __r && __t < 2147483648.0 {
-            ::core::result::Result::Ok(__t)
+        let r = self;
+        let t = r as ::core::primitive::f32;
+        return if t as ::core::primitive::isize == r && t < 2147483648.0 {
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -9463,12 +9463,12 @@ const impl TryIntoPrim for isize {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_f32(self) -> ::core::result::Result<f32, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::f32;
-        return if __t as ::core::primitive::isize == __r
-            && __t < 9223372036854775808.0
+        let r = self;
+        let t = r as ::core::primitive::f32;
+        return if t as ::core::primitive::isize == r
+            && t < 9223372036854775808.0
         {
-            ::core::result::Result::Ok(__t)
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -9478,19 +9478,19 @@ const impl TryIntoPrim for isize {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_f64(self) -> ::core::result::Result<f64, ()> {
-        let __r = self;
-        return ::core::result::Result::Ok(__r as f64);
+        let r = self;
+        return ::core::result::Result::Ok(r as f64);
     }
     #[cfg(target_pointer_width = "64")]
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_f64(self) -> ::core::result::Result<f64, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::f64;
-        return if __t as ::core::primitive::isize == __r
-            && __t < 9223372036854775808.0
+        let r = self;
+        let t = r as ::core::primitive::f64;
+        return if t as ::core::primitive::isize == r
+            && t < 9223372036854775808.0
         {
-            ::core::result::Result::Ok(__t)
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -9501,52 +9501,52 @@ const impl TryIntoPrim for u8 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_usize(self) -> ::core::result::Result<usize, ()> {
-        let __r = self;
-        return ::core::result::Result::Ok(__r as usize);
+        let r = self;
+        return ::core::result::Result::Ok(r as usize);
     }
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_isize(self) -> ::core::result::Result<isize, ()> {
-        let __r = self;
-        return ::core::result::Result::Ok(__r as isize);
+        let r = self;
+        return ::core::result::Result::Ok(r as isize);
     }
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u8(self) -> ::core::result::Result<u8, ()> {
-        let __r = self;
-        return ::core::result::Result::Ok(__r as u8);
+        let r = self;
+        return ::core::result::Result::Ok(r as u8);
     }
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u16(self) -> ::core::result::Result<u16, ()> {
-        let __r = self;
-        return ::core::result::Result::Ok(__r as u16);
+        let r = self;
+        return ::core::result::Result::Ok(r as u16);
     }
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u32(self) -> ::core::result::Result<u32, ()> {
-        let __r = self;
-        return ::core::result::Result::Ok(__r as u32);
+        let r = self;
+        return ::core::result::Result::Ok(r as u32);
     }
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u64(self) -> ::core::result::Result<u64, ()> {
-        let __r = self;
-        return ::core::result::Result::Ok(__r as u64);
+        let r = self;
+        return ::core::result::Result::Ok(r as u64);
     }
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u128(self) -> ::core::result::Result<u128, ()> {
-        let __r = self;
-        return ::core::result::Result::Ok(__r as u128);
+        let r = self;
+        return ::core::result::Result::Ok(r as u128);
     }
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i8(self) -> ::core::result::Result<i8, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::i8;
-        return if __t as ::core::primitive::u8 == __r && __t >= 0 {
-            ::core::result::Result::Ok(__t)
+        let r = self;
+        let t = r as ::core::primitive::i8;
+        return if t as ::core::primitive::u8 == r && t >= 0 {
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -9555,62 +9555,62 @@ const impl TryIntoPrim for u8 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i16(self) -> ::core::result::Result<i16, ()> {
-        let __r = self;
-        return ::core::result::Result::Ok(__r as i16);
+        let r = self;
+        return ::core::result::Result::Ok(r as i16);
     }
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i32(self) -> ::core::result::Result<i32, ()> {
-        let __r = self;
-        return ::core::result::Result::Ok(__r as i32);
+        let r = self;
+        return ::core::result::Result::Ok(r as i32);
     }
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i64(self) -> ::core::result::Result<i64, ()> {
-        let __r = self;
-        return ::core::result::Result::Ok(__r as i64);
+        let r = self;
+        return ::core::result::Result::Ok(r as i64);
     }
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i128(self) -> ::core::result::Result<i128, ()> {
-        let __r = self;
-        return ::core::result::Result::Ok(__r as i128);
+        let r = self;
+        return ::core::result::Result::Ok(r as i128);
     }
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_f32(self) -> ::core::result::Result<f32, ()> {
-        let __r = self;
-        return ::core::result::Result::Ok(__r as f32);
+        let r = self;
+        return ::core::result::Result::Ok(r as f32);
     }
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_f64(self) -> ::core::result::Result<f64, ()> {
-        let __r = self;
-        return ::core::result::Result::Ok(__r as f64);
+        let r = self;
+        return ::core::result::Result::Ok(r as f64);
     }
 }
 const impl TryIntoPrim for u16 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_usize(self) -> ::core::result::Result<usize, ()> {
-        let __r = self;
-        return ::core::result::Result::Ok(__r as usize);
+        let r = self;
+        return ::core::result::Result::Ok(r as usize);
     }
     #[cfg(any(target_pointer_width = "32", target_pointer_width = "64"))]
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_isize(self) -> ::core::result::Result<isize, ()> {
-        let __r = self;
-        return ::core::result::Result::Ok(__r as isize);
+        let r = self;
+        return ::core::result::Result::Ok(r as isize);
     }
     #[cfg(target_pointer_width = "16")]
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_isize(self) -> ::core::result::Result<isize, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::isize;
-        return if __t as ::core::primitive::u16 == __r && __t >= 0 {
-            ::core::result::Result::Ok(__t)
+        let r = self;
+        let t = r as ::core::primitive::isize;
+        return if t as ::core::primitive::u16 == r && t >= 0 {
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -9619,10 +9619,10 @@ const impl TryIntoPrim for u16 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u8(self) -> ::core::result::Result<u8, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::u8;
-        return if __t as ::core::primitive::u16 == __r {
-            ::core::result::Result::Ok(__t)
+        let r = self;
+        let t = r as ::core::primitive::u8;
+        return if t as ::core::primitive::u16 == r {
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -9631,34 +9631,34 @@ const impl TryIntoPrim for u16 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u16(self) -> ::core::result::Result<u16, ()> {
-        let __r = self;
-        return ::core::result::Result::Ok(__r as u16);
+        let r = self;
+        return ::core::result::Result::Ok(r as u16);
     }
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u32(self) -> ::core::result::Result<u32, ()> {
-        let __r = self;
-        return ::core::result::Result::Ok(__r as u32);
+        let r = self;
+        return ::core::result::Result::Ok(r as u32);
     }
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u64(self) -> ::core::result::Result<u64, ()> {
-        let __r = self;
-        return ::core::result::Result::Ok(__r as u64);
+        let r = self;
+        return ::core::result::Result::Ok(r as u64);
     }
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u128(self) -> ::core::result::Result<u128, ()> {
-        let __r = self;
-        return ::core::result::Result::Ok(__r as u128);
+        let r = self;
+        return ::core::result::Result::Ok(r as u128);
     }
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i8(self) -> ::core::result::Result<i8, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::i8;
-        return if __t as ::core::primitive::u16 == __r && __t >= 0 {
-            ::core::result::Result::Ok(__t)
+        let r = self;
+        let t = r as ::core::primitive::i8;
+        return if t as ::core::primitive::u16 == r && t >= 0 {
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -9667,10 +9667,10 @@ const impl TryIntoPrim for u16 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i16(self) -> ::core::result::Result<i16, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::i16;
-        return if __t as ::core::primitive::u16 == __r && __t >= 0 {
-            ::core::result::Result::Ok(__t)
+        let r = self;
+        let t = r as ::core::primitive::i16;
+        return if t as ::core::primitive::u16 == r && t >= 0 {
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -9679,32 +9679,32 @@ const impl TryIntoPrim for u16 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i32(self) -> ::core::result::Result<i32, ()> {
-        let __r = self;
-        return ::core::result::Result::Ok(__r as i32);
+        let r = self;
+        return ::core::result::Result::Ok(r as i32);
     }
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i64(self) -> ::core::result::Result<i64, ()> {
-        let __r = self;
-        return ::core::result::Result::Ok(__r as i64);
+        let r = self;
+        return ::core::result::Result::Ok(r as i64);
     }
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i128(self) -> ::core::result::Result<i128, ()> {
-        let __r = self;
-        return ::core::result::Result::Ok(__r as i128);
+        let r = self;
+        return ::core::result::Result::Ok(r as i128);
     }
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_f32(self) -> ::core::result::Result<f32, ()> {
-        let __r = self;
-        return ::core::result::Result::Ok(__r as f32);
+        let r = self;
+        return ::core::result::Result::Ok(r as f32);
     }
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_f64(self) -> ::core::result::Result<f64, ()> {
-        let __r = self;
-        return ::core::result::Result::Ok(__r as f64);
+        let r = self;
+        return ::core::result::Result::Ok(r as f64);
     }
 }
 const impl TryIntoPrim for u32 {
@@ -9712,17 +9712,17 @@ const impl TryIntoPrim for u32 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_usize(self) -> ::core::result::Result<usize, ()> {
-        let __r = self;
-        return ::core::result::Result::Ok(__r as usize);
+        let r = self;
+        return ::core::result::Result::Ok(r as usize);
     }
     #[cfg(target_pointer_width = "16")]
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_usize(self) -> ::core::result::Result<usize, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::usize;
-        return if __t as ::core::primitive::u32 == __r {
-            ::core::result::Result::Ok(__t)
+        let r = self;
+        let t = r as ::core::primitive::usize;
+        return if t as ::core::primitive::u32 == r {
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -9732,17 +9732,17 @@ const impl TryIntoPrim for u32 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_isize(self) -> ::core::result::Result<isize, ()> {
-        let __r = self;
-        return ::core::result::Result::Ok(__r as isize);
+        let r = self;
+        return ::core::result::Result::Ok(r as isize);
     }
     #[cfg(any(target_pointer_width = "16", target_pointer_width = "32"))]
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_isize(self) -> ::core::result::Result<isize, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::isize;
-        return if __t as ::core::primitive::u32 == __r && __t >= 0 {
-            ::core::result::Result::Ok(__t)
+        let r = self;
+        let t = r as ::core::primitive::isize;
+        return if t as ::core::primitive::u32 == r && t >= 0 {
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -9751,10 +9751,10 @@ const impl TryIntoPrim for u32 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u8(self) -> ::core::result::Result<u8, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::u8;
-        return if __t as ::core::primitive::u32 == __r {
-            ::core::result::Result::Ok(__t)
+        let r = self;
+        let t = r as ::core::primitive::u8;
+        return if t as ::core::primitive::u32 == r {
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -9763,10 +9763,10 @@ const impl TryIntoPrim for u32 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u16(self) -> ::core::result::Result<u16, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::u16;
-        return if __t as ::core::primitive::u32 == __r {
-            ::core::result::Result::Ok(__t)
+        let r = self;
+        let t = r as ::core::primitive::u16;
+        return if t as ::core::primitive::u32 == r {
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -9775,28 +9775,28 @@ const impl TryIntoPrim for u32 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u32(self) -> ::core::result::Result<u32, ()> {
-        let __r = self;
-        return ::core::result::Result::Ok(__r as u32);
+        let r = self;
+        return ::core::result::Result::Ok(r as u32);
     }
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u64(self) -> ::core::result::Result<u64, ()> {
-        let __r = self;
-        return ::core::result::Result::Ok(__r as u64);
+        let r = self;
+        return ::core::result::Result::Ok(r as u64);
     }
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u128(self) -> ::core::result::Result<u128, ()> {
-        let __r = self;
-        return ::core::result::Result::Ok(__r as u128);
+        let r = self;
+        return ::core::result::Result::Ok(r as u128);
     }
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i8(self) -> ::core::result::Result<i8, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::i8;
-        return if __t as ::core::primitive::u32 == __r && __t >= 0 {
-            ::core::result::Result::Ok(__t)
+        let r = self;
+        let t = r as ::core::primitive::i8;
+        return if t as ::core::primitive::u32 == r && t >= 0 {
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -9805,10 +9805,10 @@ const impl TryIntoPrim for u32 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i16(self) -> ::core::result::Result<i16, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::i16;
-        return if __t as ::core::primitive::u32 == __r && __t >= 0 {
-            ::core::result::Result::Ok(__t)
+        let r = self;
+        let t = r as ::core::primitive::i16;
+        return if t as ::core::primitive::u32 == r && t >= 0 {
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -9817,10 +9817,10 @@ const impl TryIntoPrim for u32 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i32(self) -> ::core::result::Result<i32, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::i32;
-        return if __t as ::core::primitive::u32 == __r && __t >= 0 {
-            ::core::result::Result::Ok(__t)
+        let r = self;
+        let t = r as ::core::primitive::i32;
+        return if t as ::core::primitive::u32 == r && t >= 0 {
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -9829,22 +9829,22 @@ const impl TryIntoPrim for u32 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i64(self) -> ::core::result::Result<i64, ()> {
-        let __r = self;
-        return ::core::result::Result::Ok(__r as i64);
+        let r = self;
+        return ::core::result::Result::Ok(r as i64);
     }
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i128(self) -> ::core::result::Result<i128, ()> {
-        let __r = self;
-        return ::core::result::Result::Ok(__r as i128);
+        let r = self;
+        return ::core::result::Result::Ok(r as i128);
     }
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_f32(self) -> ::core::result::Result<f32, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::f32;
-        return if __t as ::core::primitive::u32 == __r && __t < 4294967296.0 {
-            ::core::result::Result::Ok(__t)
+        let r = self;
+        let t = r as ::core::primitive::f32;
+        return if t as ::core::primitive::u32 == r && t < 4294967296.0 {
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -9853,8 +9853,8 @@ const impl TryIntoPrim for u32 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_f64(self) -> ::core::result::Result<f64, ()> {
-        let __r = self;
-        return ::core::result::Result::Ok(__r as f64);
+        let r = self;
+        return ::core::result::Result::Ok(r as f64);
     }
 }
 const impl TryIntoPrim for u64 {
@@ -9862,17 +9862,17 @@ const impl TryIntoPrim for u64 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_usize(self) -> ::core::result::Result<usize, ()> {
-        let __r = self;
-        return ::core::result::Result::Ok(__r as usize);
+        let r = self;
+        return ::core::result::Result::Ok(r as usize);
     }
     #[cfg(any(target_pointer_width = "16", target_pointer_width = "32"))]
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_usize(self) -> ::core::result::Result<usize, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::usize;
-        return if __t as ::core::primitive::u64 == __r {
-            ::core::result::Result::Ok(__t)
+        let r = self;
+        let t = r as ::core::primitive::usize;
+        return if t as ::core::primitive::u64 == r {
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -9881,10 +9881,10 @@ const impl TryIntoPrim for u64 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_isize(self) -> ::core::result::Result<isize, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::isize;
-        return if __t as ::core::primitive::u64 == __r && __t >= 0 {
-            ::core::result::Result::Ok(__t)
+        let r = self;
+        let t = r as ::core::primitive::isize;
+        return if t as ::core::primitive::u64 == r && t >= 0 {
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -9893,10 +9893,10 @@ const impl TryIntoPrim for u64 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u8(self) -> ::core::result::Result<u8, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::u8;
-        return if __t as ::core::primitive::u64 == __r {
-            ::core::result::Result::Ok(__t)
+        let r = self;
+        let t = r as ::core::primitive::u8;
+        return if t as ::core::primitive::u64 == r {
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -9905,10 +9905,10 @@ const impl TryIntoPrim for u64 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u16(self) -> ::core::result::Result<u16, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::u16;
-        return if __t as ::core::primitive::u64 == __r {
-            ::core::result::Result::Ok(__t)
+        let r = self;
+        let t = r as ::core::primitive::u16;
+        return if t as ::core::primitive::u64 == r {
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -9917,10 +9917,10 @@ const impl TryIntoPrim for u64 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u32(self) -> ::core::result::Result<u32, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::u32;
-        return if __t as ::core::primitive::u64 == __r {
-            ::core::result::Result::Ok(__t)
+        let r = self;
+        let t = r as ::core::primitive::u32;
+        return if t as ::core::primitive::u64 == r {
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -9929,22 +9929,22 @@ const impl TryIntoPrim for u64 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u64(self) -> ::core::result::Result<u64, ()> {
-        let __r = self;
-        return ::core::result::Result::Ok(__r as u64);
+        let r = self;
+        return ::core::result::Result::Ok(r as u64);
     }
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u128(self) -> ::core::result::Result<u128, ()> {
-        let __r = self;
-        return ::core::result::Result::Ok(__r as u128);
+        let r = self;
+        return ::core::result::Result::Ok(r as u128);
     }
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i8(self) -> ::core::result::Result<i8, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::i8;
-        return if __t as ::core::primitive::u64 == __r && __t >= 0 {
-            ::core::result::Result::Ok(__t)
+        let r = self;
+        let t = r as ::core::primitive::i8;
+        return if t as ::core::primitive::u64 == r && t >= 0 {
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -9953,10 +9953,10 @@ const impl TryIntoPrim for u64 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i16(self) -> ::core::result::Result<i16, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::i16;
-        return if __t as ::core::primitive::u64 == __r && __t >= 0 {
-            ::core::result::Result::Ok(__t)
+        let r = self;
+        let t = r as ::core::primitive::i16;
+        return if t as ::core::primitive::u64 == r && t >= 0 {
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -9965,10 +9965,10 @@ const impl TryIntoPrim for u64 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i32(self) -> ::core::result::Result<i32, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::i32;
-        return if __t as ::core::primitive::u64 == __r && __t >= 0 {
-            ::core::result::Result::Ok(__t)
+        let r = self;
+        let t = r as ::core::primitive::i32;
+        return if t as ::core::primitive::u64 == r && t >= 0 {
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -9977,10 +9977,10 @@ const impl TryIntoPrim for u64 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i64(self) -> ::core::result::Result<i64, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::i64;
-        return if __t as ::core::primitive::u64 == __r && __t >= 0 {
-            ::core::result::Result::Ok(__t)
+        let r = self;
+        let t = r as ::core::primitive::i64;
+        return if t as ::core::primitive::u64 == r && t >= 0 {
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -9989,18 +9989,17 @@ const impl TryIntoPrim for u64 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i128(self) -> ::core::result::Result<i128, ()> {
-        let __r = self;
-        return ::core::result::Result::Ok(__r as i128);
+        let r = self;
+        return ::core::result::Result::Ok(r as i128);
     }
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_f32(self) -> ::core::result::Result<f32, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::f32;
-        return if __t as ::core::primitive::u64 == __r
-            && __t < 18446744073709551616.0
+        let r = self;
+        let t = r as ::core::primitive::f32;
+        return if t as ::core::primitive::u64 == r && t < 18446744073709551616.0
         {
-            ::core::result::Result::Ok(__t)
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10009,12 +10008,11 @@ const impl TryIntoPrim for u64 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_f64(self) -> ::core::result::Result<f64, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::f64;
-        return if __t as ::core::primitive::u64 == __r
-            && __t < 18446744073709551616.0
+        let r = self;
+        let t = r as ::core::primitive::f64;
+        return if t as ::core::primitive::u64 == r && t < 18446744073709551616.0
         {
-            ::core::result::Result::Ok(__t)
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10025,10 +10023,10 @@ const impl TryIntoPrim for u128 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_usize(self) -> ::core::result::Result<usize, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::usize;
-        return if __t as ::core::primitive::u128 == __r {
-            ::core::result::Result::Ok(__t)
+        let r = self;
+        let t = r as ::core::primitive::usize;
+        return if t as ::core::primitive::u128 == r {
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10037,10 +10035,10 @@ const impl TryIntoPrim for u128 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_isize(self) -> ::core::result::Result<isize, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::isize;
-        return if __t as ::core::primitive::u128 == __r && __t >= 0 {
-            ::core::result::Result::Ok(__t)
+        let r = self;
+        let t = r as ::core::primitive::isize;
+        return if t as ::core::primitive::u128 == r && t >= 0 {
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10049,10 +10047,10 @@ const impl TryIntoPrim for u128 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u8(self) -> ::core::result::Result<u8, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::u8;
-        return if __t as ::core::primitive::u128 == __r {
-            ::core::result::Result::Ok(__t)
+        let r = self;
+        let t = r as ::core::primitive::u8;
+        return if t as ::core::primitive::u128 == r {
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10061,10 +10059,10 @@ const impl TryIntoPrim for u128 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u16(self) -> ::core::result::Result<u16, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::u16;
-        return if __t as ::core::primitive::u128 == __r {
-            ::core::result::Result::Ok(__t)
+        let r = self;
+        let t = r as ::core::primitive::u16;
+        return if t as ::core::primitive::u128 == r {
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10073,10 +10071,10 @@ const impl TryIntoPrim for u128 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u32(self) -> ::core::result::Result<u32, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::u32;
-        return if __t as ::core::primitive::u128 == __r {
-            ::core::result::Result::Ok(__t)
+        let r = self;
+        let t = r as ::core::primitive::u32;
+        return if t as ::core::primitive::u128 == r {
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10085,10 +10083,10 @@ const impl TryIntoPrim for u128 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u64(self) -> ::core::result::Result<u64, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::u64;
-        return if __t as ::core::primitive::u128 == __r {
-            ::core::result::Result::Ok(__t)
+        let r = self;
+        let t = r as ::core::primitive::u64;
+        return if t as ::core::primitive::u128 == r {
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10097,16 +10095,16 @@ const impl TryIntoPrim for u128 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u128(self) -> ::core::result::Result<u128, ()> {
-        let __r = self;
-        return ::core::result::Result::Ok(__r as u128);
+        let r = self;
+        return ::core::result::Result::Ok(r as u128);
     }
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i8(self) -> ::core::result::Result<i8, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::i8;
-        return if __t as ::core::primitive::u128 == __r && __t >= 0 {
-            ::core::result::Result::Ok(__t)
+        let r = self;
+        let t = r as ::core::primitive::i8;
+        return if t as ::core::primitive::u128 == r && t >= 0 {
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10115,10 +10113,10 @@ const impl TryIntoPrim for u128 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i16(self) -> ::core::result::Result<i16, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::i16;
-        return if __t as ::core::primitive::u128 == __r && __t >= 0 {
-            ::core::result::Result::Ok(__t)
+        let r = self;
+        let t = r as ::core::primitive::i16;
+        return if t as ::core::primitive::u128 == r && t >= 0 {
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10127,10 +10125,10 @@ const impl TryIntoPrim for u128 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i32(self) -> ::core::result::Result<i32, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::i32;
-        return if __t as ::core::primitive::u128 == __r && __t >= 0 {
-            ::core::result::Result::Ok(__t)
+        let r = self;
+        let t = r as ::core::primitive::i32;
+        return if t as ::core::primitive::u128 == r && t >= 0 {
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10139,10 +10137,10 @@ const impl TryIntoPrim for u128 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i64(self) -> ::core::result::Result<i64, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::i64;
-        return if __t as ::core::primitive::u128 == __r && __t >= 0 {
-            ::core::result::Result::Ok(__t)
+        let r = self;
+        let t = r as ::core::primitive::i64;
+        return if t as ::core::primitive::u128 == r && t >= 0 {
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10151,10 +10149,10 @@ const impl TryIntoPrim for u128 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i128(self) -> ::core::result::Result<i128, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::i128;
-        return if __t as ::core::primitive::u128 == __r && __t >= 0 {
-            ::core::result::Result::Ok(__t)
+        let r = self;
+        let t = r as ::core::primitive::i128;
+        return if t as ::core::primitive::u128 == r && t >= 0 {
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10163,12 +10161,12 @@ const impl TryIntoPrim for u128 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_f32(self) -> ::core::result::Result<f32, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::f32;
-        return if __t as ::core::primitive::u128 == __r
-            && __t < ::core::primitive::f32::INFINITY
+        let r = self;
+        let t = r as ::core::primitive::f32;
+        return if t as ::core::primitive::u128 == r
+            && t < ::core::primitive::f32::INFINITY
         {
-            ::core::result::Result::Ok(__t)
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10177,12 +10175,12 @@ const impl TryIntoPrim for u128 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_f64(self) -> ::core::result::Result<f64, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::f64;
-        return if __t as ::core::primitive::u128 == __r
-            && __t < 340282366920938463463374607431768211456.0
+        let r = self;
+        let t = r as ::core::primitive::f64;
+        return if t as ::core::primitive::u128 == r
+            && t < 340282366920938463463374607431768211456.0
         {
-            ::core::result::Result::Ok(__t)
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10193,10 +10191,10 @@ const impl TryIntoPrim for i8 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_usize(self) -> ::core::result::Result<usize, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::usize;
-        return if __t as ::core::primitive::i8 == __r && __r >= 0 {
-            ::core::result::Result::Ok(__t)
+        let r = self;
+        let t = r as ::core::primitive::usize;
+        return if t as ::core::primitive::i8 == r && r >= 0 {
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10205,16 +10203,16 @@ const impl TryIntoPrim for i8 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_isize(self) -> ::core::result::Result<isize, ()> {
-        let __r = self;
-        return ::core::result::Result::Ok(__r as isize);
+        let r = self;
+        return ::core::result::Result::Ok(r as isize);
     }
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u8(self) -> ::core::result::Result<u8, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::u8;
-        return if __t as ::core::primitive::i8 == __r && __r >= 0 {
-            ::core::result::Result::Ok(__t)
+        let r = self;
+        let t = r as ::core::primitive::u8;
+        return if t as ::core::primitive::i8 == r && r >= 0 {
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10223,10 +10221,10 @@ const impl TryIntoPrim for i8 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u16(self) -> ::core::result::Result<u16, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::u16;
-        return if __t as ::core::primitive::i8 == __r && __r >= 0 {
-            ::core::result::Result::Ok(__t)
+        let r = self;
+        let t = r as ::core::primitive::u16;
+        return if t as ::core::primitive::i8 == r && r >= 0 {
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10235,10 +10233,10 @@ const impl TryIntoPrim for i8 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u32(self) -> ::core::result::Result<u32, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::u32;
-        return if __t as ::core::primitive::i8 == __r && __r >= 0 {
-            ::core::result::Result::Ok(__t)
+        let r = self;
+        let t = r as ::core::primitive::u32;
+        return if t as ::core::primitive::i8 == r && r >= 0 {
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10247,10 +10245,10 @@ const impl TryIntoPrim for i8 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u64(self) -> ::core::result::Result<u64, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::u64;
-        return if __t as ::core::primitive::i8 == __r && __r >= 0 {
-            ::core::result::Result::Ok(__t)
+        let r = self;
+        let t = r as ::core::primitive::u64;
+        return if t as ::core::primitive::i8 == r && r >= 0 {
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10259,10 +10257,10 @@ const impl TryIntoPrim for i8 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u128(self) -> ::core::result::Result<u128, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::u128;
-        return if __t as ::core::primitive::i8 == __r && __r >= 0 {
-            ::core::result::Result::Ok(__t)
+        let r = self;
+        let t = r as ::core::primitive::u128;
+        return if t as ::core::primitive::i8 == r && r >= 0 {
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10271,54 +10269,54 @@ const impl TryIntoPrim for i8 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i8(self) -> ::core::result::Result<i8, ()> {
-        let __r = self;
-        return ::core::result::Result::Ok(__r as i8);
+        let r = self;
+        return ::core::result::Result::Ok(r as i8);
     }
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i16(self) -> ::core::result::Result<i16, ()> {
-        let __r = self;
-        return ::core::result::Result::Ok(__r as i16);
+        let r = self;
+        return ::core::result::Result::Ok(r as i16);
     }
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i32(self) -> ::core::result::Result<i32, ()> {
-        let __r = self;
-        return ::core::result::Result::Ok(__r as i32);
+        let r = self;
+        return ::core::result::Result::Ok(r as i32);
     }
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i64(self) -> ::core::result::Result<i64, ()> {
-        let __r = self;
-        return ::core::result::Result::Ok(__r as i64);
+        let r = self;
+        return ::core::result::Result::Ok(r as i64);
     }
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i128(self) -> ::core::result::Result<i128, ()> {
-        let __r = self;
-        return ::core::result::Result::Ok(__r as i128);
+        let r = self;
+        return ::core::result::Result::Ok(r as i128);
     }
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_f32(self) -> ::core::result::Result<f32, ()> {
-        let __r = self;
-        return ::core::result::Result::Ok(__r as f32);
+        let r = self;
+        return ::core::result::Result::Ok(r as f32);
     }
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_f64(self) -> ::core::result::Result<f64, ()> {
-        let __r = self;
-        return ::core::result::Result::Ok(__r as f64);
+        let r = self;
+        return ::core::result::Result::Ok(r as f64);
     }
 }
 const impl TryIntoPrim for i16 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_usize(self) -> ::core::result::Result<usize, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::usize;
-        return if __t as ::core::primitive::i16 == __r && __r >= 0 {
-            ::core::result::Result::Ok(__t)
+        let r = self;
+        let t = r as ::core::primitive::usize;
+        return if t as ::core::primitive::i16 == r && r >= 0 {
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10327,16 +10325,16 @@ const impl TryIntoPrim for i16 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_isize(self) -> ::core::result::Result<isize, ()> {
-        let __r = self;
-        return ::core::result::Result::Ok(__r as isize);
+        let r = self;
+        return ::core::result::Result::Ok(r as isize);
     }
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u8(self) -> ::core::result::Result<u8, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::u8;
-        return if __t as ::core::primitive::i16 == __r && __r >= 0 {
-            ::core::result::Result::Ok(__t)
+        let r = self;
+        let t = r as ::core::primitive::u8;
+        return if t as ::core::primitive::i16 == r && r >= 0 {
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10345,10 +10343,10 @@ const impl TryIntoPrim for i16 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u16(self) -> ::core::result::Result<u16, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::u16;
-        return if __t as ::core::primitive::i16 == __r && __r >= 0 {
-            ::core::result::Result::Ok(__t)
+        let r = self;
+        let t = r as ::core::primitive::u16;
+        return if t as ::core::primitive::i16 == r && r >= 0 {
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10357,10 +10355,10 @@ const impl TryIntoPrim for i16 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u32(self) -> ::core::result::Result<u32, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::u32;
-        return if __t as ::core::primitive::i16 == __r && __r >= 0 {
-            ::core::result::Result::Ok(__t)
+        let r = self;
+        let t = r as ::core::primitive::u32;
+        return if t as ::core::primitive::i16 == r && r >= 0 {
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10369,10 +10367,10 @@ const impl TryIntoPrim for i16 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u64(self) -> ::core::result::Result<u64, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::u64;
-        return if __t as ::core::primitive::i16 == __r && __r >= 0 {
-            ::core::result::Result::Ok(__t)
+        let r = self;
+        let t = r as ::core::primitive::u64;
+        return if t as ::core::primitive::i16 == r && r >= 0 {
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10381,10 +10379,10 @@ const impl TryIntoPrim for i16 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u128(self) -> ::core::result::Result<u128, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::u128;
-        return if __t as ::core::primitive::i16 == __r && __r >= 0 {
-            ::core::result::Result::Ok(__t)
+        let r = self;
+        let t = r as ::core::primitive::u128;
+        return if t as ::core::primitive::i16 == r && r >= 0 {
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10393,10 +10391,10 @@ const impl TryIntoPrim for i16 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i8(self) -> ::core::result::Result<i8, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::i8;
-        return if __t as ::core::primitive::i16 == __r {
-            ::core::result::Result::Ok(__t)
+        let r = self;
+        let t = r as ::core::primitive::i8;
+        return if t as ::core::primitive::i16 == r {
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10405,48 +10403,48 @@ const impl TryIntoPrim for i16 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i16(self) -> ::core::result::Result<i16, ()> {
-        let __r = self;
-        return ::core::result::Result::Ok(__r as i16);
+        let r = self;
+        return ::core::result::Result::Ok(r as i16);
     }
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i32(self) -> ::core::result::Result<i32, ()> {
-        let __r = self;
-        return ::core::result::Result::Ok(__r as i32);
+        let r = self;
+        return ::core::result::Result::Ok(r as i32);
     }
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i64(self) -> ::core::result::Result<i64, ()> {
-        let __r = self;
-        return ::core::result::Result::Ok(__r as i64);
+        let r = self;
+        return ::core::result::Result::Ok(r as i64);
     }
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i128(self) -> ::core::result::Result<i128, ()> {
-        let __r = self;
-        return ::core::result::Result::Ok(__r as i128);
+        let r = self;
+        return ::core::result::Result::Ok(r as i128);
     }
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_f32(self) -> ::core::result::Result<f32, ()> {
-        let __r = self;
-        return ::core::result::Result::Ok(__r as f32);
+        let r = self;
+        return ::core::result::Result::Ok(r as f32);
     }
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_f64(self) -> ::core::result::Result<f64, ()> {
-        let __r = self;
-        return ::core::result::Result::Ok(__r as f64);
+        let r = self;
+        return ::core::result::Result::Ok(r as f64);
     }
 }
 const impl TryIntoPrim for i32 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_usize(self) -> ::core::result::Result<usize, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::usize;
-        return if __t as ::core::primitive::i32 == __r && __r >= 0 {
-            ::core::result::Result::Ok(__t)
+        let r = self;
+        let t = r as ::core::primitive::usize;
+        return if t as ::core::primitive::i32 == r && r >= 0 {
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10456,17 +10454,17 @@ const impl TryIntoPrim for i32 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_isize(self) -> ::core::result::Result<isize, ()> {
-        let __r = self;
-        return ::core::result::Result::Ok(__r as isize);
+        let r = self;
+        return ::core::result::Result::Ok(r as isize);
     }
     #[cfg(target_pointer_width = "16")]
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_isize(self) -> ::core::result::Result<isize, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::isize;
-        return if __t as ::core::primitive::i32 == __r {
-            ::core::result::Result::Ok(__t)
+        let r = self;
+        let t = r as ::core::primitive::isize;
+        return if t as ::core::primitive::i32 == r {
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10475,10 +10473,10 @@ const impl TryIntoPrim for i32 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u8(self) -> ::core::result::Result<u8, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::u8;
-        return if __t as ::core::primitive::i32 == __r && __r >= 0 {
-            ::core::result::Result::Ok(__t)
+        let r = self;
+        let t = r as ::core::primitive::u8;
+        return if t as ::core::primitive::i32 == r && r >= 0 {
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10487,10 +10485,10 @@ const impl TryIntoPrim for i32 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u16(self) -> ::core::result::Result<u16, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::u16;
-        return if __t as ::core::primitive::i32 == __r && __r >= 0 {
-            ::core::result::Result::Ok(__t)
+        let r = self;
+        let t = r as ::core::primitive::u16;
+        return if t as ::core::primitive::i32 == r && r >= 0 {
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10499,10 +10497,10 @@ const impl TryIntoPrim for i32 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u32(self) -> ::core::result::Result<u32, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::u32;
-        return if __t as ::core::primitive::i32 == __r && __r >= 0 {
-            ::core::result::Result::Ok(__t)
+        let r = self;
+        let t = r as ::core::primitive::u32;
+        return if t as ::core::primitive::i32 == r && r >= 0 {
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10511,10 +10509,10 @@ const impl TryIntoPrim for i32 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u64(self) -> ::core::result::Result<u64, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::u64;
-        return if __t as ::core::primitive::i32 == __r && __r >= 0 {
-            ::core::result::Result::Ok(__t)
+        let r = self;
+        let t = r as ::core::primitive::u64;
+        return if t as ::core::primitive::i32 == r && r >= 0 {
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10523,10 +10521,10 @@ const impl TryIntoPrim for i32 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u128(self) -> ::core::result::Result<u128, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::u128;
-        return if __t as ::core::primitive::i32 == __r && __r >= 0 {
-            ::core::result::Result::Ok(__t)
+        let r = self;
+        let t = r as ::core::primitive::u128;
+        return if t as ::core::primitive::i32 == r && r >= 0 {
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10535,10 +10533,10 @@ const impl TryIntoPrim for i32 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i8(self) -> ::core::result::Result<i8, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::i8;
-        return if __t as ::core::primitive::i32 == __r {
-            ::core::result::Result::Ok(__t)
+        let r = self;
+        let t = r as ::core::primitive::i8;
+        return if t as ::core::primitive::i32 == r {
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10547,10 +10545,10 @@ const impl TryIntoPrim for i32 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i16(self) -> ::core::result::Result<i16, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::i16;
-        return if __t as ::core::primitive::i32 == __r {
-            ::core::result::Result::Ok(__t)
+        let r = self;
+        let t = r as ::core::primitive::i16;
+        return if t as ::core::primitive::i32 == r {
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10559,28 +10557,28 @@ const impl TryIntoPrim for i32 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i32(self) -> ::core::result::Result<i32, ()> {
-        let __r = self;
-        return ::core::result::Result::Ok(__r as i32);
+        let r = self;
+        return ::core::result::Result::Ok(r as i32);
     }
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i64(self) -> ::core::result::Result<i64, ()> {
-        let __r = self;
-        return ::core::result::Result::Ok(__r as i64);
+        let r = self;
+        return ::core::result::Result::Ok(r as i64);
     }
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i128(self) -> ::core::result::Result<i128, ()> {
-        let __r = self;
-        return ::core::result::Result::Ok(__r as i128);
+        let r = self;
+        return ::core::result::Result::Ok(r as i128);
     }
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_f32(self) -> ::core::result::Result<f32, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::f32;
-        return if __t as ::core::primitive::i32 == __r && __t < 2147483648.0 {
-            ::core::result::Result::Ok(__t)
+        let r = self;
+        let t = r as ::core::primitive::f32;
+        return if t as ::core::primitive::i32 == r && t < 2147483648.0 {
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10589,18 +10587,18 @@ const impl TryIntoPrim for i32 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_f64(self) -> ::core::result::Result<f64, ()> {
-        let __r = self;
-        return ::core::result::Result::Ok(__r as f64);
+        let r = self;
+        return ::core::result::Result::Ok(r as f64);
     }
 }
 const impl TryIntoPrim for i64 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_usize(self) -> ::core::result::Result<usize, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::usize;
-        return if __t as ::core::primitive::i64 == __r && __r >= 0 {
-            ::core::result::Result::Ok(__t)
+        let r = self;
+        let t = r as ::core::primitive::usize;
+        return if t as ::core::primitive::i64 == r && r >= 0 {
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10610,17 +10608,17 @@ const impl TryIntoPrim for i64 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_isize(self) -> ::core::result::Result<isize, ()> {
-        let __r = self;
-        return ::core::result::Result::Ok(__r as isize);
+        let r = self;
+        return ::core::result::Result::Ok(r as isize);
     }
     #[cfg(any(target_pointer_width = "16", target_pointer_width = "32"))]
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_isize(self) -> ::core::result::Result<isize, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::isize;
-        return if __t as ::core::primitive::i64 == __r {
-            ::core::result::Result::Ok(__t)
+        let r = self;
+        let t = r as ::core::primitive::isize;
+        return if t as ::core::primitive::i64 == r {
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10629,10 +10627,10 @@ const impl TryIntoPrim for i64 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u8(self) -> ::core::result::Result<u8, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::u8;
-        return if __t as ::core::primitive::i64 == __r && __r >= 0 {
-            ::core::result::Result::Ok(__t)
+        let r = self;
+        let t = r as ::core::primitive::u8;
+        return if t as ::core::primitive::i64 == r && r >= 0 {
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10641,10 +10639,10 @@ const impl TryIntoPrim for i64 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u16(self) -> ::core::result::Result<u16, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::u16;
-        return if __t as ::core::primitive::i64 == __r && __r >= 0 {
-            ::core::result::Result::Ok(__t)
+        let r = self;
+        let t = r as ::core::primitive::u16;
+        return if t as ::core::primitive::i64 == r && r >= 0 {
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10653,10 +10651,10 @@ const impl TryIntoPrim for i64 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u32(self) -> ::core::result::Result<u32, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::u32;
-        return if __t as ::core::primitive::i64 == __r && __r >= 0 {
-            ::core::result::Result::Ok(__t)
+        let r = self;
+        let t = r as ::core::primitive::u32;
+        return if t as ::core::primitive::i64 == r && r >= 0 {
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10665,10 +10663,10 @@ const impl TryIntoPrim for i64 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u64(self) -> ::core::result::Result<u64, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::u64;
-        return if __t as ::core::primitive::i64 == __r && __r >= 0 {
-            ::core::result::Result::Ok(__t)
+        let r = self;
+        let t = r as ::core::primitive::u64;
+        return if t as ::core::primitive::i64 == r && r >= 0 {
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10677,10 +10675,10 @@ const impl TryIntoPrim for i64 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u128(self) -> ::core::result::Result<u128, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::u128;
-        return if __t as ::core::primitive::i64 == __r && __r >= 0 {
-            ::core::result::Result::Ok(__t)
+        let r = self;
+        let t = r as ::core::primitive::u128;
+        return if t as ::core::primitive::i64 == r && r >= 0 {
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10689,10 +10687,10 @@ const impl TryIntoPrim for i64 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i8(self) -> ::core::result::Result<i8, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::i8;
-        return if __t as ::core::primitive::i64 == __r {
-            ::core::result::Result::Ok(__t)
+        let r = self;
+        let t = r as ::core::primitive::i8;
+        return if t as ::core::primitive::i64 == r {
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10701,10 +10699,10 @@ const impl TryIntoPrim for i64 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i16(self) -> ::core::result::Result<i16, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::i16;
-        return if __t as ::core::primitive::i64 == __r {
-            ::core::result::Result::Ok(__t)
+        let r = self;
+        let t = r as ::core::primitive::i16;
+        return if t as ::core::primitive::i64 == r {
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10713,10 +10711,10 @@ const impl TryIntoPrim for i64 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i32(self) -> ::core::result::Result<i32, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::i32;
-        return if __t as ::core::primitive::i64 == __r {
-            ::core::result::Result::Ok(__t)
+        let r = self;
+        let t = r as ::core::primitive::i32;
+        return if t as ::core::primitive::i64 == r {
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10725,24 +10723,23 @@ const impl TryIntoPrim for i64 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i64(self) -> ::core::result::Result<i64, ()> {
-        let __r = self;
-        return ::core::result::Result::Ok(__r as i64);
+        let r = self;
+        return ::core::result::Result::Ok(r as i64);
     }
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i128(self) -> ::core::result::Result<i128, ()> {
-        let __r = self;
-        return ::core::result::Result::Ok(__r as i128);
+        let r = self;
+        return ::core::result::Result::Ok(r as i128);
     }
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_f32(self) -> ::core::result::Result<f32, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::f32;
-        return if __t as ::core::primitive::i64 == __r
-            && __t < 9223372036854775808.0
+        let r = self;
+        let t = r as ::core::primitive::f32;
+        return if t as ::core::primitive::i64 == r && t < 9223372036854775808.0
         {
-            ::core::result::Result::Ok(__t)
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10751,12 +10748,11 @@ const impl TryIntoPrim for i64 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_f64(self) -> ::core::result::Result<f64, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::f64;
-        return if __t as ::core::primitive::i64 == __r
-            && __t < 9223372036854775808.0
+        let r = self;
+        let t = r as ::core::primitive::f64;
+        return if t as ::core::primitive::i64 == r && t < 9223372036854775808.0
         {
-            ::core::result::Result::Ok(__t)
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10767,10 +10763,10 @@ const impl TryIntoPrim for i128 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_usize(self) -> ::core::result::Result<usize, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::usize;
-        return if __t as ::core::primitive::i128 == __r && __r >= 0 {
-            ::core::result::Result::Ok(__t)
+        let r = self;
+        let t = r as ::core::primitive::usize;
+        return if t as ::core::primitive::i128 == r && r >= 0 {
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10779,10 +10775,10 @@ const impl TryIntoPrim for i128 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_isize(self) -> ::core::result::Result<isize, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::isize;
-        return if __t as ::core::primitive::i128 == __r {
-            ::core::result::Result::Ok(__t)
+        let r = self;
+        let t = r as ::core::primitive::isize;
+        return if t as ::core::primitive::i128 == r {
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10791,10 +10787,10 @@ const impl TryIntoPrim for i128 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u8(self) -> ::core::result::Result<u8, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::u8;
-        return if __t as ::core::primitive::i128 == __r && __r >= 0 {
-            ::core::result::Result::Ok(__t)
+        let r = self;
+        let t = r as ::core::primitive::u8;
+        return if t as ::core::primitive::i128 == r && r >= 0 {
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10803,10 +10799,10 @@ const impl TryIntoPrim for i128 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u16(self) -> ::core::result::Result<u16, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::u16;
-        return if __t as ::core::primitive::i128 == __r && __r >= 0 {
-            ::core::result::Result::Ok(__t)
+        let r = self;
+        let t = r as ::core::primitive::u16;
+        return if t as ::core::primitive::i128 == r && r >= 0 {
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10815,10 +10811,10 @@ const impl TryIntoPrim for i128 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u32(self) -> ::core::result::Result<u32, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::u32;
-        return if __t as ::core::primitive::i128 == __r && __r >= 0 {
-            ::core::result::Result::Ok(__t)
+        let r = self;
+        let t = r as ::core::primitive::u32;
+        return if t as ::core::primitive::i128 == r && r >= 0 {
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10827,10 +10823,10 @@ const impl TryIntoPrim for i128 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u64(self) -> ::core::result::Result<u64, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::u64;
-        return if __t as ::core::primitive::i128 == __r && __r >= 0 {
-            ::core::result::Result::Ok(__t)
+        let r = self;
+        let t = r as ::core::primitive::u64;
+        return if t as ::core::primitive::i128 == r && r >= 0 {
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10839,10 +10835,10 @@ const impl TryIntoPrim for i128 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u128(self) -> ::core::result::Result<u128, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::u128;
-        return if __t as ::core::primitive::i128 == __r && __r >= 0 {
-            ::core::result::Result::Ok(__t)
+        let r = self;
+        let t = r as ::core::primitive::u128;
+        return if t as ::core::primitive::i128 == r && r >= 0 {
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10851,10 +10847,10 @@ const impl TryIntoPrim for i128 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i8(self) -> ::core::result::Result<i8, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::i8;
-        return if __t as ::core::primitive::i128 == __r {
-            ::core::result::Result::Ok(__t)
+        let r = self;
+        let t = r as ::core::primitive::i8;
+        return if t as ::core::primitive::i128 == r {
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10863,10 +10859,10 @@ const impl TryIntoPrim for i128 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i16(self) -> ::core::result::Result<i16, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::i16;
-        return if __t as ::core::primitive::i128 == __r {
-            ::core::result::Result::Ok(__t)
+        let r = self;
+        let t = r as ::core::primitive::i16;
+        return if t as ::core::primitive::i128 == r {
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10875,10 +10871,10 @@ const impl TryIntoPrim for i128 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i32(self) -> ::core::result::Result<i32, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::i32;
-        return if __t as ::core::primitive::i128 == __r {
-            ::core::result::Result::Ok(__t)
+        let r = self;
+        let t = r as ::core::primitive::i32;
+        return if t as ::core::primitive::i128 == r {
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10887,10 +10883,10 @@ const impl TryIntoPrim for i128 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i64(self) -> ::core::result::Result<i64, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::i64;
-        return if __t as ::core::primitive::i128 == __r {
-            ::core::result::Result::Ok(__t)
+        let r = self;
+        let t = r as ::core::primitive::i64;
+        return if t as ::core::primitive::i128 == r {
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10899,18 +10895,18 @@ const impl TryIntoPrim for i128 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i128(self) -> ::core::result::Result<i128, ()> {
-        let __r = self;
-        return ::core::result::Result::Ok(__r as i128);
+        let r = self;
+        return ::core::result::Result::Ok(r as i128);
     }
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_f32(self) -> ::core::result::Result<f32, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::f32;
-        return if __t as ::core::primitive::i128 == __r
-            && __t < 170141183460469231731687303715884105728.0
+        let r = self;
+        let t = r as ::core::primitive::f32;
+        return if t as ::core::primitive::i128 == r
+            && t < 170141183460469231731687303715884105728.0
         {
-            ::core::result::Result::Ok(__t)
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10919,12 +10915,12 @@ const impl TryIntoPrim for i128 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_f64(self) -> ::core::result::Result<f64, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::f64;
-        return if __t as ::core::primitive::i128 == __r
-            && __t < 170141183460469231731687303715884105728.0
+        let r = self;
+        let t = r as ::core::primitive::f64;
+        return if t as ::core::primitive::i128 == r
+            && t < 170141183460469231731687303715884105728.0
         {
-            ::core::result::Result::Ok(__t)
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10936,10 +10932,10 @@ const impl TryIntoPrim for f32 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_usize(self) -> ::core::result::Result<usize, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::usize;
-        return if __t as ::core::primitive::f32 == __r {
-            ::core::result::Result::Ok(__t)
+        let r = self;
+        let t = r as ::core::primitive::usize;
+        return if t as ::core::primitive::f32 == r {
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10949,10 +10945,10 @@ const impl TryIntoPrim for f32 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_usize(self) -> ::core::result::Result<usize, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::usize;
-        return if __t as ::core::primitive::f32 == __r && __r < 4294967296.0 {
-            ::core::result::Result::Ok(__t)
+        let r = self;
+        let t = r as ::core::primitive::usize;
+        return if t as ::core::primitive::f32 == r && r < 4294967296.0 {
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10962,12 +10958,11 @@ const impl TryIntoPrim for f32 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_usize(self) -> ::core::result::Result<usize, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::usize;
-        return if __t as ::core::primitive::f32 == __r
-            && __r < 18446744073709551616.0
+        let r = self;
+        let t = r as ::core::primitive::usize;
+        return if t as ::core::primitive::f32 == r && r < 18446744073709551616.0
         {
-            ::core::result::Result::Ok(__t)
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10977,10 +10972,10 @@ const impl TryIntoPrim for f32 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_isize(self) -> ::core::result::Result<isize, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::isize;
-        return if __t as ::core::primitive::f32 == __r {
-            ::core::result::Result::Ok(__t)
+        let r = self;
+        let t = r as ::core::primitive::isize;
+        return if t as ::core::primitive::f32 == r {
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10990,10 +10985,10 @@ const impl TryIntoPrim for f32 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_isize(self) -> ::core::result::Result<isize, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::isize;
-        return if __t as ::core::primitive::f32 == __r && __r < 2147483648.0 {
-            ::core::result::Result::Ok(__t)
+        let r = self;
+        let t = r as ::core::primitive::isize;
+        return if t as ::core::primitive::f32 == r && r < 2147483648.0 {
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -11003,12 +10998,11 @@ const impl TryIntoPrim for f32 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_isize(self) -> ::core::result::Result<isize, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::isize;
-        return if __t as ::core::primitive::f32 == __r
-            && __r < 9223372036854775808.0
+        let r = self;
+        let t = r as ::core::primitive::isize;
+        return if t as ::core::primitive::f32 == r && r < 9223372036854775808.0
         {
-            ::core::result::Result::Ok(__t)
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -11017,10 +11011,10 @@ const impl TryIntoPrim for f32 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u8(self) -> ::core::result::Result<u8, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::u8;
-        return if __t as ::core::primitive::f32 == __r {
-            ::core::result::Result::Ok(__t)
+        let r = self;
+        let t = r as ::core::primitive::u8;
+        return if t as ::core::primitive::f32 == r {
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -11029,10 +11023,10 @@ const impl TryIntoPrim for f32 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u16(self) -> ::core::result::Result<u16, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::u16;
-        return if __t as ::core::primitive::f32 == __r {
-            ::core::result::Result::Ok(__t)
+        let r = self;
+        let t = r as ::core::primitive::u16;
+        return if t as ::core::primitive::f32 == r {
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -11041,10 +11035,10 @@ const impl TryIntoPrim for f32 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u32(self) -> ::core::result::Result<u32, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::u32;
-        return if __t as ::core::primitive::f32 == __r && __r < 4294967296.0 {
-            ::core::result::Result::Ok(__t)
+        let r = self;
+        let t = r as ::core::primitive::u32;
+        return if t as ::core::primitive::f32 == r && r < 4294967296.0 {
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -11053,12 +11047,11 @@ const impl TryIntoPrim for f32 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u64(self) -> ::core::result::Result<u64, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::u64;
-        return if __t as ::core::primitive::f32 == __r
-            && __r < 18446744073709551616.0
+        let r = self;
+        let t = r as ::core::primitive::u64;
+        return if t as ::core::primitive::f32 == r && r < 18446744073709551616.0
         {
-            ::core::result::Result::Ok(__t)
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -11067,12 +11060,12 @@ const impl TryIntoPrim for f32 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u128(self) -> ::core::result::Result<u128, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::u128;
-        return if __t as ::core::primitive::f32 == __r
-            && __r < ::core::primitive::f32::INFINITY
+        let r = self;
+        let t = r as ::core::primitive::u128;
+        return if t as ::core::primitive::f32 == r
+            && r < ::core::primitive::f32::INFINITY
         {
-            ::core::result::Result::Ok(__t)
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -11081,10 +11074,10 @@ const impl TryIntoPrim for f32 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i8(self) -> ::core::result::Result<i8, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::i8;
-        return if __t as ::core::primitive::f32 == __r {
-            ::core::result::Result::Ok(__t)
+        let r = self;
+        let t = r as ::core::primitive::i8;
+        return if t as ::core::primitive::f32 == r {
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -11093,10 +11086,10 @@ const impl TryIntoPrim for f32 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i16(self) -> ::core::result::Result<i16, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::i16;
-        return if __t as ::core::primitive::f32 == __r {
-            ::core::result::Result::Ok(__t)
+        let r = self;
+        let t = r as ::core::primitive::i16;
+        return if t as ::core::primitive::f32 == r {
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -11105,10 +11098,10 @@ const impl TryIntoPrim for f32 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i32(self) -> ::core::result::Result<i32, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::i32;
-        return if __t as ::core::primitive::f32 == __r && __r < 2147483648.0 {
-            ::core::result::Result::Ok(__t)
+        let r = self;
+        let t = r as ::core::primitive::i32;
+        return if t as ::core::primitive::f32 == r && r < 2147483648.0 {
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -11117,12 +11110,11 @@ const impl TryIntoPrim for f32 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i64(self) -> ::core::result::Result<i64, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::i64;
-        return if __t as ::core::primitive::f32 == __r
-            && __r < 9223372036854775808.0
+        let r = self;
+        let t = r as ::core::primitive::i64;
+        return if t as ::core::primitive::f32 == r && r < 9223372036854775808.0
         {
-            ::core::result::Result::Ok(__t)
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -11131,12 +11123,12 @@ const impl TryIntoPrim for f32 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i128(self) -> ::core::result::Result<i128, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::i128;
-        return if __t as ::core::primitive::f32 == __r
-            && __r < 170141183460469231731687303715884105728.0
+        let r = self;
+        let t = r as ::core::primitive::i128;
+        return if t as ::core::primitive::f32 == r
+            && r < 170141183460469231731687303715884105728.0
         {
-            ::core::result::Result::Ok(__t)
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -11145,14 +11137,14 @@ const impl TryIntoPrim for f32 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_f32(self) -> ::core::result::Result<f32, ()> {
-        let __r = self;
-        return ::core::result::Result::Ok(__r as f32);
+        let r = self;
+        return ::core::result::Result::Ok(r as f32);
     }
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_f64(self) -> ::core::result::Result<f64, ()> {
-        let __r = self;
-        return ::core::result::Result::Ok(__r as f64);
+        let r = self;
+        return ::core::result::Result::Ok(r as f64);
     }
 }
 const impl TryIntoPrim for f64 {
@@ -11160,10 +11152,10 @@ const impl TryIntoPrim for f64 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_usize(self) -> ::core::result::Result<usize, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::usize;
-        return if __t as ::core::primitive::f64 == __r {
-            ::core::result::Result::Ok(__t)
+        let r = self;
+        let t = r as ::core::primitive::usize;
+        return if t as ::core::primitive::f64 == r {
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -11173,12 +11165,11 @@ const impl TryIntoPrim for f64 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_usize(self) -> ::core::result::Result<usize, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::usize;
-        return if __t as ::core::primitive::f64 == __r
-            && __r < 18446744073709551616.0
+        let r = self;
+        let t = r as ::core::primitive::usize;
+        return if t as ::core::primitive::f64 == r && r < 18446744073709551616.0
         {
-            ::core::result::Result::Ok(__t)
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -11188,10 +11179,10 @@ const impl TryIntoPrim for f64 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_isize(self) -> ::core::result::Result<isize, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::isize;
-        return if __t as ::core::primitive::f64 == __r {
-            ::core::result::Result::Ok(__t)
+        let r = self;
+        let t = r as ::core::primitive::isize;
+        return if t as ::core::primitive::f64 == r {
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -11201,12 +11192,11 @@ const impl TryIntoPrim for f64 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_isize(self) -> ::core::result::Result<isize, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::isize;
-        return if __t as ::core::primitive::f64 == __r
-            && __r < 9223372036854775808.0
+        let r = self;
+        let t = r as ::core::primitive::isize;
+        return if t as ::core::primitive::f64 == r && r < 9223372036854775808.0
         {
-            ::core::result::Result::Ok(__t)
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -11215,10 +11205,10 @@ const impl TryIntoPrim for f64 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u8(self) -> ::core::result::Result<u8, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::u8;
-        return if __t as ::core::primitive::f64 == __r {
-            ::core::result::Result::Ok(__t)
+        let r = self;
+        let t = r as ::core::primitive::u8;
+        return if t as ::core::primitive::f64 == r {
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -11227,10 +11217,10 @@ const impl TryIntoPrim for f64 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u16(self) -> ::core::result::Result<u16, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::u16;
-        return if __t as ::core::primitive::f64 == __r {
-            ::core::result::Result::Ok(__t)
+        let r = self;
+        let t = r as ::core::primitive::u16;
+        return if t as ::core::primitive::f64 == r {
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -11239,10 +11229,10 @@ const impl TryIntoPrim for f64 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u32(self) -> ::core::result::Result<u32, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::u32;
-        return if __t as ::core::primitive::f64 == __r {
-            ::core::result::Result::Ok(__t)
+        let r = self;
+        let t = r as ::core::primitive::u32;
+        return if t as ::core::primitive::f64 == r {
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -11251,12 +11241,11 @@ const impl TryIntoPrim for f64 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u64(self) -> ::core::result::Result<u64, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::u64;
-        return if __t as ::core::primitive::f64 == __r
-            && __r < 18446744073709551616.0
+        let r = self;
+        let t = r as ::core::primitive::u64;
+        return if t as ::core::primitive::f64 == r && r < 18446744073709551616.0
         {
-            ::core::result::Result::Ok(__t)
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -11265,12 +11254,12 @@ const impl TryIntoPrim for f64 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u128(self) -> ::core::result::Result<u128, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::u128;
-        return if __t as ::core::primitive::f64 == __r
-            && __r < 340282366920938463463374607431768211456.0
+        let r = self;
+        let t = r as ::core::primitive::u128;
+        return if t as ::core::primitive::f64 == r
+            && r < 340282366920938463463374607431768211456.0
         {
-            ::core::result::Result::Ok(__t)
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -11279,10 +11268,10 @@ const impl TryIntoPrim for f64 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i8(self) -> ::core::result::Result<i8, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::i8;
-        return if __t as ::core::primitive::f64 == __r {
-            ::core::result::Result::Ok(__t)
+        let r = self;
+        let t = r as ::core::primitive::i8;
+        return if t as ::core::primitive::f64 == r {
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -11291,10 +11280,10 @@ const impl TryIntoPrim for f64 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i16(self) -> ::core::result::Result<i16, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::i16;
-        return if __t as ::core::primitive::f64 == __r {
-            ::core::result::Result::Ok(__t)
+        let r = self;
+        let t = r as ::core::primitive::i16;
+        return if t as ::core::primitive::f64 == r {
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -11303,10 +11292,10 @@ const impl TryIntoPrim for f64 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i32(self) -> ::core::result::Result<i32, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::i32;
-        return if __t as ::core::primitive::f64 == __r {
-            ::core::result::Result::Ok(__t)
+        let r = self;
+        let t = r as ::core::primitive::i32;
+        return if t as ::core::primitive::f64 == r {
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -11315,12 +11304,11 @@ const impl TryIntoPrim for f64 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i64(self) -> ::core::result::Result<i64, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::i64;
-        return if __t as ::core::primitive::f64 == __r
-            && __r < 9223372036854775808.0
+        let r = self;
+        let t = r as ::core::primitive::i64;
+        return if t as ::core::primitive::f64 == r && r < 9223372036854775808.0
         {
-            ::core::result::Result::Ok(__t)
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -11329,12 +11317,12 @@ const impl TryIntoPrim for f64 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i128(self) -> ::core::result::Result<i128, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::i128;
-        return if __t as ::core::primitive::f64 == __r
-            && __r < 170141183460469231731687303715884105728.0
+        let r = self;
+        let t = r as ::core::primitive::i128;
+        return if t as ::core::primitive::f64 == r
+            && r < 170141183460469231731687303715884105728.0
         {
-            ::core::result::Result::Ok(__t)
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -11343,10 +11331,10 @@ const impl TryIntoPrim for f64 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_f32(self) -> ::core::result::Result<f32, ()> {
-        let __r = self;
-        let __t = __r as ::core::primitive::f32;
-        return if __t as ::core::primitive::f64 == __r || __r.is_nan() {
-            ::core::result::Result::Ok(__t)
+        let r = self;
+        let t = r as ::core::primitive::f32;
+        return if t as ::core::primitive::f64 == r || r.is_nan() {
+            ::core::result::Result::Ok(t)
         }
         else {
             ::core::result::Result::Err(())
@@ -11355,7 +11343,7 @@ const impl TryIntoPrim for f64 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_f64(self) -> ::core::result::Result<f64, ()> {
-        let __r = self;
-        return ::core::result::Result::Ok(__r as f64);
+        let r = self;
+        return ::core::result::Result::Ok(r as f64);
     }
 }

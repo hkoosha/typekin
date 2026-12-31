@@ -111,7 +111,10 @@ use proc_macro2::{
     TokenStream,
     TokenTree,
 };
-use quote::ToTokens;
+use quote::{
+    ToTokens,
+    quote,
+};
 use syn::buffer::Cursor;
 use syn::parse::{
     Parse,
@@ -128,7 +131,6 @@ use syn::{
 
 use crate::machinery::hide::as_written;
 use crate::machinery::lib::Named as _;
-use crate::machinery::quote::quote;
 use crate::machinery::runner::MkErr;
 use crate::machinery::values::{
     F,

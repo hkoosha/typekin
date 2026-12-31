@@ -8,7 +8,10 @@
 //! code is the same that types without the facet crate get (`numeric::cast`).
 
 use proc_macro2::TokenStream;
-use quote::format_ident;
+use quote::{
+    format_ident,
+    quote,
+};
 use testable::testable;
 
 use crate::machinery::facet::render::traits::{
@@ -29,7 +32,6 @@ use crate::machinery::forward::{
     Ret,
 };
 use crate::machinery::lib::Named as _;
-use crate::machinery::quote::quote;
 use crate::machinery::values::{
     Num,
     OPS,
@@ -179,10 +181,10 @@ impl Method {
     fn checked_operator(op: Op) -> Option<Self> {
         let spec = op.spec();
         let params = match spec.kind {
-            OpKind::Arith => vec![(format_ident!("__rhs"), quote! { Self })],
-            OpKind::Shift => vec![
-                (format_ident!("__rhs"), quote! { ::core::primitive::u32 }),
-            ],
+            OpKind::Arith => vec![(format_ident!("rhs"), quote! { Self })],
+            OpKind::Shift => {
+                vec![(format_ident!("rhs"), quote! { ::core::primitive::u32 })]
+            }
             OpKind::Unary if op == Op::Neg => vec![],
             OpKind::Unary | OpKind::Bitwise => return None,
         };
@@ -220,8 +222,8 @@ impl Method {
         let name = bit_method(spec);
         let (params, body) = match binary {
             true => (
-                vec![(format_ident!("__rhs"), quote! { Self })],
-                quote! { return self #token __rhs; },
+                vec![(format_ident!("rhs"), quote! { Self })],
+                quote! { return self #token rhs; },
             ),
             false => (Vec::new(), quote! { return #token self; }),
         };
@@ -241,13 +243,13 @@ impl Method {
             name: format_ident!("from_hex_bits"),
             receiver: None,
             params: vec![
-                (format_ident!("__text"), quote! { &::core::primitive::str }),
+                (format_ident!("text"), quote! { &::core::primitive::str }),
             ],
             ret: quote! { ::core::option::Option<Self> },
             body: Some(quote! {
-                return match <Self as Int>::Unsigned::from_str_radix(__text, 16) {
-                    ::core::result::Result::Ok(__it) => {
-                        ::core::option::Option::Some(__it as Self)
+                return match <Self as Int>::Unsigned::from_str_radix(text, 16) {
+                    ::core::result::Result::Ok(it) => {
+                        ::core::option::Option::Some(it as Self)
                     }
                     ::core::result::Result::Err(_) => ::core::option::Option::None,
                 };
@@ -267,8 +269,8 @@ impl Method {
                     clippy::unnecessary_cast,
                     reason = "`u128` is its own unsigned type"
                 )]
-                let __bits = self as <Self as Int>::Unsigned as ::core::primitive::u128;
-                return __bits;
+                let bits = self as <Self as Int>::Unsigned as ::core::primitive::u128;
+                return bits;
             }),
         };
     }
@@ -494,7 +496,7 @@ fn try_into_prim(variant: Variant) -> TokenStream {
                 let target = format_ident!("{}", target.name());
                 (
                     cfg,
-                    quote! { return ::core::result::Result::Ok(__r as #target); },
+                    quote! { return ::core::result::Result::Ok(r as #target); },
                 )
             });
             let lossy = pointer_width_cfg(|width| !lossless(width))
@@ -506,7 +508,7 @@ fn try_into_prim(variant: Variant) -> TokenStream {
                     #[inline(always)]
                     #[allow(clippy::unnecessary_cast)]
                     #signature {
-                        let __r = self;
+                        let r = self;
                         #body
                     }
                 };

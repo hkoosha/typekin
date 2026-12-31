@@ -44,7 +44,11 @@ use proc_macro2::{
     Span,
     TokenStream,
 };
-use quote::ToTokens;
+use quote::{
+    ToTokens,
+    format_ident,
+    quote,
+};
 use syn::ext::IdentExt;
 use syn::parse::ParseStream;
 use syn::{
@@ -65,10 +69,6 @@ use crate::machinery::lib::{
 use crate::machinery::names::{
     NameKey,
     Names,
-};
-use crate::machinery::quote::{
-    generated,
-    quote,
 };
 use crate::machinery::runner::{
     MkErr,
@@ -332,7 +332,7 @@ impl LitMacro {
             }
             (Visibility::Public(_), Anchor::Guard(_)) => {
                 let exported =
-                    generated(&format!("__typekin_{}_{hash}", name.unraw()));
+                    format_ident!("__typekin_{}_{hash}", name.unraw());
                 claim_export(&exported, ty)?;
                 Some(exported)
             }
@@ -355,7 +355,7 @@ impl LitMacro {
             generic: !generics.params.is_empty(),
             defaults,
             head: messages.head(Failure::Literal),
-            konst: generated(&format!("__TYPEKIN_LIT_{}", hash.to_uppercase())),
+            konst: format_ident!("__TYPEKIN_LIT_{}", hash.to_uppercase()),
             constructor: Ident::new("try_make", Span::call_site()),
             build: None,
         });
@@ -395,9 +395,9 @@ impl LitMacro {
                         #[allow(dead_code)]
                         #allow
                         fn names_the_type #impl_generics(
-                            __it: #path #ty_generics,
+                            it: #path #ty_generics,
                         ) -> #own #ty_generics #where_clause {
-                            return __it;
+                            return it;
                         }
                     };
                 }
@@ -544,7 +544,7 @@ impl LitMacro {
     ) -> TokenStream {
         let ty = &self.path;
         let constructor = &self.constructor;
-        let handle = generated(HANDLE);
+        let handle = Ident::new(HANDLE, Span::call_site());
         let check = quote! { #ty::#handle.#constructor };
         let build = quote! { #ty::#handle.#build };
         let guard = self.guard_call();
@@ -688,7 +688,7 @@ fn path_export(
         .take(modules)
         .map(|it| format!("__{}", it.ident.unraw()))
         .collect::<String>();
-    return generated(&format!("__typekin__{}{}", name.unraw(), suffix));
+    return format_ident!("__typekin__{}{}", name.unraw(), suffix);
 }
 
 /// The number of a type. It is calculated from its name and the place where you

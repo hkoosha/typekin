@@ -15,7 +15,10 @@ use proc_macro2::{
     TokenStream,
     TokenTree,
 };
-use quote::ToTokens as _;
+use quote::{
+    ToTokens as _,
+    quote,
+};
 use syn::ext::IdentExt as _;
 use syn::visit_mut::{
     self,
@@ -38,10 +41,9 @@ use crate::machinery::hide::{
     anchor_path,
     anchor_type,
 };
-use crate::machinery::names::Names;
-use crate::machinery::quote::{
+use crate::machinery::names::{
+    Names,
     generated,
-    quote,
 };
 use crate::typ::numeric::flags::NumericName;
 use crate::typ::numeric::produce::{
@@ -159,7 +161,7 @@ impl NumericTarget {
         }
         self.const_markers.push(quote! {
             #[doc(hidden)]
-            struct #marker<const __VALUE: #ty>;
+            struct #marker<const VALUE: #ty>;
         });
         return quote! { #marker<#name> };
     }

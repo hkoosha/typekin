@@ -7,7 +7,7 @@
 //! unstable APIs independently of `konst = nightly` (const traits).
 
 #[doc(hidden)]
-mod my_u32 {
+mod __my_u32 {
     #[repr(transparent)]
     #[derive(
         ::core::marker::Copy,
@@ -27,7 +27,6 @@ mod my_u32 {
     #[allow(private_bounds)]
     #[allow(clippy::unnecessary_cast)]
     #[allow(clippy::manual_range_contains)]
-    #[allow(clippy::redundant_pattern)]
     #[allow(clippy::question_mark)]
     #[allow(clippy::self_named_constructors)]
     #[allow(clippy::incompatible_msrv)]
@@ -1229,7 +1228,7 @@ mod my_u32 {
     };
 }
 #[allow(unused_imports)]
-pub use my_u32::MyU32;
+pub use __my_u32::MyU32;
 
 #[derive(Clone, Copy)]
 pub struct MyFriend(u32);

@@ -1639,10 +1639,10 @@ mod tests {
         let body = &expansion[start..start + 400];
 
         assert!(
-            body.contains("__t as :: core :: primitive :: f64 == __r"),
+            body.contains("t as :: core :: primitive :: f64 == r"),
             "{body}"
         );
-        assert!(!body.contains("__r <"), "{body}");
+        assert!(!body.contains(" r <"), "{body}");
     }
 
     #[test]

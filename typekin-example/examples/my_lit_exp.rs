@@ -5,7 +5,7 @@
 //! snake-cased type, which checks a constant at compile time.
 
 #[doc(hidden)]
-mod port {
+mod __port {
     #[repr(transparent)]
     #[derive(
         ::core::marker::Copy,
@@ -23,45 +23,44 @@ mod port {
 
     #[doc(hidden)]
     #[macro_export]
-    macro_rules! typekin_port_3b9cf883dc2108c3 {
+    macro_rules! __typekin_port_3b9cf883dc2108c3 {
         (const $value: expr) => {
             const {
                 {
-                    #[allow(clippy::redundant_pattern)]let value = match Port::try_make($value){
-                        ::core::result::Result::Ok(value@_) => {
+                    #[allow(clippy::redundant_pattern)]let __value = match Port::try_make($value){
+                        ::core::result::Result::Ok(__value@_) => {
                             const _: () =  ::core::assert!(<Port as ::typekin::proof::IntKin> ::DOMAIN.declaration()==4295581389822167235u64);
-                            value
+                            __value
                         }::core::result::Result::Err(_) =>  ::core::panic!("{}", ::core::concat!("Port: literal not in 1..=1023 | 49_152..=65_535: ", ::core::stringify!($value)),),
                     };
-                    value
+                    __value
                 }
             }
         };
         ($value: expr) => {
             {
-                const TYPEKIN_LIT_3B9CF883DC2108C3: Port = {
-                    #[allow(clippy::redundant_pattern)]let value = match Port::try_make($value){
-                        ::core::result::Result::Ok(value@_) => {
+                const __TYPEKIN_LIT_3B9CF883DC2108C3: Port = {
+                    #[allow(clippy::redundant_pattern)]let __value = match Port::try_make($value){
+                        ::core::result::Result::Ok(__value@_) => {
                             const _: () =  ::core::assert!(<Port as ::typekin::proof::IntKin> ::DOMAIN.declaration()==4295581389822167235u64);
-                            value
+                            __value
                         }::core::result::Result::Err(_) =>  ::core::panic!("{}", ::core::concat!("Port: literal not in 1..=1023 | 49_152..=65_535: ", ::core::stringify!($value)),),
                     };
-                    value
+                    __value
                 };
-                TYPEKIN_LIT_3B9CF883DC2108C3
+                __TYPEKIN_LIT_3B9CF883DC2108C3
             }
         };
     }
     #[doc = " A compile-time checked [`Port`] literal."]
     #[doc(inline)]
     #[allow(unused_imports)]
-    pub use typekin_port_3b9cf883dc2108c3 as port;
+    pub use __typekin_port_3b9cf883dc2108c3 as port;
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
     #[allow(private_bounds)]
     #[allow(clippy::unnecessary_cast)]
     #[allow(clippy::manual_range_contains)]
-    #[allow(clippy::redundant_pattern)]
     #[allow(clippy::question_mark)]
     #[allow(clippy::self_named_constructors)]
     #[allow(clippy::incompatible_msrv)]
@@ -1640,12 +1639,12 @@ mod port {
     };
 }
 #[allow(unused_imports)]
-pub use port::Port;
+pub use __port::Port;
 #[allow(unused_imports)]
-pub use port::port;
+pub use __port::port;
 
 #[doc(hidden)]
-mod packet {
+mod __packet {
     #[repr(transparent)]
     #[doc = "\n\ndomain = `1..`, storage = `NonZeroU32`"]
     pub struct Packet<D: Direction>(
@@ -1709,51 +1708,51 @@ mod packet {
 
     #[doc(hidden)]
     #[macro_export]
-    macro_rules! typekin_packet_8b71a21cb91fb41a {
+    macro_rules! __typekin_packet_8b71a21cb91fb41a {
         (const [$($args: tt)*]: $value: expr) => {
             const {
                 {
-                    #[allow(clippy::redundant_pattern)]let value = match Packet:: < $($args)* > ::try_make($value){
-                        ::core::result::Result::Ok(value@_) => {
-                            const fn declaration<T: ::typekin::proof::IntKin+ ::core::marker::Copy>(_: &T)-> ::core::primitive::u64 {
-                                return<T as ::typekin::proof::IntKin> ::DOMAIN.declaration();
-                            }::core::assert!(declaration(&value)==10047990487888933914u64);
-                            value
+                    #[allow(clippy::redundant_pattern)]let __value = match Packet:: < $($args)* > ::try_make($value){
+                        ::core::result::Result::Ok(__value@_) => {
+                            const fn __declaration<__T: ::typekin::proof::IntKin+ ::core::marker::Copy>(_: &__T)-> ::core::primitive::u64 {
+                                return<__T as ::typekin::proof::IntKin> ::DOMAIN.declaration();
+                            }::core::assert!(__declaration(&__value)==10047990487888933914u64);
+                            __value
                         }::core::result::Result::Err(_) =>  ::core::panic!("{}", ::core::concat!("Packet: literal not in 1..: ", ::core::stringify!($value)),),
                     };
-                    value
+                    __value
                 }
             }
         };
         (const $value: expr) => {
             const {
                 {
-                    #[allow(clippy::redundant_pattern)]let value = match Packet::try_make($value){
-                        ::core::result::Result::Ok(value@_) => {
-                            const fn declaration<T: ::typekin::proof::IntKin+ ::core::marker::Copy>(_: &T)-> ::core::primitive::u64 {
-                                return<T as ::typekin::proof::IntKin> ::DOMAIN.declaration();
-                            }::core::assert!(declaration(&value)==10047990487888933914u64);
-                            value
+                    #[allow(clippy::redundant_pattern)]let __value = match Packet::try_make($value){
+                        ::core::result::Result::Ok(__value@_) => {
+                            const fn __declaration<__T: ::typekin::proof::IntKin+ ::core::marker::Copy>(_: &__T)-> ::core::primitive::u64 {
+                                return<__T as ::typekin::proof::IntKin> ::DOMAIN.declaration();
+                            }::core::assert!(__declaration(&__value)==10047990487888933914u64);
+                            __value
                         }::core::result::Result::Err(_) =>  ::core::panic!("{}", ::core::concat!("Packet: literal not in 1..: ", ::core::stringify!($value)),),
                     };
-                    value
+                    __value
                 }
             }
         };
         ([$($args: tt)*]: $value: expr) => {
             {
-                const TYPEKIN_LIT_8B71A21CB91FB41A: Packet< $($args)* >  = {
-                    #[allow(clippy::redundant_pattern)]let value = match Packet:: < $($args)* > ::try_make($value){
-                        ::core::result::Result::Ok(value@_) => {
-                            const fn declaration<T: ::typekin::proof::IntKin+ ::core::marker::Copy>(_: &T)-> ::core::primitive::u64 {
-                                return<T as ::typekin::proof::IntKin> ::DOMAIN.declaration();
-                            }::core::assert!(declaration(&value)==10047990487888933914u64);
-                            value
+                const __TYPEKIN_LIT_8B71A21CB91FB41A: Packet< $($args)* >  = {
+                    #[allow(clippy::redundant_pattern)]let __value = match Packet:: < $($args)* > ::try_make($value){
+                        ::core::result::Result::Ok(__value@_) => {
+                            const fn __declaration<__T: ::typekin::proof::IntKin+ ::core::marker::Copy>(_: &__T)-> ::core::primitive::u64 {
+                                return<__T as ::typekin::proof::IntKin> ::DOMAIN.declaration();
+                            }::core::assert!(__declaration(&__value)==10047990487888933914u64);
+                            __value
                         }::core::result::Result::Err(_) =>  ::core::panic!("{}", ::core::concat!("Packet: literal not in 1..: ", ::core::stringify!($value)),),
                     };
-                    value
+                    __value
                 };
-                TYPEKIN_LIT_8B71A21CB91FB41A
+                __TYPEKIN_LIT_8B71A21CB91FB41A
             }
         };
         ($value: expr) => {
@@ -1763,13 +1762,12 @@ mod packet {
     #[doc = " A compile-time checked [`Packet`] literal."]
     #[doc(inline)]
     #[allow(unused_imports)]
-    pub use typekin_packet_8b71a21cb91fb41a as packet;
+    pub use __typekin_packet_8b71a21cb91fb41a as packet;
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
     #[allow(private_bounds)]
     #[allow(clippy::unnecessary_cast)]
     #[allow(clippy::manual_range_contains)]
-    #[allow(clippy::redundant_pattern)]
     #[allow(clippy::question_mark)]
     #[allow(clippy::self_named_constructors)]
     #[allow(clippy::incompatible_msrv)]
@@ -1782,7 +1780,6 @@ mod packet {
     #[allow(private_bounds)]
     #[allow(clippy::unnecessary_cast)]
     #[allow(clippy::manual_range_contains)]
-    #[allow(clippy::redundant_pattern)]
     #[allow(clippy::question_mark)]
     #[allow(clippy::self_named_constructors)]
     #[allow(clippy::incompatible_msrv)]
@@ -1804,7 +1801,6 @@ mod packet {
     #[allow(private_bounds)]
     #[allow(clippy::unnecessary_cast)]
     #[allow(clippy::manual_range_contains)]
-    #[allow(clippy::redundant_pattern)]
     #[allow(clippy::question_mark)]
     #[allow(clippy::self_named_constructors)]
     #[allow(clippy::incompatible_msrv)]
@@ -3768,15 +3764,15 @@ mod packet {
     };
 }
 #[allow(unused_imports)]
-pub use packet::Direction;
+pub use __packet::Direction;
 #[allow(unused_imports)]
-pub use packet::In;
+pub use __packet::In;
 #[allow(unused_imports)]
-pub use packet::Out;
+pub use __packet::Out;
 #[allow(unused_imports)]
-pub use packet::Packet;
+pub use __packet::Packet;
 #[allow(unused_imports)]
-pub use packet::packet;
+pub use __packet::packet;
 
 // `port!(0)` would not compile:
 // error[E0080]: evaluation panicked: Port: literal not in 1..=1023 | 49_152..=65_535: 0

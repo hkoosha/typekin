@@ -8,7 +8,7 @@ fn nonzero_port(value: &str) -> bool {
 }
 
 #[doc(hidden)]
-mod bind_address {
+mod __bind_address {
     #[repr(transparent)]
     #[derive(
         ::core::clone::Clone,
@@ -74,7 +74,6 @@ mod bind_address {
 
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
-    #[allow(clippy::redundant_pattern)]
     #[allow(clippy::self_named_constructors)]
     #[allow(clippy::diverging_sub_expression)]
     #[allow(clippy::multiple_bound_locations)]
@@ -348,9 +347,9 @@ mod bind_address {
     };
 }
 #[allow(unused_imports)]
-pub use bind_address::BindAddress;
+pub use __bind_address::BindAddress;
 #[allow(unused_imports)]
-pub use bind_address::BindAddressError;
+pub use __bind_address::BindAddressError;
 const _: fn(BindAddress) -> String = BindAddress::into_inner;
 
 fn main() {

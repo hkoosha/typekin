@@ -27,7 +27,10 @@ use proc_macro2::{
     Ident,
     TokenStream,
 };
-use quote::format_ident;
+use quote::{
+    format_ident,
+    quote,
+};
 use syn::parse::{
     Parse,
     ParseStream,
@@ -63,7 +66,6 @@ use crate::machinery::lib::{
     assert_in_order,
     parse_choice,
 };
-use crate::machinery::quote::quote;
 use crate::machinery::runner::{
     MkErr,
     spelled,

@@ -783,7 +783,7 @@ mod tests {
             "{emitted}"
         );
         assert!(
-            emitted.contains("let __typekin_domain_valid = true"),
+            emitted.contains("let domain_valid = true"),
             "{source}: {emitted}"
         );
     }

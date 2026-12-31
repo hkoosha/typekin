@@ -14,7 +14,7 @@
 use core::mem::size_of;
 
 #[doc(hidden)]
-mod reading {
+mod __reading {
     #[repr(transparent)]
     #[derive(
         ::core::marker::Copy,
@@ -30,19 +30,19 @@ mod reading {
 
     #[doc(hidden)]
     #[macro_export]
-    macro_rules! typekin_reading_357230987c50cc04 {
+    macro_rules! __typekin_reading_357230987c50cc04 {
         (const $value: expr) => {
             const {
                 {
                     #[allow(clippy::redundant_pattern)]
-                    let value = match Reading::try_make($value) {
-                        ::core::result::Result::Ok(value @ _) => {
+                    let __value = match Reading::try_make($value) {
+                        ::core::result::Result::Ok(__value @ _) => {
                             const _: () = ::core::assert!(
                                 <Reading as ::typekin::proof::IntKin>::DOMAIN
                                     .declaration()
                                     == 3851194062834027524u64
                             );
-                            value
+                            __value
                         }
                         ::core::result::Result::Err(_) => ::core::panic!(
                             "{}",
@@ -52,21 +52,21 @@ mod reading {
                             ),
                         ),
                     };
-                    value
+                    __value
                 }
             }
         };
         ($value: expr) => {{
-            const TYPEKIN_LIT_357230987C50CC04: Reading = {
+            const __TYPEKIN_LIT_357230987C50CC04: Reading = {
                 #[allow(clippy::redundant_pattern)]
-                let value = match Reading::try_make($value) {
-                    ::core::result::Result::Ok(value @ _) => {
+                let __value = match Reading::try_make($value) {
+                    ::core::result::Result::Ok(__value @ _) => {
                         const _: () = ::core::assert!(
                             <Reading as ::typekin::proof::IntKin>::DOMAIN
                                 .declaration()
                                 == 3851194062834027524u64
                         );
-                        value
+                        __value
                     }
                     ::core::result::Result::Err(_) => ::core::panic!(
                         "{}",
@@ -76,21 +76,20 @@ mod reading {
                         ),
                     ),
                 };
-                value
+                __value
             };
-            TYPEKIN_LIT_357230987C50CC04
+            __TYPEKIN_LIT_357230987C50CC04
         }};
     }
     #[doc = " A compile-time checked [`Reading`] literal."]
     #[doc(inline)]
     #[allow(unused_imports)]
-    pub use typekin_reading_357230987c50cc04 as reading;
+    pub use __typekin_reading_357230987c50cc04 as reading;
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
     #[allow(private_bounds)]
     #[allow(clippy::unnecessary_cast)]
     #[allow(clippy::manual_range_contains)]
-    #[allow(clippy::redundant_pattern)]
     #[allow(clippy::question_mark)]
     #[allow(clippy::self_named_constructors)]
     #[allow(clippy::incompatible_msrv)]
@@ -2215,12 +2214,12 @@ mod reading {
     };
 }
 #[allow(unused_imports)]
-pub use reading::Reading;
+pub use __reading::Reading;
 #[allow(unused_imports)]
-pub use reading::reading;
+pub use __reading::reading;
 
 #[doc(hidden)]
-mod sample {
+mod __sample {
     #[repr(transparent)]
     #[doc = "\n\ndomain = `..=4000000000`, storage = `pattern_type!(u32 is 0..=4000000000)`"]
     pub struct Sample(pattern_type!(::core::primitive::u32 is 0..=4000000000));
@@ -2230,19 +2229,19 @@ mod sample {
 
     #[doc(hidden)]
     #[macro_export]
-    macro_rules! typekin_sample_2e08014ffea26be8 {
+    macro_rules! __typekin_sample_2e08014ffea26be8 {
         (const $value: expr) => {
             const {
                 {
                     #[allow(clippy::redundant_pattern)]
-                    let value = match Sample::try_make($value) {
-                        ::core::result::Result::Ok(value @ _) => {
+                    let __value = match Sample::try_make($value) {
+                        ::core::result::Result::Ok(__value @ _) => {
                             const _: () = ::core::assert!(
                                 <Sample as ::typekin::proof::IntKin>::DOMAIN
                                     .declaration()
                                     == 3316902568644471784u64
                             );
-                            value
+                            __value
                         }
                         ::core::result::Result::Err(_) => ::core::panic!(
                             "{}",
@@ -2252,21 +2251,21 @@ mod sample {
                             ),
                         ),
                     };
-                    value
+                    __value
                 }
             }
         };
         ($value: expr) => {{
-            const TYPEKIN_LIT_2E08014FFEA26BE8: Sample = {
+            const __TYPEKIN_LIT_2E08014FFEA26BE8: Sample = {
                 #[allow(clippy::redundant_pattern)]
-                let value = match Sample::try_make($value) {
-                    ::core::result::Result::Ok(value @ _) => {
+                let __value = match Sample::try_make($value) {
+                    ::core::result::Result::Ok(__value @ _) => {
                         const _: () = ::core::assert!(
                             <Sample as ::typekin::proof::IntKin>::DOMAIN
                                 .declaration()
                                 == 3316902568644471784u64
                         );
-                        value
+                        __value
                     }
                     ::core::result::Result::Err(_) => ::core::panic!(
                         "{}",
@@ -2276,21 +2275,20 @@ mod sample {
                         ),
                     ),
                 };
-                value
+                __value
             };
-            TYPEKIN_LIT_2E08014FFEA26BE8
+            __TYPEKIN_LIT_2E08014FFEA26BE8
         }};
     }
     #[doc = " A compile-time checked [`Sample`] literal."]
     #[doc(inline)]
     #[allow(unused_imports)]
-    pub use typekin_sample_2e08014ffea26be8 as sample;
+    pub use __typekin_sample_2e08014ffea26be8 as sample;
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
     #[allow(private_bounds)]
     #[allow(clippy::unnecessary_cast)]
     #[allow(clippy::manual_range_contains)]
-    #[allow(clippy::redundant_pattern)]
     #[allow(clippy::question_mark)]
     #[allow(clippy::self_named_constructors)]
     #[allow(clippy::incompatible_msrv)]
@@ -2303,7 +2301,6 @@ mod sample {
     #[allow(private_bounds)]
     #[allow(clippy::unnecessary_cast)]
     #[allow(clippy::manual_range_contains)]
-    #[allow(clippy::redundant_pattern)]
     #[allow(clippy::question_mark)]
     #[allow(clippy::self_named_constructors)]
     #[allow(clippy::incompatible_msrv)]
@@ -2322,7 +2319,6 @@ mod sample {
     #[allow(private_bounds)]
     #[allow(clippy::unnecessary_cast)]
     #[allow(clippy::manual_range_contains)]
-    #[allow(clippy::redundant_pattern)]
     #[allow(clippy::question_mark)]
     #[allow(clippy::self_named_constructors)]
     #[allow(clippy::incompatible_msrv)]
@@ -4446,9 +4442,9 @@ mod sample {
     };
 }
 #[allow(unused_imports)]
-pub use sample::Sample;
+pub use __sample::Sample;
 #[allow(unused_imports)]
-pub use sample::sample;
+pub use __sample::sample;
 
 fn main() {
     let reading = Reading::try_make(7).unwrap();

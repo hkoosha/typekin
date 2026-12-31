@@ -3,7 +3,6 @@
 
 #[typekin::integral(
     without = external,
-    with = human_readable,
     mapped = Make for MyFriend::my_conv(MyFriend),
 )]
 pub struct MyU32WithoutFacet(u32);

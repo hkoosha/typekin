@@ -27,12 +27,10 @@ const fn is_multiple_of_five(value: u32) -> bool {
 #[typekin::integral(
     domain = 200..=60000,
     error = IntervalMsError,
-    with = human_readable,
 )]
 pub struct IntervalMs(u32);
 
 #[typekin::integral(
-    with = human_readable,
     domain = 1..=10,
     noun = "retry limit",
     error = RetryLimitError,
@@ -40,7 +38,6 @@ pub struct IntervalMs(u32);
 pub struct RetryLimit(u8);
 
 #[typekin::integral(
-    with = human_readable,
     konst = none,
     overlay = checked,
     domain = ..=1000,
@@ -48,20 +45,18 @@ pub struct RetryLimit(u8);
 )]
 pub struct Gauge(u32);
 
-#[typekin::text(domain = self::is_slug(_), error = SlugError, with = human_readable)]
+#[typekin::text(domain = self::is_slug(_), error = SlugError)]
 pub struct Slug(String);
 
 #[typekin::text(
     domain = self::is_short(_) & self::is_alphanumeric(_),
     error = UsernameError,
-    with = human_readable,
 )]
 pub struct Username(String);
 
 #[typekin::integral(
     domain = 1..=100 & self::is_multiple_of_five(_),
     error = StepError,
-    with = human_readable,
 )]
 pub struct Step(u32);
 

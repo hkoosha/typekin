@@ -2,7 +2,7 @@
 // typekin's macro output is exempt from would otherwise reach.
 #![allow(clippy::all, unused, non_shorthand_field_patterns)]
 #[doc(hidden)]
-mod meters {
+mod __meters {
     #[repr(transparent)]
     #[derive(
         ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
@@ -21,7 +21,6 @@ mod meters {
     #[allow(private_bounds)]
     #[allow(clippy::unnecessary_cast)]
     #[allow(clippy::manual_range_contains)]
-    #[allow(clippy::redundant_pattern)]
     #[allow(clippy::question_mark)]
     #[allow(clippy::self_named_constructors)]
     #[allow(clippy::incompatible_msrv)]
@@ -828,7 +827,7 @@ mod meters {
     };
 }
 #[allow(unused_imports)]
-pub use meters::Meters;
+pub use __meters::Meters;
 
 #[doc(hidden)]
 mod __key {
@@ -844,7 +843,6 @@ mod __key {
     #[allow(private_bounds)]
     #[allow(clippy::unnecessary_cast)]
     #[allow(clippy::manual_range_contains)]
-    #[allow(clippy::redundant_pattern)]
     #[allow(clippy::question_mark)]
     #[allow(clippy::self_named_constructors)]
     #[allow(clippy::incompatible_msrv)]
@@ -1041,10 +1039,8 @@ mod __key {
             }
             #[must_use]
             #[inline(always)]
-            pub const fn from_ne_bytes(
-                __bytes: [u8; size_of::<f64>()]
-            ) -> Self {
-                return KeyItems::result_or_panic(f64::from_ne_bytes(__bytes));
+            pub const fn from_ne_bytes(bytes: [u8; size_of::<f64>()]) -> Self {
+                return KeyItems::result_or_panic(f64::from_ne_bytes(bytes));
             }
             #[must_use]
             #[inline(always)]
@@ -1053,10 +1049,8 @@ mod __key {
             }
             #[must_use]
             #[inline(always)]
-            pub const fn from_be_bytes(
-                __bytes: [u8; size_of::<f64>()]
-            ) -> Self {
-                return KeyItems::result_or_panic(f64::from_be_bytes(__bytes));
+            pub const fn from_be_bytes(bytes: [u8; size_of::<f64>()]) -> Self {
+                return KeyItems::result_or_panic(f64::from_be_bytes(bytes));
             }
             #[must_use]
             #[inline(always)]
@@ -1065,10 +1059,8 @@ mod __key {
             }
             #[must_use]
             #[inline(always)]
-            pub const fn from_le_bytes(
-                __bytes: [u8; size_of::<f64>()]
-            ) -> Self {
-                return KeyItems::result_or_panic(f64::from_le_bytes(__bytes));
+            pub const fn from_le_bytes(bytes: [u8; size_of::<f64>()]) -> Self {
+                return KeyItems::result_or_panic(f64::from_le_bytes(bytes));
             }
         }
         impl Key {
@@ -1284,8 +1276,8 @@ mod __key {
         impl core::str::FromStr for Key {
             type Err = ();
             #[inline(always)]
-            fn from_str(__source: &str) -> Result<Self, Self::Err> {
-                return typekin::facet::parse::<Self>(__source).ok_or(());
+            fn from_str(source: &str) -> Result<Self, Self::Err> {
+                return typekin::facet::parse::<Self>(source).ok_or(());
             }
         }
         impl From<Key> for f64 {

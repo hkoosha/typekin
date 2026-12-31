@@ -16,12 +16,11 @@ use proc_macro2::{
     TokenStream,
     TokenTree,
 };
+use quote::quote;
 use syn::{
     GenericParam,
     Generics,
 };
-
-use crate::machinery::quote::quote;
 
 /// The public constant for the macro for literals.
 pub(crate) const HANDLE: &str = "__TYPEKIN";

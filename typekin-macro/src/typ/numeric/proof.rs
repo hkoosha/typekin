@@ -19,6 +19,7 @@ use proc_macro2::{
 use quote::{
     ToTokens,
     format_ident,
+    quote,
 };
 use syn::Path;
 use syn::ext::IdentExt as _;
@@ -52,7 +53,6 @@ use crate::machinery::lib::{
     Named as _,
     ValidationCfg,
 };
-use crate::machinery::quote::quote;
 use crate::machinery::runner::MkErr;
 use crate::machinery::values::{
     FnName,
@@ -310,26 +310,26 @@ impl Maker {
     ) -> TokenStream {
         let el = &self.el;
         let of_sign = of_sign(self.repr().is_signed());
-        let validation = self.validate_call(&quote! { __value });
+        let validation = self.validate_call(&quote! { value });
         let candidates = self
             .enumeration_candidates()
             .expect("`enumerable` found the candidates");
         let values = candidates.map(|form| {
             let pieces = form.borrowed();
             return quote! {{
-                let __empty = #closure::Values::#of_sign(#el::BITS);
-                let __candidates = __empty.with_pieces(#pieces);
-                let mut __valid = __empty;
-                let mut __index = 0;
-                while __index < __candidates.len() {
-                    let __raw = __candidates.get(__index);
-                    let __value = __raw as #el;
+                let empty = #closure::Values::#of_sign(#el::BITS);
+                let candidates = empty.with_pieces(#pieces);
+                let mut valid = empty;
+                let mut index = 0;
+                while index < candidates.len() {
+                    let raw = candidates.get(index);
+                    let value = raw as #el;
                     if #validation {
-                        __valid.insert(__raw);
+                        valid.insert(raw);
                     }
-                    __index += 1;
+                    index += 1;
                 }
-                __valid
+                valid
             }};
         });
         return per_width_const(

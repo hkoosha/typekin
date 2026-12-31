@@ -15,7 +15,7 @@ use typekin::facet::{
 use typekin::prelude::*;
 
 #[doc(hidden)]
-mod port {
+mod __port {
     #[repr(transparent)]
     #[derive(
         ::core::marker::Copy,
@@ -36,14 +36,14 @@ mod port {
             const {
                 {
                     #[allow(clippy::redundant_pattern)]
-                    let value = match Port::try_make($value) {
-                        ::core::result::Result::Ok(value @ _) => {
+                    let __value = match Port::try_make($value) {
+                        ::core::result::Result::Ok(__value @ _) => {
                             const _: () = ::core::assert!(
                                 <Port as ::typekin::proof::IntKin>::DOMAIN
                                     .declaration()
                                     == 4295581389822167235u64
                             );
-                            value
+                            __value
                         }
                         ::core::result::Result::Err(_) => ::core::panic!(
                             "{}",
@@ -53,21 +53,21 @@ mod port {
                             ),
                         ),
                     };
-                    value
+                    __value
                 }
             }
         };
         ($value: expr) => {{
-            const TYPEKIN_LIT_3B9CF883DC2108C3: Port = {
+            const __TYPEKIN_LIT_3B9CF883DC2108C3: Port = {
                 #[allow(clippy::redundant_pattern)]
-                let value = match Port::try_make($value) {
-                    ::core::result::Result::Ok(value @ _) => {
+                let __value = match Port::try_make($value) {
+                    ::core::result::Result::Ok(__value @ _) => {
                         const _: () = ::core::assert!(
                             <Port as ::typekin::proof::IntKin>::DOMAIN
                                 .declaration()
                                 == 4295581389822167235u64
                         );
-                        value
+                        __value
                     }
                     ::core::result::Result::Err(_) => ::core::panic!(
                         "{}",
@@ -77,9 +77,9 @@ mod port {
                         ),
                     ),
                 };
-                value
+                __value
             };
-            TYPEKIN_LIT_3B9CF883DC2108C3
+            __TYPEKIN_LIT_3B9CF883DC2108C3
         }};
     }
     #[allow(unused_imports)]
@@ -89,7 +89,6 @@ mod port {
     #[allow(private_bounds)]
     #[allow(clippy::unnecessary_cast)]
     #[allow(clippy::manual_range_contains)]
-    #[allow(clippy::redundant_pattern)]
     #[allow(clippy::question_mark)]
     #[allow(clippy::self_named_constructors)]
     #[allow(clippy::incompatible_msrv)]
@@ -315,12 +314,12 @@ mod port {
     };
 }
 #[allow(unused_imports)]
-use port::Port;
+use __port::Port;
 #[allow(unused_imports)]
-use port::port;
+use __port::port;
 
 #[doc(hidden)]
-mod count {
+mod __count {
     #[repr(transparent)]
     #[derive(
         ::core::marker::Copy,
@@ -340,7 +339,6 @@ mod count {
     #[allow(private_bounds)]
     #[allow(clippy::unnecessary_cast)]
     #[allow(clippy::manual_range_contains)]
-    #[allow(clippy::redundant_pattern)]
     #[allow(clippy::question_mark)]
     #[allow(clippy::self_named_constructors)]
     #[allow(clippy::incompatible_msrv)]
@@ -1582,10 +1580,10 @@ mod count {
     };
 }
 #[allow(unused_imports)]
-use count::Count;
+use __count::Count;
 
 #[doc(hidden)]
-mod retries {
+mod __retries {
     #[repr(transparent)]
     #[derive(
         ::core::marker::Copy,
@@ -1641,14 +1639,14 @@ mod retries {
             const {
                 {
                     #[allow(clippy::redundant_pattern)]
-                    let value = match Retries::try_make($value) {
-                        ::core::result::Result::Ok(value @ _) => {
+                    let __value = match Retries::try_make($value) {
+                        ::core::result::Result::Ok(__value @ _) => {
                             const _: () = ::core::assert!(
                                 <Retries as ::typekin::proof::IntKin>::DOMAIN
                                     .declaration()
                                     == 16640952476397635270u64
                             );
-                            value
+                            __value
                         }
                         ::core::result::Result::Err(_) => ::core::panic!(
                             "{}",
@@ -1658,21 +1656,21 @@ mod retries {
                             ),
                         ),
                     };
-                    value
+                    __value
                 }
             }
         };
         ($value: expr) => {{
-            const TYPEKIN_LIT_E6F08A1C17D686C6: Retries = {
+            const __TYPEKIN_LIT_E6F08A1C17D686C6: Retries = {
                 #[allow(clippy::redundant_pattern)]
-                let value = match Retries::try_make($value) {
-                    ::core::result::Result::Ok(value @ _) => {
+                let __value = match Retries::try_make($value) {
+                    ::core::result::Result::Ok(__value @ _) => {
                         const _: () = ::core::assert!(
                             <Retries as ::typekin::proof::IntKin>::DOMAIN
                                 .declaration()
                                 == 16640952476397635270u64
                         );
-                        value
+                        __value
                     }
                     ::core::result::Result::Err(_) => ::core::panic!(
                         "{}",
@@ -1682,9 +1680,9 @@ mod retries {
                         ),
                     ),
                 };
-                value
+                __value
             };
-            TYPEKIN_LIT_E6F08A1C17D686C6
+            __TYPEKIN_LIT_E6F08A1C17D686C6
         }};
     }
     #[allow(unused_imports)]
@@ -1694,7 +1692,6 @@ mod retries {
     #[allow(private_bounds)]
     #[allow(clippy::unnecessary_cast)]
     #[allow(clippy::manual_range_contains)]
-    #[allow(clippy::redundant_pattern)]
     #[allow(clippy::question_mark)]
     #[allow(clippy::self_named_constructors)]
     #[allow(clippy::incompatible_msrv)]
@@ -2191,12 +2188,12 @@ mod retries {
     };
 }
 #[allow(unused_imports)]
-use retries::Retries;
+use __retries::Retries;
 #[allow(unused_imports)]
-use retries::retries;
+use __retries::retries;
 
 #[doc(hidden)]
-mod ticket {
+mod __ticket {
     #[repr(transparent)]
     #[derive(
         ::core::marker::Copy,
@@ -2245,14 +2242,14 @@ mod ticket {
             const {
                 {
                     #[allow(clippy::redundant_pattern)]
-                    let value = match Ticket::try_make($value) {
-                        ::core::result::Result::Ok(value @ _) => {
+                    let __value = match Ticket::try_make($value) {
+                        ::core::result::Result::Ok(__value @ _) => {
                             const _: () = ::core::assert!(
                                 <Ticket as ::typekin::proof::IntKin>::DOMAIN
                                     .declaration()
                                     == 4479229200555504854u64
                             );
-                            value
+                            __value
                         }
                         ::core::result::Result::Err(_) => ::core::panic!(
                             "{}",
@@ -2262,21 +2259,21 @@ mod ticket {
                             ),
                         ),
                     };
-                    value
+                    __value
                 }
             }
         };
         ($value: expr) => {{
-            const TYPEKIN_LIT_3E296B39D6AAF4D6: Ticket = {
+            const __TYPEKIN_LIT_3E296B39D6AAF4D6: Ticket = {
                 #[allow(clippy::redundant_pattern)]
-                let value = match Ticket::try_make($value) {
-                    ::core::result::Result::Ok(value @ _) => {
+                let __value = match Ticket::try_make($value) {
+                    ::core::result::Result::Ok(__value @ _) => {
                         const _: () = ::core::assert!(
                             <Ticket as ::typekin::proof::IntKin>::DOMAIN
                                 .declaration()
                                 == 4479229200555504854u64
                         );
-                        value
+                        __value
                     }
                     ::core::result::Result::Err(_) => ::core::panic!(
                         "{}",
@@ -2286,9 +2283,9 @@ mod ticket {
                         ),
                     ),
                 };
-                value
+                __value
             };
-            TYPEKIN_LIT_3E296B39D6AAF4D6
+            __TYPEKIN_LIT_3E296B39D6AAF4D6
         }};
     }
     #[allow(unused_imports)]
@@ -2298,7 +2295,6 @@ mod ticket {
     #[allow(private_bounds)]
     #[allow(clippy::unnecessary_cast)]
     #[allow(clippy::manual_range_contains)]
-    #[allow(clippy::redundant_pattern)]
     #[allow(clippy::question_mark)]
     #[allow(clippy::self_named_constructors)]
     #[allow(clippy::incompatible_msrv)]
@@ -2875,12 +2871,12 @@ mod ticket {
     };
 }
 #[allow(unused_imports)]
-use ticket::Ticket;
+use __ticket::Ticket;
 #[allow(unused_imports)]
-use ticket::ticket;
+use __ticket::ticket;
 
 #[doc(hidden)]
-mod share {
+mod __share {
     #[repr(transparent)]
     #[derive(
         ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
@@ -2902,14 +2898,14 @@ mod share {
             const {
                 {
                     #[allow(clippy::redundant_pattern)]
-                    let value = match Share::try_make($value) {
-                        ::core::result::Result::Ok(value @ _) => {
+                    let __value = match Share::try_make($value) {
+                        ::core::result::Result::Ok(__value @ _) => {
                             const _: () = ::core::assert!(
                                 <Share as ::typekin::proof::FloatKin>::DOMAIN
                                     .declaration()
                                     == 2009848546910293533u64
                             );
-                            value
+                            __value
                         }
                         ::core::result::Result::Err(_) => ::core::panic!(
                             "{}",
@@ -2919,21 +2915,21 @@ mod share {
                             ),
                         ),
                     };
-                    value
+                    __value
                 }
             }
         };
         ($value: expr) => {{
-            const TYPEKIN_LIT_1BE46A9AD2EC4E1D: Share = {
+            const __TYPEKIN_LIT_1BE46A9AD2EC4E1D: Share = {
                 #[allow(clippy::redundant_pattern)]
-                let value = match Share::try_make($value) {
-                    ::core::result::Result::Ok(value @ _) => {
+                let __value = match Share::try_make($value) {
+                    ::core::result::Result::Ok(__value @ _) => {
                         const _: () = ::core::assert!(
                             <Share as ::typekin::proof::FloatKin>::DOMAIN
                                 .declaration()
                                 == 2009848546910293533u64
                         );
-                        value
+                        __value
                     }
                     ::core::result::Result::Err(_) => ::core::panic!(
                         "{}",
@@ -2943,9 +2939,9 @@ mod share {
                         ),
                     ),
                 };
-                value
+                __value
             };
-            TYPEKIN_LIT_1BE46A9AD2EC4E1D
+            __TYPEKIN_LIT_1BE46A9AD2EC4E1D
         }};
     }
     #[allow(unused_imports)]
@@ -2955,7 +2951,6 @@ mod share {
     #[allow(private_bounds)]
     #[allow(clippy::unnecessary_cast)]
     #[allow(clippy::manual_range_contains)]
-    #[allow(clippy::redundant_pattern)]
     #[allow(clippy::question_mark)]
     #[allow(clippy::self_named_constructors)]
     #[allow(clippy::incompatible_msrv)]
@@ -4237,12 +4232,12 @@ mod share {
     };
 }
 #[allow(unused_imports)]
-use share::Share;
+use __share::Share;
 #[allow(unused_imports)]
-use share::share;
+use __share::share;
 
 #[doc(hidden)]
-mod tag {
+mod __tag {
     #[repr(transparent)]
     #[derive(
         ::core::clone::Clone,
@@ -4256,11 +4251,10 @@ mod tag {
     #[doc(hidden)]
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
-    #[allow(clippy::redundant_pattern)]
     #[allow(clippy::self_named_constructors)]
     #[allow(clippy::diverging_sub_expression)]
     #[allow(clippy::multiple_bound_locations)]
-    pub(super) struct TagLiteral(&'static str);
+    pub(super) struct __TagLiteral(&'static str);
 
     #[doc(hidden)]
     pub struct TagItems;
@@ -4269,12 +4263,14 @@ mod tag {
     #[allow(unused_macros)]
     macro_rules! tag {
         (const $value: expr) => {{
-            let value = Tag::__TYPEKIN.literal_proven(
+            let __value = Tag::__TYPEKIN.literal_proven(
                 const {
                     {
                         #[allow(clippy::redundant_pattern)]
-                        let proof = match Tag::__TYPEKIN.literal($value) {
-                            ::core::option::Option::Some(proof @ _) => proof,
+                        let __proof = match Tag::__TYPEKIN.literal($value) {
+                            ::core::option::Option::Some(__proof @ _) => {
+                                __proof
+                            }
                             ::core::option::Option::None => ::core::panic!(
                                 "{}",
                                 ::core::concat!(
@@ -4283,7 +4279,7 @@ mod tag {
                                 ),
                             ),
                         };
-                        proof
+                        __proof
                     }
                 },
             );
@@ -4291,14 +4287,14 @@ mod tag {
                 <Tag as ::typekin::proof::TextKin>::DOMAIN.declaration()
                     == 14044575622528162972u64
             );
-            value
+            __value
         }};
         ($value: expr) => {{
             const _: () = {
                 {
                     #[allow(clippy::redundant_pattern)]
-                    let proof = match Tag::__TYPEKIN.literal($value) {
-                        ::core::option::Option::Some(proof @ _) => proof,
+                    let __proof = match Tag::__TYPEKIN.literal($value) {
+                        ::core::option::Option::Some(__proof @ _) => __proof,
                         ::core::option::Option::None => ::core::panic!(
                             "{}",
                             ::core::concat!(
@@ -4307,15 +4303,17 @@ mod tag {
                             ),
                         ),
                     };
-                    proof
+                    __proof
                 };
             };
-            let value = Tag::__TYPEKIN.literal_proven(
+            let __value = Tag::__TYPEKIN.literal_proven(
                 const {
                     {
                         #[allow(clippy::redundant_pattern)]
-                        let proof = match Tag::__TYPEKIN.literal($value) {
-                            ::core::option::Option::Some(proof @ _) => proof,
+                        let __proof = match Tag::__TYPEKIN.literal($value) {
+                            ::core::option::Option::Some(__proof @ _) => {
+                                __proof
+                            }
                             ::core::option::Option::None => ::core::panic!(
                                 "{}",
                                 ::core::concat!(
@@ -4324,7 +4322,7 @@ mod tag {
                                 ),
                             ),
                         };
-                        proof
+                        __proof
                     }
                 },
             );
@@ -4332,14 +4330,13 @@ mod tag {
                 <Tag as ::typekin::proof::TextKin>::DOMAIN.declaration()
                     == 14044575622528162972u64
             );
-            value
+            __value
         }};
     }
     #[allow(unused_imports)]
     pub(crate) use tag;
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
-    #[allow(clippy::redundant_pattern)]
     #[allow(clippy::self_named_constructors)]
     #[allow(clippy::diverging_sub_expression)]
     #[allow(clippy::multiple_bound_locations)]
@@ -4657,11 +4654,11 @@ mod tag {
             pub const fn literal(
                 &self,
                 value: &'static str,
-            ) -> Option<TagLiteral> {
+            ) -> Option<__TagLiteral> {
                 return if 1u64 <= value.len() as u64
                     && value.len() as u64 <= 8u64
                 {
-                    Some(TagLiteral(value))
+                    Some(__TagLiteral(value))
                 }
                 else {
                     None
@@ -4671,7 +4668,7 @@ mod tag {
             #[inline(always)]
             pub fn literal_proven(
                 &self,
-                proof: TagLiteral,
+                proof: __TagLiteral,
             ) -> Tag {
                 debug_assert!(
                     self::TagItems::is_valid(proof.0),
@@ -4683,15 +4680,15 @@ mod tag {
     };
 }
 #[allow(unused_imports)]
-use tag::Tag;
+use __tag::__TagLiteral;
 #[allow(unused_imports)]
-use tag::TagLiteral;
+use __tag::Tag;
 #[allow(unused_imports)]
-use tag::tag;
+use __tag::tag;
 const _: fn(Tag) -> String = Tag::into_inner;
 
 #[doc(hidden)]
-mod perm {
+mod __perm {
     #[derive(
         ::core::clone::Clone,
         ::core::cmp::Eq,
@@ -4730,7 +4727,6 @@ mod perm {
     #[allow(private_bounds)]
     #[allow(clippy::unnecessary_cast)]
     #[allow(clippy::manual_range_contains)]
-    #[allow(clippy::redundant_pattern)]
     #[allow(clippy::question_mark)]
     #[allow(clippy::self_named_constructors)]
     #[allow(clippy::incompatible_msrv)]
@@ -6027,12 +6023,12 @@ mod perm {
     };
 }
 #[allow(unused_imports)]
-use perm::Perm;
+use __perm::Perm;
 #[allow(unused_imports)]
-use perm::PermValue;
+use __perm::PermValue;
 
 #[doc(hidden)]
-mod frame {
+mod __frame {
     #[repr(transparent)]
     #[derive(
         ::core::marker::Copy,
@@ -6062,7 +6058,6 @@ mod frame {
     #[allow(private_bounds)]
     #[allow(clippy::unnecessary_cast)]
     #[allow(clippy::manual_range_contains)]
-    #[allow(clippy::redundant_pattern)]
     #[allow(clippy::question_mark)]
     #[allow(clippy::self_named_constructors)]
     #[allow(clippy::incompatible_msrv)]
@@ -6231,9 +6226,9 @@ mod frame {
     };
 }
 #[allow(unused_imports)]
-use frame::Frame;
+use __frame::Frame;
 #[allow(unused_imports)]
-use frame::FrameValues;
+use __frame::FrameValues;
 
 /// Any typekin type from its raw value, through the facet crate alone.
 fn parse<T: Nominal<Raw = u16>>(text: &str) -> Option<T> {

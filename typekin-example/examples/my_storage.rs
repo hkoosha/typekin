@@ -13,14 +13,13 @@ use core::mem::size_of;
 #[typekin::integral(
     domain = ..=4_000_000_000,
     storage = niche,
-    with = human_readable,
 )]
 pub struct Reading(u32);
 
 #[typekin::integral(
     domain = ..=4_000_000_000,
     storage = pattern,
-    with = [nightly, human_readable],
+    with = nightly,
 )]
 pub struct Sample(u32);
 

@@ -43,9 +43,9 @@ pub trait Typekin: Sized {
     const FAILURE_DIVISION_BY_ZERO: &'static ::core::primitive::str;
     /// A text did not have the type's form (Serde of a bitflag value): `PermValue: text not Perm names and hex bits`.
     const FAILURE_SYNTAX: &'static ::core::primitive::str;
-    /// `__raw` as `Self`, or the rejection: the type's `try_make`.
+    /// `raw` as `Self`, or the rejection: the type's `try_make`.
     fn try_construct(
-        __raw: Self::Raw
+        raw: Self::Raw
     ) -> ::core::result::Result<Self, Self::Error>;
     /// The raw value: the type's `raw()`.
     fn raw(self) -> Self::Raw;
@@ -54,19 +54,19 @@ pub trait Typekin: Sized {
 ///
 /// A validated type has no public panicking constructor and does not implement it.
 pub trait Construct: Typekin {
-    /// `__raw` as `Self`.
-    fn construct(__raw: Self::Raw) -> Self;
+    /// `raw` as `Self`.
+    fn construct(raw: Self::Raw) -> Self;
 }
 /// A type whose raw value maps through a function.
 pub trait TryMap: Typekin {
     /// `function` of the raw value, validated: the type's `try_map`.
     #[inline(always)]
     #[track_caller]
-    fn try_map<__F: ::core::ops::FnOnce(Self::Raw) -> Self::Raw>(
+    fn try_map<F: ::core::ops::FnOnce(Self::Raw) -> Self::Raw>(
         self,
-        __function: __F,
+        function: F,
     ) -> ::core::result::Result<Self, Self::Error> {
-        return Self::try_construct(__function(self.raw()));
+        return Self::try_construct(function(self.raw()));
     }
 }
 /// A type whose `map` may panic on an invalid result.
@@ -76,12 +76,12 @@ pub trait Map: TryMap {
     /// `function` of the raw value, validated: the type's `map`. Panics with `FAILURE_MAP` on an invalid result.
     #[inline(always)]
     #[track_caller]
-    fn map<__F: ::core::ops::FnOnce(Self::Raw) -> Self::Raw>(
+    fn map<F: ::core::ops::FnOnce(Self::Raw) -> Self::Raw>(
         self,
-        __function: __F,
+        function: F,
     ) -> Self {
-        return match Self::try_construct(__function(self.raw())) {
-            ::core::result::Result::Ok(__it) => __it,
+        return match Self::try_construct(function(self.raw())) {
+            ::core::result::Result::Ok(it) => it,
             ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_MAP),
         };
     }
@@ -96,12 +96,12 @@ pub trait Nominal:
 {
 }
 impl<
-    __T: Typekin
+    T: Typekin
         + ::core::marker::Copy
         + ::core::cmp::Eq
         + ::core::hash::Hash
         + ::core::fmt::Debug,
-> Nominal for __T
+> Nominal for T
 {
 }
 /// What `#[typekin::limit]` gives: a nominal value with ordering, `map`, and parsing.
@@ -109,8 +109,8 @@ pub trait Limit:
     Nominal + ::core::cmp::Ord + TryMap + ::core::str::FromStr
 {
 }
-impl<__T: Nominal + ::core::cmp::Ord + TryMap + ::core::str::FromStr> Limit
-    for __T
+impl<T: Nominal + ::core::cmp::Ord + TryMap + ::core::str::FromStr> Limit
+    for T
 {
 }
 /// An integer-backed type's `core_bits` functions and `BITS`: the primitive's, with every `Self` result validated.
@@ -155,7 +155,7 @@ pub trait CoreBits: Typekin<Raw: crate::num::Int> {
         return match Self::try_construct(<Self::Raw as crate::num::Int>::isqrt(
             Typekin::raw(self),
         )) {
-            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Ok(it) => it,
             ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
         };
     }
@@ -218,7 +218,7 @@ pub trait CoreBits: Typekin<Raw: crate::num::Int> {
         return match Self::try_construct(
             <Self::Raw as crate::num::Int>::rotate_left(Typekin::raw(self), n),
         ) {
-            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Ok(it) => it,
             ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
         };
     }
@@ -230,9 +230,7 @@ pub trait CoreBits: Typekin<Raw: crate::num::Int> {
         return match Self::try_construct(
             <Self::Raw as crate::num::Int>::rotate_left(Typekin::raw(self), n),
         ) {
-            ::core::result::Result::Ok(__it) => {
-                ::core::option::Option::Some(__it)
-            }
+            ::core::result::Result::Ok(it) => ::core::option::Option::Some(it),
             ::core::result::Result::Err(_) => ::core::option::Option::None,
         };
     }
@@ -245,7 +243,7 @@ pub trait CoreBits: Typekin<Raw: crate::num::Int> {
         return match Self::try_construct(
             <Self::Raw as crate::num::Int>::rotate_right(Typekin::raw(self), n),
         ) {
-            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Ok(it) => it,
             ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
         };
     }
@@ -257,9 +255,7 @@ pub trait CoreBits: Typekin<Raw: crate::num::Int> {
         return match Self::try_construct(
             <Self::Raw as crate::num::Int>::rotate_right(Typekin::raw(self), n),
         ) {
-            ::core::result::Result::Ok(__it) => {
-                ::core::option::Option::Some(__it)
-            }
+            ::core::result::Result::Ok(it) => ::core::option::Option::Some(it),
             ::core::result::Result::Err(_) => ::core::option::Option::None,
         };
     }
@@ -269,7 +265,7 @@ pub trait CoreBits: Typekin<Raw: crate::num::Int> {
         return match Self::try_construct(
             <Self::Raw as crate::num::Int>::swap_bytes(Typekin::raw(self)),
         ) {
-            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Ok(it) => it,
             ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
         };
     }
@@ -278,9 +274,7 @@ pub trait CoreBits: Typekin<Raw: crate::num::Int> {
         return match Self::try_construct(
             <Self::Raw as crate::num::Int>::swap_bytes(Typekin::raw(self)),
         ) {
-            ::core::result::Result::Ok(__it) => {
-                ::core::option::Option::Some(__it)
-            }
+            ::core::result::Result::Ok(it) => ::core::option::Option::Some(it),
             ::core::result::Result::Err(_) => ::core::option::Option::None,
         };
     }
@@ -290,7 +284,7 @@ pub trait CoreBits: Typekin<Raw: crate::num::Int> {
         return match Self::try_construct(
             <Self::Raw as crate::num::Int>::reverse_bits(Typekin::raw(self)),
         ) {
-            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Ok(it) => it,
             ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
         };
     }
@@ -299,9 +293,7 @@ pub trait CoreBits: Typekin<Raw: crate::num::Int> {
         return match Self::try_construct(
             <Self::Raw as crate::num::Int>::reverse_bits(Typekin::raw(self)),
         ) {
-            ::core::result::Result::Ok(__it) => {
-                ::core::option::Option::Some(__it)
-            }
+            ::core::result::Result::Ok(it) => ::core::option::Option::Some(it),
             ::core::result::Result::Err(_) => ::core::option::Option::None,
         };
     }
@@ -313,7 +305,7 @@ pub trait CoreBits: Typekin<Raw: crate::num::Int> {
                 self,
             )),
         ) {
-            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Ok(it) => it,
             ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
         };
     }
@@ -324,9 +316,7 @@ pub trait CoreBits: Typekin<Raw: crate::num::Int> {
                 self,
             )),
         ) {
-            ::core::result::Result::Ok(__it) => {
-                ::core::option::Option::Some(__it)
-            }
+            ::core::result::Result::Ok(it) => ::core::option::Option::Some(it),
             ::core::result::Result::Err(_) => ::core::option::Option::None,
         };
     }
@@ -338,7 +328,7 @@ pub trait CoreBits: Typekin<Raw: crate::num::Int> {
                 self,
             )),
         ) {
-            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Ok(it) => it,
             ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
         };
     }
@@ -349,9 +339,7 @@ pub trait CoreBits: Typekin<Raw: crate::num::Int> {
                 self,
             )),
         ) {
-            ::core::result::Result::Ok(__it) => {
-                ::core::option::Option::Some(__it)
-            }
+            ::core::result::Result::Ok(it) => ::core::option::Option::Some(it),
             ::core::result::Result::Err(_) => ::core::option::Option::None,
         };
     }
@@ -367,7 +355,7 @@ pub trait CoreBits: Typekin<Raw: crate::num::Int> {
                 rhs,
             ),
         ) {
-            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Ok(it) => it,
             ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
         };
     }
@@ -382,9 +370,7 @@ pub trait CoreBits: Typekin<Raw: crate::num::Int> {
                 rhs,
             ),
         ) {
-            ::core::result::Result::Ok(__it) => {
-                ::core::option::Option::Some(__it)
-            }
+            ::core::result::Result::Ok(it) => ::core::option::Option::Some(it),
             ::core::result::Result::Err(_) => ::core::option::Option::None,
         };
     }
@@ -400,7 +386,7 @@ pub trait CoreBits: Typekin<Raw: crate::num::Int> {
                 rhs,
             ),
         ) {
-            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Ok(it) => it,
             ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
         };
     }
@@ -415,9 +401,7 @@ pub trait CoreBits: Typekin<Raw: crate::num::Int> {
                 rhs,
             ),
         ) {
-            ::core::result::Result::Ok(__it) => {
-                ::core::option::Option::Some(__it)
-            }
+            ::core::result::Result::Ok(it) => ::core::option::Option::Some(it),
             ::core::result::Result::Err(_) => ::core::option::Option::None,
         };
     }
@@ -442,7 +426,7 @@ pub trait CoreBytes: Typekin<Raw: crate::num::Int> {
         return match Self::try_construct(<Self::Raw as crate::num::Int>::to_be(
             Typekin::raw(self),
         )) {
-            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Ok(it) => it,
             ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
         };
     }
@@ -451,9 +435,7 @@ pub trait CoreBytes: Typekin<Raw: crate::num::Int> {
         return match Self::try_construct(<Self::Raw as crate::num::Int>::to_be(
             Typekin::raw(self),
         )) {
-            ::core::result::Result::Ok(__it) => {
-                ::core::option::Option::Some(__it)
-            }
+            ::core::result::Result::Ok(it) => ::core::option::Option::Some(it),
             ::core::result::Result::Err(_) => ::core::option::Option::None,
         };
     }
@@ -463,7 +445,7 @@ pub trait CoreBytes: Typekin<Raw: crate::num::Int> {
         return match Self::try_construct(<Self::Raw as crate::num::Int>::to_le(
             Typekin::raw(self),
         )) {
-            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Ok(it) => it,
             ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
         };
     }
@@ -472,9 +454,7 @@ pub trait CoreBytes: Typekin<Raw: crate::num::Int> {
         return match Self::try_construct(<Self::Raw as crate::num::Int>::to_le(
             Typekin::raw(self),
         )) {
-            ::core::result::Result::Ok(__it) => {
-                ::core::option::Option::Some(__it)
-            }
+            ::core::result::Result::Ok(it) => ::core::option::Option::Some(it),
             ::core::result::Result::Err(_) => ::core::option::Option::None,
         };
     }
@@ -485,7 +465,7 @@ pub trait CoreBytes: Typekin<Raw: crate::num::Int> {
         return match Self::try_construct(
             <Self::Raw as crate::num::Int>::from_be(value),
         ) {
-            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Ok(it) => it,
             ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
         };
     }
@@ -496,7 +476,7 @@ pub trait CoreBytes: Typekin<Raw: crate::num::Int> {
         return match Self::try_construct(
             <Self::Raw as crate::num::Int>::from_le(value),
         ) {
-            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Ok(it) => it,
             ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
         };
     }
@@ -506,7 +486,7 @@ pub trait CoreBytes: Typekin<Raw: crate::num::Int> {
         return match Self::try_construct(
             <Self::Raw as crate::num::Int>::from_ne_bytes(bytes),
         ) {
-            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Ok(it) => it,
             ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
         };
     }
@@ -516,7 +496,7 @@ pub trait CoreBytes: Typekin<Raw: crate::num::Int> {
         return match Self::try_construct(
             <Self::Raw as crate::num::Int>::from_be_bytes(bytes),
         ) {
-            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Ok(it) => it,
             ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
         };
     }
@@ -526,7 +506,7 @@ pub trait CoreBytes: Typekin<Raw: crate::num::Int> {
         return match Self::try_construct(
             <Self::Raw as crate::num::Int>::from_le_bytes(bytes),
         ) {
-            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Ok(it) => it,
             ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
         };
     }
@@ -554,7 +534,7 @@ pub trait CoreMath: Typekin<Raw: crate::num::Int> {
         return match Self::try_construct(
             <Self::Raw as crate::num::Int>::rem_euclid(Typekin::raw(self), rhs),
         ) {
-            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Ok(it) => it,
             ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
         };
     }
@@ -568,7 +548,7 @@ pub trait CoreMath: Typekin<Raw: crate::num::Int> {
         return match Self::try_construct(
             <Self::Raw as crate::num::Int>::div_euclid(Typekin::raw(self), rhs),
         ) {
-            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Ok(it) => it,
             ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
         };
     }
@@ -582,10 +562,10 @@ pub trait CoreMath: Typekin<Raw: crate::num::Int> {
             Typekin::raw(self),
             rhs,
         ) {
-            ::core::option::Option::Some(__value) => {
-                match Self::try_construct(__value) {
-                    ::core::result::Result::Ok(__it) => {
-                        ::core::option::Option::Some(__it)
+            ::core::option::Option::Some(value) => {
+                match Self::try_construct(value) {
+                    ::core::result::Result::Ok(it) => {
+                        ::core::option::Option::Some(it)
                     }
                     ::core::result::Result::Err(_) => {
                         ::core::option::Option::None
@@ -605,10 +585,10 @@ pub trait CoreMath: Typekin<Raw: crate::num::Int> {
             Typekin::raw(self),
             rhs,
         ) {
-            ::core::option::Option::Some(__value) => {
-                match Self::try_construct(__value) {
-                    ::core::result::Result::Ok(__it) => {
-                        ::core::option::Option::Some(__it)
+            ::core::option::Option::Some(value) => {
+                match Self::try_construct(value) {
+                    ::core::result::Result::Ok(it) => {
+                        ::core::option::Option::Some(it)
                     }
                     ::core::result::Result::Err(_) => {
                         ::core::option::Option::None
@@ -627,10 +607,10 @@ pub trait CoreMath: Typekin<Raw: crate::num::Int> {
             Typekin::raw(self),
             exp,
         ) {
-            ::core::option::Option::Some(__value) => {
-                match Self::try_construct(__value) {
-                    ::core::result::Result::Ok(__it) => {
-                        ::core::option::Option::Some(__it)
+            ::core::option::Option::Some(value) => {
+                match Self::try_construct(value) {
+                    ::core::result::Result::Ok(it) => {
+                        ::core::option::Option::Some(it)
                     }
                     ::core::result::Result::Err(_) => {
                         ::core::option::Option::None
@@ -650,7 +630,7 @@ pub trait CoreMath: Typekin<Raw: crate::num::Int> {
         return match Self::try_construct(
             <Self::Raw as crate::num::Int>::midpoint(Typekin::raw(self), rhs),
         ) {
-            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Ok(it) => it,
             ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
         };
     }
@@ -663,9 +643,7 @@ pub trait CoreMath: Typekin<Raw: crate::num::Int> {
         return match Self::try_construct(
             <Self::Raw as crate::num::Int>::midpoint(Typekin::raw(self), rhs),
         ) {
-            ::core::result::Result::Ok(__it) => {
-                ::core::option::Option::Some(__it)
-            }
+            ::core::result::Result::Ok(it) => ::core::option::Option::Some(it),
             ::core::result::Result::Err(_) => ::core::option::Option::None,
         };
     }
@@ -679,7 +657,7 @@ pub trait CoreMath: Typekin<Raw: crate::num::Int> {
             Typekin::raw(self),
             exp,
         )) {
-            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Ok(it) => it,
             ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
         };
     }
@@ -699,7 +677,7 @@ pub trait CoreWrapping: Typekin<Raw: crate::num::Int> {
                 rhs,
             ),
         ) {
-            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Ok(it) => it,
             ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
         };
     }
@@ -715,9 +693,7 @@ pub trait CoreWrapping: Typekin<Raw: crate::num::Int> {
                 rhs,
             ),
         ) {
-            ::core::result::Result::Ok(__it) => {
-                ::core::option::Option::Some(__it)
-            }
+            ::core::result::Result::Ok(it) => ::core::option::Option::Some(it),
             ::core::result::Result::Err(_) => ::core::option::Option::None,
         };
     }
@@ -734,7 +710,7 @@ pub trait CoreWrapping: Typekin<Raw: crate::num::Int> {
                 rhs,
             ),
         ) {
-            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Ok(it) => it,
             ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
         };
     }
@@ -750,9 +726,7 @@ pub trait CoreWrapping: Typekin<Raw: crate::num::Int> {
                 rhs,
             ),
         ) {
-            ::core::result::Result::Ok(__it) => {
-                ::core::option::Option::Some(__it)
-            }
+            ::core::result::Result::Ok(it) => ::core::option::Option::Some(it),
             ::core::result::Result::Err(_) => ::core::option::Option::None,
         };
     }
@@ -762,7 +736,7 @@ pub trait CoreWrapping: Typekin<Raw: crate::num::Int> {
         return match Self::try_construct(
             <Self::Raw as crate::num::Int>::wrapping_neg(Typekin::raw(self)),
         ) {
-            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Ok(it) => it,
             ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
         };
     }
@@ -771,9 +745,7 @@ pub trait CoreWrapping: Typekin<Raw: crate::num::Int> {
         return match Self::try_construct(
             <Self::Raw as crate::num::Int>::wrapping_neg(Typekin::raw(self)),
         ) {
-            ::core::result::Result::Ok(__it) => {
-                ::core::option::Option::Some(__it)
-            }
+            ::core::result::Result::Ok(it) => ::core::option::Option::Some(it),
             ::core::result::Result::Err(_) => ::core::option::Option::None,
         };
     }
@@ -790,7 +762,7 @@ pub trait CoreWrapping: Typekin<Raw: crate::num::Int> {
                 rhs,
             ),
         ) {
-            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Ok(it) => it,
             ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
         };
     }
@@ -806,9 +778,7 @@ pub trait CoreWrapping: Typekin<Raw: crate::num::Int> {
                 rhs,
             ),
         ) {
-            ::core::result::Result::Ok(__it) => {
-                ::core::option::Option::Some(__it)
-            }
+            ::core::result::Result::Ok(it) => ::core::option::Option::Some(it),
             ::core::result::Result::Err(_) => ::core::option::Option::None,
         };
     }
@@ -825,7 +795,7 @@ pub trait CoreWrapping: Typekin<Raw: crate::num::Int> {
                 rhs,
             ),
         ) {
-            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Ok(it) => it,
             ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
         };
     }
@@ -844,9 +814,7 @@ pub trait CoreWrapping: Typekin<Raw: crate::num::Int> {
                 rhs,
             ),
         ) {
-            ::core::result::Result::Ok(__it) => {
-                ::core::option::Option::Some(__it)
-            }
+            ::core::result::Result::Ok(it) => ::core::option::Option::Some(it),
             ::core::result::Result::Err(_) => ::core::option::Option::None,
         };
     }
@@ -863,7 +831,7 @@ pub trait CoreWrapping: Typekin<Raw: crate::num::Int> {
                 rhs,
             ),
         ) {
-            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Ok(it) => it,
             ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
         };
     }
@@ -882,9 +850,7 @@ pub trait CoreWrapping: Typekin<Raw: crate::num::Int> {
                 rhs,
             ),
         ) {
-            ::core::result::Result::Ok(__it) => {
-                ::core::option::Option::Some(__it)
-            }
+            ::core::result::Result::Ok(it) => ::core::option::Option::Some(it),
             ::core::result::Result::Err(_) => ::core::option::Option::None,
         };
     }
@@ -901,7 +867,7 @@ pub trait CoreWrapping: Typekin<Raw: crate::num::Int> {
                 rhs,
             ),
         ) {
-            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Ok(it) => it,
             ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
         };
     }
@@ -920,9 +886,7 @@ pub trait CoreWrapping: Typekin<Raw: crate::num::Int> {
                 rhs,
             ),
         ) {
-            ::core::result::Result::Ok(__it) => {
-                ::core::option::Option::Some(__it)
-            }
+            ::core::result::Result::Ok(it) => ::core::option::Option::Some(it),
             ::core::result::Result::Err(_) => ::core::option::Option::None,
         };
     }
@@ -939,7 +903,7 @@ pub trait CoreWrapping: Typekin<Raw: crate::num::Int> {
                 rhs,
             ),
         ) {
-            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Ok(it) => it,
             ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
         };
     }
@@ -958,9 +922,7 @@ pub trait CoreWrapping: Typekin<Raw: crate::num::Int> {
                 rhs,
             ),
         ) {
-            ::core::result::Result::Ok(__it) => {
-                ::core::option::Option::Some(__it)
-            }
+            ::core::result::Result::Ok(it) => ::core::option::Option::Some(it),
             ::core::result::Result::Err(_) => ::core::option::Option::None,
         };
     }
@@ -976,7 +938,7 @@ pub trait CoreWrapping: Typekin<Raw: crate::num::Int> {
                 rhs,
             ),
         ) {
-            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Ok(it) => it,
             ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
         };
     }
@@ -991,9 +953,7 @@ pub trait CoreWrapping: Typekin<Raw: crate::num::Int> {
                 rhs,
             ),
         ) {
-            ::core::result::Result::Ok(__it) => {
-                ::core::option::Option::Some(__it)
-            }
+            ::core::result::Result::Ok(it) => ::core::option::Option::Some(it),
             ::core::result::Result::Err(_) => ::core::option::Option::None,
         };
     }
@@ -1009,7 +969,7 @@ pub trait CoreWrapping: Typekin<Raw: crate::num::Int> {
                 rhs,
             ),
         ) {
-            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Ok(it) => it,
             ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
         };
     }
@@ -1024,9 +984,7 @@ pub trait CoreWrapping: Typekin<Raw: crate::num::Int> {
                 rhs,
             ),
         ) {
-            ::core::result::Result::Ok(__it) => {
-                ::core::option::Option::Some(__it)
-            }
+            ::core::result::Result::Ok(it) => ::core::option::Option::Some(it),
             ::core::result::Result::Err(_) => ::core::option::Option::None,
         };
     }
@@ -1042,7 +1000,7 @@ pub trait CoreWrapping: Typekin<Raw: crate::num::Int> {
                 exp,
             ),
         ) {
-            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Ok(it) => it,
             ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
         };
     }
@@ -1057,9 +1015,7 @@ pub trait CoreWrapping: Typekin<Raw: crate::num::Int> {
                 exp,
             ),
         ) {
-            ::core::result::Result::Ok(__it) => {
-                ::core::option::Option::Some(__it)
-            }
+            ::core::result::Result::Ok(it) => ::core::option::Option::Some(it),
             ::core::result::Result::Err(_) => ::core::option::Option::None,
         };
     }
@@ -1079,7 +1035,7 @@ pub trait CoreSaturating: Typekin<Raw: crate::num::Int> {
                 rhs,
             ),
         ) {
-            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Ok(it) => it,
             ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
         };
     }
@@ -1095,9 +1051,7 @@ pub trait CoreSaturating: Typekin<Raw: crate::num::Int> {
                 rhs,
             ),
         ) {
-            ::core::result::Result::Ok(__it) => {
-                ::core::option::Option::Some(__it)
-            }
+            ::core::result::Result::Ok(it) => ::core::option::Option::Some(it),
             ::core::result::Result::Err(_) => ::core::option::Option::None,
         };
     }
@@ -1114,7 +1068,7 @@ pub trait CoreSaturating: Typekin<Raw: crate::num::Int> {
                 rhs,
             ),
         ) {
-            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Ok(it) => it,
             ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
         };
     }
@@ -1130,9 +1084,7 @@ pub trait CoreSaturating: Typekin<Raw: crate::num::Int> {
                 rhs,
             ),
         ) {
-            ::core::result::Result::Ok(__it) => {
-                ::core::option::Option::Some(__it)
-            }
+            ::core::result::Result::Ok(it) => ::core::option::Option::Some(it),
             ::core::result::Result::Err(_) => ::core::option::Option::None,
         };
     }
@@ -1149,7 +1101,7 @@ pub trait CoreSaturating: Typekin<Raw: crate::num::Int> {
                 rhs,
             ),
         ) {
-            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Ok(it) => it,
             ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
         };
     }
@@ -1165,9 +1117,7 @@ pub trait CoreSaturating: Typekin<Raw: crate::num::Int> {
                 rhs,
             ),
         ) {
-            ::core::result::Result::Ok(__it) => {
-                ::core::option::Option::Some(__it)
-            }
+            ::core::result::Result::Ok(it) => ::core::option::Option::Some(it),
             ::core::result::Result::Err(_) => ::core::option::Option::None,
         };
     }
@@ -1184,7 +1134,7 @@ pub trait CoreSaturating: Typekin<Raw: crate::num::Int> {
                 rhs,
             ),
         ) {
-            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Ok(it) => it,
             ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
         };
     }
@@ -1203,9 +1153,7 @@ pub trait CoreSaturating: Typekin<Raw: crate::num::Int> {
                 rhs,
             ),
         ) {
-            ::core::result::Result::Ok(__it) => {
-                ::core::option::Option::Some(__it)
-            }
+            ::core::result::Result::Ok(it) => ::core::option::Option::Some(it),
             ::core::result::Result::Err(_) => ::core::option::Option::None,
         };
     }
@@ -1221,7 +1169,7 @@ pub trait CoreSaturating: Typekin<Raw: crate::num::Int> {
                 exp,
             ),
         ) {
-            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Ok(it) => it,
             ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
         };
     }
@@ -1236,9 +1184,7 @@ pub trait CoreSaturating: Typekin<Raw: crate::num::Int> {
                 exp,
             ),
         ) {
-            ::core::result::Result::Ok(__it) => {
-                ::core::option::Option::Some(__it)
-            }
+            ::core::result::Result::Ok(it) => ::core::option::Option::Some(it),
             ::core::result::Result::Err(_) => ::core::option::Option::None,
         };
     }
@@ -1259,7 +1205,7 @@ pub trait CoreOverflowing: Typekin<Raw: crate::num::Int> {
             );
         return (
             match Self::try_construct(value) {
-                ::core::result::Result::Ok(__it) => __it,
+                ::core::result::Result::Ok(it) => it,
                 ::core::result::Result::Err(_) => {
                     crate::fail(Self::FAILURE_RESULT)
                 }
@@ -1281,7 +1227,7 @@ pub trait CoreOverflowing: Typekin<Raw: crate::num::Int> {
             );
         return (
             match Self::try_construct(value) {
-                ::core::result::Result::Ok(__it) => __it,
+                ::core::result::Result::Ok(it) => it,
                 ::core::result::Result::Err(_) => {
                     crate::fail(Self::FAILURE_RESULT)
                 }
@@ -1296,7 +1242,7 @@ pub trait CoreOverflowing: Typekin<Raw: crate::num::Int> {
             <Self::Raw as crate::num::Int>::overflowing_neg(Typekin::raw(self));
         return (
             match Self::try_construct(value) {
-                ::core::result::Result::Ok(__it) => __it,
+                ::core::result::Result::Ok(it) => it,
                 ::core::result::Result::Err(_) => {
                     crate::fail(Self::FAILURE_RESULT)
                 }
@@ -1318,7 +1264,7 @@ pub trait CoreOverflowing: Typekin<Raw: crate::num::Int> {
             );
         return (
             match Self::try_construct(value) {
-                ::core::result::Result::Ok(__it) => __it,
+                ::core::result::Result::Ok(it) => it,
                 ::core::result::Result::Err(_) => {
                     crate::fail(Self::FAILURE_RESULT)
                 }
@@ -1340,7 +1286,7 @@ pub trait CoreOverflowing: Typekin<Raw: crate::num::Int> {
             );
         return (
             match Self::try_construct(value) {
-                ::core::result::Result::Ok(__it) => __it,
+                ::core::result::Result::Ok(it) => it,
                 ::core::result::Result::Err(_) => {
                     crate::fail(Self::FAILURE_RESULT)
                 }
@@ -1362,7 +1308,7 @@ pub trait CoreOverflowing: Typekin<Raw: crate::num::Int> {
             );
         return (
             match Self::try_construct(value) {
-                ::core::result::Result::Ok(__it) => __it,
+                ::core::result::Result::Ok(it) => it,
                 ::core::result::Result::Err(_) => {
                     crate::fail(Self::FAILURE_RESULT)
                 }
@@ -1384,7 +1330,7 @@ pub trait CoreOverflowing: Typekin<Raw: crate::num::Int> {
             );
         return (
             match Self::try_construct(value) {
-                ::core::result::Result::Ok(__it) => __it,
+                ::core::result::Result::Ok(it) => it,
                 ::core::result::Result::Err(_) => {
                     crate::fail(Self::FAILURE_RESULT)
                 }
@@ -1406,7 +1352,7 @@ pub trait CoreOverflowing: Typekin<Raw: crate::num::Int> {
             );
         return (
             match Self::try_construct(value) {
-                ::core::result::Result::Ok(__it) => __it,
+                ::core::result::Result::Ok(it) => it,
                 ::core::result::Result::Err(_) => {
                     crate::fail(Self::FAILURE_RESULT)
                 }
@@ -1427,7 +1373,7 @@ pub trait CoreOverflowing: Typekin<Raw: crate::num::Int> {
             );
         return (
             match Self::try_construct(value) {
-                ::core::result::Result::Ok(__it) => __it,
+                ::core::result::Result::Ok(it) => it,
                 ::core::result::Result::Err(_) => {
                     crate::fail(Self::FAILURE_RESULT)
                 }
@@ -1448,7 +1394,7 @@ pub trait CoreOverflowing: Typekin<Raw: crate::num::Int> {
             );
         return (
             match Self::try_construct(value) {
-                ::core::result::Result::Ok(__it) => __it,
+                ::core::result::Result::Ok(it) => it,
                 ::core::result::Result::Err(_) => {
                     crate::fail(Self::FAILURE_RESULT)
                 }
@@ -1469,7 +1415,7 @@ pub trait CoreOverflowing: Typekin<Raw: crate::num::Int> {
             );
         return (
             match Self::try_construct(value) {
-                ::core::result::Result::Ok(__it) => __it,
+                ::core::result::Result::Ok(it) => it,
                 ::core::result::Result::Err(_) => {
                     crate::fail(Self::FAILURE_RESULT)
                 }
@@ -1490,7 +1436,7 @@ pub trait CoreStrict: Typekin<Raw: crate::num::Int> {
         return match Self::try_construct(
             <Self::Raw as crate::num::Int>::strict_add(Typekin::raw(self), rhs),
         ) {
-            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Ok(it) => it,
             ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
         };
     }
@@ -1504,7 +1450,7 @@ pub trait CoreStrict: Typekin<Raw: crate::num::Int> {
         return match Self::try_construct(
             <Self::Raw as crate::num::Int>::strict_sub(Typekin::raw(self), rhs),
         ) {
-            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Ok(it) => it,
             ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
         };
     }
@@ -1514,7 +1460,7 @@ pub trait CoreStrict: Typekin<Raw: crate::num::Int> {
         return match Self::try_construct(
             <Self::Raw as crate::num::Int>::strict_neg(Typekin::raw(self)),
         ) {
-            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Ok(it) => it,
             ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
         };
     }
@@ -1528,7 +1474,7 @@ pub trait CoreStrict: Typekin<Raw: crate::num::Int> {
         return match Self::try_construct(
             <Self::Raw as crate::num::Int>::strict_mul(Typekin::raw(self), rhs),
         ) {
-            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Ok(it) => it,
             ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
         };
     }
@@ -1542,7 +1488,7 @@ pub trait CoreStrict: Typekin<Raw: crate::num::Int> {
         return match Self::try_construct(
             <Self::Raw as crate::num::Int>::strict_div(Typekin::raw(self), rhs),
         ) {
-            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Ok(it) => it,
             ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
         };
     }
@@ -1556,7 +1502,7 @@ pub trait CoreStrict: Typekin<Raw: crate::num::Int> {
         return match Self::try_construct(
             <Self::Raw as crate::num::Int>::strict_rem(Typekin::raw(self), rhs),
         ) {
-            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Ok(it) => it,
             ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
         };
     }
@@ -1573,7 +1519,7 @@ pub trait CoreStrict: Typekin<Raw: crate::num::Int> {
                 rhs,
             ),
         ) {
-            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Ok(it) => it,
             ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
         };
     }
@@ -1590,7 +1536,7 @@ pub trait CoreStrict: Typekin<Raw: crate::num::Int> {
                 rhs,
             ),
         ) {
-            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Ok(it) => it,
             ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
         };
     }
@@ -1603,7 +1549,7 @@ pub trait CoreStrict: Typekin<Raw: crate::num::Int> {
         return match Self::try_construct(
             <Self::Raw as crate::num::Int>::strict_shl(Typekin::raw(self), rhs),
         ) {
-            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Ok(it) => it,
             ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
         };
     }
@@ -1616,7 +1562,7 @@ pub trait CoreStrict: Typekin<Raw: crate::num::Int> {
         return match Self::try_construct(
             <Self::Raw as crate::num::Int>::strict_shr(Typekin::raw(self), rhs),
         ) {
-            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Ok(it) => it,
             ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
         };
     }
@@ -1629,7 +1575,7 @@ pub trait CoreStrict: Typekin<Raw: crate::num::Int> {
         return match Self::try_construct(
             <Self::Raw as crate::num::Int>::strict_pow(Typekin::raw(self), exp),
         ) {
-            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Ok(it) => it,
             ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
         };
     }
@@ -1643,10 +1589,10 @@ pub trait SignedCoreBits:
         return match <Self::Raw as crate::num::SignedInt>::checked_isqrt(
             Typekin::raw(self),
         ) {
-            ::core::option::Option::Some(__value) => {
-                match Self::try_construct(__value) {
-                    ::core::result::Result::Ok(__it) => {
-                        ::core::option::Option::Some(__it)
+            ::core::option::Option::Some(value) => {
+                match Self::try_construct(value) {
+                    ::core::result::Result::Ok(it) => {
+                        ::core::option::Option::Some(it)
                     }
                     ::core::result::Result::Err(_) => {
                         ::core::option::Option::None
@@ -1667,7 +1613,7 @@ pub trait SignedCoreMath:
         return match Self::try_construct(
             <Self::Raw as crate::num::SignedInt>::abs(Typekin::raw(self)),
         ) {
-            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Ok(it) => it,
             ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
         };
     }
@@ -1683,7 +1629,7 @@ pub trait SignedCoreMath:
         return match Self::try_construct(
             <Self::Raw as crate::num::SignedInt>::signum(Typekin::raw(self)),
         ) {
-            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Ok(it) => it,
             ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
         };
     }
@@ -1692,9 +1638,7 @@ pub trait SignedCoreMath:
         return match Self::try_construct(
             <Self::Raw as crate::num::SignedInt>::signum(Typekin::raw(self)),
         ) {
-            ::core::result::Result::Ok(__it) => {
-                ::core::option::Option::Some(__it)
-            }
+            ::core::result::Result::Ok(it) => ::core::option::Option::Some(it),
             ::core::result::Result::Err(_) => ::core::option::Option::None,
         };
     }
@@ -1721,10 +1665,10 @@ pub trait SignedCoreMath:
         return match <Self::Raw as crate::num::SignedInt>::checked_abs(
             Typekin::raw(self),
         ) {
-            ::core::option::Option::Some(__value) => {
-                match Self::try_construct(__value) {
-                    ::core::result::Result::Ok(__it) => {
-                        ::core::option::Option::Some(__it)
+            ::core::option::Option::Some(value) => {
+                match Self::try_construct(value) {
+                    ::core::result::Result::Ok(it) => {
+                        ::core::option::Option::Some(it)
                     }
                     ::core::result::Result::Err(_) => {
                         ::core::option::Option::None
@@ -1747,7 +1691,7 @@ pub trait SignedCoreWrapping:
                 self,
             )),
         ) {
-            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Ok(it) => it,
             ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
         };
     }
@@ -1758,9 +1702,7 @@ pub trait SignedCoreWrapping:
                 self,
             )),
         ) {
-            ::core::result::Result::Ok(__it) => {
-                ::core::option::Option::Some(__it)
-            }
+            ::core::result::Result::Ok(it) => ::core::option::Option::Some(it),
             ::core::result::Result::Err(_) => ::core::option::Option::None,
         };
     }
@@ -1777,7 +1719,7 @@ pub trait SignedCoreSaturating:
                 self,
             )),
         ) {
-            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Ok(it) => it,
             ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
         };
     }
@@ -1788,9 +1730,7 @@ pub trait SignedCoreSaturating:
                 self,
             )),
         ) {
-            ::core::result::Result::Ok(__it) => {
-                ::core::option::Option::Some(__it)
-            }
+            ::core::result::Result::Ok(it) => ::core::option::Option::Some(it),
             ::core::result::Result::Err(_) => ::core::option::Option::None,
         };
     }
@@ -1802,7 +1742,7 @@ pub trait SignedCoreSaturating:
                 self,
             )),
         ) {
-            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Ok(it) => it,
             ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
         };
     }
@@ -1813,9 +1753,7 @@ pub trait SignedCoreSaturating:
                 self,
             )),
         ) {
-            ::core::result::Result::Ok(__it) => {
-                ::core::option::Option::Some(__it)
-            }
+            ::core::result::Result::Ok(it) => ::core::option::Option::Some(it),
             ::core::result::Result::Err(_) => ::core::option::Option::None,
         };
     }
@@ -1833,7 +1771,7 @@ pub trait SignedCoreOverflowing:
             );
         return (
             match Self::try_construct(value) {
-                ::core::result::Result::Ok(__it) => __it,
+                ::core::result::Result::Ok(it) => it,
                 ::core::result::Result::Err(_) => {
                     crate::fail(Self::FAILURE_RESULT)
                 }
@@ -1854,7 +1792,7 @@ pub trait SignedCoreStrict:
                 self,
             )),
         ) {
-            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Ok(it) => it,
             ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
         };
     }
@@ -1890,7 +1828,7 @@ pub trait UnsignedCoreBits:
                 n,
             ),
         ) {
-            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Ok(it) => it,
             ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
         };
     }
@@ -1911,9 +1849,7 @@ pub trait UnsignedCoreBits:
                 n,
             ),
         ) {
-            ::core::result::Result::Ok(__it) => {
-                ::core::option::Option::Some(__it)
-            }
+            ::core::result::Result::Ok(it) => ::core::option::Option::Some(it),
             ::core::result::Result::Err(_) => ::core::option::Option::None,
         };
     }
@@ -1932,7 +1868,7 @@ pub trait UnsignedCoreBits:
                 n,
             ),
         ) {
-            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Ok(it) => it,
             ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
         };
     }
@@ -1953,9 +1889,7 @@ pub trait UnsignedCoreBits:
                 n,
             ),
         ) {
-            ::core::result::Result::Ok(__it) => {
-                ::core::option::Option::Some(__it)
-            }
+            ::core::result::Result::Ok(it) => ::core::option::Option::Some(it),
             ::core::result::Result::Err(_) => ::core::option::Option::None,
         };
     }
@@ -1989,13 +1923,13 @@ pub trait UnsignedCoreMath:
                 Typekin::raw(self),
             ),
         ) {
-            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Ok(it) => it,
             ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
         };
     }
     #[inline(always)]
     fn checked_next_power_of_two(self) -> ::core::option::Option<Self> {
-        return match < Self :: Raw as crate :: num :: UnsignedInt > :: checked_next_power_of_two (Typekin :: raw (self) ,) { :: core :: option :: Option :: Some (__value) => { match Self :: try_construct (__value) { :: core :: result :: Result :: Ok (__it) => :: core :: option :: Option :: Some (__it) , :: core :: result :: Result :: Err (_) => :: core :: option :: Option :: None , } } :: core :: option :: Option :: None => :: core :: option :: Option :: None , } ;
+        return match < Self :: Raw as crate :: num :: UnsignedInt > :: checked_next_power_of_two (Typekin :: raw (self) ,) { :: core :: option :: Option :: Some (value) => { match Self :: try_construct (value) { :: core :: result :: Result :: Ok (it) => :: core :: option :: Option :: Some (it) , :: core :: result :: Result :: Err (_) => :: core :: option :: Option :: None , } } :: core :: option :: Option :: None => :: core :: option :: Option :: None , } ;
     }
     #[inline(always)]
     #[track_caller]
@@ -2010,7 +1944,7 @@ pub trait UnsignedCoreMath:
                 rhs,
             ),
         ) {
-            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Ok(it) => it,
             ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
         };
     }
@@ -2029,9 +1963,7 @@ pub trait UnsignedCoreMath:
                 rhs,
             ),
         ) {
-            ::core::result::Result::Ok(__it) => {
-                ::core::option::Option::Some(__it)
-            }
+            ::core::result::Result::Ok(it) => ::core::option::Option::Some(it),
             ::core::result::Result::Err(_) => ::core::option::Option::None,
         };
     }
@@ -2048,7 +1980,7 @@ pub trait UnsignedCoreMath:
                 rhs,
             ),
         ) {
-            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Ok(it) => it,
             ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
         };
     }
@@ -2058,7 +1990,7 @@ pub trait UnsignedCoreMath:
         rhs: Self,
     ) -> ::core::option::Option<Self> {
         let rhs = Typekin::raw(rhs);
-        return match < Self :: Raw as crate :: num :: UnsignedInt > :: checked_next_multiple_of (Typekin :: raw (self) , rhs) { :: core :: option :: Option :: Some (__value) => { match Self :: try_construct (__value) { :: core :: result :: Result :: Ok (__it) => :: core :: option :: Option :: Some (__it) , :: core :: result :: Result :: Err (_) => :: core :: option :: Option :: None , } } :: core :: option :: Option :: None => :: core :: option :: Option :: None , } ;
+        return match < Self :: Raw as crate :: num :: UnsignedInt > :: checked_next_multiple_of (Typekin :: raw (self) , rhs) { :: core :: option :: Option :: Some (value) => { match Self :: try_construct (value) { :: core :: result :: Result :: Ok (it) => :: core :: option :: Option :: Some (it) , :: core :: result :: Result :: Err (_) => :: core :: option :: Option :: None , } } :: core :: option :: Option :: None => :: core :: option :: Option :: None , } ;
     }
 }
 /// The `core_math` functions of an unsigned integer-backed type that are not `const`.
@@ -2081,7 +2013,7 @@ pub trait UnsignedCoreMathNonConst:
             );
         return (
             match Self::try_construct(value) {
-                ::core::result::Result::Ok(__it) => __it,
+                ::core::result::Result::Ok(it) => it,
                 ::core::result::Result::Err(_) => {
                     crate::fail(Self::FAILURE_RESULT)
                 }
@@ -2105,7 +2037,7 @@ pub trait UnsignedCoreMathNonConst:
             );
         return (
             match Self::try_construct(value) {
-                ::core::result::Result::Ok(__it) => __it,
+                ::core::result::Result::Ok(it) => it,
                 ::core::result::Result::Err(_) => {
                     crate::fail(Self::FAILURE_RESULT)
                 }
@@ -2130,13 +2062,13 @@ pub trait UnsignedCoreMathNonConst:
             );
         return (
             match Self::try_construct(low) {
-                ::core::result::Result::Ok(__it) => __it,
+                ::core::result::Result::Ok(it) => it,
                 ::core::result::Result::Err(_) => {
                     crate::fail(Self::FAILURE_RESULT)
                 }
             },
             match Self::try_construct(high) {
-                ::core::result::Result::Ok(__it) => __it,
+                ::core::result::Result::Ok(it) => it,
                 ::core::result::Result::Err(_) => {
                     crate::fail(Self::FAILURE_RESULT)
                 }
@@ -2163,13 +2095,13 @@ pub trait UnsignedCoreMathNonConst:
             );
         return (
             match Self::try_construct(low) {
-                ::core::result::Result::Ok(__it) => __it,
+                ::core::result::Result::Ok(it) => it,
                 ::core::result::Result::Err(_) => {
                     crate::fail(Self::FAILURE_RESULT)
                 }
             },
             match Self::try_construct(high) {
-                ::core::result::Result::Ok(__it) => __it,
+                ::core::result::Result::Ok(it) => it,
                 ::core::result::Result::Err(_) => {
                     crate::fail(Self::FAILURE_RESULT)
                 }
@@ -2221,7 +2153,7 @@ pub trait CoreFloat: Typekin<Raw: crate::num::Float> {
         return match Self::try_construct(<Self::Raw as crate::num::Float>::abs(
             Typekin::raw(self),
         )) {
-            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Ok(it) => it,
             ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
         };
     }
@@ -2230,9 +2162,7 @@ pub trait CoreFloat: Typekin<Raw: crate::num::Float> {
         return match Self::try_construct(<Self::Raw as crate::num::Float>::abs(
             Typekin::raw(self),
         )) {
-            ::core::result::Result::Ok(__it) => {
-                ::core::option::Option::Some(__it)
-            }
+            ::core::result::Result::Ok(it) => ::core::option::Option::Some(it),
             ::core::result::Result::Err(_) => ::core::option::Option::None,
         };
     }
@@ -2242,7 +2172,7 @@ pub trait CoreFloat: Typekin<Raw: crate::num::Float> {
         return match Self::try_construct(
             <Self::Raw as crate::num::Float>::signum(Typekin::raw(self)),
         ) {
-            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Ok(it) => it,
             ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
         };
     }
@@ -2251,9 +2181,7 @@ pub trait CoreFloat: Typekin<Raw: crate::num::Float> {
         return match Self::try_construct(
             <Self::Raw as crate::num::Float>::signum(Typekin::raw(self)),
         ) {
-            ::core::result::Result::Ok(__it) => {
-                ::core::option::Option::Some(__it)
-            }
+            ::core::result::Result::Ok(it) => ::core::option::Option::Some(it),
             ::core::result::Result::Err(_) => ::core::option::Option::None,
         };
     }
@@ -2270,7 +2198,7 @@ pub trait CoreFloat: Typekin<Raw: crate::num::Float> {
                 sign,
             ),
         ) {
-            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Ok(it) => it,
             ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
         };
     }
@@ -2286,9 +2214,7 @@ pub trait CoreFloat: Typekin<Raw: crate::num::Float> {
                 sign,
             ),
         ) {
-            ::core::result::Result::Ok(__it) => {
-                ::core::option::Option::Some(__it)
-            }
+            ::core::result::Result::Ok(it) => ::core::option::Option::Some(it),
             ::core::result::Result::Err(_) => ::core::option::Option::None,
         };
     }
@@ -2298,7 +2224,7 @@ pub trait CoreFloat: Typekin<Raw: crate::num::Float> {
         return match Self::try_construct(
             <Self::Raw as crate::num::Float>::recip(Typekin::raw(self)),
         ) {
-            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Ok(it) => it,
             ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
         };
     }
@@ -2307,9 +2233,7 @@ pub trait CoreFloat: Typekin<Raw: crate::num::Float> {
         return match Self::try_construct(
             <Self::Raw as crate::num::Float>::recip(Typekin::raw(self)),
         ) {
-            ::core::result::Result::Ok(__it) => {
-                ::core::option::Option::Some(__it)
-            }
+            ::core::result::Result::Ok(it) => ::core::option::Option::Some(it),
             ::core::result::Result::Err(_) => ::core::option::Option::None,
         };
     }
@@ -2319,7 +2243,7 @@ pub trait CoreFloat: Typekin<Raw: crate::num::Float> {
         return match Self::try_construct(
             <Self::Raw as crate::num::Float>::to_degrees(Typekin::raw(self)),
         ) {
-            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Ok(it) => it,
             ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
         };
     }
@@ -2328,9 +2252,7 @@ pub trait CoreFloat: Typekin<Raw: crate::num::Float> {
         return match Self::try_construct(
             <Self::Raw as crate::num::Float>::to_degrees(Typekin::raw(self)),
         ) {
-            ::core::result::Result::Ok(__it) => {
-                ::core::option::Option::Some(__it)
-            }
+            ::core::result::Result::Ok(it) => ::core::option::Option::Some(it),
             ::core::result::Result::Err(_) => ::core::option::Option::None,
         };
     }
@@ -2340,7 +2262,7 @@ pub trait CoreFloat: Typekin<Raw: crate::num::Float> {
         return match Self::try_construct(
             <Self::Raw as crate::num::Float>::to_radians(Typekin::raw(self)),
         ) {
-            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Ok(it) => it,
             ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
         };
     }
@@ -2349,9 +2271,7 @@ pub trait CoreFloat: Typekin<Raw: crate::num::Float> {
         return match Self::try_construct(
             <Self::Raw as crate::num::Float>::to_radians(Typekin::raw(self)),
         ) {
-            ::core::result::Result::Ok(__it) => {
-                ::core::option::Option::Some(__it)
-            }
+            ::core::result::Result::Ok(it) => ::core::option::Option::Some(it),
             ::core::result::Result::Err(_) => ::core::option::Option::None,
         };
     }
@@ -2361,7 +2281,7 @@ pub trait CoreFloat: Typekin<Raw: crate::num::Float> {
         return match Self::try_construct(
             <Self::Raw as crate::num::Float>::next_up(Typekin::raw(self)),
         ) {
-            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Ok(it) => it,
             ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
         };
     }
@@ -2370,9 +2290,7 @@ pub trait CoreFloat: Typekin<Raw: crate::num::Float> {
         return match Self::try_construct(
             <Self::Raw as crate::num::Float>::next_up(Typekin::raw(self)),
         ) {
-            ::core::result::Result::Ok(__it) => {
-                ::core::option::Option::Some(__it)
-            }
+            ::core::result::Result::Ok(it) => ::core::option::Option::Some(it),
             ::core::result::Result::Err(_) => ::core::option::Option::None,
         };
     }
@@ -2382,7 +2300,7 @@ pub trait CoreFloat: Typekin<Raw: crate::num::Float> {
         return match Self::try_construct(
             <Self::Raw as crate::num::Float>::next_down(Typekin::raw(self)),
         ) {
-            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Ok(it) => it,
             ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
         };
     }
@@ -2391,9 +2309,7 @@ pub trait CoreFloat: Typekin<Raw: crate::num::Float> {
         return match Self::try_construct(
             <Self::Raw as crate::num::Float>::next_down(Typekin::raw(self)),
         ) {
-            ::core::result::Result::Ok(__it) => {
-                ::core::option::Option::Some(__it)
-            }
+            ::core::result::Result::Ok(it) => ::core::option::Option::Some(it),
             ::core::result::Result::Err(_) => ::core::option::Option::None,
         };
     }
@@ -2410,7 +2326,7 @@ pub trait CoreFloat: Typekin<Raw: crate::num::Float> {
                 that,
             ),
         ) {
-            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Ok(it) => it,
             ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
         };
     }
@@ -2426,9 +2342,7 @@ pub trait CoreFloat: Typekin<Raw: crate::num::Float> {
                 that,
             ),
         ) {
-            ::core::result::Result::Ok(__it) => {
-                ::core::option::Option::Some(__it)
-            }
+            ::core::result::Result::Ok(it) => ::core::option::Option::Some(it),
             ::core::result::Result::Err(_) => ::core::option::Option::None,
         };
     }
@@ -2446,7 +2360,7 @@ pub trait CoreFloat: Typekin<Raw: crate::num::Float> {
         return match Self::try_construct(
             <Self::Raw as crate::num::Float>::from_bits(bits),
         ) {
-            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Ok(it) => it,
             ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
         };
     }
@@ -2462,7 +2376,7 @@ pub trait CoreFloat: Typekin<Raw: crate::num::Float> {
         return match Self::try_construct(
             <Self::Raw as crate::num::Float>::from_ne_bytes(bytes),
         ) {
-            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Ok(it) => it,
             ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
         };
     }
@@ -2478,7 +2392,7 @@ pub trait CoreFloat: Typekin<Raw: crate::num::Float> {
         return match Self::try_construct(
             <Self::Raw as crate::num::Float>::from_be_bytes(bytes),
         ) {
-            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Ok(it) => it,
             ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
         };
     }
@@ -2494,7 +2408,7 @@ pub trait CoreFloat: Typekin<Raw: crate::num::Float> {
         return match Self::try_construct(
             <Self::Raw as crate::num::Float>::from_le_bytes(bytes),
         ) {
-            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Ok(it) => it,
             ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
         };
     }
@@ -2516,7 +2430,7 @@ pub trait CoreFloatUnordered:
                 that,
             ),
         ) {
-            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Ok(it) => it,
             ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
         };
     }
@@ -2532,9 +2446,7 @@ pub trait CoreFloatUnordered:
                 that,
             ),
         ) {
-            ::core::result::Result::Ok(__it) => {
-                ::core::option::Option::Some(__it)
-            }
+            ::core::result::Result::Ok(it) => ::core::option::Option::Some(it),
             ::core::result::Result::Err(_) => ::core::option::Option::None,
         };
     }
@@ -2551,7 +2463,7 @@ pub trait CoreFloatUnordered:
                 that,
             ),
         ) {
-            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Ok(it) => it,
             ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
         };
     }
@@ -2567,9 +2479,7 @@ pub trait CoreFloatUnordered:
                 that,
             ),
         ) {
-            ::core::result::Result::Ok(__it) => {
-                ::core::option::Option::Some(__it)
-            }
+            ::core::result::Result::Ok(it) => ::core::option::Option::Some(it),
             ::core::result::Result::Err(_) => ::core::option::Option::None,
         };
     }
@@ -2589,7 +2499,7 @@ pub trait CoreFloatUnordered:
                 max,
             ),
         ) {
-            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Ok(it) => it,
             ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
         };
     }
@@ -2622,7 +2532,7 @@ pub trait FloatMath: CoreFloat + Typekin<Raw: crate::num::FloatMath> {
         return match Self::try_construct(
             <Self::Raw as crate::num::FloatMath>::floor(Typekin::raw(self)),
         ) {
-            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Ok(it) => it,
             ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
         };
     }
@@ -2631,9 +2541,7 @@ pub trait FloatMath: CoreFloat + Typekin<Raw: crate::num::FloatMath> {
         return match Self::try_construct(
             <Self::Raw as crate::num::FloatMath>::floor(Typekin::raw(self)),
         ) {
-            ::core::result::Result::Ok(__it) => {
-                ::core::option::Option::Some(__it)
-            }
+            ::core::result::Result::Ok(it) => ::core::option::Option::Some(it),
             ::core::result::Result::Err(_) => ::core::option::Option::None,
         };
     }
@@ -2643,7 +2551,7 @@ pub trait FloatMath: CoreFloat + Typekin<Raw: crate::num::FloatMath> {
         return match Self::try_construct(
             <Self::Raw as crate::num::FloatMath>::ceil(Typekin::raw(self)),
         ) {
-            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Ok(it) => it,
             ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
         };
     }
@@ -2652,9 +2560,7 @@ pub trait FloatMath: CoreFloat + Typekin<Raw: crate::num::FloatMath> {
         return match Self::try_construct(
             <Self::Raw as crate::num::FloatMath>::ceil(Typekin::raw(self)),
         ) {
-            ::core::result::Result::Ok(__it) => {
-                ::core::option::Option::Some(__it)
-            }
+            ::core::result::Result::Ok(it) => ::core::option::Option::Some(it),
             ::core::result::Result::Err(_) => ::core::option::Option::None,
         };
     }
@@ -2664,7 +2570,7 @@ pub trait FloatMath: CoreFloat + Typekin<Raw: crate::num::FloatMath> {
         return match Self::try_construct(
             <Self::Raw as crate::num::FloatMath>::round(Typekin::raw(self)),
         ) {
-            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Ok(it) => it,
             ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
         };
     }
@@ -2673,9 +2579,7 @@ pub trait FloatMath: CoreFloat + Typekin<Raw: crate::num::FloatMath> {
         return match Self::try_construct(
             <Self::Raw as crate::num::FloatMath>::round(Typekin::raw(self)),
         ) {
-            ::core::result::Result::Ok(__it) => {
-                ::core::option::Option::Some(__it)
-            }
+            ::core::result::Result::Ok(it) => ::core::option::Option::Some(it),
             ::core::result::Result::Err(_) => ::core::option::Option::None,
         };
     }
@@ -2687,7 +2591,7 @@ pub trait FloatMath: CoreFloat + Typekin<Raw: crate::num::FloatMath> {
                 Typekin::raw(self),
             ),
         ) {
-            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Ok(it) => it,
             ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
         };
     }
@@ -2698,9 +2602,7 @@ pub trait FloatMath: CoreFloat + Typekin<Raw: crate::num::FloatMath> {
                 Typekin::raw(self),
             ),
         ) {
-            ::core::result::Result::Ok(__it) => {
-                ::core::option::Option::Some(__it)
-            }
+            ::core::result::Result::Ok(it) => ::core::option::Option::Some(it),
             ::core::result::Result::Err(_) => ::core::option::Option::None,
         };
     }
@@ -2710,7 +2612,7 @@ pub trait FloatMath: CoreFloat + Typekin<Raw: crate::num::FloatMath> {
         return match Self::try_construct(
             <Self::Raw as crate::num::FloatMath>::trunc(Typekin::raw(self)),
         ) {
-            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Ok(it) => it,
             ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
         };
     }
@@ -2719,9 +2621,7 @@ pub trait FloatMath: CoreFloat + Typekin<Raw: crate::num::FloatMath> {
         return match Self::try_construct(
             <Self::Raw as crate::num::FloatMath>::trunc(Typekin::raw(self)),
         ) {
-            ::core::result::Result::Ok(__it) => {
-                ::core::option::Option::Some(__it)
-            }
+            ::core::result::Result::Ok(it) => ::core::option::Option::Some(it),
             ::core::result::Result::Err(_) => ::core::option::Option::None,
         };
     }
@@ -2731,7 +2631,7 @@ pub trait FloatMath: CoreFloat + Typekin<Raw: crate::num::FloatMath> {
         return match Self::try_construct(
             <Self::Raw as crate::num::FloatMath>::fract(Typekin::raw(self)),
         ) {
-            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Ok(it) => it,
             ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
         };
     }
@@ -2740,9 +2640,7 @@ pub trait FloatMath: CoreFloat + Typekin<Raw: crate::num::FloatMath> {
         return match Self::try_construct(
             <Self::Raw as crate::num::FloatMath>::fract(Typekin::raw(self)),
         ) {
-            ::core::result::Result::Ok(__it) => {
-                ::core::option::Option::Some(__it)
-            }
+            ::core::result::Result::Ok(it) => ::core::option::Option::Some(it),
             ::core::result::Result::Err(_) => ::core::option::Option::None,
         };
     }
@@ -2762,7 +2660,7 @@ pub trait FloatMath: CoreFloat + Typekin<Raw: crate::num::FloatMath> {
                 b,
             ),
         ) {
-            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Ok(it) => it,
             ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
         };
     }
@@ -2781,9 +2679,7 @@ pub trait FloatMath: CoreFloat + Typekin<Raw: crate::num::FloatMath> {
                 b,
             ),
         ) {
-            ::core::result::Result::Ok(__it) => {
-                ::core::option::Option::Some(__it)
-            }
+            ::core::result::Result::Ok(it) => ::core::option::Option::Some(it),
             ::core::result::Result::Err(_) => ::core::option::Option::None,
         };
     }
@@ -2801,7 +2697,7 @@ pub trait FloatMathNonConst:
                 self,
             )),
         ) {
-            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Ok(it) => it,
             ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
         };
     }
@@ -2812,9 +2708,7 @@ pub trait FloatMathNonConst:
                 self,
             )),
         ) {
-            ::core::result::Result::Ok(__it) => {
-                ::core::option::Option::Some(__it)
-            }
+            ::core::result::Result::Ok(it) => ::core::option::Option::Some(it),
             ::core::result::Result::Err(_) => ::core::option::Option::None,
         };
     }
@@ -2826,7 +2720,7 @@ pub trait FloatMathNonConst:
                 self,
             )),
         ) {
-            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Ok(it) => it,
             ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
         };
     }
@@ -2837,9 +2731,7 @@ pub trait FloatMathNonConst:
                 self,
             )),
         ) {
-            ::core::result::Result::Ok(__it) => {
-                ::core::option::Option::Some(__it)
-            }
+            ::core::result::Result::Ok(it) => ::core::option::Option::Some(it),
             ::core::result::Result::Err(_) => ::core::option::Option::None,
         };
     }
@@ -2856,7 +2748,7 @@ pub trait FloatMathNonConst:
                 a,
             ),
         ) {
-            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Ok(it) => it,
             ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
         };
     }
@@ -2872,9 +2764,7 @@ pub trait FloatMathNonConst:
                 a,
             ),
         ) {
-            ::core::result::Result::Ok(__it) => {
-                ::core::option::Option::Some(__it)
-            }
+            ::core::result::Result::Ok(it) => ::core::option::Option::Some(it),
             ::core::result::Result::Err(_) => ::core::option::Option::None,
         };
     }
@@ -2891,7 +2781,7 @@ pub trait FloatMathNonConst:
                 a,
             ),
         ) {
-            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Ok(it) => it,
             ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
         };
     }
@@ -2907,9 +2797,7 @@ pub trait FloatMathNonConst:
                 a,
             ),
         ) {
-            ::core::result::Result::Ok(__it) => {
-                ::core::option::Option::Some(__it)
-            }
+            ::core::result::Result::Ok(it) => ::core::option::Option::Some(it),
             ::core::result::Result::Err(_) => ::core::option::Option::None,
         };
     }
@@ -2925,7 +2813,7 @@ pub trait FloatMathNonConst:
                 a,
             ),
         ) {
-            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Ok(it) => it,
             ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
         };
     }
@@ -2940,9 +2828,7 @@ pub trait FloatMathNonConst:
                 a,
             ),
         ) {
-            ::core::result::Result::Ok(__it) => {
-                ::core::option::Option::Some(__it)
-            }
+            ::core::result::Result::Ok(it) => ::core::option::Option::Some(it),
             ::core::result::Result::Err(_) => ::core::option::Option::None,
         };
     }
@@ -2965,7 +2851,7 @@ pub trait FloatMathStd:
                 a,
             ),
         ) {
-            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Ok(it) => it,
             ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
         };
     }
@@ -2981,9 +2867,7 @@ pub trait FloatMathStd:
                 a,
             ),
         ) {
-            ::core::result::Result::Ok(__it) => {
-                ::core::option::Option::Some(__it)
-            }
+            ::core::result::Result::Ok(it) => ::core::option::Option::Some(it),
             ::core::result::Result::Err(_) => ::core::option::Option::None,
         };
     }
@@ -2993,7 +2877,7 @@ pub trait FloatMathStd:
         return match Self::try_construct(
             <Self::Raw as crate::num::FloatMathStd>::exp(Typekin::raw(self)),
         ) {
-            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Ok(it) => it,
             ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
         };
     }
@@ -3002,9 +2886,7 @@ pub trait FloatMathStd:
         return match Self::try_construct(
             <Self::Raw as crate::num::FloatMathStd>::exp(Typekin::raw(self)),
         ) {
-            ::core::result::Result::Ok(__it) => {
-                ::core::option::Option::Some(__it)
-            }
+            ::core::result::Result::Ok(it) => ::core::option::Option::Some(it),
             ::core::result::Result::Err(_) => ::core::option::Option::None,
         };
     }
@@ -3014,7 +2896,7 @@ pub trait FloatMathStd:
         return match Self::try_construct(
             <Self::Raw as crate::num::FloatMathStd>::exp2(Typekin::raw(self)),
         ) {
-            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Ok(it) => it,
             ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
         };
     }
@@ -3023,9 +2905,7 @@ pub trait FloatMathStd:
         return match Self::try_construct(
             <Self::Raw as crate::num::FloatMathStd>::exp2(Typekin::raw(self)),
         ) {
-            ::core::result::Result::Ok(__it) => {
-                ::core::option::Option::Some(__it)
-            }
+            ::core::result::Result::Ok(it) => ::core::option::Option::Some(it),
             ::core::result::Result::Err(_) => ::core::option::Option::None,
         };
     }
@@ -3035,7 +2915,7 @@ pub trait FloatMathStd:
         return match Self::try_construct(
             <Self::Raw as crate::num::FloatMathStd>::exp_m1(Typekin::raw(self)),
         ) {
-            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Ok(it) => it,
             ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
         };
     }
@@ -3044,9 +2924,7 @@ pub trait FloatMathStd:
         return match Self::try_construct(
             <Self::Raw as crate::num::FloatMathStd>::exp_m1(Typekin::raw(self)),
         ) {
-            ::core::result::Result::Ok(__it) => {
-                ::core::option::Option::Some(__it)
-            }
+            ::core::result::Result::Ok(it) => ::core::option::Option::Some(it),
             ::core::result::Result::Err(_) => ::core::option::Option::None,
         };
     }
@@ -3056,7 +2934,7 @@ pub trait FloatMathStd:
         return match Self::try_construct(
             <Self::Raw as crate::num::FloatMathStd>::ln(Typekin::raw(self)),
         ) {
-            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Ok(it) => it,
             ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
         };
     }
@@ -3065,9 +2943,7 @@ pub trait FloatMathStd:
         return match Self::try_construct(
             <Self::Raw as crate::num::FloatMathStd>::ln(Typekin::raw(self)),
         ) {
-            ::core::result::Result::Ok(__it) => {
-                ::core::option::Option::Some(__it)
-            }
+            ::core::result::Result::Ok(it) => ::core::option::Option::Some(it),
             ::core::result::Result::Err(_) => ::core::option::Option::None,
         };
     }
@@ -3077,7 +2953,7 @@ pub trait FloatMathStd:
         return match Self::try_construct(
             <Self::Raw as crate::num::FloatMathStd>::ln_1p(Typekin::raw(self)),
         ) {
-            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Ok(it) => it,
             ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
         };
     }
@@ -3086,9 +2962,7 @@ pub trait FloatMathStd:
         return match Self::try_construct(
             <Self::Raw as crate::num::FloatMathStd>::ln_1p(Typekin::raw(self)),
         ) {
-            ::core::result::Result::Ok(__it) => {
-                ::core::option::Option::Some(__it)
-            }
+            ::core::result::Result::Ok(it) => ::core::option::Option::Some(it),
             ::core::result::Result::Err(_) => ::core::option::Option::None,
         };
     }
@@ -3102,7 +2976,7 @@ pub trait FloatMathStd:
         return match Self::try_construct(
             <Self::Raw as crate::num::FloatMathStd>::log(Typekin::raw(self), a),
         ) {
-            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Ok(it) => it,
             ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
         };
     }
@@ -3115,9 +2989,7 @@ pub trait FloatMathStd:
         return match Self::try_construct(
             <Self::Raw as crate::num::FloatMathStd>::log(Typekin::raw(self), a),
         ) {
-            ::core::result::Result::Ok(__it) => {
-                ::core::option::Option::Some(__it)
-            }
+            ::core::result::Result::Ok(it) => ::core::option::Option::Some(it),
             ::core::result::Result::Err(_) => ::core::option::Option::None,
         };
     }
@@ -3127,7 +2999,7 @@ pub trait FloatMathStd:
         return match Self::try_construct(
             <Self::Raw as crate::num::FloatMathStd>::log2(Typekin::raw(self)),
         ) {
-            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Ok(it) => it,
             ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
         };
     }
@@ -3136,9 +3008,7 @@ pub trait FloatMathStd:
         return match Self::try_construct(
             <Self::Raw as crate::num::FloatMathStd>::log2(Typekin::raw(self)),
         ) {
-            ::core::result::Result::Ok(__it) => {
-                ::core::option::Option::Some(__it)
-            }
+            ::core::result::Result::Ok(it) => ::core::option::Option::Some(it),
             ::core::result::Result::Err(_) => ::core::option::Option::None,
         };
     }
@@ -3148,7 +3018,7 @@ pub trait FloatMathStd:
         return match Self::try_construct(
             <Self::Raw as crate::num::FloatMathStd>::log10(Typekin::raw(self)),
         ) {
-            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Ok(it) => it,
             ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
         };
     }
@@ -3157,9 +3027,7 @@ pub trait FloatMathStd:
         return match Self::try_construct(
             <Self::Raw as crate::num::FloatMathStd>::log10(Typekin::raw(self)),
         ) {
-            ::core::result::Result::Ok(__it) => {
-                ::core::option::Option::Some(__it)
-            }
+            ::core::result::Result::Ok(it) => ::core::option::Option::Some(it),
             ::core::result::Result::Err(_) => ::core::option::Option::None,
         };
     }
@@ -3176,7 +3044,7 @@ pub trait FloatMathStd:
                 a,
             ),
         ) {
-            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Ok(it) => it,
             ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
         };
     }
@@ -3192,9 +3060,7 @@ pub trait FloatMathStd:
                 a,
             ),
         ) {
-            ::core::result::Result::Ok(__it) => {
-                ::core::option::Option::Some(__it)
-            }
+            ::core::result::Result::Ok(it) => ::core::option::Option::Some(it),
             ::core::result::Result::Err(_) => ::core::option::Option::None,
         };
     }
@@ -3204,7 +3070,7 @@ pub trait FloatMathStd:
         return match Self::try_construct(
             <Self::Raw as crate::num::FloatMathStd>::sin(Typekin::raw(self)),
         ) {
-            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Ok(it) => it,
             ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
         };
     }
@@ -3213,9 +3079,7 @@ pub trait FloatMathStd:
         return match Self::try_construct(
             <Self::Raw as crate::num::FloatMathStd>::sin(Typekin::raw(self)),
         ) {
-            ::core::result::Result::Ok(__it) => {
-                ::core::option::Option::Some(__it)
-            }
+            ::core::result::Result::Ok(it) => ::core::option::Option::Some(it),
             ::core::result::Result::Err(_) => ::core::option::Option::None,
         };
     }
@@ -3225,7 +3089,7 @@ pub trait FloatMathStd:
         return match Self::try_construct(
             <Self::Raw as crate::num::FloatMathStd>::cos(Typekin::raw(self)),
         ) {
-            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Ok(it) => it,
             ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
         };
     }
@@ -3234,9 +3098,7 @@ pub trait FloatMathStd:
         return match Self::try_construct(
             <Self::Raw as crate::num::FloatMathStd>::cos(Typekin::raw(self)),
         ) {
-            ::core::result::Result::Ok(__it) => {
-                ::core::option::Option::Some(__it)
-            }
+            ::core::result::Result::Ok(it) => ::core::option::Option::Some(it),
             ::core::result::Result::Err(_) => ::core::option::Option::None,
         };
     }
@@ -3246,7 +3108,7 @@ pub trait FloatMathStd:
         return match Self::try_construct(
             <Self::Raw as crate::num::FloatMathStd>::tan(Typekin::raw(self)),
         ) {
-            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Ok(it) => it,
             ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
         };
     }
@@ -3255,9 +3117,7 @@ pub trait FloatMathStd:
         return match Self::try_construct(
             <Self::Raw as crate::num::FloatMathStd>::tan(Typekin::raw(self)),
         ) {
-            ::core::result::Result::Ok(__it) => {
-                ::core::option::Option::Some(__it)
-            }
+            ::core::result::Result::Ok(it) => ::core::option::Option::Some(it),
             ::core::result::Result::Err(_) => ::core::option::Option::None,
         };
     }
@@ -3267,7 +3127,7 @@ pub trait FloatMathStd:
         return match Self::try_construct(
             <Self::Raw as crate::num::FloatMathStd>::asin(Typekin::raw(self)),
         ) {
-            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Ok(it) => it,
             ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
         };
     }
@@ -3276,9 +3136,7 @@ pub trait FloatMathStd:
         return match Self::try_construct(
             <Self::Raw as crate::num::FloatMathStd>::asin(Typekin::raw(self)),
         ) {
-            ::core::result::Result::Ok(__it) => {
-                ::core::option::Option::Some(__it)
-            }
+            ::core::result::Result::Ok(it) => ::core::option::Option::Some(it),
             ::core::result::Result::Err(_) => ::core::option::Option::None,
         };
     }
@@ -3288,7 +3146,7 @@ pub trait FloatMathStd:
         return match Self::try_construct(
             <Self::Raw as crate::num::FloatMathStd>::acos(Typekin::raw(self)),
         ) {
-            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Ok(it) => it,
             ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
         };
     }
@@ -3297,9 +3155,7 @@ pub trait FloatMathStd:
         return match Self::try_construct(
             <Self::Raw as crate::num::FloatMathStd>::acos(Typekin::raw(self)),
         ) {
-            ::core::result::Result::Ok(__it) => {
-                ::core::option::Option::Some(__it)
-            }
+            ::core::result::Result::Ok(it) => ::core::option::Option::Some(it),
             ::core::result::Result::Err(_) => ::core::option::Option::None,
         };
     }
@@ -3309,7 +3165,7 @@ pub trait FloatMathStd:
         return match Self::try_construct(
             <Self::Raw as crate::num::FloatMathStd>::atan(Typekin::raw(self)),
         ) {
-            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Ok(it) => it,
             ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
         };
     }
@@ -3318,9 +3174,7 @@ pub trait FloatMathStd:
         return match Self::try_construct(
             <Self::Raw as crate::num::FloatMathStd>::atan(Typekin::raw(self)),
         ) {
-            ::core::result::Result::Ok(__it) => {
-                ::core::option::Option::Some(__it)
-            }
+            ::core::result::Result::Ok(it) => ::core::option::Option::Some(it),
             ::core::result::Result::Err(_) => ::core::option::Option::None,
         };
     }
@@ -3337,7 +3191,7 @@ pub trait FloatMathStd:
                 a,
             ),
         ) {
-            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Ok(it) => it,
             ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
         };
     }
@@ -3353,9 +3207,7 @@ pub trait FloatMathStd:
                 a,
             ),
         ) {
-            ::core::result::Result::Ok(__it) => {
-                ::core::option::Option::Some(__it)
-            }
+            ::core::result::Result::Ok(it) => ::core::option::Option::Some(it),
             ::core::result::Result::Err(_) => ::core::option::Option::None,
         };
     }
@@ -3365,7 +3217,7 @@ pub trait FloatMathStd:
         return match Self::try_construct(
             <Self::Raw as crate::num::FloatMathStd>::sinh(Typekin::raw(self)),
         ) {
-            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Ok(it) => it,
             ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
         };
     }
@@ -3374,9 +3226,7 @@ pub trait FloatMathStd:
         return match Self::try_construct(
             <Self::Raw as crate::num::FloatMathStd>::sinh(Typekin::raw(self)),
         ) {
-            ::core::result::Result::Ok(__it) => {
-                ::core::option::Option::Some(__it)
-            }
+            ::core::result::Result::Ok(it) => ::core::option::Option::Some(it),
             ::core::result::Result::Err(_) => ::core::option::Option::None,
         };
     }
@@ -3386,7 +3236,7 @@ pub trait FloatMathStd:
         return match Self::try_construct(
             <Self::Raw as crate::num::FloatMathStd>::cosh(Typekin::raw(self)),
         ) {
-            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Ok(it) => it,
             ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
         };
     }
@@ -3395,9 +3245,7 @@ pub trait FloatMathStd:
         return match Self::try_construct(
             <Self::Raw as crate::num::FloatMathStd>::cosh(Typekin::raw(self)),
         ) {
-            ::core::result::Result::Ok(__it) => {
-                ::core::option::Option::Some(__it)
-            }
+            ::core::result::Result::Ok(it) => ::core::option::Option::Some(it),
             ::core::result::Result::Err(_) => ::core::option::Option::None,
         };
     }
@@ -3407,7 +3255,7 @@ pub trait FloatMathStd:
         return match Self::try_construct(
             <Self::Raw as crate::num::FloatMathStd>::tanh(Typekin::raw(self)),
         ) {
-            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Ok(it) => it,
             ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
         };
     }
@@ -3416,9 +3264,7 @@ pub trait FloatMathStd:
         return match Self::try_construct(
             <Self::Raw as crate::num::FloatMathStd>::tanh(Typekin::raw(self)),
         ) {
-            ::core::result::Result::Ok(__it) => {
-                ::core::option::Option::Some(__it)
-            }
+            ::core::result::Result::Ok(it) => ::core::option::Option::Some(it),
             ::core::result::Result::Err(_) => ::core::option::Option::None,
         };
     }
@@ -3428,7 +3274,7 @@ pub trait FloatMathStd:
         return match Self::try_construct(
             <Self::Raw as crate::num::FloatMathStd>::asinh(Typekin::raw(self)),
         ) {
-            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Ok(it) => it,
             ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
         };
     }
@@ -3437,9 +3283,7 @@ pub trait FloatMathStd:
         return match Self::try_construct(
             <Self::Raw as crate::num::FloatMathStd>::asinh(Typekin::raw(self)),
         ) {
-            ::core::result::Result::Ok(__it) => {
-                ::core::option::Option::Some(__it)
-            }
+            ::core::result::Result::Ok(it) => ::core::option::Option::Some(it),
             ::core::result::Result::Err(_) => ::core::option::Option::None,
         };
     }
@@ -3449,7 +3293,7 @@ pub trait FloatMathStd:
         return match Self::try_construct(
             <Self::Raw as crate::num::FloatMathStd>::acosh(Typekin::raw(self)),
         ) {
-            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Ok(it) => it,
             ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
         };
     }
@@ -3458,9 +3302,7 @@ pub trait FloatMathStd:
         return match Self::try_construct(
             <Self::Raw as crate::num::FloatMathStd>::acosh(Typekin::raw(self)),
         ) {
-            ::core::result::Result::Ok(__it) => {
-                ::core::option::Option::Some(__it)
-            }
+            ::core::result::Result::Ok(it) => ::core::option::Option::Some(it),
             ::core::result::Result::Err(_) => ::core::option::Option::None,
         };
     }
@@ -3470,7 +3312,7 @@ pub trait FloatMathStd:
         return match Self::try_construct(
             <Self::Raw as crate::num::FloatMathStd>::atanh(Typekin::raw(self)),
         ) {
-            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Ok(it) => it,
             ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
         };
     }
@@ -3479,9 +3321,7 @@ pub trait FloatMathStd:
         return match Self::try_construct(
             <Self::Raw as crate::num::FloatMathStd>::atanh(Typekin::raw(self)),
         ) {
-            ::core::result::Result::Ok(__it) => {
-                ::core::option::Option::Some(__it)
-            }
+            ::core::result::Result::Ok(it) => ::core::option::Option::Some(it),
             ::core::result::Result::Err(_) => ::core::option::Option::None,
         };
     }
@@ -3493,13 +3333,13 @@ pub trait FloatMathStd:
         );
         return (
             match Self::try_construct(sin) {
-                ::core::result::Result::Ok(__it) => __it,
+                ::core::result::Result::Ok(it) => it,
                 ::core::result::Result::Err(_) => {
                     crate::fail(Self::FAILURE_RESULT)
                 }
             },
             match Self::try_construct(cos) {
-                ::core::result::Result::Ok(__it) => __it,
+                ::core::result::Result::Ok(it) => it,
                 ::core::result::Result::Err(_) => {
                     crate::fail(Self::FAILURE_RESULT)
                 }
@@ -3595,7 +3435,7 @@ pub trait CoreAscii: Typekin<Raw: crate::num::Ascii> {
                 self,
             )),
         ) {
-            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Ok(it) => it,
             ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
         };
     }
@@ -3606,9 +3446,7 @@ pub trait CoreAscii: Typekin<Raw: crate::num::Ascii> {
                 self,
             )),
         ) {
-            ::core::result::Result::Ok(__it) => {
-                ::core::option::Option::Some(__it)
-            }
+            ::core::result::Result::Ok(it) => ::core::option::Option::Some(it),
             ::core::result::Result::Err(_) => ::core::option::Option::None,
         };
     }
@@ -3620,7 +3458,7 @@ pub trait CoreAscii: Typekin<Raw: crate::num::Ascii> {
                 self,
             )),
         ) {
-            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Ok(it) => it,
             ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
         };
     }
@@ -3631,9 +3469,7 @@ pub trait CoreAscii: Typekin<Raw: crate::num::Ascii> {
                 self,
             )),
         ) {
-            ::core::result::Result::Ok(__it) => {
-                ::core::option::Option::Some(__it)
-            }
+            ::core::result::Result::Ok(it) => ::core::option::Option::Some(it),
             ::core::result::Result::Err(_) => ::core::option::Option::None,
         };
     }
@@ -6851,15 +6687,15 @@ pub trait Counter: Typekin<Raw: crate::num::Int> {
     #[inline(always)]
     #[track_caller]
     fn next(self) -> Self {
-        let __value = match <Self::Raw as crate::num::Int>::checked_add(
+        let value = match <Self::Raw as crate::num::Int>::checked_add(
             Typekin::raw(self),
             <Self::Raw as crate::num::Int>::ONE,
         ) {
-            ::core::option::Option::Some(__value) => __value,
+            ::core::option::Option::Some(value) => value,
             ::core::option::Option::None => crate::fail(Self::FAILURE_OVERFLOW),
         };
-        return match Self::try_construct(__value) {
-            ::core::result::Result::Ok(__it) => __it,
+        return match Self::try_construct(value) {
+            ::core::result::Result::Ok(it) => it,
             ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
         };
     }
@@ -6870,15 +6706,15 @@ pub trait Counter: Typekin<Raw: crate::num::Int> {
     where
         Self: ::core::marker::Copy,
     {
-        let __value = match <Self::Raw as crate::num::Int>::checked_add(
+        let value = match <Self::Raw as crate::num::Int>::checked_add(
             Typekin::raw(self),
             <Self::Raw as crate::num::Int>::ONE,
         ) {
-            ::core::option::Option::Some(__value) => __value,
+            ::core::option::Option::Some(value) => value,
             ::core::option::Option::None => return self,
         };
-        return match Self::try_construct(__value) {
-            ::core::result::Result::Ok(__it) => __it,
+        return match Self::try_construct(value) {
+            ::core::result::Result::Ok(it) => it,
             ::core::result::Result::Err(_) => self,
         };
     }
@@ -6889,10 +6725,10 @@ pub trait Counter: Typekin<Raw: crate::num::Int> {
             Typekin::raw(self),
             <Self::Raw as crate::num::Int>::ONE,
         ) {
-            ::core::option::Option::Some(__value) => {
-                match Self::try_construct(__value) {
-                    ::core::result::Result::Ok(__it) => {
-                        ::core::option::Option::Some(__it)
+            ::core::option::Option::Some(value) => {
+                match Self::try_construct(value) {
+                    ::core::result::Result::Ok(it) => {
+                        ::core::option::Option::Some(it)
                     }
                     ::core::result::Result::Err(_) => {
                         ::core::option::Option::None
@@ -6945,102 +6781,102 @@ pub trait TextEdit: TextString {
     #[inline(always)]
     fn try_push(
         self,
-        __character: ::core::primitive::char,
+        character: ::core::primitive::char,
     ) -> ::core::result::Result<Self, Self::Error> {
-        let mut __value = Typekin::raw(self);
-        __value.push(__character);
-        return Self::try_construct(__value);
+        let mut value = Typekin::raw(self);
+        value.push(character);
+        return Self::try_construct(value);
     }
     #[inline(always)]
     fn try_push_str(
         self,
-        __text: &::core::primitive::str,
+        text: &::core::primitive::str,
     ) -> ::core::result::Result<Self, Self::Error> {
-        let mut __value = Typekin::raw(self);
-        __value.push_str(__text);
-        return Self::try_construct(__value);
+        let mut value = Typekin::raw(self);
+        value.push_str(text);
+        return Self::try_construct(value);
     }
     #[inline(always)]
     #[track_caller]
     fn try_insert(
         self,
-        __index: ::core::primitive::usize,
-        __character: ::core::primitive::char,
+        index: ::core::primitive::usize,
+        character: ::core::primitive::char,
     ) -> ::core::result::Result<Self, Self::Error> {
-        let mut __value = Typekin::raw(self);
-        __value.insert(__index, __character);
-        return Self::try_construct(__value);
+        let mut value = Typekin::raw(self);
+        value.insert(index, character);
+        return Self::try_construct(value);
     }
     #[inline(always)]
     #[track_caller]
     fn try_insert_str(
         self,
-        __index: ::core::primitive::usize,
-        __text: &::core::primitive::str,
+        index: ::core::primitive::usize,
+        text: &::core::primitive::str,
     ) -> ::core::result::Result<Self, Self::Error> {
-        let mut __value = Typekin::raw(self);
-        __value.insert_str(__index, __text);
-        return Self::try_construct(__value);
+        let mut value = Typekin::raw(self);
+        value.insert_str(index, text);
+        return Self::try_construct(value);
     }
     #[inline(always)]
     #[track_caller]
-    fn try_replace_range<__R>(
+    fn try_replace_range<R>(
         self,
-        __range: __R,
-        __text: &::core::primitive::str,
+        range: R,
+        text: &::core::primitive::str,
     ) -> ::core::result::Result<Self, Self::Error>
     where
-        __R: ::core::ops::RangeBounds<::core::primitive::usize>,
+        R: ::core::ops::RangeBounds<::core::primitive::usize>,
     {
-        let mut __value = Typekin::raw(self);
-        __value.replace_range(__range, __text);
-        return Self::try_construct(__value);
+        let mut value = Typekin::raw(self);
+        value.replace_range(range, text);
+        return Self::try_construct(value);
     }
     #[inline(always)]
     #[track_caller]
     fn try_truncate(
         self,
-        __length: ::core::primitive::usize,
+        length: ::core::primitive::usize,
     ) -> ::core::result::Result<Self, Self::Error> {
-        let mut __value = Typekin::raw(self);
-        __value.truncate(__length);
-        return Self::try_construct(__value);
+        let mut value = Typekin::raw(self);
+        value.truncate(length);
+        return Self::try_construct(value);
     }
     #[inline(always)]
     fn try_clear(self) -> ::core::result::Result<Self, Self::Error> {
-        let mut __value = Typekin::raw(self);
-        __value.clear();
-        return Self::try_construct(__value);
+        let mut value = Typekin::raw(self);
+        value.clear();
+        return Self::try_construct(value);
     }
     #[inline(always)]
-    fn try_retain<__F>(
+    fn try_retain<F>(
         self,
-        __predicate: __F,
+        predicate: F,
     ) -> ::core::result::Result<Self, Self::Error>
     where
-        __F: ::core::ops::FnMut(
+        F: ::core::ops::FnMut(
                 ::core::primitive::char,
             ) -> ::core::primitive::bool,
     {
-        let mut __value = Typekin::raw(self);
-        __value.retain(__predicate);
-        return Self::try_construct(__value);
+        let mut value = Typekin::raw(self);
+        value.retain(predicate);
+        return Self::try_construct(value);
     }
     #[inline(always)]
     #[track_caller]
     fn try_remove(
         self,
-        __index: ::core::primitive::usize,
+        index: ::core::primitive::usize,
     ) -> ::core::result::Result<(Self, ::core::primitive::char), Self::Error>
     {
-        let mut __value = Typekin::raw(self);
-        let __removed = __value.remove(__index);
-        return match Self::try_construct(__value) {
-            ::core::result::Result::Ok(__value @ _) => {
-                ::core::result::Result::Ok((__value, __removed))
+        let mut value = Typekin::raw(self);
+        let removed = value.remove(index);
+        return match Self::try_construct(value) {
+            ::core::result::Result::Ok(value) => {
+                ::core::result::Result::Ok((value, removed))
             }
-            ::core::result::Result::Err(__error @ _) => {
-                ::core::result::Result::Err(__error)
+            ::core::result::Result::Err(error) => {
+                ::core::result::Result::Err(error)
             }
         };
     }
@@ -7051,14 +6887,14 @@ pub trait TextEdit: TextString {
         (Self, ::core::option::Option<::core::primitive::char>),
         Self::Error,
     > {
-        let mut __value = Typekin::raw(self);
-        let __popped = __value.pop();
-        return match Self::try_construct(__value) {
-            ::core::result::Result::Ok(__value @ _) => {
-                ::core::result::Result::Ok((__value, __popped))
+        let mut value = Typekin::raw(self);
+        let popped = value.pop();
+        return match Self::try_construct(value) {
+            ::core::result::Result::Ok(value) => {
+                ::core::result::Result::Ok((value, popped))
             }
-            ::core::result::Result::Err(__error @ _) => {
-                ::core::result::Result::Err(__error)
+            ::core::result::Result::Err(error) => {
+                ::core::result::Result::Err(error)
             }
         };
     }
@@ -7072,9 +6908,8 @@ pub trait FlagEnum: ::core::marker::Copy + 'static {
     /// The variant's name.
     fn name(self) -> &'static ::core::primitive::str;
     /// The variant of this name.
-    fn from_name(
-        __name: &::core::primitive::str
-    ) -> ::core::option::Option<Self>;
+    fn from_name(name: &::core::primitive::str)
+    -> ::core::option::Option<Self>;
     /// The variant's bits.
     fn raw(self) -> <Self::Value as Typekin>::Raw;
     /// Serde read a name no variant has: `Perm: unknown flag name`.
@@ -7101,16 +6936,16 @@ pub trait FlagEnum: ::core::marker::Copy + 'static {
     #[track_caller]
     fn inserted(
         self,
-        __that: Self,
+        that: Self,
     ) -> Self::Value {
-        return self.into_value().inserted(__that.into_value());
+        return self.into_value().inserted(that.into_value());
     }
     /// `Value::from_bits_retain`.
     #[must_use]
     #[inline(always)]
     #[track_caller]
-    fn from_bits_retain(__bits: <Self::Value as Typekin>::Raw) -> Self::Value {
-        return <Self::Value as FlagSet>::from_bits_retain(__bits);
+    fn from_bits_retain(bits: <Self::Value as Typekin>::Raw) -> Self::Value {
+        return <Self::Value as FlagSet>::from_bits_retain(bits);
     }
     /// `Value::empty`.
     #[must_use]
@@ -7131,18 +6966,16 @@ pub trait FlagEnum: ::core::marker::Copy + 'static {
     #[inline(always)]
     #[track_caller]
     fn from_bits(
-        __bits: <Self::Value as Typekin>::Raw
+        bits: <Self::Value as Typekin>::Raw
     ) -> ::core::option::Option<Self::Value> {
-        return <Self::Value as FlagSet>::from_bits(__bits);
+        return <Self::Value as FlagSet>::from_bits(bits);
     }
     /// `Value::from_bits_truncate`.
     #[must_use]
     #[inline(always)]
     #[track_caller]
-    fn from_bits_truncate(
-        __bits: <Self::Value as Typekin>::Raw
-    ) -> Self::Value {
-        return <Self::Value as FlagSet>::from_bits_truncate(__bits);
+    fn from_bits_truncate(bits: <Self::Value as Typekin>::Raw) -> Self::Value {
+        return <Self::Value as FlagSet>::from_bits_truncate(bits);
     }
 }
 /// The iterators over a bitflag enum's variants and values.
@@ -7171,7 +7004,7 @@ pub trait FlagEnumNonConst: FlagEnum {
         Item = (&'static ::core::primitive::str, Self::Value),
     > {
         return <Self as FlagEnumNonConst>::iter()
-            .map(|__flag| (__flag.name(), __flag.into_value()));
+            .map(|flag| (flag.name(), flag.into_value()));
     }
 }
 /// A bitflag's value type: a set of flags of `Flag`, with unknown bits, validated through `try_construct`.
@@ -7190,9 +7023,9 @@ pub trait FlagSet:
     #[must_use]
     #[inline(always)]
     #[track_caller]
-    fn from_bits_retain(__bits: Self::Raw) -> Self {
-        return match Self::try_construct(__bits) {
-            ::core::result::Result::Ok(__it) => __it,
+    fn from_bits_retain(bits: Self::Raw) -> Self {
+        return match Self::try_construct(bits) {
+            ::core::result::Result::Ok(it) => it,
             ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_VALUE),
         };
     }
@@ -7247,17 +7080,17 @@ pub trait FlagSet:
     #[must_use]
     #[inline(always)]
     #[track_caller]
-    fn from_bits(__bits: Self::Raw) -> ::core::option::Option<Self> {
+    fn from_bits(bits: Self::Raw) -> ::core::option::Option<Self> {
         return if !crate::num::Int::is_zero(crate::num::Int::bit_and(
-            __bits,
+            bits,
             crate::num::Int::bit_not(Self::ALL),
         )) {
             ::core::option::Option::None
         }
         else {
-            match Self::try_construct(__bits) {
-                ::core::result::Result::Ok(__it) => {
-                    ::core::option::Option::Some(__it)
+            match Self::try_construct(bits) {
+                ::core::result::Result::Ok(it) => {
+                    ::core::option::Option::Some(it)
                 }
                 ::core::result::Result::Err(_) => ::core::option::Option::None,
             }
@@ -7275,9 +7108,9 @@ pub trait FlagSet:
     #[must_use]
     #[inline(always)]
     #[track_caller]
-    fn from_bits_truncate(__bits: Self::Raw) -> Self {
+    fn from_bits_truncate(bits: Self::Raw) -> Self {
         return Self::from_bits_retain(crate::num::Int::bit_and(
-            __bits,
+            bits,
             Self::ALL,
         ));
     }
@@ -7285,29 +7118,29 @@ pub trait FlagSet:
     #[inline(always)]
     #[track_caller]
     fn from_name(
-        __name: &::core::primitive::str
+        name: &::core::primitive::str
     ) -> ::core::option::Option<Self> {
-        return match Self::Flag::from_name(__name) {
-            ::core::option::Option::Some(__flag @ _) => {
-                ::core::option::Option::Some(__flag.into_value())
+        return match Self::Flag::from_name(name) {
+            ::core::option::Option::Some(flag) => {
+                ::core::option::Option::Some(flag.into_value())
             }
             ::core::option::Option::None => ::core::option::Option::None,
         };
     }
     #[inline(always)]
     fn into_flag(self) -> ::core::result::Result<Self::Flag, Self> {
-        let __items = Self::Flag::items();
-        let __max = __items.len();
-        let mut __i = 0;
-        while __i < __max {
-            let __flag = __items[__i];
+        let items = Self::Flag::items();
+        let max = items.len();
+        let mut i = 0;
+        while i < max {
+            let flag = items[i];
             if crate::num::Int::is_zero(crate::num::Int::bit_xor(
-                __flag.raw(),
+                flag.raw(),
                 self.bits(),
             )) {
-                return ::core::result::Result::Ok(__flag);
+                return ::core::result::Result::Ok(flag);
             }
-            __i += 1;
+            i += 1;
         }
         return ::core::result::Result::Err(self);
     }
@@ -7336,22 +7169,22 @@ pub trait FlagSet:
     #[inline(always)]
     fn intersects(
         self,
-        __that: Self,
+        that: Self,
     ) -> ::core::primitive::bool {
         return !crate::num::Int::is_zero(crate::num::Int::bit_and(
             self.bits(),
-            __that.bits(),
+            that.bits(),
         ));
     }
     #[must_use]
     #[inline(always)]
     fn contains_all(
         self,
-        __that: Self,
+        that: Self,
     ) -> ::core::primitive::bool {
         return crate::num::Int::is_zero(crate::num::Int::bit_xor(
-            crate::num::Int::bit_and(self.bits(), __that.bits()),
-            __that.bits(),
+            crate::num::Int::bit_and(self.bits(), that.bits()),
+            that.bits(),
         ));
     }
     #[must_use]
@@ -7370,73 +7203,73 @@ pub trait FlagSet:
     #[track_caller]
     fn inserted(
         self,
-        __that: Self,
+        that: Self,
     ) -> Self {
         return Self::from_bits_retain(crate::num::Int::bit_or(
             self.bits(),
-            __that.bits(),
+            that.bits(),
         ));
     }
     #[inline(always)]
     #[track_caller]
     fn insert(
         &mut self,
-        __that: Self,
+        that: Self,
     ) {
-        *self = self.inserted(__that);
+        *self = self.inserted(that);
     }
     #[must_use]
     #[inline(always)]
     #[track_caller]
     fn removed(
         self,
-        __that: Self,
+        that: Self,
     ) -> Self {
         return Self::from_bits_retain(crate::num::Int::bit_and(
             self.bits(),
-            crate::num::Int::bit_not(__that.bits()),
+            crate::num::Int::bit_not(that.bits()),
         ));
     }
     #[inline(always)]
     #[track_caller]
     fn remove(
         &mut self,
-        __that: Self,
+        that: Self,
     ) {
-        *self = self.removed(__that);
+        *self = self.removed(that);
     }
     #[must_use]
     #[inline(always)]
     #[track_caller]
     fn toggled(
         self,
-        __that: Self,
+        that: Self,
     ) -> Self {
         return Self::from_bits_retain(crate::num::Int::bit_xor(
             self.bits(),
-            __that.bits(),
+            that.bits(),
         ));
     }
     #[inline(always)]
     #[track_caller]
     fn toggle(
         &mut self,
-        __that: Self,
+        that: Self,
     ) {
-        *self = self.toggled(__that);
+        *self = self.toggled(that);
     }
     #[inline(always)]
     #[track_caller]
     fn set(
         &mut self,
-        __that: Self,
-        __value: ::core::primitive::bool,
+        that: Self,
+        value: ::core::primitive::bool,
     ) {
-        if __value {
-            self.insert(__that);
+        if value {
+            self.insert(that);
         }
         else {
-            self.remove(__that);
+            self.remove(that);
         }
     }
     #[inline(always)]
@@ -7449,11 +7282,11 @@ pub trait FlagSet:
     #[track_caller]
     fn intersection(
         self,
-        __that: Self,
+        that: Self,
     ) -> Self {
         return Self::from_bits_retain(crate::num::Int::bit_and(
             self.bits(),
-            __that.bits(),
+            that.bits(),
         ));
     }
     #[must_use]
@@ -7461,27 +7294,27 @@ pub trait FlagSet:
     #[track_caller]
     fn union(
         self,
-        __that: Self,
+        that: Self,
     ) -> Self {
-        return self.inserted(__that);
+        return self.inserted(that);
     }
     #[must_use]
     #[inline(always)]
     #[track_caller]
     fn difference(
         self,
-        __that: Self,
+        that: Self,
     ) -> Self {
-        return self.removed(__that);
+        return self.removed(that);
     }
     #[must_use]
     #[inline(always)]
     #[track_caller]
     fn symmetric_difference(
         self,
-        __that: Self,
+        that: Self,
     ) -> Self {
-        return self.toggled(__that);
+        return self.toggled(that);
     }
     #[must_use]
     #[inline(always)]
@@ -7525,7 +7358,7 @@ pub trait FlagSetNonConst: FlagSet {
     {
         return self
             .iter_known_flags()
-            .map(|__flag| (__flag.name(), __flag.into_value()));
+            .map(|flag| (flag.name(), flag.into_value()));
     }
     #[inline(always)]
     fn iter_defined_names()
@@ -7535,7 +7368,7 @@ pub trait FlagSetNonConst: FlagSet {
             index: 0,
             flag: ::core::marker::PhantomData,
         }
-        .map(|__flag| (__flag.name(), __flag.into_value()));
+        .map(|flag| (flag.name(), flag.into_value()));
     }
     #[inline(always)]
     fn iter_equal_names(
@@ -7546,25 +7379,25 @@ pub trait FlagSetNonConst: FlagSet {
             index: 0,
             flag: ::core::marker::PhantomData,
         }
-        .filter(move |__flag| {
+        .filter(move |flag| {
             return crate::num::Int::is_zero(crate::num::Int::bit_xor(
-                __flag.raw(),
+                flag.raw(),
                 self.bits(),
             ));
         })
-        .map(|__flag| __flag.name());
+        .map(|flag| flag.name());
     }
     #[must_use]
     #[inline(always)]
     #[track_caller]
-    fn contains<__T>(
+    fn contains<T>(
         self,
-        __that: __T,
+        that: T,
     ) -> ::core::primitive::bool
     where
-        __T: ::core::convert::Into<Self>,
+        T: ::core::convert::Into<Self>,
     {
-        return self.contains_all(__that.into());
+        return self.contains_all(that.into());
     }
 }
 /// The text grammar of bitflag values, names and hexadecimal bits
@@ -7601,85 +7434,83 @@ pub mod flags {
             };
         }
     }
-    /// The names of the variants of `F` that `__bits` hold, joined by
+    /// The names of the variants of `F` that `bits` hold, joined by
     /// ` | `, then the remaining bits in hexadecimal. A variant is
-    /// named while `__bits` hold all of it and the bits not named yet
+    /// named while `bits` hold all of it and the bits not named yet
     /// some of it, as in `bitflags`: a zero variant never, one that
     /// only repeats named variants not.
     #[inline]
-    pub fn format<__F: FlagEnum>(
-        __bits: <__F::Value as Typekin>::Raw,
-        __formatter: &mut ::core::fmt::Formatter<'_>,
+    pub fn format<F: FlagEnum>(
+        bits: <F::Value as Typekin>::Raw,
+        formatter: &mut ::core::fmt::Formatter<'_>,
     ) -> ::core::fmt::Result {
-        let __source = __bits;
-        let mut __remaining = __source;
-        let mut __first = true;
-        let __items = __F::items();
-        let mut __index = 0;
-        while __index < __items.len() {
-            let __flag = __items[__index];
-            let __bits = __flag.raw();
-            __index += 1;
+        let source = bits;
+        let mut remaining = source;
+        let mut first = true;
+        let items = F::items();
+        let mut index = 0;
+        while index < items.len() {
+            let flag = items[index];
+            let bits = flag.raw();
+            index += 1;
             if crate::num::Int::is_zero(crate::num::Int::bit_xor(
-                crate::num::Int::bit_and(__source, __bits),
-                __bits,
+                crate::num::Int::bit_and(source, bits),
+                bits,
             )) && !crate::num::Int::is_zero(crate::num::Int::bit_and(
-                __remaining,
-                __bits,
+                remaining,
+                bits,
             )) {
-                if !__first {
-                    __formatter.write_str(" | ")?;
+                if !first {
+                    formatter.write_str(" | ")?;
                 }
-                __formatter.write_str(__flag.name())?;
-                __first = false;
-                __remaining = crate::num::Int::bit_and(
-                    __remaining,
-                    crate::num::Int::bit_not(__bits),
+                formatter.write_str(flag.name())?;
+                first = false;
+                remaining = crate::num::Int::bit_and(
+                    remaining,
+                    crate::num::Int::bit_not(bits),
                 );
             }
         }
-        if !crate::num::Int::is_zero(__remaining) {
-            if !__first {
-                __formatter.write_str(" | ")?;
+        if !crate::num::Int::is_zero(remaining) {
+            if !first {
+                formatter.write_str(" | ")?;
             }
             return ::core::fmt::Write::write_fmt(
-                __formatter,
+                formatter,
                 ::core::format_args!(
                     "0x{:x}",
-                    crate::num::Int::unsigned_bits(__remaining),
+                    crate::num::Int::unsigned_bits(remaining),
                 ),
             );
         }
         return ::core::result::Result::Ok(());
     }
-    /// The bits of `__source`, names of the variants of `F` and
+    /// The bits of `source`, names of the variants of `F` and
     /// hexadecimal bits separated by ` | `, without any other spaces.
     #[inline]
-    pub fn parse<__F: FlagEnum>(
-        __source: &::core::primitive::str
-    ) -> ::core::result::Result<<__F::Value as Typekin>::Raw, Rejection> {
-        let mut __bits: <__F::Value as Typekin>::Raw =
-            <<__F::Value as Typekin>::Raw as crate::num::Int>::ZERO;
-        if !__source.is_empty() {
-            for __part in __source.split(" | ") {
-                if __part.is_empty() {
+    pub fn parse<F: FlagEnum>(
+        source: &::core::primitive::str
+    ) -> ::core::result::Result<<F::Value as Typekin>::Raw, Rejection> {
+        let mut bits: <F::Value as Typekin>::Raw =
+            <<F::Value as Typekin>::Raw as crate::num::Int>::ZERO;
+        if !source.is_empty() {
+            for part in source.split(" | ") {
+                if part.is_empty() {
                     return ::core::result::Result::Err(Rejection::Empty);
                 }
-                let __value = if let ::core::option::Option::Some(__hex @ _) =
-                    __part.strip_prefix("0x")
+                let value = if let ::core::option::Option::Some(hex) =
+                    part.strip_prefix("0x")
                 {
-                    if __hex.is_empty() || __hex.starts_with('+') {
+                    if hex.is_empty() || hex.starts_with('+') {
                         return ::core::result::Result::Err(
                             Rejection::InvalidHex,
                         );
                     }
-                    match < < __F :: Value as Typekin > :: Raw as crate :: num :: Int > :: from_hex_bits (__hex) { :: core :: option :: Option :: Some (__value) => __value , :: core :: option :: Option :: None => { return :: core :: result :: Result :: Err (Rejection :: InvalidHex) ; } }
+                    match < < F :: Value as Typekin > :: Raw as crate :: num :: Int > :: from_hex_bits (hex) { :: core :: option :: Option :: Some (value) => value , :: core :: option :: Option :: None => { return :: core :: result :: Result :: Err (Rejection :: InvalidHex) ; } }
                 }
                 else {
-                    match __F::from_name(__part) {
-                        ::core::option::Option::Some(__flag @ _) => {
-                            __flag.raw()
-                        }
+                    match F::from_name(part) {
+                        ::core::option::Option::Some(flag) => flag.raw(),
                         ::core::option::Option::None => {
                             return ::core::result::Result::Err(
                                 Rejection::UnknownName,
@@ -7687,24 +7518,24 @@ pub mod flags {
                         }
                     }
                 };
-                __bits = crate::num::Int::bit_or(__bits, __value);
+                bits = crate::num::Int::bit_or(bits, value);
             }
         }
-        return ::core::result::Result::Ok(__bits);
+        return ::core::result::Result::Ok(bits);
     }
     /// The variants of a flag enum.
-    pub struct IterItems<__T: FlagEnum> {
+    pub struct IterItems<T: FlagEnum> {
         pub(super) index: ::core::primitive::usize,
-        pub(super) flag: ::core::marker::PhantomData<__T>,
+        pub(super) flag: ::core::marker::PhantomData<T>,
     }
-    impl<__T: FlagEnum> ::core::iter::Iterator for IterItems<__T> {
-        type Item = __T;
+    impl<T: FlagEnum> ::core::iter::Iterator for IterItems<T> {
+        type Item = T;
         fn next(&mut self) -> ::core::option::Option<Self::Item> {
-            let __items = __T::items();
-            if self.index < __items.len() {
-                let __next = __items[self.index];
+            let items = T::items();
+            if self.index < items.len() {
+                let next = items[self.index];
                 self.index += 1;
-                return ::core::option::Option::Some(__next);
+                return ::core::option::Option::Some(next);
             }
             return ::core::option::Option::None;
         }
@@ -7715,38 +7546,38 @@ pub mod flags {
             ::core::primitive::usize,
             ::core::option::Option<::core::primitive::usize>,
         ) {
-            let __left = __T::items().len() - self.index;
-            return (__left, ::core::option::Option::Some(__left));
+            let left = T::items().len() - self.index;
+            return (left, ::core::option::Option::Some(left));
         }
     }
     /// The variants a value holds, named as `format` names them.
-    pub struct IterFlags<__T: FlagSet> {
-        pub(super) source: __T::Raw,
-        pub(super) remaining: __T::Raw,
+    pub struct IterFlags<T: FlagSet> {
+        pub(super) source: T::Raw,
+        pub(super) remaining: T::Raw,
         pub(super) index: ::core::primitive::usize,
     }
-    impl<__T: FlagSet> ::core::iter::Iterator for IterFlags<__T> {
-        type Item = __T::Flag;
+    impl<T: FlagSet> ::core::iter::Iterator for IterFlags<T> {
+        type Item = T::Flag;
         fn next(&mut self) -> ::core::option::Option<Self::Item> {
-            let __items = __T::Flag::items();
-            while self.index < __items.len()
+            let items = T::Flag::items();
+            while self.index < items.len()
                 && !crate::num::Int::is_zero(self.remaining)
             {
-                let __flag = __items[self.index];
-                let __bits = __flag.raw();
+                let flag = items[self.index];
+                let bits = flag.raw();
                 self.index += 1;
                 if crate::num::Int::is_zero(crate::num::Int::bit_xor(
-                    crate::num::Int::bit_and(self.source, __bits),
-                    __bits,
+                    crate::num::Int::bit_and(self.source, bits),
+                    bits,
                 )) && !crate::num::Int::is_zero(crate::num::Int::bit_and(
                     self.remaining,
-                    __bits,
+                    bits,
                 )) {
                     self.remaining = crate::num::Int::bit_and(
                         self.remaining,
-                        crate::num::Int::bit_not(__bits),
+                        crate::num::Int::bit_not(bits),
                     );
-                    return ::core::option::Option::Some(__flag);
+                    return ::core::option::Option::Some(flag);
                 }
             }
             return ::core::option::Option::None;
@@ -7769,41 +7600,41 @@ pub mod flags {
     }
     /// The variants a value holds, named as `format` names them,
     /// then its remaining bits.
-    pub struct IterValues<__T: FlagSet> {
-        pub(super) source: __T::Raw,
-        pub(super) remaining: __T::Raw,
+    pub struct IterValues<T: FlagSet> {
+        pub(super) source: T::Raw,
+        pub(super) remaining: T::Raw,
         pub(super) index: ::core::primitive::usize,
     }
-    impl<__T: FlagSet> ::core::iter::Iterator for IterValues<__T> {
-        type Item = __T;
+    impl<T: FlagSet> ::core::iter::Iterator for IterValues<T> {
+        type Item = T;
         fn next(&mut self) -> ::core::option::Option<Self::Item> {
-            let __items = __T::Flag::items();
-            while self.index < __items.len()
+            let items = T::Flag::items();
+            while self.index < items.len()
                 && !crate::num::Int::is_zero(self.remaining)
             {
-                let __flag = __items[self.index];
-                let __bits = __flag.raw();
+                let flag = items[self.index];
+                let bits = flag.raw();
                 self.index += 1;
                 if crate::num::Int::is_zero(crate::num::Int::bit_xor(
-                    crate::num::Int::bit_and(self.source, __bits),
-                    __bits,
+                    crate::num::Int::bit_and(self.source, bits),
+                    bits,
                 )) && !crate::num::Int::is_zero(crate::num::Int::bit_and(
                     self.remaining,
-                    __bits,
+                    bits,
                 )) {
                     self.remaining = crate::num::Int::bit_and(
                         self.remaining,
-                        crate::num::Int::bit_not(__bits),
+                        crate::num::Int::bit_not(bits),
                     );
-                    return ::core::option::Option::Some(__flag.into_value());
+                    return ::core::option::Option::Some(flag.into_value());
                 }
             }
             if !crate::num::Int::is_zero(self.remaining) {
-                let __unknown = self.remaining;
-                self.remaining = <__T::Raw as crate::num::Int>::ZERO;
-                return match __T::try_construct(__unknown) {
-                    ::core::result::Result::Ok(__it @ _) => {
-                        ::core::option::Option::Some(__it)
+                let unknown = self.remaining;
+                self.remaining = <T::Raw as crate::num::Int>::ZERO;
+                return match T::try_construct(unknown) {
+                    ::core::result::Result::Ok(it) => {
+                        ::core::option::Option::Some(it)
                     }
                     ::core::result::Result::Err(_) => {
                         ::core::option::Option::None
@@ -7841,72 +7672,69 @@ pub mod serde {
         Typekin,
         flags,
     };
-    /// `__value` as its raw value.
+    /// `value` as its raw value.
     #[inline(always)]
-    pub fn serialize_raw<__T, __S>(
-        __value: &__T,
-        __serializer: __S,
-    ) -> ::core::result::Result<__S::Ok, __S::Error>
+    pub fn serialize_raw<T, S>(
+        value: &T,
+        serializer: S,
+    ) -> ::core::result::Result<S::Ok, S::Error>
     where
-        __T: Typekin + ::core::marker::Copy,
-        __T::Raw: ::serde::Serialize,
-        __S: ::serde::Serializer,
+        T: Typekin + ::core::marker::Copy,
+        T::Raw: ::serde::Serialize,
+        S: ::serde::Serializer,
     {
         return ::serde::Serialize::serialize(
-            &Typekin::raw(*__value),
-            __serializer,
+            &Typekin::raw(*value),
+            serializer,
         );
     }
     /// A raw value, validated through `try_construct`; a rejection is
     /// `FAILURE_VALUE` and the value.
     #[inline(always)]
-    pub fn deserialize_raw<'__de, __T, __D>(
-        __deserializer: __D
-    ) -> ::core::result::Result<__T, __D::Error>
+    pub fn deserialize_raw<'de, T, D>(
+        deserializer: D
+    ) -> ::core::result::Result<T, D::Error>
     where
-        __T: Typekin,
-        __T::Raw: ::serde::Deserialize<'__de>
+        T: Typekin,
+        T::Raw: ::serde::Deserialize<'de>
             + ::core::marker::Copy
             + ::core::fmt::Display,
-        __D: ::serde::Deserializer<'__de>,
+        D: ::serde::Deserializer<'de>,
     {
-        let __value = <__T::Raw as ::serde::Deserialize<'__de>>::deserialize(
-            __deserializer,
-        )?;
-        return match __T::try_construct(__value) {
-            ::core::result::Result::Ok(__it) => {
-                ::core::result::Result::Ok(__it)
+        let value =
+            <T::Raw as ::serde::Deserialize<'de>>::deserialize(deserializer)?;
+        return match T::try_construct(value) {
+            ::core::result::Result::Ok(it) => ::core::result::Result::Ok(it),
+            ::core::result::Result::Err(_) => {
+                ::core::result::Result::Err(rejected(T::FAILURE_VALUE, value))
             }
-            ::core::result::Result::Err(_) => ::core::result::Result::Err(
-                rejected(__T::FAILURE_VALUE, __value),
-            ),
         };
     }
     /// A rejection (ADR 0007): the static `message`, then `: ` and the
-    /// `__context` read.
+    /// `context` read.
     #[inline(always)]
-    fn rejected<__E>(
+    fn rejected<E>(
         message: &::core::primitive::str,
-        __context: impl ::core::fmt::Display,
-    ) -> __E
+        context: impl ::core::fmt::Display,
+    ) -> E
     where
-        __E: ::serde::de::Error,
+        E: ::serde::de::Error,
     {
-        return __E::custom(::core::format_args!("{}: {}", message, __context));
+        return E::custom(::core::format_args!("{}: {}", message, context));
     }
-    /// `__value` as `str`.
+    /// `value` as `str`.
     #[inline(always)]
-    pub fn serialize_text<__T, __S>(
-        __value: &__T,
-        __serializer: __S,
-    ) -> ::core::result::Result<__S::Ok, __S::Error>
+    pub fn serialize_text<T, S>(
+        value: &T,
+        serializer: S,
+    ) -> ::core::result::Result<S::Ok, S::Error>
     where
-        __T: Text,
-        __S: ::serde::Serializer,
+        T: Text,
+        S: ::serde::Serializer,
     {
         return ::serde::Serializer::serialize_str(
-            __serializer,
-            Text::as_str(__value),
+            serializer,
+            Text::as_str(value),
         );
     }
     /// How a bitflag reads and writes itself: names in human-readable
@@ -7932,10 +7760,10 @@ pub mod serde {
         #[inline(always)]
         pub const fn names(
             self,
-            __human_readable: ::core::primitive::bool,
+            human_readable: ::core::primitive::bool,
         ) -> ::core::primitive::bool {
             return match self {
-                Self::Auto => __human_readable,
+                Self::Auto => human_readable,
                 Self::Name => true,
                 Self::Value => false,
             };
@@ -7943,99 +7771,92 @@ pub mod serde {
     }
     /// A flag as its name or its raw value.
     #[inline(always)]
-    pub fn serialize_flag<__F, __S>(
-        __flag: &__F,
-        __serializer: __S,
+    pub fn serialize_flag<F, S>(
+        flag: &F,
+        serializer: S,
         repr: FlagRepr,
-    ) -> ::core::result::Result<__S::Ok, __S::Error>
+    ) -> ::core::result::Result<S::Ok, S::Error>
     where
-        __F: FlagEnum,
-        <__F::Value as Typekin>::Raw: ::serde::Serialize,
-        __S: ::serde::Serializer,
+        F: FlagEnum,
+        <F::Value as Typekin>::Raw: ::serde::Serialize,
+        S: ::serde::Serializer,
     {
-        if repr.names(::serde::Serializer::is_human_readable(&__serializer)) {
-            return ::serde::Serializer::serialize_str(
-                __serializer,
-                __flag.name(),
-            );
+        if repr.names(::serde::Serializer::is_human_readable(&serializer)) {
+            return ::serde::Serializer::serialize_str(serializer, flag.name());
         }
-        return ::serde::Serialize::serialize(&__flag.raw(), __serializer);
+        return ::serde::Serialize::serialize(&flag.raw(), serializer);
     }
     /// A flag by its name, or a raw value that is a flag's.
     #[inline(always)]
-    pub fn deserialize_flag<'__de, __F, __D>(
-        __deserializer: __D,
+    pub fn deserialize_flag<'de, F, D>(
+        deserializer: D,
         repr: FlagRepr,
-    ) -> ::core::result::Result<__F, __D::Error>
+    ) -> ::core::result::Result<F, D::Error>
     where
-        __F: FlagEnum,
-        <__F::Value as Typekin>::Raw:
-            ::serde::Deserialize<'__de> + ::core::fmt::Display,
-        __D: ::serde::Deserializer<'__de>,
+        F: FlagEnum,
+        <F::Value as Typekin>::Raw:
+            ::serde::Deserialize<'de> + ::core::fmt::Display,
+        D: ::serde::Deserializer<'de>,
     {
-        if repr.names(::serde::Deserializer::is_human_readable(&__deserializer))
-        {
+        if repr.names(::serde::Deserializer::is_human_readable(&deserializer)) {
             return ::serde::Deserializer::deserialize_str(
-                __deserializer,
-                FlagVisitor::<__F>(::core::marker::PhantomData),
+                deserializer,
+                FlagVisitor::<F>(::core::marker::PhantomData),
             );
         }
-        let __bits = <<__F::Value as Typekin>::Raw as ::serde::Deserialize<
-            '__de,
-        >>::deserialize(__deserializer)?;
-        for __flag in __F::items() {
+        let bits = < < F :: Value as Typekin > :: Raw as :: serde :: Deserialize < 'de >> :: deserialize (deserializer) ? ;
+        for flag in F::items() {
             if crate::num::Int::is_zero(crate::num::Int::bit_xor(
-                __flag.raw(),
-                __bits,
+                flag.raw(),
+                bits,
             )) {
-                return ::core::result::Result::Ok(*__flag);
+                return ::core::result::Result::Ok(*flag);
             }
         }
         return ::core::result::Result::Err(rejected(
-            __F::FAILURE_FLAG_VALUE,
-            __bits,
+            F::FAILURE_FLAG_VALUE,
+            bits,
         ));
     }
     /// A value as its names and hexadecimal bits, or its bits.
     #[inline(always)]
-    pub fn serialize_flags<V, __S>(
-        __value: &V,
-        __serializer: __S,
+    pub fn serialize_flags<V, S>(
+        value: &V,
+        serializer: S,
         repr: FlagRepr,
-    ) -> ::core::result::Result<__S::Ok, __S::Error>
+    ) -> ::core::result::Result<S::Ok, S::Error>
     where
         V: FlagSet,
         V::Raw: ::serde::Serialize,
-        __S: ::serde::Serializer,
+        S: ::serde::Serializer,
     {
-        if repr.names(::serde::Serializer::is_human_readable(&__serializer)) {
+        if repr.names(::serde::Serializer::is_human_readable(&serializer)) {
             return ::serde::Serializer::collect_str(
-                __serializer,
-                &FlagText(*__value),
+                serializer,
+                &FlagText(*value),
             );
         }
-        return ::serde::Serialize::serialize(&__value.bits(), __serializer);
+        return ::serde::Serialize::serialize(&value.bits(), serializer);
     }
     /// A value by its names and hexadecimal bits, or its bits,
     /// validated through `try_construct`.
     #[inline(always)]
-    pub fn deserialize_flags<'__de, V, __D>(
-        __deserializer: __D,
+    pub fn deserialize_flags<'de, V, D>(
+        deserializer: D,
         repr: FlagRepr,
-    ) -> ::core::result::Result<V, __D::Error>
+    ) -> ::core::result::Result<V, D::Error>
     where
         V: FlagSet,
-        V::Raw: ::serde::Deserialize<'__de> + ::core::fmt::Display,
-        __D: ::serde::Deserializer<'__de>,
+        V::Raw: ::serde::Deserialize<'de> + ::core::fmt::Display,
+        D: ::serde::Deserializer<'de>,
     {
-        if repr.names(::serde::Deserializer::is_human_readable(&__deserializer))
-        {
+        if repr.names(::serde::Deserializer::is_human_readable(&deserializer)) {
             return ::serde::Deserializer::deserialize_str(
-                __deserializer,
+                deserializer,
                 FlagsVisitor::<V>(::core::marker::PhantomData),
             );
         }
-        return deserialize_raw(__deserializer);
+        return deserialize_raw(deserializer);
     }
     /// A value's names and bits, as `flags::format` writes them.
     struct FlagText<V>(V);
@@ -8043,76 +7864,76 @@ pub mod serde {
         #[inline(always)]
         fn fmt(
             &self,
-            __formatter: &mut ::core::fmt::Formatter<'_>,
+            formatter: &mut ::core::fmt::Formatter<'_>,
         ) -> ::core::fmt::Result {
-            return flags::format::<V::Flag>(self.0.bits(), __formatter);
+            return flags::format::<V::Flag>(self.0.bits(), formatter);
         }
     }
     /// Reads a flag by name.
-    struct FlagVisitor<__F>(::core::marker::PhantomData<__F>);
-    impl<'__de, __F: FlagEnum> ::serde::de::Visitor<'__de> for FlagVisitor<__F> {
-        type Value = __F;
+    struct FlagVisitor<F>(::core::marker::PhantomData<F>);
+    impl<'de, F: FlagEnum> ::serde::de::Visitor<'de> for FlagVisitor<F> {
+        type Value = F;
         #[inline(always)]
         fn expecting(
             &self,
-            __formatter: &mut ::core::fmt::Formatter<'_>,
+            formatter: &mut ::core::fmt::Formatter<'_>,
         ) -> ::core::fmt::Result {
-            return __formatter.write_str("a declared flag name");
+            return formatter.write_str("a declared flag name");
         }
         #[inline(always)]
-        fn visit_str<__E>(
+        fn visit_str<E>(
             self,
-            __value: &::core::primitive::str,
-        ) -> ::core::result::Result<__F, __E>
+            value: &::core::primitive::str,
+        ) -> ::core::result::Result<F, E>
         where
-            __E: ::serde::de::Error,
+            E: ::serde::de::Error,
         {
-            return match __F::from_name(__value) {
-                ::core::option::Option::Some(__flag) => {
-                    ::core::result::Result::Ok(__flag)
+            return match F::from_name(value) {
+                ::core::option::Option::Some(flag) => {
+                    ::core::result::Result::Ok(flag)
                 }
                 ::core::option::Option::None => ::core::result::Result::Err(
-                    rejected(__F::FAILURE_FLAG_NAME, __value),
+                    rejected(F::FAILURE_FLAG_NAME, value),
                 ),
             };
         }
     }
     /// Reads a value by names and hexadecimal bits.
     struct FlagsVisitor<V>(::core::marker::PhantomData<V>);
-    impl<'__de, V: FlagSet> ::serde::de::Visitor<'__de> for FlagsVisitor<V> {
+    impl<'de, V: FlagSet> ::serde::de::Visitor<'de> for FlagsVisitor<V> {
         type Value = V;
         #[inline(always)]
         fn expecting(
             &self,
-            __formatter: &mut ::core::fmt::Formatter<'_>,
+            formatter: &mut ::core::fmt::Formatter<'_>,
         ) -> ::core::fmt::Result {
-            return __formatter.write_str(
+            return formatter.write_str(
                 "a string of flag names and hexadecimal bits separated by |",
             );
         }
         #[inline(always)]
-        fn visit_str<__E>(
+        fn visit_str<E>(
             self,
-            __source: &::core::primitive::str,
-        ) -> ::core::result::Result<V, __E>
+            source: &::core::primitive::str,
+        ) -> ::core::result::Result<V, E>
         where
-            __E: ::serde::de::Error,
+            E: ::serde::de::Error,
         {
-            let __bits = match flags::parse::<V::Flag>(__source) {
-                ::core::result::Result::Ok(__bits) => __bits,
+            let bits = match flags::parse::<V::Flag>(source) {
+                ::core::result::Result::Ok(bits) => bits,
                 ::core::result::Result::Err(_) => {
                     return ::core::result::Result::Err(rejected(
                         V::FAILURE_SYNTAX,
-                        __source,
+                        source,
                     ));
                 }
             };
-            return match V::try_construct(__bits) {
-                ::core::result::Result::Ok(__it) => {
-                    ::core::result::Result::Ok(__it)
+            return match V::try_construct(bits) {
+                ::core::result::Result::Ok(it) => {
+                    ::core::result::Result::Ok(it)
                 }
                 ::core::result::Result::Err(_) => ::core::result::Result::Err(
-                    rejected(V::FAILURE_VALUE, __source),
+                    rejected(V::FAILURE_VALUE, source),
                 ),
             };
         }
@@ -8151,7 +7972,7 @@ pub trait Make<W: Typekin, Token>: TryMake<W, Token> {
         return match W::try_construct(<Self as Seal<W, Token>>::conversion(
             self,
         )) {
-            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Ok(it) => it,
             ::core::result::Result::Err(_) => crate::fail(W::FAILURE_VALUE),
         };
     }
@@ -8969,7 +8790,7 @@ pub trait Produce<W: Typekin> {
     /// The produced value.
     type Out;
     /// The produced value, or the raw result where `W` rejects it.
-    fn produce(__raw: W::Raw) -> ::core::result::Result<Self::Out, W::Raw>;
+    fn produce(raw: W::Raw) -> ::core::result::Result<Self::Out, W::Raw>;
 }
 /// The result as `W`, validated.
 pub struct Validated;
@@ -8981,22 +8802,18 @@ where
 {
     type Out = W;
     #[inline(always)]
-    fn produce(__raw: W::Raw) -> ::core::result::Result<W, W::Raw> {
-        return match W::try_construct(__raw) {
-            ::core::result::Result::Ok(__it) => {
-                ::core::result::Result::Ok(__it)
-            }
-            ::core::result::Result::Err(_) => {
-                ::core::result::Result::Err(__raw)
-            }
+    fn produce(raw: W::Raw) -> ::core::result::Result<W, W::Raw> {
+        return match W::try_construct(raw) {
+            ::core::result::Result::Ok(it) => ::core::result::Result::Ok(it),
+            ::core::result::Result::Err(_) => ::core::result::Result::Err(raw),
         };
     }
 }
 impl<W: Typekin> Produce<W> for RawResult {
     type Out = W::Raw;
     #[inline(always)]
-    fn produce(__raw: W::Raw) -> ::core::result::Result<W::Raw, W::Raw> {
-        return ::core::result::Result::Ok(__raw);
+    fn produce(raw: W::Raw) -> ::core::result::Result<W::Raw, W::Raw> {
+        return ::core::result::Result::Ok(raw);
     }
 }
 /// A type whose operators report failure (the `checked` overlay,
@@ -9006,19 +8823,19 @@ pub trait Reported: Typekin {
     type OpError;
     /// The error of a rejected raw result (`Some`) or of no result
     /// (`None`).
-    fn op_error(__raw: ::core::option::Option<Self::Raw>) -> Self::OpError;
+    fn op_error(raw: ::core::option::Option<Self::Raw>) -> Self::OpError;
 }
 /// What a failing operator does.
 pub trait Level<W: Typekin> {
     /// An operator's output, producing `T`.
-    type Out<__T>;
+    type Out<T>;
     /// Whether failures are reported, computing with `report`.
     const REPORTS: ::core::primitive::bool;
     /// The output of a raw result.
-    fn finish<P: Produce<W>>(__raw: W::Raw) -> Self::Out<P::Out>;
+    fn finish<P: Produce<W>>(raw: W::Raw) -> Self::Out<P::Out>;
     /// The output of a raw result, `None` where there is none.
     fn finish_report<P: Produce<W>>(
-        __raw: ::core::option::Option<W::Raw>
+        raw: ::core::option::Option<W::Raw>
     ) -> Self::Out<P::Out>;
 }
 /// Failures panic: with `W::FAILURE_VALUE` on a rejected result,
@@ -9027,24 +8844,24 @@ pub struct Panics;
 /// Failures are an `Err` of the type's `Reported::OpError`.
 pub struct Reports;
 impl<W: Typekin> Level<W> for Panics {
-    type Out<__T> = __T;
+    type Out<T> = T;
     const REPORTS: ::core::primitive::bool = false;
     #[inline(always)]
     #[track_caller]
-    fn finish<P: Produce<W>>(__raw: W::Raw) -> P::Out {
-        return match P::produce(__raw) {
-            ::core::result::Result::Ok(__it) => __it,
+    fn finish<P: Produce<W>>(raw: W::Raw) -> P::Out {
+        return match P::produce(raw) {
+            ::core::result::Result::Ok(it) => it,
             ::core::result::Result::Err(_) => crate::fail(W::FAILURE_VALUE),
         };
     }
     #[inline(always)]
     #[track_caller]
     fn finish_report<P: Produce<W>>(
-        __raw: ::core::option::Option<W::Raw>
+        raw: ::core::option::Option<W::Raw>
     ) -> P::Out {
-        return match __raw {
-            ::core::option::Option::Some(__raw) => match P::produce(__raw) {
-                ::core::result::Result::Ok(__it) => __it,
+        return match raw {
+            ::core::option::Option::Some(raw) => match P::produce(raw) {
+                ::core::result::Result::Ok(it) => it,
                 ::core::result::Result::Err(_) => crate::fail(W::FAILURE_VALUE),
             },
             ::core::option::Option::None => crate::fail(W::FAILURE_OVERFLOW),
@@ -9052,28 +8869,28 @@ impl<W: Typekin> Level<W> for Panics {
     }
 }
 impl<W: Reported> Level<W> for Reports {
-    type Out<__T> = ::core::result::Result<__T, W::OpError>;
+    type Out<T> = ::core::result::Result<T, W::OpError>;
     const REPORTS: ::core::primitive::bool = true;
     #[inline(always)]
     fn finish<P: Produce<W>>(
-        __raw: W::Raw
+        raw: W::Raw
     ) -> ::core::result::Result<P::Out, W::OpError> {
         return <Self as Level<W>>::finish_report::<P>(
-            ::core::option::Option::Some(__raw),
+            ::core::option::Option::Some(raw),
         );
     }
     #[inline(always)]
     fn finish_report<P: Produce<W>>(
-        __raw: ::core::option::Option<W::Raw>
+        raw: ::core::option::Option<W::Raw>
     ) -> ::core::result::Result<P::Out, W::OpError> {
-        return match __raw {
-            ::core::option::Option::Some(__raw) => match P::produce(__raw) {
-                ::core::result::Result::Ok(__it) => {
-                    ::core::result::Result::Ok(__it)
+        return match raw {
+            ::core::option::Option::Some(raw) => match P::produce(raw) {
+                ::core::result::Result::Ok(it) => {
+                    ::core::result::Result::Ok(it)
                 }
-                ::core::result::Result::Err(__raw) => {
+                ::core::result::Result::Err(raw) => {
                     ::core::result::Result::Err(W::op_error(
-                        ::core::option::Option::Some(__raw),
+                        ::core::option::Option::Some(raw),
                     ))
                 }
             },
@@ -9094,49 +8911,49 @@ pub trait Saturation: Typekin {
 pub trait Arith<W: Typekin, Op> {
     /// The operator without `checked`: panics where it fails.
     fn compute(
-        __lhs: W::Raw,
-        __rhs: W::Raw,
+        lhs: W::Raw,
+        rhs: W::Raw,
     ) -> W::Raw;
     /// The operator under `checked`: `None` where there is no
     /// result.
     fn report(
-        __lhs: W::Raw,
-        __rhs: W::Raw,
+        lhs: W::Raw,
+        rhs: W::Raw,
     ) -> ::core::option::Option<W::Raw>;
     /// The operator's checked form (ADR 0021).
     fn checked(
-        __lhs: W::Raw,
-        __rhs: W::Raw,
+        lhs: W::Raw,
+        rhs: W::Raw,
     ) -> ::core::option::Option<W::Raw>;
 }
 /// How an arithmetic computes the shift `Op` by a raw amount.
 pub trait ArithAmount<W: Typekin, Op> {
     /// The operator without `checked`: panics where it fails.
     fn compute(
-        __lhs: W::Raw,
-        __rhs: ::core::primitive::u32,
+        lhs: W::Raw,
+        rhs: ::core::primitive::u32,
     ) -> W::Raw;
     /// The operator under `checked`: `None` where there is no
     /// result.
     fn report(
-        __lhs: W::Raw,
-        __rhs: ::core::primitive::u32,
+        lhs: W::Raw,
+        rhs: ::core::primitive::u32,
     ) -> ::core::option::Option<W::Raw>;
     /// The operator's checked form (ADR 0021).
     fn checked(
-        __lhs: W::Raw,
-        __rhs: ::core::primitive::u32,
+        lhs: W::Raw,
+        rhs: ::core::primitive::u32,
     ) -> ::core::option::Option<W::Raw>;
 }
 /// How an arithmetic computes the unary operator `Op`.
 pub trait ArithUnary<W: Typekin, Op> {
     /// The operator without `checked`: panics where it fails.
-    fn compute(__lhs: W::Raw) -> W::Raw;
+    fn compute(lhs: W::Raw) -> W::Raw;
     /// The operator under `checked`: `None` where there is no
     /// result.
-    fn report(__lhs: W::Raw) -> ::core::option::Option<W::Raw>;
+    fn report(lhs: W::Raw) -> ::core::option::Option<W::Raw>;
     /// The operator's checked form (ADR 0021).
-    fn checked(__lhs: W::Raw) -> ::core::option::Option<W::Raw>;
+    fn checked(lhs: W::Raw) -> ::core::option::Option<W::Raw>;
 }
 /// The raw operators, checked by rustc (`int`).
 pub struct Primitive;
@@ -9182,24 +8999,24 @@ where
     #[inline(always)]
     #[track_caller]
     fn compute(
-        __lhs: W::Raw,
-        __rhs: W::Raw,
+        lhs: W::Raw,
+        rhs: W::Raw,
     ) -> W::Raw {
-        return __lhs + __rhs;
+        return lhs + rhs;
     }
     #[inline(always)]
     fn report(
-        __lhs: W::Raw,
-        __rhs: W::Raw,
+        lhs: W::Raw,
+        rhs: W::Raw,
     ) -> ::core::option::Option<W::Raw> {
-        return __lhs.checked_add(__rhs);
+        return lhs.checked_add(rhs);
     }
     #[inline(always)]
     fn checked(
-        __lhs: W::Raw,
-        __rhs: W::Raw,
+        lhs: W::Raw,
+        rhs: W::Raw,
     ) -> ::core::option::Option<W::Raw> {
-        return __lhs.checked_add(__rhs);
+        return lhs.checked_add(rhs);
     }
 }
 impl<W: Typekin> Arith<W, op::Sub> for Primitive
@@ -9209,24 +9026,24 @@ where
     #[inline(always)]
     #[track_caller]
     fn compute(
-        __lhs: W::Raw,
-        __rhs: W::Raw,
+        lhs: W::Raw,
+        rhs: W::Raw,
     ) -> W::Raw {
-        return __lhs - __rhs;
+        return lhs - rhs;
     }
     #[inline(always)]
     fn report(
-        __lhs: W::Raw,
-        __rhs: W::Raw,
+        lhs: W::Raw,
+        rhs: W::Raw,
     ) -> ::core::option::Option<W::Raw> {
-        return __lhs.checked_sub(__rhs);
+        return lhs.checked_sub(rhs);
     }
     #[inline(always)]
     fn checked(
-        __lhs: W::Raw,
-        __rhs: W::Raw,
+        lhs: W::Raw,
+        rhs: W::Raw,
     ) -> ::core::option::Option<W::Raw> {
-        return __lhs.checked_sub(__rhs);
+        return lhs.checked_sub(rhs);
     }
 }
 impl<W: Typekin> Arith<W, op::Mul> for Primitive
@@ -9236,24 +9053,24 @@ where
     #[inline(always)]
     #[track_caller]
     fn compute(
-        __lhs: W::Raw,
-        __rhs: W::Raw,
+        lhs: W::Raw,
+        rhs: W::Raw,
     ) -> W::Raw {
-        return __lhs * __rhs;
+        return lhs * rhs;
     }
     #[inline(always)]
     fn report(
-        __lhs: W::Raw,
-        __rhs: W::Raw,
+        lhs: W::Raw,
+        rhs: W::Raw,
     ) -> ::core::option::Option<W::Raw> {
-        return __lhs.checked_mul(__rhs);
+        return lhs.checked_mul(rhs);
     }
     #[inline(always)]
     fn checked(
-        __lhs: W::Raw,
-        __rhs: W::Raw,
+        lhs: W::Raw,
+        rhs: W::Raw,
     ) -> ::core::option::Option<W::Raw> {
-        return __lhs.checked_mul(__rhs);
+        return lhs.checked_mul(rhs);
     }
 }
 impl<W: Typekin> Arith<W, op::Div> for Primitive
@@ -9263,24 +9080,24 @@ where
     #[inline(always)]
     #[track_caller]
     fn compute(
-        __lhs: W::Raw,
-        __rhs: W::Raw,
+        lhs: W::Raw,
+        rhs: W::Raw,
     ) -> W::Raw {
-        return __lhs / __rhs;
+        return lhs / rhs;
     }
     #[inline(always)]
     fn report(
-        __lhs: W::Raw,
-        __rhs: W::Raw,
+        lhs: W::Raw,
+        rhs: W::Raw,
     ) -> ::core::option::Option<W::Raw> {
-        return __lhs.checked_div(__rhs);
+        return lhs.checked_div(rhs);
     }
     #[inline(always)]
     fn checked(
-        __lhs: W::Raw,
-        __rhs: W::Raw,
+        lhs: W::Raw,
+        rhs: W::Raw,
     ) -> ::core::option::Option<W::Raw> {
-        return __lhs.checked_div(__rhs);
+        return lhs.checked_div(rhs);
     }
 }
 impl<W: Typekin> Arith<W, op::Rem> for Primitive
@@ -9290,24 +9107,24 @@ where
     #[inline(always)]
     #[track_caller]
     fn compute(
-        __lhs: W::Raw,
-        __rhs: W::Raw,
+        lhs: W::Raw,
+        rhs: W::Raw,
     ) -> W::Raw {
-        return __lhs % __rhs;
+        return lhs % rhs;
     }
     #[inline(always)]
     fn report(
-        __lhs: W::Raw,
-        __rhs: W::Raw,
+        lhs: W::Raw,
+        rhs: W::Raw,
     ) -> ::core::option::Option<W::Raw> {
-        return __lhs.checked_rem(__rhs);
+        return lhs.checked_rem(rhs);
     }
     #[inline(always)]
     fn checked(
-        __lhs: W::Raw,
-        __rhs: W::Raw,
+        lhs: W::Raw,
+        rhs: W::Raw,
     ) -> ::core::option::Option<W::Raw> {
-        return __lhs.checked_rem(__rhs);
+        return lhs.checked_rem(rhs);
     }
 }
 impl<W: Typekin> Arith<W, op::BitAnd> for Primitive
@@ -9317,27 +9134,27 @@ where
     #[inline(always)]
     #[track_caller]
     fn compute(
-        __lhs: W::Raw,
-        __rhs: W::Raw,
+        lhs: W::Raw,
+        rhs: W::Raw,
     ) -> W::Raw {
-        return <W::Raw as crate::num::Int>::bit_and(__lhs, __rhs);
+        return <W::Raw as crate::num::Int>::bit_and(lhs, rhs);
     }
     #[inline(always)]
     fn report(
-        __lhs: W::Raw,
-        __rhs: W::Raw,
+        lhs: W::Raw,
+        rhs: W::Raw,
     ) -> ::core::option::Option<W::Raw> {
         return ::core::option::Option::Some(
-            <W::Raw as crate::num::Int>::bit_and(__lhs, __rhs),
+            <W::Raw as crate::num::Int>::bit_and(lhs, rhs),
         );
     }
     #[inline(always)]
     fn checked(
-        __lhs: W::Raw,
-        __rhs: W::Raw,
+        lhs: W::Raw,
+        rhs: W::Raw,
     ) -> ::core::option::Option<W::Raw> {
         return ::core::option::Option::Some(
-            <W::Raw as crate::num::Int>::bit_and(__lhs, __rhs),
+            <W::Raw as crate::num::Int>::bit_and(lhs, rhs),
         );
     }
 }
@@ -9348,27 +9165,27 @@ where
     #[inline(always)]
     #[track_caller]
     fn compute(
-        __lhs: W::Raw,
-        __rhs: W::Raw,
+        lhs: W::Raw,
+        rhs: W::Raw,
     ) -> W::Raw {
-        return <W::Raw as crate::num::Int>::bit_or(__lhs, __rhs);
+        return <W::Raw as crate::num::Int>::bit_or(lhs, rhs);
     }
     #[inline(always)]
     fn report(
-        __lhs: W::Raw,
-        __rhs: W::Raw,
+        lhs: W::Raw,
+        rhs: W::Raw,
     ) -> ::core::option::Option<W::Raw> {
         return ::core::option::Option::Some(
-            <W::Raw as crate::num::Int>::bit_or(__lhs, __rhs),
+            <W::Raw as crate::num::Int>::bit_or(lhs, rhs),
         );
     }
     #[inline(always)]
     fn checked(
-        __lhs: W::Raw,
-        __rhs: W::Raw,
+        lhs: W::Raw,
+        rhs: W::Raw,
     ) -> ::core::option::Option<W::Raw> {
         return ::core::option::Option::Some(
-            <W::Raw as crate::num::Int>::bit_or(__lhs, __rhs),
+            <W::Raw as crate::num::Int>::bit_or(lhs, rhs),
         );
     }
 }
@@ -9379,27 +9196,27 @@ where
     #[inline(always)]
     #[track_caller]
     fn compute(
-        __lhs: W::Raw,
-        __rhs: W::Raw,
+        lhs: W::Raw,
+        rhs: W::Raw,
     ) -> W::Raw {
-        return <W::Raw as crate::num::Int>::bit_xor(__lhs, __rhs);
+        return <W::Raw as crate::num::Int>::bit_xor(lhs, rhs);
     }
     #[inline(always)]
     fn report(
-        __lhs: W::Raw,
-        __rhs: W::Raw,
+        lhs: W::Raw,
+        rhs: W::Raw,
     ) -> ::core::option::Option<W::Raw> {
         return ::core::option::Option::Some(
-            <W::Raw as crate::num::Int>::bit_xor(__lhs, __rhs),
+            <W::Raw as crate::num::Int>::bit_xor(lhs, rhs),
         );
     }
     #[inline(always)]
     fn checked(
-        __lhs: W::Raw,
-        __rhs: W::Raw,
+        lhs: W::Raw,
+        rhs: W::Raw,
     ) -> ::core::option::Option<W::Raw> {
         return ::core::option::Option::Some(
-            <W::Raw as crate::num::Int>::bit_xor(__lhs, __rhs),
+            <W::Raw as crate::num::Int>::bit_xor(lhs, rhs),
         );
     }
 }
@@ -9411,24 +9228,24 @@ where
     #[inline(always)]
     #[track_caller]
     fn compute(
-        __lhs: W::Raw,
-        __rhs: ::core::primitive::u32,
+        lhs: W::Raw,
+        rhs: ::core::primitive::u32,
     ) -> W::Raw {
-        return __lhs << __rhs;
+        return lhs << rhs;
     }
     #[inline(always)]
     fn report(
-        __lhs: W::Raw,
-        __rhs: ::core::primitive::u32,
+        lhs: W::Raw,
+        rhs: ::core::primitive::u32,
     ) -> ::core::option::Option<W::Raw> {
-        return __lhs.checked_shl(__rhs);
+        return lhs.checked_shl(rhs);
     }
     #[inline(always)]
     fn checked(
-        __lhs: W::Raw,
-        __rhs: ::core::primitive::u32,
+        lhs: W::Raw,
+        rhs: ::core::primitive::u32,
     ) -> ::core::option::Option<W::Raw> {
-        return __lhs.checked_shl(__rhs);
+        return lhs.checked_shl(rhs);
     }
 }
 impl<W: Typekin> ArithAmount<W, op::Shr> for Primitive
@@ -9439,24 +9256,24 @@ where
     #[inline(always)]
     #[track_caller]
     fn compute(
-        __lhs: W::Raw,
-        __rhs: ::core::primitive::u32,
+        lhs: W::Raw,
+        rhs: ::core::primitive::u32,
     ) -> W::Raw {
-        return __lhs >> __rhs;
+        return lhs >> rhs;
     }
     #[inline(always)]
     fn report(
-        __lhs: W::Raw,
-        __rhs: ::core::primitive::u32,
+        lhs: W::Raw,
+        rhs: ::core::primitive::u32,
     ) -> ::core::option::Option<W::Raw> {
-        return __lhs.checked_shr(__rhs);
+        return lhs.checked_shr(rhs);
     }
     #[inline(always)]
     fn checked(
-        __lhs: W::Raw,
-        __rhs: ::core::primitive::u32,
+        lhs: W::Raw,
+        rhs: ::core::primitive::u32,
     ) -> ::core::option::Option<W::Raw> {
-        return __lhs.checked_shr(__rhs);
+        return lhs.checked_shr(rhs);
     }
 }
 impl<W: Typekin> ArithUnary<W, op::Neg> for Primitive
@@ -9465,16 +9282,16 @@ where
 {
     #[inline(always)]
     #[track_caller]
-    fn compute(__lhs: W::Raw) -> W::Raw {
-        return -__lhs;
+    fn compute(lhs: W::Raw) -> W::Raw {
+        return -lhs;
     }
     #[inline(always)]
-    fn report(__lhs: W::Raw) -> ::core::option::Option<W::Raw> {
-        return __lhs.checked_neg();
+    fn report(lhs: W::Raw) -> ::core::option::Option<W::Raw> {
+        return lhs.checked_neg();
     }
     #[inline(always)]
-    fn checked(__lhs: W::Raw) -> ::core::option::Option<W::Raw> {
-        return __lhs.checked_neg();
+    fn checked(lhs: W::Raw) -> ::core::option::Option<W::Raw> {
+        return lhs.checked_neg();
     }
 }
 impl<W: Typekin> ArithUnary<W, op::Not> for Primitive
@@ -9483,19 +9300,19 @@ where
 {
     #[inline(always)]
     #[track_caller]
-    fn compute(__lhs: W::Raw) -> W::Raw {
-        return <W::Raw as crate::num::Int>::bit_not(__lhs);
+    fn compute(lhs: W::Raw) -> W::Raw {
+        return <W::Raw as crate::num::Int>::bit_not(lhs);
     }
     #[inline(always)]
-    fn report(__lhs: W::Raw) -> ::core::option::Option<W::Raw> {
+    fn report(lhs: W::Raw) -> ::core::option::Option<W::Raw> {
         return ::core::option::Option::Some(
-            <W::Raw as crate::num::Int>::bit_not(__lhs),
+            <W::Raw as crate::num::Int>::bit_not(lhs),
         );
     }
     #[inline(always)]
-    fn checked(__lhs: W::Raw) -> ::core::option::Option<W::Raw> {
+    fn checked(lhs: W::Raw) -> ::core::option::Option<W::Raw> {
         return ::core::option::Option::Some(
-            <W::Raw as crate::num::Int>::bit_not(__lhs),
+            <W::Raw as crate::num::Int>::bit_not(lhs),
         );
     }
 }
@@ -9506,24 +9323,24 @@ where
     #[inline(always)]
     #[track_caller]
     fn compute(
-        __lhs: W::Raw,
-        __rhs: W::Raw,
+        lhs: W::Raw,
+        rhs: W::Raw,
     ) -> W::Raw {
-        return __lhs.wrapping_add(__rhs);
+        return lhs.wrapping_add(rhs);
     }
     #[inline(always)]
     fn report(
-        __lhs: W::Raw,
-        __rhs: W::Raw,
+        lhs: W::Raw,
+        rhs: W::Raw,
     ) -> ::core::option::Option<W::Raw> {
-        return ::core::option::Option::Some(__lhs.wrapping_add(__rhs));
+        return ::core::option::Option::Some(lhs.wrapping_add(rhs));
     }
     #[inline(always)]
     fn checked(
-        __lhs: W::Raw,
-        __rhs: W::Raw,
+        lhs: W::Raw,
+        rhs: W::Raw,
     ) -> ::core::option::Option<W::Raw> {
-        return ::core::option::Option::Some(__lhs.wrapping_add(__rhs));
+        return ::core::option::Option::Some(lhs.wrapping_add(rhs));
     }
 }
 impl<W: Typekin> Arith<W, op::Sub> for Wrapping
@@ -9533,24 +9350,24 @@ where
     #[inline(always)]
     #[track_caller]
     fn compute(
-        __lhs: W::Raw,
-        __rhs: W::Raw,
+        lhs: W::Raw,
+        rhs: W::Raw,
     ) -> W::Raw {
-        return __lhs.wrapping_sub(__rhs);
+        return lhs.wrapping_sub(rhs);
     }
     #[inline(always)]
     fn report(
-        __lhs: W::Raw,
-        __rhs: W::Raw,
+        lhs: W::Raw,
+        rhs: W::Raw,
     ) -> ::core::option::Option<W::Raw> {
-        return ::core::option::Option::Some(__lhs.wrapping_sub(__rhs));
+        return ::core::option::Option::Some(lhs.wrapping_sub(rhs));
     }
     #[inline(always)]
     fn checked(
-        __lhs: W::Raw,
-        __rhs: W::Raw,
+        lhs: W::Raw,
+        rhs: W::Raw,
     ) -> ::core::option::Option<W::Raw> {
-        return ::core::option::Option::Some(__lhs.wrapping_sub(__rhs));
+        return ::core::option::Option::Some(lhs.wrapping_sub(rhs));
     }
 }
 impl<W: Typekin> Arith<W, op::Mul> for Wrapping
@@ -9560,24 +9377,24 @@ where
     #[inline(always)]
     #[track_caller]
     fn compute(
-        __lhs: W::Raw,
-        __rhs: W::Raw,
+        lhs: W::Raw,
+        rhs: W::Raw,
     ) -> W::Raw {
-        return __lhs.wrapping_mul(__rhs);
+        return lhs.wrapping_mul(rhs);
     }
     #[inline(always)]
     fn report(
-        __lhs: W::Raw,
-        __rhs: W::Raw,
+        lhs: W::Raw,
+        rhs: W::Raw,
     ) -> ::core::option::Option<W::Raw> {
-        return ::core::option::Option::Some(__lhs.wrapping_mul(__rhs));
+        return ::core::option::Option::Some(lhs.wrapping_mul(rhs));
     }
     #[inline(always)]
     fn checked(
-        __lhs: W::Raw,
-        __rhs: W::Raw,
+        lhs: W::Raw,
+        rhs: W::Raw,
     ) -> ::core::option::Option<W::Raw> {
-        return ::core::option::Option::Some(__lhs.wrapping_mul(__rhs));
+        return ::core::option::Option::Some(lhs.wrapping_mul(rhs));
     }
 }
 impl<W: Typekin> Arith<W, op::Div> for Wrapping
@@ -9587,33 +9404,33 @@ where
     #[inline(always)]
     #[track_caller]
     fn compute(
-        __lhs: W::Raw,
-        __rhs: W::Raw,
+        lhs: W::Raw,
+        rhs: W::Raw,
     ) -> W::Raw {
-        return __lhs.wrapping_div(__rhs);
+        return lhs.wrapping_div(rhs);
     }
     #[inline(always)]
     fn report(
-        __lhs: W::Raw,
-        __rhs: W::Raw,
+        lhs: W::Raw,
+        rhs: W::Raw,
     ) -> ::core::option::Option<W::Raw> {
-        return if <W::Raw as crate::num::Int>::is_zero(__rhs) {
+        return if <W::Raw as crate::num::Int>::is_zero(rhs) {
             ::core::option::Option::None
         }
         else {
-            ::core::option::Option::Some(__lhs.wrapping_div(__rhs))
+            ::core::option::Option::Some(lhs.wrapping_div(rhs))
         };
     }
     #[inline(always)]
     fn checked(
-        __lhs: W::Raw,
-        __rhs: W::Raw,
+        lhs: W::Raw,
+        rhs: W::Raw,
     ) -> ::core::option::Option<W::Raw> {
-        return if <W::Raw as crate::num::Int>::is_zero(__rhs) {
+        return if <W::Raw as crate::num::Int>::is_zero(rhs) {
             ::core::option::Option::None
         }
         else {
-            ::core::option::Option::Some(__lhs.wrapping_div(__rhs))
+            ::core::option::Option::Some(lhs.wrapping_div(rhs))
         };
     }
 }
@@ -9624,33 +9441,33 @@ where
     #[inline(always)]
     #[track_caller]
     fn compute(
-        __lhs: W::Raw,
-        __rhs: W::Raw,
+        lhs: W::Raw,
+        rhs: W::Raw,
     ) -> W::Raw {
-        return __lhs.wrapping_rem(__rhs);
+        return lhs.wrapping_rem(rhs);
     }
     #[inline(always)]
     fn report(
-        __lhs: W::Raw,
-        __rhs: W::Raw,
+        lhs: W::Raw,
+        rhs: W::Raw,
     ) -> ::core::option::Option<W::Raw> {
-        return if <W::Raw as crate::num::Int>::is_zero(__rhs) {
+        return if <W::Raw as crate::num::Int>::is_zero(rhs) {
             ::core::option::Option::None
         }
         else {
-            ::core::option::Option::Some(__lhs.wrapping_rem(__rhs))
+            ::core::option::Option::Some(lhs.wrapping_rem(rhs))
         };
     }
     #[inline(always)]
     fn checked(
-        __lhs: W::Raw,
-        __rhs: W::Raw,
+        lhs: W::Raw,
+        rhs: W::Raw,
     ) -> ::core::option::Option<W::Raw> {
-        return if <W::Raw as crate::num::Int>::is_zero(__rhs) {
+        return if <W::Raw as crate::num::Int>::is_zero(rhs) {
             ::core::option::Option::None
         }
         else {
-            ::core::option::Option::Some(__lhs.wrapping_rem(__rhs))
+            ::core::option::Option::Some(lhs.wrapping_rem(rhs))
         };
     }
 }
@@ -9661,27 +9478,27 @@ where
     #[inline(always)]
     #[track_caller]
     fn compute(
-        __lhs: W::Raw,
-        __rhs: W::Raw,
+        lhs: W::Raw,
+        rhs: W::Raw,
     ) -> W::Raw {
-        return <W::Raw as crate::num::Int>::bit_and(__lhs, __rhs);
+        return <W::Raw as crate::num::Int>::bit_and(lhs, rhs);
     }
     #[inline(always)]
     fn report(
-        __lhs: W::Raw,
-        __rhs: W::Raw,
+        lhs: W::Raw,
+        rhs: W::Raw,
     ) -> ::core::option::Option<W::Raw> {
         return ::core::option::Option::Some(
-            <W::Raw as crate::num::Int>::bit_and(__lhs, __rhs),
+            <W::Raw as crate::num::Int>::bit_and(lhs, rhs),
         );
     }
     #[inline(always)]
     fn checked(
-        __lhs: W::Raw,
-        __rhs: W::Raw,
+        lhs: W::Raw,
+        rhs: W::Raw,
     ) -> ::core::option::Option<W::Raw> {
         return ::core::option::Option::Some(
-            <W::Raw as crate::num::Int>::bit_and(__lhs, __rhs),
+            <W::Raw as crate::num::Int>::bit_and(lhs, rhs),
         );
     }
 }
@@ -9692,27 +9509,27 @@ where
     #[inline(always)]
     #[track_caller]
     fn compute(
-        __lhs: W::Raw,
-        __rhs: W::Raw,
+        lhs: W::Raw,
+        rhs: W::Raw,
     ) -> W::Raw {
-        return <W::Raw as crate::num::Int>::bit_or(__lhs, __rhs);
+        return <W::Raw as crate::num::Int>::bit_or(lhs, rhs);
     }
     #[inline(always)]
     fn report(
-        __lhs: W::Raw,
-        __rhs: W::Raw,
+        lhs: W::Raw,
+        rhs: W::Raw,
     ) -> ::core::option::Option<W::Raw> {
         return ::core::option::Option::Some(
-            <W::Raw as crate::num::Int>::bit_or(__lhs, __rhs),
+            <W::Raw as crate::num::Int>::bit_or(lhs, rhs),
         );
     }
     #[inline(always)]
     fn checked(
-        __lhs: W::Raw,
-        __rhs: W::Raw,
+        lhs: W::Raw,
+        rhs: W::Raw,
     ) -> ::core::option::Option<W::Raw> {
         return ::core::option::Option::Some(
-            <W::Raw as crate::num::Int>::bit_or(__lhs, __rhs),
+            <W::Raw as crate::num::Int>::bit_or(lhs, rhs),
         );
     }
 }
@@ -9723,27 +9540,27 @@ where
     #[inline(always)]
     #[track_caller]
     fn compute(
-        __lhs: W::Raw,
-        __rhs: W::Raw,
+        lhs: W::Raw,
+        rhs: W::Raw,
     ) -> W::Raw {
-        return <W::Raw as crate::num::Int>::bit_xor(__lhs, __rhs);
+        return <W::Raw as crate::num::Int>::bit_xor(lhs, rhs);
     }
     #[inline(always)]
     fn report(
-        __lhs: W::Raw,
-        __rhs: W::Raw,
+        lhs: W::Raw,
+        rhs: W::Raw,
     ) -> ::core::option::Option<W::Raw> {
         return ::core::option::Option::Some(
-            <W::Raw as crate::num::Int>::bit_xor(__lhs, __rhs),
+            <W::Raw as crate::num::Int>::bit_xor(lhs, rhs),
         );
     }
     #[inline(always)]
     fn checked(
-        __lhs: W::Raw,
-        __rhs: W::Raw,
+        lhs: W::Raw,
+        rhs: W::Raw,
     ) -> ::core::option::Option<W::Raw> {
         return ::core::option::Option::Some(
-            <W::Raw as crate::num::Int>::bit_xor(__lhs, __rhs),
+            <W::Raw as crate::num::Int>::bit_xor(lhs, rhs),
         );
     }
 }
@@ -9754,24 +9571,24 @@ where
     #[inline(always)]
     #[track_caller]
     fn compute(
-        __lhs: W::Raw,
-        __rhs: ::core::primitive::u32,
+        lhs: W::Raw,
+        rhs: ::core::primitive::u32,
     ) -> W::Raw {
-        return __lhs.wrapping_shl(__rhs);
+        return lhs.wrapping_shl(rhs);
     }
     #[inline(always)]
     fn report(
-        __lhs: W::Raw,
-        __rhs: ::core::primitive::u32,
+        lhs: W::Raw,
+        rhs: ::core::primitive::u32,
     ) -> ::core::option::Option<W::Raw> {
-        return ::core::option::Option::Some(__lhs.wrapping_shl(__rhs));
+        return ::core::option::Option::Some(lhs.wrapping_shl(rhs));
     }
     #[inline(always)]
     fn checked(
-        __lhs: W::Raw,
-        __rhs: ::core::primitive::u32,
+        lhs: W::Raw,
+        rhs: ::core::primitive::u32,
     ) -> ::core::option::Option<W::Raw> {
-        return ::core::option::Option::Some(__lhs.wrapping_shl(__rhs));
+        return ::core::option::Option::Some(lhs.wrapping_shl(rhs));
     }
 }
 impl<W: Typekin> ArithAmount<W, op::Shr> for Wrapping
@@ -9781,24 +9598,24 @@ where
     #[inline(always)]
     #[track_caller]
     fn compute(
-        __lhs: W::Raw,
-        __rhs: ::core::primitive::u32,
+        lhs: W::Raw,
+        rhs: ::core::primitive::u32,
     ) -> W::Raw {
-        return __lhs.wrapping_shr(__rhs);
+        return lhs.wrapping_shr(rhs);
     }
     #[inline(always)]
     fn report(
-        __lhs: W::Raw,
-        __rhs: ::core::primitive::u32,
+        lhs: W::Raw,
+        rhs: ::core::primitive::u32,
     ) -> ::core::option::Option<W::Raw> {
-        return ::core::option::Option::Some(__lhs.wrapping_shr(__rhs));
+        return ::core::option::Option::Some(lhs.wrapping_shr(rhs));
     }
     #[inline(always)]
     fn checked(
-        __lhs: W::Raw,
-        __rhs: ::core::primitive::u32,
+        lhs: W::Raw,
+        rhs: ::core::primitive::u32,
     ) -> ::core::option::Option<W::Raw> {
-        return ::core::option::Option::Some(__lhs.wrapping_shr(__rhs));
+        return ::core::option::Option::Some(lhs.wrapping_shr(rhs));
     }
 }
 impl<W: Typekin> ArithUnary<W, op::Neg> for Wrapping
@@ -9807,16 +9624,16 @@ where
 {
     #[inline(always)]
     #[track_caller]
-    fn compute(__lhs: W::Raw) -> W::Raw {
-        return __lhs.wrapping_neg();
+    fn compute(lhs: W::Raw) -> W::Raw {
+        return lhs.wrapping_neg();
     }
     #[inline(always)]
-    fn report(__lhs: W::Raw) -> ::core::option::Option<W::Raw> {
-        return ::core::option::Option::Some(__lhs.wrapping_neg());
+    fn report(lhs: W::Raw) -> ::core::option::Option<W::Raw> {
+        return ::core::option::Option::Some(lhs.wrapping_neg());
     }
     #[inline(always)]
-    fn checked(__lhs: W::Raw) -> ::core::option::Option<W::Raw> {
-        return ::core::option::Option::Some(__lhs.wrapping_neg());
+    fn checked(lhs: W::Raw) -> ::core::option::Option<W::Raw> {
+        return ::core::option::Option::Some(lhs.wrapping_neg());
     }
 }
 impl<W: Typekin> ArithUnary<W, op::Not> for Wrapping
@@ -9825,19 +9642,19 @@ where
 {
     #[inline(always)]
     #[track_caller]
-    fn compute(__lhs: W::Raw) -> W::Raw {
-        return <W::Raw as crate::num::Int>::bit_not(__lhs);
+    fn compute(lhs: W::Raw) -> W::Raw {
+        return <W::Raw as crate::num::Int>::bit_not(lhs);
     }
     #[inline(always)]
-    fn report(__lhs: W::Raw) -> ::core::option::Option<W::Raw> {
+    fn report(lhs: W::Raw) -> ::core::option::Option<W::Raw> {
         return ::core::option::Option::Some(
-            <W::Raw as crate::num::Int>::bit_not(__lhs),
+            <W::Raw as crate::num::Int>::bit_not(lhs),
         );
     }
     #[inline(always)]
-    fn checked(__lhs: W::Raw) -> ::core::option::Option<W::Raw> {
+    fn checked(lhs: W::Raw) -> ::core::option::Option<W::Raw> {
         return ::core::option::Option::Some(
-            <W::Raw as crate::num::Int>::bit_not(__lhs),
+            <W::Raw as crate::num::Int>::bit_not(lhs),
         );
     }
 }
@@ -9848,27 +9665,27 @@ where
     #[inline(always)]
     #[track_caller]
     fn compute(
-        __lhs: W::Raw,
-        __rhs: W::Raw,
+        lhs: W::Raw,
+        rhs: W::Raw,
     ) -> W::Raw {
-        return match __lhs.checked_add(__rhs) {
-            ::core::option::Option::Some(__value) => __value,
+        return match lhs.checked_add(rhs) {
+            ::core::option::Option::Some(value) => value,
             ::core::option::Option::None => crate::fail(W::FAILURE_OVERFLOW),
         };
     }
     #[inline(always)]
     fn report(
-        __lhs: W::Raw,
-        __rhs: W::Raw,
+        lhs: W::Raw,
+        rhs: W::Raw,
     ) -> ::core::option::Option<W::Raw> {
-        return __lhs.checked_add(__rhs);
+        return lhs.checked_add(rhs);
     }
     #[inline(always)]
     fn checked(
-        __lhs: W::Raw,
-        __rhs: W::Raw,
+        lhs: W::Raw,
+        rhs: W::Raw,
     ) -> ::core::option::Option<W::Raw> {
-        return __lhs.checked_add(__rhs);
+        return lhs.checked_add(rhs);
     }
 }
 impl<W: Typekin> Arith<W, op::Sub> for Sequential
@@ -9878,27 +9695,27 @@ where
     #[inline(always)]
     #[track_caller]
     fn compute(
-        __lhs: W::Raw,
-        __rhs: W::Raw,
+        lhs: W::Raw,
+        rhs: W::Raw,
     ) -> W::Raw {
-        return match __lhs.checked_sub(__rhs) {
-            ::core::option::Option::Some(__value) => __value,
+        return match lhs.checked_sub(rhs) {
+            ::core::option::Option::Some(value) => value,
             ::core::option::Option::None => crate::fail(W::FAILURE_OVERFLOW),
         };
     }
     #[inline(always)]
     fn report(
-        __lhs: W::Raw,
-        __rhs: W::Raw,
+        lhs: W::Raw,
+        rhs: W::Raw,
     ) -> ::core::option::Option<W::Raw> {
-        return __lhs.checked_sub(__rhs);
+        return lhs.checked_sub(rhs);
     }
     #[inline(always)]
     fn checked(
-        __lhs: W::Raw,
-        __rhs: W::Raw,
+        lhs: W::Raw,
+        rhs: W::Raw,
     ) -> ::core::option::Option<W::Raw> {
-        return __lhs.checked_sub(__rhs);
+        return lhs.checked_sub(rhs);
     }
 }
 impl<W: Typekin> Arith<W, op::Mul> for Sequential
@@ -9908,27 +9725,27 @@ where
     #[inline(always)]
     #[track_caller]
     fn compute(
-        __lhs: W::Raw,
-        __rhs: W::Raw,
+        lhs: W::Raw,
+        rhs: W::Raw,
     ) -> W::Raw {
-        return match __lhs.checked_mul(__rhs) {
-            ::core::option::Option::Some(__value) => __value,
+        return match lhs.checked_mul(rhs) {
+            ::core::option::Option::Some(value) => value,
             ::core::option::Option::None => crate::fail(W::FAILURE_OVERFLOW),
         };
     }
     #[inline(always)]
     fn report(
-        __lhs: W::Raw,
-        __rhs: W::Raw,
+        lhs: W::Raw,
+        rhs: W::Raw,
     ) -> ::core::option::Option<W::Raw> {
-        return __lhs.checked_mul(__rhs);
+        return lhs.checked_mul(rhs);
     }
     #[inline(always)]
     fn checked(
-        __lhs: W::Raw,
-        __rhs: W::Raw,
+        lhs: W::Raw,
+        rhs: W::Raw,
     ) -> ::core::option::Option<W::Raw> {
-        return __lhs.checked_mul(__rhs);
+        return lhs.checked_mul(rhs);
     }
 }
 impl<W: Typekin> Arith<W, op::Div> for Sequential
@@ -9938,13 +9755,13 @@ where
     #[inline(always)]
     #[track_caller]
     fn compute(
-        __lhs: W::Raw,
-        __rhs: W::Raw,
+        lhs: W::Raw,
+        rhs: W::Raw,
     ) -> W::Raw {
-        return match __lhs.checked_div(__rhs) {
-            ::core::option::Option::Some(__value) => __value,
+        return match lhs.checked_div(rhs) {
+            ::core::option::Option::Some(value) => value,
             ::core::option::Option::None
-                if <W::Raw as crate::num::Int>::is_zero(__rhs) =>
+                if <W::Raw as crate::num::Int>::is_zero(rhs) =>
             {
                 crate::fail(W::FAILURE_DIVISION_BY_ZERO)
             }
@@ -9953,17 +9770,17 @@ where
     }
     #[inline(always)]
     fn report(
-        __lhs: W::Raw,
-        __rhs: W::Raw,
+        lhs: W::Raw,
+        rhs: W::Raw,
     ) -> ::core::option::Option<W::Raw> {
-        return __lhs.checked_div(__rhs);
+        return lhs.checked_div(rhs);
     }
     #[inline(always)]
     fn checked(
-        __lhs: W::Raw,
-        __rhs: W::Raw,
+        lhs: W::Raw,
+        rhs: W::Raw,
     ) -> ::core::option::Option<W::Raw> {
-        return __lhs.checked_div(__rhs);
+        return lhs.checked_div(rhs);
     }
 }
 impl<W: Typekin> Arith<W, op::Rem> for Sequential
@@ -9973,13 +9790,13 @@ where
     #[inline(always)]
     #[track_caller]
     fn compute(
-        __lhs: W::Raw,
-        __rhs: W::Raw,
+        lhs: W::Raw,
+        rhs: W::Raw,
     ) -> W::Raw {
-        return match __lhs.checked_rem(__rhs) {
-            ::core::option::Option::Some(__value) => __value,
+        return match lhs.checked_rem(rhs) {
+            ::core::option::Option::Some(value) => value,
             ::core::option::Option::None
-                if <W::Raw as crate::num::Int>::is_zero(__rhs) =>
+                if <W::Raw as crate::num::Int>::is_zero(rhs) =>
             {
                 crate::fail(W::FAILURE_DIVISION_BY_ZERO)
             }
@@ -9988,17 +9805,17 @@ where
     }
     #[inline(always)]
     fn report(
-        __lhs: W::Raw,
-        __rhs: W::Raw,
+        lhs: W::Raw,
+        rhs: W::Raw,
     ) -> ::core::option::Option<W::Raw> {
-        return __lhs.checked_rem(__rhs);
+        return lhs.checked_rem(rhs);
     }
     #[inline(always)]
     fn checked(
-        __lhs: W::Raw,
-        __rhs: W::Raw,
+        lhs: W::Raw,
+        rhs: W::Raw,
     ) -> ::core::option::Option<W::Raw> {
-        return __lhs.checked_rem(__rhs);
+        return lhs.checked_rem(rhs);
     }
 }
 impl<W: Typekin> Arith<W, op::BitAnd> for Sequential
@@ -10008,27 +9825,27 @@ where
     #[inline(always)]
     #[track_caller]
     fn compute(
-        __lhs: W::Raw,
-        __rhs: W::Raw,
+        lhs: W::Raw,
+        rhs: W::Raw,
     ) -> W::Raw {
-        return <W::Raw as crate::num::Int>::bit_and(__lhs, __rhs);
+        return <W::Raw as crate::num::Int>::bit_and(lhs, rhs);
     }
     #[inline(always)]
     fn report(
-        __lhs: W::Raw,
-        __rhs: W::Raw,
+        lhs: W::Raw,
+        rhs: W::Raw,
     ) -> ::core::option::Option<W::Raw> {
         return ::core::option::Option::Some(
-            <W::Raw as crate::num::Int>::bit_and(__lhs, __rhs),
+            <W::Raw as crate::num::Int>::bit_and(lhs, rhs),
         );
     }
     #[inline(always)]
     fn checked(
-        __lhs: W::Raw,
-        __rhs: W::Raw,
+        lhs: W::Raw,
+        rhs: W::Raw,
     ) -> ::core::option::Option<W::Raw> {
         return ::core::option::Option::Some(
-            <W::Raw as crate::num::Int>::bit_and(__lhs, __rhs),
+            <W::Raw as crate::num::Int>::bit_and(lhs, rhs),
         );
     }
 }
@@ -10039,27 +9856,27 @@ where
     #[inline(always)]
     #[track_caller]
     fn compute(
-        __lhs: W::Raw,
-        __rhs: W::Raw,
+        lhs: W::Raw,
+        rhs: W::Raw,
     ) -> W::Raw {
-        return <W::Raw as crate::num::Int>::bit_or(__lhs, __rhs);
+        return <W::Raw as crate::num::Int>::bit_or(lhs, rhs);
     }
     #[inline(always)]
     fn report(
-        __lhs: W::Raw,
-        __rhs: W::Raw,
+        lhs: W::Raw,
+        rhs: W::Raw,
     ) -> ::core::option::Option<W::Raw> {
         return ::core::option::Option::Some(
-            <W::Raw as crate::num::Int>::bit_or(__lhs, __rhs),
+            <W::Raw as crate::num::Int>::bit_or(lhs, rhs),
         );
     }
     #[inline(always)]
     fn checked(
-        __lhs: W::Raw,
-        __rhs: W::Raw,
+        lhs: W::Raw,
+        rhs: W::Raw,
     ) -> ::core::option::Option<W::Raw> {
         return ::core::option::Option::Some(
-            <W::Raw as crate::num::Int>::bit_or(__lhs, __rhs),
+            <W::Raw as crate::num::Int>::bit_or(lhs, rhs),
         );
     }
 }
@@ -10070,27 +9887,27 @@ where
     #[inline(always)]
     #[track_caller]
     fn compute(
-        __lhs: W::Raw,
-        __rhs: W::Raw,
+        lhs: W::Raw,
+        rhs: W::Raw,
     ) -> W::Raw {
-        return <W::Raw as crate::num::Int>::bit_xor(__lhs, __rhs);
+        return <W::Raw as crate::num::Int>::bit_xor(lhs, rhs);
     }
     #[inline(always)]
     fn report(
-        __lhs: W::Raw,
-        __rhs: W::Raw,
+        lhs: W::Raw,
+        rhs: W::Raw,
     ) -> ::core::option::Option<W::Raw> {
         return ::core::option::Option::Some(
-            <W::Raw as crate::num::Int>::bit_xor(__lhs, __rhs),
+            <W::Raw as crate::num::Int>::bit_xor(lhs, rhs),
         );
     }
     #[inline(always)]
     fn checked(
-        __lhs: W::Raw,
-        __rhs: W::Raw,
+        lhs: W::Raw,
+        rhs: W::Raw,
     ) -> ::core::option::Option<W::Raw> {
         return ::core::option::Option::Some(
-            <W::Raw as crate::num::Int>::bit_xor(__lhs, __rhs),
+            <W::Raw as crate::num::Int>::bit_xor(lhs, rhs),
         );
     }
 }
@@ -10101,27 +9918,27 @@ where
     #[inline(always)]
     #[track_caller]
     fn compute(
-        __lhs: W::Raw,
-        __rhs: ::core::primitive::u32,
+        lhs: W::Raw,
+        rhs: ::core::primitive::u32,
     ) -> W::Raw {
-        return match __lhs.checked_shl(__rhs) {
-            ::core::option::Option::Some(__value) => __value,
+        return match lhs.checked_shl(rhs) {
+            ::core::option::Option::Some(value) => value,
             ::core::option::Option::None => crate::fail(W::FAILURE_OVERFLOW),
         };
     }
     #[inline(always)]
     fn report(
-        __lhs: W::Raw,
-        __rhs: ::core::primitive::u32,
+        lhs: W::Raw,
+        rhs: ::core::primitive::u32,
     ) -> ::core::option::Option<W::Raw> {
-        return __lhs.checked_shl(__rhs);
+        return lhs.checked_shl(rhs);
     }
     #[inline(always)]
     fn checked(
-        __lhs: W::Raw,
-        __rhs: ::core::primitive::u32,
+        lhs: W::Raw,
+        rhs: ::core::primitive::u32,
     ) -> ::core::option::Option<W::Raw> {
-        return __lhs.checked_shl(__rhs);
+        return lhs.checked_shl(rhs);
     }
 }
 impl<W: Typekin> ArithAmount<W, op::Shr> for Sequential
@@ -10131,27 +9948,27 @@ where
     #[inline(always)]
     #[track_caller]
     fn compute(
-        __lhs: W::Raw,
-        __rhs: ::core::primitive::u32,
+        lhs: W::Raw,
+        rhs: ::core::primitive::u32,
     ) -> W::Raw {
-        return match __lhs.checked_shr(__rhs) {
-            ::core::option::Option::Some(__value) => __value,
+        return match lhs.checked_shr(rhs) {
+            ::core::option::Option::Some(value) => value,
             ::core::option::Option::None => crate::fail(W::FAILURE_OVERFLOW),
         };
     }
     #[inline(always)]
     fn report(
-        __lhs: W::Raw,
-        __rhs: ::core::primitive::u32,
+        lhs: W::Raw,
+        rhs: ::core::primitive::u32,
     ) -> ::core::option::Option<W::Raw> {
-        return __lhs.checked_shr(__rhs);
+        return lhs.checked_shr(rhs);
     }
     #[inline(always)]
     fn checked(
-        __lhs: W::Raw,
-        __rhs: ::core::primitive::u32,
+        lhs: W::Raw,
+        rhs: ::core::primitive::u32,
     ) -> ::core::option::Option<W::Raw> {
-        return __lhs.checked_shr(__rhs);
+        return lhs.checked_shr(rhs);
     }
 }
 impl<W: Typekin> ArithUnary<W, op::Neg> for Sequential
@@ -10160,19 +9977,19 @@ where
 {
     #[inline(always)]
     #[track_caller]
-    fn compute(__lhs: W::Raw) -> W::Raw {
-        return match __lhs.checked_neg() {
-            ::core::option::Option::Some(__value) => __value,
+    fn compute(lhs: W::Raw) -> W::Raw {
+        return match lhs.checked_neg() {
+            ::core::option::Option::Some(value) => value,
             ::core::option::Option::None => crate::fail(W::FAILURE_OVERFLOW),
         };
     }
     #[inline(always)]
-    fn report(__lhs: W::Raw) -> ::core::option::Option<W::Raw> {
-        return __lhs.checked_neg();
+    fn report(lhs: W::Raw) -> ::core::option::Option<W::Raw> {
+        return lhs.checked_neg();
     }
     #[inline(always)]
-    fn checked(__lhs: W::Raw) -> ::core::option::Option<W::Raw> {
-        return __lhs.checked_neg();
+    fn checked(lhs: W::Raw) -> ::core::option::Option<W::Raw> {
+        return lhs.checked_neg();
     }
 }
 impl<W: Typekin> ArithUnary<W, op::Not> for Sequential
@@ -10181,19 +9998,19 @@ where
 {
     #[inline(always)]
     #[track_caller]
-    fn compute(__lhs: W::Raw) -> W::Raw {
-        return <W::Raw as crate::num::Int>::bit_not(__lhs);
+    fn compute(lhs: W::Raw) -> W::Raw {
+        return <W::Raw as crate::num::Int>::bit_not(lhs);
     }
     #[inline(always)]
-    fn report(__lhs: W::Raw) -> ::core::option::Option<W::Raw> {
+    fn report(lhs: W::Raw) -> ::core::option::Option<W::Raw> {
         return ::core::option::Option::Some(
-            <W::Raw as crate::num::Int>::bit_not(__lhs),
+            <W::Raw as crate::num::Int>::bit_not(lhs),
         );
     }
     #[inline(always)]
-    fn checked(__lhs: W::Raw) -> ::core::option::Option<W::Raw> {
+    fn checked(lhs: W::Raw) -> ::core::option::Option<W::Raw> {
         return ::core::option::Option::Some(
-            <W::Raw as crate::num::Int>::bit_not(__lhs),
+            <W::Raw as crate::num::Int>::bit_not(lhs),
         );
     }
 }
@@ -10205,46 +10022,46 @@ where
     #[inline(always)]
     #[track_caller]
     fn compute(
-        __lhs: W::Raw,
-        __rhs: W::Raw,
+        lhs: W::Raw,
+        rhs: W::Raw,
     ) -> W::Raw {
         return {
-            let __value = __lhs.saturating_add(__rhs);
-            if __value < W::FLOOR {
+            let value = lhs.saturating_add(rhs);
+            if value < W::FLOOR {
                 W::FLOOR
             }
-            else if __value > W::CEILING {
+            else if value > W::CEILING {
                 W::CEILING
             }
             else {
-                __value
+                value
             }
         };
     }
     #[inline(always)]
     fn report(
-        __lhs: W::Raw,
-        __rhs: W::Raw,
+        lhs: W::Raw,
+        rhs: W::Raw,
     ) -> ::core::option::Option<W::Raw> {
         return ::core::option::Option::Some({
-            let __value = __lhs.saturating_add(__rhs);
-            if __value < W::FLOOR {
+            let value = lhs.saturating_add(rhs);
+            if value < W::FLOOR {
                 W::FLOOR
             }
-            else if __value > W::CEILING {
+            else if value > W::CEILING {
                 W::CEILING
             }
             else {
-                __value
+                value
             }
         });
     }
     #[inline(always)]
     fn checked(
-        __lhs: W::Raw,
-        __rhs: W::Raw,
+        lhs: W::Raw,
+        rhs: W::Raw,
     ) -> ::core::option::Option<W::Raw> {
-        return __lhs.checked_add(__rhs);
+        return lhs.checked_add(rhs);
     }
 }
 impl<W: Typekin> Arith<W, op::Sub> for Saturating
@@ -10255,46 +10072,46 @@ where
     #[inline(always)]
     #[track_caller]
     fn compute(
-        __lhs: W::Raw,
-        __rhs: W::Raw,
+        lhs: W::Raw,
+        rhs: W::Raw,
     ) -> W::Raw {
         return {
-            let __value = __lhs.saturating_sub(__rhs);
-            if __value < W::FLOOR {
+            let value = lhs.saturating_sub(rhs);
+            if value < W::FLOOR {
                 W::FLOOR
             }
-            else if __value > W::CEILING {
+            else if value > W::CEILING {
                 W::CEILING
             }
             else {
-                __value
+                value
             }
         };
     }
     #[inline(always)]
     fn report(
-        __lhs: W::Raw,
-        __rhs: W::Raw,
+        lhs: W::Raw,
+        rhs: W::Raw,
     ) -> ::core::option::Option<W::Raw> {
         return ::core::option::Option::Some({
-            let __value = __lhs.saturating_sub(__rhs);
-            if __value < W::FLOOR {
+            let value = lhs.saturating_sub(rhs);
+            if value < W::FLOOR {
                 W::FLOOR
             }
-            else if __value > W::CEILING {
+            else if value > W::CEILING {
                 W::CEILING
             }
             else {
-                __value
+                value
             }
         });
     }
     #[inline(always)]
     fn checked(
-        __lhs: W::Raw,
-        __rhs: W::Raw,
+        lhs: W::Raw,
+        rhs: W::Raw,
     ) -> ::core::option::Option<W::Raw> {
-        return __lhs.checked_sub(__rhs);
+        return lhs.checked_sub(rhs);
     }
 }
 impl<W: Typekin> Arith<W, op::Mul> for Saturating
@@ -10305,46 +10122,46 @@ where
     #[inline(always)]
     #[track_caller]
     fn compute(
-        __lhs: W::Raw,
-        __rhs: W::Raw,
+        lhs: W::Raw,
+        rhs: W::Raw,
     ) -> W::Raw {
         return {
-            let __value = __lhs.saturating_mul(__rhs);
-            if __value < W::FLOOR {
+            let value = lhs.saturating_mul(rhs);
+            if value < W::FLOOR {
                 W::FLOOR
             }
-            else if __value > W::CEILING {
+            else if value > W::CEILING {
                 W::CEILING
             }
             else {
-                __value
+                value
             }
         };
     }
     #[inline(always)]
     fn report(
-        __lhs: W::Raw,
-        __rhs: W::Raw,
+        lhs: W::Raw,
+        rhs: W::Raw,
     ) -> ::core::option::Option<W::Raw> {
         return ::core::option::Option::Some({
-            let __value = __lhs.saturating_mul(__rhs);
-            if __value < W::FLOOR {
+            let value = lhs.saturating_mul(rhs);
+            if value < W::FLOOR {
                 W::FLOOR
             }
-            else if __value > W::CEILING {
+            else if value > W::CEILING {
                 W::CEILING
             }
             else {
-                __value
+                value
             }
         });
     }
     #[inline(always)]
     fn checked(
-        __lhs: W::Raw,
-        __rhs: W::Raw,
+        lhs: W::Raw,
+        rhs: W::Raw,
     ) -> ::core::option::Option<W::Raw> {
-        return __lhs.checked_mul(__rhs);
+        return lhs.checked_mul(rhs);
     }
 }
 impl<W: Typekin> Arith<W, op::Div> for Saturating
@@ -10355,51 +10172,51 @@ where
     #[inline(always)]
     #[track_caller]
     fn compute(
-        __lhs: W::Raw,
-        __rhs: W::Raw,
+        lhs: W::Raw,
+        rhs: W::Raw,
     ) -> W::Raw {
         return {
-            let __value = __lhs.saturating_div(__rhs);
-            if __value < W::FLOOR {
+            let value = lhs.saturating_div(rhs);
+            if value < W::FLOOR {
                 W::FLOOR
             }
-            else if __value > W::CEILING {
+            else if value > W::CEILING {
                 W::CEILING
             }
             else {
-                __value
+                value
             }
         };
     }
     #[inline(always)]
     fn report(
-        __lhs: W::Raw,
-        __rhs: W::Raw,
+        lhs: W::Raw,
+        rhs: W::Raw,
     ) -> ::core::option::Option<W::Raw> {
-        return if <W::Raw as crate::num::Int>::is_zero(__rhs) {
+        return if <W::Raw as crate::num::Int>::is_zero(rhs) {
             ::core::option::Option::None
         }
         else {
             ::core::option::Option::Some({
-                let __value = __lhs.saturating_div(__rhs);
-                if __value < W::FLOOR {
+                let value = lhs.saturating_div(rhs);
+                if value < W::FLOOR {
                     W::FLOOR
                 }
-                else if __value > W::CEILING {
+                else if value > W::CEILING {
                     W::CEILING
                 }
                 else {
-                    __value
+                    value
                 }
             })
         };
     }
     #[inline(always)]
     fn checked(
-        __lhs: W::Raw,
-        __rhs: W::Raw,
+        lhs: W::Raw,
+        rhs: W::Raw,
     ) -> ::core::option::Option<W::Raw> {
-        return __lhs.checked_div(__rhs);
+        return lhs.checked_div(rhs);
     }
 }
 impl<W: Typekin> ArithUnary<W, op::Neg> for Saturating
@@ -10409,38 +10226,38 @@ where
 {
     #[inline(always)]
     #[track_caller]
-    fn compute(__lhs: W::Raw) -> W::Raw {
+    fn compute(lhs: W::Raw) -> W::Raw {
         return {
-            let __value = __lhs.saturating_neg();
-            if __value < W::FLOOR {
+            let value = lhs.saturating_neg();
+            if value < W::FLOOR {
                 W::FLOOR
             }
-            else if __value > W::CEILING {
+            else if value > W::CEILING {
                 W::CEILING
             }
             else {
-                __value
+                value
             }
         };
     }
     #[inline(always)]
-    fn report(__lhs: W::Raw) -> ::core::option::Option<W::Raw> {
+    fn report(lhs: W::Raw) -> ::core::option::Option<W::Raw> {
         return ::core::option::Option::Some({
-            let __value = __lhs.saturating_neg();
-            if __value < W::FLOOR {
+            let value = lhs.saturating_neg();
+            if value < W::FLOOR {
                 W::FLOOR
             }
-            else if __value > W::CEILING {
+            else if value > W::CEILING {
                 W::CEILING
             }
             else {
-                __value
+                value
             }
         });
     }
     #[inline(always)]
-    fn checked(__lhs: W::Raw) -> ::core::option::Option<W::Raw> {
-        return __lhs.checked_neg();
+    fn checked(lhs: W::Raw) -> ::core::option::Option<W::Raw> {
+        return lhs.checked_neg();
     }
 }
 impl<W: Typekin> Arith<W, op::Add> for Float
@@ -10450,24 +10267,24 @@ where
     #[inline(always)]
     #[track_caller]
     fn compute(
-        __lhs: W::Raw,
-        __rhs: W::Raw,
+        lhs: W::Raw,
+        rhs: W::Raw,
     ) -> W::Raw {
-        return __lhs + __rhs;
+        return lhs + rhs;
     }
     #[inline(always)]
     fn report(
-        __lhs: W::Raw,
-        __rhs: W::Raw,
+        lhs: W::Raw,
+        rhs: W::Raw,
     ) -> ::core::option::Option<W::Raw> {
-        return ::core::option::Option::Some(__lhs + __rhs);
+        return ::core::option::Option::Some(lhs + rhs);
     }
     #[inline(always)]
     fn checked(
-        __lhs: W::Raw,
-        __rhs: W::Raw,
+        lhs: W::Raw,
+        rhs: W::Raw,
     ) -> ::core::option::Option<W::Raw> {
-        return ::core::option::Option::Some(__lhs + __rhs);
+        return ::core::option::Option::Some(lhs + rhs);
     }
 }
 impl<W: Typekin> Arith<W, op::Sub> for Float
@@ -10477,24 +10294,24 @@ where
     #[inline(always)]
     #[track_caller]
     fn compute(
-        __lhs: W::Raw,
-        __rhs: W::Raw,
+        lhs: W::Raw,
+        rhs: W::Raw,
     ) -> W::Raw {
-        return __lhs - __rhs;
+        return lhs - rhs;
     }
     #[inline(always)]
     fn report(
-        __lhs: W::Raw,
-        __rhs: W::Raw,
+        lhs: W::Raw,
+        rhs: W::Raw,
     ) -> ::core::option::Option<W::Raw> {
-        return ::core::option::Option::Some(__lhs - __rhs);
+        return ::core::option::Option::Some(lhs - rhs);
     }
     #[inline(always)]
     fn checked(
-        __lhs: W::Raw,
-        __rhs: W::Raw,
+        lhs: W::Raw,
+        rhs: W::Raw,
     ) -> ::core::option::Option<W::Raw> {
-        return ::core::option::Option::Some(__lhs - __rhs);
+        return ::core::option::Option::Some(lhs - rhs);
     }
 }
 impl<W: Typekin> Arith<W, op::Mul> for Float
@@ -10504,24 +10321,24 @@ where
     #[inline(always)]
     #[track_caller]
     fn compute(
-        __lhs: W::Raw,
-        __rhs: W::Raw,
+        lhs: W::Raw,
+        rhs: W::Raw,
     ) -> W::Raw {
-        return __lhs * __rhs;
+        return lhs * rhs;
     }
     #[inline(always)]
     fn report(
-        __lhs: W::Raw,
-        __rhs: W::Raw,
+        lhs: W::Raw,
+        rhs: W::Raw,
     ) -> ::core::option::Option<W::Raw> {
-        return ::core::option::Option::Some(__lhs * __rhs);
+        return ::core::option::Option::Some(lhs * rhs);
     }
     #[inline(always)]
     fn checked(
-        __lhs: W::Raw,
-        __rhs: W::Raw,
+        lhs: W::Raw,
+        rhs: W::Raw,
     ) -> ::core::option::Option<W::Raw> {
-        return ::core::option::Option::Some(__lhs * __rhs);
+        return ::core::option::Option::Some(lhs * rhs);
     }
 }
 impl<W: Typekin> Arith<W, op::Div> for Float
@@ -10531,24 +10348,24 @@ where
     #[inline(always)]
     #[track_caller]
     fn compute(
-        __lhs: W::Raw,
-        __rhs: W::Raw,
+        lhs: W::Raw,
+        rhs: W::Raw,
     ) -> W::Raw {
-        return __lhs / __rhs;
+        return lhs / rhs;
     }
     #[inline(always)]
     fn report(
-        __lhs: W::Raw,
-        __rhs: W::Raw,
+        lhs: W::Raw,
+        rhs: W::Raw,
     ) -> ::core::option::Option<W::Raw> {
-        return ::core::option::Option::Some(__lhs / __rhs);
+        return ::core::option::Option::Some(lhs / rhs);
     }
     #[inline(always)]
     fn checked(
-        __lhs: W::Raw,
-        __rhs: W::Raw,
+        lhs: W::Raw,
+        rhs: W::Raw,
     ) -> ::core::option::Option<W::Raw> {
-        return ::core::option::Option::Some(__lhs / __rhs);
+        return ::core::option::Option::Some(lhs / rhs);
     }
 }
 impl<W: Typekin> Arith<W, op::Rem> for Float
@@ -10558,24 +10375,24 @@ where
     #[inline(always)]
     #[track_caller]
     fn compute(
-        __lhs: W::Raw,
-        __rhs: W::Raw,
+        lhs: W::Raw,
+        rhs: W::Raw,
     ) -> W::Raw {
-        return __lhs % __rhs;
+        return lhs % rhs;
     }
     #[inline(always)]
     fn report(
-        __lhs: W::Raw,
-        __rhs: W::Raw,
+        lhs: W::Raw,
+        rhs: W::Raw,
     ) -> ::core::option::Option<W::Raw> {
-        return ::core::option::Option::Some(__lhs % __rhs);
+        return ::core::option::Option::Some(lhs % rhs);
     }
     #[inline(always)]
     fn checked(
-        __lhs: W::Raw,
-        __rhs: W::Raw,
+        lhs: W::Raw,
+        rhs: W::Raw,
     ) -> ::core::option::Option<W::Raw> {
-        return ::core::option::Option::Some(__lhs % __rhs);
+        return ::core::option::Option::Some(lhs % rhs);
     }
 }
 impl<W: Typekin> ArithUnary<W, op::Neg> for Float
@@ -10584,16 +10401,16 @@ where
 {
     #[inline(always)]
     #[track_caller]
-    fn compute(__lhs: W::Raw) -> W::Raw {
-        return -__lhs;
+    fn compute(lhs: W::Raw) -> W::Raw {
+        return -lhs;
     }
     #[inline(always)]
-    fn report(__lhs: W::Raw) -> ::core::option::Option<W::Raw> {
-        return ::core::option::Option::Some(-__lhs);
+    fn report(lhs: W::Raw) -> ::core::option::Option<W::Raw> {
+        return ::core::option::Option::Some(-lhs);
     }
     #[inline(always)]
-    fn checked(__lhs: W::Raw) -> ::core::option::Option<W::Raw> {
-        return ::core::option::Option::Some(-__lhs);
+    fn checked(lhs: W::Raw) -> ::core::option::Option<W::Raw> {
+        return ::core::option::Option::Some(-lhs);
     }
 }
 /// Use the facet body selected by the type's `Aspects`.
@@ -10624,18 +10441,18 @@ pub trait AddRhs<Rhs, Token> {
     /// The operator.
     fn add(
         self,
-        __rhs: Rhs,
+        rhs: Rhs,
     ) -> Self::Output;
     /// Its checked form: `None` where it fails.
     fn checked_add(
         self,
-        __rhs: Rhs,
+        rhs: Rhs,
     ) -> ::core::option::Option<Self::Value>;
 }
-impl<W, __R, Token> AddRhs<__R, Token> for W
+impl<W, R, Token> AddRhs<R, Token> for W
 where
-    W: MathSlots<__R, Token, Add = DefaultBody>,
-    __R: Seal<W, Token>,
+    W: MathSlots<R, Token, Add = DefaultBody>,
+    R: Seal<W, Token>,
     W::Arith: Arith<W, op::Add>,
 {
     type Output = <<W as Aspects>::Level as Level<W>>::Out<
@@ -10646,37 +10463,37 @@ where
     #[track_caller]
     fn add(
         self,
-        __rhs: __R,
+        rhs: R,
     ) -> Self::Output {
-        let __lhs = <W as Typekin>::raw(self);
-        let __rhs = <__R as Seal<W, Token>>::conversion(__rhs);
+        let lhs = <W as Typekin>::raw(self);
+        let rhs = <R as Seal<W, Token>>::conversion(rhs);
         return match <<W as Aspects>::Level as Level<W>>::REPORTS {
             true => <<W as Aspects>::Level as Level<W>>::finish_report::<
                 <W as Aspects>::Produce,
             >(<W::Arith as Arith<W, op::Add>>::report(
-                __lhs,
-                __rhs,
+                lhs,
+                rhs,
             )),
             false => <<W as Aspects>::Level as Level<W>>::finish::<
                 <W as Aspects>::Produce,
             >(<W::Arith as Arith<W, op::Add>>::compute(
-                __lhs,
-                __rhs,
+                lhs,
+                rhs,
             )),
         };
     }
     #[inline(always)]
     fn checked_add(
         self,
-        __rhs: __R,
+        rhs: R,
     ) -> ::core::option::Option<Self::Value> {
-        let __lhs = <W as Typekin>::raw(self);
-        let __rhs = <__R as Seal<W, Token>>::conversion(__rhs);
-        return match <W::Arith as Arith<W, op::Add>>::checked(__lhs, __rhs) {
-            ::core::option::Option::Some(__raw) => {
-                match <<W as Aspects>::Produce as Produce<W>>::produce(__raw) {
-                    ::core::result::Result::Ok(__it) => {
-                        ::core::option::Option::Some(__it)
+        let lhs = <W as Typekin>::raw(self);
+        let rhs = <R as Seal<W, Token>>::conversion(rhs);
+        return match <W::Arith as Arith<W, op::Add>>::checked(lhs, rhs) {
+            ::core::option::Option::Some(raw) => {
+                match <<W as Aspects>::Produce as Produce<W>>::produce(raw) {
+                    ::core::result::Result::Ok(it) => {
+                        ::core::option::Option::Some(it)
                     }
                     ::core::result::Result::Err(_) => {
                         ::core::option::Option::None
@@ -10692,16 +10509,16 @@ pub trait ApplyAdd<W: Aspects, Token>: Sized {
     /// Apply the operator with `Self` on the right.
     #[track_caller]
     fn apply_add(
-        __lhs: W,
-        __rhs: Self,
+        lhs: W,
+        rhs: Self,
     ) -> <<W as Aspects>::Level as Level<W>>::Out<
         <<W as Aspects>::Produce as Produce<W>>::Out,
     >;
 }
-impl<W: Aspects, __R, Token> ApplyAdd<W, Token> for __R
+impl<W: Aspects, R, Token> ApplyAdd<W, Token> for R
 where
     W: AddRhs<
-            __R,
+            R,
             Token,
             Output = <<W as Aspects>::Level as Level<W>>::Out<
                 <<W as Aspects>::Produce as Produce<W>>::Out,
@@ -10710,12 +10527,12 @@ where
 {
     #[inline(always)]
     fn apply_add(
-        __lhs: W,
-        __rhs: Self,
+        lhs: W,
+        rhs: Self,
     ) -> <<W as Aspects>::Level as Level<W>>::Out<
         <<W as Aspects>::Produce as Produce<W>>::Out,
     > {
-        return AddRhs::<_, Token>::add(__lhs, __rhs);
+        return AddRhs::<_, Token>::add(lhs, rhs);
     }
 }
 /// The right-hand side `Rhs` of `-` on a type, under its expansion's `Token`.
@@ -10727,18 +10544,18 @@ pub trait SubRhs<Rhs, Token> {
     /// The operator.
     fn sub(
         self,
-        __rhs: Rhs,
+        rhs: Rhs,
     ) -> Self::Output;
     /// Its checked form: `None` where it fails.
     fn checked_sub(
         self,
-        __rhs: Rhs,
+        rhs: Rhs,
     ) -> ::core::option::Option<Self::Value>;
 }
-impl<W, __R, Token> SubRhs<__R, Token> for W
+impl<W, R, Token> SubRhs<R, Token> for W
 where
-    W: MathSlots<__R, Token, Sub = DefaultBody>,
-    __R: Seal<W, Token>,
+    W: MathSlots<R, Token, Sub = DefaultBody>,
+    R: Seal<W, Token>,
     W::Arith: Arith<W, op::Sub>,
 {
     type Output = <<W as Aspects>::Level as Level<W>>::Out<
@@ -10749,37 +10566,37 @@ where
     #[track_caller]
     fn sub(
         self,
-        __rhs: __R,
+        rhs: R,
     ) -> Self::Output {
-        let __lhs = <W as Typekin>::raw(self);
-        let __rhs = <__R as Seal<W, Token>>::conversion(__rhs);
+        let lhs = <W as Typekin>::raw(self);
+        let rhs = <R as Seal<W, Token>>::conversion(rhs);
         return match <<W as Aspects>::Level as Level<W>>::REPORTS {
             true => <<W as Aspects>::Level as Level<W>>::finish_report::<
                 <W as Aspects>::Produce,
             >(<W::Arith as Arith<W, op::Sub>>::report(
-                __lhs,
-                __rhs,
+                lhs,
+                rhs,
             )),
             false => <<W as Aspects>::Level as Level<W>>::finish::<
                 <W as Aspects>::Produce,
             >(<W::Arith as Arith<W, op::Sub>>::compute(
-                __lhs,
-                __rhs,
+                lhs,
+                rhs,
             )),
         };
     }
     #[inline(always)]
     fn checked_sub(
         self,
-        __rhs: __R,
+        rhs: R,
     ) -> ::core::option::Option<Self::Value> {
-        let __lhs = <W as Typekin>::raw(self);
-        let __rhs = <__R as Seal<W, Token>>::conversion(__rhs);
-        return match <W::Arith as Arith<W, op::Sub>>::checked(__lhs, __rhs) {
-            ::core::option::Option::Some(__raw) => {
-                match <<W as Aspects>::Produce as Produce<W>>::produce(__raw) {
-                    ::core::result::Result::Ok(__it) => {
-                        ::core::option::Option::Some(__it)
+        let lhs = <W as Typekin>::raw(self);
+        let rhs = <R as Seal<W, Token>>::conversion(rhs);
+        return match <W::Arith as Arith<W, op::Sub>>::checked(lhs, rhs) {
+            ::core::option::Option::Some(raw) => {
+                match <<W as Aspects>::Produce as Produce<W>>::produce(raw) {
+                    ::core::result::Result::Ok(it) => {
+                        ::core::option::Option::Some(it)
                     }
                     ::core::result::Result::Err(_) => {
                         ::core::option::Option::None
@@ -10795,16 +10612,16 @@ pub trait ApplySub<W: Aspects, Token>: Sized {
     /// Apply the operator with `Self` on the right.
     #[track_caller]
     fn apply_sub(
-        __lhs: W,
-        __rhs: Self,
+        lhs: W,
+        rhs: Self,
     ) -> <<W as Aspects>::Level as Level<W>>::Out<
         <<W as Aspects>::Produce as Produce<W>>::Out,
     >;
 }
-impl<W: Aspects, __R, Token> ApplySub<W, Token> for __R
+impl<W: Aspects, R, Token> ApplySub<W, Token> for R
 where
     W: SubRhs<
-            __R,
+            R,
             Token,
             Output = <<W as Aspects>::Level as Level<W>>::Out<
                 <<W as Aspects>::Produce as Produce<W>>::Out,
@@ -10813,12 +10630,12 @@ where
 {
     #[inline(always)]
     fn apply_sub(
-        __lhs: W,
-        __rhs: Self,
+        lhs: W,
+        rhs: Self,
     ) -> <<W as Aspects>::Level as Level<W>>::Out<
         <<W as Aspects>::Produce as Produce<W>>::Out,
     > {
-        return SubRhs::<_, Token>::sub(__lhs, __rhs);
+        return SubRhs::<_, Token>::sub(lhs, rhs);
     }
 }
 /// The right-hand side `Rhs` of `*` on a type, under its expansion's `Token`.
@@ -10830,18 +10647,18 @@ pub trait MulRhs<Rhs, Token> {
     /// The operator.
     fn mul(
         self,
-        __rhs: Rhs,
+        rhs: Rhs,
     ) -> Self::Output;
     /// Its checked form: `None` where it fails.
     fn checked_mul(
         self,
-        __rhs: Rhs,
+        rhs: Rhs,
     ) -> ::core::option::Option<Self::Value>;
 }
-impl<W, __R, Token> MulRhs<__R, Token> for W
+impl<W, R, Token> MulRhs<R, Token> for W
 where
-    W: MathSlots<__R, Token, Mul = DefaultBody>,
-    __R: Seal<W, Token>,
+    W: MathSlots<R, Token, Mul = DefaultBody>,
+    R: Seal<W, Token>,
     W::Arith: Arith<W, op::Mul>,
 {
     type Output = <<W as Aspects>::Level as Level<W>>::Out<
@@ -10852,37 +10669,37 @@ where
     #[track_caller]
     fn mul(
         self,
-        __rhs: __R,
+        rhs: R,
     ) -> Self::Output {
-        let __lhs = <W as Typekin>::raw(self);
-        let __rhs = <__R as Seal<W, Token>>::conversion(__rhs);
+        let lhs = <W as Typekin>::raw(self);
+        let rhs = <R as Seal<W, Token>>::conversion(rhs);
         return match <<W as Aspects>::Level as Level<W>>::REPORTS {
             true => <<W as Aspects>::Level as Level<W>>::finish_report::<
                 <W as Aspects>::Produce,
             >(<W::Arith as Arith<W, op::Mul>>::report(
-                __lhs,
-                __rhs,
+                lhs,
+                rhs,
             )),
             false => <<W as Aspects>::Level as Level<W>>::finish::<
                 <W as Aspects>::Produce,
             >(<W::Arith as Arith<W, op::Mul>>::compute(
-                __lhs,
-                __rhs,
+                lhs,
+                rhs,
             )),
         };
     }
     #[inline(always)]
     fn checked_mul(
         self,
-        __rhs: __R,
+        rhs: R,
     ) -> ::core::option::Option<Self::Value> {
-        let __lhs = <W as Typekin>::raw(self);
-        let __rhs = <__R as Seal<W, Token>>::conversion(__rhs);
-        return match <W::Arith as Arith<W, op::Mul>>::checked(__lhs, __rhs) {
-            ::core::option::Option::Some(__raw) => {
-                match <<W as Aspects>::Produce as Produce<W>>::produce(__raw) {
-                    ::core::result::Result::Ok(__it) => {
-                        ::core::option::Option::Some(__it)
+        let lhs = <W as Typekin>::raw(self);
+        let rhs = <R as Seal<W, Token>>::conversion(rhs);
+        return match <W::Arith as Arith<W, op::Mul>>::checked(lhs, rhs) {
+            ::core::option::Option::Some(raw) => {
+                match <<W as Aspects>::Produce as Produce<W>>::produce(raw) {
+                    ::core::result::Result::Ok(it) => {
+                        ::core::option::Option::Some(it)
                     }
                     ::core::result::Result::Err(_) => {
                         ::core::option::Option::None
@@ -10898,16 +10715,16 @@ pub trait ApplyMul<W: Aspects, Token>: Sized {
     /// Apply the operator with `Self` on the right.
     #[track_caller]
     fn apply_mul(
-        __lhs: W,
-        __rhs: Self,
+        lhs: W,
+        rhs: Self,
     ) -> <<W as Aspects>::Level as Level<W>>::Out<
         <<W as Aspects>::Produce as Produce<W>>::Out,
     >;
 }
-impl<W: Aspects, __R, Token> ApplyMul<W, Token> for __R
+impl<W: Aspects, R, Token> ApplyMul<W, Token> for R
 where
     W: MulRhs<
-            __R,
+            R,
             Token,
             Output = <<W as Aspects>::Level as Level<W>>::Out<
                 <<W as Aspects>::Produce as Produce<W>>::Out,
@@ -10916,12 +10733,12 @@ where
 {
     #[inline(always)]
     fn apply_mul(
-        __lhs: W,
-        __rhs: Self,
+        lhs: W,
+        rhs: Self,
     ) -> <<W as Aspects>::Level as Level<W>>::Out<
         <<W as Aspects>::Produce as Produce<W>>::Out,
     > {
-        return MulRhs::<_, Token>::mul(__lhs, __rhs);
+        return MulRhs::<_, Token>::mul(lhs, rhs);
     }
 }
 /// The right-hand side `Rhs` of `/` on a type, under its expansion's `Token`.
@@ -10933,18 +10750,18 @@ pub trait DivRhs<Rhs, Token> {
     /// The operator.
     fn div(
         self,
-        __rhs: Rhs,
+        rhs: Rhs,
     ) -> Self::Output;
     /// Its checked form: `None` where it fails.
     fn checked_div(
         self,
-        __rhs: Rhs,
+        rhs: Rhs,
     ) -> ::core::option::Option<Self::Value>;
 }
-impl<W, __R, Token> DivRhs<__R, Token> for W
+impl<W, R, Token> DivRhs<R, Token> for W
 where
-    W: MathSlots<__R, Token, Div = DefaultBody>,
-    __R: Seal<W, Token>,
+    W: MathSlots<R, Token, Div = DefaultBody>,
+    R: Seal<W, Token>,
     W::Arith: Arith<W, op::Div>,
 {
     type Output = <<W as Aspects>::Level as Level<W>>::Out<
@@ -10955,37 +10772,37 @@ where
     #[track_caller]
     fn div(
         self,
-        __rhs: __R,
+        rhs: R,
     ) -> Self::Output {
-        let __lhs = <W as Typekin>::raw(self);
-        let __rhs = <__R as Seal<W, Token>>::conversion(__rhs);
+        let lhs = <W as Typekin>::raw(self);
+        let rhs = <R as Seal<W, Token>>::conversion(rhs);
         return match <<W as Aspects>::Level as Level<W>>::REPORTS {
             true => <<W as Aspects>::Level as Level<W>>::finish_report::<
                 <W as Aspects>::Produce,
             >(<W::Arith as Arith<W, op::Div>>::report(
-                __lhs,
-                __rhs,
+                lhs,
+                rhs,
             )),
             false => <<W as Aspects>::Level as Level<W>>::finish::<
                 <W as Aspects>::Produce,
             >(<W::Arith as Arith<W, op::Div>>::compute(
-                __lhs,
-                __rhs,
+                lhs,
+                rhs,
             )),
         };
     }
     #[inline(always)]
     fn checked_div(
         self,
-        __rhs: __R,
+        rhs: R,
     ) -> ::core::option::Option<Self::Value> {
-        let __lhs = <W as Typekin>::raw(self);
-        let __rhs = <__R as Seal<W, Token>>::conversion(__rhs);
-        return match <W::Arith as Arith<W, op::Div>>::checked(__lhs, __rhs) {
-            ::core::option::Option::Some(__raw) => {
-                match <<W as Aspects>::Produce as Produce<W>>::produce(__raw) {
-                    ::core::result::Result::Ok(__it) => {
-                        ::core::option::Option::Some(__it)
+        let lhs = <W as Typekin>::raw(self);
+        let rhs = <R as Seal<W, Token>>::conversion(rhs);
+        return match <W::Arith as Arith<W, op::Div>>::checked(lhs, rhs) {
+            ::core::option::Option::Some(raw) => {
+                match <<W as Aspects>::Produce as Produce<W>>::produce(raw) {
+                    ::core::result::Result::Ok(it) => {
+                        ::core::option::Option::Some(it)
                     }
                     ::core::result::Result::Err(_) => {
                         ::core::option::Option::None
@@ -11001,16 +10818,16 @@ pub trait ApplyDiv<W: Aspects, Token>: Sized {
     /// Apply the operator with `Self` on the right.
     #[track_caller]
     fn apply_div(
-        __lhs: W,
-        __rhs: Self,
+        lhs: W,
+        rhs: Self,
     ) -> <<W as Aspects>::Level as Level<W>>::Out<
         <<W as Aspects>::Produce as Produce<W>>::Out,
     >;
 }
-impl<W: Aspects, __R, Token> ApplyDiv<W, Token> for __R
+impl<W: Aspects, R, Token> ApplyDiv<W, Token> for R
 where
     W: DivRhs<
-            __R,
+            R,
             Token,
             Output = <<W as Aspects>::Level as Level<W>>::Out<
                 <<W as Aspects>::Produce as Produce<W>>::Out,
@@ -11019,12 +10836,12 @@ where
 {
     #[inline(always)]
     fn apply_div(
-        __lhs: W,
-        __rhs: Self,
+        lhs: W,
+        rhs: Self,
     ) -> <<W as Aspects>::Level as Level<W>>::Out<
         <<W as Aspects>::Produce as Produce<W>>::Out,
     > {
-        return DivRhs::<_, Token>::div(__lhs, __rhs);
+        return DivRhs::<_, Token>::div(lhs, rhs);
     }
 }
 /// The right-hand side `Rhs` of `%` on a type, under its expansion's `Token`.
@@ -11036,18 +10853,18 @@ pub trait RemRhs<Rhs, Token> {
     /// The operator.
     fn rem(
         self,
-        __rhs: Rhs,
+        rhs: Rhs,
     ) -> Self::Output;
     /// Its checked form: `None` where it fails.
     fn checked_rem(
         self,
-        __rhs: Rhs,
+        rhs: Rhs,
     ) -> ::core::option::Option<Self::Value>;
 }
-impl<W, __R, Token> RemRhs<__R, Token> for W
+impl<W, R, Token> RemRhs<R, Token> for W
 where
-    W: MathSlots<__R, Token, Rem = DefaultBody>,
-    __R: Seal<W, Token>,
+    W: MathSlots<R, Token, Rem = DefaultBody>,
+    R: Seal<W, Token>,
     W::Arith: Arith<W, op::Rem>,
 {
     type Output = <<W as Aspects>::Level as Level<W>>::Out<
@@ -11058,37 +10875,37 @@ where
     #[track_caller]
     fn rem(
         self,
-        __rhs: __R,
+        rhs: R,
     ) -> Self::Output {
-        let __lhs = <W as Typekin>::raw(self);
-        let __rhs = <__R as Seal<W, Token>>::conversion(__rhs);
+        let lhs = <W as Typekin>::raw(self);
+        let rhs = <R as Seal<W, Token>>::conversion(rhs);
         return match <<W as Aspects>::Level as Level<W>>::REPORTS {
             true => <<W as Aspects>::Level as Level<W>>::finish_report::<
                 <W as Aspects>::Produce,
             >(<W::Arith as Arith<W, op::Rem>>::report(
-                __lhs,
-                __rhs,
+                lhs,
+                rhs,
             )),
             false => <<W as Aspects>::Level as Level<W>>::finish::<
                 <W as Aspects>::Produce,
             >(<W::Arith as Arith<W, op::Rem>>::compute(
-                __lhs,
-                __rhs,
+                lhs,
+                rhs,
             )),
         };
     }
     #[inline(always)]
     fn checked_rem(
         self,
-        __rhs: __R,
+        rhs: R,
     ) -> ::core::option::Option<Self::Value> {
-        let __lhs = <W as Typekin>::raw(self);
-        let __rhs = <__R as Seal<W, Token>>::conversion(__rhs);
-        return match <W::Arith as Arith<W, op::Rem>>::checked(__lhs, __rhs) {
-            ::core::option::Option::Some(__raw) => {
-                match <<W as Aspects>::Produce as Produce<W>>::produce(__raw) {
-                    ::core::result::Result::Ok(__it) => {
-                        ::core::option::Option::Some(__it)
+        let lhs = <W as Typekin>::raw(self);
+        let rhs = <R as Seal<W, Token>>::conversion(rhs);
+        return match <W::Arith as Arith<W, op::Rem>>::checked(lhs, rhs) {
+            ::core::option::Option::Some(raw) => {
+                match <<W as Aspects>::Produce as Produce<W>>::produce(raw) {
+                    ::core::result::Result::Ok(it) => {
+                        ::core::option::Option::Some(it)
                     }
                     ::core::result::Result::Err(_) => {
                         ::core::option::Option::None
@@ -11104,16 +10921,16 @@ pub trait ApplyRem<W: Aspects, Token>: Sized {
     /// Apply the operator with `Self` on the right.
     #[track_caller]
     fn apply_rem(
-        __lhs: W,
-        __rhs: Self,
+        lhs: W,
+        rhs: Self,
     ) -> <<W as Aspects>::Level as Level<W>>::Out<
         <<W as Aspects>::Produce as Produce<W>>::Out,
     >;
 }
-impl<W: Aspects, __R, Token> ApplyRem<W, Token> for __R
+impl<W: Aspects, R, Token> ApplyRem<W, Token> for R
 where
     W: RemRhs<
-            __R,
+            R,
             Token,
             Output = <<W as Aspects>::Level as Level<W>>::Out<
                 <<W as Aspects>::Produce as Produce<W>>::Out,
@@ -11122,12 +10939,12 @@ where
 {
     #[inline(always)]
     fn apply_rem(
-        __lhs: W,
-        __rhs: Self,
+        lhs: W,
+        rhs: Self,
     ) -> <<W as Aspects>::Level as Level<W>>::Out<
         <<W as Aspects>::Produce as Produce<W>>::Out,
     > {
-        return RemRhs::<_, Token>::rem(__lhs, __rhs);
+        return RemRhs::<_, Token>::rem(lhs, rhs);
     }
 }
 /// The bitwise operators of a type with right-hand side `Rhs`. Each selects `DefaultBody`, `Override` or `Disabled`.
@@ -11148,18 +10965,18 @@ pub trait BitAndRhs<Rhs, Token> {
     /// The operator.
     fn bitand(
         self,
-        __rhs: Rhs,
+        rhs: Rhs,
     ) -> Self::Output;
     /// Its checked form: `None` where it fails.
     fn checked_bitand(
         self,
-        __rhs: Rhs,
+        rhs: Rhs,
     ) -> ::core::option::Option<Self::Value>;
 }
-impl<W, __R, Token> BitAndRhs<__R, Token> for W
+impl<W, R, Token> BitAndRhs<R, Token> for W
 where
-    W: BitSlots<__R, Token, BitAnd = DefaultBody>,
-    __R: Seal<W, Token>,
+    W: BitSlots<R, Token, BitAnd = DefaultBody>,
+    R: Seal<W, Token>,
     W::Arith: Arith<W, op::BitAnd>,
 {
     type Output = <<W as Aspects>::Level as Level<W>>::Out<
@@ -11170,37 +10987,37 @@ where
     #[track_caller]
     fn bitand(
         self,
-        __rhs: __R,
+        rhs: R,
     ) -> Self::Output {
-        let __lhs = <W as Typekin>::raw(self);
-        let __rhs = <__R as Seal<W, Token>>::conversion(__rhs);
+        let lhs = <W as Typekin>::raw(self);
+        let rhs = <R as Seal<W, Token>>::conversion(rhs);
         return match <<W as Aspects>::Level as Level<W>>::REPORTS {
             true => <<W as Aspects>::Level as Level<W>>::finish_report::<
                 <W as Aspects>::Produce,
             >(<W::Arith as Arith<W, op::BitAnd>>::report(
-                __lhs,
-                __rhs,
+                lhs,
+                rhs,
             )),
             false => <<W as Aspects>::Level as Level<W>>::finish::<
                 <W as Aspects>::Produce,
             >(<W::Arith as Arith<W, op::BitAnd>>::compute(
-                __lhs,
-                __rhs,
+                lhs,
+                rhs,
             )),
         };
     }
     #[inline(always)]
     fn checked_bitand(
         self,
-        __rhs: __R,
+        rhs: R,
     ) -> ::core::option::Option<Self::Value> {
-        let __lhs = <W as Typekin>::raw(self);
-        let __rhs = <__R as Seal<W, Token>>::conversion(__rhs);
-        return match <W::Arith as Arith<W, op::BitAnd>>::checked(__lhs, __rhs) {
-            ::core::option::Option::Some(__raw) => {
-                match <<W as Aspects>::Produce as Produce<W>>::produce(__raw) {
-                    ::core::result::Result::Ok(__it) => {
-                        ::core::option::Option::Some(__it)
+        let lhs = <W as Typekin>::raw(self);
+        let rhs = <R as Seal<W, Token>>::conversion(rhs);
+        return match <W::Arith as Arith<W, op::BitAnd>>::checked(lhs, rhs) {
+            ::core::option::Option::Some(raw) => {
+                match <<W as Aspects>::Produce as Produce<W>>::produce(raw) {
+                    ::core::result::Result::Ok(it) => {
+                        ::core::option::Option::Some(it)
                     }
                     ::core::result::Result::Err(_) => {
                         ::core::option::Option::None
@@ -11216,16 +11033,16 @@ pub trait ApplyBitAnd<W: Aspects, Token>: Sized {
     /// Apply the operator with `Self` on the right.
     #[track_caller]
     fn apply_bitand(
-        __lhs: W,
-        __rhs: Self,
+        lhs: W,
+        rhs: Self,
     ) -> <<W as Aspects>::Level as Level<W>>::Out<
         <<W as Aspects>::Produce as Produce<W>>::Out,
     >;
 }
-impl<W: Aspects, __R, Token> ApplyBitAnd<W, Token> for __R
+impl<W: Aspects, R, Token> ApplyBitAnd<W, Token> for R
 where
     W: BitAndRhs<
-            __R,
+            R,
             Token,
             Output = <<W as Aspects>::Level as Level<W>>::Out<
                 <<W as Aspects>::Produce as Produce<W>>::Out,
@@ -11234,12 +11051,12 @@ where
 {
     #[inline(always)]
     fn apply_bitand(
-        __lhs: W,
-        __rhs: Self,
+        lhs: W,
+        rhs: Self,
     ) -> <<W as Aspects>::Level as Level<W>>::Out<
         <<W as Aspects>::Produce as Produce<W>>::Out,
     > {
-        return BitAndRhs::<_, Token>::bitand(__lhs, __rhs);
+        return BitAndRhs::<_, Token>::bitand(lhs, rhs);
     }
 }
 /// The right-hand side `Rhs` of `|` on a type, under its expansion's `Token`.
@@ -11251,18 +11068,18 @@ pub trait BitOrRhs<Rhs, Token> {
     /// The operator.
     fn bitor(
         self,
-        __rhs: Rhs,
+        rhs: Rhs,
     ) -> Self::Output;
     /// Its checked form: `None` where it fails.
     fn checked_bitor(
         self,
-        __rhs: Rhs,
+        rhs: Rhs,
     ) -> ::core::option::Option<Self::Value>;
 }
-impl<W, __R, Token> BitOrRhs<__R, Token> for W
+impl<W, R, Token> BitOrRhs<R, Token> for W
 where
-    W: BitSlots<__R, Token, BitOr = DefaultBody>,
-    __R: Seal<W, Token>,
+    W: BitSlots<R, Token, BitOr = DefaultBody>,
+    R: Seal<W, Token>,
     W::Arith: Arith<W, op::BitOr>,
 {
     type Output = <<W as Aspects>::Level as Level<W>>::Out<
@@ -11273,37 +11090,37 @@ where
     #[track_caller]
     fn bitor(
         self,
-        __rhs: __R,
+        rhs: R,
     ) -> Self::Output {
-        let __lhs = <W as Typekin>::raw(self);
-        let __rhs = <__R as Seal<W, Token>>::conversion(__rhs);
+        let lhs = <W as Typekin>::raw(self);
+        let rhs = <R as Seal<W, Token>>::conversion(rhs);
         return match <<W as Aspects>::Level as Level<W>>::REPORTS {
             true => <<W as Aspects>::Level as Level<W>>::finish_report::<
                 <W as Aspects>::Produce,
             >(<W::Arith as Arith<W, op::BitOr>>::report(
-                __lhs,
-                __rhs,
+                lhs,
+                rhs,
             )),
             false => <<W as Aspects>::Level as Level<W>>::finish::<
                 <W as Aspects>::Produce,
             >(<W::Arith as Arith<W, op::BitOr>>::compute(
-                __lhs,
-                __rhs,
+                lhs,
+                rhs,
             )),
         };
     }
     #[inline(always)]
     fn checked_bitor(
         self,
-        __rhs: __R,
+        rhs: R,
     ) -> ::core::option::Option<Self::Value> {
-        let __lhs = <W as Typekin>::raw(self);
-        let __rhs = <__R as Seal<W, Token>>::conversion(__rhs);
-        return match <W::Arith as Arith<W, op::BitOr>>::checked(__lhs, __rhs) {
-            ::core::option::Option::Some(__raw) => {
-                match <<W as Aspects>::Produce as Produce<W>>::produce(__raw) {
-                    ::core::result::Result::Ok(__it) => {
-                        ::core::option::Option::Some(__it)
+        let lhs = <W as Typekin>::raw(self);
+        let rhs = <R as Seal<W, Token>>::conversion(rhs);
+        return match <W::Arith as Arith<W, op::BitOr>>::checked(lhs, rhs) {
+            ::core::option::Option::Some(raw) => {
+                match <<W as Aspects>::Produce as Produce<W>>::produce(raw) {
+                    ::core::result::Result::Ok(it) => {
+                        ::core::option::Option::Some(it)
                     }
                     ::core::result::Result::Err(_) => {
                         ::core::option::Option::None
@@ -11319,16 +11136,16 @@ pub trait ApplyBitOr<W: Aspects, Token>: Sized {
     /// Apply the operator with `Self` on the right.
     #[track_caller]
     fn apply_bitor(
-        __lhs: W,
-        __rhs: Self,
+        lhs: W,
+        rhs: Self,
     ) -> <<W as Aspects>::Level as Level<W>>::Out<
         <<W as Aspects>::Produce as Produce<W>>::Out,
     >;
 }
-impl<W: Aspects, __R, Token> ApplyBitOr<W, Token> for __R
+impl<W: Aspects, R, Token> ApplyBitOr<W, Token> for R
 where
     W: BitOrRhs<
-            __R,
+            R,
             Token,
             Output = <<W as Aspects>::Level as Level<W>>::Out<
                 <<W as Aspects>::Produce as Produce<W>>::Out,
@@ -11337,12 +11154,12 @@ where
 {
     #[inline(always)]
     fn apply_bitor(
-        __lhs: W,
-        __rhs: Self,
+        lhs: W,
+        rhs: Self,
     ) -> <<W as Aspects>::Level as Level<W>>::Out<
         <<W as Aspects>::Produce as Produce<W>>::Out,
     > {
-        return BitOrRhs::<_, Token>::bitor(__lhs, __rhs);
+        return BitOrRhs::<_, Token>::bitor(lhs, rhs);
     }
 }
 /// The right-hand side `Rhs` of `^` on a type, under its expansion's `Token`.
@@ -11354,18 +11171,18 @@ pub trait BitXorRhs<Rhs, Token> {
     /// The operator.
     fn bitxor(
         self,
-        __rhs: Rhs,
+        rhs: Rhs,
     ) -> Self::Output;
     /// Its checked form: `None` where it fails.
     fn checked_bitxor(
         self,
-        __rhs: Rhs,
+        rhs: Rhs,
     ) -> ::core::option::Option<Self::Value>;
 }
-impl<W, __R, Token> BitXorRhs<__R, Token> for W
+impl<W, R, Token> BitXorRhs<R, Token> for W
 where
-    W: BitSlots<__R, Token, BitXor = DefaultBody>,
-    __R: Seal<W, Token>,
+    W: BitSlots<R, Token, BitXor = DefaultBody>,
+    R: Seal<W, Token>,
     W::Arith: Arith<W, op::BitXor>,
 {
     type Output = <<W as Aspects>::Level as Level<W>>::Out<
@@ -11376,37 +11193,37 @@ where
     #[track_caller]
     fn bitxor(
         self,
-        __rhs: __R,
+        rhs: R,
     ) -> Self::Output {
-        let __lhs = <W as Typekin>::raw(self);
-        let __rhs = <__R as Seal<W, Token>>::conversion(__rhs);
+        let lhs = <W as Typekin>::raw(self);
+        let rhs = <R as Seal<W, Token>>::conversion(rhs);
         return match <<W as Aspects>::Level as Level<W>>::REPORTS {
             true => <<W as Aspects>::Level as Level<W>>::finish_report::<
                 <W as Aspects>::Produce,
             >(<W::Arith as Arith<W, op::BitXor>>::report(
-                __lhs,
-                __rhs,
+                lhs,
+                rhs,
             )),
             false => <<W as Aspects>::Level as Level<W>>::finish::<
                 <W as Aspects>::Produce,
             >(<W::Arith as Arith<W, op::BitXor>>::compute(
-                __lhs,
-                __rhs,
+                lhs,
+                rhs,
             )),
         };
     }
     #[inline(always)]
     fn checked_bitxor(
         self,
-        __rhs: __R,
+        rhs: R,
     ) -> ::core::option::Option<Self::Value> {
-        let __lhs = <W as Typekin>::raw(self);
-        let __rhs = <__R as Seal<W, Token>>::conversion(__rhs);
-        return match <W::Arith as Arith<W, op::BitXor>>::checked(__lhs, __rhs) {
-            ::core::option::Option::Some(__raw) => {
-                match <<W as Aspects>::Produce as Produce<W>>::produce(__raw) {
-                    ::core::result::Result::Ok(__it) => {
-                        ::core::option::Option::Some(__it)
+        let lhs = <W as Typekin>::raw(self);
+        let rhs = <R as Seal<W, Token>>::conversion(rhs);
+        return match <W::Arith as Arith<W, op::BitXor>>::checked(lhs, rhs) {
+            ::core::option::Option::Some(raw) => {
+                match <<W as Aspects>::Produce as Produce<W>>::produce(raw) {
+                    ::core::result::Result::Ok(it) => {
+                        ::core::option::Option::Some(it)
                     }
                     ::core::result::Result::Err(_) => {
                         ::core::option::Option::None
@@ -11422,16 +11239,16 @@ pub trait ApplyBitXor<W: Aspects, Token>: Sized {
     /// Apply the operator with `Self` on the right.
     #[track_caller]
     fn apply_bitxor(
-        __lhs: W,
-        __rhs: Self,
+        lhs: W,
+        rhs: Self,
     ) -> <<W as Aspects>::Level as Level<W>>::Out<
         <<W as Aspects>::Produce as Produce<W>>::Out,
     >;
 }
-impl<W: Aspects, __R, Token> ApplyBitXor<W, Token> for __R
+impl<W: Aspects, R, Token> ApplyBitXor<W, Token> for R
 where
     W: BitXorRhs<
-            __R,
+            R,
             Token,
             Output = <<W as Aspects>::Level as Level<W>>::Out<
                 <<W as Aspects>::Produce as Produce<W>>::Out,
@@ -11440,12 +11257,12 @@ where
 {
     #[inline(always)]
     fn apply_bitxor(
-        __lhs: W,
-        __rhs: Self,
+        lhs: W,
+        rhs: Self,
     ) -> <<W as Aspects>::Level as Level<W>>::Out<
         <<W as Aspects>::Produce as Produce<W>>::Out,
     > {
-        return BitXorRhs::<_, Token>::bitxor(__lhs, __rhs);
+        return BitXorRhs::<_, Token>::bitxor(lhs, rhs);
     }
 }
 /// The unary operators of a type, under its expansion's `Token`.
@@ -11461,19 +11278,19 @@ pub trait Unary<Token>: Aspects {
     where
         Self::Arith: ArithUnary<Self, op::Neg>,
     {
-        let __lhs = <Self as Typekin>::raw(self);
+        let lhs = <Self as Typekin>::raw(self);
         return match <<Self as Aspects>::Level as Level<Self>>::REPORTS {
             true => <<Self as Aspects>::Level as Level<Self>>::finish_report::<
                 <Self as Aspects>::Produce,
             >(
-                <Self::Arith as ArithUnary<Self, op::Neg>>::report(__lhs)
+                <Self::Arith as ArithUnary<Self, op::Neg>>::report(lhs)
             ),
             false => <<Self as Aspects>::Level as Level<Self>>::finish::<
                 <Self as Aspects>::Produce,
             >(<Self::Arith as ArithUnary<
                 Self,
                 op::Neg,
-            >>::compute(__lhs)),
+            >>::compute(lhs)),
         };
     }
     /// `-`'s checked form: `None` where it fails.
@@ -11486,15 +11303,14 @@ pub trait Unary<Token>: Aspects {
     where
         Self::Arith: ArithUnary<Self, op::Neg>,
     {
-        let __lhs = <Self as Typekin>::raw(self);
-        return match <Self::Arith as ArithUnary<Self, op::Neg>>::checked(__lhs)
-        {
-            ::core::option::Option::Some(__raw) => {
+        let lhs = <Self as Typekin>::raw(self);
+        return match <Self::Arith as ArithUnary<Self, op::Neg>>::checked(lhs) {
+            ::core::option::Option::Some(raw) => {
                 match <<Self as Aspects>::Produce as Produce<Self>>::produce(
-                    __raw,
+                    raw,
                 ) {
-                    ::core::result::Result::Ok(__it) => {
-                        ::core::option::Option::Some(__it)
+                    ::core::result::Result::Ok(it) => {
+                        ::core::option::Option::Some(it)
                     }
                     ::core::result::Result::Err(_) => {
                         ::core::option::Option::None
@@ -11515,19 +11331,19 @@ pub trait Unary<Token>: Aspects {
     where
         Self::Arith: ArithUnary<Self, op::Not>,
     {
-        let __lhs = <Self as Typekin>::raw(self);
+        let lhs = <Self as Typekin>::raw(self);
         return match <<Self as Aspects>::Level as Level<Self>>::REPORTS {
             true => <<Self as Aspects>::Level as Level<Self>>::finish_report::<
                 <Self as Aspects>::Produce,
             >(
-                <Self::Arith as ArithUnary<Self, op::Not>>::report(__lhs)
+                <Self::Arith as ArithUnary<Self, op::Not>>::report(lhs)
             ),
             false => <<Self as Aspects>::Level as Level<Self>>::finish::<
                 <Self as Aspects>::Produce,
             >(<Self::Arith as ArithUnary<
                 Self,
                 op::Not,
-            >>::compute(__lhs)),
+            >>::compute(lhs)),
         };
     }
     /// `!`'s checked form: `None` where it fails.
@@ -11540,15 +11356,14 @@ pub trait Unary<Token>: Aspects {
     where
         Self::Arith: ArithUnary<Self, op::Not>,
     {
-        let __lhs = <Self as Typekin>::raw(self);
-        return match <Self::Arith as ArithUnary<Self, op::Not>>::checked(__lhs)
-        {
-            ::core::option::Option::Some(__raw) => {
+        let lhs = <Self as Typekin>::raw(self);
+        return match <Self::Arith as ArithUnary<Self, op::Not>>::checked(lhs) {
+            ::core::option::Option::Some(raw) => {
                 match <<Self as Aspects>::Produce as Produce<Self>>::produce(
-                    __raw,
+                    raw,
                 ) {
-                    ::core::result::Result::Ok(__it) => {
-                        ::core::option::Option::Some(__it)
+                    ::core::result::Result::Ok(it) => {
+                        ::core::option::Option::Some(it)
                     }
                     ::core::result::Result::Err(_) => {
                         ::core::option::Option::None
@@ -11566,51 +11381,51 @@ pub trait Shift<Token>: Aspects {
     #[track_caller]
     fn shl(
         self,
-        __rhs: ::core::primitive::u32,
+        rhs: ::core::primitive::u32,
     ) -> <<Self as Aspects>::Level as Level<Self>>::Out<
         <<Self as Aspects>::Produce as Produce<Self>>::Out,
     >
     where
         Self::Arith: ArithAmount<Self, op::Shl>,
     {
-        let __lhs = <Self as Typekin>::raw(self);
+        let lhs = <Self as Typekin>::raw(self);
         return match <<Self as Aspects>::Level as Level<Self>>::REPORTS {
             true => <<Self as Aspects>::Level as Level<Self>>::finish_report::<
                 <Self as Aspects>::Produce,
             >(<Self::Arith as ArithAmount<
                 Self,
                 op::Shl,
-            >>::report(__lhs, __rhs)),
+            >>::report(lhs, rhs)),
             false => <<Self as Aspects>::Level as Level<Self>>::finish::<
                 <Self as Aspects>::Produce,
             >(<Self::Arith as ArithAmount<
                 Self,
                 op::Shl,
-            >>::compute(__lhs, __rhs)),
+            >>::compute(lhs, rhs)),
         };
     }
     /// `<<`'s checked form: `None` where it fails.
     #[inline(always)]
     fn checked_shl(
         self,
-        __rhs: ::core::primitive::u32,
+        rhs: ::core::primitive::u32,
     ) -> ::core::option::Option<
         <<Self as Aspects>::Produce as Produce<Self>>::Out,
     >
     where
         Self::Arith: ArithAmount<Self, op::Shl>,
     {
-        let __lhs = <Self as Typekin>::raw(self);
+        let lhs = <Self as Typekin>::raw(self);
         return match <Self::Arith as ArithAmount<Self, op::Shl>>::checked(
-            __lhs,
-            __rhs,
+            lhs,
+            rhs,
         ) {
-            ::core::option::Option::Some(__raw) => {
+            ::core::option::Option::Some(raw) => {
                 match <<Self as Aspects>::Produce as Produce<Self>>::produce(
-                    __raw,
+                    raw,
                 ) {
-                    ::core::result::Result::Ok(__it) => {
-                        ::core::option::Option::Some(__it)
+                    ::core::result::Result::Ok(it) => {
+                        ::core::option::Option::Some(it)
                     }
                     ::core::result::Result::Err(_) => {
                         ::core::option::Option::None
@@ -11625,51 +11440,51 @@ pub trait Shift<Token>: Aspects {
     #[track_caller]
     fn shr(
         self,
-        __rhs: ::core::primitive::u32,
+        rhs: ::core::primitive::u32,
     ) -> <<Self as Aspects>::Level as Level<Self>>::Out<
         <<Self as Aspects>::Produce as Produce<Self>>::Out,
     >
     where
         Self::Arith: ArithAmount<Self, op::Shr>,
     {
-        let __lhs = <Self as Typekin>::raw(self);
+        let lhs = <Self as Typekin>::raw(self);
         return match <<Self as Aspects>::Level as Level<Self>>::REPORTS {
             true => <<Self as Aspects>::Level as Level<Self>>::finish_report::<
                 <Self as Aspects>::Produce,
             >(<Self::Arith as ArithAmount<
                 Self,
                 op::Shr,
-            >>::report(__lhs, __rhs)),
+            >>::report(lhs, rhs)),
             false => <<Self as Aspects>::Level as Level<Self>>::finish::<
                 <Self as Aspects>::Produce,
             >(<Self::Arith as ArithAmount<
                 Self,
                 op::Shr,
-            >>::compute(__lhs, __rhs)),
+            >>::compute(lhs, rhs)),
         };
     }
     /// `>>`'s checked form: `None` where it fails.
     #[inline(always)]
     fn checked_shr(
         self,
-        __rhs: ::core::primitive::u32,
+        rhs: ::core::primitive::u32,
     ) -> ::core::option::Option<
         <<Self as Aspects>::Produce as Produce<Self>>::Out,
     >
     where
         Self::Arith: ArithAmount<Self, op::Shr>,
     {
-        let __lhs = <Self as Typekin>::raw(self);
+        let lhs = <Self as Typekin>::raw(self);
         return match <Self::Arith as ArithAmount<Self, op::Shr>>::checked(
-            __lhs,
-            __rhs,
+            lhs,
+            rhs,
         ) {
-            ::core::option::Option::Some(__raw) => {
+            ::core::option::Option::Some(raw) => {
                 match <<Self as Aspects>::Produce as Produce<Self>>::produce(
-                    __raw,
+                    raw,
                 ) {
-                    ::core::result::Result::Ok(__it) => {
-                        ::core::option::Option::Some(__it)
+                    ::core::result::Result::Ok(it) => {
+                        ::core::option::Option::Some(it)
                     }
                     ::core::result::Result::Err(_) => {
                         ::core::option::Option::None
@@ -11686,14 +11501,14 @@ pub trait CheckedAdd<Token>: Sized {
     /// validation fails.
     #[inline(always)]
     #[track_caller]
-    fn checked_add<__R>(
+    fn checked_add<R>(
         self,
-        __rhs: __R,
-    ) -> ::core::option::Option<<Self as AddRhs<__R, Token>>::Value>
+        rhs: R,
+    ) -> ::core::option::Option<<Self as AddRhs<R, Token>>::Value>
     where
-        Self: AddRhs<__R, Token>,
+        Self: AddRhs<R, Token>,
     {
-        return <Self as AddRhs<__R, Token>>::checked_add(self, __rhs);
+        return <Self as AddRhs<R, Token>>::checked_add(self, rhs);
     }
 }
 /// The `checked_sub` method for `-`. Import `typekin::prelude::*` to call it. It is not `const` on stable Rust.
@@ -11702,14 +11517,14 @@ pub trait CheckedSub<Token>: Sized {
     /// validation fails.
     #[inline(always)]
     #[track_caller]
-    fn checked_sub<__R>(
+    fn checked_sub<R>(
         self,
-        __rhs: __R,
-    ) -> ::core::option::Option<<Self as SubRhs<__R, Token>>::Value>
+        rhs: R,
+    ) -> ::core::option::Option<<Self as SubRhs<R, Token>>::Value>
     where
-        Self: SubRhs<__R, Token>,
+        Self: SubRhs<R, Token>,
     {
-        return <Self as SubRhs<__R, Token>>::checked_sub(self, __rhs);
+        return <Self as SubRhs<R, Token>>::checked_sub(self, rhs);
     }
 }
 /// The `checked_mul` method for `*`. Import `typekin::prelude::*` to call it. It is not `const` on stable Rust.
@@ -11718,14 +11533,14 @@ pub trait CheckedMul<Token>: Sized {
     /// validation fails.
     #[inline(always)]
     #[track_caller]
-    fn checked_mul<__R>(
+    fn checked_mul<R>(
         self,
-        __rhs: __R,
-    ) -> ::core::option::Option<<Self as MulRhs<__R, Token>>::Value>
+        rhs: R,
+    ) -> ::core::option::Option<<Self as MulRhs<R, Token>>::Value>
     where
-        Self: MulRhs<__R, Token>,
+        Self: MulRhs<R, Token>,
     {
-        return <Self as MulRhs<__R, Token>>::checked_mul(self, __rhs);
+        return <Self as MulRhs<R, Token>>::checked_mul(self, rhs);
     }
 }
 /// The `checked_div` method for `/`. Import `typekin::prelude::*` to call it. It is not `const` on stable Rust.
@@ -11734,14 +11549,14 @@ pub trait CheckedDiv<Token>: Sized {
     /// validation fails.
     #[inline(always)]
     #[track_caller]
-    fn checked_div<__R>(
+    fn checked_div<R>(
         self,
-        __rhs: __R,
-    ) -> ::core::option::Option<<Self as DivRhs<__R, Token>>::Value>
+        rhs: R,
+    ) -> ::core::option::Option<<Self as DivRhs<R, Token>>::Value>
     where
-        Self: DivRhs<__R, Token>,
+        Self: DivRhs<R, Token>,
     {
-        return <Self as DivRhs<__R, Token>>::checked_div(self, __rhs);
+        return <Self as DivRhs<R, Token>>::checked_div(self, rhs);
     }
 }
 /// The `checked_rem` method for `%`. Import `typekin::prelude::*` to call it. It is not `const` on stable Rust.
@@ -11750,14 +11565,14 @@ pub trait CheckedRem<Token>: Sized {
     /// validation fails.
     #[inline(always)]
     #[track_caller]
-    fn checked_rem<__R>(
+    fn checked_rem<R>(
         self,
-        __rhs: __R,
-    ) -> ::core::option::Option<<Self as RemRhs<__R, Token>>::Value>
+        rhs: R,
+    ) -> ::core::option::Option<<Self as RemRhs<R, Token>>::Value>
     where
-        Self: RemRhs<__R, Token>,
+        Self: RemRhs<R, Token>,
     {
-        return <Self as RemRhs<__R, Token>>::checked_rem(self, __rhs);
+        return <Self as RemRhs<R, Token>>::checked_rem(self, rhs);
     }
 }
 /// The `checked_bitand` method for `&`. Import `typekin::prelude::*` to call it. It is not `const` on stable Rust.
@@ -11766,14 +11581,14 @@ pub trait CheckedBitAnd<Token>: Sized {
     /// validation fails.
     #[inline(always)]
     #[track_caller]
-    fn checked_bitand<__R>(
+    fn checked_bitand<R>(
         self,
-        __rhs: __R,
-    ) -> ::core::option::Option<<Self as BitAndRhs<__R, Token>>::Value>
+        rhs: R,
+    ) -> ::core::option::Option<<Self as BitAndRhs<R, Token>>::Value>
     where
-        Self: BitAndRhs<__R, Token>,
+        Self: BitAndRhs<R, Token>,
     {
-        return <Self as BitAndRhs<__R, Token>>::checked_bitand(self, __rhs);
+        return <Self as BitAndRhs<R, Token>>::checked_bitand(self, rhs);
     }
 }
 /// The `checked_bitor` method for `|`. Import `typekin::prelude::*` to call it. It is not `const` on stable Rust.
@@ -11782,14 +11597,14 @@ pub trait CheckedBitOr<Token>: Sized {
     /// validation fails.
     #[inline(always)]
     #[track_caller]
-    fn checked_bitor<__R>(
+    fn checked_bitor<R>(
         self,
-        __rhs: __R,
-    ) -> ::core::option::Option<<Self as BitOrRhs<__R, Token>>::Value>
+        rhs: R,
+    ) -> ::core::option::Option<<Self as BitOrRhs<R, Token>>::Value>
     where
-        Self: BitOrRhs<__R, Token>,
+        Self: BitOrRhs<R, Token>,
     {
-        return <Self as BitOrRhs<__R, Token>>::checked_bitor(self, __rhs);
+        return <Self as BitOrRhs<R, Token>>::checked_bitor(self, rhs);
     }
 }
 /// The `checked_bitxor` method for `^`. Import `typekin::prelude::*` to call it. It is not `const` on stable Rust.
@@ -11798,14 +11613,14 @@ pub trait CheckedBitXor<Token>: Sized {
     /// validation fails.
     #[inline(always)]
     #[track_caller]
-    fn checked_bitxor<__R>(
+    fn checked_bitxor<R>(
         self,
-        __rhs: __R,
-    ) -> ::core::option::Option<<Self as BitXorRhs<__R, Token>>::Value>
+        rhs: R,
+    ) -> ::core::option::Option<<Self as BitXorRhs<R, Token>>::Value>
     where
-        Self: BitXorRhs<__R, Token>,
+        Self: BitXorRhs<R, Token>,
     {
-        return <Self as BitXorRhs<__R, Token>>::checked_bitxor(self, __rhs);
+        return <Self as BitXorRhs<R, Token>>::checked_bitxor(self, rhs);
     }
 }
 /// The `checked_neg` method for `-`. Import `typekin::prelude::*` to call it. It is not `const` on stable Rust.
@@ -11852,7 +11667,7 @@ pub trait CheckedShl<Token>: Sized {
     #[track_caller]
     fn checked_shl(
         self,
-        __rhs: ::core::primitive::u32,
+        rhs: ::core::primitive::u32,
     ) -> ::core::option::Option<
         <<Self as Aspects>::Produce as Produce<Self>>::Out,
     >
@@ -11860,7 +11675,7 @@ pub trait CheckedShl<Token>: Sized {
         Self: Shift<Token>,
         Self::Arith: ArithAmount<Self, op::Shl>,
     {
-        return <Self as Shift<Token>>::checked_shl(self, __rhs);
+        return <Self as Shift<Token>>::checked_shl(self, rhs);
     }
 }
 /// The `checked_shr` method for `>>`. Import `typekin::prelude::*` to call it. It is not `const` on stable Rust.
@@ -11871,7 +11686,7 @@ pub trait CheckedShr<Token>: Sized {
     #[track_caller]
     fn checked_shr(
         self,
-        __rhs: ::core::primitive::u32,
+        rhs: ::core::primitive::u32,
     ) -> ::core::option::Option<
         <<Self as Aspects>::Produce as Produce<Self>>::Out,
     >
@@ -11879,7 +11694,7 @@ pub trait CheckedShr<Token>: Sized {
         Self: Shift<Token>,
         Self::Arith: ArithAmount<Self, op::Shr>,
     {
-        return <Self as Shift<Token>>::checked_shr(self, __rhs);
+        return <Self as Shift<Token>>::checked_shr(self, rhs);
     }
 }
 /// Unary and shift dispatch, then one flag per checked operator.
@@ -12539,40 +12354,40 @@ pub trait Compare<Token>: Typekin + ::core::marker::Copy {
     #[inline(always)]
     fn compare(
         &self,
-        __rhs: &Self,
+        rhs: &Self,
     ) -> ::core::option::Option<::core::cmp::Ordering>
     where
         Self::Raw: ::core::cmp::PartialOrd,
     {
-        let __lhs = <Self as Typekin>::raw(*self);
-        let __rhs = <Self as Typekin>::raw(*__rhs);
-        return ::core::cmp::PartialOrd::partial_cmp(&__lhs, &__rhs);
+        let lhs = <Self as Typekin>::raw(*self);
+        let rhs = <Self as Typekin>::raw(*rhs);
+        return ::core::cmp::PartialOrd::partial_cmp(&lhs, &rhs);
     }
-    /// `partial_cmp` with the friend `__R` on the right.
+    /// `partial_cmp` with the friend `R` on the right.
     #[inline(always)]
-    fn compare_friend<__R>(
+    fn compare_friend<R>(
         &self,
-        __rhs: &__R,
+        rhs: &R,
     ) -> ::core::option::Option<::core::cmp::Ordering>
     where
-        __R: Seal<Self, Token> + ::core::marker::Copy,
+        R: Seal<Self, Token> + ::core::marker::Copy,
         Self::Raw: ::core::cmp::PartialOrd,
     {
-        let __lhs = <Self as Typekin>::raw(*self);
-        let __rhs = <__R as Seal<Self, Token>>::conversion(*__rhs);
-        return ::core::cmp::PartialOrd::partial_cmp(&__lhs, &__rhs);
+        let lhs = <Self as Typekin>::raw(*self);
+        let rhs = <R as Seal<Self, Token>>::conversion(*rhs);
+        return ::core::cmp::PartialOrd::partial_cmp(&lhs, &rhs);
     }
-    /// `partial_cmp` with the raw value `__lhs` on the left.
+    /// `partial_cmp` with the raw value `lhs` on the left.
     #[inline(always)]
     fn compare_raw_left(
-        __lhs: &Self::Raw,
-        __rhs: &Self,
+        lhs: &Self::Raw,
+        rhs: &Self,
     ) -> ::core::option::Option<::core::cmp::Ordering>
     where
         Self::Raw: ::core::cmp::PartialOrd,
     {
-        let __rhs = <Self as Typekin>::raw(*__rhs);
-        return ::core::cmp::PartialOrd::partial_cmp(__lhs, &__rhs);
+        let rhs = <Self as Typekin>::raw(*rhs);
+        return ::core::cmp::PartialOrd::partial_cmp(lhs, &rhs);
     }
 }
 impl<W: Typekin + Copy, Token> Compare<Token> for W {}
@@ -12591,24 +12406,24 @@ pub const fn assert_layout<W, Storage>() {
         ::core::panic!("invalid integral storage alignment");
     };
 }
-/// `__source` parsed as the raw value, then validated: the body of a
+/// `source` parsed as the raw value, then validated: the body of a
 /// type's `FromStr`, `None` where either step fails.
 #[must_use]
 #[inline(always)]
 #[track_caller]
-pub fn parse<__T: Typekin>(
-    __source: &::core::primitive::str
-) -> ::core::option::Option<__T>
+pub fn parse<T: Typekin>(
+    source: &::core::primitive::str
+) -> ::core::option::Option<T>
 where
-    __T::Raw: ::core::str::FromStr,
+    T::Raw: ::core::str::FromStr,
 {
-    let __raw = match __source.parse::<__T::Raw>() {
-        ::core::result::Result::Ok(__raw) => __raw,
+    let raw = match source.parse::<T::Raw>() {
+        ::core::result::Result::Ok(raw) => raw,
         ::core::result::Result::Err(_) => {
             return ::core::option::Option::None;
         }
     };
-    return __T::try_construct(__raw).ok();
+    return T::try_construct(raw).ok();
 }
 /// Facet traits re-exported by `typekin::prelude::*`.
 ///

@@ -4,11 +4,10 @@
 //! The examples also show `make_clamped` and `from_f64_clamped`.
 
 /// A colour channel, every `u8`.
-#[typekin::integral(domain = ..=255, with = human_readable)]
+#[typekin::integral(domain = ..=255)]
 pub struct Channel(u16);
 
 #[typekin::integral(
-    with = human_readable,
     domain = ..=100,
     friend = [
         Rescale for Channel,
@@ -22,11 +21,10 @@ pub struct Percent(u8);
     domain = ..=9,
     round = floor,
     friend = Rescale for u8,
-    with = human_readable,
 )]
 pub struct Digit(u8);
 
-#[typekin::ieee_float(domain = 0.0..=1.0, with = human_readable)]
+#[typekin::ieee_float(domain = 0.0..=1.0)]
 pub struct Unit(f64);
 
 fn main() {

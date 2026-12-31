@@ -1,6 +1,9 @@
 #[cfg(test)]
 mod tests {
-    use quote::format_ident;
+    use quote::{
+        format_ident,
+        quote,
+    };
     use syn::{
         Generics,
         ItemStruct,
@@ -15,7 +18,6 @@ mod tests {
         LitCfg,
         LitMacro,
     };
-    use crate::machinery::quote::quote;
     use crate::typ::numeric::cfg::Cfg;
     use crate::typ::numeric::maker::ekran;
 

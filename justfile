@@ -98,13 +98,13 @@ test-fast: (test "-- --skip slow::")
 test-slow: (test "-- slow::")
 
 # The slow `e2e` modules by kind, each alone (ADR 0039): the fixture crates
-# (compile-fail and compile-pass cases, `no_std`, other pointer widths, the
-# vendored `quote`), the assembly comparisons (host and cross targets), and
-# Miri with the operator sweep. Run the matching one right after a change
-# that can move what it checks, rather than waiting for `just test`.
+# (compile-fail and compile-pass cases, `no_std`, other pointer widths), the
+# assembly comparisons (host and cross targets), and Miri with the operator
+# sweep. Run the matching one right after a change that can move what it
+# checks, rather than waiting for `just test`.
 [group("test")]
 test-fixtures *what:
-  TYPEKIN_NIGHTLY={{ nightly }} RUST_TEST_THREADS={{ test-threads }} cargo +{{ nightly }} test --locked --test e2e -- test_compile_fail_slow:: test_compile_pass_slow:: test_hot_slow:: test_no_std_slow:: test_pointer_width_compile_slow:: test_vendored_quote_slow:: {{ what }}
+  TYPEKIN_NIGHTLY={{ nightly }} RUST_TEST_THREADS={{ test-threads }} cargo +{{ nightly }} test --locked --test e2e -- test_compile_fail_slow:: test_compile_pass_slow:: test_hot_slow:: test_no_std_slow:: test_pointer_width_compile_slow:: {{ what }}
 
 [group("test")]
 test-asm *what:

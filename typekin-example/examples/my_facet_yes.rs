@@ -4,7 +4,6 @@
 use typekin::prelude::*;
 
 #[typekin::integral(
-    with = human_readable,
     mapped = Make for MyFriend::my_conv(MyFriend),
 )]
 pub struct MyU32WithFacet(u32);

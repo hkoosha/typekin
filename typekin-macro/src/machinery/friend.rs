@@ -41,6 +41,8 @@ use proc_macro2::{
 use quote::{
     ToTokens,
     format_ident,
+    quote,
+    quote_spanned,
 };
 use syn::parse::{
     Parse,
@@ -67,11 +69,6 @@ use crate::machinery::lib::{
     Output,
     PathIdentity,
     assert_in_order,
-};
-use crate::machinery::quote::{
-    quote,
-    quote_into,
-    quote_spanned,
 };
 use crate::machinery::runner::{
     MkErr,
@@ -541,7 +538,7 @@ pub(crate) fn assert_copy(
 ) -> TokenStream {
     return quote_spanned! {span=>
         {
-            const fn copy<__T: ::core::marker::Copy>() {}
+            const fn copy<T: ::core::marker::Copy>() {}
             copy::<#ty>();
         }
     };
@@ -705,8 +702,8 @@ impl Narrow {
     ) -> TokenStream {
         let Self { wide, fits, .. } = self;
         return quote! {
-            let __wide = #wide;
-            let __raw = __wide as #relation;
+            let wide = #wide;
+            let raw = wide as #relation;
             if !(#fits) {
                 #fail
             }
@@ -1044,11 +1041,11 @@ fn emit_seal_declaration(
     let conversion = &protocol.conversion;
     let relation = &protocol.relation;
 
-    quote_into! { out =>
+    out.extend(quote! {
         #konst trait #seal #parameters #where_clause {
             fn #conversion(self) -> #relation;
         }
-    };
+    });
 }
 
 /// The trait of a capability.
@@ -1119,14 +1116,14 @@ fn emit_capability_declaration(
         return quote! { #[allow(private_interfaces)] pub };
     });
 
-    quote_into! { &mut out.tokens =>
+    out.tokens.extend(quote! {
         #visibility #konst trait #name #parameters:
             #bonst #seal #arguments
         #where_clause {
             #make
             #try_make
         }
-    };
+    });
 }
 
 /// The seal for one type.
@@ -1150,7 +1147,7 @@ fn emit_seal_impl(
     let relation = &protocol.relation;
     let FnAttrs { track_caller, .. } = FnAttrs::of(panics, Output::Unmarked);
 
-    quote_into! { out =>
+    out.extend(quote! {
         #cfg
         #konst impl #parameters #seal for #ty
         #where_clause {
@@ -1160,7 +1157,7 @@ fn emit_seal_impl(
                 #body
             }
         }
-    };
+    });
 }
 
 /// One capability of a friend.
@@ -1216,14 +1213,14 @@ fn emit_friend_capability(
         });
     });
 
-    quote_into! { &mut out.tokens =>
+    out.tokens.extend(quote! {
         #capability_cfg
         #konst impl #parameters #name #arguments for #ty
         #where_clause {
             #make
             #try_make
         }
-    };
+    });
 }
 
 /// The same with the facet crate. There, every friend says what its error is,
@@ -1248,13 +1245,13 @@ fn emit_facet_capability(
     let cfg = friend.capability_cfgs.get(&capability);
     let mut implementation = |name: &str, methods: Option<TokenStream>| {
         let path = facet.path(name, target);
-        quote_into! { &mut out.tokens =>
+        out.tokens.extend(quote! {
             #cfg
             #konst impl #parameters #path for #ty
             #where_clause {
                 #methods
             }
-        };
+        });
     };
     let Some(construction) = &protocol.construction
     else {
@@ -1335,7 +1332,7 @@ fn friend_raw(
     let seal = protocol.seal_path(header);
     let conversion = protocol.conversion_name();
     return quote! {
-        let __raw = <Self as #seal>::#conversion(self);
+        let raw = <Self as #seal>::#conversion(self);
     };
 }
 
@@ -1363,8 +1360,8 @@ fn emit_friend_make(
             #[inline(always)]
             #track_caller
             fn make(self) -> #target {
-                let __raw = #raw;
-                return #constructor(__raw);
+                let raw = #raw;
+                return #constructor(raw);
             }
         };
     }
@@ -1384,7 +1381,7 @@ fn emit_friend_make(
         fn make(self) -> #target #sized {
             #implied
             #raw
-            return #constructor(__raw);
+            return #constructor(raw);
         }
     };
 }
@@ -1446,35 +1443,35 @@ fn emit_friend_try_make(
     let body = match (reporting, &construction.reporting) {
         (None, _) => {
             let constructor = make_with.unwrap_or(&construction.or_panic);
-            quote! { ::core::result::Result::Ok(#constructor(__raw)) }
+            quote! { ::core::result::Result::Ok(#constructor(raw)) }
         }
         (Some(constructor), Reporting::Beside(_)) if optional => quote! {
-            match #constructor(__raw) {
-                ::core::result::Result::Ok(__it @ _) => {
-                    ::core::result::Result::Ok(__it)
+            match #constructor(raw) {
+                ::core::result::Result::Ok(it) => {
+                    ::core::result::Result::Ok(it)
                 }
                 ::core::result::Result::Err(_) => {
                     ::core::result::Result::Err(
-                        ::core::option::Option::Some(__raw),
+                        ::core::option::Option::Some(raw),
                     )
                 }
             }
         },
         (Some(constructor), Reporting::Beside(_)) => {
-            quote! { #constructor(__raw) }
+            quote! { #constructor(raw) }
         }
         (Some(constructor), Reporting::Instead(_))
             if optional || construction.error.is_some() =>
         {
-            quote! { #constructor(::core::option::Option::Some(__raw)) }
+            quote! { #constructor(::core::option::Option::Some(raw)) }
         }
         (Some(constructor), Reporting::Instead(_)) => quote! {
-            match #constructor(::core::option::Option::Some(__raw)) {
-                ::core::result::Result::Ok(__it @ _) => {
-                    ::core::result::Result::Ok(__it)
+            match #constructor(::core::option::Option::Some(raw)) {
+                ::core::result::Result::Ok(it) => {
+                    ::core::result::Result::Ok(it)
                 }
                 ::core::result::Result::Err(_) => {
-                    ::core::result::Result::Err(__raw)
+                    ::core::result::Result::Err(raw)
                 }
             }
         },

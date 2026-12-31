@@ -13,7 +13,10 @@ use proc_macro2::{
     Ident,
     TokenStream,
 };
-use quote::format_ident;
+use quote::{
+    format_ident,
+    quote,
+};
 use testable::testable;
 use typekin_proof::internal::closure::{
     IntOp,
@@ -28,7 +31,6 @@ use crate::machinery::lib::{
     Konsts,
     ValidationCfg,
 };
-use crate::machinery::quote::quote;
 use crate::machinery::values::{
     F,
     FnName,

@@ -8,7 +8,10 @@ use proc_macro2::{
     Ident,
     TokenStream,
 };
-use quote::format_ident;
+use quote::{
+    format_ident,
+    quote,
+};
 use testable::testable;
 use typekin_proof::internal::closure::Operand;
 
@@ -25,7 +28,6 @@ use crate::machinery::lib::{
     fail_on_none,
     panic_with,
 };
-use crate::machinery::quote::quote;
 use crate::machinery::values::{
     Int,
     Num,
@@ -271,10 +273,10 @@ impl Maker {
                 Body {
                     tokens: quote! {
                         {
-                            let mut __items = #items;
-                            match __items.next() {
-                                ::core::option::Option::Some(__first @ _) => __items
-                                    .fold(__first, |__folded, __it| __folded #symbol __it),
+                            let mut items = #items;
+                            match items.next() {
+                                ::core::option::Option::Some(first) => items
+                                    .fold(first, |folded, it| folded #symbol it),
                                 ::core::option::Option::None => #empty,
                             }
                         }
@@ -289,17 +291,17 @@ impl Maker {
                 let symbol = spec.token();
                 Body {
                     tokens: quote! {
-                        #raw_fn(__folded) #symbol #raw_fn(#item)
+                        #raw_fn(folded) #symbol #raw_fn(#item)
                     },
                     fails: level.fallible() || validated,
                     panics: false,
                 }
             }
             OpRef::Step(method) => {
-                let start = self.storage.extract(quote! { __start.0 });
+                let start = self.storage.extract(quote! { start.0 });
                 Body {
                     tokens: quote! {
-                        <#el as ::core::iter::Step>::#method(#start, __count)
+                        <#el as ::core::iter::Step>::#method(#start, count)
                     },
                     fails: validated,
                     panics: false,
@@ -417,7 +419,7 @@ impl Maker {
         }
         if self.ctx.cfg.wide.panic_at.fallible() {
             return Body {
-                tokens: none_if(&quote! { __rhs == 0 }, &some(value)),
+                tokens: none_if(&quote! { rhs == 0 }, &some(value)),
                 fails: true,
                 panics: false,
             };
@@ -480,8 +482,8 @@ impl Maker {
         let overflow = panic_with(&overflow);
         return quote! {
             match #checked {
-                ::core::option::Option::Some(__value @ _) => __value,
-                ::core::option::Option::None if __rhs == 0 => {
+                ::core::option::Option::Some(value) => value,
+                ::core::option::Option::None if rhs == 0 => {
                     #zero
                 }
                 ::core::option::Option::None => {
@@ -543,7 +545,7 @@ impl Maker {
         let unchecked = format_ident!("unchecked_{}", spec.method);
         let call = crate::machinery::lib::unsafe_block(
             self.target.ident.span(),
-            quote! { __lhs.#unchecked(__rhs) },
+            quote! { lhs.#unchecked(rhs) },
         );
         return Some(quote! {
             {
@@ -564,13 +566,13 @@ impl Maker {
         forward: bool,
     ) -> (TokenStream, bool) {
         let el = &self.el;
-        let start = self.storage.extract(quote! { __start.0 });
+        let start = self.storage.extract(quote! { start.0 });
         let step = quote! { <#el as ::core::iter::Step> };
         let checked = format_ident!("{}_checked", direction);
         return match self.ctx.cfg.overlay.arithmetic() {
             Arithmetic::PrimitiveWrapping => {
                 let overflowing = format_ident!("{}_overflowing", direction);
-                (quote! { #step::#overflowing(#start, __count).0 }, false)
+                (quote! { #step::#overflowing(#start, count).0 }, false)
             }
             Arithmetic::Saturating => {
                 let end = match forward {
@@ -578,19 +580,19 @@ impl Maker {
                     false => quote! { #el::MIN },
                 };
                 let tokens = self.clamped_to_domain(quote! {
-                    match #step::#checked(#start, __count) {
-                        ::core::option::Option::Some(__value @ _) => __value,
+                    match #step::#checked(#start, count) {
+                        ::core::option::Option::Some(value) => value,
                         ::core::option::Option::None => #end,
                     }
                 });
                 (tokens, false)
             }
             Arithmetic::Primitive => {
-                (quote! { #step::#direction(#start, __count) }, true)
+                (quote! { #step::#direction(#start, count) }, true)
             }
             Arithmetic::Checked => {
                 let tokens = fail_on_none(
-                    quote! { #step::#checked(#start, __count) },
+                    quote! { #step::#checked(#start, count) },
                     &self.message(Failure::Overflow),
                 );
                 (tokens, true)
@@ -610,11 +612,11 @@ impl Maker {
             Panics::Never => return value,
             Panics::RhsZero => {
                 let raw_fn = &self.ctx.raw_fn;
-                quote! { #raw_fn(__rhs) == 0 }
+                quote! { #raw_fn(rhs) == 0 }
             }
             Panics::AmountPastBits => {
                 let el = &self.el;
-                quote! { __n >= #el::BITS }
+                quote! { n >= #el::BITS }
             }
             Panics::Unchecked => {
                 unreachable!("an unchecked panic has no generated form")
@@ -649,7 +651,7 @@ fn reported(
     }
     let value = some(computed(arithmetic, spec));
     return match is_division(spec) {
-        true => none_if(&quote! { __rhs == 0 }, &value),
+        true => none_if(&quote! { rhs == 0 }, &value),
         false => value,
     };
 }
@@ -683,9 +685,9 @@ fn method_call(
 ) -> TokenStream {
     let method = format_ident!("{}_{}", prefix, spec.method);
     return match spec.kind {
-        OpKind::Unary => quote! { __lhs.#method() },
+        OpKind::Unary => quote! { lhs.#method() },
         OpKind::Arith | OpKind::Bitwise | OpKind::Shift => {
-            quote! { __lhs.#method(__rhs) }
+            quote! { lhs.#method(rhs) }
         }
     };
 }
@@ -695,8 +697,8 @@ fn method_call(
 fn raw_operator(spec: &OpSpec) -> TokenStream {
     let symbol = spec.token();
     return match spec.kind == OpKind::Unary {
-        true => quote! { #symbol __lhs },
-        false => quote! { __lhs #symbol __rhs },
+        true => quote! { #symbol lhs },
+        false => quote! { lhs #symbol rhs },
     };
 }
 

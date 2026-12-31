@@ -7,6 +7,7 @@
 //! never has to look at the type itself.
 
 use proc_macro2::TokenStream;
+use quote::quote;
 use syn::{
     GenericArgument,
     PathArguments,
@@ -19,7 +20,6 @@ use crate::machinery::lib::{
     assert_in_order,
     peeled,
 };
-use crate::machinery::quote::quote;
 use crate::typ::text::methods::TextGroup;
 
 /// One of the four string types.

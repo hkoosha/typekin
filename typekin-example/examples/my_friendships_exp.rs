@@ -40,11 +40,11 @@ mod things {
     impl super::Thingy {
         #[allow(private_bounds)]
         #[inline(always)]
-        pub fn of<T>(it: T) -> Self
+        pub fn of<__T>(__it: __T) -> Self
         where
-            T: Make + Seal,
+            __T: Make + Seal,
         {
-            return Self::of_parts(<T as Make>::to_u128(it));
+            return Self::of_parts(<__T as Make>::to_u128(__it));
         }
     }
     impl Seal for u128 {}

@@ -1,7 +1,6 @@
 /// `point - point` is generated and gives an offset; `point ± offset` keeps
 /// the point, an output of its own, so it is written by hand below.
 #[typekin::integral(
-    with = human_readable,
     overlay = [circular, point],
     tree = Direction {
         In,
@@ -11,7 +10,7 @@
 )]
 struct SeqPoint<D: Direction>(u32);
 
-#[typekin::delta(with = human_readable)]
+#[typekin::delta]
 struct SeqOffset<D: Direction>(i32);
 
 impl<D: Direction> SeqPoint<D> {

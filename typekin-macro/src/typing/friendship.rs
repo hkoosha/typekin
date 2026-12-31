@@ -33,7 +33,11 @@ use proc_macro2::{
     Span,
     TokenStream,
 };
-use quote::ToTokens;
+use quote::{
+    ToTokens,
+    quote,
+    quote_spanned,
+};
 use syn::ext::IdentExt as _;
 use syn::parse::{
     Parse,
@@ -46,11 +50,6 @@ use syn::{
     Type,
 };
 
-use crate::machinery::flags::{
-    Flag,
-    FlagRow,
-    FlagSettings,
-};
 use crate::machinery::friend::{
     Capability,
     Declaration,
@@ -65,7 +64,6 @@ use crate::machinery::lib::{
     Key,
     Named as _,
     PathIdentity,
-    assert_in_order,
     one_or_list,
 };
 use crate::machinery::names::{
@@ -74,12 +72,6 @@ use crate::machinery::names::{
     Names,
     ResolvedNames,
     check_beside,
-};
-use crate::machinery::quote::{
-    Readable,
-    quote,
-    quote_into,
-    quote_spanned,
 };
 use crate::machinery::runner::MkErr;
 use crate::machinery::{
@@ -147,25 +139,6 @@ impl NameKey for FriendsName {
     }
 }
 
-/// Everything that can be in `with = …`.
-#[derive(Clone, Copy, Eq, Ord, PartialEq, PartialOrd)]
-enum FriendsFlag {
-    /// Leaves out the `__` in front of generated names, so that the generated
-    /// code is easier to read.
-    HumanReadable,
-}
-
-impl Flag for FriendsFlag {
-    const ROWS: &'static [FlagRow<Self>] =
-        &[FlagRow::off(Self::HumanReadable, "human_readable")];
-
-    fn index(self) -> u32 {
-        return self as u32;
-    }
-}
-
-assert_in_order!(<FriendsFlag as Flag>::ROWS, flag);
-
 /// All settings of `#[typekin::friend]`.
 pub(crate) struct Cfg {
     /// `relation = …`: the type that all friends are turned into.
@@ -176,7 +149,6 @@ pub(crate) struct Cfg {
     names: Names<FriendsName>,
     /// `scope = …`: where the traits go.
     scope: Option<Scope>,
-    settings: FlagSettings<FriendsFlag>,
     /// `mapped = …`: the friends. Each type is there only once.
     friends: BTreeSet<Friend>,
 }
@@ -352,7 +324,6 @@ impl Parse for Cfg {
             value: None,
             names: Names::default(),
             scope: None,
-            settings: FlagSettings::default(),
             friends: BTreeSet::new(),
         };
 
@@ -367,8 +338,6 @@ impl Parse for Cfg {
                     this.names.choose(FriendsName::Method, stream.parse()?);
                 }
                 Key::Scope => this.scope = Some(stream.parse()?),
-                Key::With => this.settings.parse(stream, true)?,
-                Key::Without => this.settings.parse(stream, false)?,
                 Key::Friend => {
                     return stream.span().fail(
                         "a `friend` proves its values against a domain, and \
@@ -469,17 +438,6 @@ pub(crate) fn ekran(
 
     let names = friendship.resolved_names(&target, &scope);
     check_seal(&friendship, &names, &target, &scope)?;
-    let _readable = friendship
-        .settings
-        .flag(FriendsFlag::HumanReadable)
-        .filter(|(on, _)| *on)
-        .map(|_| {
-            Readable::enter(BTreeSet::from([
-                target.to_string(),
-                names.get(FriendsName::Seal).to_string(),
-                names.get(FriendsName::Make).to_string(),
-            ]))
-        });
     let types =
         FriendshipTypes::new(&friendship, &target, scope.module().is_some());
     let constructor = emit_constructor(&names, &types, &visibility);
@@ -584,12 +542,12 @@ fn emit_friendship(
     };
     for capability in cfg.capabilities() {
         let capability = capability_trait(names, &capability);
-        quote_into! { &mut items =>
+        items.extend(quote! {
             #[allow(unused, dead_code)]
             #trait_visibility trait #capability: #seal {
                 fn #conversion(self) -> #value;
             }
-        };
+        });
     }
     for friend in &cfg.friends {
         emit_friend(names, friend, &seal, &conversion, types, &mut items);
@@ -622,17 +580,17 @@ fn emit_friend(
         Anchor::path,
     );
 
-    quote_into! { out => impl #seal for #ty {} };
+    out.extend(quote! { impl #seal for #ty {} });
     for capability in &friend.capabilities {
         let capability = capability_trait(names, capability);
-        quote_into! { out =>
+        out.extend(quote! {
             impl #capability for #ty {
                 #[inline(always)]
                 fn #conversion(self) -> #value {
                     return #callback(self);
                 }
             }
-        };
+        });
     }
 }
 

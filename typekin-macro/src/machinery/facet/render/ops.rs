@@ -34,7 +34,10 @@ use proc_macro2::{
     Ident,
     TokenStream,
 };
-use quote::format_ident;
+use quote::{
+    format_ident,
+    quote,
+};
 use testable::testable;
 
 use crate::machinery::facet::render::num::bit_method;
@@ -51,10 +54,6 @@ use crate::machinery::friend::{
     Grant,
 };
 use crate::machinery::lib::Named as _;
-use crate::machinery::quote::{
-    quote,
-    quote_into,
-};
 use crate::machinery::values::{
     Num,
     OPS,
@@ -172,35 +171,35 @@ fn compare(variant: Variant) -> TokenStream {
         pub #konst trait Compare<Token>: #typekin + ::core::marker::Copy {
             /// `partial_cmp` with another value of the type.
             #[inline(always)]
-            fn compare(&self, __rhs: &Self) -> #ordering
+            fn compare(&self, rhs: &Self) -> #ordering
             where
                 #raw,
             {
-                let __lhs = <Self as Typekin>::raw(*self);
-                let __rhs = <Self as Typekin>::raw(*__rhs);
-                return ::core::cmp::PartialOrd::partial_cmp(&__lhs, &__rhs);
+                let lhs = <Self as Typekin>::raw(*self);
+                let rhs = <Self as Typekin>::raw(*rhs);
+                return ::core::cmp::PartialOrd::partial_cmp(&lhs, &rhs);
             }
 
-            /// `partial_cmp` with the friend `__R` on the right.
+            /// `partial_cmp` with the friend `R` on the right.
             #[inline(always)]
-            fn compare_friend<__R>(&self, __rhs: &__R) -> #ordering
+            fn compare_friend<R>(&self, rhs: &R) -> #ordering
             where
-                __R: #seal + ::core::marker::Copy,
+                R: #seal + ::core::marker::Copy,
                 #raw,
             {
-                let __lhs = <Self as Typekin>::raw(*self);
-                let __rhs = <__R as Seal<Self, Token>>::conversion(*__rhs);
-                return ::core::cmp::PartialOrd::partial_cmp(&__lhs, &__rhs);
+                let lhs = <Self as Typekin>::raw(*self);
+                let rhs = <R as Seal<Self, Token>>::conversion(*rhs);
+                return ::core::cmp::PartialOrd::partial_cmp(&lhs, &rhs);
             }
 
-            /// `partial_cmp` with the raw value `__lhs` on the left.
+            /// `partial_cmp` with the raw value `lhs` on the left.
             #[inline(always)]
-            fn compare_raw_left(__lhs: &Self::Raw, __rhs: &Self) -> #ordering
+            fn compare_raw_left(lhs: &Self::Raw, rhs: &Self) -> #ordering
             where
                 #raw,
             {
-                let __rhs = <Self as Typekin>::raw(*__rhs);
-                return ::core::cmp::PartialOrd::partial_cmp(__lhs, &__rhs);
+                let rhs = <Self as Typekin>::raw(*rhs);
+                return ::core::cmp::PartialOrd::partial_cmp(lhs, &rhs);
             }
         }
 
@@ -268,7 +267,7 @@ fn protocol(variant: Variant) -> TokenStream {
             #error_destruct
             {
                 return match W::try_construct(<Self as Seal<W, Token>>::conversion(self)) {
-                    ::core::result::Result::Ok(__it) => __it,
+                    ::core::result::Result::Ok(it) => it,
                     ::core::result::Result::Err(_) => crate::fail(W::FAILURE_VALUE),
                 };
             }
@@ -521,7 +520,7 @@ fn aspects(variant: Variant) -> TokenStream {
             type Out;
 
             /// The produced value, or the raw result where `W` rejects it.
-            fn produce(__raw: W::Raw) -> ::core::result::Result<Self::Out, W::Raw>;
+            fn produce(raw: W::Raw) -> ::core::result::Result<Self::Out, W::Raw>;
         }
 
         /// The result as `W`, validated.
@@ -538,10 +537,10 @@ fn aspects(variant: Variant) -> TokenStream {
             type Out = W;
 
             #[inline(always)]
-            fn produce(__raw: W::Raw) -> ::core::result::Result<W, W::Raw> {
-                return match W::try_construct(__raw) {
-                    ::core::result::Result::Ok(__it) => ::core::result::Result::Ok(__it),
-                    ::core::result::Result::Err(_) => ::core::result::Result::Err(__raw),
+            fn produce(raw: W::Raw) -> ::core::result::Result<W, W::Raw> {
+                return match W::try_construct(raw) {
+                    ::core::result::Result::Ok(it) => ::core::result::Result::Ok(it),
+                    ::core::result::Result::Err(_) => ::core::result::Result::Err(raw),
                 };
             }
         }
@@ -550,8 +549,8 @@ fn aspects(variant: Variant) -> TokenStream {
             type Out = W::Raw;
 
             #[inline(always)]
-            fn produce(__raw: W::Raw) -> ::core::result::Result<W::Raw, W::Raw> {
-                return ::core::result::Result::Ok(__raw);
+            fn produce(raw: W::Raw) -> ::core::result::Result<W::Raw, W::Raw> {
+                return ::core::result::Result::Ok(raw);
             }
         }
 
@@ -563,24 +562,24 @@ fn aspects(variant: Variant) -> TokenStream {
 
             /// The error of a rejected raw result (`Some`) or of no result
             /// (`None`).
-            fn op_error(__raw: ::core::option::Option<Self::Raw>) -> Self::OpError;
+            fn op_error(raw: ::core::option::Option<Self::Raw>) -> Self::OpError;
         }
 
         /// What a failing operator does.
         pub #konst trait Level<W: Typekin> {
             /// An operator's output, producing `T`.
-            type Out<__T>;
+            type Out<T>;
 
             /// Whether failures are reported, computing with `report`.
             const REPORTS: ::core::primitive::bool;
 
             /// The output of a raw result.
-            fn finish<P: #produce_w>(__raw: W::Raw) -> Self::Out<P::Out>
+            fn finish<P: #produce_w>(raw: W::Raw) -> Self::Out<P::Out>
             #out_destruct;
 
             /// The output of a raw result, `None` where there is none.
             fn finish_report<P: #produce_w>(
-                __raw: ::core::option::Option<W::Raw>,
+                raw: ::core::option::Option<W::Raw>,
             ) -> Self::Out<P::Out>
             #out_destruct;
         }
@@ -593,17 +592,17 @@ fn aspects(variant: Variant) -> TokenStream {
         pub struct Reports;
 
         #konst impl<W: Typekin> Level<W> for Panics {
-            type Out<__T> = __T;
+            type Out<T> = T;
 
             const REPORTS: ::core::primitive::bool = false;
 
             #[inline(always)]
             #[track_caller]
-            fn finish<P: #produce_w>(__raw: W::Raw) -> P::Out
+            fn finish<P: #produce_w>(raw: W::Raw) -> P::Out
             #out_destruct
             {
-                return match P::produce(__raw) {
-                    ::core::result::Result::Ok(__it) => __it,
+                return match P::produce(raw) {
+                    ::core::result::Result::Ok(it) => it,
                     ::core::result::Result::Err(_) => crate::fail(W::FAILURE_VALUE),
                 };
             }
@@ -611,13 +610,13 @@ fn aspects(variant: Variant) -> TokenStream {
             #[inline(always)]
             #[track_caller]
             fn finish_report<P: #produce_w>(
-                __raw: ::core::option::Option<W::Raw>,
+                raw: ::core::option::Option<W::Raw>,
             ) -> P::Out
             #out_destruct
             {
-                return match __raw {
-                    ::core::option::Option::Some(__raw) => match P::produce(__raw) {
-                        ::core::result::Result::Ok(__it) => __it,
+                return match raw {
+                    ::core::option::Option::Some(raw) => match P::produce(raw) {
+                        ::core::result::Result::Ok(it) => it,
                         ::core::result::Result::Err(_) => crate::fail(W::FAILURE_VALUE),
                     },
                     ::core::option::Option::None => crate::fail(W::FAILURE_OVERFLOW),
@@ -628,32 +627,32 @@ fn aspects(variant: Variant) -> TokenStream {
         #konst impl<W: #reported> Level<W> for Reports
         #op_error_destruct
         {
-            type Out<__T> = ::core::result::Result<__T, W::OpError>;
+            type Out<T> = ::core::result::Result<T, W::OpError>;
 
             const REPORTS: ::core::primitive::bool = true;
 
             #[inline(always)]
             fn finish<P: #produce_w>(
-                __raw: W::Raw,
+                raw: W::Raw,
             ) -> ::core::result::Result<P::Out, W::OpError>
             #out_destruct
             {
                 return <Self as Level<W>>::finish_report::<P>(
-                    ::core::option::Option::Some(__raw),
+                    ::core::option::Option::Some(raw),
                 );
             }
 
             #[inline(always)]
             fn finish_report<P: #produce_w>(
-                __raw: ::core::option::Option<W::Raw>,
+                raw: ::core::option::Option<W::Raw>,
             ) -> ::core::result::Result<P::Out, W::OpError>
             #out_destruct
             {
-                return match __raw {
-                    ::core::option::Option::Some(__raw) => match P::produce(__raw) {
-                        ::core::result::Result::Ok(__it) => ::core::result::Result::Ok(__it),
-                        ::core::result::Result::Err(__raw) => ::core::result::Result::Err(
-                            W::op_error(::core::option::Option::Some(__raw)),
+                return match raw {
+                    ::core::option::Option::Some(raw) => match P::produce(raw) {
+                        ::core::result::Result::Ok(it) => ::core::result::Result::Ok(it),
+                        ::core::result::Result::Err(raw) => ::core::result::Result::Err(
+                            W::op_error(::core::option::Option::Some(raw)),
                         ),
                     },
                     ::core::option::Option::None => {
@@ -692,9 +691,9 @@ fn arith_traits(variant: Variant) -> TokenStream {
             fn checked(#args) -> ::core::option::Option<W::Raw>;
         };
     };
-    let binary = forms(quote! { __lhs: W::Raw, __rhs: W::Raw });
-    let amount = forms(quote! { __lhs: W::Raw, __rhs: ::core::primitive::u32 });
-    let unary = forms(quote! { __lhs: W::Raw });
+    let binary = forms(quote! { lhs: W::Raw, rhs: W::Raw });
+    let amount = forms(quote! { lhs: W::Raw, rhs: ::core::primitive::u32 });
+    let unary = forms(quote! { lhs: W::Raw });
     let types = FACET_ARITHS.iter().map(|arith| {
         let name = format_ident!("{}", arith.name);
         let text = match arith.arithmetic {
@@ -749,7 +748,7 @@ fn some(value: TokenStream) -> TokenStream {
 /// The value, or `None` if the right side is 0.
 fn unless_zero(value: TokenStream) -> TokenStream {
     return quote! {
-        if <W::Raw as crate::num::Int>::is_zero(__rhs) {
+        if <W::Raw as crate::num::Int>::is_zero(rhs) {
             ::core::option::Option::None
         }
         else {
@@ -773,15 +772,15 @@ fn reported(
 fn clamped(value: TokenStream) -> TokenStream {
     return quote! {
         {
-            let __value = #value;
-            if __value < W::FLOOR {
+            let value = #value;
+            if value < W::FLOOR {
                 W::FLOOR
             }
-            else if __value > W::CEILING {
+            else if value > W::CEILING {
                 W::CEILING
             }
             else {
-                __value
+                value
             }
         }
     };
@@ -834,8 +833,8 @@ fn arith_bodies(
         }
         let method = bit_method(spec);
         let args = match spec.kind {
-            OpKind::Unary => quote! { __lhs },
-            _ => quote! { __lhs, __rhs },
+            OpKind::Unary => quote! { lhs },
+            _ => quote! { lhs, rhs },
         };
         let value = quote! {
             <W::Raw as crate::num::Int>::#method(#args)
@@ -880,7 +879,7 @@ fn arith_bodies(
             let zero = is_division(spec).then(|| {
                 return quote! {
                     ::core::option::Option::None
-                        if <W::Raw as crate::num::Int>::is_zero(__rhs) =>
+                        if <W::Raw as crate::num::Int>::is_zero(rhs) =>
                     {
                         crate::fail(W::FAILURE_DIVISION_BY_ZERO)
                     }
@@ -888,7 +887,7 @@ fn arith_bodies(
             });
             let value = quote! {
                 match #checked {
-                    ::core::option::Option::Some(__value) => __value,
+                    ::core::option::Option::Some(value) => value,
                     #zero
                     ::core::option::Option::None => crate::fail(W::FAILURE_OVERFLOW),
                 }
@@ -949,13 +948,13 @@ fn arith_impl(
     let op = format_ident!("{}", spec.trait_name);
     let (trait_name, args) = match spec.kind {
         OpKind::Arith | OpKind::Bitwise => {
-            (quote! { Arith }, quote! { __lhs: W::Raw, __rhs: W::Raw })
+            (quote! { Arith }, quote! { lhs: W::Raw, rhs: W::Raw })
         }
         OpKind::Shift => (
             quote! { ArithAmount },
-            quote! { __lhs: W::Raw, __rhs: ::core::primitive::u32 },
+            quote! { lhs: W::Raw, rhs: ::core::primitive::u32 },
         ),
-        OpKind::Unary => (quote! { ArithUnary }, quote! { __lhs: W::Raw }),
+        OpKind::Unary => (quote! { ArithUnary }, quote! { lhs: W::Raw }),
     };
     let saturation = (arith.arithmetic == Some(Arithmetic::Saturating))
         .then(|| quote! { W: Saturation, });
@@ -1027,8 +1026,8 @@ fn bodies(
     };
     let checked = quote! {
         return match #arith::checked(#args) {
-            ::core::option::Option::Some(__raw) => match <#produce as Produce<#w>>::produce(__raw) {
-                ::core::result::Result::Ok(__it) => ::core::option::Option::Some(__it),
+            ::core::option::Option::Some(raw) => match <#produce as Produce<#w>>::produce(raw) {
+                ::core::result::Result::Ok(it) => ::core::option::Option::Some(it),
                 ::core::result::Result::Err(_) => ::core::option::Option::None,
             },
             ::core::option::Option::None => ::core::option::Option::None,
@@ -1060,7 +1059,7 @@ impl CheckedExtensions {
             spec.checked.name(),
             spec.symbol,
         ));
-        quote_into! { &mut self.tokens =>
+        self.tokens.extend(quote! {
             #trait_doc
             pub #konst trait #name<Token>: Sized {
                 /// The produced value, or `None` if the operation or
@@ -1069,7 +1068,7 @@ impl CheckedExtensions {
                 #[track_caller]
                 #method
             }
-        };
+        });
         self.names.push(name);
     }
 }
@@ -1127,30 +1126,29 @@ fn dispatch(
     let method = format_ident!("{}", spec.method);
     let checked = format_ident!("{}", spec.checked.name());
     let slot_bound =
-        variant.bound(quote! { #slots<__R, Token, #op = DefaultBody> });
+        variant.bound(quote! { #slots<R, Token, #op = DefaultBody> });
     let seal = variant.bound(quote! { Seal<W, Token> });
     let arith = variant.bound(quote! { Arith<W, op::#op> });
-    let destruct = destruct(variant).map(|it| quote! { __R: #it, });
+    let destruct = destruct(variant).map(|it| quote! { R: #it, });
     let w = quote! { W };
     let (output, value) = outputs(&w);
     let body_destruct = body_destruct(variant, &w);
     let arith_path = quote! { <W::Arith as Arith<W, op::#op>> };
-    let (body, checked_body) =
-        bodies(&w, &arith_path, &quote! { __lhs, __rhs });
+    let (body, checked_body) = bodies(&w, &arith_path, &quote! { lhs, rhs });
     let rhs_doc = doc(&format!(
         "The right-hand side `Rhs` of `{}` on a type, under its \
         expansion's `Token`.",
         spec.symbol,
     ));
-    let dispatch = quote! { #rhs_trait<__R, Token> };
+    let dispatch = quote! { #rhs_trait<R, Token> };
     let bound = variant.bound(dispatch.clone());
     let forward = quote! {
-        fn #checked<__R>(self, __rhs: __R)
+        fn #checked<R>(self, rhs: R)
             -> ::core::option::Option<<Self as #dispatch>::Value>
         where
             Self: #bound,
         {
-            return <Self as #dispatch>::#checked(self, __rhs);
+            return <Self as #dispatch>::#checked(self, rhs);
         }
     };
     extensions.push(variant, spec, forward);
@@ -1164,16 +1162,16 @@ fn dispatch(
             type Value;
 
             /// The operator.
-            fn #method(self, __rhs: Rhs) -> Self::Output;
+            fn #method(self, rhs: Rhs) -> Self::Output;
 
             /// Its checked form: `None` where it fails.
-            fn #checked(self, __rhs: Rhs) -> ::core::option::Option<Self::Value>;
+            fn #checked(self, rhs: Rhs) -> ::core::option::Option<Self::Value>;
         }
 
-        #konst impl<W, __R, Token> #rhs_trait<__R, Token> for W
+        #konst impl<W, R, Token> #rhs_trait<R, Token> for W
         where
             W: #slot_bound,
-            __R: #seal,
+            R: #seal,
             W::Arith: #arith,
             #destruct
             #body_destruct
@@ -1183,16 +1181,16 @@ fn dispatch(
 
             #[inline(always)]
             #[track_caller]
-            fn #method(self, __rhs: __R) -> Self::Output {
-                let __lhs = <W as Typekin>::raw(self);
-                let __rhs = <__R as Seal<W, Token>>::conversion(__rhs);
+            fn #method(self, rhs: R) -> Self::Output {
+                let lhs = <W as Typekin>::raw(self);
+                let rhs = <R as Seal<W, Token>>::conversion(rhs);
                 #body
             }
 
             #[inline(always)]
-            fn #checked(self, __rhs: __R) -> ::core::option::Option<Self::Value> {
-                let __lhs = <W as Typekin>::raw(self);
-                let __rhs = <__R as Seal<W, Token>>::conversion(__rhs);
+            fn #checked(self, rhs: R) -> ::core::option::Option<Self::Value> {
+                let lhs = <W as Typekin>::raw(self);
+                let rhs = <R as Seal<W, Token>>::conversion(rhs);
                 #checked_body
             }
         }
@@ -1216,7 +1214,7 @@ fn operand_dispatch(
     let name = format_ident!("{}", spec.apply_trait());
     let apply = spec.apply_method();
     let bound = variant.bound(quote! {
-        #rhs_trait<__R, Token, Output = #output>
+        #rhs_trait<R, Token, Output = #output>
     });
     let description = doc(&format!(
         "Operand-side dispatch for `{}`. Forwards to `W`'s `{rhs_trait}` \
@@ -1228,16 +1226,16 @@ fn operand_dispatch(
         pub #konst trait #name<W: Aspects, Token>: Sized {
             /// Apply the operator with `Self` on the right.
             #[track_caller]
-            fn #apply(__lhs: W, __rhs: Self) -> #output;
+            fn #apply(lhs: W, rhs: Self) -> #output;
         }
 
-        #konst impl<W: Aspects, __R, Token> #name<W, Token> for __R
+        #konst impl<W: Aspects, R, Token> #name<W, Token> for R
         where
             W: #bound,
         {
             #[inline(always)]
-            fn #apply(__lhs: W, __rhs: Self) -> #output {
-                return #rhs_trait::<_, Token>::#method(__lhs, __rhs);
+            fn #apply(lhs: W, rhs: Self) -> #output {
+                return #rhs_trait::<_, Token>::#method(lhs, rhs);
             }
         }
     };
@@ -1265,14 +1263,14 @@ fn per_type(
         _ => (
             quote! { Shift },
             quote! { ArithAmount },
-            quote! { __rhs: ::core::primitive::u32, },
-            quote! { __rhs },
+            quote! { rhs: ::core::primitive::u32, },
+            quote! { rhs },
             "The shifts of a type by a raw amount, under its expansion's \
             `Token`.",
         ),
     };
     let trait_doc = doc(text);
-    let args = quote! { __lhs, #amount };
+    let args = quote! { lhs, #amount };
     let dispatch = quote! { #name<Token> };
     let bound = variant.bound(dispatch.clone());
     let methods = OPS.iter().filter(|spec| spec.kind == kind).map(|spec| {
@@ -1310,7 +1308,7 @@ fn per_type(
             where
                 #bounds
             {
-                let __lhs = <Self as Typekin>::raw(self);
+                let lhs = <Self as Typekin>::raw(self);
                 #body
             }
 
@@ -1320,7 +1318,7 @@ fn per_type(
             where
                 #bounds
             {
-                let __lhs = <Self as Typekin>::raw(self);
+                let lhs = <Self as Typekin>::raw(self);
                 #checked_body
             }
         };

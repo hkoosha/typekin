@@ -14,7 +14,10 @@ use proc_macro2::{
     Ident,
     TokenStream,
 };
-use quote::format_ident;
+use quote::{
+    format_ident,
+    quote,
+};
 use testable::testable;
 
 use crate::machinery::facet::render::traits::{
@@ -23,7 +26,6 @@ use crate::machinery::facet::render::traits::{
 };
 use crate::machinery::facet::render::wrap::built_ok;
 use crate::machinery::lib::Named as _;
-use crate::machinery::quote::quote;
 use crate::typ::bitflag::methods::{
     self,
     BitOps,
@@ -95,7 +97,7 @@ fn flag_enum(variant: Variant) -> TokenStream {
             fn name(self) -> &'static ::core::primitive::str;
 
             /// The variant of this name.
-            fn from_name(__name: &::core::primitive::str) -> ::core::option::Option<Self>;
+            fn from_name(name: &::core::primitive::str) -> ::core::option::Option<Self>;
 
             /// The variant's bits.
             fn raw(self) -> #raw;
@@ -144,7 +146,7 @@ fn flag_enum(variant: Variant) -> TokenStream {
             fn iter_defined_names(
             ) -> impl ::core::iter::Iterator<Item = (&'static ::core::primitive::str, Self::Value)> {
                 return <Self as FlagEnumNonConst>::iter()
-                    .map(|__flag| (__flag.name(), __flag.into_value()));
+                    .map(|flag| (flag.name(), flag.into_value()));
             }
         }
     };
@@ -175,12 +177,12 @@ fn flag_set(variant: Variant) -> TokenStream {
         flag: quote! { Self::Flag },
         bits: quote! { Typekin::raw(self) },
         from_bits: quote! {
-            match Self::try_construct(__bits) {
-                ::core::result::Result::Ok(__it) => __it,
+            match Self::try_construct(bits) {
+                ::core::result::Result::Ok(it) => it,
                 ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_VALUE),
             }
         },
-        try_from_bits: built_ok(quote! { __bits }),
+        try_from_bits: built_ok(quote! { bits }),
         known: quote! { Self::ALL },
         zero: quote! { <Self::Raw as #int>::ZERO },
         iter_flags: quote! { flags::IterFlags::<Self> },
@@ -273,16 +275,16 @@ fn iterator(
     let fns = methods::iter_fns(
         kind,
         &flag,
-        &quote! { <__T::Raw as #int>::ZERO },
+        &quote! { <T::Raw as #int>::ZERO },
         &ops,
-        &quote! { __T::try_construct },
+        &quote! { T::try_construct },
     );
     return quote! {
         pub struct #name<#generics> {
             #fields
         }
 
-        impl<#generics> ::core::iter::Iterator for #name<__T> {
+        impl<#generics> ::core::iter::Iterator for #name<T> {
             type Item = #item;
 
             #fns
@@ -296,15 +298,15 @@ fn flags_module() -> TokenStream {
     let ops = BitOps {
         int: Some(int.clone()),
     };
-    let raw = quote! { <__F::Value as Typekin>::Raw };
+    let raw = quote! { <F::Value as Typekin>::Raw };
     let format = methods::format_body(
-        &quote! { __F },
-        &quote! { __bits },
+        &quote! { F },
+        &quote! { bits },
         &ops,
         |remaining| quote! { #int::unsigned_bits(#remaining) },
     );
     let parse = methods::parse_body(
-        &quote! { __F },
+        &quote! { F },
         &raw,
         &quote! { <#raw as #int>::ZERO },
         &ops,
@@ -315,7 +317,7 @@ fn flags_module() -> TokenStream {
         |hex, invalid| {
             return quote! {
                 match <#raw as #int>::from_hex_bits(#hex) {
-                    ::core::option::Option::Some(__value) => __value,
+                    ::core::option::Option::Some(value) => value,
                     ::core::option::Option::None => {
                         return ::core::result::Result::Err(#invalid);
                     }
@@ -329,32 +331,32 @@ fn flags_module() -> TokenStream {
         "IterItems",
         quote! {
             pub(super) index: ::core::primitive::usize,
-            pub(super) flag: ::core::marker::PhantomData<__T>,
+            pub(super) flag: ::core::marker::PhantomData<T>,
         },
-        quote! { __T: FlagEnum },
-        quote! { __T },
-        quote! { __T },
+        quote! { T: FlagEnum },
+        quote! { T },
+        quote! { T },
     );
     let value_fields = quote! {
-        pub(super) source: __T::Raw,
-        pub(super) remaining: __T::Raw,
+        pub(super) source: T::Raw,
+        pub(super) remaining: T::Raw,
         pub(super) index: ::core::primitive::usize,
     };
     let flags = iterator(
         IterKind::Flags,
         "IterFlags",
         value_fields.clone(),
-        quote! { __T: FlagSet },
-        quote! { __T::Flag },
-        quote! { __T::Flag },
+        quote! { T: FlagSet },
+        quote! { T::Flag },
+        quote! { T::Flag },
     );
     let values = iterator(
         IterKind::Values,
         "IterValues",
         value_fields,
-        quote! { __T: FlagSet },
-        quote! { __T },
-        quote! { __T::Flag },
+        quote! { T: FlagSet },
+        quote! { T },
+        quote! { T::Flag },
     );
     return quote! {
         /// The text grammar of bitflag values, names and hexadecimal bits
@@ -369,32 +371,32 @@ fn flags_module() -> TokenStream {
 
             #rejection
 
-            /// The names of the variants of `F` that `__bits` hold, joined by
+            /// The names of the variants of `F` that `bits` hold, joined by
             /// ` | `, then the remaining bits in hexadecimal. A variant is
-            /// named while `__bits` hold all of it and the bits not named yet
+            /// named while `bits` hold all of it and the bits not named yet
             /// some of it, as in `bitflags`: a zero variant never, one that
             /// only repeats named variants not.
             // A loop over every variant, so `#[inline]`, not `always`: the
             // optimizer decides.
             #[inline]
-            pub fn format<__F: FlagEnum>(
-                __bits: #raw,
-                __formatter: &mut ::core::fmt::Formatter<'_>,
+            pub fn format<F: FlagEnum>(
+                bits: #raw,
+                formatter: &mut ::core::fmt::Formatter<'_>,
             ) -> ::core::fmt::Result {
                 #format
             }
 
-            /// The bits of `__source`, names of the variants of `F` and
+            /// The bits of `source`, names of the variants of `F` and
             /// hexadecimal bits separated by ` | `, without any other spaces.
             // A loop over every name, so `#[inline]`, not `always`: the
             // optimizer decides.
             #[inline]
-            pub fn parse<__F: FlagEnum>(
-                __source: &::core::primitive::str,
+            pub fn parse<F: FlagEnum>(
+                source: &::core::primitive::str,
             ) -> ::core::result::Result<#raw, Rejection> {
                 #parse
 
-                return ::core::result::Result::Ok(__bits);
+                return ::core::result::Result::Ok(bits);
             }
 
             /// The variants of a flag enum.

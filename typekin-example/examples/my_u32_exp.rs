@@ -12,7 +12,7 @@
 #![feature(step_trait)]
 
 #[doc(hidden)]
-mod my_u32 {
+mod __my_u32 {
     #[repr(transparent)]
     #[derive(::core::marker::Copy)]
     #[derive_const(::core::clone::Clone)]
@@ -30,7 +30,6 @@ mod my_u32 {
     #[allow(private_bounds)]
     #[allow(clippy::unnecessary_cast)]
     #[allow(clippy::manual_range_contains)]
-    #[allow(clippy::redundant_pattern)]
     #[allow(clippy::question_mark)]
     #[allow(clippy::self_named_constructors)]
     #[allow(clippy::incompatible_msrv)]
@@ -47,7 +46,7 @@ mod my_u32 {
         const trait Seal {
             fn conv_my_u32(self) -> u32;
         }
-        const trait _Make: [const] Seal {
+        const trait Make: [const] Seal {
             #[inline(always)]
             fn make(self) -> MyU32
             where
@@ -80,15 +79,15 @@ mod my_u32 {
                 return super::MyFriend::my_conv(self);
             }
         }
-        const impl _Make for super::MyFriend {}
-        const impl _Make for MyU32 {}
+        const impl Make for super::MyFriend {}
+        const impl Make for MyU32 {}
         const impl Seal for u16 {
             #[inline(always)]
             fn conv_my_u32(self) -> u32 {
                 return self as u32;
             }
         }
-        const impl _Make for u16 {}
+        const impl Make for u16 {}
         const impl Seal for u32 {
             #[inline(always)]
             fn conv_my_u32(self) -> u32 {
@@ -96,7 +95,7 @@ mod my_u32 {
             }
         }
         const impl Bit for u32 {}
-        const impl _Make for u32 {}
+        const impl Make for u32 {}
         const impl Math for u32 {}
         const impl Rel for u32 {}
         const impl Seal for u8 {
@@ -105,7 +104,7 @@ mod my_u32 {
                 return self as u32;
             }
         }
-        const impl _Make for u8 {}
+        const impl Make for u8 {}
         #[cfg(any(target_pointer_width = "16", target_pointer_width = "32"))]
         const impl Seal for usize {
             #[inline(always)]
@@ -114,7 +113,7 @@ mod my_u32 {
             }
         }
         #[cfg(any(target_pointer_width = "16", target_pointer_width = "32"))]
-        const impl _Make for usize {}
+        const impl Make for usize {}
         #[doc(hidden)]
         #[allow(private_interfaces)]
         pub const trait AddRhs {
@@ -799,16 +798,16 @@ mod my_u32 {
             #[inline(always)]
             pub const fn of<T>(it: T) -> MyU32
             where
-                T: [const] _Make + [const] core::marker::Destruct,
+                T: [const] Make + [const] core::marker::Destruct,
             {
-                return <T as _Make>::make(it);
+                return <T as Make>::make(it);
             }
             #[inline(always)]
             pub const fn try_of<T>(it: T) -> Result<MyU32, u32>
             where
-                T: [const] _Make + [const] core::marker::Destruct,
+                T: [const] Make + [const] core::marker::Destruct,
             {
-                return <T as _Make>::try_make(it);
+                return <T as Make>::try_make(it);
             }
             #[must_use]
             #[inline(always)]
@@ -2218,7 +2217,7 @@ mod my_u32 {
     };
 }
 #[allow(unused_imports)]
-pub use my_u32::MyU32;
+pub use __my_u32::MyU32;
 
 #[derive(Copy)]
 #[derive_const(Clone)]

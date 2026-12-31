@@ -25,9 +25,12 @@
 //!
 //! # Generated names
 //!
-//! Variables in generated code are called `__value`, so that they never clash
-//! with yours. Inside the module they can be called `value`, unless you use
-//! this name yourself in the attribute or the type ([`Envelope::emission`]).
+//! Few names of yours exist inside the module: the type, its generic
+//! parameters, and the names that you chose in the attribute. Where one could
+//! be the same as a variable, it must not start with a lowercase letter
+//! ([`check_case`]). So a generated variable can simply be called `value`.
+//! Generated items and parameters start with a capital letter, so `T` becomes
+//! `__T` if you use it yourself ([`Envelope::taken`]).
 
 use std::cell::{
     Cell,
@@ -44,12 +47,13 @@ use proc_macro2::{
     TokenStream,
     TokenTree,
 };
-use quote::ToTokens;
-use syn::ext::IdentExt as _;
-use syn::parse::{
-    Parse,
-    ParseStream,
+use quote::{
+    ToTokens,
+    quote,
+    quote_spanned,
 };
+use syn::ext::IdentExt as _;
+use syn::parse::Parse;
 use syn::spanned::Spanned as _;
 use syn::visit_mut::VisitMut;
 use syn::{
@@ -74,23 +78,14 @@ use syn::{
 use testable::testable;
 
 use crate::machinery::carrier::items_name;
-use crate::machinery::lib::{
-    Key,
-    Named as _,
-};
 use crate::machinery::lit::LitMacro;
 use crate::machinery::names::{
     ItemName,
     NameKey,
     Names,
+    Taken,
     check_beside,
-};
-use crate::machinery::quote::{
-    Emission,
-    Readable,
-    generated_name,
-    quote,
-    quote_spanned,
+    check_case,
 };
 use crate::machinery::runner::{
     MkErr,
@@ -150,148 +145,9 @@ impl HideIn {
 pub(crate) trait HideCfg {
     /// Whether the type is hidden.
     fn hide_in(&self) -> &HideIn;
-    /// Whether `with = human_readable` is set.
-    fn human_readable(&self) -> bool;
-    /// The names you used in the attribute.
-    fn written(&self) -> &Written;
-}
-
-/// The names you used in the attribute and in the type. Generated variables
-/// can't have the same names. Words of typekin, such as `domain` or `nightly`,
-/// don't count, because they are not in the generated code.
-#[derive(Clone, Debug, Default)]
-pub(crate) struct Written(BTreeSet<String>);
-
-/// The settings whose values are only words of typekin, text or numbers.
-const VOCABULARY: [Key; 19] = [
-    Key::Allow,
-    Key::Case,
-    Key::Chars,
-    Key::Forbid,
-    Key::Konst,
-    Key::Len,
-    Key::Math,
-    Key::Message,
-    Key::Noun,
-    Key::Overlay,
-    Key::Prove,
-    Key::Repr,
-    Key::Round,
-    Key::Serde,
-    Key::Std,
-    Key::Storage,
-    Key::UnsafeCode,
-    Key::With,
-    Key::Without,
-];
-
-impl Written {
-    /// The names in the attribute.
-    pub(crate) fn of(input: ParseStream) -> Self {
-        let mut this = Self::default();
-        this.entries(input.cursor().token_stream());
-        return this;
-    }
-
-    /// Reads a list such as `domain = 1..=5, friend = Port`.
-    fn entries(
-        &mut self,
-        tokens: TokenStream,
-    ) {
-        let tokens = tokens.into_iter().collect::<Vec<_>>();
-        for entry in tokens.split(|it| is_punct(Some(it), ',')) {
-            let [
-                TokenTree::Ident(key),
-                TokenTree::Punct(eq),
-                value @ ..,
-            ] = entry
-            else {
-                self.values(entry);
-                continue;
-            };
-            if eq.as_char() != '=' || eq.spacing() != Spacing::Alone {
-                self.values(entry);
-                continue;
-            }
-            match Key::of(&key.to_string()) {
-                Some(Key::Domain) => self.paths(value),
-                Some(key) if VOCABULARY.contains(&key) => {}
-                _ => self.values(value),
-            }
-        }
-    }
-
-    /// The names in a domain. Only the start of a path can be yours: `checks`
-    /// in `checks::odd(_)`. In `self::check(_)`, it is the name after `self`.
-    fn paths(
-        &mut self,
-        tokens: &[TokenTree],
-    ) {
-        for (index, token) in tokens.iter().enumerate() {
-            let TokenTree::Ident(ident) = token
-            else {
-                continue;
-            };
-            let anchored = index
-                .checked_sub(2)
-                .is_some_and(|it| is_path_separator(tokens, it))
-                && matches!(
-                    index.checked_sub(3).map(|it| &tokens[it]),
-                    Some(TokenTree::Ident(it)) if it == "self" || it == "super"
-                );
-            if anchored || starts_path(tokens, index) {
-                self.0.insert(ident.to_string());
-            }
-        }
-    }
-
-    /// The names in any other value. After `::`, a name can't clash with a
-    /// variable, so it doesn't count.
-    fn values(
-        &mut self,
-        tokens: &[TokenTree],
-    ) {
-        for (index, token) in tokens.iter().enumerate() {
-            match token {
-                TokenTree::Group(group)
-                    if group.delimiter() == Delimiter::Bracket =>
-                {
-                    self.entries(group.stream());
-                }
-                TokenTree::Group(group) => {
-                    self.values(
-                        &group.stream().into_iter().collect::<Vec<_>>(),
-                    );
-                }
-                TokenTree::Ident(ident) => {
-                    let segment = index
-                        .checked_sub(2)
-                        .is_some_and(|it| is_path_separator(tokens, it));
-                    if !segment {
-                        self.0.insert(ident.to_string());
-                    }
-                }
-                TokenTree::Punct(_) | TokenTree::Literal(_) => {}
-            }
-        }
-        self.paths(tokens);
-    }
-
-    /// All names in the type.
-    fn add(
-        &mut self,
-        tokens: TokenStream,
-    ) {
-        for token in tokens {
-            match token {
-                TokenTree::Group(group) => self.add(group.stream()),
-                TokenTree::Ident(ident) => {
-                    self.0.insert(ident.to_string());
-                }
-                TokenTree::Punct(_) | TokenTree::Literal(_) => {}
-            }
-        }
-    }
+    /// The names that you chose for other generated types, such as
+    /// `error = PortError`.
+    fn chosen(&self) -> Vec<&Ident>;
 }
 
 /// Names that work everywhere without an import. They get no `super::`, because
@@ -972,12 +828,11 @@ pub(crate) struct Envelope {
     tree: Option<Embedded>,
     /// Whether the documentation may have links.
     links: bool,
-    /// The names you used.
-    written: Written,
+    /// Your names that exist inside the module: the generic parameters and the
+    /// names that you chose.
+    own: BTreeSet<String>,
     /// Keeps the anchor set.
     anchored: Option<Anchored>,
-    /// Keeps the rules for `human_readable` set.
-    _readable: Option<Readable>,
 }
 
 impl Envelope {
@@ -988,15 +843,32 @@ impl Envelope {
         tree: Option<&impl EmbeddedTree>,
     ) -> syn::Result<Self> {
         let declared = item.visibility_mut().clone();
-        let mut written = cfg.written().clone();
-        written.add(item.to_token_stream());
-        let readable = cfg
-            .human_readable()
-            .then(|| Readable::enter(written.0.clone()));
+        let chosen = cfg.chosen();
+        check_case(item.ident())?;
+        for name in &chosen {
+            check_case(name)?;
+        }
+        for parameter in item.generics_mut().const_params() {
+            check_case(&parameter.ident)?;
+        }
+        let own = item
+            .generics_mut()
+            .params
+            .iter()
+            .map(|it| match it {
+                GenericParam::Type(it) => it.ident.to_string(),
+                GenericParam::Const(it) => it.ident.to_string(),
+                GenericParam::Lifetime(it) => it.lifetime.ident.to_string(),
+            })
+            .chain(chosen.iter().map(|it| it.to_string()))
+            .collect();
         let module = cfg.hide_in().module_for(item.ident());
         let tree = tree
             .map(|tree| tree.embed(&declared, module.is_some()))
             .transpose()?;
+        for (_, node) in tree.iter().flat_map(|it| &it.nodes) {
+            check_case(node)?;
+        }
         let anchored = module.as_ref().map(|_| {
             let nodes = tree.iter().flat_map(|it| &it.nodes);
             let own = item.ident().to_string();
@@ -1023,35 +895,24 @@ impl Envelope {
             ],
             tree,
             links,
-            written,
+            own,
             anchored,
-            _readable: readable,
         });
     }
 
-    /// The rules for generated names. Inside the module, `__value` can become
-    /// `value`, except if one of your names, or another type in the module, is
-    /// called that. If the type is not hidden, the names keep their `__`.
+    /// Sets the names that generated items and parameters must not have. If the
+    /// type is not hidden, all of them keep their `__`.
     ///
-    /// Some names are only added later: error types, the proof for text
-    /// literals and the macro for literals. They can't clash, because no
-    /// generated variable has such a name.
-    pub(crate) fn emission(&self) -> Emission {
-        if !self.is_hidden() {
-            return Emission::reserve();
-        }
-        let names = self.written.0.iter().cloned();
-        let exports = self.exports.iter().map(|(_, it)| it.to_string());
-        let beside = self.beside.iter().map(|it| it.name.to_string());
-        let nodes = self.tree.iter().flat_map(|it| &it.nodes);
-        let nodes = nodes.map(|(_, it)| it.to_string());
-        let mut taken = names.chain(exports).chain(beside).chain(nodes).set();
-        let released = taken
-            .iter()
-            .filter_map(|it| generated_name(it).map(str::to_owned))
-            .vec();
-        taken.extend(released);
-        return Emission::release(taken);
+    /// Some names are only added later: error types without a name of yours,
+    /// the proof for text literals and the macro for literals. They can't clash,
+    /// because no other generated item has such a name.
+    pub(crate) fn taken(&self) -> Taken {
+        return Taken::enter(self.is_hidden().then(|| {
+            let beside = self.beside.iter().map(|it| it.name.to_string());
+            let nodes = self.tree.iter().flat_map(|it| &it.nodes);
+            let nodes = nodes.map(|(_, it)| it.to_string());
+            return self.own.iter().cloned().chain(beside).chain(nodes).set();
+        }));
     }
 
     /// Whether the type is hidden.
@@ -1109,16 +970,13 @@ impl Envelope {
         return Ok(());
     }
 
-    /// The macro for literals. It is used in your code and not in the module,
-    /// so its variables keep their `__`.
+    /// The macro for literals. Its variables have a `__`, because it is used in
+    /// your code and not in the module.
     pub(crate) fn lit_definition(
         &mut self,
         lit: &LitMacro,
     ) -> TokenStream {
-        let definition = {
-            let _body = Emission::reserve();
-            lit.definition(&self.declared, self.is_hidden())
-        };
+        let definition = lit.definition(&self.declared, self.is_hidden());
         self.exports
             .push((self.declared.clone(), lit.name().clone()));
         return definition;
@@ -1133,7 +991,6 @@ impl Envelope {
         mut item: impl Hideable,
         implementation: TokenStream,
     ) -> TokenStream {
-        let _outside = Emission::reserve();
         let tree = self.tree.as_ref().map(|it| &it.items);
         let Some(module) = &self.module
         else {

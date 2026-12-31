@@ -27,9 +27,6 @@ pub(crate) mod lit;
 /// The names of everything that typekin generates.
 pub(crate) mod names;
 
-/// `quote!`, but it writes generated names with their final spelling.
-pub(crate) mod quote;
-
 /// Small helpers for text, errors and lists, and for running a macro.
 pub(crate) mod runner;
 

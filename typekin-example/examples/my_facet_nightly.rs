@@ -13,7 +13,7 @@
 
 use typekin::prelude::*;
 
-#[typekin::integral(konst = nightly, with = human_readable)]
+#[typekin::integral(konst = nightly)]
 pub struct MyU32(u32);
 
 // Generic callers can use the facet crate in a constant, too.

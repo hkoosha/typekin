@@ -13,7 +13,10 @@ use proc_macro2::{
     Span,
     TokenStream,
 };
-use quote::ToTokens;
+use quote::{
+    ToTokens,
+    quote,
+};
 use syn::{
     Field,
     Fields,
@@ -65,12 +68,7 @@ use crate::machinery::lit::LitMacro;
 use crate::machinery::names::{
     Names,
     ResolvedNames,
-};
-use crate::machinery::quote::{
-    Emission,
     generated,
-    quote,
-    quote_into,
 };
 use crate::machinery::runner::MkErr;
 use crate::machinery::values::{
@@ -125,9 +123,9 @@ pub(crate) fn ekran(
 ) -> syn::Result<TokenStream> {
     attr.derived_default = take_derive(&mut item.attrs, StdTrait::Default)?;
     let mut envelope = Envelope::new(&*attr, &mut item, attr.tree.as_ref())?;
-    // From here on, generated names are written without `__` where that is
-    // safe. So this must come first.
-    let _emission = envelope.emission();
+    // From here on, generated items and parameters are written without `__`
+    // where that is safe. So this must come first.
+    let _taken = envelope.taken();
     let target = NumericTarget::new(item.ident.clone(), item.generics.clone());
     let field = value_field(&item)?;
     let raw = value_type(attr.kind, field)?;
@@ -641,12 +639,9 @@ impl Ctx {
             target.has_generics(),
             facet,
         );
-        let inline_validation = {
-            let _reserve = Emission::reserve();
-            inlines_validation(
-                &cfg.validation.emit(&quote! { __value }).to_token_stream(),
-            )
-        };
+        let inline_validation = inlines_validation(
+            &cfg.validation.emit(&quote! { value }).to_token_stream(),
+        );
         let failure = match translate(true, cfg.wide.panic_at, false) {
             Some(Translation::Pass) => Some(match &error {
                 Some(error) => quote! { #error },
@@ -756,7 +751,7 @@ impl Maker {
             .ctx
             .cfg
             .validation
-            .emit(&quote! { __value })
+            .emit(&quote! { value })
             .to_token_stream();
     }
 
@@ -959,11 +954,11 @@ impl Maker {
             }
         };
         let konst = Konst::konst(is_konst);
-        quote_into! { out =>
+        out.extend(quote! {
             #konst impl #impl_generics #path for #ty #where_clause {
                 #body
             }
-        };
+        });
     }
 
     /// Makes a value from a number that is known to be valid.
@@ -1049,7 +1044,7 @@ impl Maker {
             (&check, self.storage.refusable(&raw))
             && validation.checks()
         {
-            let constructed = self.target.construct_storage(quote! { __value });
+            let constructed = self.target.construct_storage(quote! { value });
             let body =
                 validation.construct_stored(on_invalid, stored, constructed);
             return quote! { #force #body };
@@ -1114,7 +1109,7 @@ impl Maker {
     ) -> TokenStream {
         let el = &self.el;
         let body = self.construction(
-            quote! { __raw },
+            quote! { raw },
             Check::DebugOnly(violated),
             OnInvalid::Panic(violated.to_string()),
         );
@@ -1125,7 +1120,7 @@ impl Maker {
             #[must_use]
             #[inline(always)]
             #track_caller
-            pub(self) #konst fn #name(__raw: #el) -> Self {
+            pub(self) #konst fn #name(raw: #el) -> Self {
                 #body
             }
         };

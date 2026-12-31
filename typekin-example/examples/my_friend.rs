@@ -11,7 +11,6 @@
 // FORMAT:  ^ID......^ ^STATE.^ ^UNUSED^ ^DATA..^
 #[typekin::integral(
     without = external,
-    with = human_readable,
     konst = nightly,
     mapped = [
         Math + Rel for id_to_header(PageId),

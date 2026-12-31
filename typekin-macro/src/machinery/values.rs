@@ -23,7 +23,10 @@ use proc_macro2::{
     Span,
     TokenStream,
 };
-use quote::ToTokens;
+use quote::{
+    ToTokens,
+    quote,
+};
 use testable::testable;
 use typekin_proof::IntValue;
 use typekin_proof::internal::closure::IntOp;
@@ -33,7 +36,6 @@ use crate::machinery::lib::{
     Named,
     assert_in_order,
 };
-use crate::machinery::quote::quote;
 
 /// How many bits a `usize` has.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

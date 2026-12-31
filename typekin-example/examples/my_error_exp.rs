@@ -28,7 +28,7 @@ const fn is_multiple_of_five(value: u32) -> bool {
 }
 
 #[doc(hidden)]
-mod interval_ms {
+mod __interval_ms {
     #[repr(transparent)]
     #[derive(
         ::core::marker::Copy,
@@ -111,19 +111,19 @@ mod interval_ms {
     impl core::error::Error for IntervalMsParseError {}
     #[doc(hidden)]
     #[macro_export]
-    macro_rules! typekin_interval_ms_5a1be919d44d7dc1 {
+    macro_rules! __typekin_interval_ms_5a1be919d44d7dc1 {
         (const $value: expr) => {
             const {
                 {
                     #[allow(clippy::redundant_pattern)]
-                    let value = match IntervalMs::try_make($value) {
-                        ::core::result::Result::Ok(value @ _) => {
+                    let __value = match IntervalMs::try_make($value) {
+                        ::core::result::Result::Ok(__value @ _) => {
                             const _: () = ::core::assert!(
                                 <IntervalMs as ::typekin::proof::IntKin>::DOMAIN
                                     .declaration()
                                     == 6493039584930004417u64
                             );
-                            value
+                            __value
                         }
                         ::core::result::Result::Err(_) => ::core::panic!(
                             "{}",
@@ -133,21 +133,21 @@ mod interval_ms {
                             ),
                         ),
                     };
-                    value
+                    __value
                 }
             }
         };
         ($value: expr) => {{
-            const TYPEKIN_LIT_5A1BE919D44D7DC1: IntervalMs = {
+            const __TYPEKIN_LIT_5A1BE919D44D7DC1: IntervalMs = {
                 #[allow(clippy::redundant_pattern)]
-                let value = match IntervalMs::try_make($value) {
-                    ::core::result::Result::Ok(value @ _) => {
+                let __value = match IntervalMs::try_make($value) {
+                    ::core::result::Result::Ok(__value @ _) => {
                         const _: () = ::core::assert!(
                             <IntervalMs as ::typekin::proof::IntKin>::DOMAIN
                                 .declaration()
                                 == 6493039584930004417u64
                         );
-                        value
+                        __value
                     }
                     ::core::result::Result::Err(_) => ::core::panic!(
                         "{}",
@@ -157,21 +157,20 @@ mod interval_ms {
                         ),
                     ),
                 };
-                value
+                __value
             };
-            TYPEKIN_LIT_5A1BE919D44D7DC1
+            __TYPEKIN_LIT_5A1BE919D44D7DC1
         }};
     }
     #[doc = " A compile-time checked [`IntervalMs`] literal."]
     #[doc(inline)]
     #[allow(unused_imports)]
-    pub use typekin_interval_ms_5a1be919d44d7dc1 as interval_ms;
+    pub use __typekin_interval_ms_5a1be919d44d7dc1 as interval_ms;
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
     #[allow(private_bounds)]
     #[allow(clippy::unnecessary_cast)]
     #[allow(clippy::manual_range_contains)]
-    #[allow(clippy::redundant_pattern)]
     #[allow(clippy::question_mark)]
     #[allow(clippy::self_named_constructors)]
     #[allow(clippy::incompatible_msrv)]
@@ -1943,16 +1942,16 @@ mod interval_ms {
     };
 }
 #[allow(unused_imports)]
-pub use interval_ms::IntervalMs;
+pub use __interval_ms::IntervalMs;
 #[allow(unused_imports)]
-pub use interval_ms::IntervalMsError;
+pub use __interval_ms::IntervalMsError;
 #[allow(unused_imports)]
-pub use interval_ms::IntervalMsParseError;
+pub use __interval_ms::IntervalMsParseError;
 #[allow(unused_imports)]
-pub use interval_ms::interval_ms;
+pub use __interval_ms::interval_ms;
 
 #[doc(hidden)]
-mod retry_limit {
+mod __retry_limit {
     #[repr(transparent)]
     #[derive(
         ::core::marker::Copy,
@@ -2067,19 +2066,19 @@ mod retry_limit {
     impl core::error::Error for RetryLimitParseError {}
     #[doc(hidden)]
     #[macro_export]
-    macro_rules! typekin_retry_limit_d76168b63e6297ed {
+    macro_rules! __typekin_retry_limit_d76168b63e6297ed {
         (const $value: expr) => {
             const {
                 {
                     #[allow(clippy::redundant_pattern)]
-                    let value = match RetryLimit::try_make($value) {
-                        ::core::result::Result::Ok(value @ _) => {
+                    let __value = match RetryLimit::try_make($value) {
+                        ::core::result::Result::Ok(__value @ _) => {
                             const _: () = ::core::assert!(
                                 <RetryLimit as ::typekin::proof::IntKin>::DOMAIN
                                     .declaration()
                                     == 15519800922835425261u64
                             );
-                            value
+                            __value
                         }
                         ::core::result::Result::Err(_) => ::core::panic!(
                             "{}",
@@ -2089,21 +2088,21 @@ mod retry_limit {
                             ),
                         ),
                     };
-                    value
+                    __value
                 }
             }
         };
         ($value: expr) => {{
-            const TYPEKIN_LIT_D76168B63E6297ED: RetryLimit = {
+            const __TYPEKIN_LIT_D76168B63E6297ED: RetryLimit = {
                 #[allow(clippy::redundant_pattern)]
-                let value = match RetryLimit::try_make($value) {
-                    ::core::result::Result::Ok(value @ _) => {
+                let __value = match RetryLimit::try_make($value) {
+                    ::core::result::Result::Ok(__value @ _) => {
                         const _: () = ::core::assert!(
                             <RetryLimit as ::typekin::proof::IntKin>::DOMAIN
                                 .declaration()
                                 == 15519800922835425261u64
                         );
-                        value
+                        __value
                     }
                     ::core::result::Result::Err(_) => ::core::panic!(
                         "{}",
@@ -2113,21 +2112,20 @@ mod retry_limit {
                         ),
                     ),
                 };
-                value
+                __value
             };
-            TYPEKIN_LIT_D76168B63E6297ED
+            __TYPEKIN_LIT_D76168B63E6297ED
         }};
     }
     #[doc = " A compile-time checked [`RetryLimit`] literal."]
     #[doc(inline)]
     #[allow(unused_imports)]
-    pub use typekin_retry_limit_d76168b63e6297ed as retry_limit;
+    pub use __typekin_retry_limit_d76168b63e6297ed as retry_limit;
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
     #[allow(private_bounds)]
     #[allow(clippy::unnecessary_cast)]
     #[allow(clippy::manual_range_contains)]
-    #[allow(clippy::redundant_pattern)]
     #[allow(clippy::question_mark)]
     #[allow(clippy::self_named_constructors)]
     #[allow(clippy::incompatible_msrv)]
@@ -3730,16 +3728,16 @@ mod retry_limit {
     };
 }
 #[allow(unused_imports)]
-pub use retry_limit::RetryLimit;
+pub use __retry_limit::RetryLimit;
 #[allow(unused_imports)]
-pub use retry_limit::RetryLimitError;
+pub use __retry_limit::RetryLimitError;
 #[allow(unused_imports)]
-pub use retry_limit::RetryLimitParseError;
+pub use __retry_limit::RetryLimitParseError;
 #[allow(unused_imports)]
-pub use retry_limit::retry_limit;
+pub use __retry_limit::retry_limit;
 
 #[doc(hidden)]
-mod gauge {
+mod __gauge {
     #[repr(transparent)]
     #[derive(
         ::core::marker::Copy,
@@ -3828,7 +3826,6 @@ mod gauge {
     #[allow(private_bounds)]
     #[allow(clippy::unnecessary_cast)]
     #[allow(clippy::manual_range_contains)]
-    #[allow(clippy::redundant_pattern)]
     #[allow(clippy::question_mark)]
     #[allow(clippy::self_named_constructors)]
     #[allow(clippy::incompatible_msrv)]
@@ -5467,14 +5464,14 @@ mod gauge {
     };
 }
 #[allow(unused_imports)]
-pub use gauge::Gauge;
+pub use __gauge::Gauge;
 #[allow(unused_imports)]
-pub use gauge::GaugeError;
+pub use __gauge::GaugeError;
 #[allow(unused_imports)]
-pub use gauge::GaugeParseError;
+pub use __gauge::GaugeParseError;
 
 #[doc(hidden)]
-mod slug {
+mod __slug {
     #[repr(transparent)]
     #[derive(
         ::core::clone::Clone,
@@ -5517,7 +5514,6 @@ mod slug {
 
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
-    #[allow(clippy::redundant_pattern)]
     #[allow(clippy::self_named_constructors)]
     #[allow(clippy::diverging_sub_expression)]
     #[allow(clippy::multiple_bound_locations)]
@@ -5785,13 +5781,13 @@ mod slug {
     };
 }
 #[allow(unused_imports)]
-pub use slug::Slug;
+pub use __slug::Slug;
 #[allow(unused_imports)]
-pub use slug::SlugError;
+pub use __slug::SlugError;
 const _: fn(Slug) -> String = Slug::into_inner;
 
 #[doc(hidden)]
-mod username {
+mod __username {
     #[repr(transparent)]
     #[derive(
         ::core::clone::Clone,
@@ -5847,7 +5843,6 @@ mod username {
 
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
-    #[allow(clippy::redundant_pattern)]
     #[allow(clippy::self_named_constructors)]
     #[allow(clippy::diverging_sub_expression)]
     #[allow(clippy::multiple_bound_locations)]
@@ -6113,13 +6108,13 @@ mod username {
     };
 }
 #[allow(unused_imports)]
-pub use username::Username;
+pub use __username::Username;
 #[allow(unused_imports)]
-pub use username::UsernameError;
+pub use __username::UsernameError;
 const _: fn(Username) -> String = Username::into_inner;
 
 #[doc(hidden)]
-mod step {
+mod __step {
     #[repr(transparent)]
     #[derive(
         ::core::marker::Copy,
@@ -6352,45 +6347,44 @@ mod step {
     impl core::error::Error for StepParseError {}
     #[doc(hidden)]
     #[macro_export]
-    macro_rules! typekin_step_27ff7355cccb4770 {
+    macro_rules! __typekin_step_27ff7355cccb4770 {
         (const $value: expr) => {
             const {
                 {
-                    #[allow(clippy::redundant_pattern)]let value = match Step::try_make($value){
-                        ::core::result::Result::Ok(value@_) => {
+                    #[allow(clippy::redundant_pattern)]let __value = match Step::try_make($value){
+                        ::core::result::Result::Ok(__value@_) => {
                             const _: () =  ::core::assert!(<Step as ::typekin::proof::IntKin> ::DOMAIN.declaration()==2882149098885695344u64);
-                            value
+                            __value
                         }::core::result::Result::Err(_) =>  ::core::panic!("{}", ::core::concat!("Step: literal not in 1..=100 or rejected by is_multiple_of_five: ", ::core::stringify!($value)),),
                     };
-                    value
+                    __value
                 }
             }
         };
         ($value: expr) => {
             {
-                const TYPEKIN_LIT_27FF7355CCCB4770: Step = {
-                    #[allow(clippy::redundant_pattern)]let value = match Step::try_make($value){
-                        ::core::result::Result::Ok(value@_) => {
+                const __TYPEKIN_LIT_27FF7355CCCB4770: Step = {
+                    #[allow(clippy::redundant_pattern)]let __value = match Step::try_make($value){
+                        ::core::result::Result::Ok(__value@_) => {
                             const _: () =  ::core::assert!(<Step as ::typekin::proof::IntKin> ::DOMAIN.declaration()==2882149098885695344u64);
-                            value
+                            __value
                         }::core::result::Result::Err(_) =>  ::core::panic!("{}", ::core::concat!("Step: literal not in 1..=100 or rejected by is_multiple_of_five: ", ::core::stringify!($value)),),
                     };
-                    value
+                    __value
                 };
-                TYPEKIN_LIT_27FF7355CCCB4770
+                __TYPEKIN_LIT_27FF7355CCCB4770
             }
         };
     }
     #[doc = " A compile-time checked [`Step`] literal."]
     #[doc(inline)]
     #[allow(unused_imports)]
-    pub use typekin_step_27ff7355cccb4770 as step;
+    pub use __typekin_step_27ff7355cccb4770 as step;
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
     #[allow(private_bounds)]
     #[allow(clippy::unnecessary_cast)]
     #[allow(clippy::manual_range_contains)]
-    #[allow(clippy::redundant_pattern)]
     #[allow(clippy::question_mark)]
     #[allow(clippy::self_named_constructors)]
     #[allow(clippy::incompatible_msrv)]
@@ -7892,13 +7886,13 @@ mod step {
     };
 }
 #[allow(unused_imports)]
-pub use step::Step;
+pub use __step::Step;
 #[allow(unused_imports)]
-pub use step::StepError;
+pub use __step::StepError;
 #[allow(unused_imports)]
-pub use step::StepParseError;
+pub use __step::StepParseError;
 #[allow(unused_imports)]
-pub use step::step;
+pub use __step::step;
 
 fn interval(raw: u32) -> Result<IntervalMs, Box<dyn std::error::Error>> {
     // Every generated error is a `core::error::Error`.

@@ -564,9 +564,6 @@ pub(crate) enum NumericFlag {
     /// Allows what only a nightly compiler can do, such as `Step` (ADR 0010).
     /// `const` functions have their own setting, `konst = nightly`.
     Nightly,
-    /// Leaves out the `__` in front of generated names, so that the generated
-    /// code is easier to read.
-    HumanReadable,
 }
 
 impl Flag for NumericFlag {
@@ -635,7 +632,6 @@ impl Flag for NumericFlag {
         FlagRow::on(Self::SelfBit, "self_bit"),
         FlagRow::on(Self::External, "external"),
         FlagRow::off(Self::Nightly, "nightly"),
-        FlagRow::off(Self::HumanReadable, "human_readable"),
     ];
 
     fn index(self) -> u32 {

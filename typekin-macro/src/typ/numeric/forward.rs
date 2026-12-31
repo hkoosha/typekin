@@ -11,7 +11,10 @@ use proc_macro2::{
     Ident,
     TokenStream,
 };
-use quote::format_ident;
+use quote::{
+    format_ident,
+    quote,
+};
 use syn::{
     Path,
     parse_quote,
@@ -50,11 +53,6 @@ use crate::machinery::lib::{
     Named as _,
     OnInvalid,
     Output,
-};
-use crate::machinery::quote::{
-    binding,
-    quote,
-    quote_into,
 };
 use crate::machinery::values::FnName;
 use crate::typ::numeric::cfg::{
@@ -286,7 +284,7 @@ impl Maker {
         let (doc, body) =
             self.core_fwd_body(row, translation, body, out.helpers);
 
-        quote_into! { &mut out.tokens =>
+        out.tokens.extend(quote! {
             #doc
             #must_use
             #[inline(always)]
@@ -294,7 +292,7 @@ impl Maker {
             #visibility #konst fn #name(#(#parameters),*) -> #output {
                 #body
             }
-        }
+        });
     }
 
     /// Whether a method is `const`. Some methods of the primitive are only
@@ -455,7 +453,7 @@ impl Maker {
                     self.fwd_konst(row),
                     helpers,
                 );
-                let result = map_some(call, &quote! { #constructor(__value) });
+                let result = map_some(call, &quote! { #constructor(value) });
                 quote! { return #result; }
             }
             Ret::Pair(first, second) => {
@@ -744,8 +742,8 @@ impl Maker {
         let doc = self.forward_proof_doc(row, body.fails);
         let constructor =
             self.option_constructor(body.fails, is_konst, out.helpers);
-        let result = map_some(&body.tokens, &quote! { #constructor(__value) });
-        quote_into! { &mut out.tokens =>
+        let result = map_some(&body.tokens, &quote! { #constructor(value) });
+        out.tokens.extend(quote! {
             #doc
             #must_use
             #[inline(always)]
@@ -756,7 +754,7 @@ impl Maker {
             ) -> ::core::option::Option<Self> {
                 return #result;
             }
-        }
+        });
     }
 
     /// `result_or_panic`: makes a value from a result and panics if it is not
@@ -775,7 +773,7 @@ impl Maker {
         let el = &self.el;
         let konst = Konst::konst(forwards.unwrap_or(false));
         let body = self.construction(
-            quote! { __value },
+            quote! { value },
             Check::Validate,
             OnInvalid::Panic(self.message(Failure::Result)),
         );
@@ -788,7 +786,7 @@ impl Maker {
             #must_use
             #[inline(always)]
             #track_caller
-            pub(self) #konst fn result_or_panic(__value: #el) -> Self {
+            pub(self) #konst fn result_or_panic(value: #el) -> Self {
                 #body
             }
         };
@@ -812,36 +810,36 @@ impl Maker {
         if let Some(is_konst) = helpers.make {
             let konst = Konst::konst(is_konst);
             let body = self.construction(
-                quote! { __value },
+                quote! { value },
                 Check::Validate,
                 OnInvalid::None,
             );
-            quote_into! { &mut stream =>
+            stream.extend(quote! {
                 #must_use
                 #[inline(always)]
                 #track_caller
                 pub(self) #konst fn make(
-                    __value: #el,
+                    value: #el,
                 ) -> ::core::option::Option<Self> {
                     #body
                 }
-            }
+            });
         }
         if helpers.proven {
             let (items, proven) =
                 (&self.ctx.items, self.ctx.names.get(NumericName::ProvenFn));
-            quote_into! { &mut stream =>
+            stream.extend(quote! {
                 #must_use
                 #[inline(always)]
                 #track_caller
                 pub(self) const fn make_proven(
-                    __value: #el,
+                    value: #el,
                 ) -> ::core::option::Option<Self> {
                     return ::core::option::Option::Some(
-                        #items::#proven(__value),
+                        #items::#proven(value),
                     );
                 }
-            }
+            });
         }
         return stream;
     }
@@ -849,7 +847,7 @@ impl Maker {
 
 /// The name of a variable in the generated code.
 fn local(name: impl Display) -> Ident {
-    return binding(&format!("__{name}"));
+    return format_ident!("{name}");
 }
 
 /// Applies `found` to the value in `option`. `found` is code that uses `value`.
@@ -859,7 +857,7 @@ pub(crate) fn map_some(
 ) -> TokenStream {
     return quote! {
         match #option {
-            ::core::option::Option::Some(__value @ _) => #found,
+            ::core::option::Option::Some(value) => #found,
             ::core::option::Option::None => ::core::option::Option::None,
         }
     };

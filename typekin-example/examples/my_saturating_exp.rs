@@ -7,7 +7,7 @@
 use typekin::prelude::*;
 
 #[doc(hidden)]
-mod volume {
+mod __volume {
     #[repr(transparent)]
     #[derive(
         ::core::marker::Copy,
@@ -153,14 +153,14 @@ mod volume {
             const {
                 {
                     #[allow(clippy::redundant_pattern)]
-                    let value = match Volume::try_make($value) {
-                        ::core::result::Result::Ok(value @ _) => {
+                    let __value = match Volume::try_make($value) {
+                        ::core::result::Result::Ok(__value @ _) => {
                             const _: () = ::core::assert!(
                                 <Volume as ::typekin::proof::IntKin>::DOMAIN
                                     .declaration()
                                     == 1759162449706186192u64
                             );
-                            value
+                            __value
                         }
                         ::core::result::Result::Err(_) => ::core::panic!(
                             "{}",
@@ -170,21 +170,21 @@ mod volume {
                             ),
                         ),
                     };
-                    value
+                    __value
                 }
             }
         };
         ($value: expr) => {{
-            const TYPEKIN_LIT_1869CCED74F175D0: Volume = {
+            const __TYPEKIN_LIT_1869CCED74F175D0: Volume = {
                 #[allow(clippy::redundant_pattern)]
-                let value = match Volume::try_make($value) {
-                    ::core::result::Result::Ok(value @ _) => {
+                let __value = match Volume::try_make($value) {
+                    ::core::result::Result::Ok(__value @ _) => {
                         const _: () = ::core::assert!(
                             <Volume as ::typekin::proof::IntKin>::DOMAIN
                                 .declaration()
                                 == 1759162449706186192u64
                         );
-                        value
+                        __value
                     }
                     ::core::result::Result::Err(_) => ::core::panic!(
                         "{}",
@@ -194,9 +194,9 @@ mod volume {
                         ),
                     ),
                 };
-                value
+                __value
             };
-            TYPEKIN_LIT_1869CCED74F175D0
+            __TYPEKIN_LIT_1869CCED74F175D0
         }};
     }
     #[allow(unused_imports)]
@@ -206,7 +206,6 @@ mod volume {
     #[allow(private_bounds)]
     #[allow(clippy::unnecessary_cast)]
     #[allow(clippy::manual_range_contains)]
-    #[allow(clippy::redundant_pattern)]
     #[allow(clippy::question_mark)]
     #[allow(clippy::self_named_constructors)]
     #[allow(clippy::incompatible_msrv)]
@@ -1033,12 +1032,12 @@ mod volume {
     };
 }
 #[allow(unused_imports)]
-use volume::Volume;
+use __volume::Volume;
 #[allow(unused_imports)]
-use volume::volume;
+use __volume::volume;
 
 #[doc(hidden)]
-mod balance {
+mod __balance {
     #[repr(transparent)]
     #[derive(
         ::core::marker::Copy,
@@ -1185,14 +1184,14 @@ mod balance {
             const {
                 {
                     #[allow(clippy::redundant_pattern)]
-                    let value = match Balance::try_make($value) {
-                        ::core::result::Result::Ok(value @ _) => {
+                    let __value = match Balance::try_make($value) {
+                        ::core::result::Result::Ok(__value @ _) => {
                             const _: () = ::core::assert!(
                                 <Balance as ::typekin::proof::IntKin>::DOMAIN
                                     .declaration()
                                     == 13467292304261562676u64
                             );
-                            value
+                            __value
                         }
                         ::core::result::Result::Err(_) => ::core::panic!(
                             "{}",
@@ -1202,21 +1201,21 @@ mod balance {
                             ),
                         ),
                     };
-                    value
+                    __value
                 }
             }
         };
         ($value: expr) => {{
-            const TYPEKIN_LIT_BAE56EFF79DCC134: Balance = {
+            const __TYPEKIN_LIT_BAE56EFF79DCC134: Balance = {
                 #[allow(clippy::redundant_pattern)]
-                let value = match Balance::try_make($value) {
-                    ::core::result::Result::Ok(value @ _) => {
+                let __value = match Balance::try_make($value) {
+                    ::core::result::Result::Ok(__value @ _) => {
                         const _: () = ::core::assert!(
                             <Balance as ::typekin::proof::IntKin>::DOMAIN
                                 .declaration()
                                 == 13467292304261562676u64
                         );
-                        value
+                        __value
                     }
                     ::core::result::Result::Err(_) => ::core::panic!(
                         "{}",
@@ -1226,9 +1225,9 @@ mod balance {
                         ),
                     ),
                 };
-                value
+                __value
             };
-            TYPEKIN_LIT_BAE56EFF79DCC134
+            __TYPEKIN_LIT_BAE56EFF79DCC134
         }};
     }
     #[allow(unused_imports)]
@@ -1238,7 +1237,6 @@ mod balance {
     #[allow(private_bounds)]
     #[allow(clippy::unnecessary_cast)]
     #[allow(clippy::manual_range_contains)]
-    #[allow(clippy::redundant_pattern)]
     #[allow(clippy::question_mark)]
     #[allow(clippy::self_named_constructors)]
     #[allow(clippy::incompatible_msrv)]
@@ -2117,9 +2115,9 @@ mod balance {
     };
 }
 #[allow(unused_imports)]
-use balance::Balance;
+use __balance::Balance;
 #[allow(unused_imports)]
-use balance::balance;
+use __balance::balance;
 
 fn main() {
     let loud = Volume::try_make(90).unwrap();

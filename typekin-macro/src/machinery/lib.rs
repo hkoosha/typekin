@@ -20,7 +20,11 @@ use proc_macro2::{
     TokenStream,
     TokenTree,
 };
-use quote::ToTokens;
+use quote::{
+    ToTokens,
+    quote,
+    quote_spanned,
+};
 use syn::ext::IdentExt as _;
 use syn::parse::{
     Parse,
@@ -56,9 +60,9 @@ use crate::machinery::flags::{
     Flags,
 };
 use crate::machinery::hide::Hideable;
-use crate::machinery::quote::{
-    quote,
-    quote_spanned,
+use crate::machinery::names::{
+    generated,
+    lifetime,
 };
 use crate::machinery::runner::{
     MkErr,
@@ -466,15 +470,18 @@ pub(crate) fn serde_impls(
     serialize: &TokenStream,
     deserialize: Option<&TokenStream>,
 ) -> TokenStream {
+    let serializer = generated("__S");
+    let deserializer = generated("__D");
+    let de = lifetime("__de");
     let deserialize = deserialize.map(|body| {
         return quote! {
-            impl<'__de> ::serde::Deserialize<'__de> for #ty {
+            impl<#de> ::serde::Deserialize<#de> for #ty {
                 #[inline(always)]
-                fn deserialize<__D>(
-                    __deserializer: __D,
-                ) -> ::core::result::Result<Self, __D::Error>
+                fn deserialize<#deserializer>(
+                    deserializer: #deserializer,
+                ) -> ::core::result::Result<Self, #deserializer::Error>
                 where
-                    __D: ::serde::Deserializer<'__de>,
+                    #deserializer: ::serde::Deserializer<#de>,
                 {
                     #body
                 }
@@ -484,12 +491,12 @@ pub(crate) fn serde_impls(
     return quote! {
         impl ::serde::Serialize for #ty {
             #[inline(always)]
-            fn serialize<__S>(
+            fn serialize<#serializer>(
                 &self,
-                __serializer: __S,
-            ) -> ::core::result::Result<__S::Ok, __S::Error>
+                serializer: #serializer,
+            ) -> ::core::result::Result<#serializer::Ok, #serializer::Error>
             where
-                __S: ::serde::Serializer,
+                #serializer: ::serde::Serializer,
             {
                 #serialize
             }
@@ -542,8 +549,8 @@ pub(crate) enum ScopeLint {
     UnnecessaryCast,
     /// `RangeInclusive::contains` is not `const`, so the code compares by hand.
     ManualRangeContains,
-    /// The code writes `__value @ _`. If you have a constant with this name, it
-    /// is an error and not silently a pattern (ADR 0013).
+    /// The macro for literals writes `__value @ _`. If you have a constant with
+    /// this name, it is an error and not silently a pattern (ADR 0013).
     RedundantPattern,
     /// `?` doesn't work in a `const fn`.
     QuestionMark,
@@ -599,7 +606,6 @@ pub(crate) const NUMERIC_LINTS: &[ScopeLint] = &[
     ScopeLint::PrivateBounds,
     ScopeLint::UnnecessaryCast,
     ScopeLint::ManualRangeContains,
-    ScopeLint::RedundantPattern,
     ScopeLint::QuestionMark,
     ScopeLint::SelfNamedConstructors,
     ScopeLint::IncompatibleMsrv,
@@ -612,7 +618,6 @@ pub(crate) const NUMERIC_LINTS: &[ScopeLint] = &[
 pub(crate) const TEXT_LINTS: &[ScopeLint] = &[
     ScopeLint::DeadCode,
     ScopeLint::UnusedQualifications,
-    ScopeLint::RedundantPattern,
     ScopeLint::SelfNamedConstructors,
     ScopeLint::DivergingSubExpression,
     ScopeLint::MultipleBoundLocations,
@@ -665,7 +670,7 @@ pub(crate) fn unwrap_or_panic(
     let panic = panic_with(message);
     return quote! {
         match #expr {
-            ::core::result::Result::Ok(__value @ _) => __value,
+            ::core::result::Result::Ok(value) => value,
             ::core::result::Result::Err(_) => {
                 #panic
             }
@@ -681,7 +686,7 @@ pub(crate) fn fail_on_none(
     let panic = panic_with(message);
     return quote! {
         match #expr {
-            ::core::option::Option::Some(__value @ _) => __value,
+            ::core::option::Option::Some(value) => value,
             ::core::option::Option::None => {
                 #panic
             }
@@ -1028,9 +1033,9 @@ pub(crate) fn unit_error(
             #[inline(always)]
             fn fmt(
                 &self,
-                __formatter: &mut ::core::fmt::Formatter<'_>,
+                formatter: &mut ::core::fmt::Formatter<'_>,
             ) -> ::core::fmt::Result {
-                return __formatter.write_str(#message);
+                return formatter.write_str(#message);
             }
         }
 
@@ -1117,13 +1122,13 @@ impl ErrorEnum<'_> {
             let (display, message) = (&it.display, &it.message);
             let Some(context) = &it.context
             else {
-                return quote! { #display => __formatter.write_str(#message), };
+                return quote! { #display => formatter.write_str(#message), };
             };
             let head = format!("{message}: ");
             let head = it.head.clone().unwrap_or_else(|| quote! { #head });
             return quote! {
                 #display => {
-                    __formatter.write_str(#head)?;
+                    formatter.write_str(#head)?;
                     #context
                 }
             };
@@ -1151,7 +1156,7 @@ impl ErrorEnum<'_> {
                 #[inline(always)]
                 fn fmt(
                     &self,
-                    __formatter: &mut ::core::fmt::Formatter<'_>,
+                    formatter: &mut ::core::fmt::Formatter<'_>,
                 ) -> ::core::fmt::Result {
                     return match #scrutinee {
                         #(#displays)*
@@ -1295,7 +1300,7 @@ impl Validation {
         let (valid, _, fail) = on_invalid.branches(constructed);
         return quote! {
             if #self {
-                if let ::core::option::Option::Some(__value @ _) = #stored {
+                if let ::core::option::Option::Some(value) = #stored {
                     return #valid;
                 }
             }

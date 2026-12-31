@@ -24,6 +24,8 @@ use proc_macro2::{
 use quote::{
     ToTokens as _,
     format_ident,
+    quote,
+    quote_spanned,
 };
 use syn::ext::IdentExt as _;
 use syn::spanned::Spanned;
@@ -74,12 +76,8 @@ use crate::machinery::names::{
     ItemName,
     Names,
     ResolvedNames,
-};
-use crate::machinery::quote::{
-    Emission,
-    quote,
-    quote_into,
-    quote_spanned,
+    generated,
+    lifetime,
 };
 use crate::machinery::runner::{
     MkErr,
@@ -166,7 +164,7 @@ pub(crate) fn ekran(
         envelope.export(outer.clone(), maker.names.item(BitflagName::Value))?;
     }
     envelope.carrier(maker.vl_name(NumericName::Items))?;
-    let _emission = envelope.emission();
+    let _taken = envelope.taken();
     let lit_definition = lit.as_ref().map(|lit| envelope.lit_definition(lit));
     let lit_guard = lit.as_ref().map(LitMacro::guard);
     let lit_items = lit_definition.map(|definition| {
@@ -271,6 +269,24 @@ struct ValueText {
     display: bool,
     /// Whether there is `FromStr`, for both types.
     from_str: bool,
+}
+
+/// The helper type that writes a set as text for Serde.
+const SERDE_FLAG_VALUE: &str = "__SerdeFlagValue";
+
+/// The helper type that reads a flag for Serde.
+const SERDE_FLAG_VISITOR: &str = "__SerdeFlagVisitor";
+
+/// The helper type that reads a set for Serde.
+const SERDE_VALUE_VISITOR: &str = "__SerdeFlagValueVisitor";
+
+/// The name of an iterator, if it does not come from the facet crate.
+fn iterator_name(kind: IterKind) -> Ident {
+    return generated(match kind {
+        IterKind::Items => "__IterItems",
+        IterKind::Flags => "__IterFlags",
+        IterKind::Values => "__IterValues",
+    });
 }
 
 /// Which functions are `const`. Each field is `const` or nothing.
@@ -493,22 +509,19 @@ impl Maker {
         self.check_variant_constants()?;
         // The check of a value, or a call of `is_valid` if that would be too
         // long (`zz::inlines_validation`).
-        let inlined = {
-            let _reserve = Emission::reserve();
-            zz::inlines_validation(
-                &self
-                    .cfg
-                    .int
-                    .validation
-                    .emit(&quote! { __bits })
-                    .to_token_stream(),
-            )
-        };
+        let inlined = zz::inlines_validation(
+            &self
+                .cfg
+                .int
+                .validation
+                .emit(&quote! { bits })
+                .to_token_stream(),
+        );
         let vl = self.ekran_vl(envelope.is_hidden());
         // This must be written first, because `numeric` takes the settings
         // below.
         let (before, after, parse_error) = {
-            let bits = quote! { __bits };
+            let bits = quote! { bits };
             let validation = match inlined {
                 true => self.cfg.int.validation.emit(&bits),
                 false => {
@@ -699,8 +712,8 @@ impl Maker {
             try_from_bits: self.vl_try_from_bits_body(),
             known: quote! { #known },
             zero: quote! { 0 },
-            iter_flags: quote! { __IterFlags },
-            iter_values: quote! { __IterValues },
+            iter_flags: iterator_name(IterKind::Flags).into_token_stream(),
+            iter_values: iterator_name(IterKind::Values).into_token_stream(),
             items: quote! { #ty::iter() },
             ops: BitOps { int: None },
         };
@@ -713,10 +726,10 @@ impl Maker {
         let or_panic = self.vl_or_panic();
         let mut values = TokenStream::new();
         for it in &self.items {
-            quote_into! { &mut values =>
+            values.extend(quote! {
                 #[allow(non_upper_case_globals)]
                 pub const #it: Self = #or_panic(#ty::#it as #el);
-            };
+            });
         }
         return values;
     }
@@ -774,7 +787,7 @@ impl Maker {
         let unstorable = self.messages.panic(self.storage.unstorable());
         let storage = self
             .storage
-            .storage_expression(quote! { __bits }, &unstorable);
+            .storage_expression(quote! { bits }, &unstorable);
         return quote! { #constructor(#storage) };
     }
 
@@ -782,11 +795,11 @@ impl Maker {
     fn vl_from_bits_body(&self) -> TokenStream {
         if !self.cfg.int.validation.has_validation() {
             let or_panic = self.vl_or_panic();
-            return quote! { #or_panic(__bits) };
+            return quote! { #or_panic(bits) };
         }
 
         return zz::unwrap_or_panic(
-            quote! { Self::try_make(__bits) },
+            quote! { Self::try_make(bits) },
             &self.messages.panic(Failure::Value),
         );
     }
@@ -796,14 +809,14 @@ impl Maker {
     fn vl_try_from_bits_body(&self) -> TokenStream {
         if !self.cfg.int.validation.has_validation() {
             return quote! {
-                ::core::option::Option::Some(Self::from_bits_retain(__bits))
+                ::core::option::Option::Some(Self::from_bits_retain(bits))
             };
         }
 
         return quote! {
-            match Self::try_make(__bits) {
-                ::core::result::Result::Ok(__value @ _) => {
-                    ::core::option::Option::Some(__value)
+            match Self::try_make(bits) {
+                ::core::result::Result::Ok(value) => {
+                    ::core::option::Option::Some(value)
                 }
                 ::core::result::Result::Err(_) => ::core::option::Option::None,
             }
@@ -835,7 +848,7 @@ impl Maker {
         if let Some(facet) = self.cfg.int.facet() {
             let flags = facet.item("flags");
             return quote! {
-                return #flags::format::<#ty>(#bits, __formatter);
+                return #flags::format::<#ty>(#bits, formatter);
             };
         }
         let unsigned = &self.unsigned;
@@ -868,8 +881,8 @@ impl Maker {
                 let flags = facet.item("flags");
                 let rejected = fail(Failure::Syntax);
                 quote! {
-                    let __bits = match #flags::parse::<#ty>(__source) {
-                        ::core::result::Result::Ok(__bits @ _) => __bits,
+                    let bits = match #flags::parse::<#ty>(source) {
+                        ::core::result::Result::Ok(bits) => bits,
                         ::core::result::Result::Err(_) => {
                             return ::core::result::Result::Err(#rejected);
                         }
@@ -885,8 +898,8 @@ impl Maker {
                 |hex, invalid| {
                     return quote! {
                         match <#unsigned>::from_str_radix(#hex, 16) {
-                            ::core::result::Result::Ok(__value @ _) => {
-                                __value as #el
+                            ::core::result::Result::Ok(value) => {
+                                value as #el
                             }
                             ::core::result::Result::Err(_) => {
                                 return ::core::result::Result::Err(#invalid);
@@ -917,7 +930,7 @@ impl Maker {
                 #[inline(always)]
                 fn fmt(
                     &self,
-                    __formatter: &mut ::core::fmt::Formatter<'_>,
+                    formatter: &mut ::core::fmt::Formatter<'_>,
                 ) -> ::core::fmt::Result {
                     #body
                 }
@@ -953,9 +966,9 @@ impl Maker {
 
                 #[inline(always)]
                 fn from_str(
-                    __source: &::core::primitive::str,
+                    source: &::core::primitive::str,
                 ) -> ::core::result::Result<Self, Self::Err> {
-                    return Self::from_name(__source).ok_or(());
+                    return Self::from_name(source).ok_or(());
                 }
             }
 
@@ -964,7 +977,7 @@ impl Maker {
 
                 #[inline(always)]
                 fn from_str(
-                    __source: &::core::primitive::str,
+                    source: &::core::primitive::str,
                 ) -> ::core::result::Result<Self, Self::Err> {
                     #body
                 }
@@ -1042,8 +1055,8 @@ impl Maker {
         ]
         .map(|(serialize, deserialize)| {
             return (
-                quote! { return #serde::#serialize(self, __serializer, #repr); },
-                quote! { return #serde::#deserialize(__deserializer, #repr); },
+                quote! { return #serde::#serialize(self, serializer, #repr); },
+                quote! { return #serde::#deserialize(deserializer, #repr); },
             );
         });
     }
@@ -1053,15 +1066,16 @@ impl Maker {
     fn serde_flag_value(&self) -> TokenStream {
         let vl = &self.vl;
         let body = self.flag_format_body(quote! { self.0.bits() });
+        let text = generated(SERDE_FLAG_VALUE);
 
         return quote! {
-            struct __SerdeFlagValue(#vl);
+            struct #text(#vl);
 
-            impl ::core::fmt::Display for __SerdeFlagValue {
+            impl ::core::fmt::Display for #text {
                 #[inline(always)]
                 fn fmt(
                     &self,
-                    __formatter: &mut ::core::fmt::Formatter<'_>,
+                    formatter: &mut ::core::fmt::Formatter<'_>,
                 ) -> ::core::fmt::Result {
                     #body
                 }
@@ -1076,12 +1090,16 @@ impl Maker {
     ) -> TokenStream {
         let ty = &self.ty;
         let vl = &self.vl;
+        let serde_error = generated("__E");
+        let de = lifetime("__de");
+        let flag_visitor = generated(SERDE_FLAG_VISITOR);
+        let value_visitor = generated(SERDE_VALUE_VISITOR);
         let body = self.flag_parse_body(
             validation,
             |failure| {
                 let head = self.messages.head(failure);
                 return quote! {
-                    __E::custom(::core::format_args!("{}{}", #head, __source))
+                    #serde_error::custom(::core::format_args!("{}{}", #head, source))
                 };
             },
             self.vl_of_bits(quote! { #vl }),
@@ -1089,59 +1107,59 @@ impl Maker {
         let unknown = self.enum_messages.head(Failure::FlagName);
 
         return quote! {
-            struct __SerdeFlagVisitor;
+            struct #flag_visitor;
 
-            impl<'__de> ::serde::de::Visitor<'__de> for __SerdeFlagVisitor {
+            impl<#de> ::serde::de::Visitor<#de> for #flag_visitor {
                 type Value = #ty;
 
                 #[inline(always)]
                 fn expecting(
                     &self,
-                    __formatter: &mut ::core::fmt::Formatter<'_>,
+                    formatter: &mut ::core::fmt::Formatter<'_>,
                 ) -> ::core::fmt::Result {
-                    return __formatter.write_str(#SERDE_FLAG_EXPECTED);
+                    return formatter.write_str(#SERDE_FLAG_EXPECTED);
                 }
 
                 #[inline(always)]
-                fn visit_str<__E>(
+                fn visit_str<#serde_error>(
                     self,
-                    __value: &::core::primitive::str,
-                ) -> ::core::result::Result<Self::Value, __E>
+                    value: &::core::primitive::str,
+                ) -> ::core::result::Result<Self::Value, #serde_error>
                 where
-                    __E: ::serde::de::Error,
+                    #serde_error: ::serde::de::Error,
                 {
-                    return #ty::from_name(__value).ok_or_else(|| {
-                        __E::custom(::core::format_args!(
+                    return #ty::from_name(value).ok_or_else(|| {
+                        #serde_error::custom(::core::format_args!(
                             "{}{}",
                             #unknown,
-                            __value,
+                            value,
                         ))
                     });
                 }
             }
 
-            struct __SerdeFlagValueVisitor;
+            struct #value_visitor;
 
-            impl<'__de> ::serde::de::Visitor<'__de> for __SerdeFlagValueVisitor {
+            impl<#de> ::serde::de::Visitor<#de> for #value_visitor {
                 type Value = #vl;
 
                 #[inline(always)]
                 fn expecting(
                     &self,
-                    __formatter: &mut ::core::fmt::Formatter<'_>,
+                    formatter: &mut ::core::fmt::Formatter<'_>,
                 ) -> ::core::fmt::Result {
-                    return __formatter.write_str(
+                    return formatter.write_str(
                         #SERDE_FLAGS_EXPECTED,
                     );
                 }
 
                 #[inline(always)]
-                fn visit_str<__E>(
+                fn visit_str<#serde_error>(
                     self,
-                    __source: &::core::primitive::str,
-                ) -> ::core::result::Result<Self::Value, __E>
+                    source: &::core::primitive::str,
+                ) -> ::core::result::Result<Self::Value, #serde_error>
                 where
-                    __E: ::serde::de::Error,
+                    #serde_error: ::serde::de::Error,
                 {
                     #body
                 }
@@ -1155,44 +1173,47 @@ impl Maker {
         repr: SerdeRepr,
     ) -> (TokenStream, TokenStream) {
         let el = &self.el;
+        let deserializer = generated("__D");
+        let de = lifetime("__de");
+        let visitor = generated(SERDE_FLAG_VISITOR);
         let undeclared = self.enum_messages.head(Failure::FlagValue);
         let serialize_as_name =
-            repr.names(quote! { __serializer.is_human_readable() });
+            repr.names(quote! { serializer.is_human_readable() });
         let deserialize_as_name =
-            repr.names(quote! { __deserializer.is_human_readable() });
+            repr.names(quote! { deserializer.is_human_readable() });
         let serialized = quote! {
             if #serialize_as_name {
-                return __serializer.serialize_str(self.name());
+                return serializer.serialize_str(self.name());
             }
             return <#el as ::serde::Serialize>::serialize(
                 &self.raw(),
-                __serializer,
+                serializer,
             );
         };
         let deserialized = quote! {
             if #deserialize_as_name {
-                return __deserializer.deserialize_str(__SerdeFlagVisitor);
+                return deserializer.deserialize_str(#visitor);
             }
 
-            let __bits =
-                <#el as ::serde::Deserialize<'__de>>::deserialize(
-                    __deserializer,
+            let bits =
+                <#el as ::serde::Deserialize<#de>>::deserialize(
+                    deserializer,
                 )?;
-            let __items = Self::items();
-            let mut __index = 0;
-            while __index < __items.len() {
-                let __flag = __items[__index];
-                if __flag.raw() == __bits {
-                    return ::core::result::Result::Ok(__flag);
+            let items = Self::items();
+            let mut index = 0;
+            while index < items.len() {
+                let flag = items[index];
+                if flag.raw() == bits {
+                    return ::core::result::Result::Ok(flag);
                 }
-                __index += 1;
+                index += 1;
             }
             return ::core::result::Result::Err(
-                <__D::Error as ::serde::de::Error>::custom(
+                <#deserializer::Error as ::serde::de::Error>::custom(
                     ::core::format_args!(
                         "{}{}",
                         #undeclared,
-                        __bits,
+                        bits,
                     ),
                 ),
             );
@@ -1207,39 +1228,43 @@ impl Maker {
         validation: &zz::Validation,
     ) -> (TokenStream, TokenStream) {
         let el = &self.el;
+        let deserializer = generated("__D");
+        let de = lifetime("__de");
+        let text = generated(SERDE_FLAG_VALUE);
+        let visitor = generated(SERDE_VALUE_VISITOR);
         let serialize_as_name =
-            repr.names(quote! { __serializer.is_human_readable() });
+            repr.names(quote! { serializer.is_human_readable() });
         let deserialize_as_name =
-            repr.names(quote! { __deserializer.is_human_readable() });
+            repr.names(quote! { deserializer.is_human_readable() });
         let head = self.messages.head(Failure::Value);
         let deserialized = validation.construct(
             zz::Check::Validate,
             zz::OnInvalid::Err(quote! {
-                <__D::Error as ::serde::de::Error>::custom(
-                    ::core::format_args!("{}{}", #head, __bits),
+                <#deserializer::Error as ::serde::de::Error>::custom(
+                    ::core::format_args!("{}{}", #head, bits),
                 )
             }),
             self.vl_of_bits(quote! { Self }),
         );
         let serialized = quote! {
             if #serialize_as_name {
-                return __serializer.collect_str(&__SerdeFlagValue(*self));
+                return serializer.collect_str(&#text(*self));
             }
             return <#el as ::serde::Serialize>::serialize(
                 &self.bits(),
-                __serializer,
+                serializer,
             );
         };
         let deserialized = quote! {
             if #deserialize_as_name {
-                return __deserializer.deserialize_str(
-                    __SerdeFlagValueVisitor,
+                return deserializer.deserialize_str(
+                    #visitor,
                 );
             }
 
-            let __bits =
-                <#el as ::serde::Deserialize<'__de>>::deserialize(
-                    __deserializer,
+            let bits =
+                <#el as ::serde::Deserialize<#de>>::deserialize(
+                    deserializer,
                 )?;
             #deserialized
         };
@@ -1257,8 +1282,8 @@ impl Maker {
             impl ::core::convert::From<#ty> for #vl {
                 #[inline(always)]
                 #track_caller
-                fn from(__flag: #ty) -> Self {
-                    return __flag.into_value();
+                fn from(flag: #ty) -> Self {
+                    return flag.into_value();
                 }
             }
 
@@ -1284,18 +1309,20 @@ impl Maker {
         let vl = &self.vl;
         let iterator_konst = &self.konst.iterator;
         let known = known();
+        let iter_items = iterator_name(IterKind::Items);
+        let iter_values = iterator_name(IterKind::Values);
 
         return quote! {
             #[inline(always)]
             pub #iterator_konst fn iter(
             ) -> impl ::core::iter::Iterator<Item = Self> {
-                return __IterItems { index: 0 };
+                return #iter_items { index: 0 };
             }
 
             #[inline(always)]
             pub #iterator_konst fn iter_values(
             ) -> impl ::core::iter::Iterator<Item = #vl> {
-                return __IterValues {
+                return #iter_values {
                     source: #known,
                     remaining: #known,
                     index: 0,
@@ -1354,9 +1381,9 @@ impl Maker {
                     #must_use
                     #[inline(always)]
                     #visibility #from_konst fn from_name(
-                        __name: &::core::primitive::str,
+                        name: &::core::primitive::str,
                     ) -> ::core::option::Option<Self> {
-                        return match __name {
+                        return match name {
                             #(#arms)*
                             _ => ::core::option::Option::None,
                         };
@@ -1493,9 +1520,9 @@ impl Maker {
                 #[inline(always)]
                 fn fmt(
                     &self,
-                    __f: &mut ::core::fmt::Formatter<'_>,
+                    f: &mut ::core::fmt::Formatter<'_>,
                 ) -> ::core::fmt::Result {
-                    return ::core::fmt::Display::fmt(self.name(), __f);
+                    return ::core::fmt::Display::fmt(self.name(), f);
                 }
             }
         });
@@ -1533,17 +1560,17 @@ impl Maker {
             || numeric::compute::arithmetic_panics(arithmetic, op);
         let FnAttrs { track_caller, .. } =
             FnAttrs::of(panics, Output::Unmarked);
-        quote_into! { out =>
+        out.extend(quote! {
             #konst impl ::core::ops::#operator<::core::primitive::u32> for #ty {
                 type Output = #value;
 
                 #[inline(always)]
                 #track_caller
-                fn #method(self, __rhs: ::core::primitive::u32) -> Self::Output {
-                    return self.into_value() #symbol __rhs;
+                fn #method(self, rhs: ::core::primitive::u32) -> Self::Output {
+                    return self.into_value() #symbol rhs;
                 }
             }
-        };
+        });
     }
 
     /// `flag & x`, `flag | x` and `flag ^ x`. `x` can be a flag, a set or a
@@ -1555,13 +1582,14 @@ impl Maker {
     ) {
         let ty = &self.ty;
         let value = &self.vl;
+        let parameter = generated("__T");
         let (seal, bit_capability, conversion) = match self.root_facet() {
             Some(facet) => {
                 let seal = facet.path("Seal", value);
                 (
                     seal.clone(),
                     facet.path("Bit", value),
-                    quote! { <__T as #seal>::conversion },
+                    quote! { <#parameter as #seal>::conversion },
                 )
             }
             None => {
@@ -1582,21 +1610,21 @@ impl Maker {
         let method = format_ident!("{}", op.method);
         let symbol = op.token();
         let track_caller = self.track_retain();
-        quote_into! { out =>
-            #konst impl<__T> ::core::ops::#operator<__T> for #ty
+        out.extend(quote! {
+            #konst impl<#parameter> ::core::ops::#operator<#parameter> for #ty
             where
-                __T: #bit_capability + #bounds,
+                #parameter: #bit_capability + #bounds,
             {
                 type Output = #value;
 
                 #[inline(always)]
                 #track_caller
-                fn #method(self, __rhs: __T) -> Self::Output {
-                    let __rhs = #conversion(__rhs);
-                    return #value::from_bits_retain(self.raw() #symbol __rhs);
+                fn #method(self, rhs: #parameter) -> Self::Output {
+                    let rhs = #conversion(rhs);
+                    return #value::from_bits_retain(self.raw() #symbol rhs);
                 }
             }
-        };
+        });
     }
 
     /// Compares a flag with a set.
@@ -1613,15 +1641,15 @@ impl Maker {
             return quote! {
                 #konst impl ::core::cmp::PartialEq<#value> for #ty {
                     #[inline(always)]
-                    fn eq(&self, __rhs: &#value) -> ::core::primitive::bool {
-                        return self.raw() == __rhs.raw();
+                    fn eq(&self, rhs: &#value) -> ::core::primitive::bool {
+                        return self.raw() == rhs.raw();
                     }
                 }
 
                 #konst impl ::core::cmp::PartialEq<#ty> for #value {
                     #[inline(always)]
-                    fn eq(&self, __rhs: &#ty) -> ::core::primitive::bool {
-                        return self.raw() == __rhs.raw();
+                    fn eq(&self, rhs: &#ty) -> ::core::primitive::bool {
+                        return self.raw() == rhs.raw();
                     }
                 }
             };
@@ -1637,9 +1665,9 @@ impl Maker {
                     #[inline(always)]
                     fn partial_cmp(
                         &self,
-                        __rhs: &#value,
+                        rhs: &#value,
                     ) -> ::core::option::Option<::core::cmp::Ordering> {
-                        return self.raw().partial_cmp(&__rhs.raw());
+                        return self.raw().partial_cmp(&rhs.raw());
                     }
                 }
             };
@@ -1701,37 +1729,47 @@ impl Maker {
                 &quote! { #vl::try_make },
             );
         });
+        let [
+            iter_items,
+            iter_flags,
+            iter_values,
+        ] = [
+            IterKind::Items,
+            IterKind::Flags,
+            IterKind::Values,
+        ]
+        .map(iterator_name);
 
         return quote! {
-            struct __IterItems {
+            struct #iter_items {
                 index: ::core::primitive::usize,
             }
 
-            #konst impl ::core::iter::Iterator for __IterItems {
+            #konst impl ::core::iter::Iterator for #iter_items {
                 type Item = #ty;
 
                 #items
             }
 
-            struct __IterFlags {
+            struct #iter_flags {
                 source: #el,
                 remaining: #el,
                 index: ::core::primitive::usize,
             }
 
-            #konst impl ::core::iter::Iterator for __IterFlags {
+            #konst impl ::core::iter::Iterator for #iter_flags {
                 type Item = #ty;
 
                 #flags
             }
 
-            struct __IterValues {
+            struct #iter_values {
                 source: #el,
                 remaining: #el,
                 index: ::core::primitive::usize,
             }
 
-            #konst impl ::core::iter::Iterator for __IterValues {
+            #konst impl ::core::iter::Iterator for #iter_values {
                 type Item = #vl;
 
                 #values
@@ -1907,8 +1945,8 @@ impl Maker {
                 }
             }
             None if friend.source_primitive().is_some() => quote! {
-                let __relation: #relation = self.into();
-                return __relation;
+                let relation: #relation = self.into();
+                return relation;
             },
             None => {
                 let source = friend.source_path();
@@ -1918,14 +1956,14 @@ impl Maker {
                 let target = self.ty.unraw().to_string();
                 let panic = outside_published(friend, &target);
                 quote! {
-                    let __wide = <#source>::#raw(self);
+                    let wide = <#source>::#raw(self);
                     if const { !#domain.is_vouched() } {
-                        let __fits = #fits;
-                        if !__fits {
+                        let fits = #fits;
+                        if !fits {
                             #panic
                         }
                     }
-                    return __wide as #relation;
+                    return wide as #relation;
                 }
             }
         };

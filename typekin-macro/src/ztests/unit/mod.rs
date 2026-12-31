@@ -88,10 +88,6 @@ mod t_pointer_width;
 #[cfg(test)]
 mod t_proof;
 
-/// The final spelling of generated names.
-#[cfg(test)]
-mod t_quote;
-
 /// Text types: which settings are rejected.
 #[cfg(test)]
 mod t_text;

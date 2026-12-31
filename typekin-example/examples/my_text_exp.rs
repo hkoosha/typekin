@@ -6,7 +6,7 @@ use std::sync::Arc;
 use typekin::prelude::*;
 
 #[doc(hidden)]
-mod my_tag {
+mod __my_tag {
     #[repr(transparent)]
     #[derive(
         ::core::clone::Clone,
@@ -69,62 +69,60 @@ mod my_tag {
     #[doc(hidden)]
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
-    #[allow(clippy::redundant_pattern)]
     #[allow(clippy::self_named_constructors)]
     #[allow(clippy::diverging_sub_expression)]
     #[allow(clippy::multiple_bound_locations)]
-    pub struct MyTagLiteral(&'static str);
+    pub struct __MyTagLiteral(&'static str);
 
     #[doc(hidden)]
     pub struct MyTagItems;
 
     #[doc(hidden)]
     #[macro_export]
-    macro_rules! typekin_my_tag_d7124a1c67cda21a {
+    macro_rules! __typekin_my_tag_d7124a1c67cda21a {
         (const $value: expr) => {
             {
-                let value = MyTag::__TYPEKIN.literal_proven(const {
+                let __value = MyTag::__TYPEKIN.literal_proven(const {
                     {
-                        #[allow(clippy::redundant_pattern)]let proof = match MyTag::__TYPEKIN.literal($value){
-                            ::core::option::Option::Some(proof@_) => proof, ::core::option::Option::None =>  ::core::panic!("{}", ::core::concat!("MyTag: literal not in {\"draft\", \"published\", \"published-new\", \"archive\", \"-\"}: ", ::core::stringify!($value)),),
+                        #[allow(clippy::redundant_pattern)]let __proof = match MyTag::__TYPEKIN.literal($value){
+                            ::core::option::Option::Some(__proof@_) => __proof, ::core::option::Option::None =>  ::core::panic!("{}", ::core::concat!("MyTag: literal not in {\"draft\", \"published\", \"published-new\", \"archive\", \"-\"}: ", ::core::stringify!($value)),),
                         };
-                        proof
+                        __proof
                     }
                 });
                 const _: () =  ::core::assert!(<MyTag as ::typekin::proof::TextKin> ::DOMAIN.declaration()==15497530753596367386u64);
-                value
+                __value
             }
         };
         ($value: expr) => {
             {
                 const _: () = {
                     {
-                        #[allow(clippy::redundant_pattern)]let proof = match MyTag::__TYPEKIN.literal($value){
-                            ::core::option::Option::Some(proof@_) => proof, ::core::option::Option::None =>  ::core::panic!("{}", ::core::concat!("MyTag: literal not in {\"draft\", \"published\", \"published-new\", \"archive\", \"-\"}: ", ::core::stringify!($value)),),
+                        #[allow(clippy::redundant_pattern)]let __proof = match MyTag::__TYPEKIN.literal($value){
+                            ::core::option::Option::Some(__proof@_) => __proof, ::core::option::Option::None =>  ::core::panic!("{}", ::core::concat!("MyTag: literal not in {\"draft\", \"published\", \"published-new\", \"archive\", \"-\"}: ", ::core::stringify!($value)),),
                         };
-                        proof
+                        __proof
                     };
                 };
-                let value = MyTag::__TYPEKIN.literal_proven(const {
+                let __value = MyTag::__TYPEKIN.literal_proven(const {
                     {
-                        #[allow(clippy::redundant_pattern)]let proof = match MyTag::__TYPEKIN.literal($value){
-                            ::core::option::Option::Some(proof@_) => proof, ::core::option::Option::None =>  ::core::panic!("{}", ::core::concat!("MyTag: literal not in {\"draft\", \"published\", \"published-new\", \"archive\", \"-\"}: ", ::core::stringify!($value)),),
+                        #[allow(clippy::redundant_pattern)]let __proof = match MyTag::__TYPEKIN.literal($value){
+                            ::core::option::Option::Some(__proof@_) => __proof, ::core::option::Option::None =>  ::core::panic!("{}", ::core::concat!("MyTag: literal not in {\"draft\", \"published\", \"published-new\", \"archive\", \"-\"}: ", ::core::stringify!($value)),),
                         };
-                        proof
+                        __proof
                     }
                 });
                 const _: () =  ::core::assert!(<MyTag as ::typekin::proof::TextKin> ::DOMAIN.declaration()==15497530753596367386u64);
-                value
+                __value
             }
         };
     }
     #[doc = " A compile-time checked [`MyTag`] literal."]
     #[doc(inline)]
     #[allow(unused_imports)]
-    pub use typekin_my_tag_d7124a1c67cda21a as my_tag;
+    pub use __typekin_my_tag_d7124a1c67cda21a as my_tag;
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
-    #[allow(clippy::redundant_pattern)]
     #[allow(clippy::self_named_constructors)]
     #[allow(clippy::diverging_sub_expression)]
     #[allow(clippy::multiple_bound_locations)]
@@ -448,7 +446,7 @@ mod my_tag {
             pub const fn literal(
                 &self,
                 value: &'static str,
-            ) -> Option<MyTagLiteral> {
+            ) -> Option<__MyTagLiteral> {
                 return if typekin::proof::internal::hot::same(value, "draft")
                     || typekin::proof::internal::hot::same(value, "published")
                     || typekin::proof::internal::hot::same(
@@ -458,7 +456,7 @@ mod my_tag {
                     || typekin::proof::internal::hot::same(value, "archive")
                     || typekin::proof::internal::hot::same(value, "-")
                 {
-                    Some(MyTagLiteral(value))
+                    Some(__MyTagLiteral(value))
                 }
                 else {
                     None
@@ -468,7 +466,7 @@ mod my_tag {
             #[inline(always)]
             pub fn literal_proven(
                 &self,
-                proof: MyTagLiteral,
+                proof: __MyTagLiteral,
             ) -> MyTag {
                 debug_assert!(
                     self::MyTagItems::is_valid(proof.0),
@@ -480,21 +478,21 @@ mod my_tag {
     };
 }
 #[allow(unused_imports)]
-pub use my_tag::Invalid;
+pub use __my_tag::__MyTagLiteral;
 #[allow(unused_imports)]
-pub use my_tag::MyTag;
+pub use __my_tag::Invalid;
 #[allow(unused_imports)]
-pub use my_tag::MyTagLiteral;
+pub use __my_tag::MyTag;
 #[allow(unused_imports)]
-pub use my_tag::TextState;
+pub use __my_tag::TextState;
 #[allow(unused_imports)]
-pub use my_tag::Valid;
+pub use __my_tag::Valid;
 #[allow(unused_imports)]
-pub use my_tag::my_tag;
+pub use __my_tag::my_tag;
 const _: fn(MyTag) -> String = MyTag::into_inner;
 
 #[doc(hidden)]
-mod my_stage {
+mod __my_stage {
     #[repr(transparent)]
     #[derive(
         ::core::clone::Clone,
@@ -511,62 +509,60 @@ mod my_stage {
     #[doc(hidden)]
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
-    #[allow(clippy::redundant_pattern)]
     #[allow(clippy::self_named_constructors)]
     #[allow(clippy::diverging_sub_expression)]
     #[allow(clippy::multiple_bound_locations)]
-    pub struct MyStageLiteral(&'static str);
+    pub struct __MyStageLiteral(&'static str);
 
     #[doc(hidden)]
     pub struct MyStageItems;
 
     #[doc(hidden)]
     #[macro_export]
-    macro_rules! typekin_my_stage_bc0c749263618b60 {
+    macro_rules! __typekin_my_stage_bc0c749263618b60 {
         (const $value: expr) => {
             {
-                let value = MyStage::__TYPEKIN.literal_proven(const {
+                let __value = MyStage::__TYPEKIN.literal_proven(const {
                     {
-                        #[allow(clippy::redundant_pattern)]let proof = match MyStage::__TYPEKIN.literal($value){
-                            ::core::option::Option::Some(proof@_) => proof, ::core::option::Option::None =>  ::core::panic!("{}", ::core::concat!("MyStage: literal not in {\"draft\", \"published\"}: ", ::core::stringify!($value)),),
+                        #[allow(clippy::redundant_pattern)]let __proof = match MyStage::__TYPEKIN.literal($value){
+                            ::core::option::Option::Some(__proof@_) => __proof, ::core::option::Option::None =>  ::core::panic!("{}", ::core::concat!("MyStage: literal not in {\"draft\", \"published\"}: ", ::core::stringify!($value)),),
                         };
-                        proof
+                        __proof
                     }
                 });
                 const _: () =  ::core::assert!(<MyStage as ::typekin::proof::TextKin> ::DOMAIN.declaration()==13550333550932364128u64);
-                value
+                __value
             }
         };
         ($value: expr) => {
             {
                 const _: () = {
                     {
-                        #[allow(clippy::redundant_pattern)]let proof = match MyStage::__TYPEKIN.literal($value){
-                            ::core::option::Option::Some(proof@_) => proof, ::core::option::Option::None =>  ::core::panic!("{}", ::core::concat!("MyStage: literal not in {\"draft\", \"published\"}: ", ::core::stringify!($value)),),
+                        #[allow(clippy::redundant_pattern)]let __proof = match MyStage::__TYPEKIN.literal($value){
+                            ::core::option::Option::Some(__proof@_) => __proof, ::core::option::Option::None =>  ::core::panic!("{}", ::core::concat!("MyStage: literal not in {\"draft\", \"published\"}: ", ::core::stringify!($value)),),
                         };
-                        proof
+                        __proof
                     };
                 };
-                let value = MyStage::__TYPEKIN.literal_proven(const {
+                let __value = MyStage::__TYPEKIN.literal_proven(const {
                     {
-                        #[allow(clippy::redundant_pattern)]let proof = match MyStage::__TYPEKIN.literal($value){
-                            ::core::option::Option::Some(proof@_) => proof, ::core::option::Option::None =>  ::core::panic!("{}", ::core::concat!("MyStage: literal not in {\"draft\", \"published\"}: ", ::core::stringify!($value)),),
+                        #[allow(clippy::redundant_pattern)]let __proof = match MyStage::__TYPEKIN.literal($value){
+                            ::core::option::Option::Some(__proof@_) => __proof, ::core::option::Option::None =>  ::core::panic!("{}", ::core::concat!("MyStage: literal not in {\"draft\", \"published\"}: ", ::core::stringify!($value)),),
                         };
-                        proof
+                        __proof
                     }
                 });
                 const _: () =  ::core::assert!(<MyStage as ::typekin::proof::TextKin> ::DOMAIN.declaration()==13550333550932364128u64);
-                value
+                __value
             }
         };
     }
     #[doc = " A compile-time checked [`MyStage`] literal."]
     #[doc(inline)]
     #[allow(unused_imports)]
-    pub use typekin_my_stage_bc0c749263618b60 as my_stage;
+    pub use __typekin_my_stage_bc0c749263618b60 as my_stage;
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
-    #[allow(clippy::redundant_pattern)]
     #[allow(clippy::self_named_constructors)]
     #[allow(clippy::diverging_sub_expression)]
     #[allow(clippy::multiple_bound_locations)]
@@ -768,11 +764,11 @@ mod my_stage {
             pub const fn literal(
                 &self,
                 value: &'static str,
-            ) -> Option<MyStageLiteral> {
+            ) -> Option<__MyStageLiteral> {
                 return if typekin::proof::internal::hot::same(value, "draft")
                     || typekin::proof::internal::hot::same(value, "published")
                 {
-                    Some(MyStageLiteral(value))
+                    Some(__MyStageLiteral(value))
                 }
                 else {
                     None
@@ -782,7 +778,7 @@ mod my_stage {
             #[inline(always)]
             pub const fn literal_proven(
                 &self,
-                proof: MyStageLiteral,
+                proof: __MyStageLiteral,
             ) -> MyStage {
                 debug_assert!(
                     self::MyStageItems::is_valid(proof.0),
@@ -794,17 +790,17 @@ mod my_stage {
     };
 }
 #[allow(unused_imports)]
-pub use my_stage::MyStage;
+pub use __my_stage::__MyStageLiteral;
 #[allow(unused_imports)]
-pub use my_stage::MyStageLiteral;
+pub use __my_stage::MyStage;
 #[allow(unused_imports)]
-pub use my_stage::my_stage;
+pub use __my_stage::my_stage;
 const _: fn(MyStage) -> &'static str = MyStage::into_inner;
 
 pub const DRAFT: MyStage = my_stage!("draft");
 
 #[doc(hidden)]
-mod my_label {
+mod __my_label {
     #[repr(transparent)]
     #[derive(
         ::core::clone::Clone,
@@ -819,25 +815,26 @@ mod my_label {
     #[doc(hidden)]
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
-    #[allow(clippy::redundant_pattern)]
     #[allow(clippy::self_named_constructors)]
     #[allow(clippy::diverging_sub_expression)]
     #[allow(clippy::multiple_bound_locations)]
-    pub struct MyLabelLiteral(&'static str);
+    pub struct __MyLabelLiteral(&'static str);
 
     #[doc(hidden)]
     pub struct MyLabelItems;
 
     #[doc(hidden)]
     #[macro_export]
-    macro_rules! typekin_my_label_2da2ce22ee565904 {
+    macro_rules! __typekin_my_label_2da2ce22ee565904 {
         (const $value: expr) => {{
-            let value = MyLabel::__TYPEKIN.literal_proven(
+            let __value = MyLabel::__TYPEKIN.literal_proven(
                 const {
                     {
                         #[allow(clippy::redundant_pattern)]
-                        let proof = match MyLabel::__TYPEKIN.literal($value) {
-                            ::core::option::Option::Some(proof @ _) => proof,
+                        let __proof = match MyLabel::__TYPEKIN.literal($value) {
+                            ::core::option::Option::Some(__proof @ _) => {
+                                __proof
+                            }
                             ::core::option::Option::None => ::core::panic!(
                                 "{}",
                                 ::core::concat!(
@@ -846,7 +843,7 @@ mod my_label {
                                 ),
                             ),
                         };
-                        proof
+                        __proof
                     }
                 },
             );
@@ -854,14 +851,14 @@ mod my_label {
                 <MyLabel as ::typekin::proof::TextKin>::DOMAIN.declaration()
                     == 3288417327356729604u64
             );
-            value
+            __value
         }};
         ($value: expr) => {{
             const _: () = {
                 {
                     #[allow(clippy::redundant_pattern)]
-                    let proof = match MyLabel::__TYPEKIN.literal($value) {
-                        ::core::option::Option::Some(proof @ _) => proof,
+                    let __proof = match MyLabel::__TYPEKIN.literal($value) {
+                        ::core::option::Option::Some(__proof @ _) => __proof,
                         ::core::option::Option::None => ::core::panic!(
                             "{}",
                             ::core::concat!(
@@ -870,15 +867,17 @@ mod my_label {
                             ),
                         ),
                     };
-                    proof
+                    __proof
                 };
             };
-            let value = MyLabel::__TYPEKIN.literal_proven(
+            let __value = MyLabel::__TYPEKIN.literal_proven(
                 const {
                     {
                         #[allow(clippy::redundant_pattern)]
-                        let proof = match MyLabel::__TYPEKIN.literal($value) {
-                            ::core::option::Option::Some(proof @ _) => proof,
+                        let __proof = match MyLabel::__TYPEKIN.literal($value) {
+                            ::core::option::Option::Some(__proof @ _) => {
+                                __proof
+                            }
                             ::core::option::Option::None => ::core::panic!(
                                 "{}",
                                 ::core::concat!(
@@ -887,7 +886,7 @@ mod my_label {
                                 ),
                             ),
                         };
-                        proof
+                        __proof
                     }
                 },
             );
@@ -895,16 +894,15 @@ mod my_label {
                 <MyLabel as ::typekin::proof::TextKin>::DOMAIN.declaration()
                     == 3288417327356729604u64
             );
-            value
+            __value
         }};
     }
     #[doc = " A compile-time checked [`MyLabel`] literal."]
     #[doc(inline)]
     #[allow(unused_imports)]
-    pub use typekin_my_label_2da2ce22ee565904 as my_label;
+    pub use __typekin_my_label_2da2ce22ee565904 as my_label;
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
-    #[allow(clippy::redundant_pattern)]
     #[allow(clippy::self_named_constructors)]
     #[allow(clippy::diverging_sub_expression)]
     #[allow(clippy::multiple_bound_locations)]
@@ -1229,11 +1227,11 @@ mod my_label {
             pub const fn literal(
                 &self,
                 value: &'static str,
-            ) -> Option<MyLabelLiteral> {
+            ) -> Option<__MyLabelLiteral> {
                 return if 1u64 <= value.len() as u64
                     && value.len() as u64 <= 64u64
                 {
-                    Some(MyLabelLiteral(value))
+                    Some(__MyLabelLiteral(value))
                 }
                 else {
                     None
@@ -1243,7 +1241,7 @@ mod my_label {
             #[inline(always)]
             pub fn literal_proven(
                 &self,
-                proof: MyLabelLiteral,
+                proof: __MyLabelLiteral,
             ) -> MyLabel {
                 debug_assert!(
                     self::MyLabelItems::is_valid(proof.0),
@@ -1257,11 +1255,11 @@ mod my_label {
     };
 }
 #[allow(unused_imports)]
-pub use my_label::MyLabel;
+pub use __my_label::__MyLabelLiteral;
 #[allow(unused_imports)]
-pub use my_label::MyLabelLiteral;
+pub use __my_label::MyLabel;
 #[allow(unused_imports)]
-pub use my_label::my_label;
+pub use __my_label::my_label;
 const _: fn(MyLabel) -> Arc<str> = MyLabel::into_inner;
 
 const fn tag_len(tag: &MyTag) -> usize {

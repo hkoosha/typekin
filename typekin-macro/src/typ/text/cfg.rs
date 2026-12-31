@@ -60,7 +60,6 @@ use crate::machinery::friend::{
 use crate::machinery::hide::{
     HideCfg,
     HideIn,
-    Written,
 };
 use crate::machinery::lib as zz;
 use crate::machinery::lib::{
@@ -98,9 +97,6 @@ pub(crate) enum TextFlag {
     /// `FromStr`, if the text can be made from a `&str`.
     FromStr,
     Hash,
-    /// Leaves out the `__` in front of generated names, so that the generated
-    /// code is easier to read.
-    HumanReadable,
     /// The macro for literals, such as `name!("abc")`. It is checked at compile
     /// time.
     LitMacro,
@@ -118,7 +114,6 @@ impl Flag for TextFlag {
         FlagRow::on(Self::Display, "display"),
         FlagRow::on(Self::FromStr, "from_str"),
         FlagRow::on(Self::Hash, "hash"),
-        FlagRow::off(Self::HumanReadable, "human_readable"),
         FlagRow::off(Self::LitMacro, "lit_macro"),
         FlagRow::on(Self::External, "external"),
         FlagRow::off(Self::Serde, "serde"),
@@ -218,8 +213,6 @@ pub(crate) struct Cfg {
     /// The generated code goes into a private module of its own. This is always
     /// on. Only typekin's own tests can turn it off.
     pub(crate) hide_in: HideIn,
-    /// All names in the attribute, as you wrote them.
-    written: Written,
     /// `error = …`: the name of the error type.
     pub(crate) error: zz::ErrorChoice,
     /// `noun = …` and `message = …`: your own words for error messages.
@@ -476,7 +469,6 @@ impl Cfg {
             friends: BTreeSet::new(),
             flags: Default::default(),
             hide_in: Default::default(),
-            written: Written::default(),
             error: zz::ErrorChoice::Unit,
             wording: zz::Wording::default(),
             unsafe_code: UnsafeCode::default(),
@@ -499,19 +491,14 @@ impl HideCfg for Cfg {
         return &self.hide_in;
     }
 
-    fn human_readable(&self) -> bool {
-        return self.flags.has(TextFlag::HumanReadable);
-    }
-
-    fn written(&self) -> &Written {
-        return &self.written;
+    fn chosen(&self) -> Vec<&Ident> {
+        return self.error.named().into_iter().collect();
     }
 }
 
 impl Parse for Cfg {
     fn parse(input: ParseStream) -> syn::Result<Self> {
         let mut this = Self::new(Konst::default(), true);
-        this.written = Written::of(input);
 
         zz::parse_inner(input, zz::Site::Root, |attr, rest| {
             match attr {
@@ -649,7 +636,7 @@ impl NameKey for TextName {
     /// Whether the name must stay reachable from outside, if the code is in
     /// another module.
     fn kept(self) -> bool {
-        return self == Self::LiteralProof;
+        return matches!(self, Self::LiteralProof | Self::Handle);
     }
 }
 

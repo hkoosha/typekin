@@ -24,7 +24,10 @@ use proc_macro2::{
     Ident,
     TokenStream,
 };
-use quote::format_ident;
+use quote::{
+    format_ident,
+    quote,
+};
 use testable::testable;
 
 use crate::machinery::facet::base::{
@@ -56,7 +59,6 @@ use crate::machinery::forward::{
     RetEl,
 };
 use crate::machinery::lib::Named as _;
-use crate::machinery::quote::quote;
 use crate::machinery::values::Num;
 use crate::typ::text::methods::{
     TextGroup,
@@ -67,7 +69,7 @@ use crate::typ::text::methods::{
 fn built(value: TokenStream) -> TokenStream {
     return quote! {
         match Self::try_construct(#value) {
-            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Ok(it) => it,
             ::core::result::Result::Err(_) => {
                 crate::fail(Self::FAILURE_RESULT)
             }
@@ -79,7 +81,7 @@ fn built(value: TokenStream) -> TokenStream {
 pub(crate) fn built_ok(value: TokenStream) -> TokenStream {
     return quote! {
         match Self::try_construct(#value) {
-            ::core::result::Result::Ok(__it) => ::core::option::Option::Some(__it),
+            ::core::result::Result::Ok(it) => ::core::option::Option::Some(it),
             ::core::result::Result::Err(_) => ::core::option::Option::None,
         }
     };
@@ -87,10 +89,10 @@ pub(crate) fn built_ok(value: TokenStream) -> TokenStream {
 
 /// The same if the primitive already returned an `Option`.
 fn built_option(value: TokenStream) -> TokenStream {
-    let built = built_ok(quote! { __value });
+    let built = built_ok(quote! { value });
     return quote! {
         match #value {
-            ::core::option::Option::Some(__value) => {
+            ::core::option::Option::Some(value) => {
                 #built
             }
             ::core::option::Option::None => ::core::option::Option::None,
@@ -527,7 +529,7 @@ fn counter(variant: Variant) -> TokenStream {
     let successor = quote! { #int::checked_add(Typekin::raw(self), #int::ONE) };
     let builds = method_where(variant.nightly(), true, false);
     let copies = method_where(variant.nightly(), true, true);
-    let built = built(quote! { __value });
+    let built = built(quote! { value });
     let checked = built_option(successor.clone());
     let doc = doc("A counter: the value after this one, which never wraps.");
     return quote! {
@@ -541,8 +543,8 @@ fn counter(variant: Variant) -> TokenStream {
             fn next(self) -> Self
             #builds
             {
-                let __value = match #successor {
-                    ::core::option::Option::Some(__value) => __value,
+                let value = match #successor {
+                    ::core::option::Option::Some(value) => value,
                     ::core::option::Option::None => {
                         crate::fail(Self::FAILURE_OVERFLOW)
                     }
@@ -556,12 +558,12 @@ fn counter(variant: Variant) -> TokenStream {
             fn saturating_next(self) -> Self
             #copies
             {
-                let __value = match #successor {
-                    ::core::option::Option::Some(__value) => __value,
+                let value = match #successor {
+                    ::core::option::Option::Some(value) => value,
                     ::core::option::Option::None => return self,
                 };
-                return match Self::try_construct(__value) {
-                    ::core::result::Result::Ok(__it) => __it,
+                return match Self::try_construct(value) {
+                    ::core::result::Result::Ok(it) => it,
                     ::core::result::Result::Err(_) => self,
                 };
             }

@@ -12,7 +12,10 @@
 use std::sync::LazyLock;
 
 use proc_macro2::TokenStream;
-use quote::format_ident;
+use quote::{
+    format_ident,
+    quote,
+};
 use testable::testable;
 
 use crate::machinery::lib::{
@@ -20,7 +23,6 @@ use crate::machinery::lib::{
     Messages,
     Named as _,
 };
-use crate::machinery::quote::quote;
 use crate::machinery::values::{
     F,
     N,
@@ -288,7 +290,7 @@ impl Facet {
             #[inline(always)]
             #track_caller
             fn try_construct(
-                __it: #raw,
+                it: #raw,
             ) -> ::core::result::Result<Self, #error> {
                 #try_construct
             }

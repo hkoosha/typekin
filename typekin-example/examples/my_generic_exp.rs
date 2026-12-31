@@ -9,7 +9,7 @@ struct Sent;
 struct Received;
 
 #[doc(hidden)]
-mod chunk_len {
+mod __chunk_len {
     #[repr(transparent)]
     #[derive(
         ::core::marker::Copy,
@@ -33,14 +33,14 @@ mod chunk_len {
             const {
                 {
                     #[allow(clippy::redundant_pattern)]
-                    let value = match ChunkLen::try_make($value) {
-                        ::core::result::Result::Ok(value @ _) => {
+                    let __value = match ChunkLen::try_make($value) {
+                        ::core::result::Result::Ok(__value @ _) => {
                             const _: () = ::core::assert!(
                                 <ChunkLen as ::typekin::proof::IntKin>::DOMAIN
                                     .declaration()
                                     == 6651217871050711858u64
                             );
-                            value
+                            __value
                         }
                         ::core::result::Result::Err(_) => ::core::panic!(
                             "{}",
@@ -50,21 +50,21 @@ mod chunk_len {
                             ),
                         ),
                     };
-                    value
+                    __value
                 }
             }
         };
         ($value: expr) => {{
-            const TYPEKIN_LIT_5C4DDF69FFB52332: ChunkLen = {
+            const __TYPEKIN_LIT_5C4DDF69FFB52332: ChunkLen = {
                 #[allow(clippy::redundant_pattern)]
-                let value = match ChunkLen::try_make($value) {
-                    ::core::result::Result::Ok(value @ _) => {
+                let __value = match ChunkLen::try_make($value) {
+                    ::core::result::Result::Ok(__value @ _) => {
                         const _: () = ::core::assert!(
                             <ChunkLen as ::typekin::proof::IntKin>::DOMAIN
                                 .declaration()
                                 == 6651217871050711858u64
                         );
-                        value
+                        __value
                     }
                     ::core::result::Result::Err(_) => ::core::panic!(
                         "{}",
@@ -74,9 +74,9 @@ mod chunk_len {
                         ),
                     ),
                 };
-                value
+                __value
             };
-            TYPEKIN_LIT_5C4DDF69FFB52332
+            __TYPEKIN_LIT_5C4DDF69FFB52332
         }};
     }
     #[allow(unused_imports)]
@@ -86,7 +86,6 @@ mod chunk_len {
     #[allow(private_bounds)]
     #[allow(clippy::unnecessary_cast)]
     #[allow(clippy::manual_range_contains)]
-    #[allow(clippy::redundant_pattern)]
     #[allow(clippy::question_mark)]
     #[allow(clippy::self_named_constructors)]
     #[allow(clippy::incompatible_msrv)]
@@ -1766,12 +1765,12 @@ mod chunk_len {
     };
 }
 #[allow(unused_imports)]
-use chunk_len::ChunkLen;
+use __chunk_len::ChunkLen;
 #[allow(unused_imports)]
-use chunk_len::chunk_len;
+use __chunk_len::chunk_len;
 
 #[doc(hidden)]
-mod offset {
+mod __offset {
     #[repr(transparent)]
     #[doc = " How many bytes went in one direction."]
     #[doc = "\n\ndomain = `..=1000000`, storage = `u32`"]
@@ -1793,47 +1792,47 @@ mod offset {
         (const [$($args: tt)*]: $value: expr) => {
             const {
                 {
-                    #[allow(clippy::redundant_pattern)]let value = match Offset:: < $($args)* > ::try_make($value){
-                        ::core::result::Result::Ok(value@_) => {
-                            const fn declaration<T: ::typekin::proof::IntKin+ ::core::marker::Copy>(_: &T)-> ::core::primitive::u64 {
-                                return<T as ::typekin::proof::IntKin> ::DOMAIN.declaration();
-                            }::core::assert!(declaration(&value)==14808567293574836463u64);
-                            value
+                    #[allow(clippy::redundant_pattern)]let __value = match Offset:: < $($args)* > ::try_make($value){
+                        ::core::result::Result::Ok(__value@_) => {
+                            const fn __declaration<__T: ::typekin::proof::IntKin+ ::core::marker::Copy>(_: &__T)-> ::core::primitive::u64 {
+                                return<__T as ::typekin::proof::IntKin> ::DOMAIN.declaration();
+                            }::core::assert!(__declaration(&__value)==14808567293574836463u64);
+                            __value
                         }::core::result::Result::Err(_) =>  ::core::panic!("{}", ::core::concat!("Offset: literal not in ..=1_000_000: ", ::core::stringify!($value)),),
                     };
-                    value
+                    __value
                 }
             }
         };
         (const $value: expr) => {
             const {
                 {
-                    #[allow(clippy::redundant_pattern)]let value = match Offset::try_make($value){
-                        ::core::result::Result::Ok(value@_) => {
-                            const fn declaration<T: ::typekin::proof::IntKin+ ::core::marker::Copy>(_: &T)-> ::core::primitive::u64 {
-                                return<T as ::typekin::proof::IntKin> ::DOMAIN.declaration();
-                            }::core::assert!(declaration(&value)==14808567293574836463u64);
-                            value
+                    #[allow(clippy::redundant_pattern)]let __value = match Offset::try_make($value){
+                        ::core::result::Result::Ok(__value@_) => {
+                            const fn __declaration<__T: ::typekin::proof::IntKin+ ::core::marker::Copy>(_: &__T)-> ::core::primitive::u64 {
+                                return<__T as ::typekin::proof::IntKin> ::DOMAIN.declaration();
+                            }::core::assert!(__declaration(&__value)==14808567293574836463u64);
+                            __value
                         }::core::result::Result::Err(_) =>  ::core::panic!("{}", ::core::concat!("Offset: literal not in ..=1_000_000: ", ::core::stringify!($value)),),
                     };
-                    value
+                    __value
                 }
             }
         };
         ([$($args: tt)*]: $value: expr) => {
             {
-                const TYPEKIN_LIT_CD82997E8DFEF0EF: Offset< $($args)* >  = {
-                    #[allow(clippy::redundant_pattern)]let value = match Offset:: < $($args)* > ::try_make($value){
-                        ::core::result::Result::Ok(value@_) => {
-                            const fn declaration<T: ::typekin::proof::IntKin+ ::core::marker::Copy>(_: &T)-> ::core::primitive::u64 {
-                                return<T as ::typekin::proof::IntKin> ::DOMAIN.declaration();
-                            }::core::assert!(declaration(&value)==14808567293574836463u64);
-                            value
+                const __TYPEKIN_LIT_CD82997E8DFEF0EF: Offset< $($args)* >  = {
+                    #[allow(clippy::redundant_pattern)]let __value = match Offset:: < $($args)* > ::try_make($value){
+                        ::core::result::Result::Ok(__value@_) => {
+                            const fn __declaration<__T: ::typekin::proof::IntKin+ ::core::marker::Copy>(_: &__T)-> ::core::primitive::u64 {
+                                return<__T as ::typekin::proof::IntKin> ::DOMAIN.declaration();
+                            }::core::assert!(__declaration(&__value)==14808567293574836463u64);
+                            __value
                         }::core::result::Result::Err(_) =>  ::core::panic!("{}", ::core::concat!("Offset: literal not in ..=1_000_000: ", ::core::stringify!($value)),),
                     };
-                    value
+                    __value
                 };
-                TYPEKIN_LIT_CD82997E8DFEF0EF
+                __TYPEKIN_LIT_CD82997E8DFEF0EF
             }
         };
         ($value: expr) => {
@@ -1847,7 +1846,6 @@ mod offset {
     #[allow(private_bounds)]
     #[allow(clippy::unnecessary_cast)]
     #[allow(clippy::manual_range_contains)]
-    #[allow(clippy::redundant_pattern)]
     #[allow(clippy::question_mark)]
     #[allow(clippy::self_named_constructors)]
     #[allow(clippy::incompatible_msrv)]
@@ -1860,7 +1858,6 @@ mod offset {
     #[allow(private_bounds)]
     #[allow(clippy::unnecessary_cast)]
     #[allow(clippy::manual_range_contains)]
-    #[allow(clippy::redundant_pattern)]
     #[allow(clippy::question_mark)]
     #[allow(clippy::self_named_constructors)]
     #[allow(clippy::incompatible_msrv)]
@@ -1882,7 +1879,6 @@ mod offset {
     #[allow(private_bounds)]
     #[allow(clippy::unnecessary_cast)]
     #[allow(clippy::manual_range_contains)]
-    #[allow(clippy::redundant_pattern)]
     #[allow(clippy::question_mark)]
     #[allow(clippy::self_named_constructors)]
     #[allow(clippy::incompatible_msrv)]
@@ -2870,12 +2866,12 @@ mod offset {
     };
 }
 #[allow(unused_imports)]
-use offset::Offset;
+use __offset::Offset;
 #[allow(unused_imports)]
-use offset::offset;
+use __offset::offset;
 
 #[doc(hidden)]
-mod confirmed {
+mod __confirmed {
     #[repr(transparent)]
     #[doc = " The other side has received everything up to here. Only an `Offset` of the"]
     #[doc = " same direction is a friend."]
@@ -2898,47 +2894,47 @@ mod confirmed {
         (const [$($args: tt)*]: $value: expr) => {
             const {
                 {
-                    #[allow(clippy::redundant_pattern)]let value = match Confirmed:: < $($args)* > ::try_make($value){
-                        ::core::result::Result::Ok(value@_) => {
-                            const fn declaration<T: ::typekin::proof::IntKin+ ::core::marker::Copy>(_: &T)-> ::core::primitive::u64 {
-                                return<T as ::typekin::proof::IntKin> ::DOMAIN.declaration();
-                            }::core::assert!(declaration(&value)==738353261019918955u64);
-                            value
+                    #[allow(clippy::redundant_pattern)]let __value = match Confirmed:: < $($args)* > ::try_make($value){
+                        ::core::result::Result::Ok(__value@_) => {
+                            const fn __declaration<__T: ::typekin::proof::IntKin+ ::core::marker::Copy>(_: &__T)-> ::core::primitive::u64 {
+                                return<__T as ::typekin::proof::IntKin> ::DOMAIN.declaration();
+                            }::core::assert!(__declaration(&__value)==738353261019918955u64);
+                            __value
                         }::core::result::Result::Err(_) =>  ::core::panic!("{}", ::core::concat!("Confirmed: literal not in ..=2_000_000: ", ::core::stringify!($value)),),
                     };
-                    value
+                    __value
                 }
             }
         };
         (const $value: expr) => {
             const {
                 {
-                    #[allow(clippy::redundant_pattern)]let value = match Confirmed::try_make($value){
-                        ::core::result::Result::Ok(value@_) => {
-                            const fn declaration<T: ::typekin::proof::IntKin+ ::core::marker::Copy>(_: &T)-> ::core::primitive::u64 {
-                                return<T as ::typekin::proof::IntKin> ::DOMAIN.declaration();
-                            }::core::assert!(declaration(&value)==738353261019918955u64);
-                            value
+                    #[allow(clippy::redundant_pattern)]let __value = match Confirmed::try_make($value){
+                        ::core::result::Result::Ok(__value@_) => {
+                            const fn __declaration<__T: ::typekin::proof::IntKin+ ::core::marker::Copy>(_: &__T)-> ::core::primitive::u64 {
+                                return<__T as ::typekin::proof::IntKin> ::DOMAIN.declaration();
+                            }::core::assert!(__declaration(&__value)==738353261019918955u64);
+                            __value
                         }::core::result::Result::Err(_) =>  ::core::panic!("{}", ::core::concat!("Confirmed: literal not in ..=2_000_000: ", ::core::stringify!($value)),),
                     };
-                    value
+                    __value
                 }
             }
         };
         ([$($args: tt)*]: $value: expr) => {
             {
-                const TYPEKIN_LIT_0A3F286101D7F26B: Confirmed< $($args)* >  = {
-                    #[allow(clippy::redundant_pattern)]let value = match Confirmed:: < $($args)* > ::try_make($value){
-                        ::core::result::Result::Ok(value@_) => {
-                            const fn declaration<T: ::typekin::proof::IntKin+ ::core::marker::Copy>(_: &T)-> ::core::primitive::u64 {
-                                return<T as ::typekin::proof::IntKin> ::DOMAIN.declaration();
-                            }::core::assert!(declaration(&value)==738353261019918955u64);
-                            value
+                const __TYPEKIN_LIT_0A3F286101D7F26B: Confirmed< $($args)* >  = {
+                    #[allow(clippy::redundant_pattern)]let __value = match Confirmed:: < $($args)* > ::try_make($value){
+                        ::core::result::Result::Ok(__value@_) => {
+                            const fn __declaration<__T: ::typekin::proof::IntKin+ ::core::marker::Copy>(_: &__T)-> ::core::primitive::u64 {
+                                return<__T as ::typekin::proof::IntKin> ::DOMAIN.declaration();
+                            }::core::assert!(__declaration(&__value)==738353261019918955u64);
+                            __value
                         }::core::result::Result::Err(_) =>  ::core::panic!("{}", ::core::concat!("Confirmed: literal not in ..=2_000_000: ", ::core::stringify!($value)),),
                     };
-                    value
+                    __value
                 };
-                TYPEKIN_LIT_0A3F286101D7F26B
+                __TYPEKIN_LIT_0A3F286101D7F26B
             }
         };
         ($value: expr) => {
@@ -2952,7 +2948,6 @@ mod confirmed {
     #[allow(private_bounds)]
     #[allow(clippy::unnecessary_cast)]
     #[allow(clippy::manual_range_contains)]
-    #[allow(clippy::redundant_pattern)]
     #[allow(clippy::question_mark)]
     #[allow(clippy::self_named_constructors)]
     #[allow(clippy::incompatible_msrv)]
@@ -2965,7 +2960,6 @@ mod confirmed {
     #[allow(private_bounds)]
     #[allow(clippy::unnecessary_cast)]
     #[allow(clippy::manual_range_contains)]
-    #[allow(clippy::redundant_pattern)]
     #[allow(clippy::question_mark)]
     #[allow(clippy::self_named_constructors)]
     #[allow(clippy::incompatible_msrv)]
@@ -2987,7 +2981,6 @@ mod confirmed {
     #[allow(private_bounds)]
     #[allow(clippy::unnecessary_cast)]
     #[allow(clippy::manual_range_contains)]
-    #[allow(clippy::redundant_pattern)]
     #[allow(clippy::question_mark)]
     #[allow(clippy::self_named_constructors)]
     #[allow(clippy::incompatible_msrv)]
@@ -5326,9 +5319,9 @@ mod confirmed {
     };
 }
 #[allow(unused_imports)]
-use confirmed::Confirmed;
+use __confirmed::Confirmed;
 #[allow(unused_imports)]
-use confirmed::confirmed;
+use __confirmed::confirmed;
 
 fn main() {
     let sent = Offset::<Sent>::try_make(3000).unwrap();

@@ -3,7 +3,6 @@ use std::sync::Arc;
 use typekin::prelude::*;
 
 #[typekin::text(
-    with = human_readable,
     std = true,
     domain = {"draft", "published", "published-new", "archive", "-"},
     tree = TextState {
@@ -16,7 +15,7 @@ pub struct MyTag(String);
 
 /// Text borrowed for `'static`: `Copy`, and `try_make` and the literal
 /// macro work in constants.
-#[typekin::text(domain = {"draft", "published"}, with = human_readable)]
+#[typekin::text(domain = {"draft", "published"})]
 pub struct MyStage(&'static str);
 
 pub const DRAFT: MyStage = my_stage!("draft");
@@ -25,7 +24,6 @@ pub const DRAFT: MyStage = my_stage!("draft");
 #[typekin::text(
     len = 1..=64,
     friend = Make for MyStage,
-    with = human_readable,
 )]
 pub struct MyLabel(Arc<str>);
 

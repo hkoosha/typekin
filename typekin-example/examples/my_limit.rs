@@ -3,7 +3,7 @@
 
 use typekin::prelude::*;
 
-#[typekin::limit(domain = 1..=65535, with = [primitive_left, human_readable])]
+#[typekin::limit(domain = 1..=65535, with = primitive_left)]
 struct ReplyPayloadLimit(usize);
 
 fn main() {

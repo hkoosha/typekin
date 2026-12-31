@@ -83,7 +83,7 @@ mod tests {
     }
 
     #[test]
-    fn bindings_are_released_where_no_caller_name_reaches() {
+    fn bindings_have_no_prefix() {
         let expansion = expand(
             "domain = 1..=100, without = lit_macro",
             "struct Level(u8);",
@@ -97,7 +97,7 @@ mod tests {
     }
 
     #[test]
-    fn binding_typed_by_an_absolute_path_is_released() {
+    fn binding_typed_by_an_absolute_path_has_no_prefix() {
         let expansion = expand("domain = 1..=100", "struct Level(u8);");
         assert!(expansion.is_ok(), "{expansion:?}");
         let expansion = expansion.unwrap();
@@ -142,13 +142,13 @@ mod tests {
     }
 
     #[test]
-    fn binding_named_like_another_token_stays_reserved() {
+    fn callback_module_named_like_a_binding_stays_anchored() {
         let expansion = expand("domain = value::odd(_)", "struct Level(u8);");
         assert!(expansion.is_ok(), "{expansion:?}");
         let expansion = expansion.unwrap();
 
         assert!(
-            expansion.contains("super :: value :: odd (__value)"),
+            expansion.contains("super :: value :: odd (value)"),
             "{expansion}"
         );
     }

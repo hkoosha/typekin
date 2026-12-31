@@ -2,7 +2,7 @@
 // typekin's macro output is exempt from would otherwise reach.
 #![allow(clippy::all, unused, non_shorthand_field_patterns)]
 #[doc(hidden)]
-mod percent {
+mod __percent {
     #[repr(transparent)]
     #[derive(
         ::core::marker::Copy,
@@ -146,7 +146,6 @@ mod percent {
     #[allow(private_bounds)]
     #[allow(clippy::unnecessary_cast)]
     #[allow(clippy::manual_range_contains)]
-    #[allow(clippy::redundant_pattern)]
     #[allow(clippy::question_mark)]
     #[allow(clippy::self_named_constructors)]
     #[allow(clippy::incompatible_msrv)]
@@ -1245,10 +1244,10 @@ mod percent {
     };
 }
 #[allow(unused_imports)]
-use percent::Percent;
+use __percent::Percent;
 
 #[doc(hidden)]
-mod count {
+mod __count {
     #[repr(transparent)]
     #[derive(
         ::core::marker::Copy,
@@ -1268,7 +1267,6 @@ mod count {
     #[allow(private_bounds)]
     #[allow(clippy::unnecessary_cast)]
     #[allow(clippy::manual_range_contains)]
-    #[allow(clippy::redundant_pattern)]
     #[allow(clippy::question_mark)]
     #[allow(clippy::self_named_constructors)]
     #[allow(clippy::incompatible_msrv)]
@@ -2288,10 +2286,10 @@ mod count {
     };
 }
 #[allow(unused_imports)]
-use count::Count;
+use __count::Count;
 
 #[doc(hidden)]
-mod permille {
+mod __permille {
     #[repr(transparent)]
     #[derive(
         ::core::marker::Copy,
@@ -2312,7 +2310,6 @@ mod permille {
     #[allow(private_bounds)]
     #[allow(clippy::unnecessary_cast)]
     #[allow(clippy::manual_range_contains)]
-    #[allow(clippy::redundant_pattern)]
     #[allow(clippy::question_mark)]
     #[allow(clippy::self_named_constructors)]
     #[allow(clippy::incompatible_msrv)]
@@ -3522,7 +3519,7 @@ mod permille {
     };
 }
 #[allow(unused_imports)]
-use permille::Permille;
+use __permille::Permille;
 
 fn main() {
     let ten = Percent::try_make(10).unwrap();

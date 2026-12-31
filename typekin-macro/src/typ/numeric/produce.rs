@@ -7,6 +7,7 @@ use proc_macro2::{
     Span,
     TokenStream,
 };
+use quote::quote;
 use syn::parse::{
     Parse,
     ParseStream,
@@ -19,7 +20,6 @@ use syn::{
     parenthesized,
 };
 
-use crate::machinery::quote::quote;
 use crate::machinery::runner::{
     MkErr,
     MySpanned,
@@ -185,10 +185,10 @@ impl OperatorOutput {
         if self.failure.is_none() {
             return convert(raw);
         }
-        let produced = convert(quote! { __it });
+        let produced = convert(quote! { it });
         return quote! {
             match #raw {
-                ::core::option::Option::Some(__it @ _) => {
+                ::core::option::Option::Some(it) => {
                     ::core::result::Result::Ok(#produced)
                 }
                 ::core::option::Option::None => {

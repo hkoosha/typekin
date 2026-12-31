@@ -55,7 +55,7 @@ Use `just` and Bash from the root. `TYPEKIN_NIGHTLY` selects the nightly for tes
   `xscript/hot_map_exact/bench.py` `hot::rescale` against the same calculation in `u128`. The `README.md` beside each holds the results: measure again when changing the
   function.
 - Run the affected slow module instead of the whole suite: `just test-fixtures`
-  (compile-fail and compile-pass cases, which proof functions run at runtime (`test_hot_slow`), `no_std`, pointer widths, vendored `quote`; tens of seconds warm),
+  (compile-fail and compile-pass cases, which proof functions run at runtime (`test_hot_slow`), `no_std`, pointer widths; tens of seconds warm),
   `just test-asm` (every assembly comparison), `just test-miri` (Miri and the operator sweep). Each accepts additional
   test-name filters. A fixture crate holds all its cases, so one case cannot be built alone. Rustc-only
   diagnostics surface here, not in the fast set.

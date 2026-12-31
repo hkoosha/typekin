@@ -5,7 +5,7 @@
 //! conversions; construction, `raw()`, `Eq`, and `Hash` remain.
 
 #[doc(hidden)]
-mod port {
+mod __port {
     #[repr(transparent)]
     #[derive(
         ::core::marker::Copy,
@@ -23,7 +23,6 @@ mod port {
     #[allow(private_bounds)]
     #[allow(clippy::unnecessary_cast)]
     #[allow(clippy::manual_range_contains)]
-    #[allow(clippy::redundant_pattern)]
     #[allow(clippy::question_mark)]
     #[allow(clippy::self_named_constructors)]
     #[allow(clippy::incompatible_msrv)]
@@ -160,10 +159,10 @@ mod port {
     };
 }
 #[allow(unused_imports)]
-use port::Port;
+use __port::Port;
 
 #[doc(hidden)]
-mod echo_id {
+mod __echo_id {
     #[repr(transparent)]
     #[derive(
         ::core::marker::Copy,
@@ -181,7 +180,6 @@ mod echo_id {
     #[allow(private_bounds)]
     #[allow(clippy::unnecessary_cast)]
     #[allow(clippy::manual_range_contains)]
-    #[allow(clippy::redundant_pattern)]
     #[allow(clippy::question_mark)]
     #[allow(clippy::self_named_constructors)]
     #[allow(clippy::incompatible_msrv)]
@@ -309,10 +307,10 @@ mod echo_id {
     };
 }
 #[allow(unused_imports)]
-use echo_id::EchoId;
+use __echo_id::EchoId;
 
 #[doc(hidden)]
-mod header_words {
+mod __header_words {
     #[repr(transparent)]
     #[derive(
         ::core::marker::Copy,
@@ -365,28 +363,28 @@ mod header_words {
         (const $value: expr) => {
             const {
                 {
-                    #[allow(clippy::redundant_pattern)]let value = match HeaderWords::try_make($value){
-                        ::core::result::Result::Ok(value@_) => {
+                    #[allow(clippy::redundant_pattern)]let __value = match HeaderWords::try_make($value){
+                        ::core::result::Result::Ok(__value@_) => {
                             const _: () =  ::core::assert!(<HeaderWords as ::typekin::proof::IntKin> ::DOMAIN.declaration()==1249122733470799586u64);
-                            value
+                            __value
                         }::core::result::Result::Err(_) =>  ::core::panic!("{}", ::core::concat!("HeaderWords: literal not in 5..=15: ", ::core::stringify!($value)),),
                     };
-                    value
+                    __value
                 }
             }
         };
         ($value: expr) => {
             {
-                const TYPEKIN_LIT_1155C682096456E2: HeaderWords = {
-                    #[allow(clippy::redundant_pattern)]let value = match HeaderWords::try_make($value){
-                        ::core::result::Result::Ok(value@_) => {
+                const __TYPEKIN_LIT_1155C682096456E2: HeaderWords = {
+                    #[allow(clippy::redundant_pattern)]let __value = match HeaderWords::try_make($value){
+                        ::core::result::Result::Ok(__value@_) => {
                             const _: () =  ::core::assert!(<HeaderWords as ::typekin::proof::IntKin> ::DOMAIN.declaration()==1249122733470799586u64);
-                            value
+                            __value
                         }::core::result::Result::Err(_) =>  ::core::panic!("{}", ::core::concat!("HeaderWords: literal not in 5..=15: ", ::core::stringify!($value)),),
                     };
-                    value
+                    __value
                 };
-                TYPEKIN_LIT_1155C682096456E2
+                __TYPEKIN_LIT_1155C682096456E2
             }
         };
     }
@@ -397,7 +395,6 @@ mod header_words {
     #[allow(private_bounds)]
     #[allow(clippy::unnecessary_cast)]
     #[allow(clippy::manual_range_contains)]
-    #[allow(clippy::redundant_pattern)]
     #[allow(clippy::question_mark)]
     #[allow(clippy::self_named_constructors)]
     #[allow(clippy::incompatible_msrv)]
@@ -563,9 +560,9 @@ mod header_words {
     };
 }
 #[allow(unused_imports)]
-use header_words::HeaderWords;
+use __header_words::HeaderWords;
 #[allow(unused_imports)]
-use header_words::header_words;
+use __header_words::header_words;
 
 const HTTP: Port = Port::make(80);
 const HTTPS: Port = Port::make(443);

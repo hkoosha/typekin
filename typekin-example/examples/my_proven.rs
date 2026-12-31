@@ -7,11 +7,10 @@
 #[typekin::integral(
     domain = ..=100,
     prove = [div, rem, midpoint],
-    with = human_readable,
 )]
 pub struct Percent(u8);
 
-#[typekin::integral(domain = 1..=1023 | 49_152..=65_535, with = human_readable)]
+#[typekin::integral(domain = 1..=1023 | 49_152..=65_535)]
 pub struct Port(u16);
 
 // Holes and lenses prove as the intervals their values form:
@@ -19,7 +18,6 @@ pub struct Port(u16);
 #[typekin::integral(
     domain = abs in ..=1000,
     prove = [div, rem],
-    with = human_readable,
 )]
 pub struct Spread(i32);
 
@@ -33,7 +31,6 @@ const fn is_even(value: u8) -> bool {
 #[typekin::integral(
     domain = self::is_even(_),
     prove = [add, bitand(u8)],
-    with = human_readable,
 )]
 pub struct Even(u8);
 
@@ -45,7 +42,6 @@ const fn is_sparse(value: u16) -> bool {
 #[typekin::integral(
     domain = ..=1000 & mul(4) & self::is_sparse(_),
     prove = bitand,
-    with = human_readable,
 )]
 pub struct Slots(u16);
 

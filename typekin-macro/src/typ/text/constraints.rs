@@ -30,6 +30,7 @@ use proc_macro2::{
 use quote::{
     ToTokens as _,
     format_ident,
+    quote,
 };
 use syn::ext::IdentExt as _;
 use syn::parse::{
@@ -59,7 +60,6 @@ use crate::machinery::lib::{
     Named,
     assert_in_order,
 };
-use crate::machinery::quote::quote;
 use crate::machinery::runner::{
     MkErr,
     ToCollection,
@@ -984,81 +984,81 @@ impl Constraints {
         let decodes = !above.is_empty() && above != CharSet::above_ascii();
         let table = Self::byte_table(accepted, &above, decodes);
         let some_offset = quote! {
-            return ::core::option::Option::Some(__offset);
+            return ::core::option::Option::Some(offset);
         };
         let step = match decodes {
             false => quote! {
-                if TABLE[__byte as ::core::primitive::usize] != 0 {
+                if TABLE[byte as ::core::primitive::usize] != 0 {
                     #some_offset
                 }
-                __offset += 1;
+                offset += 1;
             },
             true => {
                 let decode = Self::decode();
-                let admitted = above.condition(&quote! { __code });
+                let admitted = above.condition(&quote! { code });
                 quote! {
-                    match TABLE[__byte as ::core::primitive::usize] {
-                        0 => __offset += 1,
+                    match TABLE[byte as ::core::primitive::usize] {
+                        0 => offset += 1,
                         1 => {
                             #some_offset
                         }
                         _ => {
-                            let (__code, __width) = #decode;
+                            let (code, width) = #decode;
                             if !#admitted {
                                 #some_offset
                             }
-                            __offset += __width;
+                            offset += width;
                         }
                     }
                 }
             }
         };
-        let classify = self.classify(&quote! { __code });
+        let classify = self.classify(&quote! { code });
         // If every other character is allowed, it can only be an ASCII one.
         // Then the byte is the character.
         let named = match above == CharSet::above_ascii() {
             true => quote! {
-                let __code = __byte as ::core::primitive::u32;
-                return (__byte as ::core::primitive::char, #classify);
+                let code = byte as ::core::primitive::u32;
+                return (byte as ::core::primitive::char, #classify);
             },
             false => quote! {
                 // The first byte says how many there are: it starts with as many
                 // ones. Each of the others adds six bits to the number.
-                let mut __code = __byte as ::core::primitive::u32;
-                if __byte >= 0x80 {
-                    let __width = __byte.leading_ones() as ::core::primitive::usize;
-                    __code &= 0x7F >> __width;
-                    let mut __index = 1;
-                    while __index < __width {
-                        __code = (__code << 6) | (__bytes[__offset + __index] as ::core::primitive::u32 & 0x3F);
-                        __index += 1;
+                let mut code = byte as ::core::primitive::u32;
+                if byte >= 0x80 {
+                    let width = byte.leading_ones() as ::core::primitive::usize;
+                    code &= 0x7F >> width;
+                    let mut index = 1;
+                    while index < width {
+                        code = (code << 6) | (bytes[offset + index] as ::core::primitive::u32 & 0x3F);
+                        index += 1;
                     }
                 }
-                let __character = match ::core::char::from_u32(__code) {
-                    ::core::option::Option::Some(__character @ _) => __character,
+                let character = match ::core::char::from_u32(code) {
+                    ::core::option::Option::Some(character) => character,
                     ::core::option::Option::None => {
                         ::core::panic!("typekin text decoding invariant violated")
                     }
                 };
-                return (__character, #classify);
+                return (character, #classify);
             },
         };
         return quote! {
             #[inline]
-            const fn #scan(__value: &::core::primitive::str, mut __offset: ::core::primitive::usize) -> ::core::option::Option<::core::primitive::usize> {
+            const fn #scan(value: &::core::primitive::str, mut offset: ::core::primitive::usize) -> ::core::option::Option<::core::primitive::usize> {
                 const TABLE: [::core::primitive::u8; 256] = *#table;
-                let __bytes = __value.as_bytes();
-                while __offset < __bytes.len() {
-                    let __byte = __bytes[__offset];
+                let bytes = value.as_bytes();
+                while offset < bytes.len() {
+                    let byte = bytes[offset];
                     #step
                 }
                 return ::core::option::Option::None;
             }
 
             #[cold]
-            const fn #report(__value: &::core::primitive::str, __offset: ::core::primitive::usize) -> (::core::primitive::char, ::core::primitive::u8) {
-                let __bytes = __value.as_bytes();
-                let __byte = __bytes[__offset];
+            const fn #report(value: &::core::primitive::str, offset: ::core::primitive::usize) -> (::core::primitive::char, ::core::primitive::u8) {
+                let bytes = value.as_bytes();
+                let byte = bytes[offset];
                 #named
             }
         };
@@ -1092,27 +1092,27 @@ impl Constraints {
     /// has.
     fn decode() -> TokenStream {
         return quote! {
-            if __byte < 0xE0 {
+            if byte < 0xE0 {
                 (
-                    ((__byte as ::core::primitive::u32 & 0x1F) << 6)
-                        | (__bytes[__offset + 1] as ::core::primitive::u32 & 0x3F),
+                    ((byte as ::core::primitive::u32 & 0x1F) << 6)
+                        | (bytes[offset + 1] as ::core::primitive::u32 & 0x3F),
                     2,
                 )
             }
-            else if __byte < 0xF0 {
+            else if byte < 0xF0 {
                 (
-                    ((__byte as ::core::primitive::u32 & 0x0F) << 12)
-                        | ((__bytes[__offset + 1] as ::core::primitive::u32 & 0x3F) << 6)
-                        | (__bytes[__offset + 2] as ::core::primitive::u32 & 0x3F),
+                    ((byte as ::core::primitive::u32 & 0x0F) << 12)
+                        | ((bytes[offset + 1] as ::core::primitive::u32 & 0x3F) << 6)
+                        | (bytes[offset + 2] as ::core::primitive::u32 & 0x3F),
                     3,
                 )
             }
             else {
                 (
-                    ((__byte as ::core::primitive::u32 & 0x07) << 18)
-                        | ((__bytes[__offset + 1] as ::core::primitive::u32 & 0x3F) << 12)
-                        | ((__bytes[__offset + 2] as ::core::primitive::u32 & 0x3F) << 6)
-                        | (__bytes[__offset + 3] as ::core::primitive::u32 & 0x3F),
+                    ((byte as ::core::primitive::u32 & 0x07) << 18)
+                        | ((bytes[offset + 1] as ::core::primitive::u32 & 0x3F) << 12)
+                        | ((bytes[offset + 2] as ::core::primitive::u32 & 0x3F) << 6)
+                        | (bytes[offset + 3] as ::core::primitive::u32 & 0x3F),
                     4,
                 )
             }
@@ -1197,8 +1197,8 @@ impl Constraints {
             let found = |rule| {
                 return fail(Rejection::Character {
                     rule,
-                    character: quote! { __found.0 },
-                    offset: quote! { __offset },
+                    character: quote! { found.0 },
+                    offset: quote! { offset },
                 });
             };
             let rules = self.char_rules();
@@ -1212,7 +1212,7 @@ impl Constraints {
                     });
                     let last = found(*last);
                     quote! {
-                        match __found.1 {
+                        match found.1 {
                             #(#arms)*
                             _ => #last,
                         }
@@ -1221,8 +1221,8 @@ impl Constraints {
                 [] => unreachable!("a character constraint is present"),
             };
             return quote! {
-                if let ::core::option::Option::Some(__offset @ _) = #scan(#value, #from) {
-                    let __found = #report(#value, __offset);
+                if let ::core::option::Option::Some(offset) = #scan(#value, #from) {
+                    let found = #report(#value, offset);
                     return #failed;
                 }
             };
@@ -1240,10 +1240,10 @@ impl Constraints {
         let parsed = self.parsed.as_ref()?;
         let from_str = parsed.parse_call(value);
         let fail = fail(Rejection::Parsed {
-            error: quote! { __error },
+            error: quote! { error },
         });
         return Some(quote! {
-            if let ::core::result::Result::Err(__error @ _) = #from_str {
+            if let ::core::result::Result::Err(error) = #from_str {
                 return #fail;
             }
         });

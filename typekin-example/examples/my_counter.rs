@@ -1,13 +1,12 @@
 //! Counters only step by one: `FIRST`, `next`, `saturating_next`, and
 //! `checked_next`, with linear ordering and no arithmetic operators.
 
-#[typekin::counter(domain = 1.., with = human_readable)]
+#[typekin::counter(domain = 1..)]
 struct ControlRevision(u64);
 
 #[typekin::integral(
     overlay = [counter, checked],
     domain = ..=3,
-    with = human_readable,
 )]
 struct Retry(u8);
 

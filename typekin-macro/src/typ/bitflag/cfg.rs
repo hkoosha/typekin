@@ -36,7 +36,6 @@ use crate::machinery::friend::{
 use crate::machinery::hide::{
     HideCfg,
     HideIn,
-    Written,
 };
 use crate::machinery::lib as zz;
 use crate::machinery::lib::{
@@ -83,8 +82,6 @@ pub(crate) struct Cfg {
     /// The generated code goes into a private module of its own. This is always
     /// on. Only typekin's own tests can turn it off.
     pub(crate) hide_in: HideIn,
-    /// All names in the attribute, as you wrote them.
-    written: Written,
 }
 
 impl std::fmt::Debug for Cfg {
@@ -101,12 +98,12 @@ impl HideCfg for Cfg {
         return &self.hide_in;
     }
 
-    fn human_readable(&self) -> bool {
-        return self.bit.has(BitFlag::HumanReadable);
-    }
-
-    fn written(&self) -> &Written {
-        return &self.written;
+    fn chosen(&self) -> Vec<&Ident> {
+        return self
+            .value_name
+            .iter()
+            .chain(self.int.wide.error.named())
+            .collect();
     }
 }
 
@@ -123,7 +120,6 @@ impl Parse for Cfg {
             settings: FlagSettings::default(),
             value_name: None,
             hide_in: Default::default(),
-            written: Written::of(input),
         };
 
         let mut nested = false;
@@ -257,12 +253,6 @@ fn parse_integral(content: ParseStream) -> syn::Result<numeric::cfg::Cfg> {
             "`external` belongs on the bitflag root, not in integral = [..]",
         );
     }
-    if let Some((_, span)) = int.explicit_flag(NumericFlag::HumanReadable) {
-        return span.fail(
-            "`human_readable` belongs on the bitflag root, not in integral = \
-            [..]",
-        );
-    }
     // A set of flags is not a number, so it has no `+` and no conversion to
     // `f32`. Shifts are allowed (ADR 0028).
     int.deny_flags(NOT_A_NUMBER, |flag| {
@@ -381,9 +371,6 @@ pub(crate) enum BitFlag {
     MakeValue,
     /// `Display` for both types.
     Display,
-    /// Leaves out the `__` in front of generated names, so that the generated
-    /// code is easier to read.
-    HumanReadable,
     /// Uses the traits of the facet crate.
     External,
 }
@@ -394,7 +381,6 @@ impl Flag for BitFlag {
         FlagRow::on(Self::Debug, "debug"),
         FlagRow::on(Self::MakeValue, "make_value"),
         FlagRow::off(Self::Display, "display"),
-        FlagRow::off(Self::HumanReadable, "human_readable"),
         FlagRow::on(Self::External, "external"),
     ];
 

@@ -11,7 +11,7 @@
 #![feature(derive_const)]
 
 #[doc(hidden)]
-mod page_header {
+mod __page_header {
     #[repr(transparent)]
     #[derive(::core::marker::Copy)]
     #[derive_const(::core::clone::Clone)]
@@ -29,7 +29,6 @@ mod page_header {
     #[allow(private_bounds)]
     #[allow(clippy::unnecessary_cast)]
     #[allow(clippy::manual_range_contains)]
-    #[allow(clippy::redundant_pattern)]
     #[allow(clippy::question_mark)]
     #[allow(clippy::self_named_constructors)]
     #[allow(clippy::incompatible_msrv)]
@@ -76,9 +75,9 @@ mod page_header {
                 return PageHeaderItems::try_make_friend(raw);
             }
         }
-        const trait _Math: [const] Seal {}
+        const trait Math: [const] Seal {}
         const trait Bit: [const] Seal {}
-        const trait _Rel: [const] Seal {}
+        const trait Rel: [const] Seal {}
         const impl Seal for PageHeader {
             #[inline(always)]
             fn conv_page_header(self) -> u32 {
@@ -93,8 +92,8 @@ mod page_header {
         }
         const impl Bit for super::PageData {}
         const impl Make for super::PageData {}
-        const impl _Math for super::PageData {}
-        const impl _Rel for super::PageData {}
+        const impl Math for super::PageData {}
+        const impl Rel for super::PageData {}
         const impl Make for PageHeader {}
         const impl Seal for super::PageId {
             #[inline(always)]
@@ -104,8 +103,8 @@ mod page_header {
         }
         const impl Bit for super::PageId {}
         const impl Make for super::PageId {}
-        const impl _Math for super::PageId {}
-        const impl _Rel for super::PageId {}
+        const impl Math for super::PageId {}
+        const impl Rel for super::PageId {}
         const impl Seal for super::PageState {
             #[inline(always)]
             fn conv_page_header(self) -> u32 {
@@ -114,8 +113,8 @@ mod page_header {
         }
         const impl Bit for super::PageState {}
         const impl Make for super::PageState {}
-        const impl _Math for super::PageState {}
-        const impl _Rel for super::PageState {}
+        const impl Math for super::PageState {}
+        const impl Rel for super::PageState {}
         const impl Seal for u16 {
             #[inline(always)]
             fn conv_page_header(self) -> u32 {
@@ -131,8 +130,8 @@ mod page_header {
         }
         const impl Bit for u32 {}
         const impl Make for u32 {}
-        const impl _Math for u32 {}
-        const impl _Rel for u32 {}
+        const impl Math for u32 {}
+        const impl Rel for u32 {}
         const impl Seal for u8 {
             #[inline(always)]
             fn conv_page_header(self) -> u32 {
@@ -1325,7 +1324,7 @@ mod page_header {
         }
         const impl<T> AddRhs for T
         where
-            T: _Math + [const] Seal + [const] core::marker::Destruct,
+            T: Math + [const] Seal + [const] core::marker::Destruct,
         {
             type Output = PageHeader;
             #[inline(always)]
@@ -1513,7 +1512,7 @@ mod page_header {
         }
         const impl<T> SubRhs for T
         where
-            T: _Math + [const] Seal + [const] core::marker::Destruct,
+            T: Math + [const] Seal + [const] core::marker::Destruct,
         {
             type Output = PageHeader;
             #[inline(always)]
@@ -1701,7 +1700,7 @@ mod page_header {
         }
         const impl<T> MulRhs for T
         where
-            T: _Math + [const] Seal + [const] core::marker::Destruct,
+            T: Math + [const] Seal + [const] core::marker::Destruct,
         {
             type Output = PageHeader;
             #[inline(always)]
@@ -1889,7 +1888,7 @@ mod page_header {
         }
         const impl<T> DivRhs for T
         where
-            T: _Math + [const] Seal + [const] core::marker::Destruct,
+            T: Math + [const] Seal + [const] core::marker::Destruct,
         {
             type Output = PageHeader;
             #[inline(always)]
@@ -2077,7 +2076,7 @@ mod page_header {
         }
         const impl<T> RemRhs for T
         where
-            T: _Math + [const] Seal + [const] core::marker::Destruct,
+            T: Math + [const] Seal + [const] core::marker::Destruct,
         {
             type Output = PageHeader;
             #[inline(always)]
@@ -3002,7 +3001,7 @@ mod page_header {
     };
 }
 #[allow(unused_imports)]
-use page_header::PageHeader;
+use __page_header::PageHeader;
 
 #[derive(Copy, Clone)]
 struct PageId(u8);

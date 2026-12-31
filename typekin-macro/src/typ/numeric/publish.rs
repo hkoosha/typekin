@@ -5,6 +5,7 @@
 //! `friend_proofs` does that.
 
 use proc_macro2::TokenStream;
+use quote::quote;
 use syn::ext::IdentExt as _;
 
 use crate::domain::int_form::{
@@ -14,7 +15,6 @@ use crate::domain::int_form::{
 use crate::machinery::facet::base::DomainConsts;
 use crate::machinery::lib::unsafe_block;
 use crate::machinery::lit::declaration;
-use crate::machinery::quote::quote;
 use crate::machinery::values::{
     Int,
     N,
@@ -55,9 +55,8 @@ impl Maker {
             }
             // Only the promise is in the `unsafe` block, not your own
             // functions.
-            let vouched =
-                unsafe_block(ty.span(), quote! { __domain.vouched() });
-            return quote! { { let __domain = #value; #vouched } };
+            let vouched = unsafe_block(ty.span(), quote! { domain.vouched() });
+            return quote! { { let domain = #value; #vouched } };
         });
         let constants = by_width(values).into_iter().map(|(cfg, value)| {
             quote! { #cfg const DOMAIN: #domain<Self> = #value; }
@@ -126,9 +125,9 @@ impl Maker {
     fn validation_table(&self) -> TokenStream {
         let cfg = &self.ctx.cfg;
         let decode = match self.repr() {
-            N::U008 => quote! { __index as ::core::primitive::u8 },
+            N::U008 => quote! { index as ::core::primitive::u8 },
             N::I008 => {
-                quote! { (__index as ::core::primitive::i16 - 128) as ::core::primitive::i8 }
+                quote! { (index as ::core::primitive::i16 - 128) as ::core::primitive::i8 }
             }
             _ => return TokenStream::new(),
         };
@@ -139,17 +138,17 @@ impl Maker {
             return TokenStream::new();
         }
         let el = &self.el;
-        let validation = self.validate_call(&quote! { __value });
+        let validation = self.validate_call(&quote! { value });
         return quote! {
             .with_table(&const {
-                let mut __table = [false; 256];
-                let mut __index = 0;
-                while __index < 256 {
-                    let __value: #el = #decode;
-                    __table[__index] = #validation;
-                    __index += 1;
+                let mut table = [false; 256];
+                let mut index = 0;
+                while index < 256 {
+                    let value: #el = #decode;
+                    table[index] = #validation;
+                    index += 1;
                 }
-                __table
+                table
             })
         };
     }

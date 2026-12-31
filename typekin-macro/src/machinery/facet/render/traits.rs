@@ -9,12 +9,17 @@
 //!
 //! Text in `quote!` and `doc(…)` becomes the documentation of the facet crate.
 
+use std::collections::BTreeSet;
+
 use proc_macro2::TokenStream;
-use quote::format_ident;
+use quote::{
+    format_ident,
+    quote,
+};
 use testable::testable;
 
 use crate::machinery::facet::base::FACET_FAILURES;
-use crate::machinery::quote::quote;
+use crate::machinery::names::Taken;
 use crate::typ::numeric::storage::layout_checks;
 
 /// The first line of every generated file.
@@ -105,6 +110,8 @@ fn failure_constants() -> TokenStream {
 /// The whole file `zz_gen_stable.rs` or `zz_gen_nightly.rs`.
 #[testable]
 fn traits(variant: Variant) -> TokenStream {
+    // The crate has no names of yours, so no generated name is taken.
+    let _taken = Taken::enter(Some(BTreeSet::new()));
     let konst = variant.konst();
     let typekin_bound = variant.bound(quote! { Typekin });
     let typekin_doc = [
@@ -125,7 +132,7 @@ fn traits(variant: Variant) -> TokenStream {
         Use `conversions::None` to opt out, even with manual `From` impls.",
     );
     let failures = failure_constants();
-    let try_construct_doc = doc("`__raw` as `Self`, or the rejection: the \
+    let try_construct_doc = doc("`raw` as `Self`, or the rejection: the \
         type's `try_make`.");
     let raw_fn_doc = doc("The raw value: the type's `raw()`.");
     let construct_doc = [
@@ -136,7 +143,7 @@ fn traits(variant: Variant) -> TokenStream {
             not implement it.",
         ),
     ];
-    let construct_fn_doc = doc("`__raw` as `Self`.");
+    let construct_fn_doc = doc("`raw` as `Self`.");
     let map = map_traits(variant);
     let markers = markers();
     let (type_traits, type_trait_names) =
@@ -222,7 +229,7 @@ fn traits(variant: Variant) -> TokenStream {
             #failures
 
             #try_construct_doc
-            fn try_construct(__raw: Self::Raw)
+            fn try_construct(raw: Self::Raw)
                 -> ::core::result::Result<Self, Self::Error>;
 
             #raw_fn_doc
@@ -232,7 +239,7 @@ fn traits(variant: Variant) -> TokenStream {
         #(#construct_doc)*
         pub #konst trait Construct: #typekin_bound {
             #construct_fn_doc
-            fn construct(__raw: Self::Raw) -> Self;
+            fn construct(raw: Self::Raw) -> Self;
         }
 
         #map
@@ -258,22 +265,22 @@ fn traits(variant: Variant) -> TokenStream {
             #layout
         }
 
-        /// `__source` parsed as the raw value, then validated: the body of a
+        /// `source` parsed as the raw value, then validated: the body of a
         /// type's `FromStr`, `None` where either step fails.
         #[must_use]
         #[inline(always)]
         #[track_caller]
-        pub fn parse<__T: Typekin>(__source: &::core::primitive::str) -> ::core::option::Option<__T>
+        pub fn parse<T: Typekin>(source: &::core::primitive::str) -> ::core::option::Option<T>
         where
-            __T::Raw: ::core::str::FromStr,
+            T::Raw: ::core::str::FromStr,
         {
-            let __raw = match __source.parse::<__T::Raw>() {
-                ::core::result::Result::Ok(__raw) => __raw,
+            let raw = match source.parse::<T::Raw>() {
+                ::core::result::Result::Ok(raw) => raw,
                 ::core::result::Result::Err(_) => {
                     return ::core::option::Option::None;
                 }
             };
-            return __T::try_construct(__raw).ok();
+            return T::try_construct(raw).ok();
         }
 
         /// Facet traits re-exported by `typekin::prelude::*`.
@@ -326,11 +333,11 @@ fn map_traits(variant: Variant) -> TokenStream {
             #try_map_fn_doc
             #[inline(always)]
             #[track_caller]
-            fn try_map<__F: #function>(
+            fn try_map<F: #function>(
                 self,
-                __function: __F,
+                function: F,
             ) -> ::core::result::Result<Self, Self::Error> {
-                return Self::try_construct(__function(self.raw()));
+                return Self::try_construct(function(self.raw()));
             }
         }
 
@@ -339,11 +346,11 @@ fn map_traits(variant: Variant) -> TokenStream {
             #map_fn_doc
             #[inline(always)]
             #[track_caller]
-            fn map<__F: #function>(self, __function: __F) -> Self
+            fn map<F: #function>(self, function: F) -> Self
             #map_where
             {
-                return match Self::try_construct(__function(self.raw())) {
-                    ::core::result::Result::Ok(__it) => __it,
+                return match Self::try_construct(function(self.raw())) {
+                    ::core::result::Result::Ok(it) => it,
                     ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_MAP),
                 };
             }
@@ -373,11 +380,11 @@ fn markers() -> TokenStream {
         #nominal_doc
         pub trait Nominal: #nominal {}
 
-        impl<__T: #nominal> Nominal for __T {}
+        impl<T: #nominal> Nominal for T {}
 
         #limit_doc
         pub trait Limit: #limit {}
 
-        impl<__T: #limit> Limit for __T {}
+        impl<T: #limit> Limit for T {}
     };
 }

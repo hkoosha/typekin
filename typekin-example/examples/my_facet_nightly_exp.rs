@@ -17,7 +17,7 @@
 use typekin::prelude::*;
 
 #[doc(hidden)]
-mod my_u32 {
+mod __my_u32 {
     #[repr(transparent)]
     #[derive(::core::marker::Copy)]
     #[derive_const(::core::clone::Clone)]
@@ -35,7 +35,6 @@ mod my_u32 {
     #[allow(private_bounds)]
     #[allow(clippy::unnecessary_cast)]
     #[allow(clippy::manual_range_contains)]
-    #[allow(clippy::redundant_pattern)]
     #[allow(clippy::question_mark)]
     #[allow(clippy::self_named_constructors)]
     #[allow(clippy::incompatible_msrv)]
@@ -733,7 +732,7 @@ mod my_u32 {
     };
 }
 #[allow(unused_imports)]
-pub use my_u32::MyU32;
+pub use __my_u32::MyU32;
 
 // Generic callers can use the facet crate in a constant, too.
 const fn widen<T: [const] IntoU64>(value: T) -> u64 {

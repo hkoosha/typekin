@@ -8,7 +8,10 @@ use proc_macro2::{
     Ident,
     TokenStream,
 };
-use quote::ToTokens as _;
+use quote::{
+    ToTokens as _,
+    quote,
+};
 use syn::Visibility;
 use syn::ext::IdentExt as _;
 
@@ -22,7 +25,6 @@ use crate::machinery::lib::{
     unit_parse_error,
 };
 use crate::machinery::names::ItemName;
-use crate::machinery::quote::quote;
 use crate::machinery::values::Num;
 use crate::typ::numeric::flags::{
     NumericFlag,
@@ -87,11 +89,11 @@ impl Maker {
                 declaration: quote! { Invalid(#el), },
                 pattern: quote! { Self::Invalid(_) },
                 message: self.message(Failure::Value),
-                display: quote! { Self::Invalid(__value) },
+                display: quote! { Self::Invalid(value) },
                 context: Some(
-                    quote! { ::core::write!(__formatter, "{}", __value) },
+                    quote! { ::core::write!(formatter, "{}", value) },
                 ),
-                head: self.failed_part(&quote! { *__value }),
+                head: self.failed_part(&quote! { *value }),
             });
         }
         if self.narrows() {
@@ -167,7 +169,7 @@ impl Maker {
         {
             return TokenStream::new();
         }
-        let checks = validation.parts(&quote! { *__value });
+        let checks = validation.parts(&quote! { *value });
         // The callbacks come last.
         let sets = checks.len() - validation.callbacks.len();
         let checks = checks.into_iter().enumerate().map(|(index, (it, _))| {
@@ -199,7 +201,7 @@ impl Maker {
                     &self
                 ) -> ::core::option::Option<&'static ::core::primitive::str> {
                     return match self {
-                        Self::Invalid(__value @ _) => {
+                        Self::Invalid(value) => {
                             #(#checks)* { ::core::option::Option::None }
                         }
                         #unrepresentable

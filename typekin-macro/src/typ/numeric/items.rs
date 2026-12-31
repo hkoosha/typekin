@@ -10,6 +10,7 @@ use proc_macro2::{
     Span,
     TokenStream,
 };
+use quote::quote;
 use syn::LitInt;
 
 use crate::domain::int_form::Opaque;
@@ -29,11 +30,7 @@ use crate::machinery::lib::{
     OnInvalid,
     Output,
 };
-use crate::machinery::quote::{
-    generated,
-    quote,
-    quote_into,
-};
+use crate::machinery::names::generated;
 use crate::machinery::values::{
     Int,
     IntTy,
@@ -206,14 +203,14 @@ impl Maker {
                 continue;
             };
             let name = self.ctx.names.get(NumericName::BitPart(part, i));
-            quote_into! { out =>
+            out.extend(quote! {
                 #cfg
                 #[must_use]
                 #[inline(always)]
                 pub const fn #name(self) -> #ty {
                     return ((#raw_fn(self) >> (#shift * #i)) & (#mask as #el)) as #ty;
                 }
-            };
+            });
         }
     }
 
@@ -274,12 +271,12 @@ impl Maker {
             #[inline(always)]
             #track_caller
             pub #konst fn #name<#parameter>(
-                __it: #parameter,
+                it: #parameter,
             ) -> #ty
             where
                 #parameter: #bound,
             {
-                return <#parameter as #what>::make(__it);
+                return <#parameter as #what>::make(it);
             }
         };
     }
@@ -312,12 +309,12 @@ impl Maker {
             #[inline(always)]
             #track_caller
             pub #konst fn #fn_try_of<#parameter>(
-                __it: #parameter,
+                it: #parameter,
             ) -> ::core::result::Result<#ty, #rejection>
             where
                 #parameter: #bound,
             {
-                return <#parameter as #what>::try_make(__it);
+                return <#parameter as #what>::try_make(it);
             }
         };
     }
@@ -348,7 +345,7 @@ impl Maker {
             #must_use
             #[inline(always)]
             #track_caller
-            pub const fn #fn_make(__it: #el) -> #ty {
+            pub const fn #fn_make(it: #el) -> #ty {
                 #body
             }
         };
@@ -374,7 +371,7 @@ impl Maker {
         return (
             track_caller,
             quote! {
-                return #fp_or_panic(__it);
+                return #fp_or_panic(it);
             },
         );
     }
@@ -406,14 +403,14 @@ impl Maker {
         let mut methods = TokenStream::new();
         for (target, cfg) in self.cast_targets(true) {
             let conv = self.ctx.names.get(NumericName::Into(target));
-            quote_into! { &mut methods =>
+            methods.extend(quote! {
                 #cfg
                 #[must_use]
                 #[inline(always)]
                 pub const fn #conv(self) -> #target {
                     return #raw_fn(self) as #target;
                 }
-            };
+            });
         }
         return methods;
     }
@@ -436,7 +433,7 @@ impl Maker {
         let callback = generated("__F");
         let map = self.fixed_form().filter(|_| !facet).map(|_| {
             let mapped = self.construction(
-                quote! { __value },
+                quote! { value },
                 Check::Validate,
                 OnInvalid::Panic(self.message(Failure::Map)),
             );
@@ -450,21 +447,21 @@ impl Maker {
                 #track_caller
                 pub #konst fn map<#callback>(
                     self,
-                    __function: #callback,
+                    function: #callback,
                 ) -> Self
                 where
                     #callback: #bound,
                 {
-                    let __value = __function(#raw_fn(self));
+                    let value = function(#raw_fn(self));
                     #mapped
                 }
             }
         });
         let try_map = (!facet).then(|| {
             let result = self.construction(
-                quote! { __value },
+                quote! { value },
                 Check::Validate,
-                OnInvalid::Err(self.rejected(quote! { __value })),
+                OnInvalid::Err(self.rejected(quote! { value })),
             );
             let rejection = self.rejection();
             let track_caller = self.track_rejecting_write();
@@ -473,12 +470,12 @@ impl Maker {
                 #track_caller
                 pub #konst fn try_map<#callback>(
                     self,
-                    __function: #callback,
+                    function: #callback,
                 ) -> ::core::result::Result<Self, #rejection>
                 where
                     #callback: #bound,
                 {
-                    let __value = __function(#raw_fn(self));
+                    let value = function(#raw_fn(self));
                     #result
                 }
             }
@@ -506,7 +503,7 @@ impl Maker {
         let mut methods = TokenStream::new();
         for (target, cfg) in self.cast_targets(true) {
             let conv = self.ctx.names.get(NumericName::TryInto(target));
-            quote_into! { &mut methods =>
+            methods.extend(quote! {
                 #cfg
                 #[inline(always)]
                 pub const fn #conv(self) -> ::core::result::Result<#target, ()> {
@@ -514,7 +511,7 @@ impl Maker {
                         #raw_fn(self) as #target
                     );
                 }
-            };
+            });
         }
         return methods;
     }
@@ -534,14 +531,14 @@ impl Maker {
                 return self.casts.has(target, width);
             });
             for (cfg, body) in bodies {
-                quote_into! { &mut methods =>
+                methods.extend(quote! {
                     #cfg
                     #[inline(always)]
                     pub const fn #name(self) -> ::core::result::Result<#target, ()> {
-                        let __r = #raw_fn(self);
+                        let r = #raw_fn(self);
                         #body
                     }
-                };
+                });
             }
         }
         return methods;
@@ -561,12 +558,12 @@ impl Maker {
         return quote! {
             #[must_use]
             #[inline(always)]
-            pub #konst fn precedes(self, __that: Self) -> ::core::primitive::bool {
-                let __lhs = #raw_fn(self) as #unsigned;
-                let __rhs = #raw_fn(__that) as #unsigned;
-                let __difference = __rhs.wrapping_sub(__lhs);
-                let __half = (1 as #unsigned) << (#unsigned::BITS - 1);
-                return __difference != 0 && __difference < __half;
+            pub #konst fn precedes(self, that: Self) -> ::core::primitive::bool {
+                let lhs = #raw_fn(self) as #unsigned;
+                let rhs = #raw_fn(that) as #unsigned;
+                let difference = rhs.wrapping_sub(lhs);
+                let half = (1 as #unsigned) << (#unsigned::BITS - 1);
+                return difference != 0 && difference < half;
             }
         };
     }
@@ -728,16 +725,16 @@ impl Maker {
         let raw_fn = &self.ctx.raw_fn;
         let el = &self.el;
         let expression = &body.tokens;
-        let result = self.constructed(body.fails, translation, quote! { __it });
+        let result = self.constructed(body.fails, translation, quote! { it });
         return quote! {
             #doc
             #must_use
             #[inline(always)]
             #track_caller
             #visibility #konst fn #name(self) -> #output {
-                let __lhs = #raw_fn(self);
-                let __rhs: #el = 1;
-                let __it = #expression;
+                let lhs = #raw_fn(self);
+                let rhs: #el = 1;
+                let it = #expression;
                 return #result;
             }
         };
@@ -754,13 +751,13 @@ impl Maker {
         let body = self.compute(OpRef::Next { saturating: true });
         let result = match body.fails {
             true => self.construction(
-                quote! { __it },
+                quote! { it },
                 Check::Validate,
                 miss.invalid(),
             ),
             false => {
                 let constructed =
-                    self.constructed(false, Translation::Pass, quote! { __it });
+                    self.constructed(false, Translation::Pass, quote! { it });
                 miss.found(constructed)
             }
         };
@@ -793,9 +790,9 @@ impl Maker {
             #[inline(always)]
             #track_caller
             #visibility #konst fn #name(self) -> #output {
-                let __lhs = #lhs;
-                let __rhs: #el = 1;
-                let ::core::option::Option::Some(__it) = #expression
+                let lhs = #lhs;
+                let rhs: #el = 1;
+                let ::core::option::Option::Some(it) = #expression
                 else {
                     return #missed;
                 };
@@ -846,30 +843,30 @@ impl Maker {
                     #[inline(always)]
                     #track_caller
                     pub #konst fn #name(
-                        __value: #f64,
+                        value: #f64,
                     ) -> ::core::option::Option<Self> {
-                        if __value.is_nan() {
+                        if value.is_nan() {
                             return ::core::option::Option::None;
                         }
-                        let __rounded = if __value > -4503599627370496.0
-                            && __value < 4503599627370496.0
+                        let rounded = if value > -4503599627370496.0
+                            && value < 4503599627370496.0
                         {
-                            let __whole = __value as ::core::primitive::i64 as #f64;
-                            let __fraction = __value - __whole;
-                            if __fraction >= 0.5 {
-                                __whole + 1.0
+                            let whole = value as ::core::primitive::i64 as #f64;
+                            let fraction = value - whole;
+                            if fraction >= 0.5 {
+                                whole + 1.0
                             }
-                            else if __fraction <= -0.5 {
-                                __whole - 1.0
+                            else if fraction <= -0.5 {
+                                whole - 1.0
                             }
                             else {
-                                __whole
+                                whole
                             }
                         }
                         else {
-                            __value
+                            value
                         };
-                        let __raw = __rounded as #el;
+                        let raw = rounded as #el;
                         #clamp
                         #construct
                     }
@@ -898,7 +895,7 @@ impl Maker {
                     #must_use
                     #[inline(always)]
                     #track_caller
-                    pub #konst fn #name(__raw: #el) -> Self {
+                    pub #konst fn #name(raw: #el) -> Self {
                         #clamp
                         #construct
                     }
@@ -936,7 +933,7 @@ impl Maker {
                     false => OnInvalid::Panic(CLAMP_VIOLATED.to_string()),
                 };
                 let construct = self.construction(
-                    quote! { __raw },
+                    quote! { raw },
                     Check::DebugOnly(CLAMP_VIOLATED),
                     on_invalid,
                 );
@@ -1005,9 +1002,9 @@ impl Maker {
         );
         return quote! {
             {
-                let __raw = #value;
+                let raw = #value;
                 #(#clamps)*
-                __raw
+                raw
             }
         };
     }
@@ -1034,7 +1031,7 @@ impl Maker {
         let below = (lo != Extreme::Min).then(|| {
             let lo = self.extreme_tokens(lo);
             quote! {
-                if __raw < #lo {
+                if raw < #lo {
                     #lo
                 }
                 else
@@ -1043,15 +1040,15 @@ impl Maker {
         let above = (hi != Extreme::Max).then(|| {
             let hi = self.extreme_tokens(hi);
             quote! {
-                if __raw > #hi {
+                if raw > #hi {
                     #hi
                 }
                 else
             }
         });
         return quote! {
-            let __raw = #below #above {
-                __raw
+            let raw = #below #above {
+                raw
             };
         };
     }
@@ -1083,7 +1080,7 @@ impl Maker {
         return quote! {
             #must_use
             #[inline(always)]
-            #konst fn #name(__value: #el) -> ::core::primitive::bool {
+            #konst fn #name(value: #el) -> ::core::primitive::bool {
                 return #validation;
             }
         };
@@ -1113,7 +1110,7 @@ impl Maker {
             #[inline(always)]
             #track_caller
             pub #konst fn try_make(
-                __it: #el,
+                it: #el,
             ) -> ::core::result::Result<Self, #rejection> {
                 #body
             }
@@ -1130,15 +1127,15 @@ impl Maker {
             return (
                 track_caller,
                 quote! {
-                    return ::core::result::Result::Ok(#fp_or_panic(__it));
+                    return ::core::result::Result::Ok(#fp_or_panic(it));
                 },
             );
         }
 
         let body = self.construction(
-            quote! { __it },
+            quote! { it },
             Check::Validate,
-            OnInvalid::Err(self.rejected(quote! { __it })),
+            OnInvalid::Err(self.rejected(quote! { it })),
         );
         return (self.track_rejecting_write(), body);
     }
@@ -1157,12 +1154,12 @@ impl Maker {
         };
         let body = match translation {
             Translation::Unwrap => self.construction(
-                quote! { __it },
+                quote! { it },
                 Check::Validate,
                 OnInvalid::Panic(self.message(Failure::Value)),
             ),
             Translation::Pass => {
-                let constructed = self.construct_self(quote! { __it });
+                let constructed = self.construct_self(quote! { it });
                 quote! { return #constructed; }
             }
         };
@@ -1177,7 +1174,7 @@ impl Maker {
             #must_use
             #[inline(always)]
             #track_caller
-            pub(self) #konst fn #name(__it: #el) -> Self {
+            pub(self) #konst fn #name(it: #el) -> Self {
                 #body
             }
         };
@@ -1201,7 +1198,7 @@ impl Maker {
             #[inline(always)]
             #track_caller
             pub(self) #konst fn #name(
-                __it: #el,
+                it: #el,
             ) -> ::core::result::Result<Self, #rejection> {
                 #body
             }
@@ -1222,11 +1219,11 @@ impl Maker {
         let konst = Konst::konst(self.ctx.cfg.helper_konst());
         let none = self.no_result();
         let invalid = match &self.ctx.error {
-            Some(error) => quote! { #error::Invalid(__it) },
-            None => quote! { ::core::option::Option::Some(__it) },
+            Some(error) => quote! { #error::Invalid(it) },
+            None => quote! { ::core::option::Option::Some(it) },
         };
         let body = self.construction(
-            quote! { __it },
+            quote! { it },
             Check::Validate,
             OnInvalid::Err(invalid),
         );
@@ -1235,9 +1232,9 @@ impl Maker {
             #[inline(always)]
             #track_caller
             pub(self) #konst fn #name(
-                __it: ::core::option::Option<#el>,
+                it: ::core::option::Option<#el>,
             ) -> ::core::result::Result<Self, #failure> {
-                let ::core::option::Option::Some(__it) = __it
+                let ::core::option::Option::Some(it) = it
                 else {
                     return ::core::result::Result::Err(#none);
                 };

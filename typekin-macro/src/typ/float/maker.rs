@@ -14,7 +14,10 @@ use proc_macro2::{
     Literal,
     TokenStream,
 };
-use quote::format_ident;
+use quote::{
+    format_ident,
+    quote,
+};
 use syn::ext::IdentExt as _;
 use syn::parse::{
     ParseStream,
@@ -63,10 +66,9 @@ use crate::machinery::lib::{
     unsafe_block,
 };
 use crate::machinery::lit;
-use crate::machinery::quote::{
+use crate::machinery::names::{
     generated,
     lifetime,
-    quote,
 };
 use crate::machinery::runner::MkErr as _;
 use crate::machinery::values::{
@@ -139,8 +141,8 @@ impl Fold<'_> {
     /// The code that reads one item.
     fn item(&self) -> TokenStream {
         return match self.lifetime {
-            Some(_) => quote! { *__it },
-            None => quote! { __it },
+            Some(_) => quote! { *it },
+            None => quote! { it },
         };
     }
 
@@ -221,10 +223,10 @@ impl Maker {
     /// Compares two floats that are not NaN. `-0.0` and `0.0` are equal.
     pub(crate) fn float_cmp() -> TokenStream {
         return quote! {
-            return if __lhs < __rhs {
+            return if lhs < rhs {
                 ::core::cmp::Ordering::Less
             }
-            else if __lhs > __rhs {
+            else if lhs > rhs {
                 ::core::cmp::Ordering::Greater
             }
             else {
@@ -398,9 +400,9 @@ impl Maker {
             UnsafeCode::Allow => {
                 let promise = unsafe_block(
                     self.target.ident.span(),
-                    quote! { __domain.vouched() },
+                    quote! { domain.vouched() },
                 );
-                quote! { { let __domain = #builder; #promise } }
+                quote! { { let domain = #builder; #promise } }
             }
         };
         return self.impl_trait(
@@ -495,15 +497,15 @@ impl Maker {
             let within = quote! { ::typekin::proof::internal::float_within };
             let source = self.int_within_source(friend, Some(primitive));
             return quote! {
-                let __source = &#within::SourceDomain::Int(#source);
+                let source = &#within::SourceDomain::Int(#source);
             };
         }
         let path = friend.source_path();
         let raw = friend.reader(self.ctx.names.get(NumericName::RawFn));
         let domain = Self::float_friend_domain(friend);
         return quote! {
-            let __source = &#domain;
-            __source.check_raw(<#path>::#raw);
+            let source = &#domain;
+            source.check_raw(<#path>::#raw);
         };
     }
 
@@ -525,14 +527,14 @@ impl Maker {
                 let table = self.float_table_proof(friend, &head, &why);
                 return quote! {
                     #source
-                    __source.prove_exact(#kind).require(#head);
+                    source.prove_exact(#kind).require(#head);
                     #table
                 };
             }
         };
         return quote! {
             #source
-            __source.prove(#target).require(#head);
+            source.prove(#target).require(#head);
         };
     }
 
@@ -550,7 +552,7 @@ impl Maker {
         );
         return quote! {
             #source
-            __source.prove_exact(#kind).require(#head);
+            source.prove_exact(#kind).require(#head);
         };
     }
 
@@ -586,7 +588,7 @@ impl Maker {
         let outside = format!("{head}value outside the target domain: ");
         let walk = self.within_table_walk(friend, &outside);
         return quote! {
-            let ::core::option::Option::Some(__table @ _) = __source.table()
+            let ::core::option::Option::Some(table) = source.table()
             else {
                 #panic
             };
@@ -653,7 +655,7 @@ impl Maker {
         let below = (least != f64::NEG_INFINITY).then(|| {
             let least = self.float_value(least);
             quote! {
-                if __raw < #least {
+                if raw < #least {
                     #least
                 }
                 else
@@ -662,15 +664,15 @@ impl Maker {
         let above = (greatest != f64::INFINITY).then(|| {
             let greatest = self.float_value(greatest);
             quote! {
-                if __raw > #greatest {
+                if raw > #greatest {
                     #greatest
                 }
                 else
             }
         });
         let construct = self.construction(
-            quote! { __raw },
-            Check::Guarded(quote! { __raw.is_nan() }),
+            quote! { raw },
+            Check::Guarded(quote! { raw.is_nan() }),
             OnInvalid::Panic(self.message(Failure::Value)),
         );
         let el = &self.el;
@@ -685,9 +687,9 @@ impl Maker {
             #must_use
             #[inline(always)]
             #track_caller
-            pub #konst fn #name(__raw: #el) -> Self {
-                let __raw = #below #above {
-                    __raw
+            pub #konst fn #name(raw: #el) -> Self {
+                let raw = #below #above {
+                    raw
                 };
                 #construct
             }
@@ -734,11 +736,7 @@ impl Maker {
 
     /// `Sum` and `Product`, for values and for references.
     pub(crate) fn make_iterator_folds(&self) -> TokenStream {
-        // `'item`, unless the type already uses that name.
-        let lifetime = match self.target.uses_generic_names(quote! { item }) {
-            true => lifetime("__item"),
-            false => lifetime("item"),
-        };
+        let lifetime = lifetime("__item");
         let mut stream = TokenStream::new();
         for (flag, op, name, method) in FOLDS {
             if !self.ctx.cfg.flags.has(flag) {
@@ -767,7 +765,7 @@ impl Maker {
     ) -> TokenStream {
         let raw_fn = &self.ctx.raw_fn;
         let item = fold.item();
-        let items = quote! { __iter.map(|__it| #raw_fn(#item)) };
+        let items = quote! { iter.map(|it| #raw_fn(#item)) };
         let body = self.compute(OpRef::Fold {
             spec: fold.spec,
             items: &items,
@@ -804,7 +802,7 @@ impl Maker {
         let items = fold.lifetime.map(|_| quote! { <#borrow #ty> });
         let raw = &body.tokens;
         let result =
-            self.result_constructed(body.fails, translation, quote! { __raw });
+            self.result_constructed(body.fails, translation, quote! { raw });
         let mut stream = TokenStream::new();
         self.append_trait_with(
             false,
@@ -813,11 +811,11 @@ impl Maker {
             quote! { ::core::iter::#name #items },
             quote! {
                 #[inline(always)]
-                fn #method<#iterator>(__iter: #iterator) -> Self
+                fn #method<#iterator>(iter: #iterator) -> Self
                 where
                     #iterator: ::core::iter::Iterator<Item = #borrow Self>,
                 {
-                    let __raw = #raw;
+                    let raw = #raw;
                     return #result;
                 }
             },
@@ -855,26 +853,26 @@ impl Maker {
                 for ::core::result::Result<#ty, #failure>
             #where_clause {
                 #[inline(always)]
-                fn #method<#iterator>(__iter: #iterator) -> Self
+                fn #method<#iterator>(iter: #iterator) -> Self
                 where
                     #iterator: ::core::iter::Iterator<Item = #borrow #ty>,
                 {
-                    let mut __iter = __iter;
-                    let mut __folded = match __iter.next() {
-                        ::core::option::Option::Some(__it @ _) => #item,
+                    let mut iter = iter;
+                    let mut folded = match iter.next() {
+                        ::core::option::Option::Some(it) => #item,
                         ::core::option::Option::None => {
                             return #constructor(
                                 ::core::option::Option::Some(#empty),
                             );
                         }
                     };
-                    for __it in __iter {
-                        let __value = #step;
-                        __folded = #constructor(
-                            ::core::option::Option::Some(__value),
+                    for it in iter {
+                        let value = #step;
+                        folded = #constructor(
+                            ::core::option::Option::Some(value),
                         )?;
                     }
-                    return ::core::result::Result::Ok(__folded);
+                    return ::core::result::Result::Ok(folded);
                 }
             }
         };

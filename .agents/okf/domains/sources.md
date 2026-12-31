@@ -65,8 +65,9 @@ Paths beginning with `src/` are relative to `typekin-macro/`. See the [workspace
 - `src/machinery/flags.rs`: typed `with`/`without` flags: the `Flag` trait each family's hand-written flag enum
   implements with its `FlagRow` table, the `Flags` bitset, and the per-level `FlagSettings`.
 - `src/machinery/names.rs`: generated-name tables: the `NameKey` trait each family's key enum implements, the names
-  a user chose (`Names`), the defaults with their spans (`ResolvedNames`), and the check that a chosen name is free
-  beside its type (`ItemName`, `check_beside`).
+  a user chose (`Names`), the defaults with their spans (`ResolvedNames`), the checks that a chosen name is free beside
+  its type (`ItemName`, `check_beside`) and that no generated binding can have it (`check_case`), and the `__` of a
+  generated item or parameter whose short name is taken (`generated`, `lifetime`, `Taken`).
 - `src/machinery/lib.rs`: shared name tables (`Named`, `parse_choice`), validation and construction emission
   (`Validation`, `Check`, `OnInvalid`, `unwrap_or_panic`), constness (`Konst`, `Konsts`), list parsing (`Key`,
   `parse_inner`, and the `Site` table of the keys a site rejects), item-shape, item-attribute (`check_attributes`,
@@ -77,10 +78,8 @@ Paths beginning with `src/` are relative to `typekin-macro/`. See the [workspace
 - `src/machinery/values.rs`: primitive integer and float (`N`, `F`, `Num`), pointer width (`Width`, `IntTy`,
   `by_width`, `pointer_width_cfg`), interval-set (`IntervalSet`), operator (`Op`, `OpSpec`, `OPS`), and function-name
   (`FnName`) metadata.
-- `src/machinery/hide.rs`: hiding (`HideIn`), how far the caller's names reach into the module (`Imports`,
-  `callback`) and the release of generated bindings where they do not (`Envelope::emission`), path re-anchoring, and
-  module wrapping.
-- `src/machinery/quote.rs`: typekin's copy of `quote!`, which writes each generated binding with its final name.
+- `src/machinery/hide.rs`: hiding (`HideIn`), the caller's names that exist in the module (`Envelope::taken`), path
+  re-anchoring, and module wrapping.
 - `src/machinery/lit.rs`: the per-type literal macro (`Port` → `port!`): naming, export shape, guard, and arms.
 
 ### Facet generation

@@ -12,16 +12,14 @@ use proc_macro2::{
     Ident,
     TokenStream,
 };
+use quote::quote;
 
 use crate::machinery::lib::{
     FnAttrs,
     Form,
     Output,
 };
-use crate::machinery::quote::{
-    quote,
-    quote_into,
-};
+use crate::machinery::names::generated;
 use crate::machinery::values::FnName;
 
 /// The methods in groups. Each group is a trait in the facet crate.
@@ -55,7 +53,7 @@ pub(crate) struct TextSite {
     /// The function that makes a checked text again.
     pub(crate) build: TokenStream,
     /// The same if something was only added at the end. Then the beginning is
-    /// known to be valid, and only the new part is checked. `__base` is the old
+    /// known to be valid, and only the new part is checked. `base` is the old
     /// length. `None` if everything must be checked.
     pub(crate) appended: Option<TokenStream>,
     /// The error type.
@@ -92,23 +90,23 @@ impl TextSite {
             (&self.take, &self.build, &self.error, &self.visibility);
         let body = match (appends, &self.appended) {
             (true, Some(appended)) => quote! {
-                let __base = __value.len();
-                __value.#call;
+                let base = value.len();
+                value.#call;
                 return #appended;
             },
             _ => quote! {
-                __value.#call;
-                return #build(__value);
+                value.#call;
+                return #build(value);
             },
         };
-        quote_into! { out =>
+        out.extend(quote! {
             #[inline(always)]
             #track_caller
             #visibility fn #name(self #parameters) -> ::core::result::Result<Self, #error> {
-                let mut __value = #take;
+                let mut value = #take;
                 #body
             }
-        }
+        });
     }
 
     /// `try_push` and `try_push_str`.
@@ -119,16 +117,16 @@ impl TextSite {
     ) {
         self.edit(
             name(FnName::Push),
-            quote! { , __character: ::core::primitive::char },
-            quote! { push(__character) },
+            quote! { , character: ::core::primitive::char },
+            quote! { push(character) },
             false,
             true,
             out,
         );
         self.edit(
             name(FnName::PushStr),
-            quote! { , __text: &::core::primitive::str },
-            quote! { push_str(__text) },
+            quote! { , text: &::core::primitive::str },
+            quote! { push_str(text) },
             false,
             true,
             out,
@@ -159,38 +157,39 @@ impl TextSite {
         self.appending_edits(&name, out);
         self.edit(
             name(FnName::Insert),
-            quote! { , __index: ::core::primitive::usize, __character: ::core::primitive::char },
-            quote! { insert(__index, __character) },
+            quote! { , index: ::core::primitive::usize, character: ::core::primitive::char },
+            quote! { insert(index, character) },
             true,
             false,
             out,
         );
         self.edit(
             name(FnName::InsertStr),
-            quote! { , __index: ::core::primitive::usize, __text: &::core::primitive::str },
-            quote! { insert_str(__index, __text) },
+            quote! { , index: ::core::primitive::usize, text: &::core::primitive::str },
+            quote! { insert_str(index, text) },
             true,
             false,
             out,
         );
         let replace_range = name(FnName::ReplaceRange);
+        let range = generated("__R");
         let track_caller = Self::track(true);
-        quote_into! { out =>
+        out.extend(quote! {
             #[inline(always)]
             #track_caller
-            #visibility fn #replace_range<__R>(self, __range: __R, __text: &::core::primitive::str) -> ::core::result::Result<Self, #error>
+            #visibility fn #replace_range<#range>(self, range: #range, text: &::core::primitive::str) -> ::core::result::Result<Self, #error>
             where
-                __R: ::core::ops::RangeBounds<::core::primitive::usize>,
+                #range: ::core::ops::RangeBounds<::core::primitive::usize>,
             {
-                let mut __value = #take;
-                __value.replace_range(__range, __text);
-                return #build(__value);
+                let mut value = #take;
+                value.replace_range(range, text);
+                return #build(value);
             }
-        }
+        });
         self.edit(
             name(FnName::Truncate),
-            quote! { , __length: ::core::primitive::usize },
-            quote! { truncate(__length) },
+            quote! { , length: ::core::primitive::usize },
+            quote! { truncate(length) },
             true,
             false,
             out,
@@ -204,40 +203,41 @@ impl TextSite {
             out,
         );
         let retain = name(FnName::Retain);
+        let callback = generated("__F");
         let remove = name(FnName::Remove);
         let pop = name(FnName::Pop);
-        quote_into! { out =>
+        out.extend(quote! {
             #[inline(always)]
-            #visibility fn #retain<__F>(self, __predicate: __F) -> ::core::result::Result<Self, #error>
+            #visibility fn #retain<#callback>(self, predicate: #callback) -> ::core::result::Result<Self, #error>
             where
-                __F: ::core::ops::FnMut(::core::primitive::char) -> ::core::primitive::bool,
+                #callback: ::core::ops::FnMut(::core::primitive::char) -> ::core::primitive::bool,
             {
-                let mut __value = #take;
-                __value.retain(__predicate);
-                return #build(__value);
+                let mut value = #take;
+                value.retain(predicate);
+                return #build(value);
             }
 
             #[inline(always)]
             #track_caller
-            #visibility fn #remove(self, __index: ::core::primitive::usize) -> ::core::result::Result<(Self, ::core::primitive::char), #error> {
-                let mut __value = #take;
-                let __removed = __value.remove(__index);
-                return match #build(__value) {
-                    ::core::result::Result::Ok(__value @ _) => ::core::result::Result::Ok((__value, __removed)),
-                    ::core::result::Result::Err(__error @ _) => ::core::result::Result::Err(__error),
+            #visibility fn #remove(self, index: ::core::primitive::usize) -> ::core::result::Result<(Self, ::core::primitive::char), #error> {
+                let mut value = #take;
+                let removed = value.remove(index);
+                return match #build(value) {
+                    ::core::result::Result::Ok(value) => ::core::result::Result::Ok((value, removed)),
+                    ::core::result::Result::Err(error) => ::core::result::Result::Err(error),
                 };
             }
 
             #[inline(always)]
             #visibility fn #pop(self) -> ::core::result::Result<(Self, ::core::option::Option<::core::primitive::char>), #error> {
-                let mut __value = #take;
-                let __popped = __value.pop();
-                return match #build(__value) {
-                    ::core::result::Result::Ok(__value @ _) => ::core::result::Result::Ok((__value, __popped)),
-                    ::core::result::Result::Err(__error @ _) => ::core::result::Result::Err(__error),
+                let mut value = #take;
+                let popped = value.pop();
+                return match #build(value) {
+                    ::core::result::Result::Ok(value) => ::core::result::Result::Ok((value, popped)),
+                    ::core::result::Result::Err(error) => ::core::result::Result::Err(error),
                 };
             }
-        }
+        });
     }
 
     /// All methods of the groups for which `has` returns `true`.
@@ -257,13 +257,13 @@ impl TextSite {
             let visibility = &self.visibility;
             let konst = &self.konst;
             let vec = &self.vec;
-            quote_into! { &mut methods =>
+            methods.extend(quote! {
                 #[must_use]
                 #[inline(always)]
                 #visibility #konst fn #into_bytes(self) -> #vec<::core::primitive::u8> {
                     return #take.#into_bytes();
                 }
-            }
+            });
         }
         TextReads {
             read: &self.read,
@@ -349,12 +349,12 @@ impl TextReads<'_> {
                 quote! { #read.#name() }
             }
         };
-        quote_into! { out =>
+        out.extend(quote! {
             #[must_use]
             #[inline(always)]
             #visibility #konst fn #name(&self) -> #output {
                 return #body;
             }
-        }
+        });
     }
 }

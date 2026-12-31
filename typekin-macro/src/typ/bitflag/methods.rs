@@ -11,7 +11,10 @@ use proc_macro2::{
     Ident,
     TokenStream,
 };
-use quote::format_ident;
+use quote::{
+    format_ident,
+    quote,
+};
 use testable::testable;
 
 use crate::machinery::lib::{
@@ -19,10 +22,7 @@ use crate::machinery::lib::{
     Named,
     assert_in_order,
 };
-use crate::machinery::quote::{
-    quote,
-    quote_into,
-};
+use crate::machinery::names::generated;
 
 /// How to write operators. Normally `a & b`. In the facet crate the type is not
 /// known, so `int` is its trait for integers, and this becomes
@@ -170,9 +170,9 @@ pub(crate) struct FlagSite {
     pub(crate) flag: TokenStream,
     /// The code that returns the bits of `self`.
     pub(crate) bits: TokenStream,
-    /// The code that makes a value of `__bits`.
+    /// The code that makes a value of `bits`.
     pub(crate) from_bits: TokenStream,
-    /// The code that makes an `Option` of `__bits`: `None` if they are not
+    /// The code that makes an `Option` of `bits`: `None` if they are not
     /// valid.
     pub(crate) try_from_bits: TokenStream,
     /// The bits of all flags.
@@ -247,7 +247,7 @@ impl FlagSite {
             &self.zero,
         );
         let all_unknown = self.ops.not(known);
-        quote_into! { out =>
+        out.extend(quote! {
             #[must_use]
             #[inline(always)]
             #visibility #konst fn bits(self) -> #raw {
@@ -257,7 +257,7 @@ impl FlagSite {
             #[must_use]
             #[inline(always)]
             #track_caller
-            #visibility #konst fn from_bits_retain(__bits: #raw) -> Self {
+            #visibility #konst fn from_bits_retain(bits: #raw) -> Self {
                 return #from_bits;
             }
 
@@ -281,7 +281,7 @@ impl FlagSite {
             #visibility #konst fn all_unknown() -> Self {
                 return Self::from_bits_retain(#all_unknown);
             }
-        };
+        });
     }
 
     /// Methods about bits that belong to a flag (known) or to none (unknown).
@@ -300,11 +300,11 @@ impl FlagSite {
         let unknown = self.ops.and(&bits, &unknown_mask);
         let contains_unknown =
             self.ops.nonzero(&quote! { self.unknown_bits() });
-        let input = quote! { __bits };
+        let input = quote! { bits };
         let retains_unknown =
             self.ops.nonzero(&self.ops.and(&input, &unknown_mask));
         let truncated = self.ops.and(&input, known_mask);
-        quote_into! { out =>
+        out.extend(quote! {
             #[must_use]
             #[inline(always)]
             #visibility #konst fn known_bits(self) -> #raw {
@@ -340,7 +340,7 @@ impl FlagSite {
             #[must_use]
             #[inline(always)]
             #track_rejecting
-            #visibility #konst fn from_bits(__bits: #raw) -> ::core::option::Option<Self> {
+            #visibility #konst fn from_bits(bits: #raw) -> ::core::option::Option<Self> {
                 return if #retains_unknown {
                     ::core::option::Option::None
                 }
@@ -364,10 +364,10 @@ impl FlagSite {
             #[must_use]
             #[inline(always)]
             #track_caller
-            #visibility #konst fn from_bits_truncate(__bits: #raw) -> Self {
+            #visibility #konst fn from_bits_truncate(bits: #raw) -> Self {
                 return Self::from_bits_retain(#truncated);
             }
-        };
+        });
     }
 
     /// `from_name`. It compares text, which is only `const` on nightly.
@@ -381,21 +381,21 @@ impl FlagSite {
             &self.track_caller,
             &self.flag,
         );
-        quote_into! { out =>
+        out.extend(quote! {
             #[must_use]
             #[inline(always)]
             #track_caller
             #visibility #from_konst fn from_name(
-                __name: &::core::primitive::str,
+                name: &::core::primitive::str,
             ) -> ::core::option::Option<Self> {
-                return match #flag::from_name(__name) {
-                    ::core::option::Option::Some(__flag @ _) => {
-                        ::core::option::Option::Some(__flag.into_value())
+                return match #flag::from_name(name) {
+                    ::core::option::Option::Some(flag) => {
+                        ::core::option::Option::Some(flag.into_value())
                     }
                     ::core::option::Option::None => ::core::option::Option::None,
                 };
             }
-        };
+        });
     }
 
     /// `into_flag`: the flag that has exactly these bits.
@@ -405,27 +405,25 @@ impl FlagSite {
     ) {
         let (visibility, konst, flag) =
             (&self.visibility, &self.konst, &self.flag);
-        let same = self
-            .ops
-            .eq(&quote! { __flag.raw() }, &quote! { self.bits() });
-        quote_into! { out =>
+        let same = self.ops.eq(&quote! { flag.raw() }, &quote! { self.bits() });
+        out.extend(quote! {
             #[inline(always)]
             #visibility #konst fn into_flag(self) -> ::core::result::Result<#flag, Self> {
-                let __items = #flag::items();
-                let __max = __items.len();
-                let mut __i = 0;
+                let items = #flag::items();
+                let max = items.len();
+                let mut i = 0;
 
-                while __i < __max {
-                    let __flag = __items[__i];
+                while i < max {
+                    let flag = items[i];
                     if #same {
-                        return ::core::result::Result::Ok(__flag);
+                        return ::core::result::Result::Ok(flag);
                     }
-                    __i += 1;
+                    i += 1;
                 }
 
                 return ::core::result::Result::Err(self);
             }
-        };
+        });
     }
 
     /// Methods that can't be `const` on stable: the iterators and `contains`.
@@ -434,18 +432,19 @@ impl FlagSite {
         out: &mut TokenStream,
     ) {
         self.iteration(out);
+        let parameter = generated("__T");
         let (visibility, track_caller) = (&self.visibility, &self.track_caller);
-        quote_into! { out =>
+        out.extend(quote! {
             #[must_use]
             #[inline(always)]
             #track_caller
-            #visibility fn contains<__T>(self, __that: __T) -> ::core::primitive::bool
+            #visibility fn contains<#parameter>(self, that: #parameter) -> ::core::primitive::bool
             where
-                __T: ::core::convert::Into<Self>,
+                #parameter: ::core::convert::Into<Self>,
             {
-                return self.contains_all(__that.into());
+                return self.contains_all(that.into());
             }
-        };
+        });
     }
 
     /// The iterators.
@@ -457,10 +456,8 @@ impl FlagSite {
         let items = &self.items;
         let iterator_konst = &self.konst_iterator;
         let (iter_flags, iter_values) = (&self.iter_flags, &self.iter_values);
-        let same = self
-            .ops
-            .eq(&quote! { __flag.raw() }, &quote! { self.bits() });
-        quote_into! { out =>
+        let same = self.ops.eq(&quote! { flag.raw() }, &quote! { self.bits() });
+        out.extend(quote! {
             #[inline(always)]
             #visibility #iterator_konst fn iter_known_flags(
                 self,
@@ -489,13 +486,13 @@ impl FlagSite {
             ) -> impl ::core::iter::Iterator<Item = (&'static ::core::primitive::str, Self)> {
                 return self
                     .iter_known_flags()
-                    .map(|__flag| (__flag.name(), __flag.into_value()));
+                    .map(|flag| (flag.name(), flag.into_value()));
             }
 
             #[inline(always)]
             #visibility fn iter_defined_names(
             ) -> impl ::core::iter::Iterator<Item = (&'static ::core::primitive::str, Self)> {
-                return #items.map(|__flag| (__flag.name(), __flag.into_value()));
+                return #items.map(|flag| (flag.name(), flag.into_value()));
             }
 
             #[inline(always)]
@@ -503,12 +500,12 @@ impl FlagSite {
                 self,
             ) -> impl ::core::iter::Iterator<Item = &'static ::core::primitive::str> {
                 return #items
-                    .filter(move |__flag| {
+                    .filter(move |flag| {
                         return #same;
                     })
-                    .map(|__flag| __flag.name());
+                    .map(|flag| flag.name());
             }
-        };
+        });
     }
 
     /// Methods that return a `bool`.
@@ -518,14 +515,14 @@ impl FlagSite {
     ) {
         let (visibility, konst) = (&self.visibility, &self.konst);
         let known = &self.known;
-        let (this, that) = (quote! { self.bits() }, quote! { __that.bits() });
+        let (this, that) = (quote! { self.bits() }, quote! { that.bits() });
         let empty = self.ops.is_zero(&this);
         let all = self.ops.eq(&self.ops.and(&this, known), known);
         let exactly_all = self.ops.eq(&this, known);
         let both = self.ops.and(&this, &that);
         let intersects = self.ops.nonzero(&both);
         let contains_all = self.ops.eq(&both, &that);
-        quote_into! { out =>
+        out.extend(quote! {
             #[must_use]
             #[inline(always)]
             #visibility #konst fn is_empty(self) -> ::core::primitive::bool {
@@ -546,16 +543,16 @@ impl FlagSite {
 
             #[must_use]
             #[inline(always)]
-            #visibility #konst fn intersects(self, __that: Self) -> ::core::primitive::bool {
+            #visibility #konst fn intersects(self, that: Self) -> ::core::primitive::bool {
                 return #intersects;
             }
 
             #[must_use]
             #[inline(always)]
-            #visibility #konst fn contains_all(self, __that: Self) -> ::core::primitive::bool {
+            #visibility #konst fn contains_all(self, that: Self) -> ::core::primitive::bool {
                 return #contains_all;
             }
-        };
+        });
     }
 
     /// Methods that add and remove flags.
@@ -565,11 +562,11 @@ impl FlagSite {
     ) {
         let (visibility, konst, track_caller) =
             (&self.visibility, &self.konst, &self.track_caller);
-        let (this, that) = (quote! { self.bits() }, quote! { __that.bits() });
+        let (this, that) = (quote! { self.bits() }, quote! { that.bits() });
         let inserted = self.ops.or(&this, &that);
         let removed = self.ops.and(&this, &self.ops.not(&that));
         let toggled = self.ops.xor(&this, &that);
-        quote_into! { out =>
+        out.extend(quote! {
             #[must_use]
             #[inline(always)]
             #track_caller
@@ -586,50 +583,50 @@ impl FlagSite {
             #[must_use]
             #[inline(always)]
             #track_caller
-            #visibility #konst fn inserted(self, __that: Self) -> Self {
+            #visibility #konst fn inserted(self, that: Self) -> Self {
                 return Self::from_bits_retain(#inserted);
             }
 
             #[inline(always)]
             #track_caller
-            #visibility #konst fn insert(&mut self, __that: Self) {
-                *self = self.inserted(__that);
+            #visibility #konst fn insert(&mut self, that: Self) {
+                *self = self.inserted(that);
             }
 
             #[must_use]
             #[inline(always)]
             #track_caller
-            #visibility #konst fn removed(self, __that: Self) -> Self {
+            #visibility #konst fn removed(self, that: Self) -> Self {
                 return Self::from_bits_retain(#removed);
             }
 
             #[inline(always)]
             #track_caller
-            #visibility #konst fn remove(&mut self, __that: Self) {
-                *self = self.removed(__that);
+            #visibility #konst fn remove(&mut self, that: Self) {
+                *self = self.removed(that);
             }
 
             #[must_use]
             #[inline(always)]
             #track_caller
-            #visibility #konst fn toggled(self, __that: Self) -> Self {
+            #visibility #konst fn toggled(self, that: Self) -> Self {
                 return Self::from_bits_retain(#toggled);
             }
 
             #[inline(always)]
             #track_caller
-            #visibility #konst fn toggle(&mut self, __that: Self) {
-                *self = self.toggled(__that);
+            #visibility #konst fn toggle(&mut self, that: Self) {
+                *self = self.toggled(that);
             }
 
             #[inline(always)]
             #track_caller
-            #visibility #konst fn set(&mut self, __that: Self, __value: ::core::primitive::bool) {
-                if __value {
-                    self.insert(__that);
+            #visibility #konst fn set(&mut self, that: Self, value: ::core::primitive::bool) {
+                if value {
+                    self.insert(that);
                 }
                 else {
-                    self.remove(__that);
+                    self.remove(that);
                 }
             }
 
@@ -638,7 +635,7 @@ impl FlagSite {
             #visibility #konst fn clear(&mut self) {
                 *self = Self::empty();
             }
-        };
+        });
     }
 
     /// `intersection`, `union` and the other operations on sets.
@@ -649,35 +646,35 @@ impl FlagSite {
         let (visibility, konst, track_caller) =
             (&self.visibility, &self.konst, &self.track_caller);
         let bits = quote! { self.bits() };
-        let intersection = self.ops.and(&bits, &quote! { __that.bits() });
+        let intersection = self.ops.and(&bits, &quote! { that.bits() });
         let complemented = self.ops.and(&self.ops.not(&bits), &self.known);
-        quote_into! { out =>
+        out.extend(quote! {
             #[must_use]
             #[inline(always)]
             #track_caller
-            #visibility #konst fn intersection(self, __that: Self) -> Self {
+            #visibility #konst fn intersection(self, that: Self) -> Self {
                 return Self::from_bits_retain(#intersection);
             }
 
             #[must_use]
             #[inline(always)]
             #track_caller
-            #visibility #konst fn union(self, __that: Self) -> Self {
-                return self.inserted(__that);
+            #visibility #konst fn union(self, that: Self) -> Self {
+                return self.inserted(that);
             }
 
             #[must_use]
             #[inline(always)]
             #track_caller
-            #visibility #konst fn difference(self, __that: Self) -> Self {
-                return self.removed(__that);
+            #visibility #konst fn difference(self, that: Self) -> Self {
+                return self.removed(that);
             }
 
             #[must_use]
             #[inline(always)]
             #track_caller
-            #visibility #konst fn symmetric_difference(self, __that: Self) -> Self {
-                return self.toggled(__that);
+            #visibility #konst fn symmetric_difference(self, that: Self) -> Self {
+                return self.toggled(that);
             }
 
             #[must_use]
@@ -692,7 +689,7 @@ impl FlagSite {
             #visibility #konst fn complement(&mut self) {
                 *self = self.complemented();
             }
-        };
+        });
     }
 }
 
@@ -732,7 +729,7 @@ impl EnumSite {
     ) {
         let (visibility, konst) = (&self.visibility, &self.konst);
         let doc = self.docs.then(|| quote! { #[doc = #doc] });
-        quote_into! { out =>
+        out.extend(quote! {
             #doc
             #[must_use]
             #[inline(always)]
@@ -740,7 +737,7 @@ impl EnumSite {
             #visibility #konst fn #signature {
                 #body
             }
-        };
+        });
     }
 
     /// `all()`: every flag.
@@ -764,8 +761,8 @@ impl EnumSite {
         self.function(
             " Both variants.",
             self.track_caller.as_ref(),
-            quote! { inserted(self, __that: Self) -> #output },
-            &quote! { return self.into_value().inserted(__that.into_value()); },
+            quote! { inserted(self, that: Self) -> #output },
+            &quote! { return self.into_value().inserted(that.into_value()); },
             &mut method,
         );
         return method;
@@ -779,8 +776,8 @@ impl EnumSite {
         self.function(
             " `Value::from_bits_retain`.",
             self.track_caller.as_ref(),
-            quote! { from_bits_retain(__bits: #raw) -> #output },
-            &quote! { return #value::from_bits_retain(__bits); },
+            quote! { from_bits_retain(bits: #raw) -> #output },
+            &quote! { return #value::from_bits_retain(bits); },
             &mut methods,
         );
         self.function(
@@ -801,16 +798,16 @@ impl EnumSite {
             " `Value::from_bits`.",
             self.track_rejecting.as_ref(),
             quote! {
-                from_bits(__bits: #raw) -> ::core::option::Option<#output>
+                from_bits(bits: #raw) -> ::core::option::Option<#output>
             },
-            &quote! { return #value::from_bits(__bits); },
+            &quote! { return #value::from_bits(bits); },
             &mut methods,
         );
         self.function(
             " `Value::from_bits_truncate`.",
             self.track_caller.as_ref(),
-            quote! { from_bits_truncate(__bits: #raw) -> #output },
-            &quote! { return #value::from_bits_truncate(__bits); },
+            quote! { from_bits_truncate(bits: #raw) -> #output },
+            &quote! { return #value::from_bits_truncate(bits); },
             &mut methods,
         );
         return methods;
@@ -826,7 +823,7 @@ fn named_flag(
     source: &TokenStream,
     remaining: &TokenStream,
 ) -> (TokenStream, TokenStream) {
-    let bits = quote! { __bits };
+    let bits = quote! { bits };
     let held = ops.eq(&ops.and(source, &bits), &bits);
     let fresh = ops.nonzero(&ops.and(remaining, &bits));
     let clear = ops.and_assign(remaining, &ops.not(&bits));
@@ -841,38 +838,38 @@ pub(crate) fn format_body(
     ops: &BitOps,
     hex: impl Fn(&TokenStream) -> TokenStream,
 ) -> TokenStream {
-    let remaining = quote! { __remaining };
-    let (named, clear) = named_flag(ops, &quote! { __source }, &remaining);
+    let remaining = quote! { remaining };
+    let (named, clear) = named_flag(ops, &quote! { source }, &remaining);
     let left = ops.nonzero(&remaining);
     let hex = hex(&remaining);
     return quote! {
-        let __source = #bits;
-        let mut __remaining = __source;
-        let mut __first = true;
-        let __items = #flag::items();
-        let mut __index = 0;
+        let source = #bits;
+        let mut remaining = source;
+        let mut first = true;
+        let items = #flag::items();
+        let mut index = 0;
 
-        while __index < __items.len() {
-            let __flag = __items[__index];
-            let __bits = __flag.raw();
-            __index += 1;
+        while index < items.len() {
+            let flag = items[index];
+            let bits = flag.raw();
+            index += 1;
 
             if #named {
-                if !__first {
-                    __formatter.write_str(" | ")?;
+                if !first {
+                    formatter.write_str(" | ")?;
                 }
-                __formatter.write_str(__flag.name())?;
-                __first = false;
+                formatter.write_str(flag.name())?;
+                first = false;
                 #clear
             }
         }
 
         if #left {
-            if !__first {
-                __formatter.write_str(" | ")?;
+            if !first {
+                formatter.write_str(" | ")?;
             }
             return ::core::fmt::Write::write_fmt(
-                __formatter,
+                formatter,
                 ::core::format_args!(
                     "0x{:x}",
                     #hex,
@@ -1013,29 +1010,29 @@ pub(crate) fn parse_body(
     let invalid_hex = fail(ParseFailure::InvalidHex);
     let unknown = fail(ParseFailure::UnknownName);
     // `from_str_radix` accepts `+5`, but `0x+5` is no number.
-    let parsed_hex = hex(&quote! { __hex }, &invalid_hex);
-    let add = ops.or_assign(&quote! { __bits }, &quote! { __value });
+    let parsed_hex = hex(&quote! { hex }, &invalid_hex);
+    let add = ops.or_assign(&quote! { bits }, &quote! { value });
     return quote! {
-        let mut __bits: #raw = #zero;
+        let mut bits: #raw = #zero;
 
-        if !__source.is_empty() {
-            for __part in __source.split(" | ") {
-                if __part.is_empty() {
+        if !source.is_empty() {
+            for part in source.split(" | ") {
+                if part.is_empty() {
                     return ::core::result::Result::Err(#empty);
                 }
 
-                let __value = if let ::core::option::Option::Some(__hex @ _) =
-                    __part.strip_prefix("0x")
+                let value = if let ::core::option::Option::Some(hex) =
+                    part.strip_prefix("0x")
                 {
-                    if __hex.is_empty() || __hex.starts_with('+') {
+                    if hex.is_empty() || hex.starts_with('+') {
                         return ::core::result::Result::Err(#invalid_hex);
                     }
                     #parsed_hex
                 }
                 else {
-                    match #flag::from_name(__part) {
-                        ::core::option::Option::Some(__flag @ _) => {
-                            __flag.raw()
+                    match #flag::from_name(part) {
+                        ::core::option::Option::Some(flag) => {
+                            flag.raw()
                         }
                         ::core::option::Option::None => {
                             return ::core::result::Result::Err(#unknown);
@@ -1073,10 +1070,10 @@ pub(crate) fn iter_fns(
     let left = ops.nonzero(&remaining);
     let named_items = |item: TokenStream| {
         return quote! {
-            let __items = #flag::items();
-            while self.index < __items.len() && #left {
-                let __flag = __items[self.index];
-                let __bits = __flag.raw();
+            let items = #flag::items();
+            while self.index < items.len() && #left {
+                let flag = items[self.index];
+                let bits = flag.raw();
                 self.index += 1;
                 if #named {
                     #clear
@@ -1088,18 +1085,18 @@ pub(crate) fn iter_fns(
     let next = match kind {
         IterKind::Items => quote! {
             fn next(&mut self) -> ::core::option::Option<Self::Item> {
-                let __items = #flag::items();
-                if self.index < __items.len() {
-                    let __next = __items[self.index];
+                let items = #flag::items();
+                if self.index < items.len() {
+                    let next = items[self.index];
                     self.index += 1;
-                    return ::core::option::Option::Some(__next);
+                    return ::core::option::Option::Some(next);
                 }
 
                 return ::core::option::Option::None;
             }
         },
         IterKind::Flags => {
-            let named = named_items(quote! { __flag });
+            let named = named_items(quote! { flag });
             quote! {
                 fn next(&mut self) -> ::core::option::Option<Self::Item> {
                     #named
@@ -1109,17 +1106,17 @@ pub(crate) fn iter_fns(
             }
         }
         IterKind::Values => {
-            let named = named_items(quote! { __flag.into_value() });
+            let named = named_items(quote! { flag.into_value() });
             quote! {
                 fn next(&mut self) -> ::core::option::Option<Self::Item> {
                     #named
 
                     if #left {
-                        let __unknown = self.remaining;
+                        let unknown = self.remaining;
                         self.remaining = #zero;
-                        return match #try_make(__unknown) {
-                            ::core::result::Result::Ok(__it @ _) => {
-                                ::core::option::Option::Some(__it)
+                        return match #try_make(unknown) {
+                            ::core::result::Result::Ok(it) => {
+                                ::core::option::Option::Some(it)
                             }
                             ::core::result::Result::Err(_) => {
                                 ::core::option::Option::None
@@ -1140,9 +1137,9 @@ pub(crate) fn iter_fns(
             fn size_hint(
                 &self,
             ) -> (::core::primitive::usize, ::core::option::Option<::core::primitive::usize>) {
-                let __left = #flag::items().len() - self.index;
+                let left = #flag::items().len() - self.index;
 
-                return (__left, ::core::option::Option::Some(__left));
+                return (left, ::core::option::Option::Some(left));
             }
         },
         // The bits that are left may be no valid set, and then nothing follows.

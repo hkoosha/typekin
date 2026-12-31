@@ -7,7 +7,7 @@
 use typekin::prelude::*;
 
 #[doc(hidden)]
-mod reply_payload_limit {
+mod __reply_payload_limit {
     #[repr(transparent)]
     #[derive(
         ::core::marker::Copy,
@@ -29,28 +29,28 @@ mod reply_payload_limit {
         (const $value: expr) => {
             const {
                 {
-                    #[allow(clippy::redundant_pattern)]let value = match ReplyPayloadLimit::try_make($value){
-                        ::core::result::Result::Ok(value@_) => {
+                    #[allow(clippy::redundant_pattern)]let __value = match ReplyPayloadLimit::try_make($value){
+                        ::core::result::Result::Ok(__value@_) => {
                             const _: () =  ::core::assert!(<ReplyPayloadLimit as ::typekin::proof::IntKin> ::DOMAIN.declaration()==17237114750354605367u64);
-                            value
+                            __value
                         }::core::result::Result::Err(_) =>  ::core::panic!("{}", ::core::concat!("ReplyPayloadLimit: literal not in 1..=65535: ", ::core::stringify!($value)),),
                     };
-                    value
+                    __value
                 }
             }
         };
         ($value: expr) => {
             {
-                const TYPEKIN_LIT_EF36888A0F884537: ReplyPayloadLimit = {
-                    #[allow(clippy::redundant_pattern)]let value = match ReplyPayloadLimit::try_make($value){
-                        ::core::result::Result::Ok(value@_) => {
+                const __TYPEKIN_LIT_EF36888A0F884537: ReplyPayloadLimit = {
+                    #[allow(clippy::redundant_pattern)]let __value = match ReplyPayloadLimit::try_make($value){
+                        ::core::result::Result::Ok(__value@_) => {
                             const _: () =  ::core::assert!(<ReplyPayloadLimit as ::typekin::proof::IntKin> ::DOMAIN.declaration()==17237114750354605367u64);
-                            value
+                            __value
                         }::core::result::Result::Err(_) =>  ::core::panic!("{}", ::core::concat!("ReplyPayloadLimit: literal not in 1..=65535: ", ::core::stringify!($value)),),
                     };
-                    value
+                    __value
                 };
-                TYPEKIN_LIT_EF36888A0F884537
+                __TYPEKIN_LIT_EF36888A0F884537
             }
         };
     }
@@ -61,7 +61,6 @@ mod reply_payload_limit {
     #[allow(private_bounds)]
     #[allow(clippy::unnecessary_cast)]
     #[allow(clippy::manual_range_contains)]
-    #[allow(clippy::redundant_pattern)]
     #[allow(clippy::question_mark)]
     #[allow(clippy::self_named_constructors)]
     #[allow(clippy::incompatible_msrv)]
@@ -323,12 +322,12 @@ mod reply_payload_limit {
             pub const fn try_make(it: usize) -> Result<Self, usize> {
                 return if {
                     #[cfg(target_pointer_width = "16")]
-                    let typekin_domain_valid = it >= 1;
+                    let domain_valid = it >= 1;
                     #[cfg(target_pointer_width = "32")]
-                    let typekin_domain_valid = (it >= 1) & (it <= 65535);
+                    let domain_valid = (it >= 1) & (it <= 65535);
                     #[cfg(target_pointer_width = "64")]
-                    let typekin_domain_valid = (it >= 1) & (it <= 65535);
-                    typekin_domain_valid
+                    let domain_valid = (it >= 1) & (it <= 65535);
+                    domain_valid
                 } {
                     Ok(Self({
                         let value = it;
@@ -351,12 +350,12 @@ mod reply_payload_limit {
             const fn is_valid(value: usize) -> bool {
                 return {
                     #[cfg(target_pointer_width = "16")]
-                    let typekin_domain_valid = value >= 1;
+                    let domain_valid = value >= 1;
                     #[cfg(target_pointer_width = "32")]
-                    let typekin_domain_valid = (value >= 1) & (value <= 65535);
+                    let domain_valid = (value >= 1) & (value <= 65535);
                     #[cfg(target_pointer_width = "64")]
-                    let typekin_domain_valid = (value >= 1) & (value <= 65535);
-                    typekin_domain_valid
+                    let domain_valid = (value >= 1) & (value <= 65535);
+                    domain_valid
                 };
             }
             #[must_use]
@@ -365,12 +364,12 @@ mod reply_payload_limit {
             pub(self) fn or_panic(it: usize) -> ReplyPayloadLimit {
                 return if {
                     #[cfg(target_pointer_width = "16")]
-                    let typekin_domain_valid = it >= 1;
+                    let domain_valid = it >= 1;
                     #[cfg(target_pointer_width = "32")]
-                    let typekin_domain_valid = (it >= 1) & (it <= 65535);
+                    let domain_valid = (it >= 1) & (it <= 65535);
                     #[cfg(target_pointer_width = "64")]
-                    let typekin_domain_valid = (it >= 1) & (it <= 65535);
-                    typekin_domain_valid
+                    let domain_valid = (it >= 1) & (it <= 65535);
+                    domain_valid
                 } {
                     ReplyPayloadLimit({
                         let value = it;
@@ -524,12 +523,12 @@ mod reply_payload_limit {
                     };
                 return if {
                     #[cfg(target_pointer_width = "16")]
-                    let typekin_domain_valid = value >= 1;
+                    let domain_valid = value >= 1;
                     #[cfg(target_pointer_width = "32")]
-                    let typekin_domain_valid = (value >= 1) & (value <= 65535);
+                    let domain_valid = (value >= 1) & (value <= 65535);
                     #[cfg(target_pointer_width = "64")]
-                    let typekin_domain_valid = (value >= 1) & (value <= 65535);
-                    typekin_domain_valid
+                    let domain_valid = (value >= 1) & (value <= 65535);
+                    domain_valid
                 } {
                     Ok(Self({
                         let value = value;
@@ -767,12 +766,12 @@ mod reply_payload_limit {
             fn try_construct(it: usize) -> Result<Self, usize> {
                 return if {
                     #[cfg(target_pointer_width = "16")]
-                    let typekin_domain_valid = it >= 1;
+                    let domain_valid = it >= 1;
                     #[cfg(target_pointer_width = "32")]
-                    let typekin_domain_valid = (it >= 1) & (it <= 65535);
+                    let domain_valid = (it >= 1) & (it <= 65535);
                     #[cfg(target_pointer_width = "64")]
-                    let typekin_domain_valid = (it >= 1) & (it <= 65535);
-                    typekin_domain_valid
+                    let domain_valid = (it >= 1) & (it <= 65535);
+                    domain_valid
                 } {
                     Ok(Self({
                         let value = it;
@@ -806,9 +805,9 @@ mod reply_payload_limit {
     };
 }
 #[allow(unused_imports)]
-use reply_payload_limit::ReplyPayloadLimit;
+use __reply_payload_limit::ReplyPayloadLimit;
 #[allow(unused_imports)]
-use reply_payload_limit::reply_payload_limit;
+use __reply_payload_limit::reply_payload_limit;
 
 fn main() {
     let limit = ReplyPayloadLimit::try_make(65535).unwrap();

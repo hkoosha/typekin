@@ -11,7 +11,7 @@
 #![feature(derive_const)]
 
 #[doc(hidden)]
-mod my_u128 {
+mod __my_u128 {
     #[repr(transparent)]
     #[derive(::core::marker::Copy)]
     #[derive_const(::core::clone::Clone)]
@@ -29,7 +29,6 @@ mod my_u128 {
     #[allow(private_bounds)]
     #[allow(clippy::unnecessary_cast)]
     #[allow(clippy::manual_range_contains)]
-    #[allow(clippy::redundant_pattern)]
     #[allow(clippy::question_mark)]
     #[allow(clippy::self_named_constructors)]
     #[allow(clippy::incompatible_msrv)]
@@ -1973,7 +1972,7 @@ mod my_u128 {
     };
 }
 #[allow(unused_imports)]
-pub use my_u128::MyU128;
+pub use __my_u128::MyU128;
 
 fn main() {
     let lhs = 0b1101i128;

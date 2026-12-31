@@ -7,7 +7,7 @@ use typekin::prelude::*;
         Enabled,
         Disabled,
     },
-    with = [display, human_readable],
+    with = display,
 )]
 pub enum MyFlag {
     Z = 0,

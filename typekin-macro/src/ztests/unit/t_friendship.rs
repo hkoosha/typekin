@@ -13,7 +13,7 @@ mod tests {
     }
 
     #[test]
-    fn rejects_unknown_friendship_generation_flags() {
+    fn rejects_flags() {
         let it = "
             relation = u8,
             mapped = Make for convert(Source),
@@ -22,7 +22,7 @@ mod tests {
 
         let error = syn::parse_str::<Cfg>(it).unwrap_err();
 
-        assert_eq!(error.to_string(), "unknown flag");
+        assert_eq!(error.to_string(), "unknown attribute");
     }
 
     #[test]

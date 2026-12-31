@@ -24,6 +24,7 @@ use proc_macro2::{
     Literal,
     TokenStream,
 };
+use quote::quote;
 use testable::testable;
 
 use crate::domain::int_closure::OperandCache;
@@ -55,7 +56,6 @@ use crate::machinery::forward::{
     int_row,
 };
 use crate::machinery::lib::Named as _;
-use crate::machinery::quote::quote;
 use crate::machinery::runner::MkErr;
 use crate::machinery::values::{
     FnName,
@@ -1502,13 +1502,13 @@ impl ResolvedDomain {
         let variants = emitted.into_iter().map(|(cfg, condition)| {
             return quote! {
                 #cfg
-                let __typekin_domain_valid = #condition;
+                let domain_valid = #condition;
             };
         });
         return quote! {
             {
                 #(#variants)*
-                __typekin_domain_valid
+                domain_valid
             }
         };
     }

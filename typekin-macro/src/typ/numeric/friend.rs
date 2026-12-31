@@ -14,7 +14,11 @@ use proc_macro2::{
     Ident,
     TokenStream,
 };
-use quote::format_ident;
+use quote::{
+    ToTokens as _,
+    format_ident,
+    quote,
+};
 use syn::{
     Path,
     Visibility,
@@ -53,12 +57,7 @@ use crate::machinery::lib::{
     Output,
     panic_with,
 };
-use crate::machinery::quote::{
-    ToTokens as _,
-    generated,
-    quote,
-    quote_into,
-};
+use crate::machinery::names::generated;
 use crate::machinery::runner::{
     MkErr,
     ToCollection,
@@ -426,9 +425,9 @@ impl Maker {
                 published_fits(self.el, &self.friend_domain(friend))
             }
             NarrowSource::Primitive(source) => {
-                let negative = source.is_signed().then(
-                    || quote! { (__wide as ::core::primitive::i128) < 0 },
-                );
+                let negative = source
+                    .is_signed()
+                    .then(|| quote! { (wide as ::core::primitive::i128) < 0 });
                 fits_raw(self.el, negative)
             }
         };
@@ -496,26 +495,26 @@ impl Maker {
                 type Value;
 
                 fn #checked(
-                    __lhs: #target,
-                    __rhs: Self,
+                    lhs: #target,
+                    rhs: Self,
                 ) -> ::core::option::Option<Self::Value>;
             };
         });
 
-        quote_into! { out =>
+        out.extend(quote! {
             #[doc(hidden)]
             #[allow(private_interfaces)]
             #visibility #konst trait #trait_name #parameters #where_clause {
                 type Output;
 
                 fn #method(
-                    __lhs: #target,
-                    __rhs: Self,
+                    lhs: #target,
+                    rhs: Self,
                 ) -> Self::Output;
 
                 #checked
             }
-        };
+        });
     }
 
     /// How an impl takes this right-hand side: a value of the type, or any
@@ -532,7 +531,7 @@ impl Maker {
             parameters,
             where_clause,
             ty: target.clone(),
-            raw: quote! { #raw_fn(__rhs) },
+            raw: quote! { #raw_fn(rhs) },
         };
         return match &slot.rhs {
             RhsKind::Same => same,
@@ -556,7 +555,7 @@ impl Maker {
                     parameters,
                     where_clause,
                     ty: quote! { #rhs_ty },
-                    raw: quote! { #conversion(__rhs) },
+                    raw: quote! { #conversion(rhs) },
                 }
             }
             RhsKind::ShiftAmount | RhsKind::Unary => {
@@ -617,13 +616,13 @@ impl Maker {
                     constructor.path().unwrap_or(&self.ctx.fp_or_panic);
                 let constructor = self.target.qualify_path(constructor);
                 quote! {
-                    let __value = #constructor(__value);
-                    return __value;
+                    let value = #constructor(value);
+                    return value;
                 }
             }
             false => {
                 let produced =
-                    output.produce(quote! { __value }, &self.no_result());
+                    output.produce(quote! { value }, &self.no_result());
                 quote! { return #produced; }
             }
         };
@@ -650,23 +649,20 @@ impl Maker {
             } = side;
             let (signature, lhs) = match &facet {
                 Some(rhs_path) => {
-                    quote_into! { &mut out.tokens =>
+                    out.tokens.extend(quote! {
                         #konst impl #parameters #rhs_path for #target
-                    };
-                    (quote! { (self, __rhs: #rhs_ty) }, quote! { self })
+                    });
+                    (quote! { (self, rhs: #rhs_ty) }, quote! { self })
                 }
                 None => {
-                    quote_into! { &mut out.tokens =>
+                    out.tokens.extend(quote! {
                         #konst impl #parameters #trait_name #arguments
                             for #rhs_ty
-                    };
-                    (
-                        quote! { (__lhs: #target, __rhs: #rhs_ty) },
-                        quote! { __lhs },
-                    )
+                    });
+                    (quote! { (lhs: #target, rhs: #rhs_ty) }, quote! { lhs })
                 }
             };
-            quote_into! { &mut out.tokens =>
+            out.tokens.extend(quote! {
                 #where_clause {
                     type Output = #output_ty;
 
@@ -674,15 +670,15 @@ impl Maker {
                     #[inline(always)]
                     #track_caller
                     fn #method #signature -> Self::Output {
-                        let __lhs = #raw_fn(#lhs);
-                        let __rhs = #rhs;
-                        let __value = #operation;
+                        let lhs = #raw_fn(#lhs);
+                        let rhs = #rhs;
+                        let value = #operation;
                         #result
                     }
 
                     #checked
                 }
-            };
+            });
         };
         // With the facet crate, one impl for every friend `T` would conflict
         // with the ones in that crate. So each friend gets its own.
@@ -694,7 +690,7 @@ impl Maker {
                 emit(RhsSide {
                     parameters,
                     where_clause,
-                    raw: quote! { <#ty as #seal>::conversion(__rhs) },
+                    raw: quote! { <#ty as #seal>::conversion(rhs) },
                     ty,
                 });
             }
@@ -760,11 +756,8 @@ impl Maker {
             ..
         } = side;
         let (signature, lhs) = match facet {
-            true => (quote! { (self, __rhs: #rhs_ty) }, quote! { self }),
-            false => (
-                quote! { (__lhs: #target, __rhs: #rhs_ty) },
-                quote! { __lhs },
-            ),
+            true => (quote! { (self, rhs: #rhs_ty) }, quote! { self }),
+            false => (quote! { (lhs: #target, rhs: #rhs_ty) }, quote! { lhs }),
         };
         return quote! {
             type Value = #value_ty;
@@ -773,8 +766,8 @@ impl Maker {
             #[inline(always)]
             #track_caller
             fn #checked #signature -> ::core::option::Option<Self::Value> {
-                let __lhs = #raw_fn(#lhs);
-                let __rhs = #rhs;
+                let lhs = #raw_fn(#lhs);
+                let rhs = #rhs;
                 #result
             }
         };
@@ -801,20 +794,20 @@ impl Maker {
             must_use,
             track_caller,
         } = FnAttrs::of(self.storage.write_panics(), Output::Value);
-        quote_into! { out =>
+        out.extend(quote! {
             #must_use
             #[inline(always)]
             #track_caller
             pub #konst fn #name<#rhs>(
                 self,
-                __rhs: #rhs,
+                rhs: #rhs,
             ) -> ::core::option::Option<<#rhs as #path>::Value>
             where
                 #rhs: #bound,
             {
-                return <#rhs as #path>::#checked(self, __rhs);
+                return <#rhs as #path>::#checked(self, rhs);
             }
-        };
+        });
     }
 
     /// All types that this right-hand side stands for: the type itself, or
@@ -882,6 +875,7 @@ impl Maker {
         let mut out = TokenStream::new();
         let protocol = self.ctx.friends.facet().expect("facet operator");
         let aspects = protocol.facet.item("Aspects");
+        let operand = generated("__W");
         let target = self.target.ty();
         let (parameters, clause) = self.target.external_header(&[], &[]);
         for (kind, name) in SLOT_GROUPS {
@@ -899,18 +893,19 @@ impl Maker {
             // `where`, everyone who uses the trait would have to repeat them.
             let konst = Konst::konst(self.rhs_konst(first));
             let bounds = rows.map(|row| {
-                let path = protocol.path(&row.apply_trait(), &quote! { __W });
+                let path =
+                    protocol.path(&row.apply_trait(), &quote! { #operand });
                 let bonst = Konst::bonst(self.rhs_konst(row));
                 return quote! { #bonst #path };
             });
-            quote_into! { &mut out =>
-                #konst trait #marker<__W: #aspects>: #(#bounds)+* {}
-            };
+            out.extend(quote! {
+                #konst trait #marker<#operand: #aspects>: #(#bounds)+* {}
+            });
             for slot in self.ctx.cfg.slots.of(first.op) {
                 for ty in self.rhs_types(slot) {
-                    quote_into! { &mut out =>
+                    out.extend(quote! {
                         #konst impl #parameters #marker<#target> for #ty #clause {}
-                    };
+                    });
                 }
                 self.facet_slot_group(kind, name, slot, &mut out);
             }
@@ -953,7 +948,7 @@ impl Maker {
             };
             let choice = protocol.facet.item(choice);
             let name = format_ident!("{}", row.trait_name);
-            quote_into! { &mut choices => type #name = #choice; };
+            choices.extend(quote! { type #name = #choice; });
         }
         if !enabled {
             return;
@@ -967,11 +962,11 @@ impl Maker {
         let path = protocol.path(name, &ty);
         let target = self.target.ty();
         let konst = Konst::konst(is_konst);
-        quote_into! { out =>
+        out.extend(quote! {
             #konst impl #parameters #path for #target #where_clause {
                 #choices
             }
-        };
+        });
     }
 
     /// The impls of `Add` and `AddAssign` and so on. They only call the traits
@@ -995,7 +990,7 @@ impl Maker {
         let mut emit = |rhs: TokenStream,
                         (parameters, clause): (TokenStream, TokenStream),
                         dispatch: TokenStream| {
-            quote_into! { out =>
+            out.extend(quote! {
                 #konst impl #parameters ::core::ops::#operation<#rhs>
                     for #target #clause {
                     type Output = #output;
@@ -1004,12 +999,12 @@ impl Maker {
                     #track_caller
                     fn #method(
                         self,
-                        __rhs: #rhs,
+                        rhs: #rhs,
                     ) -> Self::Output {
-                        return #dispatch(self, __rhs);
+                        return #dispatch(self, rhs);
                     }
                 }
-            };
+            });
             if let Some(panics) = forms.assign {
                 let assign_trait =
                     format_ident!("{}Assign", operator.trait_name);
@@ -1018,7 +1013,7 @@ impl Maker {
                 let symbol = operator.token();
                 let FnAttrs { track_caller, .. } =
                     FnAttrs::of(panics, Output::Unmarked);
-                quote_into! { &mut assignments =>
+                assignments.extend(quote! {
                     #konst impl #parameters ::core::ops::#assign_trait<#rhs>
                         for #target #clause {
                         #doc
@@ -1026,12 +1021,12 @@ impl Maker {
                         #track_caller
                         fn #assign_method(
                             &mut self,
-                            __rhs: #rhs,
+                            rhs: #rhs,
                         ) {
-                            *self = *self #symbol __rhs;
+                            *self = *self #symbol rhs;
                         }
                     }
-                };
+                });
             }
         };
         if let Some(slot) = inline {
@@ -1186,7 +1181,7 @@ impl Maker {
             }
             Grant::Direct(it) => friend.has(it),
         });
-        quote_into! { out => #cfg };
+        out.extend(quote! { #cfg });
         self.append_trait(
             false,
             quote! { #grant<(#token, #source)> },
@@ -1530,7 +1525,7 @@ impl Maker {
                 let output = self.target.operator_output(produce, true, None);
                 let ty = output.ty();
                 let produced =
-                    output.produce(quote! { __raw }, &self.no_result());
+                    output.produce(quote! { raw }, &self.no_result());
                 let el = &self.el;
                 let target = &self.ctx.ty;
                 let produce = facet.item("Produce");
@@ -1546,7 +1541,7 @@ impl Maker {
 
                         #[inline(always)]
                         fn produce(
-                            __raw: #el,
+                            raw: #el,
                         ) -> ::core::result::Result<#ty, #el> {
                             return ::core::result::Result::Ok(#produced);
                         }
@@ -1571,24 +1566,22 @@ impl Maker {
             .as_ref()
             .expect("a reporting type passes failures on");
         let none = self.no_result();
-        let body = match (
-            self.ctx.cfg.validation.has_validation(),
-            &self.ctx.error,
-        ) {
-            (true, Some(error)) => quote! {
-                return match __raw {
-                    ::core::option::Option::Some(__it @ _) => #error::Invalid(__it),
-                    ::core::option::Option::None => #none,
-                };
-            },
-            (true, None) => quote! { return __raw; },
-            // Without a domain, every number is valid. So the only error is
-            // that there is no result.
-            (false, _) => quote! {
-                let _ = __raw;
-                return #none;
-            },
-        };
+        let body =
+            match (self.ctx.cfg.validation.has_validation(), &self.ctx.error) {
+                (true, Some(error)) => quote! {
+                    return match raw {
+                        ::core::option::Option::Some(it) => #error::Invalid(it),
+                        ::core::option::Option::None => #none,
+                    };
+                },
+                (true, None) => quote! { return raw; },
+                // Without a domain, every number is valid. So the only error is
+                // that there is no result.
+                (false, _) => quote! {
+                    let _ = raw;
+                    return #none;
+                },
+            };
         return self.impl_trait(
             is_konst,
             facet.item("Reported"),
@@ -1596,7 +1589,7 @@ impl Maker {
                 type OpError = #failure;
 
                 #[inline(always)]
-                fn op_error(__raw: ::core::option::Option<#el>) -> #failure {
+                fn op_error(raw: ::core::option::Option<#el>) -> #failure {
                     #body
                 }
             },

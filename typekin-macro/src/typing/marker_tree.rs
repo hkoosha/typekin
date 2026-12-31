@@ -48,6 +48,7 @@ use proc_macro2::{
 use quote::{
     ToTokens,
     format_ident,
+    quote,
 };
 use syn::parse::{
     Parse,
@@ -83,10 +84,6 @@ use crate::machinery::lib::{
     Named as _,
     assert_in_order,
 };
-use crate::machinery::quote::{
-    Readable,
-    quote,
-};
 use crate::machinery::runner::{
     MkErr,
     ToCollection,
@@ -115,8 +112,7 @@ impl Debug for Cfg {
 /// Which derives are on.
 type TreeFlags = Flags<TreeFlag>;
 
-/// Everything that can be in `without = …`: the derives of the structs. Also
-/// `human_readable`, which is only allowed in `#[typekin::tree]`.
+/// Everything that can be in `without = …`: the derives of the structs.
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 enum TreeFlag {
     Clone,
@@ -128,9 +124,6 @@ enum TreeFlag {
     Hash,
     PartialOrd,
     Ord,
-    /// Leaves out the `__` in front of generated names, so that the generated
-    /// code is easier to read.
-    HumanReadable,
 }
 
 impl Flag for TreeFlag {
@@ -144,7 +137,6 @@ impl Flag for TreeFlag {
         FlagRow::on(Self::Hash, "hash"),
         FlagRow::on(Self::PartialOrd, "partial_ord"),
         FlagRow::on(Self::Ord, "ord"),
-        FlagRow::off(Self::HumanReadable, "human_readable"),
     ];
 
     fn index(self) -> u32 {
@@ -165,8 +157,8 @@ impl TreeFlag {
     ];
 
     /// The path of the trait. The derive has the same one.
-    fn path(self) -> Option<TokenStream> {
-        return Some(match self {
+    fn path(self) -> TokenStream {
+        return match self {
             Self::Clone => quote! { ::core::clone::Clone },
             Self::Copy => quote! { ::core::marker::Copy },
             Self::Debug => quote! { ::core::fmt::Debug },
@@ -176,8 +168,7 @@ impl TreeFlag {
             Self::Hash => quote! { ::core::hash::Hash },
             Self::PartialOrd => quote! { ::core::cmp::PartialOrd },
             Self::Ord => quote! { ::core::cmp::Ord },
-            Self::HumanReadable => return None,
-        });
+        };
     }
 }
 
@@ -243,7 +234,7 @@ struct PairMember {
 
 impl Parse for Cfg {
     fn parse(input: ParseStream) -> syn::Result<Self> {
-        return Self::parse_entries(input, true);
+        return Self::parse_entries(input);
     }
 }
 
@@ -490,15 +481,11 @@ impl Cfg {
 
         let content;
         let _ = bracketed!(content in input);
-        return Self::parse_entries(&content, false);
+        return Self::parse_entries(&content);
     }
 
-    /// Reads names and flags. `standalone` is `true` for `#[typekin::tree]`,
-    /// which has one more flag.
-    fn parse_entries(
-        input: ParseStream,
-        standalone: bool,
-    ) -> syn::Result<Self> {
+    /// Reads names and flags.
+    fn parse_entries(input: ParseStream) -> syn::Result<Self> {
         let mut nodes = Vec::new();
         let mut settings = FlagSettings::default();
         let mut with = None;
@@ -507,7 +494,7 @@ impl Cfg {
             if input.peek2(Token![=]) {
                 let key: Ident = input.parse()?;
                 let (on, seen) = match zz::Key::of(&key.to_string()) {
-                    Some(zz::Key::With) if standalone => (true, &mut with),
+                    Some(zz::Key::With) => (true, &mut with),
                     Some(zz::Key::Without) => (false, &mut without),
                     _ => return key.span().fail("unknown attribute"),
                 };
@@ -526,18 +513,7 @@ impl Cfg {
         }
 
         for row in TreeFlag::ROWS {
-            let Some((on, span)) = settings.flag(row.flag)
-            else {
-                continue;
-            };
-            if row.flag == TreeFlag::HumanReadable {
-                if !standalone {
-                    return span.fail(
-                        "`human_readable` belongs on the enclosing type",
-                    );
-                }
-            }
-            else if on {
+            if let Some((true, span)) = settings.flag(row.flag) {
                 return span
                     .fail("tree derives can only be removed with `without`");
             }
@@ -889,7 +865,7 @@ impl EmittedNode {
         placement: Placement<'_>,
         flags: TreeFlags,
     ) -> TokenStream {
-        let traits = flags.iter().filter_map(TreeFlag::path).vec();
+        let traits = flags.iter().map(TreeFlag::path).vec();
         let branches = nodes.iter().filter_map(|node| {
             let declarations = node.branch.as_ref()?;
             return Some(node.emit_branch(placement, &traits, declarations));
@@ -1037,10 +1013,6 @@ pub(crate) fn expand(
     root: ItemTrait,
 ) -> syn::Result<TokenStream> {
     validate_root(&root)?;
-    let _readable = cfg
-        .flags
-        .has(TreeFlag::HumanReadable)
-        .then(|| Readable::enter(BTreeSet::new()));
 
     let nodes = cfg.resolve(&root.vis, &root.ident)?;
     let definitions =

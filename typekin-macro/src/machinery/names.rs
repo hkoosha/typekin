@@ -5,23 +5,92 @@
 //! writing it itself. So a name is only decided in one place, and a setting
 //! such as `error = MyError` can change it.
 //!
-//! Many names start with `__`, so that they can't be the same as one of yours.
-//! In the private module this is often not needed, and then the `__` is left
-//! out. `machinery::quote` decides that.
+//! Many names start with `__` here. In the private module, the `__` is only
+//! needed if the name without it is taken, for example `T` in `struct W<T>`.
+//! [`generated`] decides that. Variables are not in these lists: they start
+//! with a lowercase letter, and no name of yours in the module does.
 
-use std::collections::BTreeMap;
+use std::cell::RefCell;
+use std::collections::{
+    BTreeMap,
+    BTreeSet,
+};
 
 use proc_macro2::{
     Ident,
     Span,
 };
+use quote::format_ident;
+use syn::Lifetime;
 use syn::ext::IdentExt as _;
 
-use crate::machinery::quote::{
-    generated_spanned,
-    kept_spanned,
-};
 use crate::machinery::runner::MkErr as _;
+
+thread_local! {
+    /// The names that exist in the private module of the type that is generated
+    /// right now. `None` if the code is next to yours, where any name can
+    /// exist.
+    static TAKEN: RefCell<Option<BTreeSet<String>>> =
+        const { RefCell::new(None) };
+}
+
+/// Keeps [`TAKEN`] set. When it is dropped, the previous names are back.
+#[must_use]
+pub(crate) struct Taken {
+    previous: Option<BTreeSet<String>>,
+}
+
+impl Taken {
+    /// Sets the names. `None` if they are not known.
+    pub(crate) fn enter(names: Option<BTreeSet<String>>) -> Self {
+        return Self {
+            previous: TAKEN.replace(names),
+        };
+    }
+}
+
+impl Drop for Taken {
+    fn drop(&mut self) {
+        TAKEN.set(self.previous.take());
+    }
+}
+
+/// A generated item or parameter: `__T` becomes `T` if this name is free.
+pub(crate) fn generated(text: &str) -> Ident {
+    return generated_spanned(text, Span::call_site());
+}
+
+/// A generated lifetime: `__de` becomes `'de` if this name is free.
+pub(crate) fn lifetime(text: &str) -> Lifetime {
+    return Lifetime {
+        apostrophe: Span::call_site(),
+        ident: generated(text),
+    };
+}
+
+fn generated_spanned(
+    text: &str,
+    span: Span,
+) -> Ident {
+    let Some(short) = text.strip_prefix("__")
+    else {
+        return format_ident!("{text}", span = span);
+    };
+    return TAKEN.with_borrow(|taken| {
+        let Some(taken) = taken
+        else {
+            return Ident::new(text, span);
+        };
+        if !taken.contains(short) {
+            return Ident::new(short, span);
+        }
+        let mut name = text.to_owned();
+        while taken.contains(&name) {
+            name.insert(0, '_');
+        }
+        return Ident::new(&name, span);
+    });
+}
 
 /// A list of names, such as `NumericName`, `BitflagName`, `TextName` or
 /// `FriendsName`.
@@ -116,7 +185,7 @@ impl<K: NameKey> ResolvedNames<K> {
         let (name, span) =
             (key.default_name(&self.owner), key.default_span(&self.owner));
         return match key.kept() {
-            true => kept_spanned(&name, span),
+            true => Ident::new(&name, span),
             false => generated_spanned(&name, span),
         };
     }
@@ -138,6 +207,20 @@ impl ItemName {
             chosen: false,
         };
     }
+}
+
+/// Stops the build if a name of yours starts with a lowercase letter. In the
+/// private module it could then be the same as a generated variable, and Rust
+/// would compare with your constant instead of making a new variable.
+pub(crate) fn check_case(name: &Ident) -> syn::Result<()> {
+    let text = name.unraw().to_string();
+    if text.starts_with(|it: char| it.is_ascii_lowercase()) {
+        return name.fail(format!(
+            "`{text}` starts with a lowercase letter, as the variables in the \
+            generated code do; choose another name"
+        ));
+    }
+    return Ok(());
 }
 
 /// Stops the build if you chose a name that is already used, or one that starts

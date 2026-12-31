@@ -16,6 +16,7 @@ use proc_macro2::{
 use quote::{
     ToTokens,
     format_ident,
+    quote,
 };
 use syn::ext::IdentExt as _;
 use syn::parse_quote;
@@ -38,7 +39,6 @@ use crate::machinery::lib::{
     Konsts,
     panic_with,
 };
-use crate::machinery::quote::quote;
 use crate::machinery::runner::MkErr;
 use crate::machinery::values::{
     Int,
@@ -257,8 +257,8 @@ impl Maker {
             let fits = published_fits(self.el, &self.friend_domain(friend));
             let panic = self.outside_published(friend);
             return quote! {
-                let __fits = #fits;
-                if !__fits {
+                let fits = #fits;
+                if !fits {
                     #panic
                 }
             };
@@ -266,7 +266,7 @@ impl Maker {
         let validated = (friend.has(Capability::Within)
             && self.ctx.cfg.validation.has_validation())
         .then(|| {
-            let valid = self.validate_call(&quote! { __raw });
+            let valid = self.validate_call(&quote! { raw });
             let panic = panic_with(&self.ctx.messages.panic(Failure::Value));
             return quote! {
                 if !(#valid) {
@@ -277,13 +277,13 @@ impl Maker {
         let unvouched = self.unvouched(friend);
         return quote! {
             #force
-            let __wide = #value;
-            let __raw = __wide as #el;
+            let wide = #value;
+            let raw = wide as #el;
             if #unvouched {
                 #fits
                 #validated
             }
-            return __raw;
+            return raw;
         };
     }
 
@@ -529,9 +529,9 @@ impl Maker {
             .borrowed();
         return quote! {
             {
-                let __target = #raw;
+                let target = #raw;
                 #source.is_vouched()
-                    && #within::int_implies(&#source, __target, #form)
+                    && #within::int_implies(&#source, target, #form)
             }
         };
     }
@@ -722,7 +722,7 @@ impl Maker {
                 };
                 return quote! {
                     #within::int_from_int(
-                        __source, __target, #target,
+                        source, target, #target,
                         (#range, #domain, #cannot, #budget),
                     );
                 };
@@ -733,18 +733,18 @@ impl Maker {
             let form =
                 form.expect("primitive table proofs need const validation");
             return quote! {
-                let __source = &#source;
-                let __target = #raw;
+                let source = &#source;
+                let target = #raw;
                 #form
             };
         }
         let walk = self.within_table_walk(friend, &domain);
         let otherwise = form.map(|it| quote! { else { #it } });
         return quote! {
-            let __source = &#source;
-            let __target = #raw;
-            if let ::core::option::Option::Some(__table @ _) = #within::table(
-                __source, __target, ::core::option::Option::Some(#range),
+            let source = &#source;
+            let target = #raw;
+            if let ::core::option::Option::Some(table) = #within::table(
+                source, target, ::core::option::Option::Some(#range),
             ) {
                 #walk
             }
@@ -762,15 +762,15 @@ impl Maker {
             self.validation()
         }
         else {
-            self.validate_call(&quote! { __value }).into_token_stream()
+            self.validate_call(&quote! { value }).into_token_stream()
         };
         let within = quote! { ::typekin::proof::internal::int_within };
         let el = &self.el;
         return quote! {
-            let mut __values = __table;
-            while let ::core::option::Option::Some(__raw @ _) = __values.next_value() {
-                let __value = __raw as #el;
-                #within::table_check(__raw, #validation, #domain);
+            let mut values = table;
+            while let ::core::option::Option::Some(raw) = values.next_value() {
+                let value = raw as #el;
+                #within::table_check(raw, #validation, #domain);
             }
         };
     }
@@ -783,14 +783,14 @@ pub(crate) fn fits_raw(
     el: Num,
     negative: Option<TokenStream>,
 ) -> TokenStream {
-    let above = quote! { (__wide as ::core::primitive::u128) <= (#el::MAX as ::core::primitive::u128) };
+    let above = quote! { (wide as ::core::primitive::u128) <= (#el::MAX as ::core::primitive::u128) };
     let Some(negative) = negative
     else {
         return above;
     };
     let below = match el.int().is_some_and(|it| it.is_signed()) {
         true => quote! {
-            (__wide as ::core::primitive::i128).unsigned_abs()
+            (wide as ::core::primitive::i128).unsigned_abs()
                 <= (#el::MIN as ::core::primitive::i128).unsigned_abs()
         },
         false => quote! { false },
@@ -812,7 +812,7 @@ pub(crate) fn published_fits(
     domain: &TokenStream,
 ) -> TokenStream {
     let negative = quote! {
-        const { #domain.signed() } && (__wide as ::core::primitive::i128) < 0
+        const { #domain.signed() } && (wide as ::core::primitive::i128) < 0
     };
     return fits_raw(el, Some(negative));
 }

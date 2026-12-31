@@ -5,7 +5,7 @@
 //! `checked_next`, with linear ordering and no arithmetic operators.
 
 #[doc(hidden)]
-mod control_revision {
+mod __control_revision {
     #[repr(transparent)]
     #[derive(
         ::core::marker::Copy,
@@ -27,28 +27,28 @@ mod control_revision {
         (const $value: expr) => {
             const {
                 {
-                    #[allow(clippy::redundant_pattern)]let value = match ControlRevision::try_make($value){
-                        ::core::result::Result::Ok(value@_) => {
+                    #[allow(clippy::redundant_pattern)]let __value = match ControlRevision::try_make($value){
+                        ::core::result::Result::Ok(__value@_) => {
                             const _: () =  ::core::assert!(<ControlRevision as ::typekin::proof::IntKin> ::DOMAIN.declaration()==6326317685203395224u64);
-                            value
+                            __value
                         }::core::result::Result::Err(_) =>  ::core::panic!("{}", ::core::concat!("ControlRevision: literal not in 1..: ", ::core::stringify!($value)),),
                     };
-                    value
+                    __value
                 }
             }
         };
         ($value: expr) => {
             {
-                const TYPEKIN_LIT_57CB986A9AD1E298: ControlRevision = {
-                    #[allow(clippy::redundant_pattern)]let value = match ControlRevision::try_make($value){
-                        ::core::result::Result::Ok(value@_) => {
+                const __TYPEKIN_LIT_57CB986A9AD1E298: ControlRevision = {
+                    #[allow(clippy::redundant_pattern)]let __value = match ControlRevision::try_make($value){
+                        ::core::result::Result::Ok(__value@_) => {
                             const _: () =  ::core::assert!(<ControlRevision as ::typekin::proof::IntKin> ::DOMAIN.declaration()==6326317685203395224u64);
-                            value
+                            __value
                         }::core::result::Result::Err(_) =>  ::core::panic!("{}", ::core::concat!("ControlRevision: literal not in 1..: ", ::core::stringify!($value)),),
                     };
-                    value
+                    __value
                 };
-                TYPEKIN_LIT_57CB986A9AD1E298
+                __TYPEKIN_LIT_57CB986A9AD1E298
             }
         };
     }
@@ -59,7 +59,6 @@ mod control_revision {
     #[allow(private_bounds)]
     #[allow(clippy::unnecessary_cast)]
     #[allow(clippy::manual_range_contains)]
-    #[allow(clippy::redundant_pattern)]
     #[allow(clippy::question_mark)]
     #[allow(clippy::self_named_constructors)]
     #[allow(clippy::incompatible_msrv)]
@@ -814,12 +813,12 @@ mod control_revision {
     };
 }
 #[allow(unused_imports)]
-use control_revision::ControlRevision;
+use __control_revision::ControlRevision;
 #[allow(unused_imports)]
-use control_revision::control_revision;
+use __control_revision::control_revision;
 
 #[doc(hidden)]
-mod retry {
+mod __retry {
     #[repr(transparent)]
     #[derive(
         ::core::marker::Copy,
@@ -869,14 +868,14 @@ mod retry {
             const {
                 {
                     #[allow(clippy::redundant_pattern)]
-                    let value = match Retry::try_make($value) {
-                        ::core::result::Result::Ok(value @ _) => {
+                    let __value = match Retry::try_make($value) {
+                        ::core::result::Result::Ok(__value @ _) => {
                             const _: () = ::core::assert!(
                                 <Retry as ::typekin::proof::IntKin>::DOMAIN
                                     .declaration()
                                     == 9577126522767923714u64
                             );
-                            value
+                            __value
                         }
                         ::core::result::Result::Err(_) => ::core::panic!(
                             "{}",
@@ -886,21 +885,21 @@ mod retry {
                             ),
                         ),
                     };
-                    value
+                    __value
                 }
             }
         };
         ($value: expr) => {{
-            const TYPEKIN_LIT_84E8C9D4A68DDA02: Retry = {
+            const __TYPEKIN_LIT_84E8C9D4A68DDA02: Retry = {
                 #[allow(clippy::redundant_pattern)]
-                let value = match Retry::try_make($value) {
-                    ::core::result::Result::Ok(value @ _) => {
+                let __value = match Retry::try_make($value) {
+                    ::core::result::Result::Ok(__value @ _) => {
                         const _: () = ::core::assert!(
                             <Retry as ::typekin::proof::IntKin>::DOMAIN
                                 .declaration()
                                 == 9577126522767923714u64
                         );
-                        value
+                        __value
                     }
                     ::core::result::Result::Err(_) => ::core::panic!(
                         "{}",
@@ -910,9 +909,9 @@ mod retry {
                         ),
                     ),
                 };
-                value
+                __value
             };
-            TYPEKIN_LIT_84E8C9D4A68DDA02
+            __TYPEKIN_LIT_84E8C9D4A68DDA02
         }};
     }
     #[allow(unused_imports)]
@@ -922,7 +921,6 @@ mod retry {
     #[allow(private_bounds)]
     #[allow(clippy::unnecessary_cast)]
     #[allow(clippy::manual_range_contains)]
-    #[allow(clippy::redundant_pattern)]
     #[allow(clippy::question_mark)]
     #[allow(clippy::self_named_constructors)]
     #[allow(clippy::incompatible_msrv)]
@@ -1481,9 +1479,9 @@ mod retry {
     };
 }
 #[allow(unused_imports)]
-use retry::Retry;
+use __retry::Retry;
 #[allow(unused_imports)]
-use retry::retry;
+use __retry::retry;
 
 fn main() {
     let first = ControlRevision::FIRST;

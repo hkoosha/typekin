@@ -2,7 +2,7 @@
 // typekin's macro output is exempt from would otherwise reach.
 #![allow(clippy::all, unused, non_shorthand_field_patterns)]
 #[doc(hidden)]
-mod position {
+mod __position {
     #[repr(transparent)]
     #[derive(
         ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
@@ -22,7 +22,6 @@ mod position {
     #[allow(private_bounds)]
     #[allow(clippy::unnecessary_cast)]
     #[allow(clippy::manual_range_contains)]
-    #[allow(clippy::redundant_pattern)]
     #[allow(clippy::question_mark)]
     #[allow(clippy::self_named_constructors)]
     #[allow(clippy::incompatible_msrv)]
@@ -555,7 +554,7 @@ mod position {
     };
 }
 #[allow(unused_imports)]
-pub use position::Position;
+pub use __position::Position;
 
 fn main() {
     let start = Position::make(1.5);

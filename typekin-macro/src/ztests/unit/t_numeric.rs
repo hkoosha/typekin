@@ -1100,7 +1100,7 @@ mod tests {
         let expansion = expansion_of(input);
 
         assert!(
-            expansion.contains("__lhs . wrapping_add (__rhs)"),
+            expansion.contains("lhs . wrapping_add (rhs)"),
             "{input}: {expansion}"
         );
     }
@@ -1111,7 +1111,7 @@ mod tests {
         let expansion = expansion_of(input);
 
         assert!(
-            expansion.contains("__lhs . wrapping_add (__rhs)"),
+            expansion.contains("lhs . wrapping_add (rhs)"),
             "{input}: {expansion}"
         );
     }

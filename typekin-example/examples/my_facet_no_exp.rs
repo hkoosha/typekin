@@ -5,7 +5,7 @@
 //! with `typekin`'s default features disabled, without `typekin-facet`.
 
 #[doc(hidden)]
-mod my_u32_without_facet {
+mod __my_u32_without_facet {
     #[repr(transparent)]
     #[derive(
         ::core::marker::Copy,
@@ -25,7 +25,6 @@ mod my_u32_without_facet {
     #[allow(private_bounds)]
     #[allow(clippy::unnecessary_cast)]
     #[allow(clippy::manual_range_contains)]
-    #[allow(clippy::redundant_pattern)]
     #[allow(clippy::question_mark)]
     #[allow(clippy::self_named_constructors)]
     #[allow(clippy::incompatible_msrv)]
@@ -42,7 +41,7 @@ mod my_u32_without_facet {
         trait Seal {
             fn conv_my_u32_without_facet(self) -> u32;
         }
-        trait _Make: Seal {
+        trait Make: Seal {
             #[inline(always)]
             fn make(self) -> MyU32WithoutFacet
             where
@@ -75,15 +74,15 @@ mod my_u32_without_facet {
                 return super::MyFriend::my_conv(self);
             }
         }
-        impl _Make for super::MyFriend {}
-        impl _Make for MyU32WithoutFacet {}
+        impl Make for super::MyFriend {}
+        impl Make for MyU32WithoutFacet {}
         impl Seal for u16 {
             #[inline(always)]
             fn conv_my_u32_without_facet(self) -> u32 {
                 return self as u32;
             }
         }
-        impl _Make for u16 {}
+        impl Make for u16 {}
         impl Seal for u32 {
             #[inline(always)]
             fn conv_my_u32_without_facet(self) -> u32 {
@@ -91,7 +90,7 @@ mod my_u32_without_facet {
             }
         }
         impl Bit for u32 {}
-        impl _Make for u32 {}
+        impl Make for u32 {}
         impl Math for u32 {}
         impl Rel for u32 {}
         impl Seal for u8 {
@@ -100,7 +99,7 @@ mod my_u32_without_facet {
                 return self as u32;
             }
         }
-        impl _Make for u8 {}
+        impl Make for u8 {}
         #[cfg(any(target_pointer_width = "16", target_pointer_width = "32"))]
         impl Seal for usize {
             #[inline(always)]
@@ -109,7 +108,7 @@ mod my_u32_without_facet {
             }
         }
         #[cfg(any(target_pointer_width = "16", target_pointer_width = "32"))]
-        impl _Make for usize {}
+        impl Make for usize {}
         #[doc(hidden)]
         #[allow(private_interfaces)]
         pub trait AddRhs {
@@ -811,16 +810,16 @@ mod my_u32_without_facet {
             #[inline(always)]
             pub fn of<T>(it: T) -> MyU32WithoutFacet
             where
-                T: _Make,
+                T: Make,
             {
-                return <T as _Make>::make(it);
+                return <T as Make>::make(it);
             }
             #[inline(always)]
             pub fn try_of<T>(it: T) -> Result<MyU32WithoutFacet, u32>
             where
-                T: _Make,
+                T: Make,
             {
-                return <T as _Make>::try_make(it);
+                return <T as Make>::try_make(it);
             }
             #[must_use]
             #[inline(always)]
@@ -2113,7 +2112,7 @@ mod my_u32_without_facet {
     };
 }
 #[allow(unused_imports)]
-pub use my_u32_without_facet::MyU32WithoutFacet;
+pub use __my_u32_without_facet::MyU32WithoutFacet;
 
 #[derive(Copy, Clone)]
 pub struct MyFriend(u32);

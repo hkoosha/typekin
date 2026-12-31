@@ -6,7 +6,7 @@ use std::collections::BTreeSet;
 use typekin::prelude::*;
 
 #[doc(hidden)]
-mod unit {
+mod __unit {
     #[repr(transparent)]
     #[derive(
         ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
@@ -26,19 +26,19 @@ mod unit {
 
     #[doc(hidden)]
     #[macro_export]
-    macro_rules! typekin_unit_ac7349ebbed4d348 {
+    macro_rules! __typekin_unit_ac7349ebbed4d348 {
         (const $value: expr) => {
             const {
                 {
                     #[allow(clippy::redundant_pattern)]
-                    let value = match Unit::try_make($value) {
-                        ::core::result::Result::Ok(value @ _) => {
+                    let __value = match Unit::try_make($value) {
+                        ::core::result::Result::Ok(__value @ _) => {
                             const _: () = ::core::assert!(
                                 <Unit as ::typekin::proof::FloatKin>::DOMAIN
                                     .declaration()
                                     == 12426357073713091400u64
                             );
-                            value
+                            __value
                         }
                         ::core::result::Result::Err(_) => ::core::panic!(
                             "{}",
@@ -48,21 +48,21 @@ mod unit {
                             ),
                         ),
                     };
-                    value
+                    __value
                 }
             }
         };
         ($value: expr) => {{
-            const TYPEKIN_LIT_AC7349EBBED4D348: Unit = {
+            const __TYPEKIN_LIT_AC7349EBBED4D348: Unit = {
                 #[allow(clippy::redundant_pattern)]
-                let value = match Unit::try_make($value) {
-                    ::core::result::Result::Ok(value @ _) => {
+                let __value = match Unit::try_make($value) {
+                    ::core::result::Result::Ok(__value @ _) => {
                         const _: () = ::core::assert!(
                             <Unit as ::typekin::proof::FloatKin>::DOMAIN
                                 .declaration()
                                 == 12426357073713091400u64
                         );
-                        value
+                        __value
                     }
                     ::core::result::Result::Err(_) => ::core::panic!(
                         "{}",
@@ -72,21 +72,20 @@ mod unit {
                         ),
                     ),
                 };
-                value
+                __value
             };
-            TYPEKIN_LIT_AC7349EBBED4D348
+            __TYPEKIN_LIT_AC7349EBBED4D348
         }};
     }
     #[doc = " A compile-time checked [`Unit`] literal."]
     #[doc(inline)]
     #[allow(unused_imports)]
-    pub use typekin_unit_ac7349ebbed4d348 as unit;
+    pub use __typekin_unit_ac7349ebbed4d348 as unit;
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
     #[allow(private_bounds)]
     #[allow(clippy::unnecessary_cast)]
     #[allow(clippy::manual_range_contains)]
-    #[allow(clippy::redundant_pattern)]
     #[allow(clippy::question_mark)]
     #[allow(clippy::self_named_constructors)]
     #[allow(clippy::incompatible_msrv)]
@@ -1230,9 +1229,9 @@ mod unit {
     };
 }
 #[allow(unused_imports)]
-pub use unit::Unit;
+pub use __unit::Unit;
 #[allow(unused_imports)]
-pub use unit::unit;
+pub use __unit::unit;
 
 fn main() {
     assert!(Unit::try_make(f64::NAN).is_err());

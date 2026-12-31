@@ -11,32 +11,32 @@ use typekin::facet::{
 };
 use typekin::prelude::*;
 
-#[typekin::nominal(domain = 1..=1023, with = human_readable)]
+#[typekin::nominal(domain = 1..=1023)]
 struct Port(u16);
 
-#[typekin::integral(with = human_readable)]
+#[typekin::integral]
 struct Count(u32);
 
-#[typekin::limit(domain = 1..=10, with = human_readable)]
+#[typekin::limit(domain = 1..=10)]
 struct Retries(u8);
 
-#[typekin::counter(domain = 1..=3, with = human_readable)]
+#[typekin::counter(domain = 1..=3)]
 struct Ticket(u8);
 
-#[typekin::ieee_float(domain = 0.0..=1.0, math = std, with = human_readable)]
+#[typekin::ieee_float(domain = 0.0..=1.0, math = std)]
 struct Share(f64);
 
-#[typekin::text(len = 1..=8, with = human_readable)]
+#[typekin::text(len = 1..=8)]
 struct Tag(String);
 
-#[typekin::bitflag(repr = u8, with = [display, human_readable])]
+#[typekin::bitflag(repr = u8, with = display)]
 enum Perm {
     Read = 0b001,
     Write = 0b010,
     Exec = 0b100,
 }
 
-#[typekin::packed(repr = u8, with = human_readable)]
+#[typekin::packed(repr = u8)]
 struct Frame {
     #[bit(0)]
     pub(crate) on: bool,

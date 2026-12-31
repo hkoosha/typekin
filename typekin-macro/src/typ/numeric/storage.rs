@@ -13,7 +13,10 @@ use proc_macro2::{
     Span,
     TokenStream,
 };
-use quote::format_ident;
+use quote::{
+    format_ident,
+    quote,
+};
 use testable::testable;
 
 use crate::domain::int::ResolvedDomain;
@@ -27,7 +30,6 @@ use crate::machinery::lib::{
     unsafe_block,
 };
 use crate::machinery::names::Names;
-use crate::machinery::quote::quote;
 use crate::machinery::runner::MkErr;
 use crate::machinery::values::{
     Int,
@@ -277,15 +279,15 @@ impl Niche {
         decode: bool,
     ) -> TokenStream {
         return match (self, decode) {
-            (Self::Not, _) => quote! { !__raw },
-            (Self::Flip, _) => quote! { __raw ^ #ty::MIN },
+            (Self::Not, _) => quote! { !raw },
+            (Self::Flip, _) => quote! { raw ^ #ty::MIN },
             (Self::Shift(excluded), false) => {
                 let excluded = int_literal(excluded);
-                quote! { __raw.wrapping_sub(#excluded) }
+                quote! { raw.wrapping_sub(#excluded) }
             }
             (Self::Shift(excluded), true) => {
                 let excluded = int_literal(excluded);
-                quote! { __raw.wrapping_add(#excluded) }
+                quote! { raw.wrapping_add(#excluded) }
             }
         };
     }
@@ -493,13 +495,13 @@ impl StoragePlan {
             [(_, single)] => single.clone(),
             _ => {
                 let lets = coded.iter().map(|(cfg, it)| {
-                    return quote! { #cfg let __coded = #it; };
+                    return quote! { #cfg let coded = #it; };
                 });
-                quote! {{ #(#lets)* __coded }}
+                quote! {{ #(#lets)* coded }}
             }
         };
         return quote! {{
-            let __raw: #ty = #raw;
+            let raw: #ty = #raw;
             #coded
         }};
     }
@@ -534,7 +536,7 @@ impl StoragePlan {
         let checked = |stored: TokenStream| {
             return quote! {
                 match #stored {
-                    ::core::option::Option::Some(__value @ _) => __value,
+                    ::core::option::Option::Some(value) => value,
                     ::core::option::Option::None => {
                         #panic
                     }
@@ -546,12 +548,12 @@ impl StoragePlan {
                 let non_zero = format_ident!("{}", self.non_zero_name());
                 let coded = self.niche_coded(raw, false);
                 let build = self.unsafe_block(quote! {
-                    ::core::num::#non_zero::new_unchecked(__value)
+                    ::core::num::#non_zero::new_unchecked(value)
                 });
                 quote! {
                     {
-                        let __value = #coded;
-                        if ::core::cfg!(debug_assertions) && __value == 0 {
+                        let value = #coded;
+                        if ::core::cfg!(debug_assertions) && value == 0 {
                             #panic
                         }
                         // SAFETY: validation or a proof (ADR 0005) ruled
@@ -569,16 +571,16 @@ impl StoragePlan {
             Base::Pattern { lo, hi } => {
                 let pattern = self.pattern_type();
                 let raw_ty = self.raw;
-                let held = hull_test(*lo, *hi, &quote! { __value });
+                let held = hull_test(*lo, *hi, &quote! { value });
                 let build = self.unsafe_block(quote! {
-                    ::core::mem::transmute::<#raw_ty, #pattern>(__value)
+                    ::core::mem::transmute::<#raw_ty, #pattern>(value)
                 });
                 quote! {
                     {
-                        let __value: #raw_ty = #raw;
+                        let value: #raw_ty = #raw;
                         #[allow(unused_comparisons)]
-                        let __held = #held;
-                        if ::core::cfg!(debug_assertions) && !__held {
+                        let held = #held;
+                        if ::core::cfg!(debug_assertions) && !held {
                             #panic
                         }
                         // SAFETY: validation or a proof (ADR 0005) ruled out
@@ -593,16 +595,16 @@ impl StoragePlan {
                 enumerated: Some((lo, hi, name)),
             } => {
                 let raw_ty = self.raw;
-                let held = hull_test(*lo, *hi, &quote! { __value });
+                let held = hull_test(*lo, *hi, &quote! { value });
                 let build = self.unsafe_block(quote! {
-                    ::core::mem::transmute::<#narrow, #name>(__value as #narrow)
+                    ::core::mem::transmute::<#narrow, #name>(value as #narrow)
                 });
                 quote! {
                     {
-                        let __value: #raw_ty = #raw;
+                        let value: #raw_ty = #raw;
                         #[allow(unused_comparisons)]
-                        let __held = #held;
-                        if ::core::cfg!(debug_assertions) && !__held {
+                        let held = #held;
+                        if ::core::cfg!(debug_assertions) && !held {
                             #panic
                         }
                         // SAFETY: validation or a proof (ADR 0005) ruled out
@@ -621,11 +623,11 @@ impl StoragePlan {
                 };
                 quote! {
                     {
-                        let __value = #raw;
-                        if #guard (__value as #narrow) as #raw_ty != __value {
+                        let value = #raw;
+                        if #guard (value as #narrow) as #raw_ty != value {
                             #panic
                         }
-                        __value as #narrow
+                        value as #narrow
                     }
                 }
             }
@@ -680,20 +682,20 @@ impl StoragePlan {
         else {
             return raw;
         };
-        let held = hull_test(lo, hi, &quote! { __raw });
+        let held = hull_test(lo, hi, &quote! { raw });
         let assume = self.unsafe_block(quote! {
-            ::core::hint::assert_unchecked(__held)
+            ::core::hint::assert_unchecked(held)
         });
         return quote! {
             {
-                let __raw = #raw;
+                let raw = #raw;
                 #[allow(unused_comparisons)]
-                let __held = #held;
-                ::core::debug_assert!(__held, "typekin storage invariant violated");
+                let held = #held;
+                ::core::debug_assert!(held, "typekin storage invariant violated");
                 // SAFETY: every write held a valid value, which lies in the
                 // hull (U1); debug builds test it above.
                 #assume;
-                __raw
+                raw
             }
         };
     }
@@ -871,9 +873,9 @@ impl StoragePlan {
         values: &[TokenStream],
     ) -> TokenStream {
         let raw = self.raw;
-        let held = hull_test(lo, hi, &quote! { __raw });
+        let held = hull_test(lo, hi, &quote! { raw });
         let transmute = self.unsafe_block(quote! {
-            ::core::mem::transmute::<#raw, Self>(__raw)
+            ::core::mem::transmute::<#raw, Self>(raw)
         });
         let store = match self.unchecked {
             true => quote! {
@@ -885,7 +887,7 @@ impl StoragePlan {
                 return ::core::option::Option::None;
             },
             false => quote! {
-                return match __raw {
+                return match raw {
                     #(#values => ::core::option::Option::Some(Self::#variants),)*
                     _ => ::core::option::Option::None,
                 };
@@ -896,7 +898,7 @@ impl StoragePlan {
                 #[inline(always)]
                 #[allow(unused_comparisons)]
                 const fn store(
-                    __raw: #raw,
+                    raw: #raw,
                 ) -> ::core::option::Option<Self> {
                     #store
                 }

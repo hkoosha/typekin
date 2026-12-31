@@ -4,7 +4,7 @@
 use typekin::prelude::*;
 
 #[doc(hidden)]
-mod display_name {
+mod __display_name {
     #[repr(transparent)]
     #[derive(
         ::core::clone::Clone,
@@ -46,15 +46,12 @@ mod display_name {
             formatter: &mut core::fmt::Formatter<'_>,
         ) -> core::fmt::Result {
             return match self {
-                Self::Length { length: length } => {
+                Self::Length { length } => {
                     formatter
                         .write_str("DisplayName: length not in 3..=30: ")?;
                     core::fmt::Display::fmt(length, formatter)
                 }
-                Self::Chars {
-                    character: character,
-                    ..
-                } => {
+                Self::Chars { character, .. } => {
                     formatter.write_str(
                         "DisplayName: character not allowed by chars: ",
                     )?;
@@ -70,62 +67,60 @@ mod display_name {
     #[doc(hidden)]
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
-    #[allow(clippy::redundant_pattern)]
     #[allow(clippy::self_named_constructors)]
     #[allow(clippy::diverging_sub_expression)]
     #[allow(clippy::multiple_bound_locations)]
-    pub struct DisplayNameLiteral(&'static str);
+    pub struct __DisplayNameLiteral(&'static str);
 
     #[doc(hidden)]
     pub struct DisplayNameItems;
 
     #[doc(hidden)]
     #[macro_export]
-    macro_rules! typekin_display_name_ac86493abc635733 {
+    macro_rules! __typekin_display_name_ac86493abc635733 {
         (const $value: expr) => {
             {
-                let value = DisplayName::__TYPEKIN.literal_proven(const {
+                let __value = DisplayName::__TYPEKIN.literal_proven(const {
                     {
-                        #[allow(clippy::redundant_pattern)]let proof = match DisplayName::__TYPEKIN.literal($value){
-                            ::core::option::Option::Some(proof@_) => proof, ::core::option::Option::None =>  ::core::panic!("{}", ::core::concat!("DisplayName: literal rejected by len, chars: ", ::core::stringify!($value)),),
+                        #[allow(clippy::redundant_pattern)]let __proof = match DisplayName::__TYPEKIN.literal($value){
+                            ::core::option::Option::Some(__proof@_) => __proof, ::core::option::Option::None =>  ::core::panic!("{}", ::core::concat!("DisplayName: literal rejected by len, chars: ", ::core::stringify!($value)),),
                         };
-                        proof
+                        __proof
                     }
                 });
                 const _: () =  ::core::assert!(<DisplayName as ::typekin::proof::TextKin> ::DOMAIN.declaration()==12431704338020390707u64);
-                value
+                __value
             }
         };
         ($value: expr) => {
             {
                 const _: () = {
                     {
-                        #[allow(clippy::redundant_pattern)]let proof = match DisplayName::__TYPEKIN.literal($value){
-                            ::core::option::Option::Some(proof@_) => proof, ::core::option::Option::None =>  ::core::panic!("{}", ::core::concat!("DisplayName: literal rejected by len, chars: ", ::core::stringify!($value)),),
+                        #[allow(clippy::redundant_pattern)]let __proof = match DisplayName::__TYPEKIN.literal($value){
+                            ::core::option::Option::Some(__proof@_) => __proof, ::core::option::Option::None =>  ::core::panic!("{}", ::core::concat!("DisplayName: literal rejected by len, chars: ", ::core::stringify!($value)),),
                         };
-                        proof
+                        __proof
                     };
                 };
-                let value = DisplayName::__TYPEKIN.literal_proven(const {
+                let __value = DisplayName::__TYPEKIN.literal_proven(const {
                     {
-                        #[allow(clippy::redundant_pattern)]let proof = match DisplayName::__TYPEKIN.literal($value){
-                            ::core::option::Option::Some(proof@_) => proof, ::core::option::Option::None =>  ::core::panic!("{}", ::core::concat!("DisplayName: literal rejected by len, chars: ", ::core::stringify!($value)),),
+                        #[allow(clippy::redundant_pattern)]let __proof = match DisplayName::__TYPEKIN.literal($value){
+                            ::core::option::Option::Some(__proof@_) => __proof, ::core::option::Option::None =>  ::core::panic!("{}", ::core::concat!("DisplayName: literal rejected by len, chars: ", ::core::stringify!($value)),),
                         };
-                        proof
+                        __proof
                     }
                 });
                 const _: () =  ::core::assert!(<DisplayName as ::typekin::proof::TextKin> ::DOMAIN.declaration()==12431704338020390707u64);
-                value
+                __value
             }
         };
     }
     #[doc = " A compile-time checked [`DisplayName`] literal."]
     #[doc(inline)]
     #[allow(unused_imports)]
-    pub use typekin_display_name_ac86493abc635733 as display_name;
+    pub use __typekin_display_name_ac86493abc635733 as display_name;
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
-    #[allow(clippy::redundant_pattern)]
     #[allow(clippy::self_named_constructors)]
     #[allow(clippy::diverging_sub_expression)]
     #[allow(clippy::multiple_bound_locations)]
@@ -166,7 +161,7 @@ mod display_name {
                     }
                 }
                 let character = match core::char::from_u32(code) {
-                    Some(character @ _) => character,
+                    Some(character) => character,
                     None => {
                         core::panic!("typekin text decoding invariant violated")
                     }
@@ -184,7 +179,7 @@ mod display_name {
                         length: value.len(),
                     });
                 }
-                if let Some(offset @ _) =
+                if let Some(offset) =
                     DisplayNameItems::rejected_character(value, base)
                 {
                     let found =
@@ -514,14 +509,14 @@ mod display_name {
             pub const fn literal(
                 &self,
                 value: &'static str,
-            ) -> Option<DisplayNameLiteral> {
+            ) -> Option<__DisplayNameLiteral> {
                 return if 3u64 <= value.len() as u64
                     && value.len() as u64 <= 30u64
                     && Option::is_none(&DisplayNameItems::rejected_character(
                         value,
                         0,
                     )) {
-                    Some(DisplayNameLiteral(value))
+                    Some(__DisplayNameLiteral(value))
                 }
                 else {
                     None
@@ -531,7 +526,7 @@ mod display_name {
             #[inline(always)]
             pub fn literal_proven(
                 &self,
-                proof: DisplayNameLiteral,
+                proof: __DisplayNameLiteral,
             ) -> DisplayName {
                 debug_assert!(
                     self::DisplayNameItems::is_valid(proof.0),
@@ -543,17 +538,17 @@ mod display_name {
     };
 }
 #[allow(unused_imports)]
-pub use display_name::DisplayName;
+pub use __display_name::__DisplayNameLiteral;
 #[allow(unused_imports)]
-pub use display_name::DisplayNameError;
+pub use __display_name::DisplayName;
 #[allow(unused_imports)]
-pub use display_name::DisplayNameLiteral;
+pub use __display_name::DisplayNameError;
 #[allow(unused_imports)]
-pub use display_name::display_name;
+pub use __display_name::display_name;
 const _: fn(DisplayName) -> String = DisplayName::into_inner;
 
 #[doc(hidden)]
-mod tool_id {
+mod __tool_id {
     #[repr(transparent)]
     #[derive(
         ::core::clone::Clone,
@@ -567,62 +562,60 @@ mod tool_id {
     #[doc(hidden)]
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
-    #[allow(clippy::redundant_pattern)]
     #[allow(clippy::self_named_constructors)]
     #[allow(clippy::diverging_sub_expression)]
     #[allow(clippy::multiple_bound_locations)]
-    pub struct ToolIdLiteral(&'static str);
+    pub struct __ToolIdLiteral(&'static str);
 
     #[doc(hidden)]
     pub struct ToolIdItems;
 
     #[doc(hidden)]
     #[macro_export]
-    macro_rules! typekin_tool_id_681d021f854a390f {
+    macro_rules! __typekin_tool_id_681d021f854a390f {
         (const $value: expr) => {
             {
-                let value = ToolId::__TYPEKIN.literal_proven(const {
+                let __value = ToolId::__TYPEKIN.literal_proven(const {
                     {
-                        #[allow(clippy::redundant_pattern)]let proof = match ToolId::__TYPEKIN.literal($value){
-                            ::core::option::Option::Some(proof@_) => proof, ::core::option::Option::None =>  ::core::panic!("{}", ::core::concat!("ToolId: literal rejected by len, chars, forbid: ", ::core::stringify!($value)),),
+                        #[allow(clippy::redundant_pattern)]let __proof = match ToolId::__TYPEKIN.literal($value){
+                            ::core::option::Option::Some(__proof@_) => __proof, ::core::option::Option::None =>  ::core::panic!("{}", ::core::concat!("ToolId: literal rejected by len, chars, forbid: ", ::core::stringify!($value)),),
                         };
-                        proof
+                        __proof
                     }
                 });
                 const _: () =  ::core::assert!(<ToolId as ::typekin::proof::TextKin> ::DOMAIN.declaration()==7502154888672590095u64);
-                value
+                __value
             }
         };
         ($value: expr) => {
             {
                 const _: () = {
                     {
-                        #[allow(clippy::redundant_pattern)]let proof = match ToolId::__TYPEKIN.literal($value){
-                            ::core::option::Option::Some(proof@_) => proof, ::core::option::Option::None =>  ::core::panic!("{}", ::core::concat!("ToolId: literal rejected by len, chars, forbid: ", ::core::stringify!($value)),),
+                        #[allow(clippy::redundant_pattern)]let __proof = match ToolId::__TYPEKIN.literal($value){
+                            ::core::option::Option::Some(__proof@_) => __proof, ::core::option::Option::None =>  ::core::panic!("{}", ::core::concat!("ToolId: literal rejected by len, chars, forbid: ", ::core::stringify!($value)),),
                         };
-                        proof
+                        __proof
                     };
                 };
-                let value = ToolId::__TYPEKIN.literal_proven(const {
+                let __value = ToolId::__TYPEKIN.literal_proven(const {
                     {
-                        #[allow(clippy::redundant_pattern)]let proof = match ToolId::__TYPEKIN.literal($value){
-                            ::core::option::Option::Some(proof@_) => proof, ::core::option::Option::None =>  ::core::panic!("{}", ::core::concat!("ToolId: literal rejected by len, chars, forbid: ", ::core::stringify!($value)),),
+                        #[allow(clippy::redundant_pattern)]let __proof = match ToolId::__TYPEKIN.literal($value){
+                            ::core::option::Option::Some(__proof@_) => __proof, ::core::option::Option::None =>  ::core::panic!("{}", ::core::concat!("ToolId: literal rejected by len, chars, forbid: ", ::core::stringify!($value)),),
                         };
-                        proof
+                        __proof
                     }
                 });
                 const _: () =  ::core::assert!(<ToolId as ::typekin::proof::TextKin> ::DOMAIN.declaration()==7502154888672590095u64);
-                value
+                __value
             }
         };
     }
     #[doc = " A compile-time checked [`ToolId`] literal."]
     #[doc(inline)]
     #[allow(unused_imports)]
-    pub use typekin_tool_id_681d021f854a390f as tool_id;
+    pub use __typekin_tool_id_681d021f854a390f as tool_id;
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
-    #[allow(clippy::redundant_pattern)]
     #[allow(clippy::self_named_constructors)]
     #[allow(clippy::diverging_sub_expression)]
     #[allow(clippy::multiple_bound_locations)]
@@ -663,7 +656,7 @@ mod tool_id {
                     }
                 }
                 let character = match core::char::from_u32(code) {
-                    Some(character @ _) => character,
+                    Some(character) => character,
                     None => {
                         core::panic!("typekin text decoding invariant violated")
                     }
@@ -1006,13 +999,13 @@ mod tool_id {
             pub const fn literal(
                 &self,
                 value: &'static str,
-            ) -> Option<ToolIdLiteral> {
+            ) -> Option<__ToolIdLiteral> {
                 return if 1u64 <= value.len() as u64
                     && Option::is_none(&ToolIdItems::rejected_character(
                         value,
                         0,
                     )) {
-                    Some(ToolIdLiteral(value))
+                    Some(__ToolIdLiteral(value))
                 }
                 else {
                     None
@@ -1022,7 +1015,7 @@ mod tool_id {
             #[inline(always)]
             pub fn literal_proven(
                 &self,
-                proof: ToolIdLiteral,
+                proof: __ToolIdLiteral,
             ) -> ToolId {
                 debug_assert!(
                     self::ToolIdItems::is_valid(proof.0),
@@ -1034,15 +1027,15 @@ mod tool_id {
     };
 }
 #[allow(unused_imports)]
-pub use tool_id::ToolId;
+pub use __tool_id::__ToolIdLiteral;
 #[allow(unused_imports)]
-pub use tool_id::ToolIdLiteral;
+pub use __tool_id::ToolId;
 #[allow(unused_imports)]
-pub use tool_id::tool_id;
+pub use __tool_id::tool_id;
 const _: fn(ToolId) -> String = ToolId::into_inner;
 
 #[doc(hidden)]
-mod field_value {
+mod __field_value {
     #[repr(transparent)]
     #[derive(
         ::core::clone::Clone,
@@ -1056,62 +1049,60 @@ mod field_value {
     #[doc(hidden)]
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
-    #[allow(clippy::redundant_pattern)]
     #[allow(clippy::self_named_constructors)]
     #[allow(clippy::diverging_sub_expression)]
     #[allow(clippy::multiple_bound_locations)]
-    pub struct FieldValueLiteral(&'static str);
+    pub struct __FieldValueLiteral(&'static str);
 
     #[doc(hidden)]
     pub struct FieldValueItems;
 
     #[doc(hidden)]
     #[macro_export]
-    macro_rules! typekin_field_value_224bdce887bda329 {
+    macro_rules! __typekin_field_value_224bdce887bda329 {
         (const $value: expr) => {
             {
-                let value = FieldValue::__TYPEKIN.literal_proven(const {
+                let __value = FieldValue::__TYPEKIN.literal_proven(const {
                     {
-                        #[allow(clippy::redundant_pattern)]let proof = match FieldValue::__TYPEKIN.literal($value){
-                            ::core::option::Option::Some(proof@_) => proof, ::core::option::Option::None =>  ::core::panic!("{}", ::core::concat!("FieldValue: literal rejected by forbid, case: ", ::core::stringify!($value)),),
+                        #[allow(clippy::redundant_pattern)]let __proof = match FieldValue::__TYPEKIN.literal($value){
+                            ::core::option::Option::Some(__proof@_) => __proof, ::core::option::Option::None =>  ::core::panic!("{}", ::core::concat!("FieldValue: literal rejected by forbid, case: ", ::core::stringify!($value)),),
                         };
-                        proof
+                        __proof
                     }
                 });
                 const _: () =  ::core::assert!(<FieldValue as ::typekin::proof::TextKin> ::DOMAIN.declaration()==2471311711810724649u64);
-                value
+                __value
             }
         };
         ($value: expr) => {
             {
                 const _: () = {
                     {
-                        #[allow(clippy::redundant_pattern)]let proof = match FieldValue::__TYPEKIN.literal($value){
-                            ::core::option::Option::Some(proof@_) => proof, ::core::option::Option::None =>  ::core::panic!("{}", ::core::concat!("FieldValue: literal rejected by forbid, case: ", ::core::stringify!($value)),),
+                        #[allow(clippy::redundant_pattern)]let __proof = match FieldValue::__TYPEKIN.literal($value){
+                            ::core::option::Option::Some(__proof@_) => __proof, ::core::option::Option::None =>  ::core::panic!("{}", ::core::concat!("FieldValue: literal rejected by forbid, case: ", ::core::stringify!($value)),),
                         };
-                        proof
+                        __proof
                     };
                 };
-                let value = FieldValue::__TYPEKIN.literal_proven(const {
+                let __value = FieldValue::__TYPEKIN.literal_proven(const {
                     {
-                        #[allow(clippy::redundant_pattern)]let proof = match FieldValue::__TYPEKIN.literal($value){
-                            ::core::option::Option::Some(proof@_) => proof, ::core::option::Option::None =>  ::core::panic!("{}", ::core::concat!("FieldValue: literal rejected by forbid, case: ", ::core::stringify!($value)),),
+                        #[allow(clippy::redundant_pattern)]let __proof = match FieldValue::__TYPEKIN.literal($value){
+                            ::core::option::Option::Some(__proof@_) => __proof, ::core::option::Option::None =>  ::core::panic!("{}", ::core::concat!("FieldValue: literal rejected by forbid, case: ", ::core::stringify!($value)),),
                         };
-                        proof
+                        __proof
                     }
                 });
                 const _: () =  ::core::assert!(<FieldValue as ::typekin::proof::TextKin> ::DOMAIN.declaration()==2471311711810724649u64);
-                value
+                __value
             }
         };
     }
     #[doc = " A compile-time checked [`FieldValue`] literal."]
     #[doc(inline)]
     #[allow(unused_imports)]
-    pub use typekin_field_value_224bdce887bda329 as field_value;
+    pub use __typekin_field_value_224bdce887bda329 as field_value;
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
-    #[allow(clippy::redundant_pattern)]
     #[allow(clippy::self_named_constructors)]
     #[allow(clippy::diverging_sub_expression)]
     #[allow(clippy::multiple_bound_locations)]
@@ -1475,12 +1466,12 @@ mod field_value {
             pub const fn literal(
                 &self,
                 value: &'static str,
-            ) -> Option<FieldValueLiteral> {
+            ) -> Option<__FieldValueLiteral> {
                 return if Option::is_none(&FieldValueItems::rejected_character(
                     value,
                     0,
                 )) {
-                    Some(FieldValueLiteral(value))
+                    Some(__FieldValueLiteral(value))
                 }
                 else {
                     None
@@ -1490,7 +1481,7 @@ mod field_value {
             #[inline(always)]
             pub fn literal_proven(
                 &self,
-                proof: FieldValueLiteral,
+                proof: __FieldValueLiteral,
             ) -> FieldValue {
                 debug_assert!(
                     self::FieldValueItems::is_valid(proof.0),
@@ -1502,15 +1493,15 @@ mod field_value {
     };
 }
 #[allow(unused_imports)]
-pub use field_value::FieldValue;
+pub use __field_value::__FieldValueLiteral;
 #[allow(unused_imports)]
-pub use field_value::FieldValueLiteral;
+pub use __field_value::FieldValue;
 #[allow(unused_imports)]
-pub use field_value::field_value;
+pub use __field_value::field_value;
 const _: fn(FieldValue) -> String = FieldValue::into_inner;
 
 #[doc(hidden)]
-mod label {
+mod __label {
     #[repr(transparent)]
     #[derive(
         ::core::clone::Clone,
@@ -1525,25 +1516,26 @@ mod label {
     #[doc(hidden)]
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
-    #[allow(clippy::redundant_pattern)]
     #[allow(clippy::self_named_constructors)]
     #[allow(clippy::diverging_sub_expression)]
     #[allow(clippy::multiple_bound_locations)]
-    pub struct LabelLiteral(&'static str);
+    pub struct __LabelLiteral(&'static str);
 
     #[doc(hidden)]
     pub struct LabelItems;
 
     #[doc(hidden)]
     #[macro_export]
-    macro_rules! typekin_label_510ae418f352e24e {
+    macro_rules! __typekin_label_510ae418f352e24e {
         (const $value: expr) => {{
-            let value = Label::__TYPEKIN.literal_proven(
+            let __value = Label::__TYPEKIN.literal_proven(
                 const {
                     {
                         #[allow(clippy::redundant_pattern)]
-                        let proof = match Label::__TYPEKIN.literal($value) {
-                            ::core::option::Option::Some(proof @ _) => proof,
+                        let __proof = match Label::__TYPEKIN.literal($value) {
+                            ::core::option::Option::Some(__proof @ _) => {
+                                __proof
+                            }
                             ::core::option::Option::None => ::core::panic!(
                                 "{}",
                                 ::core::concat!(
@@ -1552,7 +1544,7 @@ mod label {
                                 ),
                             ),
                         };
-                        proof
+                        __proof
                     }
                 },
             );
@@ -1560,14 +1552,14 @@ mod label {
                 <Label as ::typekin::proof::TextKin>::DOMAIN.declaration()
                     == 5839730662651912782u64
             );
-            value
+            __value
         }};
         ($value: expr) => {{
             const _: () = {
                 {
                     #[allow(clippy::redundant_pattern)]
-                    let proof = match Label::__TYPEKIN.literal($value) {
-                        ::core::option::Option::Some(proof @ _) => proof,
+                    let __proof = match Label::__TYPEKIN.literal($value) {
+                        ::core::option::Option::Some(__proof @ _) => __proof,
                         ::core::option::Option::None => ::core::panic!(
                             "{}",
                             ::core::concat!(
@@ -1576,15 +1568,17 @@ mod label {
                             ),
                         ),
                     };
-                    proof
+                    __proof
                 };
             };
-            let value = Label::__TYPEKIN.literal_proven(
+            let __value = Label::__TYPEKIN.literal_proven(
                 const {
                     {
                         #[allow(clippy::redundant_pattern)]
-                        let proof = match Label::__TYPEKIN.literal($value) {
-                            ::core::option::Option::Some(proof @ _) => proof,
+                        let __proof = match Label::__TYPEKIN.literal($value) {
+                            ::core::option::Option::Some(__proof @ _) => {
+                                __proof
+                            }
                             ::core::option::Option::None => ::core::panic!(
                                 "{}",
                                 ::core::concat!(
@@ -1593,7 +1587,7 @@ mod label {
                                 ),
                             ),
                         };
-                        proof
+                        __proof
                     }
                 },
             );
@@ -1601,16 +1595,15 @@ mod label {
                 <Label as ::typekin::proof::TextKin>::DOMAIN.declaration()
                     == 5839730662651912782u64
             );
-            value
+            __value
         }};
     }
     #[doc = " A compile-time checked [`Label`] literal."]
     #[doc(inline)]
     #[allow(unused_imports)]
-    pub use typekin_label_510ae418f352e24e as label;
+    pub use __typekin_label_510ae418f352e24e as label;
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
-    #[allow(clippy::redundant_pattern)]
     #[allow(clippy::self_named_constructors)]
     #[allow(clippy::diverging_sub_expression)]
     #[allow(clippy::multiple_bound_locations)]
@@ -1651,7 +1644,7 @@ mod label {
                     }
                 }
                 let character = match core::char::from_u32(code) {
-                    Some(character @ _) => character,
+                    Some(character) => character,
                     None => {
                         core::panic!("typekin text decoding invariant violated")
                     }
@@ -2072,13 +2065,13 @@ mod label {
             pub const fn literal(
                 &self,
                 value: &'static str,
-            ) -> Option<LabelLiteral> {
+            ) -> Option<__LabelLiteral> {
                 return if value.len() as u64 <= 64u64
                     && Option::is_none(&LabelItems::rejected_character(
                         value,
                         0,
                     )) {
-                    Some(LabelLiteral(value))
+                    Some(__LabelLiteral(value))
                 }
                 else {
                     None
@@ -2088,7 +2081,7 @@ mod label {
             #[inline(always)]
             pub fn literal_proven(
                 &self,
-                proof: LabelLiteral,
+                proof: __LabelLiteral,
             ) -> Label {
                 debug_assert!(
                     self::LabelItems::is_valid(proof.0),
@@ -2100,11 +2093,11 @@ mod label {
     };
 }
 #[allow(unused_imports)]
-pub use label::Label;
+pub use __label::__LabelLiteral;
 #[allow(unused_imports)]
-pub use label::LabelLiteral;
+pub use __label::Label;
 #[allow(unused_imports)]
-pub use label::label;
+pub use __label::label;
 const _: fn(Label) -> String = Label::into_inner;
 
 fn main() {

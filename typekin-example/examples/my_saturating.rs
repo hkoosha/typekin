@@ -3,10 +3,10 @@
 
 use typekin::prelude::*;
 
-#[typekin::saturating(domain = 1..=100, with = human_readable)]
+#[typekin::saturating(domain = 1..=100)]
 struct Volume(u8);
 
-#[typekin::saturating(domain = -50..=50, with = human_readable)]
+#[typekin::saturating(domain = -50..=50)]
 struct Balance(i16);
 
 fn main() {

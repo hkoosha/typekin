@@ -7,7 +7,7 @@
 #![feature(const_trait_impl)]
 #![feature(derive_const)]
 
-#[typekin::integral(konst = nightly, without = external, with = human_readable)]
+#[typekin::integral(konst = nightly, without = external)]
 pub struct MyPlain(i64);
 
 fn main() {

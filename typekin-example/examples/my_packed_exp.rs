@@ -8,7 +8,7 @@
 //! checks the fields and the unclaimed bits.
 
 #[doc(hidden)]
-mod page_id {
+mod __page_id {
     #[repr(transparent)]
     #[derive(
         ::core::marker::Copy,
@@ -304,19 +304,19 @@ mod page_id {
     }
     #[doc(hidden)]
     #[macro_export]
-    macro_rules! typekin_page_id_31064660153b11b4 {
+    macro_rules! __typekin_page_id_31064660153b11b4 {
         (const $value: expr) => {
             const {
                 {
                     #[allow(clippy::redundant_pattern)]
-                    let value = match PageId::try_make($value) {
-                        ::core::result::Result::Ok(value @ _) => {
+                    let __value = match PageId::try_make($value) {
+                        ::core::result::Result::Ok(__value @ _) => {
                             const _: () = ::core::assert!(
                                 <PageId as ::typekin::proof::IntKin>::DOMAIN
                                     .declaration()
                                     == 3532588336205730228u64
                             );
-                            value
+                            __value
                         }
                         ::core::result::Result::Err(_) => ::core::panic!(
                             "{}",
@@ -326,21 +326,21 @@ mod page_id {
                             ),
                         ),
                     };
-                    value
+                    __value
                 }
             }
         };
         ($value: expr) => {{
-            const TYPEKIN_LIT_31064660153B11B4: PageId = {
+            const __TYPEKIN_LIT_31064660153B11B4: PageId = {
                 #[allow(clippy::redundant_pattern)]
-                let value = match PageId::try_make($value) {
-                    ::core::result::Result::Ok(value @ _) => {
+                let __value = match PageId::try_make($value) {
+                    ::core::result::Result::Ok(__value @ _) => {
                         const _: () = ::core::assert!(
                             <PageId as ::typekin::proof::IntKin>::DOMAIN
                                 .declaration()
                                 == 3532588336205730228u64
                         );
-                        value
+                        __value
                     }
                     ::core::result::Result::Err(_) => ::core::panic!(
                         "{}",
@@ -350,21 +350,20 @@ mod page_id {
                         ),
                     ),
                 };
-                value
+                __value
             };
-            TYPEKIN_LIT_31064660153B11B4
+            __TYPEKIN_LIT_31064660153B11B4
         }};
     }
     #[doc = " A compile-time checked [`PageId`] literal."]
     #[doc(inline)]
     #[allow(unused_imports)]
-    pub use typekin_page_id_31064660153b11b4 as page_id;
+    pub use __typekin_page_id_31064660153b11b4 as page_id;
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
     #[allow(private_bounds)]
     #[allow(clippy::unnecessary_cast)]
     #[allow(clippy::manual_range_contains)]
-    #[allow(clippy::redundant_pattern)]
     #[allow(clippy::question_mark)]
     #[allow(clippy::self_named_constructors)]
     #[allow(clippy::incompatible_msrv)]
@@ -2032,12 +2031,12 @@ mod page_id {
     };
 }
 #[allow(unused_imports)]
-pub use page_id::PageId;
+pub use __page_id::PageId;
 #[allow(unused_imports)]
-pub use page_id::page_id;
+pub use __page_id::page_id;
 
 #[doc(hidden)]
-mod version {
+mod __version {
     #[repr(transparent)]
     #[derive(
         ::core::marker::Copy,
@@ -2142,19 +2141,19 @@ mod version {
     }
     #[doc(hidden)]
     #[macro_export]
-    macro_rules! typekin_version_aaf8c3070a588f18 {
+    macro_rules! __typekin_version_aaf8c3070a588f18 {
         (const $value: expr) => {
             const {
                 {
                     #[allow(clippy::redundant_pattern)]
-                    let value = match Version::try_make($value) {
-                        ::core::result::Result::Ok(value @ _) => {
+                    let __value = match Version::try_make($value) {
+                        ::core::result::Result::Ok(__value @ _) => {
                             const _: () = ::core::assert!(
                                 <Version as ::typekin::proof::IntKin>::DOMAIN
                                     .declaration()
                                     == 12319811215677755160u64
                             );
-                            value
+                            __value
                         }
                         ::core::result::Result::Err(_) => ::core::panic!(
                             "{}",
@@ -2164,21 +2163,21 @@ mod version {
                             ),
                         ),
                     };
-                    value
+                    __value
                 }
             }
         };
         ($value: expr) => {{
-            const TYPEKIN_LIT_AAF8C3070A588F18: Version = {
+            const __TYPEKIN_LIT_AAF8C3070A588F18: Version = {
                 #[allow(clippy::redundant_pattern)]
-                let value = match Version::try_make($value) {
-                    ::core::result::Result::Ok(value @ _) => {
+                let __value = match Version::try_make($value) {
+                    ::core::result::Result::Ok(__value @ _) => {
                         const _: () = ::core::assert!(
                             <Version as ::typekin::proof::IntKin>::DOMAIN
                                 .declaration()
                                 == 12319811215677755160u64
                         );
-                        value
+                        __value
                     }
                     ::core::result::Result::Err(_) => ::core::panic!(
                         "{}",
@@ -2188,21 +2187,20 @@ mod version {
                         ),
                     ),
                 };
-                value
+                __value
             };
-            TYPEKIN_LIT_AAF8C3070A588F18
+            __TYPEKIN_LIT_AAF8C3070A588F18
         }};
     }
     #[doc = " A compile-time checked [`Version`] literal."]
     #[doc(inline)]
     #[allow(unused_imports)]
-    pub use typekin_version_aaf8c3070a588f18 as version;
+    pub use __typekin_version_aaf8c3070a588f18 as version;
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
     #[allow(private_bounds)]
     #[allow(clippy::unnecessary_cast)]
     #[allow(clippy::manual_range_contains)]
-    #[allow(clippy::redundant_pattern)]
     #[allow(clippy::question_mark)]
     #[allow(clippy::self_named_constructors)]
     #[allow(clippy::incompatible_msrv)]
@@ -4171,12 +4169,12 @@ mod version {
     };
 }
 #[allow(unused_imports)]
-pub use version::Version;
+pub use __version::Version;
 #[allow(unused_imports)]
-pub use version::version;
+pub use __version::version;
 
 #[doc(hidden)]
-mod page_state {
+mod __page_state {
     #[derive(
         ::core::clone::Clone,
         ::core::cmp::Eq,
@@ -4214,7 +4212,6 @@ mod page_state {
     #[allow(private_bounds)]
     #[allow(clippy::unnecessary_cast)]
     #[allow(clippy::manual_range_contains)]
-    #[allow(clippy::redundant_pattern)]
     #[allow(clippy::question_mark)]
     #[allow(clippy::self_named_constructors)]
     #[allow(clippy::incompatible_msrv)]
@@ -5502,12 +5499,12 @@ mod page_state {
     };
 }
 #[allow(unused_imports)]
-pub use page_state::PageState;
+pub use __page_state::PageState;
 #[allow(unused_imports)]
-pub use page_state::PageStateValue;
+pub use __page_state::PageStateValue;
 
 #[doc(hidden)]
-mod page_header {
+mod __page_header {
     #[repr(transparent)]
     #[derive(
         ::core::marker::Copy,
@@ -5543,7 +5540,6 @@ mod page_header {
     #[allow(private_bounds)]
     #[allow(clippy::unnecessary_cast)]
     #[allow(clippy::manual_range_contains)]
-    #[allow(clippy::redundant_pattern)]
     #[allow(clippy::question_mark)]
     #[allow(clippy::self_named_constructors)]
     #[allow(clippy::incompatible_msrv)]
@@ -5600,11 +5596,11 @@ mod page_header {
             #[inline(always)]
             fn hash<H>(
                 &self,
-                _state: &mut H,
+                state: &mut H,
             ) where
                 H: core::hash::Hasher,
             {
-                return core::hash::Hash::hash(&self.0.get(), _state);
+                return core::hash::Hash::hash(&self.0.get(), state);
             }
         }
         impl typekin::facet::Typekin for PageHeader {
@@ -5689,38 +5685,37 @@ mod page_header {
             #[track_caller]
             pub const fn make(values: PageHeaderValues) -> Self {
                 let raw: u32 = {
-                    let _bits = <super::PageId>::raw(values.id) as u32;
+                    let bits = <super::PageId>::raw(values.id) as u32;
                     if const {
                         <super::PageId as typekin::proof::IntKin> ::DOMAIN.signed()|| ! <super::PageId as typekin::proof::IntKin> ::DOMAIN.is_vouched()
                     } {
-                        _bits & 0xff
+                        bits & 0xff
                     }
                     else {
-                        _bits
+                        bits
                     }
                 } << 24
                     | {
-                        let _bits =
+                        let bits =
                             <super::PageStateValue>::raw(values.state) as u32;
                         if const {
                             <super::PageStateValue as typekin::proof::IntKin> ::DOMAIN.signed()|| ! <super::PageStateValue as typekin::proof::IntKin> ::DOMAIN.is_vouched()
                         } {
-                            _bits & 0xff
+                            bits & 0xff
                         }
                         else {
-                            _bits
+                            bits
                         }
                     } << 16
                     | {
-                        let _bits =
-                            <super::Version>::raw(values.version) as u32;
+                        let bits = <super::Version>::raw(values.version) as u32;
                         if const {
                             <super::Version as typekin::proof::IntKin> ::DOMAIN.signed()|| ! <super::Version as typekin::proof::IntKin> ::DOMAIN.is_vouched()
                         } {
-                            _bits & 0x3f
+                            bits & 0x3f
                         }
                         else {
-                            _bits
+                            bits
                         }
                     } << 10
                     | (values.sealed as u32) << 9
@@ -5789,14 +5784,14 @@ mod page_header {
             ) -> Self {
                 let raw: u32 = self.0.get() & 0xffffff
                     | {
-                        let _bits = <super::PageId>::raw(id) as u32;
+                        let bits = <super::PageId>::raw(id) as u32;
                         if const {
                             <super::PageId as typekin::proof::IntKin> ::DOMAIN.signed()|| ! <super::PageId as typekin::proof::IntKin> ::DOMAIN.is_vouched()
                         } {
-                            _bits & 0xff
+                            bits & 0xff
                         }
                         else {
-                            _bits
+                            bits
                         }
                     } << 24;
                 if !const {
@@ -5848,14 +5843,14 @@ mod page_header {
             ) -> Self {
                 let raw: u32 = self.0.get() & 0xff00ffff
                     | {
-                        let _bits = <super::PageStateValue>::raw(state) as u32;
+                        let bits = <super::PageStateValue>::raw(state) as u32;
                         if const {
                             <super::PageStateValue as typekin::proof::IntKin> ::DOMAIN.signed()|| ! <super::PageStateValue as typekin::proof::IntKin> ::DOMAIN.is_vouched()
                         } {
-                            _bits & 0xff
+                            bits & 0xff
                         }
                         else {
-                            _bits
+                            bits
                         }
                     } << 16;
                 if !const {
@@ -5910,14 +5905,14 @@ mod page_header {
             ) -> Self {
                 let raw: u32 = self.0.get() & 0xffff03ff
                     | {
-                        let _bits = <super::Version>::raw(version) as u32;
+                        let bits = <super::Version>::raw(version) as u32;
                         if const {
                             <super::Version as typekin::proof::IntKin> ::DOMAIN.signed()|| ! <super::Version as typekin::proof::IntKin> ::DOMAIN.is_vouched()
                         } {
-                            _bits & 0x3f
+                            bits & 0x3f
                         }
                         else {
-                            _bits
+                            bits
                         }
                     } << 10;
                 if !const {
@@ -6071,9 +6066,9 @@ mod page_header {
     };
 }
 #[allow(unused_imports)]
-pub use page_header::PageHeader;
+pub use __page_header::PageHeader;
 #[allow(unused_imports)]
-pub use page_header::PageHeaderValues;
+pub use __page_header::PageHeaderValues;
 
 fn main() {
     let id = PageId::try_make(5).unwrap();

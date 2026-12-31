@@ -35,6 +35,7 @@ use proc_macro2::{
     Literal,
     TokenStream,
 };
+use quote::quote;
 use typekin_proof::internal::int_within::{
     self,
     Verdict,
@@ -58,7 +59,6 @@ use crate::machinery::lib::{
     Named as _,
     ValidationCfg,
 };
-use crate::machinery::quote::quote;
 use crate::machinery::values::{
     FnName,
     Int,

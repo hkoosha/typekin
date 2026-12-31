@@ -11,7 +11,7 @@
 #![feature(derive_const)]
 
 #[doc(hidden)]
-mod my_plain {
+mod __my_plain {
     #[repr(transparent)]
     #[derive(::core::marker::Copy)]
     #[derive_const(::core::clone::Clone)]
@@ -29,7 +29,6 @@ mod my_plain {
     #[allow(private_bounds)]
     #[allow(clippy::unnecessary_cast)]
     #[allow(clippy::manual_range_contains)]
-    #[allow(clippy::redundant_pattern)]
     #[allow(clippy::question_mark)]
     #[allow(clippy::self_named_constructors)]
     #[allow(clippy::incompatible_msrv)]
@@ -1980,7 +1979,7 @@ mod my_plain {
     };
 }
 #[allow(unused_imports)]
-pub use my_plain::MyPlain;
+pub use __my_plain::MyPlain;
 
 fn main() {
     println!("{:?}", MyPlain::make(123));

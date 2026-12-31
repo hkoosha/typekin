@@ -169,5 +169,4 @@ mod test_proof_sweep_slow;
 mod test_saturating_asm_slow;
 mod test_storage_asm_slow;
 mod test_text_scan_asm_slow;
-mod test_vendored_quote_slow;
 mod test_within_asm_slow;

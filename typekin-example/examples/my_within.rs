@@ -7,18 +7,15 @@
 
 #[typekin::integral(
     domain = ..=100,
-    with   = human_readable,
 )]
 pub struct Percent(u8);
 
 #[typekin::integral(
     domain = 1..=1023 | 49_152..,
-    with   = human_readable,
 )]
 pub struct Port(u16);
 
 #[typekin::integral(
-    with   = human_readable,
     domain = ..=255,
     friend = [
         Within for Percent,
@@ -30,7 +27,6 @@ pub struct Byte(u16);
 #[typekin::integral(
     domain = 1..,
     friend = Within for Port,
-    with   = human_readable,
 )]
 pub struct Positive(u16);
 
@@ -38,13 +34,11 @@ pub struct Positive(u16);
 #[typekin::integral(
     domain = 1..=100,
     friend = Make for Percent,
-    with   = human_readable,
 )]
 pub struct Score(u8);
 
 #[typekin::ieee_float(
     domain = 0.0..=1.0,
-    with   = human_readable,
 )]
 pub struct Share(f32);
 
@@ -54,7 +48,6 @@ pub struct Share(f32);
         Within for Percent,
         Within for Share,
     ],
-    with = human_readable,
 )]
 pub struct Level(f64);
 

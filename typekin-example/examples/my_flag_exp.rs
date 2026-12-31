@@ -4,7 +4,7 @@
 use typekin::prelude::*;
 
 #[doc(hidden)]
-mod my_flag {
+mod __my_flag {
     #[derive(
         ::core::clone::Clone,
         ::core::cmp::Eq,
@@ -93,7 +93,6 @@ mod my_flag {
     #[allow(private_bounds)]
     #[allow(clippy::unnecessary_cast)]
     #[allow(clippy::manual_range_contains)]
-    #[allow(clippy::redundant_pattern)]
     #[allow(clippy::question_mark)]
     #[allow(clippy::self_named_constructors)]
     #[allow(clippy::incompatible_msrv)]
@@ -1581,15 +1580,15 @@ mod my_flag {
     };
 }
 #[allow(unused_imports)]
-pub use my_flag::Disabled;
+pub use __my_flag::Disabled;
 #[allow(unused_imports)]
-pub use my_flag::Enabled;
+pub use __my_flag::Enabled;
 #[allow(unused_imports)]
-pub use my_flag::FlagState;
+pub use __my_flag::FlagState;
 #[allow(unused_imports)]
-pub use my_flag::MyFlag;
+pub use __my_flag::MyFlag;
 #[allow(unused_imports)]
-pub use my_flag::MyFlags;
+pub use __my_flag::MyFlags;
 
 const A_BITS: u128 = MyFlag::A.into_value().bits();
 

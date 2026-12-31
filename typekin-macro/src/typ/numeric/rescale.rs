@@ -14,6 +14,7 @@ use proc_macro2::{
 use quote::{
     ToTokens as _,
     format_ident,
+    quote,
 };
 use syn::ext::IdentExt as _;
 use typekin_proof::internal::hot::Round;
@@ -23,7 +24,6 @@ use crate::machinery::friend::{
     Friend,
     RescaleMake,
 };
-use crate::machinery::quote::quote;
 use crate::machinery::runner::{
     MkErr,
     spelled,
@@ -242,24 +242,24 @@ impl Maker {
         let constructor = quote! { #items::#rescaled };
         let rescaled_bits = quote! {
             #hot::rescale(
-                __value,
-                __source,
-                __target,
+                value,
+                source,
+                target,
                 #signed,
                 #hot::Round::#round,
             )
         };
         let bits = match self.storage.tests_hull_on_write() {
             true => quote! {
-                let __steps =
-                    #rescaled_bits.wrapping_sub(__target.least);
-                let __steps = if __steps > __target.span {
-                    __target.span
+                let steps =
+                    #rescaled_bits.wrapping_sub(target.least);
+                let steps = if steps > target.span {
+                    target.span
                 }
                 else {
-                    __steps
+                    steps
                 };
-                __target.least.wrapping_add(__steps)
+                target.least.wrapping_add(steps)
             },
             false => rescaled_bits,
         };
@@ -268,7 +268,7 @@ impl Maker {
             let unvouched = self.unvouched(friend);
             let panic = self.outside_published(friend);
             return quote! {
-                if #unvouched && !#hot::holds(__source, __value) {
+                if #unvouched && !#hot::holds(source, value) {
                     #panic
                 }
             };
@@ -279,11 +279,11 @@ impl Maker {
             raw: quote! {
                 {
                     #force
-                    let (__source, __target) = #items::#hulls;
-                    let __value = #value;
+                    let (source, target) = #items::#hulls;
+                    let value = #value;
                     #checked
-                    let __bits: ::core::primitive::u128 = { #bits };
-                    __bits as #el
+                    let bits: ::core::primitive::u128 = { #bits };
+                    bits as #el
                 }
             },
             constructor,

@@ -83,12 +83,6 @@ mod ztests;
 ///   (`konst = nightly` stays separate): the `step` overlay,
 ///   `storage = pattern`, and for floats `core::fNN::math`
 /// - `without = external`: use the inline expansion mode (below)
-/// - `with = human_readable`: omit the reserved `__` prefix where generated
-///   names keep it: the private module, and names the declaration's own
-///   identifiers take (`__T` beside `struct W<T>`).
-///   Use it to read expansions. This makes collisions with surrounding
-///   names more likely; leave it off for normal use. Caller-supplied names
-///   and strings are not rewritten.
 /// - `produce = CALLBACK(_) -> Type`: operators output `CALLBACK(raw)`, the
 ///   raw result, computed with the slot's arithmetic but never validated as
 ///   `Self` (a point's difference need not be a position); the target
@@ -142,7 +136,9 @@ mod ztests;
 /// site, so the tuple constructor and a private field stay unreachable from
 /// the defining module. No configuration turns this off: code that reached the
 /// field could store a value outside the domain, which the generated code
-/// trusts.
+/// trusts. The names that move into the module must not start with a lowercase
+/// letter, as the variables there do: the type's, its `const` parameters', the
+/// tree's nodes', and those given with `error` and `value_name`.
 ///
 /// Every type has `raw()`, under that name: its value as the primitive.
 ///
@@ -1237,9 +1233,8 @@ pub fn saturating(
 /// - **Required item:** a non-generic, safe, empty trait without supertraits.
 ///   It is the root seal.
 /// - **Required attribute:** one or more marker nodes.
-/// - **Optional attributes:** `without = FLAG | [FLAG, ...]` and
-///   `with = human_readable`, anywhere among the nodes. The seal and
-///   node names are always the caller's.
+/// - **Optional attributes:** `without = FLAG | [FLAG, ...]`, anywhere among
+///   the nodes. The seal and node names are always the caller's.
 ///
 /// A node is `[visibility] Name` for a leaf or `[visibility] Name { ENTRY, ...
 /// }` for a branch, where an entry is a child node or an associated type.
@@ -1328,9 +1323,8 @@ pub fn tree(
 /// - `friend = SPEC | [SPEC, ...]` and `mapped = SPEC | [SPEC, ...]`, as in
 ///   [`integral`], with `Bit` as the only capability
 /// - `with = FLAG | [FLAG, ...]` and `without = FLAG | [FLAG, ...]`: `hash`,
-///   `debug`, `make_value`, and `external` (on by default), `display`, and
-///   `human_readable` (off by default). Set `human_readable` on the root
-///   for both the enum and the value type.
+///   `debug`, `make_value`, and `external` (on by default), and `display`
+///   (off by default)
 /// - `integral = [INTEGRAL_CONFIGURATION]`
 /// - `tree = NODE | [NODE | without = FLAGS, ...]`
 /// - `unsafe_code = allow | deny`, `noun = "words"`, and `message = "words"`
@@ -1407,7 +1401,7 @@ pub fn bitflag(
 ///   `unsafe`; `deny` lets an `unsafe_code`-forbidding crate declare it
 /// - `with = FLAG | [FLAG, ...]` and `without = FLAG | [FLAG, ...]`: `debug`,
 ///   `eq`, `hash`, `values_struct`, and `external` (on by default), `non_zero`,
-///   `ord`, `serde`, and `human_readable` (off by default)
+///   `ord`, and `serde` (off by default)
 ///
 /// A field is `bool` (one bit), a fixed-width primitive integer (exactly its
 /// width), or a typekin integer type (an integer-backed type, a bitflag value
@@ -1555,7 +1549,6 @@ pub fn packed(
 ///   `#![forbid(unsafe_code)]` crate needs) it does not, and cannot be a
 ///   `friend`
 /// - `with = FLAG | [FLAG, ...]` and `without = FLAG | [FLAG, ...]`
-///   (`human_readable` as in [`integral`])
 /// - `tree = NODE | [NODE | without = FLAGS, ...]`
 /// - `lit_name = IDENT` and `lit_path = crate::PATH::Type` for the literal
 ///   macro (below)
@@ -1806,7 +1799,6 @@ pub fn text(
 ///   and the names of the seal trait and of its conversion method
 /// - `mapped = SPEC | [SPEC, ...]`
 /// - `scope = self | _ | [visibility] module_name`
-/// - `with = human_readable` as in [`integral`]
 ///
 /// `SPEC` is `[Capability + ... for] function(Type)`. There is no `friend`:
 /// a `relation` has no domain to prove a value against.

@@ -1,5 +1,4 @@
 #[typekin::tree(
-    with = human_readable,
     Direction {
         type Rev = In <-> Out,
     },
@@ -9,21 +8,19 @@ trait MakerSeal {}
 /// `point - point` is generated and gives an offset; `point + offset` has
 /// another output, so it is written by hand below.
 #[typekin::integral(
-    with = human_readable,
     konst = none,
     overlay = [circular, point],
     produce = Self::into_offset(_) -> SeqOffset<D>,
 )]
 struct SeqPoint<D: Direction>(u32);
 
-#[typekin::delta(konst = none, with = human_readable)]
+#[typekin::delta(konst = none)]
 struct SeqOffset<D: Direction>(i32);
 
-#[typekin::wrapping(konst = none, with = human_readable)]
+#[typekin::wrapping(konst = none)]
 struct WrappingCounter(u32);
 
 #[typekin::wrapping(
-    with = human_readable,
     konst = none,
     domain = 1..,
 )]
