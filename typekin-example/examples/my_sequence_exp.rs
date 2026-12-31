@@ -59,7 +59,10 @@ mod __seq_point {
     #[doc = " another output, so it is written by hand below."]
     pub(super) struct SeqPoint<D: super::Direction>(
         u32,
-        core::marker::PhantomData<D>,
+        core::marker::PhantomData<(
+            fn(core::marker::PhantomData<D>) -> core::marker::PhantomData<D>,
+            core::marker::PhantomData<D>,
+        )>,
     );
 
     #[doc(hidden)]
@@ -681,7 +684,10 @@ mod __seq_offset {
     #[repr(transparent)]
     pub(super) struct SeqOffset<D: super::Direction>(
         i32,
-        core::marker::PhantomData<D>,
+        core::marker::PhantomData<(
+            fn(core::marker::PhantomData<D>) -> core::marker::PhantomData<D>,
+            core::marker::PhantomData<D>,
+        )>,
     );
 
     #[doc(hidden)]

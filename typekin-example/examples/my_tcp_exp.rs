@@ -6,7 +6,13 @@ mod __seq_point {
     #[repr(transparent)]
     #[doc = " `point - point` is generated and gives an offset; `point ± offset` keeps"]
     #[doc = " the point, an output of its own, so it is written by hand below."]
-    pub(super) struct SeqPoint<D: Direction>(u32, core::marker::PhantomData<D>);
+    pub(super) struct SeqPoint<D: Direction>(
+        u32,
+        core::marker::PhantomData<(
+            fn(core::marker::PhantomData<D>) -> core::marker::PhantomData<D>,
+            core::marker::PhantomData<D>,
+        )>,
+    );
 
     #[allow(dead_code)]
     trait MarkerTreeRoot {}
@@ -680,7 +686,10 @@ mod __seq_offset {
     #[repr(transparent)]
     pub(super) struct SeqOffset<D: super::Direction>(
         i32,
-        core::marker::PhantomData<D>,
+        core::marker::PhantomData<(
+            fn(core::marker::PhantomData<D>) -> core::marker::PhantomData<D>,
+            core::marker::PhantomData<D>,
+        )>,
     );
 
     #[doc(hidden)]

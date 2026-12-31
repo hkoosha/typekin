@@ -62,8 +62,8 @@ variance, because a constant cannot differ between two lifetimes.
   the same type. Separate declarations duplicate the algebra for the two directions.
 - **A function-return marker such as `PhantomData<fn() -> T>`.** The type could be `Send` and `Sync` even when its
   marker is neither.
-- **A marker that only contains the parameter, `PhantomData<T>`.** It follows subtyping, so a value could change its type
-  without validation. An invariant marker also rejects harmless conversions, such as `Tagged<&'static str>` to
+- **A marker that only contains the parameter, `PhantomData<T>`.** It follows subtyping, so a value could change its
+  type without validation. An invariant marker also rejects harmless conversions, such as `Tagged<&'static str>` to
   `Tagged<&'a str>`, but the declaration cannot tell which conversions are harmless.
 
 ## Consequences

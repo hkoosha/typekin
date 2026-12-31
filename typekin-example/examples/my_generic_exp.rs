@@ -1776,7 +1776,12 @@ mod __offset {
     #[doc = "\n\ndomain = `..=1000000`, storage = `u32`"]
     pub(super) struct Offset<Direction>(
         u32,
-        core::marker::PhantomData<Direction>,
+        core::marker::PhantomData<(
+            fn(
+                core::marker::PhantomData<Direction>,
+            ) -> core::marker::PhantomData<Direction>,
+            core::marker::PhantomData<Direction>,
+        )>,
     );
 
     #[doc(hidden)]
@@ -2878,7 +2883,12 @@ mod __confirmed {
     #[doc = "\n\ndomain = `..=2000000`, storage = `u64`"]
     pub(super) struct Confirmed<Direction>(
         u64,
-        core::marker::PhantomData<Direction>,
+        core::marker::PhantomData<(
+            fn(
+                core::marker::PhantomData<Direction>,
+            ) -> core::marker::PhantomData<Direction>,
+            core::marker::PhantomData<Direction>,
+        )>,
     );
 
     #[doc(hidden)]

@@ -231,7 +231,8 @@ validation; either failure returns `Err(())`, or the zero-sized `{Type}ParseErro
 
 An unvalidated integral has raw `make`. Configuring `domain` suppresses that constructor and exposes
 `try_make(raw) -> Result<Self, Raw>` instead. The rustdoc of every validated integral or float type ends with a
-generated `# Domain` paragraph: the valid values as written, your functions, and what a failing operation does.
+generated line such as ``domain = `1..`, storage = `NonZeroU64` ``: the valid values, your functions, and what the field
+stores.
 
 `domain` is the set of accepted raw values, written as a set expression. Its parts are ranges (`2..=4`, `87..`, `..10`),
 listed values (`{5}`, `{1, 3, 7}`), multiples (`mul(3)`), predicates (`is_power_of_two`, `is_positive`, `is_negative`),
@@ -1157,7 +1158,8 @@ the raw type, and `Rescale` that they lie in the published range. Except for `Ma
 published wrongly, and it panics, under `checked` as well. A handwritten type can be a `friend` too: it needs a `raw()`
 (or `into_inner()`) method and an `IntKin`, `FloatKin`, or `TextKin` impl; `vouched()` is its author's choice. The
 traits and domain types live in `typekin::proof` (the `typekin-proof` crate, re-exported by `typekin::prelude`), which
-is compile-time only and part of `typekin` whatever its features, so types in every mode prove each other.
+is part of `typekin` whatever its features, so types in every mode prove each other. The proofs run only at compile
+time. The few functions of the crate that generated code calls at run time are small, such as the one behind `Rescale`.
 
 ```rust
 use typekin::prelude::*;
@@ -1541,12 +1543,18 @@ For generic declarations that field must be private: Typekin appends one private
 per parameter, in declaration order, so direct tuple construction has a different arity. Use `make`, `try_make`, or `of`
 rather than the tuple constructor.
 
-Lifetime markers use `PhantomData<&'a ()>`, type markers use `PhantomData<T>`, and const parameters use private marker
-types with the declared const type. Const-parameter types requiring nightly features need those gates in the consumer.
-Type markers have Rust's normal ownership, variance, drop-check, `Send`, and `Sync` behavior. The generated `Copy` and
-`Clone` impls, which every integer-backed and float-backed type has, do not require marker types to implement either
-trait; user-written bounds still apply. Formatting, hashing, parsing, and Serde likewise operate only on the numeric
-value.
+Lifetime markers use `PhantomData<&'a ()>`, type markers use
+`PhantomData<(fn(PhantomData<T>) -> PhantomData<T>, PhantomData<T>)>`, and const parameters use private marker types
+with the declared const type. Const-parameter types requiring nightly features need those gates in the consumer.
+
+Type markers have Rust's normal ownership, drop-check, `Send`, and `Sync` behavior, but they are invariant: Rust never
+converts `Tagged<A>` to `Tagged<B>`, even where it converts `A` to `B`. The domain can depend on the type parameter, so
+a value checked for `A` may be invalid for `B`. The catch: a `Tagged<&'static str>` is not accepted where a
+`Tagged<&'a str>` is expected either.
+
+The generated `Copy` and `Clone` impls, which every integer-backed and float-backed type has, do not require marker
+types to implement either trait; user-written bounds still apply. Formatting, hashing, parsing, and Serde likewise
+operate only on the numeric value.
 
 Markers add no runtime state, size, alignment, allocation, or wire data. Storage selection still affects only field
 zero, and `raw()` returns the primitive even with `NonZero` storage. Friendship protocols and operators retain all
@@ -1578,8 +1586,9 @@ pub struct PacketNumber<D: Direction>(u32);
 
 Use `with = serde` on `integral`, the float macros, `text`, `bitflag`, or `packed` to generate `Serialize` and
 `Deserialize`. Deserialization applies every configured validator and rejects with the type's own message, such as
-`Port: value not in 1..=1023`. Typekin has no Serde Cargo feature and does not provide Serde as a normal dependency: the
-consuming crate must add `serde` directly and apply any desired `cfg` gating to the macro invocation.
+`Port: value not in 1..=1023`. No Cargo feature gives a type Serde support by itself. By default, `with = serde` also
+needs typekin's `facet_serde` feature, which provides the shared code; with `without = external` it needs no feature. In
+both cases the consuming crate must add `serde` directly and apply any desired `cfg` gating to the macro invocation.
 
 Integer-backed and float-backed types and packed records serialize as their raw number, and text-backed types as
 strings. Do not also derive the same Serde traits on a type using this option.
@@ -1613,8 +1622,8 @@ once in typekin's own tests against an independent evaluator. `unsafe_code = den
 The catch: a value outside its domain, which only your own `unsafe` code (`transmute`, FFI, `bytemuck`) can build, is
 undefined behavior at its first read or construction instead of an invalid but defined value. rustc's `improper_ctypes`
 lints do not flag types with enum, `NonZero`, niche, narrow, or pattern storage, so pass the raw primitive across FFI
-and call `try_make`. Each such type's generated `# Layout` doc paragraph states what it stores, which bit patterns are
-valid, and which key keeps the primitive (`storage = default`, `without = non_zero`, `unsafe_code = deny`).
+and call `try_make`. The last line of a validated type's generated documentation names its storage. To keep the
+primitive, set `storage = default`, and also `without = non_zero` if the domain excludes zero.
 
 A public value field is no boundary: any value can be written into it, so generated code trusts nothing it reads there.
 It emits none of these `unsafe` forms, validates every operation result, and publishes the raw type's full range to
@@ -1623,13 +1632,15 @@ It emits none of these `unsafe` forms, validates every operation result, and pub
 Bitflag takes the key on its root; on text, packed, and float types it decides only the `unsafe` `vouched()` call.
 Generated `unsafe` is visible to rustc's `unsafe_code` lint at the type's name.
 
-The default comes from the declaring crate's manifest: typekin reads `[lints.rust] unsafe_code` of the crate's
-`Cargo.toml`, following `[lints] workspace = true` to `[workspace.lints.rust]`. A level of `warn`, `deny`, or `forbid`
-makes `unsafe_code = deny` the default for every typekin type in that crate; `allow` or no entry keeps `allow`. The
-per-type `unsafe_code = allow | deny` key overrides it. The default is not a Cargo feature, since features unify across
-the dependency graph and one crate would change another's types. A `#![forbid(unsafe_code)]` written in the crate root
-is invisible to a proc macro: such a crate sets the manifest table or the per-type key, and rustc reports any remaining
-`unsafe` at the type's name. Changing `[lints]` will recompile the crate, so its types re-expand.
+The default comes from the declaring crate's level of rustc's `unsafe_code` lint. Typekin reads it from the compiler's
+arguments: Cargo passes `[lints.rust] unsafe_code` of the crate's `Cargo.toml`, following `[lints] workspace = true` to
+`[workspace.lints.rust]`, and `RUSTFLAGS` can add a level of its own. If there are several, the last one counts. A level
+of `warn`, `deny`, or `forbid` makes `unsafe_code = deny` the default for every typekin type in that crate; `allow` or
+no level keeps `allow`. The per-type `unsafe_code = allow | deny` key overrides it. The default is not a Cargo feature,
+since features unify across the dependency graph and one crate would change another's types. A `#![forbid(unsafe_code)]`
+written in the crate root is invisible to a proc macro: such a crate sets the manifest table or the per-type key, and
+rustc reports any remaining `unsafe` at the type's name. Changing `[lints]` will recompile the crate, so its types
+re-expand.
 
 To remove typekin's `unsafe` from a whole build, set the kill switch, the environment variable `TYPEKIN_NO_UNSAFE=1`,
 when you build: in CI, in a certification build, or in your workspace's `.cargo/config.toml`:
@@ -1640,16 +1651,17 @@ TYPEKIN_NO_UNSAFE = "1"
 ```
 
 Cargo applies `[env]` only to the build at hand, never to crates that depend on yours, so a published crate cannot
-impose the switch on its users (a Cargo feature could, through feature unification). Only unset and `1` are accepted;
-any other value fails the build.
+impose the switch on its users (a Cargo feature could, through feature unification). `1`, `true`, `TRUE`, and `True`
+turn the switch on. Unset, `0`, `false`, `FALSE`, and `False` leave it off. Any other value, also an empty one, fails
+the build.
 
 Set, it makes every typekin type in every crate of that build, dependencies included, expand as `unsafe_code = deny`,
-whatever its per-type key or its crate's manifest says (precedence: `TYPEKIN_NO_UNSAFE`, then the per-type key, then the
-manifest, then `allow`). A per-type `unsafe_code = allow` is overridden, not an error, so dependencies keep building;
-`storage = pattern`, which exists only with `unsafe`, remains an error that names `TYPEKIN_NO_UNSAFE`. It changes no
-declaration's mode. The cost is yours to choose: narrow storage loses its enum, so `Option<W>` may grow; packed fields
-validate at run time; unchecked reads and arithmetic become checked. No type vouches in such a build, so every `friend`
-is checked like a `mapped` type. The same declarations compile. The facet crate contains no `unsafe`, and
+whatever its per-type key or its crate's lint level says (precedence: `TYPEKIN_NO_UNSAFE`, then the per-type key, then
+the lint level, then `allow`). A per-type `unsafe_code = allow` is overridden, not an error, so dependencies keep
+building; `storage = pattern`, which exists only with `unsafe`, remains an error that names `TYPEKIN_NO_UNSAFE`. It
+changes no declaration's mode. The cost is yours to choose: narrow storage loses its enum, so `Option<W>` may grow;
+packed fields validate at run time; unchecked reads and arithmetic become checked. No type vouches in such a build, so
+every `friend` is checked like a `mapped` type. The same declarations compile. The facet crate contains no `unsafe`, and
 `typekin::proof` only declares the `unsafe` `vouched()` builder, which nothing calls under the switch.
 
 ### Storage

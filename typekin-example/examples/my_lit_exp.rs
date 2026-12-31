@@ -1649,7 +1649,10 @@ mod __packet {
     #[doc = "\n\ndomain = `1..`, storage = `NonZeroU32`"]
     pub struct Packet<D: Direction>(
         core::num::NonZeroU32,
-        core::marker::PhantomData<D>,
+        core::marker::PhantomData<(
+            fn(core::marker::PhantomData<D>) -> core::marker::PhantomData<D>,
+            core::marker::PhantomData<D>,
+        )>,
     );
 
     #[allow(dead_code)]

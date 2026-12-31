@@ -23,8 +23,8 @@ sources:
   missing.
 - Every mode depends on `typekin-proof` (associated constants and `const fn`s that run at compile time; only the
   functions in `internal::hot` run in the binary, which `test_hot_slow` checks), so every mode publishes domains and
-  supports every proof: closure proofs, friends, packed
-  typekin-type fields. Generated code always names `::typekin::proof`, so types of different modes prove each other.
+  supports every proof: closure proofs, friends, packed typekin-type fields. Generated code always names
+  `::typekin::proof`, so types of different modes prove each other.
   The dependency name is `typekin`; the declaration cannot select the proof implementation. Inline mode means no
   facet forwards, operator dispatch, facet friend protocol, or `Typekin` trait; their inline versions stay, and the
   mode needs only `typekin-macro` and `typekin-proof` (`typekin` with `default-features = false`).
