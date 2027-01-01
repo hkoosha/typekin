@@ -3,9 +3,10 @@
 //! value moved onto 0 (here `!raw`, since `u32::MAX` is excluded): stable, one
 //! instruction per read and write. `overlay = pattern_storage` stores a
 //! nightly pattern type over the domain's hull: free reads, every value past
-//! the hull a niche, but it needs typekin's `nightly` and `unsafe` features
-//! and `#![feature(pattern_types)]` here, in the crate that declares the type.
-//! `konst = false` avoids the other Rust features that const traits need.
+//! the hull a niche, but it needs the `unsafe` overlay, typekin's `nightly`
+//! feature, and `#![feature(pattern_types)]` here, in the crate that declares
+//! the type. `konst = false` avoids the other Rust features that const traits
+//! need.
 
 #![feature(pattern_types)]
 
@@ -21,7 +22,7 @@ pub struct Reading(u32);
 #[typekin::integral(
     konst = false,
     domain = ..=4_000_000_000,
-    overlay = pattern_storage,
+    overlay = [pattern_storage, unsafe],
 )]
 pub struct Sample(u32);
 

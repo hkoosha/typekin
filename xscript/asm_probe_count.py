@@ -6,9 +6,9 @@ bitflag's `|` under a function of its domain, with the callback's calls), and AD
 0032 (the text character scan).
 
 The e2e assembly tests build host crates per opt-level under
-`target/typekin-fixtures/`, `asm_host_o<level>` and, for the cases with
-typekin's `unsafe` feature, `asm_host_o<level>_unsafe`; build them first, then
-count, from the repository root:
+`target/typekin-fixtures/`, `asm_host_o<level>` and, for the cases built with
+`TYPEKIN_UNSAFE=always_required`, `asm_host_o<level>_unsafe`; build them first,
+then count, from the repository root:
 
     cargo +nightly test --locked --test e2e -- \
         test_facet_asm_slow test_flag_ops_asm_slow test_text_scan_asm_slow
@@ -107,9 +107,7 @@ def main() -> None:
     for level in arguments.levels:
         found = {}
         for name in (f"asm_host_o{level}_unsafe", f"asm_host_o{level}"):
-            binary = (
-                fixtures / f"asm_host_o{level}" / "target" / "release" / name
-            )
+            binary = fixtures / name / "target" / "release" / name
             for symbol, place in symbols(binary).items():
                 found[symbol] = (binary, *place)
         seen: dict[tuple[Path, int], str] = {}

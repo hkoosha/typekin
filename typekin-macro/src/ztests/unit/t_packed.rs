@@ -72,6 +72,7 @@ mod configuration {
         RECORD,
         error,
     };
+    use crate::typ::packed::maker::Cfg;
 
     #[test]
     fn rejects_missing_repr() {
@@ -118,7 +119,6 @@ mod configuration {
             "domain",
             "friend",
             "math",
-            "overlay",
             "produce",
             "tree",
         ] {
@@ -129,6 +129,36 @@ mod configuration {
                 error,
                 format!("`packed` does not support `{key}`"),
                 "{it}"
+            );
+        }
+    }
+
+    #[test]
+    fn rejects_an_overlay_other_than_a_plain_unsafe() {
+        for (overlay, at, expected) in [
+            (
+                "sequential",
+                "sequential",
+                "only the `unsafe` overlay is supported here, not `sequential`",
+            ),
+            ("[unsafe, unsafe]", "unsafe", "duplicated overlay"),
+            (
+                "unsafe { with = hash }",
+                "hash",
+                "`with` and `without` belong on the type itself here, not in \
+                the `unsafe` overlay",
+            ),
+        ] {
+            let it = format!("repr = u32, overlay = {overlay}");
+            let this = syn::parse_str::<Cfg>(&it);
+            assert!(this.is_err(), "{it}");
+            let error = this.err().unwrap();
+
+            assert_eq!(error.to_string(), expected, "{it}");
+            assert_eq!(
+                error.span().start().column,
+                it.rfind(at).unwrap(),
+                "{it}",
             );
         }
     }
@@ -607,7 +637,8 @@ mod tokens {
     }
 }
 
-#[cfg(all(test, not(feature = "unsafe")))]
+/// What a type without the overlay `unsafe` does.
+#[cfg(test)]
 mod unsafe_off {
     use super::expand::{
         RECORD,
@@ -628,7 +659,8 @@ mod unsafe_off {
     }
 }
 
-#[cfg(all(test, feature = "unsafe"))]
+/// What the overlay `unsafe` changes.
+#[cfg(test)]
 mod unsafe_on {
     use super::expand::{
         RECORD,
@@ -637,7 +669,7 @@ mod unsafe_on {
 
     #[test]
     fn emits_only_the_domain_promise_unsafe_block_without_non_zero() {
-        let expansion = expanded("repr = u32", RECORD);
+        let expansion = expanded("repr = u32, overlay = unsafe", RECORD);
         assert_eq!(expansion.matches("unsafe {").count(), 1, "{expansion}");
     }
 }

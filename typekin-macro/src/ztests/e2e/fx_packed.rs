@@ -2,20 +2,20 @@ use crate::fx_within::LookAlike;
 use crate::*;
 
 /// A validated field: three bits hold more than its domain admits.
-#[typekin::integral(domain = 1..=5)]
+#[typekin::integral(domain = 1..=5, overlay = unsafe)]
 pub(crate) struct Level(u8);
 
 /// A signed field filling exactly a 4-bit window.
-#[typekin::integral(domain = -8..8)]
+#[typekin::integral(domain = -8..8, overlay = unsafe)]
 pub(crate) struct Offset(i8);
 
 /// An unvalidated-by-window field: six bits hold exactly its domain.
-#[typekin::integral(domain = ..64)]
+#[typekin::integral(domain = ..64, overlay = unsafe)]
 pub(crate) struct Tag(u8);
 
 /// A validated field, a signed field, a `bool`, an unclaimed gap (bits
 /// 8..10), and a field whose window implies its domain.
-#[typekin::packed(repr = u16)]
+#[typekin::packed(repr = u16, overlay = unsafe)]
 pub(crate) struct Gapped {
     #[bits(0..3)]
     pub(crate) level: Level,
@@ -32,7 +32,8 @@ pub(crate) const GAPPED_OFFSET_MASK: u16 = 0b1111 << 3;
 pub(crate) const GAPPED_FLAG_MASK: u16 = 1 << 7;
 pub(crate) const GAPPED_TAG_MASK: u16 = 0b11_1111 << 10;
 
-/// A record of one field, the friend of a typekin integer.
+/// A record of one field, the friend of a typekin integer. Neither vouches for
+/// its values.
 #[typekin::packed(repr = u8)]
 pub(crate) struct LowRecord {
     #[bits(0..4)]

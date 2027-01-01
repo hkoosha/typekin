@@ -487,9 +487,9 @@ pub(crate) struct WrappingRangeValue(u8);
 )]
 pub(crate) struct WrappingNonZero(u16);
 
-/// `wrapping` stores the value as any overlay does: here, with the feature
-/// `unsafe`, in an enum over `0..=9`.
-#[typekin::wrapping(konst = false, domain = ..=9)]
+/// `wrapping` leaves the storage to the other overlays: with `unsafe`, an enum
+/// over `0..=9`.
+#[typekin::wrapping(konst = false, domain = ..=9, overlay = unsafe)]
 pub(crate) struct WrappingDigit(u8);
 
 /// Niche storage beside `wrapping`.
@@ -721,14 +721,6 @@ pub(crate) struct DefaultCoreMethods(u8);
     domain = isize::MIN..0 | 1..=isize::MAX,
 )]
 pub(crate) struct PointerNonZeroSigned(isize);
-
-/// Typekin writes no `unsafe` without the feature of that name (ADR 0011).
-#[cfg(not(feature = "unsafe"))]
-#[forbid(unsafe_code)]
-pub(crate) mod forbid_unsafe {
-    #[typekin::integral(domain = 1..)]
-    pub struct Positive(u32);
-}
 
 // ==============================================================================
 

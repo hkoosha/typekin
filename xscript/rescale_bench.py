@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """The ADR 0027 measurement: what one `Rescale` map costs at run time.
 
-It writes one binary crate per feature set under
+It writes one binary crate per build under
 `target/rescale_bench/<label>/`, against the typekin at `--typekin` (default:
-this repository): `safe` without features, `unsafe` with typekin's `unsafe`
-feature. It builds each with `cargo +nightly build --release` (opt-level 3,
-one codegen unit), runs it `--runs` times, and prints the best (least)
-nanoseconds per call of each probe. Run it once on the commit before a change and once on the change,
-with distinct labels, and compare the two tables:
+this repository), with the same source: `safe` without `unsafe`, and `unsafe`
+with it in every type, by `TYPEKIN_UNSAFE=always_required`. It builds each with
+`cargo +nightly build --release` (opt-level 3, one codegen unit), runs it
+`--runs` times, and prints the best (least) nanoseconds per call of each probe.
+Run it once on the commit before a change and once on the change, with distinct
+labels, and compare the two tables:
 
     git archive <before> | tar -x -C /tmp/typekin-before
     python3 xscript/rescale_bench.py --label before \
@@ -26,6 +27,7 @@ Probes, each `rescale` on a `black_box`ed source over its whole hull:
 """
 
 import argparse
+import os
 import shutil
 import subprocess
 from pathlib import Path
@@ -96,12 +98,11 @@ fn main() {
 """
 
 
-# typekin's features, by the name of the crate that enables them.
-FEATURES = {"safe": [], "unsafe": ["unsafe"]}
+# `TYPEKIN_UNSAFE` of each build. No type of `SOURCE` has the `unsafe` overlay.
+BUILDS = {"safe": "auto", "unsafe": "always_required"}
 
 
-def manifest(typekin: Path, features: list[str]) -> str:
-    listed = ", ".join(f'"{it}"' for it in features)
+def manifest(typekin: Path) -> str:
     return f"""[package]
 name = "rescale_bench"
 version = "0.0.0"
@@ -111,7 +112,7 @@ publish = false
 [workspace]
 
 [dependencies]
-typekin = {{ path = "{typekin / 'typekin'}", features = [{listed}] }}
+typekin = {{ path = "{typekin / 'typekin'}" }}
 
 [profile.release]
 opt-level = 3
@@ -130,12 +131,13 @@ def measure(
     if crate.exists():
         shutil.rmtree(crate)
     (crate / "src").mkdir(parents=True)
-    (crate / "Cargo.toml").write_text(manifest(typekin, FEATURES[build]))
+    (crate / "Cargo.toml").write_text(manifest(typekin))
     (crate / "src" / "main.rs").write_text(
         SOURCE.replace("CALLS", f"{CALLS}u64", 1)
     )
     command = ["cargo", "+nightly", "build", "--release", "--offline"]
-    subprocess.run([*command, "--quiet"], check=True, cwd=crate)
+    env = dict(os.environ, TYPEKIN_UNSAFE=BUILDS[build])
+    subprocess.run([*command, "--quiet"], check=True, cwd=crate, env=env)
     binary = crate / "target" / "release" / "rescale_bench"
     best: dict[str, float] = {}
     for _ in range(runs):
@@ -156,12 +158,12 @@ def main() -> None:
     args = parser.parse_args()
     work = ROOT / "target" / "rescale_bench" / args.label
     typekin = args.typekin.resolve()
-    best = {it: measure(work, typekin, it, args.runs) for it in FEATURES}
+    best = {it: measure(work, typekin, it, args.runs) for it in BUILDS}
     print(f"ns per call, {args.label}, best of {args.runs}:\n")
-    print("| probe | " + " | ".join(FEATURES) + " |")
-    print("| --- " * (1 + len(FEATURES)) + "|")
+    print("| probe | " + " | ".join(BUILDS) + " |")
+    print("| --- " * (1 + len(BUILDS)) + "|")
     for name in best["safe"]:
-        cells = " | ".join(f"{best[it][name]:.2f}" for it in FEATURES)
+        cells = " | ".join(f"{best[it][name]:.2f}" for it in BUILDS)
         print(f"| {name} | {cells} |")
 
 

@@ -36,6 +36,17 @@ is the position above with a niche, in any order. Two storage overlays make comp
 This is why storage overlays are the only ones that an embedded bitflag value admits. A set of flags has no arithmetic
 for a role to choose, but it is still held somewhere.
 
+### Permission for unsafe code is one more setting
+
+Whether generated code may use `unsafe` (ADR 0011) is independent of both. The overlay `unsafe` has a say on that alone
+and inherits everything else. It selects no arithmetic and no storage: where the list leaves the storage open, the
+automatic rule takes the permission into account (ADR 0012). No other layer has a say on it, so its position never
+matters. `[sequential, unsafe]` and `[unsafe, sequential]` are the same type.
+
+A text, a packed record and a set of flags have no role to choose, but their authors face the same question. These types
+take this one overlay and no other. An embedded bitflag value does not take it. It belongs to the enum, so the
+permission on the enum covers it, and two places for one answer could disagree.
+
 ### Conflicts concern the resulting type
 
 Consider a counter. It starts at the least accepted value and advances by exactly one. A hole stops the count: jumping
@@ -56,8 +67,8 @@ the resolved choices, not just the names present in the list.
   for composing numeric roles.
 - **An implicit `int` layer.** Inheriting family defaults would count as selecting arithmetic even on an embedded
   bitflag value that admits no arithmetic overlay.
-- **Separate entry points for modifiers.** Reporting and range iteration would each require variants of unrelated roles,
-  including combinations of those modifiers.
+- **Separate entry points for modifiers.** Reporting, range iteration and the permission for unsafe code would each
+  require variants of unrelated roles, including combinations of those modifiers.
 
 ## Consequences
 

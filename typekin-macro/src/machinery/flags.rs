@@ -258,6 +258,11 @@ impl<F: Flag> FlagSettings<F> {
         return self.flags.get(&flag).copied();
     }
 
+    /// Where you wrote one of the flags. `None` if there are none.
+    pub(crate) fn first_span(&self) -> Option<Span> {
+        return self.flags.values().next().map(|(_, span)| *span);
+    }
+
     /// Changes `flags` to what you wrote.
     pub(crate) fn apply(
         &self,

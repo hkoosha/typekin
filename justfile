@@ -71,28 +71,33 @@ fmt-rust:
 fmt: fmt-arena fmt-markdown fmt-rust
 
 # ==============================================================================
-# The features of typekin count for a whole build, so the tests run in three
-# lanes: without features (stable and safe), with `unsafe`, and with both. Slow
-# tests run only in the first: most build fixture crates, which choose their own
-# features, and the others do not depend on them.
+# The tests run in three lanes, each with typekin's features and a value of
+# `TYPEKIN_UNSAFE`, which both count for a whole build:
+# 1. No features. Each type decides with its overlay whether it uses `unsafe`.
+# 2. `nightly`, otherwise the same.
+# 3. `nightly` and `always_required`: every type uses `unsafe`. This skips the
+#    `unsafe_off` modules, which test types without the overlay.
+# Slow tests run only in the first: most build fixture crates, which choose
+# their own features and policy, and the others do not depend on them.
 [group("test")]
-test *what: check-fmt (test-lane "" what) (test-featured (if what =~ '(^|\s)--(\s|$)' { what } else { what + " --" }))
+test *what: check-fmt (test-lane "" "" what) (test-nightly (if what =~ '(^|\s)--(\s|$)' { what } else { what + " --" }))
 
 [private]
-test-featured *what: (test-lane "unsafe" what "--skip slow::") (test-lane "unsafe,nightly" what "--skip slow::")
+test-nightly *what: (test-lane "nightly" "" what "--skip slow::") (test-lane "nightly" "always_required" what "--skip slow:: --skip unsafe_off::")
 
-# One lane, such as `just test-lane unsafe,nightly -- some_module::`.
+# One lane, such as `just test-lane nightly always_required -- some_module::`.
 [group("test")]
-test-lane features *what:
-  {{ time }} cargo +{{ nightly }} clippy --locked --workspace --all-targets --features '{{ features }}' -- -D warnings
-  {{ time }} TYPEKIN_NIGHTLY={{ nightly }} RUST_TEST_THREADS={{ test-threads }} cargo +{{ nightly }} test --locked --features '{{ features }}' {{ what }}
+test-lane features policy *what:
+  {{ time }} TYPEKIN_UNSAFE='{{ policy }}' cargo +{{ nightly }} clippy --locked --workspace --all-targets --features '{{ features }}' -- -D warnings
+  {{ time }} TYPEKIN_UNSAFE='{{ policy }}' TYPEKIN_NIGHTLY={{ nightly }} RUST_TEST_THREADS={{ test-threads }} cargo +{{ nightly }} test --locked --features '{{ features }}' {{ what }}
 
 [group("test")]
-test-nextest *what: check-fmt
-  for features in '' unsafe unsafe,nightly; do \
-    cargo +{{ nightly }} clippy --locked --workspace --all-targets --features "$features" -- -D warnings; \
-    TYPEKIN_NIGHTLY={{ nightly }} cargo +{{ nightly }} nextest run --locked --features "$features" \
-      ${features:+-E 'not test(slow::)'} {{ what }}; done
+test-nextest *what: check-fmt (nextest-lane "" "" "" what) (nextest-lane "nightly" "" "-E 'not test(slow::)'" what) (nextest-lane "nightly" "always_required" "-E 'not test(slow::) and not test(unsafe_off::)'" what)
+
+[private]
+nextest-lane features policy filter *what:
+  TYPEKIN_UNSAFE='{{ policy }}' cargo +{{ nightly }} clippy --locked --workspace --all-targets --features '{{ features }}' -- -D warnings
+  TYPEKIN_UNSAFE='{{ policy }}' TYPEKIN_NIGHTLY={{ nightly }} cargo +{{ nightly }} nextest run --locked --features '{{ features }}' {{ filter }} {{ what }}
 
 [group("test")]
 test-baseline *what:
@@ -104,7 +109,7 @@ test-baseline *what:
 test-fast: (test "-- --skip slow::")
 
 [group("test")]
-test-slow: check-fmt (test-lane "" "-- slow::")
+test-slow: check-fmt (test-lane "" "" "-- slow::")
 
 # The slow `e2e` modules by kind, each alone (ADR 0039): the fixture crates
 # (compile-fail and compile-pass cases, `no_std`, other pointer widths), the
@@ -159,14 +164,13 @@ compat-latest-deps:
   xscript/compat/latest_deps.sh {{ nightly }}
 
 # The examples with `required-features` in `typekin-example/Cargo.toml` are
-# expanded again with those features.
+# expanded again with that feature.
 [group("build")]
 expand:
   expandem --daemon --timed --fix -g '{{ dir-examples }}/**:_exp' 'typekin::**'
   expandem --daemon --timed --fix -r typekin-example/nightly \
-    -g '{{ dir-examples }}/my_facet_nightly.rs:_exp' -g '{{ dir-examples }}/my_u32.rs:_exp' 'typekin::**'
-  expandem --daemon --timed --fix -r typekin-example/nightly,typekin-example/unsafe \
-    -g '{{ dir-examples }}/my_storage.rs:_exp' 'typekin::**'
+    -g '{{ dir-examples }}/my_facet_nightly.rs:_exp' -g '{{ dir-examples }}/my_storage.rs:_exp' \
+    -g '{{ dir-examples }}/my_u32.rs:_exp' 'typekin::**'
   @for file in '{{ dir-examples }}/'*_exp.rs; do \
     { printf '%s' {{ quote(expand-header) }}; cat "$file"; } > "$file.tmp"; \
     mv "$file.tmp" "$file"; done

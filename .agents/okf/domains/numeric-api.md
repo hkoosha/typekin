@@ -9,7 +9,7 @@ sources:
 
 ## Float API and reductions
 
-- Floats accept only the `int`, `point`, and `checked` overlays and reject integer-only flags (`bit_access`, `core_bits`
+- Floats accept only the `int`, `point`, `checked`, and `unsafe` overlays and reject integer-only flags (`bit_access`, `core_bits`
   … `core_strict`, `core_ascii`, bitwise operators, binary/octal/hex formatting, `non_zero`, `proven`,
   `max_proof_budget`). `point` dispatches on its field's type. Float-only flags
   (`core_float`, `float_math`, `sum`, `product`) are rejected on integers; `fmt_exp_lower`/`fmt_exp_upper` are opt-in

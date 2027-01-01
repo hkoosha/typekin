@@ -23,6 +23,7 @@ mod tests {
                 &SWEEP_DELTA,
                 &SWEEP_SATURATING,
             ]),
+            ALWAYS_UNSAFE,
         );
 
         assert_compiles(&checked, &SWEEP);
@@ -36,6 +37,7 @@ mod tests {
                 &SWEEP,
                 &SWEEP_CONTROL,
             ]),
+            &[],
         );
 
         assert_compiles(&checked, &SWEEP_CONTROL);

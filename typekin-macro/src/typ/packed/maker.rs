@@ -133,6 +133,7 @@ use crate::typ::numeric::flags::{
     NumericFlags,
     NumericName,
 };
+use crate::typ::numeric::overlay::parse_unsafe_overlay;
 use crate::typ::numeric::storage::StoragePlan;
 use crate::typing::marker_tree;
 
@@ -1467,6 +1468,9 @@ impl Cfg {
             Key::ValueName => self.value_name = Some(rest.parse()?),
             Key::Konst | Key::Error | Key::Noun | Key::Message => {
                 return self.wide.parse_attr(key, rest);
+            }
+            Key::Overlay => {
+                self.wide.unsafe_requested = parse_unsafe_overlay(rest)?;
             }
             Key::With | Key::Without => {
                 reject_numeric_flags(rest)?;

@@ -23,7 +23,6 @@ use crate::machinery::values::{
 };
 use crate::typ::numeric::friend_proofs::of_sign;
 use crate::typ::numeric::maker::Maker;
-use crate::typ::numeric::storage::generates_unsafe;
 
 impl Maker {
     /// The impl of `IntKin`. If `unsafe` code is allowed, the type also
@@ -50,7 +49,7 @@ impl Maker {
                     #dsl
                     .with_declaration(#hash)
             };
-            if !generates_unsafe(self.el) {
+            if !self.ctx.cfg.generates_unsafe(self.el) {
                 return value;
             }
             // Only the promise is in the `unsafe` block, not your own

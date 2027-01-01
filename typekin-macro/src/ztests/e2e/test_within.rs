@@ -332,7 +332,7 @@ mod table_tiers {
 }
 
 /// A hand-written look-alike does not vouch for its published domain
-/// (`typekin::proof`), whatever the features: its values are checked.
+/// (`typekin::proof`), whatever the build allows: its values are checked.
 #[cfg(test)]
 mod unvouched {
     use super::*;
@@ -394,9 +394,9 @@ mod unvouched {
     }
 }
 
-/// With the feature `unsafe`, generated types vouch for their domain, so what
-/// it implies is not checked again.
-#[cfg(all(test, feature = "unsafe"))]
+/// With the overlay `unsafe`, a type vouches for its domain, so what it implies
+/// is not checked again.
+#[cfg(test)]
 mod vouched {
     use super::*;
 
@@ -426,15 +426,15 @@ mod vouched {
     }
 }
 
-/// Without the feature `unsafe` nothing vouches: a source is checked even where
+/// Without the overlay `unsafe` a type does not vouch: it is checked even where
 /// its published domain implies the target's.
-#[cfg(all(test, not(feature = "unsafe")))]
-mod unvouched_by_default {
+#[cfg(test)]
+mod unsafe_off {
     use super::*;
 
     #[test]
     fn a_generated_type_does_not_vouch() {
-        let domain = Centile::DOMAIN;
+        let domain = Percent::DOMAIN;
 
         assert!(!domain.is_vouched());
     }
@@ -442,14 +442,14 @@ mod unvouched_by_default {
     #[test]
     #[should_panic(expected = "Paint: friend value not in")]
     fn implied_source_is_validated() {
-        let outside = color_outside("purple");
+        let outside = dye_outside("purple");
 
         let _ = Paint::of(outside);
     }
 
     #[test]
     fn try_of_validates_what_the_source_implies() {
-        let outside = color_outside("purple");
+        let outside = dye_outside("purple");
 
         let paint = Paint::try_of(outside);
 

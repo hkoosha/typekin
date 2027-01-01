@@ -28,9 +28,16 @@ adding a field.
 
 An automatic representation can expose spare bit patterns to the compiler without changing a value's size or bits. For a
 small common hull an enum can expose every out-of-range pattern, whereas `NonZero` exposes just one. The enum is
-preferred where the type controls the field and can construct it without extra work, which takes the `unsafe` feature
-and so is off by default (ADR 0011). Otherwise, exclusion of zero alone can justify `NonZero`. Neither representation
-changes the set of accepted values.
+preferred where the type controls the field and can construct it without extra work, which takes permission for unsafe
+code: the overlay `unsafe`, which no type has by default (ADR 0011). Otherwise, exclusion of zero alone can justify
+`NonZero`. Neither representation changes the set of accepted values.
+
+An enum cannot lend the raw integer. A declaration that permits unsafe code and asks for `AsRef` on a small domain
+therefore asks for two things that exclude each other. That is an error, and naming the storage resolves it. The case is
+different when the build permits unsafe code for a type that did not ask for it (`TYPEKIN_UNSAFE=always_required`, ADR
+0011). The author asked only for a borrow, so the declaration contains no conflict, and the person who builds often
+cannot edit it. **Such a type keeps its primitive.** An `AsRef` that the type has only by default is no request and
+gives way to the enum.
 
 **Q21 — cost of an enum.** The limit is 256 integers in the hull, including holes, for both automatic and explicit
 enums. Compiler work grows with the number of discriminants: measured extra release compilation time per `u16` enum rose
@@ -50,7 +57,7 @@ to know about storage, and no storage changes what a role computes. `plain_stora
 where the automatic rule would choose an enum. `enum_storage` asks for the enum also in safe output.
 
 `narrow_storage` trades layout compatibility for the smallest fixed-width integer of the same signedness that holds the
-common hull and is smaller on every target. With the `unsafe` feature a small hull retains the enum's niches when the
+common hull and is smaller on every target. With the overlay `unsafe` a small hull retains the enum's niches when the
 narrow type has spare patterns. Without it the representation is the narrow primitive. For `0..=200` on `u32`, the
 difference can be a one-byte rather than a two-byte `Option`.
 
@@ -65,8 +72,9 @@ memory, not from making the decoded arithmetic faster. A value with no surroundi
 all.
 
 `pattern_storage` expresses a common proper hull of any size without decoding or enumerating it. It depends on unstable
-pattern types and unsafe conversions (ADR 0011, U6), so it requires both the `nightly` and the `unsafe` feature (ADR
-0010). Constants of these types lack structural equality for pattern matching.
+pattern types and unsafe conversions (ADR 0011, U6), so it requires both the `nightly` feature (ADR 0010) and the
+overlay `unsafe`: `overlay = [pattern_storage, unsafe]`. Naming the storage does not imply the permission, since the
+trust in the domain is a separate statement. Constants of these types lack structural equality for pattern matching.
 
 ## Rejected alternatives
 
@@ -82,13 +90,15 @@ pattern types and unsafe conversions (ADR 0011, U6), so it requires both the `ni
 - **Automatic narrowing or encoding.** One changes size and the other changes bits on ordinary values. Shifting an
   entire gap exposes no more than one niche in `NonZero`. Swapping only zero and an excluded value still changes the
   representation and adds a condition to ordinary accesses. Pattern types cannot provide a stable alternative.
-- **Layout inferred from `AsRef`.** Adding a borrow would silently change the representation.
+- **Layout inferred from `AsRef`.** Adding a borrow would silently change the representation that the declaration
+  permits. The borrow decides only where the build, and not the declaration, asked for the enum.
 
 ## Consequences
 
 A storage that the domain or the field does not admit is an error. Only primitive storage and unencoded `NonZero` can
-lend the raw integer. `Option` size can depend on the domain and on the `unsafe` feature. So can the borrow: a type that
-asks for `AsRef` while its small domain would get the automatic enum compiles in every build only with `plain_storage`.
+lend the raw integer. `Option` size can depend on the domain and on the permission for unsafe code, and so on the build.
+So can the default borrow. A small type that permits unsafe code and asks for `AsRef` compiles in every build only with
+`plain_storage`.
 
 The domain and the valid bit patterns are distinct parts of the type's contract. At a foreign interface a hole in an
 enum's hull violates the domain but is representable. An out-of-hull enum or pattern value, or a zero in `NonZero`, is

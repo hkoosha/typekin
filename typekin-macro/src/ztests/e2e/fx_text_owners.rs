@@ -12,17 +12,27 @@ pub(crate) struct BoxTag(Box<str>);
 pub(crate) struct ArcTag(Arc<str>);
 
 /// A `&'static str` text with declarative constraints: `try_make` is
-/// `const` on stable.
+/// `const` on stable. It vouches for its values.
 #[typekin::text(
     len = 1..=8,
     chars = ascii_lowercase,
     with = serde,
+    overlay = unsafe,
 )]
 pub(crate) struct StaticTag(&'static str);
 
-/// A `String` text with the same constraints, a friend source.
-#[typekin::text(len = 1..=8, chars = ascii_lowercase)]
+/// A `String` text with the same constraints, a friend source. It vouches for
+/// its values.
+#[typekin::text(len = 1..=8, chars = ascii_lowercase, overlay = unsafe)]
 pub(crate) struct StringTag(String);
+
+/// `StaticTag` without the promise.
+#[typekin::text(len = 1..=8, chars = ascii_lowercase)]
+pub(crate) struct LooseStaticTag(&'static str);
+
+/// `StringTag` without the promise.
+#[typekin::text(len = 1..=8, chars = ascii_lowercase)]
+pub(crate) struct LooseStringTag(String);
 
 /// A literal domain over `&'static str`, with a named error.
 #[typekin::text(domain = {"tcp", "udp"}, error = StaticProtoError)]
@@ -50,12 +60,17 @@ pub(crate) struct BoxNote(Box<str>);
 #[derive(Default)]
 pub(crate) struct ArcNote(Arc<str>);
 
-/// Friends across owners: a `String` and a `Box<str>` source
-/// into a `Box<str>` target whose constraints they imply.
+/// Friends across owners: `String` and `&'static str` sources into a `Box<str>`
+/// target whose constraints they imply.
 #[typekin::text(
     len = 1..=16,
     chars = ascii_lowercase,
-    friend = [Make for StringTag, Make for StaticTag],
+    friend = [
+        Make for StringTag,
+        Make for StaticTag,
+        Make for LooseStringTag,
+        Make for LooseStaticTag,
+    ],
 )]
 pub(crate) struct BoxLabel(Box<str>);
 
@@ -73,6 +88,22 @@ pub(crate) fn static_tag_outside(text: &'static str) -> StaticTag {
     // SAFETY: `StaticTag` is a transparent `&'static str`; the value breaks
     // only its constraints, which these tests probe.
     return unsafe { ::core::mem::transmute::<&'static str, StaticTag>(text) };
+}
+
+/// The same for `LooseStringTag`.
+pub(crate) fn loose_string_tag_outside(text: &str) -> LooseStringTag {
+    // SAFETY: as in `string_tag_outside`.
+    return unsafe {
+        ::core::mem::transmute::<String, LooseStringTag>(String::from(text))
+    };
+}
+
+/// The same for `LooseStaticTag`.
+pub(crate) fn loose_static_tag_outside(text: &'static str) -> LooseStaticTag {
+    // SAFETY: as in `static_tag_outside`.
+    return unsafe {
+        ::core::mem::transmute::<&'static str, LooseStaticTag>(text)
+    };
 }
 
 /// A `&'static str` source into an `Arc<str>` target, and an `Arc<str>`

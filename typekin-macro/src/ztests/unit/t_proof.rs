@@ -710,8 +710,8 @@ mod tests {
         );
     }
 
-    /// Without the feature `unsafe`, a proof picks a safe method.
-    #[cfg(all(test, not(feature = "unsafe")))]
+    /// Without the overlay `unsafe`, a proof picks a safe method.
+    #[cfg(test)]
     mod unsafe_off {
         use super::*;
 
@@ -775,14 +775,14 @@ mod tests {
         }
     }
 
-    /// With the feature `unsafe`, a proof removes the overflow check.
-    #[cfg(all(test, feature = "unsafe"))]
+    /// With the overlay `unsafe`, a proof removes the overflow check.
+    #[cfg(test)]
     mod unsafe_on {
         use super::*;
 
         #[test]
         fn proven_addition_is_unchecked() {
-            let input = "without = external, overlay = sequential, \
+            let input = "without = external, overlay = [sequential, unsafe], \
                 domain = ..=1000";
             let expansion = proven_expansion_of(input, N::U016);
             let body = regular_form(&expansion, "AddRhs for Percent");
@@ -795,8 +795,30 @@ mod tests {
         }
 
         #[test]
+        fn the_position_of_the_overlay_does_not_matter() {
+            let [
+                last,
+                first,
+            ] = [
+                "sequential, unsafe",
+                "unsafe, sequential",
+            ]
+            .map(|overlays| {
+                let input = format!(
+                    "without = external, overlay = [{overlays}], \
+                    domain = ..=1000"
+                );
+                return proven_expansion_of(&input, N::U016);
+            });
+
+            assert!(last.contains("unchecked_add"), "{last}");
+            assert_eq!(last, first);
+        }
+
+        #[test]
         fn int_addition_proven_to_fit_is_unchecked() {
-            let input = "without = external, domain = ..=1000";
+            let input = "without = external, overlay = unsafe, \
+                domain = ..=1000";
             let expansion = proven_expansion_of(input, N::U016);
             let body = regular_form(&expansion, "AddRhs for Percent");
 

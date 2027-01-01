@@ -5,7 +5,7 @@
 //! the facet crate. The facet crate panics through `Option::expect` with the type's
 //! `FAILURE_*` constant (the facet crate's `fail`), written out here; the probes
 //! that panic take their caller's location (`#[track_caller]`). Built
-//! without the feature `unsafe`, on primitive storage (domains admitting
+//! in safe code, on primitive storage (domains admitting
 //! zero), so the probes compare the operators alone; once more with
 //! `nightly`, whose impls are `const`.
 #![allow(

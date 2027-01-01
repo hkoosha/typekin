@@ -11,7 +11,8 @@ sources:
 
 - Documentation should be practical, concise, and code-first. Do not write advertising copy.
 - Explain catches and deliberate omissions, especially panic-on-invalid operations, overflow following
-  `overflow-checks`, that the `unsafe` feature is off by default and what it risks for the whole build, that only a vouched `friend` skips checks,
+  `overflow-checks`, that generated code is safe unless a type has the `unsafe` overlay and what the overlay risks, that
+  `TYPEKIN_UNSAFE` overrules it for the whole build, that only a vouched `friend` skips checks,
   const toolchain requirements, and unavailable mutable text APIs.
 - Keep configuration examples explicit and compilable.
 - Public generated-API changes require coordinated updates to implementation, parser and consumer tests, and source

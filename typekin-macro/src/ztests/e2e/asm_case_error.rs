@@ -2,7 +2,7 @@
 //! layout (an enum carrying the raw value, a zero-sized parse error),
 //! `wrapped_*` the generated ones. Optimized, they must be identical. The
 //! domains admit zero: `NonZero` storage is `asm_case_domain_int`'s. Built
-//! without the feature `unsafe`, as the probes are written.
+//! in safe code, as the probes are written.
 
 #[typekin::integral(domain = ..=60000, error = DelayError)]
 pub struct Delay(u32);

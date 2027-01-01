@@ -83,8 +83,8 @@ pub struct Tag {
 fn main() {
     let half = Percent::try_make(50).unwrap();
     let version = Version::try_make(3).unwrap();
-    // All three are proven valid. A release build does not validate the first, and with
-    // typekin's `unsafe` feature, not the other two either.
+    // All three are proven valid. A release build does not validate the first, and with the
+    // `unsafe` overlay on `Percent` and `Version`, not the other two either.
     assert_eq!((half / half).raw(), 1);
     assert_eq!(Byte::of(half).raw(), 50);
     assert_eq!(Tag::make(TagValues { version, sealed: true }).raw(), 0b1000_0011);
@@ -167,9 +167,8 @@ for the proofs between types.
   valid. `map` checks once, at the end.
 - A check that is not proven runs on every construction and every operation.
 - Generated code has no `unsafe` by default. So a friend's value is checked at run time even where its type proves it
-  valid, and a type such as `0..=100` gets no niche for `Option`. The Cargo feature `unsafe` removes both costs, for
-  every typekin type of the build. A value that your own `unsafe` code builds outside its domain is then undefined
-  behavior.
+  valid, and a type such as `0..=100` gets no niche for `Option`. The `unsafe` overlay removes both costs for the type
+  that has it. A value of that type that your own `unsafe` code builds outside its domain is then undefined behavior.
 - The macros run on every rebuild of the crate that uses them. 100 integer declarations expand to about 4.8 MB and take
   about 1.3 s of warm `cargo check` ([ADR 0041](adr/adr0041__expansion_modes.md)).
 - Operators in constants need nightly and the Cargo feature `nightly`. Construction, `raw`, and the literal macros are
@@ -530,9 +529,9 @@ Validation always runs, in every build. Arithmetic overflow and shifts past the 
 `overflow-checks`, as in plain Rust: they panic in debug builds and wrap in release builds unless the release build sets
 `overflow-checks = true`; `/ 0` and `MIN / -1` panic in every build. The `checked` overlay makes failures surface as
 `Result` instead of a panic. It selects no arithmetic, so it combines with any other overlay in either order
-(`overlay = [sequential, checked]`); fixed-overlay macros take no `overlay`, so write such a type with `integral` or a
-float macro. A function never changes its signature, so under `checked` a form that would have to panic is omitted, and
-the type's generated API cannot panic:
+(`overlay = [sequential, checked]`); fixed-overlay macros take only their own overlay and `unsafe`, so write such a type
+with `integral` or a float macro. A function never changes its signature, so under `checked` a form that would have to
+panic is omitted, and the type's generated API cannot panic:
 
 | Overlay           | Validation | `sequential` overflow | `/ 0`, `MIN / -1` | Overflow, shift ≥ BITS    |
 | ----------------- | ---------- | --------------------- | ----------------- | ------------------------- |
@@ -637,8 +636,8 @@ Each overlay except `int` also has a fixed-overlay attribute macro: `#[typekin::
 `#[typekin::wrapping(...)]`, `#[typekin::circular(...)]`, `#[typekin::delta(...)]`, `#[typekin::point(...)]`,
 `#[typekin::nominal(...)]`, `#[typekin::counter(...)]`, `#[typekin::limit(...)]`, and `#[typekin::saturating(...)]`.
 Each is equivalent to `#[typekin::integral(overlay = NAME, ...)]`; use `integral` for overlay lists. Its arguments are
-ordinary integral arguments, while `circular` additionally accepts `precedes` directly. The selected overlay cannot be
-overridden with `overlay = ...`.
+ordinary integral arguments, while `circular` additionally accepts `precedes` directly. Its `overlay` takes only its own
+overlay, for example to give it a body, and `unsafe`: `#[typekin::sequential(overlay = unsafe)]`.
 
 ```rust
 use typekin::prelude::*;
@@ -725,6 +724,7 @@ overlay listed twice is an error. Each overlay's say (on, off, or a value; — i
 | `nominal` | no ordering | off | off | conversions, formatting, `map`, counter off |
 | `checked` | — | — | — | failures are reported; nothing else |
 | `step` | — | — | — | `Step` on; nothing else |
+| `unsafe` | — | — | — | generated code may use `unsafe`; nothing else |
 
 So `[circular, point]` wraps, is circular, and keeps only `-`; `[point, circular]` is plain `circular`;
 `[counter, sequential]` is `sequential` with the counter API; `[nominal, int]` has int's operators and ordering but
@@ -798,8 +798,8 @@ It demonstrates sequence arithmetic and stream separation, not a TCP transport.
 `precedes` is only valid inside `circular`; it defaults to `true`. `delta` always omits it, while `int`, `sequential`,
 and `wrapping` reject it. Circular and delta overlays also reject explicit `ord` or `partial_ord`. Of the overlays,
 generated bitflag value types take only `plain_storage`, `enum_storage`, and `niche_storage`, in the nested `integral`
-configuration, which also has no `produce`. Bitflag domains must include zero, and nested bitflag configuration cannot
-enable `non_zero`.
+configuration, which also has no `produce`; `unsafe` belongs on the bitflag itself. Bitflag domains must include zero,
+and nested bitflag configuration cannot enable `non_zero`.
 
 The `step` overlay implements the nightly `core::iter::Step`, so ordinary ranges of the type iterate values. It needs
 typekin's `nightly` feature and, in your crate, `#![feature(step_trait)]`. Unless `konst = false`, the implementation is
@@ -933,7 +933,8 @@ Text takes other text types the same way, whatever owns the text:
 #[typekin::text(domain = {"draft", "published"})]
 pub struct Stage(String);
 
-// Every `Stage` is a valid `Status`. With the `unsafe` feature `Stage` vouches for that, and nothing is checked again.
+// Every `Stage` is a valid `Status`. With `overlay = unsafe`, `Stage` would vouch for that, and nothing would be
+// checked again.
 #[typekin::text(
     domain = {"draft", "published", "archived"},
     friend = Make for Stage,
@@ -1152,23 +1153,24 @@ domain or holes, and floats on either side, reject it. `Rescale` grants no `Make
 Friends and packed fields read another type's published domain, `<T as IntKin>::DOMAIN` (`FloatKin` for floats,
 `TextKin` for text), and remove checks on that evidence only where the domain is vouched for (`DOMAIN.is_vouched()`).
 Vouching is the domain's `unsafe` `vouched()` builder call, whose contract is that every value safe code can obtain as
-the type lies in the domain. Every typekin type publishes its domain, but vouches for it only with the Cargo feature
-`unsafe`. Without it, the default, the type can still be a `friend`, with every compile-time proof, but its values are
-checked at run time too: `Make` and `Within` validate them, `Rel`, `Math`, and `Bit` test that they fit the raw type,
-and `Rescale` that they lie in the published range. Except for `Make`, a value that fails is one its type published
-wrongly, and it panics, under `checked` as well. A handwritten type can be a `friend` too: it needs a `raw()` (or
-`into_inner()`) method and an `IntKin`, `FloatKin`, or `TextKin` impl; `vouched()` is its author's choice. The traits
-and domain types live in `typekin::proof` (the `typekin-proof` crate, re-exported by `typekin::prelude`), which is part
-of `typekin` whatever its features, so types in every mode prove each other. The proofs run only at compile time. The
-few functions of the crate that generated code calls at run time are small, such as the one behind `Rescale`.
+the type lies in the domain. Every typekin type publishes its domain, but vouches for it only with the
+[`unsafe` overlay](#generated-unsafe-code). The source needs the overlay, not the target. Without it, the default, the
+type can still be a `friend`, with every compile-time proof, but its values are checked at run time too: `Make` and
+`Within` validate them, `Rel`, `Math`, and `Bit` test that they fit the raw type, and `Rescale` that they lie in the
+published range. Except for `Make`, a value that fails is one its type published wrongly, and it panics, under `checked`
+as well. A handwritten type can be a `friend` too: it needs a `raw()` (or `into_inner()`) method and an `IntKin`,
+`FloatKin`, or `TextKin` impl; `vouched()` is its author's choice. The traits and domain types live in `typekin::proof`
+(the `typekin-proof` crate, re-exported by `typekin::prelude`), which is part of `typekin` whatever its features, so
+types in every mode prove each other. The proofs run only at compile time. The few functions of the crate that generated
+code calls at run time are small, such as the one behind `Rescale`.
 
 ```rust
 use typekin::prelude::*;
 
-#[typekin::integral(domain = 1..=50)]
+#[typekin::integral(domain = 1..=50, overlay = unsafe)]
 pub struct Level(u8);
 
-// Proven at compile time. Without the `unsafe` feature, `Level` does not vouch and is also checked at run time.
+// Proven at compile time. Without its `unsafe` overlay, `Level` would not vouch and would also be checked at run time.
 #[typekin::integral(domain = 1..=100, friend = Within for Level)]
 pub struct Score(u8);
 
@@ -1240,9 +1242,9 @@ fn main() {
 ```
 
 All three take the integral configuration (`konst`, `domain`, `error`, `friend`, `with`, `without`, `produce`, `tree`,
-and the `int`, `point`, or `checked` overlay) and add `math`. Ranges, listed values, and multiples in a float `domain`
-reject NaN; their complements admit it (`!{0.5}`). There is no `>`: `0.0.. & !{0.0}` accepts the positive values and
-compiles to `> 0.0`.
+and the `int`, `point`, `checked`, or `unsafe` overlay) and add `math`. Ranges, listed values, and multiples in a float
+`domain` reject NaN; their complements admit it (`!{0.5}`). There is no `>`: `0.0.. & !{0.0}` accepts the positive
+values and compiles to `> 0.0`.
 
 The catches:
 
@@ -1254,7 +1256,8 @@ The catches:
   `Math` friends grant arithmetic and `Make` only. Primitive `Make` friends convert with `as` and may round; `Rel` and
   `Math` friends must convert exactly. `Within` friends take only exact sources: the same float kind, `f32` into `f64`,
   and integers every value of which is exact (see [Proven friendship](#proven-friendship-within)); `f64` into `f32` and
-  float `Rescale` are rejected, as a linear map rounds; generated float code is always safe.
+  float `Rescale` are rejected, as a linear map rounds. The `unsafe` overlay decides only whether the type vouches for
+  its published domain; all other generated float code is always safe.
 - `Neg`, `abs`, `signum`, and `min`, `max`, and `clamp` skip validation when the domain makes the result valid by
   construction (`-1.0..=1.0` for `Neg` and `signum`; also `0.0..` for `abs`; for `min`, `max`, and `clamp`, a domain
   that admits NaN of both signs or of neither), and under `checked` they exist only then (`clamp` never, as `core`'s
@@ -1288,9 +1291,10 @@ constants). What an owner cannot have is off by default, and asking for it (`wit
 Unlike other types, `Display` is generated by default for `text`; use `without = [display]` to opt out.
 
 `try_insert`, `try_insert_str`, `try_replace_range`, `try_truncate`, and `try_remove` panic as `String`'s methods do on
-an index outside the text or inside a character. The Cargo feature `unsafe` decides only whether the type vouches for
-its published domain, the one `unsafe` text code holds (see [Proofs between types](#proofs-between-types)). Text friends
-are described under [`friend` and `mapped`](#friend-and-mapped).
+an index outside the text or inside a character. `overlay = unsafe` is the only overlay text takes. It decides only
+whether the type vouches for its published domain, the one `unsafe` text code can hold (see
+[Proofs between types](#proofs-between-types)). Text friends are described under
+[`friend` and `mapped`](#friend-and-mapped).
 
 ```rust
 extern crate alloc;
@@ -1380,6 +1384,9 @@ complement of a set of flags is `!`), no `+`, `-`, `*`, `/`, or `%`, no conversi
 `core_*` groups only `core_bits`; the bitwise operators and shifts stay. Its methods have one name each, the `bitflags`
 crate's where it has one: `all`, `union`, `intersection`, `difference`, `symmetric_difference`, `intersects`,
 `insert`/`remove`/`toggle`, `truncate`, and the by-value `inserted`/`removed`/`toggled`/`truncated`.
+
+The enum takes one overlay, `overlay = unsafe`, which also covers its value type (see
+[Generated `unsafe` code](#generated-unsafe-code)).
 
 ### Example
 
@@ -1496,7 +1503,7 @@ may not overlap, and field docs and visibility carry over to the accessors.
 
 - `make` takes the generated `{Type}Values` struct (`value_name` renames it), `fields` returns it, and every field gets
   a getter and a `with_{field}` setter. rustc proves during `cargo check` that every value of a field's type fits its
-  window. A field whose type does not vouch for its domain (the default, without the `unsafe` feature) is masked to its
+  window. A field whose type does not vouch for its domain (the default, without the `unsafe` overlay) is masked to its
   window and the record validated in release builds, panicking as `try_make` rejects. If every field's type vouches (see
   [Proofs between types](#proofs-between-types)), they validate nothing, and only debug builds `debug_assert!` the
   record.
@@ -1511,8 +1518,9 @@ may not overlap, and field docs and visibility carry over to the accessors.
 - `with = non_zero` stores the record as `NonZero` once rustc proves that some typekin field excludes zero. `with = ord`
   orders by the raw value and `with = serde` (de)serializes it. `without = debug`, `eq`, `hash`, and `values_struct`
   remove those items.
-- There are no operators or conversions besides `raw`. The `unsafe` feature only lets the record vouch for its published
-  domain (see [Proofs between types](#proofs-between-types)), its one `unsafe`.
+- There are no operators or conversions besides `raw`. The only overlay is `overlay = unsafe`, which lets the record
+  vouch for its published domain (see [Proofs between types](#proofs-between-types)), its one `unsafe`. Whether `make`
+  and the setters validate depends on the overlays of the field types, not on the record's.
 - Unless `konst = false`, the accessors are `const`, so each typekin field type needs a const `try_make`; a field
   declared with `konst = false` needs `konst = false` on the record too.
 
@@ -1608,56 +1616,88 @@ removed: `without = eq` also drops `Ord`, while `with = ord` beside `without = e
 ## Reference: type-wide keys
 
 These settings are policy rather than values: whether generated code may use `unsafe`, how the value is stored, which
-generated items are `const`, and whether the shared facet traits are implemented. Two of them involve Cargo features of
-`typekin`, `unsafe` and `nightly`, which are off by default. Cargo unifies features over the dependency graph, so when
-one crate enables one, it counts for every typekin type of the build. In a published library, leave them to the
-application.
+generated items are `const`, and whether the shared facet traits are implemented. One of them involves a Cargo feature
+of `typekin`, `nightly`, which is off by default. Cargo unifies features over the dependency graph, so when one crate
+enables it, it counts for every typekin type of the build. In a published library, leave it to the application.
 
 ### Generated `unsafe` code
 
-By default, generated code contains no `unsafe` at all. With the `unsafe` feature, an integer-backed or bitflag type
-uses it to save work: where a validation has run or a proof holds, generated code tells LLVM the domain with `unsafe`
-(`assert_unchecked` of the hull on reads, `NonZero::new_unchecked` after validation, `unchecked_add`, `_sub`, and `_mul`
-for proven operations, `transmute` into enum and pattern storage), and vouches for its published domain with the
-`unsafe` `vouched()` builder so other types may trust it (see [Proofs between types](#proofs-between-types)). Each fact
-is `debug_assert!`ed first, and typekin's proofs are verified once in typekin's own tests against an independent
-evaluator.
+By default, generated code contains no `unsafe` at all. The `unsafe` overlay lets the code generated for one type use
+it. It changes nothing else, such as arithmetic or flags, so it combines with any other overlay, in any position:
 
-```toml
-[dependencies]
-typekin = { version = "0.18", features = ["unsafe"] }
+```rust
+use typekin::prelude::*;
+
+#[typekin::integral(domain = ..=100, overlay = [sequential, unsafe])]
+pub struct Percent(u8);
+
+// The same with the macro of that overlay.
+#[typekin::sequential(domain = ..=100, overlay = unsafe)]
+pub struct Share(u8);
+
+#[typekin::text(len = 1..=8, overlay = unsafe)]
+pub struct Tag(&'static str);
+
+fn main() {
+    // `None` takes one of the values past 100.
+    assert_eq!(size_of::<Option<Percent>>(), size_of::<Percent>());
+    // Other types trust these domains without checking a value again.
+    assert!(<Percent as IntKin>::DOMAIN.is_vouched());
+    assert!(<Tag as TextKin>::DOMAIN.is_vouched());
+}
 ```
 
-The catch of the feature: a value outside its domain, which only your own `unsafe` code (`transmute`, FFI, `bytemuck`)
-can build, is undefined behavior at its first read or construction instead of an invalid but defined value. rustc's
-`improper_ctypes` lints do not flag types with enum, `NonZero`, niche, narrow, or pattern storage, so pass the raw
-primitive across FFI and call `try_make`. The last line of a validated type's generated documentation names its storage.
-To keep the primitive, use `overlay = plain_storage`, and also `without = non_zero` if the domain excludes zero.
+`integral`, the float macros, `text`, `packed`, and `bitflag` accept it. On the last three it is the only overlay.
+Fixed-overlay macros such as `sequential` take it beside their own overlay.
+
+With the overlay, an integer-backed type or a bitflag's value type uses `unsafe` to save work: where a validation has
+run or a proof holds, generated code tells LLVM the domain with `unsafe` (`assert_unchecked` of the hull on reads,
+`NonZero::new_unchecked` after validation, `unchecked_add`, `_sub`, and `_mul` for proven operations, `transmute` into
+enum and pattern storage), and vouches for its published domain with the `unsafe` `vouched()` builder so other types may
+trust it (see [Proofs between types](#proofs-between-types)). Each fact is `debug_assert!`ed first, and typekin's proofs
+are verified once in typekin's own tests against an independent evaluator. On text, packed, and float types the overlay
+decides only the `vouched()` call.
+
+The catch: a value outside its domain, which only your own `unsafe` code (`transmute`, FFI, `bytemuck`) can build, is
+undefined behavior at its first read or construction instead of an invalid but defined value. rustc's `improper_ctypes`
+lints do not flag types with enum, `NonZero`, niche, narrow, or pattern storage, so pass the raw primitive across FFI
+and call `try_make`. The last line of a validated type's generated documentation names its storage. To keep the
+primitive, add the `plain_storage` overlay, and also `without = non_zero` if the domain excludes zero.
 
 A public value field is no boundary: any value can be written into it, so generated code trusts nothing it reads there.
 It emits none of these `unsafe` forms, validates every operation result, and publishes the raw type's full range to
 `Within` targets.
 
-On text, packed, and float types the feature decides only the `unsafe` `vouched()` call. Generated `unsafe` is visible
-to rustc's `unsafe_code` lint at the type's name, so once any crate of the build enables the feature, a crate with
-`#![forbid(unsafe_code)]` that declares typekin types no longer compiles.
+Generated `unsafe` is visible to rustc's `unsafe_code` lint at the type's name, so a crate with
+`#![forbid(unsafe_code)]` cannot use the overlay.
 
-To keep typekin's `unsafe` out of a whole build, whichever crate enables the feature, set the environment variable
-`TYPEKIN_NO_UNSAFE=1` when you build: in CI, in a certification build, or in your workspace's `.cargo/config.toml`:
+Whoever builds has the last word. The environment variable `TYPEKIN_UNSAFE` holds for every typekin type of the build,
+those of your dependencies included:
+
+| `TYPEKIN_UNSAFE`        | Which types use `unsafe`                     | Use it for               |
+| ----------------------- | -------------------------------------------- | ------------------------ |
+| unset, empty, or `auto` | those with the `unsafe` overlay              | the default              |
+| `always_forbidden`      | none, whatever their overlays say            | CI, certification builds |
+| `always_required`       | every one, as if all of them had the overlay | performance              |
+
+Set it when you build, or in your workspace's `.cargo/config.toml`:
 
 ```toml
 [env]
-TYPEKIN_NO_UNSAFE = "1"
+TYPEKIN_UNSAFE = "always_forbidden"
 ```
 
-The variable overrides the feature. Unset and `0` have no effect, and any other value, also an empty one, fails the
-build. Cargo applies `[env]` only to the build at hand, never to crates that depend on yours, so a published crate
-cannot impose the variable on its users.
+Any other value fails the build. Cargo applies `[env]` only to the build at hand, never to crates that depend on yours,
+so a published crate cannot impose the variable on its users.
 
-A build without `unsafe` costs speed and size: small domains get no automatic enum and narrow storage loses its enum, so
-`Option<W>` may grow; packed fields validate at run time; reads and arithmetic are checked. No type vouches, so every
-`friend` is checked like a `mapped` type. `pattern_storage` has no safe form and is an error. The facet crate contains
-no `unsafe`, and `typekin::proof` only declares the `unsafe` `vouched()` builder.
+The catches of `always_required`: types whose authors never asked for `unsafe` get the undefined behavior above, the
+size of an `Option` can change, a type with a small domain can lose the `AsRef` it has by default, and a crate of your
+workspace with `#![forbid(unsafe_code)]` that declares typekin types no longer compiles.
+
+A type without `unsafe` costs speed and size: a small domain gets no automatic enum and narrow storage loses its enum,
+so `Option<W>` may grow; reads and arithmetic are checked. The type does not vouch, so as a `friend` it is checked like
+a `mapped` type, and a packed record with such a field validates at run time. `pattern_storage` has no safe form and is
+an error. The facet crate contains no `unsafe`, and `typekin::proof` only declares the `unsafe` `vouched()` builder.
 
 ### Storage
 
@@ -1665,23 +1705,23 @@ When the domain excludes zero, the generated private field uses the matching `co
 `without = [non_zero]` opts out of `NonZero*` storage only: it leaves the declared domain and its validation unchanged.
 `with = non_zero` is an error; exclude zero in the domain instead.
 
-By default, the field is `NonZero` for a domain without zero, and the primitive otherwise. With the `unsafe` feature, a
+By default, the field is `NonZero` for a domain without zero, and the primitive otherwise. With the `unsafe` overlay, a
 private validated field whose domain has one hull at every pointer width, of at most 256 values and narrower than the
 raw type, is stored as a generated `{Type}Storage` enum instead, so rustc knows the range; `size_of` is unchanged. A
 storage overlay chooses instead. It changes only the storage, so it combines with any other overlay
-(`overlay = [sequential, niche_storage]`); of several, the last one wins. Fixed-overlay macros take no `overlay`, so
-write such a type with `integral`.
+(`overlay = [sequential, niche_storage]`); of several, the last one wins. Fixed-overlay macros take no storage overlay,
+so write such a type with `integral`.
 
 - `plain_storage`: the primitive, or `NonZero` for a domain without zero; never an enum.
-- `enum_storage`: the enum, also without the `unsafe` feature, up to 256 values.
+- `enum_storage`: the enum, also without the `unsafe` overlay, up to 256 values.
 - `narrow_storage`: the narrowest primitive of the same signedness that holds the hull, which changes `size_of`. With
-  the `unsafe` feature, a hull of at most 256 values is an enum over that primitive, so `Option<W>` keeps a niche.
+  the `unsafe` overlay, a hull of at most 256 values is an enum over that primitive, so `Option<W>` keeps a niche.
 - `niche_storage`: a domain that admits 0 but excludes some other value is stored in `NonZero` with an excluded value
   moved onto 0 (`!raw` when `MAX` is excluded), so `Option<W>` is as large as `W`. Reads decode and writes encode, one
   instruction each.
 - `pattern_storage`: the field is a `core::pat::pattern_type!` over the domain's hull, so every value past the hull is a
-  niche without decoding. It needs typekin's features `nightly` and `unsafe`, and `#![feature(pattern_types)]` in your
-  crate.
+  niche without decoding. It needs typekin's `nightly` feature, the `unsafe` overlay
+  (`overlay = [pattern_storage, unsafe]`), and `#![feature(pattern_types)]` in your crate.
 
 ```rust
 #[typekin::integral(domain = ..=4_000_000_000, overlay = niche_storage)]
@@ -1694,11 +1734,12 @@ fn main() {
 ```
 
 `raw()` always returns the declared primitive. `AsRef<raw>` exists on primitive and `NonZero` storage; `with = as_ref`
-beside any other storage, the automatic enum included, is an error that `plain_storage` resolves. The catch of niche and
-pattern storage: the stored bits are no longer the value, so a `#[repr(transparent)]` type read through FFI,
-`transmute`, or `bytemuck` sees `!raw`, and a stored 0 (niche) or a value past the hull (pattern) is undefined behavior.
-Bitflag value types take `enum_storage` or `niche_storage` through `integral = [overlay = ..]`; `narrow_storage` and
-`pattern_storage` are errors there.
+beside any other storage, the automatic enum included, is an error that `plain_storage` resolves. Only where
+`TYPEKIN_UNSAFE=always_required` asks for the automatic enum and the type itself does not, `with = as_ref` keeps the
+primitive instead. The catch of niche and pattern storage: the stored bits are no longer the value, so a
+`#[repr(transparent)]` type read through FFI, `transmute`, or `bytemuck` sees `!raw`, and a stored 0 (niche) or a value
+past the hull (pattern) is undefined behavior. Bitflag value types take `enum_storage` or `niche_storage` through
+`integral = [overlay = ..]`; `narrow_storage` and `pattern_storage` are errors there.
 
 ### Const mode
 

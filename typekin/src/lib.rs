@@ -13,16 +13,22 @@
 //!
 //! # Features
 //!
-//! Cargo unifies features over the dependency graph, so `nightly` and `unsafe`
-//! count for every typekin type of the build. Both are off by default.
+//! Cargo unifies features over the dependency graph, so `nightly` counts for
+//! every typekin type of the build. It is off by default.
 //!
 //! - `nightly`: generated code can use what only a nightly compiler has: const
 //!   traits (unless `konst = false`), the `step` and `pattern_storage` overlays,
 //!   and `math = core`. Each declaring crate needs Rust's feature gates.
-//! - `unsafe`: generated code can use `unsafe` where that makes it faster or
-//!   smaller. `TYPEKIN_NO_UNSAFE=1` in the environment of the build overrides it.
 //! - `facet` (on by default), `facet_std`, `facet_alloc`, and `facet_serde`: the
 //!   shared traits, and their support for float math, `String` text, and Serde.
+//!
+//! # Generated `unsafe` code
+//!
+//! Generated code is safe by default. The overlay `unsafe` on a type
+//! (`overlay = unsafe`) lets its code use `unsafe` where that makes it faster
+//! or smaller. The environment variable `TYPEKIN_UNSAFE` overrules the
+//! overlays of all types in the build: `always_forbidden` or
+//! `always_required`. See [`macro@integral`].
 //!
 //! # Compile time
 //!

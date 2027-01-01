@@ -1297,9 +1297,9 @@ mod nightly {
     }
 }
 
-/// With the feature `unsafe`, generated texts vouch for their domain, so what
-/// it implies is not checked again.
-#[cfg(all(test, feature = "unsafe"))]
+/// With the overlay `unsafe`, a text vouches for its domain, so what it implies
+/// is not checked again.
+#[cfg(test)]
 mod vouched {
     use super::*;
 
@@ -1360,15 +1360,15 @@ mod vouched {
     }
 }
 
-/// Without the feature `unsafe` nothing vouches: a source is checked even where
+/// Without the overlay `unsafe` a type does not vouch: it is checked even where
 /// its published domain implies the target's.
-#[cfg(all(test, not(feature = "unsafe")))]
-mod unvouched_by_default {
+#[cfg(test)]
+mod unsafe_off {
     use super::*;
 
     #[test]
     fn a_text_does_not_vouch() {
-        let domain = Word::DOMAIN;
+        let domain = LooseWord::DOMAIN;
 
         assert!(!domain.is_vouched());
         assert_eq!(domain.length(), (1..=8).into());
@@ -1378,14 +1378,14 @@ mod unvouched_by_default {
     #[test]
     #[should_panic(expected = "Phrase: friend value rejected by len, chars")]
     fn implied_source_is_validated() {
-        let outside = word_outside("NOT A WORD!");
+        let outside = loose_word_outside("NOT A WORD!");
 
         let _ = Phrase::of(outside);
     }
 
     #[test]
     fn try_of_validates_what_the_source_implies() {
-        let outside = word_outside("NOT A WORD!");
+        let outside = loose_word_outside("NOT A WORD!");
 
         let phrase = Phrase::try_of(outside);
 
@@ -1394,7 +1394,7 @@ mod unvouched_by_default {
 
     #[test]
     fn literal_source_is_validated() {
-        let outside = hue_outside("NOT A HUE!");
+        let outside = loose_hue_outside("NOT A HUE!");
 
         let tint = Tint::try_of(outside);
 
@@ -1404,7 +1404,7 @@ mod unvouched_by_default {
     #[test]
     fn literal_subset_checks_the_membership() {
         let text = "purple";
-        let outside = hue_outside(text);
+        let outside = loose_hue_outside(text);
 
         let paint = Paint::try_of(outside);
 

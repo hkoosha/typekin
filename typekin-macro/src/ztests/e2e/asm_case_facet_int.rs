@@ -3,8 +3,8 @@
 //! hand-written check, and a proven override into the bare operation. The
 //! facet panics through `Option::expect` with the type's message
 //! (the facet crate's `fail`), written out here; the probes that panic take their
-//! caller's location (`#[track_caller]`, so the Rust ABI). Built without the
-//! feature `unsafe`, on primitive storage: the domains admit zero.
+//! caller's location (`#[track_caller]`, so the Rust ABI). Built in safe
+//! code, on primitive storage: the domains admit zero.
 #![allow(
     clippy::manual_range_contains,
     clippy::unnecessary_literal_unwrap,

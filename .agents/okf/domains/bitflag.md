@@ -13,7 +13,7 @@ sources:
   root selects the expansion mode and constness for both. The value type, its errors, and its parse error take the
   enum's visibility. A variant named like a constant the value type gets (`BITS` with an inline `core_bits`) is an
   error.
-- Bitflag's nested integral configuration takes only storage overlays (not narrow or pattern) and rejects non-`Self` output and nonzero
+- The root takes only the overlay `unsafe`, which covers the value type. Bitflag's nested integral configuration takes only storage overlays (not narrow or pattern) and rejects non-`Self` output and nonzero
   storage. Its declared domain must include zero. Masks, queries, and iterators read raw bits (`KNOWN`, the variants'
   union) and never build `all()`; `from_bits` returns `None` for unknown bits and for known bits the nested validation
   rejects; `from_bits_truncate` clears unknown bits before validating and panics if the result is invalid.

@@ -1,9 +1,9 @@
 //! Storage that tells LLVM the domain (ADR 0012) and the `unsafe` forms
 //! (ADR 0011): `raw_*` is hand-written code that states the domain to LLVM
 //! (a `NonZero` parameter, `assert_unchecked`, an unchecked index),
-//! `wrapped_*` typekin's code. This source is built with typekin's feature
-//! `unsafe` (`STORAGE`), where optimized pairs must be identical, and
-//! without it (`STORAGE_SAFE`). In the safe builds, the checks of
+//! `wrapped_*` typekin's code. This source is built with
+//! `TYPEKIN_UNSAFE=always_required` (`STORAGE`), where optimized pairs must be
+//! identical, and without it (`STORAGE_SAFE`). In the safe builds, the checks of
 //! `STORAGE_CONTROL_OPERATIONS` must stay, and no probe of
 //! `STORAGE_UNSAFE_PROBES` may be longer with `unsafe` than there.
 //! `STORAGE_MATCH_OPERATIONS` pins why U5 exists: enum storage built from a

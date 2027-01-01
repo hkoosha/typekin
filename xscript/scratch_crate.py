@@ -49,7 +49,7 @@ def add_features_option(parser: argparse.ArgumentParser) -> None:
         "--features",
         type=lambda text: [it for it in text.split(",") if it],
         default=[],
-        help="typekin features of the snippet's crate, e.g. unsafe,nightly",
+        help="typekin features of the snippet's crate, e.g. nightly",
     )
 
 

@@ -166,7 +166,7 @@ assert_in_order!(Round::TABLE, 0);
 
 /// How the value is stored. Only the storage overlays choose it, such as
 /// `niche_storage`. If there is none, typekin uses `Enum` for small domains if
-/// it may use `unsafe`, and `Plain` otherwise.
+/// the type may use `unsafe`, and `Plain` otherwise.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum Storage {
     /// As the primitive, or as a `NonZero` if zero is not valid.
@@ -242,6 +242,9 @@ pub(crate) struct TypeWide {
     pub(crate) error: zz::ErrorChoice,
     /// The storage that an overlay asks for, and where you wrote it.
     pub(crate) storage: Option<(Storage, Span)>,
+    /// Whether the type has the overlay `unsafe`. The build can overrule it
+    /// (`generates_unsafe`).
+    pub(crate) unsafe_requested: bool,
     /// `noun` and `message`, for error messages.
     pub(crate) wording: zz::Wording,
     /// `round = ...`, and where you wrote it.
@@ -268,6 +271,11 @@ impl TypeWide {
         return Ok(true);
     }
 
+    /// Whether the generated code may use `unsafe` (ADR 0011).
+    pub(crate) fn generates_unsafe(&self) -> bool {
+        return zz::allows_unsafe(self.unsafe_requested);
+    }
+
     /// Takes over the settings of the type that this one is a part of, such as
     /// a bitflag.
     pub(crate) fn embed(
@@ -276,6 +284,7 @@ impl TypeWide {
     ) {
         self.konst = outer.konst;
         self.wording = outer.wording.clone();
+        self.unsafe_requested = outer.unsafe_requested;
     }
 }
 
@@ -728,8 +737,8 @@ impl Cfg {
                     self.overlay.iter().find(|it| !it.accepts_float())
                 {
                     return overlay.span().fail(
-                        "float types support only the int, point, and \
-                        checked overlays",
+                        "float types support only the int, point, checked, \
+                        and unsafe overlays",
                     );
                 }
                 if let Some((flag, span)) =
@@ -935,6 +944,8 @@ impl Cfg {
             self.wide.panic_at = PanicAt::Nothing;
         }
         self.wide.storage = self.overlay.storage();
+        self.wide.unsafe_requested =
+            self.overlay.span_of(OverlayKind::Unsafe).is_some();
         if self.kind == Kind::NormalizedFloat {
             let domain = self.validation.domain.take();
             self.validation.domain =
@@ -1099,7 +1110,7 @@ impl Cfg {
     /// compiler and a domain without your own functions. It can't be used with
     /// `checked`, because a step can't return an error.
     fn settle_step(&mut self) -> syn::Result<()> {
-        let Some(span) = self.overlay.step_span()
+        let Some(span) = self.overlay.span_of(OverlayKind::Step)
         else {
             return Ok(());
         };
@@ -1279,7 +1290,15 @@ impl Cfg {
                     self.prove = zz::one_or_list::<ProveItem>(rest)?.collect();
                 }
                 Key::Produce => self.ty_out = rest.parse()?,
-                Key::Overlay => self.overlay = rest.parse()?,
+                Key::Overlay => {
+                    let written = rest.parse()?;
+                    match site {
+                        Site::FixedOverlay => {
+                            self.overlay.extend_fixed(written)?;
+                        }
+                        _ => self.overlay = written,
+                    }
+                }
                 _ => return Ok(false),
             };
 

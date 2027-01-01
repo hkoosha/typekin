@@ -68,17 +68,23 @@ Test behavior at the layer where it is observable:
 
 ## Feature lanes
 
-Cargo features count for a whole build, so one test binary sees one combination. The tests run in three lanes:
+Typekin's Cargo features and the variable `TYPEKIN_UNSAFE` ([precedence](configuration.md#unsafe-code-precedence)) count
+for a whole build, so one test binary sees one combination. The tests run in three lanes:
 
-1. no features: stable constness, safe code;
-2. `unsafe`;
-3. `unsafe,nightly`.
+1. no features, variable unset: stable constness, and each type decides about `unsafe` with its overlay;
+2. `nightly`, variable unset;
+3. `nightly` with `TYPEKIN_UNSAFE=always_required`: every type uses `unsafe`.
 
-- A test belongs in every lane where its claim holds; leave it ungated. One that needs a feature, or its absence, sits in
-  a module with `#[cfg(all(test, feature = "nightly"))]` (or `"unsafe"`, `not(feature = "unsafe")`), and its fixture
-  item in `fx_*.rs` carries the same `#[cfg(feature = ..)]`.
-- A fixture crate chooses its features itself (`Fixture::features`), so its tests do not depend on the lane. Slow tests
-  run once, in the lane without features, so a slow test of a feature belongs in a fixture crate that enables it.
+- A test belongs in every lane where its claim holds; leave it ungated. One that needs the feature, or its absence, sits
+  in a module with `#[cfg(all(test, feature = "nightly"))]` (or `not(feature = "nightly")`), and its fixture item in
+  `fx_*.rs` carries the same `#[cfg(feature = ..)]`.
+- A test of what the overlay `unsafe` permits uses a type that has the overlay. It needs no gate and runs in every lane.
+- A test of what a type without the overlay does (no vouch, no automatic enum) goes into a module named `unsafe_off`, so
+  its path contains `unsafe_off::`. That is the only marker. Lane 3 skips it, because the variable overrules the type
+  there.
+- A fixture crate chooses its features itself (`Fixture::features`), and `fixture_cargo` removes `TYPEKIN_UNSAFE` from
+  its environment unless a case sets it, so its tests do not depend on the lane. Slow tests run once, in lane 1, so a
+  slow test of the feature or of a value of the variable belongs in a fixture crate that sets it.
 - A zero-match filter often means the wrong lane. Name the lanes that ran in the report.
 
 ## Fast and slow tests

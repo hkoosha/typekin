@@ -77,6 +77,7 @@ use crate::machinery::runner::{
     ToCollection,
 };
 use crate::machinery::values::FnName;
+use crate::typ::numeric::overlay::parse_unsafe_overlay;
 use crate::typ::text::constraints::Constraints;
 use crate::typ::text::owner::alloc_path;
 use crate::typing::marker_tree;
@@ -218,6 +219,8 @@ pub(crate) struct Cfg {
     pub(crate) wording: zz::Wording,
     /// `lit_name` and `lit_path`: settings of the macro for literals.
     pub(crate) lit: LitCfg,
+    /// `overlay = unsafe`: the generated code may use `unsafe`.
+    pub(crate) unsafe_requested: bool,
 }
 
 impl Cfg {
@@ -468,6 +471,7 @@ impl Cfg {
             error: zz::ErrorChoice::Unit,
             wording: zz::Wording::default(),
             lit: LitCfg::default(),
+            unsafe_requested: false,
         };
     }
 }
@@ -530,6 +534,9 @@ impl Parse for Cfg {
                 }
                 Key::LitName | Key::LitPath => {
                     return this.lit.parse_attr(attr, rest);
+                }
+                Key::Overlay => {
+                    this.unsafe_requested = parse_unsafe_overlay(rest)?;
                 }
                 Key::With => this.settings.parse(rest, true)?,
                 Key::Without => this.settings.parse(rest, false)?,

@@ -40,14 +40,16 @@ mod hiding {
 mod generated_unsafe {
     use super::*;
     use crate::fx_compile_pass::{
+        SAFE_FAMILIES,
+        SWITCH_BLANK,
         SWITCH_DEPENDENCY,
-        SWITCH_ON,
+        SWITCH_FORBIDDEN,
+        SWITCH_REQUIRED,
         SWITCH_UNSET,
-        SWITCH_ZERO,
         check_switch,
     };
 
-    const INVALID: &str = "TYPEKIN_NO_UNSAFE must be unset, 0 or 1";
+    const INVALID: &str = "TYPEKIN_UNSAFE must be unset, auto";
 
     #[test]
     fn switch_rejects_invalid_values_at_build_time() {
@@ -60,7 +62,7 @@ mod generated_unsafe {
     #[test]
     #[should_panic(expected = "fixture compiled")]
     fn valid_switch_fails_the_build_failure_assertion() {
-        assert_build_failure(&SWITCH_ON, INVALID);
+        assert_build_failure(&SWITCH_FORBIDDEN, INVALID);
     }
 
     /// Negative control: an error inside a case is no failure of a dependency,
@@ -76,28 +78,37 @@ mod generated_unsafe {
         assert_rejected_at(
             &SWITCH_ERRORS,
             &SWITCH_PATTERN,
-            "overlay = pattern_storage",
+            "overlay = [pattern_storage, unsafe]",
         );
     }
 
     #[test]
-    fn switch_set_to_zero_leaves_the_feature_on() {
+    fn blank_switch_leaves_the_choice_to_the_type() {
         assert_rejected_at(
-            &SWITCH_ZERO,
+            &SWITCH_BLANK,
             &FORBIDDEN_ENUM_UNSAFE,
             "struct Level",
         );
     }
 
-    /// Negative control of `build_switch_reaches_dependencies`.
     #[test]
-    fn unsafe_feature_reaches_dependencies() {
+    fn required_unsafe_reaches_types_without_the_overlay() {
+        let rejected = Rejection {
+            name: SAFE_FAMILIES.name,
+            source: SAFE_FAMILIES.source,
+            expected: "of an `unsafe`",
+        };
+        assert_rejected(&SWITCH_REQUIRED, &rejected);
+    }
+
+    #[test]
+    fn required_unsafe_reaches_dependencies() {
         let rejected = Rejection {
             name: SWITCH_DEPENDENCY.name,
             source: SWITCH_DEPENDENCY.source,
             expected: "assertion failed",
         };
-        assert_rejected(&SWITCH_UNSET, &rejected);
+        assert_rejected(&SWITCH_REQUIRED, &rejected);
     }
 
     #[test]

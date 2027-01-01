@@ -3,35 +3,35 @@ use crate::*;
 /// Pattern storage over `0..=4_294_967_290`: five niches.
 #[typekin::integral(
     domain = ..=4_294_967_290,
-    overlay = pattern_storage,
+    overlay = [pattern_storage, unsafe],
 )]
 pub(crate) struct Reading(u32);
 
 /// A signed hull around zero, too wide for automatic enum storage.
 #[typekin::integral(
     domain = -1000..=1000,
-    overlay = pattern_storage,
+    overlay = [pattern_storage, unsafe],
 )]
 pub(crate) struct Offset(i16);
 
 /// A hull no enum storage could cover.
 #[typekin::integral(
     domain = 10..=1_000_000_000_000,
-    overlay = pattern_storage,
+    overlay = [pattern_storage, unsafe],
 )]
 pub(crate) struct Distance(u64);
 
 /// A hole stays validation's: the pattern type holds the hull.
 #[typekin::integral(
     domain = ..=1000 & !{500},
-    overlay = pattern_storage,
+    overlay = [pattern_storage, unsafe],
 )]
 pub(crate) struct Holed(u32);
 
 /// A generic typekin type on pattern storage.
 #[typekin::integral(
     domain = 1..=100,
-    overlay = pattern_storage,
+    overlay = [pattern_storage, unsafe],
 )]
 pub(crate) struct Tagged<T>(u8);
 
@@ -45,7 +45,7 @@ pub(crate) const READING: Reading = match Reading::try_make(7) {
 /// const impls.
 #[typekin::integral(
     domain = ..=100,
-    overlay = pattern_storage,
+    overlay = [pattern_storage, unsafe],
     without = external,
 )]
 pub(crate) struct Konstant(u32);

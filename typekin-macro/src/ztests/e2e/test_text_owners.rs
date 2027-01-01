@@ -658,7 +658,7 @@ mod nightly {
     }
 }
 
-#[cfg(all(test, feature = "unsafe"))]
+#[cfg(test)]
 mod vouched {
     use super::*;
 
@@ -681,15 +681,15 @@ mod vouched {
     }
 }
 
-/// Without the feature `unsafe` nothing vouches: a source is checked even where
+/// Without the overlay `unsafe` a type does not vouch: it is checked even where
 /// its published domain implies the target's.
-#[cfg(all(test, not(feature = "unsafe")))]
-mod unvouched_by_default {
+#[cfg(test)]
+mod unsafe_off {
     use super::*;
 
     #[test]
     fn string_source_is_validated_into_box_str() {
-        let outside = string_tag_outside("NOT A TAG!");
+        let outside = loose_string_tag_outside("NOT A TAG!");
 
         let label = BoxLabel::try_of(outside);
 
@@ -698,7 +698,7 @@ mod unvouched_by_default {
 
     #[test]
     fn static_source_is_validated_into_box_str() {
-        let outside = static_tag_outside("NOT A TAG!");
+        let outside = loose_static_tag_outside("NOT A TAG!");
 
         let label = BoxLabel::try_of(outside);
 

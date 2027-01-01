@@ -2,6 +2,7 @@
 //! exported literal macros or `Within` sources, `cargo check` alone, and
 //! crate-level incomplete features.
 
+use crate::fx_compile_fail::FORBIDDEN_ENUM_UNSAFE;
 use crate::fx_compile_pass::*;
 use crate::*;
 
@@ -10,18 +11,27 @@ mod unsafe_code {
     use super::*;
 
     #[test]
-    fn forbidden_unsafe_code_compiles_without_the_feature() {
+    fn forbidden_unsafe_code_compiles_without_the_overlay() {
         assert_compiles(&LITERAL, &SAFE_FAMILIES);
     }
 
     #[test]
-    fn build_switch_overrides_the_feature() {
-        assert_compiles(&SWITCH_ON, &SAFE_FAMILIES);
+    fn build_switch_overrules_the_overlay() {
+        let case = Case {
+            name: FORBIDDEN_ENUM_UNSAFE.name,
+            source: FORBIDDEN_ENUM_UNSAFE.source,
+        };
+        assert_compiles(&SWITCH_FORBIDDEN, &case);
     }
 
     #[test]
-    fn build_switch_reaches_dependencies() {
-        assert_compiles(&SWITCH_ON, &SWITCH_DEPENDENCY);
+    fn required_unsafe_keeps_an_explicit_borrow() {
+        let checked = check_with_env(
+            &REQUIRED,
+            &cases(&[&REQUIRED_BORROW]),
+            ALWAYS_UNSAFE,
+        );
+        assert_compiles(&checked, &REQUIRED_BORROW);
     }
 }
 

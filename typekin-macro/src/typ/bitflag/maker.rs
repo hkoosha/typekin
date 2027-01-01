@@ -119,10 +119,7 @@ use crate::typ::numeric::friend_proofs::{
     outside_published,
     published_fits,
 };
-use crate::typ::numeric::storage::{
-    StoragePlan,
-    generates_unsafe,
-};
+use crate::typ::numeric::storage::StoragePlan;
 
 /// The start: turns the enum and its settings into code.
 pub(crate) fn ekran(
@@ -504,7 +501,7 @@ impl Maker {
             let name = self.vl_name(NumericName::StorageEnum);
             self.storage = StoragePlan::enumerated(self.el, hull, name);
         }
-        if generates_unsafe(repr) {
+        if self.cfg.int.generates_unsafe(repr) {
             // Lints about `unsafe` point to the name of the enum.
             let span = self.ty.span();
             self.storage = self.storage.clone().unchecked(None, span);

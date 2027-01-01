@@ -2,7 +2,7 @@
 //!
 //! - [`Named`]: words that you can write in the attribute, such as
 //!   `math = core`.
-//! - [`NIGHTLY`], [`UNSAFE`]: what the Cargo features allow.
+//! - [`NIGHTLY`], [`allows_unsafe`]: what the build allows.
 //! - [`Konst`]: what can be `const`.
 //! - [`FnAttrs`], [`ScopeLint`]: attributes of the generated code.
 //! - [`Failure`], [`Messages`]: the text of all error messages.
@@ -217,28 +217,63 @@ pub(crate) fn parse_spanned_choice<T: Named>(
 /// the build.
 pub(crate) const NIGHTLY: bool = cfg!(feature = "nightly");
 
-/// Whether the generated code may use `unsafe` where that makes it faster (ADR
-/// 0011): the Cargo feature `unsafe`, unless `TYPEKIN_NO_UNSAFE` forbids it.
-pub(crate) const UNSAFE: bool = cfg!(feature = "unsafe") && !NO_UNSAFE;
+/// Who decides whether generated code may use `unsafe` where that makes it
+/// faster (ADR 0011). The variable `TYPEKIN_UNSAFE` chooses this for the whole
+/// build.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum UnsafePolicy {
+    /// Each type, with its overlay `unsafe`.
+    Auto,
+    /// No type may, whatever it asks for.
+    AlwaysForbidden,
+    /// Every type does, whether it asks for it or not.
+    AlwaysRequired,
+}
 
-/// Whether the variable `TYPEKIN_NO_UNSAFE` is on. That wins over the feature.
-/// rustc records that it read the variable, so Cargo notices when it changes.
-pub(crate) const NO_UNSAFE: bool =
-    forbids_unsafe(option_env!("TYPEKIN_NO_UNSAFE"));
+/// What `TYPEKIN_UNSAFE` says. rustc records that it read the variable, so
+/// Cargo notices when it changes.
+pub(crate) const UNSAFE_POLICY: UnsafePolicy =
+    UnsafePolicy::of(option_env!("TYPEKIN_UNSAFE"));
 
-/// Whether this value of `TYPEKIN_NO_UNSAFE` forbids `unsafe`. An unknown value
-/// stops the build of this crate.
-#[testable]
-const fn forbids_unsafe(value: Option<&str>) -> bool {
-    let Some(value) = value
-    else {
-        return false;
-    };
-    return match value.as_bytes() {
-        b"0" => false,
-        b"1" => true,
-        _ => panic!("TYPEKIN_NO_UNSAFE must be unset, 0 or 1"),
-    };
+impl UnsafePolicy {
+    /// Reads a value of the variable. Spaces around it don't count. An unknown
+    /// value stops the build of this crate.
+    #[testable]
+    const fn of(value: Option<&str>) -> Self {
+        let Some(value) = value
+        else {
+            return Self::Auto;
+        };
+        return match value.as_bytes().trim_ascii() {
+            b"" | b"auto" => Self::Auto,
+            b"always_forbidden" => Self::AlwaysForbidden,
+            b"always_required" => Self::AlwaysRequired,
+            _ => panic!(
+                "TYPEKIN_UNSAFE must be unset, auto, always_forbidden or \
+                always_required"
+            ),
+        };
+    }
+
+    /// Whether a type may use `unsafe`. `requested` says whether it has the
+    /// overlay `unsafe`.
+    #[testable]
+    const fn allows(
+        self,
+        requested: bool,
+    ) -> bool {
+        return match self {
+            Self::Auto => requested,
+            Self::AlwaysForbidden => false,
+            Self::AlwaysRequired => true,
+        };
+    }
+}
+
+/// Whether the code of a type may use `unsafe`. `requested` says whether the
+/// type has the overlay `unsafe`.
+pub(crate) const fn allows_unsafe(requested: bool) -> bool {
+    return UNSAFE_POLICY.allows(requested);
 }
 
 /// Something that may be `const`. Some of it only works in nightly (ADR 0010).
@@ -2174,7 +2209,8 @@ assert_in_order!(Key::TABLE, 0);
 pub(crate) enum Site {
     /// In an ordinary attribute.
     Root,
-    /// In a macro that already has an overlay, such as `point`.
+    /// In a macro that already has an overlay, such as `point`. It takes only
+    /// that one and `unsafe`.
     FixedOverlay,
     /// In `integral = […]` of a bitflag.
     Nested,
@@ -2184,11 +2220,6 @@ pub(crate) enum Site {
 
 /// Settings that are not allowed somewhere, and why.
 const REJECTIONS: &[(Site, Key, &str)] = &[
-    (
-        Site::FixedOverlay,
-        Key::Overlay,
-        "overlay is selected by this macro",
-    ),
     (
         Site::Nested,
         Key::Konst,

@@ -1,5 +1,4 @@
-//! Pattern storage (U6, ADR 0012), which needs the features `unsafe` and
-//! `nightly`: `raw_*` states the hull to LLVM with `assert_unchecked` (U1),
+//! Pattern storage (U6, ADR 0012), which needs the feature `nightly`: `raw_*` states the hull to LLVM with `assert_unchecked` (U1),
 //! `wrapped_*` is typekin's code, whose storage type states it.
 #![allow(
     clippy::manual_range_contains,
@@ -11,7 +10,7 @@ use core::hint::assert_unchecked;
 /// Pattern storage over `1..=1000`.
 #[typekin::integral(
     domain = 1..=1000,
-    overlay = pattern_storage,
+    overlay = [pattern_storage, unsafe],
 )]
 pub struct Gauge(u32);
 

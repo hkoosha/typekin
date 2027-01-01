@@ -113,15 +113,19 @@ pub(crate) struct Hundred(u16);
 #[typekin::integral(domain = ..=100, friend = Bit for u8)]
 pub(crate) struct BitBuilt(u16);
 
-/// A source for text friends.
-#[typekin::text(domain = {"red", "green"})]
+/// A source for text friends that vouches for its values.
+#[typekin::text(domain = {"red", "green"}, overlay = unsafe)]
 pub(crate) struct Color(String);
 
-/// Every `Color` is a `Paint`: where `Color` vouches, its construction skips
-/// validation.
+/// `Color` without the promise.
+#[typekin::text(domain = {"red", "green"})]
+pub(crate) struct Dye(String);
+
+/// Every `Color` and every `Dye` is a `Paint`. Only `Color` vouches for that, so
+/// only its values are not checked again.
 #[typekin::text(
     domain = {"red", "green", "blue"},
-    friend = Make for Color,
+    friend = [Make for Color, Make for Dye],
 )]
 pub(crate) struct Paint(String);
 
@@ -145,6 +149,14 @@ pub(crate) fn color_outside(text: &str) -> Color {
     };
 }
 
+/// The same for `Dye`.
+pub(crate) fn dye_outside(text: &str) -> Dye {
+    // SAFETY: as in `color_outside`.
+    return unsafe {
+        ::core::mem::transmute::<String, Dye>(String::from(text))
+    };
+}
+
 /// An 8-bit source into a 128-bit target, whose raw range the 8-bit table
 /// sees saturated.
 #[typekin::integral(domain = ..=1000, friend = Within for Percent)]
@@ -161,7 +173,7 @@ pub(crate) struct OpaqueBits(u64);
 pub(crate) struct RuntimeOdd(i8);
 
 /// The domain `LookAlike` copies.
-#[typekin::integral(domain = 1..=100)]
+#[typekin::integral(domain = 1..=100, overlay = unsafe)]
 pub(crate) struct Centile(u8);
 
 /// A hand-written type that copies `Centile`'s form and table (`1..=100`)

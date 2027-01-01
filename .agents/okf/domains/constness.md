@@ -42,7 +42,7 @@ sources:
 ## Nightly gates and Step
 
 - The Cargo feature `nightly` permits every nightly-only item: const traits (above), the `step` overlay,
-  `pattern_storage` (with `unsafe` too), and `math = core`. Except for const traits, each exists only where the
+  `pattern_storage` (with the overlay `unsafe` too), and `math = core`. Except for const traits, each exists only where the
   declaration names it.
 - The `step` overlay (a modifier like `checked`) emits unstable `Step` (the overlay-only flag `range`, `const` under
   `konst = true` and also available with `konst = false`), and nothing else does. `Cfg::settle_step` rejects it without

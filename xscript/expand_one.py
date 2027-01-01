@@ -14,7 +14,9 @@ takes about a second.
     EOF
     python3 xscript/expand_one.py --source '#[typekin::text(len = 1..=8)] pub struct Tag(String);'
 
-`--features unsafe,nightly` enables those features of typekin.
+`--features nightly` enables that feature of typekin. A type of the snippet uses
+`unsafe` with `overlay = unsafe`, or every type with
+`TYPEKIN_UNSAFE=always_required` in the environment.
 
 `--summary` lists, per generated module, the inherent items of each type
 (the type's API and handle, the carrier's helpers), the remaining

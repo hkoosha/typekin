@@ -188,19 +188,18 @@ pub(crate) const SWITCH_REJECTIONS: Fixture = Fixture {
     features: &[
         "facet",
         "nightly",
-        "unsafe",
     ],
     dependencies: "",
 };
 
-/// Both features that pattern storage needs are on; the variable wins.
+/// The type asks for `unsafe`; the variable wins.
 pub(crate) const SWITCH_PATTERN: Rejection = Rejection {
     name: "switch_rejects_pattern",
-    expected: "pattern storage needs `unsafe`, but TYPEKIN_NO_UNSAFE is on",
+    expected: "TYPEKIN_UNSAFE=always_forbidden rules out",
     source: "
 #[typekin::integral(
     domain = 1..=100,
-    overlay = pattern_storage,
+    overlay = [pattern_storage, unsafe],
 )]
 pub struct Level(u8);
 ",
@@ -210,12 +209,12 @@ pub(crate) static SWITCH_ERRORS: LazyLock<Checked> = LazyLock::new(|| {
     return check_with_env(
         &SWITCH_REJECTIONS,
         &rejections(&[&SWITCH_PATTERN]),
-        &[("TYPEKIN_NO_UNSAFE", Some("1"))],
+        &[("TYPEKIN_UNSAFE", Some("always_forbidden"))],
     );
 });
 
-// The `FORBIDDEN_*` cases are modules of `fx_compile_pass::SWITCH`, which has
-// the `unsafe` feature on.
+// The `FORBIDDEN_*` cases are modules of `fx_compile_pass::SWITCH`. Their types
+// have the overlay `unsafe`.
 
 /// Enum storage built by `transmute` (U5).
 pub(crate) const FORBIDDEN_ENUM_UNSAFE: Rejection = Rejection {
@@ -224,7 +223,7 @@ pub(crate) const FORBIDDEN_ENUM_UNSAFE: Rejection = Rejection {
     source: r#"
 #![forbid(unsafe_code)]
 
-#[typekin::integral(domain = 1..=100)]
+#[typekin::integral(domain = 1..=100, overlay = unsafe)]
 pub struct Level(u8);
 "#,
 };
@@ -236,7 +235,7 @@ pub(crate) const FORBIDDEN_PROVEN_UNSAFE: Rejection = Rejection {
     source: r#"
 #![forbid(unsafe_code)]
 
-#[typekin::sequential(domain = 1..=1000)]
+#[typekin::sequential(domain = 1..=1000, overlay = unsafe)]
 pub struct Score(i32);
 "#,
 };
@@ -248,7 +247,7 @@ pub(crate) const FORBIDDEN_FLOAT_UNSAFE: Rejection = Rejection {
     source: r#"
 #![forbid(unsafe_code)]
 
-#[typekin::ieee_float]
+#[typekin::ieee_float(overlay = unsafe)]
 pub struct Ratio(f32);
 "#,
 };
@@ -263,6 +262,7 @@ pub(crate) const FORBIDDEN_BITFLAG_UNSAFE: Rejection = Rejection {
 #[typekin::bitflag(
     repr = u8,
     integral = [domain = 0..=7, overlay = enum_storage],
+    overlay = unsafe,
 )]
 pub enum Flag {
     A,
@@ -279,7 +279,7 @@ pub(crate) const FORBIDDEN_TEXT_UNSAFE: Rejection = Rejection {
     source: r#"
 #![forbid(unsafe_code)]
 
-#[typekin::text(len = 1..=8)]
+#[typekin::text(len = 1..=8, overlay = unsafe)]
 pub struct Name(String);
 "#,
 };
@@ -291,7 +291,7 @@ pub(crate) const FORBIDDEN_PACKED_UNSAFE: Rejection = Rejection {
     source: r#"
 #![forbid(unsafe_code)]
 
-#[typekin::packed(repr = u16)]
+#[typekin::packed(repr = u16, overlay = unsafe)]
 pub struct Header {
     #[bits(0..8)]
     pub data: u8,

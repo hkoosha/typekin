@@ -1807,7 +1807,7 @@ mod nightly {
     }
 }
 
-#[cfg(all(test, feature = "unsafe"))]
+#[cfg(test)]
 mod vouched {
     use super::*;
 
@@ -1817,15 +1817,25 @@ mod vouched {
 
         assert!(domain.is_vouched());
     }
+
+    #[test]
+    fn a_float_point_vouches() {
+        #[typekin::point(overlay = unsafe)]
+        struct Position(f32);
+
+        let domain = Position::DOMAIN;
+
+        assert!(domain.is_vouched());
+    }
 }
 
-#[cfg(all(test, not(feature = "unsafe")))]
-mod unvouched_by_default {
+#[cfg(test)]
+mod unsafe_off {
     use super::*;
 
     #[test]
     fn a_float_does_not_vouch() {
-        let domain = Reading32::DOMAIN;
+        let domain = Reading64::DOMAIN;
 
         assert!(!domain.is_vouched());
     }

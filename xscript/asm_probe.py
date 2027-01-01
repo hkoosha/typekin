@@ -15,7 +15,10 @@ equal; probes LLVM merged into one address are equal.
 
     just asm-probe snippet.rs
     python3 xscript/asm_probe.py snippet.rs --targets aarch64,armv7 --levels 1,s,z --diff
-    python3 xscript/asm_probe.py snippet.rs --features unsafe,nightly
+    TYPEKIN_UNSAFE=always_required python3 xscript/asm_probe.py snippet.rs --features nightly
+
+A type of the snippet uses `unsafe` with `overlay = unsafe`;
+`TYPEKIN_UNSAFE=always_required` makes every type use it.
 
 Targets: `host` (x86_64-unknown-linux-gnu), `aarch64`, `armv7`, `i686`
 (the nightly targets `just init` installs), or full triples. This is a

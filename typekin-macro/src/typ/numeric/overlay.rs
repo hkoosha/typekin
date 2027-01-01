@@ -11,6 +11,7 @@ use proc_macro2::{
     Span,
     TokenStream,
 };
+use syn::ext::IdentExt as _;
 use syn::parse::{
     Parse,
     ParseStream,
@@ -199,7 +200,7 @@ const fn stored(
 }
 
 /// All overlays, in the order of `OverlayKind`.
-const OVERLAYS: [OverlaySpec; 17] = [
+const OVERLAYS: [OverlaySpec; 18] = [
     OverlaySpec {
         kind: OverlayKind::Int,
         arithmetic: ArithmeticSay::Linear(Arithmetic::Primitive),
@@ -352,6 +353,16 @@ const OVERLAYS: [OverlaySpec; 17] = [
     stored(OverlayKind::NarrowStorage, Storage::Narrow),
     stored(OverlayKind::NicheStorage, Storage::Niche),
     stored(OverlayKind::PatternStorage, Storage::Pattern),
+    // `Cfg::resolve` passes this on to everything that could use `unsafe`.
+    OverlaySpec {
+        kind: OverlayKind::Unsafe,
+        arithmetic: ArithmeticSay::Inherit,
+        flags: &[],
+        primitive: PrimitiveSay::Inherit,
+        float: true,
+        checked: false,
+        storage: None,
+    },
 ];
 
 assert_in_order!(&OVERLAYS, kind);
@@ -376,6 +387,8 @@ pub(crate) enum OverlayKind {
     NarrowStorage,
     NicheStorage,
     PatternStorage,
+    /// Lets the generated code use `unsafe` (ADR 0011).
+    Unsafe,
 }
 
 impl Named for OverlayKind {
@@ -397,6 +410,7 @@ impl Named for OverlayKind {
         (Self::NarrowStorage, "narrow_storage"),
         (Self::NicheStorage, "niche_storage"),
         (Self::PatternStorage, "pattern_storage"),
+        (Self::Unsafe, "unsafe"),
     ];
 
     fn index(self) -> usize {
@@ -414,7 +428,8 @@ impl OverlayKind {
 
 impl Parse for OverlayKind {
     fn parse(input: ParseStream) -> syn::Result<Self> {
-        let name = input.parse::<Ident>()?;
+        // `unsafe` is a keyword.
+        let name = input.call(Ident::parse_any)?;
         return match Self::of(&snake_case_of(&name.to_string())) {
             Some(it) => Ok(it),
             None => name.fail("unknown overlay"),
@@ -535,6 +550,29 @@ impl Overlays {
         return Self(vec![it]);
     }
 
+    /// Adds the overlays that you wrote in a macro that already has one, such
+    /// as `sequential`. You can write that one again, for example to give it a
+    /// body. Besides it, only `unsafe` is allowed.
+    pub(crate) fn extend_fixed(
+        &mut self,
+        written: Self,
+    ) -> syn::Result<()> {
+        let fixed = self.0[0].kind;
+        for overlay in written.0 {
+            match overlay.kind {
+                kind if kind == fixed => self.0[0] = overlay,
+                OverlayKind::Unsafe => self.0.push(overlay),
+                _ => {
+                    let name = fixed.name();
+                    return overlay.span.fail(format!(
+                        "`{name}` takes only the overlays `{name}` and `unsafe`"
+                    ));
+                }
+            }
+        }
+        return Ok(());
+    }
+
     /// The arithmetic of the last overlay that has one.
     fn effective(&self) -> ArithmeticSay {
         return self
@@ -585,12 +623,15 @@ impl Overlays {
         return self.0.iter();
     }
 
-    /// Where you wrote `step`, if you did.
-    pub(crate) fn step_span(&self) -> Option<Span> {
+    /// Where you wrote this overlay, if you did.
+    pub(crate) fn span_of(
+        &self,
+        kind: OverlayKind,
+    ) -> Option<Span> {
         return self
             .0
             .iter()
-            .find(|overlay| overlay.kind == OverlayKind::Step)
+            .find(|overlay| overlay.kind == kind)
             .map(|overlay| overlay.span);
     }
 
@@ -646,6 +687,32 @@ impl Parse for Overlays {
         }
         return Ok(Self(overlays));
     }
+}
+
+/// Reads the `overlay` of a type that is no number, such as a text. It can only
+/// be `unsafe`, without a body. Returns whether it is there.
+pub(crate) fn parse_unsafe_overlay(input: ParseStream) -> syn::Result<bool> {
+    let overlays = input.parse::<Overlays>()?;
+    for Overlay {
+        kind,
+        settings,
+        span,
+    } in overlays.iter()
+    {
+        if *kind != OverlayKind::Unsafe {
+            return span.fail(format!(
+                "only the `unsafe` overlay is supported here, not `{}`",
+                kind.name(),
+            ));
+        }
+        if let Some(span) = settings.first_span() {
+            return span.fail(
+                "`with` and `without` belong on the type itself here, not in \
+                the `unsafe` overlay",
+            );
+        }
+    }
+    return Ok(overlays.iter().next().is_some());
 }
 
 /// What is on the right of an operator.

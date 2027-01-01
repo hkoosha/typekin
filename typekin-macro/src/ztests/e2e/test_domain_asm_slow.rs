@@ -57,8 +57,11 @@ mod tests {
     #[test]
     fn domain_int_is_never_longer_than_written_level1() {
         assert_not_longer(&DOMAIN_INT, OptLevel::O1, DOMAIN_INT_WRITTEN);
+        assert_not_longer(&DOMAIN_INT, OptLevel::O1, DOMAIN_INT_UNSORTED);
     }
 
+    /// Without `DOMAIN_INT_UNSORTED`, where LLVM finds a shorter form for the
+    /// written order.
     #[test]
     fn domain_int_is_never_longer_than_written_level3() {
         assert_not_longer(&DOMAIN_INT, OptLevel::O3, DOMAIN_INT_WRITTEN);
@@ -82,5 +85,6 @@ mod opt_level_z {
     #[test]
     fn domain_int_is_never_longer_than_written_level_z() {
         assert_not_longer(&DOMAIN_INT, OptLevel::Oz, DOMAIN_INT_WRITTEN);
+        assert_not_longer(&DOMAIN_INT, OptLevel::Oz, DOMAIN_INT_UNSORTED);
     }
 }

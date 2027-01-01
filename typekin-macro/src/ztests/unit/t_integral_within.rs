@@ -308,7 +308,8 @@ mod tokens {
     }
 }
 
-#[cfg(all(test, not(feature = "unsafe")))]
+/// What a type without the overlay `unsafe` does.
+#[cfg(test)]
 mod unsafe_off {
     use super::expand::expanded;
 

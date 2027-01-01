@@ -2,7 +2,7 @@
 //! `wrapped_*` typekin's `make`, `with_*`, and getters). Optimized pairs must
 //! be identical; `PACKED_CONTROL_OPERATIONS` pairs the bare shift with the
 //! `id` getter, which re-checks `PageId`'s domain and must still differ.
-//! Built with the feature `unsafe`.
+//! Built with `TYPEKIN_UNSAFE=always_required`.
 
 use std::num::NonZeroU8;
 

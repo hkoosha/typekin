@@ -237,9 +237,15 @@ pub fn nightly_toolchain() -> String {
     return format!("+{toolchain}");
 }
 
+/// Variables of a Cargo invocation: set to a value, or removed.
+pub type Env<'a> = &'a [(&'a str, Option<&'a str>)];
+
+/// Every typekin type of the build uses `unsafe`, without its overlay.
+pub const ALWAYS_UNSAFE: Env = &[("TYPEKIN_UNSAFE", Some("always_required"))];
+
 /// Strip caller flags: `-Zmacro-backtrace` moves a const panic's diagnostic
 /// into `core`, and other flags could change the code under comparison. So
-/// could `TYPEKIN_NO_UNSAFE`, which overrides the crate's own features.
+/// could `TYPEKIN_UNSAFE`, which overrules the types' own overlays.
 #[must_use]
 pub fn fixture_cargo() -> Command {
     let mut command = Command::new("cargo");
@@ -247,7 +253,7 @@ pub fn fixture_cargo() -> Command {
         .env_remove("RUSTFLAGS")
         .env_remove("CARGO_ENCODED_RUSTFLAGS")
         .env_remove("CARGO_BUILD_RUSTFLAGS")
-        .env_remove("TYPEKIN_NO_UNSAFE");
+        .env_remove("TYPEKIN_UNSAFE");
     return command;
 }
 
@@ -356,7 +362,7 @@ pub fn check(
 pub fn check_with_env(
     fixture: &Fixture,
     cases: &[(&'static str, &'static str)],
-    env: &[(&str, Option<&str>)],
+    env: Env,
 ) -> Checked {
     return run(fixture, cases, &["check"], env);
 }
@@ -388,11 +394,13 @@ static MIRI_TARGET: LazyLock<String> = LazyLock::new(|| {
 });
 
 /// Runs the tests of every case of `fixture` under Miri (nightly), in a
-/// release build: no `debug_assert!` stands before what Miri checks.
+/// release build: no `debug_assert!` stands before what Miri checks. `env` as
+/// in [`check_with_env`].
 #[must_use]
 pub fn miri(
     fixture: &Fixture,
     cases: &[(&'static str, &'static str)],
+    env: Env,
 ) -> Checked {
     assert!(
         fixture.toolchain == Toolchain::Nightly,
@@ -406,17 +414,19 @@ pub fn miri(
             "test",
             "--release",
         ],
-        &[],
+        env,
     );
 }
 
 /// Runs the tests of every case of `fixture` in a release build with debug
 /// assertions on and overflow checks off: every `debug_assert!` runs, and
-/// arithmetic wraps where a release build's does.
+/// arithmetic wraps where a release build's does. `env` as in
+/// [`check_with_env`].
 #[must_use]
 pub fn test_asserted(
     fixture: &Fixture,
     cases: &[(&'static str, &'static str)],
+    env: Env,
 ) -> Checked {
     return run(
         fixture,
@@ -429,7 +439,7 @@ pub fn test_asserted(
             "--config",
             "profile.release.overflow-checks=false",
         ],
-        &[],
+        env,
     );
 }
 
@@ -438,7 +448,7 @@ fn run(
     fixture: &Fixture,
     cases: &[(&'static str, &'static str)],
     subcommand: &[&str],
-    env: &[(&str, Option<&str>)],
+    env: Env,
 ) -> Checked {
     let mut source = match fixture.features.contains(&"nightly") {
         true => String::from(NIGHTLY_GATES),

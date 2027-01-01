@@ -4,22 +4,24 @@
 # equivalents). Nothing here rewrites a file: a formatting or staleness
 # difference fails the job.
 #
-# Cargo features count for the whole build, so `fast` runs once per feature
-# set: none (stable and safe), `unsafe`, and `unsafe,nightly`.
+# Cargo features and `TYPEKIN_UNSAFE` count for the whole build, so `fast` runs
+# once per lane: no features, `nightly`, and `nightly` with `unsafe` in every
+# type. In the first two, each type decides with its overlay.
 #
 # - format: the format check.
 # - fast: clippy, and the unit and e2e tests not marked slow (`just test-fast`).
 # - msrv: consumers on exactly `rust-version`, one of them with the `unsafe`
-#   feature (`just msrv`).
-# - no-unsafe: expansion checks and domain/prover sweeps with the `unsafe`
-#   feature under `TYPEKIN_NO_UNSAFE=1`, which overrides it. The baseline also
-#   checks downstream builds with the variable on and off.
+#   overlay (`just msrv`).
+# - unsafe-forbidden: the tests of the `unsafe` policy and the domain/prover
+#   sweeps under `TYPEKIN_UNSAFE=always_forbidden`, which overrides the overlay.
+#   The baseline also checks downstream builds with the variable.
 # - baseline: the whole suite (the slow unit tests, among them the read-only
 #   freshness check of the generated facet, fixture crates, Miri, host and cross
-#   assembly), mixed-level proofs, and the examples that need features on the
+#   assembly), mixed-level proofs, and the examples that need `nightly`, on the
 #   pinned nightly, outer and nested commands alike (`just test-baseline` and
 #   `just compat-mixed`). The slow tests run once: their fixture crates choose
-#   their own features. Moving `BASELINE` is a deliberate baseline update.
+#   their own features and policy. Moving `BASELINE` is a deliberate baseline
+#   update.
 # - compatibility: the latest nightly (including mixed levels) and the newest
 #   dependencies; a signal, so a failure there does not fail the pipeline.
 
@@ -51,7 +53,13 @@ stages:
 .lanes: &lanes
   parallel:
     matrix:
-      - FEATURES: ["", "unsafe", "unsafe,nightly"]
+      - FEATURES: ["", "nightly"]
+        TYPEKIN_UNSAFE: ""
+        SKIP: "--skip slow::"
+      # The `unsafe_off` modules test types without the overlay.
+      - FEATURES: "nightly"
+        TYPEKIN_UNSAFE: "always_required"
+        SKIP: "--skip slow:: --skip unsafe_off::"
 
 format:
   stage: fast
@@ -69,7 +77,7 @@ fast:
   script:
     - *nightly
     - cargo "+$TYPEKIN_NIGHTLY" clippy --locked --workspace --all-targets --features "$FEATURES" -- -D warnings
-    - cargo "+$TYPEKIN_NIGHTLY" test --locked --workspace --features "$FEATURES" -- --skip 'slow::'
+    - cargo "+$TYPEKIN_NIGHTLY" test --locked --workspace --features "$FEATURES" -- $SKIP
 
 msrv:
   stage: lanes
@@ -78,15 +86,15 @@ msrv:
     - xscript/msrv.sh --install
     - xscript/msrv.sh
 
-no-unsafe:
+unsafe-forbidden:
   stage: lanes
   variables:
     TYPEKIN_NIGHTLY: $BASELINE
-    TYPEKIN_NO_UNSAFE: "1"
+    TYPEKIN_UNSAFE: always_forbidden
   script:
     - *nightly
-    # The other tests of this feature set expect `unsafe` code.
-    - cargo "+$TYPEKIN_NIGHTLY" test --locked -p typekin-macro -p typekin --features unsafe --lib -- no_unsafe t_domain_
+    # Other tests expect `unsafe` code from types with the overlay.
+    - cargo "+$TYPEKIN_NIGHTLY" test --locked -p typekin-macro -p typekin --lib -- unsafe_policy t_domain_
 
 baseline:
   stage: lanes
@@ -97,12 +105,10 @@ baseline:
     - cargo "+$TYPEKIN_NIGHTLY" test --locked
     - xscript/compat/mixed.sh "$TYPEKIN_NIGHTLY"
     - |
-      for example in my_facet_nightly my_u32; do
+      for example in my_facet_nightly my_storage my_u32; do
         cargo "+$TYPEKIN_NIGHTLY" run --locked -p typekin-example --features nightly --example "$example"
         cargo "+$TYPEKIN_NIGHTLY" run --locked -p typekin-example --features nightly --example "${example}_exp"
       done
-    - cargo "+$TYPEKIN_NIGHTLY" run --locked -p typekin-example --features unsafe,nightly --example my_storage
-    - cargo "+$TYPEKIN_NIGHTLY" run --locked -p typekin-example --features unsafe,nightly --example my_storage_exp
 
 latest-nightly:
   stage: lanes
@@ -112,8 +118,8 @@ latest-nightly:
   script:
     - *nightly
     - cargo "+$TYPEKIN_NIGHTLY" test --locked
-    - cargo "+$TYPEKIN_NIGHTLY" test --locked --workspace --features unsafe -- --skip 'slow::'
-    - cargo "+$TYPEKIN_NIGHTLY" test --locked --workspace --features unsafe,nightly -- --skip 'slow::'
+    - cargo "+$TYPEKIN_NIGHTLY" test --locked --workspace --features nightly -- --skip 'slow::'
+    - TYPEKIN_UNSAFE=always_required cargo "+$TYPEKIN_NIGHTLY" test --locked --workspace --features nightly -- --skip 'slow::' --skip 'unsafe_off::'
     - xscript/compat/mixed.sh "$TYPEKIN_NIGHTLY"
 
 latest-dependencies:

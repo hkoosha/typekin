@@ -1,9 +1,9 @@
 //! `saturating` (ADR 0016): an operator is the primitive's `saturating_*`
 //! clamped into the domain, built without validation. `wrapped_*` is
-//! typekin's, `raw_*` and `raw_*_assumed` write it by hand. Without the
-//! feature `unsafe` (`SATURATING_SAFE`), typekin's code on primitive storage
-//! equals `raw_*` at every opt-level. With it (`SATURATING`), the reads of
-//! the automatic enum storage tell LLVM the domain, which `raw_*_assumed`
+//! typekin's, `raw_*` and `raw_*_assumed` write it by hand. In safe code
+//! (`SATURATING_SAFE`), typekin's code on primitive storage equals `raw_*` at
+//! every opt-level. With `TYPEKIN_UNSAFE=always_required` (`SATURATING`), the
+//! reads of the automatic enum storage tell LLVM the domain, which `raw_*_assumed`
 //! assumes: equal from opt-level 2; below, LLVM keeps the storage's write
 //! test of the clamped result.
 #![allow(

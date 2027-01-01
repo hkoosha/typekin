@@ -1,7 +1,7 @@
 //! The conversions that `bench.py` measures: a `Rescale` friend's, as the macro
-//! writes it, and the same calculated in `u128`. It is built with typekin's
-//! `unsafe` feature, where a friend's range is trusted, and without it, where
-//! each conversion checks it.
+//! writes it, and the same calculated in `u128`. It is built with
+//! `TYPEKIN_UNSAFE=always_required`, where a friend's range is trusted, and
+//! without `unsafe`, where each conversion checks it.
 
 #![allow(dead_code)]
 
@@ -18,8 +18,9 @@ use typekin::proof::internal::hot::{
     Scale,
 };
 
-/// Whether conversions trust that the source is in its domain.
-const TRUSTED: bool = cfg!(feature = "unsafe");
+/// Whether conversions trust that the source is in its domain. `bench.py`
+/// enables this together with `unsafe` in typekin.
+const TRUSTED: bool = cfg!(feature = "trusted");
 const ROUNDS: usize = 45;
 const PASSES: usize = 100;
 

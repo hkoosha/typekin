@@ -15,7 +15,7 @@ sources:
   `typekin::proof::IntKin`, a float-backed type `FloatKin` (ADR 0026), in every mode (ADR 0041): its
   `const DOMAIN` is an `IntDomain<Self>` (`FloatDomain<Self>`) built by `const fn` builders (`of_signed(bits)` or
   `of_unsigned(bits)`, per-width `with_form` or `without_form` why it has none, an 8-bit `with_table`, `with_extremes`,
-  `with_declaration`, and with the `unsafe` feature the `unsafe` `vouched()`). Forms and tables cover every value the type can
+  `with_declaration`, and, where the type may use `unsafe` (its overlay `unsafe`), the `unsafe` `vouched()`). Forms and tables cover every value the type can
   hold. The [extremes](numeric-domains.md#published-extremes) describe accepted values. No flag withdraws
   publication. Generated code reads `<Src as ::typekin::proof::IntKin>::DOMAIN` without an import or a collision
   with an inherent item, and reads the raw value through `raw()`. A target proves each type source in a constant

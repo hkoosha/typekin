@@ -37,6 +37,19 @@ mod layout {
         assert_eq!(size_of::<Option<Lent>>(), 2 * size_of::<u8>());
     }
 
+    /// Also in a build where every type uses `unsafe`.
+    #[test]
+    fn explicit_borrow_without_unsafe_keeps_and_lends_the_primitive() {
+        #[typekin::integral(domain = ..=100, with = as_ref)]
+        struct Percent(u8);
+
+        let raw = 12;
+        let value = Percent::try_make(raw).unwrap();
+
+        assert_eq!(*AsRef::<u8>::as_ref(&value), raw);
+        assert_eq!(size_of::<Option<Percent>>(), 2 * size_of::<u8>());
+    }
+
     #[test]
     fn plain_storage_of_a_domain_without_zero_keeps_and_lends_non_zero() {
         let raw = 5;
@@ -90,7 +103,7 @@ mod layout {
 
     #[test]
     fn one_more_value_keeps_the_primitive() {
-        #[typekin::limit(domain = ..=256)]
+        #[typekin::limit(domain = ..=256, overlay = unsafe)]
         struct Wider(u16);
 
         assert_eq!(size_of::<Option<Wider>>(), 2 * size_of::<u16>());
@@ -358,9 +371,9 @@ mod narrow_storage {
     }
 }
 
-/// With the feature `unsafe`, a hull of at most 256 values takes an enum
-/// without being asked.
-#[cfg(all(test, feature = "unsafe"))]
+/// With the overlay `unsafe`, a hull of at most 256 values takes an enum without
+/// a storage overlay.
+#[cfg(test)]
 mod automatic {
     use super::*;
 
@@ -380,7 +393,7 @@ mod automatic {
 
     #[test]
     fn automatic_storage_includes_the_last_allowed_hull() {
-        #[typekin::limit(domain = ..=255)]
+        #[typekin::limit(domain = ..=255, overlay = unsafe)]
         struct Automatic(u16);
 
         assert_eq!(size_of::<Option<Automatic>>(), size_of::<u16>());
@@ -394,9 +407,9 @@ mod automatic {
     }
 }
 
-/// Without the feature `unsafe`, only `enum_storage` takes an enum.
-#[cfg(all(test, not(feature = "unsafe")))]
-mod safe_code {
+/// Without the overlay `unsafe`, only `enum_storage` takes an enum.
+#[cfg(test)]
+mod unsafe_off {
     use super::*;
 
     #[test]
@@ -409,15 +422,12 @@ mod safe_code {
 
     #[test]
     fn small_narrow_hull_keeps_the_primitive() {
+        #[typekin::integral(domain = ..=200, overlay = narrow_storage)]
+        struct Percent(u32);
+        #[typekin::integral(domain = -100..=100, overlay = narrow_storage)]
+        struct Tilt(i64);
+
         assert_eq!(size_of::<Option<Percent>>(), 2 * size_of::<u8>());
         assert_eq!(size_of::<Option<Tilt>>(), 2 * size_of::<i8>());
-    }
-
-    #[test]
-    fn default_storage_lends_the_raw_value() {
-        let raw = 12;
-        let value = Hulled::try_make(raw).unwrap();
-
-        assert_eq!(*AsRef::<u8>::as_ref(&value), raw);
     }
 }

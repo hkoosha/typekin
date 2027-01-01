@@ -93,16 +93,16 @@ mod ztests;
 /// - `noun = "words"` and `message = "words"`: failure messages in your own
 ///   words (below)
 ///
-/// Two Cargo features of `typekin` change the generated code of every
-/// typekin type in the build, since Cargo unifies features: `unsafe` lets it
-/// use `unsafe` code (below), and `nightly` lets it use what only a nightly
-/// compiler has: constness (above), the `step` and `pattern_storage` overlays,
-/// and `math = core` for floats. Both are off by default.
+/// The Cargo feature `nightly` of `typekin` changes the generated code of
+/// every typekin type in the build, since Cargo unifies features. It lets the
+/// code use what only a nightly compiler has: constness (above), the `step`
+/// and `pattern_storage` overlays, and `math = core` for floats. It is off by
+/// default.
 ///
 /// `OVERLAY` is `int`, `circular`, `delta`, `sequential`, `wrapping`, `point`,
-/// `nominal`, `counter`, `limit`, `saturating`, `checked`, `step`, or a
-/// storage overlay: `plain_storage`, `enum_storage`, `narrow_storage`,
-/// `niche_storage`, or `pattern_storage`. An
+/// `nominal`, `counter`, `limit`, `saturating`, `checked`, `step`, `unsafe`
+/// (below), or a storage overlay: `plain_storage`, `enum_storage`,
+/// `narrow_storage`, `niche_storage`, or `pattern_storage`. An
 /// overlay body accepts `with` and `without`. Overlays are layers over
 /// typekin's defaults, applied in order: for each setting an overlay either
 /// has a say (sets it on, off, or to a value) or has none (the layer below
@@ -142,8 +142,8 @@ mod ztests;
 /// The `checked` overlay makes generated code report every failure instead
 /// of panicking. It selects no arithmetic, so it stands beside any other
 /// overlay, in either order (`overlay = [sequential, checked]`); a
-/// fixed-overlay macro takes no `overlay`, so such a type is written with
-/// [`integral`] or [`ieee_float`]. Under it, every operator returns
+/// fixed-overlay macro takes only its own overlay and `unsafe`, so such a type
+/// is written with [`integral`] or [`ieee_float`]. Under it, every operator returns
 /// `Result<Output, Option<Raw>>`: `Err(Some(raw))` for a result that fails
 /// validation, `Err(None)` when there is no result (overflow, division by
 /// zero, `MIN / -1`, a shift by `BITS` or more), and the compiler then
@@ -381,9 +381,9 @@ mod ztests;
 /// `impl Make for Percent` reads. A `friend` is a primitive, or a type that
 /// publishes its domain (`IntKin`), as every typekin type does. Its value is
 /// its `raw()`. Anything else is a compile error. Only a type that also
-/// vouches for its domain, as typekin types do with the `unsafe` feature,
-/// skips a check; any other is checked like a `mapped` one. For any other type, such as `Duration`, name a
-/// function under `mapped`:
+/// vouches for its domain, as typekin types do with the `unsafe` overlay,
+/// skips a check; any other is checked like a `mapped` one. For any other
+/// type, such as `Duration`, name a function under `mapped`:
 ///
 /// ```
 /// use std::time::Duration;
@@ -559,7 +559,7 @@ mod ztests;
 ///
 /// Storage: the private field is `NonZero` when the domain excludes zero
 /// (`without = non_zero` keeps the primitive), and the primitive otherwise.
-/// With the `unsafe` feature, a private validated field whose domain hull
+/// With the `unsafe` overlay, a private validated field whose domain hull
 /// holds at most 256 values at every pointer width, narrower than the raw
 /// type, is stored as a generated `{Type}Storage` enum instead, so rustc knows
 /// the range; `size_of` is unchanged. A storage overlay chooses instead. It
@@ -568,10 +568,10 @@ mod ztests;
 ///
 /// - `plain_storage`: the primitive, or `NonZero` for a domain without
 ///   zero; never an enum.
-/// - `enum_storage`: the enum, also without the `unsafe` feature, up to
+/// - `enum_storage`: the enum, also without the `unsafe` overlay, up to
 ///   256 values.
 /// - `narrow_storage`: the narrowest primitive of the same signedness that
-///   holds the hull, which changes `size_of`; with the `unsafe` feature,
+///   holds the hull, which changes `size_of`; with the `unsafe` overlay,
 ///   where the hull holds at most 256 values, an enum over that
 ///   primitive, so `Option<W>` can keep the size of `W` too.
 /// - `niche_storage` and `pattern_storage` (below).
@@ -579,7 +579,9 @@ mod ztests;
 /// `raw()` always returns the declared primitive. `AsRef<raw>` exists on
 /// primitive and `NonZero` storage; an explicit `with = as_ref` beside any other
 /// storage, the automatic enum included, is an error: `plain_storage`
-/// keeps the primitive.
+/// keeps the primitive. Only where `TYPEKIN_UNSAFE=always_required` (below)
+/// asks for the automatic enum and the type itself does not, an explicit
+/// `with = as_ref` keeps the primitive instead.
 ///
 /// Two opt-in storages give `Option<W>` the size of `W` where the domain
 /// leaves a value out; each needs a private field and generated field
@@ -593,7 +595,7 @@ mod ztests;
 ///   to a hole, per pointer width where that differs. Reads decode and
 ///   writes encode, one instruction each (comparisons are free under `!`
 ///   and `^ MIN`); `Option<Option<W>>` stays wider. Without the `unsafe`
-///   feature writes test `NonZero::new`. Bitflag value types take it through
+///   overlay writes test `NonZero::new`. Bitflag value types take it through
 ///   their nested `integral = [overlay = niche_storage]`.
 /// - `pattern_storage`: the field is `core::pat::pattern_type!(raw is
 ///   lo..=hi)` over the domain's hull (one hull at every pointer width,
@@ -603,7 +605,8 @@ mod ztests;
 ///   nightly feature: it needs `typekin`'s `nightly` feature, and the crate
 ///   declaring the type `#![feature(pattern_types)]`, which typekin cannot
 ///   enable. Writes and
-///   reads `transmute` (U6): it also needs the `unsafe` feature, writes after
+///   reads `transmute` (U6): it also needs the `unsafe` overlay
+///   (`overlay = [pattern_storage, unsafe]`), writes after
 ///   validation test the hull only in debug builds, and bitflag value types
 ///   reject it. A pattern type implements no `PartialEq` and rustc cannot yet
 ///   derive `Clone` over one, so typekin writes `Clone` and `==` itself:
@@ -631,19 +634,20 @@ mod ztests;
 /// across FFI and build with `try_make`.
 ///
 /// Generated code is safe by default, and the type is unvouched, so targets
-/// of its friendships validate its values. `typekin`'s `unsafe` feature
-/// changes that for every typekin type of the build, dependencies included:
-/// one crate that enables it enables it for all. A library should leave it to
-/// the application.
+/// of its friendships validate its values. The `unsafe` overlay changes that
+/// for this one type. It has a say on nothing else, so it stands beside any
+/// other overlay, in any position. A fixed-overlay macro takes it too:
 ///
-/// Whoever builds has the last word. The environment variable
-/// `TYPEKIN_NO_UNSAFE=1` (in CI, a certification build, or a workspace's
-/// `.cargo/config.toml` `[env]`) overrides the feature, and generated code
-/// stays safe. Unset and `0` have no effect; any other value fails the build.
-/// Changing it rebuilds this crate. `pattern_storage`, which has no safe form,
-/// is then an error that names the variable.
+/// ```
+/// #[typekin::sequential(domain = ..=100, overlay = unsafe)]
+/// struct Percent(u8);
 ///
-/// With the `unsafe` feature, integer generated code uses
+/// fn main() {
+///     assert_eq!(Percent::try_make(50).unwrap().raw(), 50);
+/// }
+/// ```
+///
+/// With it, integer generated code uses
 /// `unsafe` where it rests on a validation that has run or a proof, telling
 /// LLVM the domain (`assert_unchecked` on reads, `NonZero::new_unchecked`,
 /// `unchecked_add` for proven operations, `transmute` into enum and pattern
@@ -656,6 +660,21 @@ mod ztests;
 /// `Rescale`, `typekin`, and packed targets trust it.
 /// Generated `unsafe` is reported at the type's name, so a crate with
 /// `#![forbid(unsafe_code)]` (or `deny`) rejects it there.
+///
+/// Whoever builds has the last word. The environment variable
+/// `TYPEKIN_UNSAFE` (on the command line, in CI, or in a workspace's
+/// `.cargo/config.toml` `[env]`) holds for every typekin type of the build,
+/// dependencies included:
+///
+/// - unset, empty, or `auto`: each type decides with its overlay.
+/// - `always_forbidden`: no type uses `unsafe`. `pattern_storage`, which has
+///   no safe form, is then an error that names the variable.
+/// - `always_required`: every type uses `unsafe`, as if it had the overlay.
+///   The size of an `Option` can change, a type with a small domain can lose
+///   the `AsRef<raw>` it has by default, and a crate with
+///   `#![forbid(unsafe_code)]` fails to compile.
+///
+/// Any other value fails the build. Changing it rebuilds this crate.
 ///
 /// The functions forwarding to `core` come in groups, each with one flag.
 /// Integers have `core_bits` (bit queries and operations, `BITS`),
@@ -805,7 +824,7 @@ pub fn integral(
 ///
 /// Floats share the integral configuration. Differences:
 ///
-/// - `overlay` takes only `int`, `point`, and `checked`.
+/// - `overlay` takes only `int`, `point`, `checked`, and `unsafe`.
 /// - `prove` is rejected, and so are the integer-only flags (`proven`,
 ///   `non_zero`, the integer `core_*` groups, `core_ascii`, `bit_access`,
 ///   the bitwise operators, binary/octal/hex formatting).
@@ -832,7 +851,7 @@ pub fn integral(
 ///   refutation names the first inexact value. Typekin computes a float
 ///   only where the conversion is exact: an `f64` source into `f32` is an
 ///   error, floats take no `Rescale`, and an integer target rejects a float
-///   `Within` source. The `unsafe` feature decides only whether the type
+///   `Within` source. The `unsafe` overlay decides only whether the type
 ///   vouches for its published domain (U8), as for `text` and `packed`.
 /// - Floats add `Neg`, `LowerExp`/`UpperExp`, `Sum`/`Product` (one validation
 ///   per call), `core_float` methods, and exact float-to-integer `try_into_*`.
@@ -1007,7 +1026,8 @@ pub fn normalized_float(
 /// Generates an integral newtype with the fixed `circular` overlay.
 ///
 /// Equivalent to `#[typekin::integral(overlay = circular, ...)]`: it takes the
-/// item and every configuration argument of [`integral`] except `overlay`.
+/// item and every configuration argument of [`integral`]. Of the overlays, it
+/// takes only `circular` and `unsafe`.
 #[proc_macro_attribute]
 pub fn circular(
     attr: proc_macro::TokenStream,
@@ -1019,7 +1039,8 @@ pub fn circular(
 /// Generates an integral newtype with the fixed `delta` overlay.
 ///
 /// Equivalent to `#[typekin::integral(overlay = delta, ...)]`: it takes the
-/// item and every configuration argument of [`integral`] except `overlay`.
+/// item and every configuration argument of [`integral`]. Of the overlays, it
+/// takes only `delta` and `unsafe`.
 #[proc_macro_attribute]
 pub fn delta(
     attr: proc_macro::TokenStream,
@@ -1030,8 +1051,9 @@ pub fn delta(
 
 /// Generates an integral newtype with the fixed `sequential` overlay.
 ///
-/// Equivalent to `#[typekin::integral(overlay = sequential, ...)]`: it takes
-/// the item and every configuration argument of [`integral`] except `overlay`.
+/// Equivalent to `#[typekin::integral(overlay = sequential, ...)]`: it takes the
+/// item and every configuration argument of [`integral`]. Of the overlays, it
+/// takes only `sequential` and `unsafe`.
 #[proc_macro_attribute]
 pub fn sequential(
     attr: proc_macro::TokenStream,
@@ -1043,7 +1065,8 @@ pub fn sequential(
 /// Generates an integral newtype with the fixed `wrapping` overlay.
 ///
 /// Equivalent to `#[typekin::integral(overlay = wrapping, ...)]`: it takes the
-/// item and every configuration argument of [`integral`] except `overlay`.
+/// item and every configuration argument of [`integral`]. Of the overlays, it
+/// takes only `wrapping` and `unsafe`.
 #[proc_macro_attribute]
 pub fn wrapping(
     attr: proc_macro::TokenStream,
@@ -1057,7 +1080,7 @@ pub fn wrapping(
 /// Equivalent to `#[typekin::integral(overlay = point, ...)]`, or on an
 /// `f32`/`f64` field to `#[typekin::ieee_float(overlay = point, ...)]`: it takes
 /// the item and every configuration argument of [`integral`] (of [`ieee_float`] for
-/// a float field) except `overlay`.
+/// a float field). Of the overlays, it takes only `point` and `unsafe`.
 ///
 /// Float points also omit `Neg`, `Sum`, `Product`, and the
 /// `core_float`/`float_math` methods.
@@ -1074,7 +1097,8 @@ pub fn point(
 /// header field.
 ///
 /// Equivalent to `#[typekin::integral(overlay = nominal, ...)]`: it takes the
-/// item and every configuration argument of [`integral`] except `overlay`.
+/// item and every configuration argument of [`integral`]. Of the overlays, it
+/// takes only `nominal` and `unsafe`.
 ///
 /// A nominal value keeps construction, `raw()`, `Eq`, `Hash`, `Debug`, `Copy`,
 /// and `Clone`, and drops every operator, linear ordering, conversion, radix
@@ -1104,7 +1128,8 @@ pub fn nominal(
 /// revision.
 ///
 /// Equivalent to `#[typekin::integral(overlay = counter, ...)]`: it takes the
-/// item and every configuration argument of [`integral`] except `overlay`.
+/// item and every configuration argument of [`integral`]. Of the overlays, it
+/// takes only `counter` and `unsafe`.
 ///
 /// A counter keeps linear ordering and adds `FIRST`, the lowest valid value,
 /// `next()`, `saturating_next()`, and `checked_next()`. It drops every
@@ -1142,7 +1167,8 @@ pub fn counter(
 /// a retry budget.
 ///
 /// Equivalent to `#[typekin::integral(overlay = limit, ...)]`: it takes the
-/// item and every configuration argument of [`integral`] except `overlay`.
+/// item and every configuration argument of [`integral`]. Of the overlays, it
+/// takes only `limit` and `unsafe`.
 ///
 /// A limit keeps linear ordering, comparison with its primitive on the right
 /// (`limit < len`; `with = primitive_left` adds `len > limit`), and the
@@ -1174,9 +1200,9 @@ pub fn limit(
 /// quantity whose arithmetic stops at the ends of its domain, such as a
 /// volume, a brightness, or a health bar.
 ///
-/// Equivalent to `#[typekin::integral(overlay = saturating, ...)]`: it takes
-/// the item and every configuration argument of [`integral`] except
-/// `overlay`.
+/// Equivalent to `#[typekin::integral(overlay = saturating, ...)]`: it takes the
+/// item and every configuration argument of [`integral`]. Of the overlays, it
+/// takes only `saturating` and `unsafe`.
 ///
 /// `+`, `-`, `*`, `/`, their assignments, and signed `Neg` saturate at the
 /// bounds of the domain, not the primitive's:
@@ -1309,6 +1335,8 @@ pub fn tree(
 /// - `with = FLAG | [FLAG, ...]` and `without = FLAG | [FLAG, ...]`: `hash`,
 ///   `debug`, `make_value`, and `external` (on by default), and `display`
 ///   (off by default)
+/// - `overlay = unsafe`: the code generated for the value type may use
+///   `unsafe`, as in [`integral`]. The enum takes no other overlay
 /// - `integral = [INTEGRAL_CONFIGURATION]`
 /// - `tree = NODE | [NODE | without = FLAGS, ...]`
 /// - `noun = "words"` and `message = "words"` (root only; forwarded to the
@@ -1317,7 +1345,8 @@ pub fn tree(
 /// The bracketed `integral`
 /// configuration accepts integral validation, friend, flag, accessor, and
 /// storage settings; of the overlays it takes only `plain_storage` (the
-/// default), `enum_storage`, and `niche_storage`, and it rejects
+/// default), `enum_storage`, and `niche_storage` (`unsafe` belongs on the
+/// enum, above), and it rejects
 /// `produce`, `tree`, and nonzero storage: the value type has no `Neg`,
 /// since the complement of a set of flags is `!`, no `+`, `-`, `*`, `/`, or
 /// `%` (nor their assignments), no conversions to `f32` or `f64`, and of
@@ -1381,6 +1410,9 @@ pub fn bitflag(
 /// - `with = FLAG | [FLAG, ...]` and `without = FLAG | [FLAG, ...]`: `debug`,
 ///   `eq`, `hash`, `values_struct`, and `external` (on by default), `non_zero`,
 ///   `ord`, and `serde` (off by default)
+/// - `overlay = unsafe`: the record vouches for its published domain, as in
+///   [`integral`]. It takes no other overlay, and its code has no other
+///   `unsafe`
 ///
 /// A field is `bool` (one bit), a fixed-width primitive integer (exactly its
 /// width), or a typekin integer type (an integer-backed type, a bitflag value
@@ -1523,6 +1555,9 @@ pub fn packed(
 /// - `mapped = Make for function(Type) | [Make for function(Type), ...]`: any
 ///   other type, whose text is always checked
 /// - `with = FLAG | [FLAG, ...]` and `without = FLAG | [FLAG, ...]`
+/// - `overlay = unsafe`: the text vouches for its published domain, as in
+///   [`integral`], so that its targets can skip checks. It takes no other
+///   overlay, and its code has no other `unsafe`
 /// - `tree = NODE | [NODE | without = FLAGS, ...]`
 /// - `lit_name = IDENT` and `lit_path = crate::PATH::Type` for the literal
 ///   macro (below)

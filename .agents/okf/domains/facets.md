@@ -19,7 +19,7 @@ sources:
   - **inline** (`without = external`): the inline expansion, naming no `typekin-facet` item.
 - The feature `nightly` counts for the whole build (ADR 0041), so it moves every `konst = true` facet declaration to
   the nightly mode; `konst = false` stays in the stable one. No other Cargo feature selects a mode: `facet` only makes
-  the traits available, and `unsafe` never changes one. A `typekin-macro` feature mirroring `typekin/facet` may only
+  the traits available. The overlay `unsafe` never changes the mode. A `typekin-macro` feature mirroring `typekin/facet` may only
   improve the diagnostic when the facet crate is missing.
 - Every mode depends on `typekin-proof` (associated constants and `const fn`s that run at compile time; only the
   functions in `internal::hot` run in the binary, which `test_hot_slow` checks), so every mode publishes domains and

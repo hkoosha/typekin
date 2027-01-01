@@ -16,7 +16,8 @@ sources:
 - A typekin type accepts a key exactly where it uses it and lets its value change something; a key it does not use, or
   whose value it does not let the caller choose there, is an error at the key. This is the one rule for which family or
   site takes which key: do not record per-family lists of rejected keys elsewhere, and when a family starts using a key,
-  it accepts it. What the build decides (`unsafe`, nightly facilities) is no key.
+  it accepts it. What the build decides (nightly facilities, the last word on `unsafe`) is no key, and a type's own
+  permission for `unsafe` is an overlay, not a key.
 - An annotated item takes only the attributes typekin handles (integral and its entry points, float, text, bitflag,
   packed; `tree` and `friend` items are not checked). rustc hands typekin every attribute below its own, and inert ones
   above it, as the item's attributes, so one shared check (`machinery::lib::check_attributes`, after `take_derive`)
@@ -37,36 +38,49 @@ Resolve each option at its owning layer. Follow [overlay precedence](../domains/
   Use `Cfg::deny_flags` so losing a prerequisite cannot silently cancel an explicit request.
 - Accept `konst = true` although it is the default, and `konst = false` on a declaration where it changes nothing.
 - A Cargo feature permits; the declaration asks. What exists only with a feature (`step`, `pattern_storage`,
-  `math = core`) is an error at its name that says which feature to enable. Features are constants of `typekin-macro`
-  (`machinery::lib::NIGHTLY`, `UNSAFE`): generation reads those, never `cfg!(feature = ..)`. Users enable them on
-  `typekin`, which forwards them. Cargo unifies them over the graph, so each counts for every typekin type of the
-  build: another feature that changes generated code needs an ADR.
+  `math = core`) is an error at its name that says which feature to enable. The one feature that changes generated code,
+  `nightly`, is a constant of `typekin-macro` (`machinery::lib::NIGHTLY`): generation reads that, never
+  `cfg!(feature = ..)`. Users enable it on `typekin`, which forwards it. Cargo unifies features over the graph, so it
+  counts for every typekin type of the build: another feature that changes generated code needs an ADR.
 
 ## Unsafe-code precedence
 
-`UNSAFE` is the Cargo feature `unsafe` unless the environment variable `TYPEKIN_NO_UNSAFE` forbids it (precedence: the
-variable, then the feature, which is off by default). It holds for every typekin type of every crate in the build. No
-key and no lint level changes it. Integers use every permitted form (`storage::generates_unsafe`); on `text`, `packed`
-and floats it decides only U8.
+Generated code is safe unless the type has the overlay `unsafe` (`TypeWide::unsafe_requested`), and the environment
+variable `TYPEKIN_UNSAFE` overrules the overlays of every typekin type of every crate in the build (ADR 0011;
+precedence: the variable, then the overlay). No other key and no lint level changes it. `machinery::lib::UNSAFE_POLICY`
+holds the value:
 
-The feature's cost is unification: one crate enabling `typekin/unsafe` switches it on for all, and a crate with
-`#![forbid(unsafe_code)]`, which the macro cannot see, then fails at its types' names. A published library leaves the
-feature to the application.
+| `TYPEKIN_UNSAFE` | `UnsafePolicy` | Which types use `unsafe` |
+| --- | --- | --- |
+| unset, empty, only spaces, `auto` | `Auto` | those with the overlay |
+| `always_forbidden` | `AlwaysForbidden` | none |
+| `always_required` | `AlwaysRequired` | every one |
 
-The variable is the builder's veto, set in CI, for a certification build, or in the workspace's own
+Any other value fails the build of `typekin-macro` (`UnsafePolicy::of`); spaces around a value do not count. Generation
+asks `TypeWide::generates_unsafe` or `allows_unsafe(requested)`, never the overlay alone. Integers use every permitted
+form (`Cfg::generates_unsafe`); on `text`, `packed` and floats the answer decides only U8. A bitflag takes the overlay on
+the root, and `TypeWide::embed` passes it on to the value type. Which sites take the overlay, and with what beside it,
+is in [overlays](../domains/overlays.md#layers-and-defaults).
+
+The variable belongs to whoever builds: on the command line, in CI, for a certification build, or in the workspace's own
 `.cargo/config.toml` `[env]`, which Cargo applies only to the build at hand, never to dependents, so a published crate
-cannot impose it. `NO_UNSAFE` reads it with `option_env!` when `typekin-macro` itself compiles. rustc records the read
-in the crate's dep-info and Cargo tracks it, so changing the variable rebuilds `typekin-macro` and re-expands every
-dependent without a build script. Unset and `0` have no effect and `1` forbids `unsafe`; any other value, the empty one
-included, fails the build of `typekin-macro` (`forbids_unsafe`). Never read the variable during expansion (untracked on
-stable; `proc_macro::tracked_env` is nightly-only); `RUSTFLAGS --cfg` does not reach proc macros under `--target`.
+cannot impose it. `UNSAFE_POLICY` reads it with `option_env!` when `typekin-macro` itself compiles. rustc records the
+read in the crate's dep-info and Cargo tracks it, so changing the variable rebuilds `typekin-macro` and re-expands every
+dependent without a build script. Never read the variable during expansion (untracked on stable;
+`proc_macro::tracked_env` is nightly-only); `RUSTFLAGS --cfg` does not reach proc macros under `--target`.
 
-Safe and unsafe builds differ in cost, not in proofs: in a safe build small domains get no automatic enum, narrow storage
-loses its enum (`Option` may grow), packed fields validate at run time, and reads and arithmetic are checked. Nothing
-vouches, so every `friend` is checked like a `mapped` type. No declaration compiles in only one of the two because of a
-vouch. Two requests do depend on the build: `pattern_storage` exists only with `unsafe` (the error names
-`TYPEKIN_NO_UNSAFE` when that is the cause), and `with = as_ref` on a small domain needs `plain_storage` where the
-automatic enum applies. The disabled CI definition includes checks with the variable set. `typekin-facet` has no
-`unsafe`, and `typekin-proof` only declares `vouched()`.
+Safe and unsafe output differ in cost, not in proofs: in safe output a small domain gets no automatic enum, narrow
+storage loses its enum (`Option` may grow), and reads and arithmetic are checked. The type does not vouch, so as a
+`friend` it is checked like a `mapped` type, and a packed record with such a field validates at run time. No declaration
+compiles in only one of the two because of a vouch. Two requests do depend on the answer:
+
+- `pattern_storage` has no safe form. `Cfg::settle_pattern_storage` rejects it, in this order, under `always_forbidden`
+  (the error names the variable), without the `nightly` feature, and without the overlay (unless `always_required`).
+- `with = as_ref` on a small domain is an error naming `plain_storage` where the type's own overlay leads to the
+  automatic enum. Under `always_required` a type without the overlay that explicitly asks for it keeps its primitive
+  (`Cfg::settle_enum_storage`), so the variable does not break it. A default `AsRef` still gives way to the enum.
+
+Under `always_required`, `Option` sizes can change, and a crate with `#![forbid(unsafe_code)]`, which the macro cannot
+see, fails at its types' names. `typekin-facet` has no `unsafe`, and `typekin-proof` only declares `vouched()`.
 
 See [proof safety](proof-safety.md) for the permitted unsafe forms, the fully safe path and evidence requirements.

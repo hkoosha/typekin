@@ -57,7 +57,7 @@ mod asm_case_my_unit;
 #[cfg(not(feature = "nightly"))]
 mod asm_case_packed;
 mod asm_case_partial_ord;
-#[cfg(all(feature = "nightly", feature = "unsafe"))]
+#[cfg(feature = "nightly")]
 mod asm_case_pattern_storage;
 mod asm_case_rescale;
 mod asm_case_saturating;
@@ -108,7 +108,7 @@ mod fx_packed;
 mod fx_panic_at;
 mod fx_panic_location;
 mod fx_parsed;
-#[cfg(all(feature = "nightly", feature = "unsafe"))]
+#[cfg(feature = "nightly")]
 mod fx_pattern_storage;
 mod fx_pointer_width_compile;
 mod fx_proof_sweep;
@@ -155,7 +155,7 @@ mod test_packed;
 mod test_panic_at;
 mod test_panic_location;
 mod test_parsed;
-#[cfg(all(feature = "nightly", feature = "unsafe"))]
+#[cfg(feature = "nightly")]
 mod test_pattern_storage;
 mod test_rescale;
 mod test_saturating;

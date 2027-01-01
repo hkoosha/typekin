@@ -3,8 +3,8 @@
 //! hand-written code that calls the callback once on the combined bits. The
 //! callback stays out of line and opaque (`black_box`), so every validation
 //! is a call. The panicking probes take their caller's location
-//! (`#[track_caller]`, so the Rust ABI). Built without the feature
-//! `unsafe`, on primitive storage.
+//! (`#[track_caller]`, so the Rust ABI). Built in safe code, on
+//! primitive storage.
 
 /// Rejects `Write` and `Exec` together.
 #[inline(never)]

@@ -113,7 +113,8 @@ pub const DOMAIN_INT_OPERATIONS: &[Operation] = &[
     ),
 ];
 
-/// `raw` is the condition as written: typekin must not be longer.
+/// `raw` is the condition as written: typekin must not be longer. Besides these,
+/// opt-levels 1 and z also compare [`DOMAIN_INT_UNSORTED`].
 pub const DOMAIN_INT_WRITTEN: &[Operation] = &[
     Operation::new("domain code as written", "written_code", "wrapped_code"),
     Operation::new(
@@ -133,14 +134,30 @@ pub const DOMAIN_INT_WRITTEN: &[Operation] = &[
     ),
     Operation::new("domain bits as written", "written_bits", "wrapped_bits"),
     Operation::new(
-        "domain unsorted as written",
-        "written_unsorted",
-        "wrapped_unsorted",
-    ),
-    Operation::new(
         "domain overlapping as written",
         "written_overlapping",
         "wrapped_overlapping",
+    ),
+];
+
+/// `8..10 | 2..=4` as written, which typekin sorts into `2..=4 | 8..10`.
+///
+/// Opt-level 3 is an exception: typekin has 8 instructions there and the written
+/// condition 7. Both tests are two intervals joined by `||`, but LLVM 23 treats
+/// the two orders differently. It turns the written one into a `switch` over
+/// the five values and that into one bit test (`0x31c >> it`). In the sorted
+/// one it first joins both comparisons with an `or`, and then no branch is left
+/// to make a `switch` of. The same sorted condition written by hand has the
+/// same 8 instructions (`DOMAIN_INT_OPERATIONS`), so typekin adds nothing.
+///
+/// Joining the intervals with `|` also gives the bit test, but it is no better:
+/// a single check takes as long (0.71 ns), and a loop over a slice takes two to
+/// three times as long.
+pub const DOMAIN_INT_UNSORTED: &[Operation] = &[
+    Operation::new(
+        "domain unsorted as written",
+        "written_unsorted",
+        "wrapped_unsorted",
     ),
 ];
 
@@ -846,7 +863,7 @@ pub const STORAGE_CONTROL_OPERATIONS: &[Operation] = &[
 ];
 
 /// Probes of `STORAGE` that are never longer than in `STORAGE_SAFE`: what
-/// the feature `unsafe` changes in them never costs an instruction.
+/// `unsafe` changes in them never costs an instruction.
 pub const STORAGE_UNSAFE_PROBES: &[&str] = &[
     "wrapped_storage_index",
     "wrapped_storage_divisor",

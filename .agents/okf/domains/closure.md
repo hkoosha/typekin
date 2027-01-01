@@ -24,7 +24,7 @@ sources:
   `Neg`/`abs`'s structural proofs don't depend on the flag. Proven results construct through `make_proven`, which skips
   validation in release builds, and a proof also removes
   checks the domain makes impossible (`check_free`: `sequential`'s overflow tests and its `Neg` test), so a wrong proof
-  stores an invalid value, or reaches undefined behavior with the `unsafe` feature: keep proofs sound
+  stores an invalid value, or reaches undefined behavior where the type may use `unsafe`: keep proofs sound
   over-approximations, keep the exhaustive `u8`/`i8` soundness tests and the prover verification of
   `src/ztests/unit/t_domain_prover.rs` (every domain of one and two intervals of narrow types against a reference
   evaluator on Rust's own arithmetic, sampled wide types; ADR 0005), and keep `make_proven`'s `debug_assert!`. A proof for

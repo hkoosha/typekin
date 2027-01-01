@@ -62,7 +62,6 @@ use crate::machinery::lib::{
     Konsts,
     OnInvalid,
     Output,
-    UNSAFE,
     panic_with,
     unsafe_block,
 };
@@ -394,7 +393,7 @@ impl Maker {
         };
         // SAFETY (U8): the type enforces the published domain on every
         // ingress, or publishes every value of the raw type.
-        let value = match UNSAFE {
+        let value = match self.ctx.cfg.wide.generates_unsafe() {
             true => {
                 let promise = unsafe_block(
                     self.target.ident.span(),

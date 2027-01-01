@@ -27,7 +27,8 @@ sources:
 - `with = non_zero` is opt-in: validation also rejects zero, and a constant proves some typekin field, vouched
   or not, excludes zero, so packing valid fields cannot produce zero. A record with an unvouched field is validated, so
   a zero from a wrong domain panics before it is stored. Only the natural low-bit encoding is supported; no user
-  codecs or cross-field predicates. `unsafe` decides only whether the record vouches for its published domain (U8):
-  packed writes no other `unsafe`.
+  codecs or cross-field predicates. `overlay = unsafe`, the only overlay a record takes, decides only whether the record
+  vouches for its published domain (U8): packed writes no other `unsafe`. Whether `make` validates depends on the
+  overlays of the field types.
 
 See [domain publication](within.md), [proof safety](../governance/proof-safety.md) and [embedded facet modes](facets.md).

@@ -8,8 +8,9 @@
 //! the code at opt-levels s and z (the same body is 17 instructions inline
 //! and 26 behind it), and the comparison is of the conditions, not of the
 //! call. Optimized `raw_*` and `wrapped_*` must be identical, and
-//! `wrapped_*` never longer than `written_*`. Built without the feature
-//! `unsafe`, on primitive or `NonZero` storage, as the probes are written.
+//! `wrapped_*` never longer than `written_*` (with one exception,
+//! `DOMAIN_INT_UNSORTED`). Built in safe code, on primitive or `NonZero`
+//! storage, as the probes are written.
 
 #[typekin::integral(
     domain = (1..12 | 87..) & !{10} & !mul(3),

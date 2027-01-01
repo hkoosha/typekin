@@ -25,9 +25,9 @@ use crate::machinery::flags::Flag as _;
 use crate::machinery::lib::{
     Failure,
     NIGHTLY,
-    NO_UNSAFE,
     Named as _,
-    UNSAFE,
+    UNSAFE_POLICY,
+    UnsafePolicy,
     derive_attr,
     panic_with,
     unsafe_block,
@@ -170,7 +170,7 @@ pub(crate) fn storage_plan(
             }
         }
     };
-    if !generates_unsafe(raw) {
+    if !cfg.generates_unsafe(raw) {
         return Ok(plan);
     }
     let assumed = match plan.base {
@@ -949,12 +949,15 @@ fn layout_checks(
     };
 }
 
-/// Whether reads, writes and arithmetic may use `unsafe`. Only integers do.
-pub(crate) fn generates_unsafe(raw: Num) -> bool {
-    return UNSAFE && matches!(raw, Num::Int(_));
-}
-
 impl Cfg {
+    /// Whether reads, writes and arithmetic may use `unsafe`. Only integers do.
+    pub(crate) fn generates_unsafe(
+        &self,
+        raw: Num,
+    ) -> bool {
+        return self.wide.generates_unsafe() && matches!(raw, Num::Int(_));
+    }
+
     /// Where the overlay for this storage was written, if it was.
     pub(crate) fn storage_span(
         &self,
@@ -987,6 +990,10 @@ impl Cfg {
     /// The overlay `enum_storage` asks for it. Without a storage overlay, it is
     /// used if the domain allows it and `unsafe` does too. Otherwise it would
     /// need a `match`, which can become slower than the primitive.
+    ///
+    /// `TYPEKIN_UNSAFE=always_required` also allows `unsafe` for a type that
+    /// didn't ask for it. If that type wants `AsRef`, it keeps its primitive,
+    /// so that the variable doesn't break its build.
     pub(crate) fn settle_enum_storage(
         &mut self,
         raw: Num,
@@ -996,7 +1003,12 @@ impl Cfg {
             Some(_) => return Ok(None),
             None => None,
         };
-        if explicit.is_none() && !UNSAFE {
+        let borrows =
+            matches!(self.explicit_flag(NumericFlag::AsRef), Some((true, _)));
+        if explicit.is_none()
+            && (!self.wide.generates_unsafe()
+                || borrows && !self.wide.unsafe_requested)
+        {
             return Ok(None);
         }
         let hull = match self.enum_hull(raw, ENUM_STORAGE_MAX) {
@@ -1071,7 +1083,7 @@ impl Cfg {
         &self,
         raw: Num,
     ) -> Option<(Int, Int)> {
-        if !generates_unsafe(raw) {
+        if !self.generates_unsafe(raw) {
             return None;
         }
         return self.enum_hull(raw, ENUM_STORAGE_MAX).ok();
@@ -1086,16 +1098,20 @@ impl Cfg {
         else {
             return Ok(None);
         };
-        if NO_UNSAFE {
+        if UNSAFE_POLICY == UnsafePolicy::AlwaysForbidden {
             return span.fail(
-                "pattern storage needs `unsafe`, but TYPEKIN_NO_UNSAFE is on \
-                for this build",
+                "pattern storage needs `unsafe`, which \
+                TYPEKIN_UNSAFE=always_forbidden rules out for this build",
             );
         }
-        if !NIGHTLY || !UNSAFE {
+        if !NIGHTLY {
+            return span
+                .fail("pattern storage needs typekin's `nightly` feature");
+        }
+        if !self.generates_unsafe(raw) {
             return span.fail(
-                "pattern storage needs typekin's `nightly` and `unsafe` \
-                features",
+                "pattern storage needs the `unsafe` overlay: `overlay = \
+                [pattern_storage, unsafe]`",
             );
         }
         let hull = self.enum_hull(raw, u128::MAX).or_else(|reason| {

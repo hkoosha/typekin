@@ -3873,27 +3873,23 @@ mod nightly {
     }
 }
 
-#[cfg(all(test, not(feature = "unsafe")))]
-mod safe_code {
+#[cfg(test)]
+mod automatic_storage {
     use super::*;
 
     #[test]
-    fn forbid_unsafe_code_accepts_inferred_non_zero_storage() {
-        use forbid_unsafe::Positive;
+    fn sequential_macro_takes_its_own_overlay_with_a_body() {
+        #[typekin::sequential(
+            domain = ..=9,
+            overlay = [unsafe, sequential { with = display }],
+        )]
+        struct Digit(u8);
 
-        let zero = Positive::try_make(0).map(Positive::raw);
-        let one = Positive::try_make(1).map(Positive::raw);
-        let option_size = core::mem::size_of::<Option<Positive>>();
+        let digit = Digit::try_make(7).unwrap();
 
-        assert_eq!(zero, Err(0));
-        assert_eq!(one, Ok(1));
-        assert_eq!(option_size, core::mem::size_of::<u32>());
+        assert_eq!(digit.to_string(), "7");
+        assert!(has_niche::<Digit>());
     }
-}
-
-#[cfg(all(test, feature = "unsafe"))]
-mod automatic_storage {
-    use super::*;
 
     #[test]
     fn wrapping_overlay_composes_with_enum_storage() {

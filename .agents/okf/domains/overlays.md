@@ -9,8 +9,9 @@ sources:
 
 ## Layers and defaults
 
-- Accept one overlay or a list; reject a duplicate at its second occurrence. An empty body is optional. Fixed-overlay
-  entry points do not accept `overlay`; combinations belong on the family macro.
+- Accept one overlay or a list; reject a duplicate at its second occurrence. An empty body is optional. A
+  fixed-overlay entry point accepts only its own overlay, whose body then belongs to that layer, and `unsafe`
+  (`Overlays::extend_fixed`); other combinations belong on the family macro.
 - Integral overlays are layers (ADR 0014), like a layered filesystem: the base is typekin's defaults, each overlay in
   order applies its settings, and for each setting it either has a say (on, off, or a value) or none (the layer below
   shows through). Its body's `with`/`without` belongs to its layer, on top of its own settings; the root
@@ -27,6 +28,12 @@ sources:
   Which operators, `map`, the counter API, the clamping constructors, and `range` exist is the overlays' alone (ADR
   0014): their flags are overlay-only flags, which `with`/`without` cannot name; each `OverlaySpec` row gives every flag
   its say (on, off, or none).
+- The overlay `unsafe` (also `Unsafe`) lets the type's generated code use `unsafe`, unless
+  [`TYPEKIN_UNSAFE`](../governance/configuration.md#unsafe-code-precedence) overrules it. It has no say on arithmetic,
+  flags or storage, its position does not matter, and no type has it by default. Integral and float types take it
+  beside their other overlays, and fixed-overlay entry points beside their own. `text`, `packed` and the root of
+  `bitflag` take only it, without `with`/`without` (`parse_unsafe_overlay`); a bitflag's nested `integral = [..]`
+  rejects it, since the root's covers the value type.
 - `Overlays::beyond_storage` finds the first overlay that is more than a storage choice, for sites that take only those.
 
 ## Saturation and clamping

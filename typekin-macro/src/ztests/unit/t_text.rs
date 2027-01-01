@@ -292,6 +292,36 @@ mod tests {
     }
 
     #[test]
+    fn rejects_an_overlay_other_than_a_plain_unsafe() {
+        for (overlay, at, expected) in [
+            (
+                "sequential",
+                "sequential",
+                "only the `unsafe` overlay is supported here, not `sequential`",
+            ),
+            ("[unsafe, unsafe]", "unsafe", "duplicated overlay"),
+            (
+                "unsafe { with = hash }",
+                "hash",
+                "`with` and `without` belong on the type itself here, not in \
+                the `unsafe` overlay",
+            ),
+        ] {
+            let input = format!("overlay = {overlay}");
+            let this = syn::parse_str::<Cfg>(&input);
+            assert!(this.is_err(), "{input}");
+            let error = this.err().unwrap();
+
+            assert_eq!(error.to_string(), expected, "{input}");
+            assert_eq!(
+                error.span().start().column,
+                input.rfind(at).unwrap(),
+                "{input}",
+            );
+        }
+    }
+
+    #[test]
     fn rejects_deref_mut_flag() {
         let input = "with = [deref_mut]";
         assert!(syn::parse_str::<Cfg>(input).is_err(), "{input}");

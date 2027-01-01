@@ -1,5 +1,5 @@
-//! Signed `Neg` and `abs`, and integer-to-float conversions. Built without
-//! the feature `unsafe`, as the probes are written.
+//! Signed `Neg` and `abs`, and integer-to-float conversions. Built in safe
+//! code, as the probes are written.
 
 #[typekin::integral]
 pub struct MyI32(i32);

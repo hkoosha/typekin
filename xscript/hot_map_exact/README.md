@@ -57,8 +57,8 @@ LLVM turns that into a comparison in the type of the source by itself.
 
 What LLVM knows about the range of the source:
 
-- **`unsafe`:** built with typekin's `unsafe` feature. Reading the source tells LLVM the range.
-- **safe:** built without the feature, the default. The conversion checks the range, and panics outside of it.
+- **`unsafe`:** built with `TYPEKIN_UNSAFE=always_required`. Reading the source tells LLVM the range.
+- **safe:** built without `unsafe`, the default. The conversion checks the range, and panics outside of it.
 - **unknown:** the source is the primitive, and nothing says that it is in the range. Generated code does not do this:
   for a primitive friend, the scale is the whole type.
 
@@ -70,8 +70,8 @@ Conversions from or to a `u128` are left out, as there is no smaller type for th
 ## Results
 
 Measured on 2026-12-27, on an AMD Ryzen 9 9950X3D2 with `rustc 1.101.0`, x86-64. Nanoseconds, the best of 135 rounds.
-`=` marks a function that LLVM removed, because another one has the same machine code. These numbers are from before
-`unsafe` was a feature of the whole build: only the source differed between the columns, and the target was always safe.
+`=` marks a function that LLVM removed, because another one has the same machine code. In the build these numbers are
+from, only the source used `unsafe`, and the target was always safe. `bench.py` uses it for both in the `unsafe` columns.
 
 ### `opt-level = 3`
 

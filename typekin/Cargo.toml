@@ -19,9 +19,6 @@ facet = ["dep:typekin-facet", "typekin-facet/traits"]
 # Generated code may use what only a nightly compiler has: `const` traits, the
 # `step` and `pattern_storage` overlays, and `math = core`.
 nightly = ["typekin-macro/nightly", "typekin-facet?/nightly"]
-# Generated code may use `unsafe` where that makes it faster or smaller. The
-# environment variable `TYPEKIN_NO_UNSAFE=1` turns it off again.
-unsafe = ["typekin-macro/unsafe"]
 # The facet crate's float math from `std`: `float_math` on stable, `math = std`.
 facet_std = ["facet", "typekin-facet/std"]
 # The facet crate's `String` text traits, `TextString` and `TextEdit`: a

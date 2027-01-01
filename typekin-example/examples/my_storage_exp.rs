@@ -6,9 +6,10 @@
 //! value moved onto 0 (here `!raw`, since `u32::MAX` is excluded): stable, one
 //! instruction per read and write. `overlay = pattern_storage` stores a
 //! nightly pattern type over the domain's hull: free reads, every value past
-//! the hull a niche, but it needs typekin's `nightly` and `unsafe` features
-//! and `#![feature(pattern_types)]` here, in the crate that declares the type.
-//! `konst = false` avoids the other Rust features that const traits need.
+//! the hull a niche, but it needs the `unsafe` overlay, typekin's `nightly`
+//! feature, and `#![feature(pattern_types)]` here, in the crate that declares
+//! the type. `konst = false` avoids the other Rust features that const traits
+//! need.
 
 #![feature(pattern_types)]
 
@@ -224,7 +225,6 @@ mod __reading {
                 return <T as typekin::facet::Make<Reading, Token>>::make(it);
             }
             #[inline(always)]
-            #[track_caller]
             pub fn try_of<T>(it: T) -> Result<Reading, u32>
             where
                 T: typekin::facet::TryMake<Reading, Token, Rejection = u32>,
@@ -235,15 +235,8 @@ mod __reading {
             #[inline(always)]
             pub const fn raw(self) -> u32 {
                 return {
-                    let raw = {
-                        let raw: u32 = self.0.get();
-                        !raw
-                    };
-                    #[allow(unused_comparisons)]
-                    let held = (0 <= raw) & (raw <= 4000000000);
-                    debug_assert!(held, "typekin storage invariant violated");
-                    unsafe { core::hint::assert_unchecked(held) };
-                    raw
+                    let raw: u32 = self.0.get();
+                    !raw
                 };
             }
             #[cfg(any(
@@ -416,16 +409,19 @@ mod __reading {
                     self::ReadingItems::is_valid(raw),
                     "typekin clamp violated",
                 );
-                return Self({
-                    let value = {
+                return Self(
+                    match core::num::NonZeroU32::new({
                         let raw: u32 = raw;
                         !raw
-                    };
-                    if cfg!(debug_assertions) && value == 0 {
-                        core::panic!("Reading: value outside the stored range")
-                    }
-                    unsafe { core::num::NonZeroU32::new_unchecked(value) }
-                });
+                    }) {
+                        Some(value) => value,
+                        None => {
+                            core::panic!(
+                                "Reading: value outside the stored range"
+                            )
+                        }
+                    },
+                );
             }
             #[doc = " Rounds half away from zero, then clamps to the type's domain. Returns `None` only for NaN."]
             #[must_use]
@@ -459,37 +455,31 @@ mod __reading {
                     self::ReadingItems::is_valid(raw),
                     "typekin clamp violated",
                 );
-                return Some(Self({
-                    let value = {
+                return Some(Self(
+                    match core::num::NonZeroU32::new({
                         let raw: u32 = raw;
                         !raw
-                    };
-                    if cfg!(debug_assertions) && value == 0 {
-                        core::panic!("Reading: value outside the stored range")
-                    }
-                    unsafe { core::num::NonZeroU32::new_unchecked(value) }
-                }));
-            }
-            #[inline(always)]
-            #[track_caller]
-            pub fn try_make(it: u32) -> Result<Self, u32> {
-                return if it <= 4_000_000_000 {
-                    Ok(Self({
-                        let value = {
-                            let raw: u32 = it;
-                            !raw
-                        };
-                        if cfg!(debug_assertions) && value == 0 {
+                    }) {
+                        Some(value) => value,
+                        None => {
                             core::panic!(
                                 "Reading: value outside the stored range"
                             )
                         }
-                        unsafe { core::num::NonZeroU32::new_unchecked(value) }
-                    }))
+                    },
+                ));
+            }
+            #[inline(always)]
+            pub fn try_make(it: u32) -> Result<Self, u32> {
+                if it <= 4_000_000_000 {
+                    if let Some(value) = core::num::NonZeroU32::new({
+                        let raw: u32 = it;
+                        !raw
+                    }) {
+                        return Ok(Self(value));
+                    }
                 }
-                else {
-                    Err(it)
-                };
+                return Err(it);
             }
         }
         impl ReadingItems {
@@ -502,23 +492,15 @@ mod __reading {
             #[inline(always)]
             #[track_caller]
             pub(self) fn or_panic(it: u32) -> Reading {
-                return if it <= 4_000_000_000 {
-                    Reading({
-                        let value = {
-                            let raw: u32 = it;
-                            !raw
-                        };
-                        if cfg!(debug_assertions) && value == 0 {
-                            core::panic!(
-                                "Reading: value outside the stored range"
-                            )
-                        }
-                        unsafe { core::num::NonZeroU32::new_unchecked(value) }
-                    })
+                if it <= 4_000_000_000 {
+                    if let Some(value) = core::num::NonZeroU32::new({
+                        let raw: u32 = it;
+                        !raw
+                    }) {
+                        return Reading(value);
+                    }
                 }
-                else {
-                    core::panic!("Reading: value not in ..=4_000_000_000")
-                };
+                core::panic!("Reading: value not in ..=4_000_000_000")
             }
             #[doc(hidden)]
             #[must_use]
@@ -529,16 +511,19 @@ mod __reading {
                     self::ReadingItems::is_valid(raw),
                     "typekin closure proof violated",
                 );
-                return Reading({
-                    let value = {
+                return Reading(
+                    match core::num::NonZeroU32::new({
                         let raw: u32 = raw;
                         !raw
-                    };
-                    if cfg!(debug_assertions) && value == 0 {
-                        core::panic!("Reading: value outside the stored range")
-                    }
-                    unsafe { core::num::NonZeroU32::new_unchecked(value) }
-                });
+                    }) {
+                        Some(value) => value,
+                        None => {
+                            core::panic!(
+                                "Reading: value outside the stored range"
+                            )
+                        }
+                    },
+                );
             }
             #[must_use]
             #[inline(always)]
@@ -586,45 +571,23 @@ mod __reading {
             }
         }
         impl typekin::proof::IntKin for Reading {
-            const DOMAIN: typekin::proof::IntDomain<Self> = {
-                let domain = typekin::proof::IntDomain::of_unsigned(u32::BITS)
-                    .with_form(typekin::proof::IntForm::new(&[
-                        typekin::proof::IntPiece::new(0, 4000000000),
-                    ]))
-                    .with_extremes(
-                        Self({
-                            let value = {
-                                let raw: u32 = u32::MIN;
-                                !raw
-                            };
-                            if cfg!(debug_assertions) && value == 0 {
-                                core::panic!(
-                                    "Reading: value outside the stored range"
-                                )
-                            }
-                            unsafe {
-                                core::num::NonZeroU32::new_unchecked(value)
-                            }
-                        }),
-                        Self({
-                            let value = {
-                                let raw: u32 = 4000000000;
-                                !raw
-                            };
-                            if cfg!(debug_assertions) && value == 0 {
-                                core::panic!(
-                                    "Reading: value outside the stored range"
-                                )
-                            }
-                            unsafe {
-                                core::num::NonZeroU32::new_unchecked(value)
-                            }
-                        }),
-                    )
-                    .with_domain_dsl("..=4_000_000_000")
-                    .with_declaration(3851194062834027524u64);
-                unsafe { domain.vouched() }
-            };
+            const DOMAIN: typekin::proof::IntDomain<Self>  =  typekin::proof::IntDomain::of_unsigned(u32::BITS).with_form(typekin::proof::IntForm::new(&[typekin::proof::IntPiece::new(0, 4000000000)])).with_extremes(Self(match core::num::NonZeroU32::new({
+                let raw: u32 =  u32::MIN;
+                !raw
+            }){
+                Some(value) => value,
+                None => {
+                    core::panic!("Reading: value outside the stored range")
+                }
+            }), Self(match core::num::NonZeroU32::new({
+                let raw: u32 = 4000000000;
+                !raw
+            }){
+                Some(value) => value,
+                None => {
+                    core::panic!("Reading: value outside the stored range")
+                }
+            })).with_domain_dsl("..=4_000_000_000").with_declaration(3851194062834027524u64);
         }
         impl core::str::FromStr for Reading {
             type Err = ();
@@ -638,23 +601,15 @@ mod __reading {
                         return Err(());
                     }
                 };
-                return if value <= 4_000_000_000 {
-                    Ok(Self({
-                        let value = {
-                            let raw: u32 = value;
-                            !raw
-                        };
-                        if cfg!(debug_assertions) && value == 0 {
-                            core::panic!(
-                                "Reading: value outside the stored range"
-                            )
-                        }
-                        unsafe { core::num::NonZeroU32::new_unchecked(value) }
-                    }))
+                if value <= 4_000_000_000 {
+                    if let Some(value) = core::num::NonZeroU32::new({
+                        let raw: u32 = value;
+                        !raw
+                    }) {
+                        return Ok(Self(value));
+                    }
                 }
-                else {
-                    Err(())
-                };
+                return Err(());
             }
         }
         #[cfg(any(target_pointer_width = "32", target_pointer_width = "64"))]
@@ -774,18 +729,8 @@ mod __reading {
                 return f
                     .debug_tuple("Reading")
                     .field(&{
-                        let raw = {
-                            let raw: u32 = self.0.get();
-                            !raw
-                        };
-                        #[allow(unused_comparisons)]
-                        let held = (0 <= raw) & (raw <= 4000000000);
-                        debug_assert!(
-                            held,
-                            "typekin storage invariant violated"
-                        );
-                        unsafe { core::hint::assert_unchecked(held) };
-                        raw
+                        let raw: u32 = self.0.get();
+                        !raw
                     })
                     .finish();
             }
@@ -800,18 +745,8 @@ mod __reading {
             {
                 return core::hash::Hash::hash(
                     &{
-                        let raw = {
-                            let raw: u32 = self.0.get();
-                            !raw
-                        };
-                        #[allow(unused_comparisons)]
-                        let held = (0 <= raw) & (raw <= 4000000000);
-                        debug_assert!(
-                            held,
-                            "typekin storage invariant violated"
-                        );
-                        unsafe { core::hint::assert_unchecked(held) };
-                        raw
+                        let raw: u32 = self.0.get();
+                        !raw
                     },
                     state,
                 );
@@ -1418,38 +1353,22 @@ mod __reading {
                 "Reading: division by zero";
             const FAILURE_SYNTAX: &'static str = "Reading: text not a u32";
             #[inline(always)]
-            #[track_caller]
             fn try_construct(it: u32) -> Result<Self, u32> {
-                return if it <= 4_000_000_000 {
-                    Ok(Self({
-                        let value = {
-                            let raw: u32 = it;
-                            !raw
-                        };
-                        if cfg!(debug_assertions) && value == 0 {
-                            core::panic!(
-                                "Reading: value outside the stored range"
-                            )
-                        }
-                        unsafe { core::num::NonZeroU32::new_unchecked(value) }
-                    }))
+                if it <= 4_000_000_000 {
+                    if let Some(value) = core::num::NonZeroU32::new({
+                        let raw: u32 = it;
+                        !raw
+                    }) {
+                        return Ok(Self(value));
+                    }
                 }
-                else {
-                    Err(it)
-                };
+                return Err(it);
             }
             #[inline(always)]
             fn raw(self) -> u32 {
                 return {
-                    let raw = {
-                        let raw: u32 = self.0.get();
-                        !raw
-                    };
-                    #[allow(unused_comparisons)]
-                    let held = (0 <= raw) & (raw <= 4000000000);
-                    debug_assert!(held, "typekin storage invariant violated");
-                    unsafe { core::hint::assert_unchecked(held) };
-                    raw
+                    let raw: u32 = self.0.get();
+                    !raw
                 };
             }
         }

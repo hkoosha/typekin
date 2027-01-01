@@ -1262,7 +1262,8 @@ mod tests {
 
             assert_eq!(
                 error.to_string(),
-                "float types support only the int, point, and checked overlays",
+                "float types support only the int, point, checked, and unsafe \
+                overlays",
                 "{input}",
             );
             assert_eq!(

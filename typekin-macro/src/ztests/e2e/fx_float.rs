@@ -408,6 +408,7 @@ pub(crate) struct EvenTicks(u32);
 
 #[typekin::ieee_float(
     with = external,
+    overlay = unsafe,
     domain = 0.0..=33554432.0,
     friend = [
         Within for Sample,

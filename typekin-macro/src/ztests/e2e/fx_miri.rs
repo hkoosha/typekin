@@ -1,15 +1,13 @@
 use crate::*;
 
-/// Tests of the `unsafe` forms (ADR 0011) on valid values, under Miri.
+/// Tests of the `unsafe` forms (ADR 0011) on valid values, under Miri. They run
+/// with [`ALWAYS_UNSAFE`], so the types need no overlay for it.
 pub(crate) const MIRI_SOUND: Fixture = Fixture {
     name: "miri_sound",
     toolchain: Toolchain::Nightly,
     target: None,
     header: "",
-    features: &[
-        "facet",
-        "unsafe",
-    ],
+    features: &["facet"],
     dependencies: "",
 };
 
@@ -21,7 +19,6 @@ pub(crate) const MIRI_PATTERN: Fixture = Fixture {
     features: &[
         "facet",
         "nightly",
-        "unsafe",
     ],
     ..MIRI_SOUND
 };
@@ -151,13 +148,13 @@ pub(crate) const MIRI_PATTERN_STORAGE: Case = Case {
     source: r#"
 #[typekin::integral(
     domain = -50..=50 & !{7},
-    overlay = pattern_storage,
+    overlay = [pattern_storage, unsafe],
 )]
 pub struct Level(i8);
 
 #[typekin::integral(
     domain = ..=4_294_967_290,
-    overlay = pattern_storage,
+    overlay = [pattern_storage, unsafe],
 )]
 pub struct Reading(u32);
 

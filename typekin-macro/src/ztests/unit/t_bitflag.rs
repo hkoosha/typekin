@@ -355,6 +355,50 @@ mod tests {
     }
 
     #[test]
+    fn rejects_the_unsafe_overlay_in_integral_at_its_name() {
+        let it = "integral = [domain = ..=3, overlay = unsafe]";
+        let this = syn::parse_str::<Cfg>(it);
+        assert!(this.is_err(), "{it}");
+        let error = this.unwrap_err();
+
+        assert_eq!(
+            error.to_string(),
+            "`unsafe` belongs on the bitflag root, not in integral = [..]",
+        );
+        assert_eq!(error.span().start().column, it.find("unsafe").unwrap());
+    }
+
+    #[test]
+    fn root_rejects_an_overlay_other_than_a_plain_unsafe() {
+        for (overlay, at, expected) in [
+            (
+                "sequential",
+                "sequential",
+                "only the `unsafe` overlay is supported here, not `sequential`",
+            ),
+            ("[unsafe, unsafe]", "unsafe", "duplicated overlay"),
+            (
+                "unsafe { with = hash }",
+                "hash",
+                "`with` and `without` belong on the type itself here, not in \
+                the `unsafe` overlay",
+            ),
+        ] {
+            let it = format!("repr = u8, overlay = {overlay}");
+            let this = syn::parse_str::<Cfg>(&it);
+            assert!(this.is_err(), "{it}");
+            let error = this.unwrap_err();
+
+            assert_eq!(error.to_string(), expected, "{it}");
+            assert_eq!(
+                error.span().start().column,
+                it.rfind(at).unwrap(),
+                "{it}",
+            );
+        }
+    }
+
+    #[test]
     fn accepts_integral_storage_overlays() {
         for overlay in [
             "enum_storage",

@@ -242,16 +242,17 @@ Examples include:
 - `with = [serde]` accepts a direct dependency on caller-visible Serde paths;
 - operation flags select which generated behavior becomes part of the public API.
 
-The same holds for generated `unsafe` code, which is off by default. The Cargo feature `unsafe` lets LLVM see the domain
-and lets other types skip checks. It rests only on validations that have run and on proofs that typekin's own tests
-verify once, as a compiler's are, and it is visible to rustc's `unsafe_code` lint at each type's name. Its cost is that
-a value built outside its domain by user `unsafe` code becomes undefined behavior rather than an invalid value. Cargo
-unifies features, so one crate accepts that cost for every typekin type of the build. Whoever runs the build can refuse
-it with `TYPEKIN_NO_UNSAFE=1`.
+The same holds for generated `unsafe` code, which is off by default. The author of a type permits it with the overlay
+`unsafe`. It lets LLVM see the domain and lets other types skip checks. It rests only on validations that have run and
+on proofs that typekin's own tests verify once, as a compiler's are, and it is visible to rustc's `unsafe_code` lint at
+the type's name. Its cost is that a value built outside its domain by user `unsafe` code becomes undefined behavior
+rather than an invalid value. The author knows how values reach the type, so the author accepts that cost, for this type
+only. Whoever runs the build has the last word for all types: `TYPEKIN_UNSAFE=always_forbidden` rules generated `unsafe`
+out, and `always_required` asks for it everywhere.
 
 Configuration is not free. Each type-wide key, each value of one, and each Cargo feature multiplies with the overlays,
-`konst`, `unsafe`, and `external`, and every combination it opens is API to test and document. A new one therefore needs
-a workload the existing ones cannot express; a preference or a hedge is not enough. Where one choice for the whole build
+`konst`, and `external`, and every combination it opens is API to test and document. A new one therefore needs a
+workload the existing ones cannot express; a preference or a hedge is not enough. Where one choice for the whole build
 serves, it is preferred to a choice on every type.
 
 Unsupported combinations should fail during macro expansion with a diagnostic at the relevant configuration span. They

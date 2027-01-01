@@ -7,8 +7,8 @@ results.
     python3 xscript/hot_map_exact/bench.py --toolchain nightly --levels 2
 
 It builds `bench.rs` against the typekin of this checkout with cargo's release
-profile, under `target/hot_map_exact/`: once with typekin's `unsafe` feature and
-once without it.
+profile, under `target/hot_map_exact/`: once with `unsafe` in every type, by
+`TYPEKIN_UNSAFE=always_required`, and once without it.
 """
 
 import argparse
@@ -28,14 +28,15 @@ WORK = ROOT / "target" / "hot_map_exact"
 RUNS = 3
 # The columns: the build (the features of `bench.rs`) and the variant in it.
 VARIANTS = {
-    ("unsafe", "friend_u128"): "`unsafe`: `u128`",
-    ("unsafe", "friend_exact"): "`unsafe`: exact",
+    ("trusted", "friend_u128"): "`unsafe`: `u128`",
+    ("trusted", "friend_exact"): "`unsafe`: exact",
     ("", "friend_u128"): "safe: `u128`",
     ("", "friend_exact"): "safe: exact",
     ("", "unknown_u128"): "unknown: `u128`",
     ("", "unknown_exact"): "unknown: exact",
 }
-BUILDS = ("unsafe", "")
+# `TYPEKIN_UNSAFE` of each build. No type of `bench.rs` has the `unsafe` overlay.
+BUILDS = {"trusted": "always_required", "": "auto"}
 Variant = tuple[str, str]
 MODES = {
     "call": "ns per call",
@@ -53,7 +54,7 @@ def build(toolchain: str, level: str, features: str) -> tuple[Path, str]:
         '[package]\nname = "bench"\nversion = "0.0.0"\nedition = "2024"\n\n'
         "[workspace]\n\n"
         f'[[bin]]\nname = "bench"\npath = "{HERE / "bench.rs"}"\n\n'
-        '[features]\nunsafe = ["typekin/unsafe"]\n\n'
+        "[features]\ntrusted = []\n\n"
         f'[dependencies]\ntypekin = {{ path = "{ROOT / "typekin"}" }}\n\n'
         f"[profile.release]\nopt-level = {level if level.isdigit() else repr(level)}\n"
         "codegen-units = 1\n"
@@ -63,7 +64,8 @@ def build(toolchain: str, level: str, features: str) -> tuple[Path, str]:
     # Its own target directory, whatever the caller's cargo configuration says.
     command += ["--features", features, "--target-dir", str(crate / "target"), "--", f"--emit=link,asm={assembly}"]
     command += ["-Csymbol-mangling-version=v0"]
-    subprocess.run(command, check=True, cwd=crate, env=environment())
+    env = environment() | {"TYPEKIN_UNSAFE": BUILDS[features]}
+    subprocess.run(command, check=True, cwd=crate, env=env)
     return crate / "target/release/bench", assembly.read_text()
 
 

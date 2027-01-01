@@ -1913,7 +1913,7 @@ impl TextMaker {
         // SAFETY (U8): every ingress checks the declared facts or proves
         // them from a vouched source. A visible field publishes no
         // restrictions. `into_inner` always returns this owner.
-        let value = match zz::UNSAFE {
+        let value = match zz::allows_unsafe(self.cfg.unsafe_requested) {
             true => zz::unsafe_block(ty.span(), quote! { #value.vouched() }),
             false => value,
         };

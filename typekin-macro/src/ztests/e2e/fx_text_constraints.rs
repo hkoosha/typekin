@@ -108,20 +108,25 @@ pub(crate) struct PinCode(String);
 
 // Friends between declarative types.
 
-/// A source: short lower-case words.
+/// A source: short lower-case words. It vouches for them.
 #[typekin::text(
     len = 1..=8,
     chars = ascii_lowercase,
     without = external,
+    overlay = unsafe,
 )]
 pub(crate) struct Word(String);
 
-/// Every `Word` is a `Phrase`: where `Word` vouches, its construction skips
-/// validation.
+/// `Word` without the promise.
+#[typekin::text(len = 1..=8, chars = ascii_lowercase)]
+pub(crate) struct LooseWord(String);
+
+/// Every `Word` and every `LooseWord` is a `Phrase`. Only `Word` vouches for
+/// that, so only its values are not checked again.
 #[typekin::text(
     len = 1..=64,
     chars = [ascii_lowercase, ' '],
-    friend = Make for Word,
+    friend = [Make for Word, Make for LooseWord],
 )]
 pub(crate) struct Phrase(String);
 
@@ -151,28 +156,33 @@ pub(crate) const fn not_stop(value: &str) -> bool {
 )]
 pub(crate) struct Command(String);
 
-/// A literal-domain source whose literals all pass `Phrase`'s constraints.
-#[typekin::text(domain = {"red", "green"})]
+/// A literal-domain source whose literals all pass `Tint`'s constraints. It
+/// vouches for them.
+#[typekin::text(domain = {"red", "green"}, overlay = unsafe)]
 pub(crate) struct Hue(String);
 
-/// Every `Hue` is a `Tint`: where `Hue` vouches, its construction skips
-/// validation.
+/// `Hue` without the promise.
+#[typekin::text(domain = {"red", "green"})]
+pub(crate) struct LooseHue(String);
+
+/// Every `Hue` and every `LooseHue` is a `Tint`. Only `Hue` vouches for that, so
+/// only its values are not checked again.
 #[typekin::text(
     len = 1..=8,
     chars = ascii_lowercase,
-    friend = Make for Hue,
+    friend = [Make for Hue, Make for LooseHue],
     without = external,
 )]
 pub(crate) struct Tint(String);
 
 /// A source whose field code outside it can write: it publishes every
 /// length and character.
-#[typekin::text(len = 1..=8, chars = ascii_lowercase)]
+#[typekin::text(len = 1..=8, chars = ascii_lowercase, overlay = unsafe)]
 pub(crate) struct OpenWord(pub String);
 
 /// A literal-domain source whose field code outside it can write: it
 /// publishes no literal domain.
-#[typekin::text(domain = {"red", "green"})]
+#[typekin::text(domain = {"red", "green"}, overlay = unsafe)]
 pub(crate) struct OpenHue(pub String);
 
 /// Would imply a private `OpenWord`'s or `OpenHue`'s constraints.
@@ -186,7 +196,7 @@ pub(crate) struct Sentence(String);
 /// A literal superset of `Hue`, but not of the writable `OpenHue`.
 #[typekin::text(
     domain = {"red", "green", "blue"},
-    friend = [Make for Hue, Make for OpenHue],
+    friend = [Make for Hue, Make for LooseHue, Make for OpenHue],
 )]
 pub(crate) struct Paint(String);
 
@@ -231,6 +241,22 @@ pub(crate) fn hue_outside(text: &str) -> Hue {
     // domain, which these tests probe.
     return unsafe {
         ::core::mem::transmute::<String, Hue>(String::from(text))
+    };
+}
+
+/// The same for `LooseWord`.
+pub(crate) fn loose_word_outside(text: &str) -> LooseWord {
+    // SAFETY: as in `word_outside`.
+    return unsafe {
+        ::core::mem::transmute::<String, LooseWord>(String::from(text))
+    };
+}
+
+/// The same for `LooseHue`.
+pub(crate) fn loose_hue_outside(text: &str) -> LooseHue {
+    // SAFETY: as in `hue_outside`.
+    return unsafe {
+        ::core::mem::transmute::<String, LooseHue>(String::from(text))
     };
 }
 

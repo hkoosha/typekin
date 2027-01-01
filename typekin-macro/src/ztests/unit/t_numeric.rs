@@ -106,16 +106,19 @@ mod tests {
     }
 
     #[test]
-    fn fixed_overlay_parser_rejects_overlay_override() {
-        let input = "konst = false, overlay = wrapping";
+    fn fixed_overlay_macro_rejects_another_overlay() {
+        let input = "konst = false, overlay = [delta, unsafe, wrapping]";
         let this = overlay_config(OverlayKind::Delta, input);
         let error = this.unwrap_err();
 
-        assert_eq!(error.to_string(), "overlay is selected by this macro");
+        assert_eq!(
+            error.to_string(),
+            "`delta` takes only the overlays `delta` and `unsafe`"
+        );
         assert_eq!(error.span().start().line, 1, "{input}");
         assert_eq!(
             error.span().start().column,
-            input.find("overlay").unwrap(),
+            input.find("wrapping").unwrap(),
             "{input}",
         );
     }
@@ -1451,8 +1454,8 @@ mod tests {
         assert_fails_at(&failure, input, "self");
     }
 
-    /// Without the feature `unsafe`, no generated code uses it.
-    #[cfg(all(test, not(feature = "unsafe")))]
+    /// Without the overlay `unsafe`, no generated code uses it.
+    #[cfg(test)]
     mod unsafe_off {
         use super::*;
 
@@ -1494,14 +1497,14 @@ mod tests {
         }
     }
 
-    /// What the feature `unsafe` changes.
-    #[cfg(all(test, feature = "unsafe"))]
+    /// What the overlay `unsafe` changes.
+    #[cfg(test)]
     mod unsafe_on {
         use super::*;
 
         #[test]
         fn enum_storage_builds_by_transmute() {
-            let input = "domain = ..=100";
+            let input = "domain = ..=100, overlay = unsafe";
             let source = "struct Code(u8);";
             let expansion = item_expansion(input, source).to_string();
 
@@ -1510,7 +1513,7 @@ mod tests {
 
         #[test]
         fn reads_assume_the_hull() {
-            let input = "domain = ..=1000";
+            let input = "domain = ..=1000, overlay = unsafe";
             let source = "struct Code(u32);";
             let expansion = item_expansion(input, source).to_string();
 
@@ -1519,7 +1522,7 @@ mod tests {
 
         #[test]
         fn automatic_enum_storage_rejects_an_explicit_as_ref() {
-            let input = "domain = ..=100, with = as_ref";
+            let input = "domain = ..=100, overlay = unsafe, with = as_ref";
             let source = "struct Percent(u8);";
             let error = item_error(input, source);
 
@@ -1532,7 +1535,7 @@ mod tests {
 
         #[test]
         fn layout_doc_states_enum_storage() {
-            let input = "domain = ..=100";
+            let input = "domain = ..=100, overlay = unsafe";
             let source = "struct Code(u8);";
             let expansion = item_expansion(input, source).to_string();
 
@@ -1544,7 +1547,7 @@ mod tests {
 
         #[test]
         fn layout_doc_states_narrow_enum_storage() {
-            let input = "domain = ..=200, overlay = narrow_storage";
+            let input = "domain = ..=200, overlay = [narrow_storage, unsafe]";
             let source = "struct Code(u32);";
             let expansion = item_expansion(input, source).to_string();
 
@@ -1556,7 +1559,7 @@ mod tests {
 
         #[test]
         fn non_zero_storage_calls_unsafe_code() {
-            let input = "domain = 1..=1000";
+            let input = "domain = 1..=1000, overlay = unsafe";
             let source = "struct Count(u32);";
             let expansion = item_expansion(input, source);
 
@@ -1586,6 +1589,18 @@ mod tests {
                 input.find("step").unwrap(),
                 "{input}",
             );
+        }
+
+        #[test]
+        fn pattern_storage_needs_the_nightly_feature() {
+            let input = "domain = ..=100, overlay = [pattern_storage, unsafe]";
+            let error = item_failure(input, "struct Code(u32);");
+
+            assert_eq!(
+                error.to_string(),
+                "pattern storage needs typekin's `nightly` feature",
+            );
+            assert_fails_at(&error, input, "pattern_storage");
         }
 
         #[test]
@@ -1733,38 +1748,15 @@ mod tests {
         }
     }
 
-    /// Pattern storage needs two features.
-    #[cfg(all(test, not(all(feature = "nightly", feature = "unsafe"))))]
-    mod pattern_storage_off {
-        use super::*;
-
-        #[test]
-        fn pattern_storage_needs_the_nightly_and_unsafe_features() {
-            let input = "domain = ..=100, overlay = pattern_storage";
-            let source = "struct Code(u32);";
-            let error = item_failure(input, source);
-
-            assert_eq!(
-                error.to_string(),
-                "pattern storage needs typekin's `nightly` and `unsafe` \
-                features",
-            );
-            assert_eq!(
-                error.span().start().column,
-                input.find("pattern").unwrap(),
-                "{input}",
-            );
-        }
-    }
-
-    #[cfg(all(test, feature = "nightly", feature = "unsafe"))]
+    /// Pattern storage also needs the overlay `unsafe`.
+    #[cfg(all(test, feature = "nightly"))]
     mod pattern_storage {
         use super::*;
 
         #[test]
         fn needs_a_domain() {
             let input = "
-                overlay = pattern_storage,
+                overlay = [pattern_storage, unsafe],
             ";
             let source = "struct Code(u32);";
             let error = item_error(input, source);
@@ -1780,7 +1772,7 @@ mod tests {
         fn needs_a_private_field() {
             let input = "
                 domain = ..=100,
-                overlay = pattern_storage,
+                overlay = [pattern_storage, unsafe],
             ";
             let source = "struct Code(pub u32);";
             let error = item_error(input, source);
@@ -1792,7 +1784,7 @@ mod tests {
         fn needs_a_domain_narrower_than_the_raw_type() {
             let input = "
                 domain = !{5},
-                overlay = pattern_storage,
+                overlay = [pattern_storage, unsafe],
             ";
             let source = "struct Code(u32);";
             let error = item_error(input, source);
@@ -1807,7 +1799,7 @@ mod tests {
         fn rejects_as_ref() {
             let input = "
                 domain = ..=100,
-                overlay = pattern_storage,
+                overlay = [pattern_storage, unsafe],
                 with = as_ref
             ";
             let source = "struct Code(u32);";
@@ -1824,7 +1816,7 @@ mod tests {
         fn writes_clone_and_comparisons_by_hand() {
             let input = "
                 domain = ..=100,
-                overlay = pattern_storage,
+                overlay = [pattern_storage, unsafe],
             ";
             let source = "struct Code(u32);";
             let expansion = item_expansion(input, source).to_string();
@@ -1836,16 +1828,34 @@ mod tests {
                 "{expansion}",
             );
         }
+
+        #[cfg(test)]
+        mod unsafe_off {
+            use super::*;
+
+            #[test]
+            fn needs_the_unsafe_overlay() {
+                let input = "domain = ..=100, overlay = pattern_storage";
+                let error = item_failure(input, "struct Code(u32);");
+
+                assert_eq!(
+                    error.to_string(),
+                    "pattern storage needs the `unsafe` overlay: `overlay = \
+                    [pattern_storage, unsafe]`",
+                );
+                assert_fails_at(&error, input, "pattern_storage");
+            }
+        }
     }
 
-    /// `step` beside the feature `unsafe`.
-    #[cfg(all(test, feature = "nightly", feature = "unsafe"))]
+    /// `step` beside the overlay `unsafe`.
+    #[cfg(all(test, feature = "nightly"))]
     mod step_with_unsafe {
         use super::*;
 
         #[test]
         fn wrapping_step_calls_no_unsafe_code_beside_vouching() {
-            let input = "overlay = [wrapping {}, step]";
+            let input = "overlay = [wrapping {}, step, unsafe]";
             let source = "struct Code(u8);";
             let expansion = item_expansion(input, source);
 
@@ -1923,7 +1933,7 @@ mod storage_type {
     }
 
     /// The domain is too large for an enum, which narrow storage would use with
-    /// the feature `unsafe`.
+    /// `unsafe`.
     #[test]
     fn storage_overlay_chooses_the_storage() {
         for (overlay, expected) in [
@@ -1982,7 +1992,16 @@ mod storage_type {
         assert_eq!(storage, ":: core :: num :: NonZeroU32", "{config}");
     }
 
-    #[cfg(all(test, not(feature = "unsafe")))]
+    #[test]
+    fn explicit_as_ref_without_the_unsafe_overlay_keeps_the_primitive() {
+        let config = "domain = ..=100, with = as_ref";
+        let storage = storage_of(config, "struct Code(u32);");
+
+        assert_eq!(storage, "u32", "{config}");
+    }
+
+    /// Without the overlay `unsafe`, only a storage overlay changes the storage.
+    #[cfg(test)]
     mod unsafe_off {
         use super::*;
 
@@ -1995,26 +2014,36 @@ mod storage_type {
         }
     }
 
-    #[cfg(all(test, feature = "unsafe"))]
+    /// What the overlay `unsafe` stores differently.
+    #[cfg(test)]
     mod unsafe_on {
         use super::*;
 
         #[test]
         fn small_domain_takes_an_enum() {
-            let config = "domain = ..=100";
+            let config = "domain = ..=100, overlay = unsafe";
+            let storage = storage_of(config, "struct Code(u32);");
+
+            assert_eq!(storage, "CodeStorage", "{config}");
+        }
+
+        #[test]
+        fn the_overlay_is_also_spelled_with_a_capital() {
+            let config = "domain = ..=100, overlay = Unsafe";
             let storage = storage_of(config, "struct Code(u32);");
 
             assert_eq!(storage, "CodeStorage", "{config}");
         }
     }
 
-    #[cfg(all(test, feature = "nightly", feature = "unsafe"))]
+    #[cfg(all(test, feature = "nightly"))]
     mod pattern {
         use super::*;
 
         #[test]
         fn pattern_storage_overlay_chooses_a_pattern_type() {
-            let config = "domain = ..=1000, overlay = pattern_storage";
+            let config =
+                "domain = ..=1000, overlay = [pattern_storage, unsafe]";
             let storage = storage_of(config, "struct Code(u32);");
 
             assert!(storage.contains("pattern_type !"), "{config}: {storage}");

@@ -48,7 +48,6 @@ use crate::typ::numeric::overlay::{
     OverlayKind,
     Slot,
 };
-use crate::typ::numeric::storage::generates_unsafe;
 
 /// What to calculate.
 #[derive(Clone, Copy)]
@@ -509,7 +508,7 @@ impl Maker {
             }
             Arithmetic::Checked => self.fits(spec, Self::slot_rhs(spec, slot)),
             Arithmetic::Primitive => {
-                generates_unsafe(self.el)
+                self.ctx.cfg.generates_unsafe(self.el)
                     && self.fits(spec, Self::slot_rhs(spec, slot))
             }
             Arithmetic::PrimitiveWrapping | Arithmetic::Saturating => false,
@@ -537,7 +536,7 @@ impl Maker {
     ) -> Option<TokenStream> {
         let cfg = &self.ctx.cfg;
         if !matches!(spec.op, Op::Add | Op::Sub | Op::Mul)
-            || !generates_unsafe(self.el)
+            || !cfg.generates_unsafe(self.el)
             || !cfg.owns_value()
         {
             return None;

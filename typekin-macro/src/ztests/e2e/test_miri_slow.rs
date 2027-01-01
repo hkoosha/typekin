@@ -23,6 +23,7 @@ mod tests {
                 &MIRI_VISIBLE_FIELD,
                 &MIRI_LYING_SOURCES,
             ]),
+            ALWAYS_UNSAFE,
         );
 
         assert_compiles(&checked, &MIRI_ENUM_STORAGE);
@@ -30,14 +31,22 @@ mod tests {
 
     #[test]
     fn pattern_storage_is_sound_on_valid_values() {
-        let checked = miri(&MIRI_PATTERN, &cases(&[&MIRI_PATTERN_STORAGE]));
+        let checked = miri(
+            &MIRI_PATTERN,
+            &cases(&[&MIRI_PATTERN_STORAGE]),
+            ALWAYS_UNSAFE,
+        );
 
         assert_compiles(&checked, &MIRI_PATTERN_STORAGE);
     }
 
     #[test]
     fn a_broken_assumption_is_undefined() {
-        let checked = miri(&MIRI_UNDEFINED, &cases(&[&MIRI_READ_OUTSIDE]));
+        let checked = miri(
+            &MIRI_UNDEFINED,
+            &cases(&[&MIRI_READ_OUTSIDE]),
+            ALWAYS_UNSAFE,
+        );
 
         assert_undefined(&checked);
     }

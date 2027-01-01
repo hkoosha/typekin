@@ -57,6 +57,10 @@ use crate::typ::numeric::cfg::{
     TypeWide,
 };
 use crate::typ::numeric::flags::NumericFlag;
+use crate::typ::numeric::overlay::{
+    OverlayKind,
+    parse_unsafe_overlay,
+};
 use crate::typing::marker_tree;
 
 /// All settings of a bitflag.
@@ -183,6 +187,9 @@ impl Cfg {
                     return repr.fail("repr must be an integer type");
                 }
             }
+            Key::Overlay => {
+                self.wide.unsafe_requested = parse_unsafe_overlay(rest)?;
+            }
             Key::With => self.settings.parse(rest, true)?,
             Key::Without => self.settings.parse(rest, false)?,
             Key::Friend => {
@@ -225,6 +232,11 @@ fn parse_integral(content: ParseStream) -> syn::Result<numeric::cfg::Cfg> {
             .ty_out
             .my_span()
             .fail("bitflag integral configuration does not support produce");
+    }
+    if let Some(span) = int.overlay.span_of(OverlayKind::Unsafe) {
+        return span.fail(
+            "`unsafe` belongs on the bitflag root, not in integral = [..]",
+        );
     }
     if let Some(overlay) = int.overlay.beyond_storage() {
         return overlay.span().fail(

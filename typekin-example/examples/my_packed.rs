@@ -1,9 +1,10 @@
 //! Packed records: a named-field struct becomes a transparent `u32` whose
 //! fields are typed bit windows. rustc proves that every value of each field
-//! type fits its window, so `make` and the `with_*` setters cannot fail. They
-//! still check the record. With typekin's `unsafe` feature, every field type
-//! vouches for its values, and they don't. Raw ingress (`try_make`) checks the
-//! fields and the unclaimed bits.
+//! type fits its window, so `make` and the `with_*` setters cannot fail. Here
+//! every field type has the `unsafe` overlay and vouches for its values, so
+//! release builds do not check the record again. They would if one field type
+//! had no such overlay. Raw ingress (`try_make`) checks the fields and the
+//! unclaimed bits.
 
 #![cfg_attr(
     feature = "nightly",
@@ -19,13 +20,13 @@
     )
 )]
 
-#[typekin::integral(domain = 1..)]
+#[typekin::integral(domain = 1.., overlay = unsafe)]
 pub struct PageId(u8);
 
-#[typekin::integral(domain = ..64)]
+#[typekin::integral(domain = ..64, overlay = unsafe)]
 pub struct Version(u8);
 
-#[typekin::bitflag(repr = u8)]
+#[typekin::bitflag(repr = u8, overlay = unsafe)]
 pub enum PageState {
     Dirty = 0b01,
     Pinned = 0b10,

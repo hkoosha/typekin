@@ -2,8 +2,7 @@
 //! stable-const inherent counterparts. They must inline
 //! into the code a hand-written operation gives. Validation fails through
 //! the facet crate's `fail`, written out here; the probes that panic take their
-//! caller's location. Built without the feature `unsafe`, on primitive
-//! storage.
+//! caller's location. Built in safe code, on primitive storage.
 #![allow(
     clippy::unnecessary_literal_unwrap,
     reason = "raw probes are written as the generated code they are compared with"

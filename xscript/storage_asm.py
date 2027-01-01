@@ -4,8 +4,9 @@ measurement: the x86-64 code of probes over `overlay = narrow_storage` and over
 `int` arithmetic that a proof shows free of overflow, between two typekin
 trees, and `size_of::<Option<W>>()` of the narrow types.
 
-Both need typekin's `unsafe` feature, which the crates enable. It writes one
-binary crate per tree under `target/storage_asm/<label>/`
+Both need `unsafe`, which the builds turn on for every type with
+`TYPEKIN_UNSAFE=always_required`. It writes one binary crate per tree under
+`target/storage_asm/<label>/`
 (the same probes against each tree's `typekin`), builds it once per
 opt-level with `cargo rustc --release -- --emit asm` (one codegen unit),
 runs it for the sizes, and prints per probe and opt-level the instruction
@@ -145,7 +146,7 @@ publish = false
 [workspace]
 
 [dependencies]
-typekin = {{ path = "{typekin / 'typekin'}", features = ["unsafe"] }}
+typekin = {{ path = "{typekin / 'typekin'}" }}
 
 [profile.release]
 codegen-units = 1
@@ -166,7 +167,11 @@ def build(
     (crate / "Cargo.toml").write_text(manifest(f"storage_asm_{side}", typekin))
     (crate / "src" / "main.rs").write_text(SOURCE)
     target = work / f"target_{side}"
-    env = dict(os.environ, CARGO_PROFILE_RELEASE_OPT_LEVEL=opt_level)
+    env = dict(
+        os.environ,
+        CARGO_PROFILE_RELEASE_OPT_LEVEL=opt_level,
+        TYPEKIN_UNSAFE="always_required",
+    )
     common = ["--offline", "--quiet", "--manifest-path", str(crate / "Cargo.toml")]
     subprocess.run(
         ["cargo", "+nightly", "rustc", "--release", *common, "--target-dir",

@@ -1,7 +1,7 @@
 //! `Rescale` friends (ADR 0027) call `proof::internal::hot::rescale` with and
 //! without the facet crate; the same code should result, and match the
-//! hand-written arithmetic of the same map. Built with the feature `unsafe`:
-//! only there does `Gauge`, the source, vouch for its hull, so that its
+//! hand-written arithmetic of the same map. Built with
+//! `TYPEKIN_UNSAFE=always_required`: only there does `Gauge`, the source, vouch for its hull, so that its
 //! targets map without clamping the source. Small targets then get enum
 //! storage (`GaugeEnum`), whose map clamps its steps; `plain_storage` keeps
 //! the others on the primitive, whose map does not.

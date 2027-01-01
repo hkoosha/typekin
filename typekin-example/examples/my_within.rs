@@ -1,7 +1,8 @@
 //! Proven friendship: with `Within for Source`, rustc proves at compile time
-//! that every value of the source lies in the target's domain. With typekin's
-//! `unsafe` feature, the sources vouch for their values, so `of` skips
-//! validation and compiles to a plain cast. Without it, `of` checks them.
+//! that every value of the source lies in the target's domain. `Percent` and
+//! `Port` have the `unsafe` overlay: they vouch for their values, so `of` skips
+//! validation and compiles to a plain cast. For a source without the overlay,
+//! such as `Share`, `of` still checks the value.
 //! `Make for Source` validates what the source's domain does not prove: `of`
 //! panics on an invalid value, `try_of` returns it: `Some(0)`, because
 //! `None` would mean a value that does not fit `u8`.
@@ -20,10 +21,10 @@
     )
 )]
 
-#[typekin::integral(domain = ..=100)]
+#[typekin::integral(domain = ..=100, overlay = unsafe)]
 pub struct Percent(u8);
 
-#[typekin::integral(domain = 1..=1023 | 49_152..)]
+#[typekin::integral(domain = 1..=1023 | 49_152.., overlay = unsafe)]
 pub struct Port(u16);
 
 #[typekin::integral(

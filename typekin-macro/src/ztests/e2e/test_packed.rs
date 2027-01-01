@@ -826,7 +826,7 @@ mod nightly {
     }
 }
 
-#[cfg(all(test, feature = "unsafe"))]
+#[cfg(test)]
 mod vouched {
     use super::*;
 
@@ -838,13 +838,13 @@ mod vouched {
     }
 }
 
-#[cfg(all(test, not(feature = "unsafe")))]
-mod unvouched_by_default {
+#[cfg(test)]
+mod unsafe_off {
     use super::*;
 
     #[test]
     fn a_record_does_not_vouch() {
-        let domain = Gapped::DOMAIN;
+        let domain = LowRecord::DOMAIN;
 
         assert!(!domain.is_vouched());
     }

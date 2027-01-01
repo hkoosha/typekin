@@ -1,7 +1,7 @@
 //! The assembly fixture crate. Every `asm_case_*.rs` is one of its modules;
 //! one crate is built per target, opt-level and [`Mode`] under
-//! [`fixture_root`]. A Cargo feature counts for a whole build, so each case
-//! names the modes it is built in, and a case that contrasts safe code with
+//! [`fixture_root`]. Cargo features and `TYPEKIN_UNSAFE` count for a whole
+//! build, so each case names the modes it is built in, and a case that contrasts safe code with
 //! `unsafe` code is one source built in both. Keeping modes in separate
 //! crates also prevents LLVM merging a probe with its twin. Each test
 //! compares its own case symbol by symbol.
@@ -30,6 +30,7 @@ use std::sync::{
 use proc_macro2::TokenTree;
 
 use crate::{
+    ALWAYS_UNSAFE,
     Operation,
     OptLevel,
     exe,
@@ -57,7 +58,7 @@ struct Mode {
     /// The types take the facet crate's traits. Otherwise the build has no
     /// facet crate, and every type gets `without = external`.
     facet: bool,
-    /// Typekin's feature `unsafe`.
+    /// Every type uses `unsafe` ([`ALWAYS_UNSAFE`]).
     vouches: bool,
     /// Typekin's feature `nightly`.
     nightly: bool,
@@ -346,7 +347,6 @@ impl Mode {
     fn features(self) -> String {
         let features = [
             (self.facet, "facet_std"),
-            (self.vouches, "unsafe"),
             (self.nightly, "nightly"),
         ];
         let enabled = features
@@ -760,9 +760,14 @@ impl Build {
         let root = fixture_root();
         let directory = root.join(name);
         // The mode-specific binaries have distinct names, but Cargo can
-        // reuse the macro and proof crates across modes at this level.
+        // reuse the macro and proof crates across modes at this level. Not
+        // across `TYPEKIN_UNSAFE`: every change of it builds the macro again.
+        let shared = Mode {
+            vouches: mode.vouches,
+            ..Mode::DEFAULT
+        };
         let target_dir = root
-            .join(crate_name(Mode::DEFAULT, target, opt_level))
+            .join(crate_name(shared, target, opt_level))
             .join("target");
         return Self::new_in(
             name,
@@ -797,6 +802,11 @@ impl Build {
         seed_lock(directory);
 
         let mut command = fixture_cargo();
+        if mode.vouches {
+            for &(name, value) in ALWAYS_UNSAFE {
+                command.env(name, value.expect("the variable has a value"));
+            }
+        }
         command
             .arg(nightly_toolchain())
             .arg(if target.is_some() { "rustc" } else { "build" })
@@ -835,10 +845,11 @@ impl Build {
         exe("build_asm_fixture", command);
 
         let label = format!(
-            "{} at opt-level {}, features {}",
+            "{} at opt-level {}, features {}{}",
             target.unwrap_or("host"),
             opt_level.cargo_value(),
-            mode.features()
+            mode.features(),
+            if mode.vouches { ", always unsafe" } else { "" },
         );
         return Self::read(label, name, binary);
     }

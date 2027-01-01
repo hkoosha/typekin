@@ -481,7 +481,7 @@ mod __display_name {
             }
         }
         impl typekin::proof::TextKin for DisplayName {
-            const DOMAIN: typekin::proof::TextDomain<Self> =
+            const DOMAIN: typekin::proof::TextDomain<Self> = unsafe {
                 typekin::proof::TextDomain::<DisplayName>::new(
                     typekin::proof::TextOwner::String,
                 )
@@ -497,7 +497,9 @@ mod __display_name {
                 .with_domain_dsl(
                     "len = 3..=30, chars = [ascii_alphanumeric, ' ', '-', '_']",
                 )
-                .with_declaration(12431704338020390707u64);
+                .with_declaration(12431704338020390707u64)
+                .vouched()
+            };
         }
         impl DisplayName {
             #[doc(hidden)]
@@ -1506,8 +1508,8 @@ mod __label {
         ::core::cmp::PartialOrd,
         ::core::cmp::Ord,
     )]
-    #[doc = " Every `DisplayName` is a `Label`. With typekin\'s `unsafe` feature it"]
-    #[doc = " vouches for that, and the construction skips validation."]
+    #[doc = " Every `DisplayName` is a `Label`. With its `unsafe` overlay it vouches for"]
+    #[doc = " that, and the construction skips validation."]
     pub struct Label(String);
 
     #[doc(hidden)]

@@ -60,10 +60,6 @@ mod t_marker_tree;
 #[cfg(test)]
 mod t_names;
 
-/// The environment variable `TYPEKIN_NO_UNSAFE`.
-#[cfg(test)]
-mod t_no_unsafe;
-
 /// What `numeric` generates, and which settings it rejects.
 #[cfg(test)]
 mod t_numeric;
@@ -99,6 +95,10 @@ mod t_text_constraints;
 /// Which structs can be a text type.
 #[cfg(test)]
 mod t_text_shape;
+
+/// The environment variable `TYPEKIN_UNSAFE`.
+#[cfg(test)]
+mod t_unsafe_policy;
 
 /// The primitives, and which numbers they can hold.
 #[cfg(test)]
