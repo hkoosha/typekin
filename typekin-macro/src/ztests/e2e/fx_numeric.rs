@@ -13,38 +13,38 @@ pub(crate) const PRIMITIVE_BELOW_MY32: bool = 4u32 < My32::make(5);
 #[typekin::integral]
 pub(crate) struct MyAuto64(u64);
 
-/// Under `konst = false` the methods stay, but are not `const`.
-#[typekin::integral(konst = false)]
+/// Under `without = konst` the methods stay, but are not `const`.
+#[typekin::integral(without = konst)]
 pub(crate) struct RuntimeShifts(u32);
 
 #[typekin::integral(domain = 1..=1000)]
 pub(crate) struct ConstShifts(u16);
 
-#[typekin::integral(konst = false)]
+#[typekin::integral(without = konst)]
 pub(crate) struct PointerUnsigned(usize);
 
-#[typekin::integral(konst = false)]
+#[typekin::integral(without = konst)]
 pub(crate) struct PointerSigned(isize);
 
-#[typekin::integral(konst = false)]
+#[typekin::integral(without = konst)]
 pub(crate) struct SignedNarrow(i16);
 
 #[typekin::integral(
-    konst = false,
+    without = konst,
     friend = Make for u64,
 )]
 pub(crate) struct ExplicitPointerFriend(usize);
 
 #[cfg(target_pointer_width = "64")]
 #[typekin::integral(
-    konst = false,
+    without = konst,
     domain = isize::MIN..-2_147_483_648 | -isize::MAX..,
 )]
 pub(crate) struct PointerDomainIncludesMinimum(isize);
 
 #[cfg(target_pointer_width = "64")]
 #[typekin::integral(
-    konst = false,
+    without = konst,
     domain = -isize::MAX.. | -2_147_483_648..=-2_147_483_648,
 )]
 pub(crate) struct PointerDomainExcludesMinimum(isize);
@@ -86,19 +86,19 @@ pub(crate) const fn accepts_final_mapping(value: u8) -> bool {
 #[typekin::integral(domain = self::accepts_final_mapping(_))]
 pub(crate) struct Mapped(u8);
 
-#[typekin::integral(konst = false)]
+#[typekin::integral(without = konst)]
 pub(crate) struct PlainMapped(u8);
 
 #[typekin::integral]
 pub(crate) struct FullyGenerated(u8);
 
 #[cfg(feature = "nightly")]
-#[typekin::integral(konst = false, overlay = step)]
+#[typekin::integral(without = konst, overlay = step)]
 pub(crate) struct RangeValue(u8);
 
 #[cfg(feature = "nightly")]
 #[typekin::integral(
-    konst = false,
+    without = konst,
     overlay = [sequential, step],
 )]
 pub(crate) struct SequentialRangeValue(u8);
@@ -110,7 +110,7 @@ pub(crate) struct SequentialRangeValue(u8);
 pub(crate) struct NightlyBounded(u8);
 
 /// No `step` overlay: no `Step`, whatever the features.
-#[typekin::integral(konst = false)]
+#[typekin::integral(without = konst)]
 pub(crate) struct WithoutStep(u8);
 
 /// A saturating type's `Step::forward` stops at the domain's ends.
@@ -172,56 +172,55 @@ pub(crate) struct Even(u8);
 )]
 pub(crate) struct Ranged(u8);
 
-#[typekin::integral(konst = false, domain = 1..)]
+#[typekin::integral(without = konst, domain = 1..)]
 pub(crate) struct NonZeroUsize(usize);
 
-#[typekin::integral(konst = false, domain = 1..)]
+#[typekin::integral(without = konst, domain = 1..)]
 pub(crate) struct NonZeroIsize(isize);
 
-#[typekin::integral(konst = false, domain = 1..)]
+#[typekin::integral(without = konst, domain = 1..)]
 pub(crate) struct NonZeroU8(u8);
 
-#[typekin::integral(konst = false, domain = 1..)]
+#[typekin::integral(without = konst, domain = 1..)]
 pub(crate) struct NonZeroU16(u16);
 
-#[typekin::integral(konst = false, domain = 1..)]
+#[typekin::integral(without = konst, domain = 1..)]
 pub(crate) struct NonZeroU32(u32);
 
-#[typekin::integral(konst = false, domain = 1..)]
+#[typekin::integral(without = konst, domain = 1..)]
 pub(crate) struct NonZeroU64(u64);
 
-#[typekin::integral(konst = false, domain = 1..)]
+#[typekin::integral(without = konst, domain = 1..)]
 pub(crate) struct NonZeroU128(u128);
 
-#[typekin::integral(konst = false, domain = 1..)]
+#[typekin::integral(without = konst, domain = 1..)]
 pub(crate) struct NonZeroI8(i8);
 
-#[typekin::integral(konst = false, domain = 1..)]
+#[typekin::integral(without = konst, domain = 1..)]
 pub(crate) struct NonZeroI16(i16);
 
-#[typekin::integral(konst = false, domain = 1..)]
+#[typekin::integral(without = konst, domain = 1..)]
 pub(crate) struct NonZeroI32(i32);
 
-#[typekin::integral(konst = false, domain = 1..)]
+#[typekin::integral(without = konst, domain = 1..)]
 pub(crate) struct NonZeroI64(i64);
 
-#[typekin::integral(konst = false, domain = 1..)]
+#[typekin::integral(without = konst, domain = 1..)]
 pub(crate) struct NonZeroI128(i128);
 
-#[typekin::integral(konst = false, domain = 1..)]
+#[typekin::integral(without = konst, domain = 1..)]
 pub(crate) struct ExplicitlyPrivateNonZero(pub(self) u8);
 
 #[typekin::integral(
-    konst = false,
+    without = konst,
     domain = 1..,
     overlay = [display, serde],
 )]
 pub(crate) struct NonZeroSerde(u8);
 
 #[typekin::integral(
-    konst = false,
     domain = 1..=10,
-    without = non_zero,
+    without = [konst, non_zero],
     overlay = plain_storage,
 )]
 pub(crate) struct PrimitivePositive(u8);
@@ -266,13 +265,13 @@ pub(crate) struct CustomRaw(u16);
 #[typekin::integral]
 pub(crate) struct Wide(u128);
 
-/// Deliberately not `const`: `konst = false` must leave every validating path
+/// Deliberately not `const`: `without = konst` must leave every validating path
 /// non-const, so this validator compiles.
 pub(crate) fn is_odd_runtime(raw: u8) -> bool {
     return raw % 2 == 1;
 }
 
-#[typekin::integral(konst = false, domain = self::is_odd_runtime(_))]
+#[typekin::integral(without = konst, domain = self::is_odd_runtime(_))]
 pub(crate) struct OddAtRuntime(u8);
 
 pub(crate) fn even_step(value: i32) -> bool {
@@ -280,7 +279,7 @@ pub(crate) fn even_step(value: i32) -> bool {
 }
 
 #[typekin::sequential(
-    konst = false,
+    without = konst,
     domain = -50..=50 & self::even_step(_),
     overlay = core_methods,
 )]
@@ -340,7 +339,7 @@ pub(crate) static CHECKED_OUTPUT_CALLS: std::sync::atomic::AtomicUsize =
     std::sync::atomic::AtomicUsize::new(0);
 
 #[typekin::integral(
-    konst = false,
+    without = konst,
     produce = OutputSource::into_output(_) -> OperatorOutput,
     overlay = core_overflow,
 )]
@@ -381,7 +380,7 @@ pub(crate) const fn is_at_most_ten(value: u8) -> bool {
 }
 
 #[typekin::integral(
-    konst = false,
+    without = konst,
     domain = self::is_at_most_ten(_),
     produce = CheckedOutputSource::into_output(_) -> OperatorOutput,
 )]
@@ -398,7 +397,7 @@ pub(crate) static NON_ZERO_OUTPUT_CALLS: std::sync::atomic::AtomicUsize =
     std::sync::atomic::AtomicUsize::new(0);
 
 #[typekin::integral(
-    konst = false,
+    without = konst,
     domain = 1..,
     produce = NonZeroOutputSource::into_output(_) -> OperatorOutput,
 )]
@@ -412,7 +411,7 @@ impl NonZeroOutputSource {
     }
 }
 
-#[typekin::integral(konst = false, domain = 1.., produce = u8)]
+#[typekin::integral(without = konst, domain = 1.., produce = u8)]
 pub(crate) struct NonZeroRawOutput(u8);
 
 #[derive(Debug, Eq, PartialEq)]
@@ -426,7 +425,7 @@ impl BoundedOutput {
 }
 
 #[typekin::integral(
-    konst = false,
+    without = konst,
     produce = TargetCheckedSource::into_output(_) -> BoundedOutput,
 )]
 pub(crate) struct TargetCheckedSource(u8);
@@ -438,32 +437,32 @@ impl TargetCheckedSource {
 }
 
 #[typekin::integral(
-    konst = false,
+    without = konst,
     produce = Self(_) -> Self,
 )]
 pub(crate) struct ExplicitSelfOutput(u8);
 
-#[typekin::circular(konst = false)]
+#[typekin::circular(without = konst)]
 pub(crate) struct CircularSequence(u8);
 
-#[typekin::circular(konst = false)]
+#[typekin::circular(without = konst)]
 pub(crate) struct CircularSigned(i8);
 
-#[typekin::delta(konst = false)]
+#[typekin::delta(without = konst)]
 pub(crate) struct DeltaSequence(u8);
 
-#[typekin::wrapping(konst = false)]
+#[typekin::wrapping(without = konst)]
 pub(crate) struct WrappingSequence(u8);
 
 #[cfg(feature = "nightly")]
 #[typekin::integral(
-    konst = false,
+    without = konst,
     overlay = [wrapping, step],
 )]
 pub(crate) struct WrappingRangeValue(u8);
 
 #[typekin::integral(
-    konst = false,
+    without = konst,
     overlay = wrapping,
     domain = 1..,
 )]
@@ -471,19 +470,19 @@ pub(crate) struct WrappingNonZero(u16);
 
 /// `wrapping` leaves the storage to the other overlays: with `unsafe`, an enum
 /// over `0..=9`.
-#[typekin::wrapping(konst = false, domain = ..=9, overlay = unsafe)]
+#[typekin::wrapping(without = konst, domain = ..=9, overlay = unsafe)]
 pub(crate) struct WrappingDigit(u8);
 
 /// Niche storage beside `wrapping`.
 #[typekin::integral(
-    konst = false,
+    without = konst,
     domain = ..=100,
     overlay = [wrapping, niche_storage],
 )]
 pub(crate) struct WrappingNiche(u32);
 
 /// `wrapping` keeps a visible value field: the storage is the primitive.
-#[typekin::wrapping(konst = false)]
+#[typekin::wrapping(without = konst)]
 pub(crate) struct VisibleWrapping(pub u8);
 
 #[typekin::integral(
@@ -495,27 +494,27 @@ pub(crate) struct ConstWrappingSequence(u8);
 pub(crate) const CONST_WRAPPING_RESULT: ConstWrappingSequence =
     ConstWrappingSequence::make(u8::MAX) + ConstWrappingSequence::make(1);
 
-#[typekin::sequential(konst = false)]
+#[typekin::sequential(without = konst)]
 pub(crate) struct SequentialCounter(u8);
 
-#[typekin::integral(konst = false, overlay = [sequential, delta])]
+#[typekin::integral(without = konst, overlay = [sequential, delta])]
 pub(crate) struct LayeredOverlays(u8);
 
 #[typekin::point(
-    konst = false,
+    without = konst,
     produce = i16,
 )]
 pub(crate) struct LinearPoint(i16);
 
 #[typekin::integral(
-    konst = false,
+    without = konst,
     overlay = [sequential, point],
     produce = u8,
 )]
 pub(crate) struct CheckedPoint(u8);
 
 #[typekin::integral(
-    konst = false,
+    without = konst,
     overlay = [wrapping, point],
     produce = u8,
 )]
@@ -523,7 +522,7 @@ pub(crate) struct WrappingPoint(u8);
 
 /// A point with a narrow domain: its differences lie outside it.
 #[typekin::point(
-    konst = false,
+    without = konst,
     domain = 0..144,
     produce = Self::into_offset(_) -> RowOffset,
 )]
@@ -535,7 +534,7 @@ impl Row {
     }
 }
 
-#[typekin::delta(konst = false)]
+#[typekin::delta(without = konst)]
 pub(crate) struct RowOffset(i32);
 
 #[typekin::nominal]
@@ -543,10 +542,10 @@ pub(crate) struct NominalCode(u16);
 
 pub(crate) const NOMINAL_CODE: NominalCode = NominalCode::make(443);
 
-#[typekin::nominal(konst = false)]
+#[typekin::nominal(without = konst)]
 pub(crate) struct NominalSigned(i16);
 
-#[typekin::nominal(konst = false, overlay = display)]
+#[typekin::nominal(without = konst, overlay = display)]
 pub(crate) struct NominalDisplayed(u16);
 
 #[typekin::nominal(domain = 5..=15)]
@@ -569,7 +568,7 @@ pub(crate) struct CounterGeneration(u8);
 pub(crate) struct CounterSigned(i8);
 
 /// `CounterSigned` without `const` functions.
-#[typekin::counter(konst = false, domain = -3..=3)]
+#[typekin::counter(without = konst, domain = -3..=3)]
 pub(crate) struct CounterRuntime(i8);
 
 /// `next` fails before the hole.
@@ -590,7 +589,7 @@ pub(crate) struct CountedLimit(u8);
 #[typekin::limit(domain = 1..=65535, overlay = primitive_left)]
 pub(crate) struct PayloadLimit(usize);
 
-#[typekin::limit(konst = false)]
+#[typekin::limit(without = konst)]
 pub(crate) struct SignedLimit(i32);
 
 /// The feature `conversions` restores the fallible conversions.
@@ -618,7 +617,7 @@ pub(crate) struct SelfRelated(u8);
 
 pub(crate) const SELF_RELATED_ONE: SelfRelated = SelfRelated::make(1);
 
-#[typekin::integral(konst = false, domain = self::is_even(_))]
+#[typekin::integral(without = konst, domain = self::is_even(_))]
 pub(crate) struct ValidatedWithoutMake(u8);
 
 /// Validated, with its own primitive declared a `Math` friend.
@@ -632,7 +631,7 @@ pub(crate) fn make_source_raw(source: MakeSource) -> u8 {
 }
 
 #[typekin::integral(
-    konst = false,
+    without = konst,
     mapped = Make for make_source_raw(MakeSource),
 )]
 pub(crate) struct MakeFriendNumber(u8);
@@ -644,31 +643,31 @@ pub(crate) fn bit_source_raw(source: BitSource) -> u8 {
 }
 
 #[typekin::integral(
-    konst = false,
+    without = konst,
     mapped = Bit for bit_source_raw(BitSource),
 )]
 pub(crate) struct BitFriendNumber(u8);
 
-#[typekin::integral(konst = false, without = self_math)]
+#[typekin::integral(without = [konst, self_math])]
 pub(crate) struct WithoutSelfMath(u8);
 
-#[typekin::integral(konst = false, without = self_bit)]
+#[typekin::integral(without = [konst, self_bit])]
 pub(crate) struct WithoutSelfBit(u8);
 
-#[typekin::integral(konst = false, without = ordering)]
+#[typekin::integral(without = [konst, ordering])]
 pub(crate) struct WithoutOrdering(u8);
 
 #[typekin::integral(without = [equality, ordering])]
 pub(crate) struct WithoutComparisons(u8);
 
 /// `Ord` needs `Eq`, so both are removed.
-#[typekin::integral(konst = false, without = [eq, ord])]
+#[typekin::integral(without = [konst, eq, ord])]
 pub(crate) struct WithoutEq(u8);
 
 pub(crate) struct XorOutput;
 
 #[typekin::integral(
-    konst = false,
+    without = konst,
     produce = Self::into_output(_) -> XorOutput,
 )]
 pub(crate) struct OutputWithoutXorAssign(u8);
@@ -679,19 +678,19 @@ impl OutputWithoutXorAssign {
     }
 }
 
-#[typekin::integral(konst = false)]
+#[typekin::integral(without = konst)]
 pub(crate) struct XorAssigned(u8);
 
-#[typekin::integral(konst = false, without = assign_ops)]
+#[typekin::integral(without = [konst, assign_ops])]
 pub(crate) struct WithoutAssign(u8);
 
-#[typekin::integral(konst = false, overlay = point)]
+#[typekin::integral(without = konst, overlay = point)]
 pub(crate) struct PointOnly(u8);
 
-#[typekin::integral(konst = false, without = from_str)]
+#[typekin::integral(without = [konst, from_str])]
 pub(crate) struct WithoutFromStr(u8);
 
-#[typekin::integral(konst = false)]
+#[typekin::integral(without = konst)]
 pub(crate) struct DefaultCoreMethods(u8);
 
 #[typekin::integral(
@@ -701,28 +700,28 @@ pub(crate) struct PointerNonZeroSigned(isize);
 
 // ==============================================================================
 
-#[typekin::delta(konst = false, overlay = core_methods)]
+#[typekin::delta(without = konst, overlay = core_methods)]
 pub(crate) struct DeltaExtended(u8);
 
-#[typekin::integral(konst = false, overlay = int)]
+#[typekin::integral(without = konst, overlay = int)]
 pub(crate) struct IntOverlay(u8);
 
-#[typekin::integral(konst = false, overlay = [])]
+#[typekin::integral(without = konst, overlay = [])]
 pub(crate) struct EmptyOverlayList(u8);
 
 #[typekin::integral(
-    konst = false,
+    without = konst,
     overlay = [circular, core_methods],
 )]
 pub(crate) struct BareCircularWithCoreBits(u8);
 
 #[typekin::integral(
-    konst = false,
+    without = konst,
     overlay = [circular, point, core_methods],
 )]
 pub(crate) struct BareMixedOverlays(u8);
 
-#[typekin::integral(konst = false, overlay = [circular, point])]
+#[typekin::integral(without = konst, overlay = [circular, point])]
 pub(crate) struct CircularPoint(u8);
 
 #[typekin::integral(overlay = [point, circular])]
@@ -737,31 +736,29 @@ pub(crate) struct NumericId(u16);
 #[typekin::integral(overlay = [counter, circular, ordering, wrapping])]
 pub(crate) struct WrappingWithCounter(u8);
 
-#[typekin::integral(konst = false, overlay = [delta, point])]
+#[typekin::integral(without = konst, overlay = [delta, point])]
 pub(crate) struct DeltaPoint(u8);
 
 #[typekin::integral(
-    konst = false,
+    without = konst,
     overlay = [int, core_methods, point],
 )]
 pub(crate) struct PointResetsCoreBits(u8);
 
 #[typekin::integral(
-    konst = false,
-    without = core_bits,
+    without = [konst, core_bits],
     overlay = [circular, core_methods],
 )]
 pub(crate) struct WithoutBeforeOverlay(u8);
 
 #[typekin::integral(
-    konst = false,
     overlay = [circular, core_methods],
-    without = core_bits,
+    without = [konst, core_bits],
 )]
 pub(crate) struct OverlayBeforeWithout(u8);
 
 #[typekin::integral(
-    konst = false,
+    without = konst,
     overlay = [sequential, bit_access, delta, core_methods],
 )]
 pub(crate) struct OrderedOverlays(u16);
@@ -785,7 +782,7 @@ pub(crate) fn root_bits_raw(value: RootBits) -> u8 {
 
 /// The root output and the overlay's policy apply to a `Math` friend.
 #[typekin::integral(
-    konst = false,
+    without = konst,
     overlay = sequential,
     mapped = Math for root_rhs_raw(RootRhs),
     produce = Self::into_root(_) -> RootOutput,
@@ -801,7 +798,7 @@ impl RootProduced {
 /// The root output applies to a `Bit` friend, which `sequential` would
 /// leave without operators.
 #[typekin::integral(
-    konst = false,
+    without = konst,
     mapped = Bit for root_bits_raw(RootBits),
     produce = Self::into_root(_) -> RootOutput,
 )]
@@ -819,7 +816,7 @@ impl RootBitsProduced {
 pub struct GenericOffset<T>(pub(crate) T);
 
 #[typekin::integral(
-    konst = false,
+    without = konst,
     produce = crate::fx_numeric::GenericProduce::into_offset(_)
         -> GenericOffset<u32>,
 )]
@@ -831,17 +828,17 @@ impl GenericProduce {
     }
 }
 
-#[typekin::integral(konst = false, without = serde)]
+#[typekin::integral(without = [konst, serde])]
 pub(crate) struct WithoutSerde(u8);
 
-#[typekin::integral(konst = false, without = display)]
+#[typekin::integral(without = [konst, display])]
 pub(crate) struct WithoutDisplay(i32);
 
-#[typekin::integral(konst = false, friend = [])]
+#[typekin::integral(without = konst, friend = [])]
 pub(crate) struct EmptyFriendList(u8);
 
 #[typekin::integral(
-    konst = false,
+    without = konst,
     tree = [
         IntegralMode {
             IntegralActive,
@@ -865,7 +862,7 @@ pub(crate) const DEFAULT_KONST_ONES: u32 = match DefaultKonst::try_make(7) {
 };
 
 /// `DefaultKonst` with the default written out.
-#[typekin::integral(konst = true, domain = 1..=100)]
+#[typekin::integral(overlay = konst, domain = 1..=100)]
 pub(crate) struct WrittenKonst(u8);
 
 pub(crate) const WRITTEN_KONST_ONES: u32 = match WrittenKonst::try_make(7) {
@@ -873,7 +870,7 @@ pub(crate) const WRITTEN_KONST_ONES: u32 = match WrittenKonst::try_make(7) {
     Err(_) => panic!("valid value rejected"),
 };
 
-#[typekin::integral(konst = false)]
+#[typekin::integral(without = konst)]
 pub(crate) struct NoKonstMade(u16);
 
 pub(crate) const NO_KONST_MADE: NoKonstMade = NoKonstMade::make(7);
@@ -887,7 +884,7 @@ pub fn qualified_raw(source: QualifiedSource) -> u8 {
 }
 
 #[typekin::integral(
-    konst = false,
+    without = konst,
     mapped = Make for crate::fx_numeric::qualified_raw(crate::fx_numeric::QualifiedSource),
     domain = self::is_even(_),
 )]
@@ -900,7 +897,7 @@ pub(crate) fn trailing_raw(source: TrailingSource) -> u8 {
 }
 
 #[typekin::integral(
-    konst = false,
+    without = konst,
     mapped = Make for trailing_raw(TrailingSource),
     domain = self::is_even(_),
 )]
@@ -914,7 +911,7 @@ pub(crate) fn rel_raw(source: RelSource) -> u8 {
 }
 
 #[typekin::integral(
-    konst = false,
+    without = konst,
     mapped = Make + Bit + Rel for rel_raw(RelSource),
     domain = self::is_even(_),
 )]
@@ -929,20 +926,20 @@ impl From<ImplicitSource> for u8 {
 }
 
 #[typekin::integral(
-    konst = false,
+    without = konst,
     mapped = Make for u8::from(ImplicitSource,),
     domain = self::is_even(_),
 )]
 pub(crate) struct ImplicitTrailingComma(u8);
 
-#[typekin::integral(konst = false, mapped = u8::from(ImplicitSource))]
+#[typekin::integral(without = konst, mapped = u8::from(ImplicitSource))]
 pub(crate) struct ImplicitDefault(u8);
 
-#[typekin::integral(konst = false, mapped = Math for u8::from(ImplicitSource))]
+#[typekin::integral(without = konst, mapped = Math for u8::from(ImplicitSource))]
 pub(crate) struct ImplicitMath(u8);
 
 #[typekin::integral(
-    konst = false,
+    without = konst,
     mapped = Make for ::core::num::NonZeroU8::get(::core::num::NonZeroU8),
 )]
 pub(crate) struct AbsoluteFriendPaths(u8);
@@ -954,13 +951,13 @@ pub(crate) fn capability_raw(source: CapabilitySource) -> u8 {
 }
 
 #[typekin::integral(
-    konst = false,
+    without = konst,
     mapped = Make + Bit for capability_raw(CapabilitySource),
 )]
 pub(crate) struct MakeBitFriend(u8);
 
 #[typekin::integral(
-    konst = false,
+    without = konst,
     mapped = Math for capability_raw(CapabilitySource),
 )]
 pub(crate) struct ExplicitMathFriend(u8);
@@ -976,53 +973,53 @@ pub(crate) const fn is_not_minus_fifty(value: i32) -> bool {
 }
 
 #[typekin::integral(
-    konst = false,
+    without = konst,
     domain = (1..=4 | 8..10 | ..=0) & self::is_even_i32(_) & self::is_not_minus_fifty(_),
 )]
 pub(crate) struct ValidationLists(i32);
 
-#[typekin::integral(konst = false, domain = 1..=u32::MAX | u32::MAX..)]
+#[typekin::integral(without = konst, domain = 1..=u32::MAX | u32::MAX..)]
 pub(crate) struct ConstantBounds(u32);
 
 #[typekin::integral(
-    konst = false,
+    without = konst,
     domain = 10..=12 | 1..3 | 3..=5 | 6..10,
 )]
 pub(crate) struct UnorderedDomain(u32);
 
-#[typekin::integral(konst = false, domain = ..0)]
+#[typekin::integral(without = konst, domain = ..0)]
 pub(crate) struct BelowZero(i32);
 
-#[typekin::integral(konst = false, domain = ..=0)]
+#[typekin::integral(without = konst, domain = ..=0)]
 pub(crate) struct AtMostZero(i32);
 
-#[typekin::integral(konst = false, domain = -5..0)]
+#[typekin::integral(without = konst, domain = -5..0)]
 pub(crate) struct NegativeOpen(i32);
 
-#[typekin::integral(konst = false, domain = -5..0 | 1..)]
+#[typekin::integral(without = konst, domain = -5..0 | 1..)]
 pub(crate) struct SplitAroundZero(i32);
 
-#[typekin::integral(konst = false, domain = -10..=-5 | -4..0)]
+#[typekin::integral(without = konst, domain = -10..=-5 | -4..0)]
 pub(crate) struct AdjacentNegative(i32);
 
-#[typekin::integral(konst = false, domain = ..=-1 | 0..=5)]
+#[typekin::integral(without = konst, domain = ..=-1 | 0..=5)]
 pub(crate) struct UnionWithZero(i32);
 
-#[typekin::integral(konst = false, domain = i32::MIN..0)]
+#[typekin::integral(without = konst, domain = i32::MIN..0)]
 pub(crate) struct FromSignedMinimum(i32);
 
 #[typekin::integral(
-    konst = false,
+    without = konst,
     domain = u32::MIN..=u32::MIN,
     overlay = plain_storage,
 )]
 pub(crate) struct UnsignedMinimumOnly(u32);
 
-#[typekin::integral(konst = false, domain = -5..=5, overlay = plain_storage)]
+#[typekin::integral(without = konst, domain = -5..=5, overlay = plain_storage)]
 pub(crate) struct PointerAroundZero(isize);
 
 #[typekin::integral(
-    konst = false,
+    without = konst,
     domain = usize::MIN..=usize::MIN,
     overlay = plain_storage,
 )]
@@ -1032,15 +1029,15 @@ pub(crate) const fn opaque(_: u32) -> bool {
     return true;
 }
 
-#[typekin::integral(konst = false, domain = self::opaque(_))]
+#[typekin::integral(without = konst, domain = self::opaque(_))]
 pub(crate) struct CallbackOnly(u32);
 
-#[typekin::integral(konst = false, domain = 2..10 | 100..123)]
+#[typekin::integral(without = konst, domain = 2..10 | 100..123)]
 pub(crate) struct GappedPositive(u32);
 
 // ==============================================================================
 
-#[typekin::integral(konst = false)]
+#[typekin::integral(without = konst)]
 pub(crate) struct r#Type(u8);
 
 // ==============================================================================
@@ -1113,16 +1110,16 @@ pub(crate) const CONST_DEFAULT_SMALL: ConstDefaultOrPanicSmall =
 
 /// A narrow domain in a wide type: every narrow type holding the domain is a
 /// lossless target.
-#[typekin::integral(konst = false, domain = 0..=9)]
+#[typekin::integral(without = konst, domain = 0..=9)]
 pub(crate) struct WideDigit(u128);
 
 /// A signed domain: signed targets hold it, unsigned ones do not.
-#[typekin::integral(konst = false, domain = -100..=100)]
+#[typekin::integral(without = konst, domain = -100..=100)]
 pub(crate) struct SignedPercent(i64);
 
 /// The domain of `WideDigit` with a visible field, which can hold any raw
 /// value.
-#[typekin::integral(konst = false, domain = 0..=9)]
+#[typekin::integral(without = konst, domain = 0..=9)]
 pub(crate) struct VisibleWideDigit(pub(crate) u128);
 
 /// Neither conversion flag: no primitive converts from it.
@@ -1131,30 +1128,29 @@ pub(crate) struct Unconverted(u16);
 
 /// A `sequential` sum of valid values fits `u8`, so a proof would drop its
 /// overflow check; the visible field holds any raw value.
-#[typekin::sequential(konst = false, domain = 0..=100)]
+#[typekin::sequential(without = konst, domain = 0..=100)]
 pub(crate) struct VisibleScore(pub(crate) u8);
 
 /// `&` of valid values is valid by a closure proof; the visible field holds
 /// any raw value.
-#[typekin::integral(konst = false, domain = 0..=100)]
+#[typekin::integral(without = konst, domain = 0..=100)]
 pub(crate) struct VisibleLevel(pub(crate) u8);
 
 /// A `saturating` divisor of a domain without 0 is never 0; the visible
 /// field holds any raw value. Under `checked`, `/` then reports 0.
 #[typekin::integral(
-    konst = false,
     overlay = [saturating, checked],
     domain = 1..=100,
-    without = non_zero,
+    without = [konst, non_zero],
 )]
 pub(crate) struct VisibleCeiling(pub(crate) u8);
 
-#[typekin::integral(konst = false, overlay = core_ascii)]
+#[typekin::integral(without = konst, overlay = core_ascii)]
 pub(crate) struct AsciiByte(u8);
 
 /// Lowercase ASCII letters only: uppercasing leaves the domain.
-#[typekin::integral(konst = false, overlay = core_ascii, domain = 97..=122)]
+#[typekin::integral(without = konst, overlay = core_ascii, domain = 97..=122)]
 pub(crate) struct LowerLetter(u8);
 
-#[typekin::integral(konst = false)]
+#[typekin::integral(without = konst)]
 pub(crate) struct PlainByte(u8);

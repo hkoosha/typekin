@@ -246,7 +246,7 @@ pub(crate) fn validate_mutation(value: &str) -> bool {
     return !value.is_empty() && value != "b" && !value.contains('!');
 }
 
-#[typekin::text(konst = false, domain = self::validate_mutation(_))]
+#[typekin::text(without = konst, domain = self::validate_mutation(_))]
 pub(crate) struct CheckedMutationText(String);
 
 pub(crate) fn validate_empty_mutation(value: &str) -> bool {
@@ -254,7 +254,7 @@ pub(crate) fn validate_empty_mutation(value: &str) -> bool {
     return value.is_empty();
 }
 
-#[typekin::text(konst = false, domain = self::validate_empty_mutation(_))]
+#[typekin::text(without = konst, domain = self::validate_empty_mutation(_))]
 pub(crate) struct CheckedEmptyText(String);
 
 /// What `mutate` makes of `initial`, or `None` where validation rejects it.
@@ -331,7 +331,7 @@ pub(crate) struct CallbackEmptyDomain(String);
 #[typekin::text(domain = {""})]
 pub(crate) struct EmptyStringOnly(String);
 
-#[typekin::text(konst = false, domain = self::is_slug(_))]
+#[typekin::text(without = konst, domain = self::is_slug(_))]
 pub(crate) struct ValidatedSlug(String);
 
 #[typekin::text(friend = [], domain = self::is_slug(_))]
@@ -342,7 +342,7 @@ pub(crate) fn self_make_text(text: SelfMakeText) -> String {
 }
 
 #[typekin::text(
-    konst = false,
+    without = konst,
     domain = self::is_slug(_),
     mapped = Make for self_make_text(Self),
 )]
@@ -367,7 +367,7 @@ pub(crate) fn short_at_runtime(text: &str) -> bool {
     return text.len() < 10;
 }
 
-#[typekin::text(konst = false, domain = self::short_at_runtime(_))]
+#[typekin::text(without = konst, domain = self::short_at_runtime(_))]
 pub(crate) struct ShortStatic(&'static str);
 
 #[typekin::text]

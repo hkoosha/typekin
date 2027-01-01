@@ -14,10 +14,10 @@ sources:
   to the value type; a packed core embeds it), selected without a new key:
   - **stable** (the default): forwards to the facet traits only where that costs no stable constness: every function that
     can be `const` on stable stays inherent, with its body in the consumer's crate (its `Placement` stays `Inline`);
-  - **nightly** (`typekin`'s feature `nightly`, with `konst = true`): `const` facet traits (`Konsts::Facet`), keeping a
+  - **nightly** (`typekin`'s feature `nightly`, with `konst`): `const` facet traits (`Konsts::Facet`), keeping a
     constant call inherent when the shared trait cannot express it.
-- The feature `nightly` counts for the whole build (ADR 0041), so it moves every `konst = true` declaration to the
-  nightly mode; `konst = false` stays in the stable one. No other Cargo feature and no overlay selects a mode.
+- The feature `nightly` counts for the whole build (ADR 0041), so it moves every `konst` declaration to the
+  nightly mode; `without = konst` stays in the stable one. No other Cargo feature and no other part selects a mode.
 - Both modes depend on `typekin-facet` and on `typekin-proof` (associated constants and `const fn`s that run at compile
   time; only the functions in `internal::hot` run in the binary, which `test_hot_slow` checks). Generated code always
   names `::typekin::proof`, so types of different modes prove each other: closure proofs, friends, packed fields.

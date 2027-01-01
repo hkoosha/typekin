@@ -76,7 +76,7 @@ use nightly_lib::Level;
 use stable_lib::Port;
 use typekin::prelude::*;
 
-#[typekin::integral(domain = 1..=4095, konst = false, friend = Within for Code)]
+#[typekin::integral(domain = 1..=4095, without = konst, friend = Within for Code)]
 pub struct Identifier(u16);
 
 const _: () = assert!(Code::DOMAIN.max().unwrap().raw() == 2047);

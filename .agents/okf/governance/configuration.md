@@ -38,7 +38,7 @@ Resolve each option at its owning layer. Follow [overlay precedence](../domains/
   with the reason if nothing of it is left, and accept `without` for a part that is already absent. Use `Cfg::deny`
   (`Features::deny`), so that a named feature cannot disappear silently. Don't check whether the remaining parts fit
   together (ADR 0022).
-- Accept `konst = true` although it is the default, and `konst = false` on a declaration where it changes nothing.
+- Accept `overlay = konst` although it is the default, and `without = konst` on a declaration where it changes nothing.
 - A Cargo feature permits; the declaration asks. What exists only with a feature (`step`, `pattern_storage`,
   `math = core`) is an error at its name that says which feature to enable. The one feature that changes generated code,
   `nightly`, is a constant of `typekin-macro` (`machinery::lib::NIGHTLY`): generation reads that, never

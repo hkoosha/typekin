@@ -7,7 +7,7 @@ use typekin::prelude::*;
 
 // `into_my_tag` is not `const`.
 #[typekin::text(
-    konst = false,
+    without = konst,
     std = true,
     domain = {"draft", "published", "published-new", "archive", "-"},
     tree = TextState {

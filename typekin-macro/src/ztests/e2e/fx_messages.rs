@@ -195,7 +195,7 @@ pub(crate) fn refuses_once(raw: u32) -> bool {
 }
 
 #[typekin::integral(
-    konst = false,
+    without = konst,
     domain = ..=9 & self::refuses_once(_),
     error = FickleError,
 )]
@@ -215,7 +215,7 @@ pub(crate) fn is_not_seven(raw: u32) -> bool {
 
 /// Two functions, the first of which changes its answer.
 #[typekin::integral(
-    konst = false,
+    without = konst,
     domain = ..=9 & self::refuses_first(_) & self::is_not_seven(_),
     error = FicklePairError,
 )]

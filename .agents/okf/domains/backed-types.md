@@ -70,8 +70,8 @@ sources:
   zero at runtime and panics; beside the derive, without callbacks, with a domain rejecting zero, or at the `checked`
   overlay it is an error. A bitflag value type takes the feature through its nested `integral = [..]`. Neither family gets
   a zero constant.
-- With the `nightly` feature, `konst = true` gives a `const` implementation of `Default` for numbers, `String` and `&'static str`; the
-  declaring crate needs `const_default`. Keep validation inline and subject to Rust's const-call requirements.
-  `Box<str>` and `Arc<str>` defaults are never `const`.
+- With the `nightly` feature, `konst` gives a `const` implementation of `Default` for numbers, `String` and
+  `&'static str`; the declaring crate needs `const_default`. Keep validation inline and subject to Rust's const-call
+  requirements. `Box<str>` and `Arc<str>` defaults are never `const`.
 
 See [configuration](../governance/configuration.md) for accepted attributes, [failures](../governance/errors.md) for reporting, [text](text.md) for owner capabilities and [storage](storage.md) for rewritten fields.

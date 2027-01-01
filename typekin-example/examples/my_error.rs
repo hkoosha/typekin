@@ -53,7 +53,7 @@ pub struct IntervalMs(u32);
 pub struct RetryLimit(u8);
 
 #[typekin::integral(
-    konst = false,
+    without = konst,
     overlay = checked,
     domain = ..=1000,
     error = GaugeError,
@@ -61,14 +61,14 @@ pub struct RetryLimit(u8);
 pub struct Gauge(u32);
 
 #[typekin::text(
-    konst = false,
+    without = konst,
     domain = self::is_slug(_),
     error = SlugError,
 )]
 pub struct Slug(String);
 
 #[typekin::text(
-    konst = false,
+    without = konst,
     domain = self::is_short(_) & self::is_alphanumeric(_),
     error = UsernameError,
 )]

@@ -46,9 +46,9 @@ mod ztests;
 ///
 /// # Configuration
 ///
-/// - `konst = true | false` (default `true`): whether generated code can run
-///   in constants, for the whole declaration.
-///   - `true`: every call is `const` that typekin's minimum Rust version
+/// - `overlay = konst` (the default) or `without = konst`: whether generated
+///   code can run in constants, for the whole declaration.
+///   - `overlay = konst`: every call is `const` that typekin's minimum Rust version
 ///     (1.101) supports: constant validation, `try_make`, counter successors,
 ///     and primitive forwards such as `rotate_left`, `pow`, and `funnel_shl`.
 ///     Operators and friend construction remain runtime calls. With
@@ -56,7 +56,7 @@ mod ztests;
 ///     nightly primitives are `const` too (`total_cmp` with `const_cmp`,
 ///     unsigned carry/borrow methods with `const_unsigned_bigint_helpers`);
 ///     the crate then needs the corresponding Rust feature gates.
-///   - `false`: disable configurable constness, including configurable reads,
+///   - `without = konst`: disable configurable constness, including configurable reads,
 ///     for example when validation calls a runtime function. Numeric `raw`,
 ///     unvalidated `make` and `try_make`, required constants, and compile-time
 ///     proofs remain. Typekin never downgrades a call to fit a callback.
@@ -70,8 +70,8 @@ mod ztests;
 /// - `friend = SPEC | [SPEC, ...]`, where `SPEC` is
 ///   `[CAPABILITY + ... for] Type`: types that publish their values (below)
 /// - `mapped = SPEC | [SPEC, ...]`, where `SPEC` is
-///   `[CAPABILITY + ... for] function(Type)`: any other type, whose values
-///   are always checked (below)
+///   `[CAPABILITY + ... for] function(Type) [-> INTEGER]`: any other type,
+///   whose values are always checked (below)
 /// - `without = PART | [PART, ...]`: the traits and methods that the type
 ///   doesn't have (below)
 /// - `produce = CALLBACK(_) -> Type`: operators output `CALLBACK(raw)`, the
@@ -258,7 +258,7 @@ mod ztests;
 /// - **Stable** (the default): the type forwards to the facet traits wherever
 ///   that costs no constness: every function that can be `const` on stable
 ///   Rust stays an inherent `const fn`.
-/// - **Nightly** (`typekin`'s `nightly` feature, unless `konst = false`): uses
+/// - **Nightly** (`typekin`'s `nightly` feature, unless `without = konst`): uses
 ///   `const` facet traits. A constant call stays inherent when the
 ///   corresponding trait is not const.
 ///
@@ -313,7 +313,7 @@ mod ztests;
 /// that rejects the value. They run the checks again to find it, so
 /// validation itself pays nothing. For a function that has changed its
 /// answer since, `Display` lists every check, as `message()` always does.
-/// Under `konst = false`, functions need not be `const fn`, so a second run
+/// Under `without = konst`, functions need not be `const fn`, so a second run
 /// cannot tell several of them apart: `Display` then names only the set or
 /// lists every check, and there is no `rejected_by()`.
 ///
@@ -720,7 +720,7 @@ mod ztests;
 /// pointer width, including when cross-compiling:
 ///
 /// ```
-/// #[typekin::integral(konst = false)]
+/// #[typekin::integral(without = konst)]
 /// struct Wide(u64);
 ///
 /// let value = Wide::make(1u64 << 32);
@@ -731,14 +731,41 @@ mod ztests;
 /// ```
 ///
 /// A `mapped` function must be a `fn(Source) -> Primitive`, and const
-/// friendship also requires a const function.
+/// friendship also requires a const function. One that returns another
+/// integer declares it after `->`. Its value is then tested before the cast,
+/// so a value that the raw type cannot hold is rejected, never truncated:
+///
+/// ```
+/// use std::time::Duration;
+///
+/// const fn minutes(it: Duration) -> u64 {
+///     return it.as_secs() / 60;
+/// }
+///
+/// #[typekin::integral(
+///     domain = ..=1000,
+///     mapped = Make for self::minutes(Duration) -> u64,
+/// )]
+/// struct Score(u16);
+///
+/// fn main() {
+///     let minutes = |it: u64| Duration::from_secs(it * 60);
+///     assert_eq!(Score::try_of(minutes(2)).map(Score::raw), Ok(2));
+///     assert_eq!(Score::try_of(minutes(1001)).unwrap_err(), Some(1001));
+///     // As a `u16`, this would be a valid 0.
+///     assert_eq!(Score::try_of(minutes(65_536)).unwrap_err(), None);
+/// }
+/// ```
+///
+/// Only `Make` takes an integer that may not fit. `Rel`, `Math`, and `Bit`
+/// cannot reject a value, so they need one that always fits.
 ///
 /// Incorrect input and output types are rejected:
 ///
 /// ```compile_fail
 /// struct Source;
 /// fn convert(_: u16) -> u32 { 0 }
-/// #[typekin::integral(konst = false, mapped = Make for convert(Source))]
+/// #[typekin::integral(without = konst, mapped = Make for convert(Source))]
 /// struct Value(u32);
 /// # fn main() {}
 /// ```
@@ -746,7 +773,7 @@ mod ztests;
 /// ```compile_fail
 /// struct Source;
 /// fn convert(_: Source) -> u16 { 0 }
-/// #[typekin::integral(konst = false, mapped = Make for convert(Source))]
+/// #[typekin::integral(without = konst, mapped = Make for convert(Source))]
 /// struct Value(u32);
 /// # fn main() {}
 /// ```
@@ -782,6 +809,7 @@ mod ztests;
 /// | `bit_access` | unsigned integers only |
 /// | `core_methods` | `core_bits`, `core_bytes`, `core_math`; floats `core_float`, `float_math` |
 /// | `sum_ops` | `sum`, `product`; floats only |
+/// | `konst` | whether generated code can run in constants |
 ///
 /// Off by default:
 ///
@@ -820,7 +848,7 @@ mod ztests;
 /// all, use `without = [equality, ordering]`. Generated code never calls a part
 /// that can be removed, so a missing part never changes what the others do.
 /// With the `nightly` feature the other comparisons are `const`, so your own
-/// `PartialEq` must be `const` too, or the type needs `konst = false`.
+/// `PartialEq` must be `const` too, or the type needs `without = konst`.
 ///
 /// ```
 /// #[typekin::integral(
@@ -939,7 +967,7 @@ pub fn integral(
 /// ```
 ///
 /// ```
-/// #[typekin::ieee_float(konst = false)]
+/// #[typekin::ieee_float(without = konst)]
 /// struct Meters(f64);
 ///
 /// let width = Meters::make(2.5);
@@ -950,7 +978,7 @@ pub fn integral(
 /// A domain without NaN and with at most one zero is totally ordered:
 ///
 /// ```
-/// #[typekin::ieee_float(konst = false, domain = 1.0..=10.0)]
+/// #[typekin::ieee_float(without = konst, domain = 1.0..=10.0)]
 /// struct Gain(f64);
 ///
 /// assert!(Gain::try_make(f64::NAN).is_err());
@@ -962,7 +990,7 @@ pub fn integral(
 /// Both zeros compare equal, yet keep their sign:
 ///
 /// ```
-/// #[typekin::ieee_float(konst = false, domain = 0.0..=1.0)]
+/// #[typekin::ieee_float(without = konst, domain = 0.0..=1.0)]
 /// struct Unit(f64);
 ///
 /// let negative = Unit::try_make(-0.0).unwrap();
@@ -973,7 +1001,7 @@ pub fn integral(
 /// Conversions to integers are checked; `as` would round or saturate:
 ///
 /// ```
-/// #[typekin::ieee_float(konst = false)]
+/// #[typekin::ieee_float(without = konst)]
 /// struct Meters(f64);
 ///
 /// assert_eq!(Meters::make(4.0).try_into_u8(), Ok(4));
@@ -985,7 +1013,7 @@ pub fn integral(
 /// `Ord` needs a private value field: a public one could store NaN.
 ///
 /// ```compile_fail
-/// #[typekin::ieee_float(konst = false, domain = 1.0..=10.0)]
+/// #[typekin::ieee_float(without = konst, domain = 1.0..=10.0)]
 /// pub struct Exposed(pub f64);
 ///
 /// fn sort<T: Ord>(values: &mut [T]) {
@@ -1389,8 +1417,9 @@ pub fn tree(
 ///
 /// # Configuration
 ///
-/// - `konst = true | false`, as in [`integral`], also
-///   applies to the value type. Even under `false`, functions in the nested
+/// - `overlay = konst` (the default) or `without = konst`, as in [`integral`],
+///   also applies to the value type, so `integral = [..]` doesn't take it. Even
+///   with `without = konst`, functions in the nested
 ///   `domain` must be `const fn` to validate the named flag constants.
 /// - `value_name = Ident` (default `{Enum}Value`)
 /// - `serde = auto | name | value`: `Serialize` and `Deserialize` for the
@@ -1399,12 +1428,12 @@ pub fn tree(
 ///   names (`name`), or always the raw value (`value`)
 /// - `friend = SPEC | [SPEC, ...]` and `mapped = SPEC | [SPEC, ...]`, as in
 ///   [`integral`], with `Bit` as the only capability
-/// - `overlay = OVERLAY | [OVERLAY, ...]`: the features `debug` and `hash`
-///   (on by default) and `display` (off by default, for both types), and
+/// - `overlay = OVERLAY | [OVERLAY, ...]`: the features `debug`, `hash`,
+///   and `konst` (on by default) and `display` (off by default, for both types), and
 ///   `unsafe`: the code generated for the value type may use `unsafe`, as in
 ///   [`integral`]
-/// - `without = PART | [PART, ...]`: `debug`, `hash`, `display`, and
-///   `make_value` of the enum
+/// - `without = PART | [PART, ...]`: `debug`, `hash`, `konst`, `display`,
+///   and `make_value` of the enum
 /// - `integral = [INTEGRAL_CONFIGURATION]`
 /// - `tree = NODE | [NODE | without = TRAITS, ...]`
 /// - `message = "words"` (root only; forwarded to the value type, whose
@@ -1412,7 +1441,7 @@ pub fn tree(
 ///
 /// The bracketed `integral`
 /// configuration accepts integral validation, friends, `without`, and as
-/// overlays the features of [`integral`] and the storages `plain_storage` (the
+/// overlays the features of [`integral`] except `konst` and the storages `plain_storage` (the
 /// default), `enum_storage`, and `niche_storage` (`unsafe` belongs on the
 /// enum, above). It rejects `produce` and `tree`, and its storage is never
 /// `NonZero`. The value type has no `Neg`,
@@ -1468,14 +1497,14 @@ pub fn bitflag(
 ///
 /// # Configuration
 ///
-/// - `konst = true | false`, as in [`integral`]. `false`
-///   allows runtime field validation but does not disable field fit proofs.
+/// - `overlay = konst` (the default) or `without = konst`, as in [`integral`].
+///   `without = konst` allows runtime field validation but does not disable field fit proofs.
 /// - `value_name = Ident` (default `{Type}Values`)
 /// - `error = () | Name`: `Name` replaces the raw value in `try_make`'s error
 ///   with a generated enum, as in [`integral`]
 /// - `message = "words"`: the rejection's words, as in [`integral`]
-/// - `overlay = OVERLAY | [OVERLAY, ...]`: the features `debug` and
-///   `equality` (on by default), `ordering`, `serde`, and `non_zero` (off by
+/// - `overlay = OVERLAY | [OVERLAY, ...]`: the features `debug`,
+///   `equality`, and `konst` (on by default), `ordering`, `serde`, and `non_zero` (off by
 ///   default), and `unsafe`: the record vouches for its published domain, as in
 ///   [`integral`]. Its code has no other `unsafe`
 /// - `without = PART | [PART, ...]`: a feature, one of its parts (such as
@@ -1567,7 +1596,7 @@ pub fn packed(
 /// validated owned text may have to drop a rejected value, so construction
 /// is not const on stable.
 /// Where `try_make` is const, functions in the `domain` must be `const fn` and
-/// `parsed` is an error. Use `konst = false` for runtime validation. A `typekin`
+/// `parsed` is an error. Use `without = konst` for runtime validation. A `typekin`
 /// friend converts the source's value to the target's owner: moved for the
 /// same owner, else copied or converted by `From`; a `&'static str` target
 /// of an owned source fails to compile.
@@ -1606,8 +1635,9 @@ pub fn packed(
 ///
 /// # Configuration
 ///
-/// - `std = bool` and `konst = true | false`, as in
-///   [`integral`]. With `konst = false`, `lit!` can't build the type.
+/// - `std = bool`
+/// - `overlay = konst` (the default) or `without = konst`, as in
+///   [`integral`]. With `without = konst`, `lit!` can't build the type.
 /// - `domain = {"literal", ...}`, or your own functions joined by `&`:
 ///   `domain = self::is_slug(_) & self::is_free(_)`; `domain = _` is every
 ///   text, the same as no `domain`
@@ -1620,7 +1650,7 @@ pub fn packed(
 /// - `mapped = Make for function(Type) | [Make for function(Type), ...]`: any
 ///   other type, whose text is always checked
 /// - `overlay = OVERLAY | [OVERLAY, ...]`: the features `debug`, `display`,
-///   `from_str`, and `equality` (on by default), `serde` and
+///   `from_str`, `equality`, and `konst` (on by default), `serde` and
 ///   `default_or_panic` (off by default), and `unsafe`: the text vouches for its
 ///   published domain, as in [`integral`], so that its targets can skip checks.
 ///   Its code has no other `unsafe`
@@ -1707,7 +1737,7 @@ pub fn packed(
 /// constant and checks it at compile time, as it does for an [`integral`]
 /// type. An invalid text fails the build (`ChipName: value rejected by len,
 /// chars`). It works wherever `try_make` is `const`, so not with
-/// `konst = false`. A `String`, `Box<str>`, or `Arc<str>` text is no constant:
+/// `without = konst`. A `String`, `Box<str>`, or `Arc<str>` text is no constant:
 /// use `try_from_str`.
 ///
 /// ```

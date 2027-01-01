@@ -97,7 +97,7 @@ pub(crate) struct Tagged<D>(u8);
 
 /// Validated: both variants.
 #[typekin::integral(
-    konst = false,
+    without = konst,
     overlay = checked,
     domain = ..=1000,
     friend = Make for u16,
@@ -106,7 +106,7 @@ pub(crate) struct Tagged<D>(u8);
 pub(crate) struct Gauge(u32);
 
 #[typekin::integral(
-    konst = false,
+    without = konst,
     overlay = checked,
     domain = ..=1000,
     friend = Make for u16,
@@ -115,7 +115,7 @@ pub(crate) struct PlainGauge(u32);
 
 /// A float fold passing the enum on.
 #[typekin::ieee_float(
-    konst = false,
+    without = konst,
     overlay = [checked, sum_ops],
     domain = 0.0..=1.0,
     error = PortionError,
@@ -123,10 +123,10 @@ pub(crate) struct PlainGauge(u32);
 pub(crate) struct Portion(f64);
 
 /// Unvalidated: `Arithmetic` only.
-#[typekin::integral(konst = false, overlay = checked, error = CountError)]
+#[typekin::integral(without = konst, overlay = checked, error = CountError)]
 pub(crate) struct Count(u32);
 
-#[typekin::integral(konst = false, overlay = checked)]
+#[typekin::integral(without = konst, overlay = checked)]
 pub(crate) struct PlainCount(u32);
 
 #[typekin::integral(overlay = checked, domain = ..=100, error = Gauge8Error)]
@@ -177,7 +177,7 @@ pub(crate) const CONST_SCORE_SUM: Result<ConstScore, ConstScoreError> = {
 
 /// `produce` outputs.
 #[typekin::integral(
-    konst = false,
+    without = konst,
     overlay = checked,
     domain = ..=1000,
     produce = Self::is_large(_) -> bool,
@@ -192,7 +192,7 @@ impl Large {
 }
 
 #[typekin::integral(
-    konst = false,
+    without = konst,
     overlay = checked,
     domain = ..=1000,
     produce = Self::is_large(_) -> bool,
@@ -206,7 +206,7 @@ impl PlainLarge {
 }
 
 #[typekin::integral(
-    konst = false,
+    without = konst,
     overlay = checked,
     domain = ..=1000,
     produce = Self::widened(_) -> u64,
@@ -221,7 +221,7 @@ impl Widened {
 }
 
 #[typekin::integral(
-    konst = false,
+    without = konst,
     overlay = checked,
     domain = ..=1000,
     produce = Self::widened(_) -> u64,
@@ -235,7 +235,7 @@ impl PlainWidened {
 }
 
 #[typekin::integral(
-    konst = false,
+    without = konst,
     overlay = checked,
     domain = ..=1000,
     produce = Self::successor(_) -> core::num::NonZeroU64,
@@ -250,7 +250,7 @@ impl Successor {
 }
 
 #[typekin::integral(
-    konst = false,
+    without = konst,
     overlay = checked,
     domain = ..=1000,
     produce = Self::successor(_) -> core::num::NonZeroU64,

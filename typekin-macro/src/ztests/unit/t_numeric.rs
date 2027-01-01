@@ -107,7 +107,7 @@ mod tests {
 
     #[test]
     fn fixed_overlay_macro_rejects_another_overlay() {
-        let input = "konst = false, overlay = [delta, unsafe, wrapping]";
+        let input = "without = konst, overlay = [delta, unsafe, wrapping]";
         let this = overlay_config(OverlayKind::Delta, input);
         let error = this.unwrap_err();
 
@@ -293,7 +293,7 @@ mod tests {
 
     #[test]
     fn core_ascii_rejects_a_type_other_than_u8() {
-        let input = "konst = false, overlay = core_ascii";
+        let input = "without = konst, overlay = core_ascii";
         let source = "struct Wide(u16);";
         let error = item_error(input, source);
 
@@ -610,7 +610,7 @@ mod tests {
 
     #[test]
     fn validating_helpers_are_not_const_without_konst() {
-        let input = "konst = false, domain = 2..";
+        let input = "without = konst, domain = 2..";
         let expansion = expansion_of(input);
 
         assert!(expansion.contains("fn or_panic"), "{input}: {expansion}");
@@ -622,7 +622,7 @@ mod tests {
 
     #[test]
     fn unvalidated_helpers_stay_const_without_konst() {
-        let input = "konst = false";
+        let input = "without = konst";
         let expansion = expansion_of(input);
 
         assert!(
@@ -642,7 +642,7 @@ mod tests {
     #[test]
     fn rejects_missing_single_friend_before_validation() {
         let input = "
-            konst = false,
+            without = konst,
             friend =,
             domain = self::is_valid(_)
         ";
@@ -652,7 +652,7 @@ mod tests {
 
     #[test]
     fn unknown_root_friend_capability_reports_its_span() {
-        let input = "konst = false, mapped = Unknown for convert(Source)";
+        let input = "without = konst, mapped = Unknown for convert(Source)";
         let result = syn::parse_str::<Cfg>(input);
         assert!(result.is_err(), "{input}");
         let error = result.unwrap_err();
@@ -668,40 +668,16 @@ mod tests {
 
     #[test]
     fn konst_turns_constness_on_or_off() {
-        for (value, konst) in [
-            ("false", Konst::None),
-            ("true", Konst::default()),
+        for (input, konst) in [
+            ("", Konst::default()),
+            ("overlay = konst", Konst::default()),
+            ("without = konst", Konst::None),
+            ("overlay = konst, without = konst", Konst::None),
         ] {
-            let input = format!("konst = {value}");
-            let this = syn::parse_str::<Cfg>(&input);
+            let this = syn::parse_str::<Cfg>(input);
             assert!(this.is_ok(), "{input}");
 
             assert_eq!(this.unwrap().wide.konst, konst, "{input}");
-        }
-    }
-
-    #[test]
-    fn konst_rejects_a_value_that_is_no_boolean() {
-        for value in [
-            "\"true\"",
-            "1",
-            "sometimes",
-        ] {
-            let input = format!("konst = {value}");
-            let this = syn::parse_str::<Cfg>(&input);
-            assert!(this.is_err(), "{input}");
-            let error = this.unwrap_err();
-
-            assert_eq!(
-                error.to_string(),
-                "expected boolean literal",
-                "{input}"
-            );
-            assert_eq!(
-                error.span().start().column,
-                input.find(value).unwrap(),
-                "{input}",
-            );
         }
     }
 
@@ -710,7 +686,7 @@ mod tests {
         for setting in [
             "error = ()",
             "friend = u8",
-            "konst = false",
+            "without = konst",
             "message = \"a\"",
             "overlay = int",
         ] {
@@ -794,7 +770,7 @@ mod tests {
 
     #[test]
     fn wrapping_overlay_selects_wrapping_arithmetic_at_runtime() {
-        let input = "konst = false, overlay = wrapping";
+        let input = "without = konst, overlay = wrapping";
         let expansion = expansion_of(input);
 
         assert!(
@@ -825,7 +801,7 @@ mod tests {
             "trait_seal",
             "with_impl_core_int",
         ] {
-            let input = format!("konst = false, {key} = nothing");
+            let input = format!("without = konst, {key} = nothing");
             let this = syn::parse_str::<Cfg>(&input);
             assert!(this.is_err(), "{input}");
             let error = this.unwrap_err();
@@ -1016,7 +992,7 @@ mod tests {
 
     #[test]
     fn error_rejects_a_path() {
-        let it = "konst = false, domain = 1.., error = errors::PortError";
+        let it = "without = konst, domain = 1.., error = errors::PortError";
         let this = syn::parse_str::<Cfg>(it);
         assert!(this.is_err(), "{it}");
         let error = this.unwrap_err();
@@ -1035,7 +1011,7 @@ mod tests {
 
     #[test]
     fn error_rejects_a_type_that_is_no_name() {
-        let it = "konst = false, domain = 1.., error = &str";
+        let it = "without = konst, domain = 1.., error = &str";
         let this = syn::parse_str::<Cfg>(it);
         assert!(this.is_err(), "{it}");
         let error = this.unwrap_err();
@@ -1049,7 +1025,7 @@ mod tests {
 
     #[test]
     fn error_rejects_a_type_that_rejects_nothing() {
-        let input = "konst = false, error = PlainError";
+        let input = "without = konst, error = PlainError";
         let source = "struct Plain(u32);";
         let error = item_error(input, source);
 
@@ -1084,7 +1060,7 @@ mod tests {
     #[test]
     fn pointer_domain_excludes_16_bit_minimum() {
         let input =
-            "konst = false, domain = isize::MIN..-32_768 | -isize::MAX..";
+            "without = konst, domain = isize::MIN..-32_768 | -isize::MAX..";
         let config = resolved_config(input, N::ISIZ);
         let minimum = Int::Negative(32_768);
 
@@ -1093,7 +1069,7 @@ mod tests {
 
     #[test]
     fn pointer_domain_excludes_32_bit_minimum() {
-        let input = "konst = false, \
+        let input = "without = konst, \
             domain = isize::MIN..-2_147_483_648 | -isize::MAX..";
         let config = resolved_config(input, N::ISIZ);
         let minimum = Int::Negative(2_147_483_648);
@@ -1103,7 +1079,7 @@ mod tests {
 
     #[test]
     fn pointer_domain_includes_32_bit_minimum() {
-        let input = "konst = false, \
+        let input = "without = konst, \
             domain = -isize::MAX.. | -2_147_483_648..=-2_147_483_648";
         let config = resolved_config(input, N::ISIZ);
         let minimum = Int::Negative(2_147_483_648);
@@ -1113,7 +1089,7 @@ mod tests {
 
     #[test]
     fn rejects_bare_bound_constant() {
-        let input = "konst = false, domain = MAX..4";
+        let input = "without = konst, domain = MAX..4";
         let this = syn::parse_str::<Cfg>(input);
         assert!(this.is_err(), "{input}");
 
@@ -1139,7 +1115,7 @@ mod tests {
 
     #[test]
     fn must_use_follows_what_an_inherent_function_returns() {
-        let input = "konst = false, domain = 2..";
+        let input = "without = konst, domain = 2..";
         let expansion = expansion_of(input);
         let forward = head_of(&expansion, "count_ones");
         let helper = head_of(&expansion, "or_panic");
@@ -1152,7 +1128,7 @@ mod tests {
 
     #[test]
     fn track_caller_follows_what_a_body_can_do() {
-        let input = "konst = false";
+        let input = "without = konst";
         let expansion = expansion_of(input);
         let overflowing = head_of(&expansion, "shl");
         let bitwise = head_of(&expansion, "not");
@@ -1171,7 +1147,7 @@ mod tests {
 
     #[test]
     fn track_caller_leaves_the_constructor_of_enum_storage() {
-        let input = "konst = false, domain = 1..=10, overlay = enum_storage";
+        let input = "without = konst, domain = 1..=10, overlay = enum_storage";
         let expansion = item_expansion(input, "struct Count(u32);").to_string();
         let try_make = head_of(&expansion, "try_make");
 
@@ -1295,7 +1271,7 @@ mod tests {
 
     #[test]
     fn default_or_panic_rejects_the_checked_overlay() {
-        let input = "konst = false, domain = self::is_small(_), \
+        let input = "without = konst, domain = self::is_small(_), \
             overlay = [checked, default_or_panic]";
         let parsed = syn::parse_str::<Cfg>(input);
         let error = parsed.unwrap_err();
@@ -1381,7 +1357,7 @@ mod tests {
         #[test]
         fn track_caller_leaves_constructors_whose_storage_refuses_into_err() {
             let source = "struct Count(u32);";
-            let input = "konst = false, domain = 1..";
+            let input = "without = konst, domain = 1..";
             let expansion = item_expansion(input, source).to_string();
             let try_make = head_of(&expansion, "try_make");
             let or_panic = head_of(&expansion, "or_panic");
@@ -1398,7 +1374,7 @@ mod tests {
 
         #[test]
         fn track_caller_leaves_a_constructor_that_reports_an_error() {
-            let input = "konst = false, domain = 1.., overlay = checked";
+            let input = "without = konst, domain = 1.., overlay = checked";
             let expansion =
                 item_expansion(input, "struct Count(u32);").to_string();
             let or_err = head_of(&expansion, "or_err");
@@ -1819,7 +1795,7 @@ mod storage_type {
 
     #[test]
     fn wrapping_overlay_keeps_the_primitive() {
-        let config = "konst = false, overlay = wrapping";
+        let config = "without = konst, overlay = wrapping";
         let storage = storage_of(config, "struct Sequence(u8);");
 
         assert_eq!(storage, "u8", "{config}");
@@ -1827,7 +1803,7 @@ mod storage_type {
 
     #[test]
     fn wrapping_overlay_takes_non_zero_storage() {
-        let config = "konst = false, overlay = wrapping, domain = 1..";
+        let config = "without = konst, overlay = wrapping, domain = 1..";
         let storage = storage_of(config, "struct Sequence(u16);");
 
         assert_eq!(storage, ":: core :: num :: NonZeroU16", "{config}");
@@ -2018,7 +1994,7 @@ mod item_attributes {
         source: &str,
         at: &str,
     ) -> String {
-        let config = syn::parse_str::<Cfg>("konst = false");
+        let config = syn::parse_str::<Cfg>("without = konst");
         assert!(config.is_ok(), "{source}");
         let item = syn::parse_str::<syn::ItemStruct>(source);
         assert!(item.is_ok(), "{source}");
@@ -2142,6 +2118,33 @@ mod primitive_friends {
             "{config}",
         );
     }
+
+    #[test]
+    fn rejects_a_mapped_return_that_may_not_fit_an_operator() {
+        let config = "domain = ..=10, mapped = Math for minutes(Span) -> u64";
+        let error = error(config, "struct A(u16);");
+
+        assert_eq!(
+            error,
+            "u64 -> u16 is lossy; `Math` cannot reject a value, so the \
+            function must return an integer that always fits; only `Make` \
+            takes a wider one",
+            "{config}",
+        );
+    }
+
+    /// The type's own primitive is a `Rel` and `Math` friend by default, which
+    /// the declared function would serve too.
+    #[test]
+    fn rejects_a_wider_mapped_return_of_the_own_primitive() {
+        let config = "domain = ..=10, mapped = Make for widen(u16) -> u64";
+        let error = error(config, "struct A(u16);");
+
+        assert!(
+            error.starts_with("u64 -> u16 is lossy; `Rel` cannot reject"),
+            "{config}: {error}",
+        );
+    }
 }
 
 /// `[CAPABILITY + ... for] Type` under `friend`, with `function(Type)` in
@@ -2187,6 +2190,8 @@ mod friend_grammar {
         for entry in [
             "Make for Self::minutes(::core::time::Duration)",
             "minutes(Duration)",
+            "Make for minutes(Duration) -> u64",
+            "[Make for minutes(Duration) -> u64, Make for hours(Hours)]",
         ] {
             assert_accepted(&format!("mapped = {entry}"));
         }
@@ -2197,6 +2202,25 @@ mod friend_grammar {
         assert_accepted(
             "friend = Make for u8, mapped = [Rel for minutes(Duration)]",
         );
+    }
+
+    #[test]
+    fn mapped_returns_only_a_primitive_integer() {
+        for returned in [
+            "f64",
+            "Percent",
+            "Option<u64>",
+        ] {
+            let input = format!("mapped = Make for a(Source) -> {returned}");
+            let error = error(&input);
+
+            assert_eq!(
+                error.to_string(),
+                "the return type of a conversion must be a primitive integer, \
+                such as `u64`",
+                "{input}",
+            );
+        }
     }
 
     #[test]
@@ -2288,7 +2312,7 @@ mod parts {
     };
 
     /// Every feature with its parts, for integers.
-    const INTEGER: [(&str, &[NumericFlag]); 16] = [
+    const INTEGER: [(&str, &[NumericFlag]); 17] = [
         ("debug", &[Debug]),
         (
             "equality",
@@ -2334,6 +2358,7 @@ mod parts {
                 CoreMath,
             ],
         ),
+        ("konst", &[Konst]),
         ("display", &[Display]),
         (
             "serde",

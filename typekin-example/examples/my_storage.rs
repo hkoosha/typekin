@@ -5,7 +5,7 @@
 //! nightly pattern type over the domain's hull: free reads, every value past
 //! the hull a niche, but it needs the `unsafe` overlay, typekin's `nightly`
 //! feature, and `#![feature(pattern_types)]` here, in the crate that declares
-//! the type. `konst = false` avoids the other Rust features that const traits
+//! the type. `without = konst` avoids the other Rust features that const traits
 //! need.
 
 #![feature(pattern_types)]
@@ -13,14 +13,14 @@
 use core::mem::size_of;
 
 #[typekin::integral(
-    konst = false,
+    without = konst,
     domain = ..=4_000_000_000,
     overlay = niche_storage,
 )]
 pub struct Reading(u32);
 
 #[typekin::integral(
-    konst = false,
+    without = konst,
     domain = ..=4_000_000_000,
     overlay = [pattern_storage, unsafe],
 )]

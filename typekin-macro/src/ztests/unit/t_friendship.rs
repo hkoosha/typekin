@@ -88,6 +88,20 @@ mod friend_key {
     use crate::typing::friendship::Cfg;
 
     #[test]
+    fn mapped_rejects_a_return_type() {
+        let it = "relation = u8, mapped = Make for convert(Source) -> u64";
+        let this = syn::parse_str::<Cfg>(it);
+        assert!(this.is_err(), "{it}");
+
+        assert_eq!(
+            this.unwrap_err().to_string(),
+            "only a conversion to an integer type declares its return type; \
+            the function returns the relation or the `value` type",
+            "{it}",
+        );
+    }
+
+    #[test]
     fn friend_is_rejected_for_mapped() {
         let it = "relation = u8, friend = Inspect for Source";
         let this = syn::parse_str::<Cfg>(it);

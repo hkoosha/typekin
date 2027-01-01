@@ -67,8 +67,10 @@ mod tests {
 
     #[test]
     fn doc_strings_mentioning_super_are_allowed() {
-        let expansion =
-            expand("konst = false", r#"#[doc = "super::codec"] struct P(u8);"#);
+        let expansion = expand(
+            "without = konst",
+            r#"#[doc = "super::codec"] struct P(u8);"#,
+        );
 
         assert!(expansion.is_ok(), "{expansion:?}");
     }

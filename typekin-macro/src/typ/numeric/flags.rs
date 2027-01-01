@@ -304,6 +304,8 @@ pub(crate) enum NumericFlag {
     Sum,
     /// `Product`
     Product,
+    /// Whether the generated code can run in constants (ADR 0010).
+    Konst,
     /// `Display`
     Display,
     /// `Serialize`
@@ -421,6 +423,7 @@ impl Flag for NumericFlag {
             .float(),
         Part::on(Self::Sum, "sum").of(Group::SumOps).float(),
         Part::on(Self::Product, "product").of(Group::SumOps).float(),
+        Part::on(Self::Konst, "konst"),
         Part::off(Self::Display, "display"),
         Part::off(Self::Serialize, "serialize").of(Group::Serde),
         Part::off(Self::Deserialize, "deserialize").of(Group::Serde),

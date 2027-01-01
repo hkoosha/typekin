@@ -15,10 +15,10 @@ pub(crate) struct Offset(i8);
 pub(crate) struct Count(u16);
 
 /// No domain, so `try_make` stays `const`.
-#[typekin::integral(konst = false)]
+#[typekin::integral(without = konst)]
 pub(crate) struct RuntimeCount(u16);
 
-#[typekin::integral(domain = 1.., konst = false)]
+#[typekin::integral(domain = 1.., without = konst)]
 pub(crate) struct RuntimePort(u16);
 
 #[typekin::integral(domain = 1..=100, overlay = checked)]
@@ -34,7 +34,7 @@ pub(crate) struct Even(u8);
 #[typekin::ieee_float(domain = 0.0..=1.0)]
 pub(crate) struct Unit(f64);
 
-#[typekin::ieee_float(domain = 0.0..=1.0, konst = false)]
+#[typekin::ieee_float(domain = 0.0..=1.0, without = konst)]
 pub(crate) struct RuntimeUnit(f64);
 
 #[typekin::bitflag(repr = u8, integral = [domain = ..=3])]
@@ -94,7 +94,7 @@ pub(crate) struct EvenText(&'static str);
 #[typekin::text]
 pub(crate) struct Note(&'static str);
 
-#[typekin::text(len = 1.., konst = false)]
+#[typekin::text(len = 1.., without = konst)]
 pub(crate) struct RuntimeText(&'static str);
 
 #[typekin::text(len = 1..)]

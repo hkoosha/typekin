@@ -482,6 +482,87 @@ mod narrowing_friends {
     }
 }
 
+#[cfg(test)]
+mod mapped_returns {
+    use super::*;
+
+    #[test]
+    fn a_wider_return_that_is_valid_constructs() {
+        let elapsed = Elapsed(1000);
+
+        let minutes = Minutes::try_of(elapsed);
+
+        assert_eq!(minutes.map(Minutes::raw), Ok(1000), "{elapsed:?}");
+    }
+
+    #[test]
+    fn a_wider_return_that_fits_reports_the_rejected_raw_value() {
+        let elapsed = Elapsed(1001);
+
+        let minutes = Minutes::try_of(elapsed);
+
+        assert_eq!(minutes.unwrap_err(), Some(1001), "{elapsed:?}");
+    }
+
+    #[test]
+    fn a_wider_return_that_does_not_fit_has_no_raw_value() {
+        // Cast to `u16`, it would be a valid 0.
+        let elapsed = Elapsed(65_536);
+
+        let minutes = Minutes::try_of(elapsed);
+
+        assert_eq!(minutes.unwrap_err(), None, "{elapsed:?}");
+    }
+
+    #[test]
+    #[should_panic(expected = "Minutes: value not in ..=1000")]
+    fn of_panics_on_a_wider_return_that_does_not_fit() {
+        let _ = Minutes::of(Elapsed(65_536));
+    }
+
+    #[test]
+    fn checked_reports_a_wider_return_that_does_not_fit() {
+        let elapsed = Elapsed(65_536);
+
+        let minutes = CheckedMinutes::try_of(elapsed);
+
+        assert_eq!(minutes.unwrap_err(), None, "{elapsed:?}");
+    }
+
+    #[test]
+    fn without_validation_only_a_return_that_does_not_fit_is_rejected() {
+        let (last, overflow) = (Elapsed(65_535), Elapsed(65_536));
+
+        let fits = AnyMinutes::try_of(last);
+        let rejected = AnyMinutes::try_of(overflow);
+
+        assert_eq!(fits.map(AnyMinutes::raw), Ok(65_535), "{last:?}");
+        assert_eq!(rejected.unwrap_err(), None, "{overflow:?}");
+    }
+
+    #[test]
+    fn a_named_error_reports_a_negative_return_as_unrepresentable() {
+        // Cast to `u8`, it would be a valid 1.
+        let offset = Offset(-255);
+
+        let position = Position::try_of(offset);
+
+        assert_eq!(
+            position.unwrap_err(),
+            PositionError::Unrepresentable,
+            "{offset:?}",
+        );
+    }
+
+    #[test]
+    fn a_narrower_return_takes_part_in_operators() {
+        let (total, step) = (Total::make(300), Step(5));
+
+        assert_eq!((total + step).raw(), 305, "{total:?} + {step:?}");
+        assert_eq!(Total::try_of(step).map(Total::raw), Ok(5), "{step:?}");
+    }
+}
+
 #[cfg(all(test, target_pointer_width = "64"))]
 mod pointer_width_64 {
     use super::*;

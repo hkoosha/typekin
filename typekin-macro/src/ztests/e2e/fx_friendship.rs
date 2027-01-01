@@ -609,3 +609,56 @@ pub(crate) struct FromWide(u8);
     friend = Make for i16,
 )]
 pub(crate) struct ConstNarrow(u8);
+
+/// A source whose conversion returns more than its targets hold.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Elapsed(pub(crate) u64);
+
+pub(crate) const fn elapsed_minutes(elapsed: Elapsed) -> u64 {
+    return elapsed.0;
+}
+
+/// A `mapped` function that declares a wider integer.
+#[typekin::integral(
+    domain = ..=1000,
+    mapped = Make for elapsed_minutes(Elapsed) -> u64,
+)]
+pub(crate) struct Minutes(u16);
+
+/// The same under `checked`, which has no `of`.
+#[typekin::integral(
+    domain = ..=1000,
+    overlay = checked,
+    mapped = Make for elapsed_minutes(Elapsed) -> u64,
+)]
+pub(crate) struct CheckedMinutes(u16);
+
+/// The same without validation.
+#[typekin::integral(mapped = Make for elapsed_minutes(Elapsed) -> u64)]
+pub(crate) struct AnyMinutes(u16);
+
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Offset(pub(crate) i64);
+
+pub(crate) const fn offset_value(offset: Offset) -> i64 {
+    return offset.0;
+}
+
+/// A signed return for an unsigned type, with `error = Name`.
+#[typekin::integral(
+    domain = 1..=10,
+    error = PositionError,
+    mapped = Make for offset_value(Offset) -> i64,
+)]
+pub(crate) struct Position(u8);
+
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Step(pub(crate) u8);
+
+pub(crate) const fn step_size(step: Step) -> u8 {
+    return step.0;
+}
+
+/// A return that always fits, so that operators take it too.
+#[typekin::integral(mapped = Math for step_size(Step) -> u8)]
+pub(crate) struct Total(u16);

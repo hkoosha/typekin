@@ -1,7 +1,7 @@
 use crate::*;
 
 #[typekin::integral(
-    konst = false,
+    without = konst,
     tree = IntegralDirection {
         IntegralBranch {
             IntegralIn,
@@ -12,7 +12,7 @@ pub struct TreeIntegral(u8);
 
 #[typekin::bitflag(
     repr = u8,
-    konst = false,
+    without = konst,
     tree = BitflagDirection {
         BitflagIn,
     },
@@ -22,7 +22,7 @@ pub enum TreeBitflag {
 }
 
 #[typekin::text(
-    konst = false,
+    without = konst,
     tree = [TextDirection {
         TextIn,
     }],
@@ -54,7 +54,7 @@ pub(crate) mod branch_visibility {
 
 pub(crate) mod embedded_visibility {
     #[typekin::integral(
-        konst = false,
+        without = konst,
         tree = pub(super) Route {
             Forward,
         },
@@ -157,7 +157,7 @@ trait SideSeal {}
 trait LeanSeal {}
 
 #[typekin::integral(
-    konst = false,
+    without = konst,
     tree = [
         without = [
             clone,
@@ -260,7 +260,7 @@ trait UnitSeal {}
 pub(crate) struct FastCost;
 
 #[typekin::integral(
-    konst = false,
+    without = konst,
     tree = pub(crate) Mode {
         Fast { type Cost = FastCost; },
         Slow { type Cost = self::FastCost; },

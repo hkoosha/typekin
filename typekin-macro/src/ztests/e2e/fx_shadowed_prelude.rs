@@ -295,7 +295,7 @@ pub(crate) mod shadowed {
     pub(crate) struct Score(u16);
 
     #[typekin::integral(
-        konst = false,
+        without = konst,
         overlay = [checked, serde],
         domain = ..=1000,
         error = GaugeError,
@@ -326,7 +326,7 @@ pub(crate) mod shadowed {
     pub(crate) struct Narrowed(u32);
 
     #[typekin::integral(
-        konst = false,
+        without = konst,
         overlay = checked,
         domain = -1000..=1000,
     )]
@@ -345,7 +345,7 @@ pub(crate) mod shadowed {
     trait MakerSeal {}
 
     #[typekin::integral(
-        konst = false,
+        without = konst,
         overlay = [circular, point],
         produce = Self::into_offset(_) -> SeqOffset<D>,
         mapped = Math for Self::offset_raw(SeqOffset<D>),
@@ -362,7 +362,7 @@ pub(crate) mod shadowed {
         }
     }
 
-    #[typekin::delta(konst = false)]
+    #[typekin::delta(without = konst)]
     pub(crate) struct SeqOffset<D: Direction>(i32);
 
     #[typekin::integral(
@@ -386,26 +386,26 @@ pub(crate) mod shadowed {
     #[typekin::limit(domain = 1..=65535)]
     pub(crate) struct PayloadLimit(usize);
 
-    #[typekin::point(konst = false, produce = i64)]
+    #[typekin::point(without = konst, produce = i64)]
     pub(crate) struct Instant(i64);
 
     #[typekin::nominal(overlay = display)]
     pub(crate) struct Port(u16);
 
-    #[typekin::sequential(konst = false, domain = ..=200)]
+    #[typekin::sequential(without = konst, domain = ..=200)]
     pub(crate) struct Step(u8);
 
-    #[typekin::wrapping(konst = false, domain = 1..)]
+    #[typekin::wrapping(without = konst, domain = 1..)]
     pub(crate) struct Serial(u32);
 
-    #[typekin::integral(konst = false, overlay = core_ascii)]
+    #[typekin::integral(without = konst, overlay = core_ascii)]
     pub(crate) struct Ascii(u8);
 
     #[typekin::ieee_float(domain = 0.0..=1.0, overlay = [display, serde])]
     pub(crate) struct Ratio(f64);
 
     #[typekin::ieee_float(
-        konst = false,
+        without = konst,
         overlay = checked,
         domain = !is_nan,
         error = MetersError,
@@ -413,7 +413,7 @@ pub(crate) mod shadowed {
     )]
     pub(crate) struct Meters(f32);
 
-    #[typekin::point(konst = false, produce = f64)]
+    #[typekin::point(without = konst, produce = f64)]
     pub(crate) struct Position(f64);
 
     #[typekin::bitflag(

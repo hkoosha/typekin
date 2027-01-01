@@ -171,7 +171,7 @@ mod primitives {
     #[test]
     fn non_const_callback_target_cannot_prove_an_eight_bit_source() {
         let config =
-            "konst = false, domain = self::is_odd(_), friend = Within for u8";
+            "without = konst, domain = self::is_odd(_), friend = Within for u8";
         let error = error(config, "pub struct Odd(u16);");
 
         assert_eq!(

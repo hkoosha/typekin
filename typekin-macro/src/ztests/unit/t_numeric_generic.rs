@@ -11,7 +11,7 @@ use crate::typ::numeric::cfg::Cfg;
 use crate::typ::numeric::maker::ekran;
 
 fn expand(source: &str) -> syn::Result<TokenStream> {
-    let mut configuration = syn::parse_str::<Cfg>("konst = false")?;
+    let mut configuration = syn::parse_str::<Cfg>("without = konst")?;
     configuration.hide_in = HideIn::Off;
     let item = syn::parse_str::<ItemStruct>(source)?;
     return ekran(Box::new(configuration), item);

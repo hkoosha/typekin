@@ -233,6 +233,24 @@ mod friends {
     fn integral_rejects_a_generic_non_copy_rel_friend() {
         assert_rejected(&CHECKED, &NON_COPY_GENERIC_REL_FRIEND);
     }
+
+    #[test]
+    fn mapped_rejects_an_undeclared_wider_return() {
+        assert_rejected_at(
+            &CHECKED,
+            &UNDECLARED_MAPPED_RETURN,
+            "source_raw(Source)",
+        );
+    }
+
+    #[test]
+    fn mapped_rejects_a_return_other_than_declared() {
+        assert_rejected_at(
+            &CHECKED,
+            &WRONG_MAPPED_RETURN,
+            "source_raw(Source)",
+        );
+    }
 }
 
 #[cfg(test)]

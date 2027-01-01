@@ -8,7 +8,7 @@
 //! nightly pattern type over the domain's hull: free reads, every value past
 //! the hull a niche, but it needs the `unsafe` overlay, typekin's `nightly`
 //! feature, and `#![feature(pattern_types)]` here, in the crate that declares
-//! the type. `konst = false` avoids the other Rust features that const traits
+//! the type. `without = konst` avoids the other Rust features that const traits
 //! need.
 
 #![feature(pattern_types)]

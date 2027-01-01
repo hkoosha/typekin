@@ -360,7 +360,7 @@ error[E0080]: evaluation panicked: Port: value not in 1..=1023 | 49_152..=65_535
   `lit!(const VALUE as Type)` checks in a `const` block, which can, and which also infers arguments: `Tagged<_>`.
   `cargo check` does not report an invalid value in this form; `cargo build` does.
 - It works for every type with a `const` `try_make`: integers, floats, packed records, the value types of bitflags
-  (`PermValue`), and `&'static str` texts. So it does not work for a type with a `domain` and `konst = false`, for a
+  (`PermValue`), and `&'static str` texts. So it does not work for a type with a `domain` and `without = konst`, for a
   `String`, `Box<str>`, or `Arc<str>` text, or for a bitflag value type that you wrote yourself.
 
 ### Hiding
@@ -558,11 +558,11 @@ the trait impl (`a + b`, `-a`, `a += b`; no inherent `add()`) or, without a trai
 `#[typekin::integral]` can use `produce` to configure one result type for all non-assignment operators:
 
 ```rust
-#[typekin::delta(konst = false)]
+#[typekin::delta(without = konst)]
 struct Offset(i64);
 
 #[typekin::integral(
-    konst = false,
+    without = konst,
     produce = Point::into_offset(_) -> Offset,
 )]
 struct Point(u32);
@@ -736,13 +736,13 @@ trait MakerSeal {}
 /// `point - point` is generated and gives an offset; `point + offset` keeps
 /// the point, so it is written by hand.
 #[typekin::integral(
-    konst = false,
+    without = konst,
     overlay = [circular, point],
     produce = Self::into_offset(_) -> SeqOffset<D>,
 )]
 struct SeqPoint<D: Direction>(u32);
 
-#[typekin::delta(konst = false)]
+#[typekin::delta(without = konst)]
 struct SeqOffset<D: Direction>(i32);
 
 impl<D: Direction> SeqPoint<D> {
@@ -789,8 +789,8 @@ and features, in the nested `integral` configuration, which has no `produce`; `u
 Bitflag domains must include zero.
 
 The `step` overlay implements the nightly `core::iter::Step`, so ordinary ranges of the type iterate values. It needs
-typekin's `nightly` feature and, in your crate, `#![feature(step_trait)]`. Unless `konst = false`, the implementation is
-`const`, which needs more [feature gates](#const-mode). Like `checked`, it stands beside any other overlay
+typekin's `nightly` feature and, in your crate, `#![feature(step_trait)]`. Unless `without = konst`, the implementation
+is `const`, which needs more [feature gates](#const-mode). Like `checked`, it stands beside any other overlay
 (`overlay = [sequential, step]`). A domain must be one interval: a step past it is `None` from `forward_checked`, a
 panic from `forward` (a saturating type stops at the end), and the end with the overflow flag from
 `forward_overflowing`. `Step` cannot represent holes or report overflow, so `step` with a domain with holes, a function,
@@ -799,7 +799,7 @@ a circular overlay, or a `checked` step that can fail is an error.
 ```rust
 #![feature(step_trait)]
 
-#[typekin::integral(konst = false, overlay = step)]
+#[typekin::integral(without = konst, overlay = step)]
 struct Ordinal(u8);
 
 fn main() {
@@ -1210,7 +1210,7 @@ or if the sign of zero matters: `1.0 / 0.0` is infinity, and `1.0 / -0.0` is neg
 ```rust
 use typekin::prelude::*;
 
-#[typekin::ieee_float(konst = false)]
+#[typekin::ieee_float(without = konst)]
 pub struct Meters(f64);
 
 fn main() {
@@ -1227,7 +1227,7 @@ fn main() {
 }
 ```
 
-All three take the integral configuration (`konst`, `domain`, `error`, `friend`, `without`, `produce`, `tree`, and
+All three take the integral configuration (`domain`, `error`, `friend`, `without`, `produce`, `tree`, and
 `overlay` with `int`, `point`, `checked`, `unsafe`, and the features of floats) and add `math`. Ranges, listed values,
 and multiples in a float `domain` reject NaN; their complements admit it (`!{0.5}`). There is no `>`: `0.0.. & !{0.0}`
 accepts the positive values and compiles to `> 0.0`.
@@ -1364,7 +1364,7 @@ Apply `bitflag` to a unit enum with an integral `repr`. It generates the enum, a
 combined or unknown bits, and flag/value helpers such as `name()`, `items()`, `from_name()`, and `contains()`. It is
 modeled after [bitflags](https://crates.io/crates/bitflags), but with a different implementation.
 
-`konst` defaults to `true`. `value_name` names the generated value type, which takes the enum's visibility. The enum
+`konst` is on by default. `value_name` names the generated value type, which takes the enum's visibility. The enum
 always derives `Clone` and `Copy`. The value type is a set, not a number: it has no `Neg`, even for a signed `repr` (the
 complement of a set of flags is `!`), no `+`, `-`, `*`, `/`, or `%`, no conversions to `f32` or `f64`, and of the
 `core_*` groups only `core_bits`; the bitwise operators and shifts stay. Its methods have one name each, the `bitflags`
@@ -1508,8 +1508,8 @@ may not overlap, and field docs and visibility carry over to the accessors.
 - There are no operators or conversions besides `raw`. Beside its features, it takes the overlay `unsafe`, which lets
   the record vouch for its published domain (see [Proofs between types](#proofs-between-types)), its one `unsafe`.
   Whether `make` and the setters validate depends on the overlays of the field types, not on the record's.
-- Unless `konst = false`, the accessors are `const`, so each typekin field type needs a const `try_make`; a field
-  declared with `konst = false` needs `konst = false` on the record too.
+- Unless `without = konst`, the accessors are `const`, so each typekin field type needs a const `try_make`; a field
+  declared with `without = konst` needs `without = konst` on the record too.
 
 ## Generics and marker trees
 
@@ -1630,6 +1630,7 @@ that the macro knows, also those of single parts.
 | `bit_access` | | on, unsigned | no | — | — | — |
 | `core_methods` | integers: `core_bits`, `core_bytes`, `core_math`; floats: `core_float`, `float_math` | on | on, `float_math` with `math` | — | — | — |
 | `sum_ops` | `sum`, `product` | no | on | — | — | — |
+| `konst` | | on | on | on | on | on |
 | `display` | | off | off | on | off | — |
 | `serde` | `serialize`, `deserialize` | off | off | off | — | off |
 | `primitive_left` | | off | off | — | — | — |
@@ -1657,8 +1658,8 @@ that the macro knows, also those of single parts.
   are impossible, the type gets the others: an `ieee_float` that can hold NaN has `PartialEq` but not `Eq`. What is only
   on by default is left out silently.
 - **Roles** such as `nominal` turn some groups off. Name the group after the role to bring it back.
-- **Inside `integral = [...]`** of a bitflag, the names are those of integers. The value type is a set and no number, so
-  it has no arithmetic, no exponent formats, and of the `core_*` groups only `core_bits`.
+- **Inside `integral = [...]`** of a bitflag, the names are those of integers, except `konst`. The value type is a set
+  and no number, so it has no arithmetic, no exponent formats, and of the `core_*` groups only `core_bits`.
 - **`text`** always has `PartialOrd` and `Ord`. So without `partial_eq` or `eq` you have to write that trait yourself.
 - **`tree`** has no overlays. Its `without` takes `clone`, `copy`, `debug`, `default`, `partial_eq`, `eq`, `hash`,
   `partial_ord`, and `ord`.
@@ -1671,7 +1672,7 @@ with all of its right-hand sides, its assignment, and its `checked_*` form.
 if you write `PartialEq` yourself, and this is what `without` is mostly for. To have no equality at all, remove
 everything that needs it: `without = [equality, ordering]`. Generated code never calls a part that you can remove, so a
 missing part never changes what the other parts do. With the `nightly` feature the other comparisons are `const` impls,
-and then your `PartialEq` has to be one too, unless the type has `konst = false`.
+and then your `PartialEq` has to be one too, unless the type has `without = konst`.
 
 ```rust
 use std::fmt;
@@ -1819,14 +1820,17 @@ stored 0 (niche) or a value past the hull (pattern) is undefined behavior. Bitfl
 
 ### Const mode
 
-`integral`, the float macros, `bitflag`, `packed`, and `text` take `konst = true | false`, which says whether the
-generated code can run in constants. With `true`, the Cargo feature `nightly` decides how much can:
+The overlay `konst` lets the generated code run in constants. `integral`, the float macros, `bitflag`, `packed`, and
+`text` have it by default, and `without = konst` turns it off. With it, the Cargo feature `nightly` decides how much is
+`const`:
 
 | `konst`             | Feature   | What is `const`                                                         |
 | ------------------- | --------- | ----------------------------------------------------------------------- |
-| `false`             | any       | Reads such as `raw` and `count_ones`, and `make` without a domain.      |
-| `true`, the default | none      | Everything that Rust 1.101 can evaluate in a constant.                  |
-| `true`              | `nightly` | Also trait implementations, operators and nightly-only integer methods. |
+| `without = konst`   | any       | Reads such as `raw` and `count_ones`, and `make` without a domain.      |
+| on, the default     | none      | Everything that Rust 1.101 can evaluate in a constant.                  |
+| on                  | `nightly` | Also trait implementations, operators and nightly-only integer methods. |
+
+On a `bitflag`, it belongs on the macro itself and covers the value type too. `integral = [..]` doesn't take it.
 
 The default follows typekin's minimum Rust version, not your compiler. For integral, float, and bitflag, it makes
 checked construction, raw value access, and core integer and float methods const. A `checked_op` form is `const` exactly
@@ -1835,8 +1839,8 @@ the getters, and the setters const. For text, it enables const read-only accesso
 supported owned construction and conversion. The feature also selects the nightly mode (see
 [Facet traits](#facet-traits)).
 
-The catch of the `nightly` feature: it counts for every type with `konst = true` in the build. Each crate that declares
-one needs Rust's feature gates, and a type that calls a function that is not `const` needs `konst = false`. These gates
+The catch of the `nightly` feature: it counts for every type with `konst` in the build. Each crate that declares one
+needs Rust's feature gates, and a type that calls a function that is not `const` needs `without = konst`. These gates
 are sufficient for the integral example below:
 
 ```rust
@@ -1876,7 +1880,7 @@ enum Permission {
 }
 ```
 
-A function in a `domain` that is not a `const fn` needs `konst = false`. `try_make`, `next`, and the methods that
+A function in a `domain` that is not a `const fn` needs `without = konst`. `try_make`, `next`, and the methods that
 validate their result are then plain functions, while `raw`, `count_ones`, and most other reads stay `const`. A
 `bitflag` always checks its named flags at compile time, so a function in its domain must be a `const fn` either way.
 
@@ -1886,7 +1890,7 @@ fn is_valid(it: u32) -> bool {
     return it % 2 == 0;
 }
 
-#[typekin::integral(konst = false, domain = self::is_valid(_))]
+#[typekin::integral(without = konst, domain = self::is_valid(_))]
 struct Even(u32);
 
 const fn ones(it: Even) -> u32 {
@@ -1903,7 +1907,7 @@ types. A declaration expands in one of two modes:
 | Mode             | Selected by           | What it is                                                        |
 | ---------------- | --------------------- | ----------------------------------------------------------------- |
 | Stable (default) | nothing               | Forwards to `typekin::facet` without losing stable const methods. |
-| Nightly          | the `nightly` feature | Uses `const` facet traits, unless `konst = false`.                |
+| Nightly          | the `nightly` feature | Uses `const` facet traits, unless `without = konst`.                |
 
 Enable `facet_std` for float math, `facet_alloc` for `String` text, and `facet_serde` beside `overlay = serde`. Types in
 both modes prove from and befriend each other.

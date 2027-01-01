@@ -8,7 +8,7 @@
 pub struct Delay(u32);
 
 #[typekin::integral(
-    konst = false,
+    without = konst,
     overlay = checked,
     domain = ..=1000,
     error = GaugeError,

@@ -1,4 +1,5 @@
-# ADR 0997: The keys `noun`, `prove` and `with`, overlay bodies, the flag `external`, and the generated literal macros
+# ADR 0997: The keys `noun`, `prove`, `with` and `konst`, overlay bodies, the flag `external`, and the generated literal
+macros
 
 - Status: Rejected
 
@@ -9,15 +10,16 @@
 - `external` is not critical feature and dropped for simpler code base.
 - The generated literal macros, with `lit_name`, `lit_path` and `lit_macro`, are brittle.
 - `with` and overlay bodies do the same as overlays. Two ways to turn something on need rules about which one wins.
+- The key `konst` does the same as an overlay that is on by default.
 
 ## Context
 
-Eight settings of a declaration changed something that already had a good default. `noun` worded messages that name the
+Nine settings of a declaration changed something that already had a good default. `noun` worded messages that name the
 type. `prove` turned a proof that typekin attempts anyway into a demand. `without = external` replaced the shared
 methods with generated ones. `lit_name`, `lit_path` and `lit_macro` configured a macro that each type generated for its
-literals. `with` turned single flags on, and an overlay could have a body with flags of its own. Each worked and was
-tested. Each also reached into most macro families or emitters, so every change to messages, operators or friends had to
-consider it.
+literals. `with` turned single flags on, and an overlay could have a body with flags of its own. `konst` was a key with
+`true` or `false`. Each worked and was tested. Most of them also reached into most macro families or emitters, so every
+change to messages, operators or friends had to consider it.
 
 ## `noun`
 
@@ -205,6 +207,24 @@ it could have a body. `unsafe` took none on text, packed records and bitflags, w
 No overlay had a setting of its own: every body consisted of `with` and `without`. So a body never said anything that
 the list could not say. `[int, core_overflow, point]` has the same order and the same result. Without bodies, each flag
 has one place where it is turned on, and `without` has one place and one time.
+
+## The key `konst`
+
+`konst = true` or `konst = false` said whether the generated code can run in constants (ADR 0010). `true` was the
+default. Integers, floats, text, packed records and the root of a bitflag took it, and the root's value counted for the
+value type too:
+
+```rust
+#[typekin::integral(konst = false, domain = self::is_valid(_), without = debug)]
+struct Even(u32);
+```
+
+What it decided has not changed. Only the spelling has: `without = konst` is the old `false`, and `overlay = konst` is
+the old `true`, which nobody has to write. The key asked a yes-or-no question about the whole type, and `overlay` and
+`without` are already the place for such questions. As a key it was the only one of them with its own words for on and
+off, and a declaration that left out two things named them in two places.
+
+In `integral = [..]` of a bitflag the key was an error, and the name is still one there, in `overlay` and in `without`.
 
 ## Consequences
 

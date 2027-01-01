@@ -258,7 +258,7 @@ fn reporting_friend(raw: usize) -> Result<Number, u32> {
 pub(crate) const USIZE_NO_FIFTH_BYTE: Case = Case {
     name: "wasm32_usize_has_no_fifth_byte_accessor",
     source: r#"
-#[typekin::integral(konst = false)]
+#[typekin::integral(without = konst)]
 struct Pointer(usize);
 
 fn absent() {
@@ -285,7 +285,7 @@ const _: () = assert!(POINTER.byte3() == 0x12);
 pub(crate) const U64_NO_USIZE_METHOD: Case = Case {
     name: "wasm32_u64_has_no_infallible_usize_method",
     source: r#"
-#[typekin::integral(konst = false)]
+#[typekin::integral(without = konst)]
 struct Wide(u64);
 
 fn absent() {
@@ -297,7 +297,7 @@ fn absent() {
 pub(crate) const U64_NO_USIZE_TRAIT: Case = Case {
     name: "wasm32_u64_has_no_infallible_usize_trait",
     source: r#"
-#[typekin::integral(konst = false)]
+#[typekin::integral(without = konst)]
 struct Wide(u64);
 
 fn absent() {
@@ -309,7 +309,7 @@ fn absent() {
 pub(crate) const EXPLICIT_U64_FRIEND: Case = Case {
     name: "wasm32_explicit_u64_friend_is_retained",
     source: r#"
-#[typekin::integral(konst = false, friend = Make for u64)]
+#[typekin::integral(without = konst, friend = Make for u64)]
 struct Pointer(usize);
 
 fn explicit() -> usize {
@@ -321,7 +321,7 @@ fn explicit() -> usize {
 pub(crate) const BITFLAG_NO_FIFTH_BYTE: Case = Case {
     name: "wasm32_bitflag_nested_usize_has_no_fifth_byte_accessor",
     source: r#"
-#[typekin::bitflag(repr = usize, konst = false)]
+#[typekin::bitflag(repr = usize, without = konst)]
 enum Flag {
     One = 1,
 }
@@ -449,7 +449,7 @@ pub(crate) const U64_NOT_AUTOMATIC_FRIEND: Rejection = Rejection {
     name: "wasm32_u64_is_not_an_automatic_usize_make_friend",
     expected: "the trait bound `__pointer::Pointer: Grant<(__pointer::_::Token, u64)>` is not satisfied",
     source: r#"
-#[typekin::integral(konst = false)]
+#[typekin::integral(without = konst)]
 struct Pointer(usize);
 
 fn invalid() {
@@ -462,7 +462,7 @@ pub(crate) const BITFLAG_U64_NOT_AUTOMATIC_FRIEND: Rejection = Rejection {
     name: "wasm32_bitflag_nested_usize_has_no_automatic_u64_friend",
     expected: "the trait bound `FlagValue: Grant<(__flag::_::Token, u64)>` is not satisfied",
     source: r#"
-#[typekin::bitflag(repr = usize, konst = false)]
+#[typekin::bitflag(repr = usize, without = konst)]
 enum Flag {
     One = 1,
 }

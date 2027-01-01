@@ -173,6 +173,19 @@ mod tests {
     }
 
     #[test]
+    fn rejects_a_conversion_with_a_return_type() {
+        let input = "mapped = Make for convert(Source) -> u64";
+        let this = syn::parse_str::<Cfg>(input);
+        let error = this.unwrap_err();
+
+        assert_eq!(
+            error.to_string(),
+            "only a conversion to an integer type declares its return type; \
+            the function returns the text",
+        );
+    }
+
+    #[test]
     fn rejects_friend_without_capabilities_at_its_source() {
         let input = "mapped = convert(Source)";
         let this = syn::parse_str::<Cfg>(input);
@@ -194,7 +207,7 @@ mod tests {
         for setting in [
             "error = ()",
             "friend = Make for Source",
-            "konst = false",
+            "without = konst",
         ] {
             let input = format!("{setting}, {setting}");
             let this = syn::parse_str::<Cfg>(&input);
@@ -210,7 +223,8 @@ mod tests {
 
     #[test]
     fn error_rejects_a_path() {
-        let it = "konst = false, domain = self::is_slug(_), error = errors::SlugError";
+        let it = "without = konst, domain = self::is_slug(_), \
+            error = errors::SlugError";
         let this = syn::parse_str::<Cfg>(it);
         assert!(this.is_err(), "{it}");
         let error = this.unwrap_err();
@@ -229,7 +243,7 @@ mod tests {
 
     #[test]
     fn error_rejects_text_without_validation() {
-        let input = "konst = false, error = NameError";
+        let input = "without = konst, error = NameError";
         let source = "struct Name(String);";
         let error = expansion_error(input, source);
 
@@ -304,8 +318,8 @@ mod tests {
     #[test]
     fn takes_its_own_features_and_parts() {
         for input in [
-            "overlay = [unsafe, debug, display, from_str, equality, serde]",
-            "without = [clone, debug, display, from_str, Eq, hash, serialize]",
+            "overlay = [unsafe, debug, display, from_str, equality, konst, serde]",
+            "without = [clone, debug, display, from_str, Eq, hash, konst]",
         ] {
             let this = syn::parse_str::<Cfg>(input);
             assert!(this.is_ok(), "{input}: {:?}", this.err());
@@ -437,14 +451,14 @@ mod owners {
         assert_eq!(
             message,
             "`parsed` calls `FromStr`, which is not const, and a `&'static \
-            str` text's `try_make` is const; write `konst = false`",
+            str` text's `try_make` is const; write `without = konst`",
         );
         assert_eq!(column, input.find("u16").unwrap(), "{input}");
     }
 
     #[test]
     fn static_str_accepts_parsed_without_konst() {
-        let input = "parsed = u16, konst = false";
+        let input = "parsed = u16, without = konst";
         let config = syn::parse_str::<Cfg>(input);
         assert!(config.is_ok(), "{input}");
         let source = "struct Port(&'static str);";
@@ -465,7 +479,7 @@ mod owners {
             assert_eq!(
                 message,
                 "`parsed` calls `FromStr`, which is not const, and a `String` \
-                text's `try_make` is const; write `konst = false`",
+                text's `try_make` is const; write `without = konst`",
             );
             assert_eq!(column, input.find("u16").unwrap(), "{input}");
         }

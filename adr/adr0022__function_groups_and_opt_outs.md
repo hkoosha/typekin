@@ -80,4 +80,4 @@ exchange, the same selection works in both modes, and changes to private helper 
 
 `without` can leave a type that doesn't compile. The error then comes from rustc and names a trait, not the setting.
 With the `nightly` feature the remaining comparisons are `const` implementations, so a handwritten `PartialEq` beside
-them has to be `const` too, unless the type has `konst = false` (ADR 0010).
+them has to be `const` too, unless the type has `without = konst` (ADR 0010).

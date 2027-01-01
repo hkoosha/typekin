@@ -1,7 +1,7 @@
 use typekin::prelude::*;
 
 #[typekin::integral(
-    konst = false,
+    without = konst,
     mapped = Make for MyFriend::my_conv(MyFriend),
 )]
 pub struct MyU32(u32);

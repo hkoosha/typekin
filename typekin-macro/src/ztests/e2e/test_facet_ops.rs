@@ -285,7 +285,7 @@ mod produce {
     fn reported_operator_preserves_a_generic_callback_output() {
         #[typekin::integral(
             overlay = checked,
-            konst = false,
+            without = konst,
             produce = Self::convert(_) -> T,
         )]
         struct Count<T: From<u8>>(u8);

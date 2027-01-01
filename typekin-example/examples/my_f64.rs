@@ -13,7 +13,7 @@
 
 // `without = core_float` drops the generated `core_float` methods, so
 // `Meters` can define its own `signum`.
-#[typekin::ieee_float(konst = false, without = core_float)]
+#[typekin::ieee_float(without = [konst, core_float])]
 pub struct Meters(f64);
 
 // `total_cmp` makes every bit pattern usable as a key.

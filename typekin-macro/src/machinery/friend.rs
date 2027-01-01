@@ -5,7 +5,8 @@
 //! - `friend = Math for Port`: another typekin type or a primitive. It
 //!   publishes its domain, so the compiler knows which values it can have.
 //! - `mapped = Make for to_u32(User)`: any type. Your function turns it into a
-//!   primitive, and the result is always checked.
+//!   primitive, and the result is always checked. If it returns another integer
+//!   than ours, it says so: `mapped = Make for to_u64(User) -> u64`.
 //!
 //! The words before `for` are capabilities. They say what the friend can be
 //! used for:
@@ -85,6 +86,9 @@ pub(crate) struct Friend {
     pub(crate) capabilities: BTreeSet<Ident>,
     /// Your function, if it was declared with `mapped`.
     pub(crate) conv: Option<Path>,
+    /// The type after `->`. `None` if your function returns the primitive of
+    /// this type.
+    pub(crate) returns: Option<Path>,
 }
 
 /// The setting it was written in.
@@ -153,6 +157,8 @@ pub(crate) struct CapabilityPolicy {
     implies: &'static [(Capability, &'static [Capability])],
     /// Those that are known but not possible here, and why.
     rejects: &'static [(Capability, &'static str)],
+    /// Whether `mapped` can have a return type. If not, the error message.
+    returns: Result<(), &'static str>,
     /// The error for all other names.
     unknown: &'static str,
 }
@@ -184,6 +190,7 @@ pub(crate) const INTEGRAL: CapabilityPolicy = CapabilityPolicy {
         (Capability::Within, &[Capability::Make]),
     ],
     rejects: &[],
+    returns: Ok(()),
     unknown: "unknown capability",
 };
 
@@ -206,6 +213,8 @@ pub(crate) const FLOAT: CapabilityPolicy = CapabilityPolicy {
             "`Rescale` supports integer-backed types only",
         ),
     ],
+    returns: Err("only a conversion to an integer type declares its return \
+        type; the function returns the primitive float"),
     unknown: "unknown capability",
 };
 
@@ -224,6 +233,8 @@ pub(crate) const TEXT: CapabilityPolicy = CapabilityPolicy {
             "text always compares with itself; remove the `Rel` friend",
         ),
     ],
+    returns: Err("only a conversion to an integer type declares its return \
+        type; the function returns the text"),
     unknown: "unknown text capability",
 };
 
@@ -251,6 +262,10 @@ pub(crate) const BITFLAG_ROOT: CapabilityPolicy = CapabilityPolicy {
         (Capability::Math, BITFLAG_ROOT_VALUE),
         (Capability::Rel, BITFLAG_ROOT_VALUE),
     ],
+    returns: Err(
+        "a bitflag root friend declares no return type; the function \
+        returns the primitive",
+    ),
     unknown: "unknown capability",
 };
 
@@ -345,6 +360,17 @@ impl CapabilityPolicy {
                 .is_some_and(|it| self.accepts.contains(&it))
             {
                 return written.fail(self.unknown);
+            }
+        }
+        if let Some(written) = &friend.returns {
+            if let Err(message) = self.returns {
+                return written.fail(message);
+            }
+            if !matches!(friend.returned(), Some(Num::Int(_))) {
+                return written.fail(
+                    "the return type of a conversion must be a primitive \
+                    integer, such as `u64`",
+                );
             }
         }
         if friend.conv.is_none() {
@@ -466,12 +492,18 @@ impl Friend {
         return primitive(self.ty.path());
     }
 
+    /// The primitive that your function returns, if it was written after `->`.
+    pub(crate) fn returned(&self) -> Option<Num> {
+        return primitive(self.returns.as_ref()?);
+    }
+
     /// The type as text, for messages.
     pub(crate) fn spelled(&self) -> String {
         return spelled(self.ty.path());
     }
 
-    /// Reads one friend: `Make for Port`, or `Make for to_u32(User)`.
+    /// Reads one friend: `Make for Port`, `Make for to_u32(User)`, or
+    /// `Make for to_u64(User) -> u64`.
     pub(crate) fn parse(
         input: ParseStream,
         declaration: Declaration,
@@ -512,6 +544,13 @@ impl Friend {
                 (ty, Some(path))
             }
         };
+        let returns = match conv.is_some() && input.peek(Token![->]) {
+            true => {
+                let _ = input.parse::<Token![->]>()?;
+                Some(input.parse()?)
+            }
+            false => None,
+        };
         let capabilities = grant.unwrap_or_else(|| {
             return defaults.iter().map(|it| it.ident()).collect();
         });
@@ -520,6 +559,7 @@ impl Friend {
             ty: PathIdentity::new(ty),
             capabilities,
             conv,
+            returns,
         });
     }
 }
@@ -596,6 +636,7 @@ impl From<&Path> for Friend {
         return Self {
             ty: PathIdentity::new(it.clone()),
             conv: None,
+            returns: None,
             capabilities: BTreeSet::new(),
         };
     }

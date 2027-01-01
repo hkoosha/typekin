@@ -9,18 +9,20 @@ sources:
 
 ## Compiler baseline and requirements
 
-- `integral`, the float macros, `bitflag`, `packed`, and `text` take `konst = true | false` (default `true`) per
-  declaration, including embedded types (ADR 0010). `true` makes every call `const` that the macro crate's inherited
+- `konst` is a part of `integral`, the float macros, `bitflag`, `packed`, and `text`, on by default (`overlay = konst`,
+  `without = konst`; ADR 0010). It counts for the whole declaration, including embedded types; `integral = [..]` of a
+  bitflag rejects it in `overlay` and in `without`. With it, typekin makes every call `const` that the macro crate's inherited
   `rust-version` can evaluate in a constant, `funnel_shl` and `funnel_shr` included. Neither the build compiler nor the
   consumer manifest changes that set; raising `rust-version` may.
-- With `typekin`'s Cargo feature `nightly`, `konst = true` also gives const traits and unstable const operations
+- With `typekin`'s Cargo feature `nightly`, `konst` also gives const traits and unstable const operations
   (`const_unsigned_bigint_helpers` for unsigned carry and borrow methods, `const_cmp` for `total_cmp`), and the nightly
   expansion mode (ADR 0041). Features are unified, so this reaches every such type of the build:
   each declaring crate needs Rust's feature gates, and a type whose callback or `parsed` is not const needs
-  `konst = false`.
-- `false` opts out of configurable constness, not domain publication, proofs or named flag validation. Use it where a
-  constant call would need a runtime callback or parser.
-- The levels in code are `Konst::{None, Stable, Nightly}`; `Konst::default()` follows the feature. Each `KonstRow` says
+  `without = konst`.
+- `without = konst` opts out of configurable constness, not domain publication, proofs or named flag validation. Use it
+  where a constant call would need a runtime callback or parser.
+- The levels in code are `Konst::{None, Stable, Nightly}`; `Konst::default()` follows the feature, and `Konst::of` is the
+  level for the part. Each family sets its level once, after `without`; generation reads the level, never the part. Each `KonstRow` says
   whether its `Konsts` requirement is met on stable or only on nightly. Alternative routes use `Konst::enables`;
   prerequisites of one route must all hold. Keep unsupported operations distinct from nightly-only ones. A text's
   owner decides what can be borrowed, moved or dropped: unvalidated `try_make` just moves the owner, while rejection
@@ -45,7 +47,7 @@ sources:
   `pattern_storage` (with the overlay `unsafe` too), and `math = core`. Except for const traits, each exists only where the
   declaration names it.
 - The `step` overlay (a modifier like `checked`) emits unstable `Step` (`NumericFlag::Range`, `const` under
-  `konst = true` and also available with `konst = false`), and nothing else does. `Cfg::settle_step` rejects it without
+  `konst` and also available with `without = konst`), and nothing else does. `Cfg::settle_step` rejects it without
   the feature, beside a circular overlay, callbacks, or `checked` where a step can fail, and on floats;
   `Maker::plan_step` where the domain is not one interval at every pointer width. Over a domain, `forward_checked`
   validates (`None` past it), `forward_overflowing` clamps to the hull with the flag set (`Step`'s fold invariant), and

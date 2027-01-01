@@ -27,7 +27,7 @@
 /// It works for every type whose `try_make` is a `const fn`: integers, floats,
 /// packed records, the value types of bitflags, and texts that are a
 /// `&'static str`. So it does not work for a type with a domain and
-/// `konst = false`, for a text that is a `String`, `Box<str>` or `Arc<str>`, or
+/// `without = konst`, for a text that is a `String`, `Box<str>` or `Arc<str>`, or
 /// for a bitflag value type that you wrote yourself.
 #[macro_export]
 macro_rules! lit {

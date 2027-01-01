@@ -33,9 +33,10 @@ sources:
 
 ## Parts, features and `without`
 
-- A *part* is one trait or one group of methods. Each family's `Flag` enum has one table, `PARTS` (`machinery::flags::Part`),
-  with the name, the `Group`, the default, whether a feature can turn it on, and whether only integers or only floats can
-  have it. A feature is a group, or a part without a group. Names may be written like the trait (`snake_case_of`).
+- A *part* is one trait or one group of methods, or `konst`, which decides [what is `const`](constness.md). Each
+  family's `Flag` enum has one table, `PARTS` (`machinery::flags::Part`), with the name, the `Group`, the default,
+  whether a feature can turn it on, and whether only integers or only floats can have it. A feature is a group, or a
+  part without a group. Names may be written like the trait (`snake_case_of`).
 - `without` takes one name or a list, groups and parts. Reject an unknown or repeated name; accept a part that the type
   doesn't have. It is no layer: it applies once, after all overlays and after the defaults that the type can't have are
   gone (end of `Cfg::resolve`; what follows only removes more). A bitflag's nested `without` also wins over what the
@@ -49,8 +50,8 @@ sources:
   reason); otherwise the type gets what it can have. A part that is only on by default, or that a later role decided
   about, is dropped silently.
 - `text`, `packed` and the root of `bitflag` have their own parts and take `unsafe` beside their features (`Resolved`).
-  A bitflag's nested `integral = [..]` takes storage overlays and the features of integers, without the parts of
-  `NOT_A_NUMBER`. `tree` has no overlays, and its `without` takes single derives.
+  A bitflag's nested `integral = [..]` takes storage overlays and the features of integers, without `konst`
+  (the root's covers the value type) and the parts of `NOT_A_NUMBER`. `tree` has no overlays, and its `without` takes single derives.
 - The overlay `unsafe` (also `Unsafe`) lets the type's generated code use `unsafe`, unless
   [`TYPEKIN_UNSAFE`](../governance/configuration.md#unsafe-code-precedence) overrules it. It has no say on arithmetic,
   parts or storage, its position does not matter, and no type has it by default. Every family takes it,

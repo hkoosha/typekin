@@ -34,6 +34,7 @@ use crate::machinery::friend::{
     Capability,
     Friend,
 };
+use crate::machinery::hide::anchor_path;
 use crate::machinery::lib::{
     Failure,
     Konsts,
@@ -563,11 +564,23 @@ impl Maker {
         return quote! { #value as #cast };
     }
 
-    /// The raw value of a friend.
+    /// The raw value of a friend: with its `raw`, or with your function if it
+    /// is `mapped`. If you wrote what your function returns, the compiler
+    /// checks that, because a cast would accept any integer.
     pub(crate) fn source_value(
         &self,
         friend: &Friend,
     ) -> TokenStream {
+        if let Some(conversion) = &friend.conv {
+            let conversion = self.target.qualify_path(&anchor_path(conversion));
+            let value = quote! { #conversion(self) };
+            return match friend.returned() {
+                Some(returned) => quote! {
+                    ::core::convert::identity::<#returned>(#value)
+                },
+                None => value,
+            };
+        }
         if friend.source_primitive().is_some() {
             return quote! { self };
         }

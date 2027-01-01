@@ -40,6 +40,7 @@ use crate::machinery::hide::{
 use crate::machinery::lib as zz;
 use crate::machinery::lib::{
     Key,
+    Konst,
     Named,
     assert_in_order,
 };
@@ -52,6 +53,7 @@ use crate::machinery::values::N;
 use crate::typ::bitflag::methods::SerdeRepr;
 use crate::typ::numeric;
 use crate::typ::numeric::cfg::{
+    KONST_ON_THE_ROOT,
     Storage,
     TypeWide,
 };
@@ -77,7 +79,7 @@ pub(crate) struct Cfg {
     /// `repr = …`: the integer that holds the bits.
     pub(crate) repr: Option<N>,
     /// Settings that are written once but count for both types, such as
-    /// `konst`.
+    /// `message`.
     pub(crate) wide: TypeWide,
     /// `value_name = …`: the name of the value type.
     pub(crate) value_name: Option<Ident>,
@@ -134,6 +136,7 @@ impl Parse for Cfg {
             return this.parse_attr(attr, rest);
         })?;
         this.bit.remove(without);
+        this.wide.konst = Konst::of(this.bit.has(BitFlag::Konst));
         // Without `integral = […]`, this is the same as an empty one.
         if !nested {
             *this.int = parse_integral.parse2(TokenStream::new())?;
@@ -143,7 +146,7 @@ impl Parse for Cfg {
 
         this.int.wide.embed(&this.wide);
         // Each flag becomes a constant of the value type. So the validation
-        // must work in constants, whatever `konst` says.
+        // must work in constants, even with `without = konst`.
         this.int.const_validation_required = true;
         // The code of both types is in the same module.
         this.int.hide_in = this.hide_in.clone();
@@ -175,7 +178,7 @@ impl Cfg {
         rest: ParseStream,
     ) -> syn::Result<bool> {
         match attr {
-            Key::Konst | Key::Message => {
+            Key::Message => {
                 return self.wide.parse_attr(attr, rest);
             }
             Key::Repr => {
@@ -243,6 +246,9 @@ fn parse_integral(content: ParseStream) -> syn::Result<numeric::cfg::Cfg> {
         );
     }
     int.resolve()?;
+    if let Some(span) = int.features.span_of(NumericFlag::Konst) {
+        return span.fail(KONST_ON_THE_ROOT);
+    }
     match int.wide.storage {
         Some((Storage::Narrow, span)) => {
             return span.fail(
@@ -338,6 +344,9 @@ pub(crate) enum BitFlag {
     Hash,
     /// `Debug` for the enum.
     Debug,
+    /// Whether the generated code of both types can run in constants (ADR
+    /// 0010).
+    Konst,
     /// Generates the value type. Without it, you write that type yourself.
     MakeValue,
     /// `Display` for both types.
@@ -348,6 +357,7 @@ impl Flag for BitFlag {
     const PARTS: &'static [Part<Self>] = &[
         Part::on(Self::Hash, "hash"),
         Part::on(Self::Debug, "debug"),
+        Part::on(Self::Konst, "konst"),
         Part::removable(Self::MakeValue, "make_value"),
         Part::off(Self::Display, "display"),
     ];

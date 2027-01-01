@@ -234,6 +234,12 @@ impl Parse for Declared {
     fn parse(input: ParseStream) -> syn::Result<Self> {
         let span = input.span();
         let friend = Friend::parse(input, Declaration::Mapped, &[])?;
+        if let Some(returns) = &friend.returns {
+            return returns.fail(
+                "only a conversion to an integer type declares its return \
+                type; the function returns the relation or the `value` type",
+            );
+        }
 
         return Ok(Self { friend, span });
     }

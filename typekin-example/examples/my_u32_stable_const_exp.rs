@@ -4,7 +4,7 @@
 //! By default, everything that typekin's minimum Rust version can call in a
 //! constant is `const`. Operators and `of` need const traits, so they are only
 //! `const` with typekin's `nightly` feature, as in `my_facet_nightly`. Use
-//! `konst = false`, as in `my_u32_non_const`, for a runtime validator.
+//! `without = konst`, as in `my_u32_non_const`, for a runtime validator.
 
 #![cfg_attr(
     feature = "nightly",

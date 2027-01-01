@@ -22,7 +22,7 @@ sources:
   the record in release (panicking with its ingress message). Raw ingress (`try_make`, Serde) validates through one
   generated callback: unclaimed bits, then each type field's `try_make`.
 - Getters re-check through the field's `try_make` with an unreachable `Err`, which LLVM folds when the window
-  implies validity. Constant getters require a `const` `try_make` of every field type; `konst = false` permits runtime
+  implies validity. Constant getters require a `const` `try_make` of every field type; `without = konst` permits runtime
   getters without relaxing the fit proof.
 - `overlay = non_zero` is off by default. With it, validation also rejects zero, and a constant proves some typekin field, vouched
   or not, excludes zero, so packing valid fields cannot produce zero. A record with an unvouched field is validated, so

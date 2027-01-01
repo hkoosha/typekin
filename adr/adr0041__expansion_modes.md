@@ -26,7 +26,7 @@ consuming crate. As typekin's minimum Rust version gains support for individual 
 that need inherent implementations can change without changing the meaning of the mode (ADR 0010).
 
 The **nightly** mode takes advantage of const trait calls, whose availability removes the obstacle to sharing. It
-applies to a declaration with `konst = true` when the Cargo feature `nightly` permits const traits. With `konst = false`
+applies to a declaration with `konst` when the Cargo feature `nightly` permits const traits. With `without = konst`
 there is no constant call to take advantage of, so the declaration stays in the stable mode.
 
 ### Which choices a dependency graph may make
@@ -37,11 +37,11 @@ imported the trait, and code that builds by itself would stop compiling. The sha
 and no feature selects them. For the same reason the common prelude is selective: bringing a consuming `raw(self)` into
 method lookup can make a call on an owned text move the value instead of borrowing it through `raw(&self)`.
 
-The `nightly` feature is an exception, and it has exactly that cost. One crate enabling it moves every `konst = true`
+The `nightly` feature is an exception, and it has exactly that cost. One crate enabling it moves every `konst`
 declaration of the build to the nightly mode, where more methods come from traits and the declaring crate needs Rust's
 feature gates. The facet library leaves little choice: its traits are either const or not, for the whole build. A level
 on each declaration would protect a library only from a feature that its own nightly declarations need anyway, and a
-nightly build is a decision about the whole graph (ADR 0010). A library that must not change uses `konst = false`.
+nightly build is a decision about the whole graph (ADR 0010). A library that must not change uses `without = konst`.
 
 Two libraries in different modes still need a common language for a proof. A target accepting a source from the other
 library needs its domain, not its methods. Both modes share the proof interface (ADR 0026); its constant evaluation does

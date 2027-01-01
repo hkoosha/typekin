@@ -53,7 +53,7 @@ name can stand alone; anything longer needs parentheses, which also keep `lit!((
 ### Which types take part
 
 Integers, floats, packed records and the generated value types of bitflags take part wherever `try_make` is constant,
-with or without a domain. `konst = false` on a type with a domain removes the function, and a bitflag value type that
+with or without a domain. `without = konst` on a type with a domain removes the function, and a bitflag value type that
 the author writes has none, since typekin does not own its constructor.
 
 Of the text types, only those that store a `&'static str` take part. The value of a literal is the constant itself, and

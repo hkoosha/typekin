@@ -1099,6 +1099,17 @@ mod tests {
     }
 
     #[test]
+    fn conversion_with_a_return_type_is_rejected() {
+        let input = "mapped = Make for convert(Other) -> u64";
+        let error = config_error(input);
+
+        assert!(
+            error.contains("the function returns the primitive float"),
+            "{error}"
+        );
+    }
+
+    #[test]
     fn bit_capability_is_rejected() {
         let input = "mapped = Bit for convert(Other)";
         let error = config_error(input);
@@ -1195,8 +1206,7 @@ mod tests {
 
     #[test]
     fn within_cannot_call_a_non_const_callback_on_a_table() {
-        let input =
-            "konst = false, domain = self::positive(_), friend = Within for u8";
+        let input = "without = konst, domain = self::positive(_), friend = Within for u8";
         let error = expansion_error(input, F::F032);
 
         assert_eq!(
@@ -1208,7 +1218,7 @@ mod tests {
 
     #[test]
     fn within_does_not_force_facet_math_into_const_evaluation() {
-        let input = "konst = false, math = std, domain = sqrt in ..=20.0,
+        let input = "without = konst, math = std, domain = sqrt in ..=20.0,
                      friend = Within for u8";
         let error = expansion_error(input, F::F032);
 
@@ -1415,7 +1425,7 @@ mod tests {
 
     #[test]
     fn exact_integer_conversion_uses_the_round_trip_only() {
-        let input = "konst = false";
+        let input = "without = konst";
         let expansion = expansion_of(input, F::F064);
         let start = expansion.find("fn try_into_i32").unwrap();
         let body = &expansion[start..start + 400];
@@ -1429,7 +1439,7 @@ mod tests {
 
     #[test]
     fn f32_usize_conversion_bounds_narrow_pointer_widths() {
-        let input = "konst = false";
+        let input = "without = konst";
         let expansion = expansion_of(input, F::F032);
 
         assert_eq!(expansion.matches("fn try_into_usize").count(), 3);
@@ -1438,7 +1448,7 @@ mod tests {
 
     #[test]
     fn pointer_sized_conversion_varies_by_width() {
-        let input = "konst = false";
+        let input = "without = konst";
         let expansion = expansion_of(input, F::F064);
 
         assert_eq!(expansion.matches("fn try_into_usize").count(), 2);

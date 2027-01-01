@@ -215,6 +215,10 @@ pub(crate) fn translate(
     };
 }
 
+/// The error for `konst` in `integral = […]` of a bitflag.
+pub(crate) const KONST_ON_THE_ROOT: &str =
+    "`konst` belongs on the bitflag root, not in integral = [..]";
+
 /// The settings that hold for the whole type.
 #[derive(Default)]
 pub(crate) struct TypeWide {
@@ -243,7 +247,6 @@ impl TypeWide {
         rest: ParseStream,
     ) -> syn::Result<bool> {
         match attr {
-            Key::Konst => self.konst = rest.parse()?,
             Key::Error => self.error = zz::parse_error(rest)?,
             Key::Message => self.message = Some(zz::parse_message(rest)?),
             Key::Round => self.round = Some(zz::parse_spanned_choice(rest)?),
@@ -983,7 +986,7 @@ impl Cfg {
         });
     }
 
-    /// Whether something is `const`, by the `konst` setting.
+    /// Whether something is `const`, by the part `konst`.
     pub(crate) fn konst_for(
         &self,
         flags: &[Konsts],
@@ -1040,6 +1043,7 @@ impl Cfg {
         upsert_friend(&mut self.friends, Friend::from(ty), |friend| {
             friend.capabilities.extend(capabilities);
             friend.conv = Some(conv);
+            friend.returns = None;
         });
     }
 
@@ -1057,7 +1061,15 @@ impl Cfg {
             }
 
             match attr {
-                Key::Without => self.without = parse_without(rest)?,
+                Key::Without => {
+                    let span = rest.span();
+                    self.without = parse_without(rest)?;
+                    if site == Site::Nested
+                        && self.without.has(NumericFlag::Konst)
+                    {
+                        return span.fail(KONST_ON_THE_ROOT);
+                    }
+                }
                 Key::Friend => {
                     self.parse_friends(Declaration::Friend, rest)?;
                 }
@@ -1126,6 +1138,7 @@ impl Cfg {
         let mut this = Self::new(kind, Konst::default());
         this.overlay = overlay;
         this.parse_attrs(input, site)?;
+        this.wide.konst = Konst::of(!this.without.has(NumericFlag::Konst));
         this.resolve()?;
         return Ok(this);
     }

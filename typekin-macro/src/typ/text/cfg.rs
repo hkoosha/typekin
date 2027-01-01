@@ -88,6 +88,8 @@ pub(crate) enum TextFlag {
     PartialEq,
     Eq,
     Hash,
+    /// Whether the generated code can run in constants (ADR 0010).
+    Konst,
     Serialize,
     Deserialize,
     /// `Default`, which panics if `""` is not valid. For your own functions and
@@ -105,6 +107,7 @@ impl Flag for TextFlag {
         Part::on(Self::PartialEq, "partial_eq").of(Group::Equality),
         Part::on(Self::Eq, "eq").of(Group::Equality),
         Part::on(Self::Hash, "hash").of(Group::Equality),
+        Part::on(Self::Konst, "konst"),
         Part::off(Self::Serialize, "serialize").of(Group::Serde),
         Part::off(Self::Deserialize, "deserialize").of(Group::Serde),
         Part::off(Self::DefaultOrPanic, "default_or_panic"),
@@ -186,7 +189,7 @@ impl TextValidation {
 /// All settings of a text type.
 #[derive(Clone)]
 pub(crate) struct Cfg {
-    /// `konst = …`: what can be used in constants.
+    /// What can be used in constants. The part `konst` decides.
     pub(crate) konst: Konst,
     /// `std = false`: use `alloc` instead of `std`.
     pub(crate) std: bool,
@@ -461,9 +464,6 @@ impl Parse for Cfg {
         zz::parse_inner(input, zz::Site::Root, |attr, rest| {
             match attr {
                 Key::Std => this.std = rest.parse::<LitBool>()?.value,
-                Key::Konst => {
-                    this.konst = rest.parse()?;
-                }
                 Key::Error => this.error = zz::parse_error(rest)?,
                 Key::Message => this.message = Some(zz::parse_message(rest)?),
                 Key::Domain => {
@@ -497,6 +497,7 @@ impl Parse for Cfg {
             return Ok(true);
         })?;
         this.overlay.flags.remove(without);
+        this.konst = Konst::of(this.has(TextFlag::Konst));
         this.constraints.check()?;
 
         return Ok(this);

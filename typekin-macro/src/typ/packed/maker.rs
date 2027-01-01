@@ -1386,7 +1386,7 @@ pub(crate) struct Cfg {
     pub(crate) hide_in: HideIn,
     /// `value_name = …`: the name of the struct with the values.
     value_name: Option<Ident>,
-    /// Settings that `numeric` also knows, such as `konst` and `error`.
+    /// Settings that `numeric` also knows, such as `error` and `message`.
     wide: TypeWide,
     /// Which parts are on, and the features that you wrote.
     overlay: Resolved<PackedFlag>,
@@ -1433,6 +1433,7 @@ impl Parse for Cfg {
             return this.parse_attr(key, rest);
         })?;
         this.overlay.flags.remove(without);
+        this.wide.konst = Konst::of(this.overlay.flags.has(PackedFlag::Konst));
         if let Some(name) = &this.value_name
             && !this.overlay.flags.has(PackedFlag::ValuesStruct)
         {
@@ -1455,7 +1456,7 @@ impl Cfg {
         match key {
             Key::Repr => self.repr = Some(parse_repr(rest)?),
             Key::ValueName => self.value_name = Some(rest.parse()?),
-            Key::Konst | Key::Error | Key::Message => {
+            Key::Error | Key::Message => {
                 return self.wide.parse_attr(key, rest);
             }
             Key::Overlay => {
@@ -1556,6 +1557,8 @@ enum PackedFlag {
     PartialEq,
     Eq,
     Hash,
+    /// Whether the generated code can run in constants (ADR 0010).
+    Konst,
     PartialOrd,
     Ord,
     Serialize,
@@ -1572,6 +1575,7 @@ impl Flag for PackedFlag {
         Part::on(Self::PartialEq, "partial_eq").of(Group::Equality),
         Part::on(Self::Eq, "eq").of(Group::Equality),
         Part::on(Self::Hash, "hash").of(Group::Equality),
+        Part::on(Self::Konst, "konst"),
         Part::off(Self::PartialOrd, "partial_ord").of(Group::Ordering),
         Part::off(Self::Ord, "ord").of(Group::Ordering),
         Part::off(Self::Serialize, "serialize").of(Group::Serde),

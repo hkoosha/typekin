@@ -109,7 +109,7 @@ pub(crate) enum FullyGeneratedFlag {
 }
 
 #[cfg(target_pointer_width = "64")]
-#[typekin::bitflag(repr = usize, konst = false)]
+#[typekin::bitflag(repr = usize, without = konst)]
 pub(crate) enum PointerFlag {
     One = 1,
 }

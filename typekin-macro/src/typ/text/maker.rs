@@ -370,7 +370,7 @@ impl TextMaker {
         {
             return parsed.ty.fail(format!(
                 "`parsed` calls `FromStr`, which is not const, and a `{}` \
-                text's `try_make` is const; write `konst = false`",
+                text's `try_make` is const; write `without = konst`",
                 owner.name(),
             ));
         }

@@ -407,7 +407,7 @@ mod tests {
 
     #[test]
     fn default_rejects_parsed() {
-        let input = "konst = false, parsed = u8";
+        let input = "without = konst, parsed = u8";
         let source = "#[derive(Default)] struct Count(String);";
         let error = expansion_error(input, source);
 
@@ -421,8 +421,7 @@ mod tests {
 
     #[test]
     fn default_or_panic_rejects_len_without_the_empty_text() {
-        let input =
-            "konst = false, len = 1.., parsed = u8, overlay = default_or_panic";
+        let input = "without = konst, len = 1.., parsed = u8, overlay = default_or_panic";
         let source = "struct Count(String);";
         let error = expansion_error(input, source);
 

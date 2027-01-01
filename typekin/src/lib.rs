@@ -12,7 +12,7 @@
 //! every typekin type of the build. It is off by default.
 //!
 //! - `nightly`: generated code can use what only a nightly compiler has: const
-//!   traits (unless `konst = false`), the `step` and `pattern_storage` overlays,
+//!   traits (unless `without = konst`), the `step` and `pattern_storage` overlays,
 //!   and `math = core`. Each declaring crate needs Rust's feature gates.
 //! - `facet_std`, `facet_alloc`, and `facet_serde`: the shared traits' support
 //!   for float math, `String` text, and Serde.

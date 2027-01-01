@@ -64,7 +64,7 @@ pub fn build_permission(value: u8) -> PermissionValue {
 pub(crate) const FLOAT: Case = Case {
     name: "float_compiles_for_a_no_std_consumer",
     source: r#"
-#[typekin::ieee_float(konst = false)]
+#[typekin::ieee_float(without = konst)]
 pub struct Meters(f64);
 
 pub fn scale(value: Meters, by: f64) -> Meters {
@@ -111,7 +111,7 @@ pub(crate) const NIGHTLY_MATH_FLOAT: Case = Case {
 use typekin::prelude::*;
 
 #[typekin::ieee_float(
-    konst = false,
+    without = konst,
     math = core,
     domain = floor in {0.0},
 )]
@@ -137,7 +137,7 @@ pub(crate) const ERROR_TYPES: Case = Case {
 #[typekin::integral(domain = 1..=9, error = DigitError)]
 pub struct Digit(u8);
 
-#[typekin::integral(konst = false, overlay = checked, error = CountError)]
+#[typekin::integral(without = konst, overlay = checked, error = CountError)]
 pub struct Count(u32);
 
 #[typekin::bitflag(repr = u8, integral = [domain = ..=3, error = PermError])]

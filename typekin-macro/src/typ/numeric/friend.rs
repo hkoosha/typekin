@@ -44,7 +44,6 @@ use crate::machinery::friend::{
     emit_protocol,
     upsert_friend,
 };
-use crate::machinery::hide::anchor_path;
 use crate::machinery::lib::{
     Failure,
     FnAttrs,
@@ -126,6 +125,18 @@ pub(crate) enum NarrowSource {
     Primitive(N),
 }
 
+/// The capability of a friend, as it was written, that can't report an error,
+/// so that every value has to fit into the primitive.
+fn exact_capability(friend: &Friend) -> Option<&Ident> {
+    return [
+        Capability::Rel,
+        Capability::Math,
+        Capability::Bit,
+    ]
+    .into_iter()
+    .find_map(|it| friend.capability(it));
+}
+
 impl Maker {
     /// The code that reads the raw value of a friend: with its `raw`, or with
     /// your function if it is `mapped`.
@@ -137,9 +148,12 @@ impl Maker {
             let raw_fn = self.target.qualify_path(&self.ctx.raw_fn);
             return quote! { return #raw_fn(self); };
         }
-        if let Some(conversion) = &friend.conv {
-            let conversion = self.target.qualify_path(&anchor_path(conversion));
-            return quote! { return #conversion(self); };
+        if friend.conv.is_some() {
+            let value = match friend.returned() {
+                Some(_) => self.source_raw(friend, self.el),
+                None => self.source_value(friend),
+            };
+            return quote! { return #value; };
         }
         return self.published_conversion(friend);
     }
@@ -210,6 +224,7 @@ impl Maker {
         });
 
         self.add_safe_cast_make_friends();
+        self.reject_lossy_returns()?;
 
         return self.reject_primitive_left();
     }
@@ -306,6 +321,51 @@ impl Maker {
         }
     }
 
+    /// The start of the error if the primitive of this type can't hold every
+    /// value of `source`, such as `u64 -> usize is lossy at 16-bit pointer
+    /// width`.
+    fn lossy(
+        &self,
+        source: Num,
+    ) -> Option<String> {
+        let exact = Width::ALL.map(|width| {
+            return source.can_safe_cast_to(self.el, width);
+        });
+        let lossy = exact.iter().position(|it| !it)?;
+        let at = match exact.iter().any(|it| *it) {
+            true => format!(" at {}-bit pointer width", Width::ALL[lossy]),
+            false => String::new(),
+        };
+        return Some(format!(
+            "{} -> {} is lossy{at}",
+            source.name(),
+            self.el.name(),
+        ));
+    }
+
+    /// Stops the build if a `mapped` function returns an integer that doesn't
+    /// always fit, but the friend is not only for `of` and `try_of`. This also
+    /// looks at what the primitive of this type can do without being declared.
+    fn reject_lossy_returns(&self) -> syn::Result<()> {
+        for friend in &self.ctx.cfg.friends {
+            let (Some(written), Some(source)) =
+                (&friend.returns, friend.returned())
+            else {
+                continue;
+            };
+            if let (Some(capability), Some(lossy)) =
+                (exact_capability(friend), self.lossy(source))
+            {
+                return written.fail(format!(
+                    "{lossy}; `{capability}` cannot reject a value, so the \
+                    function must return an integer that always fits; only \
+                    `Make` takes a wider one",
+                ));
+            }
+        }
+        return Ok(());
+    }
+
     /// Stops the build for operators and comparisons with a primitive that
     /// doesn't always fit. The value would change silently, because they can't
     /// report an error. `of` and `try_of` can, so they accept it.
@@ -327,21 +387,11 @@ impl Maker {
                     primitive equality identifies the two signed zeros",
                 );
             }
-            let exact = Width::ALL.map(|width| {
-                return source.can_safe_cast_to(self.el, width);
-            });
-            let Some(lossy) = exact.iter().position(|it| !it)
+            let Some(lossy) = self.lossy(source)
             else {
                 continue;
             };
-            let relation = [
-                Capability::Rel,
-                Capability::Math,
-                Capability::Bit,
-            ]
-            .into_iter()
-            .find_map(|it| friend.capability(it));
-            let Some(capability) = relation
+            let Some(capability) = exact_capability(friend)
             else {
                 if let (Num::Float(_), Num::Int(_)) = (source, self.el)
                     && !friend.has(Capability::Within)
@@ -355,15 +405,9 @@ impl Maker {
                 }
                 continue;
             };
-            let at = match exact.iter().any(|it| *it) {
-                true => format!(" at {}-bit pointer width", Width::ALL[lossy]),
-                false => String::new(),
-            };
             return capability.fail(format!(
-                "{} -> {} is lossy{at}; primitive `{capability}` friends must \
-                convert exactly",
-                source.name(),
-                self.el.name(),
+                "{lossy}; primitive `{capability}` friends must convert \
+                exactly",
             ));
         }
         return Ok(());
@@ -378,7 +422,6 @@ impl Maker {
         if !matches!(self.el, Num::Int(_))
             || !friend.has(Capability::Make)
             || friend.has(Capability::Within)
-            || friend.conv.is_some()
             || self.target.is_target(friend.ty.path())
         {
             return None;
@@ -388,7 +431,11 @@ impl Maker {
                 .narrows_published(friend)
                 .then_some(NarrowSource::Published);
         }
-        let source @ Num::Int(integer) = friend.source_primitive()?
+        let source = match &friend.conv {
+            Some(_) => friend.returned()?,
+            None => friend.source_primitive()?,
+        };
+        let Num::Int(integer) = source
         else {
             return None;
         };

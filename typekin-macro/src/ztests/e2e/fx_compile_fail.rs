@@ -32,6 +32,8 @@ pub(crate) static CHECKED: LazyLock<Checked> = LazyLock::new(|| {
             &FRIENDS_VALUE_WITHOUT_INTO,
             &NON_COPY_REL_FRIEND,
             &NON_COPY_GENERIC_REL_FRIEND,
+            &UNDECLARED_MAPPED_RETURN,
+            &WRONG_MAPPED_RETURN,
             &LIFETIME_ESCAPE,
             &HIGHER_RANKED_MARKER,
             &SPLIT_LIFETIMES_MARKER,
@@ -137,7 +139,7 @@ pub(crate) const HIDDEN_TUPLE_CONSTRUCTION: Rejection = Rejection {
     name: "hidden_type_rejects_tuple_construction_in_defining_module",
     expected: "cannot initialize a tuple struct which contains private fields",
     source: r#"
-#[typekin::integral(konst = false)]
+#[typekin::integral(without = konst)]
 pub struct Port(u16);
 
 pub fn forge() -> Port {
@@ -150,7 +152,7 @@ pub(crate) const HIDDEN_FIELD_ACCESS: Rejection = Rejection {
     name: "hidden_type_rejects_field_access_in_defining_module",
     expected: "field `0` of struct `hidden_type_rejects_field_access_in_defining_module::__port::Port` is private",
     source: r#"
-#[typekin::integral(konst = false)]
+#[typekin::integral(without = konst)]
 pub struct Port(u16);
 
 pub fn peek(port: Port) -> u16 {
@@ -166,7 +168,7 @@ pub(crate) const HIDDEN_FN_LOCAL_VALIDATOR: Rejection = Rejection {
 pub fn local() {
     const fn is_valid(raw: u8) -> bool { raw != 0 }
 
-    #[typekin::integral(konst = false, domain = self::is_valid(_))]
+    #[typekin::integral(without = konst, domain = self::is_valid(_))]
     struct Local(u8);
 }
 "#,
@@ -317,7 +319,7 @@ fn even_at_runtime(bits: u8) -> bool {
     return bits % 2 == 0;
 }
 
-#[typekin::bitflag(repr = u8, konst = false, integral = [domain = self::even_at_runtime(_)])]
+#[typekin::bitflag(repr = u8, without = konst, integral = [domain = self::even_at_runtime(_)])]
 pub enum Flag {
     Read = 2,
     Write = 4,
@@ -462,6 +464,40 @@ pub const fn source_raw<T>(source: Source<T>) -> u16 {
 
 #[typekin::integral(mapped = Rel for source_raw(Source<T>))]
 pub struct Score<T>(u16);
+"#,
+};
+
+/// Without `->`, a `mapped` function returns the raw type: a wider integer is
+/// never cast silently.
+pub(crate) const UNDECLARED_MAPPED_RETURN: Rejection = Rejection {
+    name: "mapped_rejects_an_undeclared_wider_return",
+    expected: "mismatched types",
+    source: r#"
+pub struct Source(pub u64);
+
+pub const fn source_raw(source: Source) -> u64 {
+    return source.0;
+}
+
+#[typekin::integral(domain = ..=10, mapped = Make for source_raw(Source))]
+pub struct Score(u16);
+"#,
+};
+
+/// The integer after `->` is the one that the function returns: the cast to the
+/// raw type would accept any other.
+pub(crate) const WRONG_MAPPED_RETURN: Rejection = Rejection {
+    name: "mapped_rejects_a_return_other_than_declared",
+    expected: "mismatched types",
+    source: r#"
+pub struct Source(pub u32);
+
+pub const fn source_raw(source: Source) -> u32 {
+    return source.0;
+}
+
+#[typekin::integral(domain = ..=10, mapped = Make for source_raw(Source) -> u64)]
+pub struct Score(u16);
 "#,
 };
 
@@ -729,7 +765,7 @@ pub(crate) const NONE_VALIDATION_NOT_CONST: Rejection = Rejection {
     name: "konst_false_disables_constant_validation",
     expected: "try_make` in constants",
     source: r#"
-#[typekin::integral(konst = false, domain = 1..)]
+#[typekin::integral(without = konst, domain = 1..)]
 pub struct Positive(u32);
 
 pub const ONE: Result<Positive, u32> = Positive::try_make(1);
@@ -746,7 +782,7 @@ fn even_at_runtime(value: u32) -> bool {
     return value % 2 == 0;
 }
 
-#[typekin::integral(konst = false, domain = self::even_at_runtime(_))]
+#[typekin::integral(without = konst, domain = self::even_at_runtime(_))]
 pub struct Even(u32);
 
 pub const fn width(value: Even) -> u32 {
@@ -1175,7 +1211,7 @@ pub(crate) const PACKED_FIELD_TOO_WIDE: Rejection = Rejection {
 #[typekin::integral(domain = ..=64)]
 pub struct Version(u8);
 
-#[typekin::packed(repr = u16, konst = false)]
+#[typekin::packed(repr = u16, without = konst)]
 pub struct Header {
     #[bits(10..16)]
     pub version: Version,
@@ -1218,12 +1254,12 @@ pub struct Flags {
 };
 
 /// The record's default validator calls the field's
-/// `try_make`, which `konst = false` leaves non-const.
+/// `try_make`, which `without = konst` leaves non-const.
 pub(crate) const PACKED_NON_CONST_FIELD: Rejection = Rejection {
     name: "packed_rejects_a_non_const_field_by_default",
     expected: "cannot call non-const",
     source: r#"
-#[typekin::integral(konst = false, domain = 1..)]
+#[typekin::integral(without = konst, domain = 1..)]
 pub struct Id(u8);
 
 #[typekin::packed(repr = u8)]

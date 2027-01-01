@@ -294,7 +294,7 @@ What is shared and what stays with the type:
 
 - `facet_std`, `facet_alloc`, and `facet_serde` add the shared code for float math, `String` text, and Serde;
 - `typekin::prelude::*` brings the trait methods into scope. Stable `const fn`s stay inherent; with the `nightly`
-  feature, a type with `konst = true` uses `const` traits;
+  feature, a type with `konst` uses `const` traits;
 - what the facet crate needs from a type is a public, documented trait item, so generic code can build and read any
   typekin type through the same validation;
 - validation, storage, proofs, and anything whose shape follows the domain stay generated. The macro overrides a default
@@ -302,8 +302,8 @@ What is shared and what stays with the type:
 
 ## Constness Is Public API
 
-By default, everything is `const` that typekin's minimum Rust version can evaluate in a constant; `konst = false` opts a
-type out. Stable and nightly capabilities must not be conflated: what needs a nightly compiler, constness included,
+By default, everything is `const` that typekin's minimum Rust version can evaluate in a constant; `without = konst` opts
+a type out. Stable and nightly capabilities must not be conflated: what needs a nightly compiler, constness included,
 exists only with the `nightly` feature, and no other feature may require a nightly gate.
 
 Operations involving arbitrary closures, formatters, serializers, or deserializers are non-const unless Rust provides

@@ -169,11 +169,10 @@ impl PartialEq for Caseless {
 pub(crate) struct WriteOnly(String);
 
 /// With the feature `nightly`, the other comparisons are `const`. Then
-/// `PartialEq` must be too, except with `konst = false`.
+/// `PartialEq` must be too, except with `without = konst`.
 #[typekin::packed(
-    konst = false,
     repr = u16,
-    without = [partial_eq, Serialize],
+    without = [konst, partial_eq, Serialize],
     overlay = [ordering, serde],
 )]
 pub(crate) struct ReadOnly {

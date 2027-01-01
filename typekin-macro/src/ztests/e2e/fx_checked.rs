@@ -12,37 +12,36 @@ pub(crate) fn amount(it: Amount) -> u8 {
 
 /// Validated: every operation can fail.
 #[typekin::integral(
-    konst = false,
+    without = konst,
     domain = ..=100,
     mapped = Math for amount(Amount),
 )]
 pub(crate) struct Share(u8);
 
 /// Unvalidated `int`: rustc's checks are what can fail.
-#[typekin::integral(konst = false)]
+#[typekin::integral(without = konst)]
 pub(crate) struct Plain(i32);
 
 /// Without the `core_*` groups the operators keep their checked forms.
 #[typekin::integral(
-    konst = false,
-    without = [core_bits, core_bytes, core_math],
+    without = [konst, core_bits, core_bytes, core_math],
 )]
 pub(crate) struct Bare(i32);
 
 /// Unvalidated wrapping: `+` cannot fail, `/` can.
-#[typekin::wrapping(konst = false, overlay = core_overflow)]
+#[typekin::wrapping(without = konst, overlay = core_overflow)]
 pub(crate) struct Cycle(u8);
 
 /// `checked_all`: a checked form for every operation.
-#[typekin::wrapping(konst = false, overlay = [checked_all, core_overflow])]
+#[typekin::wrapping(without = konst, overlay = [checked_all, core_overflow])]
 pub(crate) struct AllCycle(u8);
 
 /// Under the `checked` overlay the operators report failure.
-#[typekin::integral(konst = false, overlay = checked, domain = 1..=100)]
+#[typekin::integral(without = konst, overlay = checked, domain = 1..=100)]
 pub(crate) struct Reported(u8);
 
 /// Operators that produce an `Option` of their own.
-#[typekin::integral(konst = false, produce = Self::small(_) -> Option<u8>)]
+#[typekin::integral(without = konst, produce = Self::small(_) -> Option<u8>)]
 pub(crate) struct Maybe(u8);
 
 impl Maybe {

@@ -76,7 +76,7 @@ mod configuration {
 
     #[test]
     fn rejects_missing_repr() {
-        let it = "konst = false";
+        let it = "without = konst";
         let error = error(it, RECORD);
         assert_eq!(
             error, "`packed` requires `repr = u8 | u16 | u32 | u64 | u128`",
@@ -159,8 +159,8 @@ mod configuration {
     #[test]
     fn takes_its_own_features_and_parts() {
         for it in [
-            "overlay = [unsafe, debug, equality, ordering, serde, non_zero]",
-            "without = [debug, equality, Ord, serialize, values_struct]",
+            "overlay = [unsafe, debug, equality, konst, ordering, serde, non_zero]",
+            "without = [debug, equality, konst, Ord, serialize, values_struct]",
         ] {
             let this = syn::parse_str::<Cfg>(it);
             assert!(this.is_ok(), "{it}: {:?}", this.err());
@@ -244,21 +244,6 @@ mod configuration {
         let it = "repr = u32, external_path = ::my_facet";
         let error = error(it, RECORD);
         assert_eq!(error, "unknown attribute", "{it}");
-    }
-
-    #[test]
-    fn rejects_a_konst_that_is_no_boolean_at_the_value() {
-        let it = "repr = u32, konst = read";
-        let this = syn::parse_str::<crate::typ::packed::maker::Cfg>(it);
-        assert!(this.is_err(), "{it}");
-        let error = this.unwrap_err();
-
-        assert_eq!(error.to_string(), "expected boolean literal", "{it}",);
-        assert_eq!(
-            error.span().start().column,
-            it.find("read").unwrap(),
-            "{it}",
-        );
     }
 }
 

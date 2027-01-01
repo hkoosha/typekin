@@ -168,7 +168,7 @@ pub(crate) struct Open(pub u8);
 #[typekin::integral(domain = count_ones in {3})]
 pub(crate) struct OpaqueBits(u64);
 
-#[typekin::integral(konst = false, domain = self::is_odd(_))]
+#[typekin::integral(without = konst, domain = self::is_odd(_))]
 pub(crate) struct RuntimeOdd(i8);
 
 /// The domain `LookAlike` copies.

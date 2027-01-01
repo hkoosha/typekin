@@ -335,7 +335,7 @@ mod tests {
 
     #[test]
     fn own_function_outside_constants_is_validated() {
-        let input = format!("konst = false, {OWN_FUNCTION}");
+        let input = format!("without = konst, {OWN_FUNCTION}");
 
         assert!(!asks(&input, N::U008, "DivRhs < Percent ,"));
     }

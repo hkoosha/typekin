@@ -34,7 +34,6 @@ use syn::punctuated::Punctuated;
 use syn::spanned::Spanned;
 use syn::{
     Attribute,
-    LitBool,
     Path,
     Token,
     Type,
@@ -386,8 +385,8 @@ impl Konsts {
 
 assert_in_order!(Konsts::ROWS, konst);
 
-/// How much of a type is `const`. With `konst = false` it is `None`. Otherwise
-/// the Cargo feature `nightly` decides.
+/// How much of a type is `const`. With `without = konst` it is `None`.
+/// Otherwise the Cargo feature `nightly` decides.
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub(crate) enum Konst {
     None,
@@ -405,16 +404,15 @@ impl Default for Konst {
     }
 }
 
-impl Parse for Konst {
-    fn parse(input: ParseStream) -> syn::Result<Self> {
-        return Ok(match input.parse::<LitBool>()?.value {
+impl Konst {
+    /// The level of a type that has the part `konst`, or that doesn't.
+    pub(crate) fn of(on: bool) -> Self {
+        return match on {
             true => Self::default(),
             false => Self::None,
-        });
+        };
     }
-}
 
-impl Konst {
     /// Whether one of these can be `const`. If you need all of them, ask for
     /// each one separately.
     pub(crate) fn enables(
@@ -2097,7 +2095,6 @@ pub(crate) enum Key {
     Forbid,
     Friend,
     Integral,
-    Konst,
     Len,
     Mapped,
     Math,
@@ -2129,7 +2126,6 @@ impl Named for Key {
         (Self::Forbid, "forbid"),
         (Self::Friend, "friend"),
         (Self::Integral, "integral"),
-        (Self::Konst, "konst"),
         (Self::Len, "len"),
         (Self::Mapped, "mapped"),
         (Self::Math, "math"),
@@ -2174,11 +2170,6 @@ pub(crate) enum Site {
 
 /// Settings that are not allowed somewhere, and why.
 const REJECTIONS: &[(Site, Key, &str)] = &[
-    (
-        Site::Nested,
-        Key::Konst,
-        "constness is specified in multiple places",
-    ),
     (
         Site::Nested,
         Key::Tree,

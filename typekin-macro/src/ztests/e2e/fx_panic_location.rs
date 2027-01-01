@@ -13,7 +13,7 @@ use crate::*;
 
 /// Validated: a result outside the domain panics.
 #[typekin::integral(
-    konst = false,
+    without = konst,
     domain = ..=100,
     friend = Make for u16,
     overlay = core_overflow,
@@ -22,7 +22,7 @@ pub(crate) struct Percent(u8);
 
 /// Unvalidated: only Rust's arithmetic and the primitive's functions
 /// panic.
-#[typekin::integral(konst = false)]
+#[typekin::integral(without = konst)]
 pub(crate) struct Count(u8);
 
 /// Text: its checked mutations panic in the `String` method on an invalid
