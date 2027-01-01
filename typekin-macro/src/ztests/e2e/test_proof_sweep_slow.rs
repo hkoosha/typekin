@@ -17,6 +17,7 @@ mod tests {
             &cases(&[
                 &SWEEP,
                 &SWEEP_INT,
+                &SWEEP_FUNCTIONS,
                 &SWEEP_WRAPPING,
                 &SWEEP_SEQUENTIAL,
                 &SWEEP_CIRCULAR,

@@ -10,8 +10,8 @@ excludes it, a conversion that relies on that domain can create an invalid value
 
 ## Decision
 
-FIXME -> I cannot say I'm any wiser reading the following 2 sections.
-NOTE -> DO NOT REMOVE THE README ABOVE, ONLY AUTHOR OF IT CAN REMOVE IT.
+FIXME -> I cannot say I'm any wiser reading the following 2 sections. NOTE -> DO NOT REMOVE THE README ABOVE, ONLY
+AUTHOR OF IT CAN REMOVE IT.
 
 ### Where the meaning of a declaration lives
 
@@ -38,9 +38,9 @@ little difference to the size of the generator itself: the code for representing
 had gone to repeating them.
 
 The cost in a *consumer* depends on what the rule produces. For a set of 200 integers, repeating the membership test in
-each constructor meant compiling the same 200 comparisons many times. In a workload of 100 such types, sharing the
-test reduced expansion from about 54 MB to 19 MB and median check time from 9.86 to 7.40 seconds. For a single interval
-the median was 2.19 seconds either way. Worse, turning a short-circuit condition into a boolean returned by a helper can
+each constructor meant compiling the same 200 comparisons many times. In a workload of 100 such types, sharing the test
+reduced expansion from about 54 MB to 19 MB and median check time from 9.86 to 7.40 seconds. For a single interval the
+median was 2.19 seconds either way. Worse, turning a short-circuit condition into a boolean returned by a helper can
 change which branches the optimizer removes.
 
 Typekin therefore shares the decision even when it emits the condition directly at several sites. The converse is also
@@ -62,5 +62,6 @@ about validity to the type (ADR 0038).
 ## Consequences
 
 A change to the meaning of a declaration affects both the operations it permits and the proofs that depend on it. The
-generated code can differ across expansion modes without giving the declaration a different meaning (ADR 0041). A
-mistake in the common model can also affect every mode, so agreement between them alone does not establish correctness.
+generated code can differ between the stable and the nightly mode without giving the declaration a different meaning
+(ADR 0041). A mistake in the common model affects both modes, so agreement between them alone does not establish
+correctness.

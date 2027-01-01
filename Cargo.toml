@@ -24,7 +24,7 @@ typekin = { version = "=0.18.0", path = "typekin" }
 typekin-macro = { version = "=0.18.0", path = "typekin-macro" }
 # Proof domains are shared across compatible versions of the facade.
 typekin-proof = { version = "0.1.0", path = "typekin-proof" }
-typekin-facet = { version = "=0.18.0", path = "typekin-facet", default-features = false }
+typekin-facet = { version = "=0.18.0", path = "typekin-facet" }
 
 # The proof sweeps of typekin-macro's unit tests evaluate too many operand pairs
 # for unoptimized code. Optimizing must not drop the checks, so they are pinned.

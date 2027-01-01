@@ -44,13 +44,32 @@ asks a harder question: success covers the original inputs too. Filling the same
 would make the question easier and could hide an invalid result. This asymmetry lets the analysis trade precision for
 work without trading away soundness. A failed bound is not itself a counterexample.
 
-A callback can reject a result anywhere inside a range. Where there are at most 256 values to try, constant evaluation
-can instead run the validation on each of them and examine every permitted operation. An eight-bit type has 256 bit
-patterns. A wider type qualifies when its domain without the callbacks admits at most 256 values: the callbacks only
-narrow that set, so validating its members finds every valid value. A right-hand side that may be any value of the
-primitive stays enumerable on eight-bit types only. Such a proof runs in the consumer's compiler, where a failed
-assertion rejects the declaration rather than simply leaving a validation in place. That is why enumeration is reserved
-for an explicit proof request.
+### Domains with the author's own functions
+
+A function of the author's can reject a result anywhere inside a range, and its body is opaque to the macro. No argument
+about intervals applies to it. But the compiler can run it. Where there are few values, it can run the validation on
+each of them and then try the operation on every permitted pair. Trying everything is a proof: no pair is left over that
+could give an invalid result.
+
+The macro already knows where this is needed. A function in `domain` has a path, so the set and the functions are told
+apart without the author's help, and the declaration says everything there is to say. The proof is therefore automatic,
+like the symbolic one. `without = proven` turns both off.
+
+**The answer is a constant, not an assertion.** An automatic proof is asked about every operation of the type, and most
+types have operations that are not closed: even numbers add up to even numbers, but half of `6` is `3`. An assertion
+would reject that type for an operation that merely needs its check. So the generated code asks whether the operation is
+closed and takes one of two paths: without a check, or with the ordinary one. The optimizer removes the other path. A
+declaration never stops compiling because the answer is no.
+
+**At most 256 values are tried.** An eight-bit type has 256 bit patterns. A wider type qualifies when its domain without
+the functions admits at most 256 values: the functions only narrow that set, so validating its members finds every valid
+value. That limits the work to 65536 pairs. Two 16-bit operands would already admit `2^32`. A right-hand side that may
+be any value of the primitive can be tried on eight-bit types only.
+
+**Only what a program uses is evaluated.** The compiler evaluates an ordinary constant in every build, whether or not
+anything reads it. For 20 types with six operations each, that took 3.4 seconds even with a fast loop. A constant inside
+a generic function is evaluated only for the instances that a program contains. The questions and the table of valid
+values are therefore such constants. `cargo check` evaluates none of them.
 
 ## Evidence
 
@@ -62,22 +81,32 @@ The [soundness arguments](../.agents/okf/domains/closure.md#soundness-arguments)
 exact inclusion and arithmetic safety (E9–E15, including the no-overflow argument E13), congruences and known bits
 (E16–E27), and exhaustive validation (E28–E29).
 
+In a scratch crate with 20 types over `u8`, each with 128 valid values, the questions of unused operations cost nothing
+beyond the larger expansion: `cargo build` took 0.36 seconds, against 0.25 without proofs, and `cargo check` 0.34
+against 0.23. Each used operation added about 15 milliseconds. Seven operations over 256 values of a `u64` took 1.7
+seconds together, because wide types need wider arithmetic.
+
 ## Rejected alternatives
 
 - **Unconditional validation.** This leaves checks that an optimizer cannot always remove. An assumption about the
   operands alone does not establish that their result is valid either.
 - **Only small integers or a fixed number of intervals.** A large domain may admit a simple argument. The cost of
   reasoning about combinations of operands is a better limit than the cardinality of the domain.
-- **Enumeration by default.** Two 16-bit operands already admit `2^32` pairs. Sampling those pairs cannot prove a
+- **Enumeration without a limit.** Two 16-bit operands already admit `2^32` pairs. Sampling those pairs cannot prove a
   universal claim.
 - **Enumeration bounded by the width of the primitive.** A wide type whose domain admits few values has as few pairs
   to try as a byte. The number of values tried, not the width that holds them, decides whether enumeration is feasible.
-- **A proof engine per declaration or only for facet users.** The cost or availability of an exhaustive proof would
-  depend on the expansion mode (ADR 0041).
+- **Enumeration in place of the symbolic analysis.** For a domain without functions the macro finds the answer at any
+  width, and no build pays for it again.
+- **Ordinary constants for the answers.** Every build would evaluate all of them, used or not.
 - **The same arithmetic analysis for floats.** Rounding, signed zero and NaN invalidate integer arguments (ADR 0004).
 
 ## Consequences
 
-An inconclusive analysis leaves validation in place. With an explicit `prove` request it is a compile-time error: the
-request requires evidence, not permission to omit a check. A possible result outside the domain is not a counterexample
-unless some permitted operands actually produce it.
+An inconclusive analysis leaves validation in place, so a declaration never stops compiling because a proof fails.
+Nothing in the declaration says which checks remain. The generated documentation marks the operations that the macro
+proved. For a domain with functions it cannot: the answer is known only after the documentation is written.
+
+The author's function runs while the program is compiled, on every value that the rest of the domain admits. One that
+panics for such a value stops the build, and a slow one makes it slow. The type can then do without proofs, except that
+an eight-bit type still runs its function to publish its valid values (ADR 0026).

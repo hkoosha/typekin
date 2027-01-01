@@ -134,32 +134,36 @@ mod configuration {
     }
 
     #[test]
-    fn rejects_an_overlay_other_than_a_plain_unsafe() {
-        for (overlay, at, expected) in [
-            (
-                "sequential",
-                "sequential",
-                "only the `unsafe` overlay is supported here, not `sequential`",
-            ),
-            ("[unsafe, unsafe]", "unsafe", "duplicated overlay"),
-            (
-                "unsafe { with = hash }",
-                "hash",
-                "`with` and `without` belong on the type itself here, not in \
-                the `unsafe` overlay",
-            ),
+    fn rejects_an_unknown_overlay_at_its_name() {
+        for name in [
+            "sequential",
+            "checked",
+            "number_format",
+            "core_bits",
+            "values_struct",
         ] {
-            let it = format!("repr = u32, overlay = {overlay}");
+            let it = format!("repr = u32, overlay = [unsafe, {name}]");
             let this = syn::parse_str::<Cfg>(&it);
             assert!(this.is_err(), "{it}");
             let error = this.err().unwrap();
 
-            assert_eq!(error.to_string(), expected, "{it}");
+            assert_eq!(error.to_string(), "unknown overlay", "{it}");
             assert_eq!(
                 error.span().start().column,
-                it.rfind(at).unwrap(),
+                it.find(name).unwrap(),
                 "{it}",
             );
+        }
+    }
+
+    #[test]
+    fn takes_its_own_features_and_parts() {
+        for it in [
+            "overlay = [unsafe, debug, equality, ordering, serde, non_zero]",
+            "without = [debug, equality, Ord, serialize, values_struct]",
+        ] {
+            let this = syn::parse_str::<Cfg>(it);
+            assert!(this.is_ok(), "{it}: {:?}", this.err());
         }
     }
 
@@ -176,25 +180,18 @@ mod configuration {
     }
 
     #[test]
-    fn rejects_operator_flag_at_its_span() {
-        let it = "repr = u32, with = [ord, core_bits]";
+    fn rejects_an_operator_part_at_its_name() {
+        let it = "repr = u32, without = [ord, add]";
         let this = syn::parse_str::<crate::typ::packed::maker::Cfg>(it);
         assert!(this.is_err(), "{it}");
         let error = this.unwrap_err();
 
-        assert_eq!(error.to_string(), "`packed` does not support `core_bits`");
+        assert_eq!(error.to_string(), "unknown part");
         assert_eq!(
             error.span().start().column,
-            it.find("core_bits").unwrap(),
+            it.find("add").unwrap(),
             "{it}",
         );
-    }
-
-    #[test]
-    fn rejects_ord_without_eq() {
-        let it = "repr = u32, with = ord, without = eq";
-        let error = error(it, RECORD);
-        assert_eq!(error, "`ord` needs `eq`", "{it}");
     }
 
     #[test]
@@ -206,7 +203,7 @@ mod configuration {
 
     #[test]
     fn rejects_non_zero_without_backed_field() {
-        let it = "repr = u16, with = non_zero";
+        let it = "repr = u16, overlay = non_zero";
         let source = "
             struct Flags {
                 #[bit(0)] on: bool,
@@ -615,7 +612,7 @@ mod tokens {
 
     #[test]
     fn non_zero_make_keeps_the_checked_storage_constructor() {
-        let expansion = expanded("repr = u32, with = non_zero", RECORD);
+        let expansion = expanded("repr = u32, overlay = non_zero", RECORD);
         let make = body_of(&expansion, "make");
         assert!(!make.contains("unsafe"), "{make}");
         assert!(make.contains("NonZeroU32 :: new (raw)"), "{make}");
@@ -647,11 +644,11 @@ mod unsafe_off {
 
     #[test]
     fn emits_no_unsafe_code() {
-        for flag in [
-            "with",
+        for key in [
+            "overlay",
             "without",
         ] {
-            let config = format!("repr = u32, {flag} = non_zero");
+            let config = format!("repr = u32, {key} = non_zero");
             let expansion = expanded(&config, RECORD);
 
             assert!(!expansion.contains("unsafe {"), "{config}: {expansion}");

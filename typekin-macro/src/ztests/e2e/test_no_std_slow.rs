@@ -4,29 +4,6 @@ use crate::*;
 #[cfg(test)]
 mod core_only {
     use super::*;
-    #[test]
-    fn inline_proofs_need_no_facet() {
-        let dir = inline_crate();
-        let mut check = fixture_cargo();
-        check.current_dir(&dir).args([
-            "+stable",
-            "check",
-            "--offline",
-        ]);
-        exe("stable inline consumer", check);
-
-        let mut expand = fixture_cargo();
-        expand.current_dir(&dir).arg(nightly_toolchain()).args([
-            "rustc",
-            "--offline",
-            "--quiet",
-            "--",
-            "-Zunpretty=expanded",
-        ]);
-        let output = exe("inline expansion", expand);
-        assert!(!output.contains("typekin::facet::"));
-        assert!(!output.contains("typekin_facet::"));
-    }
 
     #[test]
     fn integral_compiles_for_a_no_std_consumer() {
@@ -121,6 +98,11 @@ mod without_alloc_and_serde_and_stable {
     #[test]
     fn generic_integrals_compile_in_no_std_on_stable() {
         assert_compiles(&STABLE_CHECKED, &GENERIC);
+    }
+
+    #[test]
+    fn friends_of_every_family_compile_in_no_std_on_stable() {
+        assert_compiles(&STABLE_CHECKED, &FRIENDS);
     }
 
     #[test]

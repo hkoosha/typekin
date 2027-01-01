@@ -12,21 +12,22 @@ sources:
 - Keep emitted names and ordering deterministic. Use the existing primitive metadata and naming helpers rather than
   duplicating type tables.
 - Names are types, not strings. Strongly prefer an enum for a family of names that logic compares, matches, stores, or
-  looks up: function names (`FnName`), flags (`NumericFlag`, `TextFlag`, `BitFlag`, each implementing `Flag`),
+  looks up: function names (`FnName`), parts (`NumericFlag`, `TextFlag`, `BitFlag`, `PackedFlag`, each implementing `Flag`),
   constness groups (`Konsts`), capabilities (`Capability`), overlays (`OverlayKind`), attribute keys (`Key`), primitive
   types (`N`, `F`), and operators. Its text lives in one row table and nowhere else: `Named::TABLE` rows of
-  `(variant, text)` with the default `name()` and `of()` (`machinery::lib::Named`; callers import the trait), `FlagRow`
-  rows for a flag enum (name and default), `KonstRow` rows for `Konsts` (`stable` or `nightly`). Each table
+  `(variant, text)` with the default `name()` and `of()` (`machinery::lib::Named`; callers import the trait), `Part`
+  rows for an enum of parts (name, group and default), `KonstRow` rows for `Konsts` (`stable` or `nightly`). Each table
   keeps one compile-time assertion that row `i` holds variant `i`, so a new name is a variant plus its row. Convert user
   input with `of()` (a single-word value: `parse_choice`) once at the parse boundary and work with the enum afterwards;
   never compare an `Ident`'s `to_string()` or a `&str` against a literal in logic. A lone name used in one or two places
   is a module-level `const`, not an enum. Text stays inline only for diagnostics, docs, `Debug` output, tokens inside
-  `quote!`, an identifier emitted at a single place, Rust syntax checks (`self`, `super`, `crate`, `Self`), and data
-  tables that are themselves the single boundary table (`machinery::lit`'s keyword lists).
+  `quote!`, an identifier emitted at a single place, and Rust syntax checks (`self`, `super`, `crate`, `Self`).
 - Every concept has one owner: a table row, an enum with one name table, or one emitter (ADR 0001). Emitters iterate the
   tables; never add a per-site list or order array beside one. To add
-  - a flag: a variant and its `FlagRow` (overlay-only where only overlays decide it, with its say in each `OverlaySpec`
-    row), plus the category lists it belongs to (`RESTRICTED_OPERATORS`, `INT_ONLY_FLAGS`, …);
+  - a part: a variant and its `Part` row in `PARTS` (`on`, `off`, `removable` if no feature names it, `internal` if only
+    a role decides it; `.of(Group)`, `.int()`, `.float()`), plus the `PartSay` of each `OverlaySpec` row that decides
+    about it, and its place in the table of README's "What a type has";
+  - a feature group: a `Group` variant and the rows of its parts;
   - a constness group: a `Konsts` variant and its `KonstRow`;
   - a type-wide key: a `Key` row, a `TypeWide` field with its `parse_attr` arm, and a `REJECTIONS` row for each
     site that does not use it or does not let it be chosen there (a rejection is reported at the key);
@@ -52,8 +53,7 @@ sources:
   `Token`), and module-level helpers (`{Type}Storage`) are interpolated, never written in the template: the names table
   or `machinery::names::generated("__T")` drops the `__` unless the item, its generic parameters, a chosen name, or a
   name beside the type is called that. Code outside a hidden module (`tree`, `friend`) and names a caller's code can
-  meet keep `__`: the hidden module, `__TYPEKIN`, `__{Type}Literal`, and the literal macro's export and arms (whose
-  bindings stay `__value @ _`). `Self` names the type wherever the scope allows, and primitives are written
+  meet keep `__` (`NameKey::kept`): the hidden module and `__make_or_panic`. `Self` names the type wherever the scope allows, and primitives are written
   `::core::primitive::u8` (the `ToTokens` of `N`, `F`, `Num`), never bare, except inside `#[repr(..)]`.
 
 ## Orchestration and ordering
@@ -87,9 +87,9 @@ sources:
   functions that return one: a verdict nobody reads is a proof that silently passes. Clippy's `must_use_candidate` is on
   for the whole workspace, but it sees public functions only and not all of them.
 - Generated code is clippy-clean in the consumer's crate. A lint that a deliberate generated shape triggers
-  (`__name @ _` bindings, explicit bound comparisons, `let ... else` in `const fn`, the caller's generics repeated as
+  (explicit bound comparisons, `let ... else` in `const fn`, the caller's generics repeated as
   written) is a `machinery::lib::ScopeLint` allowed on the type's lint scope; a generated item outside that scope
-  (manual `Copy`/`Clone`, the literal macro's arms and anchor) carries the allows it needs itself. `cargo clippy
+  (manual `Copy`/`Clone`) carries the allows it needs itself. `cargo clippy
   --all-targets` over the `e2e` fixtures is the check; each `_exp.rs` expansion carries a header from `just expand`
   allowing the lints clippy exempts macro output from.
 - Use `::core` in generated code where possible, also for prelude names and `derive` (`machinery::lib::derive_attr`),

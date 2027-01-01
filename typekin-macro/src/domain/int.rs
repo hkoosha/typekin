@@ -503,7 +503,7 @@ pub(crate) struct ResolvedDomain {
     /// The valid values as ranges, once somebody asked for them (`values`).
     pub(super) forms: [OnceCell<Result<Form, Opaque>>; Width::COUNT],
     /// The same for the proofs of operators (`closure_form`).
-    pub(super) closure_forms: [OnceCell<Result<Form, String>>; Width::COUNT],
+    pub(super) closure_forms: [OnceCell<Option<Form>>; Width::COUNT],
     pub(super) operands: OperandCache,
 }
 
@@ -576,7 +576,8 @@ impl Domain {
         };
     }
 
-    /// The domain of a `packed` type with `with = non_zero`: everything but 0.
+    /// The domain of a `packed` type with the overlay `non_zero`:
+    /// everything but 0.
     pub(crate) fn non_zero_only(subject: N) -> ResolvedDomain {
         return ResolvedDomain::new(subject, |_| ne_zero(subject));
     }

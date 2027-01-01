@@ -1,4 +1,4 @@
-//! The default mode implements `typekin::facet` traits for generic callers.
+//! Every type implements `typekin::facet` traits for generic callers.
 //! Enable `typekin`'s `facet_std` for `std` float math and `String` text,
 //! or just `facet_alloc` for `String` text alone.
 //! The prelude brings in methods like `map`, `checked_add`, and `try_push`.
@@ -44,7 +44,7 @@ struct Share(f64);
 #[typekin::text(len = 1..=8)]
 struct Tag(String);
 
-#[typekin::bitflag(repr = u8, with = display)]
+#[typekin::bitflag(repr = u8, overlay = display)]
 enum Perm {
     Read = 0b001,
     Write = 0b010,

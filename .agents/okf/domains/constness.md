@@ -15,7 +15,7 @@ sources:
   consumer manifest changes that set; raising `rust-version` may.
 - With `typekin`'s Cargo feature `nightly`, `konst = true` also gives const traits and unstable const operations
   (`const_unsigned_bigint_helpers` for unsigned carry and borrow methods, `const_cmp` for `total_cmp`), and the nightly
-  facet mode when using the facet crate (ADR 0041). Features are unified, so this reaches every such type of the build:
+  expansion mode (ADR 0041). Features are unified, so this reaches every such type of the build:
   each declaring crate needs Rust's feature gates, and a type whose callback or `parsed` is not const needs
   `konst = false`.
 - `false` opts out of configurable constness, not domain publication, proofs or named flag validation. Use it where a
@@ -24,7 +24,7 @@ sources:
   whether its `Konsts` requirement is met on stable or only on nightly. Alternative routes use `Konst::enables`;
   prerequisites of one route must all hold. Keep unsupported operations distinct from nightly-only ones. A text's
   owner decides what can be borrowed, moved or dropped: unvalidated `try_make` just moves the owner, while rejection
-  may have to drop it. Literal checking is independent of building an owned text.
+  may have to drop it.
 - Typekin never drops `const` because of what validation calls; rustc reports a non-const call. A validating helper
   is `const` when a constant item consumes it (operators, friend construction, `Step`, `next`, or bitflag's named
   values); unvalidated constructors stay `const`,
@@ -44,7 +44,7 @@ sources:
 - The Cargo feature `nightly` permits every nightly-only item: const traits (above), the `step` overlay,
   `pattern_storage` (with the overlay `unsafe` too), and `math = core`. Except for const traits, each exists only where the
   declaration names it.
-- The `step` overlay (a modifier like `checked`) emits unstable `Step` (the overlay-only flag `range`, `const` under
+- The `step` overlay (a modifier like `checked`) emits unstable `Step` (`NumericFlag::Range`, `const` under
   `konst = true` and also available with `konst = false`), and nothing else does. `Cfg::settle_step` rejects it without
   the feature, beside a circular overlay, callbacks, or `checked` where a step can fail, and on floats;
   `Maker::plan_step` where the domain is not one interval at every pointer width. Over a domain, `forward_checked`

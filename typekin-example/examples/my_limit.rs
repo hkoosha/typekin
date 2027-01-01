@@ -15,7 +15,7 @@
 
 use typekin::prelude::*;
 
-#[typekin::limit(domain = 1..=65535, with = primitive_left)]
+#[typekin::limit(domain = 1..=65535, overlay = primitive_left)]
 struct ReplyPayloadLimit(usize);
 
 fn main() {

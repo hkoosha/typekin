@@ -17,8 +17,8 @@ appear when the caller clones the name, retains it beyond a request, or tries to
 behind a single string-like API would make an apparently cheap operation depend on where this particular value came
 from.
 
-The field type fixes ownership for the whole type. All owners expose the same spelling as `str` (ADR 0030), but
-the type offers only operations its owner can support without changing ownership implicitly.
+The field type fixes ownership for the whole type. All owners expose the same spelling as `str` (ADR 0030), but the type
+offers only operations its owner can support without changing ownership implicitly.
 
 A growable buffer can reuse spare capacity. A fixed slice need not carry that capacity, and copying a shared handle need
 not duplicate its bytes. Supporting a growable edit on a shared slice would require deciding when to detach it and who
@@ -56,5 +56,6 @@ characters remain useful (ADR 0025).
 ## Consequences
 
 Changing the field type changes the public API. It can also change which operations are constant on a given compiler
-(ADR 0010). Reading a string needs only a borrow; fallible construction also has to dispose of the owner on rejection.
-Even a compile-time check of a literal does not supply an allocation for its bytes (ADR 0034).
+(ADR 0010). Reading a string needs only a borrow; fallible construction also has to dispose of the owner on rejection. A
+literal in the source becomes a constant only as a `&'static str`-backed type: no other owner can hold its bytes without
+an allocation, so `lit!` does not accept them (ADR 0034).

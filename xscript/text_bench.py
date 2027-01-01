@@ -17,9 +17,9 @@ the change and once on the change, with distinct labels, and compare:
   (no allocation), accepted with `error = ()` and rejected at its last byte
   with `error = Name`; a 66-byte text with characters above ASCII through
   `chars = [ascii_lowercase, 'é', '€']`; and 100 000 `try_push` calls on a
-  `String` text with `len` and `forbid`/`allow`, inline (`field_push`) and
-  under `with = external` through the facet crate's `TextEdit` (`facet_field_push`), each
-  an `#[inline(never)]` push (needs `typekin/facet_alloc`). Each call is timed
+  `String` text with `len` and `forbid`/`allow` (`field_push`), each an
+  `#[inline(never)]` push through the facet crate's `TextEdit` (needs
+  `typekin/facet_alloc`). Each call is timed
   as the best of 7 batches of 5 000 000 (a push: the best of 7 loops), in
   nanoseconds per call. Then the release assembly of each probe function
   (x86-64 Intel syntax, `--emit asm`): its instructions, labels and
@@ -70,9 +70,6 @@ pub struct Acc(&'static str);
 #[typekin::text(len = ..=100000, forbid = ascii_control, allow = '\t', error = FieldError)]
 pub struct Field(String);
 
-#[typekin::text(len = ..=100000, forbid = ascii_control, allow = '\t', error = FacetFieldError, with = external)]
-pub struct FacetField(String);
-
 #[inline(never)]
 pub fn slug_ok(value: &'static str) -> bool {
     return Slug::try_make(value).is_ok();
@@ -88,11 +85,6 @@ pub fn slugn_err(value: &'static str) -> Option<usize> {
 
 #[inline(never)]
 pub fn field_push(field: Field, pushed: char) -> Result<Field, FieldError> {
-    return field.try_push(pushed);
-}
-
-#[inline(never)]
-pub fn facet_field_push(field: FacetField, pushed: char) -> Result<FacetField, FacetFieldError> {
     return field.try_push(pushed);
 }
 
@@ -139,22 +131,10 @@ fn main() {
         best = best.min(start.elapsed().as_nanos() as f64 / 100_000.0);
     }
     println!("field_push {best:.2}");
-    let mut best = f64::MAX;
-    for _ in 0..7 {
-        let start = Instant::now();
-        let mut field = FacetField::try_make(String::new()).unwrap();
-        for index in 0..100_000u32 {
-            let pushed = if index % 7 == 0 { '\t' } else { 'x' };
-            field = facet_field_push(field, black_box(pushed)).unwrap();
-        }
-        black_box(field.into_inner().len());
-        best = best.min(start.elapsed().as_nanos() as f64 / 100_000.0);
-    }
-    println!("facet_field_push {best:.2}");
 }
 """
 
-PROBES = ["slug_ok", "slugn_err", "acc_ok", "field_push", "facet_field_push"]
+PROBES = ["slug_ok", "slugn_err", "acc_ok", "field_push"]
 
 INGRESS = r"""#![allow(dead_code, clippy::needless_return)]
 
@@ -187,10 +167,10 @@ unsafe impl GlobalAlloc for Counting {
 #[global_allocator]
 static GLOBAL: Counting = Counting;
 
-#[typekin::text(len = ..=100000, chars = [ascii_lowercase, ascii_digit, '-'], with = serde)]
+#[typekin::text(len = ..=100000, chars = [ascii_lowercase, ascii_digit, '-'], overlay = serde)]
 pub struct Owned(String);
 
-#[typekin::text(len = ..=100000, chars = [ascii_lowercase, ascii_digit, '-'], with = serde)]
+#[typekin::text(len = ..=100000, chars = [ascii_lowercase, ascii_digit, '-'], overlay = serde)]
 pub struct Boxed(Box<str>);
 
 /// A deserializer error that keeps nothing, so it allocates nothing.

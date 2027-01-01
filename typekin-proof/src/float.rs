@@ -261,10 +261,6 @@ pub struct FloatDomain<T> {
     /// `0.0..=1.0 & self::is_step(_)`.
     domain_dsl: Option<&'static str>,
 
-    /// A hash of the type's name and source location. A literal macro (`unit!`)
-    /// uses it to recognize the type it was made for. 0 if unset.
-    declaration: u64,
-
     /// The promise that the ranges and the flags are right. Without it, other
     /// types still check the values they get from this one.
     vouch: Vouch<T>,
@@ -280,7 +276,6 @@ impl<T> FloatDomain<T> {
             flags: FloatFlags::ALL,
             extremes: None,
             domain_dsl: None,
-            declaration: 0,
             vouch: None,
         };
     }
@@ -373,26 +368,6 @@ impl<T> FloatDomain<T> {
         self.domain_dsl = Some(domain_dsl);
         self.vouch = None;
         return self;
-    }
-
-    /// Sets a hash of the type's name and source location. A literal macro such
-    /// as `unit!` compares it with its own, to be sure that it found the type
-    /// it was made for.
-    #[must_use]
-    pub const fn with_declaration(
-        mut self,
-        hash: u64,
-    ) -> Self {
-        self.declaration = hash;
-        self.vouch = None;
-        return self;
-    }
-
-    /// The hash set by [`with_declaration`](Self::with_declaration), 0 if there
-    /// is none.
-    #[must_use]
-    pub const fn declaration(&self) -> u64 {
-        return self.declaration;
     }
 
     /// Promises that this domain is right, so that other types may skip their

@@ -2,8 +2,8 @@
 // typekin's macro output is exempt from would otherwise reach.
 #![allow(clippy::all, unused, non_shorthand_field_patterns)]
 //! Closure proofs: operations that cannot leave the domain skip their check.
-//! They are on by default for every integer. `prove = [...]` lists operations
-//! that must be proven: expansion fails with a counterexample otherwise.
+//! They are on by default for every integer; `without = proven` turns them off,
+//! and `overlay = max_proof_budget` gives them more work on large domains.
 
 #![cfg_attr(
     feature = "nightly",
@@ -38,63 +38,6 @@ mod __percent {
     #[doc(hidden)]
     pub struct PercentItems;
 
-    #[doc(hidden)]
-    #[macro_export]
-    macro_rules! __typekin_percent_6fb2e49ce6302edf {
-        (const $value: expr) => {
-            const {
-                {
-                    #[allow(clippy::redundant_pattern)]
-                    let __value = match Percent::try_make($value) {
-                        ::core::result::Result::Ok(__value @ _) => {
-                            const _: () = ::core::assert!(
-                                <Percent as ::typekin::proof::IntKin>::DOMAIN
-                                    .declaration()
-                                    == 8048746846592446175u64
-                            );
-                            __value
-                        }
-                        ::core::result::Result::Err(_) => ::core::panic!(
-                            "{}",
-                            ::core::concat!(
-                                "Percent: literal not in ..=100: ",
-                                ::core::stringify!($value)
-                            ),
-                        ),
-                    };
-                    __value
-                }
-            }
-        };
-        ($value: expr) => {{
-            const __TYPEKIN_LIT_6FB2E49CE6302EDF: Percent = {
-                #[allow(clippy::redundant_pattern)]
-                let __value = match Percent::try_make($value) {
-                    ::core::result::Result::Ok(__value @ _) => {
-                        const _: () = ::core::assert!(
-                            <Percent as ::typekin::proof::IntKin>::DOMAIN
-                                .declaration()
-                                == 8048746846592446175u64
-                        );
-                        __value
-                    }
-                    ::core::result::Result::Err(_) => ::core::panic!(
-                        "{}",
-                        ::core::concat!(
-                            "Percent: literal not in ..=100: ",
-                            ::core::stringify!($value)
-                        ),
-                    ),
-                };
-                __value
-            };
-            __TYPEKIN_LIT_6FB2E49CE6302EDF
-        }};
-    }
-    #[doc = " A compile-time checked [`Percent`] literal."]
-    #[doc(inline)]
-    #[allow(unused_imports)]
-    pub use __typekin_percent_6fb2e49ce6302edf as percent;
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
     #[allow(private_bounds)]
@@ -945,6 +888,18 @@ mod __percent {
             pub const fn try_make(it: u8) -> Result<Self, u8> {
                 return if it <= 100 { Ok(Self(it)) } else { Err(it) };
             }
+            #[doc(hidden)]
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn __make_or_panic(value: u8) -> Self {
+                return match Self::try_make(value) {
+                    Ok(value) => value,
+                    Err(_) => {
+                        core::panic!("Percent: value not in ..=100")
+                    }
+                };
+            }
         }
         impl PercentItems {
             #[must_use]
@@ -1026,8 +981,7 @@ mod __percent {
                         },
                     )
                     .with_extremes(Self(u8::MIN), Self(100))
-                    .with_domain_dsl("..=100")
-                    .with_declaration(8048746846592446175u64);
+                    .with_domain_dsl("..=100");
         }
         impl AsRef<u8> for Percent {
             #[inline(always)]
@@ -1680,6 +1634,26 @@ mod __percent {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
+        impl core::fmt::LowerExp for Percent {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                let raw = Self::raw(*self);
+                return core::fmt::LowerExp::fmt(&raw, f);
+            }
+        }
+        impl core::fmt::UpperExp for Percent {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                let raw = Self::raw(*self);
+                return core::fmt::UpperExp::fmt(&raw, f);
+            }
+        }
         impl PartialEq<u8> for Percent
         where
             u8: Copy,
@@ -1894,8 +1868,6 @@ mod __percent {
 }
 #[allow(unused_imports)]
 pub use __percent::Percent;
-#[allow(unused_imports)]
-pub use __percent::percent;
 
 #[doc(hidden)]
 mod __port {
@@ -1914,41 +1886,6 @@ mod __port {
     #[doc(hidden)]
     pub struct PortItems;
 
-    #[doc(hidden)]
-    #[macro_export]
-    macro_rules! __typekin_port_3b9cf883dc2108c3 {
-        (const $value: expr) => {
-            const {
-                {
-                    #[allow(clippy::redundant_pattern)]let __value = match Port::try_make($value){
-                        ::core::result::Result::Ok(__value@_) => {
-                            const _: () =  ::core::assert!(<Port as ::typekin::proof::IntKin> ::DOMAIN.declaration()==4295581389822167235u64);
-                            __value
-                        }::core::result::Result::Err(_) =>  ::core::panic!("{}", ::core::concat!("Port: literal not in 1..=1023 | 49_152..=65_535: ", ::core::stringify!($value)),),
-                    };
-                    __value
-                }
-            }
-        };
-        ($value: expr) => {
-            {
-                const __TYPEKIN_LIT_3B9CF883DC2108C3: Port = {
-                    #[allow(clippy::redundant_pattern)]let __value = match Port::try_make($value){
-                        ::core::result::Result::Ok(__value@_) => {
-                            const _: () =  ::core::assert!(<Port as ::typekin::proof::IntKin> ::DOMAIN.declaration()==4295581389822167235u64);
-                            __value
-                        }::core::result::Result::Err(_) =>  ::core::panic!("{}", ::core::concat!("Port: literal not in 1..=1023 | 49_152..=65_535: ", ::core::stringify!($value)),),
-                    };
-                    __value
-                };
-                __TYPEKIN_LIT_3B9CF883DC2108C3
-            }
-        };
-    }
-    #[doc = " A compile-time checked [`Port`] literal."]
-    #[doc(inline)]
-    #[allow(unused_imports)]
-    pub use __typekin_port_3b9cf883dc2108c3 as port;
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
     #[allow(private_bounds)]
@@ -2778,6 +2715,20 @@ mod __port {
                 }
                 return Err(it);
             }
+            #[doc(hidden)]
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn __make_or_panic(value: u16) -> Self {
+                return match Self::try_make(value) {
+                    Ok(value) => value,
+                    Err(_) => {
+                        core::panic!(
+                            "Port: value not in 1..=1023 | 49_152..=65_535"
+                        )
+                    }
+                };
+            }
         }
         impl PortItems {
             #[must_use]
@@ -2881,8 +2832,7 @@ mod __port {
                             }
                         }),
                     )
-                    .with_domain_dsl("1..=1023 | 49_152..=65_535")
-                    .with_declaration(4295581389822167235u64);
+                    .with_domain_dsl("1..=1023 | 49_152..=65_535");
         }
         impl AsRef<u16> for Port {
             #[inline(always)]
@@ -3315,6 +3265,26 @@ mod __port {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
+        impl core::fmt::LowerExp for Port {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                let raw = Self::raw(*self);
+                return core::fmt::LowerExp::fmt(&raw, f);
+            }
+        }
+        impl core::fmt::UpperExp for Port {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                let raw = Self::raw(*self);
+                return core::fmt::UpperExp::fmt(&raw, f);
+            }
+        }
         impl PartialEq<u16> for Port
         where
             u16: Copy,
@@ -3438,8 +3408,6 @@ mod __port {
 }
 #[allow(unused_imports)]
 pub use __port::Port;
-#[allow(unused_imports)]
-pub use __port::port;
 
 #[doc(hidden)]
 mod __spread {
@@ -3458,63 +3426,6 @@ mod __spread {
     #[doc(hidden)]
     pub struct SpreadItems;
 
-    #[doc(hidden)]
-    #[macro_export]
-    macro_rules! __typekin_spread_bdb81eed4ad839cb {
-        (const $value: expr) => {
-            const {
-                {
-                    #[allow(clippy::redundant_pattern)]
-                    let __value = match Spread::try_make($value) {
-                        ::core::result::Result::Ok(__value @ _) => {
-                            const _: () = ::core::assert!(
-                                <Spread as ::typekin::proof::IntKin>::DOMAIN
-                                    .declaration()
-                                    == 13670710673394907595u64
-                            );
-                            __value
-                        }
-                        ::core::result::Result::Err(_) => ::core::panic!(
-                            "{}",
-                            ::core::concat!(
-                                "Spread: literal not in abs in ..=1000: ",
-                                ::core::stringify!($value)
-                            ),
-                        ),
-                    };
-                    __value
-                }
-            }
-        };
-        ($value: expr) => {{
-            const __TYPEKIN_LIT_BDB81EED4AD839CB: Spread = {
-                #[allow(clippy::redundant_pattern)]
-                let __value = match Spread::try_make($value) {
-                    ::core::result::Result::Ok(__value @ _) => {
-                        const _: () = ::core::assert!(
-                            <Spread as ::typekin::proof::IntKin>::DOMAIN
-                                .declaration()
-                                == 13670710673394907595u64
-                        );
-                        __value
-                    }
-                    ::core::result::Result::Err(_) => ::core::panic!(
-                        "{}",
-                        ::core::concat!(
-                            "Spread: literal not in abs in ..=1000: ",
-                            ::core::stringify!($value)
-                        ),
-                    ),
-                };
-                __value
-            };
-            __TYPEKIN_LIT_BDB81EED4AD839CB
-        }};
-    }
-    #[doc = " A compile-time checked [`Spread`] literal."]
-    #[doc(inline)]
-    #[allow(unused_imports)]
-    pub use __typekin_spread_bdb81eed4ad839cb as spread;
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
     #[allow(private_bounds)]
@@ -4315,6 +4226,18 @@ mod __spread {
                     Err(it)
                 };
             }
+            #[doc(hidden)]
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn __make_or_panic(value: i32) -> Self {
+                return match Self::try_make(value) {
+                    Ok(value) => value,
+                    Err(_) => {
+                        core::panic!("Spread: value not in abs in ..=1000")
+                    }
+                };
+            }
         }
         impl SpreadItems {
             #[must_use]
@@ -4379,8 +4302,7 @@ mod __spread {
                         typekin::proof::IntPiece::new(-1000, 1000),
                     ]))
                     .with_extremes(Self(-1000), Self(1000))
-                    .with_domain_dsl("abs in ..=1000")
-                    .with_declaration(13670710673394907595u64);
+                    .with_domain_dsl("abs in ..=1000");
         }
         impl AsRef<i32> for Spread {
             #[inline(always)]
@@ -4925,6 +4847,26 @@ mod __spread {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
+        impl core::fmt::LowerExp for Spread {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                let raw = Self::raw(*self);
+                return core::fmt::LowerExp::fmt(&raw, f);
+            }
+        }
+        impl core::fmt::UpperExp for Spread {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                let raw = Self::raw(*self);
+                return core::fmt::UpperExp::fmt(&raw, f);
+            }
+        }
         impl PartialEq<i32> for Spread
         where
             i32: Copy,
@@ -5189,12 +5131,11 @@ mod __spread {
 }
 #[allow(unused_imports)]
 pub use __spread::Spread;
-#[allow(unused_imports)]
-pub use __spread::spread;
 
-// Functions of yours are opaque to typekin's proofs. Where there are at most
-// 256 values to try, rustc proves the listed operations by checking every
-// valid operand: every value of a `u8` or `i8`,
+// Typekin can't look into functions of yours. But a `u8` has only 256 values, so
+// the compiler tries them all: `+` and `&` always give an even number and skip
+// the check. `/` can give an odd one, so it validates. Wider types work too, if
+// the rest of their domain admits at most 256 values.
 const fn is_even(value: u8) -> bool {
     return value % 2 == 0;
 }
@@ -5216,63 +5157,6 @@ mod __even {
     #[doc(hidden)]
     pub struct EvenItems;
 
-    #[doc(hidden)]
-    #[macro_export]
-    macro_rules! __typekin_even_62d464b482bdab1a {
-        (const $value: expr) => {
-            const {
-                {
-                    #[allow(clippy::redundant_pattern)]
-                    let __value = match Even::try_make($value) {
-                        ::core::result::Result::Ok(__value @ _) => {
-                            const _: () = ::core::assert!(
-                                <Even as ::typekin::proof::IntKin>::DOMAIN
-                                    .declaration()
-                                    == 7121427637229955866u64
-                            );
-                            __value
-                        }
-                        ::core::result::Result::Err(_) => ::core::panic!(
-                            "{}",
-                            ::core::concat!(
-                                "Even: literal rejected by is_even: ",
-                                ::core::stringify!($value)
-                            ),
-                        ),
-                    };
-                    __value
-                }
-            }
-        };
-        ($value: expr) => {{
-            const __TYPEKIN_LIT_62D464B482BDAB1A: Even = {
-                #[allow(clippy::redundant_pattern)]
-                let __value = match Even::try_make($value) {
-                    ::core::result::Result::Ok(__value @ _) => {
-                        const _: () = ::core::assert!(
-                            <Even as ::typekin::proof::IntKin>::DOMAIN
-                                .declaration()
-                                == 7121427637229955866u64
-                        );
-                        __value
-                    }
-                    ::core::result::Result::Err(_) => ::core::panic!(
-                        "{}",
-                        ::core::concat!(
-                            "Even: literal rejected by is_even: ",
-                            ::core::stringify!($value)
-                        ),
-                    ),
-                };
-                __value
-            };
-            __TYPEKIN_LIT_62D464B482BDAB1A
-        }};
-    }
-    #[doc = " A compile-time checked [`Even`] literal."]
-    #[doc(inline)]
-    #[allow(unused_imports)]
-    pub use __typekin_even_62d464b482bdab1a as even;
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
     #[allow(private_bounds)]
@@ -5286,8 +5170,6 @@ mod __even {
     #[allow(clippy::derive_ord_xor_partial_ord)]
     const _: () = {
         typekin::facet::assert_layout::<Even, u8>();
-        const _: () = EvenItems::CLOSURE_PROOF_0;
-        const _: () = EvenItems::CLOSURE_PROOF_1;
         pub struct Token;
 
         impl typekin::facet::Grant<(Token, Self)> for Even {
@@ -5307,24 +5189,7 @@ mod __even {
         {
         }
         impl MathRhs<Even> for Even {}
-        impl typekin::facet::MathSlots<Even, Token> for Even {
-            type Add = typekin::facet::Override;
-            type Sub = typekin::facet::DefaultBody;
-            type Mul = typekin::facet::DefaultBody;
-            type Div = typekin::facet::DefaultBody;
-            type Rem = typekin::facet::DefaultBody;
-        }
         impl MathRhs<Even> for u8 {}
-        impl<T> typekin::facet::MathSlots<T, Token> for Even
-        where
-            T: typekin::facet::Math<Even, Token>,
-        {
-            type Add = typekin::facet::DefaultBody;
-            type Sub = typekin::facet::DefaultBody;
-            type Mul = typekin::facet::DefaultBody;
-            type Div = typekin::facet::DefaultBody;
-            type Rem = typekin::facet::DefaultBody;
-        }
         trait BitRhs<W: typekin::facet::Aspects>:
             typekin::facet::ApplyBitAnd<W, Token>
             + typekin::facet::ApplyBitOr<W, Token>
@@ -5332,20 +5197,7 @@ mod __even {
         {
         }
         impl BitRhs<Even> for Even {}
-        impl typekin::facet::BitSlots<Even, Token> for Even {
-            type BitAnd = typekin::facet::Override;
-            type BitOr = typekin::facet::DefaultBody;
-            type BitXor = typekin::facet::DefaultBody;
-        }
         impl BitRhs<Even> for u8 {}
-        impl<T> typekin::facet::BitSlots<T, Token> for Even
-        where
-            T: typekin::facet::Bit<Even, Token>,
-        {
-            type BitAnd = typekin::facet::Override;
-            type BitOr = typekin::facet::DefaultBody;
-            type BitXor = typekin::facet::DefaultBody;
-        }
         impl Even {
             pub const BITS: u32 = u8::BITS;
         }
@@ -5384,7 +5236,9 @@ mod __even {
             #[inline(always)]
             #[track_caller]
             pub const fn isqrt(self) -> Self {
-                return EvenItems::result_or_panic(Self::raw(self).isqrt());
+                return EvenItems::result_or_panic_unless_closed::<0x00030e>(
+                    Self::raw(self).isqrt(),
+                );
             }
             #[must_use]
             #[inline(always)]
@@ -5555,7 +5409,7 @@ mod __even {
                 self,
                 rhs: u32,
             ) -> Self {
-                return EvenItems::result_or_panic(
+                return EvenItems::result_or_panic_unless_closed::<0x000213>(
                     Self::raw(self).unbounded_shl(rhs),
                 );
             }
@@ -5566,7 +5420,9 @@ mod __even {
                 rhs: u32,
             ) -> Option<Self> {
                 return match Some(Self::raw(self).unbounded_shl(rhs)) {
-                    Some(value) => EvenItems::make(value),
+                    Some(value) => {
+                        EvenItems::make_unless_closed::<0x000213>(value)
+                    }
                     None => None,
                 };
             }
@@ -5577,7 +5433,7 @@ mod __even {
                 self,
                 rhs: u32,
             ) -> Self {
-                return EvenItems::result_or_panic(
+                return EvenItems::result_or_panic_unless_closed::<0x000211>(
                     Self::raw(self).unbounded_shr(rhs),
                 );
             }
@@ -5588,7 +5444,9 @@ mod __even {
                 rhs: u32,
             ) -> Option<Self> {
                 return match Some(Self::raw(self).unbounded_shr(rhs)) {
-                    Some(value) => EvenItems::make(value),
+                    Some(value) => {
+                        EvenItems::make_unless_closed::<0x000211>(value)
+                    }
                     None => None,
                 };
             }
@@ -5747,7 +5605,7 @@ mod __even {
                 self,
                 rhs: Self,
             ) -> Self {
-                return EvenItems::result_or_panic(
+                return EvenItems::result_or_panic_unless_closed::<0x010007>(
                     Self::raw(self).rem_euclid(Self::raw(rhs)),
                 );
             }
@@ -5758,7 +5616,7 @@ mod __even {
                 self,
                 rhs: Self,
             ) -> Self {
-                return EvenItems::result_or_panic(
+                return EvenItems::result_or_panic_unless_closed::<0x010006>(
                     Self::raw(self).div_euclid(Self::raw(rhs)),
                 );
             }
@@ -5770,7 +5628,9 @@ mod __even {
             ) -> Option<Self> {
                 return match Self::raw(self).checked_div_euclid(Self::raw(rhs))
                 {
-                    Some(value) => EvenItems::make(value),
+                    Some(value) => {
+                        EvenItems::make_unless_closed::<0x000006>(value)
+                    }
                     None => None,
                 };
             }
@@ -5782,7 +5642,9 @@ mod __even {
             ) -> Option<Self> {
                 return match Self::raw(self).checked_rem_euclid(Self::raw(rhs))
                 {
-                    Some(value) => EvenItems::make(value),
+                    Some(value) => {
+                        EvenItems::make_unless_closed::<0x000007>(value)
+                    }
                     None => None,
                 };
             }
@@ -5804,7 +5666,7 @@ mod __even {
                 self,
                 rhs: Self,
             ) -> Self {
-                return EvenItems::result_or_panic(
+                return EvenItems::result_or_panic_unless_closed::<0x00000f>(
                     Self::raw(self).midpoint(Self::raw(rhs)),
                 );
             }
@@ -5815,7 +5677,9 @@ mod __even {
                 rhs: Self,
             ) -> Option<Self> {
                 return match Some(Self::raw(self).midpoint(Self::raw(rhs))) {
-                    Some(value) => EvenItems::make(value),
+                    Some(value) => {
+                        EvenItems::make_unless_closed::<0x00000f>(value)
+                    }
                     None => None,
                 };
             }
@@ -5905,6 +5769,45 @@ mod __even {
                     .checked_next_multiple_of(Self::raw(rhs))
                 {
                     Some(value) => EvenItems::make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            pub fn checked_shl(
+                self,
+                rhs: u32,
+            ) -> Option<Self> {
+                let lhs = Self::raw(self);
+                return match lhs.checked_shl(rhs) {
+                    Some(value) => {
+                        EvenItems::make_unless_closed::<0x000212>(value)
+                    }
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            pub fn checked_shr(
+                self,
+                rhs: u32,
+            ) -> Option<Self> {
+                let lhs = Self::raw(self);
+                return match lhs.checked_shr(rhs) {
+                    Some(value) => {
+                        EvenItems::make_unless_closed::<0x000210>(value)
+                    }
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            pub fn checked_not(self) -> Option<Self> {
+                let lhs = Self::raw(self);
+                return match Some(!lhs) {
+                    Some(value) => {
+                        EvenItems::make_unless_closed::<0x01030c>(value)
+                    }
                     None => None,
                 };
             }
@@ -6070,6 +5973,18 @@ mod __even {
                     Err(it)
                 };
             }
+            #[doc(hidden)]
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn __make_or_panic(value: u8) -> Self {
+                return match Self::try_make(value) {
+                    Ok(value) => value,
+                    Err(_) => {
+                        core::panic!("Even: value rejected by is_even")
+                    }
+                };
+            }
         }
         impl EvenItems {
             #[must_use]
@@ -6098,46 +6013,73 @@ mod __even {
                 );
                 return Even(raw);
             }
-            #[doc(hidden)]
-            const CLOSURE_VALUES: typekin::proof::internal::closure::Values = {
-                let empty =
-                    typekin::proof::internal::closure::Values::of_unsigned(
-                        u8::BITS,
-                    );
-                let candidates =
-                    empty.with_pieces(&[typekin::proof::IntPiece::new(0, 255)]);
-                let mut valid = empty;
-                let mut index = 0;
-                while index < candidates.len() {
-                    let raw = candidates.get(index);
-                    let value = raw as u8;
-                    if EvenItems::is_valid(value) {
-                        valid.insert(raw);
+            #[inline(always)]
+            pub(self) const fn closed<const QUESTION: u32>() -> bool {
+                return const {
+                    typekin::proof::internal::closure::closed(
+                        &EvenItems::valid_values::<true>(),
+                        typekin::proof::internal::closure::Question::of_code(
+                            QUESTION,
+                        ),
+                    )
+                };
+            }
+            pub(self) const fn valid_values<const USED: bool>()
+            -> typekin::proof::internal::closure::Values {
+                return const {
+                    let empty =
+                        typekin::proof::internal::closure::Values::of_unsigned(
+                            u8::BITS,
+                        );
+                    let candidates = empty
+                        .with_pieces(&[typekin::proof::IntPiece::new(0, 255)]);
+                    let mut valid = empty;
+                    let mut index = 0;
+                    while index < candidates.len() {
+                        let raw = candidates.get(index);
+                        let value = raw as u8;
+                        if EvenItems::is_valid(value) {
+                            valid.insert(raw);
+                        }
+                        index += 1;
                     }
-                    index += 1;
+                    valid
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub(self) fn or_panic_unless_closed<const QUESTION: u32>(
+                value: u8
+            ) -> Even {
+                if EvenItems::closed::<QUESTION>() {
+                    return EvenItems::proven(value);
                 }
-                valid
-            };
-            #[doc(hidden)]
-            const CLOSURE_PROOF_0: () =
-                typekin::proof::internal::closure::prove_closed(
-                    &EvenItems::CLOSURE_VALUES,
-                    typekin::proof::internal::closure::IntOp::Add,
-                    typekin::proof::internal::closure::OverflowPolicy::Wrapping,
-                    typekin::proof::internal::closure::Operand::Valid,
-                    "Even + Even not closed: result rejected by is_even: ",
-                    ("", " + ", ""),
-                );
-            #[doc(hidden)]
-            const CLOSURE_PROOF_1: () =
-                typekin::proof::internal::closure::prove_closed(
-                    &EvenItems::CLOSURE_VALUES,
-                    typekin::proof::internal::closure::IntOp::BitAnd,
-                    typekin::proof::internal::closure::OverflowPolicy::Wrapping,
-                    typekin::proof::internal::closure::Operand::Every,
-                    "Even & u8 not closed: result rejected by is_even: ",
-                    ("", " & ", ""),
-                );
+                return EvenItems::or_panic(value);
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub(self) const fn result_or_panic_unless_closed<
+                const QUESTION: u32,
+            >(
+                value: u8
+            ) -> Even {
+                if EvenItems::closed::<QUESTION>() {
+                    return EvenItems::proven(value);
+                }
+                return EvenItems::result_or_panic(value);
+            }
+            #[must_use]
+            #[inline(always)]
+            pub(self) const fn make_unless_closed<const QUESTION: u32>(
+                value: u8
+            ) -> Option<Even> {
+                if EvenItems::closed::<QUESTION>() {
+                    return Some(EvenItems::proven(value));
+                }
+                return EvenItems::make(value);
+            }
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -6159,11 +6101,6 @@ mod __even {
                     None
                 };
             }
-            #[must_use]
-            #[inline(always)]
-            pub(self) const fn make_proven(value: u8) -> Option<Even> {
-                return Some(EvenItems::proven(value));
-            }
         }
         impl Even {
             #[must_use]
@@ -6183,7 +6120,7 @@ mod __even {
                     index+=1;
                 }
                 table
-            }).with_domain_dsl("self::is_even(_)").with_declaration(7121427637229955866u64);
+            }).with_domain_dsl("self::is_even(_)");
         }
         impl AsRef<u8> for Even {
             #[inline(always)]
@@ -6316,7 +6253,6 @@ mod __even {
         }
         impl typekin::facet::AddRhs<Even, Token> for Even {
             type Output = Even;
-            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn add(
@@ -6326,11 +6262,11 @@ mod __even {
                 let lhs = Even::raw(self);
                 let rhs = Even::raw(rhs);
                 let value = lhs + rhs;
-                let value = EvenItems::proven(value);
+                let value =
+                    EvenItems::or_panic_unless_closed::<0x010001>(value);
                 return value;
             }
             type Value = Even;
-            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             fn checked_add(
                 self,
@@ -6339,7 +6275,42 @@ mod __even {
                 let lhs = Even::raw(self);
                 let rhs = Even::raw(rhs);
                 return match lhs.checked_add(rhs) {
-                    Some(value) => EvenItems::make_proven(value),
+                    Some(value) => {
+                        EvenItems::make_unless_closed::<0x000001>(value)
+                    }
+                    None => None,
+                };
+            }
+        }
+        impl typekin::facet::AddRhs<u8, Token> for Even {
+            type Output = Even;
+            #[inline(always)]
+            #[track_caller]
+            fn add(
+                self,
+                rhs: u8,
+            ) -> Self::Output {
+                let lhs = Even::raw(self);
+                let rhs =
+                    <u8 as typekin::facet::Seal<Even, Token>>::conversion(rhs);
+                let value = lhs + rhs;
+                let value =
+                    EvenItems::or_panic_unless_closed::<0x010101>(value);
+                return value;
+            }
+            type Value = Even;
+            #[inline(always)]
+            fn checked_add(
+                self,
+                rhs: u8,
+            ) -> Option<Self::Value> {
+                let lhs = Even::raw(self);
+                let rhs =
+                    <u8 as typekin::facet::Seal<Even, Token>>::conversion(rhs);
+                return match lhs.checked_add(rhs) {
+                    Some(value) => {
+                        EvenItems::make_unless_closed::<0x000101>(value)
+                    }
                     None => None,
                 };
             }
@@ -6365,6 +6336,70 @@ mod __even {
                 *self = *self + rhs;
             }
         }
+        impl typekin::facet::SubRhs<Even, Token> for Even {
+            type Output = Even;
+            #[inline(always)]
+            #[track_caller]
+            fn sub(
+                self,
+                rhs: Even,
+            ) -> Self::Output {
+                let lhs = Even::raw(self);
+                let rhs = Even::raw(rhs);
+                let value = lhs - rhs;
+                let value =
+                    EvenItems::or_panic_unless_closed::<0x010002>(value);
+                return value;
+            }
+            type Value = Even;
+            #[inline(always)]
+            fn checked_sub(
+                self,
+                rhs: Even,
+            ) -> Option<Self::Value> {
+                let lhs = Even::raw(self);
+                let rhs = Even::raw(rhs);
+                return match lhs.checked_sub(rhs) {
+                    Some(value) => {
+                        EvenItems::make_unless_closed::<0x000002>(value)
+                    }
+                    None => None,
+                };
+            }
+        }
+        impl typekin::facet::SubRhs<u8, Token> for Even {
+            type Output = Even;
+            #[inline(always)]
+            #[track_caller]
+            fn sub(
+                self,
+                rhs: u8,
+            ) -> Self::Output {
+                let lhs = Even::raw(self);
+                let rhs =
+                    <u8 as typekin::facet::Seal<Even, Token>>::conversion(rhs);
+                let value = lhs - rhs;
+                let value =
+                    EvenItems::or_panic_unless_closed::<0x010102>(value);
+                return value;
+            }
+            type Value = Even;
+            #[inline(always)]
+            fn checked_sub(
+                self,
+                rhs: u8,
+            ) -> Option<Self::Value> {
+                let lhs = Even::raw(self);
+                let rhs =
+                    <u8 as typekin::facet::Seal<Even, Token>>::conversion(rhs);
+                return match lhs.checked_sub(rhs) {
+                    Some(value) => {
+                        EvenItems::make_unless_closed::<0x000102>(value)
+                    }
+                    None => None,
+                };
+            }
+        }
         impl<T: MathRhs<Self>> core::ops::Sub<T> for Even {
             type Output = Self;
             #[inline(always)]
@@ -6384,6 +6419,70 @@ mod __even {
                 rhs: T,
             ) {
                 *self = *self - rhs;
+            }
+        }
+        impl typekin::facet::MulRhs<Even, Token> for Even {
+            type Output = Even;
+            #[inline(always)]
+            #[track_caller]
+            fn mul(
+                self,
+                rhs: Even,
+            ) -> Self::Output {
+                let lhs = Even::raw(self);
+                let rhs = Even::raw(rhs);
+                let value = lhs * rhs;
+                let value =
+                    EvenItems::or_panic_unless_closed::<0x010003>(value);
+                return value;
+            }
+            type Value = Even;
+            #[inline(always)]
+            fn checked_mul(
+                self,
+                rhs: Even,
+            ) -> Option<Self::Value> {
+                let lhs = Even::raw(self);
+                let rhs = Even::raw(rhs);
+                return match lhs.checked_mul(rhs) {
+                    Some(value) => {
+                        EvenItems::make_unless_closed::<0x000003>(value)
+                    }
+                    None => None,
+                };
+            }
+        }
+        impl typekin::facet::MulRhs<u8, Token> for Even {
+            type Output = Even;
+            #[inline(always)]
+            #[track_caller]
+            fn mul(
+                self,
+                rhs: u8,
+            ) -> Self::Output {
+                let lhs = Even::raw(self);
+                let rhs =
+                    <u8 as typekin::facet::Seal<Even, Token>>::conversion(rhs);
+                let value = lhs * rhs;
+                let value =
+                    EvenItems::or_panic_unless_closed::<0x010103>(value);
+                return value;
+            }
+            type Value = Even;
+            #[inline(always)]
+            fn checked_mul(
+                self,
+                rhs: u8,
+            ) -> Option<Self::Value> {
+                let lhs = Even::raw(self);
+                let rhs =
+                    <u8 as typekin::facet::Seal<Even, Token>>::conversion(rhs);
+                return match lhs.checked_mul(rhs) {
+                    Some(value) => {
+                        EvenItems::make_unless_closed::<0x000103>(value)
+                    }
+                    None => None,
+                };
             }
         }
         impl<T: MathRhs<Self>> core::ops::Mul<T> for Even {
@@ -6407,6 +6506,70 @@ mod __even {
                 *self = *self * rhs;
             }
         }
+        impl typekin::facet::DivRhs<Even, Token> for Even {
+            type Output = Even;
+            #[inline(always)]
+            #[track_caller]
+            fn div(
+                self,
+                rhs: Even,
+            ) -> Self::Output {
+                let lhs = Even::raw(self);
+                let rhs = Even::raw(rhs);
+                let value = lhs / rhs;
+                let value =
+                    EvenItems::or_panic_unless_closed::<0x010004>(value);
+                return value;
+            }
+            type Value = Even;
+            #[inline(always)]
+            fn checked_div(
+                self,
+                rhs: Even,
+            ) -> Option<Self::Value> {
+                let lhs = Even::raw(self);
+                let rhs = Even::raw(rhs);
+                return match lhs.checked_div(rhs) {
+                    Some(value) => {
+                        EvenItems::make_unless_closed::<0x000004>(value)
+                    }
+                    None => None,
+                };
+            }
+        }
+        impl typekin::facet::DivRhs<u8, Token> for Even {
+            type Output = Even;
+            #[inline(always)]
+            #[track_caller]
+            fn div(
+                self,
+                rhs: u8,
+            ) -> Self::Output {
+                let lhs = Even::raw(self);
+                let rhs =
+                    <u8 as typekin::facet::Seal<Even, Token>>::conversion(rhs);
+                let value = lhs / rhs;
+                let value =
+                    EvenItems::or_panic_unless_closed::<0x010104>(value);
+                return value;
+            }
+            type Value = Even;
+            #[inline(always)]
+            fn checked_div(
+                self,
+                rhs: u8,
+            ) -> Option<Self::Value> {
+                let lhs = Even::raw(self);
+                let rhs =
+                    <u8 as typekin::facet::Seal<Even, Token>>::conversion(rhs);
+                return match lhs.checked_div(rhs) {
+                    Some(value) => {
+                        EvenItems::make_unless_closed::<0x000104>(value)
+                    }
+                    None => None,
+                };
+            }
+        }
         impl<T: MathRhs<Self>> core::ops::Div<T> for Even {
             type Output = Self;
             #[inline(always)]
@@ -6426,6 +6589,70 @@ mod __even {
                 rhs: T,
             ) {
                 *self = *self / rhs;
+            }
+        }
+        impl typekin::facet::RemRhs<Even, Token> for Even {
+            type Output = Even;
+            #[inline(always)]
+            #[track_caller]
+            fn rem(
+                self,
+                rhs: Even,
+            ) -> Self::Output {
+                let lhs = Even::raw(self);
+                let rhs = Even::raw(rhs);
+                let value = lhs % rhs;
+                let value =
+                    EvenItems::or_panic_unless_closed::<0x010005>(value);
+                return value;
+            }
+            type Value = Even;
+            #[inline(always)]
+            fn checked_rem(
+                self,
+                rhs: Even,
+            ) -> Option<Self::Value> {
+                let lhs = Even::raw(self);
+                let rhs = Even::raw(rhs);
+                return match lhs.checked_rem(rhs) {
+                    Some(value) => {
+                        EvenItems::make_unless_closed::<0x000005>(value)
+                    }
+                    None => None,
+                };
+            }
+        }
+        impl typekin::facet::RemRhs<u8, Token> for Even {
+            type Output = Even;
+            #[inline(always)]
+            #[track_caller]
+            fn rem(
+                self,
+                rhs: u8,
+            ) -> Self::Output {
+                let lhs = Even::raw(self);
+                let rhs =
+                    <u8 as typekin::facet::Seal<Even, Token>>::conversion(rhs);
+                let value = lhs % rhs;
+                let value =
+                    EvenItems::or_panic_unless_closed::<0x010105>(value);
+                return value;
+            }
+            type Value = Even;
+            #[inline(always)]
+            fn checked_rem(
+                self,
+                rhs: u8,
+            ) -> Option<Self::Value> {
+                let lhs = Even::raw(self);
+                let rhs =
+                    <u8 as typekin::facet::Seal<Even, Token>>::conversion(rhs);
+                return match lhs.checked_rem(rhs) {
+                    Some(value) => {
+                        EvenItems::make_unless_closed::<0x000105>(value)
+                    }
+                    None => None,
+                };
             }
         }
         impl<T: MathRhs<Self>> core::ops::Rem<T> for Even {
@@ -6451,8 +6678,8 @@ mod __even {
         }
         impl typekin::facet::BitAndRhs<Even, Token> for Even {
             type Output = Even;
-            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
+            #[track_caller]
             fn bitand(
                 self,
                 rhs: Even,
@@ -6460,11 +6687,11 @@ mod __even {
                 let lhs = Even::raw(self);
                 let rhs = Even::raw(rhs);
                 let value = lhs & rhs;
-                let value = EvenItems::proven(value);
+                let value =
+                    EvenItems::or_panic_unless_closed::<0x010008>(value);
                 return value;
             }
             type Value = Even;
-            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             fn checked_bitand(
                 self,
@@ -6473,15 +6700,17 @@ mod __even {
                 let lhs = Even::raw(self);
                 let rhs = Even::raw(rhs);
                 return match Some(lhs & rhs) {
-                    Some(value) => EvenItems::make_proven(value),
+                    Some(value) => {
+                        EvenItems::make_unless_closed::<0x010008>(value)
+                    }
                     None => None,
                 };
             }
         }
         impl typekin::facet::BitAndRhs<u8, Token> for Even {
             type Output = Even;
-            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
+            #[track_caller]
             fn bitand(
                 self,
                 rhs: u8,
@@ -6490,11 +6719,11 @@ mod __even {
                 let rhs =
                     <u8 as typekin::facet::Seal<Even, Token>>::conversion(rhs);
                 let value = lhs & rhs;
-                let value = EvenItems::proven(value);
+                let value =
+                    EvenItems::or_panic_unless_closed::<0x010108>(value);
                 return value;
             }
             type Value = Even;
-            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             fn checked_bitand(
                 self,
@@ -6504,7 +6733,9 @@ mod __even {
                 let rhs =
                     <u8 as typekin::facet::Seal<Even, Token>>::conversion(rhs);
                 return match Some(lhs & rhs) {
-                    Some(value) => EvenItems::make_proven(value),
+                    Some(value) => {
+                        EvenItems::make_unless_closed::<0x010108>(value)
+                    }
                     None => None,
                 };
             }
@@ -6512,6 +6743,7 @@ mod __even {
         impl<T: BitRhs<Self>> core::ops::BitAnd<T> for Even {
             type Output = Self;
             #[inline(always)]
+            #[track_caller]
             fn bitand(
                 self,
                 rhs: T,
@@ -6520,13 +6752,77 @@ mod __even {
             }
         }
         impl<T: BitRhs<Self>> core::ops::BitAndAssign<T> for Even {
-            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
+            #[track_caller]
             fn bitand_assign(
                 &mut self,
                 rhs: T,
             ) {
                 *self = *self & rhs;
+            }
+        }
+        impl typekin::facet::BitOrRhs<Even, Token> for Even {
+            type Output = Even;
+            #[inline(always)]
+            #[track_caller]
+            fn bitor(
+                self,
+                rhs: Even,
+            ) -> Self::Output {
+                let lhs = Even::raw(self);
+                let rhs = Even::raw(rhs);
+                let value = lhs | rhs;
+                let value =
+                    EvenItems::or_panic_unless_closed::<0x010009>(value);
+                return value;
+            }
+            type Value = Even;
+            #[inline(always)]
+            fn checked_bitor(
+                self,
+                rhs: Even,
+            ) -> Option<Self::Value> {
+                let lhs = Even::raw(self);
+                let rhs = Even::raw(rhs);
+                return match Some(lhs | rhs) {
+                    Some(value) => {
+                        EvenItems::make_unless_closed::<0x010009>(value)
+                    }
+                    None => None,
+                };
+            }
+        }
+        impl typekin::facet::BitOrRhs<u8, Token> for Even {
+            type Output = Even;
+            #[inline(always)]
+            #[track_caller]
+            fn bitor(
+                self,
+                rhs: u8,
+            ) -> Self::Output {
+                let lhs = Even::raw(self);
+                let rhs =
+                    <u8 as typekin::facet::Seal<Even, Token>>::conversion(rhs);
+                let value = lhs | rhs;
+                let value =
+                    EvenItems::or_panic_unless_closed::<0x010109>(value);
+                return value;
+            }
+            type Value = Even;
+            #[inline(always)]
+            fn checked_bitor(
+                self,
+                rhs: u8,
+            ) -> Option<Self::Value> {
+                let lhs = Even::raw(self);
+                let rhs =
+                    <u8 as typekin::facet::Seal<Even, Token>>::conversion(rhs);
+                return match Some(lhs | rhs) {
+                    Some(value) => {
+                        EvenItems::make_unless_closed::<0x010109>(value)
+                    }
+                    None => None,
+                };
             }
         }
         impl<T: BitRhs<Self>> core::ops::BitOr<T> for Even {
@@ -6548,6 +6844,70 @@ mod __even {
                 rhs: T,
             ) {
                 *self = *self | rhs;
+            }
+        }
+        impl typekin::facet::BitXorRhs<Even, Token> for Even {
+            type Output = Even;
+            #[inline(always)]
+            #[track_caller]
+            fn bitxor(
+                self,
+                rhs: Even,
+            ) -> Self::Output {
+                let lhs = Even::raw(self);
+                let rhs = Even::raw(rhs);
+                let value = lhs ^ rhs;
+                let value =
+                    EvenItems::or_panic_unless_closed::<0x01000a>(value);
+                return value;
+            }
+            type Value = Even;
+            #[inline(always)]
+            fn checked_bitxor(
+                self,
+                rhs: Even,
+            ) -> Option<Self::Value> {
+                let lhs = Even::raw(self);
+                let rhs = Even::raw(rhs);
+                return match Some(lhs ^ rhs) {
+                    Some(value) => {
+                        EvenItems::make_unless_closed::<0x01000a>(value)
+                    }
+                    None => None,
+                };
+            }
+        }
+        impl typekin::facet::BitXorRhs<u8, Token> for Even {
+            type Output = Even;
+            #[inline(always)]
+            #[track_caller]
+            fn bitxor(
+                self,
+                rhs: u8,
+            ) -> Self::Output {
+                let lhs = Even::raw(self);
+                let rhs =
+                    <u8 as typekin::facet::Seal<Even, Token>>::conversion(rhs);
+                let value = lhs ^ rhs;
+                let value =
+                    EvenItems::or_panic_unless_closed::<0x01010a>(value);
+                return value;
+            }
+            type Value = Even;
+            #[inline(always)]
+            fn checked_bitxor(
+                self,
+                rhs: u8,
+            ) -> Option<Self::Value> {
+                let lhs = Even::raw(self);
+                let rhs =
+                    <u8 as typekin::facet::Seal<Even, Token>>::conversion(rhs);
+                return match Some(lhs ^ rhs) {
+                    Some(value) => {
+                        EvenItems::make_unless_closed::<0x01010a>(value)
+                    }
+                    None => None,
+                };
             }
         }
         impl<T: BitRhs<Self>> core::ops::BitXor<T> for Even {
@@ -6579,7 +6939,9 @@ mod __even {
                 self,
                 rhs: u32,
             ) -> Self::Output {
-                return typekin::facet::Shift::<Token>::shl(self, rhs);
+                let lhs = Self::raw(self);
+                let value = lhs << rhs;
+                return EvenItems::or_panic_unless_closed::<0x010212>(value);
             }
         }
         impl core::ops::ShlAssign<u32> for Even {
@@ -6600,7 +6962,9 @@ mod __even {
                 self,
                 rhs: u32,
             ) -> Self::Output {
-                return typekin::facet::Shift::<Token>::shr(self, rhs);
+                let lhs = Self::raw(self);
+                let value = lhs >> rhs;
+                return EvenItems::or_panic_unless_closed::<0x010210>(value);
             }
         }
         impl core::ops::ShrAssign<u32> for Even {
@@ -6618,7 +6982,9 @@ mod __even {
             #[inline(always)]
             #[track_caller]
             fn not(self) -> Self::Output {
-                return typekin::facet::Unary::<Token>::not(self);
+                let lhs = Self::raw(self);
+                let value = !lhs;
+                return EvenItems::or_panic_unless_closed::<0x01030c>(value);
             }
         }
         impl core::fmt::Binary for Even {
@@ -6659,6 +7025,26 @@ mod __even {
             ) -> core::fmt::Result {
                 let raw = Self::raw(*self);
                 return core::fmt::UpperHex::fmt(&raw, f);
+            }
+        }
+        impl core::fmt::LowerExp for Even {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                let raw = Self::raw(*self);
+                return core::fmt::LowerExp::fmt(&raw, f);
+            }
+        }
+        impl core::fmt::UpperExp for Even {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                let raw = Self::raw(*self);
+                return core::fmt::UpperExp::fmt(&raw, f);
             }
         }
         impl PartialEq<u8> for Even
@@ -6716,8 +7102,159 @@ mod __even {
                 return self.0;
             }
         }
+        impl typekin::facet::CoreBits for Even {
+            #[inline(always)]
+            #[track_caller]
+            fn isqrt(self) -> Self {
+                return EvenItems::result_or_panic_unless_closed::<0x00030e>(
+                    Self::raw(self).isqrt(),
+                );
+            }
+            #[inline(always)]
+            #[track_caller]
+            fn unbounded_shl(
+                self,
+                rhs: u32,
+            ) -> Self {
+                return EvenItems::result_or_panic_unless_closed::<0x000213>(
+                    Self::raw(self).unbounded_shl(rhs),
+                );
+            }
+            #[inline(always)]
+            fn checked_unbounded_shl(
+                self,
+                rhs: u32,
+            ) -> Option<Self> {
+                return match Some(Self::raw(self).unbounded_shl(rhs)) {
+                    Some(value) => {
+                        EvenItems::make_unless_closed::<0x000213>(value)
+                    }
+                    None => None,
+                };
+            }
+            #[inline(always)]
+            #[track_caller]
+            fn unbounded_shr(
+                self,
+                rhs: u32,
+            ) -> Self {
+                return EvenItems::result_or_panic_unless_closed::<0x000211>(
+                    Self::raw(self).unbounded_shr(rhs),
+                );
+            }
+            #[inline(always)]
+            fn checked_unbounded_shr(
+                self,
+                rhs: u32,
+            ) -> Option<Self> {
+                return match Some(Self::raw(self).unbounded_shr(rhs)) {
+                    Some(value) => {
+                        EvenItems::make_unless_closed::<0x000211>(value)
+                    }
+                    None => None,
+                };
+            }
+        }
+        impl typekin::facet::CoreMath for Even {
+            #[inline(always)]
+            #[track_caller]
+            fn rem_euclid(
+                self,
+                rhs: Self,
+            ) -> Self {
+                return EvenItems::result_or_panic_unless_closed::<0x010007>(
+                    Self::raw(self).rem_euclid(Self::raw(rhs)),
+                );
+            }
+            #[inline(always)]
+            #[track_caller]
+            fn div_euclid(
+                self,
+                rhs: Self,
+            ) -> Self {
+                return EvenItems::result_or_panic_unless_closed::<0x010006>(
+                    Self::raw(self).div_euclid(Self::raw(rhs)),
+                );
+            }
+            #[inline(always)]
+            fn checked_div_euclid(
+                self,
+                rhs: Self,
+            ) -> Option<Self> {
+                return match Self::raw(self).checked_div_euclid(Self::raw(rhs))
+                {
+                    Some(value) => {
+                        EvenItems::make_unless_closed::<0x000006>(value)
+                    }
+                    None => None,
+                };
+            }
+            #[inline(always)]
+            fn checked_rem_euclid(
+                self,
+                rhs: Self,
+            ) -> Option<Self> {
+                return match Self::raw(self).checked_rem_euclid(Self::raw(rhs))
+                {
+                    Some(value) => {
+                        EvenItems::make_unless_closed::<0x000007>(value)
+                    }
+                    None => None,
+                };
+            }
+            #[inline(always)]
+            #[track_caller]
+            fn midpoint(
+                self,
+                rhs: Self,
+            ) -> Self {
+                return EvenItems::result_or_panic_unless_closed::<0x00000f>(
+                    Self::raw(self).midpoint(Self::raw(rhs)),
+                );
+            }
+            #[inline(always)]
+            fn checked_midpoint(
+                self,
+                rhs: Self,
+            ) -> Option<Self> {
+                return match Some(Self::raw(self).midpoint(Self::raw(rhs))) {
+                    Some(value) => {
+                        EvenItems::make_unless_closed::<0x00000f>(value)
+                    }
+                    None => None,
+                };
+            }
+        }
         impl typekin::facet::TypekinCore for Even {
-            type Operations = typekin::facet::DefaultUnsignedCore;
+            type Operations = typekin::facet::CoreOps<
+                true,
+                true,
+                true,
+                false,
+                true,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                true,
+                true,
+                true,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+            >;
         }
         impl typekin::facet::Aspects for Even {
             type Arith = typekin::facet::Primitive;
@@ -6726,10 +7263,8 @@ mod __even {
         }
         impl typekin::facet::TypekinMath<Token> for Even {
             type Operations = typekin::facet::MathOps<
-                true,
-                true,
-                true,
-                true,
+                false,
+                false,
                 true,
                 true,
                 true,
@@ -6739,1546 +7274,15 @@ mod __even {
                 true,
                 true,
                 false,
-                true,
+                false,
+                false,
+                false,
             >;
         }
     };
 }
 #[allow(unused_imports)]
 pub use __even::Even;
-#[allow(unused_imports)]
-pub use __even::even;
-
-// or the values the rest of the domain admits: here 251 multiples of 4.
-const fn is_sparse(value: u16) -> bool {
-    return value.count_ones() <= 4;
-}
-
-#[doc(hidden)]
-mod __slots {
-    #[repr(transparent)]
-    #[derive(
-        ::core::marker::Copy,
-        ::core::clone::Clone,
-        ::core::cmp::PartialEq,
-        ::core::cmp::Eq,
-        ::core::cmp::PartialOrd,
-        ::core::cmp::Ord,
-    )]
-    #[doc = "\n\ndomain = `..=1000 & mul(4)` ∩ `is_sparse`, storage = `u16`"]
-    pub struct Slots(u16);
-
-    #[doc(hidden)]
-    pub struct SlotsItems;
-
-    #[doc(hidden)]
-    #[macro_export]
-    macro_rules! __typekin_slots_a93893b65a0d9ce3 {
-        (const $value: expr) => {
-            const {
-                {
-                    #[allow(clippy::redundant_pattern)]let __value = match Slots::try_make($value){
-                        ::core::result::Result::Ok(__value@_) => {
-                            const _: () =  ::core::assert!(<Slots as ::typekin::proof::IntKin> ::DOMAIN.declaration()==12193658402509790435u64);
-                            __value
-                        }::core::result::Result::Err(_) =>  ::core::panic!("{}", ::core::concat!("Slots: literal not in ..=1000 & mul(4) or rejected by is_sparse: ", ::core::stringify!($value)),),
-                    };
-                    __value
-                }
-            }
-        };
-        ($value: expr) => {
-            {
-                const __TYPEKIN_LIT_A93893B65A0D9CE3: Slots = {
-                    #[allow(clippy::redundant_pattern)]let __value = match Slots::try_make($value){
-                        ::core::result::Result::Ok(__value@_) => {
-                            const _: () =  ::core::assert!(<Slots as ::typekin::proof::IntKin> ::DOMAIN.declaration()==12193658402509790435u64);
-                            __value
-                        }::core::result::Result::Err(_) =>  ::core::panic!("{}", ::core::concat!("Slots: literal not in ..=1000 & mul(4) or rejected by is_sparse: ", ::core::stringify!($value)),),
-                    };
-                    __value
-                };
-                __TYPEKIN_LIT_A93893B65A0D9CE3
-            }
-        };
-    }
-    #[doc = " A compile-time checked [`Slots`] literal."]
-    #[doc(inline)]
-    #[allow(unused_imports)]
-    pub use __typekin_slots_a93893b65a0d9ce3 as slots;
-    #[allow(dead_code)]
-    #[allow(unused_qualifications)]
-    #[allow(private_bounds)]
-    #[allow(clippy::unnecessary_cast)]
-    #[allow(clippy::manual_range_contains)]
-    #[allow(clippy::question_mark)]
-    #[allow(clippy::self_named_constructors)]
-    #[allow(clippy::incompatible_msrv)]
-    #[allow(clippy::diverging_sub_expression)]
-    #[allow(clippy::multiple_bound_locations)]
-    #[allow(clippy::derive_ord_xor_partial_ord)]
-    const _: () = {
-        typekin::facet::assert_layout::<Slots, u16>();
-        const _: () = SlotsItems::CLOSURE_PROOF_0;
-        pub struct Token;
-
-        impl typekin::facet::Grant<(Token, Self)> for Slots {
-            type Rights =
-                typekin::facet::Rights<true, true, false, false, false>;
-        }
-        impl typekin::facet::Grant<(Token, u16)> for Slots {
-            type Rights =
-                typekin::facet::Rights<false, false, true, true, true>;
-        }
-        trait MathRhs<W: typekin::facet::Aspects>:
-            typekin::facet::ApplyAdd<W, Token>
-            + typekin::facet::ApplySub<W, Token>
-            + typekin::facet::ApplyMul<W, Token>
-            + typekin::facet::ApplyDiv<W, Token>
-            + typekin::facet::ApplyRem<W, Token>
-        {
-        }
-        impl MathRhs<Slots> for Slots {}
-        impl typekin::facet::MathSlots<Slots, Token> for Slots {
-            type Add = typekin::facet::DefaultBody;
-            type Sub = typekin::facet::DefaultBody;
-            type Mul = typekin::facet::DefaultBody;
-            type Div = typekin::facet::DefaultBody;
-            type Rem = typekin::facet::DefaultBody;
-        }
-        impl MathRhs<Slots> for u16 {}
-        impl<T> typekin::facet::MathSlots<T, Token> for Slots
-        where
-            T: typekin::facet::Math<Slots, Token>,
-        {
-            type Add = typekin::facet::DefaultBody;
-            type Sub = typekin::facet::DefaultBody;
-            type Mul = typekin::facet::DefaultBody;
-            type Div = typekin::facet::DefaultBody;
-            type Rem = typekin::facet::DefaultBody;
-        }
-        trait BitRhs<W: typekin::facet::Aspects>:
-            typekin::facet::ApplyBitAnd<W, Token>
-            + typekin::facet::ApplyBitOr<W, Token>
-            + typekin::facet::ApplyBitXor<W, Token>
-        {
-        }
-        impl BitRhs<Slots> for Slots {}
-        impl typekin::facet::BitSlots<Slots, Token> for Slots {
-            type BitAnd = typekin::facet::Override;
-            type BitOr = typekin::facet::DefaultBody;
-            type BitXor = typekin::facet::DefaultBody;
-        }
-        impl BitRhs<Slots> for u16 {}
-        impl<T> typekin::facet::BitSlots<T, Token> for Slots
-        where
-            T: typekin::facet::Bit<Slots, Token>,
-        {
-            type BitAnd = typekin::facet::DefaultBody;
-            type BitOr = typekin::facet::DefaultBody;
-            type BitXor = typekin::facet::DefaultBody;
-        }
-        impl Slots {
-            pub const BITS: u32 = u16::BITS;
-        }
-        impl Slots {
-            #[must_use]
-            #[inline(always)]
-            pub const fn count_ones(self) -> u32 {
-                return Self::raw(self).count_ones();
-            }
-            #[must_use]
-            #[inline(always)]
-            pub const fn count_zeros(self) -> u32 {
-                return Self::raw(self).count_zeros();
-            }
-            #[must_use]
-            #[inline(always)]
-            pub const fn leading_zeros(self) -> u32 {
-                return Self::raw(self).leading_zeros();
-            }
-            #[must_use]
-            #[inline(always)]
-            pub const fn trailing_zeros(self) -> u32 {
-                return Self::raw(self).trailing_zeros();
-            }
-            #[must_use]
-            #[inline(always)]
-            pub const fn leading_ones(self) -> u32 {
-                return Self::raw(self).leading_ones();
-            }
-            #[must_use]
-            #[inline(always)]
-            pub const fn trailing_ones(self) -> u32 {
-                return Self::raw(self).trailing_ones();
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn isqrt(self) -> Self {
-                return SlotsItems::result_or_panic(Self::raw(self).isqrt());
-            }
-            #[must_use]
-            #[inline(always)]
-            pub const fn is_power_of_two(self) -> bool {
-                return Self::raw(self).is_power_of_two();
-            }
-            #[must_use]
-            #[inline(always)]
-            pub const fn highest_one(self) -> Option<u32> {
-                return Self::raw(self).highest_one();
-            }
-            #[must_use]
-            #[inline(always)]
-            pub const fn lowest_one(self) -> Option<u32> {
-                return Self::raw(self).lowest_one();
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn ilog(
-                self,
-                base: Self,
-            ) -> u32 {
-                return Self::raw(self).ilog(Self::raw(base));
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn ilog2(self) -> u32 {
-                return Self::raw(self).ilog2();
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn ilog10(self) -> u32 {
-                return Self::raw(self).ilog10();
-            }
-            #[must_use]
-            #[inline(always)]
-            pub const fn checked_ilog(
-                self,
-                base: Self,
-            ) -> Option<u32> {
-                return Self::raw(self).checked_ilog(Self::raw(base));
-            }
-            #[must_use]
-            #[inline(always)]
-            pub const fn checked_ilog2(self) -> Option<u32> {
-                return Self::raw(self).checked_ilog2();
-            }
-            #[must_use]
-            #[inline(always)]
-            pub const fn checked_ilog10(self) -> Option<u32> {
-                return Self::raw(self).checked_ilog10();
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn rotate_left(
-                self,
-                n: u32,
-            ) -> Self {
-                return SlotsItems::result_or_panic(
-                    Self::raw(self).rotate_left(n),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            pub const fn checked_rotate_left(
-                self,
-                n: u32,
-            ) -> Option<Self> {
-                return match Some(Self::raw(self).rotate_left(n)) {
-                    Some(value) => SlotsItems::make(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn rotate_right(
-                self,
-                n: u32,
-            ) -> Self {
-                return SlotsItems::result_or_panic(
-                    Self::raw(self).rotate_right(n),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            pub const fn checked_rotate_right(
-                self,
-                n: u32,
-            ) -> Option<Self> {
-                return match Some(Self::raw(self).rotate_right(n)) {
-                    Some(value) => SlotsItems::make(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn swap_bytes(self) -> Self {
-                return SlotsItems::result_or_panic(
-                    Self::raw(self).swap_bytes(),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            pub const fn checked_swap_bytes(self) -> Option<Self> {
-                return match Some(Self::raw(self).swap_bytes()) {
-                    Some(value) => SlotsItems::make(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn reverse_bits(self) -> Self {
-                return SlotsItems::result_or_panic(
-                    Self::raw(self).reverse_bits(),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            pub const fn checked_reverse_bits(self) -> Option<Self> {
-                return match Some(Self::raw(self).reverse_bits()) {
-                    Some(value) => SlotsItems::make(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn isolate_highest_one(self) -> Self {
-                return SlotsItems::result_or_panic(
-                    Self::raw(self).isolate_highest_one(),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            pub const fn checked_isolate_highest_one(self) -> Option<Self> {
-                return match Some(Self::raw(self).isolate_highest_one()) {
-                    Some(value) => SlotsItems::make(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn isolate_lowest_one(self) -> Self {
-                return SlotsItems::result_or_panic(
-                    Self::raw(self).isolate_lowest_one(),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            pub const fn checked_isolate_lowest_one(self) -> Option<Self> {
-                return match Some(Self::raw(self).isolate_lowest_one()) {
-                    Some(value) => SlotsItems::make(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn unbounded_shl(
-                self,
-                rhs: u32,
-            ) -> Self {
-                return SlotsItems::result_or_panic(
-                    Self::raw(self).unbounded_shl(rhs),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            pub const fn checked_unbounded_shl(
-                self,
-                rhs: u32,
-            ) -> Option<Self> {
-                return match Some(Self::raw(self).unbounded_shl(rhs)) {
-                    Some(value) => SlotsItems::make(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn unbounded_shr(
-                self,
-                rhs: u32,
-            ) -> Self {
-                return SlotsItems::result_or_panic(
-                    Self::raw(self).unbounded_shr(rhs),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            pub const fn checked_unbounded_shr(
-                self,
-                rhs: u32,
-            ) -> Option<Self> {
-                return match Some(Self::raw(self).unbounded_shr(rhs)) {
-                    Some(value) => SlotsItems::make(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            pub const fn bit_width(self) -> u32 {
-                return Self::raw(self).bit_width();
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn funnel_shl(
-                self,
-                right: Self,
-                n: u32,
-            ) -> Self {
-                return SlotsItems::result_or_panic(
-                    Self::raw(self).funnel_shl(Self::raw(right), n),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            pub const fn checked_funnel_shl(
-                self,
-                right: Self,
-                n: u32,
-            ) -> Option<Self> {
-                return match if n >= u16::BITS {
-                    None
-                }
-                else {
-                    Some(Self::raw(self).funnel_shl(Self::raw(right), n))
-                } {
-                    Some(value) => SlotsItems::make(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn funnel_shr(
-                self,
-                right: Self,
-                n: u32,
-            ) -> Self {
-                return SlotsItems::result_or_panic(
-                    Self::raw(self).funnel_shr(Self::raw(right), n),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            pub const fn checked_funnel_shr(
-                self,
-                right: Self,
-                n: u32,
-            ) -> Option<Self> {
-                return match if n >= u16::BITS {
-                    None
-                }
-                else {
-                    Some(Self::raw(self).funnel_shr(Self::raw(right), n))
-                } {
-                    Some(value) => SlotsItems::make(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            pub const fn to_be_bytes(self) -> [u8; size_of::<u16>()] {
-                return Self::raw(self).to_be_bytes();
-            }
-            #[must_use]
-            #[inline(always)]
-            pub const fn to_le_bytes(self) -> [u8; size_of::<u16>()] {
-                return Self::raw(self).to_le_bytes();
-            }
-            #[must_use]
-            #[inline(always)]
-            pub const fn to_ne_bytes(self) -> [u8; size_of::<u16>()] {
-                return Self::raw(self).to_ne_bytes();
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn to_be(self) -> Self {
-                return SlotsItems::result_or_panic(Self::raw(self).to_be());
-            }
-            #[must_use]
-            #[inline(always)]
-            pub const fn checked_to_be(self) -> Option<Self> {
-                return match Some(Self::raw(self).to_be()) {
-                    Some(value) => SlotsItems::make(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn to_le(self) -> Self {
-                return SlotsItems::result_or_panic(Self::raw(self).to_le());
-            }
-            #[must_use]
-            #[inline(always)]
-            pub const fn checked_to_le(self) -> Option<Self> {
-                return match Some(Self::raw(self).to_le()) {
-                    Some(value) => SlotsItems::make(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn from_be(value: Self) -> Self {
-                return SlotsItems::result_or_panic(u16::from_be(Self::raw(
-                    value,
-                )));
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn from_le(value: Self) -> Self {
-                return SlotsItems::result_or_panic(u16::from_le(Self::raw(
-                    value,
-                )));
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn from_ne_bytes(bytes: [u8; size_of::<u16>()]) -> Self {
-                return SlotsItems::result_or_panic(u16::from_ne_bytes(bytes));
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn from_be_bytes(bytes: [u8; size_of::<u16>()]) -> Self {
-                return SlotsItems::result_or_panic(u16::from_be_bytes(bytes));
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn from_le_bytes(bytes: [u8; size_of::<u16>()]) -> Self {
-                return SlotsItems::result_or_panic(u16::from_le_bytes(bytes));
-            }
-            #[must_use]
-            #[inline(always)]
-            pub const fn abs_diff(
-                self,
-                rhs: Self,
-            ) -> u16 {
-                return Self::raw(self).abs_diff(Self::raw(rhs));
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn rem_euclid(
-                self,
-                rhs: Self,
-            ) -> Self {
-                return SlotsItems::result_or_panic(
-                    Self::raw(self).rem_euclid(Self::raw(rhs)),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn div_euclid(
-                self,
-                rhs: Self,
-            ) -> Self {
-                return SlotsItems::result_or_panic(
-                    Self::raw(self).div_euclid(Self::raw(rhs)),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            pub const fn checked_div_euclid(
-                self,
-                rhs: Self,
-            ) -> Option<Self> {
-                return match Self::raw(self).checked_div_euclid(Self::raw(rhs))
-                {
-                    Some(value) => SlotsItems::make(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            pub const fn checked_rem_euclid(
-                self,
-                rhs: Self,
-            ) -> Option<Self> {
-                return match Self::raw(self).checked_rem_euclid(Self::raw(rhs))
-                {
-                    Some(value) => SlotsItems::make(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            pub const fn checked_pow(
-                self,
-                exp: u32,
-            ) -> Option<Self> {
-                return match Self::raw(self).checked_pow(exp) {
-                    Some(value) => SlotsItems::make(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn midpoint(
-                self,
-                rhs: Self,
-            ) -> Self {
-                return SlotsItems::result_or_panic(
-                    Self::raw(self).midpoint(Self::raw(rhs)),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            pub const fn checked_midpoint(
-                self,
-                rhs: Self,
-            ) -> Option<Self> {
-                return match Some(Self::raw(self).midpoint(Self::raw(rhs))) {
-                    Some(value) => SlotsItems::make(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn pow(
-                self,
-                exp: u32,
-            ) -> Self {
-                return SlotsItems::result_or_panic(Self::raw(self).pow(exp));
-            }
-            #[must_use]
-            #[inline(always)]
-            pub const fn cast_signed(self) -> i16 {
-                return Self::raw(self).cast_signed();
-            }
-            #[must_use]
-            #[inline(always)]
-            pub const fn is_multiple_of(
-                self,
-                rhs: Self,
-            ) -> bool {
-                return Self::raw(self).is_multiple_of(Self::raw(rhs));
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn next_power_of_two(self) -> Self {
-                return SlotsItems::result_or_panic(
-                    Self::raw(self).next_power_of_two(),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            pub const fn checked_next_power_of_two(self) -> Option<Self> {
-                return match Self::raw(self).checked_next_power_of_two() {
-                    Some(value) => SlotsItems::make(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn div_ceil(
-                self,
-                rhs: Self,
-            ) -> Self {
-                return SlotsItems::result_or_panic(
-                    Self::raw(self).div_ceil(Self::raw(rhs)),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            pub const fn checked_div_ceil(
-                self,
-                rhs: Self,
-            ) -> Option<Self> {
-                return match if Self::raw(rhs) == 0 {
-                    None
-                }
-                else {
-                    Some(Self::raw(self).div_ceil(Self::raw(rhs)))
-                } {
-                    Some(value) => SlotsItems::make(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn next_multiple_of(
-                self,
-                rhs: Self,
-            ) -> Self {
-                return SlotsItems::result_or_panic(
-                    Self::raw(self).next_multiple_of(Self::raw(rhs)),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            pub const fn checked_next_multiple_of(
-                self,
-                rhs: Self,
-            ) -> Option<Self> {
-                return match Self::raw(self)
-                    .checked_next_multiple_of(Self::raw(rhs))
-                {
-                    Some(value) => SlotsItems::make(value),
-                    None => None,
-                };
-            }
-        }
-        impl Slots {
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn of<T>(it: T) -> Slots
-            where
-                T: typekin::facet::Make<Slots, Token>,
-            {
-                return <T as typekin::facet::Make<Slots, Token>>::make(it);
-            }
-            #[inline(always)]
-            pub fn try_of<T>(it: T) -> Result<Slots, u16>
-            where
-                T: typekin::facet::TryMake<Slots, Token, Rejection = u16>,
-            {
-                return <T as typekin::facet::TryMake<Slots, Token>>::try_make(
-                    it,
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            pub const fn raw(self) -> u16 {
-                return self.0;
-            }
-            #[must_use]
-            #[inline(always)]
-            pub const fn into_usize(self) -> usize {
-                return Self::raw(self) as usize;
-            }
-            #[must_use]
-            #[inline(always)]
-            pub const fn into_isize(self) -> isize {
-                return Self::raw(self) as isize;
-            }
-            #[must_use]
-            #[inline(always)]
-            pub const fn into_u16(self) -> u16 {
-                return Self::raw(self) as u16;
-            }
-            #[must_use]
-            #[inline(always)]
-            pub const fn into_u32(self) -> u32 {
-                return Self::raw(self) as u32;
-            }
-            #[must_use]
-            #[inline(always)]
-            pub const fn into_u64(self) -> u64 {
-                return Self::raw(self) as u64;
-            }
-            #[must_use]
-            #[inline(always)]
-            pub const fn into_u128(self) -> u128 {
-                return Self::raw(self) as u128;
-            }
-            #[must_use]
-            #[inline(always)]
-            pub const fn into_i16(self) -> i16 {
-                return Self::raw(self) as i16;
-            }
-            #[must_use]
-            #[inline(always)]
-            pub const fn into_i32(self) -> i32 {
-                return Self::raw(self) as i32;
-            }
-            #[must_use]
-            #[inline(always)]
-            pub const fn into_i64(self) -> i64 {
-                return Self::raw(self) as i64;
-            }
-            #[must_use]
-            #[inline(always)]
-            pub const fn into_i128(self) -> i128 {
-                return Self::raw(self) as i128;
-            }
-            #[must_use]
-            #[inline(always)]
-            pub const fn into_f32(self) -> f32 {
-                return Self::raw(self) as f32;
-            }
-            #[must_use]
-            #[inline(always)]
-            pub const fn into_f64(self) -> f64 {
-                return Self::raw(self) as f64;
-            }
-            #[inline(always)]
-            pub const fn try_into_usize(self) -> Result<usize, ()> {
-                return Ok(Self::raw(self) as usize);
-            }
-            #[inline(always)]
-            pub const fn try_into_isize(self) -> Result<isize, ()> {
-                return Ok(Self::raw(self) as isize);
-            }
-            #[inline(always)]
-            pub const fn try_into_u16(self) -> Result<u16, ()> {
-                return Ok(Self::raw(self) as u16);
-            }
-            #[inline(always)]
-            pub const fn try_into_u32(self) -> Result<u32, ()> {
-                return Ok(Self::raw(self) as u32);
-            }
-            #[inline(always)]
-            pub const fn try_into_u64(self) -> Result<u64, ()> {
-                return Ok(Self::raw(self) as u64);
-            }
-            #[inline(always)]
-            pub const fn try_into_u128(self) -> Result<u128, ()> {
-                return Ok(Self::raw(self) as u128);
-            }
-            #[inline(always)]
-            pub const fn try_into_i16(self) -> Result<i16, ()> {
-                return Ok(Self::raw(self) as i16);
-            }
-            #[inline(always)]
-            pub const fn try_into_i32(self) -> Result<i32, ()> {
-                return Ok(Self::raw(self) as i32);
-            }
-            #[inline(always)]
-            pub const fn try_into_i64(self) -> Result<i64, ()> {
-                return Ok(Self::raw(self) as i64);
-            }
-            #[inline(always)]
-            pub const fn try_into_i128(self) -> Result<i128, ()> {
-                return Ok(Self::raw(self) as i128);
-            }
-            #[inline(always)]
-            pub const fn try_into_f32(self) -> Result<f32, ()> {
-                return Ok(Self::raw(self) as f32);
-            }
-            #[inline(always)]
-            pub const fn try_into_f64(self) -> Result<f64, ()> {
-                return Ok(Self::raw(self) as f64);
-            }
-            #[inline(always)]
-            pub const fn try_into_u8(self) -> Result<u8, ()> {
-                let r = Self::raw(self);
-                let t = r as u8;
-                return if t as u16 == r { Ok(t) } else { Err(()) };
-            }
-            #[inline(always)]
-            pub const fn try_into_i8(self) -> Result<i8, ()> {
-                let r = Self::raw(self);
-                let t = r as i8;
-                return if t as u16 == r && t >= 0 {
-                    Ok(t)
-                }
-                else {
-                    Err(())
-                };
-            }
-            #[inline(always)]
-            pub const fn try_make(it: u16) -> Result<Self, u16> {
-                return if it <= 1000 && it % 4 == 0 && super::is_sparse(it) {
-                    Ok(Self(it))
-                }
-                else {
-                    Err(it)
-                };
-            }
-        }
-        impl SlotsItems {
-            #[must_use]
-            #[inline(always)]
-            const fn is_valid(value: u16) -> bool {
-                return value <= 1000
-                    && value % 4 == 0
-                    && super::is_sparse(value);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub(self) fn or_panic(it: u16) -> Slots {
-                return if it <= 1000 && it % 4 == 0 && super::is_sparse(it) {
-                    Slots(it)
-                }
-                else {
-                    core::panic!(
-                        "Slots: value not in ..=1000 & mul(4) or rejected by is_sparse"
-                    )
-                };
-            }
-            #[doc(hidden)]
-            #[must_use]
-            #[inline(always)]
-            pub(self) const fn proven(raw: u16) -> Slots {
-                debug_assert!(
-                    self::SlotsItems::is_valid(raw),
-                    "typekin closure proof violated",
-                );
-                return Slots(raw);
-            }
-            #[doc(hidden)]
-            const CLOSURE_VALUES: typekin::proof::internal::closure::Values = {
-                let empty =
-                    typekin::proof::internal::closure::Values::of_unsigned(
-                        u16::BITS,
-                    );
-                let candidates = empty.with_pieces(&[
-                    typekin::proof::IntPiece::new(0, 1000).with_step(4),
-                ]);
-                let mut valid = empty;
-                let mut index = 0;
-                while index < candidates.len() {
-                    let raw = candidates.get(index);
-                    let value = raw as u16;
-                    if SlotsItems::is_valid(value) {
-                        valid.insert(raw);
-                    }
-                    index += 1;
-                }
-                valid
-            };
-            #[doc(hidden)]
-            const CLOSURE_PROOF_0: () =
-                typekin::proof::internal::closure::prove_closed(
-                    &SlotsItems::CLOSURE_VALUES,
-                    typekin::proof::internal::closure::IntOp::BitAnd,
-                    typekin::proof::internal::closure::OverflowPolicy::Wrapping,
-                    typekin::proof::internal::closure::Operand::Valid,
-                    "Slots & Slots not closed: result not in ..=1000 & mul(4) or rejected by is_sparse: ",
-                    ("", " & ", ""),
-                );
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub(self) const fn result_or_panic(value: u16) -> Slots {
-                return if value <= 1000
-                    && value % 4 == 0
-                    && super::is_sparse(value)
-                {
-                    Slots(value)
-                }
-                else {
-                    core::panic!(
-                        "Slots: operation result not in ..=1000 & mul(4) or rejected by is_sparse"
-                    )
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            pub(self) const fn make(value: u16) -> Option<Slots> {
-                return if value <= 1000
-                    && value % 4 == 0
-                    && super::is_sparse(value)
-                {
-                    Some(Slots(value))
-                }
-                else {
-                    None
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            pub(self) const fn make_proven(value: u16) -> Option<Slots> {
-                return Some(SlotsItems::proven(value));
-            }
-        }
-        impl Slots {
-            #[must_use]
-            #[inline(always)]
-            pub const fn byte0(self) -> u8 {
-                return (Self::raw(self) >> 8 * 0usize & 0xFF as u16) as u8;
-            }
-            #[must_use]
-            #[inline(always)]
-            pub const fn byte1(self) -> u8 {
-                return (Self::raw(self) >> 8 * 1usize & 0xFF as u16) as u8;
-            }
-            #[must_use]
-            #[inline(always)]
-            pub const fn word0(self) -> u16 {
-                return (Self::raw(self) >> 16 * 0usize & 0xFFFF as u16) as u16;
-            }
-        }
-        impl typekin::proof::IntKin for Slots {
-            const DOMAIN: typekin::proof::IntDomain<Self>  =  typekin::proof::IntDomain::of_unsigned(u16::BITS).without_form("the domain of Slots calls self::is_sparse, opaque to subdomain proofs").with_domain_dsl("..=1000 & mul(4) & self::is_sparse(_)").with_declaration(12193658402509790435u64);
-        }
-        impl AsRef<u16> for Slots {
-            #[inline(always)]
-            fn as_ref(&self) -> &u16 {
-                return &self.0;
-            }
-        }
-        impl core::str::FromStr for Slots {
-            type Err = ();
-            #[inline(always)]
-            fn from_str(source: &str) -> Result<Self, Self::Err> {
-                let value = match <u16 as core::str::FromStr>::from_str(source)
-                {
-                    Ok(value) => value,
-                    Err(_) => {
-                        return Err(());
-                    }
-                };
-                return if value <= 1000
-                    && value % 4 == 0
-                    && super::is_sparse(value)
-                {
-                    Ok(Self(value))
-                }
-                else {
-                    Err(())
-                };
-            }
-        }
-        impl From<Slots> for usize {
-            #[inline(always)]
-            fn from(value: Slots) -> Self {
-                return value.raw() as Self;
-            }
-        }
-        impl From<Slots> for isize {
-            #[inline(always)]
-            fn from(value: Slots) -> Self {
-                return value.raw() as Self;
-            }
-        }
-        impl From<Slots> for u16 {
-            #[inline(always)]
-            fn from(value: Slots) -> Self {
-                return value.raw() as Self;
-            }
-        }
-        impl From<Slots> for u32 {
-            #[inline(always)]
-            fn from(value: Slots) -> Self {
-                return value.raw() as Self;
-            }
-        }
-        impl From<Slots> for u64 {
-            #[inline(always)]
-            fn from(value: Slots) -> Self {
-                return value.raw() as Self;
-            }
-        }
-        impl From<Slots> for u128 {
-            #[inline(always)]
-            fn from(value: Slots) -> Self {
-                return value.raw() as Self;
-            }
-        }
-        impl From<Slots> for i16 {
-            #[inline(always)]
-            fn from(value: Slots) -> Self {
-                return value.raw() as Self;
-            }
-        }
-        impl From<Slots> for i32 {
-            #[inline(always)]
-            fn from(value: Slots) -> Self {
-                return value.raw() as Self;
-            }
-        }
-        impl From<Slots> for i64 {
-            #[inline(always)]
-            fn from(value: Slots) -> Self {
-                return value.raw() as Self;
-            }
-        }
-        impl From<Slots> for i128 {
-            #[inline(always)]
-            fn from(value: Slots) -> Self {
-                return value.raw() as Self;
-            }
-        }
-        impl From<Slots> for f32 {
-            #[inline(always)]
-            fn from(value: Slots) -> Self {
-                return value.raw() as Self;
-            }
-        }
-        impl From<Slots> for f64 {
-            #[inline(always)]
-            fn from(value: Slots) -> Self {
-                return value.raw() as Self;
-            }
-        }
-        impl TryFrom<Slots> for u8 {
-            type Error = ();
-            #[inline(always)]
-            fn try_from(value: Slots) -> Result<Self, Self::Error> {
-                return typekin::facet::TryIntoPrim::try_into_u8(value);
-            }
-        }
-        impl TryFrom<Slots> for i8 {
-            type Error = ();
-            #[inline(always)]
-            fn try_from(value: Slots) -> Result<Self, Self::Error> {
-                return typekin::facet::TryIntoPrim::try_into_i8(value);
-            }
-        }
-        impl core::fmt::Debug for Slots {
-            #[inline(always)]
-            fn fmt(
-                &self,
-                f: &mut core::fmt::Formatter<'_>,
-            ) -> core::fmt::Result {
-                return f.debug_tuple("Slots").field(&self.0).finish();
-            }
-        }
-        impl core::hash::Hash for Slots {
-            #[inline(always)]
-            fn hash<H>(
-                &self,
-                state: &mut H,
-            ) where
-                H: core::hash::Hasher,
-            {
-                return core::hash::Hash::hash(&self.0, state);
-            }
-        }
-        impl<T: MathRhs<Self>> core::ops::Add<T> for Slots {
-            type Output = Self;
-            #[inline(always)]
-            #[track_caller]
-            fn add(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return T::apply_add(self, rhs);
-            }
-        }
-        impl<T: MathRhs<Self>> core::ops::AddAssign<T> for Slots {
-            #[inline(always)]
-            #[track_caller]
-            fn add_assign(
-                &mut self,
-                rhs: T,
-            ) {
-                *self = *self + rhs;
-            }
-        }
-        impl<T: MathRhs<Self>> core::ops::Sub<T> for Slots {
-            type Output = Self;
-            #[inline(always)]
-            #[track_caller]
-            fn sub(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return T::apply_sub(self, rhs);
-            }
-        }
-        impl<T: MathRhs<Self>> core::ops::SubAssign<T> for Slots {
-            #[inline(always)]
-            #[track_caller]
-            fn sub_assign(
-                &mut self,
-                rhs: T,
-            ) {
-                *self = *self - rhs;
-            }
-        }
-        impl<T: MathRhs<Self>> core::ops::Mul<T> for Slots {
-            type Output = Self;
-            #[inline(always)]
-            #[track_caller]
-            fn mul(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return T::apply_mul(self, rhs);
-            }
-        }
-        impl<T: MathRhs<Self>> core::ops::MulAssign<T> for Slots {
-            #[inline(always)]
-            #[track_caller]
-            fn mul_assign(
-                &mut self,
-                rhs: T,
-            ) {
-                *self = *self * rhs;
-            }
-        }
-        impl<T: MathRhs<Self>> core::ops::Div<T> for Slots {
-            type Output = Self;
-            #[inline(always)]
-            #[track_caller]
-            fn div(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return T::apply_div(self, rhs);
-            }
-        }
-        impl<T: MathRhs<Self>> core::ops::DivAssign<T> for Slots {
-            #[inline(always)]
-            #[track_caller]
-            fn div_assign(
-                &mut self,
-                rhs: T,
-            ) {
-                *self = *self / rhs;
-            }
-        }
-        impl<T: MathRhs<Self>> core::ops::Rem<T> for Slots {
-            type Output = Self;
-            #[inline(always)]
-            #[track_caller]
-            fn rem(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return T::apply_rem(self, rhs);
-            }
-        }
-        impl<T: MathRhs<Self>> core::ops::RemAssign<T> for Slots {
-            #[inline(always)]
-            #[track_caller]
-            fn rem_assign(
-                &mut self,
-                rhs: T,
-            ) {
-                *self = *self % rhs;
-            }
-        }
-        impl typekin::facet::BitAndRhs<Slots, Token> for Slots {
-            type Output = Slots;
-            #[doc = " Cannot fail validation: every result lies in the type's domain."]
-            #[inline(always)]
-            fn bitand(
-                self,
-                rhs: Slots,
-            ) -> Self::Output {
-                let lhs = Slots::raw(self);
-                let rhs = Slots::raw(rhs);
-                let value = lhs & rhs;
-                let value = SlotsItems::proven(value);
-                return value;
-            }
-            type Value = Slots;
-            #[doc = " Cannot fail validation: every result lies in the type's domain."]
-            #[inline(always)]
-            fn checked_bitand(
-                self,
-                rhs: Slots,
-            ) -> Option<Self::Value> {
-                let lhs = Slots::raw(self);
-                let rhs = Slots::raw(rhs);
-                return match Some(lhs & rhs) {
-                    Some(value) => SlotsItems::make_proven(value),
-                    None => None,
-                };
-            }
-        }
-        impl<T: BitRhs<Self>> core::ops::BitAnd<T> for Slots {
-            type Output = Self;
-            #[inline(always)]
-            #[track_caller]
-            fn bitand(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return T::apply_bitand(self, rhs);
-            }
-        }
-        impl<T: BitRhs<Self>> core::ops::BitAndAssign<T> for Slots {
-            #[inline(always)]
-            #[track_caller]
-            fn bitand_assign(
-                &mut self,
-                rhs: T,
-            ) {
-                *self = *self & rhs;
-            }
-        }
-        impl<T: BitRhs<Self>> core::ops::BitOr<T> for Slots {
-            type Output = Self;
-            #[inline(always)]
-            #[track_caller]
-            fn bitor(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return T::apply_bitor(self, rhs);
-            }
-        }
-        impl<T: BitRhs<Self>> core::ops::BitOrAssign<T> for Slots {
-            #[inline(always)]
-            #[track_caller]
-            fn bitor_assign(
-                &mut self,
-                rhs: T,
-            ) {
-                *self = *self | rhs;
-            }
-        }
-        impl<T: BitRhs<Self>> core::ops::BitXor<T> for Slots {
-            type Output = Self;
-            #[inline(always)]
-            #[track_caller]
-            fn bitxor(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return T::apply_bitxor(self, rhs);
-            }
-        }
-        impl<T: BitRhs<Self>> core::ops::BitXorAssign<T> for Slots {
-            #[inline(always)]
-            #[track_caller]
-            fn bitxor_assign(
-                &mut self,
-                rhs: T,
-            ) {
-                *self = *self ^ rhs;
-            }
-        }
-        impl core::ops::Shl<u32> for Slots {
-            type Output = Self;
-            #[inline(always)]
-            #[track_caller]
-            fn shl(
-                self,
-                rhs: u32,
-            ) -> Self::Output {
-                return typekin::facet::Shift::<Token>::shl(self, rhs);
-            }
-        }
-        impl core::ops::ShlAssign<u32> for Slots {
-            #[inline(always)]
-            #[track_caller]
-            fn shl_assign(
-                &mut self,
-                rhs: u32,
-            ) {
-                *self = *self << rhs;
-            }
-        }
-        impl core::ops::Shr<u32> for Slots {
-            type Output = Self;
-            #[inline(always)]
-            #[track_caller]
-            fn shr(
-                self,
-                rhs: u32,
-            ) -> Self::Output {
-                return typekin::facet::Shift::<Token>::shr(self, rhs);
-            }
-        }
-        impl core::ops::ShrAssign<u32> for Slots {
-            #[inline(always)]
-            #[track_caller]
-            fn shr_assign(
-                &mut self,
-                rhs: u32,
-            ) {
-                *self = *self >> rhs;
-            }
-        }
-        impl core::ops::Not for Slots {
-            type Output = Self;
-            #[inline(always)]
-            #[track_caller]
-            fn not(self) -> Self::Output {
-                return typekin::facet::Unary::<Token>::not(self);
-            }
-        }
-        impl core::fmt::Binary for Slots {
-            #[inline(always)]
-            fn fmt(
-                &self,
-                f: &mut core::fmt::Formatter<'_>,
-            ) -> core::fmt::Result {
-                let raw = Self::raw(*self);
-                return core::fmt::Binary::fmt(&raw, f);
-            }
-        }
-        impl core::fmt::Octal for Slots {
-            #[inline(always)]
-            fn fmt(
-                &self,
-                f: &mut core::fmt::Formatter<'_>,
-            ) -> core::fmt::Result {
-                let raw = Self::raw(*self);
-                return core::fmt::Octal::fmt(&raw, f);
-            }
-        }
-        impl core::fmt::LowerHex for Slots {
-            #[inline(always)]
-            fn fmt(
-                &self,
-                f: &mut core::fmt::Formatter<'_>,
-            ) -> core::fmt::Result {
-                let raw = Self::raw(*self);
-                return core::fmt::LowerHex::fmt(&raw, f);
-            }
-        }
-        impl core::fmt::UpperHex for Slots {
-            #[inline(always)]
-            fn fmt(
-                &self,
-                f: &mut core::fmt::Formatter<'_>,
-            ) -> core::fmt::Result {
-                let raw = Self::raw(*self);
-                return core::fmt::UpperHex::fmt(&raw, f);
-            }
-        }
-        impl PartialEq<u16> for Slots
-        where
-            u16: Copy,
-        {
-            #[inline(always)]
-            fn eq(
-                &self,
-                rhs: &u16,
-            ) -> bool {
-                let lhs = Self::raw(*self);
-                let rhs =
-                    <u16 as typekin::facet::Seal<Slots, Token>>::conversion(
-                        *rhs,
-                    );
-                return lhs == rhs;
-            }
-        }
-        impl PartialOrd<u16> for Slots
-        where
-            u16: Copy,
-        {
-            #[inline(always)]
-            fn partial_cmp(
-                &self,
-                rhs: &u16,
-            ) -> Option<core::cmp::Ordering> {
-                return<Self as typekin::facet::Compare<Token> > ::compare_friend(self, rhs);
-            }
-        }
-        impl typekin::facet::Typekin for Slots {
-            type Raw = u16;
-            type Error = u16;
-            type Conversions = typekin::facet::Targets<
-                true,
-                true,
-                false,
-                true,
-                true,
-                true,
-                true,
-                false,
-                true,
-                true,
-                true,
-                true,
-                true,
-                true,
-            >;
-            const FAILURE_VALUE: &'static str =
-                "Slots: value not in ..=1000 & mul(4) or rejected by is_sparse";
-            const FAILURE_RESULT: &'static str = "Slots: operation result not in ..=1000 & mul(4) or rejected by is_sparse";
-            const FAILURE_MAP: &'static str = "Slots: map result not in ..=1000 & mul(4) or rejected by is_sparse";
-            const FAILURE_OVERFLOW: &'static str = "Slots: arithmetic overflow";
-            const FAILURE_DIVISION_BY_ZERO: &'static str =
-                "Slots: division by zero";
-            const FAILURE_SYNTAX: &'static str = "Slots: text not a u16";
-            #[inline(always)]
-            fn try_construct(it: u16) -> Result<Self, u16> {
-                return if it <= 1000 && it % 4 == 0 && super::is_sparse(it) {
-                    Ok(Self(it))
-                }
-                else {
-                    Err(it)
-                };
-            }
-            #[inline(always)]
-            fn raw(self) -> u16 {
-                return self.0;
-            }
-        }
-        impl typekin::facet::TryIntoPrim for Slots {
-            #[cfg(target_pointer_width = "16")]
-            #[inline(always)]
-            fn try_into_isize(self) -> Result<isize, ()> {
-                return Ok(Self::raw(self) as isize);
-            }
-            #[inline(always)]
-            fn try_into_i16(self) -> Result<i16, ()> {
-                return Ok(Self::raw(self) as i16);
-            }
-        }
-        impl typekin::facet::TypekinCore for Slots {
-            type Operations = typekin::facet::CoreOps<
-                true,
-                true,
-                false,
-                true,
-                true,
-                true,
-                false,
-                false,
-                false,
-                false,
-                false,
-                false,
-                false,
-                false,
-                false,
-                false,
-                true,
-                true,
-                true,
-                false,
-                false,
-                false,
-                false,
-                false,
-                false,
-                false,
-                false,
-            >;
-        }
-        impl typekin::facet::Aspects for Slots {
-            type Arith = typekin::facet::Primitive;
-            type Level = typekin::facet::Panics;
-            type Produce = typekin::facet::Validated;
-        }
-        impl typekin::facet::TypekinMath<Token> for Slots {
-            type Operations = typekin::facet::MathOps<
-                true,
-                true,
-                true,
-                true,
-                true,
-                true,
-                true,
-                true,
-                true,
-                true,
-                true,
-                true,
-                false,
-                true,
-            >;
-        }
-    };
-}
-#[allow(unused_imports)]
-pub use __slots::Slots;
-#[allow(unused_imports)]
-pub use __slots::slots;
 
 fn main() {
     let half = Percent::try_make(50).unwrap();
@@ -8302,14 +7306,13 @@ fn main() {
     let six = Even::try_make(6).unwrap();
     let sum = six + six;
     let masked = six & 0b11;
-
-    let wide = Slots::try_make(960).unwrap();
-    let narrow = Slots::try_make(520).unwrap();
-    let shared = wide & narrow;
+    // 6 + 1 and 6 / 2 are odd.
+    assert_eq!(six.checked_add(1), None);
+    let two = Even::try_make(2).unwrap();
+    assert_eq!(six.checked_div(two), None);
 
     println!("{} {}", ratio.raw(), middle.raw());
     println!("{}", combined.raw());
     println!("{}", step.raw());
     println!("{} {}", sum.raw(), masked.raw());
-    println!("{}", shared.raw());
 }

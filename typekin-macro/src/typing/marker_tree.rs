@@ -69,9 +69,9 @@ use syn::{
 
 use crate::machinery::flags::{
     Flag,
-    FlagRow,
-    FlagSettings,
     Flags,
+    Part,
+    parse_without,
 };
 use crate::machinery::hide::{
     Anchor,
@@ -127,16 +127,16 @@ enum TreeFlag {
 }
 
 impl Flag for TreeFlag {
-    const ROWS: &'static [FlagRow<Self>] = &[
-        FlagRow::on(Self::Clone, "clone"),
-        FlagRow::on(Self::Copy, "copy"),
-        FlagRow::on(Self::Debug, "debug"),
-        FlagRow::on(Self::Default, "default"),
-        FlagRow::on(Self::PartialEq, "partial_eq"),
-        FlagRow::on(Self::Eq, "eq"),
-        FlagRow::on(Self::Hash, "hash"),
-        FlagRow::on(Self::PartialOrd, "partial_ord"),
-        FlagRow::on(Self::Ord, "ord"),
+    const PARTS: &'static [Part<Self>] = &[
+        Part::removable(Self::Clone, "clone"),
+        Part::removable(Self::Copy, "copy"),
+        Part::removable(Self::Debug, "debug"),
+        Part::removable(Self::Default, "default"),
+        Part::removable(Self::PartialEq, "partial_eq"),
+        Part::removable(Self::Eq, "eq"),
+        Part::removable(Self::Hash, "hash"),
+        Part::removable(Self::PartialOrd, "partial_ord"),
+        Part::removable(Self::Ord, "ord"),
     ];
 
     fn index(self) -> u32 {
@@ -144,18 +144,9 @@ impl Flag for TreeFlag {
     }
 }
 
-assert_in_order!(<TreeFlag as Flag>::ROWS, flag);
+assert_in_order!(<TreeFlag as Flag>::PARTS, flag);
 
 impl TreeFlag {
-    /// Which derive needs another one: there is no `Copy` without `Clone`.
-    const REQUIRES: &'static [(Self, Self)] = &[
-        (Self::Copy, Self::Clone),
-        (Self::Eq, Self::PartialEq),
-        (Self::PartialOrd, Self::PartialEq),
-        (Self::Ord, Self::Eq),
-        (Self::Ord, Self::PartialOrd),
-    ];
-
     /// The path of the trait. The derive has the same one.
     fn path(self) -> TokenStream {
         return match self {
@@ -474,7 +465,7 @@ impl Cfg {
             let node = input.parse::<Node>()?;
             return Self::from_parts(
                 vec![node],
-                FlagSettings::default(),
+                TreeFlags::default(),
                 input.span(),
             );
         }
@@ -484,25 +475,21 @@ impl Cfg {
         return Self::parse_entries(&content);
     }
 
-    /// Reads names and flags.
+    /// Reads the names, and the derives in `without`.
     fn parse_entries(input: ParseStream) -> syn::Result<Self> {
         let mut nodes = Vec::new();
-        let mut settings = FlagSettings::default();
-        let mut with = None;
         let mut without = None;
         while !input.is_empty() {
             if input.peek2(Token![=]) {
                 let key: Ident = input.parse()?;
-                let (on, seen) = match zz::Key::of(&key.to_string()) {
-                    Some(zz::Key::With) => (true, &mut with),
-                    Some(zz::Key::Without) => (false, &mut without),
-                    _ => return key.span().fail("unknown attribute"),
-                };
-                if seen.replace(key.span()).is_some() {
-                    return key.span().fail("duplicated arg");
+                if zz::Key::of(&key.to_string()) != Some(zz::Key::Without) {
+                    return key.fail("unknown attribute");
+                }
+                if without.is_some() {
+                    return key.fail("duplicated arg");
                 }
                 input.parse::<Token![=]>()?;
-                settings.parse(input, on)?;
+                without = Some(parse_without(input)?);
             }
             else {
                 nodes.push(input.parse::<Node>()?);
@@ -512,19 +499,17 @@ impl Cfg {
             }
         }
 
-        for row in TreeFlag::ROWS {
-            if let Some((true, span)) = settings.flag(row.flag) {
-                return span
-                    .fail("tree derives can only be removed with `without`");
-            }
+        let mut flags = TreeFlags::default();
+        if let Some(without) = without {
+            flags.remove(without);
         }
-        return Self::from_parts(nodes, settings, input.span());
+        return Self::from_parts(nodes, flags, input.span());
     }
 
-    /// Checks the flags. It is an error to turn off `Clone` but not `Copy`.
+    /// Stops the build if there is no name.
     fn from_parts(
         nodes: Vec<Node>,
-        settings: FlagSettings<TreeFlag>,
+        flags: TreeFlags,
         span: Span,
     ) -> syn::Result<Self> {
         if nodes.is_empty() {
@@ -533,15 +518,6 @@ impl Cfg {
                 "marker tree requires at least one node",
             ));
         }
-
-        let mut flags = TreeFlags::default();
-        settings.apply(&mut flags);
-        flags.check_requires(TreeFlag::REQUIRES, |_, needed| {
-            let (_, removed) = settings
-                .flag(needed)
-                .expect("only `without` turns a tree flag off");
-            return removed;
-        })?;
 
         return Ok(Self { nodes, flags });
     }

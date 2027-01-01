@@ -9,8 +9,7 @@ Kinds:
   flags  N copies of the `t_infomask` bitflag set alone. Members:
          `tk_types`, `hand_types`.
 
-Every copy is its own module file (`m00.rs`, ...). Typekin derives exported
-literal-macro names from the source file, so copies must not share a file.
+Every copy is its own module file (`m00.rs`, ...).
 
 Usage: gen.py OUT --kind mixed --types 256
 """

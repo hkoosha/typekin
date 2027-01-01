@@ -551,6 +551,18 @@ mod __my_flag {
             pub const fn try_make(it: u128) -> Result<Self, u128> {
                 return Ok(MyFlagsItems::or_panic(it));
             }
+            #[doc(hidden)]
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn __make_or_panic(value: u128) -> Self {
+                return match Self::try_make(value) {
+                    Ok(value) => value,
+                    Err(_) => {
+                        core::panic!("MyFlags: value rejected")
+                    }
+                };
+            }
         }
         impl MyFlagsItems {
             #[must_use]
@@ -741,8 +753,7 @@ mod __my_flag {
             const DOMAIN: typekin::proof::IntDomain<Self> =
                 typekin::proof::IntDomain::of_unsigned(u128::BITS)
                     .with_extremes(Self(u128::MIN), Self(u128::MAX))
-                    .with_domain_dsl("_")
-                    .with_declaration(17425367814309081903u64);
+                    .with_domain_dsl("_");
         }
         impl AsRef<u128> for MyFlags {
             #[inline(always)]

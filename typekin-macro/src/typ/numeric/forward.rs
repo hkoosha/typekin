@@ -21,6 +21,7 @@ use syn::{
 };
 
 use crate::domain::float::MathProvider;
+use crate::machinery::facet::base::facet_item;
 use crate::machinery::facet::rows::{
     CORE_ALIASES,
     CoreOps,
@@ -33,7 +34,6 @@ use crate::machinery::forward::{
     CoreFwd,
     FwdKonst,
     Gate,
-    INT_TABLES,
     Panics,
     Plain,
     Recv,
@@ -47,14 +47,12 @@ use crate::machinery::lib::{
     Check,
     Failure,
     FnAttrs,
-    Form,
     Konst,
     Konsts,
     Named as _,
     OnInvalid,
     Output,
 };
-use crate::machinery::values::FnName;
 use crate::typ::numeric::cfg::{
     Kind,
     Translation,
@@ -70,6 +68,7 @@ use crate::typ::numeric::flags::{
     NumericName,
 };
 use crate::typ::numeric::maker::Maker;
+use crate::typ::numeric::proof::Closed;
 
 /// The tables of methods, in the order they are written. Each one has a flag
 /// that turns it on, such as `core_math`.
@@ -118,9 +117,14 @@ impl Site {
 pub(crate) struct OptionHelpers {
     /// `result_or_panic`: `None` if it is not used, otherwise whether it must
     /// be `const`.
-    result: Option<bool>,
+    pub(crate) result: Option<bool>,
     /// The same for `make`.
-    make: Option<bool>,
+    pub(crate) make: Option<bool>,
+    /// Whether `result_or_panic` is used for a result that may turn out to need
+    /// no check.
+    pub(crate) asked_result: bool,
+    /// The same for `make`.
+    pub(crate) asked_make: bool,
     /// Whether `make_proven` is used.
     proven: bool,
 }
@@ -171,36 +175,6 @@ impl Maker {
                 pub const BITS: ::core::primitive::u32 = #el::BITS;
             }
         };
-    }
-
-    /// The table row of an integer method, and the flag that turns it on.
-    /// `None` if the type can't have the method.
-    pub(crate) fn core_forward(
-        &self,
-        name: FnName,
-    ) -> Option<(NumericFlag, &'static CoreFwd)> {
-        return FORWARDS
-            .into_iter()
-            .filter(|table| INT_TABLES.contains(table))
-            .find_map(|table| {
-                let flag = NumericFlag::of_table(table);
-                return CoreFwd::of(table.rows(), name).map(|row| (flag, row));
-            })
-            .filter(|(_, it)| self.core_fwd_exists(it.when));
-    }
-
-    /// Whether the type has the method `name`.
-    pub(crate) fn forward_generated(
-        &self,
-        name: FnName,
-    ) -> bool {
-        return self.core_forward(name).is_some_and(|(flag, row)| {
-            if !self.ctx.cfg.flags.has(flag) {
-                return false;
-            }
-            let body = self.compute(OpRef::Forward { row, flag });
-            return self.core_fwd_form(row, body.fails).is_some();
-        });
     }
 
     /// Whether a method makes sense for this type. Some are only for signed or
@@ -386,36 +360,41 @@ impl Maker {
     pub(crate) fn core_fwd_closed(
         &self,
         row: &CoreFwd,
-    ) -> bool {
+    ) -> Closed {
         let cfg = &self.ctx.cfg;
-        let proven = row.proof.is_some_and(|(op, policy)| {
-            return self.proven(op, row.rhs(), policy);
+        let structural = row.structural.is_some_and(|it| {
+            return cfg.validation.has_validation()
+                && cfg.owns_value()
+                && it.closed(&cfg.validation);
         });
-        return proven
-            || row.structural.is_some_and(|it| {
-                return cfg.validation.has_validation()
-                    && cfg.owns_value()
-                    && it.closed(&cfg.validation);
-            });
+        if structural {
+            return Closed::Proven;
+        }
+        let Some((op, policy)) = row.proof
+        else {
+            return Closed::Unknown;
+        };
+        return self.proven(op, row.rhs(), policy);
     }
 
     /// The function that makes an `Option` from a result: `make` checks it, and
     /// `make_proven` doesn't need to.
     pub(crate) fn option_constructor(
         &self,
-        fails: bool,
+        body: &Body,
         konst: bool,
         helpers: &mut OptionHelpers,
     ) -> Path {
         let items = &self.ctx.items;
-        return match !fails && self.closure_proofs() {
+        return match !body.fails && self.has_proven() {
             true => {
                 helpers.proven = true;
                 parse_quote! { #items::make_proven }
             }
             false => {
                 *helpers.make.get_or_insert(false) |= konst;
-                parse_quote! { #items::make }
+                helpers.asked_make |= body.asked.is_some();
+                self.helper_path(&format_ident!("make"), body.asked)
             }
         };
     }
@@ -436,10 +415,11 @@ impl Maker {
             && (body.fails || !self.ctx.cfg.validation.has_validation())
         {
             *helpers.result.get_or_insert(false) |= self.fwd_konst(row);
+            helpers.asked_result |= body.asked.is_some();
         }
         let doc = self.forward_proof_doc(row, body.fails);
         let constructed = |value: TokenStream| {
-            return self.result_constructed(body.fails, translation, value);
+            return self.result_constructed(body, translation, value);
         };
         let tokens = match row.ret {
             Ret::Raw(_) => quote! { return #call; },
@@ -448,11 +428,8 @@ impl Maker {
                 quote! { return #result; }
             }
             Ret::Opt => {
-                let constructor = self.option_constructor(
-                    body.fails,
-                    self.fwd_konst(row),
-                    helpers,
-                );
+                let constructor =
+                    self.option_constructor(body, self.fwd_konst(row), helpers);
                 let result = map_some(call, &quote! { #constructor(value) });
                 quote! { return #result; }
             }
@@ -560,10 +537,6 @@ impl Maker {
         &self,
         helpers: &mut OptionHelpers,
     ) -> TokenStream {
-        let Some(facet) = self.ctx.cfg.facet()
-        else {
-            return TokenStream::new();
-        };
         let is_konst = self.ctx.cfg.konst_for(&[Konsts::Facet]);
         let mut stream = TokenStream::new();
         let mut ops = CoreOps::default();
@@ -614,7 +587,7 @@ impl Maker {
             if !*enabled {
                 self.append_trait(
                     konst,
-                    facet.item(slot.name()),
+                    facet_item(slot.name()),
                     overrides,
                     &mut stream,
                 );
@@ -623,16 +596,16 @@ impl Maker {
         if ops != CoreOps::default() {
             let selection = match CORE_ALIASES.iter().find(|(_, it)| *it == ops)
             {
-                Some((name, _)) => facet.item(name),
+                Some((name, _)) => facet_item(name),
                 None => {
-                    let core = facet.item("CoreOps");
+                    let core = facet_item("CoreOps");
                     let flags = ops.0;
                     quote! { #core<#(#flags),*> }
                 }
             };
             self.append_trait(
                 false,
-                facet.item("TypekinCore"),
+                facet_item("TypekinCore"),
                 quote! { type Operations = #selection; },
                 &mut stream,
             );
@@ -642,7 +615,7 @@ impl Maker {
 
     /// Where a method is. On the type itself if the facet crate doesn't have
     /// it, or if it would not be `const` there. In the facet trait, the type
-    /// uses its own code if the result needs no check, or if the answer is
+    /// uses its own code if the result may need no check, or if the answer is
     /// already known.
     fn forward_placement(
         &self,
@@ -655,26 +628,18 @@ impl Maker {
             if cfg.facet_forwards(table).is_none() {
                 return Placement::Inline;
             }
-            if self.fwd_konst(row) && !(cfg.const_facet() && row.const_trait())
-            {
+            let shares_const =
+                cfg.konst_for(&[Konsts::Facet]) && row.const_trait();
+            if self.fwd_konst(row) && !shares_const {
                 return Placement::Inline;
             }
         }
-        else if self.forward_closed(row) || self.decided_query(row).is_some()
+        else if self.core_fwd_closed(row) != Closed::Unknown
+            || self.decided_query(row).is_some()
         {
             return Placement::FacetOverride;
         }
         return Placement::FacetDefault;
-    }
-
-    /// Whether the type has a domain and the result of the method is always
-    /// valid.
-    fn forward_closed(
-        &self,
-        row: &CoreFwd,
-    ) -> bool {
-        return self.ctx.cfg.validation.has_validation()
-            && self.core_fwd_closed(row);
     }
 
     /// The type's own code for a method of a facet trait, and for its checked
@@ -685,7 +650,7 @@ impl Maker {
         flag: NumericFlag,
         out: &mut CheckedItems<'_>,
     ) {
-        let closed = self.forward_closed(row);
+        let closed = self.core_fwd_closed(row) != Closed::Unknown;
         let body = self.compute(OpRef::Forward { row, flag });
         let Some(translation) = self.core_fwd_form(row, body.fails)
         else {
@@ -720,10 +685,9 @@ impl Maker {
         out: &mut CheckedItems<'_>,
     ) {
         let name = match site {
-            Site::Inherent => self
-                .ctx
-                .names
-                .get(NumericName::from((Form::Checked, row.name))),
+            Site::Inherent => {
+                self.ctx.names.get(NumericName::CheckedFn(row.name))
+            }
             Site::Trait => format_ident!("checked_{}", row.name.name()),
         };
         let body = self.compute(OpRef::CheckedForward { row, flag });
@@ -740,8 +704,7 @@ impl Maker {
         } = FnAttrs::of(self.storage.write_panics(), Output::Value);
         let (visibility, konst, must_use) = site.decorations(konst, must_use);
         let doc = self.forward_proof_doc(row, body.fails);
-        let constructor =
-            self.option_constructor(body.fails, is_konst, out.helpers);
+        let constructor = self.option_constructor(&body, is_konst, out.helpers);
         let result = map_some(&body.tokens, &quote! { #constructor(value) });
         out.tokens.extend(quote! {
             #doc

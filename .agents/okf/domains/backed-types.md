@@ -45,13 +45,13 @@ sources:
   `try_of` return the rejected raw value, except that `try_of` returns an `Option` of it for a
   [friend whose value may not fit](friends.md#construction-and-capabilities); `try_map` validates only the final mapped
   value, while `map` panics on failure.
-- Select Serde on the declaration (`with = serde`), not by enabling a dependency feature. For conditional support,
+- Select Serde on the declaration (`overlay = serde`), not by enabling a dependency feature. For conditional support,
   use `cfg_attr` to select the appropriate typekin attribute on the declaration. The consumer needs a direct `serde`
   dependency; its `derive` feature is unnecessary. For shared helpers see [facet features](facets.md#family-specific-traits).
   Deserialization is an ingress and must revalidate.
 - On a bitflag root, `serde = auto | name | value` covers both the enum and the set. `auto` uses names in
-  human-readable formats and bits otherwise. Reject a nested `integral = [with = serde]` beside a root mode;
-  on its own the nested request covers only the value type.
+  human-readable formats and bits otherwise. Reject a nested `integral = [overlay = serde]` beside a root mode;
+  on its own the nested request covers only the value type. A nested `without = serde` wins over the root mode.
 
 ## Derived and checked defaults
 
@@ -60,15 +60,15 @@ sources:
   empty text without a runtime check only when the declaration admits `""`: no validation, a literal domain containing
   it, or declarative constraints whose `len` admits zero. Only `String` and `&'static str` also get `pub const EMPTY:
   Self`.
-- Reject the derive with callbacks or `parsed`. For these checks, `with = default_or_panic` is available instead if
+- Reject the derive with callbacks or `parsed`. For these checks, `overlay = default_or_panic` is available instead if
   `len` admits zero. Run the parser and callbacks as applicable on `""` before building the owner; rejection panics.
-  There is no `EMPTY`. Reject the flag beside the derive, without either opaque check or if `len` excludes zero.
+  There is no `EMPTY`. Reject it beside the derive, without either opaque check or if `len` excludes zero.
 - An integral or float item's own `#[derive(Default)]` is consumed the same way (`Cfg::derived_default`, checked in
   `settle_default` once the domain is resolved): typekin generates `Default` from the primitive's default (`0`, `+0.0`)
   without a runtime check and without bounds on generic parameters, allowed when the domain admits zero at every pointer
-  width and there are no callbacks, an error at `Default` otherwise. With callbacks, `with = default_or_panic` validates
+  width and there are no callbacks, an error at `Default` otherwise. With callbacks, `overlay = default_or_panic` validates
   zero at runtime and panics; beside the derive, without callbacks, with a domain rejecting zero, or at the `checked`
-  overlay it is an error. A bitflag value type takes the flag through its nested `integral = [..]`. Neither family gets
+  overlay it is an error. A bitflag value type takes the feature through its nested `integral = [..]`. Neither family gets
   a zero constant.
 - With the `nightly` feature, `konst = true` gives a `const` implementation of `Default` for numbers, `String` and `&'static str`; the
   declaring crate needs `const_default`. Keep validation inline and subject to Rust's const-call requirements.

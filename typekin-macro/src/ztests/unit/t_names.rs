@@ -463,7 +463,8 @@ mod parameters {
     use crate::typ::numeric::maker::ekran;
 
     fn expand(source: &str) -> String {
-        let config = "without = external, domain = 1..=100";
+        // Such a type writes its checked operators itself.
+        let config = "overlay = [saturating, checked], domain = 1..=100";
         let config = syn::parse_str::<Cfg>(config).unwrap();
         let item = syn::parse_str::<ItemStruct>(source).unwrap();
         return ekran(Box::new(config), item).unwrap().to_string();

@@ -292,9 +292,7 @@ pub(crate) enum Konsts {
     Eq,
     Friendship,
     From,
-    Into,
     Iterator,
-    Map,
     Math,
     Mul,
     Neg,
@@ -360,9 +358,7 @@ impl Konsts {
         KonstRow::nightly(Self::Eq),
         KonstRow::nightly(Self::Friendship),
         KonstRow::nightly(Self::From),
-        KonstRow::nightly(Self::Into),
         KonstRow::nightly(Self::Iterator),
-        KonstRow::nightly(Self::Map),
         KonstRow::nightly(Self::Math),
         KonstRow::nightly(Self::Mul),
         KonstRow::nightly(Self::Neg),
@@ -496,11 +492,11 @@ pub(crate) fn repr_transparent() -> TokenStream {
     return quote! { #[repr(transparent)] };
 }
 
-/// The impls of `Serialize` and `Deserialize` around these bodies. Without
-/// `deserialize`, there is only the first one.
+/// The impls of `Serialize` and `Deserialize` around these bodies. Without a
+/// body, there is no impl.
 pub(crate) fn serde_impls(
     ty: &impl ToTokens,
-    serialize: &TokenStream,
+    serialize: Option<&TokenStream>,
     deserialize: Option<&TokenStream>,
 ) -> TokenStream {
     let serializer = generated("__S");
@@ -521,19 +517,24 @@ pub(crate) fn serde_impls(
             }
         };
     });
-    return quote! {
-        impl ::serde::Serialize for #ty {
-            #[inline(always)]
-            fn serialize<#serializer>(
-                &self,
-                serializer: #serializer,
-            ) -> ::core::result::Result<#serializer::Ok, #serializer::Error>
-            where
-                #serializer: ::serde::Serializer,
-            {
-                #serialize
+    let serialize = serialize.map(|body| {
+        return quote! {
+            impl ::serde::Serialize for #ty {
+                #[inline(always)]
+                fn serialize<#serializer>(
+                    &self,
+                    serializer: #serializer,
+                ) -> ::core::result::Result<#serializer::Ok, #serializer::Error>
+                where
+                    #serializer: ::serde::Serializer,
+                {
+                    #body
+                }
             }
-        }
+        };
+    });
+    return quote! {
+        #serialize
 
         #deserialize
     };
@@ -582,9 +583,6 @@ pub(crate) enum ScopeLint {
     UnnecessaryCast,
     /// `RangeInclusive::contains` is not `const`, so the code compares by hand.
     ManualRangeContains,
-    /// The macro for literals writes `__value @ _`. If you have a constant with
-    /// this name, it is an error and not silently a pattern (ADR 0013).
-    RedundantPattern,
     /// `?` doesn't work in a `const fn`.
     QuestionMark,
     /// Your type can have the same name as a generated function, such as
@@ -613,7 +611,6 @@ impl ScopeLint {
             Self::ManualRangeContains => {
                 quote! { clippy::manual_range_contains }
             }
-            Self::RedundantPattern => quote! { clippy::redundant_pattern },
             Self::QuestionMark => quote! { clippy::question_mark },
             Self::SelfNamedConstructors => {
                 quote! { clippy::self_named_constructors }
@@ -695,6 +692,32 @@ pub(crate) fn panic_with(message: &str) -> TokenStream {
     };
 }
 
+/// The function that `lit!` calls. It makes the type from `raw` with
+/// `try_make`, and panics with this message if the value is not valid.
+///
+/// It exists under `checked` too: it is hidden, and `lit!` only calls it while
+/// your code is compiled (ADR 0034).
+pub(crate) fn lit_constructor(
+    name: &Ident,
+    raw: &TokenStream,
+    message: &str,
+) -> TokenStream {
+    let FnAttrs {
+        must_use,
+        track_caller,
+    } = FnAttrs::of(true, Output::Value);
+    let made = unwrap_or_panic(quote! { Self::try_make(value) }, message);
+    return quote! {
+        #[doc(hidden)]
+        #must_use
+        #[inline(always)]
+        #track_caller
+        pub const fn #name(value: #raw) -> Self {
+            return #made;
+        }
+    };
+}
+
 /// The value in `Ok`. For `Err`, it panics with this message.
 pub(crate) fn unwrap_or_panic(
     expr: TokenStream,
@@ -751,9 +774,6 @@ pub(crate) enum Failure {
     TextAdd,
     /// The value of a text friend is invalid.
     TextFriend,
-    /// The value in the macro for literals is invalid. It is added to the
-    /// message.
-    Literal,
     /// There is no result, but it is not known why.
     Arithmetic,
     /// The text can't be read, or the value in it is invalid.
@@ -784,7 +804,6 @@ impl Named for Failure {
         (Self::Unstorable, "value outside the stored range"),
         (Self::TextAdd, "text addition result"),
         (Self::TextFriend, "friend value"),
-        (Self::Literal, "literal"),
         (
             Self::Arithmetic,
             "operation has no result (overflow or division by zero)",
@@ -823,33 +842,9 @@ impl Failure {
     }
 }
 
-/// Your own words for messages: the settings `noun` and `message`.
-#[derive(Clone, Debug, Default)]
-pub(crate) struct Wording {
-    /// `noun = "port"` replaces the name of the type.
-    noun: Option<String>,
-    /// `message = "…"` replaces the whole message for an invalid value.
-    pub(crate) message: Option<String>,
-}
-
-impl Wording {
-    /// Reads `noun` or `message`. `false` for any other setting.
-    pub(crate) fn parse_attr(
-        &mut self,
-        key: Key,
-        input: ParseStream,
-    ) -> syn::Result<bool> {
-        match key {
-            Key::Noun => self.noun = Some(parse_words(input)?),
-            Key::Message => self.message = Some(parse_words(input)?),
-            _ => return Ok(false),
-        }
-        return Ok(true);
-    }
-}
-
-/// Reads your words. Quotes and backticks are not allowed in messages.
-fn parse_words(input: ParseStream) -> syn::Result<String> {
+/// Reads the setting `message`. Quotes and backticks are not allowed in
+/// messages.
+pub(crate) fn parse_message(input: ParseStream) -> syn::Result<String> {
     let words: syn::LitStr = input.parse()?;
     let value = words.value();
     if value.trim().is_empty() {
@@ -875,8 +870,8 @@ pub(crate) struct Messages {
     verdict: Option<String>,
     /// What a text must look like: `a u32`.
     syntax: String,
-    /// Your own words.
-    wording: Wording,
+    /// `message = "…"` replaces the whole message for an invalid value.
+    message: Option<String>,
 }
 
 impl Messages {
@@ -885,19 +880,14 @@ impl Messages {
         ty: &Ident,
         verdict: Option<String>,
         syntax: String,
-        wording: &Wording,
+        message: Option<String>,
     ) -> Self {
         return Self {
             ty: ty.unraw().to_string(),
             verdict,
             syntax,
-            wording: wording.clone(),
+            message,
         };
-    }
-
-    /// How a message starts: with `noun`, or else the name of the type.
-    fn lead(&self) -> &str {
-        return self.wording.noun.as_deref().unwrap_or(&self.ty);
     }
 
     /// The name of a primitive with its article: `a u32`, `an i8`.
@@ -919,12 +909,12 @@ impl Messages {
     }
 
     /// The message for this failure: `Port: value not in 1..=1023`. It is used
-    /// everywhere: for panics, errors, Serde and the macro for literals.
+    /// everywhere: for panics, errors, Serde and `lit!`.
     pub(crate) fn panic(
         &self,
         failure: Failure,
     ) -> String {
-        let lead = self.lead();
+        let ty = &self.ty;
         let subject = failure.name();
         let verdict = self.verdict();
         return match failure {
@@ -934,16 +924,14 @@ impl Messages {
                 match &self.verdict {
                     Some(verdict) => {
                         let value = Failure::Value.name();
-                        format!(
-                            "{lead}: {subject} {syntax} or {value} {verdict}"
-                        )
+                        format!("{ty}: {subject} {syntax} or {value} {verdict}")
                     }
-                    None => format!("{lead}: {subject} {syntax}"),
+                    None => format!("{ty}: {subject} {syntax}"),
                 }
             }
-            Failure::Syntax => format!("{lead}: {subject} {}", self.syntax),
-            _ if !failure.has_verdict() => format!("{lead}: {subject}"),
-            _ => format!("{lead}: {subject} {verdict}"),
+            Failure::Syntax => format!("{ty}: {subject} {}", self.syntax),
+            _ if !failure.has_verdict() => format!("{ty}: {subject}"),
+            _ => format!("{ty}: {subject} {verdict}"),
         };
     }
 
@@ -963,11 +951,9 @@ impl Messages {
         failure: Failure,
         verdict: &str,
     ) -> String {
-        let subject = failure.name();
-        return match (&self.wording.message, &self.wording.noun, failure) {
-            (Some(message), _, _) => message.clone(),
-            (None, Some(noun), Failure::Value) => format!("{noun} {verdict}"),
-            _ => format!("{}: {subject} {verdict}", self.lead()),
+        return match &self.message {
+            Some(message) => message.clone(),
+            None => format!("{}: {} {verdict}", self.ty, failure.name()),
         };
     }
 }
@@ -1462,7 +1448,7 @@ pub(crate) struct ValidationCfg {
     pub(crate) domain: Option<Domain>,
     /// The same, once the primitive is known.
     resolved: Option<Resolved>,
-    /// Whether 0 is invalid. Only for packed types with `with = non_zero`.
+    /// Whether 0 is invalid. Only for packed types with the overlay `non_zero`.
     non_zero: bool,
     /// `normalized_float`: `-0.0` is stored as `0.0`, so your functions get
     /// `0.0` too.
@@ -2100,28 +2086,6 @@ pub(crate) fn tuple<T: Parse>(
     return Ok(many);
 }
 
-/// The versions of a generated method.
-#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
-pub(crate) enum Form {
-    /// `pow`
-    Regular,
-    /// `try_pow`: returns a `Result`.
-    Try,
-    /// `checked_pow`: returns an `Option`.
-    Checked,
-}
-
-impl Form {
-    /// What the name starts with.
-    pub(crate) fn prefix(self) -> &'static str {
-        return match self {
-            Self::Regular => "",
-            Self::Try => "try_",
-            Self::Checked => "checked_",
-        };
-    }
-}
-
 /// All settings that an attribute can have.
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub(crate) enum Key {
@@ -2135,17 +2099,13 @@ pub(crate) enum Key {
     Integral,
     Konst,
     Len,
-    LitName,
-    LitPath,
     Mapped,
     Math,
     Message,
     Method,
-    Noun,
     Parsed,
     Produce,
     Overlay,
-    Prove,
     Relation,
     Repr,
     Round,
@@ -2156,7 +2116,6 @@ pub(crate) enum Key {
     Tree,
     Value,
     ValueName,
-    With,
     Without,
 }
 
@@ -2172,17 +2131,13 @@ impl Named for Key {
         (Self::Integral, "integral"),
         (Self::Konst, "konst"),
         (Self::Len, "len"),
-        (Self::LitName, "lit_name"),
-        (Self::LitPath, "lit_path"),
         (Self::Mapped, "mapped"),
         (Self::Math, "math"),
         (Self::Message, "message"),
         (Self::Method, "method"),
-        (Self::Noun, "noun"),
         (Self::Parsed, "parsed"),
         (Self::Produce, "produce"),
         (Self::Overlay, "overlay"),
-        (Self::Prove, "prove"),
         (Self::Relation, "relation"),
         (Self::Repr, "repr"),
         (Self::Round, "round"),
@@ -2193,7 +2148,6 @@ impl Named for Key {
         (Self::Tree, "tree"),
         (Self::Value, "value"),
         (Self::ValueName, "value_name"),
-        (Self::With, "with"),
         (Self::Without, "without"),
     ];
 
@@ -2209,8 +2163,8 @@ assert_in_order!(Key::TABLE, 0);
 pub(crate) enum Site {
     /// In an ordinary attribute.
     Root,
-    /// In a macro that already has an overlay, such as `point`. It takes only
-    /// that one and `unsafe`.
+    /// In a macro that already has an overlay, such as `point`. Besides that
+    /// one, it takes only `unsafe` and features.
     FixedOverlay,
     /// In `integral = […]` of a bitflag.
     Nested,
@@ -2229,11 +2183,6 @@ const REJECTIONS: &[(Site, Key, &str)] = &[
         Site::Nested,
         Key::Tree,
         "bitflag integral configuration does not support tree",
-    ),
-    (
-        Site::Nested,
-        Key::Noun,
-        "noun belongs on the bitflag root, not in integral = [..]",
     ),
     (
         Site::Nested,

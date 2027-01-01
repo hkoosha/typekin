@@ -1,5 +1,5 @@
 //! Consumers that only a separate crate can express: another crate using
-//! exported literal macros or `Within` sources, `cargo check` alone, and
+//! `lit!` or `Within` sources, `cargo check` alone, and
 //! crate-level incomplete features.
 
 use crate::fx_compile_fail::FORBIDDEN_ENUM_UNSAFE;
@@ -25,7 +25,7 @@ mod unsafe_code {
     }
 
     #[test]
-    fn required_unsafe_keeps_an_explicit_borrow() {
+    fn required_unsafe_lends_from_plain_storage() {
         let checked = check_with_env(
             &REQUIRED,
             &cases(&[&REQUIRED_BORROW]),
@@ -42,11 +42,6 @@ mod tests {
     #[test]
     fn public_literal_is_usable_from_another_crate() {
         assert_compiles(&LITERAL, &PUBLIC_LITERAL);
-    }
-
-    #[test]
-    fn lit_path_exports_under_its_module_path() {
-        assert_compiles(&LITERAL, &PATH_LITERAL_EXPORT);
     }
 
     #[test]
@@ -132,10 +127,5 @@ mod within {
     #[test]
     fn within_generic_target_proves_only_where_instantiated() {
         assert_compiles(&LITERAL, &WITHIN_GENERIC_UNINSTANTIATED);
-    }
-
-    #[test]
-    fn facet_within_generic_target_proves_only_where_instantiated() {
-        assert_compiles(&LITERAL, &FACET_WITHIN_GENERIC_UNINSTANTIATED);
     }
 }

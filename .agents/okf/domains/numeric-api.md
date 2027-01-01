@@ -9,11 +9,11 @@ sources:
 
 ## Float API and reductions
 
-- Floats accept only the `int`, `point`, `checked`, and `unsafe` overlays and reject integer-only flags (`bit_access`, `core_bits`
-  … `core_strict`, `core_ascii`, bitwise operators, binary/octal/hex formatting, `non_zero`, `proven`,
-  `max_proof_budget`). `point` dispatches on its field's type. Float-only flags
-  (`core_float`, `float_math`, `sum`, `product`) are rejected on integers; `fmt_exp_lower`/`fmt_exp_upper` are opt-in
-  for integers. Float `Sum`/`Product` fold from the first item, as `core` computes them, and yield `+0.0`/`1.0` for no
+- Floats accept only the overlays `int`, `point`, `checked`, and `unsafe`, and features. `point` dispatches on its
+  field's type. A `Part` row says if only integers (`.int()`) or only floats (`.float()`) can have a part; a feature of
+  which nothing is left for the kind (`bit_access` on a float, `sum_ops` on an integer) is an error, while
+  `number_format` and `core_methods` give each kind its own parts. Integers and floats both have the exponent formats by
+  default. Float `Sum`/`Product` fold from the first item, as `core` computes them, and yield `+0.0`/`1.0` for no
   items (`core`'s empty sum is `-0.0`, which a domain admitting `+0.0` but not `-0.0` would reject).
   Validate only the final raw result for ordinary folds. For a reporting fold under `checked`, validate each step
   and stop at the first failure. Both forms validate the empty result.
@@ -34,30 +34,29 @@ sources:
   blanket impls give the type `Into` and `TryInto`; there is no ingress `TryFrom<u8> for W` (`try_make` is that API).
   Fallible target impls and named `try_into_*` methods use error `()`. The named methods include lossless targets;
   Rust supplies their infallible `TryFrom` blanket impl from `From`. An independent fallible impl for that pair
-  requires opting out of the lossless group.
+  requires `without = into`.
 
 ## Forward groups
 
-- Select forwards by group, never by individual method (ADR 0022). A trait flag also controls the named conveniences
+- Select forwards by part, never by individual method (ADR 0022). The part of a trait also controls the named conveniences
   (`into`: `From` on the primitive and `into_*`; `try_into`: fallible `TryFrom` and every `try_into_*`). Constants such
   as `BITS` stay with their family. `of`, `try_of`, `make`, `try_make`, `or_panic`, layout assertions and
-  `#[repr(transparent)]` have no independent flag. Generated code must not call a method that can be removed separately
-  from its caller. Use the guaranteed raw access or field instead.
+  `#[repr(transparent)]` are no part. Generated code must not call a part that can be removed. Use the guaranteed raw access or field instead.
 - Forward safe primitive operations with the primitive's semantics, independent of the operator overlay. Validate every
   type result or establish its validity by proof. Do not expose unchecked mutation or shadow a standard trait method
   with an inherent method. For example, ordered floats get `min`, `max` and `clamp` from `Ord`.
 - Keep a forward's checked counterpart in the same group and at the same constness. Use core's checked row where one
   exists. `CheckedForm::Generated` supplies `checked_{name}` for eligible `Self` results, guarding primitive panics
   before the call and returning `None` on validation failure. Do not synthesize it for constructors, `strict_*`, float
-  `clamp`, raw, tuple or already optional results. Shared traits supply these methods as a group; inline forwards get
-  generated counterparts when failure is possible before proofs or `checked_all` is set (ADR 0021).
+  `clamp`, raw, tuple or already optional results. Shared traits supply these methods as a group; a forward in the type's own
+  impls gets a generated counterpart when failure is possible before proofs or `checked_all` is set (ADR 0021).
 - The integer forwards come in groups, one table each (ADR 0018): `core_bits` (bit queries and operations, `BITS`),
   `core_bytes` (byte order), and `core_math` (`abs`, `pow`, `div_euclid`, `midpoint`, …) are on by default;
-  `core_wrapping`, `core_saturating`, `core_overflowing`, and `core_strict` are opt-in; the restricted overlays turn
-  them all off (`RESTRICTED_METHODS`). The operators' checked forms follow the operators and `checked_all`, not a group.
+  `core_wrapping`, `core_saturating`, `core_overflowing`, and `core_strict` are off (feature `core_overflow`); the restricted roles turn
+  them all off (`METHODS` in `overlay.rs`). The operators' checked forms follow the operators and `checked_all`, not a group.
   `bit_access` (unsigned only) numbers `byte{i}`, `word{i}`, `dword{i}`, `qword{i}` from the least significant end
   regardless of byte order, without separate high and low halves. Emit the impl only where a part exists.
-- `with = core_ascii` (opt-in, `u8` only; an error elsewhere) forwards `u8`'s stable ASCII methods from the `CORE_ASCII`
+- `overlay = core_ascii` (off by default, `u8` only; an error elsewhere) forwards `u8`'s stable ASCII methods from the `CORE_ASCII`
   rows; the case conversions return a validated `Self`.
 
 For float math providers see [constness](constness.md). For the underlying set and trust assumptions see [numeric domains](numeric-domains.md) and [proof safety](../governance/proof-safety.md).

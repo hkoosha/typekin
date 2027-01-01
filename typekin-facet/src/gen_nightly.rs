@@ -12,8 +12,8 @@
     clippy::manual_map,
     clippy::never_loop,
     clippy::redundant_pattern,
-    reason = "the bitflag bodies are those bitflag emits inline, \
-                which `const` code needs, its refutable bindings forced \
+    reason = "the bitflag bodies are those bitflag emits for stable \
+                constants, which `const` code needs, its refutable bindings forced \
                 (`name @ _`) as code that may meet a caller's names"
 )]
 #![allow(
@@ -23,7 +23,7 @@
 )]
 /// A typekin type: a raw value that construction validates.
 ///
-/// Every facet trait builds on it. typekin implements it unless `without = external` is set; a hand-written impl must validate in `try_construct` exactly what the type promises.
+/// Every facet trait builds on it. typekin implements it for its types; a hand-written impl must validate in `try_construct` exactly what the type promises.
 pub const trait Typekin: Sized {
     /// The value the type holds: a primitive or a `String`.
     type Raw;
@@ -7816,19 +7816,6 @@ where
             Self::ALL,
         ));
     }
-    #[must_use]
-    #[inline(always)]
-    #[track_caller]
-    fn from_name(
-        name: &::core::primitive::str
-    ) -> ::core::option::Option<Self> {
-        return match Self::Flag::from_name(name) {
-            ::core::option::Option::Some(flag) => {
-                ::core::option::Option::Some(flag.into_value())
-            }
-            ::core::option::Option::None => ::core::option::Option::None,
-        };
-    }
     #[inline(always)]
     fn into_flag(self) -> ::core::result::Result<Self::Flag, Self> {
         let items = Self::Flag::items();
@@ -8031,6 +8018,19 @@ where
     #[track_caller]
     fn complement(&mut self) {
         *self = self.complemented();
+    }
+    #[must_use]
+    #[inline(always)]
+    #[track_caller]
+    fn from_name(
+        name: &::core::primitive::str
+    ) -> ::core::option::Option<Self> {
+        return match Self::Flag::from_name(name) {
+            ::core::option::Option::Some(flag) => {
+                ::core::option::Option::Some(flag.into_value())
+            }
+            ::core::option::Option::None => ::core::option::Option::None,
+        };
     }
 }
 /// The iterators over a bitflag value's flags and names, and `contains`.
@@ -8362,8 +8362,7 @@ pub mod flags {
         }
     }
 }
-/// The bodies of the Serde impls typekin generates under `external`
-/// (feature `serde`). A rejection is the type's message, `: `, and
+/// The bodies of the Serde impls typekin generates (feature `serde`). A rejection is the type's message, `: `, and
 /// what was read.
 #[cfg(feature = "serde")]
 pub mod serde {
@@ -9483,7 +9482,7 @@ where
     P: Builtin<W, W::Raw> + [const] Seal<W, Token>,
 {
 }
-/// How an `external` type's operators compute (ADR 0038): one facet
+/// How a type's operators compute (ADR 0038): one facet
 /// type per arithmetic, per level, and per output, never per overlay.
 pub const trait Aspects: [const] Typekin {
     /// How the raw values combine: `Primitive`, `Wrapping`,
@@ -13262,7 +13261,7 @@ where
 ///
 /// Import the prelude for checked operator extensions, mapping and
 /// non-const forwards. Stable const methods remain inherent in the
-/// default mode, including named conversions and bit-part access.
+/// stable mode, including named conversions and bit-part access.
 /// Import `typekin::facet::Typekin` explicitly for generic base-trait
 /// operations. Its consuming `raw(self)` would otherwise shadow the
 /// inherent `raw(&self)` that lends an owned text as `&str`.

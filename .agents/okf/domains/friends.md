@@ -37,24 +37,24 @@ sources:
   value that fits but is invalid, `None` for one that does not fit, and with `error = Name` `Invalid` and
   `Unrepresentable`. The declaration alone decides that, so a published typekin friend counts even where all its values
   fit, unless it is `Within` or converts exactly (`Rel`, `Math`, `Bit`). Each friend's impl names its error
-  (`Rejection`); the inline protocol has that associated type only where the errors differ.
+  (`Rejection`).
   Ordinary `of` accepts the same friends and panics on rejection. Under `checked`, `try_of` stays available but `of`
   exists only for `Within` friends, even where a `Make` friend's domain proves validation. A packed record's raw core has neither
   (`Cfg::without_of`). The shared protocol emitter selects `Construction::reporting` (`or_err` instead of `make`, or
   a reporting constructor beside it) and `TryMakeWith` per friend: the target's, or `Ok` of a `Within` friend's
   `make`. `Implied` puts the constant `IMPLIED_{n}` before either method: where the friend's domain proves the whole
   validation, it constructs through `within`; otherwise everything is checked.
-- In facet modes a downstream implementation generic over every token can reach constructors and checked methods
+- A downstream implementation generic over every token can reach constructors and checked methods
   through default dispatch. Keep those defaults validating. Operator syntax requires local eligibility; only an
   implementation for operands covered by a proof can use that proof to skip validation.
 - Root integral friends recognize `Make`, `Math`, `Bit`, `Rel`, `Within`, and `Rescale`.
   `Math` implies `Make` and `Bit`, `Bit` implies `Make`, and `Rel` enables comparisons with `Copy` friends. `Within`
-  implies `Make` and changes how `Make` constructs; it has a protocol trait only under `checked`, where it keeps `of`.
+  implies `Make` and changes how `Make` constructs; under `checked` only its friends keep `of`.
   `Rescale` has its own trait, whose `make` rescales instead of using the seal conversion.
 - The type's own primitive is a friend without being declared (ADR 0024): `Cfg::primitive`, `Math`, `Bit` (integers),
   and `Rel` by default, each overlay's `OverlaySpec::primitive` replacing it (`Rel` under `limit`, nothing under the
   other restricted overlays), plus `Make` for an unvalidated type (and every primitive that casts into it safely);
-  the type is its own `Make` friend for `of`. A declared friend only adds capabilities; no flag removes them. The
+  the type is its own `Make` friend for `of`. A declared friend only adds capabilities; `without` removes none. The
   friend protocol emits each capability trait where something uses it (a friend holding it, an operator slot dispatching
   on it, `of`), the seal where a trait or the type's own friendship needs it.
 - Same-type integral arithmetic and bitwise operations are controlled by `self_math` and `self_bit`, not by declaring
@@ -69,9 +69,9 @@ sources:
   asserted where it is declared (`machinery::friend::assert_copy`), so a `Rel` friend without `Copy` fails there, even
   where nothing compares with it.
 - `W == P` is the type's own primitive's `Rel` friend impl. The primitive compares on the left only with
-  `with = primitive_left` (off by default; ADR 0024): typekin then emits `PartialEq<W> for P` and `PartialOrd<W> for P`
-  beside the friend impls, under the same comparison flags and constness (the orphan rule allows them because `W` is
-  local); without the primitive's `Rel` the flag is an error. By default they are absent because an impl on a primitive
+  `overlay = primitive_left` (off by default; ADR 0024): typekin then emits `PartialEq<W> for P` and `PartialOrd<W> for P`
+  beside the friend impls, under the same comparison parts and constness (the orphan rule allows them because `W` is
+  local); without the primitive's `Rel` it is an error. By default they are absent because an impl on a primitive
   breaks inference (`byte == "5".parse().unwrap()`, E0283) in every crate that links the type's. Only the raw
   primitive gets them; another `Rel` friend may be a typekin type whose own friend impls could overlap.
 - `total_float` compares with itself and its `Rel` friends using [total semantics](numeric-domains.md#float-membership-and-totality),
@@ -91,16 +91,16 @@ sources:
   and eleven instead of five on ARMv7. Keep direct comparisons on those targets, including at `z`.
 - Integer- and float-backed types are always `Copy` and `Clone`, typekin's (ADR 0019): generated code reads
   `Self::raw(*self)`, a `Rel` friend's `Copy` is asserted, and packed values structs derive `Copy` over their fields.
-  There is no `copy` or `clone` flag on them (unknown flags), and an item's own `#[derive(Copy)]`/`#[derive(Clone)]` is
-  the unsupported-attribute error. `PartialOrd` needs `PartialEq` in the settlement's `REQUIRES`, like `Eq` and `Ord`.
+  There is no part `copy` or `clone` on them, and an item's own `#[derive(Copy)]`/`#[derive(Clone)]` is
+  the unsupported-attribute error. Typekin doesn't check that `PartialOrd`, `Eq` and `Ord` have the `PartialEq` they
+  need: rustc reports it (ADR 0022).
 
 ## Text, flag and primitive conversions
 
-- Text recognizes `Make` only; it compares with itself (derived) and, by `PartialEq<str>` and
-  `PartialEq<&str>`, with a string slice on its right (never mirrored: an impl on `str` reaches every `str` comparison
-  in the consumer's crate), so a `Rel` friend is an error, and so is a friend without capabilities. Its `TextMake` trait
-  (in a facet mode, the facet crate's `Make` and `TryMake`) has `make_text` (for `of`, panicking) and `try_make_text` (for
-  `try_of`, `try_make`'s error).
+- Text recognizes `Make` only; it compares with itself (derived) and, by `PartialEq<str>` and `PartialEq<&str>`, with a
+  string slice on its right (never mirrored: an impl on `str` reaches every `str` comparison in the consumer's crate),
+  so a `Rel` friend is an error, and so is a friend without capabilities. It uses the facet crate's `Make` (for `of`,
+  panicking) and `TryMake` (for `try_of`, `try_make`'s error).
 - Bitflag's root grants only `Bit` for enum-left operations, without the integer implication to `Make`. Its nested
   integral friends control value operations and use integral capabilities, `Within` included.
 - Float friends: `Math` implies `Make` only; `Bit` and `Rescale` are rejected. `Within` requires an exact

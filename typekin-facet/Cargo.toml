@@ -1,6 +1,6 @@
 [package]
 name = "typekin-facet"
-description = "facet traits of typekin; reached as `typekin::facet` with the `facet` feature"
+description = "facet traits of typekin; reached as `typekin::facet`"
 authors.workspace = true
 version.workspace = true
 edition.workspace = true
@@ -12,18 +12,15 @@ keywords.workspace = true
 categories.workspace = true
 
 [features]
-default = ["traits"]
-# The traits generated types implement in facet modes.
-traits = []
 # The traits as `const trait`s, for the `const impl`s of typekin's feature of
 # the same name; the float math through `::core::fNN::math`.
-nightly = ["traits"]
+nightly = []
 # `String`: the `String` text traits, `TextString` and `TextEdit`.
-alloc = ["traits"]
+alloc = []
 # `std`'s float methods: the float math on stable, and `math = std`'s.
 std = ["alloc"]
 # `typekin::facet::serde`: the bodies of generated Serde impls.
-serde = ["traits", "dep:serde"]
+serde = ["dep:serde"]
 
 [dependencies]
 serde = { version = "1", default-features = false, optional = true }
@@ -33,4 +30,4 @@ workspace = true
 
 [package.metadata.docs.rs]
 # Every stable trait module; `nightly` swaps in the `const trait`s.
-features = ["traits", "alloc", "std", "serde"]
+features = ["alloc", "std", "serde"]

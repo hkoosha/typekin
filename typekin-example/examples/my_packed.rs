@@ -35,7 +35,7 @@ pub enum PageState {
 // `domain = ..=64` on `Version` would not compile:
 // error: `Version` does not fit bits 10..16 of `PageHeader`: 64 needs more
 // than 6 bits
-#[typekin::packed(repr = u32, with = non_zero)]
+#[typekin::packed(repr = u32, overlay = non_zero)]
 pub struct PageHeader {
     /// Page number; 0 is reserved.
     #[bits(24..32)]

@@ -14,7 +14,6 @@ use crate::domain::int_form::{
 };
 use crate::machinery::facet::base::DomainConsts;
 use crate::machinery::lib::unsafe_block;
-use crate::machinery::lit::declaration;
 use crate::machinery::values::{
     Int,
     N,
@@ -36,7 +35,6 @@ impl Maker {
         let domain = quote! { ::typekin::proof::IntDomain };
         let table = self.validation_table();
         let ty = &self.target.ident;
-        let hash = declaration(ty);
         let dsl = self.domain_dsl();
         let values = Width::ALL.map(|width| {
             let source = self.source_form(width);
@@ -47,7 +45,6 @@ impl Maker {
                     #table
                     #extremes
                     #dsl
-                    .with_declaration(#hash)
             };
             if !self.ctx.cfg.generates_unsafe(self.el) {
                 return value;

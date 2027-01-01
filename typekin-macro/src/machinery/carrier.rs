@@ -5,9 +5,7 @@
 //! own. So they belong to an empty type next to it, which is called `PortItems`
 //! for a type `Port`. The code calls it the carrier.
 //!
-//! It is in the private module too, so nobody else can see it. The only
-//! exception is the macro for literals of a text type. On stable, it needs a
-//! public constant to get there (`HANDLE`, ADR 0026).
+//! It is in the private module too, so nobody else can see it.
 //!
 //! If your type is generic, the carrier has the same parameters.
 
@@ -21,9 +19,6 @@ use syn::{
     GenericParam,
     Generics,
 };
-
-/// The public constant for the macro for literals.
-pub(crate) const HANDLE: &str = "__TYPEKIN";
 
 /// The name of the carrier: `PortItems` for `Port`.
 pub(crate) fn items_name(ty: &str) -> String {
@@ -110,20 +105,6 @@ impl Carrier {
             pub struct #name #generics(
                 ::core::marker::PhantomData<fn() -> (#(#phantoms,)*)>,
             ) #where_clause;
-        };
-    }
-
-    /// The public constant. Text types are not generic, so the carrier is a
-    /// simple value here.
-    pub(crate) fn handle(
-        &self,
-        handle: &Ident,
-    ) -> TokenStream {
-        let ty = self.ty();
-        let name = &self.name;
-        return quote! {
-            #[doc(hidden)]
-            pub const #handle: #ty = self::#name;
         };
     }
 

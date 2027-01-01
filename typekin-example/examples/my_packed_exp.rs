@@ -318,63 +318,6 @@ mod __page_id {
             return None;
         }
     }
-    #[doc(hidden)]
-    #[macro_export]
-    macro_rules! __typekin_page_id_31064660153b11b4 {
-        (const $value: expr) => {
-            const {
-                {
-                    #[allow(clippy::redundant_pattern)]
-                    let __value = match PageId::try_make($value) {
-                        ::core::result::Result::Ok(__value @ _) => {
-                            const _: () = ::core::assert!(
-                                <PageId as ::typekin::proof::IntKin>::DOMAIN
-                                    .declaration()
-                                    == 3532588336205730228u64
-                            );
-                            __value
-                        }
-                        ::core::result::Result::Err(_) => ::core::panic!(
-                            "{}",
-                            ::core::concat!(
-                                "PageId: literal not in 1..: ",
-                                ::core::stringify!($value)
-                            ),
-                        ),
-                    };
-                    __value
-                }
-            }
-        };
-        ($value: expr) => {{
-            const __TYPEKIN_LIT_31064660153B11B4: PageId = {
-                #[allow(clippy::redundant_pattern)]
-                let __value = match PageId::try_make($value) {
-                    ::core::result::Result::Ok(__value @ _) => {
-                        const _: () = ::core::assert!(
-                            <PageId as ::typekin::proof::IntKin>::DOMAIN
-                                .declaration()
-                                == 3532588336205730228u64
-                        );
-                        __value
-                    }
-                    ::core::result::Result::Err(_) => ::core::panic!(
-                        "{}",
-                        ::core::concat!(
-                            "PageId: literal not in 1..: ",
-                            ::core::stringify!($value)
-                        ),
-                    ),
-                };
-                __value
-            };
-            __TYPEKIN_LIT_31064660153B11B4
-        }};
-    }
-    #[doc = " A compile-time checked [`PageId`] literal."]
-    #[doc(inline)]
-    #[allow(unused_imports)]
-    pub use __typekin_page_id_31064660153b11b4 as page_id;
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
     #[allow(private_bounds)]
@@ -1243,6 +1186,18 @@ mod __page_id {
                 }
                 return Err(it);
             }
+            #[doc(hidden)]
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn __make_or_panic(value: u8) -> Self {
+                return match Self::try_make(value) {
+                    Ok(value) => value,
+                    Err(_) => {
+                        core::panic!("PageId: value not in 1..")
+                    }
+                };
+            }
         }
         impl PageIdItems {
             #[must_use]
@@ -1349,8 +1304,7 @@ mod __page_id {
                             }
                         }),
                     )
-                    .with_domain_dsl("1..")
-                    .with_declaration(3532588336205730228u64);
+                    .with_domain_dsl("1..");
                 unsafe { domain.vouched() }
             };
         }
@@ -1901,6 +1855,26 @@ mod __page_id {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
+        impl core::fmt::LowerExp for PageId {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                let raw = Self::raw(*self);
+                return core::fmt::LowerExp::fmt(&raw, f);
+            }
+        }
+        impl core::fmt::UpperExp for PageId {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                let raw = Self::raw(*self);
+                return core::fmt::UpperExp::fmt(&raw, f);
+            }
+        }
         impl PartialEq<u8> for PageId
         where
             u8: Copy,
@@ -2048,8 +2022,6 @@ mod __page_id {
 }
 #[allow(unused_imports)]
 pub use __page_id::PageId;
-#[allow(unused_imports)]
-pub use __page_id::page_id;
 
 #[doc(hidden)]
 mod __version {
@@ -2155,63 +2127,6 @@ mod __version {
             return None;
         }
     }
-    #[doc(hidden)]
-    #[macro_export]
-    macro_rules! __typekin_version_aaf8c3070a588f18 {
-        (const $value: expr) => {
-            const {
-                {
-                    #[allow(clippy::redundant_pattern)]
-                    let __value = match Version::try_make($value) {
-                        ::core::result::Result::Ok(__value @ _) => {
-                            const _: () = ::core::assert!(
-                                <Version as ::typekin::proof::IntKin>::DOMAIN
-                                    .declaration()
-                                    == 12319811215677755160u64
-                            );
-                            __value
-                        }
-                        ::core::result::Result::Err(_) => ::core::panic!(
-                            "{}",
-                            ::core::concat!(
-                                "Version: literal not in ..64: ",
-                                ::core::stringify!($value)
-                            ),
-                        ),
-                    };
-                    __value
-                }
-            }
-        };
-        ($value: expr) => {{
-            const __TYPEKIN_LIT_AAF8C3070A588F18: Version = {
-                #[allow(clippy::redundant_pattern)]
-                let __value = match Version::try_make($value) {
-                    ::core::result::Result::Ok(__value @ _) => {
-                        const _: () = ::core::assert!(
-                            <Version as ::typekin::proof::IntKin>::DOMAIN
-                                .declaration()
-                                == 12319811215677755160u64
-                        );
-                        __value
-                    }
-                    ::core::result::Result::Err(_) => ::core::panic!(
-                        "{}",
-                        ::core::concat!(
-                            "Version: literal not in ..64: ",
-                            ::core::stringify!($value)
-                        ),
-                    ),
-                };
-                __value
-            };
-            __TYPEKIN_LIT_AAF8C3070A588F18
-        }};
-    }
-    #[doc = " A compile-time checked [`Version`] literal."]
-    #[doc(inline)]
-    #[allow(unused_imports)]
-    pub use __typekin_version_aaf8c3070a588f18 as version;
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
     #[allow(private_bounds)]
@@ -3093,6 +3008,18 @@ mod __version {
                 }
                 return Err(it);
             }
+            #[doc(hidden)]
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn __make_or_panic(value: u8) -> Self {
+                return match Self::try_make(value) {
+                    Ok(value) => value,
+                    Err(_) => {
+                        core::panic!("Version: value not in ..64")
+                    }
+                };
+            }
         }
         impl VersionItems {
             #[must_use]
@@ -3199,8 +3126,7 @@ mod __version {
                             }
                         }),
                     )
-                    .with_domain_dsl("..64")
-                    .with_declaration(12319811215677755160u64);
+                    .with_domain_dsl("..64");
                 unsafe { domain.vouched() }
             };
         }
@@ -3962,6 +3888,26 @@ mod __version {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
+        impl core::fmt::LowerExp for Version {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                let raw = Self::raw(*self);
+                return core::fmt::LowerExp::fmt(&raw, f);
+            }
+        }
+        impl core::fmt::UpperExp for Version {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                let raw = Self::raw(*self);
+                return core::fmt::UpperExp::fmt(&raw, f);
+            }
+        }
         impl PartialEq<u8> for Version
         where
             u8: Copy,
@@ -4186,8 +4132,6 @@ mod __version {
 }
 #[allow(unused_imports)]
 pub use __version::Version;
-#[allow(unused_imports)]
-pub use __version::version;
 
 #[doc(hidden)]
 mod __page_state {
@@ -4657,6 +4601,18 @@ mod __page_state {
             pub const fn try_make(it: u8) -> Result<Self, u8> {
                 return Ok(PageStateValueItems::or_panic(it));
             }
+            #[doc(hidden)]
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn __make_or_panic(value: u8) -> Self {
+                return match Self::try_make(value) {
+                    Ok(value) => value,
+                    Err(_) => {
+                        core::panic!("PageStateValue: value rejected")
+                    }
+                };
+            }
         }
         impl PageStateValueItems {
             #[must_use]
@@ -4687,8 +4643,7 @@ mod __page_state {
                 let domain = typekin::proof::IntDomain::of_unsigned(u8::BITS)
                     .with_table(&[true; 256])
                     .with_extremes(Self(u8::MIN), Self(u8::MAX))
-                    .with_domain_dsl("_")
-                    .with_declaration(1864311207834952269u64);
+                    .with_domain_dsl("_");
                 unsafe { domain.vouched() }
             };
         }
@@ -5581,6 +5536,20 @@ mod __page_header {
                 }
                 return Err(it);
             }
+            #[doc(hidden)]
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn __make_or_panic(value: u32) -> Self {
+                return match Self::try_make(value) {
+                    Ok(value) => value,
+                    Err(_) => {
+                        core::panic!(
+                            "PageHeader: value has unclaimed bits set or an invalid field"
+                        )
+                    }
+                };
+            }
         }
         impl PageHeaderItems {
             #[must_use]
@@ -5603,7 +5572,7 @@ mod __page_header {
             }
         }
         impl typekin::proof::IntKin for PageHeader {
-            const DOMAIN: typekin::proof::IntDomain<Self>  =  typekin::proof::IntDomain::of_unsigned(u32::BITS).with_form(typekin::proof::IntForm::new(&[typekin::proof::IntPiece::new(0, 4294967039)])).with_domain_dsl("#[bits(24..32)] id: PageId, #[bits(16..24)] state: PageStateValue, #[bits(10..16)] version: Version, #[bit(9)] sealed: bool, #[bits(0..8)] data: u8").with_declaration(6183793203498636504u64);
+            const DOMAIN: typekin::proof::IntDomain<Self>  =  typekin::proof::IntDomain::of_unsigned(u32::BITS).with_form(typekin::proof::IntForm::new(&[typekin::proof::IntPiece::new(0, 4294967039)])).with_domain_dsl("#[bits(24..32)] id: PageId, #[bits(16..24)] state: PageStateValue, #[bits(10..16)] version: Version, #[bit(9)] sealed: bool, #[bits(0..8)] data: u8");
         }
         impl core::hash::Hash for PageHeader {
             #[inline(always)]

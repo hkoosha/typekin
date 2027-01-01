@@ -43,12 +43,7 @@ mod __page_header {
     #[allow(clippy::multiple_bound_locations)]
     #[allow(clippy::derive_ord_xor_partial_ord)]
     const _: () = {
-        if !(size_of::<PageHeader>() == size_of::<u32>()) {
-            core::panic!("invalid integral storage size");
-        };
-        if !(align_of::<PageHeader>() == align_of::<u32>()) {
-            core::panic!("invalid integral storage alignment");
-        };
+        typekin::facet::assert_layout::<PageHeader, u32>();
         {
             const fn copy<T: Copy>() {}
             copy::<super::PageData>();
@@ -61,201 +56,132 @@ mod __page_header {
             const fn copy<T: Copy>() {}
             copy::<super::PageState>();
         }
-        trait Seal {
-            fn conv_page_header(self) -> u32;
-        }
-        trait Make: Seal {
+        pub struct Token;
+
+        impl typekin::facet::Seal<PageHeader, Token> for super::PageData {
             #[inline(always)]
-            fn make(self) -> PageHeader
-            where
-                Self: Sized,
-            {
-                let raw = <Self as Seal>::conv_page_header(self);
-                return PageHeaderItems::or_panic(raw);
-            }
-            #[inline(always)]
-            fn try_make(self) -> Result<PageHeader, u32>
-            where
-                Self: Sized,
-            {
-                let raw = <Self as Seal>::conv_page_header(self);
-                return PageHeaderItems::try_make_friend(raw);
-            }
-        }
-        trait Math: Seal {}
-        trait Bit: Seal {}
-        trait Rel: Seal {}
-        impl Seal for PageHeader {
-            #[inline(always)]
-            fn conv_page_header(self) -> u32 {
-                return Self::raw(self);
-            }
-        }
-        impl Seal for super::PageData {
-            #[inline(always)]
-            fn conv_page_header(self) -> u32 {
+            fn conversion(self) -> u32 {
                 return super::PageData::to_header(self);
             }
         }
-        impl Bit for super::PageData {}
-        impl Make for super::PageData {}
-        impl Math for super::PageData {}
-        impl Rel for super::PageData {}
-        impl Make for PageHeader {}
-        impl Seal for super::PageId {
+        impl typekin::facet::Bit<PageHeader, Token> for super::PageData {}
+        impl typekin::facet::TryMake<PageHeader, Token> for super::PageData {
+            type Rejection = u32;
             #[inline(always)]
-            fn conv_page_header(self) -> u32 {
+            fn try_make(self) -> Result<PageHeader, u32> {
+                return<PageHeader as typekin::facet::Typekin> ::try_construct(<Self as typekin::facet::Seal<PageHeader, Token> > ::conversion(self),);
+            }
+        }
+        impl typekin::facet::Make<PageHeader, Token> for super::PageData {}
+        impl typekin::facet::Math<PageHeader, Token> for super::PageData {}
+        impl typekin::facet::Rel<PageHeader, Token> for super::PageData {}
+        impl typekin::facet::Seal<PageHeader, Token> for super::PageId {
+            #[inline(always)]
+            fn conversion(self) -> u32 {
                 return super::id_to_header(self);
             }
         }
-        impl Bit for super::PageId {}
-        impl Make for super::PageId {}
-        impl Math for super::PageId {}
-        impl Rel for super::PageId {}
-        impl Seal for super::PageState {
+        impl typekin::facet::Bit<PageHeader, Token> for super::PageId {}
+        impl typekin::facet::TryMake<PageHeader, Token> for super::PageId {
+            type Rejection = u32;
             #[inline(always)]
-            fn conv_page_header(self) -> u32 {
+            fn try_make(self) -> Result<PageHeader, u32> {
+                return<PageHeader as typekin::facet::Typekin> ::try_construct(<Self as typekin::facet::Seal<PageHeader, Token> > ::conversion(self),);
+            }
+        }
+        impl typekin::facet::Make<PageHeader, Token> for super::PageId {}
+        impl typekin::facet::Math<PageHeader, Token> for super::PageId {}
+        impl typekin::facet::Rel<PageHeader, Token> for super::PageId {}
+        impl typekin::facet::Seal<PageHeader, Token> for super::PageState {
+            #[inline(always)]
+            fn conversion(self) -> u32 {
                 return super::state_to_header(self);
             }
         }
-        impl Bit for super::PageState {}
-        impl Make for super::PageState {}
-        impl Math for super::PageState {}
-        impl Rel for super::PageState {}
-        impl Seal for u16 {
+        impl typekin::facet::Bit<PageHeader, Token> for super::PageState {}
+        impl typekin::facet::TryMake<PageHeader, Token> for super::PageState {
+            type Rejection = u32;
             #[inline(always)]
-            fn conv_page_header(self) -> u32 {
-                return self as u32;
+            fn try_make(self) -> Result<PageHeader, u32> {
+                return<PageHeader as typekin::facet::Typekin> ::try_construct(<Self as typekin::facet::Seal<PageHeader, Token> > ::conversion(self),);
             }
         }
-        impl Make for u16 {}
-        impl Seal for u32 {
-            #[inline(always)]
-            fn conv_page_header(self) -> u32 {
-                return self as u32;
-            }
+        impl typekin::facet::Make<PageHeader, Token> for super::PageState {}
+        impl typekin::facet::Math<PageHeader, Token> for super::PageState {}
+        impl typekin::facet::Rel<PageHeader, Token> for super::PageState {}
+        impl typekin::facet::Grant<(Token, Self)> for PageHeader {
+            type Rights =
+                typekin::facet::Rights<true, true, false, false, false>;
         }
-        impl Bit for u32 {}
-        impl Make for u32 {}
-        impl Math for u32 {}
-        impl Rel for u32 {}
-        impl Seal for u8 {
-            #[inline(always)]
-            fn conv_page_header(self) -> u32 {
-                return self as u32;
-            }
+        impl typekin::facet::Grant<(Token, u16)> for PageHeader {
+            type Rights =
+                typekin::facet::Rights<true, true, false, false, false>;
         }
-        impl Make for u8 {}
-        #[cfg(any(target_pointer_width = "16", target_pointer_width = "32"))]
-        impl Seal for usize {
-            #[inline(always)]
-            fn conv_page_header(self) -> u32 {
-                return self as u32;
-            }
+        impl typekin::facet::Grant<(Token, u32)> for PageHeader {
+            type Rights = typekin::facet::Rights<true, true, true, true, true>;
+        }
+        impl typekin::facet::Grant<(Token, u8)> for PageHeader {
+            type Rights =
+                typekin::facet::Rights<true, true, false, false, false>;
         }
         #[cfg(any(target_pointer_width = "16", target_pointer_width = "32"))]
-        impl Make for usize {}
-        #[doc(hidden)]
-        #[allow(private_interfaces)]
-        pub(super) trait AddRhs {
-            type Output;
-            fn add(
-                lhs: PageHeader,
-                rhs: Self,
-            ) -> Self::Output;
-
-            type Value;
-            fn checked_add(
-                lhs: PageHeader,
-                rhs: Self,
-            ) -> Option<Self::Value>;
+        impl typekin::facet::Grant<(Token, usize)> for PageHeader {
+            type Rights =
+                typekin::facet::Rights<true, true, false, false, false>;
         }
-        #[doc(hidden)]
-        #[allow(private_interfaces)]
-        pub(super) trait SubRhs {
-            type Output;
-            fn sub(
-                lhs: PageHeader,
-                rhs: Self,
-            ) -> Self::Output;
-
-            type Value;
-            fn checked_sub(
-                lhs: PageHeader,
-                rhs: Self,
-            ) -> Option<Self::Value>;
+        trait MathRhs<W: typekin::facet::Aspects>:
+            typekin::facet::ApplyAdd<W, Token>
+            + typekin::facet::ApplySub<W, Token>
+            + typekin::facet::ApplyMul<W, Token>
+            + typekin::facet::ApplyDiv<W, Token>
+            + typekin::facet::ApplyRem<W, Token>
+        {
         }
-        #[doc(hidden)]
-        #[allow(private_interfaces)]
-        pub(super) trait MulRhs {
-            type Output;
-            fn mul(
-                lhs: PageHeader,
-                rhs: Self,
-            ) -> Self::Output;
-
-            type Value;
-            fn checked_mul(
-                lhs: PageHeader,
-                rhs: Self,
-            ) -> Option<Self::Value>;
+        impl MathRhs<PageHeader> for PageHeader {}
+        impl typekin::facet::MathSlots<PageHeader, Token> for PageHeader {
+            type Add = typekin::facet::DefaultBody;
+            type Sub = typekin::facet::DefaultBody;
+            type Mul = typekin::facet::DefaultBody;
+            type Div = typekin::facet::DefaultBody;
+            type Rem = typekin::facet::DefaultBody;
         }
-        #[doc(hidden)]
-        #[allow(private_interfaces)]
-        pub(super) trait DivRhs {
-            type Output;
-            fn div(
-                lhs: PageHeader,
-                rhs: Self,
-            ) -> Self::Output;
-
-            type Value;
-            fn checked_div(
-                lhs: PageHeader,
-                rhs: Self,
-            ) -> Option<Self::Value>;
+        impl MathRhs<PageHeader> for super::PageData {}
+        impl MathRhs<PageHeader> for super::PageId {}
+        impl MathRhs<PageHeader> for super::PageState {}
+        impl MathRhs<PageHeader> for u32 {}
+        impl<T> typekin::facet::MathSlots<T, Token> for PageHeader
+        where
+            T: typekin::facet::Math<PageHeader, Token>,
+        {
+            type Add = typekin::facet::DefaultBody;
+            type Sub = typekin::facet::DefaultBody;
+            type Mul = typekin::facet::DefaultBody;
+            type Div = typekin::facet::DefaultBody;
+            type Rem = typekin::facet::DefaultBody;
         }
-        #[doc(hidden)]
-        #[allow(private_interfaces)]
-        pub(super) trait RemRhs {
-            type Output;
-            fn rem(
-                lhs: PageHeader,
-                rhs: Self,
-            ) -> Self::Output;
-
-            type Value;
-            fn checked_rem(
-                lhs: PageHeader,
-                rhs: Self,
-            ) -> Option<Self::Value>;
+        trait BitRhs<W: typekin::facet::Aspects>:
+            typekin::facet::ApplyBitAnd<W, Token>
+            + typekin::facet::ApplyBitOr<W, Token>
+            + typekin::facet::ApplyBitXor<W, Token>
+        {
         }
-        #[doc(hidden)]
-        #[allow(private_interfaces)]
-        pub(super) trait BitAndRhs {
-            type Output;
-            fn bitand(
-                lhs: PageHeader,
-                rhs: Self,
-            ) -> Self::Output;
+        impl BitRhs<PageHeader> for PageHeader {}
+        impl typekin::facet::BitSlots<PageHeader, Token> for PageHeader {
+            type BitAnd = typekin::facet::DefaultBody;
+            type BitOr = typekin::facet::DefaultBody;
+            type BitXor = typekin::facet::DefaultBody;
         }
-        #[doc(hidden)]
-        #[allow(private_interfaces)]
-        pub(super) trait BitOrRhs {
-            type Output;
-            fn bitor(
-                lhs: PageHeader,
-                rhs: Self,
-            ) -> Self::Output;
-        }
-        #[doc(hidden)]
-        #[allow(private_interfaces)]
-        pub(super) trait BitXorRhs {
-            type Output;
-            fn bitxor(
-                lhs: PageHeader,
-                rhs: Self,
-            ) -> Self::Output;
+        impl BitRhs<PageHeader> for super::PageData {}
+        impl BitRhs<PageHeader> for super::PageId {}
+        impl BitRhs<PageHeader> for super::PageState {}
+        impl BitRhs<PageHeader> for u32 {}
+        impl<T> typekin::facet::BitSlots<T, Token> for PageHeader
+        where
+            T: typekin::facet::Bit<PageHeader, Token>,
+        {
+            type BitAnd = typekin::facet::DefaultBody;
+            type BitOr = typekin::facet::DefaultBody;
+            type BitXor = typekin::facet::DefaultBody;
         }
         impl PageHeader {
             pub const BITS: u32 = u32::BITS;
@@ -714,155 +640,24 @@ mod __page_header {
                     None => None,
                 };
             }
-            #[must_use]
-            #[inline(always)]
-            pub fn carrying_add(
-                self,
-                rhs: Self,
-                carry: bool,
-            ) -> (Self, bool) {
-                let (value, carry) =
-                    Self::raw(self).carrying_add(Self::raw(rhs), carry);
-                return (PageHeaderItems::result_or_panic(value), carry);
-            }
-            #[must_use]
-            #[inline(always)]
-            pub fn borrowing_sub(
-                self,
-                rhs: Self,
-                borrow: bool,
-            ) -> (Self, bool) {
-                let (value, borrow) =
-                    Self::raw(self).borrowing_sub(Self::raw(rhs), borrow);
-                return (PageHeaderItems::result_or_panic(value), borrow);
-            }
-            #[must_use]
-            #[inline(always)]
-            pub fn carrying_mul(
-                self,
-                rhs: Self,
-                carry: Self,
-            ) -> (Self, Self) {
-                let (low, high) = Self::raw(self)
-                    .carrying_mul(Self::raw(rhs), Self::raw(carry));
-                return (
-                    PageHeaderItems::result_or_panic(low),
-                    PageHeaderItems::result_or_panic(high),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            pub fn carrying_mul_add(
-                self,
-                rhs: Self,
-                carry: Self,
-                add: Self,
-            ) -> (Self, Self) {
-                let (low, high) = Self::raw(self).carrying_mul_add(
-                    Self::raw(rhs),
-                    Self::raw(carry),
-                    Self::raw(add),
-                );
-                return (
-                    PageHeaderItems::result_or_panic(low),
-                    PageHeaderItems::result_or_panic(high),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            pub fn checked_add<T>(
-                self,
-                rhs: T,
-            ) -> Option<<T as AddRhs>::Value>
-            where
-                T: AddRhs,
-            {
-                return <T as AddRhs>::checked_add(self, rhs);
-            }
-            #[must_use]
-            #[inline(always)]
-            pub fn checked_sub<T>(
-                self,
-                rhs: T,
-            ) -> Option<<T as SubRhs>::Value>
-            where
-                T: SubRhs,
-            {
-                return <T as SubRhs>::checked_sub(self, rhs);
-            }
-            #[must_use]
-            #[inline(always)]
-            pub fn checked_mul<T>(
-                self,
-                rhs: T,
-            ) -> Option<<T as MulRhs>::Value>
-            where
-                T: MulRhs,
-            {
-                return <T as MulRhs>::checked_mul(self, rhs);
-            }
-            #[must_use]
-            #[inline(always)]
-            pub fn checked_div<T>(
-                self,
-                rhs: T,
-            ) -> Option<<T as DivRhs>::Value>
-            where
-                T: DivRhs,
-            {
-                return <T as DivRhs>::checked_div(self, rhs);
-            }
-            #[must_use]
-            #[inline(always)]
-            pub fn checked_rem<T>(
-                self,
-                rhs: T,
-            ) -> Option<<T as RemRhs>::Value>
-            where
-                T: RemRhs,
-            {
-                return <T as RemRhs>::checked_rem(self, rhs);
-            }
-            #[must_use]
-            #[inline(always)]
-            pub fn checked_shl(
-                self,
-                rhs: u32,
-            ) -> Option<Self> {
-                let lhs = Self::raw(self);
-                return match lhs.checked_shl(rhs) {
-                    Some(value) => PageHeaderItems::make(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            pub fn checked_shr(
-                self,
-                rhs: u32,
-            ) -> Option<Self> {
-                let lhs = Self::raw(self);
-                return match lhs.checked_shr(rhs) {
-                    Some(value) => PageHeaderItems::make(value),
-                    None => None,
-                };
-            }
         }
         impl PageHeader {
             #[must_use]
             #[inline(always)]
             pub fn of<T>(it: T) -> PageHeader
             where
-                T: Make,
+                T: typekin::facet::Make<PageHeader, Token>,
             {
-                return <T as Make>::make(it);
+                return <T as typekin::facet::Make<PageHeader, Token>>::make(
+                    it,
+                );
             }
             #[inline(always)]
             pub fn try_of<T>(it: T) -> Result<PageHeader, u32>
             where
-                T: Make,
+                T: typekin::facet::TryMake<PageHeader, Token, Rejection = u32>,
             {
-                return <T as Make>::try_make(it);
+                return<T as typekin::facet::TryMake<PageHeader, Token> > ::try_make(it);
             }
             #[must_use]
             #[inline(always)]
@@ -918,29 +713,6 @@ mod __page_header {
             #[inline(always)]
             pub const fn into_f64(self) -> f64 {
                 return Self::raw(self) as f64;
-            }
-            #[inline(always)]
-            pub fn try_map<F>(
-                self,
-                function: F,
-            ) -> Result<Self, u32>
-            where
-                F: FnOnce(u32) -> u32,
-            {
-                let value = function(Self::raw(self));
-                return Ok(Self(value));
-            }
-            #[must_use]
-            #[inline(always)]
-            pub fn map<F>(
-                self,
-                function: F,
-            ) -> Self
-            where
-                F: FnOnce(u32) -> u32,
-            {
-                let value = function(Self::raw(self));
-                return Self(value);
             }
             #[cfg(any(
                 target_pointer_width = "32",
@@ -1061,16 +833,24 @@ mod __page_header {
             pub const fn try_make(it: u32) -> Result<Self, u32> {
                 return Ok(PageHeaderItems::or_panic(it));
             }
+            #[doc(hidden)]
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn __make_or_panic(value: u32) -> Self {
+                return match Self::try_make(value) {
+                    Ok(value) => value,
+                    Err(_) => {
+                        core::panic!("PageHeader: value rejected")
+                    }
+                };
+            }
         }
         impl PageHeaderItems {
             #[must_use]
             #[inline(always)]
             pub(self) const fn or_panic(it: u32) -> PageHeader {
                 return PageHeader(it);
-            }
-            #[inline(always)]
-            pub(self) fn try_make_friend(it: u32) -> Result<PageHeader, u32> {
-                return Ok(PageHeaderItems::or_panic(it));
             }
             #[must_use]
             #[inline(always)]
@@ -1125,8 +905,7 @@ mod __page_header {
             const DOMAIN: typekin::proof::IntDomain<Self> =
                 typekin::proof::IntDomain::of_unsigned(u32::BITS)
                     .with_extremes(Self(u32::MIN), Self(u32::MAX))
-                    .with_domain_dsl("_")
-                    .with_declaration(6183793203498636504u64);
+                    .with_domain_dsl("_");
         }
         impl AsRef<u32> for PageHeader {
             #[inline(always)]
@@ -1138,64 +917,57 @@ mod __page_header {
             type Err = ();
             #[inline(always)]
             fn from_str(source: &str) -> Result<Self, Self::Err> {
-                let value = match <u32 as core::str::FromStr>::from_str(source)
-                {
-                    Ok(value) => value,
-                    Err(_) => {
-                        return Err(());
-                    }
-                };
-                return Ok(Self(value));
+                return typekin::facet::parse::<Self>(source).ok_or(());
             }
         }
         #[cfg(any(target_pointer_width = "32", target_pointer_width = "64"))]
         impl From<PageHeader> for usize {
             #[inline(always)]
             fn from(value: PageHeader) -> Self {
-                return <PageHeader>::into_usize(value);
+                return value.raw() as Self;
             }
         }
         #[cfg(target_pointer_width = "64")]
         impl From<PageHeader> for isize {
             #[inline(always)]
             fn from(value: PageHeader) -> Self {
-                return <PageHeader>::into_isize(value);
+                return value.raw() as Self;
             }
         }
         impl From<PageHeader> for u32 {
             #[inline(always)]
             fn from(value: PageHeader) -> Self {
-                return <PageHeader>::into_u32(value);
+                return value.raw() as Self;
             }
         }
         impl From<PageHeader> for u64 {
             #[inline(always)]
             fn from(value: PageHeader) -> Self {
-                return <PageHeader>::into_u64(value);
+                return value.raw() as Self;
             }
         }
         impl From<PageHeader> for u128 {
             #[inline(always)]
             fn from(value: PageHeader) -> Self {
-                return <PageHeader>::into_u128(value);
+                return value.raw() as Self;
             }
         }
         impl From<PageHeader> for i64 {
             #[inline(always)]
             fn from(value: PageHeader) -> Self {
-                return <PageHeader>::into_i64(value);
+                return value.raw() as Self;
             }
         }
         impl From<PageHeader> for i128 {
             #[inline(always)]
             fn from(value: PageHeader) -> Self {
-                return <PageHeader>::into_i128(value);
+                return value.raw() as Self;
             }
         }
         impl From<PageHeader> for f64 {
             #[inline(always)]
             fn from(value: PageHeader) -> Self {
-                return <PageHeader>::into_f64(value);
+                return value.raw() as Self;
             }
         }
         #[cfg(target_pointer_width = "16")]
@@ -1203,7 +975,7 @@ mod __page_header {
             type Error = ();
             #[inline(always)]
             fn try_from(value: PageHeader) -> Result<Self, Self::Error> {
-                return <PageHeader>::try_into_usize(value);
+                return typekin::facet::TryIntoPrim::try_into_usize(value);
             }
         }
         #[cfg(any(target_pointer_width = "16", target_pointer_width = "32"))]
@@ -1211,49 +983,49 @@ mod __page_header {
             type Error = ();
             #[inline(always)]
             fn try_from(value: PageHeader) -> Result<Self, Self::Error> {
-                return <PageHeader>::try_into_isize(value);
+                return typekin::facet::TryIntoPrim::try_into_isize(value);
             }
         }
         impl TryFrom<PageHeader> for u8 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: PageHeader) -> Result<Self, Self::Error> {
-                return <PageHeader>::try_into_u8(value);
+                return typekin::facet::TryIntoPrim::try_into_u8(value);
             }
         }
         impl TryFrom<PageHeader> for u16 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: PageHeader) -> Result<Self, Self::Error> {
-                return <PageHeader>::try_into_u16(value);
+                return typekin::facet::TryIntoPrim::try_into_u16(value);
             }
         }
         impl TryFrom<PageHeader> for i8 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: PageHeader) -> Result<Self, Self::Error> {
-                return <PageHeader>::try_into_i8(value);
+                return typekin::facet::TryIntoPrim::try_into_i8(value);
             }
         }
         impl TryFrom<PageHeader> for i16 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: PageHeader) -> Result<Self, Self::Error> {
-                return <PageHeader>::try_into_i16(value);
+                return typekin::facet::TryIntoPrim::try_into_i16(value);
             }
         }
         impl TryFrom<PageHeader> for i32 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: PageHeader) -> Result<Self, Self::Error> {
-                return <PageHeader>::try_into_i32(value);
+                return typekin::facet::TryIntoPrim::try_into_i32(value);
             }
         }
         impl TryFrom<PageHeader> for f32 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: PageHeader) -> Result<Self, Self::Error> {
-                return <PageHeader>::try_into_f32(value);
+                return typekin::facet::TryIntoPrim::try_into_f32(value);
             }
         }
         impl core::fmt::Debug for PageHeader {
@@ -1276,1200 +1048,164 @@ mod __page_header {
                 return core::hash::Hash::hash(&self.0, state);
             }
         }
-        impl AddRhs for PageHeader {
-            type Output = PageHeader;
-            #[inline(always)]
-            #[track_caller]
-            fn add(
-                lhs: PageHeader,
-                rhs: PageHeader,
-            ) -> Self::Output {
-                let lhs = PageHeader::raw(lhs);
-                let rhs = PageHeader::raw(rhs);
-                let value = lhs + rhs;
-                let value = PageHeaderItems::or_panic(value);
-                return value;
-            }
-            type Value = PageHeader;
-            #[inline(always)]
-            fn checked_add(
-                lhs: PageHeader,
-                rhs: PageHeader,
-            ) -> Option<Self::Value> {
-                let lhs = PageHeader::raw(lhs);
-                let rhs = PageHeader::raw(rhs);
-                return match lhs.checked_add(rhs) {
-                    Some(value) => PageHeaderItems::make(value),
-                    None => None,
-                };
-            }
-        }
-        impl core::ops::Add<PageHeader> for PageHeader {
-            type Output = PageHeader;
+        impl<T: MathRhs<Self>> core::ops::Add<T> for PageHeader {
+            type Output = Self;
             #[inline(always)]
             #[track_caller]
             fn add(
                 self,
-                rhs: PageHeader,
+                rhs: T,
             ) -> Self::Output {
-                return <PageHeader as AddRhs>::add(self, rhs);
+                return T::apply_add(self, rhs);
             }
         }
-        impl core::ops::AddAssign<PageHeader> for PageHeader {
+        impl<T: MathRhs<Self>> core::ops::AddAssign<T> for PageHeader {
             #[inline(always)]
             #[track_caller]
             fn add_assign(
                 &mut self,
-                rhs: PageHeader,
+                rhs: T,
             ) {
                 *self = *self + rhs;
             }
         }
-        impl<T> AddRhs for T
-        where
-            T: Math + Seal,
-        {
-            type Output = PageHeader;
-            #[inline(always)]
-            #[track_caller]
-            fn add(
-                lhs: PageHeader,
-                rhs: T,
-            ) -> Self::Output {
-                let lhs = PageHeader::raw(lhs);
-                let rhs = Seal::conv_page_header(rhs);
-                let value = lhs + rhs;
-                let value = PageHeaderItems::or_panic(value);
-                return value;
-            }
-            type Value = PageHeader;
-            #[inline(always)]
-            fn checked_add(
-                lhs: PageHeader,
-                rhs: T,
-            ) -> Option<Self::Value> {
-                let lhs = PageHeader::raw(lhs);
-                let rhs = Seal::conv_page_header(rhs);
-                return match lhs.checked_add(rhs) {
-                    Some(value) => PageHeaderItems::make(value),
-                    None => None,
-                };
-            }
-        }
-        impl core::ops::Add<super::PageData> for PageHeader {
-            type Output = PageHeader;
-            #[inline(always)]
-            #[track_caller]
-            fn add(
-                self,
-                rhs: super::PageData,
-            ) -> Self::Output {
-                return <super::PageData as AddRhs>::add(self, rhs);
-            }
-        }
-        impl core::ops::Add<super::PageId> for PageHeader {
-            type Output = PageHeader;
-            #[inline(always)]
-            #[track_caller]
-            fn add(
-                self,
-                rhs: super::PageId,
-            ) -> Self::Output {
-                return <super::PageId as AddRhs>::add(self, rhs);
-            }
-        }
-        impl core::ops::Add<super::PageState> for PageHeader {
-            type Output = PageHeader;
-            #[inline(always)]
-            #[track_caller]
-            fn add(
-                self,
-                rhs: super::PageState,
-            ) -> Self::Output {
-                return <super::PageState as AddRhs>::add(self, rhs);
-            }
-        }
-        impl core::ops::Add<u32> for PageHeader {
-            type Output = PageHeader;
-            #[inline(always)]
-            #[track_caller]
-            fn add(
-                self,
-                rhs: u32,
-            ) -> Self::Output {
-                return <u32 as AddRhs>::add(self, rhs);
-            }
-        }
-        impl core::ops::AddAssign<super::PageData> for PageHeader {
-            #[inline(always)]
-            #[track_caller]
-            fn add_assign(
-                &mut self,
-                rhs: super::PageData,
-            ) {
-                *self = *self + rhs;
-            }
-        }
-        impl core::ops::AddAssign<super::PageId> for PageHeader {
-            #[inline(always)]
-            #[track_caller]
-            fn add_assign(
-                &mut self,
-                rhs: super::PageId,
-            ) {
-                *self = *self + rhs;
-            }
-        }
-        impl core::ops::AddAssign<super::PageState> for PageHeader {
-            #[inline(always)]
-            #[track_caller]
-            fn add_assign(
-                &mut self,
-                rhs: super::PageState,
-            ) {
-                *self = *self + rhs;
-            }
-        }
-        impl core::ops::AddAssign<u32> for PageHeader {
-            #[inline(always)]
-            #[track_caller]
-            fn add_assign(
-                &mut self,
-                rhs: u32,
-            ) {
-                *self = *self + rhs;
-            }
-        }
-        impl SubRhs for PageHeader {
-            type Output = PageHeader;
-            #[inline(always)]
-            #[track_caller]
-            fn sub(
-                lhs: PageHeader,
-                rhs: PageHeader,
-            ) -> Self::Output {
-                let lhs = PageHeader::raw(lhs);
-                let rhs = PageHeader::raw(rhs);
-                let value = lhs - rhs;
-                let value = PageHeaderItems::or_panic(value);
-                return value;
-            }
-            type Value = PageHeader;
-            #[inline(always)]
-            fn checked_sub(
-                lhs: PageHeader,
-                rhs: PageHeader,
-            ) -> Option<Self::Value> {
-                let lhs = PageHeader::raw(lhs);
-                let rhs = PageHeader::raw(rhs);
-                return match lhs.checked_sub(rhs) {
-                    Some(value) => PageHeaderItems::make(value),
-                    None => None,
-                };
-            }
-        }
-        impl core::ops::Sub<PageHeader> for PageHeader {
-            type Output = PageHeader;
+        impl<T: MathRhs<Self>> core::ops::Sub<T> for PageHeader {
+            type Output = Self;
             #[inline(always)]
             #[track_caller]
             fn sub(
                 self,
-                rhs: PageHeader,
+                rhs: T,
             ) -> Self::Output {
-                return <PageHeader as SubRhs>::sub(self, rhs);
+                return T::apply_sub(self, rhs);
             }
         }
-        impl core::ops::SubAssign<PageHeader> for PageHeader {
+        impl<T: MathRhs<Self>> core::ops::SubAssign<T> for PageHeader {
             #[inline(always)]
             #[track_caller]
             fn sub_assign(
                 &mut self,
-                rhs: PageHeader,
+                rhs: T,
             ) {
                 *self = *self - rhs;
             }
         }
-        impl<T> SubRhs for T
-        where
-            T: Math + Seal,
-        {
-            type Output = PageHeader;
-            #[inline(always)]
-            #[track_caller]
-            fn sub(
-                lhs: PageHeader,
-                rhs: T,
-            ) -> Self::Output {
-                let lhs = PageHeader::raw(lhs);
-                let rhs = Seal::conv_page_header(rhs);
-                let value = lhs - rhs;
-                let value = PageHeaderItems::or_panic(value);
-                return value;
-            }
-            type Value = PageHeader;
-            #[inline(always)]
-            fn checked_sub(
-                lhs: PageHeader,
-                rhs: T,
-            ) -> Option<Self::Value> {
-                let lhs = PageHeader::raw(lhs);
-                let rhs = Seal::conv_page_header(rhs);
-                return match lhs.checked_sub(rhs) {
-                    Some(value) => PageHeaderItems::make(value),
-                    None => None,
-                };
-            }
-        }
-        impl core::ops::Sub<super::PageData> for PageHeader {
-            type Output = PageHeader;
-            #[inline(always)]
-            #[track_caller]
-            fn sub(
-                self,
-                rhs: super::PageData,
-            ) -> Self::Output {
-                return <super::PageData as SubRhs>::sub(self, rhs);
-            }
-        }
-        impl core::ops::Sub<super::PageId> for PageHeader {
-            type Output = PageHeader;
-            #[inline(always)]
-            #[track_caller]
-            fn sub(
-                self,
-                rhs: super::PageId,
-            ) -> Self::Output {
-                return <super::PageId as SubRhs>::sub(self, rhs);
-            }
-        }
-        impl core::ops::Sub<super::PageState> for PageHeader {
-            type Output = PageHeader;
-            #[inline(always)]
-            #[track_caller]
-            fn sub(
-                self,
-                rhs: super::PageState,
-            ) -> Self::Output {
-                return <super::PageState as SubRhs>::sub(self, rhs);
-            }
-        }
-        impl core::ops::Sub<u32> for PageHeader {
-            type Output = PageHeader;
-            #[inline(always)]
-            #[track_caller]
-            fn sub(
-                self,
-                rhs: u32,
-            ) -> Self::Output {
-                return <u32 as SubRhs>::sub(self, rhs);
-            }
-        }
-        impl core::ops::SubAssign<super::PageData> for PageHeader {
-            #[inline(always)]
-            #[track_caller]
-            fn sub_assign(
-                &mut self,
-                rhs: super::PageData,
-            ) {
-                *self = *self - rhs;
-            }
-        }
-        impl core::ops::SubAssign<super::PageId> for PageHeader {
-            #[inline(always)]
-            #[track_caller]
-            fn sub_assign(
-                &mut self,
-                rhs: super::PageId,
-            ) {
-                *self = *self - rhs;
-            }
-        }
-        impl core::ops::SubAssign<super::PageState> for PageHeader {
-            #[inline(always)]
-            #[track_caller]
-            fn sub_assign(
-                &mut self,
-                rhs: super::PageState,
-            ) {
-                *self = *self - rhs;
-            }
-        }
-        impl core::ops::SubAssign<u32> for PageHeader {
-            #[inline(always)]
-            #[track_caller]
-            fn sub_assign(
-                &mut self,
-                rhs: u32,
-            ) {
-                *self = *self - rhs;
-            }
-        }
-        impl MulRhs for PageHeader {
-            type Output = PageHeader;
-            #[inline(always)]
-            #[track_caller]
-            fn mul(
-                lhs: PageHeader,
-                rhs: PageHeader,
-            ) -> Self::Output {
-                let lhs = PageHeader::raw(lhs);
-                let rhs = PageHeader::raw(rhs);
-                let value = lhs * rhs;
-                let value = PageHeaderItems::or_panic(value);
-                return value;
-            }
-            type Value = PageHeader;
-            #[inline(always)]
-            fn checked_mul(
-                lhs: PageHeader,
-                rhs: PageHeader,
-            ) -> Option<Self::Value> {
-                let lhs = PageHeader::raw(lhs);
-                let rhs = PageHeader::raw(rhs);
-                return match lhs.checked_mul(rhs) {
-                    Some(value) => PageHeaderItems::make(value),
-                    None => None,
-                };
-            }
-        }
-        impl core::ops::Mul<PageHeader> for PageHeader {
-            type Output = PageHeader;
+        impl<T: MathRhs<Self>> core::ops::Mul<T> for PageHeader {
+            type Output = Self;
             #[inline(always)]
             #[track_caller]
             fn mul(
                 self,
-                rhs: PageHeader,
+                rhs: T,
             ) -> Self::Output {
-                return <PageHeader as MulRhs>::mul(self, rhs);
+                return T::apply_mul(self, rhs);
             }
         }
-        impl core::ops::MulAssign<PageHeader> for PageHeader {
+        impl<T: MathRhs<Self>> core::ops::MulAssign<T> for PageHeader {
             #[inline(always)]
             #[track_caller]
             fn mul_assign(
                 &mut self,
-                rhs: PageHeader,
+                rhs: T,
             ) {
                 *self = *self * rhs;
             }
         }
-        impl<T> MulRhs for T
-        where
-            T: Math + Seal,
-        {
-            type Output = PageHeader;
-            #[inline(always)]
-            #[track_caller]
-            fn mul(
-                lhs: PageHeader,
-                rhs: T,
-            ) -> Self::Output {
-                let lhs = PageHeader::raw(lhs);
-                let rhs = Seal::conv_page_header(rhs);
-                let value = lhs * rhs;
-                let value = PageHeaderItems::or_panic(value);
-                return value;
-            }
-            type Value = PageHeader;
-            #[inline(always)]
-            fn checked_mul(
-                lhs: PageHeader,
-                rhs: T,
-            ) -> Option<Self::Value> {
-                let lhs = PageHeader::raw(lhs);
-                let rhs = Seal::conv_page_header(rhs);
-                return match lhs.checked_mul(rhs) {
-                    Some(value) => PageHeaderItems::make(value),
-                    None => None,
-                };
-            }
-        }
-        impl core::ops::Mul<super::PageData> for PageHeader {
-            type Output = PageHeader;
-            #[inline(always)]
-            #[track_caller]
-            fn mul(
-                self,
-                rhs: super::PageData,
-            ) -> Self::Output {
-                return <super::PageData as MulRhs>::mul(self, rhs);
-            }
-        }
-        impl core::ops::Mul<super::PageId> for PageHeader {
-            type Output = PageHeader;
-            #[inline(always)]
-            #[track_caller]
-            fn mul(
-                self,
-                rhs: super::PageId,
-            ) -> Self::Output {
-                return <super::PageId as MulRhs>::mul(self, rhs);
-            }
-        }
-        impl core::ops::Mul<super::PageState> for PageHeader {
-            type Output = PageHeader;
-            #[inline(always)]
-            #[track_caller]
-            fn mul(
-                self,
-                rhs: super::PageState,
-            ) -> Self::Output {
-                return <super::PageState as MulRhs>::mul(self, rhs);
-            }
-        }
-        impl core::ops::Mul<u32> for PageHeader {
-            type Output = PageHeader;
-            #[inline(always)]
-            #[track_caller]
-            fn mul(
-                self,
-                rhs: u32,
-            ) -> Self::Output {
-                return <u32 as MulRhs>::mul(self, rhs);
-            }
-        }
-        impl core::ops::MulAssign<super::PageData> for PageHeader {
-            #[inline(always)]
-            #[track_caller]
-            fn mul_assign(
-                &mut self,
-                rhs: super::PageData,
-            ) {
-                *self = *self * rhs;
-            }
-        }
-        impl core::ops::MulAssign<super::PageId> for PageHeader {
-            #[inline(always)]
-            #[track_caller]
-            fn mul_assign(
-                &mut self,
-                rhs: super::PageId,
-            ) {
-                *self = *self * rhs;
-            }
-        }
-        impl core::ops::MulAssign<super::PageState> for PageHeader {
-            #[inline(always)]
-            #[track_caller]
-            fn mul_assign(
-                &mut self,
-                rhs: super::PageState,
-            ) {
-                *self = *self * rhs;
-            }
-        }
-        impl core::ops::MulAssign<u32> for PageHeader {
-            #[inline(always)]
-            #[track_caller]
-            fn mul_assign(
-                &mut self,
-                rhs: u32,
-            ) {
-                *self = *self * rhs;
-            }
-        }
-        impl DivRhs for PageHeader {
-            type Output = PageHeader;
-            #[inline(always)]
-            #[track_caller]
-            fn div(
-                lhs: PageHeader,
-                rhs: PageHeader,
-            ) -> Self::Output {
-                let lhs = PageHeader::raw(lhs);
-                let rhs = PageHeader::raw(rhs);
-                let value = lhs / rhs;
-                let value = PageHeaderItems::or_panic(value);
-                return value;
-            }
-            type Value = PageHeader;
-            #[inline(always)]
-            fn checked_div(
-                lhs: PageHeader,
-                rhs: PageHeader,
-            ) -> Option<Self::Value> {
-                let lhs = PageHeader::raw(lhs);
-                let rhs = PageHeader::raw(rhs);
-                return match lhs.checked_div(rhs) {
-                    Some(value) => PageHeaderItems::make(value),
-                    None => None,
-                };
-            }
-        }
-        impl core::ops::Div<PageHeader> for PageHeader {
-            type Output = PageHeader;
+        impl<T: MathRhs<Self>> core::ops::Div<T> for PageHeader {
+            type Output = Self;
             #[inline(always)]
             #[track_caller]
             fn div(
                 self,
-                rhs: PageHeader,
+                rhs: T,
             ) -> Self::Output {
-                return <PageHeader as DivRhs>::div(self, rhs);
+                return T::apply_div(self, rhs);
             }
         }
-        impl core::ops::DivAssign<PageHeader> for PageHeader {
+        impl<T: MathRhs<Self>> core::ops::DivAssign<T> for PageHeader {
             #[inline(always)]
             #[track_caller]
             fn div_assign(
                 &mut self,
-                rhs: PageHeader,
+                rhs: T,
             ) {
                 *self = *self / rhs;
             }
         }
-        impl<T> DivRhs for T
-        where
-            T: Math + Seal,
-        {
-            type Output = PageHeader;
-            #[inline(always)]
-            #[track_caller]
-            fn div(
-                lhs: PageHeader,
-                rhs: T,
-            ) -> Self::Output {
-                let lhs = PageHeader::raw(lhs);
-                let rhs = Seal::conv_page_header(rhs);
-                let value = lhs / rhs;
-                let value = PageHeaderItems::or_panic(value);
-                return value;
-            }
-            type Value = PageHeader;
-            #[inline(always)]
-            fn checked_div(
-                lhs: PageHeader,
-                rhs: T,
-            ) -> Option<Self::Value> {
-                let lhs = PageHeader::raw(lhs);
-                let rhs = Seal::conv_page_header(rhs);
-                return match lhs.checked_div(rhs) {
-                    Some(value) => PageHeaderItems::make(value),
-                    None => None,
-                };
-            }
-        }
-        impl core::ops::Div<super::PageData> for PageHeader {
-            type Output = PageHeader;
-            #[inline(always)]
-            #[track_caller]
-            fn div(
-                self,
-                rhs: super::PageData,
-            ) -> Self::Output {
-                return <super::PageData as DivRhs>::div(self, rhs);
-            }
-        }
-        impl core::ops::Div<super::PageId> for PageHeader {
-            type Output = PageHeader;
-            #[inline(always)]
-            #[track_caller]
-            fn div(
-                self,
-                rhs: super::PageId,
-            ) -> Self::Output {
-                return <super::PageId as DivRhs>::div(self, rhs);
-            }
-        }
-        impl core::ops::Div<super::PageState> for PageHeader {
-            type Output = PageHeader;
-            #[inline(always)]
-            #[track_caller]
-            fn div(
-                self,
-                rhs: super::PageState,
-            ) -> Self::Output {
-                return <super::PageState as DivRhs>::div(self, rhs);
-            }
-        }
-        impl core::ops::Div<u32> for PageHeader {
-            type Output = PageHeader;
-            #[inline(always)]
-            #[track_caller]
-            fn div(
-                self,
-                rhs: u32,
-            ) -> Self::Output {
-                return <u32 as DivRhs>::div(self, rhs);
-            }
-        }
-        impl core::ops::DivAssign<super::PageData> for PageHeader {
-            #[inline(always)]
-            #[track_caller]
-            fn div_assign(
-                &mut self,
-                rhs: super::PageData,
-            ) {
-                *self = *self / rhs;
-            }
-        }
-        impl core::ops::DivAssign<super::PageId> for PageHeader {
-            #[inline(always)]
-            #[track_caller]
-            fn div_assign(
-                &mut self,
-                rhs: super::PageId,
-            ) {
-                *self = *self / rhs;
-            }
-        }
-        impl core::ops::DivAssign<super::PageState> for PageHeader {
-            #[inline(always)]
-            #[track_caller]
-            fn div_assign(
-                &mut self,
-                rhs: super::PageState,
-            ) {
-                *self = *self / rhs;
-            }
-        }
-        impl core::ops::DivAssign<u32> for PageHeader {
-            #[inline(always)]
-            #[track_caller]
-            fn div_assign(
-                &mut self,
-                rhs: u32,
-            ) {
-                *self = *self / rhs;
-            }
-        }
-        impl RemRhs for PageHeader {
-            type Output = PageHeader;
-            #[inline(always)]
-            #[track_caller]
-            fn rem(
-                lhs: PageHeader,
-                rhs: PageHeader,
-            ) -> Self::Output {
-                let lhs = PageHeader::raw(lhs);
-                let rhs = PageHeader::raw(rhs);
-                let value = lhs % rhs;
-                let value = PageHeaderItems::or_panic(value);
-                return value;
-            }
-            type Value = PageHeader;
-            #[inline(always)]
-            fn checked_rem(
-                lhs: PageHeader,
-                rhs: PageHeader,
-            ) -> Option<Self::Value> {
-                let lhs = PageHeader::raw(lhs);
-                let rhs = PageHeader::raw(rhs);
-                return match lhs.checked_rem(rhs) {
-                    Some(value) => PageHeaderItems::make(value),
-                    None => None,
-                };
-            }
-        }
-        impl core::ops::Rem<PageHeader> for PageHeader {
-            type Output = PageHeader;
+        impl<T: MathRhs<Self>> core::ops::Rem<T> for PageHeader {
+            type Output = Self;
             #[inline(always)]
             #[track_caller]
             fn rem(
                 self,
-                rhs: PageHeader,
+                rhs: T,
             ) -> Self::Output {
-                return <PageHeader as RemRhs>::rem(self, rhs);
+                return T::apply_rem(self, rhs);
             }
         }
-        impl core::ops::RemAssign<PageHeader> for PageHeader {
+        impl<T: MathRhs<Self>> core::ops::RemAssign<T> for PageHeader {
             #[inline(always)]
             #[track_caller]
             fn rem_assign(
                 &mut self,
-                rhs: PageHeader,
+                rhs: T,
             ) {
                 *self = *self % rhs;
             }
         }
-        impl<T> RemRhs for T
-        where
-            T: Math + Seal,
-        {
-            type Output = PageHeader;
-            #[inline(always)]
-            #[track_caller]
-            fn rem(
-                lhs: PageHeader,
-                rhs: T,
-            ) -> Self::Output {
-                let lhs = PageHeader::raw(lhs);
-                let rhs = Seal::conv_page_header(rhs);
-                let value = lhs % rhs;
-                let value = PageHeaderItems::or_panic(value);
-                return value;
-            }
-            type Value = PageHeader;
-            #[inline(always)]
-            fn checked_rem(
-                lhs: PageHeader,
-                rhs: T,
-            ) -> Option<Self::Value> {
-                let lhs = PageHeader::raw(lhs);
-                let rhs = Seal::conv_page_header(rhs);
-                return match lhs.checked_rem(rhs) {
-                    Some(value) => PageHeaderItems::make(value),
-                    None => None,
-                };
-            }
-        }
-        impl core::ops::Rem<super::PageData> for PageHeader {
-            type Output = PageHeader;
-            #[inline(always)]
-            #[track_caller]
-            fn rem(
-                self,
-                rhs: super::PageData,
-            ) -> Self::Output {
-                return <super::PageData as RemRhs>::rem(self, rhs);
-            }
-        }
-        impl core::ops::Rem<super::PageId> for PageHeader {
-            type Output = PageHeader;
-            #[inline(always)]
-            #[track_caller]
-            fn rem(
-                self,
-                rhs: super::PageId,
-            ) -> Self::Output {
-                return <super::PageId as RemRhs>::rem(self, rhs);
-            }
-        }
-        impl core::ops::Rem<super::PageState> for PageHeader {
-            type Output = PageHeader;
-            #[inline(always)]
-            #[track_caller]
-            fn rem(
-                self,
-                rhs: super::PageState,
-            ) -> Self::Output {
-                return <super::PageState as RemRhs>::rem(self, rhs);
-            }
-        }
-        impl core::ops::Rem<u32> for PageHeader {
-            type Output = PageHeader;
-            #[inline(always)]
-            #[track_caller]
-            fn rem(
-                self,
-                rhs: u32,
-            ) -> Self::Output {
-                return <u32 as RemRhs>::rem(self, rhs);
-            }
-        }
-        impl core::ops::RemAssign<super::PageData> for PageHeader {
-            #[inline(always)]
-            #[track_caller]
-            fn rem_assign(
-                &mut self,
-                rhs: super::PageData,
-            ) {
-                *self = *self % rhs;
-            }
-        }
-        impl core::ops::RemAssign<super::PageId> for PageHeader {
-            #[inline(always)]
-            #[track_caller]
-            fn rem_assign(
-                &mut self,
-                rhs: super::PageId,
-            ) {
-                *self = *self % rhs;
-            }
-        }
-        impl core::ops::RemAssign<super::PageState> for PageHeader {
-            #[inline(always)]
-            #[track_caller]
-            fn rem_assign(
-                &mut self,
-                rhs: super::PageState,
-            ) {
-                *self = *self % rhs;
-            }
-        }
-        impl core::ops::RemAssign<u32> for PageHeader {
-            #[inline(always)]
-            #[track_caller]
-            fn rem_assign(
-                &mut self,
-                rhs: u32,
-            ) {
-                *self = *self % rhs;
-            }
-        }
-        impl BitAndRhs for PageHeader {
-            type Output = PageHeader;
-            #[inline(always)]
-            fn bitand(
-                lhs: PageHeader,
-                rhs: PageHeader,
-            ) -> Self::Output {
-                let lhs = PageHeader::raw(lhs);
-                let rhs = PageHeader::raw(rhs);
-                let value = lhs & rhs;
-                let value = PageHeaderItems::or_panic(value);
-                return value;
-            }
-        }
-        impl core::ops::BitAnd<PageHeader> for PageHeader {
-            type Output = PageHeader;
+        impl<T: BitRhs<Self>> core::ops::BitAnd<T> for PageHeader {
+            type Output = Self;
             #[inline(always)]
             fn bitand(
                 self,
-                rhs: PageHeader,
+                rhs: T,
             ) -> Self::Output {
-                return <PageHeader as BitAndRhs>::bitand(self, rhs);
+                return T::apply_bitand(self, rhs);
             }
         }
-        impl core::ops::BitAndAssign<PageHeader> for PageHeader {
+        impl<T: BitRhs<Self>> core::ops::BitAndAssign<T> for PageHeader {
             #[inline(always)]
             fn bitand_assign(
                 &mut self,
-                rhs: PageHeader,
+                rhs: T,
             ) {
                 *self = *self & rhs;
             }
         }
-        impl<T> BitAndRhs for T
-        where
-            T: Bit + Seal,
-        {
-            type Output = PageHeader;
+        impl<T: BitRhs<Self>> core::ops::BitOr<T> for PageHeader {
+            type Output = Self;
             #[inline(always)]
-            fn bitand(
-                lhs: PageHeader,
+            fn bitor(
+                self,
                 rhs: T,
             ) -> Self::Output {
-                let lhs = PageHeader::raw(lhs);
-                let rhs = Seal::conv_page_header(rhs);
-                let value = lhs & rhs;
-                let value = PageHeaderItems::or_panic(value);
-                return value;
+                return T::apply_bitor(self, rhs);
             }
         }
-        impl core::ops::BitAnd<super::PageData> for PageHeader {
-            type Output = PageHeader;
-            #[inline(always)]
-            fn bitand(
-                self,
-                rhs: super::PageData,
-            ) -> Self::Output {
-                return <super::PageData as BitAndRhs>::bitand(self, rhs);
-            }
-        }
-        impl core::ops::BitAnd<super::PageId> for PageHeader {
-            type Output = PageHeader;
-            #[inline(always)]
-            fn bitand(
-                self,
-                rhs: super::PageId,
-            ) -> Self::Output {
-                return <super::PageId as BitAndRhs>::bitand(self, rhs);
-            }
-        }
-        impl core::ops::BitAnd<super::PageState> for PageHeader {
-            type Output = PageHeader;
-            #[inline(always)]
-            fn bitand(
-                self,
-                rhs: super::PageState,
-            ) -> Self::Output {
-                return <super::PageState as BitAndRhs>::bitand(self, rhs);
-            }
-        }
-        impl core::ops::BitAnd<u32> for PageHeader {
-            type Output = PageHeader;
-            #[inline(always)]
-            fn bitand(
-                self,
-                rhs: u32,
-            ) -> Self::Output {
-                return <u32 as BitAndRhs>::bitand(self, rhs);
-            }
-        }
-        impl core::ops::BitAndAssign<super::PageData> for PageHeader {
-            #[inline(always)]
-            fn bitand_assign(
-                &mut self,
-                rhs: super::PageData,
-            ) {
-                *self = *self & rhs;
-            }
-        }
-        impl core::ops::BitAndAssign<super::PageId> for PageHeader {
-            #[inline(always)]
-            fn bitand_assign(
-                &mut self,
-                rhs: super::PageId,
-            ) {
-                *self = *self & rhs;
-            }
-        }
-        impl core::ops::BitAndAssign<super::PageState> for PageHeader {
-            #[inline(always)]
-            fn bitand_assign(
-                &mut self,
-                rhs: super::PageState,
-            ) {
-                *self = *self & rhs;
-            }
-        }
-        impl core::ops::BitAndAssign<u32> for PageHeader {
-            #[inline(always)]
-            fn bitand_assign(
-                &mut self,
-                rhs: u32,
-            ) {
-                *self = *self & rhs;
-            }
-        }
-        impl BitOrRhs for PageHeader {
-            type Output = PageHeader;
-            #[inline(always)]
-            fn bitor(
-                lhs: PageHeader,
-                rhs: PageHeader,
-            ) -> Self::Output {
-                let lhs = PageHeader::raw(lhs);
-                let rhs = PageHeader::raw(rhs);
-                let value = lhs | rhs;
-                let value = PageHeaderItems::or_panic(value);
-                return value;
-            }
-        }
-        impl core::ops::BitOr<PageHeader> for PageHeader {
-            type Output = PageHeader;
-            #[inline(always)]
-            fn bitor(
-                self,
-                rhs: PageHeader,
-            ) -> Self::Output {
-                return <PageHeader as BitOrRhs>::bitor(self, rhs);
-            }
-        }
-        impl core::ops::BitOrAssign<PageHeader> for PageHeader {
+        impl<T: BitRhs<Self>> core::ops::BitOrAssign<T> for PageHeader {
             #[inline(always)]
             fn bitor_assign(
                 &mut self,
-                rhs: PageHeader,
+                rhs: T,
             ) {
                 *self = *self | rhs;
             }
         }
-        impl<T> BitOrRhs for T
-        where
-            T: Bit + Seal,
-        {
-            type Output = PageHeader;
+        impl<T: BitRhs<Self>> core::ops::BitXor<T> for PageHeader {
+            type Output = Self;
             #[inline(always)]
-            fn bitor(
-                lhs: PageHeader,
+            fn bitxor(
+                self,
                 rhs: T,
             ) -> Self::Output {
-                let lhs = PageHeader::raw(lhs);
-                let rhs = Seal::conv_page_header(rhs);
-                let value = lhs | rhs;
-                let value = PageHeaderItems::or_panic(value);
-                return value;
+                return T::apply_bitxor(self, rhs);
             }
         }
-        impl core::ops::BitOr<super::PageData> for PageHeader {
-            type Output = PageHeader;
-            #[inline(always)]
-            fn bitor(
-                self,
-                rhs: super::PageData,
-            ) -> Self::Output {
-                return <super::PageData as BitOrRhs>::bitor(self, rhs);
-            }
-        }
-        impl core::ops::BitOr<super::PageId> for PageHeader {
-            type Output = PageHeader;
-            #[inline(always)]
-            fn bitor(
-                self,
-                rhs: super::PageId,
-            ) -> Self::Output {
-                return <super::PageId as BitOrRhs>::bitor(self, rhs);
-            }
-        }
-        impl core::ops::BitOr<super::PageState> for PageHeader {
-            type Output = PageHeader;
-            #[inline(always)]
-            fn bitor(
-                self,
-                rhs: super::PageState,
-            ) -> Self::Output {
-                return <super::PageState as BitOrRhs>::bitor(self, rhs);
-            }
-        }
-        impl core::ops::BitOr<u32> for PageHeader {
-            type Output = PageHeader;
-            #[inline(always)]
-            fn bitor(
-                self,
-                rhs: u32,
-            ) -> Self::Output {
-                return <u32 as BitOrRhs>::bitor(self, rhs);
-            }
-        }
-        impl core::ops::BitOrAssign<super::PageData> for PageHeader {
-            #[inline(always)]
-            fn bitor_assign(
-                &mut self,
-                rhs: super::PageData,
-            ) {
-                *self = *self | rhs;
-            }
-        }
-        impl core::ops::BitOrAssign<super::PageId> for PageHeader {
-            #[inline(always)]
-            fn bitor_assign(
-                &mut self,
-                rhs: super::PageId,
-            ) {
-                *self = *self | rhs;
-            }
-        }
-        impl core::ops::BitOrAssign<super::PageState> for PageHeader {
-            #[inline(always)]
-            fn bitor_assign(
-                &mut self,
-                rhs: super::PageState,
-            ) {
-                *self = *self | rhs;
-            }
-        }
-        impl core::ops::BitOrAssign<u32> for PageHeader {
-            #[inline(always)]
-            fn bitor_assign(
-                &mut self,
-                rhs: u32,
-            ) {
-                *self = *self | rhs;
-            }
-        }
-        impl BitXorRhs for PageHeader {
-            type Output = PageHeader;
-            #[inline(always)]
-            fn bitxor(
-                lhs: PageHeader,
-                rhs: PageHeader,
-            ) -> Self::Output {
-                let lhs = PageHeader::raw(lhs);
-                let rhs = PageHeader::raw(rhs);
-                let value = lhs ^ rhs;
-                let value = PageHeaderItems::or_panic(value);
-                return value;
-            }
-        }
-        impl core::ops::BitXor<PageHeader> for PageHeader {
-            type Output = PageHeader;
-            #[inline(always)]
-            fn bitxor(
-                self,
-                rhs: PageHeader,
-            ) -> Self::Output {
-                return <PageHeader as BitXorRhs>::bitxor(self, rhs);
-            }
-        }
-        impl core::ops::BitXorAssign<PageHeader> for PageHeader {
+        impl<T: BitRhs<Self>> core::ops::BitXorAssign<T> for PageHeader {
             #[inline(always)]
             fn bitxor_assign(
                 &mut self,
-                rhs: PageHeader,
-            ) {
-                *self = *self ^ rhs;
-            }
-        }
-        impl<T> BitXorRhs for T
-        where
-            T: Bit + Seal,
-        {
-            type Output = PageHeader;
-            #[inline(always)]
-            fn bitxor(
-                lhs: PageHeader,
                 rhs: T,
-            ) -> Self::Output {
-                let lhs = PageHeader::raw(lhs);
-                let rhs = Seal::conv_page_header(rhs);
-                let value = lhs ^ rhs;
-                let value = PageHeaderItems::or_panic(value);
-                return value;
-            }
-        }
-        impl core::ops::BitXor<super::PageData> for PageHeader {
-            type Output = PageHeader;
-            #[inline(always)]
-            fn bitxor(
-                self,
-                rhs: super::PageData,
-            ) -> Self::Output {
-                return <super::PageData as BitXorRhs>::bitxor(self, rhs);
-            }
-        }
-        impl core::ops::BitXor<super::PageId> for PageHeader {
-            type Output = PageHeader;
-            #[inline(always)]
-            fn bitxor(
-                self,
-                rhs: super::PageId,
-            ) -> Self::Output {
-                return <super::PageId as BitXorRhs>::bitxor(self, rhs);
-            }
-        }
-        impl core::ops::BitXor<super::PageState> for PageHeader {
-            type Output = PageHeader;
-            #[inline(always)]
-            fn bitxor(
-                self,
-                rhs: super::PageState,
-            ) -> Self::Output {
-                return <super::PageState as BitXorRhs>::bitxor(self, rhs);
-            }
-        }
-        impl core::ops::BitXor<u32> for PageHeader {
-            type Output = PageHeader;
-            #[inline(always)]
-            fn bitxor(
-                self,
-                rhs: u32,
-            ) -> Self::Output {
-                return <u32 as BitXorRhs>::bitxor(self, rhs);
-            }
-        }
-        impl core::ops::BitXorAssign<super::PageData> for PageHeader {
-            #[inline(always)]
-            fn bitxor_assign(
-                &mut self,
-                rhs: super::PageData,
-            ) {
-                *self = *self ^ rhs;
-            }
-        }
-        impl core::ops::BitXorAssign<super::PageId> for PageHeader {
-            #[inline(always)]
-            fn bitxor_assign(
-                &mut self,
-                rhs: super::PageId,
-            ) {
-                *self = *self ^ rhs;
-            }
-        }
-        impl core::ops::BitXorAssign<super::PageState> for PageHeader {
-            #[inline(always)]
-            fn bitxor_assign(
-                &mut self,
-                rhs: super::PageState,
-            ) {
-                *self = *self ^ rhs;
-            }
-        }
-        impl core::ops::BitXorAssign<u32> for PageHeader {
-            #[inline(always)]
-            fn bitxor_assign(
-                &mut self,
-                rhs: u32,
             ) {
                 *self = *self ^ rhs;
             }
@@ -2482,9 +1218,7 @@ mod __page_header {
                 self,
                 rhs: u32,
             ) -> Self::Output {
-                let lhs = Self::raw(self);
-                let value = lhs << rhs;
-                return PageHeaderItems::or_panic(value);
+                return typekin::facet::Shift::<Token>::shl(self, rhs);
             }
         }
         impl core::ops::ShlAssign<u32> for PageHeader {
@@ -2505,9 +1239,7 @@ mod __page_header {
                 self,
                 rhs: u32,
             ) -> Self::Output {
-                let lhs = Self::raw(self);
-                let value = lhs >> rhs;
-                return PageHeaderItems::or_panic(value);
+                return typekin::facet::Shift::<Token>::shr(self, rhs);
             }
         }
         impl core::ops::ShrAssign<u32> for PageHeader {
@@ -2524,9 +1256,7 @@ mod __page_header {
             type Output = Self;
             #[inline(always)]
             fn not(self) -> Self::Output {
-                let lhs = Self::raw(self);
-                let value = !lhs;
-                return PageHeaderItems::or_panic(value);
+                return typekin::facet::Unary::<Token>::not(self);
             }
         }
         impl core::fmt::Binary for PageHeader {
@@ -2569,6 +1299,26 @@ mod __page_header {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
+        impl core::fmt::LowerExp for PageHeader {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                let raw = Self::raw(*self);
+                return core::fmt::LowerExp::fmt(&raw, f);
+            }
+        }
+        impl core::fmt::UpperExp for PageHeader {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                let raw = Self::raw(*self);
+                return core::fmt::UpperExp::fmt(&raw, f);
+            }
+        }
         impl PartialEq<super::PageData> for PageHeader
         where
             super::PageData: Copy,
@@ -2579,7 +1329,10 @@ mod __page_header {
                 rhs: &super::PageData,
             ) -> bool {
                 let lhs = Self::raw(*self);
-                let rhs = <super::PageData as Seal>::conv_page_header(*rhs);
+                let rhs = <super::PageData as typekin::facet::Seal<
+                    PageHeader,
+                    Token,
+                >>::conversion(*rhs);
                 return lhs == rhs;
             }
         }
@@ -2593,7 +1346,10 @@ mod __page_header {
                 rhs: &super::PageId,
             ) -> bool {
                 let lhs = Self::raw(*self);
-                let rhs = <super::PageId as Seal>::conv_page_header(*rhs);
+                let rhs = <super::PageId as typekin::facet::Seal<
+                    PageHeader,
+                    Token,
+                >>::conversion(*rhs);
                 return lhs == rhs;
             }
         }
@@ -2607,7 +1363,10 @@ mod __page_header {
                 rhs: &super::PageState,
             ) -> bool {
                 let lhs = Self::raw(*self);
-                let rhs = <super::PageState as Seal>::conv_page_header(*rhs);
+                let rhs = <super::PageState as typekin::facet::Seal<
+                    PageHeader,
+                    Token,
+                >>::conversion(*rhs);
                 return lhs == rhs;
             }
         }
@@ -2621,7 +1380,7 @@ mod __page_header {
                 rhs: &u32,
             ) -> bool {
                 let lhs = Self::raw(*self);
-                let rhs = <u32 as Seal>::conv_page_header(*rhs);
+                let rhs =  < u32 as typekin::facet::Seal<PageHeader, Token> > ::conversion(*rhs);
                 return lhs == rhs;
             }
         }
@@ -2634,41 +1393,7 @@ mod __page_header {
                 &self,
                 rhs: &super::PageData,
             ) -> Option<core::cmp::Ordering> {
-                let lhs = Self::raw(*self);
-                let rhs = <super::PageData as Seal>::conv_page_header(*rhs);
-                return PartialOrd::partial_cmp(&lhs, &rhs);
-            }
-            #[inline(always)]
-            fn lt(
-                &self,
-                rhs: &super::PageData,
-            ) -> bool {
-                return Self::raw(*self)
-                    < <super::PageData as Seal>::conv_page_header(*rhs);
-            }
-            #[inline(always)]
-            fn le(
-                &self,
-                rhs: &super::PageData,
-            ) -> bool {
-                return Self::raw(*self)
-                    <= <super::PageData as Seal>::conv_page_header(*rhs);
-            }
-            #[inline(always)]
-            fn gt(
-                &self,
-                rhs: &super::PageData,
-            ) -> bool {
-                return Self::raw(*self)
-                    > <super::PageData as Seal>::conv_page_header(*rhs);
-            }
-            #[inline(always)]
-            fn ge(
-                &self,
-                rhs: &super::PageData,
-            ) -> bool {
-                return Self::raw(*self)
-                    >= <super::PageData as Seal>::conv_page_header(*rhs);
+                return<Self as typekin::facet::Compare<Token> > ::compare_friend(self, rhs);
             }
         }
         impl PartialOrd<super::PageId> for PageHeader
@@ -2680,41 +1405,7 @@ mod __page_header {
                 &self,
                 rhs: &super::PageId,
             ) -> Option<core::cmp::Ordering> {
-                let lhs = Self::raw(*self);
-                let rhs = <super::PageId as Seal>::conv_page_header(*rhs);
-                return PartialOrd::partial_cmp(&lhs, &rhs);
-            }
-            #[inline(always)]
-            fn lt(
-                &self,
-                rhs: &super::PageId,
-            ) -> bool {
-                return Self::raw(*self)
-                    < <super::PageId as Seal>::conv_page_header(*rhs);
-            }
-            #[inline(always)]
-            fn le(
-                &self,
-                rhs: &super::PageId,
-            ) -> bool {
-                return Self::raw(*self)
-                    <= <super::PageId as Seal>::conv_page_header(*rhs);
-            }
-            #[inline(always)]
-            fn gt(
-                &self,
-                rhs: &super::PageId,
-            ) -> bool {
-                return Self::raw(*self)
-                    > <super::PageId as Seal>::conv_page_header(*rhs);
-            }
-            #[inline(always)]
-            fn ge(
-                &self,
-                rhs: &super::PageId,
-            ) -> bool {
-                return Self::raw(*self)
-                    >= <super::PageId as Seal>::conv_page_header(*rhs);
+                return<Self as typekin::facet::Compare<Token> > ::compare_friend(self, rhs);
             }
         }
         impl PartialOrd<super::PageState> for PageHeader
@@ -2726,41 +1417,7 @@ mod __page_header {
                 &self,
                 rhs: &super::PageState,
             ) -> Option<core::cmp::Ordering> {
-                let lhs = Self::raw(*self);
-                let rhs = <super::PageState as Seal>::conv_page_header(*rhs);
-                return PartialOrd::partial_cmp(&lhs, &rhs);
-            }
-            #[inline(always)]
-            fn lt(
-                &self,
-                rhs: &super::PageState,
-            ) -> bool {
-                return Self::raw(*self)
-                    < <super::PageState as Seal>::conv_page_header(*rhs);
-            }
-            #[inline(always)]
-            fn le(
-                &self,
-                rhs: &super::PageState,
-            ) -> bool {
-                return Self::raw(*self)
-                    <= <super::PageState as Seal>::conv_page_header(*rhs);
-            }
-            #[inline(always)]
-            fn gt(
-                &self,
-                rhs: &super::PageState,
-            ) -> bool {
-                return Self::raw(*self)
-                    > <super::PageState as Seal>::conv_page_header(*rhs);
-            }
-            #[inline(always)]
-            fn ge(
-                &self,
-                rhs: &super::PageState,
-            ) -> bool {
-                return Self::raw(*self)
-                    >= <super::PageState as Seal>::conv_page_header(*rhs);
+                return<Self as typekin::facet::Compare<Token> > ::compare_friend(self, rhs);
             }
         }
         impl PartialOrd<u32> for PageHeader
@@ -2772,42 +1429,47 @@ mod __page_header {
                 &self,
                 rhs: &u32,
             ) -> Option<core::cmp::Ordering> {
-                let lhs = Self::raw(*self);
-                let rhs = <u32 as Seal>::conv_page_header(*rhs);
-                return PartialOrd::partial_cmp(&lhs, &rhs);
+                return<Self as typekin::facet::Compare<Token> > ::compare_friend(self, rhs);
+            }
+        }
+        impl typekin::facet::Typekin for PageHeader {
+            type Raw = u32;
+            type Error = u32;
+            type Conversions = typekin::facet::conversions::U32;
+            const FAILURE_VALUE: &'static str = "PageHeader: value rejected";
+            const FAILURE_RESULT: &'static str =
+                "PageHeader: operation result rejected";
+            const FAILURE_MAP: &'static str = "PageHeader: map result rejected";
+            const FAILURE_OVERFLOW: &'static str =
+                "PageHeader: arithmetic overflow";
+            const FAILURE_DIVISION_BY_ZERO: &'static str =
+                "PageHeader: division by zero";
+            const FAILURE_SYNTAX: &'static str = "PageHeader: text not a u32";
+            #[inline(always)]
+            fn try_construct(it: u32) -> Result<Self, u32> {
+                return Ok(PageHeaderItems::or_panic(it));
             }
             #[inline(always)]
-            fn lt(
-                &self,
-                rhs: &u32,
-            ) -> bool {
-                return Self::raw(*self)
-                    < <u32 as Seal>::conv_page_header(*rhs);
+            fn raw(self) -> u32 {
+                return self.0;
             }
+        }
+        impl typekin::facet::Construct for PageHeader {
             #[inline(always)]
-            fn le(
-                &self,
-                rhs: &u32,
-            ) -> bool {
-                return Self::raw(*self)
-                    <= <u32 as Seal>::conv_page_header(*rhs);
+            fn construct(it: u32) -> Self {
+                return PageHeaderItems::or_panic(it);
             }
-            #[inline(always)]
-            fn gt(
-                &self,
-                rhs: &u32,
-            ) -> bool {
-                return Self::raw(*self)
-                    > <u32 as Seal>::conv_page_header(*rhs);
-            }
-            #[inline(always)]
-            fn ge(
-                &self,
-                rhs: &u32,
-            ) -> bool {
-                return Self::raw(*self)
-                    >= <u32 as Seal>::conv_page_header(*rhs);
-            }
+        }
+        impl typekin::facet::TypekinCore for PageHeader {
+            type Operations = typekin::facet::DefaultUnsignedCore;
+        }
+        impl typekin::facet::Aspects for PageHeader {
+            type Arith = typekin::facet::Primitive;
+            type Level = typekin::facet::Panics;
+            type Produce = typekin::facet::Validated;
+        }
+        impl typekin::facet::TypekinMath<Token> for PageHeader {
+            type Operations = typekin::facet::DefaultIntegerOps;
         }
     };
 }

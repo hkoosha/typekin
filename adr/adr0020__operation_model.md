@@ -41,11 +41,11 @@ overlap not just for today's implementations but also for implementations anothe
 mentions only the direction `D`, a crate defining a direction of its own can acquire that right without owning either
 operand. Making the name of the bound hard to reach does not change coherence.
 
-The type's crate owns operator eligibility. Inline implementations name each operand. Shared implementations can
-cover a set of operands with one local bound keyed by the **complete type**, not just a marker parameter. For
-`Position<D>` and `Offset<D>`, a downstream crate owning only `D` cannot establish eligibility between the two types.
-This leaves `Sub<Offset<D>>` available to the author of `Position<D>` even when subtraction between positions uses
-shared dispatch. A shared capability alone does not grant operator syntax.
+The type's crate owns operator eligibility. One implementation can cover a set of operands with one local bound keyed by
+the **complete type**, not just a marker parameter. For `Position<D>` and `Offset<D>`, a downstream crate owning only
+`D` cannot establish eligibility between the two types. This leaves `Sub<Offset<D>>` available to the author of
+`Position<D>` even when subtraction between positions uses shared dispatch. A shared capability alone does not grant
+operator syntax.
 
 The distinction is between a concrete family such as `Offset<D>` and an open parameter such as `E: Extra`. A type may
 satisfy both the shared bound and `Extra`. Compiler comparisons found that the open implementation could coexist with
@@ -68,5 +68,5 @@ additional operands, not for arbitrary intersecting families.
 
 Adding friends does not multiply the shared standard operator implementations. The cost is a coherence restriction: a
 concrete unclaimed operand can coexist with the shared bound, but an open family such as `Sub<E> where E: Extra` can
-overlap it. Concrete inline implementations leave room for such a family when their operands lie outside it. The author
-of a separate operation also owns its validation and any assignment or checked form.
+overlap it. Such a family has to be written as one implementation per operand. The author of a separate operation also
+owns its validation and any assignment or checked form.

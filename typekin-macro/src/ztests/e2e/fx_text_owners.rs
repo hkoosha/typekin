@@ -4,11 +4,11 @@
 use std::sync::Arc;
 
 /// A `Box<str>` text with declarative constraints.
-#[typekin::text(len = 1..=8, chars = ascii_lowercase, with = serde)]
+#[typekin::text(len = 1..=8, chars = ascii_lowercase, overlay = serde)]
 pub(crate) struct BoxTag(Box<str>);
 
 /// An `Arc<str>` text with declarative constraints.
-#[typekin::text(len = 1..=8, chars = ascii_lowercase, with = serde)]
+#[typekin::text(len = 1..=8, chars = ascii_lowercase, overlay = serde)]
 pub(crate) struct ArcTag(Arc<str>);
 
 /// A `&'static str` text with declarative constraints: `try_make` is
@@ -16,8 +16,7 @@ pub(crate) struct ArcTag(Arc<str>);
 #[typekin::text(
     len = 1..=8,
     chars = ascii_lowercase,
-    with = serde,
-    overlay = unsafe,
+    overlay = [unsafe, serde],
 )]
 pub(crate) struct StaticTag(&'static str);
 
@@ -131,8 +130,8 @@ pub(crate) const fn headline_tag(headline: Headline) -> &'static str {
 #[typekin::text(len = 1..=8, mapped = Make for headline_tag(Headline))]
 pub(crate) struct StaticHeadline(&'static str);
 
-/// Built by the literal macro in a constant.
-pub(crate) const HTTP: StaticTag = static_tag!("http");
+/// Built by `lit!` in a constant.
+pub(crate) const HTTP: StaticTag = typekin::lit!("http" as StaticTag);
 
 /// Built by `try_make` in a constant.
 pub(crate) const FTP: Option<StaticTag> = match StaticTag::try_make("ftp") {
@@ -168,7 +167,6 @@ pub(crate) fn facet_length<T: typekin::facet::Text>(it: &T) -> usize {
 /// rest silently is not.
 #[typekin::text(
     len = ..=8,
-    without = external,
     friend = Make for StaticTag,
 )]
 #[derive(Default)]
@@ -176,17 +174,15 @@ pub(crate) struct NightlyBox(Box<str>);
 
 #[typekin::text(
     len = ..=8,
-    without = external,
     friend = [Make for StringTag, Make for StaticTag],
 )]
 pub(crate) struct NightlyString(String);
 
-#[typekin::text(len = 1..=8, with = serde, without = external)]
+#[typekin::text(len = 1..=8, overlay = serde)]
 pub(crate) struct NightlyArc(Arc<str>);
 
 #[typekin::text(
     len = ..=8,
-    without = external,
     friend = Make for StaticTag,
 )]
 #[derive(Default)]

@@ -2,7 +2,6 @@ use std::path::PathBuf;
 use std::sync::LazyLock;
 
 use crate::fx_compile_fail::{
-    FACET_WITHIN_GENERIC_SOURCE,
     FORBIDDEN_BITFLAG_UNSAFE,
     FORBIDDEN_ENUM_UNSAFE,
     FORBIDDEN_FLOAT_UNSAFE,
@@ -18,15 +17,12 @@ pub mod net {
     #[typekin::integral(domain = 1..=1023)]
     pub struct Port(u16);
 
-    #[typekin::integral(
-        domain = ..=100,
-        lit_path = crate::net::Percent,
-    )]
+    #[typekin::integral(domain = ..=100)]
     pub struct Percent(u8);
 
     pub trait Direction {}
 
-    #[typekin::integral(with = external)]
+    #[typekin::integral]
     pub struct SeqPoint<D: Direction>(u32);
 }
 "#;
@@ -35,16 +31,11 @@ pub mod net {
 /// fixture that depends on it is checked.
 pub(crate) static LITERAL_PROVIDER_CRATE: LazyLock<PathBuf> =
     LazyLock::new(|| {
-        return write_crate(
-            "literal_provider",
-            &["facet"],
-            "",
-            LITERAL_PROVIDER,
-        );
+        return write_crate("literal_provider", &[], "", LITERAL_PROVIDER);
     });
 
 /// A consumer of the defaults on stable Rust: no typekin feature but the facet
-/// traits. Depends on `literal_provider`, a sibling fixture directory.
+/// crate's `String` traits. Depends on `literal_provider`, a sibling fixture directory.
 pub(crate) const LITERAL_CONSUMER: Fixture = Fixture {
     name: "literal_consumer",
     toolchain: Toolchain::Stable,
@@ -72,23 +63,12 @@ pub(crate) const NIGHTLY_CONSUMER: Fixture = Fixture {
 pub(crate) const PUBLIC_LITERAL: Case = Case {
     name: "public_literal_is_usable_from_another_crate",
     source: r#"
-use literal_provider::net::{Port, port};
+use literal_provider::net::Port;
 
-pub const HTTPS: Port = port!(443);
+pub const HTTPS: Port = typekin::lit!(443 as Port);
 
 pub fn percent() -> u8 {
-    return literal_provider::net::percent!(42).raw();
-}
-"#,
-};
-
-/// A `lit_path` literal's export is named after the path, not the
-/// declaration's location.
-pub(crate) const PATH_LITERAL_EXPORT: Case = Case {
-    name: "lit_path_exports_under_its_module_path",
-    source: r#"
-pub fn percent() -> u8 {
-    return literal_provider::__typekin__percent__net!(42).raw();
+    return typekin::lit!(42 as literal_provider::net::Percent).raw();
 }
 "#,
 };
@@ -169,10 +149,10 @@ pub(crate) const FACET_CONST: Case = Case {
     source: r#"
 use typekin::facet::{Construct, Typekin};
 
-#[typekin::integral(domain = 1..=1023, with = external)]
+#[typekin::integral(domain = 1..=1023)]
 pub struct Port(u16);
 
-#[typekin::integral(with = external)]
+#[typekin::integral]
 pub struct Plain(u32);
 
 pub const fn rebuild<T: [const] Typekin>(raw: T::Raw) -> Result<T, T::Error> {
@@ -221,7 +201,7 @@ pub(crate) const FACET_MAP_CONST: Case = Case {
     source: r#"
 use typekin::facet::{Map, TryMap, Typekin};
 
-#[typekin::limit(domain = 1..=10, with = external)]
+#[typekin::limit(domain = 1..=10)]
 pub struct Retries(u8);
 
 const THREE: Retries = match Retries::try_make(3) {
@@ -243,21 +223,19 @@ use typekin::facet::prelude::*;
 
 #[typekin::integral(
     domain = ..=1000,
-    with = external,
     friend = Math for u8,
 )]
 pub struct Level(u16);
 
-#[typekin::integral(domain = -100..=100, with = external)]
+#[typekin::integral(domain = -100..=100)]
 pub struct Offset(i16);
 
-#[typekin::saturating(domain = 10..=90, with = external)]
+#[typekin::saturating(domain = 10..=90)]
 pub struct Clamp(u8);
 
 #[typekin::integral(
     domain = 1..=100,
     overlay = checked,
-    with = external,
 )]
 pub struct Gauge(u8);
 
@@ -267,8 +245,6 @@ const fn even(value: u8) -> bool {
 
 #[typekin::integral(
     domain = self::even(_),
-    prove = [add, bitand(u8)],
-    with = external,
 )]
 pub struct Even(u8);
 
@@ -292,7 +268,7 @@ pub trait Direction {}
 pub struct Inbound;
 impl Direction for Inbound {}
 
-#[typekin::integral(with = external)]
+#[typekin::integral]
 pub struct SeqPoint<D: Direction>(u32);
 
 const fn retreat<D: Direction>(mut point: SeqPoint<D>) -> SeqPoint<D> {
@@ -352,7 +328,7 @@ pub(crate) const FACET_FLOAT_CONST: Case = Case {
     source: r#"
 use typekin::facet::prelude::*;
 
-#[typekin::ieee_float(domain = 0.0..=1.0, math = core, with = external)]
+#[typekin::ieee_float(domain = 0.0..=1.0, math = core)]
 pub struct Fraction(f64);
 
 const fn fraction(raw: f64) -> Fraction {
@@ -366,13 +342,13 @@ pub const FLOOR: f64 = fraction(0.75).floor().raw();
 pub const NEXT: f64 = fraction(0.25).next_up().raw();
 pub const INVERSE: bool = fraction(0.5).checked_recip().is_none();
 
-#[typekin::ieee_float(without = external, domain = 0.0..=1.0)]
+#[typekin::ieee_float(domain = 0.0..=1.0)]
 pub struct Small(f32);
 
 #[typekin::ieee_float(domain = 0.0..=1.0, friend = Within for Small)]
 pub struct Wide(f64);
 
-const _: () = assert!(Wide::of(small!(0.5)).raw() == 0.5);
+const _: () = assert!(Wide::of(typekin::lit!(0.5 as Small)).raw() == 0.5);
 "#,
 };
 
@@ -385,11 +361,11 @@ use typekin::facet::prelude::*;
 
 #[typekin::integral(
     domain = 1..=1000,
-    with = [external, core_wrapping],
+    overlay = core_overflow,
 )]
 pub struct Load(u16);
 
-#[typekin::counter(domain = 1..=3, with = external)]
+#[typekin::counter(domain = 1..=3)]
 pub struct Ticket(u8);
 
 const fn load(raw: u16) -> Load {
@@ -417,18 +393,14 @@ pub(crate) const FACET_TEXT_CONST: Case = Case {
 use typekin::facet::prelude::*;
 use typekin::facet::Typekin;
 
-#[typekin::text(len = ..=8, with = external)]
+#[typekin::text(len = ..=8)]
 pub struct Note(String);
 
 #[typekin::text(len = 1..=8)]
 pub struct Tag(&'static str);
 
-pub const TAG: Tag = tag!("label");
+pub const TAG: Tag = typekin::lit!("label" as Tag);
 const _: () = assert!(TAG.raw().len() == 5);
-
-pub fn owned_literal() -> Note {
-    return note!("owned");
-}
 
 pub const fn length<T: [const] Text>(it: &T) -> usize {
     return it.len();
@@ -456,7 +428,7 @@ pub(crate) const FACET_BITFLAG_CONST: Case = Case {
     source: r#"
 use typekin::facet::prelude::*;
 
-#[typekin::bitflag(repr = u8, with = external)]
+#[typekin::bitflag(repr = u8)]
 pub enum Perm {
     Read = 0b001,
     Write = 0b010,
@@ -470,7 +442,6 @@ pub const FLAG: Result<Perm, PermValue> = PermValue::Exec.into_flag();
 
 #[typekin::bitflag(
     repr = u8,
-    with = external,
     integral = [domain = {0, 1, 2, 4}],
 )]
 pub enum Mode {
@@ -494,7 +465,7 @@ use typekin::facet::Typekin;
 #[typekin::integral(domain = 1..=7, error = InvalidCode)]
 pub struct Code(u8);
 
-#[typekin::integral(domain = ..=3, without = external)]
+#[typekin::integral(domain = ..=3)]
 pub struct Channel(u8);
 
 #[typekin::packed(repr = u8)]
@@ -511,7 +482,7 @@ const _: () = match PackedCode::try_make(38) {
     Err(_) => panic!("valid code rejected"),
 };
 
-#[typekin::packed(repr = u8, with = external)]
+#[typekin::packed(repr = u8)]
 pub struct Frame {
     #[bit(0)]
     pub on: bool,
@@ -531,12 +502,10 @@ pub(crate) static LITERAL: LazyLock<Checked> = LazyLock::new(|| {
         &LITERAL_CONSUMER,
         &cases(&[
             &PUBLIC_LITERAL,
-            &PATH_LITERAL_EXPORT,
             &PRIMITIVE_LEFT_OTHER_CRATE,
             &LOCAL_FACET_OPERAND,
             &WITHIN_OTHER_CRATE_SOURCE,
             &WITHIN_GENERIC_UNINSTANTIATED,
-            &FACET_WITHIN_GENERIC_UNINSTANTIATED,
             &SAFE_FAMILIES,
             &STABLE_CONST,
         ]),
@@ -572,7 +541,7 @@ const LEFT: Word = match Word::try_make(0x1234_5678) {
     Ok(it) => it,
     Err(_) => panic!("valid word rejected"),
 };
-const RIGHT: Word = word!(0x9abc_def0);
+const RIGHT: Word = typekin::lit!(0x9abc_def0 as Word);
 
 const _: () = assert!(LEFT.funnel_shl(RIGHT, 4).raw() == 0x2345_6789);
 const _: () = assert!(LEFT.funnel_shr(RIGHT, 4).raw() == 0x89ab_cdef);
@@ -590,7 +559,7 @@ pub(crate) const SAFE_FAMILIES: Case = Case {
 #[typekin::integral(domain = 1..=100)]
 pub struct Level(u8);
 
-#[typekin::integral(domain = 1.., with = as_ref)]
+#[typekin::integral(domain = 1..)]
 pub struct Count(u32);
 
 #[typekin::integral(domain = 1.., friend = [Within for Count, Make for Level])]
@@ -612,7 +581,7 @@ pub enum Flag {
     C,
 }
 
-#[typekin::packed(repr = u16, with = non_zero)]
+#[typekin::packed(repr = u16, overlay = non_zero)]
 pub struct Header {
     #[bits(0..7)]
     pub level: Level,
@@ -677,19 +646,19 @@ pub(crate) static SWITCH_REQUIRED: LazyLock<Checked> =
 /// A crate that compiles under `TYPEKIN_UNSAFE=always_required`.
 pub(crate) const REQUIRED: Fixture = Fixture {
     name: "unsafe_required",
-    features: &["facet"],
+    features: &[],
     ..LITERAL_CONSUMER
 };
 
-/// The variable gives a small domain its enum, but not where the type asks for
-/// `AsRef`: an enum can't lend the raw value.
+/// The variable gives a small domain its enum, which can't lend the raw value.
+/// A type that needs `AsRef` in every build has the overlay `plain_storage`.
 pub(crate) const REQUIRED_BORROW: Case = Case {
-    name: "required_unsafe_keeps_an_explicit_borrow",
+    name: "required_unsafe_lends_from_plain_storage",
     source: "
 #[typekin::integral(domain = ..=100)]
 pub struct Stored(u8);
 
-#[typekin::integral(domain = ..=100, with = as_ref)]
+#[typekin::integral(domain = ..=100, overlay = plain_storage)]
 pub struct Lent(u8);
 
 const _: () = assert!(size_of::<Option<Stored>>() == 1);
@@ -723,12 +692,6 @@ pub(crate) const WITHIN_GENERIC_UNINSTANTIATED: Case = Case {
     source: WITHIN_GENERIC_SOURCE,
 };
 
-/// The same for a `facet` target, whose proof runs the facet crate's check.
-pub(crate) const FACET_WITHIN_GENERIC_UNINSTANTIATED: Case = Case {
-    name: "facet_within_generic_target_proves_only_where_instantiated",
-    source: FACET_WITHIN_GENERIC_SOURCE,
-};
-
 /// `generic_const_parameter_types` is incomplete; it stays out of the
 /// testing crate itself.
 pub(crate) const DEPENDENT_CONST: Fixture = Fixture {
@@ -740,7 +703,7 @@ pub(crate) const DEPENDENT_CONST: Fixture = Fixture {
 #![feature(generic_const_parameter_types)]
 #![feature(const_param_ty_trait)]
 ",
-    features: &["facet"],
+    features: &[],
     dependencies: "",
 };
 

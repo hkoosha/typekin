@@ -37,17 +37,18 @@ mod layout {
         assert_eq!(size_of::<Option<Lent>>(), 2 * size_of::<u8>());
     }
 
-    /// Also in a build where every type uses `unsafe`.
     #[test]
-    fn explicit_borrow_without_unsafe_keeps_and_lends_the_primitive() {
-        #[typekin::integral(domain = ..=100, with = as_ref)]
+    fn enum_storage_keeps_the_conversions_but_lends_nothing() {
+        #[typekin::integral(
+            domain = ..=100,
+            overlay = [conversions, enum_storage],
+        )]
         struct Percent(u8);
 
-        let raw = 12;
-        let value = Percent::try_make(raw).unwrap();
+        let value = Percent::try_make(12).unwrap();
 
-        assert_eq!(*AsRef::<u8>::as_ref(&value), raw);
-        assert_eq!(size_of::<Option<Percent>>(), 2 * size_of::<u8>());
+        assert_eq!(u32::from(value), 12);
+        crate::assert_not_impl!(Percent: AsRef<u8>);
     }
 
     #[test]

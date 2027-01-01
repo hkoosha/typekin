@@ -165,63 +165,6 @@ mod __percent {
             return None;
         }
     }
-    #[doc(hidden)]
-    #[macro_export]
-    macro_rules! __typekin_percent_6fb2e49ce6302edf {
-        (const $value: expr) => {
-            const {
-                {
-                    #[allow(clippy::redundant_pattern)]
-                    let __value = match Percent::try_make($value) {
-                        ::core::result::Result::Ok(__value @ _) => {
-                            const _: () = ::core::assert!(
-                                <Percent as ::typekin::proof::IntKin>::DOMAIN
-                                    .declaration()
-                                    == 8048746846592446175u64
-                            );
-                            __value
-                        }
-                        ::core::result::Result::Err(_) => ::core::panic!(
-                            "{}",
-                            ::core::concat!(
-                                "Percent: literal not in ..=100: ",
-                                ::core::stringify!($value)
-                            ),
-                        ),
-                    };
-                    __value
-                }
-            }
-        };
-        ($value: expr) => {{
-            const __TYPEKIN_LIT_6FB2E49CE6302EDF: Percent = {
-                #[allow(clippy::redundant_pattern)]
-                let __value = match Percent::try_make($value) {
-                    ::core::result::Result::Ok(__value @ _) => {
-                        const _: () = ::core::assert!(
-                            <Percent as ::typekin::proof::IntKin>::DOMAIN
-                                .declaration()
-                                == 8048746846592446175u64
-                        );
-                        __value
-                    }
-                    ::core::result::Result::Err(_) => ::core::panic!(
-                        "{}",
-                        ::core::concat!(
-                            "Percent: literal not in ..=100: ",
-                            ::core::stringify!($value)
-                        ),
-                    ),
-                };
-                __value
-            };
-            __TYPEKIN_LIT_6FB2E49CE6302EDF
-        }};
-    }
-    #[doc = " A compile-time checked [`Percent`] literal."]
-    #[doc(inline)]
-    #[allow(unused_imports)]
-    pub use __typekin_percent_6fb2e49ce6302edf as percent;
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
     #[allow(private_bounds)]
@@ -1108,6 +1051,18 @@ mod __percent {
                 }
                 return Err(it);
             }
+            #[doc(hidden)]
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn __make_or_panic(value: u8) -> Self {
+                return match Self::try_make(value) {
+                    Ok(value) => value,
+                    Err(_) => {
+                        core::panic!("Percent: value not in ..=100")
+                    }
+                };
+            }
         }
         impl PercentItems {
             #[must_use]
@@ -1214,8 +1169,7 @@ mod __percent {
                             }
                         }),
                     )
-                    .with_domain_dsl("..=100")
-                    .with_declaration(8048746846592446175u64);
+                    .with_domain_dsl("..=100");
                 unsafe { domain.vouched() }
             };
         }
@@ -1915,6 +1869,26 @@ mod __percent {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
+        impl core::fmt::LowerExp for Percent {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                let raw = Self::raw(*self);
+                return core::fmt::LowerExp::fmt(&raw, f);
+            }
+        }
+        impl core::fmt::UpperExp for Percent {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                let raw = Self::raw(*self);
+                return core::fmt::UpperExp::fmt(&raw, f);
+            }
+        }
         impl PartialEq<u8> for Percent
         where
             u8: Copy,
@@ -2140,8 +2114,6 @@ mod __percent {
 }
 #[allow(unused_imports)]
 pub use __percent::Percent;
-#[allow(unused_imports)]
-pub use __percent::percent;
 
 #[doc(hidden)]
 mod __port {
@@ -2160,63 +2132,6 @@ mod __port {
     #[doc(hidden)]
     pub struct PortItems;
 
-    #[doc(hidden)]
-    #[macro_export]
-    macro_rules! __typekin_port_3b9cf883dc2108c3 {
-        (const $value: expr) => {
-            const {
-                {
-                    #[allow(clippy::redundant_pattern)]
-                    let __value = match Port::try_make($value) {
-                        ::core::result::Result::Ok(__value @ _) => {
-                            const _: () = ::core::assert!(
-                                <Port as ::typekin::proof::IntKin>::DOMAIN
-                                    .declaration()
-                                    == 4295581389822167235u64
-                            );
-                            __value
-                        }
-                        ::core::result::Result::Err(_) => ::core::panic!(
-                            "{}",
-                            ::core::concat!(
-                                "Port: literal not in 1..=1023 | 49_152..: ",
-                                ::core::stringify!($value)
-                            ),
-                        ),
-                    };
-                    __value
-                }
-            }
-        };
-        ($value: expr) => {{
-            const __TYPEKIN_LIT_3B9CF883DC2108C3: Port = {
-                #[allow(clippy::redundant_pattern)]
-                let __value = match Port::try_make($value) {
-                    ::core::result::Result::Ok(__value @ _) => {
-                        const _: () = ::core::assert!(
-                            <Port as ::typekin::proof::IntKin>::DOMAIN
-                                .declaration()
-                                == 4295581389822167235u64
-                        );
-                        __value
-                    }
-                    ::core::result::Result::Err(_) => ::core::panic!(
-                        "{}",
-                        ::core::concat!(
-                            "Port: literal not in 1..=1023 | 49_152..: ",
-                            ::core::stringify!($value)
-                        ),
-                    ),
-                };
-                __value
-            };
-            __TYPEKIN_LIT_3B9CF883DC2108C3
-        }};
-    }
-    #[doc = " A compile-time checked [`Port`] literal."]
-    #[doc(inline)]
-    #[allow(unused_imports)]
-    pub use __typekin_port_3b9cf883dc2108c3 as port;
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
     #[allow(private_bounds)]
@@ -3066,6 +2981,18 @@ mod __port {
                     Err(it)
                 };
             }
+            #[doc(hidden)]
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn __make_or_panic(value: u16) -> Self {
+                return match Self::try_make(value) {
+                    Ok(value) => value,
+                    Err(_) => {
+                        core::panic!("Port: value not in 1..=1023 | 49_152..")
+                    }
+                };
+            }
         }
         impl PortItems {
             #[must_use]
@@ -3194,8 +3121,7 @@ mod __port {
                             }
                         }),
                     )
-                    .with_domain_dsl("1..=1023 | 49_152..")
-                    .with_declaration(4295581389822167235u64);
+                    .with_domain_dsl("1..=1023 | 49_152..");
                 unsafe { domain.vouched() }
             };
         }
@@ -3662,6 +3588,26 @@ mod __port {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
+        impl core::fmt::LowerExp for Port {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                let raw = Self::raw(*self);
+                return core::fmt::LowerExp::fmt(&raw, f);
+            }
+        }
+        impl core::fmt::UpperExp for Port {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                let raw = Self::raw(*self);
+                return core::fmt::UpperExp::fmt(&raw, f);
+            }
+        }
         impl PartialEq<u16> for Port
         where
             u16: Copy,
@@ -3799,8 +3745,6 @@ mod __port {
 }
 #[allow(unused_imports)]
 pub use __port::Port;
-#[allow(unused_imports)]
-pub use __port::port;
 
 #[doc(hidden)]
 mod __byte {
@@ -3819,63 +3763,6 @@ mod __byte {
     #[doc(hidden)]
     pub struct ByteItems;
 
-    #[doc(hidden)]
-    #[macro_export]
-    macro_rules! __typekin_byte_d79146dc85987c40 {
-        (const $value: expr) => {
-            const {
-                {
-                    #[allow(clippy::redundant_pattern)]
-                    let __value = match Byte::try_make($value) {
-                        ::core::result::Result::Ok(__value @ _) => {
-                            const _: () = ::core::assert!(
-                                <Byte as ::typekin::proof::IntKin>::DOMAIN
-                                    .declaration()
-                                    == 15533274502725663808u64
-                            );
-                            __value
-                        }
-                        ::core::result::Result::Err(_) => ::core::panic!(
-                            "{}",
-                            ::core::concat!(
-                                "Byte: literal not in ..=255: ",
-                                ::core::stringify!($value)
-                            ),
-                        ),
-                    };
-                    __value
-                }
-            }
-        };
-        ($value: expr) => {{
-            const __TYPEKIN_LIT_D79146DC85987C40: Byte = {
-                #[allow(clippy::redundant_pattern)]
-                let __value = match Byte::try_make($value) {
-                    ::core::result::Result::Ok(__value @ _) => {
-                        const _: () = ::core::assert!(
-                            <Byte as ::typekin::proof::IntKin>::DOMAIN
-                                .declaration()
-                                == 15533274502725663808u64
-                        );
-                        __value
-                    }
-                    ::core::result::Result::Err(_) => ::core::panic!(
-                        "{}",
-                        ::core::concat!(
-                            "Byte: literal not in ..=255: ",
-                            ::core::stringify!($value)
-                        ),
-                    ),
-                };
-                __value
-            };
-            __TYPEKIN_LIT_D79146DC85987C40
-        }};
-    }
-    #[doc = " A compile-time checked [`Byte`] literal."]
-    #[doc(inline)]
-    #[allow(unused_imports)]
-    pub use __typekin_byte_d79146dc85987c40 as byte;
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
     #[allow(private_bounds)]
@@ -4811,6 +4698,18 @@ mod __byte {
             pub const fn try_make(it: u16) -> Result<Self, u16> {
                 return if it <= 255 { Ok(Self(it)) } else { Err(it) };
             }
+            #[doc(hidden)]
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn __make_or_panic(value: u16) -> Self {
+                return match Self::try_make(value) {
+                    Ok(value) => value,
+                    Err(_) => {
+                        core::panic!("Byte: value not in ..=255")
+                    }
+                };
+            }
         }
         impl ByteItems {
             #[must_use]
@@ -4937,8 +4836,7 @@ mod __byte {
                         typekin::proof::IntPiece::new(0, 255),
                     ]))
                     .with_extremes(Self(u16::MIN), Self(255))
-                    .with_domain_dsl("..=255")
-                    .with_declaration(15533274502725663808u64);
+                    .with_domain_dsl("..=255");
         }
         impl AsRef<u16> for Byte {
             #[inline(always)]
@@ -5635,6 +5533,26 @@ mod __byte {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
+        impl core::fmt::LowerExp for Byte {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                let raw = Self::raw(*self);
+                return core::fmt::LowerExp::fmt(&raw, f);
+            }
+        }
+        impl core::fmt::UpperExp for Byte {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                let raw = Self::raw(*self);
+                return core::fmt::UpperExp::fmt(&raw, f);
+            }
+        }
         impl PartialEq<u16> for Byte
         where
             u16: Copy,
@@ -5854,8 +5772,6 @@ mod __byte {
 }
 #[allow(unused_imports)]
 pub use __byte::Byte;
-#[allow(unused_imports)]
-pub use __byte::byte;
 
 #[doc(hidden)]
 mod __positive {
@@ -5874,63 +5790,6 @@ mod __positive {
     #[doc(hidden)]
     pub struct PositiveItems;
 
-    #[doc(hidden)]
-    #[macro_export]
-    macro_rules! __typekin_positive_2c3396b51c43c3bf {
-        (const $value: expr) => {
-            const {
-                {
-                    #[allow(clippy::redundant_pattern)]
-                    let __value = match Positive::try_make($value) {
-                        ::core::result::Result::Ok(__value @ _) => {
-                            const _: () = ::core::assert!(
-                                <Positive as ::typekin::proof::IntKin>::DOMAIN
-                                    .declaration()
-                                    == 3185055066088522687u64
-                            );
-                            __value
-                        }
-                        ::core::result::Result::Err(_) => ::core::panic!(
-                            "{}",
-                            ::core::concat!(
-                                "Positive: literal not in 1..: ",
-                                ::core::stringify!($value)
-                            ),
-                        ),
-                    };
-                    __value
-                }
-            }
-        };
-        ($value: expr) => {{
-            const __TYPEKIN_LIT_2C3396B51C43C3BF: Positive = {
-                #[allow(clippy::redundant_pattern)]
-                let __value = match Positive::try_make($value) {
-                    ::core::result::Result::Ok(__value @ _) => {
-                        const _: () = ::core::assert!(
-                            <Positive as ::typekin::proof::IntKin>::DOMAIN
-                                .declaration()
-                                == 3185055066088522687u64
-                        );
-                        __value
-                    }
-                    ::core::result::Result::Err(_) => ::core::panic!(
-                        "{}",
-                        ::core::concat!(
-                            "Positive: literal not in 1..: ",
-                            ::core::stringify!($value)
-                        ),
-                    ),
-                };
-                __value
-            };
-            __TYPEKIN_LIT_2C3396B51C43C3BF
-        }};
-    }
-    #[doc = " A compile-time checked [`Positive`] literal."]
-    #[doc(inline)]
-    #[allow(unused_imports)]
-    pub use __typekin_positive_2c3396b51c43c3bf as positive;
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
     #[allow(private_bounds)]
@@ -6882,6 +6741,18 @@ mod __positive {
                 }
                 return Err(it);
             }
+            #[doc(hidden)]
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn __make_or_panic(value: u16) -> Self {
+                return match Self::try_make(value) {
+                    Ok(value) => value,
+                    Err(_) => {
+                        core::panic!("Positive: value not in 1..")
+                    }
+                };
+            }
         }
         impl PositiveItems {
             #[must_use]
@@ -7034,8 +6905,7 @@ mod __positive {
                             }
                         }),
                     )
-                    .with_domain_dsl("1..")
-                    .with_declaration(3185055066088522687u64);
+                    .with_domain_dsl("1..");
         }
         impl AsRef<u16> for Positive {
             #[inline(always)]
@@ -7602,6 +7472,26 @@ mod __positive {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
+        impl core::fmt::LowerExp for Positive {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                let raw = Self::raw(*self);
+                return core::fmt::LowerExp::fmt(&raw, f);
+            }
+        }
+        impl core::fmt::UpperExp for Positive {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                let raw = Self::raw(*self);
+                return core::fmt::UpperExp::fmt(&raw, f);
+            }
+        }
         impl PartialEq<u16> for Positive
         where
             u16: Copy,
@@ -7749,8 +7639,6 @@ mod __positive {
 }
 #[allow(unused_imports)]
 pub use __positive::Positive;
-#[allow(unused_imports)]
-pub use __positive::positive;
 
 #[doc(hidden)]
 mod __score {
@@ -7769,63 +7657,6 @@ mod __score {
     #[doc(hidden)]
     pub struct ScoreItems;
 
-    #[doc(hidden)]
-    #[macro_export]
-    macro_rules! __typekin_score_5b191765111f64c6 {
-        (const $value: expr) => {
-            const {
-                {
-                    #[allow(clippy::redundant_pattern)]
-                    let __value = match Score::try_make($value) {
-                        ::core::result::Result::Ok(__value @ _) => {
-                            const _: () = ::core::assert!(
-                                <Score as ::typekin::proof::IntKin>::DOMAIN
-                                    .declaration()
-                                    == 6564303654715614406u64
-                            );
-                            __value
-                        }
-                        ::core::result::Result::Err(_) => ::core::panic!(
-                            "{}",
-                            ::core::concat!(
-                                "Score: literal not in 1..=100: ",
-                                ::core::stringify!($value)
-                            ),
-                        ),
-                    };
-                    __value
-                }
-            }
-        };
-        ($value: expr) => {{
-            const __TYPEKIN_LIT_5B191765111F64C6: Score = {
-                #[allow(clippy::redundant_pattern)]
-                let __value = match Score::try_make($value) {
-                    ::core::result::Result::Ok(__value @ _) => {
-                        const _: () = ::core::assert!(
-                            <Score as ::typekin::proof::IntKin>::DOMAIN
-                                .declaration()
-                                == 6564303654715614406u64
-                        );
-                        __value
-                    }
-                    ::core::result::Result::Err(_) => ::core::panic!(
-                        "{}",
-                        ::core::concat!(
-                            "Score: literal not in 1..=100: ",
-                            ::core::stringify!($value)
-                        ),
-                    ),
-                };
-                __value
-            };
-            __TYPEKIN_LIT_5B191765111F64C6
-        }};
-    }
-    #[doc = " A compile-time checked [`Score`] literal."]
-    #[doc(inline)]
-    #[allow(unused_imports)]
-    pub use __typekin_score_5b191765111f64c6 as score;
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
     #[allow(private_bounds)]
@@ -8777,6 +8608,18 @@ mod __score {
                 }
                 return Err(it);
             }
+            #[doc(hidden)]
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn __make_or_panic(value: u8) -> Self {
+                return match Self::try_make(value) {
+                    Ok(value) => value,
+                    Err(_) => {
+                        core::panic!("Score: value not in 1..=100")
+                    }
+                };
+            }
         }
         impl ScoreItems {
             #[must_use]
@@ -8917,8 +8760,7 @@ mod __score {
                             }
                         }),
                     )
-                    .with_domain_dsl("1..=100")
-                    .with_declaration(6564303654715614406u64);
+                    .with_domain_dsl("1..=100");
         }
         impl AsRef<u8> for Score {
             #[inline(always)]
@@ -9307,6 +9149,26 @@ mod __score {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
+        impl core::fmt::LowerExp for Score {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                let raw = Self::raw(*self);
+                return core::fmt::LowerExp::fmt(&raw, f);
+            }
+        }
+        impl core::fmt::UpperExp for Score {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                let raw = Self::raw(*self);
+                return core::fmt::UpperExp::fmt(&raw, f);
+            }
+        }
         impl PartialEq<u8> for Score
         where
             u8: Copy,
@@ -9460,8 +9322,6 @@ mod __score {
 }
 #[allow(unused_imports)]
 pub use __score::Score;
-#[allow(unused_imports)]
-pub use __score::score;
 
 #[doc(hidden)]
 mod __share {
@@ -9479,63 +9339,6 @@ mod __share {
     #[doc(hidden)]
     pub struct ShareItems;
 
-    #[doc(hidden)]
-    #[macro_export]
-    macro_rules! __typekin_share_1be46a9ad2ec4e1d {
-        (const $value: expr) => {
-            const {
-                {
-                    #[allow(clippy::redundant_pattern)]
-                    let __value = match Share::try_make($value) {
-                        ::core::result::Result::Ok(__value @ _) => {
-                            const _: () = ::core::assert!(
-                                <Share as ::typekin::proof::FloatKin>::DOMAIN
-                                    .declaration()
-                                    == 2009848546910293533u64
-                            );
-                            __value
-                        }
-                        ::core::result::Result::Err(_) => ::core::panic!(
-                            "{}",
-                            ::core::concat!(
-                                "Share: literal not in 0.0..=1.0: ",
-                                ::core::stringify!($value)
-                            ),
-                        ),
-                    };
-                    __value
-                }
-            }
-        };
-        ($value: expr) => {{
-            const __TYPEKIN_LIT_1BE46A9AD2EC4E1D: Share = {
-                #[allow(clippy::redundant_pattern)]
-                let __value = match Share::try_make($value) {
-                    ::core::result::Result::Ok(__value @ _) => {
-                        const _: () = ::core::assert!(
-                            <Share as ::typekin::proof::FloatKin>::DOMAIN
-                                .declaration()
-                                == 2009848546910293533u64
-                        );
-                        __value
-                    }
-                    ::core::result::Result::Err(_) => ::core::panic!(
-                        "{}",
-                        ::core::concat!(
-                            "Share: literal not in 0.0..=1.0: ",
-                            ::core::stringify!($value)
-                        ),
-                    ),
-                };
-                __value
-            };
-            __TYPEKIN_LIT_1BE46A9AD2EC4E1D
-        }};
-    }
-    #[doc = " A compile-time checked [`Share`] literal."]
-    #[doc(inline)]
-    #[allow(unused_imports)]
-    pub use __typekin_share_1be46a9ad2ec4e1d as share;
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
     #[allow(private_bounds)]
@@ -10099,6 +9902,18 @@ mod __share {
                     Err(it)
                 };
             }
+            #[doc(hidden)]
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn __make_or_panic(value: f32) -> Self {
+                return match Self::try_make(value) {
+                    Ok(value) => value,
+                    Err(_) => {
+                        core::panic!("Share: value not in 0.0..=1.0")
+                    }
+                };
+            }
         }
         impl ShareItems {
             #[must_use]
@@ -10149,8 +9964,7 @@ mod __share {
                     typekin::proof::FloatFlags::ZEROS,
                 ))
                 .with_extremes(Self(0.0), Self(1.0))
-                .with_domain_dsl("0.0..=1.0")
-                .with_declaration(2009848546910293533u64);
+                .with_domain_dsl("0.0..=1.0");
         }
         impl AsRef<f32> for Share {
             #[inline(always)]
@@ -10395,6 +10209,26 @@ mod __share {
                 return typekin::facet::Unary::<Token>::neg(self);
             }
         }
+        impl core::fmt::LowerExp for Share {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                let raw = Self::raw(*self);
+                return core::fmt::LowerExp::fmt(&raw, f);
+            }
+        }
+        impl core::fmt::UpperExp for Share {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                let raw = Self::raw(*self);
+                return core::fmt::UpperExp::fmt(&raw, f);
+            }
+        }
         impl PartialEq<f32> for Share
         where
             f32: Copy,
@@ -10521,26 +10355,6 @@ mod __share {
                 rhs: &Self,
             ) -> bool {
                 return Self::raw(*self) >= Self::raw(*rhs);
-            }
-        }
-        impl core::fmt::LowerExp for Share {
-            #[inline(always)]
-            fn fmt(
-                &self,
-                f: &mut core::fmt::Formatter<'_>,
-            ) -> core::fmt::Result {
-                let raw = Self::raw(*self);
-                return core::fmt::LowerExp::fmt(&raw, f);
-            }
-        }
-        impl core::fmt::UpperExp for Share {
-            #[inline(always)]
-            fn fmt(
-                &self,
-                f: &mut core::fmt::Formatter<'_>,
-            ) -> core::fmt::Result {
-                let raw = Self::raw(*self);
-                return core::fmt::UpperExp::fmt(&raw, f);
             }
         }
         impl core::iter::Sum for Share {
@@ -10760,8 +10574,6 @@ mod __share {
 }
 #[allow(unused_imports)]
 pub use __share::Share;
-#[allow(unused_imports)]
-pub use __share::share;
 
 #[doc(hidden)]
 mod __level {
@@ -10779,63 +10591,6 @@ mod __level {
     #[doc(hidden)]
     pub struct LevelItems;
 
-    #[doc(hidden)]
-    #[macro_export]
-    macro_rules! __typekin_level_066c6de0ed7f342e {
-        (const $value: expr) => {
-            const {
-                {
-                    #[allow(clippy::redundant_pattern)]
-                    let __value = match Level::try_make($value) {
-                        ::core::result::Result::Ok(__value @ _) => {
-                            const _: () = ::core::assert!(
-                                <Level as ::typekin::proof::FloatKin>::DOMAIN
-                                    .declaration()
-                                    == 462865674536956974u64
-                            );
-                            __value
-                        }
-                        ::core::result::Result::Err(_) => ::core::panic!(
-                            "{}",
-                            ::core::concat!(
-                                "Level: literal not in 0.0..=100.0: ",
-                                ::core::stringify!($value)
-                            ),
-                        ),
-                    };
-                    __value
-                }
-            }
-        };
-        ($value: expr) => {{
-            const __TYPEKIN_LIT_066C6DE0ED7F342E: Level = {
-                #[allow(clippy::redundant_pattern)]
-                let __value = match Level::try_make($value) {
-                    ::core::result::Result::Ok(__value @ _) => {
-                        const _: () = ::core::assert!(
-                            <Level as ::typekin::proof::FloatKin>::DOMAIN
-                                .declaration()
-                                == 462865674536956974u64
-                        );
-                        __value
-                    }
-                    ::core::result::Result::Err(_) => ::core::panic!(
-                        "{}",
-                        ::core::concat!(
-                            "Level: literal not in 0.0..=100.0: ",
-                            ::core::stringify!($value)
-                        ),
-                    ),
-                };
-                __value
-            };
-            __TYPEKIN_LIT_066C6DE0ED7F342E
-        }};
-    }
-    #[doc = " A compile-time checked [`Level`] literal."]
-    #[doc(inline)]
-    #[allow(unused_imports)]
-    pub use __typekin_level_066c6de0ed7f342e as level;
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
     #[allow(private_bounds)]
@@ -11460,6 +11215,18 @@ mod __level {
                     Err(it)
                 };
             }
+            #[doc(hidden)]
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn __make_or_panic(value: f64) -> Self {
+                return match Self::try_make(value) {
+                    Ok(value) => value,
+                    Err(_) => {
+                        core::panic!("Level: value not in 0.0..=100.0")
+                    }
+                };
+            }
         }
         impl LevelItems {
             #[must_use]
@@ -11548,8 +11315,7 @@ mod __level {
                     typekin::proof::FloatFlags::ZEROS,
                 ))
                 .with_extremes(Self(0.0), Self(100.0))
-                .with_domain_dsl("0.0..=100.0")
-                .with_declaration(462865674536956974u64);
+                .with_domain_dsl("0.0..=100.0");
         }
         impl AsRef<f64> for Level {
             #[inline(always)]
@@ -11795,6 +11561,26 @@ mod __level {
                 return typekin::facet::Unary::<Token>::neg(self);
             }
         }
+        impl core::fmt::LowerExp for Level {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                let raw = Self::raw(*self);
+                return core::fmt::LowerExp::fmt(&raw, f);
+            }
+        }
+        impl core::fmt::UpperExp for Level {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                let raw = Self::raw(*self);
+                return core::fmt::UpperExp::fmt(&raw, f);
+            }
+        }
         impl PartialEq<f64> for Level
         where
             f64: Copy,
@@ -11921,26 +11707,6 @@ mod __level {
                 rhs: &Self,
             ) -> bool {
                 return Self::raw(*self) >= Self::raw(*rhs);
-            }
-        }
-        impl core::fmt::LowerExp for Level {
-            #[inline(always)]
-            fn fmt(
-                &self,
-                f: &mut core::fmt::Formatter<'_>,
-            ) -> core::fmt::Result {
-                let raw = Self::raw(*self);
-                return core::fmt::LowerExp::fmt(&raw, f);
-            }
-        }
-        impl core::fmt::UpperExp for Level {
-            #[inline(always)]
-            fn fmt(
-                &self,
-                f: &mut core::fmt::Formatter<'_>,
-            ) -> core::fmt::Result {
-                let raw = Self::raw(*self);
-                return core::fmt::UpperExp::fmt(&raw, f);
             }
         }
         impl core::iter::Sum for Level {
@@ -12161,8 +11927,6 @@ mod __level {
 }
 #[allow(unused_imports)]
 pub use __level::Level;
-#[allow(unused_imports)]
-pub use __level::level;
 
 fn main() {
     let percent = Percent::try_make(42).unwrap();

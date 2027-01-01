@@ -13,28 +13,25 @@ keywords.workspace = true
 categories.workspace = true
 
 [features]
-default = ["facet"]
-# `typekin::facet`: the facet traits generated code implements with `external`.
-facet = ["dep:typekin-facet", "typekin-facet/traits"]
 # Generated code may use what only a nightly compiler has: `const` traits, the
 # `step` and `pattern_storage` overlays, and `math = core`.
-nightly = ["typekin-macro/nightly", "typekin-facet?/nightly"]
+nightly = ["typekin-macro/nightly", "typekin-facet/nightly"]
 # The facet crate's float math from `std`: `float_math` on stable, `math = std`.
-facet_std = ["facet", "typekin-facet/std"]
-# The facet crate's `String` text traits, `TextString` and `TextEdit`: a
-# `String` `text` with `external`.
-facet_alloc = ["facet", "typekin-facet/alloc"]
-# The facet crate's Serde helpers: `with = serde` with `external`.
-facet_serde = ["facet", "typekin-facet/serde"]
+facet_std = ["typekin-facet/std"]
+# The facet crate's `String` text traits, `TextString` and `TextEdit`, for a
+# `String` `text`.
+facet_alloc = ["typekin-facet/alloc"]
+# The facet crate's Serde helpers, for `overlay = serde`.
+facet_serde = ["typekin-facet/serde"]
 
 [dependencies]
 typekin-macro.workspace = true
 typekin-proof.workspace = true
-typekin-facet = { workspace = true, optional = true }
+typekin-facet.workspace = true
 
 [lints]
 workspace = true
 
 [package.metadata.docs.rs]
 # `typekin::facet` with every stable facet trait.
-features = ["facet", "facet_alloc", "facet_std", "facet_serde"]
+features = ["facet_alloc", "facet_std", "facet_serde"]

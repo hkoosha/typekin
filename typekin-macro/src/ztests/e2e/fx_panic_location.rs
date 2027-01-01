@@ -16,7 +16,7 @@ use crate::*;
     konst = false,
     domain = ..=100,
     friend = Make for u16,
-    with = core_saturating,
+    overlay = core_overflow,
 )]
 pub(crate) struct Percent(u8);
 

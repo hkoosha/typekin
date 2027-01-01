@@ -42,8 +42,8 @@ Other declarations need only the type's public interface, including its proof tr
 ## Rejected alternatives
 
 - **Optional isolation.** Bypassing construction invalidates proofs and conversions even in entirely safe expansions.
-- **A separate sibling module for an embedded tree.** This introduces another name in the parent and separates the
-  type from its own markers across a privacy boundary.
+- **A separate sibling module for an embedded tree.** This introduces another name in the parent and separates the type
+  from its own markers across a privacy boundary.
 - **Sealed traits or helpers in an anonymous constant.** Neither prevents a direct call to the tuple constructor.
 - **Public items throughout the child, or a public child module.** Widening a type's visibility can expose a private
   associated output and fail Rust's privacy checks. Publishing the module gives exports a second public path.

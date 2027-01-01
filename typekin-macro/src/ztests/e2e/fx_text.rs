@@ -187,15 +187,15 @@ pub(crate) const fn is_short(value: &str) -> bool {
 }
 
 /// A callback admitting `""`: `Default` validates it at runtime.
-#[typekin::text(domain = self::is_short(_), with = default_or_panic)]
+#[typekin::text(domain = self::is_short(_), overlay = default_or_panic)]
 pub(crate) struct DefaultOrPanicShort(String);
 
 /// A callback rejecting `""`: `Default` panics.
-#[typekin::text(domain = self::is_slug(_), with = default_or_panic)]
+#[typekin::text(domain = self::is_slug(_), overlay = default_or_panic)]
 pub(crate) struct DefaultOrPanicSlug(String);
 
 /// With the feature `nightly`, a `const impl Default`.
-#[typekin::text(without = external)]
+#[typekin::text]
 #[derive(Default)]
 pub(crate) struct NightlyDefaultText(String);
 
@@ -206,9 +206,8 @@ pub(crate) const NIGHTLY_DEFAULT_TEXT: NightlyDefaultText =
 /// With the feature `nightly`, the callback of `default_or_panic` runs in a
 /// constant.
 #[typekin::text(
-    without = external,
     domain = self::is_short(_),
-    with = default_or_panic,
+    overlay = default_or_panic,
 )]
 pub(crate) struct ConstDefaultOrPanicShort(String);
 
@@ -307,7 +306,7 @@ pub(crate) const fn is_serde_text_valid(value: &str) -> bool {
 
 #[typekin::text(
     domain = self::is_serde_text_valid(_),
-    with = serde,
+    overlay = serde,
 )]
 pub(crate) struct SerdeText(String);
 
@@ -355,10 +354,10 @@ pub(crate) struct UnitErrorText(String);
 #[typekin::text(without = [serde])]
 pub(crate) struct NoSerdeText(String);
 
-#[typekin::text(with = display)]
+#[typekin::text(overlay = display)]
 pub(crate) struct SingleDisplayFlagText(String);
 
-#[typekin::text(with = [clone, debug, hash])]
+#[typekin::text(overlay = [debug, equality])]
 pub(crate) struct ExplicitTraitsText(String);
 
 #[typekin::text(without = [clone, debug, hash])]
@@ -371,7 +370,7 @@ pub(crate) fn short_at_runtime(text: &str) -> bool {
 #[typekin::text(konst = false, domain = self::short_at_runtime(_))]
 pub(crate) struct ShortStatic(&'static str);
 
-#[typekin::text(without = external)]
+#[typekin::text]
 pub(crate) struct NightlyKonstText(String);
 
 // =============================================================================

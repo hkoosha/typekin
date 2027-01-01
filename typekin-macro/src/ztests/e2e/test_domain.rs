@@ -339,7 +339,7 @@ mod tests {
     }
 
     #[test]
-    fn prove_accepts_proven_operations() {
+    fn proven_operations_give_the_primitive_results() {
         let hundred = ProvenPercent::try_make(100);
         let three = ProvenPercent::try_make(3);
         let seven = 7u8;
@@ -355,7 +355,7 @@ mod tests {
     }
 
     #[test]
-    fn prove_accepts_a_symmetric_negation() {
+    fn negation_of_a_symmetric_domain_is_proven() {
         let three = Triple::try_make(3);
         assert!(three.is_ok());
         let three = three.unwrap();
@@ -364,7 +364,7 @@ mod tests {
     }
 
     #[test]
-    fn prove_accepts_a_lens_domain() {
+    fn division_in_a_lens_domain_is_proven() {
         let low = Spread::try_make(-1000);
         let seven = Spread::try_make(7);
         assert!(low.is_ok() && seven.is_ok());
@@ -376,7 +376,7 @@ mod tests {
     }
 
     #[test]
-    fn prove_accepts_a_domain_with_a_hole() {
+    fn isqrt_around_a_hole_is_proven() {
         let hundred = HoledPercent::try_make(100);
         let below = HoledPercent::try_make(49);
         assert!(hundred.is_ok() && below.is_ok());
@@ -388,7 +388,7 @@ mod tests {
     }
 
     #[test]
-    fn prove_accepts_multiples_under_checked_arithmetic() {
+    fn multiples_stay_multiples_under_checked_arithmetic() {
         let large = CheckedTriple::try_make(252);
         let three = CheckedTriple::try_make(3);
         let six = CheckedTriple::try_make(6);
@@ -404,7 +404,7 @@ mod tests {
     }
 
     #[test]
-    fn prove_accepts_power_of_two_multiples_that_wrap() {
+    fn power_of_two_multiples_survive_wrapping() {
         let large = Quad::try_make(252);
         let eight = Quad::try_make(8);
         assert!(large.is_ok() && eight.is_ok());
@@ -417,7 +417,7 @@ mod tests {
     }
 
     #[test]
-    fn prove_accepts_bit_operations_that_keep_low_bits_clear() {
+    fn bit_operations_keep_low_bits_clear() {
         let left = Sixteenths::try_make(0x30);
         let right = Sixteenths::try_make(0x50);
         assert!(left.is_ok() && right.is_ok());
@@ -431,7 +431,7 @@ mod tests {
     }
 
     #[test]
-    fn prove_accepts_a_domain_over_the_proof_work() {
+    fn products_of_a_domain_over_the_proof_work_are_proven() {
         let zero = SparseHigh::try_make(0);
         let large = SparseHigh::try_make(17);
         assert!(zero.is_ok() && large.is_ok());
@@ -468,6 +468,14 @@ mod tests {
         assert_eq!((low | high).raw(), 49_153, "{low:?} | {high:?}");
         assert_panics(move || low | outside);
     }
+}
+
+/// Operations under your own functions, which the compiler decides by trying
+/// every value (ADR 0005).
+#[cfg(test)]
+mod enumeration {
+    use super::*;
+    use crate::assert_panics;
 
     #[test]
     fn enumeration_accepts_operations_closed_over_a_callback() {
@@ -534,28 +542,6 @@ mod tests {
     }
 
     #[test]
-    fn enumeration_through_the_facet() {
-        let six = EnumeratedEvenFacet::try_make(6);
-        let mask = 0b10u8;
-        assert!(six.is_ok());
-        let six = six.unwrap();
-
-        assert_eq!((six + six).raw(), 12, "{six:?} + {six:?}");
-        assert_eq!((six & mask).raw(), 2, "{six:?} & {mask}");
-    }
-
-    #[test]
-    fn enumeration_leaves_unlisted_operations_validated() {
-        let zero = EnumeratedEven::try_make(0);
-        let two = EnumeratedEven::try_make(2);
-        assert!(zero.is_ok() && two.is_ok());
-        let zero = zero.unwrap();
-        let two = two.unwrap();
-
-        assert_panics(move || zero.midpoint(two));
-    }
-
-    #[test]
     fn enumeration_proves_a_wider_signed_type_with_few_values() {
         let low = EnumeratedTens::try_make(-1000);
         let thirty = EnumeratedTens::try_make(30);
@@ -582,5 +568,138 @@ mod tests {
         assert_eq!((top & six).raw(), 6, "{top:?} & {six:?}");
         assert_eq!((top % six).raw(), 2, "{top:?} % {six:?}");
         assert_panics(move || top % zero);
+    }
+}
+
+/// Whether an operation under your own function skips its check. The operand is
+/// outside the domain, so only a check can notice it: the ordinary one, or the
+/// one that debug builds keep for a result that needs none.
+#[cfg(all(test, debug_assertions))]
+mod enumeration_skips_validation {
+    use super::*;
+    use crate::fx_messages::panic_message;
+
+    const VIOLATED: &str = "typekin closure proof violated";
+
+    fn outside() -> EnumeratedEven {
+        // SAFETY: the type stores a plain `u8`, so 1 is a valid bit pattern. Its
+        // domain is every `u8` except for the function, so no `unsafe` code of
+        // the type assumes more.
+        return unsafe { core::mem::transmute::<u8, EnumeratedEven>(1) };
+    }
+
+    fn unproven_outside() -> UnprovenEven {
+        // SAFETY: as in `outside`.
+        return unsafe { core::mem::transmute::<u8, UnprovenEven>(1) };
+    }
+
+    #[test]
+    fn closed_operator_skips_the_check() {
+        let two = EnumeratedEven::try_make(2).unwrap();
+
+        let message = panic_message(|| {
+            let _ = outside() + two;
+        });
+
+        assert_eq!(message, VIOLATED);
+    }
+
+    #[test]
+    fn closed_operator_with_a_primitive_skips_the_check() {
+        let mask = 3u8;
+
+        let message = panic_message(|| {
+            let _ = outside() & mask;
+        });
+
+        assert_eq!(message, VIOLATED, "{mask}");
+    }
+
+    #[test]
+    fn closed_shift_skips_the_check() {
+        let message = panic_message(|| {
+            let _ = outside() << 0;
+        });
+
+        assert_eq!(message, VIOLATED);
+    }
+
+    #[test]
+    fn closed_checked_form_skips_the_check() {
+        let two = EnumeratedEven::try_make(2).unwrap();
+
+        let message = panic_message(|| {
+            let _ = outside().checked_add(two);
+        });
+
+        assert_eq!(message, VIOLATED);
+    }
+
+    #[test]
+    fn closed_method_skips_the_check() {
+        let two = EnumeratedEven::try_make(2).unwrap();
+
+        let message = panic_message(|| {
+            let _ = outside().wrapping_add(two);
+        });
+
+        assert_eq!(message, VIOLATED);
+    }
+
+    #[test]
+    fn open_operator_of_the_same_type_is_validated() {
+        let six = EnumeratedEven::try_make(6).unwrap();
+        let two = EnumeratedEven::try_make(2).unwrap();
+
+        let message = panic_message(|| {
+            let _ = six / two;
+        });
+
+        assert_eq!(message, "EnumeratedEven: value rejected by is_even");
+        assert_eq!(six.checked_div(two), None);
+    }
+
+    #[test]
+    fn open_method_of_the_same_type_is_validated() {
+        let zero = EnumeratedEven::try_make(0).unwrap();
+        let two = EnumeratedEven::try_make(2).unwrap();
+
+        let message = panic_message(|| {
+            let _ = zero.midpoint(two);
+        });
+
+        assert_eq!(
+            message,
+            "EnumeratedEven: operation result rejected by is_even"
+        );
+    }
+
+    /// `+` is closed for two values of the type, but not for any `u8`.
+    #[test]
+    fn open_primitive_right_hand_side_is_validated() {
+        let two = EnumeratedEven::try_make(2).unwrap();
+        let one = 1u8;
+
+        let message = panic_message(|| {
+            let _ = two + one;
+        });
+
+        assert_eq!(
+            message, "EnumeratedEven: value rejected by is_even",
+            "{one}"
+        );
+        assert_eq!(two.checked_add(one), None, "{one}");
+    }
+
+    #[test]
+    fn opting_out_of_proofs_validates_a_closed_operation() {
+        let two = UnprovenEven::try_make(2).unwrap();
+
+        let message = panic_message(|| {
+            let _ = unproven_outside() + two;
+        });
+
+        assert_eq!(message, "UnprovenEven: value rejected by is_even");
+        assert_eq!(unproven_outside().checked_add(two), None);
     }
 }

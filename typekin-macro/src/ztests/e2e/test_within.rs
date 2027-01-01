@@ -207,7 +207,7 @@ mod constness {
 
     #[test]
     fn nightly_constructs_in_a_const_item() {
-        const PERCENT: Percent = percent!(42);
+        const PERCENT: Percent = typekin::lit!(42 as Percent);
         const BYTE: ConstByte = ConstByte::of(PERCENT);
 
         assert_eq!(BYTE.raw(), 42);

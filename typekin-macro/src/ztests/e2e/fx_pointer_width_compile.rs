@@ -38,7 +38,7 @@ pub(crate) const ACCEPTED: Fixture = Fixture {
         include_str!("machinery/absent.rs"),
         "\nextern crate alloc;\n",
     ),
-    features: &["facet"],
+    features: &[],
     dependencies: "",
 };
 
@@ -73,10 +73,7 @@ pub(crate) const FACET_ACCEPTED: Fixture = Fixture {
     toolchain: Toolchain::Nightly,
     target: Some(TARGET),
     header: concat!("#![no_std]\n", include_str!("machinery/absent.rs")),
-    features: &[
-        "facet",
-        "nightly",
-    ],
+    features: &["nightly"],
     dependencies: "",
 };
 
@@ -98,13 +95,13 @@ pub(crate) const FACET_USIZE_AT_32_BITS: Case = Case {
 use typekin::proof::IntKin;
 use typekin::facet::prelude::*;
 
-#[typekin::integral(with = external)]
+#[typekin::integral]
 struct Wide(u64);
 
-#[typekin::integral(with = external)]
+#[typekin::integral]
 struct Size(usize);
 
-#[typekin::integral(domain = 1..=4_294_967_296, with = external)]
+#[typekin::integral(domain = 1..=4_294_967_296)]
 struct Capacity(usize);
 
 const _: () = assert!(Capacity::DOMAIN.min().unwrap().raw() == 1);
@@ -148,13 +145,13 @@ pub(crate) const FACET_WORD_AT_32_BITS: Case = Case {
     source: r#"
 use typekin::facet::prelude::*;
 
-#[typekin::integral(with = external)]
+#[typekin::integral]
 struct Word(u32);
 
-#[typekin::integral(with = external)]
+#[typekin::integral]
 struct SignedWord(i32);
 
-#[typekin::limit(domain = ..=2_147_483_647, with = external)]
+#[typekin::limit(domain = ..=2_147_483_647)]
 struct Index(u64);
 
 const _: () = assert!(<Index as typekin::proof::IntKin>::DOMAIN.max().unwrap().into_isize() == isize::MAX);
@@ -433,7 +430,7 @@ pub(crate) const REJECTED: Fixture = Fixture {
     toolchain: Toolchain::Nightly,
     target: Some(TARGET),
     header: "#![no_std]",
-    features: &["facet"],
+    features: &[],
     dependencies: "",
 };
 

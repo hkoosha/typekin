@@ -8,9 +8,7 @@ mod tests {
     use crate::typ::bitflag::maker::ekran;
 
     fn expand(source: &str) -> syn::Result<TokenStream> {
-        let configuration = syn::parse_str::<Cfg>(
-            "without = external, konst = false, repr = u8",
-        )?;
+        let configuration = syn::parse_str::<Cfg>("konst = false, repr = u8")?;
         let item = syn::parse_str::<ItemEnum>(source)?;
         return ekran(Box::new(configuration), item);
     }
@@ -23,20 +21,6 @@ mod tests {
         ";
         let this = syn::parse_str::<Cfg>(it);
         assert!(this.is_ok(), "{it}");
-    }
-
-    #[test]
-    fn rejects_disabling_the_facet_only_for_the_value_type() {
-        let input = "repr = u8, integral = [without = external]";
-        let error = syn::parse_str::<Cfg>(input).unwrap_err();
-        assert_eq!(
-            error.to_string(),
-            "`external` belongs on the bitflag root, not in integral = [..]",
-        );
-        assert_eq!(
-            error.span().start().column,
-            input.find("external").unwrap()
-        );
     }
 
     #[test]
@@ -85,15 +69,6 @@ mod tests {
         ";
         let this = syn::parse_str::<Cfg>(it);
         assert!(this.is_err(), "{it}");
-    }
-
-    #[test]
-    fn rejects_ord_without_partial_ord_in_integral() {
-        let it = "integral = [with = ord, without = partial_ord]";
-        let this = syn::parse_str::<Cfg>(it);
-        let error = this.unwrap_err();
-
-        assert_eq!(error.to_string(), "`ord` needs `partial_ord`; remove both");
     }
 
     #[test]
@@ -211,7 +186,7 @@ mod tests {
     }
 
     #[test]
-    fn value_copy_flags_are_unknown() {
+    fn value_copy_parts_are_unknown() {
         for flag in [
             "clone",
             "copy",
@@ -221,7 +196,7 @@ mod tests {
             assert!(parsed.is_err(), "{input}");
             let error = parsed.unwrap_err();
 
-            assert_eq!(error.to_string(), "unknown flag", "{input}");
+            assert_eq!(error.to_string(), "unknown part", "{input}");
             assert_eq!(
                 error.span().start().column,
                 input.find(flag).unwrap(),
@@ -332,7 +307,7 @@ mod tests {
     #[test]
     fn rejects_an_integral_overlay_beyond_storage_at_its_name() {
         for overlay in [
-            "[int {}, circular {}]",
+            "[int, circular]",
             "[niche_storage, int]",
             "int",
         ] {
@@ -343,7 +318,8 @@ mod tests {
 
             assert_eq!(
                 error.to_string(),
-                "bitflag integral configuration only supports storage overlays",
+                "bitflag integral configuration only supports storage overlays \
+                and features",
                 "{it}",
             );
             assert_eq!(
@@ -369,58 +345,53 @@ mod tests {
     }
 
     #[test]
-    fn root_rejects_an_overlay_other_than_a_plain_unsafe() {
-        for (overlay, at, expected) in [
-            (
-                "sequential",
-                "sequential",
-                "only the `unsafe` overlay is supported here, not `sequential`",
-            ),
-            ("[unsafe, unsafe]", "unsafe", "duplicated overlay"),
-            (
-                "unsafe { with = hash }",
-                "hash",
-                "`with` and `without` belong on the type itself here, not in \
-                the `unsafe` overlay",
-            ),
+    fn root_rejects_an_unknown_overlay_at_its_name() {
+        for name in [
+            "sequential",
+            "enum_storage",
+            "checked",
+            "serde",
+            "make_value",
+            "ordering",
         ] {
-            let it = format!("repr = u8, overlay = {overlay}");
+            let it = format!("repr = u8, overlay = [unsafe, {name}]");
             let this = syn::parse_str::<Cfg>(&it);
             assert!(this.is_err(), "{it}");
             let error = this.unwrap_err();
 
-            assert_eq!(error.to_string(), expected, "{it}");
+            assert_eq!(error.to_string(), "unknown overlay", "{it}");
             assert_eq!(
                 error.span().start().column,
-                it.rfind(at).unwrap(),
+                it.find(name).unwrap(),
                 "{it}",
             );
         }
     }
 
     #[test]
-    fn accepts_integral_storage_overlays() {
-        for overlay in [
-            "enum_storage",
-            "niche_storage",
-            "plain_storage",
+    fn root_takes_its_own_features_and_parts() {
+        for it in [
+            "overlay = [unsafe, debug, display, hash]",
+            "without = [debug, display, hash, make_value]",
+            "overlay = Display, without = Hash",
         ] {
-            let it = format!("integral = [domain = ..=3, overlay = {overlay}]");
-            let this = syn::parse_str::<Cfg>(&it);
+            let this = syn::parse_str::<Cfg>(it);
             assert!(this.is_ok(), "{it}: {:?}", this.err());
         }
     }
 
     #[test]
-    fn rejects_non_zero_in_integral() {
-        let error = syn::parse_str::<Cfg>("integral = [with = non_zero]")
-            .expect_err("bitflag values require a zero identity");
-
-        assert_eq!(
-            error.to_string(),
-            "`with = non_zero` is not supported; exclude zero in the \
-            `domain` instead",
-        );
+    fn accepts_integral_storage_overlays_and_features() {
+        for overlay in [
+            "enum_storage",
+            "niche_storage",
+            "plain_storage",
+            "[display, enum_storage, from_str, core_methods]",
+        ] {
+            let it = format!("integral = [domain = ..=3, overlay = {overlay}]");
+            let this = syn::parse_str::<Cfg>(&it);
+            assert!(this.is_ok(), "{it}: {:?}", this.err());
+        }
     }
 
     #[test]
@@ -526,7 +497,7 @@ mod tests {
 
     #[test]
     fn rejects_nested_serde_beside_the_root_serde() {
-        let it = "serde = auto, integral = [with = serde]";
+        let it = "serde = auto, integral = [overlay = serde]";
         let this = syn::parse_str::<Cfg>(it);
         let error = this.unwrap_err();
 
@@ -545,7 +516,7 @@ mod tests {
 
     #[test]
     fn rejects_nested_serde_before_the_root_serde() {
-        let it = "integral = [with = serde], serde = value";
+        let it = "integral = [overlay = serde], serde = value";
         let this = syn::parse_str::<Cfg>(it);
         let error = this.unwrap_err();
 
@@ -563,29 +534,15 @@ mod tests {
     }
 
     #[test]
-    fn duplicate_flags_report_the_repeated_identifier() {
-        let input = "with = [display, display, not_a_flag]";
+    fn repeated_part_is_rejected_at_the_repetition() {
+        let input = "without = [hash, debug, Hash]";
         let parsed = syn::parse_str::<Cfg>(input);
         let error = parsed.unwrap_err();
 
-        assert_eq!(error.to_string(), "duplicated flags", "{input}");
+        assert_eq!(error.to_string(), "duplicated part", "{input}");
         assert_eq!(
             error.span().start().column,
-            input.rfind("display").unwrap(),
-            "{input}",
-        );
-    }
-
-    #[test]
-    fn unknown_flag_precedes_a_later_duplicate() {
-        let input = "with = [not_a_flag, display, display]";
-        let parsed = syn::parse_str::<Cfg>(input);
-        let error = parsed.unwrap_err();
-
-        assert_eq!(error.to_string(), "unknown flag", "{input}");
-        assert_eq!(
-            error.span().start().column,
-            input.find("not_a_flag").unwrap(),
+            input.find("Hash").unwrap(),
             "{input}",
         );
     }
@@ -652,7 +609,7 @@ mod tests {
     #[test]
     fn raw_identifier_does_not_hide_a_bits_collision() {
         let source = "enum Perm { r#BITS = 1 }";
-        let input = "konst = false, repr = u8, with = external";
+        let input = "konst = false, repr = u8";
         let error = expansion_error(input, source);
 
         assert!(error.to_string().contains("`PermValue::BITS`"));
@@ -660,31 +617,32 @@ mod tests {
     }
 
     #[test]
-    fn rejects_bits_without_the_facet_without_constness() {
-        let input = "repr = u8, without = external, konst = false";
-        let source = "enum Perm { BITS = 1 }";
-        let error = expansion_error(input, source);
+    fn rejects_integral_features_of_a_number_at_their_name() {
+        for (name, expected) in [
+            (
+                "core_overflow",
+                "bitflag value types have no `core_overflow`; a set of flags \
+                keeps only `core_bits`",
+            ),
+            (
+                "core_ascii",
+                "bitflag value types have no `core_ascii`; a set of flags \
+                keeps only `core_bits`",
+            ),
+            ("sum_ops", "sum_ops requires a float type"),
+        ] {
+            let input = format!("integral = [overlay = {name}]");
+            let this = syn::parse_str::<Cfg>(&input);
+            assert!(this.is_err(), "{input}");
+            let error = this.unwrap_err();
 
-        assert!(error.to_string().contains("`PermValue::BITS`"));
-        assert_eq!(error.span().start().column, source.find("BITS").unwrap());
-    }
-
-    #[test]
-    fn rejects_a_core_group_other_than_core_bits() {
-        let input = "konst = false, repr = u8, integral = [with = core_math]";
-        let source = "enum Perm { Read = 1 }";
-        let error = expansion_error(input, source);
-
-        assert_eq!(
-            error.to_string(),
-            "bitflag value types have no `core_math`; a set of flags keeps \
-            only `core_bits`",
-        );
-        assert_eq!(
-            error.span().start().column,
-            input.find("core_math").unwrap(),
-            "{input}",
-        );
+            assert_eq!(error.to_string(), expected, "{input}");
+            assert_eq!(
+                error.span().start().column,
+                input.find(name).unwrap(),
+                "{input}",
+            );
+        }
     }
 
     #[test]
@@ -722,13 +680,13 @@ mod tests {
     #[test]
     fn rejects_friendship_trait_configuration() {
         let it = "
-            with = [trait_seal],
+            without = [trait_seal],
             integral = [konst = false]
         ";
 
         let error = syn::parse_str::<Cfg>(it).unwrap_err();
 
-        assert_eq!(error.to_string(), "unknown flag");
+        assert_eq!(error.to_string(), "unknown part");
     }
 
     #[test]
@@ -752,25 +710,15 @@ mod tests {
     }
 
     #[test]
-    fn with_and_without_reject_an_unknown_flag() {
+    fn overlay_and_without_reject_an_unknown_name() {
         for key in [
-            "with",
+            "overlay",
             "without",
         ] {
             let it = format!("{key} = [display_names]");
             let this = syn::parse_str::<Cfg>(&it);
             assert!(this.is_err(), "{it}");
         }
-    }
-
-    #[test]
-    fn rejects_conflicting_with_and_without_attributes() {
-        let it = "
-            with = [display],
-            without = [display]
-        ";
-        let this = syn::parse_str::<Cfg>(it);
-        assert!(this.is_err(), "{it}");
     }
 
     #[test]
@@ -807,28 +755,6 @@ mod tests {
             source.find("where").unwrap(),
             "{source}",
         );
-    }
-
-    #[test]
-    fn iterator_functions_carry_no_must_use() {
-        let source = "pub enum Flag { Read = 1 }";
-        let this = expand(source);
-        assert!(this.is_ok(), "{source}");
-        let expansion = this.unwrap().to_string();
-        let head_of = |function: &str| {
-            let at = expansion.find(function).unwrap_or(0);
-            let start = expansion[..at].rfind('}').map_or(0, |it| it + 1);
-            return &expansion[start..at];
-        };
-        let iterator = head_of("fn iter_known_flags (");
-        let option = head_of("fn from_bits (");
-
-        assert!(
-            iterator.contains("# [inline (always)]"),
-            "{source}: {iterator}"
-        );
-        assert!(!iterator.contains("# [must_use]"), "{source}: {iterator}");
-        assert!(option.contains("# [must_use]"), "{source}: {option}");
     }
 
     #[cfg(all(test, not(feature = "nightly")))]
@@ -869,28 +795,21 @@ mod wording {
     use crate::typ::bitflag::cfg::Cfg;
 
     #[test]
-    fn nested_integral_rejects_the_wording() {
-        for key in [
-            "message",
-            "noun",
-        ] {
-            let it = format!("integral = [{key} = \"access\"]");
-            let this = syn::parse_str::<Cfg>(&it);
-            assert!(this.is_err(), "{it}");
+    fn nested_integral_rejects_the_message() {
+        let it = "integral = [message = \"access\"]";
+        let this = syn::parse_str::<Cfg>(it);
+        assert!(this.is_err(), "{it}");
 
-            assert_eq!(
-                this.unwrap_err().to_string(),
-                format!(
-                    "{key} belongs on the bitflag root, not in integral = [..]"
-                ),
-                "{it}",
-            );
-        }
+        assert_eq!(
+            this.unwrap_err().to_string(),
+            "message belongs on the bitflag root, not in integral = [..]",
+            "{it}",
+        );
     }
 
     #[test]
-    fn root_rejects_a_quote_in_the_noun() {
-        let it = r#"noun = "user's access""#;
+    fn root_rejects_a_quote_in_the_message() {
+        let it = r#"message = "the user's access is wrong""#;
         let this = syn::parse_str::<Cfg>(it);
         assert!(this.is_err(), "{it}");
         assert_eq!(

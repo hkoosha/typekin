@@ -10,7 +10,10 @@ use proc_macro2::{
     Span,
     TokenStream,
 };
-use quote::quote;
+use quote::{
+    ToTokens as _,
+    quote,
+};
 use syn::LitInt;
 
 use crate::domain::int_form::Opaque;
@@ -29,6 +32,7 @@ use crate::machinery::lib::{
     Konsts,
     OnInvalid,
     Output,
+    lit_constructor,
 };
 use crate::machinery::names::generated;
 use crate::machinery::values::{
@@ -395,7 +399,8 @@ impl Maker {
     /// the type.
     pub(crate) fn make_fn_conv_into(&self) -> TokenStream {
         let cfg = &self.ctx.cfg;
-        if cfg.const_facet() || !cfg.flags.has(NumericFlag::Into) {
+        if cfg.konst_for(&[Konsts::Facet]) || !cfg.flags.has(NumericFlag::Into)
+        {
             return TokenStream::new();
         }
 
@@ -413,78 +418,6 @@ impl Maker {
             });
         }
         return methods;
-    }
-
-    /// `map` and `try_map`, which apply a function to the raw value and check
-    /// the result. Under `checked` there is only `try_map`. With `external`,
-    /// both come from the facet crate.
-    pub(crate) fn make_map(&self) -> TokenStream {
-        if !self.ctx.cfg.flags.has(NumericFlag::Map) {
-            return TokenStream::new();
-        }
-
-        let facet = self.ctx.cfg.facet().is_some();
-        let el = &self.el;
-        let raw_fn = &self.ctx.raw_fn;
-        let is_konst = self.ctx.cfg.konst_for(&[Konsts::Map]);
-        let konst = Konst::konst(is_konst);
-        let bound =
-            Konst::bound(is_konst, quote! { ::core::ops::FnOnce(#el) -> #el });
-        let callback = generated("__F");
-        let map = self.fixed_form().filter(|_| !facet).map(|_| {
-            let mapped = self.construction(
-                quote! { value },
-                Check::Validate,
-                OnInvalid::Panic(self.message(Failure::Map)),
-            );
-            let FnAttrs {
-                must_use,
-                track_caller,
-            } = FnAttrs::of(self.validation_panics(), Output::Value);
-            quote! {
-                #must_use
-                #[inline(always)]
-                #track_caller
-                pub #konst fn map<#callback>(
-                    self,
-                    function: #callback,
-                ) -> Self
-                where
-                    #callback: #bound,
-                {
-                    let value = function(#raw_fn(self));
-                    #mapped
-                }
-            }
-        });
-        let try_map = (!facet).then(|| {
-            let result = self.construction(
-                quote! { value },
-                Check::Validate,
-                OnInvalid::Err(self.rejected(quote! { value })),
-            );
-            let rejection = self.rejection();
-            let track_caller = self.track_rejecting_write();
-            quote! {
-                #[inline(always)]
-                #track_caller
-                pub #konst fn try_map<#callback>(
-                    self,
-                    function: #callback,
-                ) -> ::core::result::Result<Self, #rejection>
-                where
-                    #callback: #bound,
-                {
-                    let value = function(#raw_fn(self));
-                    #result
-                }
-            }
-        });
-        return quote! {
-            #try_map
-
-            #map
-        };
     }
 
     /// Whether the facet crate provides `map`: only if the type may panic.
@@ -571,7 +504,7 @@ impl Maker {
     /// `FIRST`: the smallest valid value. It needs no check, because it was
     /// calculated from the domain.
     pub(crate) fn make_first(&self) -> syn::Result<TokenStream> {
-        if !self.ctx.cfg.flags.has(NumericFlag::First) {
+        if !self.ctx.cfg.flags.has(NumericFlag::Counter) {
             return Ok(TokenStream::new());
         }
 
@@ -661,35 +594,24 @@ impl Maker {
     /// `next`, `saturating_next` and `checked_next`, unless the facet crate
     /// provides them.
     pub(crate) fn make_counter(&self) -> TokenStream {
-        let cfg = &self.ctx.cfg;
-        match self.counter_placement(Site::Inherent) {
-            Placement::Inline => {}
-            Placement::FacetDefault | Placement::FacetOverride => {
-                return TokenStream::new();
-            }
+        if !self.ctx.cfg.flags.has(NumericFlag::Counter)
+            || self.counter_placement(Site::Inherent) != Placement::Inline
+        {
+            return TokenStream::new();
         }
         let names = &self.ctx.names;
-        let next = cfg.flags.has(NumericFlag::FnNext).then(|| {
-            let name = names.get(NumericName::NextFn);
-            return self.next_tokens(&name, Site::Inherent);
-        });
-        let saturating =
-            cfg.flags.has(NumericFlag::FnSaturatingNext).then(|| {
-                let name = names.get(NumericName::SaturatingNextFn);
-                return self.bounded_next_tokens(
-                    &name,
-                    Site::Inherent,
-                    Miss::Saturate,
-                );
-            });
-        let checked = cfg.flags.has(NumericFlag::FnCheckedNext).then(|| {
-            let name = names.get(NumericName::CheckedNextFn);
-            return self.bounded_next_tokens(
-                &name,
-                Site::Inherent,
-                Miss::Check,
-            );
-        });
+        let next =
+            self.next_tokens(&names.get(NumericName::NextFn), Site::Inherent);
+        let saturating = self.bounded_next_tokens(
+            &names.get(NumericName::SaturatingNextFn),
+            Site::Inherent,
+            Miss::Saturate,
+        );
+        let checked = self.bounded_next_tokens(
+            &names.get(NumericName::CheckedNextFn),
+            Site::Inherent,
+            Miss::Check,
+        );
         return quote! {
             #next
             #saturating
@@ -725,7 +647,7 @@ impl Maker {
         let raw_fn = &self.ctx.raw_fn;
         let el = &self.el;
         let expression = &body.tokens;
-        let result = self.constructed(body.fails, translation, quote! { it });
+        let result = self.constructed(&body, translation, quote! { it });
         return quote! {
             #doc
             #must_use
@@ -757,7 +679,7 @@ impl Maker {
             ),
             false => {
                 let constructed =
-                    self.constructed(false, Translation::Pass, quote! { it });
+                    self.constructed(&body, Translation::Pass, quote! { it });
                 miss.found(constructed)
             }
         };
@@ -1115,6 +1037,22 @@ impl Maker {
                 #body
             }
         };
+    }
+
+    /// `__make_or_panic`: makes the type from its primitive and panics if the
+    /// value is not valid. `lit!` calls it in a constant, so the panic stops
+    /// the build. Written only if `try_make` is `const`, and not if you wrote
+    /// the type yourself.
+    pub(crate) fn make_fn_make_or_panic(&self) -> TokenStream {
+        if !self.ctx.cfg.try_make_konst() || self.ctx.cfg.user_declared {
+            return TokenStream::new();
+        }
+        let name = self.ctx.names.get(NumericName::MakeOrPanic);
+        return lit_constructor(
+            &name,
+            &self.el.to_token_stream(),
+            &self.message(Failure::Value),
+        );
     }
 
     /// The body of `try_make`, and its `#[track_caller]`. The facet crate's

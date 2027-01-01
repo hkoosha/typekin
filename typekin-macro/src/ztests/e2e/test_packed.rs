@@ -627,11 +627,6 @@ mod traits {
     }
 
     #[test]
-    fn inline_records_do_not_implement_the_facet_trait() {
-        assert_not_impl!(Slack: typekin::facet::Typekin);
-    }
-
-    #[test]
     fn records_with_equal_fields_are_equal() {
         let first = gapped_sample();
         let second = Gapped::make(first.fields());
@@ -787,7 +782,7 @@ mod constness {
     }
 
     #[test]
-    fn an_inline_record_reads_a_facet_field_in_const_code() {
+    fn a_record_reads_its_field_in_const_code() {
         const RAW: u16 = 0x2001;
         const ELEVEN: Eleven = match ElevenHolder::try_make(RAW) {
             Ok(record) => record.eleven(),

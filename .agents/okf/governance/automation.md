@@ -9,10 +9,9 @@ sources:
 
 ## Entrypoints
 
-- `xscript/`: scripts that ADRs rely on, such as `facet_bench.py` (the measurement gate of ADR 0038),
-  `macro_cost_bench.py` (expansion size and compile time; gate M of ADR 0041), and `asm_layout.py` (ADR
+- `xscript/`: scripts that ADRs rely on, such as `macro_cost_bench.py` (expansion size and compile time) and `asm_layout.py` (ADR
   0040's batched-against-per-case assembly check), and the lanes `facet_gen.sh`, `msrv.sh` (downstream consumers on
-  exactly the `rust-version`, in the default and the inline mode), `compat/mixed.sh` (a graph mixing the three
+  exactly the `rust-version`), `compat/mixed.sh` (a graph mixing both
   modes), and `compat/latest_deps.sh` (the newest compatible dependencies, in a copy).
   `.gitlab-ci.DISABLED_BUT_KEPT_UPDATED.yml` holds a pipeline for these lanes, disabled: keep it
   current, do not enable it.

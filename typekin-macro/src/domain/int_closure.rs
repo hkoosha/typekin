@@ -2,9 +2,7 @@
 //! have to be checked.
 //!
 //! For `..=100`, `a / b` can never be more than 100. So the generated code just
-//! divides. But `a + b` can be 200, so it has to be checked. With
-//! `prove = [add]` that is an error, and the message shows an example:
-//! `1 + 100 = 101`.
+//! divides. But `a + b` can be 200, so it has to be checked.
 //!
 //! # How it works
 //!
@@ -27,10 +25,6 @@
 //! The range of the results can be too large, but never too small. So the proof
 //! can miss something that is true. But it must never say yes if the answer is
 //! no, because then a type could hold a value that is not valid.
-//!
-//! If there is no proof, this file looks for an example where the result is not
-//! valid. It only tries values near the ends of the ranges, so it doesn't
-//! always find one.
 
 use std::cell::{
     OnceCell,
@@ -50,7 +44,6 @@ use typekin_proof::internal::int_within::{
 };
 
 use crate::domain::int::{
-    Bound,
     RNode,
     ResolvedDomain,
 };
@@ -60,16 +53,12 @@ use crate::domain::int_form::{
     first_member,
     last_member,
 };
-use crate::machinery::runner::spelled;
 use crate::machinery::values::{
     Int,
     IntTy,
     IntervalSet,
     Width,
 };
-
-/// How many ranges are used to look for an example.
-const CANDIDATE_PIECES: usize = 16;
 
 /// How many ranges an operand may have, if `work` pairs may be checked. If both
 /// sides are values of the type, their number is multiplied. If there are more
@@ -83,35 +72,6 @@ fn parts(
         Operand::Every | Operand::ShiftAmount | Operand::Unary => work,
     }
     .max(1);
-}
-
-/// The answer.
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub(crate) enum Closure {
-    /// Every result is valid.
-    Proven,
-
-    /// Nothing can be said, because the domain can't be written as ranges. This
-    /// is the part of it that is the reason, such as `count_ones in {1}`.
-    Ineligible(String),
-
-    /// Not proven, and this is an example. `all_widths` says whether it is one
-    /// for a `usize` of any size.
-    Refuted {
-        lhs: Int,
-        rhs: Option<Int>,
-        result: Int,
-        width: Width,
-        all_widths: bool,
-    },
-
-    /// Not proven, but there is no example. The results are somewhere in
-    /// `lo..=hi`.
-    Unknown { lo: Int, hi: Int, width: Width },
-
-    /// Not proven and without an example, because the domain has more ranges
-    /// than `MAX_PIECES`. Nothing is known about the results.
-    TooManyPieces,
 }
 
 /// What is known about a result (ADR 0005).
@@ -345,18 +305,6 @@ impl Ext {
         };
     }
 
-    /// The nearest value of the type.
-    fn clamped(
-        self,
-        ty: IntTy,
-    ) -> Int {
-        return match self {
-            Self::Below => ty.min,
-            Self::Above => ty.max,
-            Self::Exact(it) => it.clamp(ty.min, ty.max),
-        };
-    }
-
     /// The number, if it is known that it fits.
     fn exact(self) -> Int {
         let Self::Exact(it) = self
@@ -420,95 +368,20 @@ fn exact(
     };
 }
 
-/// The result of a shift. `None` if there is none.
-fn shift(
-    op: IntOp,
-    policy: OverflowPolicy,
-    ty: IntTy,
-    lhs: Int,
-    amount: Int,
-) -> Option<Int> {
-    let bits = Int::NonNegative(ty.bits as u128);
-    let in_range = !amount.is_negative() && amount < bits;
-    let amount = match (unbounded(op), policy) {
-        (false, OverflowPolicy::Wrapping) => amount
-            .checked_rem_euclid(bits)
-            .expect("nonzero width")
-            .magnitude() as u32,
-        (false, _) => match in_range {
-            true => amount.magnitude() as u32,
-            false => return None,
-        },
-        // A negative number is very large as a `u32`.
-        (true, _) => match in_range {
-            true => amount.magnitude() as u32,
-            false => ty.bits,
-        },
-    };
-    return Some(match shifts_left(op) {
-        true => ty.wrap(lhs.pattern().checked_shl(amount).unwrap_or(0)),
-        false => lhs.shr_floor(amount),
-    });
-}
-
-/// The result as the type calculates it. `None` if the operation panics or
-/// returns `None`. For a shift, `rhs` is the number of bits.
-#[testable]
-fn eval(
-    op: IntOp,
-    policy: OverflowPolicy,
-    ty: IntTy,
-    lhs: Int,
-    rhs: Option<Int>,
-) -> Option<Int> {
-    if is_shift(op) {
-        return shift(op, policy, ty, lhs, rhs.expect("shift amount"));
-    }
-    if policy == OverflowPolicy::Wrapping {
-        let (left, right) = (lhs.pattern(), rhs.map(Int::pattern));
-        let wrapped = match op {
-            IntOp::Add => right.map(|it| left.wrapping_add(it)),
-            IntOp::Sub => right.map(|it| left.wrapping_sub(it)),
-            IntOp::Mul => right.map(|it| left.wrapping_mul(it)),
-            _ => None,
-        };
-        if let Some(it) = wrapped {
-            return Some(ty.wrap(it));
-        }
-    }
-
-    let value = exact(op, ty, lhs, rhs)?;
-    if policy == OverflowPolicy::Checked
-        && matches!(op, IntOp::Rem | IntOp::RemEuclid)
-        && ty.signed
-        && lhs == ty.min
-        && rhs == Some(Int::Negative(1))
-    {
-        return None;
-    }
-    return match policy {
-        OverflowPolicy::Checked => match value {
-            Ext::Exact(it) if ty.contains(it) => Some(it),
-            _ => None,
-        },
-        OverflowPolicy::Wrapping => Some(ty.wrap(value.exact().pattern())),
-        OverflowPolicy::Saturating => Some(value.clamped(ty)),
-    };
-}
-
 // =============================================================================
 // Eligibility
 
 impl ResolvedDomain {
-    /// Whether every result of this operation is valid. `work` limits how many
-    /// pairs of ranges are checked for each width.
-    pub(crate) fn closure(
+    /// Whether every result of this operation is valid. `false` if that can't be
+    /// proven, for example because the domain can't be written as ranges. `work`
+    /// limits how many pairs of ranges are checked for each width.
+    pub(crate) fn closed(
         &self,
         op: IntOp,
         rhs: Operand,
         policy: OverflowPolicy,
         work: usize,
-    ) -> Closure {
+    ) -> bool {
         match rhs {
             Operand::Unary => assert!(is_unary(op), "{op:?} is binary"),
             Operand::ShiftAmount => {
@@ -523,17 +396,18 @@ impl ResolvedDomain {
             "{op:?} {policy:?} {rhs:?} has no written evidence"
         );
 
-        let first = match self.closure_form(Width::ALL[0]) {
-            Ok(form) => form,
-            Err(atom) => return Closure::Ineligible(atom.clone()),
+        let Some(first) = self.closure_form(Width::ALL[0])
+        else {
+            return false;
         };
         let mut forms = [first; Width::COUNT];
         for width in Width::ALL.into_iter().skip(1) {
             if self.analysis(width) != 0 {
-                forms[width.index()] = match self.closure_form(width) {
-                    Ok(form) => form,
-                    Err(atom) => return Closure::Ineligible(atom.clone()),
+                let Some(form) = self.closure_form(width)
+                else {
+                    return false;
                 };
+                forms[width.index()] = form;
             }
         }
 
@@ -564,27 +438,22 @@ impl ResolvedDomain {
         });
     }
 
-    /// The valid values as ranges, or the part of the domain that is the reason
-    /// why that's not possible. Only computed once.
+    /// The valid values as ranges. `None` if that's not possible. Only computed
+    /// once.
     #[testable]
     fn closure_form(
         &self,
         width: Width,
-    ) -> Result<&Form, &String> {
+    ) -> Option<&Form> {
         let index = self.analysis(width);
         return self.closure_forms[index]
             .get_or_init(|| {
                 let node = &self.per_width[index];
                 let ty = self.subject.at(width);
                 if let Some(it) = plain_intervals(node, ty) {
-                    return Ok(Form::of_intervals(&IntervalSet::new(it)));
+                    return Some(Form::of_intervals(&IntervalSet::new(it)));
                 }
-                return match self.values(width) {
-                    Ok(form) => Ok(form.clone()),
-                    Err(_) => Err(blocking_atom(node, ty, &|it| {
-                        return self.node_values(it, width).is_ok();
-                    })),
-                };
+                return self.values(width).ok().cloned();
             })
             .as_ref();
     }
@@ -602,7 +471,7 @@ impl ResolvedDomain {
             let ty = self.subject.at(width);
             return self
                 .closure_form(width)
-                .is_ok_and(|it| holds(width, ty, it));
+                .is_some_and(|it| holds(width, ty, it));
         });
     }
 
@@ -649,7 +518,7 @@ impl ResolvedDomain {
     }
 }
 
-/// Does the work of `closure`. It accepts integers of any size. So the tests
+/// Does the work of `closed`. It accepts integers of any size. So the tests
 /// can try every possible domain for very small ones. `operands` must always be
 /// used with the same `types` and `forms`.
 #[testable]
@@ -661,7 +530,7 @@ fn analyze(
     forms: [&Form; Width::COUNT],
     work: usize,
     operands: &OperandCache,
-) -> Closure {
+) -> bool {
     let analysis = Analysis {
         op,
         rhs,
@@ -682,34 +551,10 @@ fn analyze(
                 && std::ptr::eq(forms[*it], forms[index]);
         });
     });
-    let mut verdicts =
-        Vec::<Result<(), Option<(Int, Int)>>>::with_capacity(Width::COUNT);
-    for width in Width::ALL {
-        verdicts.push(match same[width.index()] {
-            Some(it) => verdicts[it],
-            None => analysis.prove(width, operands),
-        });
-    }
-    let failures = Width::ALL
-        .into_iter()
-        .zip(verdicts)
-        .filter_map(|(width, it)| it.err().map(|hull| (width, hull)))
-        .collect::<Vec<_>>();
-    if failures.is_empty() {
-        return Closure::Proven;
-    }
-    for (width, _) in &failures {
-        if same[width.index()].is_some() {
-            continue;
-        }
-        if let Some(refuted) = analysis.refute(*width) {
-            return refuted;
-        }
-    }
-    return match failures[0] {
-        (width, Some((lo, hi))) => Closure::Unknown { lo, hi, width },
-        (_, None) => Closure::TooManyPieces,
-    };
+    return Width::ALL.into_iter().all(|width| {
+        return same[width.index()].is_some()
+            || analysis.prove(width, operands);
+    });
 }
 
 /// The same as `fits`, for one type and these ranges.
@@ -782,115 +627,6 @@ pub(crate) fn plain_intervals(
             Some(result)
         }
         _ => None,
-    };
-}
-
-/// The part of the domain that can't be written as ranges, as text. If only the
-/// whole is the problem, this is all of it.
-fn blocking_atom(
-    node: &RNode,
-    ty: IntTy,
-    readable: &impl Fn(&RNode) -> bool,
-) -> String {
-    let first = |items: &[RNode]| {
-        return items
-            .iter()
-            .find(|it| plain_intervals(it, ty).is_none() && !readable(it))
-            .map(|it| blocking_atom(it, ty, readable));
-    };
-    return match node {
-        RNode::Or(items) | RNode::And(items) => {
-            first(items).unwrap_or_else(|| render(node))
-        }
-        _ => render(node),
-    };
-}
-
-// -----------------------------------------------------------------------------
-// Rendering of the blocking atom
-
-/// A range as text. `1.. & !{1}` was simplified to `> 1`, so it is written back
-/// like that.
-fn render_range(
-    lo: &Option<Bound>,
-    hi: &Option<Bound>,
-) -> String {
-    let hi_part = |it: &Bound| {
-        let op = if it.inclusive { "..=" } else { ".." };
-        return format!("{op}{}", spelled(&it.tokens));
-    };
-    return match (lo, hi) {
-        (Some(lo), Some(hi)) if lo.value == hi.value && lo.inclusive => {
-            format!("{{{}}}", spelled(&lo.tokens))
-        }
-        (Some(lo), hi) => {
-            let range = format!(
-                "{}{}",
-                spelled(&lo.tokens),
-                hi.as_ref().map_or(String::from(".."), hi_part)
-            );
-            match lo.inclusive {
-                true => range,
-                false => format!("{range} & !{{{}}}", spelled(&lo.tokens)),
-            }
-        }
-        (None, Some(hi)) => hi_part(hi),
-        (None, None) => String::from(".."),
-    };
-}
-
-/// A part as text, in parentheses if needed.
-fn render_operand(node: &RNode) -> String {
-    let compound = match node {
-        RNode::Or(_) | RNode::And(_) => true,
-        RNode::Interval { operand, lo, .. } => {
-            !operand.is_subject() || lo.as_ref().is_some_and(|it| !it.inclusive)
-        }
-        RNode::Ne { operand, .. } | RNode::Divisible { operand, .. } => {
-            !operand.is_subject()
-        }
-        _ => false,
-    };
-    return match compound {
-        true => format!("({})", render(node)),
-        false => render(node),
-    };
-}
-
-/// The domain as text. It is close to what you wrote, but not always the same.
-fn render(node: &RNode) -> String {
-    let image = |operand: &crate::domain::int::Operand, values: String| {
-        return match (operand.is_subject(), values.contains(" & ")) {
-            (true, _) => values,
-            (false, false) => format!("{} in {values}", operand.key.text()),
-            (false, true) => format!("{} in ({values})", operand.key.text()),
-        };
-    };
-    let list = |items: &[RNode], separator: &str| {
-        let items = items.iter().map(render_operand).collect::<Vec<_>>();
-        return items.join(separator);
-    };
-    return match node {
-        RNode::Const(value) => value.to_string(),
-        RNode::Or(items) => list(items, " | "),
-        RNode::And(items) => list(items, " & "),
-        RNode::Not(inner) => format!("!({})", render(inner)),
-        RNode::Interval { operand, lo, hi } => {
-            image(operand, render_range(lo, hi))
-        }
-        RNode::Ne {
-            operand, tokens, ..
-        } => image(operand, format!("!{{{}}}", spelled(tokens))),
-        RNode::Divisible {
-            operand,
-            tokens,
-            negated,
-            ..
-        } => {
-            let bang = if *negated { "!" } else { "" };
-            image(operand, format!("{bang}mul({})", spelled(tokens)))
-        }
-        RNode::Predicate { name, .. } => name.to_string(),
     };
 }
 
@@ -1469,34 +1205,28 @@ impl Analysis<'_> {
         return rhs;
     }
 
-    /// Whether every result is valid for this width. If not, the error is the
-    /// range of the results, or `None` if the domain has too many ranges.
+    /// Whether every result is valid for this width.
     fn prove(
         &self,
         width: Width,
         operands: &OperandCache,
-    ) -> Result<(), Option<(Int, Int)>> {
+    ) -> bool {
         let ty = self.types[width.index()];
         let form = self.forms[width.index()];
         // If everything is valid, the result is too.
         if form.pieces.is_empty() || form.interval() == Some((ty.min, ty.max)) {
-            return Ok(());
+            return true;
         }
         // Too many ranges, for example a long `{…}` (E27).
         if form.pieces.len() > MAX_PIECES {
-            return Err(None);
+            return false;
         }
         let results = operands.with(width, form, self.parts, |parts| {
             let rhs = self.rhs_parts(ty, parts);
             return self.results(ty, parts.split(), rhs);
         });
         let target = OnceCell::new();
-        if results.iter().all(|it| it.within(form, &target, ty)) {
-            return Ok(());
-        }
-        let lo = results.iter().map(|it| it.lo).min().expect("a result");
-        let hi = results.iter().map(|it| it.hi).max().expect("a result");
-        return Err(Some((lo, hi)));
+        return results.iter().all(|it| it.within(form, &target, ty));
     }
 
     /// The ranges of the results.
@@ -1665,131 +1395,6 @@ impl Analysis<'_> {
         // After an overflow it can be any value, but they may still have
         // something in common (E20).
         push(ty.min, ty.max, congruence.wrapped(ty));
-    }
-
-    // -------------------------------------------------------------------------
-    // Counterexamples
-
-    /// Values to try: those near 0, near the ends of the type, and near the
-    /// ends of the ranges. `neighbors` also adds the ones just outside of the
-    /// ranges.
-    fn candidates(
-        &self,
-        width: Width,
-        ty: IntTy,
-        neighbors: bool,
-        admits: impl Fn(Int) -> bool,
-    ) -> Vec<Int> {
-        let mut values = vec![
-            Int::NonNegative(0),
-            Int::NonNegative(1),
-            Int::NonNegative(2),
-            Int::Negative(1),
-            Int::Negative(2),
-            ty.min,
-            ty.max,
-        ];
-        values.extend(ty.min.successor());
-        values.extend(ty.max.predecessor());
-        let form = &self.forms[width.index()];
-        let step = Int::NonNegative(form.modulus);
-        for piece in form.pieces.iter().take(CANDIDATE_PIECES) {
-            let (lo, hi) = (piece.lo, piece.hi);
-            values.extend([
-                lo,
-                hi,
-            ]);
-            values.extend(lo.successor());
-            values.extend(hi.predecessor());
-            values.extend(lo.checked_add(step));
-            values.extend(hi.checked_sub(step));
-            if neighbors {
-                values.extend(lo.predecessor());
-                values.extend(hi.successor());
-            }
-        }
-        values.retain(|it| admits(*it));
-        values.sort();
-        values.dedup();
-        return values;
-    }
-
-    /// Looks for operands with a result that is not valid. If possible, one
-    /// that works for every width.
-    fn refute(
-        &self,
-        width: Width,
-    ) -> Option<Closure> {
-        let ty = self.types[width.index()];
-        let form = &self.forms[width.index()];
-        let member = |it: Int| form.contains(it);
-        let lhs = self.candidates(width, ty, false, member);
-        let rhs = match self.rhs {
-            Operand::Unary => vec![None],
-            Operand::ShiftAmount => (0..=ty.bits as u128 + 1)
-                .map(|it| Some(Int::NonNegative(it)))
-                .collect(),
-            Operand::Valid => self
-                .candidates(width, ty, false, member)
-                .into_iter()
-                .map(Some)
-                .collect(),
-            Operand::Every => self
-                .candidates(width, ty, true, |it| ty.contains(it))
-                .into_iter()
-                .map(Some)
-                .collect(),
-        };
-
-        let mut first = None;
-        for l in &lhs {
-            for r in &rhs {
-                let Some(result) = eval(self.op, self.policy, ty, *l, *r)
-                else {
-                    continue;
-                };
-                if form.contains(result) {
-                    continue;
-                }
-                let all_widths = self.refutes_everywhere(*l, *r, result);
-                let refuted = Closure::Refuted {
-                    lhs: *l,
-                    rhs: *r,
-                    result,
-                    width,
-                    all_widths,
-                };
-                if all_widths {
-                    return Some(refuted);
-                }
-                first.get_or_insert(refuted);
-            }
-        }
-        return first;
-    }
-
-    /// Whether this is an example for every width.
-    fn refutes_everywhere(
-        &self,
-        lhs: Int,
-        rhs: Option<Int>,
-        result: Int,
-    ) -> bool {
-        return Width::ALL.into_iter().all(|width| {
-            let ty = self.types[width.index()];
-            let form = &self.forms[width.index()];
-            let rhs_valid = match (self.rhs, rhs) {
-                (Operand::Valid, Some(it)) => form.contains(it),
-                (Operand::Every, Some(it)) => ty.contains(it),
-                (Operand::ShiftAmount, Some(it)) => !it.is_negative(),
-                (Operand::Unary, None) => true,
-                _ => false,
-            };
-            return form.contains(lhs)
-                && rhs_valid
-                && eval(self.op, self.policy, ty, lhs, rhs) == Some(result)
-                && !form.contains(result);
-        });
     }
 }
 

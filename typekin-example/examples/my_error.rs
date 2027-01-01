@@ -1,7 +1,8 @@
 //! `error = Name`: generated error types instead of the raw value and `()`,
 //! each with a fixed message that names the type and its validation. The
 //! message is static; `Display` appends the rejected value after `: ` and
-//! names the function that rejects it. `noun` words the messages for your users.
+//! names the function that rejects it. `message`
+//! words the rejection for your users.
 
 #![cfg_attr(
     feature = "nightly",
@@ -46,7 +47,7 @@ pub struct IntervalMs(u32);
 
 #[typekin::integral(
     domain = 1..=10,
-    noun = "retry limit",
+    message = "retries must be 1 to 10",
     error = RetryLimitError,
 )]
 pub struct RetryLimit(u8);
@@ -97,9 +98,9 @@ fn main() {
         "IntervalMs: value not in 200..=60000: 70000",
     );
 
-    // `noun` replaces `RetryLimit: value`.
+    // `message` replaces the fixed part.
     let limit = RetryLimit::try_make(50).unwrap_err();
-    assert_eq!(limit.to_string(), "retry limit not in 1..=10: 50");
+    assert_eq!(limit.to_string(), "retries must be 1 to 10: 50");
 
     // `FromStr` fails with a zero-sized error, as `()` does.
     let parsed = "soon".parse::<IntervalMs>();

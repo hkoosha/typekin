@@ -1,5 +1,5 @@
-//! The traits typekin's generated code implements under `with = external` (ADR
-//! 0038), reached as `typekin::facet` through `typekin`'s `facet` feature.
+//! The traits typekin's generated code implements (ADR 0038), reached as
+//! `typekin::facet`.
 //!
 //! [`Typekin`] is the base every facet trait builds on: a raw value, the
 //! validation of `try_construct`, and the failure messages facet code
@@ -27,14 +27,6 @@
 //! [`Typekin::Conversions`] selects the named lossless conversions. Use
 //! a [`conversions`] alias or [`Targets`] for a hand-written impl. A
 //! standard conversion alone does not add a named method.
-//!
-//! A facet type's API is not the inline one under another name. A
-//! forward group the facet crate provides carries every `checked_*` twin of
-//! its rows, where the inline type has one only for a forward that can
-//! fail or under `checked_all`.
-//!
-//! The `traits` feature is on by default. `typekin` enables it through
-//! its `facet` feature.
 
 #![no_std]
 // A method of a primitive trait calls the primitive's own method of the same
@@ -61,23 +53,22 @@ extern crate std;
 #[cfg(feature = "alloc")]
 extern crate alloc;
 
-#[cfg(all(feature = "traits", feature = "nightly"))]
+#[cfg(feature = "nightly")]
 mod gen_nightly;
-#[cfg(all(feature = "traits", feature = "nightly"))]
+#[cfg(feature = "nightly")]
 mod gen_num_nightly;
-#[cfg(all(feature = "traits", not(feature = "nightly")))]
+#[cfg(not(feature = "nightly"))]
 mod gen_num_stable;
-#[cfg(all(feature = "traits", not(feature = "nightly")))]
+#[cfg(not(feature = "nightly"))]
 mod gen_stable;
 
-#[cfg(all(feature = "traits", feature = "nightly"))]
+#[cfg(feature = "nightly")]
 pub use gen_nightly::*;
-#[cfg(all(feature = "traits", not(feature = "nightly")))]
+#[cfg(not(feature = "nightly"))]
 pub use gen_stable::*;
 
 /// The primitives as traits: the functions typekin forwards, core's checked
 /// operators, the constants, and the exact conversions between them.
-#[cfg(feature = "traits")]
 pub mod num {
     #[cfg(feature = "nightly")]
     pub use crate::gen_num_nightly::*;
@@ -88,7 +79,6 @@ pub mod num {
 /// Panics with `message` alone, the way all facet code panics: through
 /// `Option::expect`, so the call site passes the message to core's cold
 /// `expect_failed` and formats nothing (ADR 0038).
-#[cfg(feature = "traits")]
 #[inline(always)]
 #[track_caller]
 #[allow(

@@ -52,8 +52,8 @@ is what permits an arbitrary editing closure rather than only operations with ch
 - Returning a string on rejection would either require saving the original or give the caller the invalid candidate.
 - Callback filters on a literal domain would make a listed spelling insufficient to establish membership.
 - Mirrored equality on `str` could change type inference in unrelated comparisons.
-- Separate type constants or accessors for validation facts would occupy names and separate the facts from the
-  assurance that they hold (ADR 0026).
+- Separate type constants or accessors for validation facts would occupy names and separate the facts from the assurance
+  that they hold (ADR 0026).
 
 ## Consequences
 

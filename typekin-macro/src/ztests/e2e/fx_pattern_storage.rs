@@ -41,12 +41,10 @@ pub(crate) const READING: Reading = match Reading::try_make(7) {
     Err(_) => panic!("7 is in the domain"),
 };
 
-/// Without the facet crate: the hand-written `Clone` and the comparisons are
-/// const impls.
+/// The hand-written `Clone` and the comparisons are const impls.
 #[typekin::integral(
     domain = ..=100,
     overlay = [pattern_storage, unsafe],
-    without = external,
 )]
 pub(crate) struct Konstant(u32);
 

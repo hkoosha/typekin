@@ -34,7 +34,7 @@ mod tests {
 
     #[test]
     fn automatic_usize_friend_uses_defaults_only_at_16_and_32_bits() {
-        let cfg = syn::parse_quote! { konst = false, with = external };
+        let cfg = syn::parse_quote! { konst = false };
         let item = syn::parse_quote! { struct Word(u32); };
         let expansion = ekran(Box::new(cfg), item);
         assert!(expansion.is_ok());

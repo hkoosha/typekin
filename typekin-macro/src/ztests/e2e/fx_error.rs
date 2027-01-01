@@ -27,7 +27,7 @@ pub(crate) fn size_of_output<T>(_operation: impl FnOnce() -> T) -> usize {
     domain = 200..=60000,
     friend = Make for u16,
     error = DelayError,
-    with = core_overflowing,
+    overlay = core_overflow,
 )]
 pub(crate) struct Delay(u32);
 
@@ -35,7 +35,7 @@ pub(crate) struct Delay(u32);
 #[typekin::integral(
     domain = 200..=60000,
     friend = Make for u16,
-    with = core_overflowing,
+    overlay = core_overflow,
 )]
 pub(crate) struct PlainDelay(u32);
 
@@ -116,9 +116,8 @@ pub(crate) struct PlainGauge(u32);
 /// A float fold passing the enum on.
 #[typekin::ieee_float(
     konst = false,
-    overlay = checked,
+    overlay = [checked, sum_ops],
     domain = 0.0..=1.0,
-    with = sum,
     error = PortionError,
 )]
 pub(crate) struct Portion(f64);
@@ -161,7 +160,6 @@ pub(crate) struct PlainStretch(u32);
 
 /// Const operators passing the enum on.
 #[typekin::integral(
-    without = external,
     overlay = checked,
     domain = 1..=100,
     error = ConstScoreError,

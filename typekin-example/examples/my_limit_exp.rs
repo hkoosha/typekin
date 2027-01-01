@@ -35,39 +35,6 @@ mod __reply_payload_limit {
     #[doc(hidden)]
     pub struct ReplyPayloadLimitItems;
 
-    #[doc = " A compile-time checked [`ReplyPayloadLimit`] literal."]
-    #[allow(unused_macros)]
-    macro_rules! reply_payload_limit {
-        (const $value: expr) => {
-            const {
-                {
-                    #[allow(clippy::redundant_pattern)]let __value = match ReplyPayloadLimit::try_make($value){
-                        ::core::result::Result::Ok(__value@_) => {
-                            const _: () =  ::core::assert!(<ReplyPayloadLimit as ::typekin::proof::IntKin> ::DOMAIN.declaration()==17237114750354605367u64);
-                            __value
-                        }::core::result::Result::Err(_) =>  ::core::panic!("{}", ::core::concat!("ReplyPayloadLimit: literal not in 1..=65535: ", ::core::stringify!($value)),),
-                    };
-                    __value
-                }
-            }
-        };
-        ($value: expr) => {
-            {
-                const __TYPEKIN_LIT_EF36888A0F884537: ReplyPayloadLimit = {
-                    #[allow(clippy::redundant_pattern)]let __value = match ReplyPayloadLimit::try_make($value){
-                        ::core::result::Result::Ok(__value@_) => {
-                            const _: () =  ::core::assert!(<ReplyPayloadLimit as ::typekin::proof::IntKin> ::DOMAIN.declaration()==17237114750354605367u64);
-                            __value
-                        }::core::result::Result::Err(_) =>  ::core::panic!("{}", ::core::concat!("ReplyPayloadLimit: literal not in 1..=65535: ", ::core::stringify!($value)),),
-                    };
-                    __value
-                };
-                __TYPEKIN_LIT_EF36888A0F884537
-            }
-        };
-    }
-    #[allow(unused_imports)]
-    pub(crate) use reply_payload_limit;
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
     #[allow(private_bounds)]
@@ -334,6 +301,20 @@ mod __reply_payload_limit {
                 }
                 return Err(it);
             }
+            #[doc(hidden)]
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn __make_or_panic(value: usize) -> Self {
+                return match Self::try_make(value) {
+                    Ok(value) => value,
+                    Err(_) => {
+                        core::panic!(
+                            "ReplyPayloadLimit: value not in 1..=65535"
+                        )
+                    }
+                };
+            }
         }
         impl ReplyPayloadLimitItems {
             #[must_use]
@@ -414,8 +395,7 @@ mod __reply_payload_limit {
                             }
                         }),
                     )
-                    .with_domain_dsl("1..=65535")
-                    .with_declaration(17237114750354605367u64);
+                    .with_domain_dsl("1..=65535");
             #[cfg(target_pointer_width = "32")]
             const DOMAIN: typekin::proof::IntDomain<Self> =
                 typekin::proof::IntDomain::of_unsigned(usize::BITS)
@@ -440,8 +420,7 @@ mod __reply_payload_limit {
                             }
                         }),
                     )
-                    .with_domain_dsl("1..=65535")
-                    .with_declaration(17237114750354605367u64);
+                    .with_domain_dsl("1..=65535");
             #[cfg(target_pointer_width = "64")]
             const DOMAIN: typekin::proof::IntDomain<Self> =
                 typekin::proof::IntDomain::of_unsigned(usize::BITS)
@@ -466,8 +445,7 @@ mod __reply_payload_limit {
                             }
                         }),
                     )
-                    .with_domain_dsl("1..=65535")
-                    .with_declaration(17237114750354605367u64);
+                    .with_domain_dsl("1..=65535");
         }
         impl AsRef<usize> for ReplyPayloadLimit {
             #[inline(always)]
@@ -635,6 +613,26 @@ mod __reply_payload_limit {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
+        impl core::fmt::LowerExp for ReplyPayloadLimit {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                let raw = Self::raw(*self);
+                return core::fmt::LowerExp::fmt(&raw, f);
+            }
+        }
+        impl core::fmt::UpperExp for ReplyPayloadLimit {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                let raw = Self::raw(*self);
+                return core::fmt::UpperExp::fmt(&raw, f);
+            }
+        }
         impl PartialEq<usize> for ReplyPayloadLimit
         where
             usize: Copy,
@@ -727,8 +725,6 @@ mod __reply_payload_limit {
 }
 #[allow(unused_imports)]
 use __reply_payload_limit::ReplyPayloadLimit;
-#[allow(unused_imports)]
-use __reply_payload_limit::reply_payload_limit;
 
 fn main() {
     let limit = ReplyPayloadLimit::try_make(65535).unwrap();

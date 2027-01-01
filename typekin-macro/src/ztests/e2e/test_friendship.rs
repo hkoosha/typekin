@@ -389,37 +389,37 @@ mod narrowing_friends {
     use super::*;
 
     #[test]
-    fn inline_friend_that_does_not_fit_has_no_raw_value() {
+    fn narrowing_friend_that_does_not_fit_has_no_raw_value() {
         let raw = -255i16;
 
-        let narrow = InlineNarrow::try_of(raw);
+        let narrow = MixedNarrow::try_of(raw);
 
         assert_eq!(narrow.unwrap_err(), None, "{raw}");
     }
 
     #[test]
-    fn inline_friend_that_fits_reports_the_rejected_raw_value() {
+    fn narrowing_friend_that_fits_reports_the_rejected_raw_value() {
         let raw = 11i16;
 
-        let narrow = InlineNarrow::try_of(raw);
+        let narrow = MixedNarrow::try_of(raw);
 
         assert_eq!(narrow.unwrap_err(), Some(11), "{raw}");
     }
 
     #[test]
-    fn inline_friend_accepts_a_valid_value() {
+    fn narrowing_friend_accepts_a_valid_value() {
         let raw = 1i16;
 
-        let narrow = InlineNarrow::try_of(raw);
+        let narrow = MixedNarrow::try_of(raw);
 
-        assert_eq!(narrow.map(InlineNarrow::raw), Ok(1), "{raw}");
+        assert_eq!(narrow.map(MixedNarrow::raw), Ok(1), "{raw}");
     }
 
     #[test]
     fn mapped_friend_beside_a_narrowing_one_reports_the_plain_raw_value() {
         let probe = Probe(11);
 
-        let narrow = InlineNarrow::try_of(probe);
+        let narrow = MixedNarrow::try_of(probe);
 
         assert_eq!(narrow.unwrap_err(), 11, "{probe:?}");
     }

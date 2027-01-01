@@ -31,7 +31,7 @@ sources:
 
 ## Published and accepted values
 
-- A type has one `domain`. Validation, failure messages, closure proofs and `check_free`, `prove`, storage, `FIRST`,
+- A type has one `domain`. Validation, failure messages, closure proofs and `check_free`, storage, `FIRST`,
   `next`, the domain's extremes and the lossless conversions (`Maker::held`) all read it through `ValidationCfg`'s
   accessors. Its functions run after the set, in the order written, and are opaque to proofs and storage.
 - What a type publishes for other types can be wider than what it accepts: a visible field publishes every raw value,
@@ -67,7 +67,7 @@ sources:
 
 - The domain's extremes (ADR 0023; no flag): `DOMAIN.min()` and `DOMAIN.max()` of the published domain, the smallest and
   largest valid value, on every integer- and float-backed type (`nominal` and bitflag value types included) where they are
-  found, in every mode; there are no inherent `MIN`, `MAX`, or `DOMAIN` constants and no facet `Bounded` trait. They are built without
+  found; there are no inherent `MIN`, `MAX`, or `DOMAIN` constants and no facet `Bounded` trait. They are built without
   validation like `FIRST` (integers from the `Within` form per pointer width, the raw type's extremes without a domain;
   floats from `ResolvedFloatDomain::extremes`: the next representable value at an exclusive bound, infinities at open
   ends and without a domain, `+0.0` over `-0.0`, never NaN), as one `facet::base::DomainConsts` that `with_extremes` is

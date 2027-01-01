@@ -13,7 +13,7 @@ pub(crate) struct Port(u16);
 #[typekin::integral(domain = 1..=10, error = RetryError)]
 pub(crate) struct Retry(u8);
 
-#[typekin::integral(domain = 1..=10, noun = "retry limit")]
+#[typekin::integral(domain = 1..=10, message = "too many retries")]
 pub(crate) struct RetryLimit(u8);
 
 /// Enum storage: `raw` decodes.
@@ -29,11 +29,8 @@ pub(crate) struct EchoId(u16);
 #[typekin::integral]
 pub(crate) struct Tagged<T>(u32);
 
-#[typekin::integral(domain = 1..=1023, without = external)]
-pub(crate) struct WithoutFacet(u16);
-
 /// A percentage can be zero, but a count stored in `NonZeroU32` cannot.
-#[typekin::integral(domain = 1.., with = external, friend = Make for Percent)]
+#[typekin::integral(domain = 1.., friend = Make for Percent)]
 pub(crate) struct Count(u32);
 
 /// What generic code reaches through the facet crate alone.

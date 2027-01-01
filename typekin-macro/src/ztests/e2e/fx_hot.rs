@@ -3,33 +3,28 @@ use std::sync::LazyLock;
 
 use crate::*;
 
-/// What the modes of [`consumer`] share.
-const HEADER: &str = r#"
+/// A consumer with every kind of generated code that names `typekin-proof`:
+/// friends of each capability, proofs, tables, literal lists, and records.
+/// Rustc keeps every function the types generate, so none needs a call.
+const CONSUMER: &str = r#"
 const fn is_even(value: u8) -> bool {
     return value % 2 == 0;
 }
 
-"#;
-
-/// Every kind of generated code that names `typekin-proof`: friends of each
-/// capability, proofs, tables, literal lists, and records. `SETTING` stands
-/// for the arguments that select a mode.
-const TYPES: &str = r#"
-#[typekin::integral(domain = 1..=100, SETTING)]
+#[typekin::integral(domain = 1..=100)]
 pub struct Percent(u8);
 
-#[typekin::integral(domain = ..=127, prove = bitand, SETTING)]
+#[typekin::integral(domain = ..=127)]
 pub struct Mask(u8);
 
 #[typekin::integral(
     domain = 1..=100,
     overlay = checked,
     friend = Within for Percent,
-    SETTING
 )]
 pub struct Checked(u8);
 
-#[typekin::integral(domain = -50..=50, SETTING)]
+#[typekin::integral(domain = -50..=50)]
 pub struct Offset(i8);
 
 #[typekin::integral(
@@ -37,11 +32,10 @@ pub struct Offset(i8);
     error = TiltError,
     overlay = niche_storage,
     friend = Within + Rescale for Offset,
-    SETTING
 )]
 pub struct Tilt(i16);
 
-#[typekin::integral(domain = super::is_even(_), SETTING)]
+#[typekin::integral(domain = self::is_even(_))]
 pub struct Even(u8);
 
 #[typekin::integral(
@@ -50,14 +44,12 @@ pub struct Even(u8);
         Within + Rescale + Math for Percent,
         Within + Rescale for u8,
     ],
-    SETTING
 )]
 pub struct Mille(u16);
 
 #[typekin::integral(
     domain = ..=170141183460469231731687303715884105727,
     friend = Rescale for Percent,
-    SETTING
 )]
 pub struct Huge(u128);
 
@@ -65,28 +57,26 @@ pub struct Huge(u128);
     domain = 0.0..=1000.0,
     friend = Within for Percent,
     mapped = Make for f64::from(u8),
-    SETTING
 )]
 pub struct Ratio(f64);
 
-#[typekin::text(domain = {"draft", "published"}, SETTING)]
+#[typekin::text(domain = {"draft", "published"})]
 pub struct Stage(&'static str);
 
 #[typekin::text(
     len = 1..=64,
     chars = ascii_lowercase,
     friend = Make for Stage,
-    SETTING
 )]
 pub struct Label(String);
 
-#[typekin::bitflag(repr = u8, SETTING)]
+#[typekin::bitflag(repr = u8)]
 pub enum Mode {
     Ready = 1,
     Busy = 2,
 }
 
-#[typekin::packed(repr = u32, with = non_zero, SETTING)]
+#[typekin::packed(repr = u32, overlay = non_zero)]
 pub struct Header {
     #[bits(0..7)]
     pub percent: Percent,
@@ -101,22 +91,7 @@ pub struct Header {
 }
 "#;
 
-/// One consumer of the inline and the facet mode. Rustc keeps every function
-/// the types generate, so none needs a call.
-fn consumer() -> String {
-    let modes = [
-        ("inline", "without = external"),
-        ("facet", ""),
-    ];
-    let mut source = String::from(HEADER);
-    for (mode, setting) in modes {
-        let types = TYPES.replace("SETTING", setting);
-        source.push_str(&format!("pub mod {mode} {{{types}}}\n"));
-    }
-    return source;
-}
-
-/// The functions of `typekin-proof` that rustc emits for [`consumer`], by path
+/// The functions of `typekin-proof` that rustc emits for [`CONSUMER`], by path
 /// within the crate, without and with the `nightly` feature. A function that
 /// runs only in constants is never emitted.
 pub(crate) static EMITTED: LazyLock<BTreeSet<String>> = LazyLock::new(|| {
@@ -127,13 +102,12 @@ pub(crate) static EMITTED: LazyLock<BTreeSet<String>> = LazyLock::new(|| {
             "facet_std",
             "nightly",
         ],
-        // The inline iterators of a bitflag need one more gate.
-        &format!("#![feature(const_iter)]\n{NIGHTLY_GATES}"),
+        NIGHTLY_GATES,
     ));
     return functions;
 });
 
-/// The functions of `typekin-proof` that [`consumer`] emits as the crate `name`
+/// The functions of `typekin-proof` that [`CONSUMER`] emits as the crate `name`
 /// with these features of typekin.
 ///
 /// This is a debug build: a release build drops calls whose result it knows.
@@ -142,7 +116,7 @@ fn emitted(
     features: &[&str],
     gates: &str,
 ) -> BTreeSet<String> {
-    let source = format!("#![allow(dead_code)]\n{gates}{}", consumer());
+    let source = format!("#![allow(dead_code)]\n{gates}{CONSUMER}");
     let directory = write_crate(name, features, "", &source);
     let cargo = |arguments: &[&str]| {
         let mut command = fixture_cargo();

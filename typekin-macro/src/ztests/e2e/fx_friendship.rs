@@ -558,27 +558,25 @@ pub(crate) struct Narrow(u8);
 
 /// Unlike the automatic friendship, an explicitly declared `usize` may
 /// construct this type even when it is wider than `u32`.
-#[typekin::integral(with = external, friend = Make for usize)]
+#[typekin::integral(friend = Make for usize)]
 pub(crate) struct Word(u32);
 
 /// A narrowing override beside a facet default under `checked`.
 #[typekin::integral(
     domain = 1..=10,
     overlay = checked,
-    with = external,
     friend = [Make for i16, Make for u8],
 )]
 pub(crate) struct CheckedNarrow(u8);
 
-/// Under `without = external`, a narrowing friend beside a `mapped` one,
-/// which keeps the plain raw value as its error.
+/// A narrowing friend beside a `mapped` one, which keeps the plain raw value as
+/// its error.
 #[typekin::integral(
     domain = 1..=10,
-    without = external,
     friend = Make for i16,
     mapped = Make for probe_raw(Probe),
 )]
-pub(crate) struct InlineNarrow(u8);
+pub(crate) struct MixedNarrow(u8);
 
 /// A narrowing friend with `error = Name`.
 #[typekin::integral(
@@ -608,7 +606,6 @@ pub(crate) struct FromWide(u8);
 /// A narrowing friend in constants.
 #[typekin::integral(
     domain = 1..=10,
-    without = external,
     friend = Make for i16,
 )]
 pub(crate) struct ConstNarrow(u8);

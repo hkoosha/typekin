@@ -41,16 +41,13 @@ use crate::domain::syntax::{
     parse_function,
     starts_function,
 };
-use crate::machinery::carrier::{
-    HANDLE,
-    items_name,
-};
-use crate::machinery::facet::base::Facet;
+use crate::machinery::carrier::items_name;
 use crate::machinery::flags::{
     Flag,
-    FlagRow,
-    FlagSettings,
     Flags,
+    Group,
+    Part,
+    parse_without,
 };
 use crate::machinery::friend::{
     Declaration,
@@ -63,60 +60,55 @@ use crate::machinery::hide::{
 };
 use crate::machinery::lib as zz;
 use crate::machinery::lib::{
-    Form,
     Key,
     Konst,
     Konsts,
     Named as _,
     assert_in_order,
 };
-use crate::machinery::lit::LitCfg;
 use crate::machinery::names::NameKey;
 use crate::machinery::runner::{
     MkErr,
     ToCollection,
 };
 use crate::machinery::values::FnName;
-use crate::typ::numeric::overlay::parse_unsafe_overlay;
+use crate::typ::numeric::overlay::Resolved;
 use crate::typ::text::constraints::Constraints;
 use crate::typ::text::owner::alloc_path;
 use crate::typing::marker_tree;
 
-/// Which flags are on.
-type TextFlags = Flags<TextFlag>;
-
-/// Everything that can be in `with = …` and `without = …`.
+/// A part of a text type.
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub(crate) enum TextFlag {
-    Clone,
     Debug,
-    /// `Default`, which panics if `""` is not valid. For your own functions and
-    /// `parsed`, because typekin doesn't know what they say about `""`.
-    DefaultOrPanic,
     Display,
     /// `FromStr`, if the text can be made from a `&str`.
     FromStr,
+    /// `==` between two texts, and with a `str`.
+    PartialEq,
+    Eq,
     Hash,
-    /// The macro for literals, such as `name!("abc")`. It is checked at compile
-    /// time.
-    LitMacro,
-    /// Uses the traits of the facet crate (ADR 0038). Methods that can be
-    /// `const` on stable are still methods of the type.
-    External,
-    Serde,
+    Serialize,
+    Deserialize,
+    /// `Default`, which panics if `""` is not valid. For your own functions and
+    /// `parsed`, because typekin doesn't know what they say about `""`.
+    DefaultOrPanic,
+    /// `Clone`, and also `Copy` for a `&'static str`.
+    Clone,
 }
 
 impl Flag for TextFlag {
-    const ROWS: &'static [FlagRow<Self>] = &[
-        FlagRow::on(Self::Clone, "clone"),
-        FlagRow::on(Self::Debug, "debug"),
-        FlagRow::off(Self::DefaultOrPanic, "default_or_panic"),
-        FlagRow::on(Self::Display, "display"),
-        FlagRow::on(Self::FromStr, "from_str"),
-        FlagRow::on(Self::Hash, "hash"),
-        FlagRow::off(Self::LitMacro, "lit_macro"),
-        FlagRow::on(Self::External, "external"),
-        FlagRow::off(Self::Serde, "serde"),
+    const PARTS: &'static [Part<Self>] = &[
+        Part::on(Self::Debug, "debug"),
+        Part::on(Self::Display, "display"),
+        Part::on(Self::FromStr, "from_str"),
+        Part::on(Self::PartialEq, "partial_eq").of(Group::Equality),
+        Part::on(Self::Eq, "eq").of(Group::Equality),
+        Part::on(Self::Hash, "hash").of(Group::Equality),
+        Part::off(Self::Serialize, "serialize").of(Group::Serde),
+        Part::off(Self::Deserialize, "deserialize").of(Group::Serde),
+        Part::off(Self::DefaultOrPanic, "default_or_panic"),
+        Part::removable(Self::Clone, "clone"),
     ];
 
     fn index(self) -> u32 {
@@ -124,7 +116,7 @@ impl Flag for TextFlag {
     }
 }
 
-assert_in_order!(<TextFlag as Flag>::ROWS, flag);
+assert_in_order!(<TextFlag as Flag>::PARTS, flag);
 
 /// The `domain`.
 #[derive(Clone)]
@@ -196,8 +188,6 @@ impl TextValidation {
 pub(crate) struct Cfg {
     /// `konst = …`: what can be used in constants.
     pub(crate) konst: Konst,
-    /// Everything written in `with` and `without`.
-    pub(crate) settings: FlagSettings<TextFlag>,
     /// `std = false`: use `alloc` instead of `std`.
     pub(crate) std: bool,
     /// `tree = …`: marker types that are generated too.
@@ -208,25 +198,25 @@ pub(crate) struct Cfg {
     pub(crate) constraints: Constraints,
     /// `friend = …`: types that this one can be made of.
     pub(crate) friends: BTreeSet<Friend>,
-    /// Which flags are on, with the defaults.
-    pub(crate) flags: TextFlags,
+    /// Which parts are on, the features that you wrote, and whether the
+    /// generated code may use `unsafe`.
+    pub(crate) overlay: Resolved<TextFlag>,
     /// The generated code goes into a private module of its own. This is always
     /// on. Only typekin's own tests can turn it off.
     pub(crate) hide_in: HideIn,
     /// `error = …`: the name of the error type.
     pub(crate) error: zz::ErrorChoice,
-    /// `noun = …` and `message = …`: your own words for error messages.
-    pub(crate) wording: zz::Wording,
-    /// `lit_name` and `lit_path`: settings of the macro for literals.
-    pub(crate) lit: LitCfg,
-    /// `overlay = unsafe`: the generated code may use `unsafe`.
-    pub(crate) unsafe_requested: bool,
+    /// `message = …`: your own message for an invalid text.
+    pub(crate) message: Option<String>,
 }
 
 impl Cfg {
-    /// The shared traits are available in the two facet modes (ADR 0041).
-    pub(crate) fn facet(&self) -> Option<Facet> {
-        return self.flags.has(TextFlag::External).then_some(Facet);
+    /// Whether this part is on.
+    pub(crate) fn has(
+        &self,
+        part: TextFlag,
+    ) -> bool {
+        return self.overlay.flags.has(part);
     }
 
     /// Whether all of these can be used in constants.
@@ -352,71 +342,42 @@ impl Cfg {
         return arguments.join(", ");
     }
 
-    /// Whether to generate the macro for literals. It runs at compile time. So
-    /// by default it only exists if typekin itself can check everything. Your
-    /// own functions may not be `const`, and `parsed` never is.
-    pub(crate) fn lit_macro(&self) -> syn::Result<bool> {
-        let konst = self.konst_for(&[Konsts::TextAccess]);
-        let explicit = self.settings.flag(TextFlag::LitMacro);
-        if let Some((true, span)) = explicit
-            && konst
-            && self.constraints.parsed.is_some()
-        {
-            return span.fail(
-                "`lit_macro` checks the literal in a `const`, and `parsed` \
-                calls `FromStr`, which is not const; remove `with = \
-                lit_macro`",
-            );
-        }
-        return self.lit.resolve(
-            explicit,
-            konst,
-            "`lit_macro` needs a const literal check, which `konst = false` \
-            turns off; remove one of them",
-            konst
-                && self.has_validation()
-                && self.validation.callbacks().is_empty()
-                && self.constraints.parsed.is_none(),
-        );
-    }
-
     /// Stops the build if there would be a `Default` that is not valid. It
     /// always makes `""`. If typekin can't know whether that is valid,
-    /// `with = default_or_panic` checks it when the program runs.
+    /// the overlay `default_or_panic` checks it when the program runs.
     pub(crate) fn check_default(
         &self,
         derive: Option<&Path>,
     ) -> syn::Result<()> {
         let opaque = !self.validation.callbacks().is_empty()
             || self.constraints.parsed.is_some();
-        if let Some((true, span)) = self.settings.flag(TextFlag::DefaultOrPanic)
-        {
+        if self.has(TextFlag::DefaultOrPanic) {
             if let Some(derive) = derive {
                 return derive.fail(
-                    "`with = default_or_panic` generates `Default`; remove \
+                    "`default_or_panic` generates `Default`; remove \
                     `#[derive(Default)]`",
                 );
             }
-            if !self.validation.admits_empty() {
-                return span.fail(
-                    "`default_or_panic` would always panic: the domain does \
-                    not admit \"\"",
-                );
+            let why = if !self.validation.admits_empty() {
+                "`default_or_panic` would always panic: the domain does not \
+                admit \"\""
             }
-            if !self.constraints.admits_empty() {
-                return span.fail(
-                    "`default_or_panic` would always panic: `len` does not \
-                    admit \"\"",
-                );
+            else if !self.constraints.admits_empty() {
+                "`default_or_panic` would always panic: `len` does not admit \
+                \"\""
             }
-            if opaque {
+            else if opaque {
                 return Ok(());
             }
-            return span.fail(
+            else {
                 "`default_or_panic` is for functions in the `domain` and for \
                 `parsed`; the validation admits \"\", so use \
-                `#[derive(Default)]`",
-            );
+                `#[derive(Default)]`"
+            };
+            return self
+                .overlay
+                .features
+                .fail_at(TextFlag::DefaultOrPanic, why);
         }
         let Some(derive) = derive
         else {
@@ -438,13 +399,13 @@ impl Cfg {
         if !self.validation.callbacks().is_empty() {
             return derive.fail(
                 "`Default` cannot be derived with a function in the domain; \
-                use `with = default_or_panic` for a `Default` that panics \
+                use `overlay = default_or_panic` for a `Default` that panics \
                 when validation rejects \"\", or implement `Default` by hand",
             );
         }
         if self.constraints.parsed.is_some() {
             return derive.fail(
-                "`Default` cannot be derived with `parsed`; use `with = \
+                "`Default` cannot be derived with `parsed`; use `overlay = \
                 default_or_panic` for a `Default` that panics when \"\" does \
                 not parse, or implement `Default` by hand",
             );
@@ -460,18 +421,15 @@ impl Cfg {
     ) -> Self {
         return Self {
             konst,
-            settings: FlagSettings::default(),
             std,
             tree: None,
             validation: TextValidation::None,
             constraints: Constraints::default(),
             friends: BTreeSet::new(),
-            flags: Default::default(),
+            overlay: Resolved::default(),
             hide_in: Default::default(),
             error: zz::ErrorChoice::Unit,
-            wording: zz::Wording::default(),
-            lit: LitCfg::default(),
-            unsafe_requested: false,
+            message: None,
         };
     }
 }
@@ -498,6 +456,7 @@ impl HideCfg for Cfg {
 impl Parse for Cfg {
     fn parse(input: ParseStream) -> syn::Result<Self> {
         let mut this = Self::new(Konst::default(), true);
+        let mut without = Flags::of(&[]);
 
         zz::parse_inner(input, zz::Site::Root, |attr, rest| {
             match attr {
@@ -506,9 +465,7 @@ impl Parse for Cfg {
                     this.konst = rest.parse()?;
                 }
                 Key::Error => this.error = zz::parse_error(rest)?,
-                Key::Noun | Key::Message => {
-                    return this.wording.parse_attr(attr, rest);
-                }
+                Key::Message => this.message = Some(zz::parse_message(rest)?),
                 Key::Domain => {
                     let span = rest.span();
                     this.validation = Self::parse_domain(rest)?;
@@ -532,20 +489,14 @@ impl Parse for Cfg {
                 Key::Tree => {
                     this.tree = Some(marker_tree::Cfg::parse_attribute(rest)?);
                 }
-                Key::LitName | Key::LitPath => {
-                    return this.lit.parse_attr(attr, rest);
-                }
-                Key::Overlay => {
-                    this.unsafe_requested = parse_unsafe_overlay(rest)?;
-                }
-                Key::With => this.settings.parse(rest, true)?,
-                Key::Without => this.settings.parse(rest, false)?,
+                Key::Overlay => this.overlay = rest.parse()?,
+                Key::Without => without = parse_without(rest)?,
                 _ => return Ok(false),
             }
 
             return Ok(true);
         })?;
-        this.settings.apply(&mut this.flags);
+        this.overlay.flags.remove(without);
         this.constraints.check()?;
 
         return Ok(this);
@@ -555,15 +506,13 @@ impl Parse for Cfg {
 /// The names of generated items.
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub(crate) enum TextName {
-    /// `__TextMake`: the trait of the friends.
-    MakeTrait,
-    /// `__Token`: used instead if the traits come from the facet crate (ADR
-    /// 0038).
+    /// `__Token`: an empty type that shows which type a friend of the facet
+    /// crate's traits belongs to (ADR 0038).
     Token,
     /// `EMPTY`: the empty text for `Default`.
     EmptyConst,
     /// A method that calls the same one of the string.
-    Fn(Form, FnName),
+    Fn(FnName),
     /// The error type, if you gave it a name.
     Error,
     /// `raw`: returns the string.
@@ -584,22 +533,15 @@ pub(crate) enum TextName {
     CheckSerde,
     /// `parsed`: returns the text as the type of `parsed = …` (ADR 0033).
     Parsed,
-    /// The check of the macro for literals. It returns a proof that the literal
-    /// is valid.
-    LiteralCheck,
-    /// Makes a value from that proof.
-    LiteralProven,
-    /// The type of the proof. Only the check can make one.
-    LiteralProof,
+    /// `__make_or_panic`: makes a value or panics. Only `lit!` calls it, and
+    /// only in constants.
+    MakeOrPanic,
     /// `__TextOwnerInto`: turns the value of a friend into the string type (ADR
     /// 0031).
     OwnerTrait,
     /// `NameItems` for a type `Name`: a helper type that holds generated
     /// functions (ADR 0026).
     Items,
-    /// `__TYPEKIN`: gives the macro for literals access to that helper type on
-    /// stable.
-    Handle,
 }
 
 impl NameKey for TextName {
@@ -610,12 +552,9 @@ impl NameKey for TextName {
         owner: &Ident,
     ) -> String {
         return match self {
-            Self::MakeTrait => "__TextMake".to_string(),
             Self::Token => "__Token".to_string(),
             Self::EmptyConst => "EMPTY".to_string(),
-            Self::Fn(form, function) => {
-                format!("{}{}", form.prefix(), function.name())
-            }
+            Self::Fn(function) => function.name().to_string(),
             Self::Error => format!("{}Error", owner.unraw()),
             Self::RawFn => "raw".to_string(),
             Self::Implied(index) => format!("IMPLIED_{index}"),
@@ -625,30 +564,20 @@ impl NameKey for TextName {
             Self::CheckFrom => "check_from".to_string(),
             Self::CheckSerde => "check_serde".to_string(),
             Self::Parsed => "parsed".to_string(),
-            Self::LiteralCheck => "literal".to_string(),
-            Self::LiteralProven => "literal_proven".to_string(),
-            Self::LiteralProof => format!("__{}Literal", owner.unraw()),
+            Self::MakeOrPanic => "__make_or_panic".to_string(),
             Self::OwnerTrait => "__TextOwnerInto".to_string(),
             Self::Items => items_name(&owner.unraw().to_string()),
-            Self::Handle => HANDLE.to_string(),
         };
     }
 
-    /// Whether the name must stay reachable from outside, if the code is in
-    /// another module.
+    /// `lit!` uses this name, in code outside of the private module.
     fn kept(self) -> bool {
-        return matches!(self, Self::LiteralProof | Self::Handle);
+        return matches!(self, Self::MakeOrPanic);
     }
 }
 
 impl From<FnName> for TextName {
     fn from(function: FnName) -> Self {
-        return Self::Fn(Form::Regular, function);
-    }
-}
-
-impl From<(Form, FnName)> for TextName {
-    fn from((form, function): (Form, FnName)) -> Self {
-        return Self::Fn(form, function);
+        return Self::Fn(function);
     }
 }

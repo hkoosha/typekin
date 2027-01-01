@@ -3,8 +3,7 @@ use std::sync::LazyLock;
 use crate::fx_compile_pass::LITERAL_PROVIDER_CRATE;
 use crate::*;
 
-/// Depends on `literal_provider`, a sibling fixture directory; `facet` for the
-/// cases of `facet` targets.
+/// Depends on `literal_provider`, a sibling fixture directory.
 pub(crate) const REJECTED: Fixture = Fixture {
     name: "rejected",
     toolchain: Toolchain::Nightly,
@@ -20,6 +19,7 @@ pub(crate) static CHECKED: LazyLock<Checked> = LazyLock::new(|| {
         &REJECTED,
         &rejections(&[
             &ABSENT_EXTREME,
+            &WITHOUT_PARTIAL_EQ,
             &HIDDEN_TUPLE_CONSTRUCTION,
             &HIDDEN_FIELD_ACCESS,
             &HIDDEN_FN_LOCAL_VALIDATOR,
@@ -36,19 +36,13 @@ pub(crate) static CHECKED: LazyLock<Checked> = LazyLock::new(|| {
             &HIGHER_RANKED_MARKER,
             &SPLIT_LIFETIMES_MARKER,
             &MERGED_LIFETIMES_MARKER,
-            &LITERAL_SAME_NAMED_TYPE,
-            &LITERAL_PATH_OF_ANOTHER_TYPE,
-            &LITERAL_EXPORT_OF_ONE_MACRO,
             &LITERAL_OUTER_GENERICS,
             &LITERAL_OUTSIDE_DOMAIN,
             &LITERAL_FLOAT_OUTSIDE_DOMAIN,
             &LITERAL_FAILING_CALLBACK,
-            &LITERAL_TOKENS_UNQUOTED,
-            &LITERAL_NOUN,
             &TEXT_LITERAL_CONSTRAINT,
             &TEXT_LITERAL_DOMAIN,
             &TEXT_LITERAL_CALLBACK,
-            &TEXT_LITERAL_NON_CONST_CALLBACK,
             &INTEGRAL_NON_CONST_CALLBACK,
             &STATIC_TEXT_NON_CONST_CALLBACK,
             &NONE_VALIDATION_NOT_CONST,
@@ -74,17 +68,10 @@ pub(crate) static CHECKED: LazyLock<Checked> = LazyLock::new(|| {
             &FLOAT_NARROWING,
             &INTEGER_INEXACT,
             &FLOAT_OUTSIDE,
-            &PROVE_ENUMERATION_REFUTED,
-            &PROVE_ENUMERATION_FORWARD,
-            &PROVE_ENUMERATION_WIDE,
             &RESCALE_HOLEY_SOURCE,
             &RESCALE_POINT_SOURCE,
             &RESCALE_GRANTS_NO_MAKE,
             &RESCALE_GENERIC_TARGET_CHECKED,
-            &FACET_WITHIN_OUTSIDE_DOMAIN,
-            &FACET_WITHIN_OPAQUE_SOURCE,
-            &FACET_WITHIN_OVER_BUDGET,
-            &FACET_RESCALE_HOLEY_SOURCE,
             &PACKED_FIELD_TOO_WIDE,
             &PACKED_SIGNED_FIELD_TOO_WIDE,
             &PACKED_NON_ZERO_UNPROVEN,
@@ -99,13 +86,13 @@ pub(crate) static CHECKED: LazyLock<Checked> = LazyLock::new(|| {
 
 /// Built, not checked: constants used only by generic code are evaluated
 /// where it is instantiated (a generic target's proofs of friends that
-/// mention its parameters). `facet` for the cases of `facet` targets.
+/// mention its parameters).
 pub(crate) const REJECTED_BUILT: Fixture = Fixture {
     name: "rejected_built",
     toolchain: Toolchain::Nightly,
     target: None,
     header: "",
-    features: &["facet"],
+    features: &[],
     dependencies: "",
 };
 
@@ -114,10 +101,8 @@ pub(crate) static BUILT: LazyLock<Checked> = LazyLock::new(|| {
         &REJECTED_BUILT,
         &rejections(&[
             &WITHIN_GENERIC_TARGET,
-            &PROVE_ENUMERATION_GENERIC,
             &RESCALE_GENERIC_TARGET,
-            &FACET_WITHIN_GENERIC_TARGET,
-            &FACET_RESCALE_GENERIC_TARGET,
+            &LITERAL_INLINE,
         ]),
     );
 });
@@ -132,6 +117,16 @@ use typekin::proof::IntKin;
 struct Sparse(u16);
 
 const _: Sparse = Sparse::DOMAIN.min().unwrap();
+"#,
+};
+
+/// Typekin doesn't check what the other parts need, so rustc reports it.
+pub(crate) const WITHOUT_PARTIAL_EQ: Rejection = Rejection {
+    name: "without_partial_eq_leaves_an_eq_that_rustc_rejects",
+    expected: "can't compare `without_partial_eq_leaves_an_eq_that_rustc_rejects::__id::Id` with",
+    source: r#"
+#[typekin::integral(without = partial_eq)]
+pub struct Id(u16);
 "#,
 };
 
@@ -185,10 +180,7 @@ pub(crate) const SWITCH_REJECTIONS: Fixture = Fixture {
     toolchain: Toolchain::Nightly,
     target: None,
     header: "#![feature(pattern_types)]",
-    features: &[
-        "facet",
-        "nightly",
-    ],
+    features: &["nightly"],
     dependencies: "",
 };
 
@@ -578,7 +570,7 @@ pub(crate) static COHERENCE: LazyLock<Checked> = LazyLock::new(|| {
             toolchain: Toolchain::Nightly,
             target: None,
             header: "",
-            features: &["facet"],
+            features: &[],
             dependencies: "",
         },
         &rejections(&[&BARE_MARKER_OPERAND]),
@@ -586,59 +578,7 @@ pub(crate) static COHERENCE: LazyLock<Checked> = LazyLock::new(|| {
 });
 
 // -------------------------------------------------------------------------
-// Literal macros
-
-pub(crate) const LITERAL_SAME_NAMED_TYPE: Rejection = Rejection {
-    name: "literal_rejects_a_same_named_type_at_the_call_site",
-    expected: "assertion failed",
-    source: r#"
-pub mod net {
-    #[typekin::integral(domain = 1..)]
-    pub struct Port(u16);
-}
-
-#[typekin::integral(domain = 1.., without = lit_macro)]
-pub struct Port(u16);
-
-pub fn wrong() -> Port {
-    return net::port!(443);
-}
-"#,
-};
-
-pub(crate) const LITERAL_PATH_OF_ANOTHER_TYPE: Rejection = Rejection {
-    name: "lit_path_must_name_the_annotated_type",
-    expected: "mismatched types",
-    source: r#"
-pub mod net {
-    #[typekin::integral(
-        domain = 1..,
-        lit_path = crate::lit_path_must_name_the_annotated_type::Port,
-    )]
-    pub struct Port(u16);
-}
-
-pub struct Port(u16);
-"#,
-};
-
-pub(crate) const LITERAL_EXPORT_OF_ONE_MACRO: Rejection = Rejection {
-    name: "literal_export_of_one_macro_needs_lit_path",
-    expected: "already exports its literal macro",
-    source: r#"
-macro_rules! port_module {
-    ($module:ident) => {
-        pub mod $module {
-            #[typekin::integral(domain = 1..)]
-            pub struct Port(u16);
-        }
-    };
-}
-
-port_module!(first);
-port_module!(second);
-"#,
-};
+// Literals
 
 pub(crate) const LITERAL_OUTER_GENERICS: Rejection = Rejection {
     name: "literal_item_form_rejects_outer_generic_parameters",
@@ -648,40 +588,59 @@ pub(crate) const LITERAL_OUTER_GENERICS: Rejection = Rejection {
 pub struct Tagged<D>(u32);
 
 pub fn unused<D>() -> Tagged<D> {
-    return tagged!([D]: 5);
+    return typekin::lit!(5 as Tagged<D>);
 }
 "#,
 };
 
 pub(crate) const LITERAL_OUTSIDE_DOMAIN: Rejection = Rejection {
     name: "literal_rejects_a_value_outside_the_domain",
-    expected: "Port: literal not in 1..=1023: 0",
+    expected: "panicked: Port: value not in 1..=1023",
     source: r#"
 #[typekin::integral(domain = 1..=1023)]
 pub struct Port(u16);
 
 pub fn unused() -> Port {
-    return port!(0);
+    return typekin::lit!(0 as Port);
+}
+"#,
+};
+
+/// The `const` form is only evaluated when a concrete function needs it.
+pub(crate) const LITERAL_INLINE: Rejection = Rejection {
+    name: "inline_literal_rejects_a_value_outside_the_domain",
+    expected: "panicked: Tagged: value not in 1..",
+    source: r#"
+#[typekin::integral(domain = 1..)]
+pub struct Tagged<D>(u32);
+
+fn zero<D>() -> Tagged<D> {
+    return typekin::lit!(const 0 as Tagged<D>);
+}
+
+#[unsafe(no_mangle)]
+pub fn literal() -> u32 {
+    return zero::<u8>().raw();
 }
 "#,
 };
 
 pub(crate) const LITERAL_FLOAT_OUTSIDE_DOMAIN: Rejection = Rejection {
     name: "literal_rejects_a_float_outside_the_domain",
-    expected: "Unit: literal not in 0.0..=1.0: 1.5",
+    expected: "panicked: Unit: value not in 0.0..=1.0",
     source: r#"
 #[typekin::ieee_float(domain = 0.0..=1.0)]
 pub struct Unit(f64);
 
 pub fn unused() -> Unit {
-    return unit!(1.5);
+    return typekin::lit!(1.5 as Unit);
 }
 "#,
 };
 
 pub(crate) const LITERAL_FAILING_CALLBACK: Rejection = Rejection {
     name: "literal_rejects_a_value_failing_a_valid_callback",
-    expected: "Even: literal rejected by is_even: 3",
+    expected: "panicked: Even: value rejected by is_even",
     source: r#"
 const fn is_even(raw: u8) -> bool {
     return raw % 2 == 0;
@@ -690,89 +649,50 @@ const fn is_even(raw: u8) -> bool {
 #[typekin::integral(domain = self::is_even(_))]
 pub struct Even(u8);
 
-pub const THREE: Even = even!(3);
+pub const THREE: Even = typekin::lit!(3 as Even);
 "#,
 };
 
-/// The whole message: typekin's static part, then the tokens as written,
-/// with no quote or backtick around them.
-pub(crate) const LITERAL_TOKENS_UNQUOTED: Rejection = Rejection {
-    name: "literal_error_appends_the_tokens_unquoted",
-    expected: "panicked: Hex: literal not in 1..=255: 0x0",
-    source: r#"
-#[typekin::integral(domain = 1..=255)]
-pub struct Hex(u8);
-
-pub const ZERO: Hex = hex!(0x0);
-"#,
-};
-
-pub(crate) const LITERAL_NOUN: Rejection = Rejection {
-    name: "literal_error_uses_the_noun",
-    expected: "panicked: retry limit: literal not in 1..=10: 50",
-    source: r#"
-#[typekin::integral(domain = 1..=10, noun = "retry limit")]
-pub struct RetryLimit(u8);
-
-pub const FIFTY: RetryLimit = retry_limit!(50);
-"#,
-};
-
-/// `cargo check` evaluates the `const _` item of the plain form.
 pub(crate) const TEXT_LITERAL_CONSTRAINT: Rejection = Rejection {
     name: "text_literal_rejects_a_text_failing_a_constraint",
-    expected: r#"panicked: ChipName: literal rejected by len, chars: "SMC""#,
+    expected: "panicked: ChipName: value rejected by len, chars",
     source: r#"
 #[typekin::text(len = 1..=8, chars = ascii_lowercase)]
-pub struct ChipName(String);
+pub struct ChipName(&'static str);
 
 pub fn unused() -> ChipName {
-    return chip_name!("SMC");
+    return typekin::lit!("SMC" as ChipName);
 }
 "#,
 };
 
 pub(crate) const TEXT_LITERAL_DOMAIN: Rejection = Rejection {
     name: "text_literal_rejects_a_text_outside_the_domain",
-    expected: r#"panicked: Proto: literal not in {"tcp", "udp"}: "icmp""#,
+    expected: r#"panicked: Proto: value not in {"tcp", "udp"}"#,
     source: r#"
 #[typekin::text(domain = {"tcp", "udp"})]
-pub struct Proto(String);
+pub struct Proto(&'static str);
 
 pub fn unused() -> Proto {
-    return proto!("icmp");
+    return typekin::lit!("icmp" as Proto);
 }
 "#,
 };
 
 pub(crate) const TEXT_LITERAL_CALLBACK: Rejection = Rejection {
     name: "text_literal_rejects_a_text_failing_a_valid_callback",
-    expected: r#"panicked: EvenText: literal rejected by even_len: "abc""#,
+    expected: "panicked: EvenText: value rejected by even_len",
     source: r#"
 const fn even_len(value: &str) -> bool {
     return value.len() % 2 == 0;
 }
 
-#[typekin::text(domain = self::even_len(_), with = lit_macro)]
-pub struct EvenText(String);
+#[typekin::text(domain = self::even_len(_))]
+pub struct EvenText(&'static str);
 
 pub fn unused() -> EvenText {
-    return even_text!("abc");
+    return typekin::lit!("abc" as EvenText);
 }
-"#,
-};
-
-/// Typekin cannot see whether a callback is `const`: rustc reports it.
-pub(crate) const TEXT_LITERAL_NON_CONST_CALLBACK: Rejection = Rejection {
-    name: "text_literal_needs_a_const_callback",
-    expected: "is_short_at_runtime` in constant functions",
-    source: r#"
-fn is_short_at_runtime(value: &str) -> bool {
-    return value.len() < 4;
-}
-
-#[typekin::text(domain = self::is_short_at_runtime(_), with = lit_macro)]
-pub struct Short(String);
 "#,
 };
 
@@ -820,11 +740,13 @@ pub(crate) const NONE_BIT_COUNT_NOT_CONST: Rejection = Rejection {
     name: "konst_false_disables_constant_bit_counts",
     expected: "bit_width` in constant functions",
     source: r#"
+use typekin::prelude::*;
+
 fn even_at_runtime(value: u32) -> bool {
     return value % 2 == 0;
 }
 
-#[typekin::integral(konst = false, domain = self::even_at_runtime(_), without = external)]
+#[typekin::integral(konst = false, domain = self::even_at_runtime(_))]
 pub struct Even(u32);
 
 pub const fn width(value: Even) -> u32 {
@@ -1166,73 +1088,6 @@ pub struct Positive(f64);
 "#,
 };
 
-// prove by enumeration
-
-/// `prove` over a callback: rustc checks every valid pair and reports the
-/// first whose result the callback rejects.
-pub(crate) const PROVE_ENUMERATION_REFUTED: Rejection = Rejection {
-    name: "prove_enumeration_refutes_an_operation",
-    expected: "Small + Small not closed: result rejected by is_small: 1 + 100 = 101",
-    source: r#"
-const fn is_small(raw: u8) -> bool {
-    return raw <= 100;
-}
-
-#[typekin::integral(domain = self::is_small(_), prove = add)]
-pub struct Small(u8);
-"#,
-};
-
-/// A signed forward: `-127` is the first valid left operand.
-pub(crate) const PROVE_ENUMERATION_FORWARD: Rejection = Rejection {
-    name: "prove_enumeration_refutes_a_signed_forward",
-    expected: "Odd::midpoint not closed: result rejected by is_odd: midpoint(-127, -125) = -126",
-    source: r#"
-const fn is_odd(raw: i8) -> bool {
-    return raw % 2 != 0;
-}
-
-#[typekin::integral(domain = self::is_odd(_), prove = midpoint)]
-pub struct Odd(i8);
-"#,
-};
-
-/// A wider type tries the 201 values its domain admits without the callback:
-/// `-500` is the first valid left operand.
-pub(crate) const PROVE_ENUMERATION_WIDE: Rejection = Rejection {
-    name: "prove_enumeration_refutes_a_wider_type",
-    expected: "Small + Small not closed: result not in -1000..=1000 & mul(10) or rejected by is_small: -500 + -500 = -1000",
-    source: r#"
-const fn is_small(raw: i16) -> bool {
-    return -500 <= raw && raw <= 500;
-}
-
-#[typekin::integral(domain = -1000..=1000 & mul(10) & self::is_small(_), prove = add)]
-pub struct Small(i16);
-"#,
-};
-
-/// A generic type proves where a constructor is instantiated.
-pub(crate) const PROVE_ENUMERATION_GENERIC: Rejection = Rejection {
-    name: "prove_enumeration_refutes_a_generic_type_where_instantiated",
-    expected: "Tagged | u8 not closed: result rejected by is_small: 0 | 101 = 101",
-    source: r#"
-const fn is_small(raw: u8) -> bool {
-    return raw <= 100;
-}
-
-#[typekin::integral(domain = self::is_small(_), prove = bitor(u8))]
-pub struct Tagged<D>(u8);
-
-pub struct In;
-
-#[unsafe(no_mangle)]
-pub fn tagged(raw: u8) -> Option<Tagged<In>> {
-    return Tagged::try_make(raw).ok();
-}
-"#,
-};
-
 // Rescale
 
 /// A typekin source's hull comes from its published form, which must be
@@ -1311,111 +1166,6 @@ pub struct Carried<D>(u8);
 };
 
 // -------------------------------------------------------------------------
-// A `facet` target runs the same `Within` check and `Rescale` hull as an
-// inline target, with the same messages.
-
-pub(crate) const FACET_WITHIN_OUTSIDE_DOMAIN: Rejection = Rejection {
-    name: "facet_within_refutes_a_value_outside_the_domain",
-    expected: "Byte not within Positive: value not in 1..: 0",
-    source: r#"
-#[typekin::integral(domain = ..=255)]
-pub struct Byte(u16);
-
-#[typekin::integral(domain = 1.., with = external, friend = Within for Byte)]
-pub struct Positive(u16);
-"#,
-};
-
-pub(crate) const FACET_WITHIN_OPAQUE_SOURCE: Rejection = Rejection {
-    name: "facet_within_reports_an_opaque_source",
-    expected: "cannot prove Wide within Narrow: the domain of Wide uses count_ones, which is opaque to subdomain proofs",
-    source: r#"
-#[typekin::integral(
-    domain = count_ones in {3},
-    with = external,
-)]
-pub struct Wide(u64);
-
-#[typekin::integral(with = external, friend = Within for Wide)]
-pub struct Narrow(u64);
-"#,
-};
-
-pub(crate) const FACET_WITHIN_OVER_BUDGET: Rejection = Rejection {
-    name: "facet_within_reports_a_check_over_budget",
-    expected: "cannot prove Big within Spread: steps above the subdomain proof budget of 65536: 101909",
-    source: r#"
-#[typekin::integral(domain = mul(997))]
-pub struct Big(u64);
-
-#[typekin::integral(
-    domain = rem_euclid(1009) in ..100,
-    with = external,
-    friend = Within for Big,
-)]
-pub struct Spread(u64);
-"#,
-};
-
-pub(crate) const FACET_RESCALE_HOLEY_SOURCE: Rejection = Rejection {
-    name: "facet_rescale_rejects_a_source_with_holes",
-    expected: "cannot rescale Sparse onto Percent: the domain of Sparse is not one interval",
-    source: r#"
-#[typekin::integral(domain = ..=10 | 20..=30, with = external)]
-pub struct Sparse(u8);
-
-#[typekin::integral(domain = ..=100, with = external, friend = Rescale for Sparse)]
-pub struct Percent(u8);
-"#,
-};
-
-pub(crate) const FACET_WITHIN_GENERIC_SOURCE: &str = r#"
-#[typekin::integral(domain = ..=100)]
-pub struct Tagged<D>(u16);
-
-#[typekin::integral(
-    domain = ..=50,
-    with = external,
-    friend = Within for Tagged<D>,
-)]
-pub struct Half<D>(u16);
-
-pub struct In;
-
-#[unsafe(no_mangle)]
-pub fn facet_half(tagged: Tagged<In>) -> Half<In> {
-    return Half::of(tagged);
-}
-"#;
-
-pub(crate) const FACET_WITHIN_GENERIC_TARGET: Rejection = Rejection {
-    name: "facet_within_refutes_a_generic_target_where_instantiated",
-    expected: "Tagged<D> not within Half: value not in ..=50: 51",
-    source: FACET_WITHIN_GENERIC_SOURCE,
-};
-
-pub(crate) const FACET_RESCALE_GENERIC_TARGET: Rejection = Rejection {
-    name: "facet_rescale_rejects_a_generic_target_where_instantiated",
-    expected: "cannot rescale Sparse<D> onto Carried: the domain of Sparse<D> is not one interval",
-    source: r#"
-#[typekin::integral(domain = ..=10 | 20..=30)]
-pub struct Sparse<D>(u8);
-
-#[typekin::integral(
-    domain = ..=100,
-    with = external,
-    friend = Rescale for Sparse<D>,
-)]
-pub struct Carried<D>(u8);
-
-#[unsafe(no_mangle)]
-pub fn facet_carried(sparse: Sparse<u8>) -> Carried<u8> {
-    return Carried::rescale(sparse);
-}
-"#,
-};
-
-// -------------------------------------------------------------------------
 // Packed
 
 pub(crate) const PACKED_FIELD_TOO_WIDE: Rejection = Rejection {
@@ -1457,7 +1207,7 @@ pub(crate) const PACKED_NON_ZERO_UNPROVEN: Rejection = Rejection {
 #[typekin::integral(domain = ..8)]
 pub struct Small(u8);
 
-#[typekin::packed(repr = u8, with = non_zero)]
+#[typekin::packed(repr = u8, overlay = non_zero)]
 pub struct Flags {
     #[bit(0)]
     pub enabled: bool,
@@ -1547,7 +1297,7 @@ pub(crate) const PACKED_FLOAT_BACKED_FIELD: Rejection = Rejection {
 #[typekin::ieee_float]
 pub struct Ratio(f32);
 
-#[typekin::packed(repr = u32, without = [eq, hash])]
+#[typekin::packed(repr = u32, without = equality)]
 pub struct Record {
     #[bits(0..32)]
     pub ratio: Ratio,
@@ -1572,35 +1322,6 @@ pub struct Record {
 };
 
 // -------------------------------------------------------------------------
-// facet
-
-/// Depends on `typekin` without `facet`, so `typekin::facet` is absent. Its own
-/// crate: rustc stops after a name it cannot resolve, before the checks
-/// the other rejections need.
-pub(crate) const FACET_ABSENT: Fixture = Fixture {
-    name: "facet_absent",
-    toolchain: Toolchain::Nightly,
-    target: None,
-    header: "",
-    features: &[],
-    dependencies: "",
-};
-
-pub(crate) const FACET_WITHOUT_FEATURE: Rejection = Rejection {
-    name: "facet_needs_the_facet_feature",
-    expected: "could not find `facet` in `typekin`",
-    source: r#"
-#[typekin::integral]
-pub struct Port(u16);
-"#,
-};
-
-pub(crate) static FACET_ABSENT_CHECKED: LazyLock<Checked> =
-    LazyLock::new(|| {
-        return check(&FACET_ABSENT, &rejections(&[&FACET_WITHOUT_FEATURE]));
-    });
-
-// -------------------------------------------------------------------------
 // Harness: an error outside every case fails each rejection of its fixture,
 // even one rejected as expected. Both fixtures hold
 // `HIDDEN_TUPLE_CONSTRUCTION`, which `REJECTED` rejects on its own.
@@ -1611,7 +1332,7 @@ pub(crate) const ERROR_OUTSIDE_CASES: Fixture = Fixture {
     toolchain: Toolchain::Nightly,
     target: None,
     header: r#"pub const OUTSIDE: u8 = "text";"#,
-    features: &["facet"],
+    features: &[],
     dependencies: "",
 };
 
@@ -1622,7 +1343,7 @@ pub(crate) const ERROR_IN_ANOTHER_FILE: Fixture = Fixture {
     toolchain: Toolchain::Nightly,
     target: None,
     header: "mod other;",
-    features: &["facet"],
+    features: &[],
     dependencies: "",
 };
 

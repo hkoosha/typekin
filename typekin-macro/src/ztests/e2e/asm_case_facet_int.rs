@@ -15,7 +15,7 @@ use typekin::prelude::*;
 
 #[typekin::integral(
     domain = ..=1000,
-    with = core_wrapping,
+    overlay = core_overflow,
 )]
 pub struct Level(u16);
 

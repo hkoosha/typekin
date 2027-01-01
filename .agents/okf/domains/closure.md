@@ -7,21 +7,19 @@ sources:
 ---
 # Closure proofs
 
-## Interval proofs and proof requests
+## Interval proofs
 
 - Closure proofs (`domain::int_closure`) decide at expansion time that an operation on valid operands always yields a valid
   result, at every pointer width. Only integer domains with an exact form at every width (`closure_form`: plain
   intervals, holes, lenses, and periodic atoms such as `mul`), without callbacks, qualify; results carry a
   congruence (`+`, `-`, `*`) and known bits (`&`, `|`, `^`, `>>`, `<<`) beside their interval (E16–E26 below). Every
-  proof step needs written evidence (`EVIDENCE` rows by `Rule`, which a unit test shows complete). The `proven` flag is
+  proof step needs written evidence (`EVIDENCE` rows by `Rule`, which a unit test shows complete). The part `proven` is
   on by default for every integer; a proof evaluates at most `DEFAULT_WORK` (64) operand part pairs per width, or
-  `MAX_WORK` (256) with `with = max_proof_budget` or `prove = [...]`, widening larger operands by merging their nearest
+  `MAX_WORK` (256) with `overlay = max_proof_budget`, widening larger operands by merging their nearest
   parts (E27) and checking results against the exact domain; a form of more than `MAX_PIECES` pieces gets no proof.
-  `prove = [...]` lists operations that must be proven (beside `without = proven` it is an error): expansion fails with
-  a counterexample when one is not closed over the domain, or when the emitters still validate it (`slot_proven`,
-  `core_fwd_closed`). A saturating operator is always closed: its result is clamped to the domain. A right-hand side
-  type (`div(u8)`) must be a friend holding the operator's capability, the type's own primitive by default.
-  `Neg`/`abs`'s structural proofs don't depend on the flag. Proven results construct through `make_proven`, which skips
+  An operation without a proof keeps its check (`slot_proven`, `core_fwd_closed`). A saturating operator is always
+  closed: its result is clamped to the domain.
+  `Neg`/`abs`'s structural proofs don't depend on `proven`. Proven results construct through `make_proven`, which skips
   validation in release builds, and a proof also removes
   checks the domain makes impossible (`check_free`: `sequential`'s overflow tests and its `Neg` test), so a wrong proof
   stores an invalid value, or reaches undefined behavior where the type may use `unsafe`: keep proofs sound
@@ -33,21 +31,27 @@ sources:
 
 ## Enumeration over callbacks
 
-- `prove` entries over callbacks are proven by enumeration (E28–E29 below) where there are at most 256 values to
-  try at every pointer width (`Maker::enumeration_candidates`): the members of the domain's set without its callbacks
-  (`ValidationCfg::set_form`), or else every value of the primitive, which only `u8` and `i8` have few enough of. The
-  type must also own its value field and validate in constants (`validation_konst`: `konst = true`),
-  without the `checked` overlay (`Maker::enumerable`). A right-hand side of any primitive value (`Operand::Every`,
-  `bitand(u8)`) is enumerated on `u8` and `i8` only (`Maker::enumerates`). The hidden constant `CLOSURE_VALUES` of the
-  carrier holds the candidates that validation accepts (`closure::Values`, per pointer width); each listed entry becomes
-  a hidden constant (`make_closure_proofs`) that calls `typekin-proof`'s engine (`closure`) over them, in every mode,
-  and fails with the first valid operand whose result validation rejects
-  (`Small + Small not closed: result rejected by is_small: 1 + 100 = 101`), forced for a non-generic type by
-  `cargo check` and for a generic one by every constructor (`forced_proofs`). The entry then builds through `make_proven` (`Maker::proven`
-  asks `Enumeration::covers`); only listed entries do, since a constant that fails fails the build. Keep the engine's
-  verification in `typekin-proof`'s `src/ztests/unit/t_closure.rs` (every 8-bit operand and sampled wide operands
-  against Rust's own arithmetic, and `closed` against an exhaustive search) and in `t_domain_prover.rs`
-  (`enumeration`: candidate lists against form members).
+- For a domain with callbacks the compiler answers instead, by trying every value (E28–E29 below). There is no key for
+  it and it never fails a build. `Maker::enumerable` decides whether a type qualifies: an integer that owns its value
+  field, at least one callback, validation in constants (`validation_konst`), no `checked` overlay, the part `proven`,
+  and at most 256 candidates at every pointer width (`Maker::enumeration_candidates`): the members of the domain's set
+  without its callbacks (`ValidationCfg::set_form`), or else every value of the primitive, which only `u8` and `i8` have
+  few enough of. A right-hand side of any primitive value (`Operand::Every`) is tried on `u8` and `i8` only
+  (`Maker::enumerates`); for two values of the type the question is always `Operand::Valid`.
+- The answer to every question is one `Closed`: `Proven` (at expansion), `Asked(question)` (the compiler decides), or
+  `Unknown`. Operator slots, checked forms and forwards all read it. An asked operation counts as one that can fail: no
+  "Cannot fail validation" line, but `#[track_caller]` and the translation of a fallible one. Only its constructor
+  differs (`Maker::helper_path`): `or_panic_unless_closed::<Q>`, `result_or_panic_unless_closed::<Q>` or
+  `make_unless_closed::<Q>`, which call `proven` if `closed::<Q>()` is true and the ordinary constructor otherwise. `Q` is
+  `Question::code`. Such an operation has its own body in the facet traits, as a proven one has.
+- `closed` and `valid_values` hold their constants in inline `const` blocks of generic functions. Keep it so: rustc
+  evaluates a plain constant in every build, but these only for the instances a program uses, and never for
+  `cargo check`.
+- The engine is `typekin-proof`'s `internal::closure`: `closed_bytes` is the loop for two values of an 8-bit type,
+  `closed_any` covers everything else. Constants pay for every call and branch, so measure a change with
+  `cargo build`, and check that `long_running_const_eval` stays silent for 256 values of a `u64`. Keep the verification
+  in `typekin-proof`'s `src/ztests/unit/t_closure.rs` (both loops against Rust's own arithmetic on every 8-bit operand
+  and sampled wide ones) and in `t_domain_prover.rs` (`enumeration`: candidate lists against form members).
 
 ## Negation and absolute value
 
@@ -156,8 +160,9 @@ Write a part as an interval with `v ≡ x mod p`. Modulus zero means exactly `x`
   domain's set (E10), whose callbacks only narrow it, or every bit pattern of the primitive. Keeping the candidates
   that validation accepts yields exactly the valid values. Pair each valid left operand with every applicable right
   operand: the valid values, all 256 patterns of an 8-bit primitive, or the shift amounts `0..=n`, which cover all
-  behaviors by E6 and E24. Compute the operation with enough precision for exact `n`-bit arithmetic, apply its failure
-  and overflow rules, and check each yielded value against the valid values. No rejected result means closure for the
-  entire finite relation.
-- **E29 — Reuse.** All raw operands include all valid operands. Wrapping outcomes include every successful checked
-  outcome of the same operation. A proof for a superset therefore covers these narrower questions, not conversely.
+  behaviors by E6 and E24. Where the operation is commutative and both operands are valid values, one order of each pair
+  suffices. Compute the operation with enough precision for exact `n`-bit arithmetic, apply its failure and overflow
+  rules, and check each yielded value against the valid values. No rejected result means closure for the entire finite
+  relation. If every pattern of an 8-bit primitive is valid, every result is.
+- **E29 — Scope.** The answer covers the asked operand, overflow policy and pointer width only. It says nothing about
+  whether the arithmetic can fail: overflow and division checks stay unless E13 or E14 removes them.

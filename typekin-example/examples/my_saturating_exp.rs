@@ -36,61 +36,6 @@ mod __volume {
     #[doc(hidden)]
     pub struct VolumeItems;
 
-    #[doc = " A compile-time checked [`Volume`] literal."]
-    #[allow(unused_macros)]
-    macro_rules! volume {
-        (const $value: expr) => {
-            const {
-                {
-                    #[allow(clippy::redundant_pattern)]
-                    let __value = match Volume::try_make($value) {
-                        ::core::result::Result::Ok(__value @ _) => {
-                            const _: () = ::core::assert!(
-                                <Volume as ::typekin::proof::IntKin>::DOMAIN
-                                    .declaration()
-                                    == 1759162449706186192u64
-                            );
-                            __value
-                        }
-                        ::core::result::Result::Err(_) => ::core::panic!(
-                            "{}",
-                            ::core::concat!(
-                                "Volume: literal not in 1..=100: ",
-                                ::core::stringify!($value)
-                            ),
-                        ),
-                    };
-                    __value
-                }
-            }
-        };
-        ($value: expr) => {{
-            const __TYPEKIN_LIT_1869CCED74F175D0: Volume = {
-                #[allow(clippy::redundant_pattern)]
-                let __value = match Volume::try_make($value) {
-                    ::core::result::Result::Ok(__value @ _) => {
-                        const _: () = ::core::assert!(
-                            <Volume as ::typekin::proof::IntKin>::DOMAIN
-                                .declaration()
-                                == 1759162449706186192u64
-                        );
-                        __value
-                    }
-                    ::core::result::Result::Err(_) => ::core::panic!(
-                        "{}",
-                        ::core::concat!(
-                            "Volume: literal not in 1..=100: ",
-                            ::core::stringify!($value)
-                        ),
-                    ),
-                };
-                __value
-            };
-            __TYPEKIN_LIT_1869CCED74F175D0
-        }};
-    }
-    #[allow(unused_imports)]
-    pub(crate) use volume;
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
     #[allow(private_bounds)]
@@ -349,6 +294,18 @@ mod __volume {
                 }
                 return Err(it);
             }
+            #[doc(hidden)]
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn __make_or_panic(value: u8) -> Self {
+                return match Self::try_make(value) {
+                    Ok(value) => value,
+                    Err(_) => {
+                        core::panic!("Volume: value not in 1..=100")
+                    }
+                };
+            }
         }
         impl VolumeItems {
             #[must_use]
@@ -427,8 +384,7 @@ mod __volume {
                             }
                         }),
                     )
-                    .with_domain_dsl("1..=100")
-                    .with_declaration(1759162449706186192u64);
+                    .with_domain_dsl("1..=100");
         }
         impl AsRef<u8> for Volume {
             #[inline(always)]
@@ -855,6 +811,26 @@ mod __volume {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
+        impl core::fmt::LowerExp for Volume {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                let raw = Self::raw(*self);
+                return core::fmt::LowerExp::fmt(&raw, f);
+            }
+        }
+        impl core::fmt::UpperExp for Volume {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                let raw = Self::raw(*self);
+                return core::fmt::UpperExp::fmt(&raw, f);
+            }
+        }
         impl typekin::facet::Typekin for Volume {
             type Raw = u8;
             type Error = u8;
@@ -923,8 +899,6 @@ mod __volume {
 }
 #[allow(unused_imports)]
 use __volume::Volume;
-#[allow(unused_imports)]
-use __volume::volume;
 
 #[doc(hidden)]
 mod __balance {
@@ -943,61 +917,6 @@ mod __balance {
     #[doc(hidden)]
     pub struct BalanceItems;
 
-    #[doc = " A compile-time checked [`Balance`] literal."]
-    #[allow(unused_macros)]
-    macro_rules! balance {
-        (const $value: expr) => {
-            const {
-                {
-                    #[allow(clippy::redundant_pattern)]
-                    let __value = match Balance::try_make($value) {
-                        ::core::result::Result::Ok(__value @ _) => {
-                            const _: () = ::core::assert!(
-                                <Balance as ::typekin::proof::IntKin>::DOMAIN
-                                    .declaration()
-                                    == 13467292304261562676u64
-                            );
-                            __value
-                        }
-                        ::core::result::Result::Err(_) => ::core::panic!(
-                            "{}",
-                            ::core::concat!(
-                                "Balance: literal not in -50..=50: ",
-                                ::core::stringify!($value)
-                            ),
-                        ),
-                    };
-                    __value
-                }
-            }
-        };
-        ($value: expr) => {{
-            const __TYPEKIN_LIT_BAE56EFF79DCC134: Balance = {
-                #[allow(clippy::redundant_pattern)]
-                let __value = match Balance::try_make($value) {
-                    ::core::result::Result::Ok(__value @ _) => {
-                        const _: () = ::core::assert!(
-                            <Balance as ::typekin::proof::IntKin>::DOMAIN
-                                .declaration()
-                                == 13467292304261562676u64
-                        );
-                        __value
-                    }
-                    ::core::result::Result::Err(_) => ::core::panic!(
-                        "{}",
-                        ::core::concat!(
-                            "Balance: literal not in -50..=50: ",
-                            ::core::stringify!($value)
-                        ),
-                    ),
-                };
-                __value
-            };
-            __TYPEKIN_LIT_BAE56EFF79DCC134
-        }};
-    }
-    #[allow(unused_imports)]
-    pub(crate) use balance;
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
     #[allow(private_bounds)]
@@ -1266,6 +1185,18 @@ mod __balance {
                     Err(it)
                 };
             }
+            #[doc(hidden)]
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn __make_or_panic(value: i16) -> Self {
+                return match Self::try_make(value) {
+                    Ok(value) => value,
+                    Err(_) => {
+                        core::panic!("Balance: value not in -50..=50")
+                    }
+                };
+            }
         }
         impl BalanceItems {
             #[must_use]
@@ -1317,8 +1248,7 @@ mod __balance {
                         typekin::proof::IntPiece::new(-50, 50),
                     ]))
                     .with_extremes(Self(-50), Self(50))
-                    .with_domain_dsl("-50..=50")
-                    .with_declaration(13467292304261562676u64);
+                    .with_domain_dsl("-50..=50");
         }
         impl AsRef<i16> for Balance {
             #[inline(always)]
@@ -1761,6 +1691,26 @@ mod __balance {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
+        impl core::fmt::LowerExp for Balance {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                let raw = Self::raw(*self);
+                return core::fmt::LowerExp::fmt(&raw, f);
+            }
+        }
+        impl core::fmt::UpperExp for Balance {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                let raw = Self::raw(*self);
+                return core::fmt::UpperExp::fmt(&raw, f);
+            }
+        }
         impl typekin::facet::Typekin for Balance {
             type Raw = i16;
             type Error = i16;
@@ -1830,8 +1780,6 @@ mod __balance {
 }
 #[allow(unused_imports)]
 use __balance::Balance;
-#[allow(unused_imports)]
-use __balance::balance;
 
 fn main() {
     let loud = Volume::try_make(90).unwrap();

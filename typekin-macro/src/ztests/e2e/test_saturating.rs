@@ -1,3 +1,4 @@
+use typekin::lit;
 use typekin::prelude::*;
 
 use crate::fx_saturating::*;
@@ -29,9 +30,12 @@ mod operators {
 
     #[test]
     fn div_saturates_at_the_domain_minimum() {
-        assert_eq!(tenths!(10) / tenths!(100), Tenths::DOMAIN.min().unwrap());
-        assert_eq!((tenths!(100) / tenths!(10)).raw(), 10);
-        assert_eq!((tenths!(100) / tenths!(50)).raw(), 10);
+        assert_eq!(
+            lit!(10 as Tenths) / lit!(100 as Tenths),
+            Tenths::DOMAIN.min().unwrap()
+        );
+        assert_eq!((lit!(100 as Tenths) / lit!(10 as Tenths)).raw(), 10);
+        assert_eq!((lit!(100 as Tenths) / lit!(50 as Tenths)).raw(), 10);
         assert_eq!((volume(90) / volume(3)).raw(), 30);
     }
 
@@ -146,9 +150,12 @@ mod levels {
 
     #[test]
     fn nothing_keeps_plain_outputs() {
-        let sum: VolumeNothing = volume_nothing!(90) + volume_nothing!(20);
-        let quotient: VolumeNothing = volume_nothing!(9) / volume_nothing!(10);
-        let fill: FillNothing = fill_nothing!(90) + fill_nothing!(20);
+        let sum: VolumeNothing =
+            lit!(90 as VolumeNothing) + lit!(20 as VolumeNothing);
+        let quotient: VolumeNothing =
+            lit!(9 as VolumeNothing) / lit!(10 as VolumeNothing);
+        let fill: FillNothing =
+            lit!(90 as FillNothing) + lit!(20 as FillNothing);
 
         assert_eq!(sum.raw(), 100);
         assert_eq!(quotient.raw(), 1);
@@ -157,14 +164,14 @@ mod levels {
 
     #[test]
     fn division_by_zero_panics_at_anything() {
-        assert_panics(|| fill!(5) / fill!(0));
-        assert_eq!((fill!(5) / fill!(2)).raw(), 2);
+        assert_panics(|| lit!(5 as Fill) / lit!(0 as Fill));
+        assert_eq!((lit!(5 as Fill) / lit!(2 as Fill)).raw(), 2);
     }
 
     #[test]
     fn nothing_reports_division_by_zero() {
-        let quotient = fill_nothing!(5) / fill_nothing!(0);
-        let valid = fill_nothing!(5) / fill_nothing!(2);
+        let quotient = lit!(5 as FillNothing) / lit!(0 as FillNothing);
+        let valid = lit!(5 as FillNothing) / lit!(2 as FillNothing);
 
         assert_eq!(quotient.map(FillNothing::raw), Err(None));
         assert_eq!(valid.map(FillNothing::raw), Ok(2));

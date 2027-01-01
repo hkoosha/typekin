@@ -12,7 +12,7 @@ Read the agent contract on every task. Apply all policies in scope, including wh
 
 - [Architecture](architecture.md) — Workspace structure, module boundaries, shared machinery and Rust style.
 - [Macro emission](emission.md) — Typed names, extension points, generated item order, attributes, hygiene and cost.
-- [Configuration](configuration.md) — Accepted keys, item attributes, flag resolution and unsafe-code precedence.
+- [Configuration](configuration.md) — Accepted keys, item attributes, part resolution and unsafe-code precedence.
 - [Errors and diagnostics](errors.md) — Failure channels, generated messages and error payloads.
 - [Proof and storage safety](proof-safety.md) — Trust boundaries, permitted unsafe forms, safe output and evidence.
 

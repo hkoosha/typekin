@@ -78,7 +78,6 @@ use syn::{
 use testable::testable;
 
 use crate::machinery::carrier::items_name;
-use crate::machinery::lit::LitMacro;
 use crate::machinery::names::{
     ItemName,
     NameKey,
@@ -903,9 +902,8 @@ impl Envelope {
     /// Sets the names that generated items and parameters must not have. If the
     /// type is not hidden, all of them keep their `__`.
     ///
-    /// Some names are only added later: error types without a name of yours,
-    /// the proof for text literals and the macro for literals. They can't clash,
-    /// because no other generated item has such a name.
+    /// Some names are only added later: error types without a name of yours.
+    /// They can't clash, because no other generated item has such a name.
     pub(crate) fn taken(&self) -> Taken {
         return Taken::enter(self.is_hidden().then(|| {
             let beside = self.beside.iter().map(|it| it.name.to_string());
@@ -968,18 +966,6 @@ impl Envelope {
         check_beside(&self.beside[0].name, &self.beside, &item)?;
         self.beside.push(item);
         return Ok(());
-    }
-
-    /// The macro for literals. Its variables have a `__`, because it is used in
-    /// your code and not in the module.
-    pub(crate) fn lit_definition(
-        &mut self,
-        lit: &LitMacro,
-    ) -> TokenStream {
-        let definition = lit.definition(&self.declared, self.is_hidden());
-        self.exports
-            .push((self.declared.clone(), lit.name().clone()));
-        return definition;
     }
 
     /// Writes everything: the module with the type, the tree and all generated

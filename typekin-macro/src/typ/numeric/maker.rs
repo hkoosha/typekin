@@ -10,11 +10,11 @@ use std::collections::BTreeMap;
 
 use proc_macro2::{
     Ident,
-    Span,
     TokenStream,
 };
 use quote::{
     ToTokens,
+    format_ident,
     quote,
 };
 use syn::{
@@ -28,6 +28,7 @@ use syn::{
     Visibility,
     parse_quote,
 };
+use typekin_proof::internal::closure::Question;
 
 use crate::machinery::carrier::Carrier;
 use crate::machinery::facet::base::{
@@ -64,7 +65,6 @@ use crate::machinery::lib::{
     repr_transparent,
     take_derive,
 };
-use crate::machinery::lit::LitMacro;
 use crate::machinery::names::{
     Names,
     ResolvedNames,
@@ -85,7 +85,10 @@ use crate::typ::numeric::cfg::{
     Translation,
     translate,
 };
-use crate::typ::numeric::compute::PlanMemo;
+use crate::typ::numeric::compute::{
+    Body,
+    PlanMemo,
+};
 use crate::typ::numeric::flags::{
     NumericFlag,
     NumericName,
@@ -95,8 +98,9 @@ use crate::typ::numeric::friend_proofs::WithinProof;
 use crate::typ::numeric::overlay::Slot;
 use crate::typ::numeric::produce::OperatorOutput;
 use crate::typ::numeric::proof::{
-    Enumeration,
     ProofMemo,
+    question_code,
+    unless_closed,
 };
 use crate::typ::numeric::storage::{
     Base,
@@ -141,21 +145,6 @@ pub(crate) fn ekran(
     envelope.prepare(&mut item);
     rewrite_value_field(&mut item, &target, &storage);
 
-    let lit = match attr.lit_macro()? {
-        true => Some(LitMacro::new(
-            &item.ident,
-            &item.generics,
-            envelope.declared(),
-            &attr.lit,
-            &attr.messages(&item.ident, raw),
-            match raw {
-                Num::Int(_) => quote! { ::typekin::proof::IntKin },
-                Num::Float(_) => quote! { ::typekin::proof::FloatKin },
-            },
-        )?),
-        false => None,
-    };
-    let lit_definition = lit.as_ref().map(|lit| envelope.lit_definition(lit));
     let storage_enum = storage.declaration(
         &attr.wide.konst.derive_clone(),
         &attr.storage_comparisons(),
@@ -166,7 +155,6 @@ pub(crate) fn ekran(
 
     let maker = Maker::new_target(target, attr, storage)?;
     let carrier = maker.ekran_carrier();
-    let lit_guard = lit.as_ref().map(|lit| lit.guard());
     item.attrs.extend(maker.type_docs());
     let beside = envelope.beside();
     let errors = maker.ekran_errors(&beside);
@@ -184,10 +172,7 @@ pub(crate) fn ekran(
 
         #errors
 
-        #lit_definition
-
         #manual_copy_clone
-        #lit_guard
 
         #scope
     };
@@ -301,7 +286,8 @@ fn value_privacy(
     if matches!(cfg.kind, Kind::IeeeFloat | Kind::NormalizedFloat)
         && !cfg.owns_value()
     {
-        cfg.require_private_totality();
+        // Other code could store NaN.
+        cfg.clear_totality();
     }
     return Ok(());
 }
@@ -422,153 +408,64 @@ impl Constructor {
     }
 }
 
-/// The names of the traits for friends. With the facet crate, they are the ones
-/// in there.
+/// The facet crate's traits for the friends of this type.
 pub(crate) struct FriendTraits {
-    seal: Ident,
-    make: Ident,
-    math: Ident,
-    bit: Ident,
-    rel: Ident,
-    within: Ident,
-    rescale: Ident,
-    conversion: Ident,
-    /// The generic arguments of the traits.
-    arguments: TokenStream,
+    protocol: FacetProtocol,
+    /// This type, as the traits name it.
+    ty: TokenStream,
     /// The function that reads the raw value of a friend.
     conversion_path: TokenStream,
-    /// The facet crate, and this type as its traits name it.
-    facet: Option<(FacetProtocol, TokenStream)>,
 }
 
 impl FriendTraits {
     fn new(
-        names: &ResolvedNames<NumericName>,
-        arguments: TokenStream,
+        protocol: FacetProtocol,
+        ty: TokenStream,
         rhs_ty: &Ident,
-        has_generics: bool,
-        facet: Option<(FacetProtocol, TokenStream)>,
     ) -> Self {
-        let seal = names.get(NumericName::SealTrait);
-        let (conversion, conversion_path) = match &facet {
-            Some((protocol, ty)) => {
-                let seal = protocol.path("Seal", ty);
-                (
-                    Ident::new("conversion", Span::call_site()),
-                    quote! { <#rhs_ty as #seal>::conversion },
-                )
-            }
-            None => {
-                let conversion = names.get(NumericName::Conversion);
-                let path = match has_generics {
-                    true => {
-                        quote! { <#rhs_ty as #seal #arguments>::#conversion }
-                    }
-                    false => quote! { #seal #arguments::#conversion },
-                };
-                (conversion, path)
-            }
-        };
+        let seal = protocol.path("Seal", &ty);
         return Self {
-            make: names.get(NumericName::MakeTrait),
-            math: names.get(NumericName::MathTrait),
-            bit: names.get(NumericName::BitTrait),
-            rel: names.get(NumericName::RelTrait),
-            within: names.get(NumericName::WithinTrait),
-            rescale: names.get(NumericName::RescaleTrait),
-            seal,
-            conversion,
-            arguments,
-            conversion_path,
-            facet,
+            conversion_path: quote! { <#rhs_ty as #seal>::conversion },
+            protocol,
+            ty,
         };
     }
 
-    /// The hidden trait that only friends have.
-    pub(crate) fn seal(&self) -> &Ident {
-        return &self.seal;
+    /// The facet crate's traits, for any right-hand side.
+    pub(crate) fn protocol(&self) -> &FacetProtocol {
+        return &self.protocol;
     }
 
-    /// The facet crate, if the type uses it.
-    pub(crate) fn facet(&self) -> Option<&FacetProtocol> {
-        return self.facet.as_ref().map(|(it, _)| it);
+    /// The trait that reads the raw value of a friend.
+    pub(crate) fn seal(&self) -> TokenStream {
+        return self.protocol.path("Seal", &self.ty);
     }
 
-    /// The trait `name` of the facet crate, for friends of this type.
-    fn external_trait_path(
-        &self,
-        name: &str,
-    ) -> Option<TokenStream> {
-        return self.facet.as_ref().map(|(protocol, ty)| {
-            return protocol.path(name, ty);
-        });
-    }
-
-    /// The hidden trait with its generic arguments.
-    pub(crate) fn seal_with_arguments(&self) -> TokenStream {
-        if let Some(path) = self.external_trait_path("Seal") {
-            return path;
-        }
-        let seal = &self.seal;
-        let arguments = &self.arguments;
-        return quote! { #seal #arguments };
-    }
-
-    /// The method of the hidden trait that reads the raw value.
-    pub(crate) fn conversion(&self) -> &Ident {
-        return &self.conversion;
-    }
-
-    /// The same method with its full path.
+    /// Its method with the full path.
     pub(crate) fn conversion_path(&self) -> &TokenStream {
         return &self.conversion_path;
     }
 
-    /// The name of the trait for a capability.
-    pub(crate) fn of(
-        &self,
-        capability: Capability,
-    ) -> &Ident {
-        return match capability {
-            Capability::Make => &self.make,
-            Capability::Math => &self.math,
-            Capability::Bit => &self.bit,
-            Capability::Rel => &self.rel,
-            Capability::Within => &self.within,
-            Capability::Rescale => &self.rescale,
-        };
-    }
-
-    /// The same with its generic arguments.
+    /// The trait for a capability.
     pub(crate) fn bound(
         &self,
         capability: Capability,
     ) -> TokenStream {
-        if let Some(path) = self.external_trait_path(capability.name()) {
-            return path;
-        }
-        let name = self.of(capability);
-        let arguments = &self.arguments;
-        return quote! { #name #arguments };
+        return self.protocol.path(capability.name(), &self.ty);
     }
 
     /// The trait that a value must have for `try_of`.
     pub(crate) fn try_bound(&self) -> TokenStream {
-        return self
-            .external_trait_path("TryMake")
-            .unwrap_or_else(|| self.bound(Capability::Make));
+        return self.protocol.path("TryMake", &self.ty);
     }
 
-    /// The same if every friend has this error. With the facet crate, the trait
-    /// must be told, so that `try_of` can return it.
+    /// The same if every friend has this error. The trait must be told, so that
+    /// `try_of` can return it.
     pub(crate) fn try_bound_rejecting(
         &self,
         rejection: &TokenStream,
     ) -> TokenStream {
-        return match &self.facet {
-            Some((protocol, ty)) => protocol.try_make_bound(ty, rejection),
-            None => self.try_bound(),
-        };
+        return self.protocol.try_make_bound(&self.ty, rejection);
     }
 }
 
@@ -618,27 +515,16 @@ impl Ctx {
             .map(|_| names.get(NumericName::Error));
         let ty = target.ty();
         let (impl_generics, where_clause) = target.impl_header(&[], &[]);
-        let arguments = target.arguments();
         let items = target.items();
         let or_panic = names.get(NumericName::OrPanic);
         let fp_or_panic = parse_quote! { #items::#or_panic };
         let raw = names.get(NumericName::RawFn);
         let raw_fn = parse_quote! { Self::#raw };
         let rhs_ty = generated("__T");
-        let facet = cfg.facet().map(|facet| {
-            let protocol = FacetProtocol {
-                facet,
-                token: names.get(NumericName::Token),
-            };
-            return (protocol, ty.clone());
-        });
-        let friends = FriendTraits::new(
-            &names,
-            arguments,
-            &rhs_ty,
-            target.has_generics(),
-            facet,
-        );
+        let protocol = FacetProtocol {
+            token: names.get(NumericName::Token),
+        };
+        let friends = FriendTraits::new(protocol, ty.clone(), &rhs_ty);
         let inline_validation = inlines_validation(
             &cfg.validation.emit(&quote! { value }).to_token_stream(),
         );
@@ -696,8 +582,6 @@ pub(crate) struct Maker {
     pub(crate) proofs: ProofMemo,
     /// What was decided about each operator so far.
     pub(crate) plans: PlanMemo,
-    /// The entries of `prove` that the compiler checks.
-    pub(crate) enumerations: Vec<Enumeration>,
     /// The hidden type with the private functions (ADR 0026).
     pub(crate) carrier: Carrier,
 }
@@ -709,7 +593,7 @@ impl Maker {
         cfg: Box<Cfg>,
         storage: StoragePlan,
     ) -> syn::Result<Self> {
-        cfg.check_denied()?;
+        cfg.features.check()?;
         let el = storage.raw;
         let ctx = Ctx::new(&target, cfg, el);
         let carrier = Carrier::new(
@@ -730,17 +614,15 @@ impl Maker {
             step_hulls: None,
             proofs: ProofMemo::default(),
             plans: PlanMemo::default(),
-            enumerations: Vec::new(),
             carrier,
         };
 
         this.fix_friendship()?;
-        this.ctx.cfg.settle_slots(this.target.has_generics())?;
+        this.ctx.cfg.settle_slots(this.target.has_generics());
         this.within = this.plan_within()?;
         this.rescale = this.plan_rescale()?;
         this.saturation = this.plan_saturation()?;
         this.step_hulls = this.plan_step()?;
-        this.enumerations = this.plan_enumerations();
 
         return Ok(this);
     }
@@ -827,33 +709,33 @@ impl Maker {
     /// The function that makes a value from the result of an operator.
     pub(crate) fn constructor(
         &self,
-        fails: bool,
+        body: &Body,
         translation: Translation,
     ) -> Constructor {
-        let or_panic = self.ctx.fp_or_panic.clone();
-        return self.constructor_through(or_panic, fails, translation);
+        let or_panic = self.ctx.names.get(NumericName::OrPanic);
+        return self.constructor_through(or_panic, body, translation);
     }
 
     /// The same for a method such as `pow`. If it panics, the message says that
     /// the result is not valid.
     pub(crate) fn result_constructor(
         &self,
-        fails: bool,
+        body: &Body,
         translation: Translation,
     ) -> Constructor {
-        let items = &self.ctx.items;
-        let result_or_panic = parse_quote! { #items::result_or_panic };
-        return self.constructor_through(result_or_panic, fails, translation);
+        let result_or_panic = format_ident!("result_or_panic");
+        return self.constructor_through(result_or_panic, body, translation);
     }
 
     /// The same, with `panicking` as the function that may panic.
     fn constructor_through(
         &self,
-        panicking: Path,
-        fails: bool,
+        panicking: Ident,
+        body: &Body,
         translation: Translation,
     ) -> Constructor {
-        return match (translation, fails) {
+        let panicking = self.helper_path(&panicking, body.asked);
+        return match (translation, body.fails) {
             (Translation::Unwrap, _) => Constructor::Panicking(panicking),
             (Translation::Pass, true) => {
                 let (items, or_err) =
@@ -878,24 +760,41 @@ impl Maker {
         };
     }
 
+    /// The private function `name`, which checks a value. With a question, it
+    /// is the variant that skips the check if the compiler says yes.
+    pub(crate) fn helper_path(
+        &self,
+        name: &Ident,
+        asked: Option<Question>,
+    ) -> Path {
+        let items = &self.ctx.items;
+        let Some(question) = asked
+        else {
+            return parse_quote! { #items::#name };
+        };
+        let name = unless_closed(name);
+        let code = question_code(question);
+        return parse_quote! { #items::#name::<#code> };
+    }
+
     /// The code that makes a value from the result of an operator.
     pub(crate) fn constructed(
         &self,
-        fails: bool,
+        body: &Body,
         translation: Translation,
         value: TokenStream,
     ) -> TokenStream {
-        return self.built(self.constructor(fails, translation), value);
+        return self.built(self.constructor(body, translation), value);
     }
 
     /// The same for a method.
     pub(crate) fn result_constructed(
         &self,
-        fails: bool,
+        body: &Body,
         translation: Translation,
         value: TokenStream,
     ) -> TokenStream {
-        return self.built(self.result_constructor(fails, translation), value);
+        return self.built(self.result_constructor(body, translation), value);
     }
 
     /// Calls the function on `value`.
@@ -1039,19 +938,22 @@ impl Maker {
             Check::Validate => self.validate(&raw),
             Check::Guarded(_) | Check::DebugOnly(_) => self.validate_call(&raw),
         };
-        let force = self.forced_proofs();
         if let (Check::Validate, Some(stored)) =
             (&check, self.storage.refusable(&raw))
             && validation.checks()
         {
             let constructed = self.target.construct_storage(quote! { value });
-            let body =
-                validation.construct_stored(on_invalid, stored, constructed);
-            return quote! { #force #body };
+            return validation.construct_stored(
+                on_invalid,
+                stored,
+                constructed,
+            );
         }
-        let body =
-            validation.construct(check, on_invalid, self.construct_self(raw));
-        return quote! { #force #body };
+        return validation.construct(
+            check,
+            on_invalid,
+            self.construct_self(raw),
+        );
     }
 
     /// The same for a function that returns a pair. The number is already
@@ -1061,15 +963,13 @@ impl Maker {
         raw: TokenStream,
         second: TokenStream,
     ) -> TokenStream {
-        let force = self.forced_proofs();
         let validation = self.validate_call(&raw);
         let built = self.construct_self(raw);
-        let body = validation.construct(
+        return validation.construct(
             Check::DebugOnly(CLAMP_VIOLATED),
             OnInvalid::Panic(CLAMP_VIOLATED.to_string()),
             quote! { (#built, #second) },
         );
-        return quote! { #force #body };
     }
 
     /// The check for release builds. A small one is written right here, because
@@ -1245,7 +1145,6 @@ impl Maker {
             self.make_fn_make(),
             self.make_fn_raw(),
             self.make_fn_conv_into(),
-            self.make_map(),
             self.make_fn_conv_try_into_lossless(),
             self.make_fn_conv_try_into_lossy(),
             self.make_precedes(),
@@ -1254,6 +1153,7 @@ impl Maker {
             self.make_make_clamped(),
             self.make_from_f64_clamped(),
             self.make_fn_make_try(),
+            self.make_fn_make_or_panic(),
         ];
         let private = [
             self.make_is_valid(),
@@ -1265,8 +1165,8 @@ impl Maker {
             self.make_rescaled(),
             self.make_within_proofs(),
             self.make_friend_proofs(),
-            self.make_closure_proofs(),
             self.make_rescale_hulls(),
+            self.make_asked(&helpers),
             self.forward_items(helpers),
         ];
         let bit_access = self.ekran_bit_access_items();
@@ -1308,7 +1208,8 @@ impl Maker {
             },
             self.make_as_ref(),
             self.make_from_str(),
-            self.make_serde(),
+            self.make_serialize(),
+            self.make_deserialize(),
             self.make_cast_impls(true),
             self.make_cast_impls(false),
             self.make_range(),
@@ -1322,7 +1223,6 @@ impl Maker {
             self.make_partial_eq(),
             self.make_partial_ord(),
             self.make_primitive_comparisons(),
-            self.make_fmt_exp(),
             self.make_iterator_folds(),
             self.make_facet(),
             self.make_facet_forwards(helpers),
@@ -1347,7 +1247,6 @@ impl Maker {
         &self,
         visibility: &Visibility,
     ) -> syn::Result<TokenStream> {
-        self.check_prove()?;
         let domain_consts = self.domain_consts();
         let declarations = self.ekran_declarations();
         let (protocol, try_make_friend) = self.ekran_friendship(visibility);

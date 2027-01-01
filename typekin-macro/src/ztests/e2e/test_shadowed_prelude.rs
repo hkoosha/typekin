@@ -68,7 +68,7 @@ mod integral {
     }
 
     #[test]
-    fn literal_macro_constant_holds_its_value() {
+    fn literal_constant_holds_its_value() {
         assert_eq!(FIVE.raw(), 5);
     }
 

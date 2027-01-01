@@ -1033,35 +1033,22 @@ mod tests {
     }
 
     // -------------------------------------------------------------------------
-    // Totality flags on NaN-able types
+    // Totality of NaN-able types
 
     #[test]
-    fn totality_flags_on_a_nan_able_type_are_rejected() {
-        for flag in [
-            "eq",
-            "hash",
-            "ord",
+    fn a_float_without_totality_keeps_the_partial_comparisons() {
+        for input in [
+            "overlay = [equality, ordering]",
+            "domain = !is_nan, without = [eq, hash, ord]",
         ] {
-            let input = format!("with = {flag}");
-            let error = config_error(&input);
+            let flags = config(input).flags;
 
-            assert!(
-                error.contains(&format!(
-                    "{flag} requires a NaN-free float type; \
-                    use normalized_float"
-                )),
-                "{input}: {error}"
-            );
+            assert!(flags.has(NumericFlag::PartialEq), "{input}");
+            assert!(flags.has(NumericFlag::PartialOrd), "{input}");
+            assert!(!flags.has(NumericFlag::Eq), "{input}");
+            assert!(!flags.has(NumericFlag::Hash), "{input}");
+            assert!(!flags.has(NumericFlag::Ord), "{input}");
         }
-    }
-
-    #[test]
-    fn eq_on_float_admitting_both_zeros_is_rejected() {
-        let input = "domain = 0.0..=1.0, with = eq";
-        let source = "struct Unit(f64);";
-        let error = item_error(input, source);
-
-        assert!(error.contains("admits at most one zero"), "{error}");
     }
 
     #[test]
@@ -1082,35 +1069,32 @@ mod tests {
     // Integer-only configuration
 
     #[test]
-    fn non_zero_is_rejected_with_a_domain_hint() {
-        let input = "with = non_zero";
-        let error = config_error(input);
-
-        assert_eq!(
-            error,
-            "`with = non_zero` is not supported; exclude zero in the \
-            `domain` instead",
-        );
-    }
-
-    #[test]
-    fn integer_flags_are_rejected() {
-        for flag in [
+    fn integer_features_are_rejected_at_their_name() {
+        for name in [
             "bit_access",
-            "core_bits",
-            "fmt_binary",
-            "fmt_hex_upper",
+            "core_overflow",
+            "core_ascii",
             "max_proof_budget",
-            "proven",
-            "self_bit",
         ] {
-            let input = format!("with = {flag}");
-            let error = config_error(&input);
+            for input in [
+                format!("overlay = {name}"),
+                format!("overlay = [{name}, int]"),
+            ] {
+                let this = syn::parse_str::<FloatCfg>(&input);
+                assert!(this.is_err(), "{input}");
+                let error = this.err().unwrap();
 
-            assert!(
-                error.contains(&format!("{flag} requires an integer")),
-                "{input}: {error}"
-            );
+                assert_eq!(
+                    error.to_string(),
+                    format!("{name} requires an integer type"),
+                    "{input}",
+                );
+                assert_eq!(
+                    error.span().start().column,
+                    input.find(name).unwrap(),
+                    "{input}",
+                );
+            }
         }
     }
 
@@ -1262,8 +1246,8 @@ mod tests {
 
             assert_eq!(
                 error.to_string(),
-                "float types support only the int, point, checked, and unsafe \
-                overlays",
+                "float types support only the overlays int, point, checked, \
+                unsafe, and features",
                 "{input}",
             );
             assert_eq!(
@@ -1311,25 +1295,6 @@ mod tests {
         assert!(this.is_err(), "{input}");
     }
 
-    #[test]
-    fn float_math_without_provider_is_rejected_at_flag() {
-        let input = "with = float_math";
-        let this = syn::parse_str::<FloatCfg>(input);
-        assert!(this.is_err(), "{input}");
-        let error = this.err().unwrap();
-
-        assert_eq!(
-            error.to_string(),
-            "float_math needs a math provider; add `math = std` or \
-            `math = core`",
-        );
-        assert_eq!(
-            error.span().start().column,
-            input.find("float_math").unwrap(),
-            "{input}",
-        );
-    }
-
     // -------------------------------------------------------------------------
     // Integer-side rejections
 
@@ -1351,46 +1316,18 @@ mod tests {
     }
 
     #[test]
-    fn integral_rejects_float_flags() {
-        for flag in [
-            "core_float",
-            "float_math",
-            "sum",
-        ] {
-            let input = format!("with = {flag}");
-            let error = integral_error(&input);
+    fn integral_rejects_a_float_feature() {
+        let input = "overlay = sum_ops";
+        let error = integral_error(input);
 
-            assert!(
-                error.contains(&format!("{flag} requires a float type")),
-                "{input}: {error}"
-            );
-        }
+        assert_eq!(error, "sum_ops requires a float type", "{input}");
     }
 
     #[test]
-    fn rejects_float_math_when_operations_report_failure() {
-        let input = "math = std, with = float_math, overlay = checked";
-        let error = config_error(input);
-
-        assert_eq!(
-            error,
-            "float_math returns `Self` from results it would have to panic on; the `checked` overlay leaves it out",
-        );
-    }
-
-    #[test]
-    fn rejects_clone_as_a_float_flag() {
+    fn rejects_clone_as_a_part() {
         let input = "without = clone";
         let error = config_error(input);
-        assert_eq!(error, "unknown flag", "{input}");
-    }
-
-    #[test]
-    fn rejects_eq_without_partial_eq() {
-        let input = "domain = !is_nan, with = eq, without = partial_eq";
-        let error = config_error(input);
-
-        assert_eq!(error, "`eq` needs `partial_eq`; remove both");
+        assert_eq!(error, "unknown part", "{input}");
     }
 
     // -------------------------------------------------------------------------
@@ -1441,19 +1378,10 @@ mod tests {
     }
 
     #[test]
-    fn ord_requires_a_private_value_field() {
-        let input = "domain = 1.0..=10.0, with = ord";
-        let source = "pub struct Ordered(pub f64);";
-        let error = item_error(input, source);
-
-        assert_eq!(error, "ord on a float type requires a private value field",);
-    }
-
-    #[test]
     fn total_float_rejects_primitive_left() {
         use syn::parse::Parser as _;
 
-        let input = "with = primitive_left";
+        let input = "overlay = primitive_left";
         let result = Cfg::parse_total_float.parse_str(input);
 
         assert!(result.unwrap_err().to_string().contains("primitive_left"));

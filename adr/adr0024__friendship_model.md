@@ -88,9 +88,9 @@ never evidence that validation can be omitted.
 - **Replacement of implicit primitive grants.** Adding a comparison could remove arithmetic granted by the overlay.
 - **`try_of` only under `checked`.** Reporting an invalid input would require changing how every operator reports
   failure, even though the caller only needs a fallible constructor.
-- **The friend's own number, the nearest representable number, or a required named error for a value that does not fit.**
-  The first can make the result larger than the primitive needs, the second can be valid, and the third burdens callers
-  that only use `of`.
+- **The friend's own number, the nearest representable number, or a required named error for a value that does not
+  fit.** The first can make the result larger than the primitive needs, the second can be valid, and the third burdens
+  callers that only use `of`.
 - **Automatic reverse operations.** They can overlap another target's interpretation. Even a reverse comparison on `u8`
   can make `byte == "5".parse().unwrap()` ambiguous in unrelated code. `primitive_left` is an explicit exception for the
   raw primitive with `Rel`.

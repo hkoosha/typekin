@@ -43,212 +43,96 @@ mod __my_plain {
     #[allow(clippy::multiple_bound_locations)]
     #[allow(clippy::derive_ord_xor_partial_ord)]
     const _: () = {
-        if !(size_of::<MyPlain>() == size_of::<i64>()) {
-            core::panic!("invalid integral storage size");
-        };
-        if !(align_of::<MyPlain>() == align_of::<i64>()) {
-            core::panic!("invalid integral storage alignment");
-        };
-        trait Seal {
-            fn conv_my_plain(self) -> i64;
+        typekin::facet::assert_layout::<MyPlain, i64>();
+        pub struct Token;
+
+        impl typekin::facet::Grant<(Token, Self)> for MyPlain {
+            type Rights =
+                typekin::facet::Rights<true, true, false, false, false>;
         }
-        trait Make: Seal {
-            #[inline(always)]
-            fn make(self) -> MyPlain
-            where
-                Self: Sized,
-            {
-                let raw = <Self as Seal>::conv_my_plain(self);
-                return MyPlainItems::or_panic(raw);
-            }
-            #[inline(always)]
-            fn try_make(self) -> Result<MyPlain, i64>
-            where
-                Self: Sized,
-            {
-                let raw = <Self as Seal>::conv_my_plain(self);
-                return MyPlainItems::try_make_friend(raw);
-            }
+        impl typekin::facet::Grant<(Token, i16)> for MyPlain {
+            type Rights =
+                typekin::facet::Rights<true, true, false, false, false>;
         }
-        trait Math: Seal {}
-        trait Bit: Seal {}
-        trait Rel: Seal {}
-        impl Seal for MyPlain {
-            #[inline(always)]
-            fn conv_my_plain(self) -> i64 {
-                return Self::raw(self);
-            }
+        impl typekin::facet::Grant<(Token, i32)> for MyPlain {
+            type Rights =
+                typekin::facet::Rights<true, true, false, false, false>;
         }
-        impl Make for MyPlain {}
-        impl Seal for i16 {
-            #[inline(always)]
-            fn conv_my_plain(self) -> i64 {
-                return self as i64;
-            }
+        impl typekin::facet::Grant<(Token, i64)> for MyPlain {
+            type Rights = typekin::facet::Rights<true, true, true, true, true>;
         }
-        impl Make for i16 {}
-        impl Seal for i32 {
-            #[inline(always)]
-            fn conv_my_plain(self) -> i64 {
-                return self as i64;
-            }
+        impl typekin::facet::Grant<(Token, i8)> for MyPlain {
+            type Rights =
+                typekin::facet::Rights<true, true, false, false, false>;
         }
-        impl Make for i32 {}
-        impl Seal for i64 {
-            #[inline(always)]
-            fn conv_my_plain(self) -> i64 {
-                return self as i64;
-            }
+        impl typekin::facet::Grant<(Token, isize)> for MyPlain {
+            type Rights =
+                typekin::facet::Rights<true, true, false, false, false>;
         }
-        impl Bit for i64 {}
-        impl Make for i64 {}
-        impl Math for i64 {}
-        impl Rel for i64 {}
-        impl Seal for i8 {
-            #[inline(always)]
-            fn conv_my_plain(self) -> i64 {
-                return self as i64;
-            }
+        impl typekin::facet::Grant<(Token, u16)> for MyPlain {
+            type Rights =
+                typekin::facet::Rights<true, true, false, false, false>;
         }
-        impl Make for i8 {}
-        impl Seal for isize {
-            #[inline(always)]
-            fn conv_my_plain(self) -> i64 {
-                return self as i64;
-            }
+        impl typekin::facet::Grant<(Token, u32)> for MyPlain {
+            type Rights =
+                typekin::facet::Rights<true, true, false, false, false>;
         }
-        impl Make for isize {}
-        impl Seal for u16 {
-            #[inline(always)]
-            fn conv_my_plain(self) -> i64 {
-                return self as i64;
-            }
-        }
-        impl Make for u16 {}
-        impl Seal for u32 {
-            #[inline(always)]
-            fn conv_my_plain(self) -> i64 {
-                return self as i64;
-            }
-        }
-        impl Make for u32 {}
-        impl Seal for u8 {
-            #[inline(always)]
-            fn conv_my_plain(self) -> i64 {
-                return self as i64;
-            }
-        }
-        impl Make for u8 {}
-        #[cfg(any(target_pointer_width = "16", target_pointer_width = "32"))]
-        impl Seal for usize {
-            #[inline(always)]
-            fn conv_my_plain(self) -> i64 {
-                return self as i64;
-            }
+        impl typekin::facet::Grant<(Token, u8)> for MyPlain {
+            type Rights =
+                typekin::facet::Rights<true, true, false, false, false>;
         }
         #[cfg(any(target_pointer_width = "16", target_pointer_width = "32"))]
-        impl Make for usize {}
-        #[doc(hidden)]
-        #[allow(private_interfaces)]
-        pub trait AddRhs {
-            type Output;
-            fn add(
-                lhs: MyPlain,
-                rhs: Self,
-            ) -> Self::Output;
-
-            type Value;
-            fn checked_add(
-                lhs: MyPlain,
-                rhs: Self,
-            ) -> Option<Self::Value>;
+        impl typekin::facet::Grant<(Token, usize)> for MyPlain {
+            type Rights =
+                typekin::facet::Rights<true, true, false, false, false>;
         }
-        #[doc(hidden)]
-        #[allow(private_interfaces)]
-        pub trait SubRhs {
-            type Output;
-            fn sub(
-                lhs: MyPlain,
-                rhs: Self,
-            ) -> Self::Output;
-
-            type Value;
-            fn checked_sub(
-                lhs: MyPlain,
-                rhs: Self,
-            ) -> Option<Self::Value>;
+        trait MathRhs<W: typekin::facet::Aspects>:
+            typekin::facet::ApplyAdd<W, Token>
+            + typekin::facet::ApplySub<W, Token>
+            + typekin::facet::ApplyMul<W, Token>
+            + typekin::facet::ApplyDiv<W, Token>
+            + typekin::facet::ApplyRem<W, Token>
+        {
         }
-        #[doc(hidden)]
-        #[allow(private_interfaces)]
-        pub trait MulRhs {
-            type Output;
-            fn mul(
-                lhs: MyPlain,
-                rhs: Self,
-            ) -> Self::Output;
-
-            type Value;
-            fn checked_mul(
-                lhs: MyPlain,
-                rhs: Self,
-            ) -> Option<Self::Value>;
+        impl MathRhs<MyPlain> for MyPlain {}
+        impl typekin::facet::MathSlots<MyPlain, Token> for MyPlain {
+            type Add = typekin::facet::DefaultBody;
+            type Sub = typekin::facet::DefaultBody;
+            type Mul = typekin::facet::DefaultBody;
+            type Div = typekin::facet::DefaultBody;
+            type Rem = typekin::facet::DefaultBody;
         }
-        #[doc(hidden)]
-        #[allow(private_interfaces)]
-        pub trait DivRhs {
-            type Output;
-            fn div(
-                lhs: MyPlain,
-                rhs: Self,
-            ) -> Self::Output;
-
-            type Value;
-            fn checked_div(
-                lhs: MyPlain,
-                rhs: Self,
-            ) -> Option<Self::Value>;
+        impl MathRhs<MyPlain> for i64 {}
+        impl<T> typekin::facet::MathSlots<T, Token> for MyPlain
+        where
+            T: typekin::facet::Math<MyPlain, Token>,
+        {
+            type Add = typekin::facet::DefaultBody;
+            type Sub = typekin::facet::DefaultBody;
+            type Mul = typekin::facet::DefaultBody;
+            type Div = typekin::facet::DefaultBody;
+            type Rem = typekin::facet::DefaultBody;
         }
-        #[doc(hidden)]
-        #[allow(private_interfaces)]
-        pub trait RemRhs {
-            type Output;
-            fn rem(
-                lhs: MyPlain,
-                rhs: Self,
-            ) -> Self::Output;
-
-            type Value;
-            fn checked_rem(
-                lhs: MyPlain,
-                rhs: Self,
-            ) -> Option<Self::Value>;
+        trait BitRhs<W: typekin::facet::Aspects>:
+            typekin::facet::ApplyBitAnd<W, Token>
+            + typekin::facet::ApplyBitOr<W, Token>
+            + typekin::facet::ApplyBitXor<W, Token>
+        {
         }
-        #[doc(hidden)]
-        #[allow(private_interfaces)]
-        pub trait BitAndRhs {
-            type Output;
-            fn bitand(
-                lhs: MyPlain,
-                rhs: Self,
-            ) -> Self::Output;
+        impl BitRhs<MyPlain> for MyPlain {}
+        impl typekin::facet::BitSlots<MyPlain, Token> for MyPlain {
+            type BitAnd = typekin::facet::DefaultBody;
+            type BitOr = typekin::facet::DefaultBody;
+            type BitXor = typekin::facet::DefaultBody;
         }
-        #[doc(hidden)]
-        #[allow(private_interfaces)]
-        pub trait BitOrRhs {
-            type Output;
-            fn bitor(
-                lhs: MyPlain,
-                rhs: Self,
-            ) -> Self::Output;
-        }
-        #[doc(hidden)]
-        #[allow(private_interfaces)]
-        pub trait BitXorRhs {
-            type Output;
-            fn bitxor(
-                lhs: MyPlain,
-                rhs: Self,
-            ) -> Self::Output;
+        impl BitRhs<MyPlain> for i64 {}
+        impl<T> typekin::facet::BitSlots<T, Token> for MyPlain
+        where
+            T: typekin::facet::Bit<MyPlain, Token>,
+        {
+            type BitAnd = typekin::facet::DefaultBody;
+            type BitOr = typekin::facet::DefaultBody;
+            type BitXor = typekin::facet::DefaultBody;
         }
         impl MyPlain {
             pub const BITS: u32 = i64::BITS;
@@ -598,110 +482,22 @@ mod __my_plain {
                     None => None,
                 };
             }
-            #[must_use]
-            #[inline(always)]
-            pub fn checked_add<T>(
-                self,
-                rhs: T,
-            ) -> Option<<T as AddRhs>::Value>
-            where
-                T: AddRhs,
-            {
-                return <T as AddRhs>::checked_add(self, rhs);
-            }
-            #[must_use]
-            #[inline(always)]
-            pub fn checked_sub<T>(
-                self,
-                rhs: T,
-            ) -> Option<<T as SubRhs>::Value>
-            where
-                T: SubRhs,
-            {
-                return <T as SubRhs>::checked_sub(self, rhs);
-            }
-            #[must_use]
-            #[inline(always)]
-            pub fn checked_mul<T>(
-                self,
-                rhs: T,
-            ) -> Option<<T as MulRhs>::Value>
-            where
-                T: MulRhs,
-            {
-                return <T as MulRhs>::checked_mul(self, rhs);
-            }
-            #[must_use]
-            #[inline(always)]
-            pub fn checked_div<T>(
-                self,
-                rhs: T,
-            ) -> Option<<T as DivRhs>::Value>
-            where
-                T: DivRhs,
-            {
-                return <T as DivRhs>::checked_div(self, rhs);
-            }
-            #[must_use]
-            #[inline(always)]
-            pub fn checked_rem<T>(
-                self,
-                rhs: T,
-            ) -> Option<<T as RemRhs>::Value>
-            where
-                T: RemRhs,
-            {
-                return <T as RemRhs>::checked_rem(self, rhs);
-            }
-            #[must_use]
-            #[inline(always)]
-            pub fn checked_shl(
-                self,
-                rhs: u32,
-            ) -> Option<Self> {
-                let lhs = Self::raw(self);
-                return match lhs.checked_shl(rhs) {
-                    Some(value) => MyPlainItems::make(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            pub fn checked_shr(
-                self,
-                rhs: u32,
-            ) -> Option<Self> {
-                let lhs = Self::raw(self);
-                return match lhs.checked_shr(rhs) {
-                    Some(value) => MyPlainItems::make(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            pub fn checked_neg(self) -> Option<Self> {
-                let lhs = Self::raw(self);
-                return match lhs.checked_neg() {
-                    Some(value) => MyPlainItems::make(value),
-                    None => None,
-                };
-            }
         }
         impl MyPlain {
             #[must_use]
             #[inline(always)]
             pub fn of<T>(it: T) -> MyPlain
             where
-                T: Make,
+                T: typekin::facet::Make<MyPlain, Token>,
             {
-                return <T as Make>::make(it);
+                return <T as typekin::facet::Make<MyPlain, Token>>::make(it);
             }
             #[inline(always)]
             pub fn try_of<T>(it: T) -> Result<MyPlain, i64>
             where
-                T: Make,
+                T: typekin::facet::TryMake<MyPlain, Token, Rejection = i64>,
             {
-                return <T as Make>::try_make(it);
+                return<T as typekin::facet::TryMake<MyPlain, Token> > ::try_make(it);
             }
             #[must_use]
             #[inline(always)]
@@ -728,29 +524,6 @@ mod __my_plain {
             #[inline(always)]
             pub const fn into_i128(self) -> i128 {
                 return Self::raw(self) as i128;
-            }
-            #[inline(always)]
-            pub fn try_map<F>(
-                self,
-                function: F,
-            ) -> Result<Self, i64>
-            where
-                F: FnOnce(i64) -> i64,
-            {
-                let value = function(Self::raw(self));
-                return Ok(Self(value));
-            }
-            #[must_use]
-            #[inline(always)]
-            pub fn map<F>(
-                self,
-                function: F,
-            ) -> Self
-            where
-                F: FnOnce(i64) -> i64,
-            {
-                let value = function(Self::raw(self));
-                return Self(value);
             }
             #[cfg(target_pointer_width = "64")]
             #[inline(always)]
@@ -885,16 +658,24 @@ mod __my_plain {
             pub const fn try_make(it: i64) -> Result<Self, i64> {
                 return Ok(MyPlainItems::or_panic(it));
             }
+            #[doc(hidden)]
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn __make_or_panic(value: i64) -> Self {
+                return match Self::try_make(value) {
+                    Ok(value) => value,
+                    Err(_) => {
+                        core::panic!("MyPlain: value rejected")
+                    }
+                };
+            }
         }
         impl MyPlainItems {
             #[must_use]
             #[inline(always)]
             pub(self) const fn or_panic(it: i64) -> MyPlain {
                 return MyPlain(it);
-            }
-            #[inline(always)]
-            pub(self) fn try_make_friend(it: i64) -> Result<MyPlain, i64> {
-                return Ok(MyPlainItems::or_panic(it));
             }
             #[must_use]
             #[inline(always)]
@@ -911,8 +692,7 @@ mod __my_plain {
             const DOMAIN: typekin::proof::IntDomain<Self> =
                 typekin::proof::IntDomain::of_signed(i64::BITS)
                     .with_extremes(Self(i64::MIN), Self(i64::MAX))
-                    .with_domain_dsl("_")
-                    .with_declaration(5110497814803456454u64);
+                    .with_domain_dsl("_");
         }
         impl AsRef<i64> for MyPlain {
             #[inline(always)]
@@ -924,40 +704,33 @@ mod __my_plain {
             type Err = ();
             #[inline(always)]
             fn from_str(source: &str) -> Result<Self, Self::Err> {
-                let value = match <i64 as core::str::FromStr>::from_str(source)
-                {
-                    Ok(value) => value,
-                    Err(_) => {
-                        return Err(());
-                    }
-                };
-                return Ok(Self(value));
+                return typekin::facet::parse::<Self>(source).ok_or(());
             }
         }
         #[cfg(target_pointer_width = "64")]
         impl From<MyPlain> for isize {
             #[inline(always)]
             fn from(value: MyPlain) -> Self {
-                return <MyPlain>::into_isize(value);
+                return value.raw() as Self;
             }
         }
         impl From<MyPlain> for i64 {
             #[inline(always)]
             fn from(value: MyPlain) -> Self {
-                return <MyPlain>::into_i64(value);
+                return value.raw() as Self;
             }
         }
         impl From<MyPlain> for i128 {
             #[inline(always)]
             fn from(value: MyPlain) -> Self {
-                return <MyPlain>::into_i128(value);
+                return value.raw() as Self;
             }
         }
         impl TryFrom<MyPlain> for usize {
             type Error = ();
             #[inline(always)]
             fn try_from(value: MyPlain) -> Result<Self, Self::Error> {
-                return <MyPlain>::try_into_usize(value);
+                return typekin::facet::TryIntoPrim::try_into_usize(value);
             }
         }
         #[cfg(any(target_pointer_width = "16", target_pointer_width = "32"))]
@@ -965,77 +738,77 @@ mod __my_plain {
             type Error = ();
             #[inline(always)]
             fn try_from(value: MyPlain) -> Result<Self, Self::Error> {
-                return <MyPlain>::try_into_isize(value);
+                return typekin::facet::TryIntoPrim::try_into_isize(value);
             }
         }
         impl TryFrom<MyPlain> for u8 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: MyPlain) -> Result<Self, Self::Error> {
-                return <MyPlain>::try_into_u8(value);
+                return typekin::facet::TryIntoPrim::try_into_u8(value);
             }
         }
         impl TryFrom<MyPlain> for u16 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: MyPlain) -> Result<Self, Self::Error> {
-                return <MyPlain>::try_into_u16(value);
+                return typekin::facet::TryIntoPrim::try_into_u16(value);
             }
         }
         impl TryFrom<MyPlain> for u32 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: MyPlain) -> Result<Self, Self::Error> {
-                return <MyPlain>::try_into_u32(value);
+                return typekin::facet::TryIntoPrim::try_into_u32(value);
             }
         }
         impl TryFrom<MyPlain> for u64 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: MyPlain) -> Result<Self, Self::Error> {
-                return <MyPlain>::try_into_u64(value);
+                return typekin::facet::TryIntoPrim::try_into_u64(value);
             }
         }
         impl TryFrom<MyPlain> for u128 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: MyPlain) -> Result<Self, Self::Error> {
-                return <MyPlain>::try_into_u128(value);
+                return typekin::facet::TryIntoPrim::try_into_u128(value);
             }
         }
         impl TryFrom<MyPlain> for i8 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: MyPlain) -> Result<Self, Self::Error> {
-                return <MyPlain>::try_into_i8(value);
+                return typekin::facet::TryIntoPrim::try_into_i8(value);
             }
         }
         impl TryFrom<MyPlain> for i16 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: MyPlain) -> Result<Self, Self::Error> {
-                return <MyPlain>::try_into_i16(value);
+                return typekin::facet::TryIntoPrim::try_into_i16(value);
             }
         }
         impl TryFrom<MyPlain> for i32 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: MyPlain) -> Result<Self, Self::Error> {
-                return <MyPlain>::try_into_i32(value);
+                return typekin::facet::TryIntoPrim::try_into_i32(value);
             }
         }
         impl TryFrom<MyPlain> for f32 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: MyPlain) -> Result<Self, Self::Error> {
-                return <MyPlain>::try_into_f32(value);
+                return typekin::facet::TryIntoPrim::try_into_f32(value);
             }
         }
         impl TryFrom<MyPlain> for f64 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: MyPlain) -> Result<Self, Self::Error> {
-                return <MyPlain>::try_into_f64(value);
+                return typekin::facet::TryIntoPrim::try_into_f64(value);
             }
         }
         impl core::fmt::Debug for MyPlain {
@@ -1058,714 +831,164 @@ mod __my_plain {
                 return core::hash::Hash::hash(&self.0, state);
             }
         }
-        impl AddRhs for MyPlain {
-            type Output = MyPlain;
-            #[inline(always)]
-            #[track_caller]
-            fn add(
-                lhs: MyPlain,
-                rhs: MyPlain,
-            ) -> Self::Output {
-                let lhs = MyPlain::raw(lhs);
-                let rhs = MyPlain::raw(rhs);
-                let value = lhs + rhs;
-                let value = MyPlainItems::or_panic(value);
-                return value;
-            }
-            type Value = MyPlain;
-            #[inline(always)]
-            fn checked_add(
-                lhs: MyPlain,
-                rhs: MyPlain,
-            ) -> Option<Self::Value> {
-                let lhs = MyPlain::raw(lhs);
-                let rhs = MyPlain::raw(rhs);
-                return match lhs.checked_add(rhs) {
-                    Some(value) => MyPlainItems::make(value),
-                    None => None,
-                };
-            }
-        }
-        impl core::ops::Add<MyPlain> for MyPlain {
-            type Output = MyPlain;
+        impl<T: MathRhs<Self>> core::ops::Add<T> for MyPlain {
+            type Output = Self;
             #[inline(always)]
             #[track_caller]
             fn add(
                 self,
-                rhs: MyPlain,
+                rhs: T,
             ) -> Self::Output {
-                return <MyPlain as AddRhs>::add(self, rhs);
+                return T::apply_add(self, rhs);
             }
         }
-        impl core::ops::AddAssign<MyPlain> for MyPlain {
+        impl<T: MathRhs<Self>> core::ops::AddAssign<T> for MyPlain {
             #[inline(always)]
             #[track_caller]
             fn add_assign(
                 &mut self,
-                rhs: MyPlain,
+                rhs: T,
             ) {
                 *self = *self + rhs;
             }
         }
-        impl<T> AddRhs for T
-        where
-            T: Math + Seal,
-        {
-            type Output = MyPlain;
-            #[inline(always)]
-            #[track_caller]
-            fn add(
-                lhs: MyPlain,
-                rhs: T,
-            ) -> Self::Output {
-                let lhs = MyPlain::raw(lhs);
-                let rhs = Seal::conv_my_plain(rhs);
-                let value = lhs + rhs;
-                let value = MyPlainItems::or_panic(value);
-                return value;
-            }
-            type Value = MyPlain;
-            #[inline(always)]
-            fn checked_add(
-                lhs: MyPlain,
-                rhs: T,
-            ) -> Option<Self::Value> {
-                let lhs = MyPlain::raw(lhs);
-                let rhs = Seal::conv_my_plain(rhs);
-                return match lhs.checked_add(rhs) {
-                    Some(value) => MyPlainItems::make(value),
-                    None => None,
-                };
-            }
-        }
-        impl core::ops::Add<i64> for MyPlain {
-            type Output = MyPlain;
-            #[inline(always)]
-            #[track_caller]
-            fn add(
-                self,
-                rhs: i64,
-            ) -> Self::Output {
-                return <i64 as AddRhs>::add(self, rhs);
-            }
-        }
-        impl core::ops::AddAssign<i64> for MyPlain {
-            #[inline(always)]
-            #[track_caller]
-            fn add_assign(
-                &mut self,
-                rhs: i64,
-            ) {
-                *self = *self + rhs;
-            }
-        }
-        impl SubRhs for MyPlain {
-            type Output = MyPlain;
-            #[inline(always)]
-            #[track_caller]
-            fn sub(
-                lhs: MyPlain,
-                rhs: MyPlain,
-            ) -> Self::Output {
-                let lhs = MyPlain::raw(lhs);
-                let rhs = MyPlain::raw(rhs);
-                let value = lhs - rhs;
-                let value = MyPlainItems::or_panic(value);
-                return value;
-            }
-            type Value = MyPlain;
-            #[inline(always)]
-            fn checked_sub(
-                lhs: MyPlain,
-                rhs: MyPlain,
-            ) -> Option<Self::Value> {
-                let lhs = MyPlain::raw(lhs);
-                let rhs = MyPlain::raw(rhs);
-                return match lhs.checked_sub(rhs) {
-                    Some(value) => MyPlainItems::make(value),
-                    None => None,
-                };
-            }
-        }
-        impl core::ops::Sub<MyPlain> for MyPlain {
-            type Output = MyPlain;
+        impl<T: MathRhs<Self>> core::ops::Sub<T> for MyPlain {
+            type Output = Self;
             #[inline(always)]
             #[track_caller]
             fn sub(
                 self,
-                rhs: MyPlain,
+                rhs: T,
             ) -> Self::Output {
-                return <MyPlain as SubRhs>::sub(self, rhs);
+                return T::apply_sub(self, rhs);
             }
         }
-        impl core::ops::SubAssign<MyPlain> for MyPlain {
+        impl<T: MathRhs<Self>> core::ops::SubAssign<T> for MyPlain {
             #[inline(always)]
             #[track_caller]
             fn sub_assign(
                 &mut self,
-                rhs: MyPlain,
+                rhs: T,
             ) {
                 *self = *self - rhs;
             }
         }
-        impl<T> SubRhs for T
-        where
-            T: Math + Seal,
-        {
-            type Output = MyPlain;
-            #[inline(always)]
-            #[track_caller]
-            fn sub(
-                lhs: MyPlain,
-                rhs: T,
-            ) -> Self::Output {
-                let lhs = MyPlain::raw(lhs);
-                let rhs = Seal::conv_my_plain(rhs);
-                let value = lhs - rhs;
-                let value = MyPlainItems::or_panic(value);
-                return value;
-            }
-            type Value = MyPlain;
-            #[inline(always)]
-            fn checked_sub(
-                lhs: MyPlain,
-                rhs: T,
-            ) -> Option<Self::Value> {
-                let lhs = MyPlain::raw(lhs);
-                let rhs = Seal::conv_my_plain(rhs);
-                return match lhs.checked_sub(rhs) {
-                    Some(value) => MyPlainItems::make(value),
-                    None => None,
-                };
-            }
-        }
-        impl core::ops::Sub<i64> for MyPlain {
-            type Output = MyPlain;
-            #[inline(always)]
-            #[track_caller]
-            fn sub(
-                self,
-                rhs: i64,
-            ) -> Self::Output {
-                return <i64 as SubRhs>::sub(self, rhs);
-            }
-        }
-        impl core::ops::SubAssign<i64> for MyPlain {
-            #[inline(always)]
-            #[track_caller]
-            fn sub_assign(
-                &mut self,
-                rhs: i64,
-            ) {
-                *self = *self - rhs;
-            }
-        }
-        impl MulRhs for MyPlain {
-            type Output = MyPlain;
-            #[inline(always)]
-            #[track_caller]
-            fn mul(
-                lhs: MyPlain,
-                rhs: MyPlain,
-            ) -> Self::Output {
-                let lhs = MyPlain::raw(lhs);
-                let rhs = MyPlain::raw(rhs);
-                let value = lhs * rhs;
-                let value = MyPlainItems::or_panic(value);
-                return value;
-            }
-            type Value = MyPlain;
-            #[inline(always)]
-            fn checked_mul(
-                lhs: MyPlain,
-                rhs: MyPlain,
-            ) -> Option<Self::Value> {
-                let lhs = MyPlain::raw(lhs);
-                let rhs = MyPlain::raw(rhs);
-                return match lhs.checked_mul(rhs) {
-                    Some(value) => MyPlainItems::make(value),
-                    None => None,
-                };
-            }
-        }
-        impl core::ops::Mul<MyPlain> for MyPlain {
-            type Output = MyPlain;
+        impl<T: MathRhs<Self>> core::ops::Mul<T> for MyPlain {
+            type Output = Self;
             #[inline(always)]
             #[track_caller]
             fn mul(
                 self,
-                rhs: MyPlain,
+                rhs: T,
             ) -> Self::Output {
-                return <MyPlain as MulRhs>::mul(self, rhs);
+                return T::apply_mul(self, rhs);
             }
         }
-        impl core::ops::MulAssign<MyPlain> for MyPlain {
+        impl<T: MathRhs<Self>> core::ops::MulAssign<T> for MyPlain {
             #[inline(always)]
             #[track_caller]
             fn mul_assign(
                 &mut self,
-                rhs: MyPlain,
+                rhs: T,
             ) {
                 *self = *self * rhs;
             }
         }
-        impl<T> MulRhs for T
-        where
-            T: Math + Seal,
-        {
-            type Output = MyPlain;
-            #[inline(always)]
-            #[track_caller]
-            fn mul(
-                lhs: MyPlain,
-                rhs: T,
-            ) -> Self::Output {
-                let lhs = MyPlain::raw(lhs);
-                let rhs = Seal::conv_my_plain(rhs);
-                let value = lhs * rhs;
-                let value = MyPlainItems::or_panic(value);
-                return value;
-            }
-            type Value = MyPlain;
-            #[inline(always)]
-            fn checked_mul(
-                lhs: MyPlain,
-                rhs: T,
-            ) -> Option<Self::Value> {
-                let lhs = MyPlain::raw(lhs);
-                let rhs = Seal::conv_my_plain(rhs);
-                return match lhs.checked_mul(rhs) {
-                    Some(value) => MyPlainItems::make(value),
-                    None => None,
-                };
-            }
-        }
-        impl core::ops::Mul<i64> for MyPlain {
-            type Output = MyPlain;
-            #[inline(always)]
-            #[track_caller]
-            fn mul(
-                self,
-                rhs: i64,
-            ) -> Self::Output {
-                return <i64 as MulRhs>::mul(self, rhs);
-            }
-        }
-        impl core::ops::MulAssign<i64> for MyPlain {
-            #[inline(always)]
-            #[track_caller]
-            fn mul_assign(
-                &mut self,
-                rhs: i64,
-            ) {
-                *self = *self * rhs;
-            }
-        }
-        impl DivRhs for MyPlain {
-            type Output = MyPlain;
-            #[inline(always)]
-            #[track_caller]
-            fn div(
-                lhs: MyPlain,
-                rhs: MyPlain,
-            ) -> Self::Output {
-                let lhs = MyPlain::raw(lhs);
-                let rhs = MyPlain::raw(rhs);
-                let value = lhs / rhs;
-                let value = MyPlainItems::or_panic(value);
-                return value;
-            }
-            type Value = MyPlain;
-            #[inline(always)]
-            fn checked_div(
-                lhs: MyPlain,
-                rhs: MyPlain,
-            ) -> Option<Self::Value> {
-                let lhs = MyPlain::raw(lhs);
-                let rhs = MyPlain::raw(rhs);
-                return match lhs.checked_div(rhs) {
-                    Some(value) => MyPlainItems::make(value),
-                    None => None,
-                };
-            }
-        }
-        impl core::ops::Div<MyPlain> for MyPlain {
-            type Output = MyPlain;
+        impl<T: MathRhs<Self>> core::ops::Div<T> for MyPlain {
+            type Output = Self;
             #[inline(always)]
             #[track_caller]
             fn div(
                 self,
-                rhs: MyPlain,
+                rhs: T,
             ) -> Self::Output {
-                return <MyPlain as DivRhs>::div(self, rhs);
+                return T::apply_div(self, rhs);
             }
         }
-        impl core::ops::DivAssign<MyPlain> for MyPlain {
+        impl<T: MathRhs<Self>> core::ops::DivAssign<T> for MyPlain {
             #[inline(always)]
             #[track_caller]
             fn div_assign(
                 &mut self,
-                rhs: MyPlain,
+                rhs: T,
             ) {
                 *self = *self / rhs;
             }
         }
-        impl<T> DivRhs for T
-        where
-            T: Math + Seal,
-        {
-            type Output = MyPlain;
-            #[inline(always)]
-            #[track_caller]
-            fn div(
-                lhs: MyPlain,
-                rhs: T,
-            ) -> Self::Output {
-                let lhs = MyPlain::raw(lhs);
-                let rhs = Seal::conv_my_plain(rhs);
-                let value = lhs / rhs;
-                let value = MyPlainItems::or_panic(value);
-                return value;
-            }
-            type Value = MyPlain;
-            #[inline(always)]
-            fn checked_div(
-                lhs: MyPlain,
-                rhs: T,
-            ) -> Option<Self::Value> {
-                let lhs = MyPlain::raw(lhs);
-                let rhs = Seal::conv_my_plain(rhs);
-                return match lhs.checked_div(rhs) {
-                    Some(value) => MyPlainItems::make(value),
-                    None => None,
-                };
-            }
-        }
-        impl core::ops::Div<i64> for MyPlain {
-            type Output = MyPlain;
-            #[inline(always)]
-            #[track_caller]
-            fn div(
-                self,
-                rhs: i64,
-            ) -> Self::Output {
-                return <i64 as DivRhs>::div(self, rhs);
-            }
-        }
-        impl core::ops::DivAssign<i64> for MyPlain {
-            #[inline(always)]
-            #[track_caller]
-            fn div_assign(
-                &mut self,
-                rhs: i64,
-            ) {
-                *self = *self / rhs;
-            }
-        }
-        impl RemRhs for MyPlain {
-            type Output = MyPlain;
-            #[inline(always)]
-            #[track_caller]
-            fn rem(
-                lhs: MyPlain,
-                rhs: MyPlain,
-            ) -> Self::Output {
-                let lhs = MyPlain::raw(lhs);
-                let rhs = MyPlain::raw(rhs);
-                let value = lhs % rhs;
-                let value = MyPlainItems::or_panic(value);
-                return value;
-            }
-            type Value = MyPlain;
-            #[inline(always)]
-            fn checked_rem(
-                lhs: MyPlain,
-                rhs: MyPlain,
-            ) -> Option<Self::Value> {
-                let lhs = MyPlain::raw(lhs);
-                let rhs = MyPlain::raw(rhs);
-                return match lhs.checked_rem(rhs) {
-                    Some(value) => MyPlainItems::make(value),
-                    None => None,
-                };
-            }
-        }
-        impl core::ops::Rem<MyPlain> for MyPlain {
-            type Output = MyPlain;
+        impl<T: MathRhs<Self>> core::ops::Rem<T> for MyPlain {
+            type Output = Self;
             #[inline(always)]
             #[track_caller]
             fn rem(
                 self,
-                rhs: MyPlain,
+                rhs: T,
             ) -> Self::Output {
-                return <MyPlain as RemRhs>::rem(self, rhs);
+                return T::apply_rem(self, rhs);
             }
         }
-        impl core::ops::RemAssign<MyPlain> for MyPlain {
+        impl<T: MathRhs<Self>> core::ops::RemAssign<T> for MyPlain {
             #[inline(always)]
             #[track_caller]
             fn rem_assign(
                 &mut self,
-                rhs: MyPlain,
+                rhs: T,
             ) {
                 *self = *self % rhs;
             }
         }
-        impl<T> RemRhs for T
-        where
-            T: Math + Seal,
-        {
-            type Output = MyPlain;
-            #[inline(always)]
-            #[track_caller]
-            fn rem(
-                lhs: MyPlain,
-                rhs: T,
-            ) -> Self::Output {
-                let lhs = MyPlain::raw(lhs);
-                let rhs = Seal::conv_my_plain(rhs);
-                let value = lhs % rhs;
-                let value = MyPlainItems::or_panic(value);
-                return value;
-            }
-            type Value = MyPlain;
-            #[inline(always)]
-            fn checked_rem(
-                lhs: MyPlain,
-                rhs: T,
-            ) -> Option<Self::Value> {
-                let lhs = MyPlain::raw(lhs);
-                let rhs = Seal::conv_my_plain(rhs);
-                return match lhs.checked_rem(rhs) {
-                    Some(value) => MyPlainItems::make(value),
-                    None => None,
-                };
-            }
-        }
-        impl core::ops::Rem<i64> for MyPlain {
-            type Output = MyPlain;
-            #[inline(always)]
-            #[track_caller]
-            fn rem(
-                self,
-                rhs: i64,
-            ) -> Self::Output {
-                return <i64 as RemRhs>::rem(self, rhs);
-            }
-        }
-        impl core::ops::RemAssign<i64> for MyPlain {
-            #[inline(always)]
-            #[track_caller]
-            fn rem_assign(
-                &mut self,
-                rhs: i64,
-            ) {
-                *self = *self % rhs;
-            }
-        }
-        impl BitAndRhs for MyPlain {
-            type Output = MyPlain;
-            #[inline(always)]
-            fn bitand(
-                lhs: MyPlain,
-                rhs: MyPlain,
-            ) -> Self::Output {
-                let lhs = MyPlain::raw(lhs);
-                let rhs = MyPlain::raw(rhs);
-                let value = lhs & rhs;
-                let value = MyPlainItems::or_panic(value);
-                return value;
-            }
-        }
-        impl core::ops::BitAnd<MyPlain> for MyPlain {
-            type Output = MyPlain;
+        impl<T: BitRhs<Self>> core::ops::BitAnd<T> for MyPlain {
+            type Output = Self;
             #[inline(always)]
             fn bitand(
                 self,
-                rhs: MyPlain,
+                rhs: T,
             ) -> Self::Output {
-                return <MyPlain as BitAndRhs>::bitand(self, rhs);
+                return T::apply_bitand(self, rhs);
             }
         }
-        impl core::ops::BitAndAssign<MyPlain> for MyPlain {
+        impl<T: BitRhs<Self>> core::ops::BitAndAssign<T> for MyPlain {
             #[inline(always)]
             fn bitand_assign(
                 &mut self,
-                rhs: MyPlain,
+                rhs: T,
             ) {
                 *self = *self & rhs;
             }
         }
-        impl<T> BitAndRhs for T
-        where
-            T: Bit + Seal,
-        {
-            type Output = MyPlain;
+        impl<T: BitRhs<Self>> core::ops::BitOr<T> for MyPlain {
+            type Output = Self;
             #[inline(always)]
-            fn bitand(
-                lhs: MyPlain,
+            fn bitor(
+                self,
                 rhs: T,
             ) -> Self::Output {
-                let lhs = MyPlain::raw(lhs);
-                let rhs = Seal::conv_my_plain(rhs);
-                let value = lhs & rhs;
-                let value = MyPlainItems::or_panic(value);
-                return value;
+                return T::apply_bitor(self, rhs);
             }
         }
-        impl core::ops::BitAnd<i64> for MyPlain {
-            type Output = MyPlain;
-            #[inline(always)]
-            fn bitand(
-                self,
-                rhs: i64,
-            ) -> Self::Output {
-                return <i64 as BitAndRhs>::bitand(self, rhs);
-            }
-        }
-        impl core::ops::BitAndAssign<i64> for MyPlain {
-            #[inline(always)]
-            fn bitand_assign(
-                &mut self,
-                rhs: i64,
-            ) {
-                *self = *self & rhs;
-            }
-        }
-        impl BitOrRhs for MyPlain {
-            type Output = MyPlain;
-            #[inline(always)]
-            fn bitor(
-                lhs: MyPlain,
-                rhs: MyPlain,
-            ) -> Self::Output {
-                let lhs = MyPlain::raw(lhs);
-                let rhs = MyPlain::raw(rhs);
-                let value = lhs | rhs;
-                let value = MyPlainItems::or_panic(value);
-                return value;
-            }
-        }
-        impl core::ops::BitOr<MyPlain> for MyPlain {
-            type Output = MyPlain;
-            #[inline(always)]
-            fn bitor(
-                self,
-                rhs: MyPlain,
-            ) -> Self::Output {
-                return <MyPlain as BitOrRhs>::bitor(self, rhs);
-            }
-        }
-        impl core::ops::BitOrAssign<MyPlain> for MyPlain {
+        impl<T: BitRhs<Self>> core::ops::BitOrAssign<T> for MyPlain {
             #[inline(always)]
             fn bitor_assign(
                 &mut self,
-                rhs: MyPlain,
+                rhs: T,
             ) {
                 *self = *self | rhs;
             }
         }
-        impl<T> BitOrRhs for T
-        where
-            T: Bit + Seal,
-        {
-            type Output = MyPlain;
+        impl<T: BitRhs<Self>> core::ops::BitXor<T> for MyPlain {
+            type Output = Self;
             #[inline(always)]
-            fn bitor(
-                lhs: MyPlain,
+            fn bitxor(
+                self,
                 rhs: T,
             ) -> Self::Output {
-                let lhs = MyPlain::raw(lhs);
-                let rhs = Seal::conv_my_plain(rhs);
-                let value = lhs | rhs;
-                let value = MyPlainItems::or_panic(value);
-                return value;
+                return T::apply_bitxor(self, rhs);
             }
         }
-        impl core::ops::BitOr<i64> for MyPlain {
-            type Output = MyPlain;
-            #[inline(always)]
-            fn bitor(
-                self,
-                rhs: i64,
-            ) -> Self::Output {
-                return <i64 as BitOrRhs>::bitor(self, rhs);
-            }
-        }
-        impl core::ops::BitOrAssign<i64> for MyPlain {
-            #[inline(always)]
-            fn bitor_assign(
-                &mut self,
-                rhs: i64,
-            ) {
-                *self = *self | rhs;
-            }
-        }
-        impl BitXorRhs for MyPlain {
-            type Output = MyPlain;
-            #[inline(always)]
-            fn bitxor(
-                lhs: MyPlain,
-                rhs: MyPlain,
-            ) -> Self::Output {
-                let lhs = MyPlain::raw(lhs);
-                let rhs = MyPlain::raw(rhs);
-                let value = lhs ^ rhs;
-                let value = MyPlainItems::or_panic(value);
-                return value;
-            }
-        }
-        impl core::ops::BitXor<MyPlain> for MyPlain {
-            type Output = MyPlain;
-            #[inline(always)]
-            fn bitxor(
-                self,
-                rhs: MyPlain,
-            ) -> Self::Output {
-                return <MyPlain as BitXorRhs>::bitxor(self, rhs);
-            }
-        }
-        impl core::ops::BitXorAssign<MyPlain> for MyPlain {
+        impl<T: BitRhs<Self>> core::ops::BitXorAssign<T> for MyPlain {
             #[inline(always)]
             fn bitxor_assign(
                 &mut self,
-                rhs: MyPlain,
-            ) {
-                *self = *self ^ rhs;
-            }
-        }
-        impl<T> BitXorRhs for T
-        where
-            T: Bit + Seal,
-        {
-            type Output = MyPlain;
-            #[inline(always)]
-            fn bitxor(
-                lhs: MyPlain,
                 rhs: T,
-            ) -> Self::Output {
-                let lhs = MyPlain::raw(lhs);
-                let rhs = Seal::conv_my_plain(rhs);
-                let value = lhs ^ rhs;
-                let value = MyPlainItems::or_panic(value);
-                return value;
-            }
-        }
-        impl core::ops::BitXor<i64> for MyPlain {
-            type Output = MyPlain;
-            #[inline(always)]
-            fn bitxor(
-                self,
-                rhs: i64,
-            ) -> Self::Output {
-                return <i64 as BitXorRhs>::bitxor(self, rhs);
-            }
-        }
-        impl core::ops::BitXorAssign<i64> for MyPlain {
-            #[inline(always)]
-            fn bitxor_assign(
-                &mut self,
-                rhs: i64,
             ) {
                 *self = *self ^ rhs;
             }
@@ -1778,9 +1001,7 @@ mod __my_plain {
                 self,
                 rhs: u32,
             ) -> Self::Output {
-                let lhs = Self::raw(self);
-                let value = lhs << rhs;
-                return MyPlainItems::or_panic(value);
+                return typekin::facet::Shift::<Token>::shl(self, rhs);
             }
         }
         impl core::ops::ShlAssign<u32> for MyPlain {
@@ -1801,9 +1022,7 @@ mod __my_plain {
                 self,
                 rhs: u32,
             ) -> Self::Output {
-                let lhs = Self::raw(self);
-                let value = lhs >> rhs;
-                return MyPlainItems::or_panic(value);
+                return typekin::facet::Shift::<Token>::shr(self, rhs);
             }
         }
         impl core::ops::ShrAssign<u32> for MyPlain {
@@ -1821,18 +1040,14 @@ mod __my_plain {
             #[inline(always)]
             #[track_caller]
             fn neg(self) -> Self::Output {
-                let lhs = Self::raw(self);
-                let value = -lhs;
-                return MyPlainItems::or_panic(value);
+                return typekin::facet::Unary::<Token>::neg(self);
             }
         }
         impl core::ops::Not for MyPlain {
             type Output = Self;
             #[inline(always)]
             fn not(self) -> Self::Output {
-                let lhs = Self::raw(self);
-                let value = !lhs;
-                return MyPlainItems::or_panic(value);
+                return typekin::facet::Unary::<Token>::not(self);
             }
         }
         impl core::fmt::Binary for MyPlain {
@@ -1875,6 +1090,26 @@ mod __my_plain {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
+        impl core::fmt::LowerExp for MyPlain {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                let raw = Self::raw(*self);
+                return core::fmt::LowerExp::fmt(&raw, f);
+            }
+        }
+        impl core::fmt::UpperExp for MyPlain {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                let raw = Self::raw(*self);
+                return core::fmt::UpperExp::fmt(&raw, f);
+            }
+        }
         impl PartialEq<i64> for MyPlain
         where
             i64: Copy,
@@ -1885,7 +1120,10 @@ mod __my_plain {
                 rhs: &i64,
             ) -> bool {
                 let lhs = Self::raw(*self);
-                let rhs = <i64 as Seal>::conv_my_plain(*rhs);
+                let rhs =
+                    <i64 as typekin::facet::Seal<MyPlain, Token>>::conversion(
+                        *rhs,
+                    );
                 return lhs == rhs;
             }
         }
@@ -1898,38 +1136,47 @@ mod __my_plain {
                 &self,
                 rhs: &i64,
             ) -> Option<core::cmp::Ordering> {
-                let lhs = Self::raw(*self);
-                let rhs = <i64 as Seal>::conv_my_plain(*rhs);
-                return PartialOrd::partial_cmp(&lhs, &rhs);
+                return<Self as typekin::facet::Compare<Token> > ::compare_friend(self, rhs);
+            }
+        }
+        impl typekin::facet::Typekin for MyPlain {
+            type Raw = i64;
+            type Error = i64;
+            type Conversions = typekin::facet::conversions::I64;
+            const FAILURE_VALUE: &'static str = "MyPlain: value rejected";
+            const FAILURE_RESULT: &'static str =
+                "MyPlain: operation result rejected";
+            const FAILURE_MAP: &'static str = "MyPlain: map result rejected";
+            const FAILURE_OVERFLOW: &'static str =
+                "MyPlain: arithmetic overflow";
+            const FAILURE_DIVISION_BY_ZERO: &'static str =
+                "MyPlain: division by zero";
+            const FAILURE_SYNTAX: &'static str = "MyPlain: text not an i64";
+            #[inline(always)]
+            fn try_construct(it: i64) -> Result<Self, i64> {
+                return Ok(MyPlainItems::or_panic(it));
             }
             #[inline(always)]
-            fn lt(
-                &self,
-                rhs: &i64,
-            ) -> bool {
-                return Self::raw(*self) < <i64 as Seal>::conv_my_plain(*rhs);
+            fn raw(self) -> i64 {
+                return self.0;
             }
+        }
+        impl typekin::facet::Construct for MyPlain {
             #[inline(always)]
-            fn le(
-                &self,
-                rhs: &i64,
-            ) -> bool {
-                return Self::raw(*self) <= <i64 as Seal>::conv_my_plain(*rhs);
+            fn construct(it: i64) -> Self {
+                return MyPlainItems::or_panic(it);
             }
-            #[inline(always)]
-            fn gt(
-                &self,
-                rhs: &i64,
-            ) -> bool {
-                return Self::raw(*self) > <i64 as Seal>::conv_my_plain(*rhs);
-            }
-            #[inline(always)]
-            fn ge(
-                &self,
-                rhs: &i64,
-            ) -> bool {
-                return Self::raw(*self) >= <i64 as Seal>::conv_my_plain(*rhs);
-            }
+        }
+        impl typekin::facet::TypekinCore for MyPlain {
+            type Operations = typekin::facet::DefaultSignedCore;
+        }
+        impl typekin::facet::Aspects for MyPlain {
+            type Arith = typekin::facet::Primitive;
+            type Level = typekin::facet::Panics;
+            type Produce = typekin::facet::Validated;
+        }
+        impl typekin::facet::TypekinMath<Token> for MyPlain {
+            type Operations = typekin::facet::DefaultSignedOps;
         }
     };
 }

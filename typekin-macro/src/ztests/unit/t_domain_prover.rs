@@ -5,8 +5,8 @@
 //! `unsafe` forms assume: `fits_in` (U3), the domain's intervals and hull
 //! (U1), and the zero probe (U2). The reference computes with Rust's own
 //! `i128` and `u128` arithmetic, never typekin's `Int`, and is pinned to
-//! `u8` and `i8` value by value and to `eval`. Loops over generated tables
-//! of cases are deliberate here.
+//! `u8` and `i8` value by value. Loops over generated tables of cases are
+//! deliberate here.
 
 /// The reference evaluator, the operations the prover decides, the domain
 /// generators, and the verification of one verdict.
@@ -24,10 +24,7 @@ mod machinery {
         OverflowPolicy,
     };
 
-    use crate::domain::int_closure::{
-        Closure,
-        analyze,
-    };
+    use crate::domain::int_closure::analyze;
     use crate::domain::int_form::{
         Form,
         Piece,
@@ -393,38 +390,6 @@ mod machinery {
     // -------------------------------------------------------------------------
     // Values and domains
 
-    /// Values near the bounds, zero, and the powers of two of `ty`.
-    pub(crate) fn edges(ty: IntTy) -> Vec<Int> {
-        let mut result = Vec::new();
-        let mut push = |it: Option<Int>| {
-            if let Some(it) = it.filter(|it| ty.min <= *it && *it <= ty.max) {
-                result.push(it);
-            }
-        };
-        for base in [
-            ty.min,
-            ty.max,
-            Int::NonNegative(0),
-        ] {
-            push(Some(base));
-            push(base.successor());
-            push(base.predecessor());
-        }
-        for power in 0..ty.bits {
-            for value in [
-                Int::NonNegative(1 << power),
-                Int::Negative(1 << power),
-            ] {
-                push(Some(value));
-                push(value.successor());
-                push(value.predecessor());
-            }
-        }
-        result.sort();
-        result.dedup();
-        return result;
-    }
-
     /// Every value of a type of at most 16 bits.
     pub(crate) fn values(ty: IntTy) -> Vec<Int> {
         assert!(ty.bits <= 16, "{} bits are too many to enumerate", ty.bits);
@@ -607,58 +572,20 @@ mod machinery {
     // -------------------------------------------------------------------------
     // Verification
 
-    /// How often each verdict came: a sweep that proves or refutes nothing
+    /// How often each answer came: a sweep that proves nothing, or everything,
     /// has tested nothing.
     #[derive(Debug, Default)]
     pub(crate) struct Tally {
         pub(crate) proven: AtomicUsize,
-        pub(crate) refuted: AtomicUsize,
-        pub(crate) unknown: AtomicUsize,
+        pub(crate) unproven: AtomicUsize,
     }
 
     impl Tally {
         pub(crate) fn assert_decisive(&self) {
             let proven = self.proven.load(Ordering::Relaxed);
-            let refuted = self.refuted.load(Ordering::Relaxed);
-            assert!(proven > 0 && refuted > 0, "{self:?}");
+            let unproven = self.unproven.load(Ordering::Relaxed);
+            assert!(proven > 0 && unproven > 0, "{self:?}");
         }
-    }
-
-    /// Whether the right-hand operand `rhs` is one the right-hand side
-    /// admits.
-    pub(crate) fn admits(
-        ty: IntTy,
-        domain: &Form,
-        rhs: Operand,
-        operand: Option<Int>,
-    ) -> bool {
-        return match (rhs, operand) {
-            (Operand::Valid, Some(it)) => holds(domain, it),
-            (Operand::Every, Some(it)) => in_type(ty, it),
-            (Operand::ShiftAmount, Some(it)) => !it.is_negative(),
-            (Operand::Unary, None) => true,
-            _ => false,
-        };
-    }
-
-    /// A refutation names valid operands whose result the reference
-    /// computes and the domain rejects.
-    pub(crate) fn assert_refutation(
-        case: &str,
-        ty: IntTy,
-        domain: &Form,
-        (op, rhs, policy): (IntOp, Operand, OverflowPolicy),
-        (lhs, operand, result): (Int, Option<Int>, Int),
-    ) {
-        let produced = reference(op, policy, ty, lhs, operand);
-
-        assert!(holds(domain, lhs), "{case}: {lhs} is valid");
-        assert!(
-            admits(ty, domain, rhs, operand),
-            "{case}: {operand:?} is a valid operand"
-        );
-        assert_eq!(produced, Some(result), "{case}: {lhs} {op:?} {operand:?}");
-        assert!(!holds(domain, result), "{case}: {result} is invalid");
     }
 
     /// Which operand pairs a proven verdict is checked on: every pair of a
@@ -892,7 +819,7 @@ mod machinery {
                 {policy:?}"
             );
         };
-        match analyze(
+        let proven = analyze(
             op,
             rhs,
             policy,
@@ -900,73 +827,48 @@ mod machinery {
             [domain; 3],
             work,
             &Default::default(),
-        ) {
-            Closure::Proven => {
-                for (index, ty) in types.into_iter().enumerate() {
-                    // An equal width repeats the same check.
-                    if types[..index].iter().any(|it| it.bits == ty.bits) {
-                        continue;
-                    }
-                    let every = matches!(operands, Operands::Every);
-                    if every
-                        && tables[index]
-                            .get_or_init(|| Table::new(combo, ty))
-                            .closed(ty, domain, rhs)
-                    {
-                        continue;
-                    }
-                    // Samples, or a failure, whose operands this names.
-                    let right = operands.rhs(ty, domain, rhs);
-                    for lhs in operands.lhs(ty, domain) {
-                        for operand in &right {
-                            let operand = *operand;
-                            let Some(result) =
-                                reference(op, policy, ty, lhs, operand)
-                            else {
-                                continue;
-                            };
-
-                            assert!(
-                                holds(domain, result),
-                                "{}: {lhs} with {operand:?} gives {result} \
-                                at {} bits, proven valid",
-                                case(),
-                                ty.bits
-                            );
-                        }
-                    }
-                    assert!(!every, "{}: only the table fails", case());
-                }
-                tally.proven.fetch_add(1, Ordering::Relaxed);
+        );
+        if !proven {
+            tally.unproven.fetch_add(1, Ordering::Relaxed);
+            return;
+        }
+        for (index, ty) in types.into_iter().enumerate() {
+            // An equal width repeats the same check.
+            if types[..index].iter().any(|it| it.bits == ty.bits) {
+                continue;
             }
-            Closure::Refuted {
-                lhs,
-                rhs: operand,
-                result,
-                width,
-                all_widths,
-            } => {
-                let at = match all_widths {
-                    true => types.to_vec(),
-                    false => vec![types[width.index()]],
-                };
-                for ty in at {
-                    let counterexample = (lhs, operand, result);
-                    assert_refutation(
-                        &case(),
-                        ty,
-                        domain,
-                        combo,
-                        counterexample,
+            let every = matches!(operands, Operands::Every);
+            if every
+                && tables[index].get_or_init(|| Table::new(combo, ty)).closed(
+                    ty,
+                    domain,
+                    rhs,
+                )
+            {
+                continue;
+            }
+            // Samples, or a failure, whose operands this names.
+            let right = operands.rhs(ty, domain, rhs);
+            for lhs in operands.lhs(ty, domain) {
+                for operand in &right {
+                    let operand = *operand;
+                    let Some(result) = reference(op, policy, ty, lhs, operand)
+                    else {
+                        continue;
+                    };
+
+                    assert!(
+                        holds(domain, result),
+                        "{}: {lhs} with {operand:?} gives {result} \
+                        at {} bits, proven valid",
+                        case(),
+                        ty.bits
                     );
                 }
-                tally.refuted.fetch_add(1, Ordering::Relaxed);
             }
-            Closure::Unknown { .. } => {
-                tally.unknown.fetch_add(1, Ordering::Relaxed);
-            }
-            other => panic!("{}: {other:?}", case()),
+            assert!(!every, "{}: only the table fails", case());
         }
+        tally.proven.fetch_add(1, Ordering::Relaxed);
     }
 
     /// Every combination on every domain, spread over the machine's
@@ -1022,8 +924,7 @@ mod machinery {
 }
 
 /// The reference against Rust's own `u8` and `i8` operations, value by
-/// value, and against `eval` (which `t_domain_int_closure` pins to Rust) at
-/// every narrow width and on samples of wide ones.
+/// value.
 #[cfg(test)]
 mod reference_slow {
     use typekin_proof::internal::closure::{
@@ -1032,7 +933,6 @@ mod reference_slow {
     };
 
     use super::machinery::*;
-    use crate::domain::int_closure::eval;
     use crate::machinery::values::{
         Int,
         IntTy,
@@ -1206,73 +1106,6 @@ mod reference_slow {
             return native_i8(op, policy, a, rhs)
                 .map(|it| it.map(|it| it as i128));
         });
-    }
-
-    /// The reference and `eval` agree on every operation, policy, and
-    /// operand pair of `operands`, values of `ty`; shifts also take every
-    /// amount up to twice the width.
-    fn assert_eval(
-        ty: IntTy,
-        operands: &[Int],
-    ) {
-        let amounts = (0..=2 * ty.bits as u128 + 1).map(Int::NonNegative);
-        let shifted = operands.iter().copied().chain(amounts).map(Some);
-        let shifted = shifted.collect::<Vec<_>>();
-        let binary = operands.iter().copied().map(Some).collect::<Vec<_>>();
-        for op in BINARY.into_iter().chain(SHIFTS).chain(UNARY) {
-            let right = match op {
-                _ if UNARY.contains(&op) => &vec![None],
-                _ if SHIFTS.contains(&op) => &shifted,
-                _ => &binary,
-            };
-            for policy in POLICIES {
-                for lhs in operands {
-                    for rhs in right {
-                        let expected = reference(op, policy, ty, *lhs, *rhs);
-                        let actual = eval(op, policy, ty, *lhs, *rhs);
-
-                        assert_eq!(
-                            actual, expected,
-                            "{lhs} {op:?} {rhs:?} under {policy:?} at {} bits, \
-                            signed {}",
-                            ty.bits, ty.signed
-                        );
-                    }
-                }
-            }
-        }
-    }
-
-    #[test]
-    fn reference_matches_eval_on_unsigned_narrow_types() {
-        for bits in 1..=8 {
-            let ty = IntTy::of(false, bits);
-            assert_eval(ty, &values(ty));
-        }
-    }
-
-    #[test]
-    fn reference_matches_eval_on_signed_narrow_types() {
-        for bits in 1..=8 {
-            let ty = IntTy::of(true, bits);
-            assert_eval(ty, &values(ty));
-        }
-    }
-
-    #[test]
-    fn reference_matches_eval_on_wide_types() {
-        for bits in [
-            64,
-            128,
-        ] {
-            for signed in [
-                false,
-                true,
-            ] {
-                let ty = IntTy::of(signed, bits);
-                assert_eval(ty, &edges(ty));
-            }
-        }
     }
 }
 
@@ -1646,7 +1479,7 @@ mod facts_slow {
         let mut eligible = 0;
         for (source, subject, domain) in corpus() {
             for width in Width::ALL {
-                let Ok(form) = domain.closure_form(width)
+                let Some(form) = domain.closure_form(width)
                 else {
                     continue;
                 };
@@ -2471,7 +2304,7 @@ mod wide_slow {
     }
 }
 
-/// The values that `prove` entries over callbacks try:
+/// The values that the compiler tries for a domain with your own functions:
 /// `closure::Values::with_pieces` against the members of forms. The enumeration
 /// over them is tested in `typekin-proof` (`t_closure`).
 #[cfg(test)]

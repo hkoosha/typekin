@@ -19,8 +19,8 @@ sources:
 - A text's owner (`TextOwner`, ADR 0031) is decided once from the field type, and every capability that differs is a row
   field or method of it, never a `match` on the field type in an emitter: `Box<str>` and `Arc<str>` have no edits,
   `capacity`, `into_bytes`, or `EMPTY`; `&'static str` is `Copy` and has no `FromStr`, `try_from_str`, `TryFrom<&str>`,
-  `TryFrom<String>`, `From<&str>`, or `Deserialize` (Serde generates `Serialize` only). What an owner cannot have is off
-  by default, and an explicit `with` of it (`from_str`) is an error at the flag. Resolve constant calls against the
+  `TryFrom<String>`, `From<&str>`, or `Deserialize` (Serde generates `Serialize` only). What an owner cannot have is left
+  out, and naming a feature of which nothing is left (`from_str`) is an error at its name. Resolve constant calls against the
   [compiler baseline](constness.md#compiler-baseline-and-requirements): a validated `try_make` needs both a constant
   borrow and disposal of the rejected owner. A static slice supports both on stable; its literal can be a
   constant too. Use `konst = false` when a runtime callback or `parsed` would otherwise be called in a const constructor.
@@ -51,5 +51,5 @@ sources:
 
 - [Validation order, allocation, Default and Serde](backed-types.md); [error payloads](../governance/errors.md).
 - [TextMake and comparisons](friends.md), [implied checks and owner conversion](within.md#implied-checks-of-make).
-- [Text literals](hiding.md#numeric-and-text-literals), [const requirements](constness.md), [facet text methods](facets.md#family-specific-traits).
-- [Worked append check](project.md#example-a-forbidden-character-appended-to-a-string) for inline and facet paths.
+- [Text literals](hiding.md#literals), [const requirements](constness.md), [facet text methods](facets.md#family-specific-traits).
+- [Worked append check](project.md#example-a-forbidden-character-appended-to-a-string) for the append path.

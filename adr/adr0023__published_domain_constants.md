@@ -18,9 +18,9 @@ answered is about actual members, not about an enclosing interval. The upper bou
 answers a different question.
 
 `DOMAIN.min()` and `DOMAIN.max()` return the least and greatest **accepted** values as values of the type. Both are
-optional and available in constant expressions in every mode. `DOMAIN.domain_dsl()` gives the domain as written. The
-same domain object carries public facts for proofs (ADR 0026), which cover every raw value where callers can write the
-field directly.
+optional and available in constant expressions. `DOMAIN.domain_dsl()` gives the domain as written. The same domain
+object carries public facts for proofs (ADR 0026), which cover every raw value where callers can write the field
+directly.
 
 Publishing the expression lets a diagnostic explain the restriction without restating it. A message derived just from 80
 and 443 would misleadingly suggest that every intervening port is usable. Boundaries alone also do not identify a member
@@ -59,12 +59,12 @@ what it does, and settings that do not restrict values, such as friends, are not
 Failure to find a minimum need not make a perfectly useful validator illegal. Nor does it justify reporting a primitive
 minimum that construction would reject. An optional answer places the obligation on the consumer that actually depends
 on it. A caller needing a constant can require `const { Port::DOMAIN.min().unwrap() }` and get a compile-time failure
-there; generic code can handle absence without requiring a second trait or an expansion mode with shared behavior.
+there; generic code can handle absence without requiring a second trait.
 
 ## Rejected alternatives
 
 - **Inherent `MIN`, `MAX`, `DOMAIN` or a separate `Bounded` trait.** Inherent names can collide with flag variants. A
-  facet trait makes access depend on the expansion mode.
+  second trait repeats what the published domain already says.
 - **A `domain_consts` switch or a declaration error for unknown bounds.** Both make the author decide whether callers
   can do without the bounds.
 - **Estimated endpoints.** Samples can miss changes in a float lens or multiple test and cannot justify constructing a

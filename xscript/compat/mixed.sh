@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Exercise proof identity across levels, modes and facade versions, offline.
+# Exercise proof identity across constness levels and facade versions, offline.
 # Cargo features count per package, so the types of one facade are all stable
-# or all nightly. The stable and the inline library therefore share a
-# separately versioned facade and proc macro without the `nightly` feature; the
-# nightly library and the consumer enable it. Both use the same proof crate.
+# or all nightly. The two stable libraries therefore share a separately
+# versioned facade and proc macro without the `nightly` feature; the nightly
+# library and the consumer enable it. Both use the same proof crate.
 set -euo pipefail
 unset RUSTFLAGS CARGO_ENCODED_RUSTFLAGS CARGO_BUILD_RUSTFLAGS
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -58,20 +58,20 @@ library nightly_lib "$root" 'features = ["nightly"]' <<'EOF'
 #[typekin::integral(domain = 1..=1023)]
 pub struct Level(u16);
 EOF
-library inline_lib "$other" 'default-features = false' <<'EOF'
+library code_lib "$other" 'features = []' <<'EOF'
 use stable_lib::Port;
 use nightly_lib::Level;
 
-#[typekin::integral(without = external, domain = 1..=2047, friend = [Within for Port, Within for Level])]
+#[typekin::integral(domain = 1..=2047, friend = [Within for Port, Within for Level])]
 pub struct Code(u16);
 EOF
-cat >> inline_lib/Cargo.toml <<'EOF'
+cat >> code_lib/Cargo.toml <<'EOF'
 stable_lib = { path = "../stable_lib" }
 nightly_lib = { path = "../nightly_lib" }
 EOF
 library consumer "$root" 'features = ["nightly"]' <<'EOF'
 #![feature(const_ops, const_trait_impl)]
-use inline_lib::Code;
+use code_lib::Code;
 use nightly_lib::Level;
 use stable_lib::Port;
 use typekin::prelude::*;
@@ -101,12 +101,12 @@ EOF
 cat >> consumer/Cargo.toml <<'EOF'
 stable_lib = { path = "../stable_lib" }
 nightly_lib = { path = "../nightly_lib" }
-inline_lib = { path = "../inline_lib" }
+code_lib = { path = "../code_lib" }
 EOF
 cat > Cargo.toml <<'EOF'
 [workspace]
 resolver = "3"
-members = ["consumer", "stable_lib", "nightly_lib", "inline_lib"]
+members = ["consumer", "stable_lib", "nightly_lib", "code_lib"]
 EOF
 cargo "+$toolchain" generate-lockfile --offline --quiet
 export CARGO_TARGET_DIR="$root/target/compat-mixed"
@@ -132,4 +132,4 @@ if ! awk '
     cat errors >&2
     exit 1
 fi
-echo "all three modes and two facade versions share proofs and respect konst levels on $toolchain"
+echo "both modes and two facade versions share proofs and respect konst levels on $toolchain"

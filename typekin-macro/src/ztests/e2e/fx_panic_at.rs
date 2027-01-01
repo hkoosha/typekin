@@ -20,8 +20,7 @@ pub(crate) struct Score(u8);
 /// Unvalidated; nothing panics, so overflow is reported too.
 #[typekin::integral(
     konst = false,
-    overlay = checked,
-    with = [core_wrapping, core_saturating],
+    overlay = [checked, core_overflow],
 )]
 pub(crate) struct Tally(u8);
 
@@ -157,7 +156,6 @@ pub(crate) struct NotHalf(f64);
 pub(crate) struct PositiveSign(f64);
 
 #[typekin::integral(
-    without = external,
     overlay = checked,
     domain = 1..=100,
 )]

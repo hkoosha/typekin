@@ -66,7 +66,7 @@ mod tests {
     }
 
     // On x86-64, different inlining orders have made LLVM schedule the
-    // quotient differently between modes (one more `mov`).
+    // quotient differently between builds (one more `mov`).
     #[test]
     fn optimized_rescale_asm_level2() {
         assert_not_longer(&RESCALE, OptLevel::O2, RESCALE_OPERATIONS);

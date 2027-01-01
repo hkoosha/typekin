@@ -744,26 +744,16 @@ mod error_names {
     }
 }
 
-/// Literal macros used where a lowercase `const value` and `type u16 = u8`
-/// are in scope.
+/// `lit!` where a lowercase `const value` and `type u16 = u8` are in scope.
 #[cfg(test)]
-mod literal_macros {
+mod literals {
     use super::*;
 
     #[test]
-    fn literal_beside_const_value_at_the_declaration_compiles() {
-        assert_eq!(literal_scope::integral::declared().raw(), 443);
-        assert_eq!(literal_scope::integral::declared_inline().raw(), 443);
-        assert_eq!(literal_scope::lit_path::declared().raw(), 443);
-        assert_eq!(literal_scope::text::declared().raw(), "draft");
-    }
-
-    #[test]
-    fn literal_beside_const_value_at_the_call_site_compiles() {
-        assert_eq!(literal_scope::call_site::port().raw(), 443);
-        assert_eq!(literal_scope::call_site::port_inline().raw(), 443);
-        assert_eq!(literal_scope::call_site::path_port().raw(), 443);
-        assert_eq!(literal_scope::call_site::stage().raw(), "final");
+    fn literal_beside_const_value_compiles() {
+        assert_eq!(literal_scope::port().raw(), 443);
+        assert_eq!(literal_scope::port_inline().raw(), 443);
+        assert_eq!(literal_scope::stage().raw(), "draft");
     }
 }
 

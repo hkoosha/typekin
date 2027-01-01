@@ -1,17 +1,19 @@
-//! What each overlay means, such as `overlay = sequential`. An overlay chooses
-//! how a type calculates, and turns groups of methods and operators on or off.
+//! What each overlay means, such as `overlay = sequential`.
 //!
-//! There can be several, such as `overlay = [counter, checked]`. They work like
-//! layers: a later one wins, but only for what it changes.
+//! - A role, such as `sequential`, chooses how a type calculates, and turns
+//!   parts on or off.
+//! - A feature, such as `serde`, turns on one group of parts.
+//! - Others choose the storage, or what the type does if something fails.
+//!
+//! There can be several, such as `overlay = [counter, checked, serde]`. They
+//! work like layers: a later one wins, but only for what it changes.
 
 use std::collections::BTreeMap;
 
 use proc_macro2::{
-    Ident,
     Span,
     TokenStream,
 };
-use syn::ext::IdentExt as _;
 use syn::parse::{
     Parse,
     ParseStream,
@@ -21,24 +23,25 @@ use syn::spanned::Spanned as _;
 use syn::{
     ItemStruct,
     Type,
-    braced,
 };
 use testable::testable;
 
-use crate::machinery::flags::FlagSettings;
+use crate::machinery::flags::{
+    Feature,
+    Features,
+    Flag,
+    Flags,
+    Group,
+    PartName,
+};
 use crate::machinery::friend::Capability;
 use crate::machinery::hide::expand_hideable;
 use crate::machinery::lib::{
     self as zz,
-    Key,
     Named,
-    Site,
     assert_in_order,
 };
-use crate::machinery::runner::{
-    MkErr,
-    snake_case_of,
-};
+use crate::machinery::runner::MkErr;
 use crate::machinery::values::{
     F,
     Op,
@@ -137,27 +140,38 @@ enum PrimitiveSay {
     Only(&'static [Capability]),
 }
 
-/// A group of flags that an overlay turns on or off. This also replaces what an
-/// earlier overlay said in its `with` or `without`.
-enum FlagSay {
-    On(&'static [NumericFlag]),
-    Off(&'static [NumericFlag]),
+/// Some parts.
+enum Parts {
+    Groups(&'static [Group]),
+    Only(&'static [NumericFlag]),
 }
 
-impl FlagSay {
-    fn setting(&self) -> (&'static [NumericFlag], bool) {
+impl Parts {
+    fn flags(&self) -> NumericFlags {
         return match self {
-            Self::On(flags) => (flags, true),
-            Self::Off(flags) => (flags, false),
+            Self::Groups(groups) => {
+                let mut flags = NumericFlags::of(&[]);
+                for group in *groups {
+                    flags.add(NumericFlags::group(*group));
+                }
+                flags
+            }
+            Self::Only(parts) => NumericFlags::of(parts),
         };
     }
+}
+
+/// Parts that an overlay turns on or off, whatever an earlier one said.
+enum PartSay {
+    On(Parts),
+    Off(Parts),
 }
 
 /// Everything that an overlay changes (ADR 0014).
 struct OverlaySpec {
     kind: OverlayKind,
     arithmetic: ArithmeticSay,
-    flags: &'static [FlagSay],
+    parts: &'static [PartSay],
     primitive: PrimitiveSay,
     /// Whether floats can use it.
     float: bool,
@@ -167,20 +181,51 @@ struct OverlaySpec {
     storage: Option<Storage>,
 }
 
+/// What a type keeps even if it isn't used like an ordinary number.
+const PLUS_MINUS: &[NumericFlag] = &[
+    NumericFlag::MathAdd,
+    NumericFlag::MathSub,
+    NumericFlag::MathNeg,
+];
+
+/// The other arithmetic operators.
+const TIMES: &[NumericFlag] = &[
+    NumericFlag::MathMul,
+    NumericFlag::MathDiv,
+    NumericFlag::MathRem,
+];
+
+/// The methods that `sequential` and similar overlays turn off, together with
+/// `core_overflow`.
+const METHODS: &[NumericFlag] = &[
+    NumericFlag::SelfBit,
+    NumericFlag::BitAccess,
+    NumericFlag::CoreBits,
+    NumericFlag::CoreBytes,
+    NumericFlag::CoreMath,
+];
+
 /// All operators and methods, and ordering.
-const FULL: &[FlagSay] = &[
-    FlagSay::On(NumericFlag::ADDITIVE_MATH),
-    FlagSay::On(NumericFlag::RESTRICTED_OPERATORS),
-    FlagSay::On(NumericFlag::RESTRICTED_METHODS),
-    FlagSay::On(NumericFlag::ORDERING),
+const FULL: &[PartSay] = &[
+    PartSay::On(Parts::Groups(&[
+        Group::MathOps,
+        Group::BitOps,
+        Group::CoreOverflow,
+        Group::Ordering,
+    ])),
+    PartSay::On(Parts::Only(METHODS)),
 ];
 
 /// Only `+`, `-` and `-x`, and no ordering.
-const CIRCULAR: &[FlagSay] = &[
-    FlagSay::On(NumericFlag::ADDITIVE_MATH),
-    FlagSay::Off(NumericFlag::RESTRICTED_OPERATORS),
-    FlagSay::Off(NumericFlag::RESTRICTED_METHODS),
-    FlagSay::Off(NumericFlag::ORDERING),
+const CIRCULAR: &[PartSay] = &[
+    PartSay::On(Parts::Only(PLUS_MINUS)),
+    PartSay::Off(Parts::Only(TIMES)),
+    PartSay::Off(Parts::Groups(&[
+        Group::BitOps,
+        Group::CoreOverflow,
+        Group::Ordering,
+    ])),
+    PartSay::Off(Parts::Only(METHODS)),
 ];
 
 /// An overlay that only chooses the storage.
@@ -191,7 +236,7 @@ const fn stored(
     return OverlaySpec {
         kind,
         arithmetic: ArithmeticSay::Inherit,
-        flags: &[],
+        parts: &[],
         primitive: PrimitiveSay::Inherit,
         float: false,
         checked: false,
@@ -204,7 +249,7 @@ const OVERLAYS: [OverlaySpec; 18] = [
     OverlaySpec {
         kind: OverlayKind::Int,
         arithmetic: ArithmeticSay::Linear(Arithmetic::Primitive),
-        flags: FULL,
+        parts: FULL,
         primitive: PrimitiveSay::All,
         float: true,
         checked: false,
@@ -213,7 +258,7 @@ const OVERLAYS: [OverlaySpec; 18] = [
     OverlaySpec {
         kind: OverlayKind::Circular,
         arithmetic: ArithmeticSay::Circular { precedes: true },
-        flags: CIRCULAR,
+        parts: CIRCULAR,
         primitive: PrimitiveSay::Only(&[]),
         float: false,
         checked: false,
@@ -222,7 +267,7 @@ const OVERLAYS: [OverlaySpec; 18] = [
     OverlaySpec {
         kind: OverlayKind::Delta,
         arithmetic: ArithmeticSay::Circular { precedes: false },
-        flags: CIRCULAR,
+        parts: CIRCULAR,
         primitive: PrimitiveSay::Only(&[]),
         float: false,
         checked: false,
@@ -231,11 +276,15 @@ const OVERLAYS: [OverlaySpec; 18] = [
     OverlaySpec {
         kind: OverlayKind::Sequential,
         arithmetic: ArithmeticSay::Linear(Arithmetic::Checked),
-        flags: &[
-            FlagSay::On(NumericFlag::ADDITIVE_MATH),
-            FlagSay::Off(NumericFlag::RESTRICTED_OPERATORS),
-            FlagSay::Off(NumericFlag::RESTRICTED_METHODS),
-            FlagSay::On(NumericFlag::ORDERING),
+        parts: &[
+            PartSay::On(Parts::Only(PLUS_MINUS)),
+            PartSay::Off(Parts::Only(TIMES)),
+            PartSay::Off(Parts::Groups(&[
+                Group::BitOps,
+                Group::CoreOverflow,
+            ])),
+            PartSay::Off(Parts::Only(METHODS)),
+            PartSay::On(Parts::Groups(&[Group::Ordering])),
         ],
         primitive: PrimitiveSay::Only(&[]),
         float: false,
@@ -245,7 +294,7 @@ const OVERLAYS: [OverlaySpec; 18] = [
     OverlaySpec {
         kind: OverlayKind::Wrapping,
         arithmetic: ArithmeticSay::Linear(Arithmetic::PrimitiveWrapping),
-        flags: FULL,
+        parts: FULL,
         primitive: PrimitiveSay::All,
         float: false,
         checked: false,
@@ -254,10 +303,21 @@ const OVERLAYS: [OverlaySpec; 18] = [
     OverlaySpec {
         kind: OverlayKind::Point,
         arithmetic: ArithmeticSay::Inherit,
-        flags: &[
-            FlagSay::Off(NumericFlag::POINT_OFF),
-            FlagSay::Off(NumericFlag::RESTRICTED_OPERATORS),
-            FlagSay::Off(NumericFlag::RESTRICTED_METHODS),
+        // You can subtract two points, but not add or negate them.
+        parts: &[
+            PartSay::Off(Parts::Only(&[
+                NumericFlag::MathAdd,
+                NumericFlag::MathNeg,
+                NumericFlag::CoreFloat,
+                NumericFlag::FloatMath,
+            ])),
+            PartSay::Off(Parts::Groups(&[Group::SumOps])),
+            PartSay::Off(Parts::Only(TIMES)),
+            PartSay::Off(Parts::Groups(&[
+                Group::BitOps,
+                Group::CoreOverflow,
+            ])),
+            PartSay::Off(Parts::Only(METHODS)),
         ],
         primitive: PrimitiveSay::Only(&[]),
         float: true,
@@ -267,15 +327,24 @@ const OVERLAYS: [OverlaySpec; 18] = [
     OverlaySpec {
         kind: OverlayKind::Nominal,
         arithmetic: ArithmeticSay::Inherit,
-        flags: &[
-            FlagSay::Off(NumericFlag::ADDITIVE_MATH),
-            FlagSay::Off(NumericFlag::RESTRICTED_OPERATORS),
-            FlagSay::Off(NumericFlag::RESTRICTED_METHODS),
-            FlagSay::Off(NumericFlag::ORDERING),
-            FlagSay::Off(NumericFlag::FALLIBLE_CONVERSIONS),
-            FlagSay::Off(NumericFlag::COUNTER),
-            FlagSay::Off(NumericFlag::CLAMPED),
-            FlagSay::Off(NumericFlag::NOMINAL_OFF),
+        // The values are just names, so they can be compared, but not used as
+        // numbers. `raw()` still works.
+        parts: &[
+            PartSay::Off(Parts::Groups(&[
+                Group::MathOps,
+                Group::BitOps,
+                Group::CoreOverflow,
+                Group::Ordering,
+                Group::NumberFormat,
+                Group::Conversions,
+                Group::Clamped,
+            ])),
+            PartSay::Off(Parts::Only(METHODS)),
+            PartSay::Off(Parts::Only(&[
+                NumericFlag::FromStr,
+                NumericFlag::Map,
+                NumericFlag::Counter,
+            ])),
         ],
         primitive: PrimitiveSay::Only(&[]),
         float: false,
@@ -285,12 +354,16 @@ const OVERLAYS: [OverlaySpec; 18] = [
     OverlaySpec {
         kind: OverlayKind::Counter,
         arithmetic: ArithmeticSay::Linear(Arithmetic::Checked),
-        flags: &[
-            FlagSay::Off(NumericFlag::ADDITIVE_MATH),
-            FlagSay::Off(NumericFlag::RESTRICTED_OPERATORS),
-            FlagSay::Off(NumericFlag::RESTRICTED_METHODS),
-            FlagSay::On(NumericFlag::ORDERING),
-            FlagSay::On(NumericFlag::COUNTER),
+        parts: &[
+            PartSay::Off(Parts::Only(PLUS_MINUS)),
+            PartSay::Off(Parts::Only(TIMES)),
+            PartSay::Off(Parts::Groups(&[
+                Group::BitOps,
+                Group::CoreOverflow,
+            ])),
+            PartSay::Off(Parts::Only(METHODS)),
+            PartSay::On(Parts::Groups(&[Group::Ordering])),
+            PartSay::On(Parts::Only(&[NumericFlag::Counter])),
         ],
         primitive: PrimitiveSay::Only(&[]),
         float: false,
@@ -300,11 +373,15 @@ const OVERLAYS: [OverlaySpec; 18] = [
     OverlaySpec {
         kind: OverlayKind::Limit,
         arithmetic: ArithmeticSay::Inherit,
-        flags: &[
-            FlagSay::Off(NumericFlag::ADDITIVE_MATH),
-            FlagSay::Off(NumericFlag::RESTRICTED_OPERATORS),
-            FlagSay::Off(NumericFlag::RESTRICTED_METHODS),
-            FlagSay::Off(NumericFlag::FALLIBLE_CONVERSIONS),
+        parts: &[
+            PartSay::Off(Parts::Only(PLUS_MINUS)),
+            PartSay::Off(Parts::Only(TIMES)),
+            PartSay::Off(Parts::Groups(&[
+                Group::BitOps,
+                Group::CoreOverflow,
+            ])),
+            PartSay::Off(Parts::Only(METHODS)),
+            PartSay::Off(Parts::Only(&[NumericFlag::TryInto])),
         ],
         primitive: PrimitiveSay::Only(&[Capability::Rel]),
         float: false,
@@ -314,15 +391,21 @@ const OVERLAYS: [OverlaySpec; 18] = [
     OverlaySpec {
         kind: OverlayKind::Saturating,
         arithmetic: ArithmeticSay::Linear(Arithmetic::Saturating),
-        flags: &[
-            FlagSay::On(NumericFlag::ADDITIVE_MATH),
-            FlagSay::On(&[
+        // For `%` or `&` there is no useful meaning of stopping at the end of
+        // the domain (ADR 0016).
+        parts: &[
+            PartSay::On(Parts::Only(PLUS_MINUS)),
+            PartSay::On(Parts::Only(&[
                 NumericFlag::MathMul,
                 NumericFlag::MathDiv,
-            ]),
-            FlagSay::Off(NumericFlag::UNSATURATED),
-            FlagSay::Off(NumericFlag::RESTRICTED_METHODS),
-            FlagSay::On(NumericFlag::ORDERING),
+            ])),
+            PartSay::Off(Parts::Only(&[NumericFlag::MathRem])),
+            PartSay::Off(Parts::Groups(&[
+                Group::BitOps,
+                Group::CoreOverflow,
+            ])),
+            PartSay::Off(Parts::Only(METHODS)),
+            PartSay::On(Parts::Groups(&[Group::Ordering])),
         ],
         primitive: PrimitiveSay::Only(&[]),
         float: false,
@@ -332,7 +415,7 @@ const OVERLAYS: [OverlaySpec; 18] = [
     OverlaySpec {
         kind: OverlayKind::Checked,
         arithmetic: ArithmeticSay::Inherit,
-        flags: &[],
+        parts: &[],
         primitive: PrimitiveSay::Inherit,
         float: true,
         checked: true,
@@ -342,7 +425,7 @@ const OVERLAYS: [OverlaySpec; 18] = [
     OverlaySpec {
         kind: OverlayKind::Step,
         arithmetic: ArithmeticSay::Inherit,
-        flags: &[],
+        parts: &[],
         primitive: PrimitiveSay::Inherit,
         float: false,
         checked: false,
@@ -357,7 +440,7 @@ const OVERLAYS: [OverlaySpec; 18] = [
     OverlaySpec {
         kind: OverlayKind::Unsafe,
         arithmetic: ArithmeticSay::Inherit,
-        flags: &[],
+        parts: &[],
         primitive: PrimitiveSay::Inherit,
         float: true,
         checked: false,
@@ -426,53 +509,44 @@ impl OverlayKind {
     }
 }
 
-impl Parse for OverlayKind {
-    fn parse(input: ParseStream) -> syn::Result<Self> {
-        // `unsafe` is a keyword.
-        let name = input.call(Ident::parse_any)?;
-        return match Self::of(&snake_case_of(&name.to_string())) {
-            Some(it) => Ok(it),
-            None => name.fail("unknown overlay"),
-        };
-    }
+/// What a name in `overlay` stands for.
+#[derive(Clone)]
+enum Meaning<F> {
+    /// An overlay with its own meaning: a role, a storage, and so on.
+    Kind(OverlayKind),
+    /// A group of parts that it turns on.
+    Feature(Feature<F>),
 }
 
-/// An overlay as you wrote it, such as `sequential { with = display }`.
+/// An overlay as you wrote it, such as `sequential` or `serde`.
 #[derive(Clone)]
-pub(crate) struct Overlay {
-    kind: OverlayKind,
-    settings: FlagSettings<NumericFlag>,
+pub(crate) struct Overlay<F> {
+    meaning: Meaning<F>,
     /// Where you wrote it. For `#[typekin::sequential]` that is the macro
     /// itself.
     span: Span,
 }
 
-impl Overlay {
-    pub(crate) fn from_name(kind: OverlayKind) -> Self {
+impl<F: Flag> Overlay<F> {
+    /// The overlay that a macro such as `sequential` already has.
+    pub(crate) fn fixed(kind: OverlayKind) -> Self {
         return Self {
-            kind,
-            settings: FlagSettings::default(),
+            meaning: Meaning::Kind(kind),
             span: Span::call_site(),
         };
     }
 
-    fn parse_attr(
-        &mut self,
-        attr: Key,
-        rest: ParseStream,
-    ) -> syn::Result<bool> {
-        match attr {
-            Key::With => self.settings.parse(rest, true)?,
-            Key::Without => self.settings.parse(rest, false)?,
-            _ => return Ok(false),
-        }
-
-        return Ok(true);
+    /// Which overlay it is. `None` for a feature.
+    fn kind(&self) -> Option<OverlayKind> {
+        return match self.meaning {
+            Meaning::Kind(kind) => Some(kind),
+            Meaning::Feature(_) => None,
+        };
     }
 
-    /// Whether this is `checked`.
-    pub(crate) fn checks(&self) -> bool {
-        return self.kind.spec().checked;
+    /// What it changes. `None` for a feature, which only turns on its parts.
+    fn spec(&self) -> Option<&'static OverlaySpec> {
+        return self.kind().map(OverlayKind::spec);
     }
 
     /// Where you wrote it.
@@ -480,96 +554,142 @@ impl Overlay {
         return self.span;
     }
 
-    pub(crate) fn accepts_float(&self) -> bool {
-        return self.kind.spec().float;
+    /// Whether both are the same overlay.
+    fn is(
+        &self,
+        that: &Self,
+    ) -> bool {
+        return match (&self.meaning, &that.meaning) {
+            (Meaning::Kind(this), Meaning::Kind(that)) => this == that,
+            (Meaning::Feature(this), Meaning::Feature(that)) => this.is(that),
+            _ => false,
+        };
+    }
+}
+
+impl Overlay<NumericFlag> {
+    /// Whether this is `checked`.
+    pub(crate) fn checks(&self) -> bool {
+        return self.spec().is_some_and(|it| it.checked);
     }
 
-    pub(crate) fn settings(&self) -> &FlagSettings<NumericFlag> {
-        return &self.settings;
+    /// Stops the build if a number of this kind can't have it.
+    pub(crate) fn check_numbers(
+        &self,
+        float: bool,
+    ) -> syn::Result<()> {
+        return match &self.meaning {
+            Meaning::Kind(kind) if float && !kind.spec().float => {
+                self.span.fail(
+                    "float types support only the overlays int, point, \
+                    checked, unsafe, and features",
+                )
+            }
+            Meaning::Kind(_) => Ok(()),
+            Meaning::Feature(feature) => {
+                feature.check(NumericFlags::possible(float), |name| {
+                    let needed = match float {
+                        true => "an integer",
+                        false => "a float",
+                    };
+                    return format!("{name} requires {needed} type");
+                })
+            }
+        };
     }
 
-    /// Changes the flags and what the primitive can do: first as the overlay
-    /// says, then as its own `with` and `without` say.
+    /// Changes which parts are on, and what the primitive can do.
     pub(crate) fn apply(
         &self,
         flags: &mut NumericFlags,
+        features: &mut Features<NumericFlag>,
         primitive: &mut &'static [Capability],
         all: &'static [Capability],
     ) {
-        let spec = self.kind.spec();
-        for say in spec.flags {
-            let (group, on) = say.setting();
-            for &flag in group {
-                flags.set(flag, on);
+        let kind = match &self.meaning {
+            Meaning::Kind(kind) => kind,
+            Meaning::Feature(feature) => {
+                features.add(feature.clone(), flags);
+                return;
             }
+        };
+        let spec = kind.spec();
+        for say in spec.parts {
+            let (on, parts) = match say {
+                PartSay::On(parts) => (true, parts.flags()),
+                PartSay::Off(parts) => (false, parts.flags()),
+            };
+            match on {
+                true => flags.add(parts),
+                false => flags.remove(parts),
+            }
+            features.override_parts(parts);
         }
         match spec.primitive {
             PrimitiveSay::Inherit => {}
             PrimitiveSay::All => *primitive = all,
             PrimitiveSay::Only(kept) => *primitive = kept,
         }
-        self.settings.apply(flags);
-    }
-
-    /// Whether the overlay itself turns `flag` on or off.
-    fn sets(
-        &self,
-        flag: NumericFlag,
-    ) -> bool {
-        return self.kind.spec().flags.iter().any(|say| {
-            let (group, _) = say.setting();
-            return group.contains(&flag);
-        });
     }
 }
 
-impl Parse for Overlay {
+impl<F: Flag> Parse for Overlay<F> {
     fn parse(input: ParseStream) -> syn::Result<Self> {
-        let span = input.span();
-        let mut overlay = Self::from_name(input.parse()?);
-        overlay.span = span;
-
-        if input.peek(syn::token::Brace) {
-            let content;
-            let _ = braced!(content in input);
-            zz::parse_inner(&content, Site::Root, |attr, rest| {
-                return overlay.parse_attr(attr, rest);
-            })?;
-        }
-
-        return Ok(overlay);
+        let written = input.parse::<PartName>()?;
+        let span = written.span;
+        let meaning = match OverlayKind::of(&written.name) {
+            Some(kind) => Some(Meaning::Kind(kind)),
+            None => Feature::of(written).map(Meaning::Feature),
+        };
+        return match meaning {
+            Some(meaning) => Ok(Self { meaning, span }),
+            None => span.fail(UNKNOWN_OVERLAY),
+        };
     }
 }
+
+/// The error for a name that the macro doesn't know.
+const UNKNOWN_OVERLAY: &str = "unknown overlay";
 
 /// All overlays of a type, in the order you wrote them.
-#[derive(Default, Clone)]
-pub(crate) struct Overlays(Vec<Overlay>);
+#[derive(Clone)]
+pub(crate) struct Overlays<F>(Vec<Overlay<F>>);
 
-impl Overlays {
-    pub(crate) fn one(it: Overlay) -> Self {
+impl<F> Default for Overlays<F> {
+    fn default() -> Self {
+        return Self(Vec::new());
+    }
+}
+
+impl Overlays<NumericFlag> {
+    pub(crate) fn one(it: Overlay<NumericFlag>) -> Self {
         return Self(vec![it]);
     }
 
     /// Adds the overlays that you wrote in a macro that already has one, such
-    /// as `sequential`. You can write that one again, for example to give it a
-    /// body. Besides it, only `unsafe` is allowed.
+    /// as `sequential`. That one comes first, unless you wrote it yourself
+    /// somewhere else in the list. Besides it, only `unsafe` and features are
+    /// allowed.
     pub(crate) fn extend_fixed(
         &mut self,
         written: Self,
     ) -> syn::Result<()> {
-        let fixed = self.0[0].kind;
-        for overlay in written.0 {
-            match overlay.kind {
-                kind if kind == fixed => self.0[0] = overlay,
-                OverlayKind::Unsafe => self.0.push(overlay),
-                _ => {
-                    let name = fixed.name();
-                    return overlay.span.fail(format!(
-                        "`{name}` takes only the overlays `{name}` and `unsafe`"
-                    ));
-                }
+        let fixed = self.0[0].clone();
+        let name = fixed.kind().expect("a macro fixes no feature").name();
+        for overlay in &written.0 {
+            let taken = overlay.is(&fixed)
+                || overlay.kind().is_none_or(|it| it == OverlayKind::Unsafe);
+            if !taken {
+                return overlay.span.fail(format!(
+                    "`{name}` takes only the overlays `{name}`, `unsafe`, \
+                    and features"
+                ));
             }
         }
+        if written.0.iter().any(|it| it.is(&fixed)) {
+            self.0.clear();
+        }
+        self.0.extend(written.0);
         return Ok(());
     }
 
@@ -579,7 +699,7 @@ impl Overlays {
             .0
             .iter()
             .rev()
-            .map(|overlay| overlay.kind.spec().arithmetic)
+            .filter_map(|overlay| Some(overlay.spec()?.arithmetic))
             .find(|say| !matches!(say, ArithmeticSay::Inherit))
             .unwrap_or(ArithmeticSay::Inherit);
     }
@@ -603,12 +723,15 @@ impl Overlays {
             .0
             .iter()
             .rev()
-            .find_map(|it| Some((it.kind.spec().storage?, it.span)));
+            .find_map(|it| Some((it.spec()?.storage?, it.span)));
     }
 
-    /// The first overlay that changes more than the storage.
-    pub(crate) fn beyond_storage(&self) -> Option<&Overlay> {
-        return self.0.iter().find(|it| it.kind.spec().storage.is_none());
+    /// The first overlay that is no feature and changes more than the storage.
+    pub(crate) fn beyond_storage(&self) -> Option<&Overlay<NumericFlag>> {
+        return self
+            .0
+            .iter()
+            .find(|it| it.spec().is_some_and(|it| it.storage.is_none()));
     }
 
     /// Whether the type gets `precedes`.
@@ -619,7 +742,7 @@ impl Overlays {
         );
     }
 
-    pub(crate) fn iter(&self) -> impl Iterator<Item = &Overlay> {
+    pub(crate) fn iter(&self) -> impl Iterator<Item = &Overlay<NumericFlag>> {
         return self.0.iter();
     }
 
@@ -631,7 +754,7 @@ impl Overlays {
         return self
             .0
             .iter()
-            .find(|overlay| overlay.kind == kind)
+            .find(|overlay| overlay.kind() == Some(kind))
             .map(|overlay| overlay.span);
     }
 
@@ -647,40 +770,25 @@ impl Overlays {
             .iter()
             .rev()
             .find(|overlay| {
-                return other.contains(&overlay.kind)
-                    || !matches!(
-                        overlay.kind.spec().arithmetic,
-                        ArithmeticSay::Inherit
-                    );
+                return overlay.kind().is_some_and(|kind| {
+                    return other.contains(&kind)
+                        || !matches!(
+                            kind.spec().arithmetic,
+                            ArithmeticSay::Inherit
+                        );
+                });
             })
             .expect("a conflict has a contributing overlay")
             .span;
     }
-
-    /// Whether you turned `flag` on or off in an overlay, and where. `None` if
-    /// you didn't, or if a later overlay changed it again.
-    pub(crate) fn explicit_flag(
-        &self,
-        flag: NumericFlag,
-    ) -> Option<(bool, Span)> {
-        for overlay in self.0.iter().rev() {
-            if let Some(setting) = overlay.settings.flag(flag) {
-                return Some(setting);
-            }
-            if overlay.sets(flag) {
-                return None;
-            }
-        }
-        return None;
-    }
 }
 
 /// One overlay or a list. Each one can be there only once.
-impl Parse for Overlays {
+impl<F: Flag> Parse for Overlays<F> {
     fn parse(input: ParseStream) -> syn::Result<Self> {
-        let mut overlays = Vec::<Overlay>::new();
-        for overlay in zz::one_or_list::<Overlay>(input)? {
-            if overlays.iter().any(|it| it.kind == overlay.kind) {
+        let mut overlays = Vec::<Overlay<F>>::new();
+        for overlay in zz::one_or_list::<Overlay<F>>(input)? {
+            if overlays.iter().any(|it| it.is(&overlay)) {
                 return overlay.span.fail("duplicated overlay");
             }
             overlays.push(overlay);
@@ -689,30 +797,44 @@ impl Parse for Overlays {
     }
 }
 
-/// Reads the `overlay` of a type that is no number, such as a text. It can only
-/// be `unsafe`, without a body. Returns whether it is there.
-pub(crate) fn parse_unsafe_overlay(input: ParseStream) -> syn::Result<bool> {
-    let overlays = input.parse::<Overlays>()?;
-    for Overlay {
-        kind,
-        settings,
-        span,
-    } in overlays.iter()
-    {
-        if *kind != OverlayKind::Unsafe {
-            return span.fail(format!(
-                "only the `unsafe` overlay is supported here, not `{}`",
-                kind.name(),
-            ));
-        }
-        if let Some(span) = settings.first_span() {
-            return span.fail(
-                "`with` and `without` belong on the type itself here, not in \
-                the `unsafe` overlay",
-            );
-        }
+/// What a type has that is no number, such as a text. Of the overlays that are
+/// no feature, it takes only `unsafe`.
+#[derive(Clone)]
+pub(crate) struct Resolved<F> {
+    /// Which parts are on.
+    pub(crate) flags: Flags<F>,
+    pub(crate) features: Features<F>,
+    /// Whether it has the overlay `unsafe`.
+    pub(crate) unsafe_requested: bool,
+}
+
+/// The defaults, if you wrote no `overlay`.
+impl<F: Flag> Default for Resolved<F> {
+    fn default() -> Self {
+        return Self {
+            flags: Flags::default(),
+            features: Features::new(Flags::possible(false)),
+            unsafe_requested: false,
+        };
     }
-    return Ok(overlays.iter().next().is_some());
+}
+
+impl<F: Flag> Parse for Resolved<F> {
+    fn parse(input: ParseStream) -> syn::Result<Self> {
+        let mut this = Self::default();
+        for Overlay { meaning, span } in input.parse::<Overlays<F>>()?.0 {
+            match meaning {
+                Meaning::Kind(OverlayKind::Unsafe) => {
+                    this.unsafe_requested = true;
+                }
+                Meaning::Kind(_) => return span.fail(UNKNOWN_OVERLAY),
+                Meaning::Feature(feature) => {
+                    this.features.add(feature, &mut this.flags);
+                }
+            }
+        }
+        return Ok(this);
+    }
 }
 
 /// What is on the right of an operator.

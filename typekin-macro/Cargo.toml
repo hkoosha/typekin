@@ -20,10 +20,11 @@ nightly = []
 typekin-proof.workspace = true
 quote = "1"
 syn = { version = "3", features = ["full", "visit-mut"] }
-proc-macro2 = { version = "1", features = ["span-locations"] }
+proc-macro2 = "1"
 testable = "0.1"
 
 [dev-dependencies]
+proc-macro2 = { version = "1", features = ["span-locations"] }
 typekin = { workspace = true, features = ["facet_std", "facet_serde"] }
 serde = { version = "1", default-features = false, features = ["alloc"] }
 serde_test = "1"

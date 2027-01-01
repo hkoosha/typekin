@@ -1712,12 +1712,11 @@ mod float_shared_flags_on_integers {
     }
 
     #[test]
-    fn integral_exp_formatting_is_opt_in() {
+    fn integral_formats_exponents_by_default() {
         let value = Scientific::make(1500);
 
         assert_eq!(format!("{value:e}"), "1.5e3", "{value:?}");
-        crate::assert_not_impl!(Scientific: core::fmt::UpperExp);
-        crate::assert_not_impl!(Steps: core::fmt::LowerExp);
+        assert_eq!(format!("{value:E}"), "1.5E3", "{value:?}");
     }
 }
 
@@ -1779,13 +1778,10 @@ mod nightly {
 
     #[test]
     fn core_math_turns_float_math_on() {
-        let facet = CoreMath::make(2.25);
-        let inline = InlineCoreMath::make(2.25);
+        let value = CoreMath::make(2.25);
 
-        assert_eq!(facet.sqrt().raw(), 1.5, "{facet:?}");
-        assert_eq!(facet.floor().raw(), 2.0, "{facet:?}");
-        assert_eq!(inline.sqrt().raw(), 1.5, "{inline:?}");
-        assert_eq!(inline.floor().raw(), 2.0, "{inline:?}");
+        assert_eq!(value.sqrt().raw(), 1.5, "{value:?}");
+        assert_eq!(value.floor().raw(), 2.0, "{value:?}");
     }
 
     #[test]

@@ -32,11 +32,11 @@ use crate::domain::int_form::{
     Opaque,
 };
 use crate::domain::syntax::Domain;
-use crate::machinery::facet::base::Facet;
 use crate::machinery::flags::{
-    Flag,
-    FlagSettings,
-    needs,
+    Features,
+    Flags,
+    Group,
+    parse_without,
 };
 use crate::machinery::forward::Table;
 use crate::machinery::friend::{
@@ -62,9 +62,7 @@ use crate::machinery::lib::{
     Site,
     ValidationCfg,
     assert_in_order,
-    derive_attr,
 };
-use crate::machinery::lit::LitCfg;
 use crate::machinery::runner::MkErr;
 use crate::machinery::values::{
     N,
@@ -88,21 +86,7 @@ use crate::typ::numeric::overlay::{
     Slots,
 };
 use crate::typ::numeric::produce::Produce;
-use crate::typ::numeric::proof::ProveItem;
 use crate::typing::marker_tree;
-
-/// Whether the value is stored as a `NonZero`, so that an `Option` of it needs
-/// no extra space.
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
-pub(crate) enum NonZeroPolicy {
-    /// Yes, if zero is not valid.
-    #[default]
-    Infer,
-    /// Always. Packed types use this.
-    Require,
-    /// Never: `without = non_zero`.
-    Suppress,
-}
 
 /// Which macro was used, and so how values are compared.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
@@ -245,8 +229,8 @@ pub(crate) struct TypeWide {
     /// Whether the type has the overlay `unsafe`. The build can overrule it
     /// (`generates_unsafe`).
     pub(crate) unsafe_requested: bool,
-    /// `noun` and `message`, for error messages.
-    pub(crate) wording: zz::Wording,
+    /// `message = …`: your own message for an invalid value.
+    pub(crate) message: Option<String>,
     /// `round = ...`, and where you wrote it.
     pub(crate) round: Option<(Round, Span)>,
 }
@@ -261,9 +245,7 @@ impl TypeWide {
         match attr {
             Key::Konst => self.konst = rest.parse()?,
             Key::Error => self.error = zz::parse_error(rest)?,
-            Key::Noun | Key::Message => {
-                return self.wording.parse_attr(attr, rest);
-            }
+            Key::Message => self.message = Some(zz::parse_message(rest)?),
             Key::Round => self.round = Some(zz::parse_spanned_choice(rest)?),
             _ => return Ok(false),
         }
@@ -283,7 +265,7 @@ impl TypeWide {
         outer: &Self,
     ) {
         self.konst = outer.konst;
-        self.wording = outer.wording.clone();
+        self.message = outer.message.clone();
         self.unsafe_requested = outer.unsafe_requested;
     }
 }
@@ -306,9 +288,9 @@ impl Level<'_> {
         if !self.flags.has(NumericFlag::of_op(operator.op)) {
             return None;
         }
-        let assign = operator.kind != OpKind::Unary
-            && self.produce.is_self()
-            && self.flags.has(NumericFlag::Assign);
+        let assign = self.produce.is_self()
+            && NumericFlag::of_assign(operator.op)
+                .is_some_and(|it| self.flags.has(it));
         return Some(Slot {
             rhs,
             arithmetic: self.arithmetic,
@@ -319,41 +301,36 @@ impl Level<'_> {
 }
 
 /// All settings of a type.
-#[derive(Default)]
 pub(crate) struct Cfg {
     pub(crate) wide: TypeWide,
     /// Whether to leave out `of` and `try_of`. Packed types do.
     pub(crate) without_of: bool,
     /// What the primitive can do as a friend, without being named as one.
     pub(crate) primitive: &'static [Capability],
-    /// The `with` and `without` of the type itself.
-    root: FlagSettings<NumericFlag>,
-    /// The first flag that you turned on but that the type can't have, and why
-    /// not. This becomes an error later.
-    denied: Option<(Span, String)>,
+    /// The features in `overlay`, and what the type can have of them.
+    pub(crate) features: Features<NumericFlag>,
+    /// The parts in `without`. They are not in `flags`.
+    pub(crate) without: NumericFlags,
     /// The `Default` in your `#[derive]`. Typekin removes it there and writes
     /// the impl itself.
     pub(crate) derived_default: Option<Path>,
     pub(crate) tree: Option<marker_tree::Cfg>,
     pub(crate) validation: ValidationCfg,
     pub(crate) friends: BTreeSet<Friend>,
+    /// Which parts are on.
     pub(crate) flags: NumericFlags,
-    pub(crate) non_zero: NonZeroPolicy,
     pub(crate) ty_out: Produce,
-    pub(crate) overlay: Overlays,
+    pub(crate) overlay: Overlays<NumericFlag>,
     /// All operators, for each right-hand side.
     pub(crate) slots: Slots,
     /// Whether the check must be `const` in any case. Bitflags need that for
     /// their constants.
     pub(crate) const_validation_required: bool,
     /// Whether you wrote the struct yourself (`without = make_value` of a
-    /// bitflag). Then typekin can't add a `derive` to it.
+    /// bitflag). Then typekin can't add a `derive` to it, and `lit!` can't make
+    /// it.
     pub(crate) user_declared: bool,
     pub(crate) hide_in: HideIn,
-    /// `lit_name` and `lit_path`.
-    pub(crate) lit: LitCfg,
-    /// `prove = [...]`: operations whose result must always be valid.
-    pub(crate) prove: Vec<ProveItem>,
     pub(crate) kind: Kind,
     /// `math = ...`: where functions such as `sin` come from. Only for floats.
     pub(crate) math: MathProvider,
@@ -379,13 +356,47 @@ pub(crate) struct Cfg {
 }
 
 impl Cfg {
+    /// The settings before anything is read.
+    fn new(
+        kind: Kind,
+        konst: Konst,
+    ) -> Self {
+        return Self {
+            wide: TypeWide {
+                konst,
+                ..Default::default()
+            },
+            without_of: false,
+            primitive: &[],
+            features: Features::new(Flags::possible(kind != Kind::Int)),
+            without: NumericFlags::of(&[]),
+            derived_default: None,
+            tree: None,
+            validation: ValidationCfg::default(),
+            friends: BTreeSet::new(),
+            flags: NumericFlags::default(),
+            ty_out: Produce::default(),
+            overlay: Overlays::default(),
+            slots: Slots::default(),
+            const_validation_required: false,
+            user_declared: false,
+            hide_in: HideIn::default(),
+            kind,
+            math: MathProvider::default(),
+            visible_value: false,
+            math_span: None,
+            verdict: None,
+            domain_dsl: None,
+            syntax: None,
+            opaque: None,
+            source_form: None,
+        };
+    }
+
     /// Whether the value is stored as a `NonZero`.
     pub(crate) fn requires_non_zero_storage(&self) -> bool {
-        return match self.non_zero {
-            NonZeroPolicy::Infer => self.validation.domain_excludes_zero(),
-            NonZeroPolicy::Require => true,
-            NonZeroPolicy::Suppress => false,
-        };
+        return self.flags.has(NumericFlag::NonZero)
+            && self.validation.domain_excludes_zero();
     }
 
     /// Whether only typekin can store a value, so that every stored value is
@@ -418,19 +429,8 @@ impl Cfg {
             ty,
             self.verdict(),
             syntax,
-            &self.wide.wording,
+            self.wide.message.clone(),
         );
-    }
-
-    /// The shared traits are available in the two facet modes (ADR 0041).
-    pub(crate) fn facet(&self) -> Option<Facet> {
-        return self.flags.has(NumericFlag::External).then_some(Facet);
-    }
-
-    /// Whether the methods of the facet crate are `const`. That needs a nightly
-    /// compiler. Without it, a `const` method must stay on the type itself.
-    pub(crate) fn const_facet(&self) -> bool {
-        return self.facet().is_some() && self.konst_for(&[Konsts::Facet]);
     }
 
     /// Whether `BITS` is on the type itself, and not in the facet crate.
@@ -461,8 +461,7 @@ impl Cfg {
     /// all of them, so the type must have all of them too. Bitflags have none
     /// to floats.
     pub(crate) fn facet_conversions(&self) -> bool {
-        return self.facet().is_some()
-            && self.flags.has(NumericFlag::TryInto)
+        return self.flags.has(NumericFlag::TryInto)
             && self.flags.has(NumericFlag::IntoFloat);
     }
 
@@ -476,15 +475,13 @@ impl Cfg {
     /// all three.
     pub(crate) fn facet_counter(&self) -> bool {
         return self.facet_inline_bodies()
-            && self.flags.has(NumericFlag::FnNext)
-            && self.flags.has(NumericFlag::FnSaturatingNext)
-            && self.flags.has(NumericFlag::FnCheckedNext);
+            && self.flags.has(NumericFlag::Counter);
     }
 
     /// Whether the code of the methods is in the facet crate. Not under
     /// `checked`, where they have other return types.
     fn facet_inline_bodies(&self) -> bool {
-        return self.facet().is_some() && !self.wide.panic_at.fallible();
+        return !self.wide.panic_at.fallible();
     }
 
     /// Whether `==` is derived. Only then can constants of the type be used in
@@ -522,51 +519,47 @@ impl Cfg {
             && self.storage_span(Storage::Niche).is_none();
     }
 
-    /// The `derive` of one comparison, or `None` if its impl must be written by
-    /// hand. A float can't derive `Eq` and `Ord`. It derives `PartialOrd` only
-    /// where that is as fast as a written one (`explicit_float_order`).
-    pub(crate) fn derived_comparison(
+    /// Whether the comparison `flag` is derived. If it is on but not derived,
+    /// its impl must be written by hand. A float can't derive `Eq` and `Ord`.
+    /// It derives `PartialOrd` only where that is as fast as a written one
+    /// (`explicit_float_order`).
+    pub(crate) fn derives(
         &self,
         generic: bool,
         flag: NumericFlag,
-    ) -> Option<TokenStream> {
+    ) -> bool {
         let float = self.kind != Kind::Int;
-        let (structural, group, path) = match flag {
-            NumericFlag::PartialEq => (
-                self.structural_eq(generic),
-                Konsts::PartialEq,
-                quote! { ::core::cmp::PartialEq },
-            ),
-            NumericFlag::Eq => (
-                self.structural_eq(generic) && !float,
-                Konsts::Eq,
-                quote! { ::core::cmp::Eq },
-            ),
-            NumericFlag::PartialOrd => (
-                self.structural_ord(generic),
-                Konsts::PartialOrd,
-                quote! { ::core::cmp::PartialOrd },
-            ),
-            NumericFlag::Ord => (
-                self.structural_ord(generic) && !float,
-                Konsts::Ord,
-                quote! { ::core::cmp::Ord },
-            ),
-            _ => unreachable!("`{}` is no comparison", flag.name()),
+        let structural = match flag {
+            NumericFlag::PartialEq => self.structural_eq(generic),
+            NumericFlag::Eq => self.structural_eq(generic) && !float,
+            NumericFlag::PartialOrd => self.structural_ord(generic),
+            NumericFlag::Ord => self.structural_ord(generic) && !float,
+            _ => unreachable!("only a comparison can be derived"),
         };
-        if !structural || !self.flags.has(flag) {
-            return None;
-        }
+        return structural && self.flags.has(flag);
+    }
+
+    /// The `derive` of one comparison, without the `#[…]`.
+    fn comparison_meta(
+        &self,
+        flag: NumericFlag,
+    ) -> TokenStream {
+        let (group, path) = match flag {
+            NumericFlag::PartialEq => {
+                (Konsts::PartialEq, quote! { ::core::cmp::PartialEq })
+            }
+            NumericFlag::Eq => (Konsts::Eq, quote! { ::core::cmp::Eq }),
+            NumericFlag::PartialOrd => {
+                (Konsts::PartialOrd, quote! { ::core::cmp::PartialOrd })
+            }
+            NumericFlag::Ord => (Konsts::Ord, quote! { ::core::cmp::Ord }),
+            _ => unreachable!("only a comparison can be derived"),
+        };
         let is_konst = self.konst_for(&[
             group,
             Konsts::Comparison,
         ]);
-        let meta = Konst::derive_meta(is_konst, path);
-        if float && flag == NumericFlag::PartialOrd {
-            let targets = explicit_float_order();
-            return Some(quote! { #[cfg_attr(not(#targets), #meta)] });
-        }
-        return Some(quote! { #[#meta] });
+        return Konst::derive_meta(is_konst, path);
     }
 
     /// The `derive` of all comparisons that can be derived.
@@ -576,27 +569,34 @@ impl Cfg {
     ) -> TokenStream {
         return COMPARISONS
             .iter()
-            .filter_map(|it| self.derived_comparison(generic, *it))
+            .filter(|it| self.derives(generic, **it))
+            .map(|it| {
+                let meta = self.comparison_meta(*it);
+                if self.kind != Kind::Int && *it == NumericFlag::PartialOrd {
+                    let targets = explicit_float_order();
+                    return quote! { #[cfg_attr(not(#targets), #meta)] };
+                }
+                return quote! { #[#meta] };
+            })
             .collect();
     }
 
-    /// The comparisons of the enum that the value is stored as. `PartialEq` and
-    /// `Eq` are always there, because the other traits of the type need them.
+    /// The comparisons of the enum that the value is stored as: those that the
+    /// type derives, and what they need. The type itself may not have that, for
+    /// example if you wrote its `PartialOrd` yourself. `PartialEq` and `Eq` are
+    /// always there.
     pub(crate) fn storage_comparisons(&self) -> TokenStream {
+        let ord = self.derives(false, NumericFlag::Ord);
         return COMPARISONS
             .iter()
-            .filter_map(|it| {
-                return self.derived_comparison(false, *it).or_else(|| {
-                    return match it {
-                        NumericFlag::PartialEq => {
-                            Some(derive_attr(quote! { ::core::cmp::PartialEq }))
-                        }
-                        NumericFlag::Eq => {
-                            Some(derive_attr(quote! { ::core::cmp::Eq }))
-                        }
-                        _ => None,
-                    };
-                });
+            .filter(|it| match it {
+                NumericFlag::PartialOrd => ord || self.derives(false, **it),
+                NumericFlag::Ord => ord,
+                _ => true,
+            })
+            .map(|it| {
+                let meta = self.comparison_meta(*it);
+                return quote! { #[#meta] };
             })
             .collect();
     }
@@ -606,7 +606,7 @@ impl Cfg {
     pub(crate) fn settle_slots(
         &mut self,
         generic: bool,
-    ) -> syn::Result<()> {
+    ) {
         let level = Level {
             flags: self.flags,
             arithmetic: self.overlay.arithmetic(),
@@ -642,113 +642,30 @@ impl Cfg {
                 .collect();
             self.slots.set(operator.op, row);
         }
-        if !OPS
-            .iter()
-            .any(|it| self.slots.of(it.op).iter().any(|slot| slot.assign))
-        {
-            self.deny_flags(&[NumericFlag::Assign], |_| {
-                return "assign adds an assignment beside each binary operator \
-                    with a `Self` output, and this configuration generates \
-                    none"
-                    .to_string();
-            });
-        }
-        return self.check_denied();
     }
 
-    /// Whether you turned `flag` on or off, and where.
-    pub(crate) fn explicit_flag(
-        &self,
-        flag: NumericFlag,
-    ) -> Option<(bool, Span)> {
-        return self
-            .root
-            .flag(flag)
-            .or_else(|| self.overlay.explicit_flag(flag));
-    }
-
-    /// Where you wrote `flag`.
-    pub(crate) fn explicit_span(
-        &self,
-        flag: NumericFlag,
-    ) -> Span {
-        return self
-            .explicit_flag(flag)
-            .map_or_else(Span::call_site, |(_, span)| span);
-    }
-
-    /// The first of `flags` that you turned on.
-    fn first_explicit_on(
-        &self,
-        flags: &[NumericFlag],
-    ) -> Option<(NumericFlag, Span)> {
-        return flags.iter().find_map(|&flag| {
-            return match self.explicit_flag(flag) {
-                Some((true, span)) => Some((flag, span)),
-                _ => None,
-            };
-        });
-    }
-
-    /// Turns off `flags` because the type can't have them. If you turned one on
-    /// yourself, that is an error, and `message` says why. A `without` of it is
-    /// fine (ADR 0022).
-    pub(crate) fn deny_flags(
+    /// Turns off `parts` because the type can't have them. If you asked for a
+    /// feature of which nothing is left, that is an error, and `why` says why.
+    pub(crate) fn deny(
         &mut self,
-        flags: &[NumericFlag],
-        message: impl Fn(NumericFlag) -> String,
+        parts: NumericFlags,
+        why: impl Fn(&str) -> String,
     ) {
-        if self.denied.is_none()
-            && let Some((flag, span)) = self.first_explicit_on(flags)
-        {
-            self.denied = Some((span, message(flag)));
-        }
-        self.flags.clear(flags);
-    }
-
-    /// Stops the build if you turned on a flag that the type can't have.
-    pub(crate) fn check_denied(&self) -> syn::Result<()> {
-        return match &self.denied {
-            Some((span, reason)) => span.fail(reason),
-            None => Ok(()),
-        };
+        self.features.deny(&mut self.flags, parts, why);
     }
 
     /// Stops the build for settings that need an integer or a float, if the
     /// type is the other one.
     fn check_kind_settings(&self) -> syn::Result<()> {
-        match self.kind {
-            Kind::Int => {
-                if let Some(span) = self.math_span {
-                    return span.fail(
-                        "math selects the float math provider; integer domain \
-                        functions are always available",
-                    );
-                }
-                if let Some((flag, span)) =
-                    self.first_explicit_on(NumericFlag::FLOAT_ONLY_FLAGS)
-                {
-                    let name = flag.name();
-                    return span.fail(format!("{name} requires a float type"));
-                }
-            }
-            Kind::IeeeFloat | Kind::TotalFloat | Kind::NormalizedFloat => {
-                if let Some(overlay) =
-                    self.overlay.iter().find(|it| !it.accepts_float())
-                {
-                    return overlay.span().fail(
-                        "float types support only the int, point, checked, \
-                        and unsafe overlays",
-                    );
-                }
-                if let Some((flag, span)) =
-                    self.first_explicit_on(NumericFlag::INT_ONLY_FLAGS)
-                {
-                    let name = flag.name();
-                    return span
-                        .fail(format!("{name} requires an integer type"));
-                }
-            }
+        let float = self.kind != Kind::Int;
+        if !float && let Some(span) = self.math_span {
+            return span.fail(
+                "math selects the float math provider; integer domain \
+                functions are always available",
+            );
+        }
+        for overlay in self.overlay.iter() {
+            overlay.check_numbers(float)?;
         }
         return Ok(());
     }
@@ -775,9 +692,8 @@ impl Cfg {
         self.settle_neg(raw);
         self.settle_bit_access(raw);
         self.settle_ascii(raw);
-        self.settle_proven(raw)?;
         self.settle_float_zeros()?;
-        self.check_denied()?;
+        self.features.check()?;
         self.settle_default()?;
         let rejects =
             self.validation.has_validation() || self.wide.panic_at.fallible();
@@ -800,26 +716,24 @@ impl Cfg {
         let admitted = self.validation.domain_admits_zero();
         let callbacks = !self.validation.callbacks.is_empty();
         if self.flags.has(NumericFlag::DefaultOrPanic) {
-            let span = self.explicit_span(NumericFlag::DefaultOrPanic);
             if let Some(derive) = &self.derived_default {
                 return derive.fail(
-                    "`with = default_or_panic` generates `Default`; remove \
+                    "`default_or_panic` generates `Default`; remove \
                     `#[derive(Default)]`",
                 );
             }
-            if !admitted {
-                return span.fail(format!(
+            let why = match (admitted, callbacks) {
+                (true, true) => return Ok(()),
+                (false, _) => format!(
                     "`default_or_panic` would always panic: the domain does \
                     not admit {zero}"
-                ));
-            }
-            if !callbacks {
-                return span.fail(format!(
+                ),
+                (true, false) => format!(
                     "`default_or_panic` is for functions in the domain; it \
                     admits {zero}, so use `#[derive(Default)]`"
-                ));
-            }
-            return Ok(());
+                ),
+            };
+            return self.features.fail_at(NumericFlag::DefaultOrPanic, why);
         }
         let Some(derive) = &self.derived_default
         else {
@@ -834,55 +748,11 @@ impl Cfg {
         if callbacks {
             return derive.fail(format!(
                 "`Default` cannot be derived with a function in the \
-                domain; use `with = default_or_panic` for a `Default` that panics when \
-                validation rejects {zero}, or implement `Default` by hand"
+                domain; use `overlay = default_or_panic` for a `Default` that \
+                panics when validation rejects {zero}, or implement \
+                `Default` by hand"
             ));
         }
-        return Ok(());
-    }
-
-    /// Turns on proofs for integers, unless you turned them off. Under
-    /// `checked` there are none, because every result is checked.
-    fn settle_proven(
-        &mut self,
-        raw: Num,
-    ) -> syn::Result<()> {
-        if self.wide.panic_at.fallible() {
-            if let Some(item) = self.prove.first() {
-                return item.name.fail(
-                    "the `checked` overlay validates every result and takes \
-                    no `prove`",
-                );
-            }
-            self.deny_flags(NumericFlag::PROOFS, |_| {
-                return "the `checked` overlay validates every result and \
-                    takes no closure proofs"
-                    .to_string();
-            });
-            return Ok(());
-        }
-        if !matches!(raw, Num::Int(_)) {
-            return Ok(());
-        }
-        let proven = match self.explicit_flag(NumericFlag::Proven) {
-            Some((false, span)) if !self.prove.is_empty() => {
-                return span.fail(
-                    "`prove` needs closure proofs; remove `without = proven`",
-                );
-            }
-            Some((value, _)) => value,
-            None => true,
-        };
-        if !proven
-            && let Some((true, span)) =
-                self.explicit_flag(NumericFlag::MaxProofBudget)
-        {
-            return span.fail(
-                "`max_proof_budget` needs closure proofs; remove `without = \
-                proven`",
-            );
-        }
-        self.flags.set(NumericFlag::Proven, proven);
         return Ok(());
     }
 
@@ -892,7 +762,7 @@ impl Cfg {
         raw: Num,
     ) {
         if matches!(raw, Num::Int(it) if !it.is_signed()) {
-            self.flags.clear(NumericFlag::NEG);
+            self.flags.set(NumericFlag::MathNeg, false);
         }
     }
 
@@ -904,11 +774,10 @@ impl Cfg {
         if !matches!(raw, Num::Int(it) if it.is_signed()) {
             return;
         }
-        self.deny_flags(&[NumericFlag::BitAccess], |flag| {
+        self.deny(Flags::of(&[NumericFlag::BitAccess]), |name| {
+            let raw = raw.name();
             return format!(
-                "{} splits an unsigned value into parts; {} is signed",
-                flag.name(),
-                raw.name(),
+                "{name} splits an unsigned value into parts; {raw} is signed"
             );
         });
     }
@@ -921,24 +790,16 @@ impl Cfg {
         if raw == Num::Int(N::U008) {
             return;
         }
-        self.deny_flags(&[NumericFlag::CoreAscii], |flag| {
-            let name = flag.name();
+        self.deny(Flags::of(&[NumericFlag::CoreAscii]), |name| {
             return format!("{name} requires a u8 type");
         });
     }
 
-    /// Turns off `Eq`, `Ord` and `Hash` for a float whose field is not private,
-    /// because other code could store NaN.
-    pub(crate) fn require_private_totality(&mut self) {
-        self.deny_flags(NumericFlag::TOTALITY_FLAGS, |flag| {
-            let name = flag.name();
-            return format!(
-                "{name} on a float type requires a private value field"
-            );
-        });
-    }
-
     /// Decides everything that doesn't depend on the primitive.
+    ///
+    /// `without` comes last: it removes parts from what the overlays and the
+    /// kind of type decided. What follows, such as `settle`, never turns a part
+    /// on again.
     pub(crate) fn resolve(&mut self) -> syn::Result<()> {
         if self.overlay.iter().any(Overlay::checks) {
             self.wide.panic_at = PanicAt::Nothing;
@@ -952,56 +813,17 @@ impl Cfg {
                 Some(Domain::without_nan(domain, Span::call_site()));
             self.validation.positive_zero = true;
         }
-        self.resolve_non_zero()?;
         self.check_kind_settings()?;
         self.resolve_layers();
         self.settle_flags()?;
-        return self.check_denied();
-    }
-
-    /// Decides whether to use `NonZero`. Only `without = non_zero` is allowed.
-    /// `with` is an error, because the domain already says whether zero is
-    /// valid.
-    fn resolve_non_zero(&mut self) -> syn::Result<()> {
-        let flag = NumericFlag::NonZero;
-        let on = self
-            .root
-            .flag(flag)
-            .into_iter()
-            .chain(
-                self.overlay
-                    .iter()
-                    .filter_map(|it| it.settings().flag(flag)),
-            )
-            .find(|(on, _)| *on);
-        if let Some((_, span)) = on {
-            return span.fail(
-                "`with = non_zero` is not supported; exclude zero in the \
-                `domain` instead",
-            );
-        }
-        self.non_zero = match self.explicit_flag(flag) {
-            Some((false, _)) => NonZeroPolicy::Suppress,
-            _ => NonZeroPolicy::Infer,
-        };
+        self.features.check()?;
+        self.flags.remove(self.without);
         return Ok(());
     }
 
-    /// Sets the flags, step by step: the defaults, then each overlay, then your
-    /// own `with` and `without`. The last one wins.
+    /// Sets the parts, step by step: the defaults, then each overlay. The last
+    /// one wins.
     fn resolve_layers(&mut self) {
-        self.flags = NumericFlags::default();
-        match self.kind {
-            // Turned off again for unsigned integers (`settle_neg`).
-            Kind::Int => {
-                for &flag in NumericFlag::NEG {
-                    self.flags.set(flag, true);
-                }
-            }
-            Kind::IeeeFloat | Kind::TotalFloat | Kind::NormalizedFloat => {
-                self.apply_float_defaults();
-            }
-        }
         let all: &'static [Capability] = match self.kind {
             Kind::Int => &[
                 Capability::Math,
@@ -1019,29 +841,34 @@ impl Cfg {
         };
         self.primitive = all;
         for overlay in self.overlay.iter() {
-            overlay.apply(&mut self.flags, &mut self.primitive, all);
+            overlay.apply(
+                &mut self.flags,
+                &mut self.features,
+                &mut self.primitive,
+                all,
+            );
         }
-        self.root.apply(&mut self.flags);
+        // A role such as `int` also names parts that only integers have.
+        self.flags.keep(Flags::possible(self.kind != Kind::Int));
     }
 
     /// Turns off what doesn't go together, such as sorting for numbers that
     /// start again at the beginning.
     fn settle_flags(&mut self) -> syn::Result<()> {
         if self.kind != Kind::Int {
-            // The `int` overlay also turns on flags for integers.
-            self.flags.clear(NumericFlag::INT_ONLY_FLAGS);
             self.apply_float_totality();
             if self.kind == Kind::TotalFloat {
-                self.deny_flags(&[NumericFlag::PrimitiveLeft], |_| {
-                    return "primitive_left requires primitive equality, which \
-                            total_float does not use"
-                        .to_string();
+                self.deny(Flags::of(&[NumericFlag::PrimitiveLeft]), |name| {
+                    return format!(
+                        "{name} requires primitive equality, which \
+                        total_float does not use"
+                    );
                 });
             }
         }
 
         if self.overlay.is_circular() {
-            if NumericFlag::COUNTER.iter().any(|it| self.flags.has(*it)) {
+            if self.flags.has(NumericFlag::Counter) {
                 let span = self.overlay.conflict_span(&[OverlayKind::Counter]);
                 return span.fail(
                     "the counter API steps through a linear order, which \
@@ -1049,28 +876,16 @@ impl Cfg {
                     overlay",
                 );
             }
-            self.deny_flags(NumericFlag::ORDERING, |_| {
+            self.deny(Flags::group(Group::Ordering), |_| {
                 return "circular overlays do not support linear ordering"
                     .to_string();
             });
             // There is no nearest value without an order.
-            self.flags.clear(NumericFlag::CLAMPED);
-        }
-
-        while let Some((flag, needed)) = self.flags.unmet(NumericFlag::REQUIRES)
-        {
-            self.deny_flags(&[flag], |_| needs(flag, needed));
+            self.flags.remove(Flags::group(Group::Clamped));
         }
 
         self.settle_math()?;
         self.settle_step()?;
-
-        if !self.ty_out.is_self() {
-            self.deny_flags(&[NumericFlag::Assign], |_| {
-                return "produce cannot generate assignment operators"
-                    .to_string();
-            });
-        }
 
         if self.wide.panic_at.fallible() {
             self.settle_panic_at();
@@ -1095,13 +910,7 @@ impl Cfg {
             );
         }
         if self.math == MathProvider::None {
-            self.deny_flags(&[NumericFlag::FloatMath], |flag| {
-                return format!(
-                    "{} needs a math provider; add `math = std` or \
-                    `math = core`",
-                    flag.name(),
-                );
-            });
+            self.flags.set(NumericFlag::FloatMath, false);
         }
         return Ok(());
     }
@@ -1155,27 +964,21 @@ impl Cfg {
     }
 
     /// Turns off what `checked` rules out: `+=`, `float_math` and
-    /// `default_or_panic`, which would have to panic.
+    /// `default_or_panic` would have to panic. There are also no proofs, because
+    /// every result is checked.
     fn settle_panic_at(&mut self) {
-        self.deny_flags(&[NumericFlag::FloatMath], |flag| {
-            return format!(
-                "{} returns `Self` from results it would have to panic on; \
-                the `checked` overlay leaves it out",
-                flag.name(),
-            );
+        self.flags.set(NumericFlag::FloatMath, false);
+        self.flags.set(NumericFlag::Proven, false);
+        self.flags.remove(Flags::group(Group::AssignOps));
+        self.deny(Flags::of(&[NumericFlag::MaxProofBudget]), |_| {
+            return "the `checked` overlay validates every result and takes no \
+                closure proofs"
+                .to_string();
         });
-        self.deny_flags(&[NumericFlag::DefaultOrPanic], |flag| {
+        self.deny(Flags::of(&[NumericFlag::DefaultOrPanic]), |name| {
             return format!(
-                "{} panics when validation rejects the default, which the \
-                `checked` overlay rules out",
-                flag.name(),
-            );
-        });
-        self.deny_flags(&[NumericFlag::Assign], |flag| {
-            return format!(
-                "{} cannot report failure; the `checked` overlay removes \
-                assignment operators",
-                flag.name(),
+                "{name} panics when validation rejects the default, which the \
+                `checked` overlay rules out"
             );
         });
     }
@@ -1199,7 +1002,7 @@ impl Cfg {
     pub(crate) fn helper_konst(&self) -> bool {
         return !self.validation.has_validation()
             || self.const_validation_required
-            || (self.flags.has(NumericFlag::FnNext)
+            || (self.flags.has(NumericFlag::Counter)
                 && self.konst_for(&[Konsts::Value]))
             || (self.flags.has(NumericFlag::Range)
                 && self.konst_for(&[Konsts::Iterator]))
@@ -1212,20 +1015,6 @@ impl Cfg {
                         .iter()
                         .any(|it| it.produce.is_self())
             });
-    }
-
-    /// Whether the type gets a macro for literals. By default only if it has a
-    /// domain, so that there is something to check. The macro needs a `const`
-    /// `try_make`.
-    pub(crate) fn lit_macro(&self) -> syn::Result<bool> {
-        let const_try_make = self.try_make_konst();
-        return self.lit.resolve(
-            self.explicit_flag(NumericFlag::LitMacro),
-            const_try_make,
-            "`lit_macro` needs a const `try_make`, which `konst = false` turns \
-            off; remove one of them",
-            const_try_make && self.validation.has_validation(),
-        );
     }
 
     /// Reads `friend = ...` or `mapped = ...`.
@@ -1268,8 +1057,7 @@ impl Cfg {
             }
 
             match attr {
-                Key::With => self.root.parse(rest, true)?,
-                Key::Without => self.root.parse(rest, false)?,
+                Key::Without => self.without = parse_without(rest)?,
                 Key::Friend => {
                     self.parse_friends(Declaration::Friend, rest)?;
                 }
@@ -1282,12 +1070,6 @@ impl Cfg {
                 }
                 Key::Tree => {
                     self.tree = Some(marker_tree::Cfg::parse_attribute(rest)?);
-                }
-                Key::LitName | Key::LitPath => {
-                    return self.lit.parse_attr(attr, rest);
-                }
-                Key::Prove => {
-                    self.prove = zz::one_or_list::<ProveItem>(rest)?.collect();
                 }
                 Key::Produce => self.ty_out = rest.parse()?,
                 Key::Overlay => {
@@ -1331,21 +1113,18 @@ impl Cfg {
         overlay: OverlayKind,
         kind: Kind,
     ) -> syn::Result<Self> {
-        let overlay = Overlays::one(Overlay::from_name(overlay));
+        let overlay = Overlays::one(Overlay::fixed(overlay));
         return Self::parse_all(input, kind, overlay, Site::FixedOverlay);
     }
 
     fn parse_all(
         input: ParseStream,
         kind: Kind,
-        overlay: Overlays,
+        overlay: Overlays<NumericFlag>,
         site: Site,
     ) -> syn::Result<Self> {
-        let mut this = Self {
-            kind,
-            overlay,
-            ..Default::default()
-        };
+        let mut this = Self::new(kind, Konst::default());
+        this.overlay = overlay;
         this.parse_attrs(input, site)?;
         this.resolve()?;
         return Ok(this);
@@ -1364,13 +1143,7 @@ impl Cfg {
     /// The settings of such a type before anything is read. Nothing is `const`
     /// until the outer type says so.
     pub(crate) fn without_konst() -> Self {
-        return Self {
-            wide: TypeWide {
-                konst: Konst::None,
-                ..Default::default()
-            },
-            ..Default::default()
-        };
+        return Self::new(Kind::Int, Konst::None);
     }
 }
 

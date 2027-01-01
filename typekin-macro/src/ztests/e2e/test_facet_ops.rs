@@ -62,7 +62,7 @@ mod primitive {
 
     #[test]
     fn checked_all_includes_infallible_but_not_disabled_operators() {
-        #[typekin::wrapping(with = [external, checked_all])]
+        #[typekin::wrapping(overlay = checked_all)]
         struct Cycle(u8);
 
         let max = Cycle::make(u8::MAX);
@@ -284,7 +284,6 @@ mod produce {
     #[test]
     fn reported_operator_preserves_a_generic_callback_output() {
         #[typekin::integral(
-            with = external,
             overlay = checked,
             konst = false,
             produce = Self::convert(_) -> T,
@@ -319,7 +318,7 @@ mod friends {
 
     #[test]
     fn custom_primitive_conversion_coexists_with_automatic_sources() {
-        #[typekin::integral(with = external, mapped = Math for Self::double(u8))]
+        #[typekin::integral(mapped = Math for Self::double(u8))]
         struct Scaled(u32);
 
         impl Scaled {
@@ -340,7 +339,6 @@ mod friends {
     #[test]
     fn checked_construction_keeps_validation_on_a_widening_friend() {
         #[typekin::integral(
-            with = external,
             overlay = checked,
             domain = ..=100,
             friend = Make for u8,
@@ -355,7 +353,7 @@ mod friends {
 
     #[test]
     fn float_friendship_distinguishes_exact_and_rounding_sources() {
-        #[typekin::ieee_float(with = external, friend = Make for u32)]
+        #[typekin::ieee_float(friend = Make for u32)]
         struct Sample(f32);
 
         let exact = u16::MAX;
@@ -448,7 +446,7 @@ mod caller_operators {
 
     #[test]
     fn operand_markers_preserve_lifetimes_const_parameters_and_bounds() {
-        #[typekin::integral(with = external, without = self_bit)]
+        #[typekin::integral(without = self_bit)]
         struct Tagged<'a, T, const N: usize>(u32)
         where
             T: ?Sized + 'a;
@@ -504,7 +502,7 @@ mod caller_operators {
 
     #[test]
     fn checked_all_needs_an_eligible_operand() {
-        #[typekin::point(with = [external, checked_all], without = self_math)]
+        #[typekin::point(overlay = checked_all, without = self_math)]
         struct Stamp<D>(u32);
 
         assert_not_impl!(Stamp<()>: Sub<Stamp<()>>);
@@ -515,7 +513,6 @@ mod caller_operators {
     #[test]
     fn a_declared_friend_alone_enables_checked_subtraction() {
         #[typekin::point(
-            with = external,
             without = self_math,
             friend = Math for u8,
         )]
@@ -546,20 +543,20 @@ mod caller_operators {
 #[cfg(test)]
 mod proof_dispatch {
     use super::*;
-    use crate::fx_domain::EnumeratedEvenFacet;
+    use crate::fx_domain::EnumeratedEven;
 
     #[test]
     fn same_type_proof_does_not_skip_friend_validation() {
-        let two = EnumeratedEvenFacet::try_make(2).unwrap();
-        assert_eq!(two.checked_add(two).map(EnumeratedEvenFacet::raw), Some(4));
+        let two = EnumeratedEven::try_make(2).unwrap();
+        assert_eq!(two.checked_add(two).map(EnumeratedEven::raw), Some(4));
         assert_eq!(two.checked_add(1_u8), None);
         crate::assert_panics(move || two + 1_u8);
     }
 
     #[test]
-    fn friend_override_coexists_with_same_type_default() {
-        let six = EnumeratedEvenFacet::try_make(6).unwrap();
-        let two = EnumeratedEvenFacet::try_make(2).unwrap();
+    fn primitive_and_same_type_proofs_coexist() {
+        let six = EnumeratedEven::try_make(6).unwrap();
+        let two = EnumeratedEven::try_make(2).unwrap();
         let mask = 3_u8;
         assert_eq!(six & mask, two);
         assert_eq!(six.checked_bitand(mask), Some(two));
@@ -577,7 +574,7 @@ mod proof_dispatch {
 
     #[test]
     fn checked_binary_forms_work_with_only_proof_overrides() {
-        #[typekin::sequential(domain = -10..=10, with = external)]
+        #[typekin::sequential(domain = -10..=10)]
         struct Small(i8);
 
         let five = Small::try_make(5).unwrap();
@@ -619,7 +616,6 @@ mod inherent {
         #[typekin::integral(
             overlay = [saturating, checked],
             domain = ..=100,
-            with = external,
         )]
         struct Fill(u8);
 

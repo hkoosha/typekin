@@ -44,8 +44,7 @@ pub(crate) struct Thousand(u16);
     domain = 10..=20 & !{15},
     friend = Make for u8,
     mapped = Make for Loose::raw(Loose),
-    with = serde,
-    overlay = unsafe,
+    overlay = [unsafe, serde],
 )]
 pub(crate) struct Entry(u8);
 

@@ -10,7 +10,7 @@ pub(crate) const PROOF_SWEEP: Fixture = Fixture {
     toolchain: Toolchain::Nightly,
     target: None,
     header: "",
-    features: &["facet"],
+    features: &[],
     dependencies: "",
 };
 
@@ -344,6 +344,73 @@ fn even() {
     every_operator(&values, &raws, valid);
     negation(&values, valid);
     each(&values, Even::abs, valid);
+}
+"#,
+};
+
+/// Domains with your own functions, whose operations the compiler decides.
+pub(crate) const SWEEP_FUNCTIONS: Case = Case {
+    name: "sweep_functions",
+    source: r#"
+use crate::sweep::*;
+
+const fn is_even(raw: u8) -> bool {
+    return raw % 2 == 0;
+}
+
+const fn is_odd(raw: i8) -> bool {
+    return raw % 2 != 0;
+}
+
+const fn is_small(raw: i8) -> bool {
+    return -50 <= raw && raw <= 50;
+}
+
+#[typekin::integral(domain = self::is_even(_))]
+pub struct Even(u8);
+
+#[typekin::wrapping(domain = self::is_even(_))]
+pub struct WrappingEven(u8);
+
+#[typekin::integral(domain = self::is_odd(_))]
+pub struct Odd(i8);
+
+#[typekin::integral(domain = self::is_small(_))]
+pub struct Small(i8);
+
+#[test]
+fn even() {
+    let values = members(Even::try_make, u8::MIN..=u8::MAX);
+    let raws = (u8::MIN..=u8::MAX).collect::<Vec<_>>();
+    every_operator(&values, &raws, |it| Even::try_make(it.raw()).is_ok());
+}
+
+#[test]
+fn wrapping_even() {
+    let values = members(WrappingEven::try_make, u8::MIN..=u8::MAX);
+    let raws = (u8::MIN..=u8::MAX).collect::<Vec<_>>();
+    let valid = |it: &WrappingEven| WrappingEven::try_make(it.raw()).is_ok();
+    every_operator(&values, &raws, valid);
+}
+
+#[test]
+fn odd() {
+    let values = members(Odd::try_make, i8::MIN..=i8::MAX);
+    let raws = (i8::MIN..=i8::MAX).collect::<Vec<_>>();
+    let valid = |it: &Odd| Odd::try_make(it.raw()).is_ok();
+    every_operator(&values, &raws, valid);
+    negation(&values, valid);
+    each(&values, Odd::abs, valid);
+}
+
+#[test]
+fn small() {
+    let values = members(Small::try_make, i8::MIN..=i8::MAX);
+    let raws = (i8::MIN..=i8::MAX).collect::<Vec<_>>();
+    let valid = |it: &Small| Small::try_make(it.raw()).is_ok();
+    every_operator(&values, &raws, valid);
+    negation(&values, valid);
+    each(&values, Small::abs, valid);
 }
 "#,
 };

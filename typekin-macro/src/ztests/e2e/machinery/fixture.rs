@@ -70,8 +70,8 @@ pub struct Fixture {
     /// Crate-level lines before the cases: `#![...]` and `extern crate`.
     /// [`NIGHTLY_GATES`] come on their own.
     pub header: &'static str,
-    /// Features of `typekin`: `facet` for `typekin::facet`. They count for
-    /// every typekin type of the build, those of `dependencies` included.
+    /// Features of `typekin`. They count for every typekin type of the build,
+    /// those of `dependencies` included.
     pub features: &'static [&'static str],
     /// `[dependencies]` lines besides `typekin`.
     pub dependencies: &'static str,
@@ -283,7 +283,7 @@ publish = false
 [workspace]
 
 [dependencies]
-typekin = {{ path = "{}", default-features = false, features = [{features}] }}
+typekin = {{ path = "{}", features = [{features}] }}
 {dependencies}
 "#,
         typekin_crate().display(),

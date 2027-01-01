@@ -1,8 +1,8 @@
 //! Declarations whose names meet the names typekin generates: types
 //! named like a generic parameter or a protocol trait;
 //! callbacks named like a local; lowercase constants, statics, and unit
-//! structs, and a primitive's alias, in scope, also where literal macros are
-//! declared and called and beside the proof calls of `Within` and
+//! structs, and a primitive's alias, in scope, also where `lit!` is
+//! called and beside the proof calls of `Within` and
 //! `Rescale` targets; and an `error = Name` named like a generic parameter or
 //! a protocol trait. Each row's module holds one declaration per family, and
 //! compiling is its main assertion.
@@ -14,7 +14,7 @@ pub(crate) mod backed_t {
     pub(crate) mod integral {
         #[typekin::integral(
             domain = 1..=100,
-            with = serde,
+            overlay = serde,
             friend = Make for u16,
         )]
         pub(crate) struct T(u8);
@@ -22,9 +22,8 @@ pub(crate) mod backed_t {
 
     pub(crate) mod checked {
         #[typekin::integral(
-            overlay = checked,
+            overlay = [checked, serde],
             domain = 1..=100,
-            with = serde,
             friend = Make for u16,
         )]
         pub(crate) struct T(u8);
@@ -33,7 +32,7 @@ pub(crate) mod backed_t {
     pub(crate) mod float {
         #[typekin::ieee_float(
             domain = 0.0..=1.0,
-            with = serde,
+            overlay = serde,
             friend = Math for f32,
         )]
         pub(crate) struct T(f64);
@@ -41,16 +40,15 @@ pub(crate) mod backed_t {
 
     pub(crate) mod checked_float {
         #[typekin::ieee_float(
-            overlay = checked,
+            overlay = [checked, serde],
             domain = 0.0..=1.0,
-            with = serde,
             friend = Math for f32,
         )]
         pub(crate) struct T(f64);
     }
 
     pub(crate) mod nominal {
-        #[typekin::nominal(with = serde)]
+        #[typekin::nominal(overlay = serde)]
         pub(crate) struct T(u16);
     }
 
@@ -82,7 +80,7 @@ pub(crate) mod backed_t {
 
         #[typekin::text(
             domain = self::is_slug(_),
-            with = serde,
+            overlay = serde,
             mapped = Make for source_text(Source),
         )]
         pub(crate) struct T(String);
@@ -94,7 +92,7 @@ pub(crate) mod backed_i {
     pub(crate) mod integral {
         #[typekin::integral(
             domain = 1..=100,
-            with = serde,
+            overlay = serde,
             friend = Make for u16,
         )]
         pub(crate) struct I(u8);
@@ -102,9 +100,8 @@ pub(crate) mod backed_i {
 
     pub(crate) mod checked {
         #[typekin::integral(
-            overlay = checked,
+            overlay = [checked, serde],
             domain = 1..=100,
-            with = serde,
             friend = Make for u16,
         )]
         pub(crate) struct I(u8);
@@ -113,7 +110,7 @@ pub(crate) mod backed_i {
     pub(crate) mod float {
         #[typekin::ieee_float(
             domain = 0.0..=1.0,
-            with = serde,
+            overlay = serde,
             friend = Math for f32,
         )]
         pub(crate) struct I(f64);
@@ -121,16 +118,15 @@ pub(crate) mod backed_i {
 
     pub(crate) mod checked_float {
         #[typekin::ieee_float(
-            overlay = checked,
+            overlay = [checked, serde],
             domain = 0.0..=1.0,
-            with = serde,
             friend = Math for f32,
         )]
         pub(crate) struct I(f64);
     }
 
     pub(crate) mod nominal {
-        #[typekin::nominal(with = serde)]
+        #[typekin::nominal(overlay = serde)]
         pub(crate) struct I(u16);
     }
 
@@ -162,7 +158,7 @@ pub(crate) mod backed_i {
 
         #[typekin::text(
             domain = self::is_slug(_),
-            with = serde,
+            overlay = serde,
             mapped = Make for source_text(Source),
         )]
         pub(crate) struct I(String);
@@ -174,7 +170,7 @@ pub(crate) mod backed_e {
     pub(crate) mod integral {
         #[typekin::integral(
             domain = 1..=100,
-            with = serde,
+            overlay = serde,
             friend = Make for u16,
         )]
         pub(crate) struct E(u8);
@@ -182,9 +178,8 @@ pub(crate) mod backed_e {
 
     pub(crate) mod checked {
         #[typekin::integral(
-            overlay = checked,
+            overlay = [checked, serde],
             domain = 1..=100,
-            with = serde,
             friend = Make for u16,
         )]
         pub(crate) struct E(u8);
@@ -193,7 +188,7 @@ pub(crate) mod backed_e {
     pub(crate) mod float {
         #[typekin::ieee_float(
             domain = 0.0..=1.0,
-            with = serde,
+            overlay = serde,
             friend = Math for f32,
         )]
         pub(crate) struct E(f64);
@@ -201,16 +196,15 @@ pub(crate) mod backed_e {
 
     pub(crate) mod checked_float {
         #[typekin::ieee_float(
-            overlay = checked,
+            overlay = [checked, serde],
             domain = 0.0..=1.0,
-            with = serde,
             friend = Math for f32,
         )]
         pub(crate) struct E(f64);
     }
 
     pub(crate) mod nominal {
-        #[typekin::nominal(with = serde)]
+        #[typekin::nominal(overlay = serde)]
         pub(crate) struct E(u16);
     }
 
@@ -242,7 +236,7 @@ pub(crate) mod backed_e {
 
         #[typekin::text(
             domain = self::is_slug(_),
-            with = serde,
+            overlay = serde,
             mapped = Make for source_text(Source),
         )]
         pub(crate) struct E(String);
@@ -254,7 +248,7 @@ pub(crate) mod backed_a {
     pub(crate) mod integral {
         #[typekin::integral(
             domain = 1..=100,
-            with = serde,
+            overlay = serde,
             friend = Make for u16,
         )]
         pub(crate) struct A(u8);
@@ -262,9 +256,8 @@ pub(crate) mod backed_a {
 
     pub(crate) mod checked {
         #[typekin::integral(
-            overlay = checked,
+            overlay = [checked, serde],
             domain = 1..=100,
-            with = serde,
             friend = Make for u16,
         )]
         pub(crate) struct A(u8);
@@ -273,7 +266,7 @@ pub(crate) mod backed_a {
     pub(crate) mod float {
         #[typekin::ieee_float(
             domain = 0.0..=1.0,
-            with = serde,
+            overlay = serde,
             friend = Math for f32,
         )]
         pub(crate) struct A(f64);
@@ -281,16 +274,15 @@ pub(crate) mod backed_a {
 
     pub(crate) mod checked_float {
         #[typekin::ieee_float(
-            overlay = checked,
+            overlay = [checked, serde],
             domain = 0.0..=1.0,
-            with = serde,
             friend = Math for f32,
         )]
         pub(crate) struct A(f64);
     }
 
     pub(crate) mod nominal {
-        #[typekin::nominal(with = serde)]
+        #[typekin::nominal(overlay = serde)]
         pub(crate) struct A(u16);
     }
 
@@ -322,7 +314,7 @@ pub(crate) mod backed_a {
 
         #[typekin::text(
             domain = self::is_slug(_),
-            with = serde,
+            overlay = serde,
             mapped = Make for source_text(Source),
         )]
         pub(crate) struct A(String);
@@ -334,7 +326,7 @@ pub(crate) mod backed_f {
     pub(crate) mod integral {
         #[typekin::integral(
             domain = 1..=100,
-            with = serde,
+            overlay = serde,
             friend = Make for u16,
         )]
         pub(crate) struct F(u8);
@@ -342,9 +334,8 @@ pub(crate) mod backed_f {
 
     pub(crate) mod checked {
         #[typekin::integral(
-            overlay = checked,
+            overlay = [checked, serde],
             domain = 1..=100,
-            with = serde,
             friend = Make for u16,
         )]
         pub(crate) struct F(u8);
@@ -353,7 +344,7 @@ pub(crate) mod backed_f {
     pub(crate) mod float {
         #[typekin::ieee_float(
             domain = 0.0..=1.0,
-            with = serde,
+            overlay = serde,
             friend = Math for f32,
         )]
         pub(crate) struct F(f64);
@@ -361,16 +352,15 @@ pub(crate) mod backed_f {
 
     pub(crate) mod checked_float {
         #[typekin::ieee_float(
-            overlay = checked,
+            overlay = [checked, serde],
             domain = 0.0..=1.0,
-            with = serde,
             friend = Math for f32,
         )]
         pub(crate) struct F(f64);
     }
 
     pub(crate) mod nominal {
-        #[typekin::nominal(with = serde)]
+        #[typekin::nominal(overlay = serde)]
         pub(crate) struct F(u16);
     }
 
@@ -402,7 +392,7 @@ pub(crate) mod backed_f {
 
         #[typekin::text(
             domain = self::is_slug(_),
-            with = serde,
+            overlay = serde,
             mapped = Make for source_text(Source),
         )]
         pub(crate) struct F(String);
@@ -414,7 +404,7 @@ pub(crate) mod backed_bit {
     pub(crate) mod integral {
         #[typekin::integral(
             domain = 1..=100,
-            with = serde,
+            overlay = serde,
             friend = Make for u16,
         )]
         pub(crate) struct Bit(u8);
@@ -422,9 +412,8 @@ pub(crate) mod backed_bit {
 
     pub(crate) mod checked {
         #[typekin::integral(
-            overlay = checked,
+            overlay = [checked, serde],
             domain = 1..=100,
-            with = serde,
             friend = Make for u16,
         )]
         pub(crate) struct Bit(u8);
@@ -433,7 +422,7 @@ pub(crate) mod backed_bit {
     pub(crate) mod float {
         #[typekin::ieee_float(
             domain = 0.0..=1.0,
-            with = serde,
+            overlay = serde,
             friend = Math for f32,
         )]
         pub(crate) struct Bit(f64);
@@ -441,16 +430,15 @@ pub(crate) mod backed_bit {
 
     pub(crate) mod checked_float {
         #[typekin::ieee_float(
-            overlay = checked,
+            overlay = [checked, serde],
             domain = 0.0..=1.0,
-            with = serde,
             friend = Math for f32,
         )]
         pub(crate) struct Bit(f64);
     }
 
     pub(crate) mod nominal {
-        #[typekin::nominal(with = serde)]
+        #[typekin::nominal(overlay = serde)]
         pub(crate) struct Bit(u16);
     }
 
@@ -482,7 +470,7 @@ pub(crate) mod backed_bit {
 
         #[typekin::text(
             domain = self::is_slug(_),
-            with = serde,
+            overlay = serde,
             mapped = Make for source_text(Source),
         )]
         pub(crate) struct Bit(String);
@@ -494,7 +482,7 @@ pub(crate) mod backed_make {
     pub(crate) mod integral {
         #[typekin::integral(
             domain = 1..=100,
-            with = serde,
+            overlay = serde,
             friend = Make for u16,
         )]
         pub(crate) struct Make(u8);
@@ -502,9 +490,8 @@ pub(crate) mod backed_make {
 
     pub(crate) mod checked {
         #[typekin::integral(
-            overlay = checked,
+            overlay = [checked, serde],
             domain = 1..=100,
-            with = serde,
             friend = Make for u16,
         )]
         pub(crate) struct Make(u8);
@@ -513,7 +500,7 @@ pub(crate) mod backed_make {
     pub(crate) mod float {
         #[typekin::ieee_float(
             domain = 0.0..=1.0,
-            with = serde,
+            overlay = serde,
             friend = Math for f32,
         )]
         pub(crate) struct Make(f64);
@@ -521,16 +508,15 @@ pub(crate) mod backed_make {
 
     pub(crate) mod checked_float {
         #[typekin::ieee_float(
-            overlay = checked,
+            overlay = [checked, serde],
             domain = 0.0..=1.0,
-            with = serde,
             friend = Math for f32,
         )]
         pub(crate) struct Make(f64);
     }
 
     pub(crate) mod nominal {
-        #[typekin::nominal(with = serde)]
+        #[typekin::nominal(overlay = serde)]
         pub(crate) struct Make(u16);
     }
 
@@ -562,7 +548,7 @@ pub(crate) mod backed_make {
 
         #[typekin::text(
             domain = self::is_slug(_),
-            with = serde,
+            overlay = serde,
             mapped = Make for source_text(Source),
         )]
         pub(crate) struct Make(String);
@@ -574,7 +560,7 @@ pub(crate) mod backed_math {
     pub(crate) mod integral {
         #[typekin::integral(
             domain = 1..=100,
-            with = serde,
+            overlay = serde,
             friend = Make for u16,
         )]
         pub(crate) struct Math(u8);
@@ -582,9 +568,8 @@ pub(crate) mod backed_math {
 
     pub(crate) mod checked {
         #[typekin::integral(
-            overlay = checked,
+            overlay = [checked, serde],
             domain = 1..=100,
-            with = serde,
             friend = Make for u16,
         )]
         pub(crate) struct Math(u8);
@@ -593,7 +578,7 @@ pub(crate) mod backed_math {
     pub(crate) mod float {
         #[typekin::ieee_float(
             domain = 0.0..=1.0,
-            with = serde,
+            overlay = serde,
             friend = Math for f32,
         )]
         pub(crate) struct Math(f64);
@@ -601,16 +586,15 @@ pub(crate) mod backed_math {
 
     pub(crate) mod checked_float {
         #[typekin::ieee_float(
-            overlay = checked,
+            overlay = [checked, serde],
             domain = 0.0..=1.0,
-            with = serde,
             friend = Math for f32,
         )]
         pub(crate) struct Math(f64);
     }
 
     pub(crate) mod nominal {
-        #[typekin::nominal(with = serde)]
+        #[typekin::nominal(overlay = serde)]
         pub(crate) struct Math(u16);
     }
 
@@ -642,7 +626,7 @@ pub(crate) mod backed_math {
 
         #[typekin::text(
             domain = self::is_slug(_),
-            with = serde,
+            overlay = serde,
             mapped = Make for source_text(Source),
         )]
         pub(crate) struct Math(String);
@@ -654,7 +638,7 @@ pub(crate) mod backed_rel {
     pub(crate) mod integral {
         #[typekin::integral(
             domain = 1..=100,
-            with = serde,
+            overlay = serde,
             friend = Make for u16,
         )]
         pub(crate) struct Rel(u8);
@@ -662,9 +646,8 @@ pub(crate) mod backed_rel {
 
     pub(crate) mod checked {
         #[typekin::integral(
-            overlay = checked,
+            overlay = [checked, serde],
             domain = 1..=100,
-            with = serde,
             friend = Make for u16,
         )]
         pub(crate) struct Rel(u8);
@@ -673,7 +656,7 @@ pub(crate) mod backed_rel {
     pub(crate) mod float {
         #[typekin::ieee_float(
             domain = 0.0..=1.0,
-            with = serde,
+            overlay = serde,
             friend = Math for f32,
         )]
         pub(crate) struct Rel(f64);
@@ -681,16 +664,15 @@ pub(crate) mod backed_rel {
 
     pub(crate) mod checked_float {
         #[typekin::ieee_float(
-            overlay = checked,
+            overlay = [checked, serde],
             domain = 0.0..=1.0,
-            with = serde,
             friend = Math for f32,
         )]
         pub(crate) struct Rel(f64);
     }
 
     pub(crate) mod nominal {
-        #[typekin::nominal(with = serde)]
+        #[typekin::nominal(overlay = serde)]
         pub(crate) struct Rel(u16);
     }
 
@@ -722,7 +704,7 @@ pub(crate) mod backed_rel {
 
         #[typekin::text(
             domain = self::is_slug(_),
-            with = serde,
+            overlay = serde,
             mapped = Make for source_text(Source),
         )]
         pub(crate) struct Rel(String);
@@ -734,7 +716,7 @@ pub(crate) mod backed_seal {
     pub(crate) mod integral {
         #[typekin::integral(
             domain = 1..=100,
-            with = serde,
+            overlay = serde,
             friend = Make for u16,
         )]
         pub(crate) struct Seal(u8);
@@ -742,9 +724,8 @@ pub(crate) mod backed_seal {
 
     pub(crate) mod checked {
         #[typekin::integral(
-            overlay = checked,
+            overlay = [checked, serde],
             domain = 1..=100,
-            with = serde,
             friend = Make for u16,
         )]
         pub(crate) struct Seal(u8);
@@ -753,7 +734,7 @@ pub(crate) mod backed_seal {
     pub(crate) mod float {
         #[typekin::ieee_float(
             domain = 0.0..=1.0,
-            with = serde,
+            overlay = serde,
             friend = Math for f32,
         )]
         pub(crate) struct Seal(f64);
@@ -761,16 +742,15 @@ pub(crate) mod backed_seal {
 
     pub(crate) mod checked_float {
         #[typekin::ieee_float(
-            overlay = checked,
+            overlay = [checked, serde],
             domain = 0.0..=1.0,
-            with = serde,
             friend = Math for f32,
         )]
         pub(crate) struct Seal(f64);
     }
 
     pub(crate) mod nominal {
-        #[typekin::nominal(with = serde)]
+        #[typekin::nominal(overlay = serde)]
         pub(crate) struct Seal(u16);
     }
 
@@ -802,7 +782,7 @@ pub(crate) mod backed_seal {
 
         #[typekin::text(
             domain = self::is_slug(_),
-            with = serde,
+            overlay = serde,
             mapped = Make for source_text(Source),
         )]
         pub(crate) struct Seal(String);
@@ -814,7 +794,7 @@ pub(crate) mod backed_add_rhs {
     pub(crate) mod integral {
         #[typekin::integral(
             domain = 1..=100,
-            with = serde,
+            overlay = serde,
             friend = Make for u16,
         )]
         pub(crate) struct AddRhs(u8);
@@ -822,9 +802,8 @@ pub(crate) mod backed_add_rhs {
 
     pub(crate) mod checked {
         #[typekin::integral(
-            overlay = checked,
+            overlay = [checked, serde],
             domain = 1..=100,
-            with = serde,
             friend = Make for u16,
         )]
         pub(crate) struct AddRhs(u8);
@@ -833,7 +812,7 @@ pub(crate) mod backed_add_rhs {
     pub(crate) mod float {
         #[typekin::ieee_float(
             domain = 0.0..=1.0,
-            with = serde,
+            overlay = serde,
             friend = Math for f32,
         )]
         pub(crate) struct AddRhs(f64);
@@ -841,16 +820,15 @@ pub(crate) mod backed_add_rhs {
 
     pub(crate) mod checked_float {
         #[typekin::ieee_float(
-            overlay = checked,
+            overlay = [checked, serde],
             domain = 0.0..=1.0,
-            with = serde,
             friend = Math for f32,
         )]
         pub(crate) struct AddRhs(f64);
     }
 
     pub(crate) mod nominal {
-        #[typekin::nominal(with = serde)]
+        #[typekin::nominal(overlay = serde)]
         pub(crate) struct AddRhs(u16);
     }
 
@@ -882,7 +860,7 @@ pub(crate) mod backed_add_rhs {
 
         #[typekin::text(
             domain = self::is_slug(_),
-            with = serde,
+            overlay = serde,
             mapped = Make for source_text(Source),
         )]
         pub(crate) struct AddRhs(String);
@@ -894,7 +872,7 @@ pub(crate) mod backed_text_make {
     pub(crate) mod integral {
         #[typekin::integral(
             domain = 1..=100,
-            with = serde,
+            overlay = serde,
             friend = Make for u16,
         )]
         pub(crate) struct TextMake(u8);
@@ -902,9 +880,8 @@ pub(crate) mod backed_text_make {
 
     pub(crate) mod checked {
         #[typekin::integral(
-            overlay = checked,
+            overlay = [checked, serde],
             domain = 1..=100,
-            with = serde,
             friend = Make for u16,
         )]
         pub(crate) struct TextMake(u8);
@@ -913,7 +890,7 @@ pub(crate) mod backed_text_make {
     pub(crate) mod float {
         #[typekin::ieee_float(
             domain = 0.0..=1.0,
-            with = serde,
+            overlay = serde,
             friend = Math for f32,
         )]
         pub(crate) struct TextMake(f64);
@@ -921,16 +898,15 @@ pub(crate) mod backed_text_make {
 
     pub(crate) mod checked_float {
         #[typekin::ieee_float(
-            overlay = checked,
+            overlay = [checked, serde],
             domain = 0.0..=1.0,
-            with = serde,
             friend = Math for f32,
         )]
         pub(crate) struct TextMake(f64);
     }
 
     pub(crate) mod nominal {
-        #[typekin::nominal(with = serde)]
+        #[typekin::nominal(overlay = serde)]
         pub(crate) struct TextMake(u16);
     }
 
@@ -962,7 +938,7 @@ pub(crate) mod backed_text_make {
 
         #[typekin::text(
             domain = self::is_slug(_),
-            with = serde,
+            overlay = serde,
             mapped = Make for source_text(Source),
         )]
         pub(crate) struct TextMake(String);
@@ -977,7 +953,7 @@ pub(crate) mod callback_value {
         }
 
         #[typekin::integral(
-            domain = 1..=100 & self::value(_), with = serde,
+            domain = 1..=100 & self::value(_), overlay = serde,
             friend = Make for u16,
         )]
         pub(crate) struct Level(u8);
@@ -989,8 +965,8 @@ pub(crate) mod callback_value {
         }
 
         #[typekin::integral(
-            overlay = checked,
-            domain = 1..=100 & self::value(_), with = serde,
+            overlay = [checked, serde],
+            domain = 1..=100 & self::value(_),
             friend = Make for u16,
         )]
         pub(crate) struct Level(u8);
@@ -1002,7 +978,7 @@ pub(crate) mod callback_value {
         }
 
         #[typekin::ieee_float(
-            domain = 0.0..=1.0 & self::value(_), with = serde,
+            domain = 0.0..=1.0 & self::value(_), overlay = serde,
             friend = Math for f32,
         )]
         pub(crate) struct Level(f64);
@@ -1014,8 +990,8 @@ pub(crate) mod callback_value {
         }
 
         #[typekin::ieee_float(
-            overlay = checked,
-            domain = 0.0..=1.0 & self::value(_), with = serde,
+            overlay = [checked, serde],
+            domain = 0.0..=1.0 & self::value(_),
             friend = Math for f32,
         )]
         pub(crate) struct Level(f64);
@@ -1054,7 +1030,7 @@ pub(crate) mod callback_value {
 
         #[typekin::text(
             domain = self::value(_),
-            with = serde,
+            overlay = serde,
             mapped = Make for source_text(Source),
         )]
         pub(crate) struct Level(String);
@@ -1069,7 +1045,7 @@ pub(crate) mod callback_bits {
         }
 
         #[typekin::integral(
-            domain = 1..=100 & self::bits(_), with = serde,
+            domain = 1..=100 & self::bits(_), overlay = serde,
             friend = Make for u16,
         )]
         pub(crate) struct Level(u8);
@@ -1081,8 +1057,8 @@ pub(crate) mod callback_bits {
         }
 
         #[typekin::integral(
-            overlay = checked,
-            domain = 1..=100 & self::bits(_), with = serde,
+            overlay = [checked, serde],
+            domain = 1..=100 & self::bits(_),
             friend = Make for u16,
         )]
         pub(crate) struct Level(u8);
@@ -1094,7 +1070,7 @@ pub(crate) mod callback_bits {
         }
 
         #[typekin::ieee_float(
-            domain = 0.0..=1.0 & self::bits(_), with = serde,
+            domain = 0.0..=1.0 & self::bits(_), overlay = serde,
             friend = Math for f32,
         )]
         pub(crate) struct Level(f64);
@@ -1106,8 +1082,8 @@ pub(crate) mod callback_bits {
         }
 
         #[typekin::ieee_float(
-            overlay = checked,
-            domain = 0.0..=1.0 & self::bits(_), with = serde,
+            overlay = [checked, serde],
+            domain = 0.0..=1.0 & self::bits(_),
             friend = Math for f32,
         )]
         pub(crate) struct Level(f64);
@@ -1146,7 +1122,7 @@ pub(crate) mod callback_bits {
 
         #[typekin::text(
             domain = self::bits(_),
-            with = serde,
+            overlay = serde,
             mapped = Make for source_text(Source),
         )]
         pub(crate) struct Level(String);
@@ -1160,7 +1136,7 @@ pub(crate) mod const_raw {
 
         #[typekin::integral(
             domain = 1..=100,
-            with = serde,
+            overlay = serde,
             friend = Make for u16,
         )]
         pub(crate) struct Level(u8);
@@ -1170,9 +1146,8 @@ pub(crate) mod const_raw {
         pub(crate) const raw: u8 = 3;
 
         #[typekin::integral(
-            overlay = checked,
+            overlay = [checked, serde],
             domain = 1..=100,
-            with = serde,
             friend = Make for u16,
         )]
         pub(crate) struct Level(u8);
@@ -1183,7 +1158,7 @@ pub(crate) mod const_raw {
 
         #[typekin::ieee_float(
             domain = 0.0..=1.0,
-            with = serde,
+            overlay = serde,
             friend = Math for f32,
         )]
         pub(crate) struct Level(f64);
@@ -1193,9 +1168,8 @@ pub(crate) mod const_raw {
         pub(crate) const raw: u8 = 3;
 
         #[typekin::ieee_float(
-            overlay = checked,
+            overlay = [checked, serde],
             domain = 0.0..=1.0,
-            with = serde,
             friend = Math for f32,
         )]
         pub(crate) struct Level(f64);
@@ -1204,7 +1178,7 @@ pub(crate) mod const_raw {
     pub(crate) mod nominal {
         pub(crate) const raw: u8 = 3;
 
-        #[typekin::nominal(with = serde)]
+        #[typekin::nominal(overlay = serde)]
         pub(crate) struct Level(u16);
     }
 
@@ -1240,7 +1214,7 @@ pub(crate) mod const_raw {
 
         #[typekin::text(
             domain = self::is_slug(_),
-            with = serde,
+            overlay = serde,
             mapped = Make for source_text(Source),
         )]
         pub(crate) struct Level(String);
@@ -1254,7 +1228,7 @@ pub(crate) mod const_it {
 
         #[typekin::integral(
             domain = 1..=100,
-            with = serde,
+            overlay = serde,
             friend = Make for u16,
         )]
         pub(crate) struct Level(u8);
@@ -1264,9 +1238,8 @@ pub(crate) mod const_it {
         pub(crate) const it: u8 = 3;
 
         #[typekin::integral(
-            overlay = checked,
+            overlay = [checked, serde],
             domain = 1..=100,
-            with = serde,
             friend = Make for u16,
         )]
         pub(crate) struct Level(u8);
@@ -1277,7 +1250,7 @@ pub(crate) mod const_it {
 
         #[typekin::ieee_float(
             domain = 0.0..=1.0,
-            with = serde,
+            overlay = serde,
             friend = Math for f32,
         )]
         pub(crate) struct Level(f64);
@@ -1287,9 +1260,8 @@ pub(crate) mod const_it {
         pub(crate) const it: u8 = 3;
 
         #[typekin::ieee_float(
-            overlay = checked,
+            overlay = [checked, serde],
             domain = 0.0..=1.0,
-            with = serde,
             friend = Math for f32,
         )]
         pub(crate) struct Level(f64);
@@ -1298,7 +1270,7 @@ pub(crate) mod const_it {
     pub(crate) mod nominal {
         pub(crate) const it: u8 = 3;
 
-        #[typekin::nominal(with = serde)]
+        #[typekin::nominal(overlay = serde)]
         pub(crate) struct Level(u16);
     }
 
@@ -1334,7 +1306,7 @@ pub(crate) mod const_it {
 
         #[typekin::text(
             domain = self::is_slug(_),
-            with = serde,
+            overlay = serde,
             mapped = Make for source_text(Source),
         )]
         pub(crate) struct Level(String);
@@ -1348,7 +1320,7 @@ pub(crate) mod static_raw {
 
         #[typekin::integral(
             domain = 1..=100,
-            with = serde,
+            overlay = serde,
             friend = Make for u16,
         )]
         pub(crate) struct Level(u8);
@@ -1358,9 +1330,8 @@ pub(crate) mod static_raw {
         pub(crate) static raw: u8 = 3;
 
         #[typekin::integral(
-            overlay = checked,
+            overlay = [checked, serde],
             domain = 1..=100,
-            with = serde,
             friend = Make for u16,
         )]
         pub(crate) struct Level(u8);
@@ -1371,7 +1342,7 @@ pub(crate) mod static_raw {
 
         #[typekin::ieee_float(
             domain = 0.0..=1.0,
-            with = serde,
+            overlay = serde,
             friend = Math for f32,
         )]
         pub(crate) struct Level(f64);
@@ -1381,9 +1352,8 @@ pub(crate) mod static_raw {
         pub(crate) static raw: u8 = 3;
 
         #[typekin::ieee_float(
-            overlay = checked,
+            overlay = [checked, serde],
             domain = 0.0..=1.0,
-            with = serde,
             friend = Math for f32,
         )]
         pub(crate) struct Level(f64);
@@ -1392,7 +1362,7 @@ pub(crate) mod static_raw {
     pub(crate) mod nominal {
         pub(crate) static raw: u8 = 3;
 
-        #[typekin::nominal(with = serde)]
+        #[typekin::nominal(overlay = serde)]
         pub(crate) struct Level(u16);
     }
 
@@ -1428,7 +1398,7 @@ pub(crate) mod static_raw {
 
         #[typekin::text(
             domain = self::is_slug(_),
-            with = serde,
+            overlay = serde,
             mapped = Make for source_text(Source),
         )]
         pub(crate) struct Level(String);
@@ -1442,7 +1412,7 @@ pub(crate) mod struct_value {
 
         #[typekin::integral(
             domain = 1..=100,
-            with = serde,
+            overlay = serde,
             friend = Make for u16,
         )]
         pub(crate) struct Level(u8);
@@ -1452,9 +1422,8 @@ pub(crate) mod struct_value {
         pub(crate) struct value;
 
         #[typekin::integral(
-            overlay = checked,
+            overlay = [checked, serde],
             domain = 1..=100,
-            with = serde,
             friend = Make for u16,
         )]
         pub(crate) struct Level(u8);
@@ -1465,7 +1434,7 @@ pub(crate) mod struct_value {
 
         #[typekin::ieee_float(
             domain = 0.0..=1.0,
-            with = serde,
+            overlay = serde,
             friend = Math for f32,
         )]
         pub(crate) struct Level(f64);
@@ -1475,9 +1444,8 @@ pub(crate) mod struct_value {
         pub(crate) struct value;
 
         #[typekin::ieee_float(
-            overlay = checked,
+            overlay = [checked, serde],
             domain = 0.0..=1.0,
-            with = serde,
             friend = Math for f32,
         )]
         pub(crate) struct Level(f64);
@@ -1486,7 +1454,7 @@ pub(crate) mod struct_value {
     pub(crate) mod nominal {
         pub(crate) struct value;
 
-        #[typekin::nominal(with = serde)]
+        #[typekin::nominal(overlay = serde)]
         pub(crate) struct Level(u16);
     }
 
@@ -1522,7 +1490,7 @@ pub(crate) mod struct_value {
 
         #[typekin::text(
             domain = self::is_slug(_),
-            with = serde,
+            overlay = serde,
             mapped = Make for source_text(Source),
         )]
         pub(crate) struct Level(String);
@@ -1536,7 +1504,7 @@ pub(crate) mod type_u8 {
 
         #[typekin::integral(
             domain = 1..=100,
-            with = serde,
+            overlay = serde,
             friend = Make for u16,
         )]
         pub(crate) struct Level(u32);
@@ -1546,9 +1514,8 @@ pub(crate) mod type_u8 {
         pub(crate) type u8 = u16;
 
         #[typekin::integral(
-            overlay = checked,
+            overlay = [checked, serde],
             domain = 1..=100,
-            with = serde,
             friend = Make for u16,
         )]
         pub(crate) struct Level(u32);
@@ -1559,7 +1526,7 @@ pub(crate) mod type_u8 {
 
         #[typekin::ieee_float(
             domain = 0.0..=1.0,
-            with = serde,
+            overlay = serde,
             friend = Math for f32,
         )]
         pub(crate) struct Level(f64);
@@ -1569,9 +1536,8 @@ pub(crate) mod type_u8 {
         pub(crate) type u8 = u16;
 
         #[typekin::ieee_float(
-            overlay = checked,
+            overlay = [checked, serde],
             domain = 0.0..=1.0,
-            with = serde,
             friend = Math for f32,
         )]
         pub(crate) struct Level(f64);
@@ -1580,7 +1546,7 @@ pub(crate) mod type_u8 {
     pub(crate) mod nominal {
         pub(crate) type u8 = u16;
 
-        #[typekin::nominal(with = serde)]
+        #[typekin::nominal(overlay = serde)]
         pub(crate) struct Level(u16);
     }
 
@@ -1616,7 +1582,7 @@ pub(crate) mod type_u8 {
 
         #[typekin::text(
             domain = self::is_slug(_),
-            with = serde,
+            overlay = serde,
             mapped = Make for source_text(Source),
         )]
         pub(crate) struct Level(String);
@@ -1626,7 +1592,7 @@ pub(crate) mod type_u8 {
 /// `error = F`.
 pub(crate) mod error_f {
     pub(crate) mod integral {
-        #[typekin::integral(domain = 1..=100, error = F, with = serde)]
+        #[typekin::integral(domain = 1..=100, error = F, overlay = serde)]
         pub(crate) struct Level(u8);
     }
 
@@ -1641,12 +1607,12 @@ pub(crate) mod error_f {
     }
 
     pub(crate) mod float {
-        #[typekin::ieee_float(domain = 0.0..=1.0, error = F, with = serde)]
+        #[typekin::ieee_float(domain = 0.0..=1.0, error = F, overlay = serde)]
         pub(crate) struct Level(f64);
     }
 
     pub(crate) mod checked_float {
-        #[typekin::ieee_float(overlay = checked, domain = 0.0..=1.0, error = F, with = serde)]
+        #[typekin::ieee_float(overlay = [checked, serde], domain = 0.0..=1.0, error = F)]
         pub(crate) struct Level(f64);
     }
 
@@ -1678,7 +1644,7 @@ pub(crate) mod error_f {
 
         #[typekin::text(
             domain = self::is_slug(_), error = F,
-            with = serde,
+            overlay = serde,
             mapped = Make for source_text(Source),
         )]
         pub(crate) struct Level(String);
@@ -1688,7 +1654,7 @@ pub(crate) mod error_f {
 /// `error = T`.
 pub(crate) mod error_t {
     pub(crate) mod integral {
-        #[typekin::integral(domain = 1..=100, error = T, with = serde)]
+        #[typekin::integral(domain = 1..=100, error = T, overlay = serde)]
         pub(crate) struct Level(u8);
     }
 
@@ -1703,12 +1669,12 @@ pub(crate) mod error_t {
     }
 
     pub(crate) mod float {
-        #[typekin::ieee_float(domain = 0.0..=1.0, error = T, with = serde)]
+        #[typekin::ieee_float(domain = 0.0..=1.0, error = T, overlay = serde)]
         pub(crate) struct Level(f64);
     }
 
     pub(crate) mod checked_float {
-        #[typekin::ieee_float(overlay = checked, domain = 0.0..=1.0, error = T, with = serde)]
+        #[typekin::ieee_float(overlay = [checked, serde], domain = 0.0..=1.0, error = T)]
         pub(crate) struct Level(f64);
     }
 
@@ -1740,7 +1706,7 @@ pub(crate) mod error_t {
 
         #[typekin::text(
             domain = self::is_slug(_), error = T,
-            with = serde,
+            overlay = serde,
             mapped = Make for source_text(Source),
         )]
         pub(crate) struct Level(String);
@@ -1750,7 +1716,7 @@ pub(crate) mod error_t {
 /// `error = Seal`.
 pub(crate) mod error_seal {
     pub(crate) mod integral {
-        #[typekin::integral(domain = 1..=100, error = Seal, with = serde)]
+        #[typekin::integral(domain = 1..=100, error = Seal, overlay = serde)]
         pub(crate) struct Level(u8);
     }
 
@@ -1765,12 +1731,12 @@ pub(crate) mod error_seal {
     }
 
     pub(crate) mod float {
-        #[typekin::ieee_float(domain = 0.0..=1.0, error = Seal, with = serde)]
+        #[typekin::ieee_float(domain = 0.0..=1.0, error = Seal, overlay = serde)]
         pub(crate) struct Level(f64);
     }
 
     pub(crate) mod checked_float {
-        #[typekin::ieee_float(overlay = checked, domain = 0.0..=1.0, error = Seal, with = serde)]
+        #[typekin::ieee_float(overlay = [checked, serde], domain = 0.0..=1.0, error = Seal)]
         pub(crate) struct Level(f64);
     }
 
@@ -1802,88 +1768,34 @@ pub(crate) mod error_seal {
 
         #[typekin::text(
             domain = self::is_slug(_), error = Seal,
-            with = serde,
+            overlay = serde,
             mapped = Make for source_text(Source),
         )]
         pub(crate) struct Level(String);
     }
 }
 
-/// Literal macros where a lowercase `const value` and `type u16 = u8` are in
-/// scope: at the declaration, and at the call site (`call_site`).
+/// `lit!` where a lowercase `const value` and `type u16 = u8` are in scope.
 pub(crate) mod literal_scope {
-    pub(crate) mod integral {
-        pub(crate) const value: u8 = 3;
-        pub(crate) type u16 = u8;
+    pub(crate) const value: u8 = 3;
+    pub(crate) type u16 = u8;
 
-        #[typekin::integral(domain = 1..=1000)]
-        pub(crate) struct Port(u32);
+    #[typekin::integral(domain = 1..=1000)]
+    pub(crate) struct Port(u32);
 
-        pub(crate) fn declared() -> Port {
-            return port!(443);
-        }
+    #[typekin::text(domain = {"draft", "final"})]
+    pub(crate) struct Stage(&'static str);
 
-        pub(crate) fn declared_inline() -> Port {
-            return port!(const 443);
-        }
+    pub(crate) fn port() -> Port {
+        return typekin::lit!(443 as Port);
     }
 
-    /// `lit_path`'s check beside the type takes the value as a parameter.
-    pub(crate) mod lit_path {
-        pub(crate) const value: u8 = 3;
-        pub(crate) const it: u8 = 3;
-        pub(crate) type u16 = u8;
-
-        #[typekin::integral(
-            domain = 1..=1000,
-            lit_path = crate::fx_hygiene::literal_scope::lit_path::Port,
-        )]
-        pub(crate) struct Port(u32);
-
-        pub(crate) fn declared() -> Port {
-            return port!(443);
-        }
+    pub(crate) fn port_inline() -> Port {
+        return typekin::lit!(const 443 as Port);
     }
 
-    /// Text builds its literal from a proof.
-    pub(crate) mod text {
-        pub(crate) const value: u8 = 3;
-        pub(crate) const proof: u8 = 3;
-        pub(crate) type u16 = u8;
-
-        #[typekin::text(domain = {"draft", "final"})]
-        pub(crate) struct Stage(String);
-
-        pub(crate) fn declared() -> Stage {
-            return stage!("draft");
-        }
-    }
-
-    /// The macros name the type as written, so it is in scope here too;
-    /// `lit_path`'s names its path.
-    pub(crate) mod call_site {
-        use super::integral::Port;
-        use super::text::Stage;
-
-        pub(crate) const value: u8 = 3;
-        pub(crate) const proof: u8 = 3;
-        pub(crate) type u16 = u8;
-
-        pub(crate) fn port() -> Port {
-            return super::integral::port!(443);
-        }
-
-        pub(crate) fn port_inline() -> Port {
-            return super::integral::port!(const 443);
-        }
-
-        pub(crate) fn path_port() -> super::lit_path::Port {
-            return super::lit_path::port!(443);
-        }
-
-        pub(crate) fn stage() -> Stage {
-            return super::text::stage!("final");
-        }
+    pub(crate) fn stage() -> Stage {
+        return typekin::lit!("draft" as Stage);
     }
 }
 
@@ -1949,7 +1861,7 @@ pub(crate) mod caller_items {
 
         #[typekin::integral(
             domain = 1..=100,
-            with = [serde, external],
+            overlay = serde,
             friend = Math for u8,
         )]
         pub(crate) struct Level(u8);
@@ -1965,9 +1877,8 @@ pub(crate) mod caller_items {
         pub(crate) static raw: u8 = 3;
 
         #[typekin::integral(
-            overlay = checked,
+            overlay = [checked, serde],
             domain = 1..=100,
-            with = serde,
             friend = Math for u8,
         )]
         pub(crate) struct Level(u8);
@@ -1984,7 +1895,7 @@ pub(crate) mod caller_items {
 
         #[typekin::ieee_float(
             domain = 0.0..=1.0,
-            with = serde,
+            overlay = serde,
             friend = Math for f32,
         )]
         pub(crate) struct Level(f64);
@@ -2014,7 +1925,7 @@ pub(crate) mod caller_items {
         pub(crate) const value: u8 = 3;
         pub(crate) static raw: u8 = 3;
 
-        #[typekin::nominal(with = serde)]
+        #[typekin::nominal(overlay = serde)]
         pub(crate) struct Level(u16);
     }
 
@@ -2068,7 +1979,7 @@ pub(crate) mod caller_items {
                 });
         }
 
-        #[typekin::text(domain = self::is_slug(_), with = serde)]
+        #[typekin::text(domain = self::is_slug(_), overlay = serde)]
         pub(crate) struct Level(String);
     }
 }

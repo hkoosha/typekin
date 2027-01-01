@@ -75,10 +75,10 @@ pub(crate) fn gapped_sample() -> Gapped {
 }
 
 pub(crate) const GAPPED_SAMPLE: Gapped = Gapped::make(GappedValues {
-    level: level!(3),
-    offset: offset!(-2),
+    level: typekin::lit!(3 as Level),
+    offset: typekin::lit!(-2 as Offset),
     flag: true,
-    tag: tag!(42),
+    tag: typekin::lit!(42 as Tag),
 });
 
 /// A signed integer-backed type in a narrow window and a signed primitive in its own
@@ -101,7 +101,7 @@ pub(crate) fn signed_of(
     });
 }
 
-#[typekin::packed(repr = u16, with = ord)]
+#[typekin::packed(repr = u16, overlay = ordering)]
 pub(crate) struct Inner {
     #[bits(0..4)]
     pub(crate) offset: Offset,
@@ -140,7 +140,7 @@ pub(crate) struct Eleven {
 }
 
 /// `Eleven` in an 11-bit window, which its claimed bits prove.
-#[typekin::packed(repr = u16, without = external)]
+#[typekin::packed(repr = u16)]
 pub(crate) struct ElevenHolder {
     #[bits(5..16)]
     pub(crate) eleven: Eleven,
@@ -155,7 +155,7 @@ pub(crate) struct Trit(u8);
 
 /// An 8-bit record whose hull, `0..=7`, needs 3 bits, while its values,
 /// `1..=3`, need 2.
-#[typekin::packed(repr = u8, without = external)]
+#[typekin::packed(repr = u8)]
 pub(crate) struct Slack {
     #[bits(0..3)]
     pub(crate) trit: Trit,
@@ -163,7 +163,7 @@ pub(crate) struct Slack {
 
 /// `Slack` in a 2-bit window and `non_zero`, which only its exact table
 /// proves: its hull needs 3 bits and holds zero.
-#[typekin::packed(repr = u8, with = non_zero)]
+#[typekin::packed(repr = u8, overlay = non_zero)]
 pub(crate) struct SlackHolder {
     #[bits(0..2)]
     pub(crate) slack: Slack,
@@ -174,7 +174,7 @@ pub(crate) struct SlackHolder {
 #[typekin::integral(domain = 1..)]
 pub(crate) struct Id(u8);
 
-#[typekin::packed(repr = u16, with = non_zero)]
+#[typekin::packed(repr = u16, overlay = non_zero)]
 pub(crate) struct NonZeroRecord {
     #[bits(8..16)]
     pub(crate) id: Id,
@@ -191,7 +191,7 @@ pub(crate) struct Sign(i16);
 #[typekin::integral(domain = 1..=0x7fff_ffff_ffff_ffff_ffff_ffff_ffff_ffff)]
 pub(crate) struct Magnitude(u128);
 
-#[typekin::packed(repr = u128, without = external, with = non_zero)]
+#[typekin::packed(repr = u128, overlay = non_zero)]
 pub(crate) struct WideRecord {
     #[bit(127)]
     pub(crate) sign: Sign,
@@ -206,7 +206,7 @@ pub(crate) struct Whole {
     pub(crate) wide: WideRecord,
 }
 
-#[typekin::packed(repr = u16, with = serde)]
+#[typekin::packed(repr = u16, overlay = serde)]
 pub(crate) struct SerdeRecord {
     #[bits(0..3)]
     pub(crate) level: Level,
@@ -222,13 +222,13 @@ pub(crate) struct NoValues {
     pub(crate) byte: u8,
 }
 
-#[typekin::packed(repr = u8, without = [debug, eq, hash])]
+#[typekin::packed(repr = u8, without = [debug, equality])]
 pub(crate) struct Bare {
     #[bits(0..8)]
     pub(crate) byte: u8,
 }
 
-#[typekin::packed(repr = u16, with = ord)]
+#[typekin::packed(repr = u16, overlay = ordering)]
 pub(crate) struct Ordered {
     #[bits(8..16)]
     pub(crate) high: u8,
@@ -261,11 +261,11 @@ pub(crate) fn hidden_secret_after(
     return (hidden.secret(), secret);
 }
 
-#[typekin::integral(without = external, domain = 1..=5)]
+#[typekin::integral(domain = 1..=5)]
 pub(crate) struct NightlyLevel(u8);
 
 /// Generated traits are `const` with the feature `nightly`.
-#[typekin::packed(repr = u8, without = external)]
+#[typekin::packed(repr = u8)]
 pub(crate) struct NightlyRecord {
     #[bits(0..3)]
     pub(crate) level: NightlyLevel,

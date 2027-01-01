@@ -3,9 +3,9 @@
 # crate (its own manifest and lock, so a dev-dependency of the workspace
 # cannot lend it a feature), checked with exactly the toolchain the
 # workspace declares as `rust-version`. They exercise the default `konst`
-# both inline (no facet) and with the core-only facet, the facet crate with
-# `alloc` and `std`, its Serde helpers beside the consumer's own `serde`, and
-# the `unsafe` overlay, which needs no nightly compiler.
+# without typekin features, with `alloc` and `std`, its Serde helpers beside the
+# consumer's own `serde`, and the `unsafe` overlay, which needs no nightly
+# compiler.
 #
 # Usage: xscript/msrv.sh [--install]   (--install only installs the toolchain)
 # Needs the toolchain installed (`rustup toolchain install 1.101.0`) and the
@@ -32,8 +32,7 @@ target="$root/target/msrv"
 
 cargo "+$toolchain" check --offline --locked --manifest-path "$root/Cargo.toml" -p typekin-proof
 
-# `MODE` selects the inline expansion or the `unsafe` overlay, or leaves the
-# defaults unchanged.
+# `MODE` selects the `unsafe` overlay or leaves the defaults unchanged.
 common='
 use typekin::prelude::*;
 
@@ -67,10 +66,10 @@ pub struct Header {
 pub struct Tag(&'"'"'static str);
 
 const _: () = assert!(Port::DOMAIN.min().unwrap().raw() == 1);
-const _: u32 = percent!(10).into_u32();
-const _: u32 = port!(10).count_ones();
-const _: Port = port!(3).funnel_shl(port!(1), 1);
-const _: usize = tag!("tag").as_str().len();
+const _: u32 = typekin::lit!(10 as Percent).into_u32();
+const _: u32 = typekin::lit!(10 as Port).count_ones();
+const _: Port = typekin::lit!(3 as Port).funnel_shl(typekin::lit!(1 as Port), 1);
+const _: usize = typekin::lit!("tag" as Tag).as_str().len();
 
 pub fn use_them(port: Port, percent: Percent) -> (u16, u16, f64) {
     let byte = Byte::of(percent);
@@ -97,7 +96,7 @@ pub const fn wrap_note(text: String) -> Result<Note, ()> {
 }
 '
 serde='
-#[typekin::integral(domain = 1..=1023, with = serde)]
+#[typekin::integral(domain = 1..=1023, overlay = serde)]
 pub struct Served(u16);
 '
 # Storage that only the overlay gives: an enum, so `Option` has a niche.
@@ -109,17 +108,13 @@ const _: () = assert!(size_of::<Option<Percent>>() == 1);
 const _: () = assert!(size_of::<Option<Level>>() == 1);
 '
 
-# consumer NAME FEATURES DEPENDENCIES SOURCES [inline|unsafe]
+# consumer NAME FEATURES DEPENDENCIES SOURCES [unsafe]
 consumer() {
     local name="$1" features="$2" dependencies="$3" sources="$4"
-    local mode='' defaults=true
-    case "${5:-}" in
-        inline)
-            mode=', without = external'
-            defaults=false
-            ;;
-        unsafe) mode=', overlay = unsafe' ;;
-    esac
+    local mode=''
+    if [[ "${5:-}" == unsafe ]]; then
+        mode=', overlay = unsafe'
+    fi
     local dir="$work/$name"
     mkdir -p "$dir/src"
     cat > "$dir/Cargo.toml" <<EOF
@@ -133,7 +128,7 @@ publish = false
 [workspace]
 
 [dependencies]
-typekin = { path = "$root/typekin", default-features = $defaults, features = [$features] }
+typekin = { path = "$root/typekin", features = [$features] }
 $dependencies
 EOF
     printf '%s\n' "$sources" | sed "s/ MODE)/$mode)/g" > "$dir/src/lib.rs"
@@ -143,8 +138,7 @@ EOF
         CARGO_TARGET_DIR="$target" cargo "+$toolchain" check --offline --locked --quiet)
 }
 
-consumer inline '' '' "$common$alloc" inline
-consumer facet '' '' "$common"
+consumer core '' '' "$common"
 consumer facet_alloc_std '"facet_alloc", "facet_std"' '' "$common$alloc"
 consumer facet_serde '"facet_serde"' \
     'serde = { version = "1", default-features = false }' "$serde"

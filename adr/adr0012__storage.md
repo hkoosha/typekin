@@ -32,12 +32,12 @@ preferred where the type controls the field and can construct it without extra w
 code: the overlay `unsafe`, which no type has by default (ADR 0011). Otherwise, exclusion of zero alone can justify
 `NonZero`. Neither representation changes the set of accepted values.
 
-An enum cannot lend the raw integer. A declaration that permits unsafe code and asks for `AsRef` on a small domain
-therefore asks for two things that exclude each other. That is an error, and naming the storage resolves it. The case is
-different when the build permits unsafe code for a type that did not ask for it (`TYPEKIN_UNSAFE=always_required`, ADR
-0011). The author asked only for a borrow, so the declaration contains no conflict, and the person who builds often
-cannot edit it. **Such a type keeps its primitive.** An `AsRef` that the type has only by default is no request and
-gives way to the enum.
+An enum cannot lend the raw integer, so a type with one has no `AsRef`. The borrow belongs to the conversions, which a
+type has by default, and the other conversions copy the value and work with every storage. A missing borrow is therefore
+no contradiction in the declaration: a type gets the conversions that its storage allows. The same holds if the build
+permits unsafe code for a type that did not ask for it (`TYPEKIN_UNSAFE=always_required`, ADR 0011). One rule for every
+build is easier to rely on than an exception that depends on who gave the permission.
+**An author who needs the borrow names the storage that has it:** `plain_storage`. Then it exists in every build.
 
 **Q21 — cost of an enum.** The limit is 256 integers in the hull, including holes, for both automatic and explicit
 enums. Compiler work grows with the number of discriminants: measured extra release compilation time per `u16` enum rose
@@ -83,7 +83,7 @@ trust in the domain is a separate statement. Constants of these types lack struc
   nothing already expresses the omission.
 - **Independent storage flags or `Wrapping<T>` for wrapping arithmetic.** Separate flags can conflict. Coupling the
   field to an operator prevents other layouts even though the operator changes only how a value is computed.
-- **A required `NonZero` field or `with = non_zero` as validation.** Both tie the accepted set to a particular
+- **A required `NonZero` field, or a request for `NonZero` as validation.** Both tie the accepted set to a particular
   representation. The same domain can exclude zero with or without a niche.
 - **Automatic safe enums, explicit enums up to 4,096 values, or read assumptions alone.** The first two incur the lookup
   or compilation costs in Q21. An assumption on a read provides no niche in memory.
@@ -91,14 +91,15 @@ trust in the domain is a separate statement. Constants of these types lack struc
   entire gap exposes no more than one niche in `NonZero`. Swapping only zero and an excluded value still changes the
   representation and adds a condition to ordinary accesses. Pattern types cannot provide a stable alternative.
 - **Layout inferred from `AsRef`.** Adding a borrow would silently change the representation that the declaration
-  permits. The borrow decides only where the build, and not the declaration, asked for the enum.
+  permits.
+- **An error for a storage without a borrow.** The conversions are asked for as a group. Rejecting the group because one
+  of them cannot exist would force every author to spell out the rest, and the missing borrow shows up where it is used.
 
 ## Consequences
 
 A storage that the domain or the field does not admit is an error. Only primitive storage and unencoded `NonZero` can
 lend the raw integer. `Option` size can depend on the domain and on the permission for unsafe code, and so on the build.
-So can the default borrow. A small type that permits unsafe code and asks for `AsRef` compiles in every build only with
-`plain_storage`.
+So can the borrow. Code that borrows from a small type compiles in every build only if the type names `plain_storage`.
 
 The domain and the valid bit patterns are distinct parts of the type's contract. At a foreign interface a hole in an
 enum's hull violates the domain but is representable. An out-of-hull enum or pattern value, or a zero in `NonZero`, is

@@ -20,7 +20,7 @@ use typekin::prelude::*;
         Enabled,
         Disabled,
     },
-    with = display,
+    overlay = display,
 )]
 pub enum MyFlag {
     Z = 0,

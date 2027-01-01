@@ -296,6 +296,18 @@ mod __meters {
             pub const fn try_make(it: f64) -> Result<Self, f64> {
                 return Ok(MetersItems::or_panic(it));
             }
+            #[doc(hidden)]
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn __make_or_panic(value: f64) -> Self {
+                return match Self::try_make(value) {
+                    Ok(value) => value,
+                    Err(_) => {
+                        core::panic!("Meters: value rejected")
+                    }
+                };
+            }
         }
         impl MetersItems {
             #[must_use]
@@ -315,8 +327,7 @@ mod __meters {
                     typekin::proof::FloatKind::F64,
                 )
                 .with_extremes(Self(-f64::INFINITY), Self(f64::INFINITY))
-                .with_domain_dsl("_")
-                .with_declaration(13240656231621316972u64);
+                .with_domain_dsl("_");
         }
         impl AsRef<f64> for Meters {
             #[inline(always)]
@@ -539,6 +550,26 @@ mod __meters {
                 return typekin::facet::Unary::<Token>::neg(self);
             }
         }
+        impl core::fmt::LowerExp for Meters {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                let raw = Self::raw(*self);
+                return core::fmt::LowerExp::fmt(&raw, f);
+            }
+        }
+        impl core::fmt::UpperExp for Meters {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                let raw = Self::raw(*self);
+                return core::fmt::UpperExp::fmt(&raw, f);
+            }
+        }
         impl PartialEq<f64> for Meters
         where
             f64: Copy,
@@ -659,26 +690,6 @@ mod __meters {
                 rhs: &Self,
             ) -> bool {
                 return Self::raw(*self) >= Self::raw(*rhs);
-            }
-        }
-        impl core::fmt::LowerExp for Meters {
-            #[inline(always)]
-            fn fmt(
-                &self,
-                f: &mut core::fmt::Formatter<'_>,
-            ) -> core::fmt::Result {
-                let raw = Self::raw(*self);
-                return core::fmt::LowerExp::fmt(&raw, f);
-            }
-        }
-        impl core::fmt::UpperExp for Meters {
-            #[inline(always)]
-            fn fmt(
-                &self,
-                f: &mut core::fmt::Formatter<'_>,
-            ) -> core::fmt::Result {
-                let raw = Self::raw(*self);
-                return core::fmt::UpperExp::fmt(&raw, f);
             }
         }
         impl core::iter::Sum for Meters {
@@ -1254,6 +1265,18 @@ mod __key {
             pub const fn try_make(it: f64) -> Result<Self, f64> {
                 return Ok(KeyItems::or_panic(it));
             }
+            #[doc(hidden)]
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn __make_or_panic(value: f64) -> Self {
+                return match Self::try_make(value) {
+                    Ok(value) => value,
+                    Err(_) => {
+                        core::panic!("Key: value rejected")
+                    }
+                };
+            }
         }
         impl KeyItems {
             #[must_use]
@@ -1273,8 +1296,7 @@ mod __key {
                     typekin::proof::FloatKind::F64,
                 )
                 .with_extremes(Self(-f64::INFINITY), Self(f64::INFINITY))
-                .with_domain_dsl("_")
-                .with_declaration(7476398981927485017u64);
+                .with_domain_dsl("_");
         }
         impl AsRef<f64> for Key {
             #[inline(always)]
@@ -1518,6 +1540,26 @@ mod __key {
                 return typekin::facet::Unary::<Token>::neg(self);
             }
         }
+        impl core::fmt::LowerExp for Key {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                let raw = Self::raw(*self);
+                return core::fmt::LowerExp::fmt(&raw, f);
+            }
+        }
+        impl core::fmt::UpperExp for Key {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                let raw = Self::raw(*self);
+                return core::fmt::UpperExp::fmt(&raw, f);
+            }
+        }
         impl PartialEq<Key> for Key
         where
             Key: Copy,
@@ -1547,26 +1589,6 @@ mod __key {
                         *rhs,
                     ),
                 ));
-            }
-        }
-        impl core::fmt::LowerExp for Key {
-            #[inline(always)]
-            fn fmt(
-                &self,
-                f: &mut core::fmt::Formatter<'_>,
-            ) -> core::fmt::Result {
-                let raw = Self::raw(*self);
-                return core::fmt::LowerExp::fmt(&raw, f);
-            }
-        }
-        impl core::fmt::UpperExp for Key {
-            #[inline(always)]
-            fn fmt(
-                &self,
-                f: &mut core::fmt::Formatter<'_>,
-            ) -> core::fmt::Result {
-                let raw = Self::raw(*self);
-                return core::fmt::UpperExp::fmt(&raw, f);
             }
         }
         impl core::iter::Sum for Key {

@@ -7,10 +7,10 @@ Read the affected contracts, not the entire tree. Source paths beginning with `s
 - [Project boundaries](project.md) — Start here for crate ownership, entry points and a worked text validation example.
 - [Macro sources](sources.md) — Find the parser, emitter, shared table, proof engine or consumer test.
 - [Typekin type invariants](backed-types.md) — Shape, ownership, validation, raw access, Default and Serde.
-- [Hiding and literal macros](hiding.md) — Path anchoring, carriers, public exports and compile-time literal validation.
+- [Hiding and literals](hiding.md) — Path anchoring, carriers and compile-time literal validation.
 - [Friends and comparisons](friends.md) — Declaration syntax, capabilities, consuming conversion and comparison impls.
 - [Constness and nightly features](constness.md) — What konst selects, validation, float math, the nightly feature and Step.
-- [Expansion modes and facet traits](facets.md) — Stable facet, nightly facet and inline placement, dispatch and per-family overrides.
+- [Expansion modes and facet traits](facets.md) — Stable and nightly placement, facet dispatch and per-family overrides.
 
 ## Integral and float
 

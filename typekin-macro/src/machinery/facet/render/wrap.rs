@@ -62,6 +62,7 @@ use crate::machinery::lib::Named as _;
 use crate::machinery::values::Num;
 use crate::typ::text::methods::{
     TextGroup,
+    TextReads,
     TextSite,
 };
 
@@ -589,29 +590,30 @@ fn counter(variant: Variant) -> TokenStream {
 /// The traits for text. `Text` is for all of them. `TextString` and `TextEdit`
 /// are for types with a `String`, and need the feature `alloc`.
 fn text(variant: Variant) -> TokenStream {
-    let site = TextSite {
+    let edits = TextSite {
         take: quote! { Typekin::raw(self) },
-        read: quote! { <Self as TextString>::as_string(self) },
-        text: quote! { <Self as Text>::as_str(self) },
         build: quote! { Self::try_construct },
         appended: None,
         error: quote! { Self::Error },
-        visibility: None,
-        konst: None,
-        access_konst: None,
-        vec: quote! { ::alloc::vec::Vec },
-    };
+    }
+    .edits();
     let group = |group: TextGroup| {
-        return site.methods(
+        let mut reads = TokenStream::new();
+        TextReads {
+            read: &quote! { <Self as TextString>::as_string(self) },
+            text: &quote! { <Self as Text>::as_str(self) },
+            visibility: None,
+            konst: None,
+        }
+        .emit(
             |it| it == group,
-            |form, name| format_ident!("{}{}", form.prefix(), name.name()),
+            |it| format_ident!("{}", it.name()),
+            &mut reads,
         );
+        return reads;
     };
-    let (reads, string_reads, edits) = (
-        group(TextGroup::Read),
-        group(TextGroup::StringRead),
-        group(TextGroup::Edit),
-    );
+    let (reads, string_reads) =
+        (group(TextGroup::Read), group(TextGroup::StringRead));
     let konst = variant.konst();
     let typekin = variant.bound(quote! { Typekin });
     let text = variant.bound(quote! { Text });
@@ -641,6 +643,12 @@ fn text(variant: Variant) -> TokenStream {
         pub #konst trait TextString: #text + #string {
             #as_string_doc
             fn as_string(&self) -> &::alloc::string::String;
+
+            #[must_use]
+            #[inline(always)]
+            fn into_bytes(self) -> ::alloc::vec::Vec<::core::primitive::u8> {
+                return Typekin::raw(self).into_bytes();
+            }
 
             #string_reads
         }

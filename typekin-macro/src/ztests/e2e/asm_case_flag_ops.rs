@@ -58,21 +58,10 @@ pub fn raw_flag_enum_union_twice() -> u8 {
 
 #[unsafe(no_mangle)]
 #[inline(never)]
-#[allow(
-    clippy::unnecessary_literal_unwrap,
-    reason = "the facet crate's fail uses Option::expect"
-)]
 #[track_caller]
 pub fn raw_flag_value_union(lhs: u8) -> u8 {
     let bits = lhs | 0b100;
     if !grant_valid(bits) {
-        // With the value on the left the facet crate's BitOrRhs finishes
-        // through `fail`; the enum's own `|` above calls the inherent
-        // `from_bits_retain` in both stable modes.
-        if crate::WITH_FACET {
-            match Option::<core::convert::Infallible>::None
-                .expect("GrantValue: value rejected by grant_valid") {}
-        }
         panic!("GrantValue: value rejected by grant_valid");
     }
     return bits;

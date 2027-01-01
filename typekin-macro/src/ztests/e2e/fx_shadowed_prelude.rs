@@ -284,7 +284,7 @@ pub(crate) mod shadowed {
     #[typekin::integral(
         domain = ..=1000,
         error = ScoreError,
-        with = [serde, display, checked_all, fmt_binary, fmt_hex_lower],
+        overlay = [serde, display, checked_all, number_format],
         friend = [
             Within for Percent,
             Make for Small,
@@ -296,17 +296,15 @@ pub(crate) mod shadowed {
 
     #[typekin::integral(
         konst = false,
-        overlay = checked,
+        overlay = [checked, serde],
         domain = ..=1000,
         error = GaugeError,
-        with = serde,
         friend = Within for Percent,
     )]
     pub(crate) struct Gauge(u16);
 
     #[cfg(feature = "nightly")]
     #[typekin::integral(
-        without = external,
         overlay = step,
     )]
     #[derive(Default)]
@@ -316,7 +314,7 @@ pub(crate) mod shadowed {
         return raw % 2 == 0;
     }
 
-    #[typekin::integral(domain = self::is_even(_), with = default_or_panic)]
+    #[typekin::integral(domain = self::is_even(_), overlay = default_or_panic)]
     pub(crate) struct Even(u8);
 
     #[typekin::integral(
@@ -334,10 +332,10 @@ pub(crate) mod shadowed {
     )]
     pub(crate) struct Total(i32);
 
-    #[typekin::integral(domain = ..=100, prove = [div, rem])]
+    #[typekin::integral(domain = ..=100)]
     pub(crate) struct Enumerated(u32);
 
-    pub(crate) const FIVE: Score = score!(5);
+    pub(crate) const FIVE: Score = typekin::lit!(5 as Score);
 
     #[typekin::tree(
         pub(crate) Direction {
@@ -376,7 +374,8 @@ pub(crate) mod shadowed {
     )]
     pub(crate) struct Packet<U: Unit>(u32);
 
-    pub(crate) const FIRST_PACKET: Packet<Byte> = packet!(const 1);
+    pub(crate) const FIRST_PACKET: Packet<Byte> =
+        typekin::lit!(const 1 as Packet<_>);
 
     #[typekin::counter(domain = 1..=3)]
     pub(crate) struct Retry(u8);
@@ -390,7 +389,7 @@ pub(crate) mod shadowed {
     #[typekin::point(konst = false, produce = i64)]
     pub(crate) struct Instant(i64);
 
-    #[typekin::nominal(with = display)]
+    #[typekin::nominal(overlay = display)]
     pub(crate) struct Port(u16);
 
     #[typekin::sequential(konst = false, domain = ..=200)]
@@ -399,10 +398,10 @@ pub(crate) mod shadowed {
     #[typekin::wrapping(konst = false, domain = 1..)]
     pub(crate) struct Serial(u32);
 
-    #[typekin::integral(konst = false, with = core_ascii)]
+    #[typekin::integral(konst = false, overlay = core_ascii)]
     pub(crate) struct Ascii(u8);
 
-    #[typekin::ieee_float(domain = 0.0..=1.0, with = [display, serde])]
+    #[typekin::ieee_float(domain = 0.0..=1.0, overlay = [display, serde])]
     pub(crate) struct Ratio(f64);
 
     #[typekin::ieee_float(
@@ -420,7 +419,7 @@ pub(crate) mod shadowed {
     #[typekin::bitflag(
         repr = u8,
         serde = auto,
-        with = display,
+        overlay = display,
         friend = Bit for u8,
         tree = FlagState {
             Enabled,
@@ -444,13 +443,13 @@ pub(crate) mod shadowed {
         High = 2,
     }
 
-    #[typekin::bitflag(repr = u16, without = external)]
+    #[typekin::bitflag(repr = u16)]
     pub(crate) enum Mode {
         Fast = 1,
         Safe = 2,
     }
 
-    #[typekin::packed(repr = u16, with = [ord, serde])]
+    #[typekin::packed(repr = u16, overlay = [ordering, serde])]
     pub(crate) struct Inner {
         #[bits(0..4)]
         pub(crate) small: Small,
@@ -460,7 +459,7 @@ pub(crate) mod shadowed {
         pub(crate) flag: bool,
     }
 
-    #[typekin::packed(repr = u32, with = non_zero, error = HeaderError)]
+    #[typekin::packed(repr = u32, overlay = non_zero, error = HeaderError)]
     pub(crate) struct Header {
         #[bits(16..32)]
         pub(crate) inner: Inner,
@@ -527,7 +526,7 @@ pub(crate) mod shadowed_text {
 
     #[typekin::text(
         domain = {"draft", "published"},
-        with = serde,
+        overlay = serde,
         tree = TextState {
             Checked,
             Unchecked,
@@ -539,7 +538,7 @@ pub(crate) mod shadowed_text {
     #[typekin::text(
         domain = self::is_slug(_),
         error = SlugError,
-        with = [serde, default_or_panic],
+        overlay = [serde, default_or_panic],
         friend = Make for Tag,
     )]
     pub(crate) struct Slug(String);
@@ -553,16 +552,15 @@ pub(crate) mod shadowed_text {
     }
 
     #[typekin::text(
-        without = external,
         domain = self::is_short(_),
-        with = default_or_panic,
+        overlay = default_or_panic,
     )]
     pub(crate) struct Short(String);
 
-    #[typekin::text(without = external)]
+    #[typekin::text]
     #[derive(Default)]
     pub(crate) struct Plain(String);
 
-    #[typekin::text(std = false, domain = self::is_slug(_), with = serde)]
+    #[typekin::text(std = false, domain = self::is_slug(_), overlay = serde)]
     pub(crate) struct AllocSlug(String);
 }

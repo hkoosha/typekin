@@ -1,8 +1,9 @@
-//! The enumeration that proves `prove` entries over callbacks, against Rust's
-//! own arithmetic: `apply` on every operand of `u8` and `i8` and on sampled
-//! operands of wider types, and `closed` against a search of every operand
-//! pair over fixed and sampled sets of valid values. Loops over generated
-//! tables of cases are deliberate here.
+//! The enumeration that proves operations under your own functions, against
+//! Rust's own arithmetic: `apply` on every operand of `u8` and `i8` and on
+//! sampled operands of wider types, and `closed` against a search of every
+//! operand pair over fixed and sampled sets of valid values. For 8-bit types
+//! the search also checks both loops, `closed_bytes` and `closed_any`. Loops
+//! over generated tables of cases are deliberate here.
 
 /// What Rust's own methods give for an operation.
 #[cfg(test)]
@@ -166,15 +167,16 @@ mod enumeration {
         U8,
         WIDE,
     };
-    use crate::IntValue;
     use crate::internal::closure::{
-        Counterexample,
         IntOp,
         Operand,
         OverflowPolicy,
+        Question,
         Values,
         apply,
         closed,
+        closed_any,
+        closed_bytes,
     };
 
     const POLICIES: [OverflowPolicy; 3] = [
@@ -282,16 +284,6 @@ mod enumeration {
                 });
             return self.sorted(near.collect());
         }
-
-        fn value(
-            self,
-            raw: u128,
-        ) -> IntValue {
-            return match self.signed {
-                true => IntValue::new(raw as i128),
-                false => IntValue::gte0(raw),
-            };
-        }
     }
 
     /// `apply` and the reference agree on `operands` of `ty`, each with each,
@@ -347,50 +339,35 @@ mod enumeration {
         return binary.chain(shifts).chain(unary).collect();
     }
 
-    /// The first counterexample over `valid`, found pair by pair with the
-    /// reference: the left operands from the smallest, then the right ones.
+    /// Whether no result leaves `valid`, tried pair by pair with the reference.
     fn searched(
         ty: Primitive,
         valid: &[u128],
-        (op, operand): (IntOp, Operand),
-        policy: OverflowPolicy,
-    ) -> Option<Counterexample> {
-        let rights = match operand {
+        Question { op, rhs, policy }: Question,
+    ) -> bool {
+        let rights = match rhs {
             Operand::Valid => valid.to_vec(),
             Operand::Every => ty.every(),
             Operand::ShiftAmount => (0..=u128::from(ty.bits)).collect(),
             Operand::Unary => vec![0],
         };
-        for &lhs in valid {
-            for &rhs in &rights {
+        return valid.iter().all(|&lhs| {
+            return rights.iter().all(|&rhs| {
                 let Some(result) = (ty.result)(op, policy, lhs, rhs)
                 else {
-                    continue;
+                    return true;
                 };
                 let found = valid.binary_search_by_key(&ty.key(result), |it| {
                     return ty.key(*it);
                 });
-                if found.is_err() {
-                    return Some(Counterexample {
-                        lhs: ty.value(lhs),
-                        rhs: match operand {
-                            Operand::Unary => None,
-                            Operand::ShiftAmount => Some(IntValue::gte0(rhs)),
-                            Operand::Valid | Operand::Every => {
-                                Some(ty.value(rhs))
-                            }
-                        },
-                        result: ty.value(result),
-                    });
-                }
-            }
-        }
-        return None;
+                return found.is_ok();
+            });
+        });
     }
 
-    /// `closed` finds what `searched` finds, for every operation, right
+    /// `closed` answers what `searched` finds, for every operation, right
     /// operand, and policy over `valid`, which is sorted; returns how many
-    /// were closed.
+    /// were closed. On 8-bit types both loops have to agree.
     fn assert_closed(
         ty: Primitive,
         valid: &[u128],
@@ -403,18 +380,28 @@ mod enumeration {
             values.insert(*value);
         }
         let mut count = 0;
-        for operation in operations(ty) {
+        for (op, rhs) in operations(ty) {
             for policy in POLICIES {
-                let (op, operand) = operation;
-                let expected = searched(ty, valid, operation, policy);
-                let actual = closed(&values, op, policy, operand);
-                count += usize::from(expected.is_none());
+                let question = Question { op, rhs, policy };
+                let expected = searched(ty, valid, question);
+                count += usize::from(expected);
+                let mut answers = vec![
+                    closed(&values, question),
+                    closed_any(&values, question),
+                ];
+                if ty.bits == 8
+                    && matches!(rhs, Operand::Valid | Operand::Every)
+                {
+                    answers.push(closed_bytes(&values, question));
+                }
 
-                assert_eq!(
-                    actual, expected,
-                    "{op:?} {operand:?} under {policy:?}, signed {}, {} bits",
-                    ty.signed, ty.bits
-                );
+                for actual in answers {
+                    assert_eq!(
+                        actual, expected,
+                        "{question:?}, signed {}, {} bits",
+                        ty.signed, ty.bits
+                    );
+                }
             }
         }
         return count;
@@ -428,6 +415,27 @@ mod enumeration {
         let mut values = ty.every();
         values.retain(|it| valid(*it as i128));
         return values;
+    }
+
+    #[test]
+    fn question_survives_its_code() {
+        let rights = [
+            Operand::Valid,
+            Operand::Every,
+            Operand::ShiftAmount,
+            Operand::Unary,
+        ];
+        for op in BINARY.into_iter().chain(SHIFTS).chain(UNARY) {
+            for rhs in rights {
+                for policy in POLICIES {
+                    let question = Question { op, rhs, policy };
+
+                    let decoded = Question::of_code(question.code());
+
+                    assert_eq!(decoded, question);
+                }
+            }
+        }
     }
 
     #[test]

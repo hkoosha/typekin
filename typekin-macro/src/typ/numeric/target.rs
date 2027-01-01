@@ -263,12 +263,6 @@ impl NumericTarget {
         return quote! { #ident #arguments };
     }
 
-    /// Only the generic arguments, such as `<D>`.
-    pub(crate) fn arguments(&self) -> TokenStream {
-        let (_, arguments, _) = self.generics.split_for_impl();
-        return quote! { #arguments };
-    }
-
     /// The generic parameters and the `where` of an impl for this type. More of
     /// both can be added.
     pub(crate) fn impl_header(

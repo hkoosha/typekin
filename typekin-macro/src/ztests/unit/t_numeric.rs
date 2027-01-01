@@ -113,7 +113,7 @@ mod tests {
 
         assert_eq!(
             error.to_string(),
-            "`delta` takes only the overlays `delta` and `unsafe`"
+            "`delta` takes only the overlays `delta`, `unsafe`, and features"
         );
         assert_eq!(error.span().start().line, 1, "{input}");
         assert_eq!(
@@ -198,53 +198,102 @@ mod tests {
     }
 
     #[test]
-    fn unknown_flags_are_rejected_at_the_flag() {
-        for flag in [
+    fn unknown_names_are_rejected_at_the_name() {
+        for name in [
             "clone",
             "copy",
-            "display_names",
             "domain_consts",
-            "fn_math_add",
-            "fn_op_eq",
-            "friend",
+            "fmt_binary",
             "math_add",
             "range",
         ] {
-            let input = format!("with = {flag}");
+            for (key, expected) in [
+                ("overlay", "unknown overlay"),
+                ("without", "unknown part"),
+            ] {
+                let input = format!("{key} = {name}");
+                let this = syn::parse_str::<Cfg>(&input);
+                assert!(this.is_err(), "{input}");
+                let error = this.unwrap_err();
+
+                assert_eq!(error.to_string(), expected, "{input}");
+                assert_eq!(
+                    error.span().start().column,
+                    input.find(name).unwrap(),
+                    "{input}",
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn overlay_takes_no_part_that_only_without_knows() {
+        for name in [
+            "hash",
+            "binary",
+            "serialize",
+            "add",
+            "math_ops",
+            "assign_ops",
+            "proven",
+            "non_zero",
+            "map",
+        ] {
+            let input = format!("overlay = {name}");
+            let this = syn::parse_str::<Cfg>(&input);
+            assert!(this.is_err(), "{input}");
+
+            assert_eq!(this.unwrap_err().to_string(), "unknown overlay");
+            let input = format!("without = {name}");
+            assert!(syn::parse_str::<Cfg>(&input).is_ok(), "{input}");
+        }
+    }
+
+    #[test]
+    fn without_takes_no_overlay_that_is_no_feature() {
+        for name in [
+            "sequential",
+            "nominal",
+            "plain_storage",
+            "checked",
+            "step",
+            "unsafe",
+        ] {
+            let input = format!("overlay = display, without = {name}");
             let this = syn::parse_str::<Cfg>(&input);
             assert!(this.is_err(), "{input}");
             let error = this.unwrap_err();
 
-            assert_eq!(error.to_string(), "unknown flag", "{input}");
+            assert_eq!(error.to_string(), "unknown part", "{input}");
             assert_eq!(
                 error.span().start().column,
-                input.find(flag).unwrap(),
+                input.find(name).unwrap(),
                 "{input}",
             );
         }
     }
 
     #[test]
-    fn with_and_without_reject_an_unknown_flag() {
-        for key in [
-            "with",
-            "without",
+    fn an_overlay_takes_no_body() {
+        for input in [
+            "overlay = sequential {}",
+            "overlay = [sequential { without = ord }]",
+            "overlay = [display {}]",
         ] {
-            let input = format!("{key} = domain_consts");
-            let this = syn::parse_str::<Cfg>(&input);
+            let this = syn::parse_str::<Cfg>(input);
             assert!(this.is_err(), "{input}");
 
             assert_eq!(
-                this.unwrap_err().to_string(),
-                "unknown flag",
-                "{input}"
+                this.unwrap_err().span().start().column,
+                input.find('{').unwrap(),
+                "{input}",
             );
         }
     }
 
     #[test]
     fn core_ascii_rejects_a_type_other_than_u8() {
-        let input = "konst = false, with = core_ascii";
+        let input = "konst = false, overlay = core_ascii";
         let source = "struct Wide(u16);";
         let error = item_error(input, source);
 
@@ -266,63 +315,24 @@ mod tests {
     }
 
     #[test]
-    fn rejects_with_non_zero_at_the_flag() {
-        let input = "domain = ..=100, with = non_zero";
-        let this = syn::parse_str::<Cfg>(input);
-        assert!(this.is_err(), "{input}");
-        let error = this.err().unwrap();
-
-        assert_eq!(
-            error.to_string(),
-            "`with = non_zero` is not supported; exclude zero in the \
-            `domain` instead",
-        );
-        assert_eq!(
-            error.span().start().column,
-            input.find("non_zero").unwrap(),
-            "{input}",
-        );
-    }
-
-    #[test]
-    fn rejects_with_non_zero_in_an_overlay() {
-        let input = "without = non_zero, overlay = int { with = non_zero }";
-        let this = syn::parse_str::<Cfg>(input);
-        assert!(this.is_err(), "{input}");
-        let error = this.err().unwrap();
-
-        assert_eq!(
-            error.to_string(),
-            "`with = non_zero` is not supported; exclude zero in the \
-            `domain` instead",
-        );
-        assert_eq!(
-            error.span().start().column,
-            input.rfind("non_zero").unwrap(),
-            "{input}",
-        );
-    }
-
-    #[test]
-    fn storage_that_changes_the_primitive_rejects_as_ref() {
-        for storage in [
-            "enum",
-            "narrow",
-            "niche",
+    fn storage_that_changes_the_primitive_drops_as_ref() {
+        for (storage, lends) in [
+            ("enum_storage", false),
+            ("narrow_storage", false),
+            ("niche_storage", false),
+            ("plain_storage", true),
         ] {
-            let input = format!(
-                "domain = ..=100, overlay = {storage}_storage, with = as_ref"
-            );
-            let error = item_error(&input, "struct Percent(u32);");
+            let input =
+                format!("domain = ..=100, overlay = [conversions, {storage}]");
+            let source = "struct Percent(u32);";
+            let expansion = item_expansion(&input, source).to_string();
 
             assert_eq!(
-                error,
-                format!(
-                    "as_ref cannot borrow the raw value of {storage} storage; use \
-                    the `plain_storage` overlay to keep the primitive"
-                ),
-                "{input}",
+                expansion.contains(":: convert :: AsRef <"),
+                lends,
+                "{input}"
             );
+            assert!(expansion.contains(":: convert :: From <"), "{input}");
         }
     }
 
@@ -566,7 +576,7 @@ mod tests {
 
     #[test]
     fn plain_facet_type_needs_no_generated_prose() {
-        let input = "with = external";
+        let input = "";
         let source = "struct Code(u32);";
         let expansion = item_expansion(input, source).to_string();
 
@@ -701,7 +711,7 @@ mod tests {
             "error = ()",
             "friend = u8",
             "konst = false",
-            "noun = \"a\"",
+            "message = \"a\"",
             "overlay = int",
         ] {
             let input = format!("{setting}, {setting}");
@@ -719,31 +729,36 @@ mod tests {
     }
 
     #[test]
-    fn duplicate_flags_report_the_repeated_identifier() {
-        let input = "with = [display, display, not_a_flag]";
-        let parsed = syn::parse_str::<Cfg>(input);
-        let error = parsed.unwrap_err();
+    fn repeated_names_are_rejected_at_the_repetition() {
+        for (input, repeated, expected) in [
+            (
+                "overlay = [display, serde, Display]",
+                "Display",
+                "duplicated overlay",
+            ),
+            (
+                "without = [lower_hex, add, LowerHex]",
+                "LowerHex",
+                "duplicated part",
+            ),
+        ] {
+            let parsed = syn::parse_str::<Cfg>(input);
+            let error = parsed.unwrap_err();
 
-        assert_eq!(error.to_string(), "duplicated flags", "{input}");
-        assert_eq!(
-            error.span().start().column,
-            input.rfind("display").unwrap(),
-            "{input}",
-        );
+            assert_eq!(error.to_string(), expected, "{input}");
+            assert_eq!(
+                error.span().start().column,
+                input.find(repeated).unwrap(),
+                "{input}",
+            );
+        }
     }
 
     #[test]
-    fn unknown_flag_precedes_a_later_duplicate() {
-        let input = "with = [not_a_flag, display, display]";
-        let parsed = syn::parse_str::<Cfg>(input);
-        let error = parsed.unwrap_err();
+    fn a_group_and_its_part_are_no_repetition() {
+        let input = "without = [number_format, binary]";
 
-        assert_eq!(error.to_string(), "unknown flag", "{input}");
-        assert_eq!(
-            error.span().start().column,
-            input.find("not_a_flag").unwrap(),
-            "{input}",
-        );
+        assert!(syn::parse_str::<Cfg>(input).is_ok(), "{input}");
     }
 
     #[test]
@@ -770,10 +785,7 @@ mod tests {
 
     #[test]
     fn point_overlay_preserves_circular_ordering_restriction() {
-        let input = "
-            overlay = [circular {}, point {}],
-            with = ord
-        ";
+        let input = "overlay = [circular, point, ordering]";
         let this = syn::parse_str::<Cfg>(input);
         let error = this.unwrap_err();
 
@@ -781,23 +793,23 @@ mod tests {
     }
 
     #[test]
-    fn wrapping_arithmetic_uses_wrapping_methods_at_runtime() {
-        let input = "without = external, konst = false, overlay = wrapping";
+    fn wrapping_overlay_selects_wrapping_arithmetic_at_runtime() {
+        let input = "konst = false, overlay = wrapping";
         let expansion = expansion_of(input);
 
         assert!(
-            expansion.contains("lhs . wrapping_add (rhs)"),
+            expansion.contains("type Arith = :: typekin :: facet :: Wrapping"),
             "{input}: {expansion}"
         );
     }
 
     #[test]
-    fn const_wrapping_arithmetic_uses_wrapping_methods() {
-        let input = "without = external, overlay = wrapping";
+    fn wrapping_overlay_selects_const_wrapping_arithmetic() {
+        let input = "overlay = wrapping";
         let expansion = expansion_of(input);
 
         assert!(
-            expansion.contains("lhs . wrapping_add (rhs)"),
+            expansion.contains("type Arith = :: typekin :: facet :: Wrapping"),
             "{input}: {expansion}"
         );
     }
@@ -828,18 +840,6 @@ mod tests {
     }
 
     #[test]
-    fn rejects_assignment_when_operations_report_failure() {
-        let input = "konst = false, overlay = checked, with = assign";
-        let parsed = syn::parse_str::<Cfg>(input);
-        let error = parsed.unwrap_err();
-
-        assert_eq!(
-            error.to_string(),
-            "assign cannot report failure; the `checked` overlay removes assignment operators",
-        );
-    }
-
-    #[test]
     fn nested_integral_configuration_uses_overlay_parser() {
         struct Nested(Cfg);
 
@@ -851,7 +851,7 @@ mod tests {
             }
         }
 
-        let input = "overlay = circular { with = core_bits }";
+        let input = "overlay = [circular, core_methods]";
         let this = syn::parse_str::<Nested>(input);
         assert!(this.is_ok(), "{input}");
         let config = this.unwrap().0;
@@ -862,7 +862,7 @@ mod tests {
 
     #[test]
     fn rejects_unknown_overlay() {
-        let input = "overlay = affine {}";
+        let input = "overlay = affine";
         let error = syn::parse_str::<Cfg>(input)
             .expect_err("unknown overlays should be rejected");
 
@@ -917,29 +917,8 @@ mod tests {
     }
 
     #[test]
-    fn produce_rejects_assignment_operators() {
-        for produce in [
-            "Point::into_offset(_) -> Offset",
-            "u8",
-        ] {
-            let input = format!("produce = {produce}, with = assign");
-            let this = syn::parse_str::<Cfg>(&input);
-            assert!(this.is_err(), "{input}");
-
-            assert_eq!(
-                this.unwrap_err().to_string(),
-                "produce cannot generate assignment operators",
-                "{input}",
-            );
-        }
-    }
-
-    #[test]
-    fn rejects_linear_ordering_in_circular_overlay() {
-        let input = "
-            overlay = circular {},
-            with = [ord]
-        ";
+    fn rejects_ordering_beside_circular_at_its_name() {
+        let input = "overlay = [circular, ordering]";
         let error = syn::parse_str::<Cfg>(input)
             .expect_err("circular ordering must not be enabled");
 
@@ -947,32 +926,11 @@ mod tests {
             error.to_string(),
             "circular overlays do not support linear ordering",
         );
-    }
-
-    #[test]
-    fn a_comparison_flag_rejects_the_removal_of_one_it_needs() {
-        for (flag, needed) in [
-            ("eq", "partial_eq"),
-            ("ord", "eq"),
-            ("ord", "partial_ord"),
-            ("partial_ord", "partial_eq"),
-        ] {
-            let input = format!("with = {flag}, without = {needed}");
-            let this = syn::parse_str::<Cfg>(&input);
-            assert!(this.is_err(), "{input}");
-            let error = this.unwrap_err();
-
-            assert_eq!(
-                error.to_string(),
-                format!("`{flag}` needs `{needed}`; remove both"),
-                "{input}",
-            );
-            assert_eq!(
-                error.span().start().column,
-                input.find(flag).unwrap(),
-                "{input}",
-            );
-        }
+        assert_eq!(
+            error.span().start().column,
+            input.find("ordering").unwrap(),
+            "{input}",
+        );
     }
 
     #[test]
@@ -1041,7 +999,7 @@ mod tests {
 
     #[test]
     fn rejects_bit_access_on_a_signed_type() {
-        let input = "with = bit_access";
+        let input = "overlay = bit_access";
         let source = "struct Signed(i16);";
         let error = item_failure(input, source);
 
@@ -1054,55 +1012,6 @@ mod tests {
             input.find("bit_access").unwrap(),
             "{input}",
         );
-    }
-
-    #[test]
-    fn reports_ord_without_partial_ord_at_the_request() {
-        let input = "overlay = nominal, with = ord";
-        let parsed = syn::parse_str::<Cfg>(input);
-        let error = parsed.unwrap_err();
-
-        assert_eq!(error.to_string(), "`ord` needs `partial_ord`; remove both");
-        assert_eq!(
-            error.span().start().column,
-            input.rfind("ord").unwrap(),
-            "{input}",
-        );
-    }
-
-    #[test]
-    fn rejects_assign_without_a_binary_operator() {
-        let input = "overlay = nominal, with = assign";
-        let config = parse_test_config(input);
-        let item = syn::parse_str::<syn::ItemStruct>("struct Code(u32);");
-        assert!(item.is_ok(), "{input}");
-        let expansion = ekran(Box::new(config), item.unwrap());
-        let error = expansion.unwrap_err();
-
-        assert_eq!(
-            error.to_string(),
-            "assign adds an assignment beside each binary operator with a \
-            `Self` output, and this configuration generates none",
-        );
-        assert_eq!(
-            error.span().start().column,
-            input.find("assign").unwrap(),
-            "{input}",
-        );
-    }
-
-    #[test]
-    fn rejects_assign_when_no_friend_can_take_the_operator() {
-        let input = "overlay = point, without = self_math, with = assign";
-        let source = "struct Stamp(u32);";
-        let error = item_failure(input, source);
-
-        assert_eq!(
-            error.to_string(),
-            "assign adds an assignment beside each binary operator with a \
-            `Self` output, and this configuration generates none",
-        );
-        assert_eq!(error.span().start().column, input.find("assign").unwrap());
     }
 
     #[test]
@@ -1243,11 +1152,11 @@ mod tests {
 
     #[test]
     fn track_caller_follows_what_a_body_can_do() {
-        let input = "without = external, konst = false";
+        let input = "konst = false";
         let expansion = expansion_of(input);
         let overflowing = head_of(&expansion, "shl");
         let bitwise = head_of(&expansion, "not");
-        let unvalidated = head_of(&expansion, "result_or_panic");
+        let unvalidated = head_of(&expansion, "or_panic");
 
         assert!(
             overflowing.contains("# [track_caller]"),
@@ -1274,7 +1183,7 @@ mod tests {
 
     #[test]
     fn primitive_left_rejects_a_primitive_without_rel_at_the_flag() {
-        let input = "overlay = sequential, with = primitive_left";
+        let input = "overlay = [sequential, primitive_left]";
         let error = item_failure(input, "struct Ticket(u16);");
 
         assert_eq!(
@@ -1311,7 +1220,7 @@ mod tests {
         assert_eq!(
             error.to_string(),
             "`Default` cannot be derived with a function in the domain; use \
-            `with = default_or_panic` for a `Default` that panics when \
+            `overlay = default_or_panic` for a `Default` that panics when \
             validation rejects 0, or implement `Default` by hand",
         );
         assert_eq!(
@@ -1336,13 +1245,13 @@ mod tests {
 
     #[test]
     fn default_or_panic_rejects_a_derived_default_at_the_derive() {
-        let input = "domain = self::is_small(_), with = default_or_panic";
+        let input = "domain = self::is_small(_), overlay = default_or_panic";
         let source = "#[derive(Default)] struct Small(u8);";
         let error = item_failure(input, source);
 
         assert_eq!(
             error.to_string(),
-            "`with = default_or_panic` generates `Default`; remove \
+            "`default_or_panic` generates `Default`; remove \
             `#[derive(Default)]`",
         );
         assert_eq!(
@@ -1354,7 +1263,7 @@ mod tests {
 
     #[test]
     fn default_or_panic_rejects_a_type_without_callbacks() {
-        let input = "domain = ..=9, with = default_or_panic";
+        let input = "domain = ..=9, overlay = default_or_panic";
         let source = "struct Digit(u8);";
         let error = item_failure(input, source);
 
@@ -1372,7 +1281,8 @@ mod tests {
 
     #[test]
     fn default_or_panic_rejects_a_domain_without_zero() {
-        let input = "domain = 1.. & self::is_small(_), with = default_or_panic";
+        let input =
+            "domain = 1.. & self::is_small(_), overlay = default_or_panic";
         let source = "struct Small(u8);";
         let error = item_error(input, source);
 
@@ -1385,8 +1295,8 @@ mod tests {
 
     #[test]
     fn default_or_panic_rejects_the_checked_overlay() {
-        let input = "konst = false, overlay = checked, domain = self::is_small(_), \
-            with = default_or_panic";
+        let input = "konst = false, domain = self::is_small(_), \
+            overlay = [checked, default_or_panic]";
         let parsed = syn::parse_str::<Cfg>(input);
         let error = parsed.unwrap_err();
 
@@ -1521,16 +1431,12 @@ mod tests {
         }
 
         #[test]
-        fn automatic_enum_storage_rejects_an_explicit_as_ref() {
-            let input = "domain = ..=100, overlay = unsafe, with = as_ref";
+        fn automatic_enum_storage_drops_as_ref() {
+            let input = "domain = ..=100, overlay = [unsafe, conversions]";
             let source = "struct Percent(u8);";
-            let error = item_error(input, source);
+            let expansion = item_expansion(input, source).to_string();
 
-            assert_eq!(
-                error,
-                "as_ref cannot borrow the raw value of enum storage; use \
-                the `plain_storage` overlay to keep the primitive",
-            );
+            assert!(!expansion.contains(":: convert :: AsRef"), "{expansion}");
         }
 
         #[test]
@@ -1796,20 +1702,15 @@ mod tests {
         }
 
         #[test]
-        fn rejects_as_ref() {
+        fn drops_as_ref() {
             let input = "
                 domain = ..=100,
-                overlay = [pattern_storage, unsafe],
-                with = as_ref
+                overlay = [pattern_storage, unsafe, conversions],
             ";
             let source = "struct Code(u32);";
-            let error = item_error(input, source);
+            let expansion = item_expansion(input, source).to_string();
 
-            assert_eq!(
-                error,
-                "as_ref cannot borrow the raw value of pattern storage; use \
-                the `plain_storage` overlay to keep the primitive",
-            );
+            assert!(!expansion.contains(":: convert :: AsRef"), "{expansion}");
         }
 
         #[test]
@@ -1855,7 +1756,7 @@ mod tests {
 
         #[test]
         fn wrapping_step_calls_no_unsafe_code_beside_vouching() {
-            let input = "overlay = [wrapping {}, step, unsafe]";
+            let input = "overlay = [wrapping, step, unsafe]";
             let source = "struct Code(u8);";
             let expansion = item_expansion(input, source);
 
@@ -1918,7 +1819,7 @@ mod storage_type {
 
     #[test]
     fn wrapping_overlay_keeps_the_primitive() {
-        let config = "konst = false, overlay = wrapping {}";
+        let config = "konst = false, overlay = wrapping";
         let storage = storage_of(config, "struct Sequence(u8);");
 
         assert_eq!(storage, "u8", "{config}");
@@ -1926,7 +1827,7 @@ mod storage_type {
 
     #[test]
     fn wrapping_overlay_takes_non_zero_storage() {
-        let config = "konst = false, overlay = wrapping {}, domain = 1..";
+        let config = "konst = false, overlay = wrapping, domain = 1..";
         let storage = storage_of(config, "struct Sequence(u16);");
 
         assert_eq!(storage, ":: core :: num :: NonZeroU16", "{config}");
@@ -1990,14 +1891,6 @@ mod storage_type {
         let storage = storage_of(config, "struct Code(u32);");
 
         assert_eq!(storage, ":: core :: num :: NonZeroU32", "{config}");
-    }
-
-    #[test]
-    fn explicit_as_ref_without_the_unsafe_overlay_keeps_the_primitive() {
-        let config = "domain = ..=100, with = as_ref";
-        let storage = storage_of(config, "struct Code(u32);");
-
-        assert_eq!(storage, "u32", "{config}");
     }
 
     /// Without the overlay `unsafe`, only a storage overlay changes the storage.
@@ -2072,15 +1965,15 @@ mod wording {
     }
 
     #[test]
-    fn noun_rejects_quotes_at_the_value() {
+    fn message_rejects_quotes_at_the_value() {
         for quote in [
             '"',
             '\'',
             '`',
         ] {
-            let noun = format!("{:?}", format!("retry {quote}limit{quote}"));
-            let input = format!("domain = 1..=10, noun = {noun}");
-            let error = error_at(&input, &noun);
+            let message = format!("{:?}", format!("retry {quote}limit{quote}"));
+            let input = format!("domain = 1..=10, message = {message}");
+            let error = error_at(&input, &message);
 
             assert_eq!(
                 error,
@@ -2094,18 +1987,8 @@ mod wording {
     }
 
     #[test]
-    fn message_rejects_a_backtick_at_the_key() {
-        let input = r#"domain = 1..=10, message = "use `1..=10`""#;
-        let error = error_at(input, r#""use"#);
-        assert_eq!(
-            error,
-            "failure messages never contain a quote or a backtick; remove '`'",
-        );
-    }
-
-    #[test]
-    fn noun_rejects_an_empty_string() {
-        let input = r#"domain = 1..=10, noun = """#;
+    fn message_rejects_an_empty_string() {
+        let input = r#"domain = 1..=10, message = """#;
         let error = error_at(input, r#""""#);
         assert_eq!(error, "failure message words cannot be empty");
     }
@@ -2118,8 +2001,8 @@ mod wording {
     }
 
     #[test]
-    fn noun_takes_a_string_literal() {
-        let input = "domain = 1..=10, noun = retry_limit";
+    fn message_takes_a_string_literal() {
+        let input = "domain = 1..=10, message = retry_limit";
         let parsed = syn::parse_str::<Cfg>(input);
         assert!(parsed.is_err(), "{input}");
     }
@@ -2387,5 +2270,349 @@ mod friend_grammar {
             error.to_string(),
             "declared under both `friend` and `mapped`; keep one"
         );
+    }
+}
+
+/// Which parts `overlay` and `without` turn on and off.
+#[cfg(test)]
+mod parts {
+    use syn::parse::Parser as _;
+
+    use crate::typ::numeric::cfg::{
+        Cfg,
+        Kind,
+    };
+    use crate::typ::numeric::flags::NumericFlag::{
+        self,
+        *,
+    };
+
+    /// Every feature with its parts, for integers.
+    const INTEGER: [(&str, &[NumericFlag]); 16] = [
+        ("debug", &[Debug]),
+        (
+            "equality",
+            &[
+                PartialEq,
+                Eq,
+                Hash,
+            ],
+        ),
+        (
+            "ordering",
+            &[
+                PartialOrd,
+                Ord,
+            ],
+        ),
+        (
+            "number_format",
+            &[
+                FmtBinary,
+                FmtOctal,
+                FmtHexLower,
+                FmtHexUpper,
+                FmtExpLower,
+                FmtExpUpper,
+            ],
+        ),
+        ("from_str", &[FromStr]),
+        (
+            "conversions",
+            &[
+                Into,
+                TryInto,
+                AsRef,
+            ],
+        ),
+        ("bit_access", &[BitAccess]),
+        (
+            "core_methods",
+            &[
+                CoreBits,
+                CoreBytes,
+                CoreMath,
+            ],
+        ),
+        ("display", &[Display]),
+        (
+            "serde",
+            &[
+                Serialize,
+                Deserialize,
+            ],
+        ),
+        ("primitive_left", &[PrimitiveLeft]),
+        (
+            "core_overflow",
+            &[
+                CoreWrapping,
+                CoreSaturating,
+                CoreOverflowing,
+                CoreStrict,
+            ],
+        ),
+        ("core_ascii", &[CoreAscii]),
+        ("checked_all", &[CheckedAll]),
+        ("default_or_panic", &[DefaultOrPanic]),
+        ("max_proof_budget", &[MaxProofBudget]),
+    ];
+
+    /// The features that are different for floats.
+    const FLOAT: [(&str, &[NumericFlag]); 3] = [
+        (
+            "number_format",
+            &[
+                FmtExpLower,
+                FmtExpUpper,
+            ],
+        ),
+        (
+            "core_methods",
+            &[
+                CoreFloat,
+                FloatMath,
+            ],
+        ),
+        (
+            "sum_ops",
+            &[
+                Sum,
+                Product,
+            ],
+        ),
+    ];
+
+    /// What only `without` takes.
+    const ONLY_WITHOUT: [(&str, &[NumericFlag]); 10] = [
+        (
+            "math_ops",
+            &[
+                MathAdd,
+                MathSub,
+                MathMul,
+                MathDiv,
+                MathRem,
+                MathNeg,
+            ],
+        ),
+        (
+            "bit_ops",
+            &[
+                MathAnd,
+                MathOr,
+                MathXor,
+                MathNot,
+                MathShl,
+                MathShr,
+            ],
+        ),
+        (
+            "assign_ops",
+            &[
+                AddAssign,
+                SubAssign,
+                MulAssign,
+                DivAssign,
+                RemAssign,
+                BitAndAssign,
+                BitOrAssign,
+                BitXorAssign,
+                ShlAssign,
+                ShrAssign,
+            ],
+        ),
+        (
+            "clamped",
+            &[
+                FnMakeClamped,
+                FnFromF64Clamped,
+            ],
+        ),
+        ("map", &[Map]),
+        ("self_math", &[SelfMath]),
+        ("self_bit", &[SelfBit]),
+        ("proven", &[Proven]),
+        ("non_zero", &[NonZero]),
+        ("bit_xor", &[MathXor]),
+    ];
+
+    /// The parts of a type with these settings.
+    fn parts_of(
+        input: &str,
+        kind: Kind,
+    ) -> Vec<NumericFlag> {
+        let parser = |it: syn::parse::ParseStream| Cfg::parse_root(it, kind);
+        let config = parser.parse_str(input);
+        assert!(config.is_ok(), "{input}");
+        return config.unwrap().flags.iter().collect();
+    }
+
+    /// What is in `all` but not in `some`.
+    fn missing(
+        all: &[NumericFlag],
+        some: &[NumericFlag],
+    ) -> Vec<NumericFlag> {
+        return all
+            .iter()
+            .copied()
+            .filter(|it| !some.contains(it))
+            .collect();
+    }
+
+    #[test]
+    fn a_feature_turns_on_exactly_its_parts() {
+        let before = parts_of("overlay = nominal", Kind::Int);
+        for (name, parts) in INTEGER {
+            let input = format!("overlay = [nominal, {name}]");
+            let after = parts_of(&input, Kind::Int);
+
+            assert_eq!(missing(&before, &after), [], "{input}");
+            assert_eq!(
+                missing(&after, &before),
+                missing(parts, &before),
+                "{input}"
+            );
+            assert_eq!(missing(parts, &after), [], "{input}");
+        }
+    }
+
+    #[test]
+    fn without_removes_exactly_the_parts_of_an_integer() {
+        for (name, parts) in INTEGER {
+            let with = format!("overlay = {name}");
+            let input = format!("{with}, without = {name}");
+            let (before, after) =
+                (parts_of(&with, Kind::Int), parts_of(&input, Kind::Int));
+
+            assert_eq!(missing(&before, &after), parts, "{input}");
+        }
+        let before = parts_of("", Kind::Int);
+        for (name, parts) in ONLY_WITHOUT {
+            let input = format!("without = {name}");
+            let after = parts_of(&input, Kind::Int);
+
+            assert_eq!(missing(&before, &after), parts, "{input}");
+        }
+    }
+
+    #[test]
+    fn without_removes_exactly_the_parts_of_a_float() {
+        let before = parts_of("math = std", Kind::TotalFloat);
+        for (name, parts) in FLOAT {
+            let input = format!("math = std, without = {name}");
+            let after = parts_of(&input, Kind::TotalFloat);
+
+            assert_eq!(missing(&before, &after), parts, "{input}");
+        }
+    }
+
+    #[test]
+    fn point_gets_the_methods_of_a_float_back() {
+        let input = "math = std, overlay = [point, core_methods, sum_ops]";
+        let parts = parts_of(input, Kind::IeeeFloat);
+        let expected = [
+            CoreFloat,
+            FloatMath,
+            Sum,
+            Product,
+        ];
+
+        assert_eq!(missing(&expected, &parts), [], "{input}");
+    }
+
+    #[test]
+    fn without_wins_in_every_position() {
+        for input in [
+            "without = binary, overlay = [nominal, number_format]",
+            "overlay = [nominal, number_format], without = binary",
+            "overlay = [number_format, int], without = Binary",
+            "overlay = [int, number_format], without = [binary, hash]",
+        ] {
+            let parts = parts_of(input, Kind::Int);
+
+            assert!(!parts.contains(&FmtBinary), "{input}");
+        }
+        for input in [
+            "overlay = int, without = [Add, LowerHex]",
+            "without = [add, lower_hex], overlay = [nominal, wrapping]",
+        ] {
+            let parts = parts_of(input, Kind::Int);
+
+            assert!(!parts.contains(&MathAdd), "{input}");
+            assert!(!parts.contains(&FmtHexLower), "{input}");
+            assert!(parts.contains(&MathSub), "{input}");
+        }
+    }
+
+    #[test]
+    fn the_last_overlay_that_names_a_part_wins() {
+        for (input, expected) in [
+            ("overlay = [nominal, number_format]", true),
+            ("overlay = [number_format, nominal]", false),
+        ] {
+            let parts = parts_of(input, Kind::Int);
+
+            assert_eq!(parts.contains(&FmtBinary), expected, "{input}");
+            assert_eq!(parts.contains(&FmtExpLower), expected, "{input}");
+        }
+    }
+
+    #[test]
+    fn a_role_that_turns_a_feature_off_is_no_error() {
+        let input = "overlay = [ordering, circular]";
+        let parts = parts_of(input, Kind::Int);
+
+        assert!(!parts.contains(&PartialOrd), "{input}");
+    }
+
+    #[test]
+    fn a_default_that_the_type_cannot_have_is_left_out() {
+        for input in [
+            "overlay = circular",
+            "overlay = checked",
+            "overlay = delta, without = ordering",
+        ] {
+            assert!(syn::parse_str::<Cfg>(input).is_ok(), "{input}");
+        }
+    }
+
+    #[test]
+    fn removing_what_a_type_does_not_have_is_accepted() {
+        for (input, kind) in [
+            ("without = [binary, bit_ops, core_ascii]", Kind::IeeeFloat),
+            ("without = [sum, float_math]", Kind::Int),
+            ("overlay = nominal, without = [add, ordering]", Kind::Int),
+        ] {
+            parts_of(input, kind);
+        }
+    }
+
+    #[test]
+    fn checked_removes_every_assignment() {
+        let parts = parts_of("overlay = [wrapping, checked]", Kind::Int);
+        let (_, assignments) = ONLY_WITHOUT[2];
+
+        assert_eq!(missing(assignments, &parts), assignments);
+    }
+
+    #[test]
+    fn a_fixed_overlay_applies_where_you_write_it() {
+        use crate::typ::numeric::overlay::OverlayKind;
+
+        for (input, expected) in [
+            ("overlay = ordering", true),
+            ("overlay = [ordering, unsafe]", true),
+            ("overlay = [nominal, ordering]", true),
+            ("overlay = [ordering, nominal]", false),
+        ] {
+            let parser = |it: syn::parse::ParseStream| {
+                return Cfg::parse_with_overlay(it, OverlayKind::Nominal);
+            };
+            let config = parser.parse_str(input);
+            assert!(config.is_ok(), "{input}");
+
+            assert_eq!(config.unwrap().flags.has(Ord), expected, "{input}");
+        }
     }
 }

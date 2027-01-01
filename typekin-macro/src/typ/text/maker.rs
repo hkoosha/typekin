@@ -45,7 +45,10 @@ use crate::machinery::carrier::Carrier;
 use crate::machinery::facet::base::{
     BaseParts,
     Conversions,
+    base_items,
+    facet_item,
 };
+use crate::machinery::flags::Flags;
 use crate::machinery::friend::{
     Capability,
     FacetProtocol,
@@ -59,21 +62,16 @@ use crate::machinery::lib as zz;
 use crate::machinery::lib::{
     Failure,
     FnAttrs,
-    Form,
     Konst,
     Konsts,
     Named as _,
     Output,
     TEXT_LINTS,
     derive_attr,
-    lint_allows,
     lint_scope,
+    lit_constructor,
     reject_generics,
     repr_transparent,
-};
-use crate::machinery::lit::{
-    LitMacro,
-    declaration,
 };
 use crate::machinery::names::{
     ItemName,
@@ -114,11 +112,13 @@ pub(crate) fn ekran(
 
 /// Derives that you can write yourself, and the flag that turns off ours.
 /// `Copy` is only possible for a `&'static str`.
-const ITEM_ATTRS: [(zz::StdTrait, TextFlag); 4] = [
+const ITEM_ATTRS: [(zz::StdTrait, TextFlag); 6] = [
     (zz::StdTrait::Clone, TextFlag::Clone),
     (zz::StdTrait::Copy, TextFlag::Clone),
     (zz::StdTrait::Debug, TextFlag::Debug),
+    (zz::StdTrait::Eq, TextFlag::Eq),
     (zz::StdTrait::Hash, TextFlag::Hash),
+    (zz::StdTrait::PartialEq, TextFlag::PartialEq),
 ];
 
 /// Which check failed: a rule, or one of your functions.
@@ -304,14 +304,17 @@ impl TextMaker {
             .into_iter()
             .filter(|(it, _)| owner.is_copy() || *it != zz::StdTrait::Copy)
             .vec();
-        zz::check_attributes(&item, &zz::LINT_ATTRIBUTES, &owned, cfg.flags)?;
+        zz::check_attributes(
+            &item,
+            &zz::LINT_ATTRIBUTES,
+            &owned,
+            cfg.overlay.flags,
+        )?;
         zz::reject_needless_error(
             &cfg.error,
             cfg.has_validation(),
             "a `domain`, `len`, `chars`, `forbid`, `case`, or `parsed`",
         )?;
-        let lit_macro = cfg.lit_macro()?;
-        cfg.flags.set(TextFlag::LitMacro, lit_macro);
         let mut names = Names::default();
         if let Some(name) = cfg.error.named() {
             names.choose(TextName::Error, name.clone());
@@ -325,7 +328,7 @@ impl TextMaker {
             &item.ident,
             cfg.verdict(),
             String::new(),
-            &cfg.wording,
+            cfg.message.clone(),
         );
 
         let this = Self {
@@ -351,14 +354,16 @@ impl TextMaker {
         cfg: &mut Cfg,
     ) -> syn::Result<()> {
         if !owner.builds_from_str() {
-            if let Some((true, span)) = cfg.settings.flag(TextFlag::FromStr) {
-                return span.fail(format!(
+            let overlay = &mut cfg.overlay;
+            let parts = Flags::of(&[TextFlag::FromStr]);
+            overlay.features.deny(&mut overlay.flags, parts, |_| {
+                return format!(
                     "`{}` text cannot implement `FromStr`: the input does \
                     not live for `'static`",
                     owner.name(),
-                ));
-            }
-            cfg.flags.set(TextFlag::FromStr, false);
+                );
+            });
+            overlay.features.check()?;
         }
         if let Some(parsed) = &cfg.constraints.parsed
             && owner.const_try_make(cfg.konst, true)
@@ -548,9 +553,7 @@ impl TextMaker {
     /// Whether `is_valid` is needed. If the error says what is wrong, one
     /// `bool` is not enough.
     fn calls_is_valid(&self) -> bool {
-        return self.parts_error_name().is_none()
-            || (self.cfg.flags.has(TextFlag::LitMacro)
-                && self.cfg.has_validation());
+        return self.parts_error_name().is_none();
     }
 
     /// The code of the error for this reason.
@@ -907,10 +910,6 @@ impl TextMaker {
 
     /// The traits of the facet crate.
     fn make_facet(&self) -> TokenStream {
-        let Some(facet) = self.cfg.facet()
-        else {
-            return TokenStream::new();
-        };
         let ty = &self.ty;
         let ty_string = &self.ty_string;
         let konst = Konst::konst(self.facet_konst());
@@ -928,11 +927,11 @@ impl TextMaker {
             ),
             raw_body: quote! { return self.0; },
         };
-        let base = facet.base_items(parts, &self.messages);
-        let (typekin, text) = (facet.item("Typekin"), facet.item("Text"));
+        let base = base_items(parts, &self.messages);
+        let (typekin, text) = (facet_item("Typekin"), facet_item("Text"));
         let as_str = self.owner.as_str(&quote! { self.0 });
         let string = self.owner.has(TextGroup::StringRead).then(|| {
-            let string = facet.item("TextString");
+            let string = facet_item("TextString");
             return quote! {
                 #konst impl #string for #ty {
                     #[inline(always)]
@@ -943,17 +942,17 @@ impl TextMaker {
             };
         });
         let edit = self.owner.has(TextGroup::Edit).then(|| {
-            let edit = facet.item("TextEdit");
+            let edit = facet_item("TextEdit");
             // These two are written here, because they can check only the new
             // part.
             let appends = self.checks_from().then(|| {
                 let site = TextSite {
-                    visibility: None,
-                    ..self.inline_site()
+                    take: quote! { self.0 },
+                    build: quote! { Self::try_make },
+                    appended: self.appended_call(&quote! { base }),
+                    error: self.error.clone(),
                 };
-                return site.appends(|form, name| {
-                    return format_ident!("{}{}", form.prefix(), name.name());
-                });
+                return site.appends();
             });
             return quote! {
                 impl #edit for #ty {
@@ -1009,6 +1008,7 @@ impl TextMaker {
                     }
                 };
             });
+        let make_or_panic = self.make_or_panic();
         let map = self.owner.is_string().then(|| {
             let callback = generated("__F");
             return quote! {
@@ -1057,6 +1057,8 @@ impl TextMaker {
                     #try_make
                 }
 
+                #make_or_panic
+
                 #try_from_str
 
                 #map
@@ -1104,124 +1106,18 @@ impl TextMaker {
             && self.ingress_konst();
     }
 
-    /// The check for the macro for literals. It returns a proof that the
-    /// literal is valid.
-    fn literal_check(
-        &self,
-        proof: &Ident,
-    ) -> TokenStream {
-        let value = quote! { value };
-        let conjuncts = match &self.cfg.validation {
-            TextValidation::Values(values) => {
-                vec![Self::membership(values, true)]
-            }
-            TextValidation::Callbacks(_) | TextValidation::None => {
-                let mut conjuncts = self.declared_conditions(&value);
-                conjuncts.extend(self.rest_conditions(&value));
-                conjuncts
-            }
-        };
-        return zz::Validation::calls(conjuncts).construct(
-            zz::Check::Validate,
-            zz::OnInvalid::None,
-            quote! { #proof(value) },
-        );
-    }
-
-    /// The two functions that the macro for literals calls: the check, and the
-    /// one that makes a value from the proof.
-    fn make_literal(&self) -> TokenStream {
-        if !self.cfg.flags.has(TextFlag::LitMacro) {
+    /// `__make_or_panic`: makes the type from its text and panics if that is
+    /// not valid. `lit!` calls it in a constant, so the panic stops the build.
+    /// Only for a `&'static str`: the other texts need memory at runtime.
+    fn make_or_panic(&self) -> TokenStream {
+        if !self.owner.is_copy() || !self.ingress_konst() {
             return TokenStream::new();
         }
-        let ty = &self.ty;
-        let check = self.names.get(TextName::LiteralCheck);
-        let proof = self.names.get(TextName::LiteralProof);
-        let checked = self.literal_check(&proof);
-        let violated = "typekin literal proof violated";
-        let assertion = self
-            .cfg
-            .has_validation()
-            .then(|| self.is_valid_call(&quote! { proof.0 }));
-        let built = TextOwner::StaticStr
-            .converted_to(self.owner, self.cfg.std, &quote! { proof.0 })
-            .expect("a `&'static str` converts to every owner");
-        let made = zz::Validation::calls(assertion.into_iter().collect())
-            .construct(
-                zz::Check::DebugOnly(violated),
-                zz::OnInvalid::Panic(violated.to_string()),
-                quote! { Self(#built) },
-            );
-        let construct = self.owner.is_copy() && self.ingress_konst();
-        let konst = Konst::konst(construct);
-        let proven = self.names.get(TextName::LiteralProven);
-        let FnAttrs { must_use, .. } = FnAttrs::of(false, Output::Value);
-        let carrier = self.carrier();
-        let handle = carrier.handle(&self.names.get(TextName::Handle));
-        let items = carrier.items(carrier.body(quote! {
-            #must_use
-            #[inline(always)]
-            pub const fn #check(
-                &self,
-                value: &'static ::core::primitive::str,
-            ) -> ::core::option::Option<#proof> {
-                #checked
-            }
-
-            #must_use
-            #[inline(always)]
-            pub #konst fn #proven(&self, proof: #proof) -> Self {
-                #made
-            }
-        }));
-        return quote! {
-            impl #ty {
-                #handle
-            }
-
-            #items
-        };
-    }
-
-    /// The type of the proof, and its name. Its field is private, so only the
-    /// check can make one.
-    fn literal_proof(
-        &self,
-        visibility: &syn::Visibility,
-    ) -> Option<(TokenStream, Ident)> {
-        if !self.cfg.flags.has(TextFlag::LitMacro) {
-            return None;
-        }
-        let name = self.names.get(TextName::LiteralProof);
-        let allows = lint_allows(TEXT_LINTS);
-        let proof = quote! {
-            #[doc(hidden)]
-            #allows
-            #visibility struct #name(&'static ::core::primitive::str);
-        };
-        return Some((proof, name));
-    }
-
-    /// The macro for literals, such as `name!("abc")`.
-    fn lit_macro(
-        &self,
-        visibility: &syn::Visibility,
-    ) -> syn::Result<Option<LitMacro>> {
-        if !self.cfg.flags.has(TextFlag::LitMacro) {
-            return Ok(None);
-        }
-        let lit = LitMacro::new(
-            &self.ty,
-            &self.item.generics,
-            visibility,
-            &self.cfg.lit,
-            &self.messages,
-            quote! { ::typekin::proof::TextKin },
-        )?;
-        return Ok(Some(lit.building_with(
-            self.names.get(TextName::LiteralCheck),
-            self.names.get(TextName::LiteralProven),
-        )));
+        return lit_constructor(
+            &self.names.get(TextName::MakeOrPanic),
+            &self.raw,
+            &self.messages.panic(Failure::Value),
+        );
     }
 
     /// Whether methods that only read can be used in constants.
@@ -1229,51 +1125,31 @@ impl TextMaker {
         return self.owner.const_read(self.cfg.konst);
     }
 
-    /// The methods of `methods.rs`. With the facet crate, only those that are
-    /// `const` and can't be in its traits.
-    fn make_forwards(&self) -> TokenStream {
-        let ty = &self.ty;
-        let has = |group| self.owner.has(group);
-        let name = |form, name| self.names.get(TextName::from((form, name)));
-        let forwards = if self.cfg.facet().is_none() {
-            self.inline_site().methods(has, name)
-        }
-        else if self.access_konst() && !self.facet_konst() {
-            let mut reads = TokenStream::new();
-            let field = quote! { self.0 };
-            TextReads {
-                read: &field,
-                text: &self.owner.as_str(&field),
-                visibility: Some(&quote! { pub }),
-                konst: Some(&quote! { const }),
-            }
-            .emit(has, |it| name(Form::Regular, it), &mut reads);
-            reads
-        }
-        else {
+    /// The methods that only read, if they can be `const` but the facet crate's
+    /// traits can't.
+    fn make_reads(&self) -> TokenStream {
+        if !self.access_konst() || self.facet_konst() {
             return TokenStream::new();
-        };
+        }
+        let ty = &self.ty;
+        let mut reads = TokenStream::new();
+        let field = quote! { self.0 };
+        TextReads {
+            read: &field,
+            text: &self.owner.as_str(&field),
+            visibility: Some(&quote! { pub }),
+            konst: Some(&quote! { const }),
+        }
+        .emit(
+            |group| self.owner.has(group),
+            |it| self.names.get(TextName::from(it)),
+            &mut reads,
+        );
 
         return quote! {
             impl #ty {
-                #forwards
+                #reads
             }
-        };
-    }
-
-    /// How the methods of `methods.rs` look for this type.
-    fn inline_site(&self) -> TextSite {
-        return TextSite {
-            take: quote! { self.0 },
-            read: quote! { self.0 },
-            text: self.owner.as_str(&quote! { self.0 }),
-            build: quote! { Self::try_make },
-            appended: self.appended_call(&quote! { base }),
-            error: self.error.clone(),
-            visibility: Some(quote! { pub }),
-            konst: Konst::konst(self.owner.const_take(self.cfg.konst)),
-            access_konst: Konst::konst(self.access_konst()),
-            vec: self.cfg.alloc_path(quote! { vec::Vec }),
         };
     }
 
@@ -1349,7 +1225,7 @@ impl TextMaker {
 
     /// `Debug`: `Name("abc")`.
     fn make_debug(&self) -> TokenStream {
-        if !self.cfg.flags.has(TextFlag::Debug) {
+        if !self.cfg.has(TextFlag::Debug) {
             return TokenStream::new();
         }
         let ty = &self.ty;
@@ -1375,7 +1251,7 @@ impl TextMaker {
     /// `Hash`. It must be the same as for `str`, so that a `HashMap` can be
     /// searched with a `&str`.
     fn make_hash(&self) -> TokenStream {
-        if !self.cfg.flags.has(TextFlag::Hash) {
+        if !self.cfg.has(TextFlag::Hash) {
             return TokenStream::new();
         }
         let ty = &self.ty;
@@ -1404,6 +1280,9 @@ impl TextMaker {
     /// Compares a text with a `str`. The other direction, `str == text`, is
     /// left out on purpose. It could make type inference in your crate harder.
     fn make_comparison(&self) -> TokenStream {
+        if !self.cfg.has(TextFlag::PartialEq) {
+            return TokenStream::new();
+        }
         let ty = &self.ty;
         let this = self.owner.as_str(&quote! { self.0 });
 
@@ -1476,7 +1355,7 @@ impl TextMaker {
 
     /// `FromStr`.
     fn make_from_str(&self) -> TokenStream {
-        if !self.cfg.flags.has(TextFlag::FromStr) {
+        if !self.cfg.has(TextFlag::FromStr) {
             return TokenStream::new();
         }
         let Some(value) = self.owner.copy_of(self.cfg.std, &quote! { text })
@@ -1592,10 +1471,10 @@ impl TextMaker {
         };
     }
 
-    /// `Default` for `with = default_or_panic`. It asks `parsed` and your own
+    /// `Default` for the overlay `default_or_panic`. It asks `parsed` and your own
     /// functions if `""` is valid, and panics if not.
     fn make_default_or_panic(&self) -> TokenStream {
-        if !self.cfg.flags.has(TextFlag::DefaultOrPanic) {
+        if !self.cfg.has(TextFlag::DefaultOrPanic) {
             return TokenStream::new();
         }
         let ty = &self.ty;
@@ -1623,7 +1502,7 @@ impl TextMaker {
 
     /// `Display`: the text itself.
     fn make_display(&self) -> TokenStream {
-        if !self.cfg.flags.has(TextFlag::Display) {
+        if !self.cfg.has(TextFlag::Display) {
             return TokenStream::new();
         }
         let ty = &self.ty;
@@ -1647,8 +1526,7 @@ impl TextMaker {
         return self.cfg.konst_for(&[Konsts::Friendship])
             && self.owner.const_take(self.cfg.konst)
             && self.ingress_konst()
-            && (self.cfg.facet().is_none()
-                || self.cfg.konst_for(&[Konsts::Facet]));
+            && self.cfg.konst_for(&[Konsts::Facet]);
     }
 
     /// The same for friends that are typekin types. The macro doesn't know
@@ -1684,37 +1562,14 @@ impl TextMaker {
         let owner_into = self.make_owner_into();
         let parameter = generated("__T");
         let error = &self.error;
-        let (declaration, make, try_make, made, tried) = match self.facet() {
-            Some(facet) => {
-                let make = facet.path("Make", ty);
-                let try_make = facet.path("TryMake", ty);
-                let made = quote! { <#parameter as #make>::make(value) };
-                let tried =
-                    quote! { <#parameter as #try_make>::try_make(value) };
-                let bound = facet.try_make_bound(ty, error);
-                (facet.declaration(), make, bound, made, tried)
-            }
-            None => {
-                let seal = self.names.get(TextName::MakeTrait);
-                let declaration = quote! {
-                    #konst trait #seal {
-                        fn make_text(self) -> #ty;
-                        fn try_make_text(
-                            self,
-                        ) -> ::core::result::Result<#ty, #error>;
-                    }
-                };
-                (
-                    declaration,
-                    quote! { #seal },
-                    quote! { #seal },
-                    quote! { #seal::make_text(value) },
-                    quote! { #seal::try_make_text(value) },
-                )
-            }
-        };
+        let facet = self.facet();
+        let declaration = facet.declaration();
+        let make = facet.path("Make", ty);
+        let try_make = facet.path("TryMake", ty);
+        let made = quote! { <#parameter as #make>::make(value) };
+        let tried = quote! { <#parameter as #try_make>::try_make(value) };
         let bound = Konst::bound(is_konst, make);
-        let try_bound = Konst::bound(is_konst, try_make);
+        let try_bound = Konst::bound(is_konst, facet.try_make_bound(ty, error));
 
         return quote! {
             #declaration
@@ -1754,13 +1609,10 @@ impl TextMaker {
     }
 
     /// The facet crate's traits for friends (ADR 0038).
-    fn facet(&self) -> Option<FacetProtocol> {
-        return self.cfg.facet().map(|facet| {
-            return FacetProtocol {
-                facet,
-                token: self.names.get(TextName::Token),
-            };
-        });
+    fn facet(&self) -> FacetProtocol {
+        return FacetProtocol {
+            token: self.names.get(TextName::Token),
+        };
     }
 
     /// Stops the build if a friend owns its text, but this type is a
@@ -1906,24 +1758,20 @@ impl TextMaker {
         let ty = &self.ty;
         let shape = self.text_domain(!self.visible_value);
         let dsl = self.cfg.domain_dsl();
-        let hash = declaration(ty);
         let value = quote! {
-            #shape.with_domain_dsl(#dsl).with_declaration(#hash)
+            #shape.with_domain_dsl(#dsl)
         };
         // SAFETY (U8): every ingress checks the declared facts or proves
         // them from a vouched source. A visible field publishes no
         // restrictions. `into_inner` always returns this owner.
-        let value = match zz::allows_unsafe(self.cfg.unsafe_requested) {
+        let value = match zz::allows_unsafe(self.cfg.overlay.unsafe_requested) {
             true => zz::unsafe_block(ty.span(), quote! { #value.vouched() }),
             false => value,
         };
-        let literal = self.make_literal();
         return quote! {
             impl ::typekin::proof::TextKin for #ty {
                 const DOMAIN: ::typekin::proof::TextDomain<Self> = #value;
             }
-
-            #literal
         };
     }
 
@@ -1994,28 +1842,7 @@ impl TextMaker {
         let make = self.make_friend_body(&value, implied.as_ref());
         let FnAttrs { track_caller, .. } =
             FnAttrs::of(self.cfg.has_validation(), Output::Unmarked);
-        let Some(facet) = self.facet()
-        else {
-            let seal = self.names.get(TextName::MakeTrait);
-            let try_make = self.try_make_friend_body(&value, implied.as_ref());
-            out.extend(quote! {
-                #konst impl #seal for #friend_ty {
-                    #[inline(always)]
-                    #track_caller
-                    fn make_text(self) -> #ty {
-                        #make
-                    }
-
-                    #[inline(always)]
-                    fn try_make_text(
-                        self,
-                    ) -> ::core::result::Result<#ty, #error> {
-                        #try_make
-                    }
-                }
-            });
-            return;
-        };
+        let facet = self.facet();
         let raw = &self.raw;
         let (seal, try_make_trait, make_trait) = (
             facet.path("Seal", ty),
@@ -2167,28 +1994,21 @@ impl TextMaker {
 
     /// `Serialize` and `Deserialize`. A `&'static str` can only be written.
     fn make_serde(&self) -> TokenStream {
-        if !self.cfg.flags.has(TextFlag::Serde) {
-            return TokenStream::new();
-        }
         let ty = &self.ty;
-        let as_str = self.owner.as_str(&quote! { self.0 });
         // The facet crate can write a text. Reading is here, because the text
         // has to be checked.
-        let serialized = match self.cfg.facet() {
-            Some(facet) => {
-                let serde = facet.item("serde");
-                quote! { return #serde::serialize_text(self, serializer); }
-            }
-            None => quote! {
-                return <::core::primitive::str as ::serde::Serialize>::serialize(
-                    #as_str,
-                    serializer,
-                );
-            },
-        };
-        let deserialized = self.deserialize_body();
+        let serde = facet_item("serde");
+        let serialized = self.cfg.has(TextFlag::Serialize).then(|| {
+            quote! { return #serde::serialize_text(self, serializer); }
+        });
+        let deserialized = self
+            .cfg
+            .has(TextFlag::Deserialize)
+            .then(|| self.deserialize_body())
+            .flatten();
         let check = deserialized.as_ref().and_then(|_| self.serde_check_fn());
-        let impls = zz::serde_impls(ty, &serialized, deserialized.as_ref());
+        let impls =
+            zz::serde_impls(ty, serialized.as_ref(), deserialized.as_ref());
         return quote! {
             #impls
 
@@ -2407,7 +2227,7 @@ impl TextMaker {
     fn scope(&self) -> TokenStream {
         let parts: [TextPart; 17] = [
             Self::make_core,
-            Self::make_forwards,
+            Self::make_reads,
             Self::make_facet,
             Self::make_str_access,
             Self::make_debug,
@@ -2435,13 +2255,8 @@ impl TextMaker {
             Envelope::new(&self.cfg, &mut self.item, self.cfg.tree.as_ref())?;
         let _taken = envelope.taken();
         envelope.prepare(&mut self.item);
-        let lit = self.lit_macro(envelope.declared())?;
-        let lit_definition =
-            lit.as_ref().map(|lit| envelope.lit_definition(lit));
-
-        let lit_guard = lit.as_ref().map(LitMacro::guard);
         let repr = repr_transparent();
-        let derive_clone = self.cfg.flags.has(TextFlag::Clone).then(|| {
+        let derive_clone = self.cfg.has(TextFlag::Clone).then(|| {
             return match self.owner.is_copy() {
                 true => derive_attr(quote! {
                     ::core::clone::Clone,
@@ -2450,9 +2265,17 @@ impl TextMaker {
                 false => derive_attr(quote! { ::core::clone::Clone }),
             };
         });
+        let partial_eq = self
+            .cfg
+            .has(TextFlag::PartialEq)
+            .then(|| quote! { ::core::cmp::PartialEq, });
+        let eq = self
+            .cfg
+            .has(TextFlag::Eq)
+            .then(|| quote! { ::core::cmp::Eq, });
         let derive_comparisons = derive_attr(quote! {
-            ::core::cmp::PartialEq,
-            ::core::cmp::Eq,
+            #partial_eq
+            #eq
             ::core::cmp::PartialOrd,
             ::core::cmp::Ord
         });
@@ -2461,16 +2284,6 @@ impl TextMaker {
             .map(|(error, name)| {
                 envelope.export(envelope.declared().clone(), name)?;
                 return Ok::<_, syn::Error>(error);
-            })
-            .transpose()?;
-        let proof = self
-            .literal_proof(&envelope.beside())
-            .map(|(proof, name)| {
-                envelope.export(
-                    envelope.declared().clone(),
-                    ItemName::derived(name),
-                )?;
-                return Ok::<_, syn::Error>(proof);
             })
             .transpose()?;
         let scope = self.scope();
@@ -2491,10 +2304,7 @@ impl TextMaker {
             self.item,
             quote! {
                 #error
-                #proof
                 #carrier
-                #lit_definition
-                #lit_guard
                 #scope
             },
         );

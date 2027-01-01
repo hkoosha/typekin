@@ -29,7 +29,7 @@ Start in the workspace root. Locate the [emitter](../domains/sources.md) and the
     (`xscript/expand_one.py`). It compiles the snippet in a scratch crate under `target/typekin-scratch/` that
     depends on the workspace's `typekin` (with `facet_std`; `--serde` adds `serde` and `facet_serde`) under the `e2e` target's
     crate attributes, and prints rustc's full expansion. `--summary` prints, per generated module, each type's inherent
-    items (the type's API and handle, the carrier's helpers), the `use super::*` imports left, and every `__` identifier
+    items (the type's API, the carrier's helpers), the `use super::*` imports left, and every `__` identifier
     with its count, then the call-site items: the quickest check of the naming and hiding rules. The summary reads
     rustc's pretty print with a small lexer; confirm a surprising line in the full output.
   - **Does LLVM fold it?** `just asm-probe snippet.rs` (`xscript/asm_probe.py`) builds a snippet of

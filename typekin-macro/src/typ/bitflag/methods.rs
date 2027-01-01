@@ -1,11 +1,10 @@
 //! The methods of a bitflag, such as `contains_all`, `insert` and `iter`.
 //!
-//! They are needed in two places: as methods of your own type, and as traits in
-//! the facet crate (ADR 0038). There, `Self::Raw` is used instead of `u8`, and
-//! `Int::bit_and(a, b)` instead of `a & b`. So each method is written once, and
-//! a few settings say what differs (`FlagSite`, `EnumSite`, `BitOps`).
-//!
-//! The text form and the iterators are here for the same reason.
+//! They are needed in two places: as traits in the facet crate (ADR 0038), and as
+//! methods of your own type, because only there they can be `const` on stable. In
+//! the facet crate, `Self::Raw` is used instead of `u8`, and `Int::bit_and(a, b)`
+//! instead of `a & b`. So each method is written once, and a few settings say
+//! what differs (`FlagSite`, `EnumSite`, `BitOps`).
 
 use proc_macro2::{
     Ident,
@@ -22,7 +21,6 @@ use crate::machinery::lib::{
     Named,
     assert_in_order,
 };
-use crate::machinery::names::generated;
 
 /// How to write operators. Normally `a & b`. In the facet crate the type is not
 /// known, so `int` is its trait for integers, and this becomes
@@ -112,41 +110,6 @@ impl BitOps {
             Some(int) => quote! { #int::is_zero(#int::bit_xor(#a, #b)) },
         };
     }
-
-    /// `target &= value;`
-    fn and_assign(
-        &self,
-        target: &TokenStream,
-        value: &TokenStream,
-    ) -> TokenStream {
-        return match &self.int {
-            None => quote! { #target &= #value; },
-            Some(int) => quote! { #target = #int::bit_and(#target, #value); },
-        };
-    }
-
-    /// `target |= value;`
-    fn or_assign(
-        &self,
-        target: &TokenStream,
-        value: &TokenStream,
-    ) -> TokenStream {
-        return match &self.int {
-            None => quote! { #target |= #value; },
-            Some(int) => quote! { #target = #int::bit_or(#target, #value); },
-        };
-    }
-
-    /// `a.count_ones()`
-    fn count_ones(
-        &self,
-        a: &TokenStream,
-    ) -> TokenStream {
-        return match &self.int {
-            None => quote! { #a.count_ones() },
-            Some(int) => quote! { #int::count_ones(#a) },
-        };
-    }
 }
 
 /// Where the methods of the value type are written, and what differs there.
@@ -155,10 +118,6 @@ pub(crate) struct FlagSite {
     pub(crate) visibility: Option<TokenStream>,
     /// `const` for most methods, or nothing.
     pub(crate) konst: Option<TokenStream>,
-    /// The same for `from_name`.
-    pub(crate) konst_conversion: Option<TokenStream>,
-    /// The same for the iterators.
-    pub(crate) konst_iterator: Option<TokenStream>,
     /// `#[track_caller]` for methods that make a value, because they can panic.
     pub(crate) track_caller: Option<TokenStream>,
     /// `#[track_caller]` for `from_bits`, which returns `None` for invalid
@@ -179,53 +138,17 @@ pub(crate) struct FlagSite {
     pub(crate) known: TokenStream,
     /// The number 0.
     pub(crate) zero: TokenStream,
-    /// The type of the iterator over flags.
-    pub(crate) iter_flags: TokenStream,
-    /// The type of the iterator over sets with one flag each.
-    pub(crate) iter_values: TokenStream,
-    /// An iterator over all flags of the enum.
-    pub(crate) items: TokenStream,
     pub(crate) ops: BitOps,
 }
 
-/// Which methods to write.
-pub(crate) enum FlagMethods<'a> {
-    /// All of them, as methods of the type.
-    Inline,
-    /// As methods of the type, but only those that can be `const` on stable.
-    /// The others come from the facet crate.
-    Stable,
-    /// `FlagSet`, with `FlagSetNonConst`'s methods written separately.
-    #[cfg_attr(
-        not(test),
-        allow(
-            dead_code,
-            reason = "only the test renderer writes facet traits"
-        )
-    )]
-    /// All of them, for the traits of the facet crate. Those that can't be
-    /// `const` go into a trait of their own.
-    Facet(&'a mut TokenStream),
-}
-
 impl FlagSite {
-    /// The methods of the value type.
-    pub(crate) fn methods(
-        &self,
-        target: FlagMethods<'_>,
-    ) -> TokenStream {
+    /// The methods of the value type that can be `const` on stable. The other
+    /// ones are only in the facet crate.
+    pub(crate) fn methods(&self) -> TokenStream {
         let mut methods = TokenStream::new();
         self.construction(&mut methods);
         self.known_bits(&mut methods);
-        if !matches!(target, FlagMethods::Stable) {
-            self.name_conversion(&mut methods);
-        }
         self.flag_conversion(&mut methods);
-        match target {
-            FlagMethods::Inline => self.non_const(&mut methods),
-            FlagMethods::Stable => {}
-            FlagMethods::Facet(out) => self.non_const(out),
-        }
         self.queries(&mut methods);
         self.algebra(&mut methods);
         self.operations(&mut methods);
@@ -370,34 +293,6 @@ impl FlagSite {
         });
     }
 
-    /// `from_name`. It compares text, which is only `const` on nightly.
-    fn name_conversion(
-        &self,
-        out: &mut TokenStream,
-    ) {
-        let (visibility, from_konst, track_caller, flag) = (
-            &self.visibility,
-            &self.konst_conversion,
-            &self.track_caller,
-            &self.flag,
-        );
-        out.extend(quote! {
-            #[must_use]
-            #[inline(always)]
-            #track_caller
-            #visibility #from_konst fn from_name(
-                name: &::core::primitive::str,
-            ) -> ::core::option::Option<Self> {
-                return match #flag::from_name(name) {
-                    ::core::option::Option::Some(flag) => {
-                        ::core::option::Option::Some(flag.into_value())
-                    }
-                    ::core::option::Option::None => ::core::option::Option::None,
-                };
-            }
-        });
-    }
-
     /// `into_flag`: the flag that has exactly these bits.
     fn flag_conversion(
         &self,
@@ -422,88 +317,6 @@ impl FlagSite {
                 }
 
                 return ::core::result::Result::Err(self);
-            }
-        });
-    }
-
-    /// Methods that can't be `const` on stable: the iterators and `contains`.
-    fn non_const(
-        &self,
-        out: &mut TokenStream,
-    ) {
-        self.iteration(out);
-        let parameter = generated("__T");
-        let (visibility, track_caller) = (&self.visibility, &self.track_caller);
-        out.extend(quote! {
-            #[must_use]
-            #[inline(always)]
-            #track_caller
-            #visibility fn contains<#parameter>(self, that: #parameter) -> ::core::primitive::bool
-            where
-                #parameter: ::core::convert::Into<Self>,
-            {
-                return self.contains_all(that.into());
-            }
-        });
-    }
-
-    /// The iterators.
-    fn iteration(
-        &self,
-        out: &mut TokenStream,
-    ) {
-        let (visibility, flag) = (&self.visibility, &self.flag);
-        let items = &self.items;
-        let iterator_konst = &self.konst_iterator;
-        let (iter_flags, iter_values) = (&self.iter_flags, &self.iter_values);
-        let same = self.ops.eq(&quote! { flag.raw() }, &quote! { self.bits() });
-        out.extend(quote! {
-            #[inline(always)]
-            #visibility #iterator_konst fn iter_known_flags(
-                self,
-            ) -> impl ::core::iter::Iterator<Item = #flag> {
-                return #iter_flags {
-                    source: self.bits(),
-                    remaining: self.bits(),
-                    index: 0,
-                };
-            }
-
-            #[inline(always)]
-            #visibility #iterator_konst fn iter(
-                self,
-            ) -> impl ::core::iter::Iterator<Item = Self> {
-                return #iter_values {
-                    source: self.bits(),
-                    remaining: self.bits(),
-                    index: 0,
-                };
-            }
-
-            #[inline(always)]
-            #visibility fn iter_names(
-                self,
-            ) -> impl ::core::iter::Iterator<Item = (&'static ::core::primitive::str, Self)> {
-                return self
-                    .iter_known_flags()
-                    .map(|flag| (flag.name(), flag.into_value()));
-            }
-
-            #[inline(always)]
-            #visibility fn iter_defined_names(
-            ) -> impl ::core::iter::Iterator<Item = (&'static ::core::primitive::str, Self)> {
-                return #items.map(|flag| (flag.name(), flag.into_value()));
-            }
-
-            #[inline(always)]
-            #visibility fn iter_equal_names(
-                self,
-            ) -> impl ::core::iter::Iterator<Item = &'static ::core::primitive::str> {
-                return #items
-                    .filter(move |flag| {
-                        return #same;
-                    })
-                    .map(|flag| flag.name());
             }
         });
     }
@@ -814,115 +627,6 @@ impl EnumSite {
     }
 }
 
-/// Whether a flag is part of a set, and the code that marks its bits as done.
-/// It works like in the crate `bitflags`: all bits of the flag must be there,
-/// and at least one of them must be new. So a flag that is 0 is never listed,
-/// and `AB = 3` is not listed after `A` and `B`.
-fn named_flag(
-    ops: &BitOps,
-    source: &TokenStream,
-    remaining: &TokenStream,
-) -> (TokenStream, TokenStream) {
-    let bits = quote! { bits };
-    let held = ops.eq(&ops.and(source, &bits), &bits);
-    let fresh = ops.nonzero(&ops.and(remaining, &bits));
-    let clear = ops.and_assign(remaining, &ops.not(&bits));
-    return (quote! { #held && #fresh }, clear);
-}
-
-/// The code that writes a set as text, such as `Read | Write | 0x80`. `hex`
-/// turns the rest into a number that can be written like that.
-pub(crate) fn format_body(
-    flag: &TokenStream,
-    bits: &TokenStream,
-    ops: &BitOps,
-    hex: impl Fn(&TokenStream) -> TokenStream,
-) -> TokenStream {
-    let remaining = quote! { remaining };
-    let (named, clear) = named_flag(ops, &quote! { source }, &remaining);
-    let left = ops.nonzero(&remaining);
-    let hex = hex(&remaining);
-    return quote! {
-        let source = #bits;
-        let mut remaining = source;
-        let mut first = true;
-        let items = #flag::items();
-        let mut index = 0;
-
-        while index < items.len() {
-            let flag = items[index];
-            let bits = flag.raw();
-            index += 1;
-
-            if #named {
-                if !first {
-                    formatter.write_str(" | ")?;
-                }
-                formatter.write_str(flag.name())?;
-                first = false;
-                #clear
-            }
-        }
-
-        if #left {
-            if !first {
-                formatter.write_str(" | ")?;
-            }
-            return ::core::fmt::Write::write_fmt(
-                formatter,
-                ::core::format_args!(
-                    "0x{:x}",
-                    #hex,
-                ),
-            );
-        }
-
-        return ::core::result::Result::Ok(());
-    };
-}
-
-/// What can be wrong with a text.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(crate) enum ParseFailure {
-    Empty,
-    InvalidHex,
-    UnknownName,
-}
-
-impl Named for ParseFailure {
-    const TABLE: &'static [(Self, &'static str)] = &[
-        (Self::Empty, "empty flag"),
-        (Self::InvalidHex, "invalid hexadecimal flag bits"),
-        (Self::UnknownName, "unknown flag name"),
-    ];
-
-    fn index(self) -> usize {
-        return self as usize;
-    }
-}
-
-assert_in_order!(ParseFailure::TABLE, 0);
-
-impl ParseFailure {
-    /// The name in the facet crate.
-    #[cfg_attr(not(test), allow(dead_code))]
-    #[testable]
-    fn variant(self) -> Ident {
-        let name = match self {
-            Self::Empty => "Empty",
-            Self::InvalidHex => "InvalidHex",
-            Self::UnknownName => "UnknownName",
-        };
-        return format_ident!("{name}");
-    }
-}
-
-/// What Serde says it expects for a flag.
-pub(crate) const SERDE_FLAG_EXPECTED: &str = "a declared flag name";
-/// What Serde says it expects for a set.
-pub(crate) const SERDE_FLAGS_EXPECTED: &str =
-    "a string of flag names and hexadecimal bits separated by |";
-
 /// An error when Serde reads a flag (ADR 0007), and the name of the constant
 /// that holds its message.
 #[testable(level = 1)]
@@ -983,6 +687,7 @@ impl SerdeRepr {
     }
 
     /// The code that decides if names are used.
+    #[cfg(test)]
     pub(crate) fn names(
         self,
         human_readable: TokenStream,
@@ -993,168 +698,4 @@ impl SerdeRepr {
             Self::Value => quote! { false },
         };
     }
-}
-
-/// The code that reads a text such as `Read | Write | 0x80`, exactly as it is
-/// written. Other spaces are an error. `fail` is the error to return, and `hex`
-/// reads the number.
-pub(crate) fn parse_body(
-    flag: &TokenStream,
-    raw: &TokenStream,
-    zero: &TokenStream,
-    ops: &BitOps,
-    fail: impl Fn(ParseFailure) -> TokenStream,
-    hex: impl Fn(&TokenStream, &TokenStream) -> TokenStream,
-) -> TokenStream {
-    let empty = fail(ParseFailure::Empty);
-    let invalid_hex = fail(ParseFailure::InvalidHex);
-    let unknown = fail(ParseFailure::UnknownName);
-    // `from_str_radix` accepts `+5`, but `0x+5` is no number.
-    let parsed_hex = hex(&quote! { hex }, &invalid_hex);
-    let add = ops.or_assign(&quote! { bits }, &quote! { value });
-    return quote! {
-        let mut bits: #raw = #zero;
-
-        if !source.is_empty() {
-            for part in source.split(" | ") {
-                if part.is_empty() {
-                    return ::core::result::Result::Err(#empty);
-                }
-
-                let value = if let ::core::option::Option::Some(hex) =
-                    part.strip_prefix("0x")
-                {
-                    if hex.is_empty() || hex.starts_with('+') {
-                        return ::core::result::Result::Err(#invalid_hex);
-                    }
-                    #parsed_hex
-                }
-                else {
-                    match #flag::from_name(part) {
-                        ::core::option::Option::Some(flag) => {
-                            flag.raw()
-                        }
-                        ::core::option::Option::None => {
-                            return ::core::result::Result::Err(#unknown);
-                        }
-                    }
-                };
-
-                #add
-            }
-        }
-    };
-}
-
-/// The three iterators: over all flags of the enum, over the flags of a set,
-/// and over a set as smaller sets. Only the last one also returns bits that
-/// belong to no flag, if they are a valid set by themselves.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(crate) enum IterKind {
-    Items,
-    Flags,
-    Values,
-}
-
-/// The code of an iterator. `try_make` is the function that checks bits and
-/// makes a set of them.
-pub(crate) fn iter_fns(
-    kind: IterKind,
-    flag: &TokenStream,
-    zero: &TokenStream,
-    ops: &BitOps,
-    try_make: &TokenStream,
-) -> TokenStream {
-    let remaining = quote! { self.remaining };
-    let (named, clear) = named_flag(ops, &quote! { self.source }, &remaining);
-    let left = ops.nonzero(&remaining);
-    let named_items = |item: TokenStream| {
-        return quote! {
-            let items = #flag::items();
-            while self.index < items.len() && #left {
-                let flag = items[self.index];
-                let bits = flag.raw();
-                self.index += 1;
-                if #named {
-                    #clear
-                    return ::core::option::Option::Some(#item);
-                }
-            }
-        };
-    };
-    let next = match kind {
-        IterKind::Items => quote! {
-            fn next(&mut self) -> ::core::option::Option<Self::Item> {
-                let items = #flag::items();
-                if self.index < items.len() {
-                    let next = items[self.index];
-                    self.index += 1;
-                    return ::core::option::Option::Some(next);
-                }
-
-                return ::core::option::Option::None;
-            }
-        },
-        IterKind::Flags => {
-            let named = named_items(quote! { flag });
-            quote! {
-                fn next(&mut self) -> ::core::option::Option<Self::Item> {
-                    #named
-
-                    return ::core::option::Option::None;
-                }
-            }
-        }
-        IterKind::Values => {
-            let named = named_items(quote! { flag.into_value() });
-            quote! {
-                fn next(&mut self) -> ::core::option::Option<Self::Item> {
-                    #named
-
-                    if #left {
-                        let unknown = self.remaining;
-                        self.remaining = #zero;
-                        return match #try_make(unknown) {
-                            ::core::result::Result::Ok(it) => {
-                                ::core::option::Option::Some(it)
-                            }
-                            ::core::result::Result::Err(_) => {
-                                ::core::option::Option::None
-                            }
-                        };
-                    }
-
-                    return ::core::option::Option::None;
-                }
-            }
-        }
-    };
-    // Each step uses at least one bit, so there can't be more steps than bits.
-    let count = ops.count_ones(&remaining);
-    let size_hint = match kind {
-        IterKind::Items => quote! {
-            #[inline(always)]
-            fn size_hint(
-                &self,
-            ) -> (::core::primitive::usize, ::core::option::Option<::core::primitive::usize>) {
-                let left = #flag::items().len() - self.index;
-
-                return (left, ::core::option::Option::Some(left));
-            }
-        },
-        // The bits that are left may be no valid set, and then nothing follows.
-        IterKind::Flags | IterKind::Values => quote! {
-            #[inline(always)]
-            fn size_hint(
-                &self,
-            ) -> (::core::primitive::usize, ::core::option::Option<::core::primitive::usize>) {
-                return (0, ::core::option::Option::Some(#count as ::core::primitive::usize));
-            }
-        },
-    };
-    return quote! {
-        #next
-
-        #size_hint
-    };
 }

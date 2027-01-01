@@ -73,6 +73,6 @@ instructions across functions depend on the surrounding program.
 
 ## Consequences
 
-The result is specific to the reference, compiler, target and build settings. A difference can expose additional
-typekin work, a mismatch in the reference or a change in how the compiler treats equivalent code. The comparison alone
-does not identify which one occurred.
+The result is specific to the reference, compiler, target and build settings. A difference can expose additional typekin
+work, a mismatch in the reference or a change in how the compiler treats equivalent code. The comparison alone does not
+identify which one occurred.

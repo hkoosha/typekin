@@ -1,15 +1,10 @@
 //! Newtypes, capability protocols, and marker hierarchies.
 //!
 //! Import `typekin::prelude::*` for domain traits and facet methods.
-//! The default `facet` feature enables shared traits. For a dependency
-//! with `default-features = false`, use `without = external` on each declaration.
-//! The macros come from `typekin-macro`; with the `facet` feature,
-// `facet` exists only with the feature, so only then is it a link.
-#![cfg_attr(feature = "facet", doc = "[`facet`]")]
-#![cfg_attr(not(feature = "facet"), doc = "`facet`")]
-//! re-exports `typekin-facet`, the traits generated types implement by
-//! default. [`proof`] publishes the typed domains and compile-time proof
-//! engines used by generated code, even without the facet crate.
+//! The macros come from `typekin-macro`; [`facet`] re-exports `typekin-facet`,
+//! the traits generated types implement. [`proof`] publishes the typed domains
+//! and compile-time proof engines used by generated code.
+//! [`lit!`] makes a value from a constant and checks it at compile time.
 //!
 //! # Features
 //!
@@ -19,8 +14,8 @@
 //! - `nightly`: generated code can use what only a nightly compiler has: const
 //!   traits (unless `konst = false`), the `step` and `pattern_storage` overlays,
 //!   and `math = core`. Each declaring crate needs Rust's feature gates.
-//! - `facet` (on by default), `facet_std`, `facet_alloc`, and `facet_serde`: the
-//!   shared traits, and their support for float math, `String` text, and Serde.
+//! - `facet_std`, `facet_alloc`, and `facet_serde`: the shared traits' support
+//!   for float math, `String` text, and Serde.
 //!
 //! # Generated `unsafe` code
 //!
@@ -45,14 +40,13 @@
 //! its dependencies are optimized once.
 #![no_std]
 
-#[cfg(feature = "facet")]
 pub use typekin_facet as facet;
 pub use typekin_macro::*;
 pub use typekin_proof as proof;
+pub use typekin_proof::lit;
 
-/// Domain traits in every mode and typekin type methods with the facet crate.
+/// The domain traits, and the traits with the methods of typekin types.
 pub mod prelude {
-    #[cfg(feature = "facet")]
     pub use typekin_facet::prelude::*;
     pub use typekin_proof::{
         FloatKin,

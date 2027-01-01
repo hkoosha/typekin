@@ -2,14 +2,10 @@
 """Consumer compile time of typekin declarations: the harness behind the
 macro-cost evidence of ADR 0003 (shared per-width analysis, memoized
 forms), ADR 0004 (float extremes), ADR 0020 (friend slots without a friend),
-ADR 0038 (the engines' inline source), ADR 0041 (gate M), and the
+ADR 0038 (the engines' inline source), and the
 `build-override` tip of `typekin/src/lib.rs`.
 
-    python3 xscript/macro_cost_bench.py --gate --runs 3
-
-Gate M compares explicit `without = external` and `with = external` consumers for the
-seven standard cases and `within100`. Otherwise run inline cases only.
-`--cases` overrides the case list in either mode.
+    python3 xscript/macro_cost_bench.py --cases u32v100 text100 --runs 3
 
 For each case it writes a library crate under `target/macro_cost_bench/<label>/`
 against the typekin at `--typekin` (default: this repository). One untimed
@@ -57,15 +53,14 @@ The closure-proof shapes of ADR 0005:
   congruence rules decide;
 - `intervals200`: 10 `integral` whose domains are unions of 200 intervals,
   over the proof's work budget, so its operands are widened;
-- `closure20`, `closure20prove`: the same 10 signed multiples-of-four and
-  10 mask sets with the same proof budget, without and with explicit
-  symbolic proofs. Compare with `intervals200` for heavy widening:
+- `closure20`: 10 signed multiples of four and 10 mask sets with
+  `max_proof_budget`. Compare with `intervals200` for heavy widening:
 
-    python3 xscript/macro_cost_bench.py --cases closure20 closure20prove intervals200
+    python3 xscript/macro_cost_bench.py --cases closure20 intervals200
 
-- `enum20`, `enum20prove`: 20 `u8` `integral(domain = self::is_even(_))` with a
-  `const fn` callback, without and with `prove = [add, sub, mul, bitand,
-  bitor, bitxor, shl]`, which rustc proves by enumeration.
+- `enum20`: 20 `u8` `integral(domain = self::is_even(_))` with a `const fn`
+  callback, whose proofs the compiler evaluates only where they are used: this
+  measures the larger expansion.
 """
 
 import argparse
@@ -82,22 +77,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 WORK = ROOT / "target" / "macro_cost_bench"
 NIGHTLY = os.environ.get("TYPEKIN_NIGHTLY", "nightly")
-GATE_CASES = (
-    "u32v100", "int100", "float100", "bitflag100", "text100", "friend100", "hole100",
-    "within100",
-)
 
 
-def mode(facet: bool) -> str:
-    return "with = external" if facet else "without = external"
-
-
-def dependency(typekin: Path, facet: bool, *extra: str) -> str:
-    features = ", ".join(f'"{it}"' for it in ("facet", *extra)) if facet else ""
-    return (
-        f'typekin = {{ path = "{typekin / "typekin"}", default-features = false, '
-        f'features = [{features}] }}'
-    )
+def dependency(typekin: Path, *features: str) -> str:
+    enabled = ", ".join(f'"{it}"' for it in features)
+    return f'typekin = {{ path = "{typekin / "typekin"}", features = [{enabled}] }}'
 
 
 def roster(count: int) -> str:
@@ -116,21 +100,19 @@ def repeat(
     return "".join(item(it) for it in range(count))
 
 
-def closure_cases(mode: str, prove: bool) -> str:
+def closure_cases() -> str:
     def item(index: int) -> str:
         if index % 2:
             # A full signed progression crosses zero. Wrapping arithmetic
             # preserves the low zero bits, including for checked results.
-            raw, domain, ops = "i32", "mul(4)", "add, sub, mul"
+            raw, domain = "i32", "mul(4)"
         else:
             # Pairwise AND and OR select one of the two masks. All 16
             # parts fit at MAX_WORK; the default budget would merge them.
             raw = "u32"
             domain = "{" + ", ".join(str((1 << k) - 1) for k in range(16)) + "}"
-            ops = "bitand, bitor"
-        budget = f"prove = [{ops}]" if prove else "with = max_proof_budget"
         return (
-            f"#[typekin::integral({mode}, domain = {domain}, {budget})]\n"
+            f"#[typekin::integral(domain = {domain}, overlay = max_proof_budget)]\n"
             f"pub struct C{index}({raw});\n"
         )
 
@@ -138,103 +120,95 @@ def closure_cases(mode: str, prove: bool) -> str:
 
 
 CASES = {
-    "bitflag200": lambda mode: repeat(
+    "bitflag200": lambda: repeat(
         200,
-        lambda it: f"#[typekin::bitflag({mode}, repr = u8)]\n"
+        lambda it: f"#[typekin::bitflag(repr = u8)]\n"
         f"pub enum F{it} {{ A = 1, B = 2, C = 4 }}\n",
     ),
-    "u32v100": lambda mode: repeat(
+    "u32v100": lambda: repeat(
         100,
-        lambda it: f"#[typekin::integral({mode}, domain = 1..={it + 2})]\n"
+        lambda it: f"#[typekin::integral(domain = 1..={it + 2})]\n"
         f"pub struct W{it}(u32);\n",
     ),
-    "sat100": lambda mode: repeat(
+    "sat100": lambda: repeat(
         100,
-        lambda it: f"#[typekin::integral({mode}, overlay = saturating, domain = 1..={it + 2})]\n"
+        lambda it: f"#[typekin::integral(overlay = saturating, domain = 1..={it + 2})]\n"
         f"pub struct S{it}(u32);\n",
     ),
-    "range60": lambda mode: repeat(
+    "range60": lambda: repeat(
         60,
-        lambda it: f"#[typekin::integral({mode}, domain = 1..={it + 2})]\n"
+        lambda it: f"#[typekin::integral(domain = 1..={it + 2})]\n"
         f"pub struct R{it}(u32);\n",
     ),
-    "lens60": lambda mode: repeat(
+    "lens60": lambda: repeat(
         60,
-        lambda it: f"#[typekin::integral({mode}, domain = (rem_euclid(1000) in "
+        lambda it: f"#[typekin::integral(domain = (rem_euclid(1000) in "
         f"..={it % 10 + 1}) | (abs_diff(500000) in ..=3))]\n"
         f"pub struct L{it}(u32);\n",
     ),
-    "within100": lambda mode: f"#[typekin::integral({mode}, domain = ..=100)]\n"
+    "within100": lambda: f"#[typekin::integral(domain = ..=100)]\n"
     "pub struct Src(u8);\n"
     + repeat(
         100,
-        lambda it: f"#[typekin::integral({mode}, domain = ..={it + 200}, "
+        lambda it: f"#[typekin::integral(domain = ..={it + 200}, "
         "friend = Within for Src)]\n"
         f"pub struct T{it}(u16);\n",
     ),
-    "roster2000": lambda mode: f"#[typekin::integral({mode}, domain = {roster(2000)})]\n"
+    "roster2000": lambda: f"#[typekin::integral(domain = {roster(2000)})]\n"
     "pub struct Ro(u32);\n",
-    "roster8000": lambda mode: f"#[typekin::integral({mode}, domain = {roster(8000)})]\n"
+    "roster8000": lambda: f"#[typekin::integral(domain = {roster(8000)})]\n"
     "pub struct Ro(u32);\n",
-    "float4800": lambda mode: f"#[typekin::ieee_float({mode}, domain = "
+    "float4800": lambda: f"#[typekin::ieee_float(domain = "
     f"{float_union(4800)})]\npub struct Fl(f64);\n",
-    "int100": lambda mode: repeat(
+    "int100": lambda: repeat(
         100,
-        lambda it: f"#[typekin::integral({mode})]\npub struct I{it}(u32);\n",
+        lambda it: f"#[typekin::integral]\npub struct I{it}(u32);\n",
     ),
-    "float100": lambda mode: repeat(
+    "float100": lambda: repeat(
         100,
-        lambda it: f"#[typekin::ieee_float({mode}, domain = 0.0..={it + 2}.0)]\n"
+        lambda it: f"#[typekin::ieee_float(domain = 0.0..={it + 2}.0)]\n"
         f"pub struct F{it}(f64);\n",
     ),
-    "bitflag100": lambda mode: repeat(
+    "bitflag100": lambda: repeat(
         100,
-        lambda it: f"#[typekin::bitflag({mode}, repr = u8)]\n"
+        lambda it: f"#[typekin::bitflag(repr = u8)]\n"
         f"pub enum B{it} {{ A = 1, B = 2, C = 4 }}\n",
     ),
-    "text100": lambda mode: repeat(
+    "text100": lambda: repeat(
         100,
-        lambda it: f"#[typekin::text({mode}, len = 1..={it + 2}, "
+        lambda it: f"#[typekin::text(len = 1..={it + 2}, "
         "chars = ascii_alphanumeric)]\n"
         f"pub struct T{it}(String);\n",
     ),
-    "friend100": lambda mode: "pub struct Src(pub u32);\n"
+    "friend100": lambda: "pub struct Src(pub u32);\n"
     "impl From<Src> for u32 { fn from(it: Src) -> u32 { it.0 } }\n"
     + repeat(
         100,
-        lambda it: f"#[typekin::integral({mode}, domain = 1..={it + 2}, "
+        lambda it: f"#[typekin::integral(domain = 1..={it + 2}, "
         "friend = Make for Src)]\n"
         f"pub struct G{it}(u32);\n",
     ),
-    "hole100": lambda mode: repeat(
+    "hole100": lambda: repeat(
         100,
-        lambda it: f"#[typekin::integral({mode}, domain = (1..={it + 5}) & !{{3}})]\n"
+        lambda it: f"#[typekin::integral(domain = (1..={it + 5}) & !{{3}})]\n"
         f"pub struct H{it}(u32);\n",
     ),
-    "mul60": lambda mode: repeat(
+    "mul60": lambda: repeat(
         60,
-        lambda it: f"#[typekin::integral({mode}, domain = mul(3) & ..={3 * it + 30})]\n"
+        lambda it: f"#[typekin::integral(domain = mul(3) & ..={3 * it + 30})]\n"
         f"pub struct M{it}(u32);\n",
     ),
-    "intervals200": lambda mode: repeat(
+    "intervals200": lambda: repeat(
         10,
-        lambda it: f"#[typekin::integral({mode}, domain = "
+        lambda it: f"#[typekin::integral(domain = "
         + " | ".join(f"{10 * k + it}..={10 * k + it + 4}" for k in range(200))
         + f")]\npub struct V{it}(u32);\n",
     ),
-    "closure20": lambda mode: closure_cases(mode, False),
-    "closure20prove": lambda mode: closure_cases(mode, True),
-    "enum20": lambda mode: ENUM_CALLBACK
+    "closure20": closure_cases,
+    "enum20": lambda: ENUM_CALLBACK
     + repeat(
         20,
-        lambda it: f"#[typekin::integral({mode}, domain = self::is_even(_))]\n"
-        f"pub struct E{it}(u8);\n",
-    ),
-    "enum20prove": lambda mode: ENUM_CALLBACK
-    + repeat(
-        20,
-        lambda it: f"#[typekin::integral({mode}, domain = self::is_even(_), prove = [add, sub, "
-        "mul, bitand, bitor, bitxor, shl])]\n"
+        lambda it: f"#[typekin::integral(domain = self::is_even(_))]\n"
         f"pub struct E{it}(u8);\n",
     ),
 }
@@ -268,17 +242,15 @@ def write_crate(
     typekin: Path,
     case: str,
     opt3: bool,
-    facet: bool,
 ) -> Path:
-    name = f"{case}_{'facet' if facet else 'inline'}"
-    crate = work / name
+    crate = work / case
     if crate.exists():
         shutil.rmtree(crate)
     (crate / "src").mkdir(parents=True)
     extra = ("facet_alloc",) if case == "text100" else ()
-    (crate / "Cargo.toml").write_text(manifest(name, dependency(typekin, facet, *extra), opt3))
+    (crate / "Cargo.toml").write_text(manifest(case, dependency(typekin, *extra), opt3))
     shutil.copy(typekin / "Cargo.lock", crate / "Cargo.lock")
-    (crate / "src" / "lib.rs").write_text("#![allow(dead_code)]\n" + CASES[case](mode(facet)))
+    (crate / "src" / "lib.rs").write_text("#![allow(dead_code)]\n" + CASES[case]())
     return crate
 
 
@@ -305,17 +277,17 @@ def check(command: list[str], env: dict[str, str]) -> tuple[float, ...]:
 
 
 def report(target: Path, cases, runs: int) -> None:
-    """Measure (label, facet, source file) cases, sharing the Cargo dependency cache."""
+    """Measure (label, source file) cases, sharing the Cargo dependency cache."""
     env = dict(os.environ, CARGO_INCREMENTAL="0")
     version = subprocess.check_output(["rustc", f"+{NIGHTLY}", "-V"], text=True).strip()
     print(f"{version}; incremental off; best of {runs}; rustc -Zunpretty=expanded\n")
     print(
-        "| case | variant | expansion B | `check` s | "
+        "| case | expansion B | `check` s | "
         + " | ".join(f"`{it}` s" for it in PASSES)
         + " |"
     )
-    print("| --- " * (len(PASSES) + 4) + "|", flush=True)
-    for label, facet, source in cases:
+    print("| --- " * (len(PASSES) + 3) + "|", flush=True)
+    for label, source in cases:
         command = [
             "cargo",
             f"+{NIGHTLY}",
@@ -342,8 +314,7 @@ def report(target: Path, cases, runs: int) -> None:
             source.touch()
             samples.append(check(command, env))
         cells = " | ".join(f"{min(column):.3f}" for column in zip(*samples))
-        variant = "facet" if facet else "inline"
-        print(f"| {label} | {variant} | {size} | {cells} |", flush=True)
+        print(f"| {label} | {size} | {cells} |", flush=True)
 
 
 def main() -> None:
@@ -353,17 +324,14 @@ def main() -> None:
     parser.add_argument("--typekin", type=Path, default=ROOT)
     parser.add_argument("--opt3", action="store_true")
     parser.add_argument("--cases", nargs="+", choices=CASES)
-    parser.add_argument("--gate", action="store_true", help="compare inline and facet for ADR 0041")
     args = parser.parse_args()
     if args.runs < 1:
         parser.error("--runs must be positive")
     work = WORK / args.label
     typekin = args.typekin.resolve()
-    cases = args.cases or (GATE_CASES if args.gate else CASES)
     sources = (
-        (case, facet, write_crate(work, typekin, case, args.opt3, facet) / "src" / "lib.rs")
-        for case in cases
-        for facet in ((False, True) if args.gate else (False,))
+        (case, write_crate(work, typekin, case, args.opt3) / "src" / "lib.rs")
+        for case in args.cases or CASES
     )
     report(work / "target", sources, args.runs)
 

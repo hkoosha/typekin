@@ -1,7 +1,7 @@
 use crate::*;
 
 /// Saturates at `1..=100`; its own primitive is a `Math` friend.
-#[typekin::saturating(domain = 1..=100, friend = Math for u8, without = external)]
+#[typekin::saturating(domain = 1..=100, friend = Math for u8)]
 pub(crate) struct Volume(u8);
 
 /// Signed, with `Neg`.
@@ -41,12 +41,12 @@ pub(crate) struct FillNothing(u8);
 pub(crate) struct VolumeNothing(u8);
 
 /// Const operators.
-#[typekin::saturating(domain = 1..=100, without = external)]
+#[typekin::saturating(domain = 1..=100)]
 pub(crate) struct ConstVolume(u8);
 
 #[cfg(feature = "nightly")]
 pub(crate) const CONST_LOUD: ConstVolume =
-    const_volume!(90) + const_volume!(20);
+    typekin::lit!(90 as ConstVolume) + typekin::lit!(20 as ConstVolume);
 
 /// `point` after `saturating` keeps the saturating arithmetic.
 #[typekin::integral(

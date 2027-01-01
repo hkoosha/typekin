@@ -1,5 +1,5 @@
 //! Arithmetic on a primitive no other case uses, built with stable and
-//! with nightly constness, with and without the facet crate.
+//! with nightly constness.
 
 #[typekin::integral]
 pub struct MyU64Const(u64);

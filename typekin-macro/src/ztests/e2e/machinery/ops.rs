@@ -534,7 +534,7 @@ pub const I32_CONVERSION_OPERATIONS: &[Operation] = &[
     ),
 ];
 
-/// Operations proven closed over their domain, and a literal macro: the
+/// Operations proven closed over their domain, and `lit!`: the
 /// typekin type must compile to the bare primitive.
 pub const CLOSURE_OPERATIONS: &[Operation] = &[
     Operation::new("percent div", "raw_percent_div", "wrapped_percent_div"),
@@ -549,6 +549,11 @@ pub const CLOSURE_OPERATIONS: &[Operation] = &[
         "percent midpoint",
         "raw_percent_midpoint",
         "wrapped_percent_midpoint",
+    ),
+    Operation::new(
+        "even mul under an own function",
+        "raw_even_mul_and",
+        "wrapped_even_mul_and",
     ),
     Operation::new("literal port", "raw_lit_port", "wrapped_lit_port"),
 ];
@@ -933,21 +938,10 @@ pub const FACET_INT_OPERATIONS: &[Operation] = &[
     ),
 ];
 
-/// `Rescale`: calling `proof::internal::hot::rescale` with and without `facet`
-/// gives the same code, and an enum-storage target's map equals a
-/// primitive-storage target's with the steps clamped to the target's span,
-/// its storage range test folded away.
+/// `Rescale`: an enum-storage target's map equals a primitive-storage
+/// target's with the steps clamped to the target's span, its storage range
+/// test folded away.
 pub const RESCALE_OPERATIONS: &[Operation] = &[
-    Operation::new(
-        "facet rescale half",
-        "raw_facet_rescale_half",
-        "wrapped_facet_rescale_half",
-    ),
-    Operation::new(
-        "facet rescale wide",
-        "raw_facet_rescale_wide",
-        "wrapped_facet_rescale_wide",
-    ),
     Operation::new(
         "rescale enum storage",
         "raw_rescale_enum",
@@ -995,7 +989,7 @@ pub const FACET_KINDS_OPERATIONS: &[Operation] = &[
     ),
 ];
 
-/// Both facet modes' operators (ADR 0038): the facet crate's `{Op}Rhs` per
+/// The operators (ADR 0038): the facet crate's `{Op}Rhs` per
 /// arithmetic, level, and output equals the hand-written operation and
 /// check at every opt-level.
 pub const FACET_OPS_OPERATIONS: &[Operation] = &[

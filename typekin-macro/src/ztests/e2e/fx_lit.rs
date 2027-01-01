@@ -1,103 +1,54 @@
-use self::net::{
-    Port,
-    port,
-};
+use std::sync::Arc;
+
+use typekin::lit;
+
 use crate::*;
 
-pub mod net {
-    #[typekin::integral(domain = 1..=1023 | 49_152..=65_535)]
-    pub struct Port(u16);
+#[typekin::integral(domain = 1..=1023 | 49_152..=65_535)]
+pub(crate) struct Port(u16);
 
-    #[typekin::integral(domain = -5..=5)]
-    pub struct Offset(i8);
+#[typekin::integral(domain = -5..=5)]
+pub(crate) struct Offset(i8);
 
-    #[typekin::integral(domain = ..=100, lit_path = crate::fx_lit::net::Percent)]
-    pub struct Percent(u8);
-}
-
-pub mod other {
-    #[typekin::integral(domain = 1..)]
-    pub struct Port(u16);
-}
-
-/// A `pub` `Listener` and its literal macro, exported by `path`: each
-/// invocation declares a same-named type at one source location, so
-/// `lit_path` tells their macros apart.
-macro_rules! declare_listener {
-    ($path:path) => {
-        #[typekin::integral(domain = 1.., lit_path = $path)]
-        pub struct Listener(u16);
-    };
-}
-
-pub mod primary {
-    declare_listener!(crate::fx_lit::primary::Listener);
-}
-
-pub mod secondary {
-    declare_listener!(crate::fx_lit::secondary::Listener);
-}
-
-#[typekin::integral(domain = 1.., lit_name = line_no)]
-pub struct Line(u32);
-
-#[typekin::integral(domain = 1..=5)]
-struct Grade(u8);
-
-/// Builds a `Grade` through its literal macro's path; `Grade` is private, so
-/// only this module can name either.
-pub(crate) fn grade_by_path() -> u8 {
-    return self::grade!(3).raw();
-}
-
-#[typekin::integral(with = lit_macro)]
-pub struct Count(u16);
-
-// Each `macro_rules!` below takes its type's literal macro name, which fails to
-// compile if typekin also generated that macro.
+/// No domain: every `u16` is valid.
 #[typekin::integral]
-pub struct Plain(u16);
+pub(crate) struct Count(u16);
 
-macro_rules! plain {
-    () => {
-        "caller's plain!"
-    };
-}
-
-pub(crate) use plain;
-
-#[typekin::integral(domain = 1.., without = lit_macro)]
-pub struct Unlisted(u16);
-
-macro_rules! unlisted {
-    () => {
-        "caller's unlisted!"
-    };
-}
-
-pub(crate) use unlisted;
+/// No domain, so `try_make` stays `const`.
+#[typekin::integral(konst = false)]
+pub(crate) struct RuntimeCount(u16);
 
 #[typekin::integral(domain = 1.., konst = false)]
-pub struct Runtime(u16);
+pub(crate) struct RuntimePort(u16);
 
-macro_rules! runtime {
-    () => {
-        "caller's runtime!"
-    };
+#[typekin::integral(domain = 1..=100, overlay = checked)]
+pub(crate) struct CheckedLevel(u8);
+
+pub(crate) const fn is_even(raw: u8) -> bool {
+    return raw.is_multiple_of(2);
 }
 
-pub(crate) use runtime;
+#[typekin::integral(domain = self::is_even(_))]
+pub(crate) struct Even(u8);
 
 #[typekin::ieee_float(domain = 0.0..=1.0)]
-pub struct Unit(f64);
+pub(crate) struct Unit(f64);
 
-#[typekin::circular(domain = 1..)]
-pub struct Sequence(u32);
+#[typekin::ieee_float(domain = 0.0..=1.0, konst = false)]
+pub(crate) struct RuntimeUnit(f64);
 
 #[typekin::bitflag(repr = u8, integral = [domain = ..=3])]
-pub enum Access {
+pub(crate) enum Access {
     Read = 0b01,
     Write = 0b10,
+}
+
+#[typekin::packed(repr = u16)]
+pub(crate) struct Header {
+    #[bits(0..7)]
+    pub(crate) level: CheckedLevel,
+    #[bit(7)]
+    pub(crate) urgent: bool,
 }
 
 #[typekin::integral(
@@ -107,142 +58,50 @@ pub enum Access {
     },
     domain = 1..,
 )]
-pub struct Tagged<D: Direction>(u32);
+pub(crate) struct Tagged<D: Direction>(u32);
 
 #[typekin::integral(domain = 1..)]
-pub struct Labeled<'a, T: ?Sized = (), const SPACE: u8 = 7>(u32)
+pub(crate) struct Labeled<'a, T: ?Sized = (), const SPACE: u8 = 7>(u32)
 where
     T: 'a;
 
-pub mod placed {
-    /// A generic type whose literal names it by `lit_path`.
-    #[typekin::integral(
-        domain = 1..,
-        lit_path = crate::fx_lit::placed::Spaced,
-    )]
-    pub struct Spaced<'a, T: ?Sized = (), const GAP: u8 = 7>(u32)
-    where
-        T: 'a;
-}
-
 pub(crate) fn inferred<D: Direction>() -> Tagged<D> {
-    return tagged!(const 3);
+    return lit!(const 3 as Tagged<_>);
 }
 
-pub(crate) fn explicit_inline<D: Direction>() -> Tagged<D> {
-    return tagged!(const [D]: 4);
+pub(crate) fn outer_parameter<D: Direction>() -> Tagged<D> {
+    return lit!(const 4 as Tagged<D>);
 }
 
-pub(crate) fn other_port() -> other::Port {
-    use other::{
-        Port,
-        port,
-    };
-
-    return port!(8080);
-}
-
-pub(crate) const HTTPS: Port = port!(443);
+pub(crate) const HTTPS: Port = lit!(443 as Port);
 
 // -------------------------------------------------------------------------
 // Text
 
-pub mod chips {
-    #[typekin::text(len = 1..=8, chars = ascii_lowercase)]
-    pub struct ChipName(String);
+#[typekin::text(len = 1..=8, chars = ascii_lowercase)]
+pub(crate) struct ChipName(&'static str);
 
-    #[typekin::text(domain = {"tcp", "udp"}, lit_path = crate::fx_lit::chips::Proto)]
-    pub struct Proto(String);
-}
+#[typekin::text(domain = {"tcp", "udp"}, error = ProtoError)]
+pub(crate) struct Proto(&'static str);
 
 pub(crate) const fn even_len(value: &str) -> bool {
-    return value.len() % 2 == 0;
+    return value.len().is_multiple_of(2);
 }
 
-/// Rejects a space.
-pub(crate) const fn no_space(value: &str) -> bool {
-    let bytes = value.as_bytes();
-    let mut index = 0;
-    while index < bytes.len() {
-        if bytes[index] == b' ' {
-            return false;
-        }
-        index += 1;
-    }
-    return true;
-}
-
-#[typekin::text(domain = self::even_len(_), with = lit_macro)]
-pub struct EvenText(String);
-
-#[typekin::text(domain = self::no_space(_), with = lit_macro)]
-pub struct Word(String);
-
-#[typekin::text(domain = {"on", "off"}, lit_name = switch_state)]
-pub struct Switch(String);
-
-#[typekin::text(std = false, len = 1..=4)]
-pub struct Short(String);
-
-#[typekin::text(with = lit_macro)]
-pub struct Note(String);
-
-// Each `macro_rules!` below takes its text type's literal macro name, which
-// fails to compile if typekin also generated that macro.
 #[typekin::text(domain = self::even_len(_))]
-pub struct EvenRuntime(String);
-
-macro_rules! even_runtime {
-    () => {
-        "caller's even_runtime!"
-    };
-}
-
-pub(crate) use even_runtime;
-
-#[typekin::text(len = 1.., without = lit_macro)]
-pub struct UnlistedText(String);
-
-macro_rules! unlisted_text {
-    () => {
-        "caller's unlisted_text!"
-    };
-}
-
-pub(crate) use unlisted_text;
-
-#[typekin::text(len = 1.., konst = false)]
-pub struct RuntimeText(String);
-
-macro_rules! runtime_text {
-    () => {
-        "caller's runtime_text!"
-    };
-}
-
-pub(crate) use runtime_text;
-
-#[cfg(not(feature = "nightly"))]
-#[typekin::text(parsed = u8)]
-pub struct ParsedText(String);
-
-#[cfg(not(feature = "nightly"))]
-macro_rules! parsed_text {
-    () => {
-        "caller's parsed_text!"
-    };
-}
-
-#[cfg(not(feature = "nightly"))]
-pub(crate) use parsed_text;
+pub(crate) struct EvenText(&'static str);
 
 #[typekin::text]
-pub struct PlainText(String);
+pub(crate) struct Note(&'static str);
 
-macro_rules! plain_text {
-    () => {
-        "caller's plain_text!"
-    };
-}
+#[typekin::text(len = 1.., konst = false)]
+pub(crate) struct RuntimeText(&'static str);
 
-pub(crate) use plain_text;
+#[typekin::text(len = 1..)]
+pub(crate) struct OwnedText(String);
+
+#[typekin::text(len = 1..)]
+pub(crate) struct BoxText(Box<str>);
+
+#[typekin::text(len = 1..)]
+pub(crate) struct ArcText(Arc<str>);

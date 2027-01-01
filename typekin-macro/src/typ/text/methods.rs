@@ -1,8 +1,10 @@
 //! The methods of a text type, such as `as_str`, `len` and `try_push`.
 //!
-//! Like those of a bitflag, they are needed twice: as methods of your own type,
-//! and as traits in the facet crate (ADR 0038). They are written once here, and
-//! `TextSite` says what differs.
+//! They are traits in the facet crate (ADR 0038). Some of them are also written
+//! into your own type: those that read, because only there they can be `const` on
+//! stable, and `try_push` and `try_push_str`, if they can check only what they
+//! add. So they are written once here, and `TextReads` and `TextSite` say what
+//! differs.
 //!
 //! An edit such as `try_push` takes the text, changes the string, and checks it
 //! again. If the result is not valid, you get an error, and the old text is
@@ -12,13 +14,17 @@ use proc_macro2::{
     Ident,
     TokenStream,
 };
-use quote::quote;
+use quote::{
+    format_ident,
+    quote,
+};
 
 use crate::machinery::lib::{
     FnAttrs,
-    Form,
+    Named as _,
     Output,
 };
+#[cfg(test)]
 use crate::machinery::names::generated;
 use crate::machinery::values::FnName;
 
@@ -42,14 +48,10 @@ impl TextGroup {
     }
 }
 
-/// Where the methods are written, and what differs there.
+/// Where the edits are written, and what differs there.
 pub(crate) struct TextSite {
     /// The code that takes the `String` out of `self`.
     pub(crate) take: TokenStream,
-    /// The code that borrows the `String`.
-    pub(crate) read: TokenStream,
-    /// The code that returns the text as `&str`.
-    pub(crate) text: TokenStream,
     /// The function that makes a checked text again.
     pub(crate) build: TokenStream,
     /// The same if something was only added at the end. Then the beginning is
@@ -58,14 +60,6 @@ pub(crate) struct TextSite {
     pub(crate) appended: Option<TokenStream>,
     /// The error type.
     pub(crate) error: TokenStream,
-    /// `pub`, or nothing in a trait.
-    pub(crate) visibility: Option<TokenStream>,
-    /// `const` for `into_bytes`, or nothing.
-    pub(crate) konst: Option<TokenStream>,
-    /// `const` for all other methods that only read.
-    pub(crate) access_konst: Option<TokenStream>,
-    /// The path of `Vec`.
-    pub(crate) vec: TokenStream,
 }
 
 impl TextSite {
@@ -74,20 +68,25 @@ impl TextSite {
         return FnAttrs::of(panics, Output::MustUseType).track_caller;
     }
 
+    /// The name of the edit for a method of `String`: `try_push` for `push`.
+    fn name(function: FnName) -> Ident {
+        return format_ident!("try_{}", function.name());
+    }
+
     /// One edit. `call` is the method of `String`. `panics` says whether it can
     /// panic, and `appends` whether it only adds something at the end.
     fn edit(
         &self,
-        name: Ident,
+        function: FnName,
         parameters: TokenStream,
         call: TokenStream,
         panics: bool,
         appends: bool,
         out: &mut TokenStream,
     ) {
+        let name = Self::name(function);
         let track_caller = Self::track(panics);
-        let (take, build, error, visibility) =
-            (&self.take, &self.build, &self.error, &self.visibility);
+        let (take, build, error) = (&self.take, &self.build, &self.error);
         let body = match (appends, &self.appended) {
             (true, Some(appended)) => quote! {
                 let base = value.len();
@@ -102,82 +101,66 @@ impl TextSite {
         out.extend(quote! {
             #[inline(always)]
             #track_caller
-            #visibility fn #name(self #parameters) -> ::core::result::Result<Self, #error> {
+            fn #name(self #parameters) -> ::core::result::Result<Self, #error> {
                 let mut value = #take;
                 #body
             }
         });
     }
 
-    /// `try_push` and `try_push_str`.
-    fn appending_edits(
-        &self,
-        name: impl Fn(FnName) -> Ident,
-        out: &mut TokenStream,
-    ) {
+    /// Only `try_push` and `try_push_str`. A type can write them itself if it has
+    /// a faster way than the facet crate.
+    pub(crate) fn appends(&self) -> TokenStream {
+        let mut out = TokenStream::new();
         self.edit(
-            name(FnName::Push),
+            FnName::Push,
             quote! { , character: ::core::primitive::char },
             quote! { push(character) },
             false,
             true,
-            out,
+            &mut out,
         );
         self.edit(
-            name(FnName::PushStr),
+            FnName::PushStr,
             quote! { , text: &::core::primitive::str },
             quote! { push_str(text) },
             false,
             true,
-            out,
+            &mut out,
         );
+        return out;
     }
 
-    /// Only these two. A type can write them itself if it has a faster way than
-    /// the facet crate.
-    pub(crate) fn appends(
-        &self,
-        name: impl Fn(Form, FnName) -> Ident,
-    ) -> TokenStream {
-        let mut methods = TokenStream::new();
-        self.appending_edits(|it| name(Form::Try, it), &mut methods);
-        return methods;
-    }
-
-    /// All edits.
-    fn edits(
-        &self,
-        name: impl Fn(FnName) -> Ident,
-        out: &mut TokenStream,
-    ) {
+    /// All edits. Only the facet crate has them.
+    #[cfg(test)]
+    pub(crate) fn edits(&self) -> TokenStream {
         let take = &self.take;
         let build = &self.build;
         let error = &self.error;
-        let visibility = &self.visibility;
-        self.appending_edits(&name, out);
+        let mut out = self.appends();
         self.edit(
-            name(FnName::Insert),
+            FnName::Insert,
             quote! { , index: ::core::primitive::usize, character: ::core::primitive::char },
             quote! { insert(index, character) },
             true,
             false,
-            out,
+            &mut out,
         );
         self.edit(
-            name(FnName::InsertStr),
+            FnName::InsertStr,
             quote! { , index: ::core::primitive::usize, text: &::core::primitive::str },
             quote! { insert_str(index, text) },
             true,
             false,
-            out,
+            &mut out,
         );
-        let replace_range = name(FnName::ReplaceRange);
+        let replace_range = Self::name(FnName::ReplaceRange);
         let range = generated("__R");
         let track_caller = Self::track(true);
         out.extend(quote! {
             #[inline(always)]
             #track_caller
-            #visibility fn #replace_range<#range>(self, range: #range, text: &::core::primitive::str) -> ::core::result::Result<Self, #error>
+            fn #replace_range<#range>(self, range: #range, text: &::core::primitive::str) -> ::core::result::Result<Self, #error>
             where
                 #range: ::core::ops::RangeBounds<::core::primitive::usize>,
             {
@@ -187,28 +170,28 @@ impl TextSite {
             }
         });
         self.edit(
-            name(FnName::Truncate),
+            FnName::Truncate,
             quote! { , length: ::core::primitive::usize },
             quote! { truncate(length) },
             true,
             false,
-            out,
+            &mut out,
         );
         self.edit(
-            name(FnName::Clear),
+            FnName::Clear,
             quote! {},
             quote! { clear() },
             false,
             false,
-            out,
+            &mut out,
         );
-        let retain = name(FnName::Retain);
+        let retain = Self::name(FnName::Retain);
         let callback = generated("__F");
-        let remove = name(FnName::Remove);
-        let pop = name(FnName::Pop);
+        let remove = Self::name(FnName::Remove);
+        let pop = Self::name(FnName::Pop);
         out.extend(quote! {
             #[inline(always)]
-            #visibility fn #retain<#callback>(self, predicate: #callback) -> ::core::result::Result<Self, #error>
+            fn #retain<#callback>(self, predicate: #callback) -> ::core::result::Result<Self, #error>
             where
                 #callback: ::core::ops::FnMut(::core::primitive::char) -> ::core::primitive::bool,
             {
@@ -219,7 +202,7 @@ impl TextSite {
 
             #[inline(always)]
             #track_caller
-            #visibility fn #remove(self, index: ::core::primitive::usize) -> ::core::result::Result<(Self, ::core::primitive::char), #error> {
+            fn #remove(self, index: ::core::primitive::usize) -> ::core::result::Result<(Self, ::core::primitive::char), #error> {
                 let mut value = #take;
                 let removed = value.remove(index);
                 return match #build(value) {
@@ -229,7 +212,7 @@ impl TextSite {
             }
 
             #[inline(always)]
-            #visibility fn #pop(self) -> ::core::result::Result<(Self, ::core::option::Option<::core::primitive::char>), #error> {
+            fn #pop(self) -> ::core::result::Result<(Self, ::core::option::Option<::core::primitive::char>), #error> {
                 let mut value = #take;
                 let popped = value.pop();
                 return match #build(value) {
@@ -238,46 +221,12 @@ impl TextSite {
                 };
             }
         });
-    }
-
-    /// All methods of the groups for which `has` returns `true`.
-    pub(crate) fn methods(
-        &self,
-        has: impl Fn(TextGroup) -> bool,
-        name: impl Fn(Form, FnName) -> Ident,
-    ) -> TokenStream {
-        let mut methods = TokenStream::new();
-        if has(TextGroup::Edit) {
-            self.edits(|it| name(Form::Try, it), &mut methods);
-        }
-        let name = |it| name(Form::Regular, it);
-        if has(TextGroup::StringRead) {
-            let into_bytes = name(FnName::IntoBytes);
-            let take = &self.take;
-            let visibility = &self.visibility;
-            let konst = &self.konst;
-            let vec = &self.vec;
-            methods.extend(quote! {
-                #[must_use]
-                #[inline(always)]
-                #visibility #konst fn #into_bytes(self) -> #vec<::core::primitive::u8> {
-                    return #take.#into_bytes();
-                }
-            });
-        }
-        TextReads {
-            read: &self.read,
-            text: &self.text,
-            visibility: self.visibility.as_ref(),
-            konst: self.access_konst.as_ref(),
-        }
-        .emit(has, name, &mut methods);
-        return methods;
+        return out;
     }
 }
 
 /// The methods that only read. They have their own type, because they can be
-/// `const` on stable, but `into_bytes` can't.
+/// `const` on stable, where the type has them besides the facet crate.
 pub(crate) struct TextReads<'a> {
     pub(crate) read: &'a TokenStream,
     pub(crate) text: &'a TokenStream,

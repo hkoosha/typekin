@@ -8,9 +8,7 @@ mod tests {
 
     use crate::domain::int::ResolvedDomain;
     use crate::domain::int_closure::{
-        Closure,
         Rule,
-        eval,
         evidenced,
     };
     use crate::domain::syntax::Domain;
@@ -46,23 +44,15 @@ mod tests {
         return resolved.unwrap();
     }
 
-    fn closure(
+    /// Whether the prover shows that every result is valid.
+    fn closed(
         source: &str,
         subject: N,
         op: IntOp,
         rhs: Operand,
         policy: OverflowPolicy,
-    ) -> Closure {
-        return resolved(source, subject).closure(
-            op,
-            rhs,
-            policy,
-            DEFAULT_WORK,
-        );
-    }
-
-    fn int(value: i128) -> Int {
-        return Int::from_sign_magnitude(value < 0, value.unsigned_abs());
+    ) -> bool {
+        return resolved(source, subject).closed(op, rhs, policy, DEFAULT_WORK);
     }
 
     // -------------------------------------------------------------------------
@@ -109,7 +99,7 @@ mod tests {
     #[test]
     fn interval_domain_is_eligible() {
         let source = "..=100";
-        let closure = closure(
+        let closed = closed(
             source,
             N::U008,
             IntOp::Div,
@@ -117,13 +107,13 @@ mod tests {
             OverflowPolicy::Checked,
         );
 
-        assert_eq!(closure, Closure::Proven, "{source}");
+        assert!(closed, "{source}");
     }
 
     #[test]
     fn union_domain_is_eligible() {
         let source = "..=1 | 254..";
-        let closure = closure(
+        let closed = closed(
             source,
             N::U008,
             IntOp::BitOr,
@@ -131,13 +121,13 @@ mod tests {
             OverflowPolicy::Checked,
         );
 
-        assert_eq!(closure, Closure::Proven, "{source}");
+        assert!(closed, "{source}");
     }
 
     #[test]
     fn ne_atom_is_eligible() {
         let source = "100.. & !{150}";
-        let closure = closure(
+        let closed = closed(
             source,
             N::U008,
             IntOp::Add,
@@ -145,13 +135,13 @@ mod tests {
             OverflowPolicy::Saturating,
         );
 
-        assert_eq!(closure, Closure::Proven, "{source}");
+        assert!(closed, "{source}");
     }
 
     #[test]
     fn ne_atom_leaves_a_hole_results_can_hit() {
         let source = "..=100 & !{50}";
-        let closure = closure(
+        let closed = closed(
             source,
             N::U008,
             IntOp::Div,
@@ -159,19 +149,13 @@ mod tests {
             OverflowPolicy::Checked,
         );
 
-        assert!(
-            matches!(
-                closure,
-                Closure::Refuted { result, .. } if result == int(50)
-            ),
-            "{source}: {closure:?}"
-        );
+        assert!(!closed, "{source}");
     }
 
     #[test]
     fn divisible_atom_is_closed_under_checked_add() {
         let source = "mul(3)";
-        let closure = closure(
+        let closed = closed(
             source,
             N::U008,
             IntOp::Add,
@@ -179,13 +163,13 @@ mod tests {
             OverflowPolicy::Checked,
         );
 
-        assert_eq!(closure, Closure::Proven, "{source}");
+        assert!(closed, "{source}");
     }
 
     #[test]
     fn divisible_atom_is_closed_under_checked_mul() {
         let source = "mul(3)";
-        let closure = closure(
+        let closed = closed(
             source,
             N::I016,
             IntOp::Mul,
@@ -193,13 +177,13 @@ mod tests {
             OverflowPolicy::Checked,
         );
 
-        assert_eq!(closure, Closure::Proven, "{source}");
+        assert!(closed, "{source}");
     }
 
     #[test]
     fn divisible_atom_is_not_closed_under_a_primitive_add() {
         let source = "mul(3)";
-        let closure = closure(
+        let closed = closed(
             source,
             N::U008,
             IntOp::Add,
@@ -207,23 +191,13 @@ mod tests {
             OverflowPolicy::Checked,
         );
 
-        assert_eq!(
-            closure,
-            Closure::Refuted {
-                lhs: int(0),
-                rhs: Some(int(1)),
-                result: int(1),
-                width: Width::W16,
-                all_widths: true,
-            },
-            "{source}"
-        );
+        assert!(!closed, "{source}");
     }
 
     #[test]
     fn power_of_two_multiples_survive_wrapping() {
         let source = "mul(4)";
-        let closure = closure(
+        let closed = closed(
             source,
             N::U008,
             IntOp::Add,
@@ -231,13 +205,13 @@ mod tests {
             OverflowPolicy::Wrapping,
         );
 
-        assert_eq!(closure, Closure::Proven, "{source}");
+        assert!(closed, "{source}");
     }
 
     #[test]
     fn other_multiples_do_not_survive_wrapping() {
         let source = "mul(3)";
-        let closure = closure(
+        let closed = closed(
             source,
             N::U008,
             IntOp::Add,
@@ -245,23 +219,13 @@ mod tests {
             OverflowPolicy::Wrapping,
         );
 
-        assert_eq!(
-            closure,
-            Closure::Refuted {
-                lhs: int(3),
-                rhs: Some(int(255)),
-                result: int(2),
-                width: Width::W16,
-                all_widths: true,
-            },
-            "{source}"
-        );
+        assert!(!closed, "{source}");
     }
 
     #[test]
     fn single_value_scales_the_modulus() {
         let source = "{2} | mul(4)";
-        let closure = closure(
+        let closed = closed(
             source,
             N::U008,
             IntOp::Mul,
@@ -269,13 +233,13 @@ mod tests {
             OverflowPolicy::Checked,
         );
 
-        assert_eq!(closure, Closure::Proven, "{source}");
+        assert!(closed, "{source}");
     }
 
     #[test]
     fn negated_divisible_atom_is_eligible() {
         let source = "..=100 & !mul(3)";
-        let closure = closure(
+        let closed = closed(
             source,
             N::U008,
             IntOp::Add,
@@ -283,23 +247,13 @@ mod tests {
             OverflowPolicy::Checked,
         );
 
-        assert_eq!(
-            closure,
-            Closure::Refuted {
-                lhs: int(1),
-                rhs: Some(int(2)),
-                result: int(3),
-                width: Width::W16,
-                all_widths: true,
-            },
-            "{source}"
-        );
+        assert!(!closed, "{source}");
     }
 
     #[test]
     fn predicate_is_eligible() {
         let source = "is_positive";
-        let closure = closure(
+        let closed = closed(
             source,
             N::I032,
             IntOp::Mul,
@@ -307,13 +261,13 @@ mod tests {
             OverflowPolicy::Checked,
         );
 
-        assert_eq!(closure, Closure::Proven, "{source}");
+        assert!(closed, "{source}");
     }
 
     #[test]
     fn lens_is_eligible() {
         let source = "abs in ..=1000";
-        let closure = closure(
+        let closed = closed(
             source,
             N::I032,
             IntOp::Div,
@@ -321,13 +275,13 @@ mod tests {
             OverflowPolicy::Checked,
         );
 
-        assert_eq!(closure, Closure::Proven, "{source}");
+        assert!(closed, "{source}");
     }
 
     #[test]
     fn lens_without_a_shape_is_ineligible() {
         let source = "count_ones in {1}";
-        let closure = closure(
+        let closed = closed(
             source,
             N::U032,
             IntOp::Div,
@@ -335,53 +289,13 @@ mod tests {
             OverflowPolicy::Checked,
         );
 
-        assert_eq!(
-            closure,
-            Closure::Ineligible(String::from("count_ones in {1}")),
-            "{source}"
-        );
-    }
-
-    #[test]
-    fn lens_with_argument_renders_its_call() {
-        let source = "rem_euclid(2000) in {3}";
-        let closure = closure(
-            source,
-            N::U032,
-            IntOp::Div,
-            Operand::Valid,
-            OverflowPolicy::Checked,
-        );
-
-        assert_eq!(
-            closure,
-            Closure::Ineligible(String::from("rem_euclid(2000) in {3}")),
-            "{source}"
-        );
-    }
-
-    #[test]
-    fn atom_without_a_form_is_named_beside_one_with() {
-        let source = "mul(3) & count_ones in {1}";
-        let closure = closure(
-            source,
-            N::U032,
-            IntOp::Div,
-            Operand::Valid,
-            OverflowPolicy::Checked,
-        );
-
-        assert_eq!(
-            closure,
-            Closure::Ineligible(String::from("count_ones in {1}")),
-            "{source}"
-        );
+        assert!(!closed, "{source}");
     }
 
     #[test]
     fn negated_group_is_eligible() {
         let source = "!(3..6)";
-        let closure = closure(
+        let closed = closed(
             source,
             N::U032,
             IntOp::Shr,
@@ -389,10 +303,7 @@ mod tests {
             OverflowPolicy::Checked,
         );
 
-        assert!(
-            matches!(closure, Closure::Refuted { .. }),
-            "{source}: {closure:?}"
-        );
+        assert!(!closed, "{source}");
     }
 
     #[test]
@@ -402,23 +313,23 @@ mod tests {
         assert!(domain.is_ok(), "{source}");
         let resolved = domain.unwrap().resolve(N::U008);
         assert!(resolved.is_ok(), "{source}");
-        let closure = resolved.unwrap().closure(
+        let closed = resolved.unwrap().closed(
             IntOp::Midpoint,
             Operand::Valid,
             OverflowPolicy::Checked,
             DEFAULT_WORK,
         );
 
-        assert_eq!(closure, Closure::Proven, "{source}");
+        assert!(closed, "{source}");
     }
 
     // -------------------------------------------------------------------------
-    // Proofs and refutations
+    // Proofs
 
     #[test]
     fn div_on_zero_based_interval_is_closed() {
         let source = "..=100";
-        let closure = closure(
+        let closed = closed(
             source,
             N::U008,
             IntOp::Div,
@@ -426,13 +337,13 @@ mod tests {
             OverflowPolicy::Checked,
         );
 
-        assert_eq!(closure, Closure::Proven, "{source}");
+        assert!(closed, "{source}");
     }
 
     #[test]
     fn div_by_primitive_on_zero_based_interval_is_closed() {
         let source = "..=100";
-        let closure = closure(
+        let closed = closed(
             source,
             N::U008,
             IntOp::Div,
@@ -440,13 +351,13 @@ mod tests {
             OverflowPolicy::Checked,
         );
 
-        assert_eq!(closure, Closure::Proven, "{source}");
+        assert!(closed, "{source}");
     }
 
     #[test]
     fn div_on_one_based_interval_is_not_closed() {
         let source = "1..=100";
-        let closure = closure(
+        let closed = closed(
             source,
             N::U008,
             IntOp::Div,
@@ -454,23 +365,13 @@ mod tests {
             OverflowPolicy::Checked,
         );
 
-        assert_eq!(
-            closure,
-            Closure::Refuted {
-                lhs: int(1),
-                rhs: Some(int(2)),
-                result: int(0),
-                width: Width::W16,
-                all_widths: true,
-            },
-            "{source}"
-        );
+        assert!(!closed, "{source}");
     }
 
     #[test]
     fn signed_div_on_symmetric_interval_is_closed() {
         let source = "-100..=100";
-        let closure = closure(
+        let closed = closed(
             source,
             N::I008,
             IntOp::Div,
@@ -478,13 +379,13 @@ mod tests {
             OverflowPolicy::Checked,
         );
 
-        assert_eq!(closure, Closure::Proven, "{source}");
+        assert!(closed, "{source}");
     }
 
     #[test]
     fn rem_on_zero_based_interval_is_closed() {
         let source = "..=100";
-        let closure = closure(
+        let closed = closed(
             source,
             N::U008,
             IntOp::Rem,
@@ -492,13 +393,13 @@ mod tests {
             OverflowPolicy::Checked,
         );
 
-        assert_eq!(closure, Closure::Proven, "{source}");
+        assert!(closed, "{source}");
     }
 
     #[test]
     fn checked_add_on_positive_is_closed() {
         let source = "1..";
-        let closure = closure(
+        let closed = closed(
             source,
             N::U032,
             IntOp::Add,
@@ -506,13 +407,13 @@ mod tests {
             OverflowPolicy::Checked,
         );
 
-        assert_eq!(closure, Closure::Proven, "{source}");
+        assert!(closed, "{source}");
     }
 
     #[test]
     fn wrapping_add_on_positive_is_not_closed() {
         let source = "1..";
-        let closure = closure(
+        let closed = closed(
             source,
             N::U032,
             IntOp::Add,
@@ -520,23 +421,13 @@ mod tests {
             OverflowPolicy::Wrapping,
         );
 
-        assert_eq!(
-            closure,
-            Closure::Refuted {
-                lhs: int(1),
-                rhs: Some(int(u32::MAX as i128)),
-                result: int(0),
-                width: Width::W16,
-                all_widths: true,
-            },
-            "{source}"
-        );
+        assert!(!closed, "{source}");
     }
 
     #[test]
     fn saturating_add_on_lower_bounded_is_closed() {
         let source = "10..";
-        let closure = closure(
+        let closed = closed(
             source,
             N::U008,
             IntOp::Add,
@@ -544,13 +435,13 @@ mod tests {
             OverflowPolicy::Saturating,
         );
 
-        assert_eq!(closure, Closure::Proven, "{source}");
+        assert!(closed, "{source}");
     }
 
     #[test]
     fn checked_mul_on_positive_is_closed() {
         let source = "1..";
-        let closure = closure(
+        let closed = closed(
             source,
             N::U016,
             IntOp::Mul,
@@ -558,13 +449,13 @@ mod tests {
             OverflowPolicy::Checked,
         );
 
-        assert_eq!(closure, Closure::Proven, "{source}");
+        assert!(closed, "{source}");
     }
 
     #[test]
     fn bitor_on_power_of_two_mask_is_closed() {
         let source = "..=15";
-        let closure = closure(
+        let closed = closed(
             source,
             N::U008,
             IntOp::BitOr,
@@ -572,13 +463,13 @@ mod tests {
             OverflowPolicy::Checked,
         );
 
-        assert_eq!(closure, Closure::Proven, "{source}");
+        assert!(closed, "{source}");
     }
 
     #[test]
     fn bitor_beyond_power_of_two_mask_is_not_closed() {
         let source = "..=16";
-        let closure = closure(
+        let closed = closed(
             source,
             N::U008,
             IntOp::BitOr,
@@ -586,23 +477,13 @@ mod tests {
             OverflowPolicy::Checked,
         );
 
-        assert_eq!(
-            closure,
-            Closure::Refuted {
-                lhs: int(1),
-                rhs: Some(int(16)),
-                result: int(17),
-                width: Width::W16,
-                all_widths: true,
-            },
-            "{source}"
-        );
+        assert!(!closed, "{source}");
     }
 
     #[test]
     fn bitor_keeps_low_bits_clear() {
         let source = "mul(16)";
-        let closure = closure(
+        let closed = closed(
             source,
             N::U008,
             IntOp::BitOr,
@@ -610,13 +491,13 @@ mod tests {
             OverflowPolicy::Wrapping,
         );
 
-        assert_eq!(closure, Closure::Proven, "{source}");
+        assert!(closed, "{source}");
     }
 
     #[test]
     fn bitand_by_primitive_can_clear_every_bit() {
         let source = "mul(16) & 32..";
-        let closure = closure(
+        let closed = closed(
             source,
             N::U008,
             IntOp::BitAnd,
@@ -624,16 +505,13 @@ mod tests {
             OverflowPolicy::Wrapping,
         );
 
-        assert!(
-            matches!(closure, Closure::Refuted { result, .. } if result == int(0)),
-            "{source}: {closure:?}"
-        );
+        assert!(!closed, "{source}");
     }
 
     #[test]
     fn bitxor_keeps_even_values_even() {
         let source = "mul(2)";
-        let closure = closure(
+        let closed = closed(
             source,
             N::I008,
             IntOp::BitXor,
@@ -641,13 +519,13 @@ mod tests {
             OverflowPolicy::Wrapping,
         );
 
-        assert_eq!(closure, Closure::Proven, "{source}");
+        assert!(closed, "{source}");
     }
 
     #[test]
     fn shl_keeps_low_bits_clear() {
         let source = "mul(16)";
-        let closure = closure(
+        let closed = closed(
             source,
             N::U008,
             IntOp::Shl,
@@ -655,13 +533,13 @@ mod tests {
             OverflowPolicy::Wrapping,
         );
 
-        assert_eq!(closure, Closure::Proven, "{source}");
+        assert!(closed, "{source}");
     }
 
     #[test]
     fn shl_out_of_a_small_interval_is_not_closed() {
         let source = "..=15";
-        let closure = closure(
+        let closed = closed(
             source,
             N::U008,
             IntOp::Shl,
@@ -669,23 +547,13 @@ mod tests {
             OverflowPolicy::Checked,
         );
 
-        assert_eq!(
-            closure,
-            Closure::Refuted {
-                lhs: int(1),
-                rhs: Some(int(4)),
-                result: int(16),
-                width: Width::W16,
-                all_widths: true,
-            },
-            "{source}"
-        );
+        assert!(!closed, "{source}");
     }
 
     #[test]
     fn shr_moves_low_bits_out_of_a_class() {
         let source = "..=15 & mul(4)";
-        let closure = closure(
+        let closed = closed(
             source,
             N::U008,
             IntOp::Shr,
@@ -693,23 +561,13 @@ mod tests {
             OverflowPolicy::Checked,
         );
 
-        assert_eq!(
-            closure,
-            Closure::Refuted {
-                lhs: int(4),
-                rhs: Some(int(1)),
-                result: int(2),
-                width: Width::W16,
-                all_widths: true,
-            },
-            "{source}"
-        );
+        assert!(!closed, "{source}");
     }
 
     #[test]
     fn bitand_by_primitive_on_zero_based_interval_is_closed() {
         let source = "..=100";
-        let closure = closure(
+        let closed = closed(
             source,
             N::U008,
             IntOp::BitAnd,
@@ -717,13 +575,13 @@ mod tests {
             OverflowPolicy::Checked,
         );
 
-        assert_eq!(closure, Closure::Proven, "{source}");
+        assert!(closed, "{source}");
     }
 
     #[test]
-    fn bitand_on_union_without_corner_counterexample_is_unknown() {
+    fn bitand_on_union_is_not_proven() {
         let source = "..=10 | 20..=30";
-        let closure = closure(
+        let closed = closed(
             source,
             N::U008,
             IntOp::BitAnd,
@@ -731,21 +589,13 @@ mod tests {
             OverflowPolicy::Checked,
         );
 
-        assert_eq!(
-            closure,
-            Closure::Unknown {
-                lo: int(0),
-                hi: int(30),
-                width: Width::W16,
-            },
-            "{source}"
-        );
+        assert!(!closed, "{source}");
     }
 
     #[test]
     fn shr_on_zero_based_interval_is_closed() {
         let source = "..=100";
-        let closure = closure(
+        let closed = closed(
             source,
             N::U008,
             IntOp::Shr,
@@ -753,13 +603,13 @@ mod tests {
             OverflowPolicy::Checked,
         );
 
-        assert_eq!(closure, Closure::Proven, "{source}");
+        assert!(closed, "{source}");
     }
 
     #[test]
     fn unbounded_shr_on_positive_is_not_closed() {
         let source = "1..";
-        let closure = closure(
+        let closed = closed(
             source,
             N::U008,
             IntOp::UnboundedShr,
@@ -767,23 +617,13 @@ mod tests {
             OverflowPolicy::Checked,
         );
 
-        assert_eq!(
-            closure,
-            Closure::Refuted {
-                lhs: int(1),
-                rhs: Some(int(1)),
-                result: int(0),
-                width: Width::W16,
-                all_widths: true,
-            },
-            "{source}"
-        );
+        assert!(!closed, "{source}");
     }
 
     #[test]
     fn neg_on_symmetric_interval_is_closed() {
         let source = "-100..=100";
-        let closure = closure(
+        let closed = closed(
             source,
             N::I008,
             IntOp::Neg,
@@ -791,13 +631,13 @@ mod tests {
             OverflowPolicy::Checked,
         );
 
-        assert_eq!(closure, Closure::Proven, "{source}");
+        assert!(closed, "{source}");
     }
 
     #[test]
     fn wrapping_neg_keeps_min_valid() {
         let source = "..=-100 | 100..";
-        let closure = closure(
+        let closed = closed(
             source,
             N::I008,
             IntOp::Neg,
@@ -805,13 +645,13 @@ mod tests {
             OverflowPolicy::Wrapping,
         );
 
-        assert_eq!(closure, Closure::Proven, "{source}");
+        assert!(closed, "{source}");
     }
 
     #[test]
     fn wrapping_neg_on_unsigned_is_not_closed() {
         let source = "..=100";
-        let closure = closure(
+        let closed = closed(
             source,
             N::U008,
             IntOp::Neg,
@@ -819,23 +659,13 @@ mod tests {
             OverflowPolicy::Wrapping,
         );
 
-        assert_eq!(
-            closure,
-            Closure::Refuted {
-                lhs: int(1),
-                rhs: None,
-                result: int(255),
-                width: Width::W16,
-                all_widths: true,
-            },
-            "{source}"
-        );
+        assert!(!closed, "{source}");
     }
 
     #[test]
     fn not_on_symmetric_signed_interval_is_closed() {
         let source = "-100..=99";
-        let closure = closure(
+        let closed = closed(
             source,
             N::I008,
             IntOp::Not,
@@ -843,13 +673,13 @@ mod tests {
             OverflowPolicy::Checked,
         );
 
-        assert_eq!(closure, Closure::Proven, "{source}");
+        assert!(closed, "{source}");
     }
 
     #[test]
     fn abs_on_symmetric_interval_is_closed() {
         let source = "-100..=100";
-        let closure = closure(
+        let closed = closed(
             source,
             N::I008,
             IntOp::Abs,
@@ -857,13 +687,13 @@ mod tests {
             OverflowPolicy::Checked,
         );
 
-        assert_eq!(closure, Closure::Proven, "{source}");
+        assert!(closed, "{source}");
     }
 
     #[test]
     fn isqrt_on_zero_based_interval_is_closed() {
         let source = "..=1000";
-        let closure = closure(
+        let closed = closed(
             source,
             N::U016,
             IntOp::Isqrt,
@@ -871,13 +701,13 @@ mod tests {
             OverflowPolicy::Checked,
         );
 
-        assert_eq!(closure, Closure::Proven, "{source}");
+        assert!(closed, "{source}");
     }
 
     #[test]
     fn midpoint_on_interval_is_closed() {
         let source = "10..=20";
-        let closure = closure(
+        let closed = closed(
             source,
             N::U008,
             IntOp::Midpoint,
@@ -885,13 +715,13 @@ mod tests {
             OverflowPolicy::Checked,
         );
 
-        assert_eq!(closure, Closure::Proven, "{source}");
+        assert!(closed, "{source}");
     }
 
     #[test]
     fn midpoint_on_union_with_gap_is_not_closed() {
         let source = "..=10 | 20..=30";
-        let closure = closure(
+        let closed = closed(
             source,
             N::U008,
             IntOp::Midpoint,
@@ -899,17 +729,7 @@ mod tests {
             OverflowPolicy::Checked,
         );
 
-        assert_eq!(
-            closure,
-            Closure::Refuted {
-                lhs: int(0),
-                rhs: Some(int(29)),
-                result: int(14),
-                width: Width::W16,
-                all_widths: true,
-            },
-            "{source}"
-        );
+        assert!(!closed, "{source}");
     }
 
     /// Zero and the values from 16 with every tenth one left out: 25
@@ -921,7 +741,7 @@ mod tests {
     #[test]
     fn domain_over_the_work_is_proven_by_widening() {
         let source = HOLED_HIGH;
-        let closure = closure(
+        let closed = closed(
             source,
             N::U008,
             IntOp::Mul,
@@ -929,7 +749,7 @@ mod tests {
             OverflowPolicy::Checked,
         );
 
-        assert_eq!(closure, Closure::Proven, "{source}");
+        assert!(closed, "{source}");
     }
 
     /// The masks `2^k - 1` up to 1023: eleven points closed under `&`, of
@@ -939,7 +759,7 @@ mod tests {
     #[test]
     fn widening_can_lose_a_proof() {
         let source = MASKS;
-        let closure = closure(
+        let closed = closed(
             source,
             N::U016,
             IntOp::BitAnd,
@@ -947,30 +767,27 @@ mod tests {
             OverflowPolicy::Wrapping,
         );
 
-        assert!(
-            matches!(closure, Closure::Unknown { .. }),
-            "{source}: {closure:?}"
-        );
+        assert!(!closed, "{source}");
     }
 
     #[test]
     fn more_work_keeps_the_parts_apart() {
         let source = MASKS;
-        let closure = resolved(source, N::U016).closure(
+        let closed = resolved(source, N::U016).closed(
             IntOp::BitAnd,
             Operand::Valid,
             OverflowPolicy::Wrapping,
             MAX_WORK,
         );
 
-        assert_eq!(closure, Closure::Proven, "{source}");
+        assert!(closed, "{source}");
     }
 
     #[test]
     fn a_tighter_budget_does_not_inherit_the_precise_operands() {
         let domain = resolved(MASKS, N::U016);
         let analyze = |work| {
-            return domain.closure(
+            return domain.closed(
                 IntOp::BitAnd,
                 Operand::Valid,
                 OverflowPolicy::Wrapping,
@@ -980,40 +797,8 @@ mod tests {
         let precise = analyze(MAX_WORK);
         let widened = analyze(DEFAULT_WORK);
 
-        assert_eq!(precise, Closure::Proven, "{MASKS}");
-        assert!(matches!(widened, Closure::Unknown { .. }), "{widened:?}");
-    }
-
-    #[test]
-    fn refutation_recomputes_outside_domain() {
-        let source = "..=100";
-        let domain = resolved(source, N::U008);
-        let closure = domain.closure(
-            IntOp::Add,
-            Operand::Valid,
-            OverflowPolicy::Checked,
-            DEFAULT_WORK,
-        );
-        let Closure::Refuted {
-            lhs,
-            rhs: Some(rhs),
-            result,
-            width,
-            ..
-        } = closure
-        else {
-            panic!("{source}: {closure:?}");
-        };
-        let recomputed =
-            (lhs.magnitude() as u8).checked_add(rhs.magnitude() as u8);
-        let contains = domain.contains(result, width);
-
-        assert_eq!(
-            recomputed.map(|it| int(it as i128)),
-            Some(result),
-            "{source}"
-        );
-        assert!(!contains, "{source}");
+        assert!(precise, "{MASKS}");
+        assert!(!widened, "{MASKS}");
     }
 
     // -------------------------------------------------------------------------
@@ -1022,7 +807,7 @@ mod tests {
     #[test]
     fn usize_domain_closed_only_at_64_bits_is_not_closed() {
         let source = "..=10 | 18446744073709551605..";
-        let closure = closure(
+        let closed = closed(
             source,
             N::USIZ,
             IntOp::Not,
@@ -1030,23 +815,13 @@ mod tests {
             OverflowPolicy::Checked,
         );
 
-        assert_eq!(
-            closure,
-            Closure::Refuted {
-                lhs: int(0),
-                rhs: None,
-                result: int(65535),
-                width: Width::W16,
-                all_widths: false,
-            },
-            "{source}"
-        );
+        assert!(!closed, "{source}");
     }
 
     #[test]
     fn u64_domain_closed_under_not_is_closed() {
         let source = "..=10 | 18446744073709551605..";
-        let closure = closure(
+        let closed = closed(
             source,
             N::U064,
             IntOp::Not,
@@ -1054,13 +829,13 @@ mod tests {
             OverflowPolicy::Checked,
         );
 
-        assert_eq!(closure, Closure::Proven, "{source}");
+        assert!(closed, "{source}");
     }
 
     #[test]
     fn u128_checked_mul_on_positive_is_closed() {
         let source = "1..";
-        let closure = closure(
+        let closed = closed(
             source,
             N::U128,
             IntOp::Mul,
@@ -1068,13 +843,13 @@ mod tests {
             OverflowPolicy::Checked,
         );
 
-        assert_eq!(closure, Closure::Proven, "{source}");
+        assert!(closed, "{source}");
     }
 
     #[test]
     fn u128_wrapping_add_on_positive_is_not_closed() {
         let source = "1..";
-        let closure = closure(
+        let closed = closed(
             source,
             N::U128,
             IntOp::Add,
@@ -1082,23 +857,13 @@ mod tests {
             OverflowPolicy::Wrapping,
         );
 
-        assert_eq!(
-            closure,
-            Closure::Refuted {
-                lhs: int(1),
-                rhs: Some(Int::NonNegative(u128::MAX)),
-                result: int(0),
-                width: Width::W16,
-                all_widths: true,
-            },
-            "{source}"
-        );
+        assert!(!closed, "{source}");
     }
 
     #[test]
     fn u128_saturating_mul_on_upper_half_is_closed() {
         let source = "170141183460469231731687303715884105728..";
-        let closure = closure(
+        let closed = closed(
             source,
             N::U128,
             IntOp::Mul,
@@ -1106,13 +871,13 @@ mod tests {
             OverflowPolicy::Saturating,
         );
 
-        assert_eq!(closure, Closure::Proven, "{source}");
+        assert!(closed, "{source}");
     }
 
     #[test]
     fn u128_unbounded_shr_by_width_is_not_closed() {
         let source = "170141183460469231731687303715884105728..";
-        let closure = closure(
+        let closed = closed(
             source,
             N::U128,
             IntOp::UnboundedShr,
@@ -1120,23 +885,13 @@ mod tests {
             OverflowPolicy::Checked,
         );
 
-        assert_eq!(
-            closure,
-            Closure::Refuted {
-                lhs: Int::NonNegative(1 << 127),
-                rhs: Some(int(1)),
-                result: Int::NonNegative(1 << 126),
-                width: Width::W16,
-                all_widths: true,
-            },
-            "{source}"
-        );
+        assert!(!closed, "{source}");
     }
 
     #[test]
     fn i128_saturating_add_below_int_range_is_closed() {
         let source = "..=0";
-        let closure = closure(
+        let closed = closed(
             source,
             N::I128,
             IntOp::Add,
@@ -1144,13 +899,13 @@ mod tests {
             OverflowPolicy::Saturating,
         );
 
-        assert_eq!(closure, Closure::Proven, "{source}");
+        assert!(closed, "{source}");
     }
 
     #[test]
     fn i128_checked_div_on_negative_is_not_closed() {
         let source = "..=-1";
-        let closure = closure(
+        let closed = closed(
             source,
             N::I128,
             IntOp::Div,
@@ -1158,23 +913,13 @@ mod tests {
             OverflowPolicy::Checked,
         );
 
-        assert_eq!(
-            closure,
-            Closure::Refuted {
-                lhs: int(i128::MIN),
-                rhs: Some(int(i128::MIN)),
-                result: int(1),
-                width: Width::W16,
-                all_widths: true,
-            },
-            "{source}"
-        );
+        assert!(!closed, "{source}");
     }
 
     #[test]
     fn i128_wrapping_neg_on_negative_is_not_closed() {
         let source = "..=-1";
-        let closure = closure(
+        let closed = closed(
             source,
             N::I128,
             IntOp::Neg,
@@ -1182,23 +927,13 @@ mod tests {
             OverflowPolicy::Wrapping,
         );
 
-        assert_eq!(
-            closure,
-            Closure::Refuted {
-                lhs: int(i128::MIN + 1),
-                rhs: None,
-                result: int(i128::MAX),
-                width: Width::W16,
-                all_widths: true,
-            },
-            "{source}"
-        );
+        assert!(!closed, "{source}");
     }
 
     #[test]
-    fn i128_checked_mul_without_counterexample_is_unknown() {
+    fn i128_checked_mul_is_not_proven() {
         let source = "-170141183460469231731687303715884105727..";
-        let closure = closure(
+        let closed = closed(
             source,
             N::I128,
             IntOp::Mul,
@@ -1206,15 +941,7 @@ mod tests {
             OverflowPolicy::Checked,
         );
 
-        assert_eq!(
-            closure,
-            Closure::Unknown {
-                lo: int(i128::MIN),
-                hi: int(i128::MAX),
-                width: Width::W16,
-            },
-            "{source}"
-        );
+        assert!(!closed, "{source}");
     }
 
     // -------------------------------------------------------------------------
@@ -1555,8 +1282,7 @@ mod tests {
         return (0..=300).chain([u32::MAX]).collect();
     }
 
-    /// Whenever `closure` proves the operation, every result of valid
-    /// operands is valid; a refutation is a real invalid result.
+    /// Whenever `closed` holds, every result of valid operands is valid.
     fn assert_sound<T: Prim>(
         op: IntOp,
         rhs: Operand,
@@ -1574,62 +1300,21 @@ mod tests {
                 .iter()
                 .filter(|it| rhs != Operand::Valid || case.valid(it.unwrap()))
                 .collect::<Vec<_>>();
-            let closure = case.domain.closure(op, rhs, policy, DEFAULT_WORK);
-            match closure {
-                Closure::Proven => {
-                    for a in &lhs_values {
-                        for b in &rhs_values {
-                            let Some(result) = real(*a, **b)
-                            else {
-                                continue;
-                            };
-                            let valid = case.valid(result.int());
-
-                            assert!(
-                                valid,
-                                "{source}: {a:?} {op:?} {b:?} = {result:?} is proven valid"
-                            );
-                        }
-                    }
-                }
-                Closure::Refuted {
-                    lhs,
-                    rhs: amount,
-                    result,
-                    all_widths,
-                    ..
-                } => {
-                    let produced = real(T::of(lhs), amount);
-                    let rhs_valid = match (rhs, amount) {
-                        (Operand::Valid, Some(it)) => case.valid(it),
-                        (Operand::Every, Some(_)) => true,
-                        (Operand::ShiftAmount, Some(it)) => !it.is_negative(),
-                        (Operand::Unary, None) => true,
-                        _ => false,
+            if !case.domain.closed(op, rhs, policy, DEFAULT_WORK) {
+                continue;
+            }
+            for a in &lhs_values {
+                for b in &rhs_values {
+                    let Some(result) = real(*a, **b)
+                    else {
+                        continue;
                     };
+                    let valid = case.valid(result.int());
 
-                    assert!(case.valid(lhs), "{source}: {lhs} is valid");
                     assert!(
-                        rhs_valid,
-                        "{source}: {amount:?} is a valid operand"
+                        valid,
+                        "{source}: {a:?} {op:?} {b:?} = {result:?} is proven valid"
                     );
-                    assert_eq!(
-                        produced.map(T::int),
-                        Some(result),
-                        "{source}: {lhs} {op:?} {amount:?}"
-                    );
-                    assert!(
-                        !case.valid(result),
-                        "{source}: {result} is invalid"
-                    );
-                    assert!(
-                        all_widths,
-                        "{source}: a fixed-width counterexample applies at every width"
-                    );
-                }
-                Closure::Unknown { .. } | Closure::TooManyPieces => {}
-                Closure::Ineligible(atom) => {
-                    panic!("{source}: ineligible at {atom}")
                 }
             }
         }
@@ -1668,59 +1353,6 @@ mod tests {
         real: impl Fn(T) -> Option<T>,
     ) {
         assert_sound(op, Operand::Unary, policy, vec![None], |a, _| real(a));
-    }
-
-    /// `eval` agrees with Rust on every enumerated operand pair.
-    fn assert_eval<T: Prim>(
-        op: IntOp,
-        policy: OverflowPolicy,
-        rhs_values: Vec<Option<Int>>,
-        real: impl Fn(T, Option<Int>) -> Option<T>,
-    ) {
-        for a in T::all() {
-            for b in &rhs_values {
-                let expected = real(a, *b).map(T::int);
-                let ty = T::SUBJECT.at(Width::W64);
-                let actual = eval(op, policy, ty, a.int(), *b);
-
-                assert_eq!(
-                    actual, expected,
-                    "{a:?} {op:?} {b:?} under {policy:?}"
-                );
-            }
-        }
-    }
-
-    fn assert_binary_eval<T: Prim>(
-        op: IntOp,
-        policy: OverflowPolicy,
-        real: impl Fn(T, T) -> Option<T>,
-    ) {
-        let rhs_values =
-            T::all().into_iter().map(|it| Some(it.int())).collect();
-        assert_eval(op, policy, rhs_values, |a, b| real(a, T::of(b.unwrap())));
-    }
-
-    fn assert_shift_eval<T: Prim>(
-        op: IntOp,
-        policy: OverflowPolicy,
-        real: impl Fn(T, u32) -> Option<T>,
-    ) {
-        let rhs_values = shift_amounts()
-            .into_iter()
-            .map(|it| Some(Int::NonNegative(it as u128)))
-            .collect();
-        assert_eval(op, policy, rhs_values, |a, b| {
-            real(a, b.unwrap().magnitude() as u32)
-        });
-    }
-
-    fn assert_unary_eval<T: Prim>(
-        op: IntOp,
-        policy: OverflowPolicy,
-        real: impl Fn(T) -> Option<T>,
-    ) {
-        assert_eval(op, policy, vec![None], |a, _| real(a));
     }
 
     /// Whenever `successor_closed` holds, every valid value below the
@@ -2338,29 +1970,6 @@ mod tests {
     }
 
     #[test]
-    fn u8_eval_matches_checked_shl() {
-        assert_shift_eval(IntOp::Shl, OverflowPolicy::Checked, |a: u8, s| {
-            a.checked_shl(s)
-        });
-    }
-
-    #[test]
-    fn u8_eval_matches_wrapping_shl() {
-        assert_shift_eval(IntOp::Shl, OverflowPolicy::Wrapping, |a: u8, s| {
-            Some(a.wrapping_shl(s))
-        });
-    }
-
-    #[test]
-    fn u8_eval_matches_unbounded_shl() {
-        assert_shift_eval(
-            IntOp::UnboundedShl,
-            OverflowPolicy::Checked,
-            |a: u8, s| Some(a.unbounded_shl(s)),
-        );
-    }
-
-    #[test]
     fn u8_checked_neg_is_sound() {
         assert_unary_sound(IntOp::Neg, OverflowPolicy::Checked, |a: u8| {
             a.checked_neg()
@@ -2391,290 +2000,6 @@ mod tests {
     #[test]
     fn u8_checked_isqrt_is_sound() {
         assert_unary_sound(IntOp::Isqrt, OverflowPolicy::Checked, |a: u8| {
-            Some(a.isqrt())
-        });
-    }
-
-    // -------------------------------------------------------------------------
-    // u8: eval
-
-    #[test]
-    fn u8_eval_matches_checked_add() {
-        assert_binary_eval(IntOp::Add, OverflowPolicy::Checked, |a: u8, b| {
-            a.checked_add(b)
-        });
-    }
-
-    #[test]
-    fn u8_eval_matches_wrapping_add() {
-        assert_binary_eval(IntOp::Add, OverflowPolicy::Wrapping, |a: u8, b| {
-            Some(a.wrapping_add(b))
-        });
-    }
-
-    #[test]
-    fn u8_eval_matches_saturating_add() {
-        assert_binary_eval(
-            IntOp::Add,
-            OverflowPolicy::Saturating,
-            |a: u8, b| Some(a.saturating_add(b)),
-        );
-    }
-
-    #[test]
-    fn u8_eval_matches_checked_sub() {
-        assert_binary_eval(IntOp::Sub, OverflowPolicy::Checked, |a: u8, b| {
-            a.checked_sub(b)
-        });
-    }
-
-    #[test]
-    fn u8_eval_matches_wrapping_sub() {
-        assert_binary_eval(IntOp::Sub, OverflowPolicy::Wrapping, |a: u8, b| {
-            Some(a.wrapping_sub(b))
-        });
-    }
-
-    #[test]
-    fn u8_eval_matches_saturating_sub() {
-        assert_binary_eval(
-            IntOp::Sub,
-            OverflowPolicy::Saturating,
-            |a: u8, b| Some(a.saturating_sub(b)),
-        );
-    }
-
-    #[test]
-    fn u8_eval_matches_checked_mul() {
-        assert_binary_eval(IntOp::Mul, OverflowPolicy::Checked, |a: u8, b| {
-            a.checked_mul(b)
-        });
-    }
-
-    #[test]
-    fn u8_eval_matches_wrapping_mul() {
-        assert_binary_eval(IntOp::Mul, OverflowPolicy::Wrapping, |a: u8, b| {
-            Some(a.wrapping_mul(b))
-        });
-    }
-
-    #[test]
-    fn u8_eval_matches_saturating_mul() {
-        assert_binary_eval(
-            IntOp::Mul,
-            OverflowPolicy::Saturating,
-            |a: u8, b| Some(a.saturating_mul(b)),
-        );
-    }
-
-    #[test]
-    fn u8_eval_matches_checked_div() {
-        assert_binary_eval(IntOp::Div, OverflowPolicy::Checked, |a: u8, b| {
-            a.checked_div(b)
-        });
-    }
-
-    #[test]
-    fn u8_eval_matches_wrapping_div() {
-        assert_binary_eval(IntOp::Div, OverflowPolicy::Wrapping, |a: u8, b| {
-            (b != 0).then(|| a.wrapping_div(b))
-        });
-    }
-
-    #[test]
-    fn u8_eval_matches_saturating_div() {
-        assert_binary_eval(
-            IntOp::Div,
-            OverflowPolicy::Saturating,
-            |a: u8, b| (b != 0).then(|| a.saturating_div(b)),
-        );
-    }
-
-    #[test]
-    fn u8_eval_matches_checked_rem() {
-        assert_binary_eval(IntOp::Rem, OverflowPolicy::Checked, |a: u8, b| {
-            a.checked_rem(b)
-        });
-    }
-
-    #[test]
-    fn u8_eval_matches_wrapping_rem() {
-        assert_binary_eval(IntOp::Rem, OverflowPolicy::Wrapping, |a: u8, b| {
-            (b != 0).then(|| a.wrapping_rem(b))
-        });
-    }
-
-    #[test]
-    fn u8_eval_matches_checked_div_euclid() {
-        assert_binary_eval(
-            IntOp::DivEuclid,
-            OverflowPolicy::Checked,
-            |a: u8, b| a.checked_div_euclid(b),
-        );
-    }
-
-    #[test]
-    fn u8_eval_matches_wrapping_div_euclid() {
-        assert_binary_eval(
-            IntOp::DivEuclid,
-            OverflowPolicy::Wrapping,
-            |a: u8, b| (b != 0).then(|| a.wrapping_div_euclid(b)),
-        );
-    }
-
-    #[test]
-    fn u8_eval_matches_checked_rem_euclid() {
-        assert_binary_eval(
-            IntOp::RemEuclid,
-            OverflowPolicy::Checked,
-            |a: u8, b| a.checked_rem_euclid(b),
-        );
-    }
-
-    #[test]
-    fn u8_eval_matches_wrapping_rem_euclid() {
-        assert_binary_eval(
-            IntOp::RemEuclid,
-            OverflowPolicy::Wrapping,
-            |a: u8, b| (b != 0).then(|| a.wrapping_rem_euclid(b)),
-        );
-    }
-
-    #[test]
-    fn u8_eval_matches_checked_bit_and() {
-        assert_binary_eval(
-            IntOp::BitAnd,
-            OverflowPolicy::Checked,
-            |a: u8, b| Some(a & b),
-        );
-    }
-
-    #[test]
-    fn u8_eval_matches_wrapping_bit_and() {
-        assert_binary_eval(
-            IntOp::BitAnd,
-            OverflowPolicy::Wrapping,
-            |a: u8, b| Some(a & b),
-        );
-    }
-
-    #[test]
-    fn u8_eval_matches_checked_bit_or() {
-        assert_binary_eval(
-            IntOp::BitOr,
-            OverflowPolicy::Checked,
-            |a: u8, b| Some(a | b),
-        );
-    }
-
-    #[test]
-    fn u8_eval_matches_wrapping_bit_or() {
-        assert_binary_eval(
-            IntOp::BitOr,
-            OverflowPolicy::Wrapping,
-            |a: u8, b| Some(a | b),
-        );
-    }
-
-    #[test]
-    fn u8_eval_matches_checked_bit_xor() {
-        assert_binary_eval(
-            IntOp::BitXor,
-            OverflowPolicy::Checked,
-            |a: u8, b| Some(a ^ b),
-        );
-    }
-
-    #[test]
-    fn u8_eval_matches_wrapping_bit_xor() {
-        assert_binary_eval(
-            IntOp::BitXor,
-            OverflowPolicy::Wrapping,
-            |a: u8, b| Some(a ^ b),
-        );
-    }
-
-    #[test]
-    fn u8_eval_matches_checked_midpoint() {
-        assert_binary_eval(
-            IntOp::Midpoint,
-            OverflowPolicy::Checked,
-            |a: u8, b| Some(a.midpoint(b)),
-        );
-    }
-
-    #[test]
-    fn u8_eval_matches_wrapping_midpoint() {
-        assert_binary_eval(
-            IntOp::Midpoint,
-            OverflowPolicy::Wrapping,
-            |a: u8, b| Some(a.midpoint(b)),
-        );
-    }
-
-    #[test]
-    fn u8_eval_matches_checked_shr() {
-        assert_shift_eval(IntOp::Shr, OverflowPolicy::Checked, |a: u8, s| {
-            a.checked_shr(s)
-        });
-    }
-
-    #[test]
-    fn u8_eval_matches_wrapping_shr() {
-        assert_shift_eval(IntOp::Shr, OverflowPolicy::Wrapping, |a: u8, s| {
-            Some(a.wrapping_shr(s))
-        });
-    }
-
-    #[test]
-    fn u8_eval_matches_checked_unbounded_shr() {
-        assert_shift_eval(
-            IntOp::UnboundedShr,
-            OverflowPolicy::Checked,
-            |a: u8, s| Some(a.unbounded_shr(s)),
-        );
-    }
-
-    #[test]
-    fn u8_eval_matches_wrapping_unbounded_shr() {
-        assert_shift_eval(
-            IntOp::UnboundedShr,
-            OverflowPolicy::Wrapping,
-            |a: u8, s| Some(a.unbounded_shr(s)),
-        );
-    }
-
-    #[test]
-    fn u8_eval_matches_checked_neg() {
-        assert_unary_eval(IntOp::Neg, OverflowPolicy::Checked, |a: u8| {
-            a.checked_neg()
-        });
-    }
-
-    #[test]
-    fn u8_eval_matches_wrapping_neg() {
-        assert_unary_eval(IntOp::Neg, OverflowPolicy::Wrapping, |a: u8| {
-            Some(a.wrapping_neg())
-        });
-    }
-
-    #[test]
-    fn u8_eval_matches_checked_not() {
-        assert_unary_eval(IntOp::Not, OverflowPolicy::Checked, |a: u8| {
-            Some(!a)
-        });
-    }
-
-    #[test]
-    fn u8_eval_matches_wrapping_not() {
-        assert_unary_eval(IntOp::Not, OverflowPolicy::Wrapping, |a: u8| {
-            Some(!a)
-        });
-    }
-
-    #[test]
-    fn u8_eval_matches_checked_isqrt() {
-        assert_unary_eval(IntOp::Isqrt, OverflowPolicy::Checked, |a: u8| {
             Some(a.isqrt())
         });
     }
@@ -3258,29 +2583,6 @@ mod tests {
     }
 
     #[test]
-    fn i8_eval_matches_checked_shl() {
-        assert_shift_eval(IntOp::Shl, OverflowPolicy::Checked, |a: i8, s| {
-            a.checked_shl(s)
-        });
-    }
-
-    #[test]
-    fn i8_eval_matches_wrapping_shl() {
-        assert_shift_eval(IntOp::Shl, OverflowPolicy::Wrapping, |a: i8, s| {
-            Some(a.wrapping_shl(s))
-        });
-    }
-
-    #[test]
-    fn i8_eval_matches_unbounded_shl() {
-        assert_shift_eval(
-            IntOp::UnboundedShl,
-            OverflowPolicy::Checked,
-            |a: i8, s| Some(a.unbounded_shl(s)),
-        );
-    }
-
-    #[test]
     fn i8_checked_neg_is_sound() {
         assert_unary_sound(IntOp::Neg, OverflowPolicy::Checked, |a: i8| {
             a.checked_neg()
@@ -3339,318 +2641,6 @@ mod tests {
     #[test]
     fn i8_checked_isqrt_is_sound() {
         assert_unary_sound(IntOp::Isqrt, OverflowPolicy::Checked, |a: i8| {
-            a.checked_isqrt()
-        });
-    }
-
-    // -------------------------------------------------------------------------
-    // i8: eval
-
-    #[test]
-    fn i8_eval_matches_checked_add() {
-        assert_binary_eval(IntOp::Add, OverflowPolicy::Checked, |a: i8, b| {
-            a.checked_add(b)
-        });
-    }
-
-    #[test]
-    fn i8_eval_matches_wrapping_add() {
-        assert_binary_eval(IntOp::Add, OverflowPolicy::Wrapping, |a: i8, b| {
-            Some(a.wrapping_add(b))
-        });
-    }
-
-    #[test]
-    fn i8_eval_matches_saturating_add() {
-        assert_binary_eval(
-            IntOp::Add,
-            OverflowPolicy::Saturating,
-            |a: i8, b| Some(a.saturating_add(b)),
-        );
-    }
-
-    #[test]
-    fn i8_eval_matches_checked_sub() {
-        assert_binary_eval(IntOp::Sub, OverflowPolicy::Checked, |a: i8, b| {
-            a.checked_sub(b)
-        });
-    }
-
-    #[test]
-    fn i8_eval_matches_wrapping_sub() {
-        assert_binary_eval(IntOp::Sub, OverflowPolicy::Wrapping, |a: i8, b| {
-            Some(a.wrapping_sub(b))
-        });
-    }
-
-    #[test]
-    fn i8_eval_matches_saturating_sub() {
-        assert_binary_eval(
-            IntOp::Sub,
-            OverflowPolicy::Saturating,
-            |a: i8, b| Some(a.saturating_sub(b)),
-        );
-    }
-
-    #[test]
-    fn i8_eval_matches_checked_mul() {
-        assert_binary_eval(IntOp::Mul, OverflowPolicy::Checked, |a: i8, b| {
-            a.checked_mul(b)
-        });
-    }
-
-    #[test]
-    fn i8_eval_matches_wrapping_mul() {
-        assert_binary_eval(IntOp::Mul, OverflowPolicy::Wrapping, |a: i8, b| {
-            Some(a.wrapping_mul(b))
-        });
-    }
-
-    #[test]
-    fn i8_eval_matches_saturating_mul() {
-        assert_binary_eval(
-            IntOp::Mul,
-            OverflowPolicy::Saturating,
-            |a: i8, b| Some(a.saturating_mul(b)),
-        );
-    }
-
-    #[test]
-    fn i8_eval_matches_checked_div() {
-        assert_binary_eval(IntOp::Div, OverflowPolicy::Checked, |a: i8, b| {
-            a.checked_div(b)
-        });
-    }
-
-    #[test]
-    fn i8_eval_matches_wrapping_div() {
-        assert_binary_eval(IntOp::Div, OverflowPolicy::Wrapping, |a: i8, b| {
-            (b != 0).then(|| a.wrapping_div(b))
-        });
-    }
-
-    #[test]
-    fn i8_eval_matches_saturating_div() {
-        assert_binary_eval(
-            IntOp::Div,
-            OverflowPolicy::Saturating,
-            |a: i8, b| (b != 0).then(|| a.saturating_div(b)),
-        );
-    }
-
-    #[test]
-    fn i8_eval_matches_checked_rem() {
-        assert_binary_eval(IntOp::Rem, OverflowPolicy::Checked, |a: i8, b| {
-            a.checked_rem(b)
-        });
-    }
-
-    #[test]
-    fn i8_eval_matches_wrapping_rem() {
-        assert_binary_eval(IntOp::Rem, OverflowPolicy::Wrapping, |a: i8, b| {
-            (b != 0).then(|| a.wrapping_rem(b))
-        });
-    }
-
-    #[test]
-    fn i8_eval_matches_checked_div_euclid() {
-        assert_binary_eval(
-            IntOp::DivEuclid,
-            OverflowPolicy::Checked,
-            |a: i8, b| a.checked_div_euclid(b),
-        );
-    }
-
-    #[test]
-    fn i8_eval_matches_wrapping_div_euclid() {
-        assert_binary_eval(
-            IntOp::DivEuclid,
-            OverflowPolicy::Wrapping,
-            |a: i8, b| (b != 0).then(|| a.wrapping_div_euclid(b)),
-        );
-    }
-
-    #[test]
-    fn i8_eval_matches_checked_rem_euclid() {
-        assert_binary_eval(
-            IntOp::RemEuclid,
-            OverflowPolicy::Checked,
-            |a: i8, b| a.checked_rem_euclid(b),
-        );
-    }
-
-    #[test]
-    fn i8_eval_matches_wrapping_rem_euclid() {
-        assert_binary_eval(
-            IntOp::RemEuclid,
-            OverflowPolicy::Wrapping,
-            |a: i8, b| (b != 0).then(|| a.wrapping_rem_euclid(b)),
-        );
-    }
-
-    #[test]
-    fn i8_eval_matches_checked_bit_and() {
-        assert_binary_eval(
-            IntOp::BitAnd,
-            OverflowPolicy::Checked,
-            |a: i8, b| Some(a & b),
-        );
-    }
-
-    #[test]
-    fn i8_eval_matches_wrapping_bit_and() {
-        assert_binary_eval(
-            IntOp::BitAnd,
-            OverflowPolicy::Wrapping,
-            |a: i8, b| Some(a & b),
-        );
-    }
-
-    #[test]
-    fn i8_eval_matches_checked_bit_or() {
-        assert_binary_eval(
-            IntOp::BitOr,
-            OverflowPolicy::Checked,
-            |a: i8, b| Some(a | b),
-        );
-    }
-
-    #[test]
-    fn i8_eval_matches_wrapping_bit_or() {
-        assert_binary_eval(
-            IntOp::BitOr,
-            OverflowPolicy::Wrapping,
-            |a: i8, b| Some(a | b),
-        );
-    }
-
-    #[test]
-    fn i8_eval_matches_checked_bit_xor() {
-        assert_binary_eval(
-            IntOp::BitXor,
-            OverflowPolicy::Checked,
-            |a: i8, b| Some(a ^ b),
-        );
-    }
-
-    #[test]
-    fn i8_eval_matches_wrapping_bit_xor() {
-        assert_binary_eval(
-            IntOp::BitXor,
-            OverflowPolicy::Wrapping,
-            |a: i8, b| Some(a ^ b),
-        );
-    }
-
-    #[test]
-    fn i8_eval_matches_checked_midpoint() {
-        assert_binary_eval(
-            IntOp::Midpoint,
-            OverflowPolicy::Checked,
-            |a: i8, b| Some(a.midpoint(b)),
-        );
-    }
-
-    #[test]
-    fn i8_eval_matches_wrapping_midpoint() {
-        assert_binary_eval(
-            IntOp::Midpoint,
-            OverflowPolicy::Wrapping,
-            |a: i8, b| Some(a.midpoint(b)),
-        );
-    }
-
-    #[test]
-    fn i8_eval_matches_checked_shr() {
-        assert_shift_eval(IntOp::Shr, OverflowPolicy::Checked, |a: i8, s| {
-            a.checked_shr(s)
-        });
-    }
-
-    #[test]
-    fn i8_eval_matches_wrapping_shr() {
-        assert_shift_eval(IntOp::Shr, OverflowPolicy::Wrapping, |a: i8, s| {
-            Some(a.wrapping_shr(s))
-        });
-    }
-
-    #[test]
-    fn i8_eval_matches_checked_unbounded_shr() {
-        assert_shift_eval(
-            IntOp::UnboundedShr,
-            OverflowPolicy::Checked,
-            |a: i8, s| Some(a.unbounded_shr(s)),
-        );
-    }
-
-    #[test]
-    fn i8_eval_matches_wrapping_unbounded_shr() {
-        assert_shift_eval(
-            IntOp::UnboundedShr,
-            OverflowPolicy::Wrapping,
-            |a: i8, s| Some(a.unbounded_shr(s)),
-        );
-    }
-
-    #[test]
-    fn i8_eval_matches_checked_neg() {
-        assert_unary_eval(IntOp::Neg, OverflowPolicy::Checked, |a: i8| {
-            a.checked_neg()
-        });
-    }
-
-    #[test]
-    fn i8_eval_matches_wrapping_neg() {
-        assert_unary_eval(IntOp::Neg, OverflowPolicy::Wrapping, |a: i8| {
-            Some(a.wrapping_neg())
-        });
-    }
-
-    #[test]
-    fn i8_eval_matches_checked_not() {
-        assert_unary_eval(IntOp::Not, OverflowPolicy::Checked, |a: i8| {
-            Some(!a)
-        });
-    }
-
-    #[test]
-    fn i8_eval_matches_wrapping_not() {
-        assert_unary_eval(IntOp::Not, OverflowPolicy::Wrapping, |a: i8| {
-            Some(!a)
-        });
-    }
-
-    #[test]
-    fn i8_eval_matches_saturating_neg() {
-        assert_unary_eval(IntOp::Neg, OverflowPolicy::Saturating, |a: i8| {
-            Some(a.saturating_neg())
-        });
-    }
-
-    #[test]
-    fn i8_eval_matches_checked_abs() {
-        assert_unary_eval(IntOp::Abs, OverflowPolicy::Checked, |a: i8| {
-            a.checked_abs()
-        });
-    }
-
-    #[test]
-    fn i8_eval_matches_wrapping_abs() {
-        assert_unary_eval(IntOp::Abs, OverflowPolicy::Wrapping, |a: i8| {
-            Some(a.wrapping_abs())
-        });
-    }
-
-    #[test]
-    fn i8_eval_matches_saturating_abs() {
-        assert_unary_eval(IntOp::Abs, OverflowPolicy::Saturating, |a: i8| {
-            Some(a.saturating_abs())
-        });
-    }
-
-    #[test]
-    fn i8_eval_matches_checked_isqrt() {
-        assert_unary_eval(IntOp::Isqrt, OverflowPolicy::Checked, |a: i8| {
             a.checked_isqrt()
         });
     }
@@ -4242,15 +3232,6 @@ mod tests {
     }
 
     #[test]
-    fn u128_eval_matches_unbounded_shl() {
-        assert_shift_eval(
-            IntOp::UnboundedShl,
-            OverflowPolicy::Checked,
-            |a: u128, s| Some(a.unbounded_shl(s)),
-        );
-    }
-
-    #[test]
     fn u128_checked_neg_is_sound() {
         assert_unary_sound(IntOp::Neg, OverflowPolicy::Checked, |a: u128| {
             a.checked_neg()
@@ -4281,312 +3262,6 @@ mod tests {
     #[test]
     fn u128_checked_isqrt_is_sound() {
         assert_unary_sound(IntOp::Isqrt, OverflowPolicy::Checked, |a: u128| {
-            Some(a.isqrt())
-        });
-    }
-
-    // -------------------------------------------------------------------------
-    // u128: eval
-
-    #[test]
-    fn u128_eval_matches_checked_add() {
-        assert_binary_eval(
-            IntOp::Add,
-            OverflowPolicy::Checked,
-            |a: u128, b| a.checked_add(b),
-        );
-    }
-
-    #[test]
-    fn u128_eval_matches_wrapping_add() {
-        assert_binary_eval(
-            IntOp::Add,
-            OverflowPolicy::Wrapping,
-            |a: u128, b| Some(a.wrapping_add(b)),
-        );
-    }
-
-    #[test]
-    fn u128_eval_matches_saturating_add() {
-        assert_binary_eval(
-            IntOp::Add,
-            OverflowPolicy::Saturating,
-            |a: u128, b| Some(a.saturating_add(b)),
-        );
-    }
-
-    #[test]
-    fn u128_eval_matches_checked_sub() {
-        assert_binary_eval(
-            IntOp::Sub,
-            OverflowPolicy::Checked,
-            |a: u128, b| a.checked_sub(b),
-        );
-    }
-
-    #[test]
-    fn u128_eval_matches_wrapping_sub() {
-        assert_binary_eval(
-            IntOp::Sub,
-            OverflowPolicy::Wrapping,
-            |a: u128, b| Some(a.wrapping_sub(b)),
-        );
-    }
-
-    #[test]
-    fn u128_eval_matches_saturating_sub() {
-        assert_binary_eval(
-            IntOp::Sub,
-            OverflowPolicy::Saturating,
-            |a: u128, b| Some(a.saturating_sub(b)),
-        );
-    }
-
-    #[test]
-    fn u128_eval_matches_checked_mul() {
-        assert_binary_eval(
-            IntOp::Mul,
-            OverflowPolicy::Checked,
-            |a: u128, b| a.checked_mul(b),
-        );
-    }
-
-    #[test]
-    fn u128_eval_matches_wrapping_mul() {
-        assert_binary_eval(
-            IntOp::Mul,
-            OverflowPolicy::Wrapping,
-            |a: u128, b| Some(a.wrapping_mul(b)),
-        );
-    }
-
-    #[test]
-    fn u128_eval_matches_saturating_mul() {
-        assert_binary_eval(
-            IntOp::Mul,
-            OverflowPolicy::Saturating,
-            |a: u128, b| Some(a.saturating_mul(b)),
-        );
-    }
-
-    #[test]
-    fn u128_eval_matches_checked_div() {
-        assert_binary_eval(
-            IntOp::Div,
-            OverflowPolicy::Checked,
-            |a: u128, b| a.checked_div(b),
-        );
-    }
-
-    #[test]
-    fn u128_eval_matches_wrapping_div() {
-        assert_binary_eval(
-            IntOp::Div,
-            OverflowPolicy::Wrapping,
-            |a: u128, b| (b != 0).then(|| a.wrapping_div(b)),
-        );
-    }
-
-    #[test]
-    fn u128_eval_matches_saturating_div() {
-        assert_binary_eval(
-            IntOp::Div,
-            OverflowPolicy::Saturating,
-            |a: u128, b| (b != 0).then(|| a.saturating_div(b)),
-        );
-    }
-
-    #[test]
-    fn u128_eval_matches_checked_rem() {
-        assert_binary_eval(
-            IntOp::Rem,
-            OverflowPolicy::Checked,
-            |a: u128, b| a.checked_rem(b),
-        );
-    }
-
-    #[test]
-    fn u128_eval_matches_wrapping_rem() {
-        assert_binary_eval(
-            IntOp::Rem,
-            OverflowPolicy::Wrapping,
-            |a: u128, b| (b != 0).then(|| a.wrapping_rem(b)),
-        );
-    }
-
-    #[test]
-    fn u128_eval_matches_checked_div_euclid() {
-        assert_binary_eval(
-            IntOp::DivEuclid,
-            OverflowPolicy::Checked,
-            |a: u128, b| a.checked_div_euclid(b),
-        );
-    }
-
-    #[test]
-    fn u128_eval_matches_wrapping_div_euclid() {
-        assert_binary_eval(
-            IntOp::DivEuclid,
-            OverflowPolicy::Wrapping,
-            |a: u128, b| (b != 0).then(|| a.wrapping_div_euclid(b)),
-        );
-    }
-
-    #[test]
-    fn u128_eval_matches_checked_rem_euclid() {
-        assert_binary_eval(
-            IntOp::RemEuclid,
-            OverflowPolicy::Checked,
-            |a: u128, b| a.checked_rem_euclid(b),
-        );
-    }
-
-    #[test]
-    fn u128_eval_matches_wrapping_rem_euclid() {
-        assert_binary_eval(
-            IntOp::RemEuclid,
-            OverflowPolicy::Wrapping,
-            |a: u128, b| (b != 0).then(|| a.wrapping_rem_euclid(b)),
-        );
-    }
-
-    #[test]
-    fn u128_eval_matches_checked_bit_and() {
-        assert_binary_eval(
-            IntOp::BitAnd,
-            OverflowPolicy::Checked,
-            |a: u128, b| Some(a & b),
-        );
-    }
-
-    #[test]
-    fn u128_eval_matches_wrapping_bit_and() {
-        assert_binary_eval(
-            IntOp::BitAnd,
-            OverflowPolicy::Wrapping,
-            |a: u128, b| Some(a & b),
-        );
-    }
-
-    #[test]
-    fn u128_eval_matches_checked_bit_or() {
-        assert_binary_eval(
-            IntOp::BitOr,
-            OverflowPolicy::Checked,
-            |a: u128, b| Some(a | b),
-        );
-    }
-
-    #[test]
-    fn u128_eval_matches_wrapping_bit_or() {
-        assert_binary_eval(
-            IntOp::BitOr,
-            OverflowPolicy::Wrapping,
-            |a: u128, b| Some(a | b),
-        );
-    }
-
-    #[test]
-    fn u128_eval_matches_checked_bit_xor() {
-        assert_binary_eval(
-            IntOp::BitXor,
-            OverflowPolicy::Checked,
-            |a: u128, b| Some(a ^ b),
-        );
-    }
-
-    #[test]
-    fn u128_eval_matches_wrapping_bit_xor() {
-        assert_binary_eval(
-            IntOp::BitXor,
-            OverflowPolicy::Wrapping,
-            |a: u128, b| Some(a ^ b),
-        );
-    }
-
-    #[test]
-    fn u128_eval_matches_checked_midpoint() {
-        assert_binary_eval(
-            IntOp::Midpoint,
-            OverflowPolicy::Checked,
-            |a: u128, b| Some(a.midpoint(b)),
-        );
-    }
-
-    #[test]
-    fn u128_eval_matches_wrapping_midpoint() {
-        assert_binary_eval(
-            IntOp::Midpoint,
-            OverflowPolicy::Wrapping,
-            |a: u128, b| Some(a.midpoint(b)),
-        );
-    }
-
-    #[test]
-    fn u128_eval_matches_checked_shr() {
-        assert_shift_eval(IntOp::Shr, OverflowPolicy::Checked, |a: u128, s| {
-            a.checked_shr(s)
-        });
-    }
-
-    #[test]
-    fn u128_eval_matches_wrapping_shr() {
-        assert_shift_eval(
-            IntOp::Shr,
-            OverflowPolicy::Wrapping,
-            |a: u128, s| Some(a.wrapping_shr(s)),
-        );
-    }
-
-    #[test]
-    fn u128_eval_matches_checked_unbounded_shr() {
-        assert_shift_eval(
-            IntOp::UnboundedShr,
-            OverflowPolicy::Checked,
-            |a: u128, s| Some(a.unbounded_shr(s)),
-        );
-    }
-
-    #[test]
-    fn u128_eval_matches_wrapping_unbounded_shr() {
-        assert_shift_eval(
-            IntOp::UnboundedShr,
-            OverflowPolicy::Wrapping,
-            |a: u128, s| Some(a.unbounded_shr(s)),
-        );
-    }
-
-    #[test]
-    fn u128_eval_matches_checked_neg() {
-        assert_unary_eval(IntOp::Neg, OverflowPolicy::Checked, |a: u128| {
-            a.checked_neg()
-        });
-    }
-
-    #[test]
-    fn u128_eval_matches_wrapping_neg() {
-        assert_unary_eval(IntOp::Neg, OverflowPolicy::Wrapping, |a: u128| {
-            Some(a.wrapping_neg())
-        });
-    }
-
-    #[test]
-    fn u128_eval_matches_checked_not() {
-        assert_unary_eval(IntOp::Not, OverflowPolicy::Checked, |a: u128| {
-            Some(!a)
-        });
-    }
-
-    #[test]
-    fn u128_eval_matches_wrapping_not() {
-        assert_unary_eval(IntOp::Not, OverflowPolicy::Wrapping, |a: u128| {
-            Some(!a)
-        });
-    }
-
-    #[test]
-    fn u128_eval_matches_checked_isqrt() {
-        assert_unary_eval(IntOp::Isqrt, OverflowPolicy::Checked, |a: u128| {
             Some(a.isqrt())
         });
     }
@@ -5178,15 +3853,6 @@ mod tests {
     }
 
     #[test]
-    fn i128_eval_matches_unbounded_shl() {
-        assert_shift_eval(
-            IntOp::UnboundedShl,
-            OverflowPolicy::Checked,
-            |a: i128, s| Some(a.unbounded_shl(s)),
-        );
-    }
-
-    #[test]
     fn i128_checked_neg_is_sound() {
         assert_unary_sound(IntOp::Neg, OverflowPolicy::Checked, |a: i128| {
             a.checked_neg()
@@ -5249,340 +3915,6 @@ mod tests {
     #[test]
     fn i128_checked_isqrt_is_sound() {
         assert_unary_sound(IntOp::Isqrt, OverflowPolicy::Checked, |a: i128| {
-            a.checked_isqrt()
-        });
-    }
-
-    // -------------------------------------------------------------------------
-    // i128: eval
-
-    #[test]
-    fn i128_eval_matches_checked_add() {
-        assert_binary_eval(
-            IntOp::Add,
-            OverflowPolicy::Checked,
-            |a: i128, b| a.checked_add(b),
-        );
-    }
-
-    #[test]
-    fn i128_eval_matches_wrapping_add() {
-        assert_binary_eval(
-            IntOp::Add,
-            OverflowPolicy::Wrapping,
-            |a: i128, b| Some(a.wrapping_add(b)),
-        );
-    }
-
-    #[test]
-    fn i128_eval_matches_saturating_add() {
-        assert_binary_eval(
-            IntOp::Add,
-            OverflowPolicy::Saturating,
-            |a: i128, b| Some(a.saturating_add(b)),
-        );
-    }
-
-    #[test]
-    fn i128_eval_matches_checked_sub() {
-        assert_binary_eval(
-            IntOp::Sub,
-            OverflowPolicy::Checked,
-            |a: i128, b| a.checked_sub(b),
-        );
-    }
-
-    #[test]
-    fn i128_eval_matches_wrapping_sub() {
-        assert_binary_eval(
-            IntOp::Sub,
-            OverflowPolicy::Wrapping,
-            |a: i128, b| Some(a.wrapping_sub(b)),
-        );
-    }
-
-    #[test]
-    fn i128_eval_matches_saturating_sub() {
-        assert_binary_eval(
-            IntOp::Sub,
-            OverflowPolicy::Saturating,
-            |a: i128, b| Some(a.saturating_sub(b)),
-        );
-    }
-
-    #[test]
-    fn i128_eval_matches_checked_mul() {
-        assert_binary_eval(
-            IntOp::Mul,
-            OverflowPolicy::Checked,
-            |a: i128, b| a.checked_mul(b),
-        );
-    }
-
-    #[test]
-    fn i128_eval_matches_wrapping_mul() {
-        assert_binary_eval(
-            IntOp::Mul,
-            OverflowPolicy::Wrapping,
-            |a: i128, b| Some(a.wrapping_mul(b)),
-        );
-    }
-
-    #[test]
-    fn i128_eval_matches_saturating_mul() {
-        assert_binary_eval(
-            IntOp::Mul,
-            OverflowPolicy::Saturating,
-            |a: i128, b| Some(a.saturating_mul(b)),
-        );
-    }
-
-    #[test]
-    fn i128_eval_matches_checked_div() {
-        assert_binary_eval(
-            IntOp::Div,
-            OverflowPolicy::Checked,
-            |a: i128, b| a.checked_div(b),
-        );
-    }
-
-    #[test]
-    fn i128_eval_matches_wrapping_div() {
-        assert_binary_eval(
-            IntOp::Div,
-            OverflowPolicy::Wrapping,
-            |a: i128, b| (b != 0).then(|| a.wrapping_div(b)),
-        );
-    }
-
-    #[test]
-    fn i128_eval_matches_saturating_div() {
-        assert_binary_eval(
-            IntOp::Div,
-            OverflowPolicy::Saturating,
-            |a: i128, b| (b != 0).then(|| a.saturating_div(b)),
-        );
-    }
-
-    #[test]
-    fn i128_eval_matches_checked_rem() {
-        assert_binary_eval(
-            IntOp::Rem,
-            OverflowPolicy::Checked,
-            |a: i128, b| a.checked_rem(b),
-        );
-    }
-
-    #[test]
-    fn i128_eval_matches_wrapping_rem() {
-        assert_binary_eval(
-            IntOp::Rem,
-            OverflowPolicy::Wrapping,
-            |a: i128, b| (b != 0).then(|| a.wrapping_rem(b)),
-        );
-    }
-
-    #[test]
-    fn i128_eval_matches_checked_div_euclid() {
-        assert_binary_eval(
-            IntOp::DivEuclid,
-            OverflowPolicy::Checked,
-            |a: i128, b| a.checked_div_euclid(b),
-        );
-    }
-
-    #[test]
-    fn i128_eval_matches_wrapping_div_euclid() {
-        assert_binary_eval(
-            IntOp::DivEuclid,
-            OverflowPolicy::Wrapping,
-            |a: i128, b| (b != 0).then(|| a.wrapping_div_euclid(b)),
-        );
-    }
-
-    #[test]
-    fn i128_eval_matches_checked_rem_euclid() {
-        assert_binary_eval(
-            IntOp::RemEuclid,
-            OverflowPolicy::Checked,
-            |a: i128, b| a.checked_rem_euclid(b),
-        );
-    }
-
-    #[test]
-    fn i128_eval_matches_wrapping_rem_euclid() {
-        assert_binary_eval(
-            IntOp::RemEuclid,
-            OverflowPolicy::Wrapping,
-            |a: i128, b| (b != 0).then(|| a.wrapping_rem_euclid(b)),
-        );
-    }
-
-    #[test]
-    fn i128_eval_matches_checked_bit_and() {
-        assert_binary_eval(
-            IntOp::BitAnd,
-            OverflowPolicy::Checked,
-            |a: i128, b| Some(a & b),
-        );
-    }
-
-    #[test]
-    fn i128_eval_matches_wrapping_bit_and() {
-        assert_binary_eval(
-            IntOp::BitAnd,
-            OverflowPolicy::Wrapping,
-            |a: i128, b| Some(a & b),
-        );
-    }
-
-    #[test]
-    fn i128_eval_matches_checked_bit_or() {
-        assert_binary_eval(
-            IntOp::BitOr,
-            OverflowPolicy::Checked,
-            |a: i128, b| Some(a | b),
-        );
-    }
-
-    #[test]
-    fn i128_eval_matches_wrapping_bit_or() {
-        assert_binary_eval(
-            IntOp::BitOr,
-            OverflowPolicy::Wrapping,
-            |a: i128, b| Some(a | b),
-        );
-    }
-
-    #[test]
-    fn i128_eval_matches_checked_bit_xor() {
-        assert_binary_eval(
-            IntOp::BitXor,
-            OverflowPolicy::Checked,
-            |a: i128, b| Some(a ^ b),
-        );
-    }
-
-    #[test]
-    fn i128_eval_matches_wrapping_bit_xor() {
-        assert_binary_eval(
-            IntOp::BitXor,
-            OverflowPolicy::Wrapping,
-            |a: i128, b| Some(a ^ b),
-        );
-    }
-
-    #[test]
-    fn i128_eval_matches_checked_midpoint() {
-        assert_binary_eval(
-            IntOp::Midpoint,
-            OverflowPolicy::Checked,
-            |a: i128, b| Some(a.midpoint(b)),
-        );
-    }
-
-    #[test]
-    fn i128_eval_matches_wrapping_midpoint() {
-        assert_binary_eval(
-            IntOp::Midpoint,
-            OverflowPolicy::Wrapping,
-            |a: i128, b| Some(a.midpoint(b)),
-        );
-    }
-
-    #[test]
-    fn i128_eval_matches_checked_shr() {
-        assert_shift_eval(IntOp::Shr, OverflowPolicy::Checked, |a: i128, s| {
-            a.checked_shr(s)
-        });
-    }
-
-    #[test]
-    fn i128_eval_matches_wrapping_shr() {
-        assert_shift_eval(
-            IntOp::Shr,
-            OverflowPolicy::Wrapping,
-            |a: i128, s| Some(a.wrapping_shr(s)),
-        );
-    }
-
-    #[test]
-    fn i128_eval_matches_checked_unbounded_shr() {
-        assert_shift_eval(
-            IntOp::UnboundedShr,
-            OverflowPolicy::Checked,
-            |a: i128, s| Some(a.unbounded_shr(s)),
-        );
-    }
-
-    #[test]
-    fn i128_eval_matches_wrapping_unbounded_shr() {
-        assert_shift_eval(
-            IntOp::UnboundedShr,
-            OverflowPolicy::Wrapping,
-            |a: i128, s| Some(a.unbounded_shr(s)),
-        );
-    }
-
-    #[test]
-    fn i128_eval_matches_checked_neg() {
-        assert_unary_eval(IntOp::Neg, OverflowPolicy::Checked, |a: i128| {
-            a.checked_neg()
-        });
-    }
-
-    #[test]
-    fn i128_eval_matches_wrapping_neg() {
-        assert_unary_eval(IntOp::Neg, OverflowPolicy::Wrapping, |a: i128| {
-            Some(a.wrapping_neg())
-        });
-    }
-
-    #[test]
-    fn i128_eval_matches_checked_not() {
-        assert_unary_eval(IntOp::Not, OverflowPolicy::Checked, |a: i128| {
-            Some(!a)
-        });
-    }
-
-    #[test]
-    fn i128_eval_matches_wrapping_not() {
-        assert_unary_eval(IntOp::Not, OverflowPolicy::Wrapping, |a: i128| {
-            Some(!a)
-        });
-    }
-
-    #[test]
-    fn i128_eval_matches_saturating_neg() {
-        assert_unary_eval(IntOp::Neg, OverflowPolicy::Saturating, |a: i128| {
-            Some(a.saturating_neg())
-        });
-    }
-
-    #[test]
-    fn i128_eval_matches_checked_abs() {
-        assert_unary_eval(IntOp::Abs, OverflowPolicy::Checked, |a: i128| {
-            a.checked_abs()
-        });
-    }
-
-    #[test]
-    fn i128_eval_matches_wrapping_abs() {
-        assert_unary_eval(IntOp::Abs, OverflowPolicy::Wrapping, |a: i128| {
-            Some(a.wrapping_abs())
-        });
-    }
-
-    #[test]
-    fn i128_eval_matches_saturating_abs() {
-        assert_unary_eval(IntOp::Abs, OverflowPolicy::Saturating, |a: i128| {
-            Some(a.saturating_abs())
-        });
-    }
-
-    #[test]
-    fn i128_eval_matches_checked_isqrt() {
-        assert_unary_eval(IntOp::Isqrt, OverflowPolicy::Checked, |a: i128| {
             a.checked_isqrt()
         });
     }

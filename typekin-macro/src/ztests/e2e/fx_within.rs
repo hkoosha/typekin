@@ -92,7 +92,6 @@ pub(crate) struct Carried<D>(u32);
 pub(crate) struct Score(u16);
 
 #[typekin::integral(
-    without = external,
     domain = ..=255,
     friend = Within for Percent,
 )]

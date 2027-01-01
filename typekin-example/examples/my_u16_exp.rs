@@ -423,6 +423,18 @@ mod __my_u16 {
             pub const fn try_make(it: u16) -> Result<Self, u16> {
                 return Ok(MyU16Items::or_panic(it));
             }
+            #[doc(hidden)]
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn __make_or_panic(value: u16) -> Self {
+                return match Self::try_make(value) {
+                    Ok(value) => value,
+                    Err(_) => {
+                        core::panic!("MyU16: value rejected")
+                    }
+                };
+            }
         }
         impl MyU16Items {
             #[must_use]
@@ -452,8 +464,7 @@ mod __my_u16 {
             const DOMAIN: typekin::proof::IntDomain<Self> =
                 typekin::proof::IntDomain::of_unsigned(u16::BITS)
                     .with_extremes(Self(u16::MIN), Self(u16::MAX))
-                    .with_domain_dsl("_")
-                    .with_declaration(11851996428579631086u64);
+                    .with_domain_dsl("_");
         }
         impl AsRef<u16> for MyU16 {
             #[inline(always)]
@@ -833,6 +844,26 @@ mod __my_u16 {
             ) -> core::fmt::Result {
                 let raw = Self::raw(*self);
                 return core::fmt::UpperHex::fmt(&raw, f);
+            }
+        }
+        impl core::fmt::LowerExp for MyU16 {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                let raw = Self::raw(*self);
+                return core::fmt::LowerExp::fmt(&raw, f);
+            }
+        }
+        impl core::fmt::UpperExp for MyU16 {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                let raw = Self::raw(*self);
+                return core::fmt::UpperExp::fmt(&raw, f);
             }
         }
         impl PartialEq<u16> for MyU16

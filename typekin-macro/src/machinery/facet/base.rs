@@ -5,9 +5,6 @@
 //! its impl of the trait `Typekin`, and this file writes what is in there.
 //! Everything else comes from the crate, so much less code is generated for each
 //! type.
-//!
-//! `without = external` turns this off. Then everything is generated for each
-//! type.
 
 use std::sync::LazyLock;
 
@@ -84,10 +81,6 @@ const FACET_FAILURES: &[FacetFailure] = &[
             value): `PermValue: text not Perm names and hex bits`.",
     },
 ];
-
-/// Access to the shared traits when the declaration enables `external`.
-#[derive(Clone, Copy)]
-pub(crate) struct Facet;
 
 /// How many primitives there are.
 const TARGET_COUNT: usize = N::TABLE.len() + F::TABLE.len();
@@ -219,86 +212,77 @@ impl DomainConsts {
     }
 }
 
-impl Facet {
-    /// The path of something in the facet crate.
-    pub(crate) fn item(
-        self,
-        name: &str,
-    ) -> TokenStream {
+/// The path of something in the facet crate.
+pub(crate) fn facet_item(name: &str) -> TokenStream {
+    let name = format_ident!("{name}");
+    return quote! { ::typekin::facet::#name };
+}
+
+/// The constants with the error messages.
+fn failures(messages: &Messages) -> TokenStream {
+    return FACET_FAILURES
+        .iter()
+        .map(|row| {
+            let name = format_ident!("{}", row.name);
+            let literal = messages.panic(row.failure);
+            return quote! { const #name: &'static ::core::primitive::str = #literal; };
+        })
+        .collect();
+}
+
+/// The list of primitives, by its short name if it has one.
+fn conversions(targets: &Conversions) -> TokenStream {
+    if let Some((name, _)) =
+        CONVERSION_ALIASES.iter().find(|(_, set)| set == targets)
+    {
+        let module = facet_item("conversions");
         let name = format_ident!("{name}");
-        return quote! { ::typekin::facet::#name };
+        return quote! { type Conversions = #module::#name; };
     }
+    let descriptor = facet_item("Targets");
+    return targets
+        .grouped()
+        .map(|(cfg, slots)| {
+            quote! {
+                #cfg
+                type Conversions = #descriptor<#(#slots),*>;
+            }
+        })
+        .collect();
+}
 
-    /// The constants with the error messages.
-    fn failures(messages: &Messages) -> TokenStream {
-        return FACET_FAILURES
-            .iter()
-            .map(|row| {
-                let name = format_ident!("{}", row.name);
-                let literal = messages.panic(row.failure);
-                return quote! { const #name: &'static ::core::primitive::str = #literal; };
-            })
-            .collect();
-    }
+/// Everything that is in the impl of `Typekin`.
+pub(crate) fn base_items(
+    parts: BaseParts<'_>,
+    messages: &Messages,
+) -> TokenStream {
+    let BaseParts {
+        raw,
+        error,
+        conversions: targets,
+        try_construct: (track_caller, try_construct),
+        raw_body,
+    } = parts;
+    let conversions = conversions(targets);
+    let messages = failures(messages);
+    return quote! {
+        type Raw = #raw;
+        type Error = #error;
+        #conversions
 
-    /// The list of primitives, by its short name if it has one.
-    fn conversions(
-        self,
-        targets: &Conversions,
-    ) -> TokenStream {
-        if let Some((name, _)) =
-            CONVERSION_ALIASES.iter().find(|(_, set)| set == targets)
-        {
-            let module = self.item("conversions");
-            let name = format_ident!("{name}");
-            return quote! { type Conversions = #module::#name; };
+        #messages
+
+        #[inline(always)]
+        #track_caller
+        fn try_construct(
+            it: #raw,
+        ) -> ::core::result::Result<Self, #error> {
+            #try_construct
         }
-        let descriptor = self.item("Targets");
-        return targets
-            .grouped()
-            .map(|(cfg, slots)| {
-                quote! {
-                    #cfg
-                    type Conversions = #descriptor<#(#slots),*>;
-                }
-            })
-            .collect();
-    }
 
-    /// Everything that is in the impl of `Typekin`.
-    pub(crate) fn base_items(
-        self,
-        parts: BaseParts<'_>,
-        messages: &Messages,
-    ) -> TokenStream {
-        let BaseParts {
-            raw,
-            error,
-            conversions,
-            try_construct: (track_caller, try_construct),
-            raw_body,
-        } = parts;
-        let conversions = self.conversions(conversions);
-        let messages = Self::failures(messages);
-        return quote! {
-            type Raw = #raw;
-            type Error = #error;
-            #conversions
-
-            #messages
-
-            #[inline(always)]
-            #track_caller
-            fn try_construct(
-                it: #raw,
-            ) -> ::core::result::Result<Self, #error> {
-                #try_construct
-            }
-
-            #[inline(always)]
-            fn raw(self) -> #raw {
-                #raw_body
-            }
-        };
-    }
+        #[inline(always)]
+        fn raw(self) -> #raw {
+            #raw_body
+        }
+    };
 }

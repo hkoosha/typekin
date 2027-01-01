@@ -403,11 +403,6 @@ pub struct IntDomain<T> {
     /// `1..=9 & self::is_odd(_)`.
     domain_dsl: Option<&'static str>,
 
-    /// A hash of the type's name and source location. A literal macro (e.g.
-    /// `network_port!`) uses it to recognize the type it was made for. 0 if
-    /// unset.
-    declaration: u64,
-
     /// The promise that the form and the table are right. Without it, other
     /// types still check the values they get from this one.
     vouch: Vouch<T>,
@@ -451,7 +446,6 @@ impl<T> IntDomain<T> {
             table: None,
             extremes: None,
             domain_dsl: None,
-            declaration: 0,
             vouch: None,
         };
     }
@@ -538,26 +532,6 @@ impl<T> IntDomain<T> {
         self.domain_dsl = Some(domain_dsl);
         self.vouch = None;
         return self;
-    }
-
-    /// Sets a hash of the type's name and source location. A literal macro such
-    /// as `network_port!` compares it with its own, to be sure that it found
-    /// the type it was made for.
-    #[must_use]
-    pub const fn with_declaration(
-        mut self,
-        hash: u64,
-    ) -> Self {
-        self.declaration = hash;
-        self.vouch = None;
-        return self;
-    }
-
-    /// The hash set by [`with_declaration`](Self::with_declaration), 0 if there
-    /// is none.
-    #[must_use]
-    pub const fn declaration(&self) -> u64 {
-        return self.declaration;
     }
 
     /// Promises that this domain is right, so that other types may skip their

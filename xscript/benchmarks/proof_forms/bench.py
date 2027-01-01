@@ -32,30 +32,30 @@ WORKTREE = "worktree"
 REVISIONS = ("237a7de", "756dd14", "20bce4b")
 
 
-def step_within(mode: str) -> str:
+def step_within() -> str:
     """Sources and targets that keep 30 to 49 residue classes modulo 60."""
     source = (
-        f"#[typekin::integral({mode}, domain = rem_euclid(60) in ..30)]\n"
+        f"#[typekin::integral(domain = rem_euclid(60) in ..30)]\n"
         "pub struct Src(u32);\n"
     )
     return source + macro_cost.repeat(
         100,
-        lambda it: f"#[typekin::integral({mode}, domain = rem_euclid(60) in "
+        lambda it: f"#[typekin::integral(domain = rem_euclid(60) in "
         f"..{30 + it % 20}, friend = Within for Src)]\n"
         f"pub struct T{it}(u32);\n",
     )
 
 
-def step_rescale(mode: str) -> str:
+def step_rescale() -> str:
     """A source of all 256 residue classes modulo 256: a plain range."""
     source = (
-        f"#[typekin::integral({mode}, "
+        f"#[typekin::integral("
         "domain = (rem_euclid(256) in ..256) & ..=65000)]\n"
         "pub struct Src(u16);\n"
     )
     return source + macro_cost.repeat(
         20,
-        lambda it: f"#[typekin::integral({mode}, domain = ..={it + 100}, "
+        lambda it: f"#[typekin::integral(domain = ..={it + 100}, "
         "friend = Rescale for Src)]\n"
         f"pub struct R{it}(u32);\n",
     )
@@ -69,7 +69,6 @@ CASES = (
     "mul60",
     "lens60",
     "intervals200",
-    "closure20prove",
     "stepwithin100",
     "steprescale20",
 )
@@ -143,7 +142,7 @@ def main() -> None:
         commands, sources, sizes, samples = {}, {}, {}, {}
         for revision, path in trees.items():
             crate = macro_cost.write_crate(
-                WORK / revision, path, case, opt3=False, facet=False
+                WORK / revision, path, case, opt3=False
             )
             sources[revision] = crate / "src" / "lib.rs"
             commands[revision] = command(revision, sources[revision])

@@ -17,11 +17,9 @@ use quote::{
     format_ident,
     quote,
 };
-use testable::testable;
 
 use crate::domain::int::ResolvedDomain;
-use crate::machinery::facet::base::Facet;
-use crate::machinery::flags::Flag as _;
+use crate::machinery::facet::base::facet_item;
 use crate::machinery::lib::{
     Failure,
     NIGHTLY,
@@ -913,40 +911,11 @@ impl StoragePlan {
     pub(crate) fn layout_assertions(
         &self,
         target: &TokenStream,
-        facet: Option<Facet>,
     ) -> TokenStream {
         let held = self.held();
-        if let Some(facet) = facet {
-            let assert_layout = facet.item("assert_layout");
-            return quote! { #assert_layout::<#target, #held>(); };
-        }
-        return layout_checks(target, &held);
+        let assert_layout = facet_item("assert_layout");
+        return quote! { #assert_layout::<#target, #held>(); };
     }
-}
-
-/// Stops the build unless `target` has the size and alignment of `held`. The
-/// facet crate's `assert_layout` uses this too.
-#[testable]
-fn layout_checks(
-    target: &TokenStream,
-    held: &impl quote::ToTokens,
-) -> TokenStream {
-    return quote! {
-        if !(::core::mem::size_of::<#target>()
-            == ::core::mem::size_of::<#held>())
-        {
-            ::core::panic!(
-                "invalid integral storage size"
-            );
-        };
-        if !(::core::mem::align_of::<#target>()
-            == ::core::mem::align_of::<#held>())
-        {
-            ::core::panic!(
-                "invalid integral storage alignment"
-            );
-        };
-    };
 }
 
 impl Cfg {
@@ -969,20 +938,10 @@ impl Cfg {
         };
     }
 
-    /// Turns `AsRef<raw>` off, because `storage` doesn't hold the raw value as
-    /// it is. Asking for it is an error.
-    fn deny_storage_as_ref(
-        &mut self,
-        storage: Storage,
-    ) {
-        self.deny_flags(&[NumericFlag::AsRef], |flag| {
-            let name = flag.name();
-            let storage = storage.name();
-            return format!(
-                "{name} cannot borrow the raw value of {storage} storage; use \
-                the `plain_storage` overlay to keep the primitive"
-            );
-        });
+    /// Turns `AsRef` off, because the storage doesn't hold the raw value as it
+    /// is, so there is nothing to lend. Only `plain_storage` guarantees it.
+    fn clear_as_ref(&mut self) {
+        self.flags.set(NumericFlag::AsRef, false);
     }
 
     /// The range for enum storage, or `None` if the type gets another storage.
@@ -990,10 +949,6 @@ impl Cfg {
     /// The overlay `enum_storage` asks for it. Without a storage overlay, it is
     /// used if the domain allows it and `unsafe` does too. Otherwise it would
     /// need a `match`, which can become slower than the primitive.
-    ///
-    /// `TYPEKIN_UNSAFE=always_required` also allows `unsafe` for a type that
-    /// didn't ask for it. If that type wants `AsRef`, it keeps its primitive,
-    /// so that the variable doesn't break its build.
     pub(crate) fn settle_enum_storage(
         &mut self,
         raw: Num,
@@ -1003,12 +958,7 @@ impl Cfg {
             Some(_) => return Ok(None),
             None => None,
         };
-        let borrows =
-            matches!(self.explicit_flag(NumericFlag::AsRef), Some((true, _)));
-        if explicit.is_none()
-            && (!self.wide.generates_unsafe()
-                || borrows && !self.wide.unsafe_requested)
-        {
+        if explicit.is_none() && !self.wide.generates_unsafe() {
             return Ok(None);
         }
         let hull = match self.enum_hull(raw, ENUM_STORAGE_MAX) {
@@ -1022,7 +972,7 @@ impl Cfg {
                 };
             }
         };
-        self.deny_storage_as_ref(Storage::Enum);
+        self.clear_as_ref();
         return Ok(Some(hull));
     }
 
@@ -1072,7 +1022,7 @@ impl Cfg {
                 "narrow storage needs a hull that fits a narrower primitive",
             );
         };
-        self.deny_storage_as_ref(Storage::Narrow);
+        self.clear_as_ref();
         return Ok(Some(narrow));
     }
 
@@ -1117,7 +1067,7 @@ impl Cfg {
         let hull = self.enum_hull(raw, u128::MAX).or_else(|reason| {
             span.fail(format!("pattern storage needs {reason}"))
         })?;
-        self.deny_storage_as_ref(Storage::Pattern);
+        self.clear_as_ref();
         return Ok(Some(hull));
     }
 
@@ -1142,7 +1092,7 @@ impl Cfg {
         let codes = self.niche_codes(raw).or_else(|reason| {
             span.fail(format!("niche storage needs {reason}"))
         })?;
-        self.deny_storage_as_ref(Storage::Niche);
+        self.clear_as_ref();
         return Ok(Some(codes));
     }
 

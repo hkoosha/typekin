@@ -10,12 +10,12 @@ sources:
 - Preserve the optimized assembly comparison for changes that claim facet erasure. The full `e2e` test set includes
   optimized comparisons and unoptimized negative controls; compilation or `#[inline]` alone is not proof.
 - Match the reference's signature and required checks to the type's contract. Compare safe output separately
-  from output relying on storage assumptions. Cover the default mode and any distinct inline or nightly paths on
+  from output relying on storage assumptions. Cover the stable mode and any distinct nightly paths on
   the affected targets. Strip ambient flags; compare symbols under the same compiler and build settings.
 
 ## Batching and isolation
 
-- Assembly fixtures may share one crate per target, opt-level and mode (facet or inline, and typekin's features), one module per case. What they check runs through
+- Assembly fixtures may share one crate per target, opt-level and mode (stable or nightly, and `TYPEKIN_UNSAFE`), one module per case. What they check runs through
   `#[inline(always)]` paths, which other cases in the same crate cannot inline differently: `alwaysinline` ignores
   caller count and cost, so how widely an `#[inline(always)]` helper is shared does not matter, and inline items are
   copied into every codegen unit that uses them, so how the crate is split does not block inlining. A non-inline callee

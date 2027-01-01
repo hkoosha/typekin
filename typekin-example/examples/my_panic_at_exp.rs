@@ -712,8 +712,7 @@ mod __percent {
                             }
                         }),
                     )
-                    .with_domain_dsl("1..=100")
-                    .with_declaration(8048746846592446175u64);
+                    .with_domain_dsl("1..=100");
         }
         impl AsRef<u8> for Percent {
             #[inline(always)]
@@ -989,6 +988,26 @@ mod __percent {
             ) -> core::fmt::Result {
                 let raw = Self::raw(*self);
                 return core::fmt::UpperHex::fmt(&raw, f);
+            }
+        }
+        impl core::fmt::LowerExp for Percent {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                let raw = Self::raw(*self);
+                return core::fmt::LowerExp::fmt(&raw, f);
+            }
+        }
+        impl core::fmt::UpperExp for Percent {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                let raw = Self::raw(*self);
+                return core::fmt::UpperExp::fmt(&raw, f);
             }
         }
         impl PartialEq<u8> for Percent
@@ -1744,6 +1763,18 @@ mod __count {
             pub const fn try_make(it: u8) -> Result<Self, u8> {
                 return Ok(CountItems::or_panic(it));
             }
+            #[doc(hidden)]
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn __make_or_panic(value: u8) -> Self {
+                return match Self::try_make(value) {
+                    Ok(value) => value,
+                    Err(_) => {
+                        core::panic!("Count: value rejected")
+                    }
+                };
+            }
         }
         impl CountItems {
             #[must_use]
@@ -1784,8 +1815,7 @@ mod __count {
                 typekin::proof::IntDomain::of_unsigned(u8::BITS)
                     .with_table(&[true; 256])
                     .with_extremes(Self(u8::MIN), Self(u8::MAX))
-                    .with_domain_dsl("_")
-                    .with_declaration(16837323079156721857u64);
+                    .with_domain_dsl("_");
         }
         impl AsRef<u8> for Count {
             #[inline(always)]
@@ -2050,6 +2080,26 @@ mod __count {
             ) -> core::fmt::Result {
                 let raw = Self::raw(*self);
                 return core::fmt::UpperHex::fmt(&raw, f);
+            }
+        }
+        impl core::fmt::LowerExp for Count {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                let raw = Self::raw(*self);
+                return core::fmt::LowerExp::fmt(&raw, f);
+            }
+        }
+        impl core::fmt::UpperExp for Count {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                let raw = Self::raw(*self);
+                return core::fmt::UpperExp::fmt(&raw, f);
             }
         }
         impl PartialEq<u8> for Count
@@ -2925,8 +2975,7 @@ mod __permille {
                         typekin::proof::IntPiece::new(0, 1000),
                     ]))
                     .with_extremes(Self(u16::MIN), Self(1000))
-                    .with_domain_dsl("..=1000")
-                    .with_declaration(6393540344410172786u64);
+                    .with_domain_dsl("..=1000");
         }
         impl AsRef<u16> for Permille {
             #[inline(always)]
@@ -3204,6 +3253,26 @@ mod __permille {
             ) -> core::fmt::Result {
                 let raw = Self::raw(*self);
                 return core::fmt::UpperHex::fmt(&raw, f);
+            }
+        }
+        impl core::fmt::LowerExp for Permille {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                let raw = Self::raw(*self);
+                return core::fmt::LowerExp::fmt(&raw, f);
+            }
+        }
+        impl core::fmt::UpperExp for Permille {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                let raw = Self::raw(*self);
+                return core::fmt::UpperExp::fmt(&raw, f);
             }
         }
         impl PartialEq<u16> for Permille

@@ -1,7 +1,7 @@
 // Expanded by `just expand`: generated code as source, which lints
 // typekin's macro output is exempt from would otherwise reach.
 #![allow(clippy::all, unused, non_shorthand_field_patterns)]
-//! The default mode implements `typekin::facet` traits for generic callers.
+//! Every type implements `typekin::facet` traits for generic callers.
 //! Enable `typekin`'s `facet_std` for `std` float math and `String` text,
 //! or just `facet_alloc` for `String` text alone.
 //! The prelude brings in methods like `map`, `checked_add`, and `try_push`.
@@ -44,61 +44,6 @@ mod __port {
     #[doc(hidden)]
     pub struct PortItems;
 
-    #[doc = " A compile-time checked [`Port`] literal."]
-    #[allow(unused_macros)]
-    macro_rules! port {
-        (const $value: expr) => {
-            const {
-                {
-                    #[allow(clippy::redundant_pattern)]
-                    let __value = match Port::try_make($value) {
-                        ::core::result::Result::Ok(__value @ _) => {
-                            const _: () = ::core::assert!(
-                                <Port as ::typekin::proof::IntKin>::DOMAIN
-                                    .declaration()
-                                    == 4295581389822167235u64
-                            );
-                            __value
-                        }
-                        ::core::result::Result::Err(_) => ::core::panic!(
-                            "{}",
-                            ::core::concat!(
-                                "Port: literal not in 1..=1023: ",
-                                ::core::stringify!($value)
-                            ),
-                        ),
-                    };
-                    __value
-                }
-            }
-        };
-        ($value: expr) => {{
-            const __TYPEKIN_LIT_3B9CF883DC2108C3: Port = {
-                #[allow(clippy::redundant_pattern)]
-                let __value = match Port::try_make($value) {
-                    ::core::result::Result::Ok(__value @ _) => {
-                        const _: () = ::core::assert!(
-                            <Port as ::typekin::proof::IntKin>::DOMAIN
-                                .declaration()
-                                == 4295581389822167235u64
-                        );
-                        __value
-                    }
-                    ::core::result::Result::Err(_) => ::core::panic!(
-                        "{}",
-                        ::core::concat!(
-                            "Port: literal not in 1..=1023: ",
-                            ::core::stringify!($value)
-                        ),
-                    ),
-                };
-                __value
-            };
-            __TYPEKIN_LIT_3B9CF883DC2108C3
-        }};
-    }
-    #[allow(unused_imports)]
-    pub(crate) use port;
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
     #[allow(private_bounds)]
@@ -150,6 +95,18 @@ mod __port {
                     }
                 }
                 return Err(it);
+            }
+            #[doc(hidden)]
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn __make_or_panic(value: u16) -> Self {
+                return match Self::try_make(value) {
+                    Ok(value) => value,
+                    Err(_) => {
+                        core::panic!("Port: value not in 1..=1023")
+                    }
+                };
             }
         }
         impl PortItems {
@@ -206,8 +163,7 @@ mod __port {
                             }
                         }),
                     )
-                    .with_domain_dsl("1..=1023")
-                    .with_declaration(4295581389822167235u64);
+                    .with_domain_dsl("1..=1023");
         }
         impl core::fmt::Debug for Port {
             #[inline(always)]
@@ -260,8 +216,6 @@ mod __port {
 }
 #[allow(unused_imports)]
 use __port::Port;
-#[allow(unused_imports)]
-use __port::port;
 
 #[doc(hidden)]
 mod __count {
@@ -998,6 +952,18 @@ mod __count {
             pub const fn try_make(it: u32) -> Result<Self, u32> {
                 return Ok(CountItems::or_panic(it));
             }
+            #[doc(hidden)]
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn __make_or_panic(value: u32) -> Self {
+                return match Self::try_make(value) {
+                    Ok(value) => value,
+                    Err(_) => {
+                        core::panic!("Count: value rejected")
+                    }
+                };
+            }
         }
         impl CountItems {
             #[must_use]
@@ -1058,8 +1024,7 @@ mod __count {
             const DOMAIN: typekin::proof::IntDomain<Self> =
                 typekin::proof::IntDomain::of_unsigned(u32::BITS)
                     .with_extremes(Self(u32::MIN), Self(u32::MAX))
-                    .with_domain_dsl("_")
-                    .with_declaration(16837323079156721857u64);
+                    .with_domain_dsl("_");
         }
         impl AsRef<u32> for Count {
             #[inline(always)]
@@ -1453,6 +1418,26 @@ mod __count {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
+        impl core::fmt::LowerExp for Count {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                let raw = Self::raw(*self);
+                return core::fmt::LowerExp::fmt(&raw, f);
+            }
+        }
+        impl core::fmt::UpperExp for Count {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                let raw = Self::raw(*self);
+                return core::fmt::UpperExp::fmt(&raw, f);
+            }
+        }
         impl PartialEq<u32> for Count
         where
             u32: Copy,
@@ -1542,61 +1527,6 @@ mod __retries {
     #[doc(hidden)]
     pub struct RetriesItems;
 
-    #[doc = " A compile-time checked [`Retries`] literal."]
-    #[allow(unused_macros)]
-    macro_rules! retries {
-        (const $value: expr) => {
-            const {
-                {
-                    #[allow(clippy::redundant_pattern)]
-                    let __value = match Retries::try_make($value) {
-                        ::core::result::Result::Ok(__value @ _) => {
-                            const _: () = ::core::assert!(
-                                <Retries as ::typekin::proof::IntKin>::DOMAIN
-                                    .declaration()
-                                    == 16640952476397635270u64
-                            );
-                            __value
-                        }
-                        ::core::result::Result::Err(_) => ::core::panic!(
-                            "{}",
-                            ::core::concat!(
-                                "Retries: literal not in 1..=10: ",
-                                ::core::stringify!($value)
-                            ),
-                        ),
-                    };
-                    __value
-                }
-            }
-        };
-        ($value: expr) => {{
-            const __TYPEKIN_LIT_E6F08A1C17D686C6: Retries = {
-                #[allow(clippy::redundant_pattern)]
-                let __value = match Retries::try_make($value) {
-                    ::core::result::Result::Ok(__value @ _) => {
-                        const _: () = ::core::assert!(
-                            <Retries as ::typekin::proof::IntKin>::DOMAIN
-                                .declaration()
-                                == 16640952476397635270u64
-                        );
-                        __value
-                    }
-                    ::core::result::Result::Err(_) => ::core::panic!(
-                        "{}",
-                        ::core::concat!(
-                            "Retries: literal not in 1..=10: ",
-                            ::core::stringify!($value)
-                        ),
-                    ),
-                };
-                __value
-            };
-            __TYPEKIN_LIT_E6F08A1C17D686C6
-        }};
-    }
-    #[allow(unused_imports)]
-    pub(crate) use retries;
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
     #[allow(private_bounds)]
@@ -1793,6 +1723,18 @@ mod __retries {
                 }
                 return Err(it);
             }
+            #[doc(hidden)]
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn __make_or_panic(value: u8) -> Self {
+                return match Self::try_make(value) {
+                    Ok(value) => value,
+                    Err(_) => {
+                        core::panic!("Retries: value not in 1..=10")
+                    }
+                };
+            }
         }
         impl RetriesItems {
             #[must_use]
@@ -1860,8 +1802,7 @@ mod __retries {
                             }
                         }),
                     )
-                    .with_domain_dsl("1..=10")
-                    .with_declaration(16640952476397635270u64);
+                    .with_domain_dsl("1..=10");
         }
         impl AsRef<u8> for Retries {
             #[inline(always)]
@@ -2032,6 +1973,26 @@ mod __retries {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
+        impl core::fmt::LowerExp for Retries {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                let raw = Self::raw(*self);
+                return core::fmt::LowerExp::fmt(&raw, f);
+            }
+        }
+        impl core::fmt::UpperExp for Retries {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                let raw = Self::raw(*self);
+                return core::fmt::UpperExp::fmt(&raw, f);
+            }
+        }
         impl PartialEq<u8> for Retries
         where
             u8: Copy,
@@ -2096,8 +2057,6 @@ mod __retries {
 }
 #[allow(unused_imports)]
 use __retries::Retries;
-#[allow(unused_imports)]
-use __retries::retries;
 
 #[doc(hidden)]
 mod __ticket {
@@ -2116,61 +2075,6 @@ mod __ticket {
     #[doc(hidden)]
     pub struct TicketItems;
 
-    #[doc = " A compile-time checked [`Ticket`] literal."]
-    #[allow(unused_macros)]
-    macro_rules! ticket {
-        (const $value: expr) => {
-            const {
-                {
-                    #[allow(clippy::redundant_pattern)]
-                    let __value = match Ticket::try_make($value) {
-                        ::core::result::Result::Ok(__value @ _) => {
-                            const _: () = ::core::assert!(
-                                <Ticket as ::typekin::proof::IntKin>::DOMAIN
-                                    .declaration()
-                                    == 4479229200555504854u64
-                            );
-                            __value
-                        }
-                        ::core::result::Result::Err(_) => ::core::panic!(
-                            "{}",
-                            ::core::concat!(
-                                "Ticket: literal not in 1..=3: ",
-                                ::core::stringify!($value)
-                            ),
-                        ),
-                    };
-                    __value
-                }
-            }
-        };
-        ($value: expr) => {{
-            const __TYPEKIN_LIT_3E296B39D6AAF4D6: Ticket = {
-                #[allow(clippy::redundant_pattern)]
-                let __value = match Ticket::try_make($value) {
-                    ::core::result::Result::Ok(__value @ _) => {
-                        const _: () = ::core::assert!(
-                            <Ticket as ::typekin::proof::IntKin>::DOMAIN
-                                .declaration()
-                                == 4479229200555504854u64
-                        );
-                        __value
-                    }
-                    ::core::result::Result::Err(_) => ::core::panic!(
-                        "{}",
-                        ::core::concat!(
-                            "Ticket: literal not in 1..=3: ",
-                            ::core::stringify!($value)
-                        ),
-                    ),
-                };
-                __value
-            };
-            __TYPEKIN_LIT_3E296B39D6AAF4D6
-        }};
-    }
-    #[allow(unused_imports)]
-    pub(crate) use ticket;
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
     #[allow(private_bounds)]
@@ -2473,6 +2377,18 @@ mod __ticket {
                 }
                 return Err(it);
             }
+            #[doc(hidden)]
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn __make_or_panic(value: u8) -> Self {
+                return match Self::try_make(value) {
+                    Ok(value) => value,
+                    Err(_) => {
+                        core::panic!("Ticket: value not in 1..=3")
+                    }
+                };
+            }
         }
         impl TicketItems {
             #[must_use]
@@ -2540,8 +2456,7 @@ mod __ticket {
                             }
                         }),
                     )
-                    .with_domain_dsl("1..=3")
-                    .with_declaration(4479229200555504854u64);
+                    .with_domain_dsl("1..=3");
         }
         impl AsRef<u8> for Ticket {
             #[inline(always)]
@@ -2712,6 +2627,26 @@ mod __ticket {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
+        impl core::fmt::LowerExp for Ticket {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                let raw = Self::raw(*self);
+                return core::fmt::LowerExp::fmt(&raw, f);
+            }
+        }
+        impl core::fmt::UpperExp for Ticket {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                let raw = Self::raw(*self);
+                return core::fmt::UpperExp::fmt(&raw, f);
+            }
+        }
         impl typekin::facet::Typekin for Ticket {
             type Raw = u8;
             type Error = u8;
@@ -2753,8 +2688,6 @@ mod __ticket {
 }
 #[allow(unused_imports)]
 use __ticket::Ticket;
-#[allow(unused_imports)]
-use __ticket::ticket;
 
 #[doc(hidden)]
 mod __share {
@@ -2772,61 +2705,6 @@ mod __share {
     #[doc(hidden)]
     pub struct ShareItems;
 
-    #[doc = " A compile-time checked [`Share`] literal."]
-    #[allow(unused_macros)]
-    macro_rules! share {
-        (const $value: expr) => {
-            const {
-                {
-                    #[allow(clippy::redundant_pattern)]
-                    let __value = match Share::try_make($value) {
-                        ::core::result::Result::Ok(__value @ _) => {
-                            const _: () = ::core::assert!(
-                                <Share as ::typekin::proof::FloatKin>::DOMAIN
-                                    .declaration()
-                                    == 2009848546910293533u64
-                            );
-                            __value
-                        }
-                        ::core::result::Result::Err(_) => ::core::panic!(
-                            "{}",
-                            ::core::concat!(
-                                "Share: literal not in 0.0..=1.0: ",
-                                ::core::stringify!($value)
-                            ),
-                        ),
-                    };
-                    __value
-                }
-            }
-        };
-        ($value: expr) => {{
-            const __TYPEKIN_LIT_1BE46A9AD2EC4E1D: Share = {
-                #[allow(clippy::redundant_pattern)]
-                let __value = match Share::try_make($value) {
-                    ::core::result::Result::Ok(__value @ _) => {
-                        const _: () = ::core::assert!(
-                            <Share as ::typekin::proof::FloatKin>::DOMAIN
-                                .declaration()
-                                == 2009848546910293533u64
-                        );
-                        __value
-                    }
-                    ::core::result::Result::Err(_) => ::core::panic!(
-                        "{}",
-                        ::core::concat!(
-                            "Share: literal not in 0.0..=1.0: ",
-                            ::core::stringify!($value)
-                        ),
-                    ),
-                };
-                __value
-            };
-            __TYPEKIN_LIT_1BE46A9AD2EC4E1D
-        }};
-    }
-    #[allow(unused_imports)]
-    pub(crate) use share;
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
     #[allow(private_bounds)]
@@ -3478,6 +3356,18 @@ mod __share {
                     Err(it)
                 };
             }
+            #[doc(hidden)]
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn __make_or_panic(value: f64) -> Self {
+                return match Self::try_make(value) {
+                    Ok(value) => value,
+                    Err(_) => {
+                        core::panic!("Share: value not in 0.0..=1.0")
+                    }
+                };
+            }
         }
         impl ShareItems {
             #[must_use]
@@ -3528,8 +3418,7 @@ mod __share {
                     typekin::proof::FloatFlags::ZEROS,
                 ))
                 .with_extremes(Self(0.0), Self(1.0))
-                .with_domain_dsl("0.0..=1.0")
-                .with_declaration(2009848546910293533u64);
+                .with_domain_dsl("0.0..=1.0");
         }
         impl AsRef<f64> for Share {
             #[inline(always)]
@@ -3775,6 +3664,26 @@ mod __share {
                 return typekin::facet::Unary::<Token>::neg(self);
             }
         }
+        impl core::fmt::LowerExp for Share {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                let raw = Self::raw(*self);
+                return core::fmt::LowerExp::fmt(&raw, f);
+            }
+        }
+        impl core::fmt::UpperExp for Share {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                let raw = Self::raw(*self);
+                return core::fmt::UpperExp::fmt(&raw, f);
+            }
+        }
         impl PartialEq<f64> for Share
         where
             f64: Copy,
@@ -3901,26 +3810,6 @@ mod __share {
                 rhs: &Self,
             ) -> bool {
                 return Self::raw(*self) >= Self::raw(*rhs);
-            }
-        }
-        impl core::fmt::LowerExp for Share {
-            #[inline(always)]
-            fn fmt(
-                &self,
-                f: &mut core::fmt::Formatter<'_>,
-            ) -> core::fmt::Result {
-                let raw = Self::raw(*self);
-                return core::fmt::LowerExp::fmt(&raw, f);
-            }
-        }
-        impl core::fmt::UpperExp for Share {
-            #[inline(always)]
-            fn fmt(
-                &self,
-                f: &mut core::fmt::Formatter<'_>,
-            ) -> core::fmt::Result {
-                let raw = Self::raw(*self);
-                return core::fmt::UpperExp::fmt(&raw, f);
             }
         }
         impl core::iter::Sum for Share {
@@ -4112,8 +4001,6 @@ mod __share {
 }
 #[allow(unused_imports)]
 use __share::Share;
-#[allow(unused_imports)]
-use __share::share;
 
 #[doc(hidden)]
 mod __tag {
@@ -4128,92 +4015,8 @@ mod __tag {
     pub(super) struct Tag(String);
 
     #[doc(hidden)]
-    #[allow(dead_code)]
-    #[allow(unused_qualifications)]
-    #[allow(clippy::self_named_constructors)]
-    #[allow(clippy::diverging_sub_expression)]
-    #[allow(clippy::multiple_bound_locations)]
-    pub(super) struct __TagLiteral(&'static str);
-
-    #[doc(hidden)]
     pub struct TagItems;
 
-    #[doc = " A compile-time checked [`Tag`] literal."]
-    #[allow(unused_macros)]
-    macro_rules! tag {
-        (const $value: expr) => {{
-            let __value = Tag::__TYPEKIN.literal_proven(
-                const {
-                    {
-                        #[allow(clippy::redundant_pattern)]
-                        let __proof = match Tag::__TYPEKIN.literal($value) {
-                            ::core::option::Option::Some(__proof @ _) => {
-                                __proof
-                            }
-                            ::core::option::Option::None => ::core::panic!(
-                                "{}",
-                                ::core::concat!(
-                                    "Tag: literal rejected by len: ",
-                                    ::core::stringify!($value)
-                                ),
-                            ),
-                        };
-                        __proof
-                    }
-                },
-            );
-            const _: () = ::core::assert!(
-                <Tag as ::typekin::proof::TextKin>::DOMAIN.declaration()
-                    == 14044575622528162972u64
-            );
-            __value
-        }};
-        ($value: expr) => {{
-            const _: () = {
-                {
-                    #[allow(clippy::redundant_pattern)]
-                    let __proof = match Tag::__TYPEKIN.literal($value) {
-                        ::core::option::Option::Some(__proof @ _) => __proof,
-                        ::core::option::Option::None => ::core::panic!(
-                            "{}",
-                            ::core::concat!(
-                                "Tag: literal rejected by len: ",
-                                ::core::stringify!($value)
-                            ),
-                        ),
-                    };
-                    __proof
-                };
-            };
-            let __value = Tag::__TYPEKIN.literal_proven(
-                const {
-                    {
-                        #[allow(clippy::redundant_pattern)]
-                        let __proof = match Tag::__TYPEKIN.literal($value) {
-                            ::core::option::Option::Some(__proof @ _) => {
-                                __proof
-                            }
-                            ::core::option::Option::None => ::core::panic!(
-                                "{}",
-                                ::core::concat!(
-                                    "Tag: literal rejected by len: ",
-                                    ::core::stringify!($value)
-                                ),
-                            ),
-                        };
-                        __proof
-                    }
-                },
-            );
-            const _: () = ::core::assert!(
-                <Tag as ::typekin::proof::TextKin>::DOMAIN.declaration()
-                    == 14044575622528162972u64
-            );
-            __value
-        }};
-    }
-    #[allow(unused_imports)]
-    pub(crate) use tag;
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
     #[allow(clippy::self_named_constructors)]
@@ -4518,50 +4321,12 @@ mod __tag {
                     typekin::proof::TextOwner::String,
                 )
                 .with_length(1u64, 8u64)
-                .with_domain_dsl("len = 1..=8")
-                .with_declaration(14044575622528162972u64);
-        }
-        impl Tag {
-            #[doc(hidden)]
-            pub const __TYPEKIN: TagItems = TagItems;
-        }
-        impl TagItems {
-            #[must_use]
-            #[inline(always)]
-            pub const fn literal(
-                &self,
-                value: &'static str,
-            ) -> Option<__TagLiteral> {
-                return if 1u64 <= value.len() as u64
-                    && value.len() as u64 <= 8u64
-                {
-                    Some(__TagLiteral(value))
-                }
-                else {
-                    None
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            pub fn literal_proven(
-                &self,
-                proof: __TagLiteral,
-            ) -> Tag {
-                debug_assert!(
-                    self::TagItems::is_valid(proof.0),
-                    "typekin literal proof violated",
-                );
-                return Tag(<String as From<&str>>::from(proof.0));
-            }
+                .with_domain_dsl("len = 1..=8");
         }
     };
 }
 #[allow(unused_imports)]
-use __tag::__TagLiteral;
-#[allow(unused_imports)]
 use __tag::Tag;
-#[allow(unused_imports)]
-use __tag::tag;
 const _: fn(Tag) -> String = Tag::into_inner;
 
 #[doc(hidden)]
@@ -5029,6 +4794,18 @@ mod __perm {
             pub const fn try_make(it: u8) -> Result<Self, u8> {
                 return Ok(PermValueItems::or_panic(it));
             }
+            #[doc(hidden)]
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn __make_or_panic(value: u8) -> Self {
+                return match Self::try_make(value) {
+                    Ok(value) => value,
+                    Err(_) => {
+                        core::panic!("PermValue: value rejected")
+                    }
+                };
+            }
         }
         impl PermValueItems {
             #[must_use]
@@ -5059,8 +4836,7 @@ mod __perm {
                 typekin::proof::IntDomain::of_unsigned(u8::BITS)
                     .with_table(&[true; 256])
                     .with_extremes(Self(u8::MIN), Self(u8::MAX))
-                    .with_domain_dsl("_")
-                    .with_declaration(5506781018415847341u64);
+                    .with_domain_dsl("_");
         }
         impl AsRef<u8> for PermValue {
             #[inline(always)]
@@ -5958,6 +5734,20 @@ mod __frame {
                     Err(it)
                 };
             }
+            #[doc(hidden)]
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn __make_or_panic(value: u8) -> Self {
+                return match Self::try_make(value) {
+                    Ok(value) => value,
+                    Err(_) => {
+                        core::panic!(
+                            "Frame: value has unclaimed bits set or an invalid field"
+                        )
+                    }
+                };
+            }
         }
         impl FrameItems {
             #[must_use]
@@ -5997,8 +5787,7 @@ mod __frame {
                             table
                         },
                     )
-                    .with_domain_dsl("#[bit(0)] on: bool")
-                    .with_declaration(12835024685248607683u64);
+                    .with_domain_dsl("#[bit(0)] on: bool");
         }
         impl core::hash::Hash for Frame {
             #[inline(always)]

@@ -10,10 +10,11 @@ sources:
 - Bitflag takes a non-generic enum with unit variants, at least one; its numeric representation is the required
   `repr = Type`, and a `#[repr(..)]` on the enum is an error (typekin writes it). The enum always derives `Clone` and
   `Copy`, and the value type (`{Enum}Value` unless renamed with `value_name`) always has its integral impls. The
-  root selects the expansion mode and constness for both. The value type, its errors, and its parse error take the
-  enum's visibility. A variant named like a constant the value type gets (`BITS` with an inline `core_bits`) is an
+  root selects the constness for both. The value type, its errors, and its parse error take the
+  enum's visibility. A variant named like a constant the value type gets (`BITS` with an inherent `core_bits`) is an
   error.
-- The root takes only the overlay `unsafe`, which covers the value type. Bitflag's nested integral configuration takes only storage overlays (not narrow or pattern) and rejects non-`Self` output and nonzero
+- The root takes the features `debug`, `display` and `hash` and the overlay `unsafe`; `display` and `unsafe` cover the
+  value type. Bitflag's nested integral configuration takes storage overlays (not narrow or pattern) and features, and rejects non-`Self` output and nonzero
   storage. Its declared domain must include zero. Masks, queries, and iterators read raw bits (`KNOWN`, the variants'
   union) and never build `all()`; `from_bits` returns `None` for unknown bits and for known bits the nested validation
   rejects; `from_bits_truncate` clears unknown bits before validating and panics if the result is invalid.
@@ -22,9 +23,10 @@ sources:
   With validation, a `const _` per variant evaluates its constant, so `cargo check` rejects a flag the nested
   validation excludes.
 - A bitflag value type is a set, not a number: its nested configuration clears `+`, `-`, `*`, `/`, `%` (their
-  assignments follow) and the conversions to `f32` and `f64` beside `Neg` (`bitflag::parse_integral`); the bitwise
-  operators and shifts stay. Of the `core_*` groups it keeps only `core_bits`; the others, `core_ascii` included, are
-  errors in `integral = [..]`. Its methods have one name each, the `bitflags` crate's where it has one (ADR 0028); add
+  assignments follow) and the conversions to `f32` and `f64` beside `Neg`, and the exponent formats (`NOT_A_NUMBER`); the
+  bitwise operators and shifts stay. Of the `core_*` methods it keeps only `core_bits`: `core_methods` gives only that,
+  and `core_overflow` and `core_ascii` are errors in `integral = [..]`. Its `without` has the last word for the value
+  type, and removing `!` there removes it from the enum too. Its methods have one name each, the `bitflags` crate's where it has one (ADR 0028); add
   no alias.
 - Bitflag text uses an allocation-free retain grammar: names separated by ` | ` and hexadecimal unknown bits round-trip
   subject to nested validation. Parsing and Serde trim nothing: a space outside the ` | ` separator, or a `|` without

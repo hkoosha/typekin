@@ -15,7 +15,7 @@ Typekin's `nightly` feature and the variable `TYPEKIN_UNSAFE` count for the whol
 
 | Scope | Invocation | Coverage and prerequisites |
 | --- | --- | --- |
-| [Text append rejection](domains/project.md#example-a-forbidden-character-appended-to-a-string) | `cargo +nightly test --locked -p typekin-macro -p typekin --test e2e -- test_text_constraints::appending::push_reports_forbid test_text_constraints::appending_facet::push_reports_forbid --exact` | Expect two tests: inline and default facet. The macro crate's dev dependency enables `facet_std` and `facet_serde`. |
+| [Text append rejection](domains/project.md#example-a-forbidden-character-appended-to-a-string) | `cargo +nightly test --locked -p typekin-macro -p typekin --test e2e -- test_text_constraints::appending::push_reports_forbid --exact` | Expect one test. The macro crate's dev dependency enables `facet_std` and `facet_serde`. |
 | Macro analysis or diagnostics | `cargo +nightly test --locked -p typekin-macro -p typekin --lib -- t_domain_prover::` | Proof sweeps; replace the filter with the affected unit module, e.g. `t_facet_gen::` for facet freshness. |
 | Downstream behavior | `cargo +nightly test --locked -p typekin-macro -p typekin --test e2e -- test_text_constraints::` | Substitute the affected module. Check actual test counts. |
 | Behavior that needs the feature | `cargo +nightly test --locked -p typekin-macro -p typekin --features nightly --test e2e -- <filter>` | Without the feature the gated modules do not exist and the filter matches nothing. |
@@ -43,7 +43,7 @@ cargo +1.101.0 check --locked -p typekin-proof
 
 Run a relevant example as a smoke test for the changed macro. On stable, `my_u32_non_const` exercises `konst = false`,
 while `my_u32_stable_const`, `my_tcp`, `my_text`, `my_flag`, `my_f64`, `my_unit`, `my_f32_point`, `my_packed`,
-`my_within`, and `my_facet_yes` exercise the default mode, and `my_facet_no` the inline mode (`without = external`).
+`my_within`, and `my_facet_yes` exercise the stable mode.
 An example that needs the feature says so in `typekin-example/Cargo.toml` (`required-features`). The package's own
 feature `nightly` forwards to `typekin/nightly`:
 

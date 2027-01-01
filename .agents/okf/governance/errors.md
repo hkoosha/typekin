@@ -12,16 +12,15 @@ sources:
 - Every message typekin generates is `{static}` or `{static}: {context}` (ADR 0007). The static part is a literal built
   at expansion by `machinery::lib::Messages`: `{Type}: {subject} {verdict}`, the subject a `machinery::lib::Failure`
   row and the verdict the validation as written (`not in {domain}`, `rejected by {callbacks}`, both, a text set with
-  members in `str` `Debug` form, packed's own). `noun = "..."` replaces `{Type}: value` in the ingress (`Value`) message
-  and `{Type}` in the others; `message = "..."` replaces the whole ingress message. Both are type-wide (integral and its
-  entry points, float, text, packed, and the bitflag root, which forwards them to its value type). Every runtime panic
+  members in `str` `Debug` form, packed's own). `message = "..."` replaces the whole ingress (`Value`)
+  message. It is type-wide (integral and its entry points, float, text, packed, and the bitflag root, which forwards it
+  to its value type). Every runtime panic
   is the static part alone, never formatted and never carrying the value; code typekin emits writes it with
   `machinery::lib::panic_with` (braces escaped, typekin's edition), not `panic!("{}", ..)`, which keeps a formatting
   argument in the code. Code in `typekin-facet` panics with `facet::fail(Self::FAILURE_VALUE)` (and the other
   `FAILURE_*` constants), an `Option::expect` on `None`: core prints the `&str` in its cold `expect_failed`, and the
-  call site holds no `Display` (ADR 0038). Context is only appended after `:` (`Messages::head`): the value. The error's `Display` and typekin's Serde rejection append it, and the literal macro appends the
-  literal's tokens (`{Type}: literal {verdict}: {tokens}`, a `concat!`). Typekin's words never contain `'`, `"`, or a
-  backtick (text set members excepted); a `noun` or `message` holding one is rejected at the key. Proof failures at
+  call site holds no `Display` (ADR 0038). Context is only appended after `:` (`Messages::head`): the value. The error's `Display` and typekin's Serde rejection append it. Typekin's words never contain `'`, `"`, or a
+  backtick (text set members excepted); a `message` holding one is rejected at the key. Proof failures at
   const evaluation (`Within`, packed fit and `non_zero`) follow the same format (`Byte not within Positive: value not in
   1..: 0`). Typekin's internal invariant messages (`typekin … violated`) stay as they are.
 

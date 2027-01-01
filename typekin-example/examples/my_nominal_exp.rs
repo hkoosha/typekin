@@ -93,6 +93,18 @@ mod __port {
             pub const fn try_make(it: u16) -> Result<Self, u16> {
                 return Ok(PortItems::or_panic(it));
             }
+            #[doc(hidden)]
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn __make_or_panic(value: u16) -> Self {
+                return match Self::try_make(value) {
+                    Ok(value) => value,
+                    Err(_) => {
+                        core::panic!("Port: value rejected")
+                    }
+                };
+            }
         }
         impl PortItems {
             #[must_use]
@@ -105,8 +117,7 @@ mod __port {
             const DOMAIN: typekin::proof::IntDomain<Self> =
                 typekin::proof::IntDomain::of_unsigned(u16::BITS)
                     .with_extremes(Self(u16::MIN), Self(u16::MAX))
-                    .with_domain_dsl("_")
-                    .with_declaration(4295581389822167235u64);
+                    .with_domain_dsl("_");
         }
         impl core::fmt::Debug for Port {
             #[inline(always)]
@@ -248,6 +259,18 @@ mod __echo_id {
             pub const fn try_make(it: u16) -> Result<Self, u16> {
                 return Ok(EchoIdItems::or_panic(it));
             }
+            #[doc(hidden)]
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn __make_or_panic(value: u16) -> Self {
+                return match Self::try_make(value) {
+                    Ok(value) => value,
+                    Err(_) => {
+                        core::panic!("EchoId: value rejected")
+                    }
+                };
+            }
         }
         impl EchoIdItems {
             #[must_use]
@@ -260,8 +283,7 @@ mod __echo_id {
             const DOMAIN: typekin::proof::IntDomain<Self> =
                 typekin::proof::IntDomain::of_unsigned(u16::BITS)
                     .with_extremes(Self(u16::MIN), Self(u16::MAX))
-                    .with_domain_dsl("_")
-                    .with_declaration(533457084692602290u64);
+                    .with_domain_dsl("_");
         }
         impl core::fmt::Debug for EchoId {
             #[inline(always)]
@@ -332,39 +354,6 @@ mod __header_words {
     #[doc(hidden)]
     pub struct HeaderWordsItems;
 
-    #[doc = " A compile-time checked [`HeaderWords`] literal."]
-    #[allow(unused_macros)]
-    macro_rules! header_words {
-        (const $value: expr) => {
-            const {
-                {
-                    #[allow(clippy::redundant_pattern)]let __value = match HeaderWords::try_make($value){
-                        ::core::result::Result::Ok(__value@_) => {
-                            const _: () =  ::core::assert!(<HeaderWords as ::typekin::proof::IntKin> ::DOMAIN.declaration()==1249122733470799586u64);
-                            __value
-                        }::core::result::Result::Err(_) =>  ::core::panic!("{}", ::core::concat!("HeaderWords: literal not in 5..=15: ", ::core::stringify!($value)),),
-                    };
-                    __value
-                }
-            }
-        };
-        ($value: expr) => {
-            {
-                const __TYPEKIN_LIT_1155C682096456E2: HeaderWords = {
-                    #[allow(clippy::redundant_pattern)]let __value = match HeaderWords::try_make($value){
-                        ::core::result::Result::Ok(__value@_) => {
-                            const _: () =  ::core::assert!(<HeaderWords as ::typekin::proof::IntKin> ::DOMAIN.declaration()==1249122733470799586u64);
-                            __value
-                        }::core::result::Result::Err(_) =>  ::core::panic!("{}", ::core::concat!("HeaderWords: literal not in 5..=15: ", ::core::stringify!($value)),),
-                    };
-                    __value
-                };
-                __TYPEKIN_LIT_1155C682096456E2
-            }
-        };
-    }
-    #[allow(unused_imports)]
-    pub(crate) use header_words;
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
     #[allow(private_bounds)]
@@ -416,6 +405,18 @@ mod __header_words {
                     }
                 }
                 return Err(it);
+            }
+            #[doc(hidden)]
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn __make_or_panic(value: u8) -> Self {
+                return match Self::try_make(value) {
+                    Ok(value) => value,
+                    Err(_) => {
+                        core::panic!("HeaderWords: value not in 5..=15")
+                    }
+                };
             }
         }
         impl HeaderWordsItems {
@@ -489,8 +490,7 @@ mod __header_words {
                             }
                         }),
                     )
-                    .with_domain_dsl("5..=15")
-                    .with_declaration(1249122733470799586u64);
+                    .with_domain_dsl("5..=15");
         }
         impl core::fmt::Debug for HeaderWords {
             #[inline(always)]
@@ -548,8 +548,6 @@ mod __header_words {
 }
 #[allow(unused_imports)]
 use __header_words::HeaderWords;
-#[allow(unused_imports)]
-use __header_words::header_words;
 
 const HTTP: Port = Port::make(80);
 const HTTPS: Port = Port::make(443);
@@ -557,7 +555,10 @@ const HTTPS: Port = Port::make(443);
 fn main() {
     let http = Port::make(80);
     let id = EchoId::make(80);
-    let words = header_words!(5);
+    let words = {
+        const __LIT_VALUE: HeaderWords = <HeaderWords>::__make_or_panic(5);
+        __LIT_VALUE
+    };
 
     // Rejected by the types: `http == id`, `http + 1`, `http < http`, and
     // `http.into_u32()`.

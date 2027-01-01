@@ -16,10 +16,6 @@ pub(crate) struct Attempts(u8);
 #[typekin::integral(overlay = [limit, checked], domain = 1..=10)]
 pub(crate) struct CheckedRetries(u8);
 
-/// The same as `Retries` without the facet crate.
-#[typekin::limit(domain = 1..=10, without = external)]
-pub(crate) struct InlineRetries(u8);
-
 pub(crate) fn is_nominal<T: Nominal>() {}
 
 pub(crate) fn is_limit<T: Limit>() {}

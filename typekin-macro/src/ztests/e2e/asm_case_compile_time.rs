@@ -1,6 +1,6 @@
 //! Compile-time validation: operations proven closed over their domain
 //! (`raw_*` is the bare primitive operation, `wrapped_*` typekin's) and
-//! literal macros (`raw_*` returns the constant). Optimized pairs must be
+//! `lit!` (`raw_*` returns the constant). Optimized pairs must be
 //! identical; `CLOSURE_CONTROL_OPERATIONS` keeps a validated operation that
 //! must still differ. Built in safe code, as the probes are
 //! written.
@@ -10,6 +10,14 @@ pub struct Percent(u8);
 
 #[typekin::integral(domain = 1..=1023 | 49_152..=65_535)]
 pub struct Port(u16);
+
+const fn is_even(value: u8) -> bool {
+    return value % 2 == 0;
+}
+
+/// Opaque to typekin's own proofs: the compiler tries every value.
+#[typekin::integral(domain = self::is_even(_))]
+pub struct Even(u8);
 
 #[unsafe(no_mangle)]
 #[inline(never)]
@@ -128,6 +136,26 @@ pub extern "C" fn wrapped_percent_add(
     return lhs + rhs;
 }
 
+// Two operations, because LLVM merges a product alone with the one in
+// `facet_ops`.
+#[unsafe(no_mangle)]
+#[inline(never)]
+pub extern "C" fn raw_even_mul_and(
+    lhs: u8,
+    rhs: u8,
+) -> u8 {
+    return lhs.wrapping_mul(rhs) & lhs;
+}
+
+#[unsafe(no_mangle)]
+#[inline(never)]
+pub extern "C" fn wrapped_even_mul_and(
+    lhs: Even,
+    rhs: Even,
+) -> Even {
+    return (lhs * rhs) & lhs;
+}
+
 #[unsafe(no_mangle)]
 #[inline(never)]
 pub extern "C" fn raw_lit_port() -> u16 {
@@ -138,7 +166,7 @@ pub extern "C" fn raw_lit_port() -> u16 {
 #[unsafe(no_mangle)]
 #[inline(never)]
 pub extern "C" fn wrapped_lit_port() -> Port {
-    return port!(443);
+    return typekin::lit!(443 as Port);
 }
 
 pub fn main() {
@@ -176,6 +204,16 @@ pub fn main() {
             assert_eq!(
                 raw_percent_shr(lhs, amount),
                 wrapped_percent_shr(wrapped, amount).raw()
+            );
+        }
+    }
+    for lhs in (0..=14u8).step_by(2) {
+        for rhs in (0..=14u8).step_by(2) {
+            let (left, right) =
+                (Even::try_make(lhs).unwrap(), Even::try_make(rhs).unwrap());
+            assert_eq!(
+                raw_even_mul_and(lhs, rhs),
+                wrapped_even_mul_and(left, right).raw()
             );
         }
     }

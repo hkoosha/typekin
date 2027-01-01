@@ -139,25 +139,6 @@ mod tests {
     }
 
     #[test]
-    fn removing_a_derive_another_needs_is_rejected() {
-        for (removed, dependent) in [
-            ("clone", "copy"),
-            ("partial_eq", "eq"),
-        ] {
-            let configuration =
-                format!("without = {removed}, Direction {{ In }}");
-            let this = syn::parse_str::<Cfg>(&configuration);
-            assert!(this.is_err(), "{configuration}");
-
-            assert_eq!(
-                this.unwrap_err().to_string(),
-                format!("`{dependent}` needs `{removed}`; remove both"),
-                "{configuration}",
-            );
-        }
-    }
-
-    #[test]
     fn removing_a_derive_with_its_dependents_is_accepted() {
         let configuration = "without = [clone, copy], Direction { In }";
         let this = syn::parse_str::<Cfg>(configuration);
@@ -166,15 +147,12 @@ mod tests {
     }
 
     #[test]
-    fn with_cannot_enable_derives() {
-        let configuration = "with = clone, Direction { In }";
+    fn overlays_are_unknown() {
+        let configuration = "overlay = clone, Direction { In }";
         let this = syn::parse_str::<Cfg>(configuration);
         let error = this.unwrap_err();
 
-        assert_eq!(
-            error.to_string(),
-            "tree derives can only be removed with `without`"
-        );
+        assert_eq!(error.to_string(), "unknown attribute");
     }
 
     #[test]
@@ -187,12 +165,12 @@ mod tests {
     }
 
     #[test]
-    fn unknown_tree_flag_is_rejected() {
+    fn unknown_derive_is_rejected() {
         let configuration = "without = display, Direction { In }";
         let this = syn::parse_str::<Cfg>(configuration);
         let error = this.unwrap_err();
 
-        assert_eq!(error.to_string(), "unknown flag");
+        assert_eq!(error.to_string(), "unknown part");
     }
 
     #[test]

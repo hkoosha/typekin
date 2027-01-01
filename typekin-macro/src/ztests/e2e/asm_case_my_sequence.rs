@@ -23,7 +23,7 @@ const fn is_valid_generic_point(_: u16) -> bool {
 /// the point, so it is written by hand below.
 #[typekin::integral(
     domain = self::is_valid_generic_point(_),
-    overlay = [circular {}, point {}],
+    overlay = [circular, point],
     produce = Self::into_offset(_) -> GenericOffset<D>,
 )]
 pub struct GenericPoint<D>(u16);

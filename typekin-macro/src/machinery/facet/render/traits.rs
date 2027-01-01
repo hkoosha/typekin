@@ -20,7 +20,6 @@ use testable::testable;
 
 use crate::machinery::facet::base::FACET_FAILURES;
 use crate::machinery::names::Taken;
-use crate::typ::numeric::storage::layout_checks;
 
 /// The first line of every generated file.
 #[testable]
@@ -107,6 +106,20 @@ fn failure_constants() -> TokenStream {
         .collect();
 }
 
+/// Stops the build unless `W` has the size and alignment of `Storage`.
+fn layout_checks() -> TokenStream {
+    return quote! {
+        if !(::core::mem::size_of::<W>() == ::core::mem::size_of::<Storage>())
+        {
+            ::core::panic!("invalid integral storage size");
+        };
+        if !(::core::mem::align_of::<W>() == ::core::mem::align_of::<Storage>())
+        {
+            ::core::panic!("invalid integral storage alignment");
+        };
+    };
+}
+
 /// The whole file `gen_stable.rs` or `gen_nightly.rs`.
 #[testable]
 fn traits(variant: Variant) -> TokenStream {
@@ -118,9 +131,9 @@ fn traits(variant: Variant) -> TokenStream {
         doc("A typekin type: a raw value that construction validates."),
         doc(""),
         doc(
-            "Every facet trait builds on it. typekin implements it unless \
-            `without = external` is set; a hand-written impl must validate in \
-            `try_construct` exactly what the type promises.",
+            "Every facet trait builds on it. typekin implements it for its \
+            types; a hand-written impl must validate in `try_construct` \
+            exactly what the type promises.",
         ),
     ];
     let raw_doc = doc("The value the type holds: a primitive or a \
@@ -153,7 +166,7 @@ fn traits(variant: Variant) -> TokenStream {
     let serde = crate::machinery::facet::render::serde::serde_module();
     let (ops, checked_names) =
         crate::machinery::facet::render::ops::ops(variant);
-    let layout = layout_checks(&quote! { W }, &quote! { Storage });
+    let layout = layout_checks();
     let base = [
         "Construct",
         "Map",
@@ -206,8 +219,8 @@ fn traits(variant: Variant) -> TokenStream {
             clippy::manual_map,
             clippy::never_loop,
             clippy::redundant_pattern,
-            reason = "the bitflag bodies are those bitflag emits inline, \
-                which `const` code needs, its refutable bindings forced \
+            reason = "the bitflag bodies are those bitflag emits for stable \
+                constants, which `const` code needs, its refutable bindings forced \
                 (`name @ _`) as code that may meet a caller's names"
         )]
 
@@ -287,7 +300,7 @@ fn traits(variant: Variant) -> TokenStream {
         ///
         /// Import the prelude for checked operator extensions, mapping and
         /// non-const forwards. Stable const methods remain inherent in the
-        /// default mode, including named conversions and bit-part access.
+        /// stable mode, including named conversions and bit-part access.
         /// Import `typekin::facet::Typekin` explicitly for generic base-trait
         /// operations. Its consuming `raw(self)` would otherwise shadow the
         /// inherent `raw(&self)` that lends an owned text as `&str`.

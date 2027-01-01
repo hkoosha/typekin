@@ -1,8 +1,8 @@
 // Expanded by `just expand`: generated code as source, which lints
 // typekin's macro output is exempt from would otherwise reach.
 #![allow(clippy::all, unused, non_shorthand_field_patterns)]
-//! The default mode implements the facet traits. The prelude brings
-//! methods such as `checked_add` into scope; operators need no import.
+//! Every type implements the facet traits. The prelude brings methods such as
+//! `checked_add` into scope; operators need no import.
 
 #![cfg_attr(
     feature = "nightly",
@@ -785,6 +785,18 @@ mod __my_u32_with_facet {
             pub const fn try_make(it: u32) -> Result<Self, u32> {
                 return Ok(MyU32WithFacetItems::or_panic(it));
             }
+            #[doc(hidden)]
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn __make_or_panic(value: u32) -> Self {
+                return match Self::try_make(value) {
+                    Ok(value) => value,
+                    Err(_) => {
+                        core::panic!("MyU32WithFacet: value rejected")
+                    }
+                };
+            }
         }
         impl MyU32WithFacetItems {
             #[must_use]
@@ -845,8 +857,7 @@ mod __my_u32_with_facet {
             const DOMAIN: typekin::proof::IntDomain<Self> =
                 typekin::proof::IntDomain::of_unsigned(u32::BITS)
                     .with_extremes(Self(u32::MIN), Self(u32::MAX))
-                    .with_domain_dsl("_")
-                    .with_declaration(320831774750430007u64);
+                    .with_domain_dsl("_");
         }
         impl AsRef<u32> for MyU32WithFacet {
             #[inline(always)]
@@ -1240,6 +1251,26 @@ mod __my_u32_with_facet {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
+        impl core::fmt::LowerExp for MyU32WithFacet {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                let raw = Self::raw(*self);
+                return core::fmt::LowerExp::fmt(&raw, f);
+            }
+        }
+        impl core::fmt::UpperExp for MyU32WithFacet {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                let raw = Self::raw(*self);
+                return core::fmt::UpperExp::fmt(&raw, f);
+            }
+        }
         impl PartialEq<u32> for MyU32WithFacet
         where
             u32: Copy,
@@ -1325,8 +1356,7 @@ impl MyFriend {
     }
 }
 
-// Without typekin's `nightly` feature, `const` methods remain inherent, just
-// as in `my_facet_no`.
+// Without typekin's `nightly` feature, `const` methods remain inherent.
 const ONES: u32 = MyU32WithFacet::make(0b1101).count_ones();
 const HIGH_BYTE: u8 = MyU32WithFacet::make(0x1234_5678).byte3();
 

@@ -202,10 +202,10 @@ mod tokens {
 
     #[test]
     fn make_constructs_through_the_proven_constructor() {
-        let config =
-            "without = external, domain = ..=255, friend = Within for Percent";
+        let config = "domain = ..=255, friend = Within for Percent";
         let expansion = expanded(config, "pub struct Byte(u16);");
-        let start = expansion.find("impl Make for super :: Percent").unwrap();
+        let header = ":: facet :: Make < Byte , Token > for super :: Percent";
+        let start = expansion.find(header).unwrap();
         let rest = &expansion[start + 1..];
         let make = &rest[..rest.find(" impl ").unwrap_or(rest.len())];
 

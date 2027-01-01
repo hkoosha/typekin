@@ -1,5 +1,4 @@
-//! Literal macros: every validated type gets a macro named after its
-//! snake-cased type, which checks a constant at compile time.
+//! `lit!` makes a value from a constant and checks it at compile time.
 
 #![cfg_attr(
     feature = "nightly",
@@ -15,6 +14,8 @@
     )
 )]
 
+use typekin::lit;
+
 #[typekin::integral(domain = 1..=1023 | 49_152..=65_535)]
 pub struct Port(u16);
 
@@ -27,19 +28,19 @@ pub struct Port(u16);
 )]
 pub struct Packet<D: Direction>(u32);
 
-// `port!(0)` would not compile:
-// error[E0080]: evaluation panicked: Port: literal not in 1..=1023 | 49_152..=65_535: 0
-const HTTPS: Port = port!(443);
+// `lit!(0 as Port)` would not compile:
+// error[E0080]: evaluation panicked: Port: value not in 1..=1023 | 49_152..=65_535
+const HTTPS: Port = lit!(443 as Port);
 
 fn first<D: Direction>() -> Packet<D> {
-    // Inside generic code, the inline form infers the arguments.
-    return packet!(const 1);
+    // Inside generic code, the `const` form takes the parameters around it.
+    return lit!(const 1 as Packet<D>);
 }
 
 fn main() {
-    let ssh = port!(22);
+    let ssh = lit!(22 as Port);
     let inbound: Packet<In> = first();
-    let outbound = packet!([Out]: 7);
+    let outbound = lit!(7 as Packet<Out>);
 
     println!("{} {}", HTTPS.raw(), ssh.raw());
     println!("{} {}", inbound.raw(), outbound.raw());

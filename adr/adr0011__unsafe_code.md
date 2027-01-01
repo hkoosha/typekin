@@ -75,7 +75,8 @@ code. A build that misspells its request should not be measured as if the reques
 `always_required` is the builder's choice, and so are its costs. It reaches types whose authors never weighed the risk
 above. It can change the size of an option, and a small type can lose the borrow of its raw value that it has by default
 (ADR 0012). A workspace crate with `#![forbid(unsafe_code)]` fails to compile, because its expansions then contain
-`unsafe`. What an author explicitly asked for still holds: a declared borrow keeps its representation (ADR 0012).
+`unsafe`. What an author asked for by name still holds: a named storage keeps its representation, and `plain_storage`
+keeps the borrow too (ADR 0012).
 
 Under the refusal a request that has no safe form still fails. Silently substituting another representation for an
 explicitly requested one would change the contract rather than merely the cost.

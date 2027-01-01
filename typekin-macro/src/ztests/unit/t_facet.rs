@@ -37,17 +37,6 @@ mod tests {
     }
 
     #[test]
-    fn bitflag_nested_external_belongs_on_the_root() {
-        let input = "integral = [with = external]";
-        let error = bitflag_error(input);
-
-        assert_eq!(
-            error.to_string(),
-            "`external` belongs on the bitflag root, not in integral = [..]"
-        );
-    }
-
-    #[test]
     fn bitflag_value_rejects_a_caller_supplied_path() {
         let input = "integral = [external_path = crate::kin]";
         let error = bitflag_error(input);
@@ -65,7 +54,7 @@ mod tests {
 
     #[test]
     fn text_rejects_a_caller_supplied_path() {
-        let input = "with = external, external_path = ::my_facet";
+        let input = "external_path = ::my_facet";
         let error = text_error(input);
 
         assert_eq!(error.to_string(), "unknown attribute", "{input}");

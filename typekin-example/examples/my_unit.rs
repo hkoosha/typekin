@@ -18,7 +18,7 @@ use typekin::prelude::*;
 /// `normalized_float` rejects NaN and stores `-0.0` as `+0.0`, so `Unit` is
 /// totally ordered: `Eq`, `Ord`, and `Hash` are generated. Queries the
 /// domain decides, such as `is_nan` and `is_finite`, return constants.
-#[typekin::normalized_float(domain = 0.0..=1.0, with = display)]
+#[typekin::normalized_float(domain = 0.0..=1.0, overlay = display)]
 pub struct Unit(f64);
 
 fn main() {

@@ -44,7 +44,7 @@ mod tests {
         assert_eq!(
             error.to_string(),
             "`Default` cannot be derived with a function in the domain; use \
-            `with = default_or_panic` for a `Default` that panics when \
+            `overlay = default_or_panic` for a `Default` that panics when \
             validation rejects \"\", or implement `Default` by hand",
         );
         assert_eq!(
@@ -74,13 +74,13 @@ mod tests {
 
     #[test]
     fn default_or_panic_rejects_a_derived_default_at_the_derive() {
-        let input = "domain = self::is_slug(_), with = default_or_panic";
+        let input = "domain = self::is_slug(_), overlay = default_or_panic";
         let source = "#[derive(Default)] struct Slug(String);";
         let error = expansion_error(input, source);
 
         assert_eq!(
             error.to_string(),
-            "`with = default_or_panic` generates `Default`; remove \
+            "`default_or_panic` generates `Default`; remove \
             `#[derive(Default)]`",
         );
         assert_eq!(
@@ -92,7 +92,7 @@ mod tests {
 
     #[test]
     fn default_or_panic_rejects_text_without_validation() {
-        let input = "with = default_or_panic";
+        let input = "overlay = default_or_panic";
         let source = "struct Note(String);";
         let error = expansion_error(input, source);
 
@@ -110,7 +110,7 @@ mod tests {
 
     #[test]
     fn default_or_panic_rejects_a_domain_admitting_the_empty_text() {
-        let input = r#"domain = {"", "draft"}, with = default_or_panic"#;
+        let input = r#"domain = {"", "draft"}, overlay = default_or_panic"#;
         let source = "struct Tag(String);";
         let error = expansion_error(input, source);
 
@@ -123,7 +123,7 @@ mod tests {
 
     #[test]
     fn default_or_panic_rejects_a_domain_without_the_empty_text() {
-        let input = r#"domain = {"draft"}, with = default_or_panic"#;
+        let input = r#"domain = {"draft"}, overlay = default_or_panic"#;
         let source = "struct Tag(String);";
         let error = expansion_error(input, source);
 
@@ -258,20 +258,6 @@ mod tests {
     }
 
     #[test]
-    fn unknown_flag_precedes_a_later_duplicate() {
-        let input = "with = [not_a_flag, display, display]";
-        let parsed = syn::parse_str::<Cfg>(input);
-        let error = parsed.unwrap_err();
-
-        assert_eq!(error.to_string(), "unknown flag", "{input}");
-        assert_eq!(
-            error.span().start().column,
-            input.find("not_a_flag").unwrap(),
-            "{input}",
-        );
-    }
-
-    #[test]
     fn rejects_a_malformed_set_of_literals() {
         for domain in [
             r#""draft""#,
@@ -292,39 +278,38 @@ mod tests {
     }
 
     #[test]
-    fn rejects_an_overlay_other_than_a_plain_unsafe() {
-        for (overlay, at, expected) in [
-            (
-                "sequential",
-                "sequential",
-                "only the `unsafe` overlay is supported here, not `sequential`",
-            ),
-            ("[unsafe, unsafe]", "unsafe", "duplicated overlay"),
-            (
-                "unsafe { with = hash }",
-                "hash",
-                "`with` and `without` belong on the type itself here, not in \
-                the `unsafe` overlay",
-            ),
+    fn rejects_an_unknown_overlay_at_its_name() {
+        for name in [
+            "sequential",
+            "checked",
+            "ordering",
+            "conversions",
+            "clone",
+            "hash",
         ] {
-            let input = format!("overlay = {overlay}");
+            let input = format!("overlay = [unsafe, {name}]");
             let this = syn::parse_str::<Cfg>(&input);
             assert!(this.is_err(), "{input}");
             let error = this.err().unwrap();
 
-            assert_eq!(error.to_string(), expected, "{input}");
+            assert_eq!(error.to_string(), "unknown overlay", "{input}");
             assert_eq!(
                 error.span().start().column,
-                input.rfind(at).unwrap(),
+                input.find(name).unwrap(),
                 "{input}",
             );
         }
     }
 
     #[test]
-    fn rejects_deref_mut_flag() {
-        let input = "with = [deref_mut]";
-        assert!(syn::parse_str::<Cfg>(input).is_err(), "{input}");
+    fn takes_its_own_features_and_parts() {
+        for input in [
+            "overlay = [unsafe, debug, display, from_str, equality, serde]",
+            "without = [clone, debug, display, from_str, Eq, hash, serialize]",
+        ] {
+            let this = syn::parse_str::<Cfg>(input);
+            assert!(this.is_ok(), "{input}: {:?}", this.err());
+        }
     }
 
     #[test]
@@ -354,15 +339,15 @@ mod tests {
     }
 
     #[test]
-    fn duplicate_flags_report_the_repeated_identifier() {
-        let input = "with = [display, display, not_a_flag]";
+    fn repeated_part_is_rejected_at_the_repetition() {
+        let input = "without = [display, clone, Display]";
         let parsed = syn::parse_str::<Cfg>(input);
         let error = parsed.unwrap_err();
 
-        assert_eq!(error.to_string(), "duplicated flags", "{input}");
+        assert_eq!(error.to_string(), "duplicated part", "{input}");
         assert_eq!(
             error.span().start().column,
-            input.rfind("display").unwrap(),
+            input.find("Display").unwrap(),
             "{input}",
         );
     }
@@ -384,8 +369,8 @@ mod tests {
     }
 
     #[test]
-    fn reporting_error_without_literal_macro_emits_no_is_valid() {
-        let input = "len = 1..=8, error = TagError, without = lit_macro";
+    fn reporting_error_emits_no_is_valid() {
+        let input = "len = 1..=8, error = TagError";
         let config = syn::parse_str::<Cfg>(input);
         assert!(config.is_ok(), "{input}");
         let item = syn::parse_str::<syn::ItemStruct>("struct Tag(String);");
@@ -434,7 +419,7 @@ mod owners {
 
     #[test]
     fn static_str_rejects_from_str() {
-        let input = "with = from_str";
+        let input = "overlay = from_str";
         let (message, column) = owner_error(input, "struct Tag(&'static str);");
         assert_eq!(
             message,
@@ -607,83 +592,5 @@ mod functions {
             input.find(r#""not"#).unwrap(),
             "{input}",
         );
-    }
-}
-
-#[cfg(test)]
-mod literal_macro {
-    use crate::typ::text::cfg::Cfg;
-    use crate::typ::text::maker::ekran;
-
-    /// The error of expanding `struct Tag(String);` under `input`.
-    fn expansion_error(input: &str) -> syn::Error {
-        let config = syn::parse_str::<Cfg>(input);
-        assert!(config.is_ok(), "{input}");
-        let item = syn::parse_str::<syn::ItemStruct>("struct Tag(String);");
-        assert!(item.is_ok(), "{input}");
-        let expansion = ekran(config.unwrap(), item.unwrap());
-        assert!(expansion.is_err(), "{input}");
-        return expansion.unwrap_err();
-    }
-
-    #[test]
-    fn konst_false_rejects_lit_macro_at_the_flag() {
-        let input = "len = 1.., konst = false, with = lit_macro";
-        let error = expansion_error(input);
-
-        assert_eq!(
-            error.to_string(),
-            "`lit_macro` needs a const literal check, which `konst = false` \
-            turns off; remove one of them",
-        );
-        assert_eq!(
-            error.span().start().column,
-            input.find("lit_macro").unwrap(),
-            "{input}",
-        );
-    }
-
-    #[test]
-    fn lit_name_needs_the_macro_beside_a_callback() {
-        let input = "domain = self::is_tag(_), lit_name = tag_lit";
-        let error = expansion_error(input);
-
-        assert_eq!(error.to_string(), "`lit_name` needs the literal macro");
-        assert_eq!(
-            error.span().start().column,
-            input.find("tag_lit").unwrap(),
-            "{input}",
-        );
-    }
-
-    #[test]
-    fn lit_path_needs_the_macro_without_lit_macro() {
-        let input = "len = 1.., without = lit_macro, lit_path = crate::Tag";
-        let error = expansion_error(input);
-
-        assert_eq!(error.to_string(), "`lit_path` needs the literal macro");
-    }
-
-    /// With `nightly`, `parsed` in a `String` needs `konst = false` first.
-    #[cfg(all(test, not(feature = "nightly")))]
-    mod nightly_off {
-        use super::*;
-
-        #[test]
-        fn parsed_rejects_lit_macro_at_the_flag() {
-            let input = "parsed = u8, with = lit_macro";
-            let error = expansion_error(input);
-
-            assert_eq!(
-                error.to_string(),
-                "`lit_macro` checks the literal in a `const`, and `parsed` calls \
-                `FromStr`, which is not const; remove `with = lit_macro`",
-            );
-            assert_eq!(
-                error.span().start().column,
-                input.find("lit_macro").unwrap(),
-                "{input}",
-            );
-        }
     }
 }

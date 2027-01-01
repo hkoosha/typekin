@@ -434,13 +434,6 @@ mod tests {
     }
 
     #[test]
-    fn inline_text_with_outer_spaces_is_rejected() {
-        let text = " Read ";
-        assert_eq!(InlineTextFlag::from_str(text), Err(()), "{text:?}");
-        assert_eq!(InlineTextFlagValue::from_str(text), Err(()), "{text:?}");
-    }
-
-    #[test]
     fn text_with_other_spaces_around_the_separator_is_rejected() {
         let (narrow, wide) = ("ReadThing|WritersBlock", "ReadThing  | 0x8");
         assert_eq!(ThingyValue::from_str(narrow), Err(()), "{narrow:?}");
@@ -451,14 +444,6 @@ mod tests {
     fn text_of_spaces_is_not_the_empty_set() {
         let text = " ";
         assert_eq!(ThingyValue::from_str(text), Err(()), "{text:?}");
-    }
-
-    #[test]
-    fn inline_text_reads_what_display_writes() {
-        let value = InlineTextFlagValue::from_bits_retain(0b1011);
-        let text = value.to_string();
-        assert_eq!(text, "Read | Write | 0x8");
-        assert_eq!(InlineTextFlagValue::from_str(&text), Ok(value));
     }
 
     #[test]
@@ -524,15 +509,6 @@ mod tests {
             &[Token::Str(" Read ")],
             "AutoSerdeFlagValue: text not AutoSerdeFlag names and hex bits:  \
             Read ",
-        );
-    }
-
-    #[test]
-    fn inline_bitflag_serde_rejects_outer_spaces() {
-        assert_de_tokens_error::<Readable<InlineTextFlagValue>>(
-            &[Token::Str(" Read ")],
-            "InlineTextFlagValue: text not InlineTextFlag names and hex \
-            bits:  Read ",
         );
     }
 
@@ -641,17 +617,11 @@ mod tests {
     }
 
     #[test]
-    fn root_display_overrides_nested_disable_in_either_order() {
+    fn nested_without_removes_the_root_display_in_either_order() {
         assert_eq!(format!("{}", RootBeforeNested::Read), "Read");
-        assert_eq!(
-            format!("{}", RootBeforeNested::Read | RootBeforeNested::Write),
-            "Read | Write"
-        );
         assert_eq!(format!("{}", NestedBeforeRoot::Write), "Write");
-        assert_eq!(
-            format!("{}", NestedBeforeRoot::Read | NestedBeforeRoot::Write),
-            "Read | Write"
-        );
+        assert_not_impl!(RootBeforeNestedValue: core::fmt::Display);
+        assert_not_impl!(NestedBeforeRootValue: core::fmt::Display);
     }
 
     #[test]
@@ -1303,14 +1273,6 @@ mod nested_domain {
     }
 
     #[test]
-    fn inline_from_bits_rejects_known_bits_outside_the_domain() {
-        let bits = 0b101;
-        let result = OffThreeInlineFlagValue::from_bits(bits);
-
-        assert_eq!(result, None, "{bits:#b}");
-    }
-
-    #[test]
     fn facet_from_bits_rejects_known_bits_outside_the_domain() {
         let bits = 0b011;
         let result = <NestedSingleValue as FlagSet>::from_bits(bits);
@@ -1393,16 +1355,6 @@ mod nested_domain {
         let values = value.unwrap().iter().collect::<Vec<_>>();
 
         assert_eq!(values, [OffThreeFlagValue::Low], "{bits:#b}");
-    }
-
-    #[test]
-    fn inline_value_iterator_leaves_out_unknown_bits_invalid_alone() {
-        let bits = 0b1001;
-        let value = OffThreeInlineFlagValue::try_make(bits);
-        assert!(value.is_ok(), "{bits:#b}");
-        let values = value.unwrap().iter().collect::<Vec<_>>();
-
-        assert_eq!(values, [OffThreeInlineFlagValue::Low], "{bits:#b}");
     }
 
     #[test]

@@ -12,7 +12,7 @@
     )
 )]
 
-#[typekin::nominal(with = display)]
+#[typekin::nominal(overlay = display)]
 struct Port(u16);
 
 #[typekin::nominal]
@@ -28,7 +28,7 @@ const HTTPS: Port = Port::make(443);
 fn main() {
     let http = Port::make(80);
     let id = EchoId::make(80);
-    let words = header_words!(5);
+    let words = typekin::lit!(5 as HeaderWords);
 
     // Rejected by the types: `http == id`, `http + 1`, `http < http`, and
     // `http.into_u32()`.

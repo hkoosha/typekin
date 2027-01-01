@@ -65,18 +65,13 @@ mod base {
         let raw = 7;
         assert_eq!(rebuild::<Tagged<String>>(raw).map(raw_of), Ok(raw));
     }
-
-    #[test]
-    fn type_without_facet_has_no_facet_traits() {
-        assert_not_impl!(WithoutFacet: Typekin);
-    }
 }
 
 #[cfg(test)]
 mod layout {
     #[test]
     fn generic_layout_uses_the_narrow_storage_primitive() {
-        #[typekin::integral(domain = ..=100, overlay = narrow_storage, with = external)]
+        #[typekin::integral(domain = ..=100, overlay = narrow_storage)]
         struct Percent<T>(u64);
 
         const VALUE: Percent<String> = match Percent::try_make(100) {
@@ -119,11 +114,11 @@ mod messages {
     }
 
     #[test]
-    fn messages_follow_the_noun() {
-        assert_eq!(failure_value::<RetryLimit>(), "retry limit not in 1..=10");
+    fn value_message_follows_the_setting() {
+        assert_eq!(failure_value::<RetryLimit>(), "too many retries");
         assert_eq!(
             failure_result::<RetryLimit>(),
-            "retry limit: operation result not in 1..=10"
+            "RetryLimit: operation result not in 1..=10"
         );
     }
 

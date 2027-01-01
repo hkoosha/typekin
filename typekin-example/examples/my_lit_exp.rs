@@ -1,8 +1,7 @@
 // Expanded by `just expand`: generated code as source, which lints
 // typekin's macro output is exempt from would otherwise reach.
 #![allow(clippy::all, unused, non_shorthand_field_patterns)]
-//! Literal macros: every validated type gets a macro named after its
-//! snake-cased type, which checks a constant at compile time.
+//! `lit!` makes a value from a constant and checks it at compile time.
 
 #![cfg_attr(
     feature = "nightly",
@@ -17,6 +16,8 @@
         derive_const
     )
 )]
+
+use typekin::lit;
 
 #[doc(hidden)]
 mod __port {
@@ -35,41 +36,6 @@ mod __port {
     #[doc(hidden)]
     pub struct PortItems;
 
-    #[doc(hidden)]
-    #[macro_export]
-    macro_rules! __typekin_port_3b9cf883dc2108c3 {
-        (const $value: expr) => {
-            const {
-                {
-                    #[allow(clippy::redundant_pattern)]let __value = match Port::try_make($value){
-                        ::core::result::Result::Ok(__value@_) => {
-                            const _: () =  ::core::assert!(<Port as ::typekin::proof::IntKin> ::DOMAIN.declaration()==4295581389822167235u64);
-                            __value
-                        }::core::result::Result::Err(_) =>  ::core::panic!("{}", ::core::concat!("Port: literal not in 1..=1023 | 49_152..=65_535: ", ::core::stringify!($value)),),
-                    };
-                    __value
-                }
-            }
-        };
-        ($value: expr) => {
-            {
-                const __TYPEKIN_LIT_3B9CF883DC2108C3: Port = {
-                    #[allow(clippy::redundant_pattern)]let __value = match Port::try_make($value){
-                        ::core::result::Result::Ok(__value@_) => {
-                            const _: () =  ::core::assert!(<Port as ::typekin::proof::IntKin> ::DOMAIN.declaration()==4295581389822167235u64);
-                            __value
-                        }::core::result::Result::Err(_) =>  ::core::panic!("{}", ::core::concat!("Port: literal not in 1..=1023 | 49_152..=65_535: ", ::core::stringify!($value)),),
-                    };
-                    __value
-                };
-                __TYPEKIN_LIT_3B9CF883DC2108C3
-            }
-        };
-    }
-    #[doc = " A compile-time checked [`Port`] literal."]
-    #[doc(inline)]
-    #[allow(unused_imports)]
-    pub use __typekin_port_3b9cf883dc2108c3 as port;
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
     #[allow(private_bounds)]
@@ -899,6 +865,20 @@ mod __port {
                 }
                 return Err(it);
             }
+            #[doc(hidden)]
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn __make_or_panic(value: u16) -> Self {
+                return match Self::try_make(value) {
+                    Ok(value) => value,
+                    Err(_) => {
+                        core::panic!(
+                            "Port: value not in 1..=1023 | 49_152..=65_535"
+                        )
+                    }
+                };
+            }
         }
         impl PortItems {
             #[must_use]
@@ -1002,8 +982,7 @@ mod __port {
                             }
                         }),
                     )
-                    .with_domain_dsl("1..=1023 | 49_152..=65_535")
-                    .with_declaration(4295581389822167235u64);
+                    .with_domain_dsl("1..=1023 | 49_152..=65_535");
         }
         impl AsRef<u16> for Port {
             #[inline(always)]
@@ -1436,6 +1415,26 @@ mod __port {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
+        impl core::fmt::LowerExp for Port {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                let raw = Self::raw(*self);
+                return core::fmt::LowerExp::fmt(&raw, f);
+            }
+        }
+        impl core::fmt::UpperExp for Port {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                let raw = Self::raw(*self);
+                return core::fmt::UpperExp::fmt(&raw, f);
+            }
+        }
         impl PartialEq<u16> for Port
         where
             u16: Copy,
@@ -1559,8 +1558,6 @@ mod __port {
 }
 #[allow(unused_imports)]
 pub use __port::Port;
-#[allow(unused_imports)]
-pub use __port::port;
 
 #[doc(hidden)]
 mod __packet {
@@ -1628,63 +1625,6 @@ mod __packet {
         core::marker::PhantomData<fn() -> (core::marker::PhantomData<D>,)>,
     );
 
-    #[doc(hidden)]
-    #[macro_export]
-    macro_rules! __typekin_packet_8b71a21cb91fb41a {
-        (const [$($args: tt)*]: $value: expr) => {
-            const {
-                {
-                    #[allow(clippy::redundant_pattern)]let __value = match Packet:: < $($args)* > ::try_make($value){
-                        ::core::result::Result::Ok(__value@_) => {
-                            const fn __declaration<__T: ::typekin::proof::IntKin+ ::core::marker::Copy>(_: &__T)-> ::core::primitive::u64 {
-                                return<__T as ::typekin::proof::IntKin> ::DOMAIN.declaration();
-                            }::core::assert!(__declaration(&__value)==10047990487888933914u64);
-                            __value
-                        }::core::result::Result::Err(_) =>  ::core::panic!("{}", ::core::concat!("Packet: literal not in 1..: ", ::core::stringify!($value)),),
-                    };
-                    __value
-                }
-            }
-        };
-        (const $value: expr) => {
-            const {
-                {
-                    #[allow(clippy::redundant_pattern)]let __value = match Packet::try_make($value){
-                        ::core::result::Result::Ok(__value@_) => {
-                            const fn __declaration<__T: ::typekin::proof::IntKin+ ::core::marker::Copy>(_: &__T)-> ::core::primitive::u64 {
-                                return<__T as ::typekin::proof::IntKin> ::DOMAIN.declaration();
-                            }::core::assert!(__declaration(&__value)==10047990487888933914u64);
-                            __value
-                        }::core::result::Result::Err(_) =>  ::core::panic!("{}", ::core::concat!("Packet: literal not in 1..: ", ::core::stringify!($value)),),
-                    };
-                    __value
-                }
-            }
-        };
-        ([$($args: tt)*]: $value: expr) => {
-            {
-                const __TYPEKIN_LIT_8B71A21CB91FB41A: Packet< $($args)* >  = {
-                    #[allow(clippy::redundant_pattern)]let __value = match Packet:: < $($args)* > ::try_make($value){
-                        ::core::result::Result::Ok(__value@_) => {
-                            const fn __declaration<__T: ::typekin::proof::IntKin+ ::core::marker::Copy>(_: &__T)-> ::core::primitive::u64 {
-                                return<__T as ::typekin::proof::IntKin> ::DOMAIN.declaration();
-                            }::core::assert!(__declaration(&__value)==10047990487888933914u64);
-                            __value
-                        }::core::result::Result::Err(_) =>  ::core::panic!("{}", ::core::concat!("Packet: literal not in 1..: ", ::core::stringify!($value)),),
-                    };
-                    __value
-                };
-                __TYPEKIN_LIT_8B71A21CB91FB41A
-            }
-        };
-        ($value: expr) => {
-            ::core::compile_error!("`packet!` needs generic arguments: `packet!([Args]: value)`, or `packet!(const value)` to infer them")
-        };
-    }
-    #[doc = " A compile-time checked [`Packet`] literal."]
-    #[doc(inline)]
-    #[allow(unused_imports)]
-    pub use __typekin_packet_8b71a21cb91fb41a as packet;
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
     #[allow(private_bounds)]
@@ -2634,6 +2574,18 @@ mod __packet {
                 }
                 return Err(it);
             }
+            #[doc(hidden)]
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn __make_or_panic(value: u32) -> Self {
+                return match Self::try_make(value) {
+                    Ok(value) => value,
+                    Err(_) => {
+                        core::panic!("Packet: value not in 1..")
+                    }
+                };
+            }
         }
         impl<D: Direction> PacketItems<D> {
             #[must_use]
@@ -2786,8 +2738,7 @@ mod __packet {
                             )
                         },
                     )
-                    .with_domain_dsl("1..")
-                    .with_declaration(10047990487888933914u64);
+                    .with_domain_dsl("1..");
         }
         impl<D: Direction> AsRef<u32> for Packet<D> {
             #[inline(always)]
@@ -3361,6 +3312,26 @@ mod __packet {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
+        impl<D: Direction> core::fmt::LowerExp for Packet<D> {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                let raw = Self::raw(*self);
+                return core::fmt::LowerExp::fmt(&raw, f);
+            }
+        }
+        impl<D: Direction> core::fmt::UpperExp for Packet<D> {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                let raw = Self::raw(*self);
+                return core::fmt::UpperExp::fmt(&raw, f);
+            }
+        }
         impl<D: Direction> PartialEq<Packet<D>> for Packet<D>
         where
             Packet<D>: typekin::facet::Seal<Packet<D>, Token> + Copy,
@@ -3546,22 +3517,29 @@ pub use __packet::In;
 pub use __packet::Out;
 #[allow(unused_imports)]
 pub use __packet::Packet;
-#[allow(unused_imports)]
-pub use __packet::packet;
 
-// `port!(0)` would not compile:
-// error[E0080]: evaluation panicked: Port: literal not in 1..=1023 | 49_152..=65_535: 0
-const HTTPS: Port = port!(443);
+// `lit!(0 as Port)` would not compile:
+// error[E0080]: evaluation panicked: Port: value not in 1..=1023 | 49_152..=65_535
+const HTTPS: Port = {
+    const __LIT_VALUE: Port = <Port>::__make_or_panic(443);
+    __LIT_VALUE
+};
 
 fn first<D: Direction>() -> Packet<D> {
-    // Inside generic code, the inline form infers the arguments.
-    return packet!(const 1);
+    // Inside generic code, the `const` form takes the parameters around it.
+    return const { <Packet<D>>::__make_or_panic(1) };
 }
 
 fn main() {
-    let ssh = port!(22);
+    let ssh = {
+        const __LIT_VALUE: Port = <Port>::__make_or_panic(22);
+        __LIT_VALUE
+    };
     let inbound: Packet<In> = first();
-    let outbound = packet!([Out]: 7);
+    let outbound = {
+        const __LIT_VALUE: Packet<Out> = <Packet<Out>>::__make_or_panic(7);
+        __LIT_VALUE
+    };
 
     println!("{} {}", HTTPS.raw(), ssh.raw());
     println!("{} {}", inbound.raw(), outbound.raw());

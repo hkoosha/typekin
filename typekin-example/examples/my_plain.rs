@@ -12,7 +12,7 @@
     )
 )]
 
-#[typekin::integral(without = external)]
+#[typekin::integral]
 pub struct MyPlain(i64);
 
 fn main() {

@@ -4,7 +4,8 @@
 //! `error = Name`: generated error types instead of the raw value and `()`,
 //! each with a fixed message that names the type and its validation. The
 //! message is static; `Display` appends the rejected value after `: ` and
-//! names the function that rejects it. `noun` words the messages for your users.
+//! names the function that rejects it. `message`
+//! words the rejection for your users.
 
 #![cfg_attr(
     feature = "nightly",
@@ -123,63 +124,6 @@ mod __interval_ms {
         }
     }
     impl core::error::Error for IntervalMsParseError {}
-    #[doc(hidden)]
-    #[macro_export]
-    macro_rules! __typekin_interval_ms_5a1be919d44d7dc1 {
-        (const $value: expr) => {
-            const {
-                {
-                    #[allow(clippy::redundant_pattern)]
-                    let __value = match IntervalMs::try_make($value) {
-                        ::core::result::Result::Ok(__value @ _) => {
-                            const _: () = ::core::assert!(
-                                <IntervalMs as ::typekin::proof::IntKin>::DOMAIN
-                                    .declaration()
-                                    == 6493039584930004417u64
-                            );
-                            __value
-                        }
-                        ::core::result::Result::Err(_) => ::core::panic!(
-                            "{}",
-                            ::core::concat!(
-                                "IntervalMs: literal not in 200..=60000: ",
-                                ::core::stringify!($value)
-                            ),
-                        ),
-                    };
-                    __value
-                }
-            }
-        };
-        ($value: expr) => {{
-            const __TYPEKIN_LIT_5A1BE919D44D7DC1: IntervalMs = {
-                #[allow(clippy::redundant_pattern)]
-                let __value = match IntervalMs::try_make($value) {
-                    ::core::result::Result::Ok(__value @ _) => {
-                        const _: () = ::core::assert!(
-                            <IntervalMs as ::typekin::proof::IntKin>::DOMAIN
-                                .declaration()
-                                == 6493039584930004417u64
-                        );
-                        __value
-                    }
-                    ::core::result::Result::Err(_) => ::core::panic!(
-                        "{}",
-                        ::core::concat!(
-                            "IntervalMs: literal not in 200..=60000: ",
-                            ::core::stringify!($value)
-                        ),
-                    ),
-                };
-                __value
-            };
-            __TYPEKIN_LIT_5A1BE919D44D7DC1
-        }};
-    }
-    #[doc = " A compile-time checked [`IntervalMs`] literal."]
-    #[doc(inline)]
-    #[allow(unused_imports)]
-    pub use __typekin_interval_ms_5a1be919d44d7dc1 as interval_ms;
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
     #[allow(private_bounds)]
@@ -1100,6 +1044,18 @@ mod __interval_ms {
                 }
                 return Err(IntervalMsError::Invalid(it));
             }
+            #[doc(hidden)]
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn __make_or_panic(value: u32) -> Self {
+                return match Self::try_make(value) {
+                    Ok(value) => value,
+                    Err(_) => {
+                        core::panic!("IntervalMs: value not in 200..=60000")
+                    }
+                };
+            }
         }
         impl IntervalMsItems {
             #[must_use]
@@ -1225,8 +1181,7 @@ mod __interval_ms {
                             }
                         }),
                     )
-                    .with_domain_dsl("200..=60000")
-                    .with_declaration(6493039584930004417u64);
+                    .with_domain_dsl("200..=60000");
         }
         impl AsRef<u32> for IntervalMs {
             #[inline(always)]
@@ -1631,6 +1586,26 @@ mod __interval_ms {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
+        impl core::fmt::LowerExp for IntervalMs {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                let raw = Self::raw(*self);
+                return core::fmt::LowerExp::fmt(&raw, f);
+            }
+        }
+        impl core::fmt::UpperExp for IntervalMs {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                let raw = Self::raw(*self);
+                return core::fmt::UpperExp::fmt(&raw, f);
+            }
+        }
         impl PartialEq<u32> for IntervalMs
         where
             u32: Copy,
@@ -1797,8 +1772,6 @@ pub use __interval_ms::IntervalMs;
 pub use __interval_ms::IntervalMsError;
 #[allow(unused_imports)]
 pub use __interval_ms::IntervalMsParseError;
-#[allow(unused_imports)]
-pub use __interval_ms::interval_ms;
 
 #[doc(hidden)]
 mod __retry_limit {
@@ -1833,7 +1806,7 @@ mod __retry_limit {
         #[inline(always)]
         pub const fn message(&self) -> &'static str {
             return match self {
-                Self::Invalid(_) => "retry limit not in 1..=10",
+                Self::Invalid(_) => "retries must be 1 to 10",
             };
         }
     }
@@ -1845,7 +1818,7 @@ mod __retry_limit {
         ) -> core::fmt::Result {
             return match self {
                 Self::Invalid(value) => {
-                    formatter.write_str("retry limit not in 1..=10: ")?;
+                    formatter.write_str("retries must be 1 to 10: ")?;
                     write!(formatter, "{}", value)
                 }
             };
@@ -1866,7 +1839,7 @@ mod __retry_limit {
         #[must_use]
         #[inline(always)]
         pub const fn message(&self) -> &'static str {
-            return "retry limit: text not a u8 or value not in 1..=10";
+            return "RetryLimit: text not a u8 or value not in 1..=10";
         }
     }
     impl core::fmt::Display for RetryLimitParseError {
@@ -1875,69 +1848,11 @@ mod __retry_limit {
             &self,
             formatter: &mut core::fmt::Formatter<'_>,
         ) -> core::fmt::Result {
-            return formatter.write_str(
-                "retry limit: text not a u8 or value not in 1..=10",
-            );
+            return formatter
+                .write_str("RetryLimit: text not a u8 or value not in 1..=10");
         }
     }
     impl core::error::Error for RetryLimitParseError {}
-    #[doc(hidden)]
-    #[macro_export]
-    macro_rules! __typekin_retry_limit_d76168b63e6297ed {
-        (const $value: expr) => {
-            const {
-                {
-                    #[allow(clippy::redundant_pattern)]
-                    let __value = match RetryLimit::try_make($value) {
-                        ::core::result::Result::Ok(__value @ _) => {
-                            const _: () = ::core::assert!(
-                                <RetryLimit as ::typekin::proof::IntKin>::DOMAIN
-                                    .declaration()
-                                    == 15519800922835425261u64
-                            );
-                            __value
-                        }
-                        ::core::result::Result::Err(_) => ::core::panic!(
-                            "{}",
-                            ::core::concat!(
-                                "retry limit: literal not in 1..=10: ",
-                                ::core::stringify!($value)
-                            ),
-                        ),
-                    };
-                    __value
-                }
-            }
-        };
-        ($value: expr) => {{
-            const __TYPEKIN_LIT_D76168B63E6297ED: RetryLimit = {
-                #[allow(clippy::redundant_pattern)]
-                let __value = match RetryLimit::try_make($value) {
-                    ::core::result::Result::Ok(__value @ _) => {
-                        const _: () = ::core::assert!(
-                            <RetryLimit as ::typekin::proof::IntKin>::DOMAIN
-                                .declaration()
-                                == 15519800922835425261u64
-                        );
-                        __value
-                    }
-                    ::core::result::Result::Err(_) => ::core::panic!(
-                        "{}",
-                        ::core::concat!(
-                            "retry limit: literal not in 1..=10: ",
-                            ::core::stringify!($value)
-                        ),
-                    ),
-                };
-                __value
-            };
-            __TYPEKIN_LIT_D76168B63E6297ED
-        }};
-    }
-    #[doc = " A compile-time checked [`RetryLimit`] literal."]
-    #[doc(inline)]
-    #[allow(unused_imports)]
-    pub use __typekin_retry_limit_d76168b63e6297ed as retry_limit;
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
     #[allow(private_bounds)]
@@ -2776,7 +2691,7 @@ mod __retry_limit {
                 return Self(match core::num::NonZeroU8::new(raw) {
                     Some(value) => value,
                     None => {
-                        core::panic!("retry limit: zero cannot be stored")
+                        core::panic!("RetryLimit: zero cannot be stored")
                     }
                 });
             }
@@ -2823,7 +2738,7 @@ mod __retry_limit {
                 return Some(Self(match core::num::NonZeroU8::new(raw) {
                     Some(value) => value,
                     None => {
-                        core::panic!("retry limit: zero cannot be stored")
+                        core::panic!("RetryLimit: zero cannot be stored")
                     }
                 }));
             }
@@ -2835,6 +2750,18 @@ mod __retry_limit {
                     }
                 }
                 return Err(RetryLimitError::Invalid(it));
+            }
+            #[doc(hidden)]
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn __make_or_panic(value: u8) -> Self {
+                return match Self::try_make(value) {
+                    Ok(value) => value,
+                    Err(_) => {
+                        core::panic!("retries must be 1 to 10")
+                    }
+                };
             }
         }
         impl RetryLimitItems {
@@ -2852,7 +2779,7 @@ mod __retry_limit {
                         return RetryLimit(value);
                     }
                 }
-                core::panic!("retry limit not in 1..=10")
+                core::panic!("retries must be 1 to 10")
             }
             #[doc(hidden)]
             #[must_use]
@@ -2866,7 +2793,7 @@ mod __retry_limit {
                 return RetryLimit(match core::num::NonZeroU8::new(raw) {
                     Some(value) => value,
                     None => {
-                        core::panic!("retry limit: zero cannot be stored")
+                        core::panic!("RetryLimit: zero cannot be stored")
                     }
                 });
             }
@@ -2879,7 +2806,7 @@ mod __retry_limit {
                         return RetryLimit(value);
                     }
                 }
-                core::panic!("retry limit: operation result not in 1..=10")
+                core::panic!("RetryLimit: operation result not in 1..=10")
             }
             #[must_use]
             #[inline(always)]
@@ -2929,7 +2856,7 @@ mod __retry_limit {
                             Some(value) => value,
                             None => {
                                 core::panic!(
-                                    "retry limit: zero cannot be stored"
+                                    "RetryLimit: zero cannot be stored"
                                 )
                             }
                         }),
@@ -2937,13 +2864,12 @@ mod __retry_limit {
                             Some(value) => value,
                             None => {
                                 core::panic!(
-                                    "retry limit: zero cannot be stored"
+                                    "RetryLimit: zero cannot be stored"
                                 )
                             }
                         }),
                     )
-                    .with_domain_dsl("1..=10")
-                    .with_declaration(15519800922835425261u64);
+                    .with_domain_dsl("1..=10");
         }
         impl AsRef<u8> for RetryLimit {
             #[inline(always)]
@@ -3335,6 +3261,26 @@ mod __retry_limit {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
+        impl core::fmt::LowerExp for RetryLimit {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                let raw = Self::raw(*self);
+                return core::fmt::LowerExp::fmt(&raw, f);
+            }
+        }
+        impl core::fmt::UpperExp for RetryLimit {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                let raw = Self::raw(*self);
+                return core::fmt::UpperExp::fmt(&raw, f);
+            }
+        }
         impl PartialEq<u8> for RetryLimit
         where
             u8: Copy,
@@ -3368,16 +3314,16 @@ mod __retry_limit {
             type Raw = u8;
             type Error = RetryLimitError;
             type Conversions = typekin::facet::conversions::All;
-            const FAILURE_VALUE: &'static str = "retry limit not in 1..=10";
+            const FAILURE_VALUE: &'static str = "retries must be 1 to 10";
             const FAILURE_RESULT: &'static str =
-                "retry limit: operation result not in 1..=10";
+                "RetryLimit: operation result not in 1..=10";
             const FAILURE_MAP: &'static str =
-                "retry limit: map result not in 1..=10";
+                "RetryLimit: map result not in 1..=10";
             const FAILURE_OVERFLOW: &'static str =
-                "retry limit: arithmetic overflow";
+                "RetryLimit: arithmetic overflow";
             const FAILURE_DIVISION_BY_ZERO: &'static str =
-                "retry limit: division by zero";
-            const FAILURE_SYNTAX: &'static str = "retry limit: text not a u8";
+                "RetryLimit: division by zero";
+            const FAILURE_SYNTAX: &'static str = "RetryLimit: text not a u8";
             #[inline(always)]
             fn try_construct(it: u8) -> Result<Self, RetryLimitError> {
                 if (it >= 1) & (it <= 10) {
@@ -3493,8 +3439,6 @@ pub use __retry_limit::RetryLimit;
 pub use __retry_limit::RetryLimitError;
 #[allow(unused_imports)]
 pub use __retry_limit::RetryLimitParseError;
-#[allow(unused_imports)]
-pub use __retry_limit::retry_limit;
 
 #[doc(hidden)]
 mod __gauge {
@@ -4246,8 +4190,7 @@ mod __gauge {
                         typekin::proof::IntPiece::new(0, 1000),
                     ]))
                     .with_extremes(Self(u32::MIN), Self(1000))
-                    .with_domain_dsl("..=1000")
-                    .with_declaration(5940779059524678965u64);
+                    .with_domain_dsl("..=1000");
         }
         impl AsRef<u32> for Gauge {
             #[inline(always)]
@@ -5013,6 +4956,26 @@ mod __gauge {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
+        impl core::fmt::LowerExp for Gauge {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                let raw = Self::raw(*self);
+                return core::fmt::LowerExp::fmt(&raw, f);
+            }
+        }
+        impl core::fmt::UpperExp for Gauge {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                let raw = Self::raw(*self);
+                return core::fmt::UpperExp::fmt(&raw, f);
+            }
+        }
         impl PartialEq<u32> for Gauge
         where
             u32: Copy,
@@ -5464,8 +5427,7 @@ mod __slug {
                 typekin::proof::TextDomain::<Slug>::new(
                     typekin::proof::TextOwner::String,
                 )
-                .with_domain_dsl("domain = self::is_slug(_)")
-                .with_declaration(15130790333964311067u64);
+                .with_domain_dsl("domain = self::is_slug(_)");
         }
     };
 }
@@ -5762,8 +5724,7 @@ mod __username {
                 )
                 .with_domain_dsl(
                     "domain = self::is_short(_) & self::is_alphanumeric(_)",
-                )
-                .with_declaration(8510109815976066786u64);
+                );
         }
     };
 }
@@ -5882,41 +5843,6 @@ mod __step {
         }
     }
     impl core::error::Error for StepParseError {}
-    #[doc(hidden)]
-    #[macro_export]
-    macro_rules! __typekin_step_27ff7355cccb4770 {
-        (const $value: expr) => {
-            const {
-                {
-                    #[allow(clippy::redundant_pattern)]let __value = match Step::try_make($value){
-                        ::core::result::Result::Ok(__value@_) => {
-                            const _: () =  ::core::assert!(<Step as ::typekin::proof::IntKin> ::DOMAIN.declaration()==2882149098885695344u64);
-                            __value
-                        }::core::result::Result::Err(_) =>  ::core::panic!("{}", ::core::concat!("Step: literal not in 1..=100 or rejected by is_multiple_of_five: ", ::core::stringify!($value)),),
-                    };
-                    __value
-                }
-            }
-        };
-        ($value: expr) => {
-            {
-                const __TYPEKIN_LIT_27FF7355CCCB4770: Step = {
-                    #[allow(clippy::redundant_pattern)]let __value = match Step::try_make($value){
-                        ::core::result::Result::Ok(__value@_) => {
-                            const _: () =  ::core::assert!(<Step as ::typekin::proof::IntKin> ::DOMAIN.declaration()==2882149098885695344u64);
-                            __value
-                        }::core::result::Result::Err(_) =>  ::core::panic!("{}", ::core::concat!("Step: literal not in 1..=100 or rejected by is_multiple_of_five: ", ::core::stringify!($value)),),
-                    };
-                    __value
-                };
-                __TYPEKIN_LIT_27FF7355CCCB4770
-            }
-        };
-    }
-    #[doc = " A compile-time checked [`Step`] literal."]
-    #[doc(inline)]
-    #[allow(unused_imports)]
-    pub use __typekin_step_27ff7355cccb4770 as step;
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
     #[allow(private_bounds)]
@@ -5949,13 +5875,6 @@ mod __step {
         {
         }
         impl MathRhs<Step> for Step {}
-        impl typekin::facet::MathSlots<Step, Token> for Step {
-            type Add = typekin::facet::DefaultBody;
-            type Sub = typekin::facet::DefaultBody;
-            type Mul = typekin::facet::DefaultBody;
-            type Div = typekin::facet::DefaultBody;
-            type Rem = typekin::facet::DefaultBody;
-        }
         impl MathRhs<Step> for u32 {}
         impl<T> typekin::facet::MathSlots<T, Token> for Step
         where
@@ -5974,11 +5893,6 @@ mod __step {
         {
         }
         impl BitRhs<Step> for Step {}
-        impl typekin::facet::BitSlots<Step, Token> for Step {
-            type BitAnd = typekin::facet::DefaultBody;
-            type BitOr = typekin::facet::DefaultBody;
-            type BitXor = typekin::facet::DefaultBody;
-        }
         impl BitRhs<Step> for u32 {}
         impl<T> typekin::facet::BitSlots<T, Token> for Step
         where
@@ -6026,7 +5940,9 @@ mod __step {
             #[inline(always)]
             #[track_caller]
             pub const fn isqrt(self) -> Self {
-                return StepItems::result_or_panic(Self::raw(self).isqrt());
+                return StepItems::result_or_panic_unless_closed::<0x00030e>(
+                    Self::raw(self).isqrt(),
+                );
             }
             #[must_use]
             #[inline(always)]
@@ -6203,7 +6119,7 @@ mod __step {
                 self,
                 rhs: u32,
             ) -> Self {
-                return StepItems::result_or_panic(
+                return StepItems::result_or_panic_unless_closed::<0x000213>(
                     Self::raw(self).unbounded_shl(rhs),
                 );
             }
@@ -6215,7 +6131,9 @@ mod __step {
                 rhs: u32,
             ) -> Option<Self> {
                 return match Some(Self::raw(self).unbounded_shl(rhs)) {
-                    Some(value) => StepItems::make(value),
+                    Some(value) => {
+                        StepItems::make_unless_closed::<0x000213>(value)
+                    }
                     None => None,
                 };
             }
@@ -6226,7 +6144,7 @@ mod __step {
                 self,
                 rhs: u32,
             ) -> Self {
-                return StepItems::result_or_panic(
+                return StepItems::result_or_panic_unless_closed::<0x000211>(
                     Self::raw(self).unbounded_shr(rhs),
                 );
             }
@@ -6238,7 +6156,9 @@ mod __step {
                 rhs: u32,
             ) -> Option<Self> {
                 return match Some(Self::raw(self).unbounded_shr(rhs)) {
-                    Some(value) => StepItems::make(value),
+                    Some(value) => {
+                        StepItems::make_unless_closed::<0x000211>(value)
+                    }
                     None => None,
                 };
             }
@@ -6401,7 +6321,7 @@ mod __step {
                 self,
                 rhs: Self,
             ) -> Self {
-                return StepItems::result_or_panic(
+                return StepItems::result_or_panic_unless_closed::<0x010007>(
                     Self::raw(self).rem_euclid(Self::raw(rhs)),
                 );
             }
@@ -6412,7 +6332,7 @@ mod __step {
                 self,
                 rhs: Self,
             ) -> Self {
-                return StepItems::result_or_panic(
+                return StepItems::result_or_panic_unless_closed::<0x010006>(
                     Self::raw(self).div_euclid(Self::raw(rhs)),
                 );
             }
@@ -6424,7 +6344,9 @@ mod __step {
             ) -> Option<Self> {
                 return match Self::raw(self).checked_div_euclid(Self::raw(rhs))
                 {
-                    Some(value) => StepItems::make(value),
+                    Some(value) => {
+                        StepItems::make_unless_closed::<0x000006>(value)
+                    }
                     None => None,
                 };
             }
@@ -6436,7 +6358,9 @@ mod __step {
             ) -> Option<Self> {
                 return match Self::raw(self).checked_rem_euclid(Self::raw(rhs))
                 {
-                    Some(value) => StepItems::make(value),
+                    Some(value) => {
+                        StepItems::make_unless_closed::<0x000007>(value)
+                    }
                     None => None,
                 };
             }
@@ -6458,7 +6382,7 @@ mod __step {
                 self,
                 rhs: Self,
             ) -> Self {
-                return StepItems::result_or_panic(
+                return StepItems::result_or_panic_unless_closed::<0x00000f>(
                     Self::raw(self).midpoint(Self::raw(rhs)),
                 );
             }
@@ -6470,7 +6394,9 @@ mod __step {
                 rhs: Self,
             ) -> Option<Self> {
                 return match Some(Self::raw(self).midpoint(Self::raw(rhs))) {
-                    Some(value) => StepItems::make(value),
+                    Some(value) => {
+                        StepItems::make_unless_closed::<0x00000f>(value)
+                    }
                     None => None,
                 };
             }
@@ -6561,6 +6487,48 @@ mod __step {
                     .checked_next_multiple_of(Self::raw(rhs))
                 {
                     Some(value) => StepItems::make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub fn checked_shl(
+                self,
+                rhs: u32,
+            ) -> Option<Self> {
+                let lhs = Self::raw(self);
+                return match lhs.checked_shl(rhs) {
+                    Some(value) => {
+                        StepItems::make_unless_closed::<0x000212>(value)
+                    }
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub fn checked_shr(
+                self,
+                rhs: u32,
+            ) -> Option<Self> {
+                let lhs = Self::raw(self);
+                return match lhs.checked_shr(rhs) {
+                    Some(value) => {
+                        StepItems::make_unless_closed::<0x000210>(value)
+                    }
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub fn checked_not(self) -> Option<Self> {
+                let lhs = Self::raw(self);
+                return match Some(!lhs) {
+                    Some(value) => {
+                        StepItems::make_unless_closed::<0x01030c>(value)
+                    }
                     None => None,
                 };
             }
@@ -6724,6 +6692,20 @@ mod __step {
                 }
                 return Err(StepError::Invalid(it));
             }
+            #[doc(hidden)]
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn __make_or_panic(value: u32) -> Self {
+                return match Self::try_make(value) {
+                    Ok(value) => value,
+                    Err(_) => {
+                        core::panic!(
+                            "Step: value not in 1..=100 or rejected by is_multiple_of_five"
+                        )
+                    }
+                };
+            }
         }
         impl StepItems {
             #[must_use]
@@ -6744,6 +6726,90 @@ mod __step {
                 core::panic!(
                     "Step: value not in 1..=100 or rejected by is_multiple_of_five"
                 )
+            }
+            #[doc(hidden)]
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub(self) const fn proven(raw: u32) -> Step {
+                debug_assert!(
+                    self::StepItems::is_valid(raw),
+                    "typekin closure proof violated",
+                );
+                return Step(match core::num::NonZeroU32::new(raw) {
+                    Some(value) => value,
+                    None => {
+                        core::panic!("Step: zero cannot be stored")
+                    }
+                });
+            }
+            #[inline(always)]
+            pub(self) const fn closed<const QUESTION: u32>() -> bool {
+                return const {
+                    typekin::proof::internal::closure::closed(
+                        &StepItems::valid_values::<true>(),
+                        typekin::proof::internal::closure::Question::of_code(
+                            QUESTION,
+                        ),
+                    )
+                };
+            }
+            pub(self) const fn valid_values<const USED: bool>()
+            -> typekin::proof::internal::closure::Values {
+                return const {
+                    let empty =
+                        typekin::proof::internal::closure::Values::of_unsigned(
+                            u32::BITS,
+                        );
+                    let candidates = empty
+                        .with_pieces(&[typekin::proof::IntPiece::new(1, 100)]);
+                    let mut valid = empty;
+                    let mut index = 0;
+                    while index < candidates.len() {
+                        let raw = candidates.get(index);
+                        let value = raw as u32;
+                        if StepItems::is_valid(value) {
+                            valid.insert(raw);
+                        }
+                        index += 1;
+                    }
+                    valid
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub(self) fn or_panic_unless_closed<const QUESTION: u32>(
+                value: u32
+            ) -> Step {
+                if StepItems::closed::<QUESTION>() {
+                    return StepItems::proven(value);
+                }
+                return StepItems::or_panic(value);
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub(self) const fn result_or_panic_unless_closed<
+                const QUESTION: u32,
+            >(
+                value: u32
+            ) -> Step {
+                if StepItems::closed::<QUESTION>() {
+                    return StepItems::proven(value);
+                }
+                return StepItems::result_or_panic(value);
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub(self) const fn make_unless_closed<const QUESTION: u32>(
+                value: u32
+            ) -> Option<Step> {
+                if StepItems::closed::<QUESTION>() {
+                    return Some(StepItems::proven(value));
+                }
+                return StepItems::make(value);
             }
             #[must_use]
             #[inline(always)]
@@ -6813,7 +6879,7 @@ mod __step {
             }
         }
         impl typekin::proof::IntKin for Step {
-            const DOMAIN: typekin::proof::IntDomain<Self>  =  typekin::proof::IntDomain::of_unsigned(u32::BITS).without_form("the domain of Step calls self::is_multiple_of_five, opaque to subdomain proofs").with_domain_dsl("1..=100 & self::is_multiple_of_five(_)").with_declaration(2882149098885695344u64);
+            const DOMAIN: typekin::proof::IntDomain<Self>  =  typekin::proof::IntDomain::of_unsigned(u32::BITS).without_form("the domain of Step calls self::is_multiple_of_five, opaque to subdomain proofs").with_domain_dsl("1..=100 & self::is_multiple_of_five(_)");
         }
         impl AsRef<u32> for Step {
             #[inline(always)]
@@ -6947,6 +7013,38 @@ mod __step {
                 return core::hash::Hash::hash(&self.0.get(), state);
             }
         }
+        impl typekin::facet::AddRhs<Step, Token> for Step {
+            type Output = Step;
+            #[inline(always)]
+            #[track_caller]
+            fn add(
+                self,
+                rhs: Step,
+            ) -> Self::Output {
+                let lhs = Step::raw(self);
+                let rhs = Step::raw(rhs);
+                let value = lhs + rhs;
+                let value =
+                    StepItems::or_panic_unless_closed::<0x010001>(value);
+                return value;
+            }
+            type Value = Step;
+            #[inline(always)]
+            #[track_caller]
+            fn checked_add(
+                self,
+                rhs: Step,
+            ) -> Option<Self::Value> {
+                let lhs = Step::raw(self);
+                let rhs = Step::raw(rhs);
+                return match lhs.checked_add(rhs) {
+                    Some(value) => {
+                        StepItems::make_unless_closed::<0x000001>(value)
+                    }
+                    None => None,
+                };
+            }
+        }
         impl<T: MathRhs<Self>> core::ops::Add<T> for Step {
             type Output = Self;
             #[inline(always)]
@@ -6966,6 +7064,38 @@ mod __step {
                 rhs: T,
             ) {
                 *self = *self + rhs;
+            }
+        }
+        impl typekin::facet::SubRhs<Step, Token> for Step {
+            type Output = Step;
+            #[inline(always)]
+            #[track_caller]
+            fn sub(
+                self,
+                rhs: Step,
+            ) -> Self::Output {
+                let lhs = Step::raw(self);
+                let rhs = Step::raw(rhs);
+                let value = lhs - rhs;
+                let value =
+                    StepItems::or_panic_unless_closed::<0x010002>(value);
+                return value;
+            }
+            type Value = Step;
+            #[inline(always)]
+            #[track_caller]
+            fn checked_sub(
+                self,
+                rhs: Step,
+            ) -> Option<Self::Value> {
+                let lhs = Step::raw(self);
+                let rhs = Step::raw(rhs);
+                return match lhs.checked_sub(rhs) {
+                    Some(value) => {
+                        StepItems::make_unless_closed::<0x000002>(value)
+                    }
+                    None => None,
+                };
             }
         }
         impl<T: MathRhs<Self>> core::ops::Sub<T> for Step {
@@ -6989,6 +7119,38 @@ mod __step {
                 *self = *self - rhs;
             }
         }
+        impl typekin::facet::MulRhs<Step, Token> for Step {
+            type Output = Step;
+            #[inline(always)]
+            #[track_caller]
+            fn mul(
+                self,
+                rhs: Step,
+            ) -> Self::Output {
+                let lhs = Step::raw(self);
+                let rhs = Step::raw(rhs);
+                let value = lhs * rhs;
+                let value =
+                    StepItems::or_panic_unless_closed::<0x010003>(value);
+                return value;
+            }
+            type Value = Step;
+            #[inline(always)]
+            #[track_caller]
+            fn checked_mul(
+                self,
+                rhs: Step,
+            ) -> Option<Self::Value> {
+                let lhs = Step::raw(self);
+                let rhs = Step::raw(rhs);
+                return match lhs.checked_mul(rhs) {
+                    Some(value) => {
+                        StepItems::make_unless_closed::<0x000003>(value)
+                    }
+                    None => None,
+                };
+            }
+        }
         impl<T: MathRhs<Self>> core::ops::Mul<T> for Step {
             type Output = Self;
             #[inline(always)]
@@ -7008,6 +7170,38 @@ mod __step {
                 rhs: T,
             ) {
                 *self = *self * rhs;
+            }
+        }
+        impl typekin::facet::DivRhs<Step, Token> for Step {
+            type Output = Step;
+            #[inline(always)]
+            #[track_caller]
+            fn div(
+                self,
+                rhs: Step,
+            ) -> Self::Output {
+                let lhs = Step::raw(self);
+                let rhs = Step::raw(rhs);
+                let value = lhs / rhs;
+                let value =
+                    StepItems::or_panic_unless_closed::<0x010004>(value);
+                return value;
+            }
+            type Value = Step;
+            #[inline(always)]
+            #[track_caller]
+            fn checked_div(
+                self,
+                rhs: Step,
+            ) -> Option<Self::Value> {
+                let lhs = Step::raw(self);
+                let rhs = Step::raw(rhs);
+                return match lhs.checked_div(rhs) {
+                    Some(value) => {
+                        StepItems::make_unless_closed::<0x000004>(value)
+                    }
+                    None => None,
+                };
             }
         }
         impl<T: MathRhs<Self>> core::ops::Div<T> for Step {
@@ -7031,6 +7225,38 @@ mod __step {
                 *self = *self / rhs;
             }
         }
+        impl typekin::facet::RemRhs<Step, Token> for Step {
+            type Output = Step;
+            #[inline(always)]
+            #[track_caller]
+            fn rem(
+                self,
+                rhs: Step,
+            ) -> Self::Output {
+                let lhs = Step::raw(self);
+                let rhs = Step::raw(rhs);
+                let value = lhs % rhs;
+                let value =
+                    StepItems::or_panic_unless_closed::<0x010005>(value);
+                return value;
+            }
+            type Value = Step;
+            #[inline(always)]
+            #[track_caller]
+            fn checked_rem(
+                self,
+                rhs: Step,
+            ) -> Option<Self::Value> {
+                let lhs = Step::raw(self);
+                let rhs = Step::raw(rhs);
+                return match lhs.checked_rem(rhs) {
+                    Some(value) => {
+                        StepItems::make_unless_closed::<0x000005>(value)
+                    }
+                    None => None,
+                };
+            }
+        }
         impl<T: MathRhs<Self>> core::ops::Rem<T> for Step {
             type Output = Self;
             #[inline(always)]
@@ -7050,6 +7276,38 @@ mod __step {
                 rhs: T,
             ) {
                 *self = *self % rhs;
+            }
+        }
+        impl typekin::facet::BitAndRhs<Step, Token> for Step {
+            type Output = Step;
+            #[inline(always)]
+            #[track_caller]
+            fn bitand(
+                self,
+                rhs: Step,
+            ) -> Self::Output {
+                let lhs = Step::raw(self);
+                let rhs = Step::raw(rhs);
+                let value = lhs & rhs;
+                let value =
+                    StepItems::or_panic_unless_closed::<0x010008>(value);
+                return value;
+            }
+            type Value = Step;
+            #[inline(always)]
+            #[track_caller]
+            fn checked_bitand(
+                self,
+                rhs: Step,
+            ) -> Option<Self::Value> {
+                let lhs = Step::raw(self);
+                let rhs = Step::raw(rhs);
+                return match Some(lhs & rhs) {
+                    Some(value) => {
+                        StepItems::make_unless_closed::<0x010008>(value)
+                    }
+                    None => None,
+                };
             }
         }
         impl<T: BitRhs<Self>> core::ops::BitAnd<T> for Step {
@@ -7073,6 +7331,38 @@ mod __step {
                 *self = *self & rhs;
             }
         }
+        impl typekin::facet::BitOrRhs<Step, Token> for Step {
+            type Output = Step;
+            #[inline(always)]
+            #[track_caller]
+            fn bitor(
+                self,
+                rhs: Step,
+            ) -> Self::Output {
+                let lhs = Step::raw(self);
+                let rhs = Step::raw(rhs);
+                let value = lhs | rhs;
+                let value =
+                    StepItems::or_panic_unless_closed::<0x010009>(value);
+                return value;
+            }
+            type Value = Step;
+            #[inline(always)]
+            #[track_caller]
+            fn checked_bitor(
+                self,
+                rhs: Step,
+            ) -> Option<Self::Value> {
+                let lhs = Step::raw(self);
+                let rhs = Step::raw(rhs);
+                return match Some(lhs | rhs) {
+                    Some(value) => {
+                        StepItems::make_unless_closed::<0x010009>(value)
+                    }
+                    None => None,
+                };
+            }
+        }
         impl<T: BitRhs<Self>> core::ops::BitOr<T> for Step {
             type Output = Self;
             #[inline(always)]
@@ -7092,6 +7382,38 @@ mod __step {
                 rhs: T,
             ) {
                 *self = *self | rhs;
+            }
+        }
+        impl typekin::facet::BitXorRhs<Step, Token> for Step {
+            type Output = Step;
+            #[inline(always)]
+            #[track_caller]
+            fn bitxor(
+                self,
+                rhs: Step,
+            ) -> Self::Output {
+                let lhs = Step::raw(self);
+                let rhs = Step::raw(rhs);
+                let value = lhs ^ rhs;
+                let value =
+                    StepItems::or_panic_unless_closed::<0x01000a>(value);
+                return value;
+            }
+            type Value = Step;
+            #[inline(always)]
+            #[track_caller]
+            fn checked_bitxor(
+                self,
+                rhs: Step,
+            ) -> Option<Self::Value> {
+                let lhs = Step::raw(self);
+                let rhs = Step::raw(rhs);
+                return match Some(lhs ^ rhs) {
+                    Some(value) => {
+                        StepItems::make_unless_closed::<0x01000a>(value)
+                    }
+                    None => None,
+                };
             }
         }
         impl<T: BitRhs<Self>> core::ops::BitXor<T> for Step {
@@ -7123,7 +7445,9 @@ mod __step {
                 self,
                 rhs: u32,
             ) -> Self::Output {
-                return typekin::facet::Shift::<Token>::shl(self, rhs);
+                let lhs = Self::raw(self);
+                let value = lhs << rhs;
+                return StepItems::or_panic_unless_closed::<0x010212>(value);
             }
         }
         impl core::ops::ShlAssign<u32> for Step {
@@ -7144,7 +7468,9 @@ mod __step {
                 self,
                 rhs: u32,
             ) -> Self::Output {
-                return typekin::facet::Shift::<Token>::shr(self, rhs);
+                let lhs = Self::raw(self);
+                let value = lhs >> rhs;
+                return StepItems::or_panic_unless_closed::<0x010210>(value);
             }
         }
         impl core::ops::ShrAssign<u32> for Step {
@@ -7162,7 +7488,9 @@ mod __step {
             #[inline(always)]
             #[track_caller]
             fn not(self) -> Self::Output {
-                return typekin::facet::Unary::<Token>::not(self);
+                let lhs = Self::raw(self);
+                let value = !lhs;
+                return StepItems::or_panic_unless_closed::<0x01030c>(value);
             }
         }
         impl core::fmt::Binary for Step {
@@ -7203,6 +7531,26 @@ mod __step {
             ) -> core::fmt::Result {
                 let raw = Self::raw(*self);
                 return core::fmt::UpperHex::fmt(&raw, f);
+            }
+        }
+        impl core::fmt::LowerExp for Step {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                let raw = Self::raw(*self);
+                return core::fmt::LowerExp::fmt(&raw, f);
+            }
+        }
+        impl core::fmt::UpperExp for Step {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                let raw = Self::raw(*self);
+                return core::fmt::UpperExp::fmt(&raw, f);
             }
         }
         impl PartialEq<u32> for Step
@@ -7299,14 +7647,140 @@ mod __step {
                 return Ok(Self::raw(self) as f32);
             }
         }
+        impl typekin::facet::CoreBits for Step {
+            #[inline(always)]
+            #[track_caller]
+            fn isqrt(self) -> Self {
+                return StepItems::result_or_panic_unless_closed::<0x00030e>(
+                    Self::raw(self).isqrt(),
+                );
+            }
+            #[inline(always)]
+            #[track_caller]
+            fn unbounded_shl(
+                self,
+                rhs: u32,
+            ) -> Self {
+                return StepItems::result_or_panic_unless_closed::<0x000213>(
+                    Self::raw(self).unbounded_shl(rhs),
+                );
+            }
+            #[inline(always)]
+            #[track_caller]
+            fn checked_unbounded_shl(
+                self,
+                rhs: u32,
+            ) -> Option<Self> {
+                return match Some(Self::raw(self).unbounded_shl(rhs)) {
+                    Some(value) => {
+                        StepItems::make_unless_closed::<0x000213>(value)
+                    }
+                    None => None,
+                };
+            }
+            #[inline(always)]
+            #[track_caller]
+            fn unbounded_shr(
+                self,
+                rhs: u32,
+            ) -> Self {
+                return StepItems::result_or_panic_unless_closed::<0x000211>(
+                    Self::raw(self).unbounded_shr(rhs),
+                );
+            }
+            #[inline(always)]
+            #[track_caller]
+            fn checked_unbounded_shr(
+                self,
+                rhs: u32,
+            ) -> Option<Self> {
+                return match Some(Self::raw(self).unbounded_shr(rhs)) {
+                    Some(value) => {
+                        StepItems::make_unless_closed::<0x000211>(value)
+                    }
+                    None => None,
+                };
+            }
+        }
+        impl typekin::facet::CoreMath for Step {
+            #[inline(always)]
+            #[track_caller]
+            fn rem_euclid(
+                self,
+                rhs: Self,
+            ) -> Self {
+                return StepItems::result_or_panic_unless_closed::<0x010007>(
+                    Self::raw(self).rem_euclid(Self::raw(rhs)),
+                );
+            }
+            #[inline(always)]
+            #[track_caller]
+            fn div_euclid(
+                self,
+                rhs: Self,
+            ) -> Self {
+                return StepItems::result_or_panic_unless_closed::<0x010006>(
+                    Self::raw(self).div_euclid(Self::raw(rhs)),
+                );
+            }
+            #[inline(always)]
+            fn checked_div_euclid(
+                self,
+                rhs: Self,
+            ) -> Option<Self> {
+                return match Self::raw(self).checked_div_euclid(Self::raw(rhs))
+                {
+                    Some(value) => {
+                        StepItems::make_unless_closed::<0x000006>(value)
+                    }
+                    None => None,
+                };
+            }
+            #[inline(always)]
+            fn checked_rem_euclid(
+                self,
+                rhs: Self,
+            ) -> Option<Self> {
+                return match Self::raw(self).checked_rem_euclid(Self::raw(rhs))
+                {
+                    Some(value) => {
+                        StepItems::make_unless_closed::<0x000007>(value)
+                    }
+                    None => None,
+                };
+            }
+            #[inline(always)]
+            #[track_caller]
+            fn midpoint(
+                self,
+                rhs: Self,
+            ) -> Self {
+                return StepItems::result_or_panic_unless_closed::<0x00000f>(
+                    Self::raw(self).midpoint(Self::raw(rhs)),
+                );
+            }
+            #[inline(always)]
+            #[track_caller]
+            fn checked_midpoint(
+                self,
+                rhs: Self,
+            ) -> Option<Self> {
+                return match Some(Self::raw(self).midpoint(Self::raw(rhs))) {
+                    Some(value) => {
+                        StepItems::make_unless_closed::<0x00000f>(value)
+                    }
+                    None => None,
+                };
+            }
+        }
         impl typekin::facet::TypekinCore for Step {
             type Operations = typekin::facet::CoreOps<
                 true,
                 true,
                 false,
+                false,
                 true,
-                true,
-                true,
+                false,
                 false,
                 false,
                 false,
@@ -7337,10 +7811,8 @@ mod __step {
         }
         impl typekin::facet::TypekinMath<Token> for Step {
             type Operations = typekin::facet::MathOps<
-                true,
-                true,
-                true,
-                true,
+                false,
+                false,
                 true,
                 true,
                 true,
@@ -7350,7 +7822,9 @@ mod __step {
                 true,
                 true,
                 false,
-                true,
+                false,
+                false,
+                false,
             >;
         }
     };
@@ -7361,8 +7835,6 @@ pub use __step::Step;
 pub use __step::StepError;
 #[allow(unused_imports)]
 pub use __step::StepParseError;
-#[allow(unused_imports)]
-pub use __step::step;
 
 fn interval(raw: u32) -> Result<IntervalMs, Box<dyn std::error::Error>> {
     // Every generated error is a `core::error::Error`.
@@ -7382,9 +7854,9 @@ fn main() {
         "IntervalMs: value not in 200..=60000: 70000",
     );
 
-    // `noun` replaces `RetryLimit: value`.
+    // `message` replaces the fixed part.
     let limit = RetryLimit::try_make(50).unwrap_err();
-    assert_eq!(limit.to_string(), "retry limit not in 1..=10: 50");
+    assert_eq!(limit.to_string(), "retries must be 1 to 10: 50");
 
     // `FromStr` fails with a zero-sized error, as `()` does.
     let parsed = "soon".parse::<IntervalMs>();

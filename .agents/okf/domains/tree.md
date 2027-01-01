@@ -8,10 +8,10 @@ sources:
 # Marker trees
 
 - Standalone `tree` uses a safe, empty, non-generic, non-auto root trait without
-  supertraits as a seal. Embedded `tree = NODE | [NODE | without = FLAGS, ...]` generates a private seal and re-exports
+  supertraits as a seal. Embedded `tree = NODE | [NODE | without = TRAITS, ...]` generates a private seal and re-exports
   its nodes; branches are traits, leaves are zero-sized, and omitted visibility inherits from the parent. Node names
   must be unique and branches must have children. Leaves derive the marker traits (`clone` … `ord`) and top-level
-  branches require them; `without` removes them, and removing a trait another one needs is an error. Nodes accept doc
+  branches require them; `without` removes exactly the named ones, and rustc reports a missing trait that another one needs. Nodes accept doc
   comments only.
 - Tree associated types: branches declare `type N[: BOUNDS]`, leaves bind `type N = T;` for every name their ancestors
   declare. Undeclared names leaves bind are inferred on their parent, bounded by the deepest common node of the bound

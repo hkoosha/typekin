@@ -12,27 +12,13 @@ mod tests {
         input: &str,
         el: N,
     ) -> syn::Result<String> {
-        return expansion_named("Percent", input, el);
-    }
-
-    /// The expansion of a type named `name` (`r#…` for a raw
-    /// identifier).
-    fn expansion_named(
-        name: &str,
-        input: &str,
-        el: N,
-    ) -> syn::Result<String> {
         let mut config = syn::parse_str::<Cfg>(input)?;
         // Storage follows the resolved domain, as `ekran` settles it.
         config.validation.resolve(el.into(), MathProvider::None)?;
         let storage = StoragePlan::new(el, config.requires_non_zero_storage());
-        return ekran_with(
-            format_ident!("{}", name),
-            Box::new(config),
-            storage,
-        )
-        .and_then(|it| it.ekran(&syn::Visibility::Inherited))
-        .map(|it| it.to_string());
+        return ekran_with(format_ident!("Percent"), Box::new(config), storage)
+            .and_then(|it| it.ekran(&syn::Visibility::Inherited))
+            .map(|it| it.to_string());
     }
 
     fn proven_expansion_of(
@@ -99,18 +85,18 @@ mod tests {
 
     #[test]
     fn same_type_only_proof_skips_validation_for_the_same_type() {
-        let input = "without = external, with = proven, domain = 1..=1023 | 49_152..=65_535";
+        let input = "domain = 1..=1023 | 49_152..=65_535";
         let expansion = proven_expansion_of(input, N::U016);
-        let same = impl_body(&expansion, "BitOrRhs for Percent");
-        let friend = impl_body(&expansion, "BitOrRhs for __T");
+        let same = impl_body(&expansion, "BitOrRhs < Percent ,");
 
         assert!(
             same.contains("PercentItems :: proven (value)"),
             "{input}: {same}"
         );
+        // A raw operand keeps the facet crate's body, which validates.
         assert!(
-            friend.contains("PercentItems :: or_panic (value)"),
-            "{input}: {friend}"
+            !expansion.contains("BitOrRhs < :: core :: primitive :: u16 ,"),
+            "{input}: {expansion}"
         );
     }
 
@@ -127,9 +113,9 @@ mod tests {
 
     #[test]
     fn proven_checked_method_skips_validation() {
-        let input = "without = external, domain = ..=100";
+        let input = "domain = ..=100";
         let expansion = proven_expansion_of(input, N::U008);
-        let body = impl_body(&expansion, "RemRhs for Percent");
+        let body = impl_body(&expansion, "RemRhs < Percent ,");
 
         assert!(body.contains(MAKE_PROVEN), "{input}: {body}");
     }
@@ -198,18 +184,18 @@ mod tests {
 
     #[test]
     fn wider_integers_prove_by_default() {
-        let input = "without = external, domain = ..=100";
+        let input = "domain = ..=100";
         let expansion = proven_expansion_of(input, N::U016);
-        let body = impl_body(&expansion, "RemRhs for Percent");
+        let body = impl_body(&expansion, "RemRhs < Percent ,");
 
         assert!(body.contains(MAKE_PROVEN), "{input}: {body}");
     }
 
     #[test]
     fn lens_domain_proves_a_wide_type() {
-        let input = "without = external, domain = abs in ..=1000";
+        let input = "domain = abs in ..=1000";
         let expansion = proven_expansion_of(input, N::I032);
-        let body = impl_body(&expansion, "RemRhs for Percent");
+        let body = impl_body(&expansion, "RemRhs < Percent ,");
 
         assert!(body.contains(MAKE_PROVEN), "{input}: {body}");
     }
@@ -230,35 +216,28 @@ mod tests {
         return &body[..end];
     }
 
-    /// The same-type `&` of `MASKS` under `flags`.
-    fn masks_bitand(flags: &str) -> String {
-        let input = format!("without = external, {flags} domain = {MASKS}");
+    /// Whether the type under `flags` has its own same-type `&` on `MASKS`, which
+    /// skips validation. Without a proof, it uses the facet crate's.
+    fn proves_masks_bitand(flags: &str) -> bool {
+        let input = format!("{flags} domain = {MASKS}");
         let expansion = proven_expansion_of(&input, N::U016);
-        return regular_form(&expansion, "BitAndRhs for Percent").to_string();
+        let header = "BitAndRhs < Percent ,";
+        if !expansion.contains(header) {
+            return false;
+        }
+        let body = regular_form(&expansion, header);
+        assert!(body.contains("PercentItems :: proven (value)"), "{body}");
+        return true;
     }
-
-    /// A same-type result built without validation.
-    const PROVEN: &str = "PercentItems :: proven (value)";
 
     #[test]
     fn default_work_widens_eleven_points() {
-        let body = masks_bitand("");
-
-        assert!(!body.contains(PROVEN), "{body}");
+        assert!(!proves_masks_bitand(""));
     }
 
     #[test]
     fn max_proof_budget_raises_the_work() {
-        let body = masks_bitand("with = max_proof_budget,");
-
-        assert!(body.contains(PROVEN), "{body}");
-    }
-
-    #[test]
-    fn explicit_proven_keeps_the_default_work() {
-        let body = masks_bitand("with = proven,");
-
-        assert!(!body.contains(PROVEN), "{body}");
+        assert!(proves_masks_bitand("overlay = max_proof_budget,"));
     }
 
     #[test]
@@ -273,11 +252,13 @@ mod tests {
 
     #[test]
     fn eight_bit_integers_opt_out_of_proofs() {
-        let input = "without = [external, proven], domain = ..=100";
+        let input = "without = proven, domain = ..=100";
         let expansion = proven_expansion_of(input, N::U008);
-        let body = impl_body(&expansion, "RemRhs for Percent");
 
-        assert!(!body.contains(MAKE_PROVEN), "{input}: {body}");
+        assert!(
+            !expansion.contains("RemRhs < Percent ,"),
+            "{input}: {expansion}"
+        );
     }
 
     #[test]
@@ -292,421 +273,121 @@ mod tests {
         );
     }
 
-    #[test]
-    fn prove_raises_the_work() {
-        let body = masks_bitand("prove = bitand,");
+    /// How the constructor of a result starts that the compiler is asked about.
+    const ASKED: &str = "PercentItems :: or_panic_unless_closed :: <";
 
-        assert!(body.contains(PROVEN), "{body}");
-    }
-
-    #[test]
-    fn prove_rejects_disabled_proofs() {
-        let input = "without = proven, domain = ..=100, prove = rem";
-        let expansion = expansion_of(input, N::U008);
-        assert!(expansion.is_err(), "{input}");
-
-        assert_eq!(
-            expansion.unwrap_err().to_string(),
-            "`prove` needs closure proofs; remove `without = proven`"
-        );
-    }
-
-    #[test]
-    fn rejects_max_proof_budget_without_proofs() {
-        let input =
-            "without = proven, with = max_proof_budget, domain = ..=100";
-        let expansion = expansion_of(input, N::U008);
-        assert!(expansion.is_err(), "{input}");
-        let error = expansion.unwrap_err();
-
-        assert_eq!(
-            error.to_string(),
-            "`max_proof_budget` needs closure proofs; remove `without = proven`"
-        );
-        assert_eq!(
-            error.span().start().column,
-            input.find("max_proof_budget").unwrap(),
-            "{input}"
-        );
-    }
-
-    #[test]
-    fn checked_overlay_rejects_proof_flags() {
-        for flag in [
-            "max_proof_budget",
-            "proven",
-        ] {
-            let input =
-                format!("overlay = checked, with = {flag}, domain = ..=100");
-            let expansion = expansion_of(&input, N::U008);
-            assert!(expansion.is_err(), "{input}");
-
-            assert_eq!(
-                expansion.unwrap_err().to_string(),
-                "the `checked` overlay validates every result and takes no \
-                closure proofs",
-                "{input}",
-            );
+    /// Whether the type of `input` asks the compiler about `{header}`, in the
+    /// operator and in its checked form. Otherwise it uses the facet crate's
+    /// operator, which checks.
+    fn asks(
+        input: &str,
+        el: N,
+        header: &str,
+    ) -> bool {
+        let expansion = proven_expansion_of(input, el);
+        if !expansion.contains(header) {
+            return false;
         }
-    }
-
-    #[test]
-    fn rejects_prove_when_operations_report_failure() {
-        let input = "overlay = checked, domain = ..=100, prove = rem";
-        let expansion = expansion_of(input, N::U008);
-        assert!(expansion.is_err(), "{input}");
-
-        assert_eq!(
-            expansion.unwrap_err().to_string(),
-            "the `checked` overlay validates every result and takes no `prove`"
-        );
-    }
-
-    #[test]
-    fn prove_reports_a_counterexample() {
-        let input = "domain = ..=100, prove = add";
-        let expansion = expansion_of(input, N::U008);
-        assert!(expansion.is_err(), "{input}");
-
-        assert_eq!(
-            expansion.unwrap_err().to_string(),
-            "`Percent + Percent` is not closed: 1 + 100 = 101 is outside \
-            `..=100`"
-        );
-    }
-
-    #[test]
-    fn checked_success_does_not_prove_wrapping_addition() {
-        let input = "overlay = sequential, domain = mul(3),
-            with = core_wrapping, prove = [add, wrapping_add]";
-        let expansion = expansion_of(input, N::U008);
-        assert!(expansion.is_err(), "{input}");
-
-        let error = expansion.unwrap_err().to_string();
+        let body = impl_body(&expansion, header);
+        assert!(body.contains(ASKED), "{input}: {body}");
         assert!(
-            error.contains("`Percent::wrapping_add` is not closed"),
-            "{error}"
-        );
-        assert!(error.contains("outside `mul(3)`"), "{error}");
-    }
-
-    #[test]
-    fn same_type_success_does_not_prove_raw_addition() {
-        let input = "domain = mul(4), prove = [add, add(u8)]";
-        let expansion = expansion_of(input, N::U008);
-        assert!(expansion.is_err(), "{input}");
-
-        let error = expansion.unwrap_err().to_string();
-        assert!(error.contains("`Percent + u8` is not closed"), "{error}");
-        assert!(error.contains("0 + 1 = 1"), "{error}");
-    }
-
-    #[test]
-    fn prove_names_a_raw_identifier_type_without_its_prefix() {
-        let input = "domain = ..=100, prove = add";
-        let expansion = expansion_named("r#Type", input, N::U008);
-        assert!(expansion.is_err(), "{input}");
-
-        assert_eq!(
-            expansion.unwrap_err().to_string(),
-            "`Type + Type` is not closed: 1 + 100 = 101 is outside `..=100`"
-        );
-    }
-
-    #[test]
-    fn prove_reports_a_width_specific_counterexample() {
-        let input = "domain = ..=70_000, with = core_saturating, prove = saturating_add";
-        let expansion = expansion_of(input, N::USIZ);
-        assert!(expansion.is_err(), "{input}");
-
-        assert_eq!(
-            expansion.unwrap_err().to_string(),
-            "`Percent::saturating_add` is not closed: saturating_add(1, 70000) \
-            = 70001 is outside `..=70_000` at 32-bit pointer width"
-        );
-    }
-
-    #[test]
-    fn prove_reports_unbounded_results() {
-        let input = "domain = 0..=10 | 20..=30, prove = bitand";
-        let expansion = expansion_of(input, N::U008);
-        assert!(expansion.is_err(), "{input}");
-
-        assert_eq!(
-            expansion.unwrap_err().to_string(),
-            "cannot prove `Percent & Percent`: results may reach 0..=30, \
-            outside `0..=10 | 20..=30`"
-        );
-    }
-
-    #[test]
-    fn prove_reports_a_domain_of_too_many_pieces() {
-        // Multiples of 4, so every result is valid and there is no example.
-        let values = (0..=256).map(|it| (4 * it).to_string());
-        let values = values.collect::<Vec<_>>().join(", ");
-        let input = format!("domain = {{{values}}}, prove = bitand");
-        let expansion = expansion_of(&input, N::U016);
-        assert!(expansion.is_err(), "{input}");
-
-        assert_eq!(
-            expansion.unwrap_err().to_string(),
-            "cannot prove `Percent & Percent`: the domain has more than 256 \
-            pieces, the limit"
-        );
-    }
-
-    #[test]
-    fn prove_reports_a_counterexample_in_a_hole() {
-        let input = "domain = ..=100 & !{50}, prove = div";
-        let expansion = expansion_of(input, N::U008);
-        assert!(expansion.is_err(), "{input}");
-
-        assert_eq!(
-            expansion.unwrap_err().to_string(),
-            "`Percent / Percent` is not closed: 100 / 2 = 50 is outside \
-            `..=100 & !{50}`"
-        );
-    }
-
-    #[test]
-    fn prove_reports_a_counterexample_over_the_proof_work() {
-        let odd = "{1, 3, 5, 7, 9, 11, 13, 15, 17, 19, 21, 23, 25, 27, 29, 31, \
-            33, 35, 37, 39}";
-        let input = format!("domain = {odd}, prove = add");
-        let expansion = expansion_of(&input, N::U008);
-        assert!(expansion.is_err(), "{input}");
-
-        assert_eq!(
-            expansion.unwrap_err().to_string(),
-            format!(
-                "`Percent + Percent` is not closed: 1 + 1 = 2 is outside `{odd}`"
-            )
-        );
-    }
-
-    #[test]
-    fn prove_rejects_an_opaque_domain() {
-        let input = "domain = ..=100 & !(count_ones in {1}), prove = div";
-        let expansion = expansion_of(input, N::U008);
-        assert!(expansion.is_err(), "{input}");
-
-        assert_eq!(
-            expansion.unwrap_err().to_string(),
-            "`prove` needs an interval domain; `count_ones in !{1}` is \
-            opaque to closure proofs"
-        );
-    }
-
-    #[test]
-    fn prove_rejects_callbacks_over_too_many_values() {
-        let input = "domain = ..=1000 & crate::is_valid(_), prove = div";
-        let expansion = expansion_of(input, N::U016);
-        assert!(expansion.is_err(), "{input}");
-
-        assert_eq!(
-            expansion.unwrap_err().to_string(),
-            "`prove` needs an interval domain; the functions in `domain` are \
-            opaque to closure proofs; enumeration needs the rest of the domain \
-            to admit at most 256 values"
-        );
-    }
-
-    #[test]
-    fn prove_enumerates_callbacks_of_a_wider_type_with_few_values() {
-        let input = "without = external, domain = ..=1000 & mul(4) & \
-            crate::is_valid(_), prove = div";
-        let expansion = proven_expansion_of(input, N::U016);
-        let body = impl_body(&expansion, "DivRhs for Percent");
-
-        assert!(
-            body.contains("PercentItems :: proven (value)"),
+            body.contains("PercentItems :: make_unless_closed :: <"),
             "{input}: {body}"
         );
-        assert!(
-            expansion.contains("const CLOSURE_VALUES :"),
-            "{input}: {expansion}"
-        );
+        assert!(!body.contains(PROOF_DOC), "{input}: {body}");
+        assert!(body.contains("# [track_caller]"), "{input}: {body}");
+        return true;
+    }
+
+    const OWN_FUNCTION: &str = "domain = crate::is_valid(_)";
+
+    /// 251 values without the function.
+    const FEW_VALUES: &str = "domain = ..=1000 & mul(4) & crate::is_valid(_)";
+
+    #[test]
+    fn own_function_asks_the_compiler() {
+        assert!(asks(OWN_FUNCTION, N::U008, "DivRhs < Percent ,"));
     }
 
     #[test]
-    fn prove_rejects_a_primitive_right_hand_side_of_a_wider_type() {
-        let input =
-            "domain = ..=1000 & mul(4) & crate::is_valid(_), prove = div(u16)";
-        let expansion = expansion_of(input, N::U016);
-        assert!(expansion.is_err(), "{input}");
+    fn own_function_asks_about_a_primitive_right_hand_side() {
+        let header = "DivRhs < :: core :: primitive :: u8 ,";
 
-        assert_eq!(
-            expansion.unwrap_err().to_string(),
-            "`prove` needs an interval domain; the functions in `domain` are \
-            opaque to closure proofs; enumeration tries every right-hand side \
-            value on `u8` and `i8` types only"
-        );
+        assert!(asks(OWN_FUNCTION, N::U008, header));
     }
 
     #[test]
-    fn prove_rejects_callbacks_outside_constants() {
-        let input = "konst = false, domain = crate::is_valid(_), prove = div";
-        let expansion = expansion_of(input, N::U008);
-        assert!(expansion.is_err(), "{input}");
-
-        assert_eq!(
-            expansion.unwrap_err().to_string(),
-            "`prove` needs an interval domain; the functions in `domain` are opaque to closure proofs; enumeration needs const validation; omit \
-            `konst = false`"
-        );
+    fn own_function_over_few_values_asks_for_a_wider_type() {
+        assert!(asks(FEW_VALUES, N::U016, "DivRhs < Percent ,"));
     }
 
     #[test]
-    fn prove_enumerates_callbacks_of_an_eight_bit_type() {
-        let input =
-            "without = external, domain = crate::is_valid(_), prove = div";
-        let expansion = proven_expansion_of(input, N::I008);
-        let body = impl_body(&expansion, "DivRhs for Percent");
+    fn primitive_right_hand_side_of_a_wider_type_is_validated() {
+        let header = "DivRhs < :: core :: primitive :: u16 ,";
 
-        assert!(
-            body.contains("PercentItems :: proven (value)"),
-            "{input}: {body}"
-        );
-        assert!(
-            expansion.contains("const CLOSURE_PROOF_0 : ()"),
-            "{input}: {expansion}"
-        );
+        assert!(!asks(FEW_VALUES, N::U016, header));
     }
 
     #[test]
-    fn enumeration_covers_only_the_listed_right_hand_side() {
-        let input =
-            "without = external, domain = crate::is_valid(_), prove = div";
-        let expansion = proven_expansion_of(input, N::U008);
-        let friend = impl_body(&expansion, "DivRhs for __T");
-
-        assert!(
-            friend.contains("PercentItems :: or_panic (value)"),
-            "{input}: {friend}"
-        );
+    fn own_function_over_many_values_is_validated() {
+        assert!(!asks(OWN_FUNCTION, N::U016, "DivRhs < Percent ,"));
     }
 
     #[test]
-    fn enumeration_of_a_primitive_right_hand_side_covers_the_same_type() {
-        let input =
-            "without = external, domain = crate::is_valid(_), prove = div(u8)";
-        let expansion = proven_expansion_of(input, N::U008);
-        let same = impl_body(&expansion, "DivRhs for Percent");
+    fn own_function_outside_constants_is_validated() {
+        let input = format!("konst = false, {OWN_FUNCTION}");
+
+        assert!(!asks(&input, N::U008, "DivRhs < Percent ,"));
+    }
+
+    #[test]
+    fn opting_out_of_proofs_asks_nothing() {
+        let input = format!("without = proven, {OWN_FUNCTION}");
+
+        assert!(!asks(&input, N::U008, "DivRhs < Percent ,"));
+    }
+
+    #[test]
+    fn checked_overlay_asks_nothing() {
+        let input = format!("overlay = checked, {OWN_FUNCTION}");
+
+        assert!(!asks(&input, N::U008, "DivRhs < Percent ,"));
+    }
+
+    /// An ordinary constant would be evaluated in every build.
+    #[test]
+    fn questions_are_constants_of_generic_functions() {
+        let expansion = proven_expansion_of(OWN_FUNCTION, N::U008);
 
         assert!(
-            same.contains("PercentItems :: proven (value)"),
-            "{input}: {same}"
+            expansion.contains("fn closed < const __QUESTION :"),
+            "{expansion}"
         );
-    }
-
-    #[test]
-    fn enumerated_operator_is_documented() {
-        let input = "domain = ..=100 & crate::is_valid(_), prove = div";
-        let expansion = proven_expansion_of(input, N::U008);
-
-        assert!(expansion.contains(PROOF_DOC), "{input}: {expansion}");
-    }
-
-    #[test]
-    fn unlisted_operations_of_an_enumerable_type_validate() {
-        let input =
-            "without = external, domain = crate::is_valid(_), prove = div";
-        let expansion = proven_expansion_of(input, N::U008);
-        let body = impl_body(&expansion, "RemRhs for Percent");
-
         assert!(
-            body.contains("PercentItems :: or_panic (value)"),
-            "{input}: {body}"
+            expansion.contains("fn valid_values < const __USED :"),
+            "{expansion}"
         );
     }
 
     #[test]
-    fn prove_rejects_an_unknown_operation() {
-        let input = "domain = ..=100, prove = math_foo";
+    fn domain_without_own_functions_asks_nothing() {
+        let expansion = proven_expansion_of("domain = ..=100", N::U008);
+
+        assert!(!expansion.contains("unless_closed"), "{expansion}");
+        assert!(!expansion.contains("fn closed"), "{expansion}");
+    }
+
+    #[test]
+    fn checked_overlay_rejects_a_proof_budget() {
+        let input = "overlay = [checked, max_proof_budget], domain = ..=100";
         let expansion = expansion_of(input, N::U008);
         assert!(expansion.is_err(), "{input}");
 
         assert_eq!(
             expansion.unwrap_err().to_string(),
-            "unknown operation `math_foo` for `prove`"
-        );
-    }
-
-    #[test]
-    fn prove_rejects_a_disabled_operation() {
-        let input = "domain = ..=100, overlay = point, prove = add";
-        let expansion = expansion_of(input, N::U008);
-        assert!(expansion.is_err(), "{input}");
-
-        assert_eq!(
-            expansion.unwrap_err().to_string(),
-            "`prove` lists `add`, which is not generated"
-        );
-    }
-
-    #[test]
-    fn prove_rejects_a_method_of_a_disabled_group() {
-        let input = "domain = ..=100, without = core_math, prove = midpoint";
-        let expansion = expansion_of(input, N::U008);
-        assert!(expansion.is_err(), "{input}");
-
-        assert_eq!(
-            expansion.unwrap_err().to_string(),
-            "`prove` lists `midpoint`, which is not generated"
-        );
-    }
-
-    #[test]
-    fn prove_accepts_every_saturating_operator() {
-        let input = "overlay = saturating, domain = 1..=100, prove = [add, sub, mul, div]";
-        let expansion = expansion_of(input, N::U008);
-        assert!(expansion.is_ok(), "{input}: {:?}", expansion.err());
-    }
-
-    #[test]
-    fn prove_still_checks_a_method_of_a_saturating_type() {
-        let input = "overlay = saturating, domain = 1..=100, \
-            with = core_saturating, prove = saturating_add";
-        let expansion = expansion_of(input, N::U008);
-        assert!(expansion.is_err(), "{input}");
-
-        assert_eq!(
-            expansion.unwrap_err().to_string(),
-            "`Percent::saturating_add` is not closed: saturating_add(1, 100) \
-            = 101 is outside `1..=100`"
-        );
-    }
-
-    #[test]
-    fn prove_rejects_a_right_hand_side_that_is_not_a_friend() {
-        for rhs in [
-            "Other",
-            "u64",
-        ] {
-            let input = format!("domain = ..=100, prove = div({rhs})");
-            let expansion = expansion_of(&input, N::U008);
-            assert!(expansion.is_err(), "{input}");
-
-            assert_eq!(
-                expansion.unwrap_err().to_string(),
-                format!(
-                    "`{rhs}` is not a `Math` friend of `Percent`: \
-                    `Percent / {rhs}` is not generated"
-                ),
-                "{input}",
-            );
-        }
-    }
-
-    #[test]
-    fn prove_rejects_a_right_hand_side_on_a_method() {
-        let input = "domain = ..=100, prove = midpoint(u8)";
-        let expansion = expansion_of(input, N::U008);
-        assert!(expansion.is_err(), "{input}");
-
-        assert_eq!(
-            expansion.unwrap_err().to_string(),
-            "`midpoint` takes no right-hand side type in `prove`"
+            "the `checked` overlay validates every result and takes no \
+            closure proofs",
+            "{input}",
         );
     }
 
@@ -723,24 +404,18 @@ mod tests {
         const NINE_INTERVALS: &str = "1..=2 | 4..=5 | 7..=8 | 10..=11 | 13..=14 \
             | 16..=17 | 19..=20 | 22..=23 | 25..=26";
 
-        /// The `sequential` same-type addition of `domain` without
-        /// `unsafe`: `wrapping_add` where a proof shows it cannot overflow,
-        /// `checked_add` otherwise.
-        fn sequential_add(
-            flags: &str,
-            domain: &str,
-        ) -> String {
-            let input = format!(
-                "overlay = sequential, {flags} \
-                domain = {domain}"
-            );
+        /// The `sequential` same-type addition of `domain` without `unsafe`.
+        /// It is the type's own only where a proof shows that it cannot
+        /// overflow.
+        fn sequential_add(domain: &str) -> String {
+            let input = format!("overlay = sequential, domain = {domain}");
             let expansion = proven_expansion_of(&input, N::U016);
-            return regular_form(&expansion, "AddRhs for Percent").to_string();
+            return regular_form(&expansion, "AddRhs < Percent ,").to_string();
         }
 
         #[test]
         fn default_work_covers_eight_intervals() {
-            let body = sequential_add("without = external,", EIGHT_INTERVALS);
+            let body = sequential_add(EIGHT_INTERVALS);
 
             assert!(body.contains("wrapping_add"), "{body}");
             assert!(!body.contains("checked_add"), "{body}");
@@ -748,30 +423,40 @@ mod tests {
 
         #[test]
         fn widened_intervals_still_fit() {
-            let body = sequential_add("without = external,", NINE_INTERVALS);
+            let body = sequential_add(NINE_INTERVALS);
 
             assert!(body.contains("wrapping_add"), "{body}");
             assert!(!body.contains("checked_add"), "{body}");
         }
 
+        /// Without an own body, `+` is the facet crate's, which checks.
         #[test]
         fn opting_out_keeps_the_check() {
-            let body = sequential_add(
-                "without = [external, proven],",
-                EIGHT_INTERVALS,
+            let input = format!(
+                "overlay = sequential, without = proven, \
+                domain = {EIGHT_INTERVALS}"
             );
+            let expansion = proven_expansion_of(&input, N::U016);
 
-            assert!(body.contains("checked_add"), "{body}");
+            assert!(!expansion.contains("AddRhs < Percent ,"), "{expansion}");
+            assert!(
+                expansion
+                    .contains("type Arith = :: typekin :: facet :: Sequential"),
+                "{expansion}"
+            );
         }
 
         #[test]
         fn int_addition_stays_the_operator() {
-            let input = "without = external, domain = ..=1000";
+            let input = "domain = ..=1000";
             let expansion = proven_expansion_of(input, N::U016);
-            let body = regular_form(&expansion, "AddRhs for Percent");
 
-            assert!(body.contains("lhs + rhs"), "{body}");
-            assert!(!body.contains("unchecked_add"), "{body}");
+            assert!(!expansion.contains("AddRhs < Percent ,"), "{expansion}");
+            assert!(
+                expansion
+                    .contains("type Arith = :: typekin :: facet :: Primitive"),
+                "{expansion}"
+            );
         }
     }
 
@@ -782,10 +467,10 @@ mod tests {
 
         #[test]
         fn proven_addition_is_unchecked() {
-            let input = "without = external, overlay = [sequential, unsafe], \
+            let input = "overlay = [sequential, unsafe], \
                 domain = ..=1000";
             let expansion = proven_expansion_of(input, N::U016);
-            let body = regular_form(&expansion, "AddRhs for Percent");
+            let body = regular_form(&expansion, "AddRhs < Percent ,");
 
             assert!(
                 body.contains("unsafe { lhs . unchecked_add (rhs) }"),
@@ -805,7 +490,7 @@ mod tests {
             ]
             .map(|overlays| {
                 let input = format!(
-                    "without = external, overlay = [{overlays}], \
+                    "overlay = [{overlays}], \
                     domain = ..=1000"
                 );
                 return proven_expansion_of(&input, N::U016);
@@ -817,10 +502,10 @@ mod tests {
 
         #[test]
         fn int_addition_proven_to_fit_is_unchecked() {
-            let input = "without = external, overlay = unsafe, \
+            let input = "overlay = unsafe, \
                 domain = ..=1000";
             let expansion = proven_expansion_of(input, N::U016);
-            let body = regular_form(&expansion, "AddRhs for Percent");
+            let body = regular_form(&expansion, "AddRhs < Percent ,");
 
             assert!(
                 body.contains("unsafe { lhs . unchecked_add (rhs) }"),

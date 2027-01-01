@@ -70,9 +70,10 @@ use crate::domain::syntax::Function;
 use crate::machinery::carrier::path_of;
 use crate::machinery::flags::{
     Flag,
-    FlagRow,
-    FlagSettings,
     Flags,
+    Group,
+    Part,
+    parse_without,
 };
 use crate::machinery::hide::{
     Envelope,
@@ -99,7 +100,6 @@ use crate::machinery::lib::{
     check_attributes,
     derive_attr,
     lint_scope,
-    one_or_list,
     panic_with,
     parse_inner,
     peeled,
@@ -124,16 +124,13 @@ use crate::machinery::values::{
     Width,
 };
 use crate::typ::numeric;
-use crate::typ::numeric::cfg::{
-    NonZeroPolicy,
-    TypeWide,
-};
+use crate::typ::numeric::cfg::TypeWide;
 use crate::typ::numeric::flags::{
     NumericFlag,
     NumericFlags,
     NumericName,
 };
-use crate::typ::numeric::overlay::parse_unsafe_overlay;
+use crate::typ::numeric::overlay::Resolved;
 use crate::typ::numeric::storage::StoragePlan;
 use crate::typing::marker_tree;
 
@@ -158,8 +155,8 @@ const ITEM_ATTRS: [(StdTrait, PackedFlag); 6] = [
     (StdTrait::Eq, PackedFlag::Eq),
     (StdTrait::Hash, PackedFlag::Hash),
     (StdTrait::Ord, PackedFlag::Ord),
-    (StdTrait::PartialEq, PackedFlag::Eq),
-    (StdTrait::PartialOrd, PackedFlag::Ord),
+    (StdTrait::PartialEq, PackedFlag::PartialEq),
+    (StdTrait::PartialOrd, PackedFlag::PartialOrd),
 ];
 
 /// The type that needs only one bit.
@@ -179,25 +176,15 @@ const FLOATS: [&str; 2] = [
 ];
 const TEXT: &str = "String";
 
-/// What `numeric` has to generate for each of our flags.
-const FORWARDED: &[(PackedFlag, &[NumericFlag])] = &[
-    (
-        PackedFlag::Eq,
-        &[
-            NumericFlag::PartialEq,
-            NumericFlag::Eq,
-        ],
-    ),
-    (PackedFlag::External, &[NumericFlag::External]),
-    (PackedFlag::Hash, &[NumericFlag::Hash]),
-    (
-        PackedFlag::Ord,
-        &[
-            NumericFlag::PartialOrd,
-            NumericFlag::Ord,
-        ],
-    ),
-    (PackedFlag::Serde, &[NumericFlag::Serde]),
+/// The parts that `numeric` has to generate.
+const FORWARDED: [(PackedFlag, NumericFlag); 7] = [
+    (PackedFlag::PartialEq, NumericFlag::PartialEq),
+    (PackedFlag::Eq, NumericFlag::Eq),
+    (PackedFlag::Hash, NumericFlag::Hash),
+    (PackedFlag::PartialOrd, NumericFlag::PartialOrd),
+    (PackedFlag::Ord, NumericFlag::Ord),
+    (PackedFlag::Serialize, NumericFlag::Serialize),
+    (PackedFlag::Deserialize, NumericFlag::Deserialize),
 ];
 
 /// The start: turns the struct and its settings into code.
@@ -208,7 +195,7 @@ pub(crate) fn ekran(
     let PackedItem(mut item) = item;
     let repr = cfg.repr()?;
     reject_generics(&item.generics, SHAPE)?;
-    check_attributes(&item, &POSITIONS, &ITEM_ATTRS, cfg.flags)?;
+    check_attributes(&item, &POSITIONS, &ITEM_ATTRS, cfg.overlay.flags)?;
 
     let mut envelope =
         Envelope::new(&*cfg, &mut item, None::<&marker_tree::Cfg>)?;
@@ -217,7 +204,7 @@ pub(crate) fn ekran(
     let maker = Maker::new(cfg, item.ident.clone(), repr, fields)?;
 
     let declared = envelope.declared().clone();
-    if maker.cfg.flags.has(PackedFlag::ValuesStruct) {
+    if maker.cfg.overlay.flags.has(PackedFlag::ValuesStruct) {
         envelope
             .export(declared.clone(), maker.names.item(PackedName::Values))?;
     }
@@ -693,9 +680,10 @@ impl Maker {
             &numeric.get(NumericName::Items),
             &syn::Generics::default(),
         );
-        let non_zero = cfg.flags.has(PackedFlag::NonZero);
+        let non_zero = cfg.overlay.flags.has(PackedFlag::NonZero);
         if non_zero && !fields.iter().any(Field::is_backed) {
-            return cfg.explicit_span(PackedFlag::NonZero).fail(
+            return cfg.overlay.features.fail_at(
+                PackedFlag::NonZero,
                 "`non_zero` needs a field whose type can exclude zero; `bool` \
                 and primitive fields admit zero",
             );
@@ -733,7 +721,7 @@ impl Maker {
             "try_make".to_string(),
             self.numeric.get(NumericName::RawFn).to_string(),
         ];
-        if self.cfg.flags.has(PackedFlag::ValuesStruct) {
+        if self.cfg.overlay.flags.has(PackedFlag::ValuesStruct) {
             taken.push(self.names.get(PackedName::MakeFn).to_string());
             taken.push(self.names.get(PackedName::FieldsFn).to_string());
         }
@@ -995,18 +983,22 @@ impl Maker {
         &self,
         visibility: &Visibility,
     ) -> TokenStream {
-        if !self.cfg.flags.has(PackedFlag::ValuesStruct) {
+        if !self.cfg.overlay.flags.has(PackedFlag::ValuesStruct) {
             return TokenStream::new();
         }
 
         let values = self.names.get(PackedName::Values);
-        let flags = &self.cfg.flags;
+        let flags = &self.cfg.overlay.flags;
         let debug = flags
             .has(PackedFlag::Debug)
             .then(|| quote! { , ::core::fmt::Debug });
-        let eq = flags
-            .has(PackedFlag::Eq)
-            .then(|| quote! { , ::core::cmp::PartialEq, ::core::cmp::Eq });
+        let partial_eq = flags
+            .has(PackedFlag::PartialEq)
+            .then(|| quote! { , ::core::cmp::PartialEq });
+        // If you wrote `PartialEq` yourself, then only for the packed type. So
+        // this struct can't have `Eq`.
+        let eq = (partial_eq.is_some() && flags.has(PackedFlag::Eq))
+            .then(|| quote! { , ::core::cmp::Eq });
         let hash = flags
             .has(PackedFlag::Hash)
             .then(|| quote! { , ::core::hash::Hash });
@@ -1025,7 +1017,12 @@ impl Maker {
             };
         });
         let derive = derive_attr(quote! {
-            ::core::clone::Clone, ::core::marker::Copy #debug #eq #hash
+            ::core::clone::Clone,
+            ::core::marker::Copy
+            #debug
+            #partial_eq
+            #eq
+            #hash
         });
         return quote! {
             #[doc = #doc]
@@ -1109,7 +1106,7 @@ impl Maker {
 
     /// `make` and `fields`.
     fn values_fns(&self) -> Option<TokenStream> {
-        if !self.cfg.flags.has(PackedFlag::ValuesStruct) {
+        if !self.cfg.overlay.flags.has(PackedFlag::ValuesStruct) {
             return None;
         }
 
@@ -1221,7 +1218,7 @@ impl Maker {
 
     /// `Debug`. It shows the fields, not the integer.
     fn ekran_debug(&self) -> TokenStream {
-        if !self.cfg.flags.has(PackedFlag::Debug) {
+        if !self.cfg.overlay.flags.has(PackedFlag::Debug) {
             return TokenStream::new();
         }
 
@@ -1282,7 +1279,7 @@ impl Maker {
     /// The proof that the integer is never 0. For that, one field is enough
     /// whose type doesn't allow 0.
     fn non_zero_proof(&self) -> Option<TokenStream> {
-        if !self.cfg.flags.has(PackedFlag::NonZero) {
+        if !self.cfg.overlay.flags.has(PackedFlag::NonZero) {
             return None;
         }
 
@@ -1353,14 +1350,9 @@ fn numeric_cfg(
     int.primitive = &[];
     int.without_of = true;
     for (flag, forwarded) in FORWARDED {
-        if cfg.flags.has(*flag) {
-            for it in *forwarded {
-                int.flags.set(*it, true);
-            }
-        }
+        int.flags.set(forwarded, cfg.overlay.flags.has(flag));
     }
-    if cfg.flags.has(PackedFlag::NonZero) {
-        int.non_zero = NonZeroPolicy::Require;
+    if cfg.overlay.flags.has(PackedFlag::NonZero) {
         int.validation.require_non_zero(true);
     }
     int.wide.embed(&cfg.wide);
@@ -1396,10 +1388,8 @@ pub(crate) struct Cfg {
     value_name: Option<Ident>,
     /// Settings that `numeric` also knows, such as `konst` and `error`.
     wide: TypeWide,
-    /// Everything written in `with` and `without`.
-    settings: FlagSettings<PackedFlag>,
-    /// Which flags are on, with the defaults.
-    flags: PackedFlags,
+    /// Which parts are on, and the features that you wrote.
+    overlay: Resolved<PackedFlag>,
 }
 
 impl std::fmt::Debug for Cfg {
@@ -1432,20 +1422,19 @@ impl Parse for Cfg {
             hide_in: HideIn::default(),
             value_name: None,
             wide: TypeWide::default(),
-            settings: FlagSettings::default(),
-            flags: PackedFlags::default(),
+            overlay: Resolved::default(),
         };
+        let mut without = Flags::of(&[]);
         parse_inner(input, Site::Packed, |key, rest| {
+            if key == Key::Without {
+                without = parse_without(rest)?;
+                return Ok(true);
+            }
             return this.parse_attr(key, rest);
         })?;
-        this.settings.apply(&mut this.flags);
-        if let Some((true, span)) = this.settings.flag(PackedFlag::Ord)
-            && !this.flags.has(PackedFlag::Eq)
-        {
-            return span.fail("`ord` needs `eq`");
-        }
+        this.overlay.flags.remove(without);
         if let Some(name) = &this.value_name
-            && !this.flags.has(PackedFlag::ValuesStruct)
+            && !this.overlay.flags.has(PackedFlag::ValuesStruct)
         {
             return name.fail(
                 "`value_name` names the values struct, which `without = \
@@ -1466,15 +1455,12 @@ impl Cfg {
         match key {
             Key::Repr => self.repr = Some(parse_repr(rest)?),
             Key::ValueName => self.value_name = Some(rest.parse()?),
-            Key::Konst | Key::Error | Key::Noun | Key::Message => {
+            Key::Konst | Key::Error | Key::Message => {
                 return self.wide.parse_attr(key, rest);
             }
             Key::Overlay => {
-                self.wide.unsafe_requested = parse_unsafe_overlay(rest)?;
-            }
-            Key::With | Key::Without => {
-                reject_numeric_flags(rest)?;
-                self.settings.parse(rest, key == Key::With)?;
+                self.overlay = rest.parse()?;
+                self.wide.unsafe_requested = self.overlay.unsafe_requested;
             }
             // The caller writes the error for unknown settings.
             _ => return Ok(false),
@@ -1489,17 +1475,6 @@ impl Cfg {
             None => Span::call_site()
                 .fail("`packed` requires `repr = u8 | u16 | u32 | u64 | u128`"),
         };
-    }
-
-    /// Where a flag was written, for errors.
-    fn explicit_span(
-        &self,
-        flag: PackedFlag,
-    ) -> Span {
-        return self
-            .settings
-            .flag(flag)
-            .map_or_else(Span::call_site, |(_, span)| span);
     }
 }
 
@@ -1518,18 +1493,6 @@ fn parse_repr(input: ParseStream) -> syn::Result<N> {
         Some(repr) => Ok(repr),
         None => name.fail("`repr` takes `u8`, `u16`, `u32`, `u64`, or `u128`"),
     };
-}
-
-/// A better error message for flags that only `numeric` has.
-fn reject_numeric_flags(input: ParseStream) -> syn::Result<()> {
-    let fork = input.fork();
-    for ident in one_or_list::<Ident>(&fork)? {
-        let name = ident.to_string();
-        if PackedFlag::of(&name).is_none() && NumericFlag::of(&name).is_some() {
-            return ident.fail(format!("`packed` does not support `{name}`"));
-        }
-    }
-    return Ok(());
 }
 
 // =============================================================================
@@ -1586,35 +1549,35 @@ impl NameKey for PackedName {
     }
 }
 
-/// Which flags are on.
-type PackedFlags = Flags<PackedFlag>;
-
-/// Everything that can be in `with = …` and `without = …`.
+/// A part of a packed type.
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 enum PackedFlag {
     Debug,
+    PartialEq,
     Eq,
     Hash,
-    /// The struct with the values, and with it `make` and `fields`.
-    ValuesStruct,
+    PartialOrd,
+    Ord,
+    Serialize,
+    Deserialize,
     /// The integer is never 0. So an `Option` of the type needs no extra space.
     NonZero,
-    Ord,
-    /// Uses the traits of the facet crate.
-    External,
-    Serde,
+    /// The struct with the values, and with it `make` and `fields`.
+    ValuesStruct,
 }
 
 impl Flag for PackedFlag {
-    const ROWS: &'static [FlagRow<Self>] = &[
-        FlagRow::on(Self::Debug, "debug"),
-        FlagRow::on(Self::Eq, "eq"),
-        FlagRow::on(Self::Hash, "hash"),
-        FlagRow::on(Self::ValuesStruct, "values_struct"),
-        FlagRow::off(Self::NonZero, "non_zero"),
-        FlagRow::off(Self::Ord, "ord"),
-        FlagRow::on(Self::External, "external"),
-        FlagRow::off(Self::Serde, "serde"),
+    const PARTS: &'static [Part<Self>] = &[
+        Part::on(Self::Debug, "debug"),
+        Part::on(Self::PartialEq, "partial_eq").of(Group::Equality),
+        Part::on(Self::Eq, "eq").of(Group::Equality),
+        Part::on(Self::Hash, "hash").of(Group::Equality),
+        Part::off(Self::PartialOrd, "partial_ord").of(Group::Ordering),
+        Part::off(Self::Ord, "ord").of(Group::Ordering),
+        Part::off(Self::Serialize, "serialize").of(Group::Serde),
+        Part::off(Self::Deserialize, "deserialize").of(Group::Serde),
+        Part::off(Self::NonZero, "non_zero"),
+        Part::removable(Self::ValuesStruct, "values_struct"),
     ];
 
     fn index(self) -> u32 {
@@ -1622,4 +1585,4 @@ impl Flag for PackedFlag {
     }
 }
 
-assert_in_order!(<PackedFlag as Flag>::ROWS, flag);
+assert_in_order!(<PackedFlag as Flag>::PARTS, flag);

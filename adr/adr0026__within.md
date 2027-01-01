@@ -58,20 +58,20 @@ published a wrong domain, so it panics, even under `checked`.
 
 A source library and its consumer need not upgrade their procedural macros in lockstep. If each macro version owned its
 own trait, two otherwise identical domain descriptions could name unrelated Rust types. Putting the proof interface
-behind optional shared methods would recreate the problem for a library that chooses inline methods.
+beside the shared methods would recreate the problem: those traits change with the macro that implements them.
 
-**The proof interface is independent of expansion mode.** The separately versioned `no_std` crate `typekin-proof`
+**The proof interface is independent of shared behavior.** The separately versioned `no_std` crate `typekin-proof`
 defines the traits, domain types and proof rules shared across macro versions. An unavailable fact conveys no guarantee.
 Associated constants cross compiler compatibility settings without requiring constant trait calls (ADR 0010).
 Incompatible versions have distinct trait identities rather than different meanings for the same facts.
 
 **The crate holds only what macro versions must share.** Cargo unifies every compatible version of `typekin-proof` in a
 build, while each macro version pins its own expansion logic. The crate therefore holds what expansions name (the
-traits, the domain types, and the engine entry points with the types of their arguments, such as a closure proof's
-operation, overflow policy and operand) and the engines that macro expansion and constant evaluation must run
-identically. Logic only the macro uses stays in the macro, even where it reads the same types. Sharing an engine keeps
-expansion and constant evaluation in agreement; sharing macro-only logic gains nothing and would let a later compatible
-release change an older macro's proofs without a compile error.
+traits, the domain types, and the engine entry points with the types of their arguments, such as the question of a
+closure proof) and the engines that macro expansion and constant evaluation must run identically. Logic only the macro
+uses stays in the macro, even where it reads the same types. Sharing an engine keeps expansion and constant evaluation
+in agreement; sharing macro-only logic gains nothing and would let a later compatible release change an older macro's
+proofs without a compile error.
 
 ## Rejected alternatives
 
@@ -85,8 +85,8 @@ release change an older macro's proofs without a compile error.
 - **Exclusion of all floats.** Same-kind containment and exact widening require no rounding.
 - **Separate trust traits or a transferable voucher.** These separate the promise from the facts it covers. An unsafe
   publication trait also rules out safe, unvouched publishers.
-- **Proofs in the facet crate or repeated in each expansion.** The former ties proof identity to optional traits; the
-  latter repeats compilation and risks different answers from macro and constant evaluation.
+- **Proofs in the facet crate or repeated in each expansion.** The former ties proof identity to the release of the
+  shared methods; the latter repeats compilation and risks different answers from macro and constant evaluation.
 
 ## Consequences
 

@@ -40,13 +40,16 @@ use crate::machinery::carrier::{
     Carrier,
     path_of,
 };
-use crate::machinery::facet::base::Facet;
+use crate::machinery::facet::base::facet_item;
+use crate::machinery::flags::{
+    Flags,
+    Group,
+};
 use crate::machinery::friend::{
     Capability,
     FacetProtocol,
     Friend,
     Protocol,
-    ProtocolCapability,
     ProtocolFriend,
     TryMakeWith,
     emit_protocol,
@@ -71,13 +74,11 @@ use crate::machinery::lib::{
     reject_generics,
     repr_transparent,
 };
-use crate::machinery::lit::LitMacro;
 use crate::machinery::names::{
     ItemName,
     Names,
     ResolvedNames,
     generated,
-    lifetime,
 };
 use crate::machinery::runner::{
     MkErr,
@@ -96,16 +97,10 @@ use crate::typ::bitflag::cfg::{
     Cfg,
 };
 use crate::typ::bitflag::methods::{
-    self,
     BitOps,
     ENUM_FAILURES,
     EnumSite,
-    FlagMethods,
     FlagSite,
-    IterKind,
-    SERDE_FLAG_EXPECTED,
-    SERDE_FLAGS_EXPECTED,
-    SerdeRepr,
 };
 use crate::typ::numeric;
 use crate::typ::numeric::cfg::Storage;
@@ -159,17 +154,11 @@ pub(crate) fn ekran(
     // The value type is as visible as the enum. Its functions use the enum, so
     // it can't be more visible.
     let maker = Maker::new(ty, repr, attr, items, envelope.beside());
-    let lit = lit_macro(&maker, envelope.declared(), makes_value)?;
     if makes_value {
         envelope.export(outer.clone(), maker.names.item(BitflagName::Value))?;
     }
     envelope.carrier(maker.vl_name(NumericName::Items))?;
     let _taken = envelope.taken();
-    let lit_definition = lit.as_ref().map(|lit| envelope.lit_definition(lit));
-    let lit_guard = lit.as_ref().map(LitMacro::guard);
-    let lit_items = lit_definition.map(|definition| {
-        quote! { #definition #lit_guard }
-    });
     let (stream, error_names) = maker.ekran(&envelope)?;
     for name in error_names {
         envelope.export(outer.clone(), name)?;
@@ -178,7 +167,7 @@ pub(crate) fn ekran(
     return Ok(envelope.finish(
         quote! { #attributes #repr_attr },
         item,
-        quote! { #stream #lit_items },
+        stream,
     ));
 }
 
@@ -226,34 +215,6 @@ fn reject_non_unit_variants(item: &ItemEnum) -> syn::Result<()> {
     return Ok(());
 }
 
-/// The macro for literals of the value type, such as `perm_value!(3)`. It can't
-/// be used if you write the value type yourself.
-fn lit_macro(
-    maker: &Maker,
-    declared: &Visibility,
-    makes_value: bool,
-) -> syn::Result<Option<LitMacro>> {
-    let int = &maker.cfg.int;
-    return match makes_value {
-        true if int.lit_macro()? => Ok(Some(LitMacro::new(
-            &maker.vl,
-            &syn::Generics::default(),
-            declared,
-            &int.lit,
-            &maker.messages,
-            quote! { ::typekin::proof::IntKin },
-        )?)),
-        true => Ok(None),
-        false => {
-            match int.lit.requested(int.explicit_flag(NumericFlag::LitMacro)) {
-                Some(span) => span
-                    .fail("the literal macro needs the generated value type"),
-                None => Ok(None),
-            }
-        }
-    };
-}
-
 /// Derives that you can write yourself, and the flag that turns off ours. All
 /// others are always generated.
 const ITEM_ATTRS: [(zz::StdTrait, BitFlag); 2] = [
@@ -261,32 +222,20 @@ const ITEM_ATTRS: [(zz::StdTrait, BitFlag); 2] = [
     (zz::StdTrait::Hash, BitFlag::Hash),
 ];
 
-/// Text for the value type. This is written here and not by `numeric`, because
-/// it uses the names of the flags.
-struct ValueText {
+/// The parts of the value type that are written here and not by `numeric`, for
+/// example because they use the names of the flags.
+struct OwnParts {
     /// Whether there is `Display`. It can be turned on for the bitflag or in
-    /// `numeric`.
+    /// `integral = […]`.
     display: bool,
     /// Whether there is `FromStr`, for both types.
     from_str: bool,
-}
-
-/// The helper type that writes a set as text for Serde.
-const SERDE_FLAG_VALUE: &str = "__SerdeFlagValue";
-
-/// The helper type that reads a flag for Serde.
-const SERDE_FLAG_VISITOR: &str = "__SerdeFlagVisitor";
-
-/// The helper type that reads a set for Serde.
-const SERDE_VALUE_VISITOR: &str = "__SerdeFlagValueVisitor";
-
-/// The name of an iterator, if it does not come from the facet crate.
-fn iterator_name(kind: IterKind) -> Ident {
-    return generated(match kind {
-        IterKind::Items => "__IterItems",
-        IterKind::Flags => "__IterFlags",
-        IterKind::Values => "__IterValues",
-    });
+    /// Whether there is `!`, for both types.
+    not: bool,
+    /// Whether there is `Serialize` and `Deserialize`, if the bitflag has
+    /// `serde = …`.
+    serialize: bool,
+    deserialize: bool,
 }
 
 /// Which functions are `const`. Each field is `const` or nothing.
@@ -295,10 +244,6 @@ struct FlagKonst {
     value: Option<TokenStream>,
     /// `!flags`.
     not: Option<TokenStream>,
-    /// `from_name`.
-    conversion: Option<TokenStream>,
-    /// The iterators.
-    iterator: Option<TokenStream>,
 }
 
 impl FlagKonst {
@@ -313,8 +258,6 @@ impl FlagKonst {
                 Konsts::Not,
                 Konsts::Bit,
             ]),
-            conversion: konst(&[Konsts::Conversion]),
-            iterator: konst(&[Konsts::Iterator]),
         };
     }
 }
@@ -331,14 +274,10 @@ struct Maker {
     /// The flags.
     items: Vec<Ident>,
     names: ResolvedNames<BitflagName>,
-    /// The function that turns a friend into bits.
-    fn_conv: Ident,
     /// The function that returns the bits of the value type.
     raw: TokenStream,
-    /// The unsigned type of the same size, for bits written as `0x80`.
-    unsigned: N,
     konst: FlagKonst,
-    value_text: ValueText,
+    own: OwnParts,
     /// Error messages about the value type.
     messages: Messages,
     /// Error messages about the enum.
@@ -368,21 +307,18 @@ impl Maker {
         let names = names.resolve(ty.clone());
         let vl = names.get(BitflagName::Value);
         let raw = quote! { #vl::raw };
-        let value_text = Self::override_nested(&mut cfg);
+        let own = Self::override_nested(&mut cfg);
         // For error messages: what a text must look like.
         cfg.int.syntax = Some(format!("{} names and hex bits", ty.unraw()));
         let messages = cfg.int.messages(&vl, Num::Int(el));
-        let enum_messages =
-            Messages::new(&ty, None, String::new(), &zz::Wording::default());
+        let enum_messages = Messages::new(&ty, None, String::new(), None);
         let parse_error = cfg.int.wide.error.named().map(|_| {
             return integral_name(&vl, NumericName::ParseError);
         });
         let mut this = Self {
-            fn_conv: names.get(BitflagName::Conversion),
             raw,
-            unsigned: el.unsigned(),
             konst: FlagKonst::new(&cfg.int),
-            value_text,
+            own,
             messages,
             enum_messages,
             parse_error,
@@ -403,11 +339,18 @@ impl Maker {
 
     /// Changes the settings of the value type: what this file writes itself is
     /// turned off there.
-    fn override_nested(cfg: &mut Cfg) -> ValueText {
-        let value_text = ValueText {
-            display: cfg.int.flags.has(NumericFlag::Display)
-                || cfg.bit.has(BitFlag::Display),
-            from_str: cfg.int.flags.has(NumericFlag::FromStr),
+    fn override_nested(cfg: &mut Cfg) -> OwnParts {
+        let (on, without) = (cfg.int.flags, cfg.int.without);
+        // What only the settings of the bitflag turn on must still give way to
+        // the `without` of the value type.
+        let own = OwnParts {
+            display: on.has(NumericFlag::Display)
+                || (cfg.bit.has(BitFlag::Display)
+                    && !without.has(NumericFlag::Display)),
+            from_str: on.has(NumericFlag::FromStr),
+            not: on.has(NumericFlag::MathNot),
+            serialize: !without.has(NumericFlag::Serialize),
+            deserialize: !without.has(NumericFlag::Deserialize),
         };
         // By default the storage is the primitive. There is also no
         // `make_clamped`, because no set of flags is "nearest" to another.
@@ -423,13 +366,10 @@ impl Maker {
         ] {
             flags.set(flag, false);
         }
-        flags.clear(NumericFlag::CLAMPED);
-        if cfg.serde.is_some() {
-            flags.set(NumericFlag::Serde, false);
-        }
+        flags.remove(Flags::group(Group::Clamped));
         cfg.int.user_declared = !cfg.bit.has(BitFlag::MakeValue);
 
-        return value_text;
+        return own;
     }
 
     /// Makes both types friends of each other, so that `flag | set` and
@@ -539,13 +479,12 @@ impl Maker {
             let vl_impls = self.ekran_vl_impls();
             let ty_impl = self.ekran_ty_impl();
             let ty_impls = self.ekran_ty_impls();
-            let iter_impl = self.ekran_iter();
             let facet_flags = self.make_facet_flags();
             let facet_imports = self.facet_imports();
             let friends = self.ekran_friendship();
             let vl_display = self.vl_display_impl();
             let (from_str, parse_error) = self.ekran_from_str(&validation);
-            let serde_impls = self.ekran_serde(&validation);
+            let serde_impls = self.ekran_serde();
             let before = quote! {
                 #facet_imports
 
@@ -561,8 +500,6 @@ impl Maker {
                 #ty_impl
 
                 #ty_impls
-
-                #iter_impl
 
                 #facet_flags
 
@@ -665,24 +602,18 @@ impl Maker {
 
     /// Whether the methods are written into both types. Otherwise they only
     /// come from the traits of the facet crate. On stable, a trait can't have
-    /// `const` functions, so these are always written.
+    /// `const` functions, so there they are written too.
     fn inline_values(&self) -> bool {
-        return self.cfg.int.facet().is_none()
-            || (self.konst.value.is_some()
-                && !self.cfg.int.konst_for(&[Konsts::Facet]));
+        return self.konst.value.is_some()
+            && !self.cfg.int.konst_for(&[Konsts::Facet]);
     }
 
     /// The constants and methods of the value type.
     fn ekran_vl_impl(&self) -> TokenStream {
         let vl = &self.vl;
         let named = self.vl_named_values();
-        let methods = self.inline_values().then(|| {
-            let target = match self.cfg.int.facet() {
-                None => FlagMethods::Inline,
-                Some(_) => FlagMethods::Stable,
-            };
-            return self.inline_site().methods(target);
-        });
+        let methods =
+            self.inline_values().then(|| self.inline_site().methods());
 
         return quote! {
             impl #vl {
@@ -701,8 +632,6 @@ impl Maker {
         return FlagSite {
             visibility: Some(quote! { pub }),
             konst: self.konst.value.clone(),
-            konst_conversion: self.konst.conversion.clone(),
-            konst_iterator: self.konst.iterator.clone(),
             track_caller: self.track_retain(),
             track_rejecting: self.track_rejecting(),
             raw: quote! { #el },
@@ -712,9 +641,6 @@ impl Maker {
             try_from_bits: self.vl_try_from_bits_body(),
             known: quote! { #known },
             zero: quote! { 0 },
-            iter_flags: iterator_name(IterKind::Flags).into_token_stream(),
-            iter_values: iterator_name(IterKind::Values).into_token_stream(),
-            items: quote! { #ty::iter() },
             ops: BitOps { int: None },
         };
     }
@@ -780,15 +706,12 @@ impl Maker {
     }
 
     /// Makes a value of bits that were already checked.
-    fn vl_of_bits(
-        &self,
-        constructor: TokenStream,
-    ) -> TokenStream {
+    fn vl_of_bits(&self) -> TokenStream {
         let unstorable = self.messages.panic(self.storage.unstorable());
         let storage = self
             .storage
             .storage_expression(quote! { bits }, &unstorable);
-        return quote! { #constructor(#storage) };
+        return quote! { Self(#storage) };
     }
 
     /// The body of `from_bits_retain`. It panics if the bits are not valid.
@@ -838,93 +761,16 @@ impl Maker {
         return FnAttrs::of(panics, Output::Unmarked).track_caller;
     }
 
-    /// The code that writes a set as text: `Read | Write | 0x80`. The last part
-    /// is what belongs to no flag.
-    fn flag_format_body(
-        &self,
-        bits: TokenStream,
-    ) -> TokenStream {
-        let ty = &self.ty;
-        if let Some(facet) = self.cfg.int.facet() {
-            let flags = facet.item("flags");
-            return quote! {
-                return #flags::format::<#ty>(#bits, formatter);
-            };
-        }
-        let unsigned = &self.unsigned;
-        return methods::format_body(
-            &quote! { #ty },
-            &bits,
-            &BitOps { int: None },
-            |remaining| quote! { #remaining as #unsigned },
-        );
-    }
-
-    /// The code that reads this text again and checks the result. `fail` is the
-    /// error, and `ok` the value.
-    fn flag_parse_body(
-        &self,
-        validation: &zz::Validation,
-        fail: impl Fn(Failure) -> TokenStream,
-        ok: TokenStream,
-    ) -> TokenStream {
-        let ty = &self.ty;
-        let el = &self.el;
-        let unsigned = &self.unsigned;
-        let parsed = validation.construct(
-            zz::Check::Validate,
-            zz::OnInvalid::Err(fail(Failure::Value)),
-            ok,
-        );
-        let parts = match self.cfg.int.facet() {
-            Some(facet) => {
-                let flags = facet.item("flags");
-                let rejected = fail(Failure::Syntax);
-                quote! {
-                    let bits = match #flags::parse::<#ty>(source) {
-                        ::core::result::Result::Ok(bits) => bits,
-                        ::core::result::Result::Err(_) => {
-                            return ::core::result::Result::Err(#rejected);
-                        }
-                    };
-                }
-            }
-            None => methods::parse_body(
-                &quote! { #ty },
-                &quote! { #el },
-                &quote! { 0 },
-                &BitOps { int: None },
-                |_| fail(Failure::Syntax),
-                |hex, invalid| {
-                    return quote! {
-                        match <#unsigned>::from_str_radix(#hex, 16) {
-                            ::core::result::Result::Ok(value) => {
-                                value as #el
-                            }
-                            ::core::result::Result::Err(_) => {
-                                return ::core::result::Result::Err(#invalid);
-                            }
-                        }
-                    };
-                },
-            ),
-        };
-
-        return quote! {
-            #parts
-
-            #parsed
-        };
-    }
-
-    /// `Display` for the value type.
+    /// `Display` for the value type: `Read | Write | 0x80`. The last part is
+    /// what belongs to no flag.
     fn vl_display_impl(&self) -> Option<TokenStream> {
-        if !self.value_text.display {
+        if !self.own.display {
             return None;
         }
 
+        let ty = &self.ty;
         let vl = &self.vl;
-        let body = self.flag_format_body(quote! { self.bits() });
+        let flags = facet_item("flags");
         return Some(quote! {
             impl ::core::fmt::Display for #vl {
                 #[inline(always)]
@@ -932,7 +778,7 @@ impl Maker {
                     &self,
                     formatter: &mut ::core::fmt::Formatter<'_>,
                 ) -> ::core::fmt::Result {
-                    #body
+                    return #flags::format::<#ty>(self.bits(), formatter);
                 }
             }
         });
@@ -945,7 +791,7 @@ impl Maker {
         &self,
         validation: &zz::Validation,
     ) -> (Option<TokenStream>, Option<(TokenStream, Ident)>) {
-        if !self.value_text.from_str {
+        if !self.own.from_str {
             return (None, None);
         }
 
@@ -955,10 +801,11 @@ impl Maker {
             Some(name) => quote! { #name },
             None => quote! { () },
         };
-        let body = self.flag_parse_body(
-            validation,
-            |_| error.clone(),
-            self.vl_of_bits(quote! { Self }),
+        let flags = facet_item("flags");
+        let parsed = validation.construct(
+            zz::Check::Validate,
+            zz::OnInvalid::Err(error.clone()),
+            self.vl_of_bits(),
         );
         let impls = quote! {
             impl ::core::str::FromStr for #ty {
@@ -979,7 +826,14 @@ impl Maker {
                 fn from_str(
                     source: &::core::primitive::str,
                 ) -> ::core::result::Result<Self, Self::Err> {
-                    #body
+                    let bits = match #flags::parse::<#ty>(source) {
+                        ::core::result::Result::Ok(bits) => bits,
+                        ::core::result::Result::Err(_) => {
+                            return ::core::result::Result::Err(#error);
+                        }
+                    };
+
+                    #parsed
                 }
             }
         };
@@ -996,279 +850,45 @@ impl Maker {
         return (Some(impls), parse_error);
     }
 
-    /// `Serialize` and `Deserialize` for both types.
-    fn ekran_serde(
-        &self,
-        validation: &zz::Validation,
-    ) -> TokenStream {
+    /// `Serialize` and `Deserialize` for both types. The facet crate does the
+    /// work.
+    fn ekran_serde(&self) -> TokenStream {
         let Some(repr) = self.cfg.serde
         else {
             return TokenStream::new();
         };
-        let (bodies, helpers) = match self.cfg.int.facet() {
-            Some(facet) => {
-                (self.facet_serde_bodies(facet, repr), TokenStream::new())
-            }
-            None => {
-                let flag_value = self.serde_flag_value();
-                let visitors = self.serde_visitors(validation);
-                (
-                    [
-                        self.serde_ty_bodies(repr),
-                        self.serde_vl_bodies(repr, validation),
-                    ],
-                    quote! {
-                        #flag_value
-                        #visitors
-                    },
-                )
-            }
-        };
-        let [
-            (ty_serialized, ty_deserialized),
-            (vl_serialized, vl_deserialized),
-        ] = bodies;
-        let ty_impls =
-            zz::serde_impls(&self.ty, &ty_serialized, Some(&ty_deserialized));
-        let vl_impls =
-            zz::serde_impls(&self.vl, &vl_serialized, Some(&vl_deserialized));
-
-        return quote! {
-            #helpers
-            #ty_impls
-            #vl_impls
-        };
-    }
-
-    /// The same with the facet crate, which does the work.
-    fn facet_serde_bodies(
-        &self,
-        facet: Facet,
-        repr: SerdeRepr,
-    ) -> [(TokenStream, TokenStream); 2] {
-        let serde = facet.item("serde");
+        let serde = facet_item("serde");
         let variant = repr.variant();
         let repr = quote! { #serde::FlagRepr::#variant };
         return [
-            (quote! { serialize_flag }, quote! { deserialize_flag }),
-            (quote! { serialize_flags }, quote! { deserialize_flags }),
+            (
+                &self.ty,
+                ("serialize_flag", true),
+                ("deserialize_flag", true),
+            ),
+            (
+                &self.vl,
+                ("serialize_flags", self.own.serialize),
+                ("deserialize_flags", self.own.deserialize),
+            ),
         ]
-        .map(|(serialize, deserialize)| {
-            return (
-                quote! { return #serde::#serialize(self, serializer, #repr); },
-                quote! { return #serde::#deserialize(deserializer, #repr); },
+        .into_iter()
+        .map(|(ty, (serialize, writes), (deserialize, reads))| {
+            let serialize = format_ident!("{serialize}");
+            let deserialize = format_ident!("{deserialize}");
+            let serialized = writes.then(|| {
+                quote! { return #serde::#serialize(self, serializer, #repr); }
+            });
+            let deserialized = reads.then(|| {
+                quote! { return #serde::#deserialize(deserializer, #repr); }
+            });
+            return zz::serde_impls(
+                ty,
+                serialized.as_ref(),
+                deserialized.as_ref(),
             );
-        });
-    }
-
-    /// A helper type that writes a set as text. It is needed because the value
-    /// type may have no `Display`.
-    fn serde_flag_value(&self) -> TokenStream {
-        let vl = &self.vl;
-        let body = self.flag_format_body(quote! { self.0.bits() });
-        let text = generated(SERDE_FLAG_VALUE);
-
-        return quote! {
-            struct #text(#vl);
-
-            impl ::core::fmt::Display for #text {
-                #[inline(always)]
-                fn fmt(
-                    &self,
-                    formatter: &mut ::core::fmt::Formatter<'_>,
-                ) -> ::core::fmt::Result {
-                    #body
-                }
-            }
-        };
-    }
-
-    /// Two helper types that read a flag or a set from text.
-    fn serde_visitors(
-        &self,
-        validation: &zz::Validation,
-    ) -> TokenStream {
-        let ty = &self.ty;
-        let vl = &self.vl;
-        let serde_error = generated("__E");
-        let de = lifetime("__de");
-        let flag_visitor = generated(SERDE_FLAG_VISITOR);
-        let value_visitor = generated(SERDE_VALUE_VISITOR);
-        let body = self.flag_parse_body(
-            validation,
-            |failure| {
-                let head = self.messages.head(failure);
-                return quote! {
-                    #serde_error::custom(::core::format_args!("{}{}", #head, source))
-                };
-            },
-            self.vl_of_bits(quote! { #vl }),
-        );
-        let unknown = self.enum_messages.head(Failure::FlagName);
-
-        return quote! {
-            struct #flag_visitor;
-
-            impl<#de> ::serde::de::Visitor<#de> for #flag_visitor {
-                type Value = #ty;
-
-                #[inline(always)]
-                fn expecting(
-                    &self,
-                    formatter: &mut ::core::fmt::Formatter<'_>,
-                ) -> ::core::fmt::Result {
-                    return formatter.write_str(#SERDE_FLAG_EXPECTED);
-                }
-
-                #[inline(always)]
-                fn visit_str<#serde_error>(
-                    self,
-                    value: &::core::primitive::str,
-                ) -> ::core::result::Result<Self::Value, #serde_error>
-                where
-                    #serde_error: ::serde::de::Error,
-                {
-                    return #ty::from_name(value).ok_or_else(|| {
-                        #serde_error::custom(::core::format_args!(
-                            "{}{}",
-                            #unknown,
-                            value,
-                        ))
-                    });
-                }
-            }
-
-            struct #value_visitor;
-
-            impl<#de> ::serde::de::Visitor<#de> for #value_visitor {
-                type Value = #vl;
-
-                #[inline(always)]
-                fn expecting(
-                    &self,
-                    formatter: &mut ::core::fmt::Formatter<'_>,
-                ) -> ::core::fmt::Result {
-                    return formatter.write_str(
-                        #SERDE_FLAGS_EXPECTED,
-                    );
-                }
-
-                #[inline(always)]
-                fn visit_str<#serde_error>(
-                    self,
-                    source: &::core::primitive::str,
-                ) -> ::core::result::Result<Self::Value, #serde_error>
-                where
-                    #serde_error: ::serde::de::Error,
-                {
-                    #body
-                }
-            }
-        };
-    }
-
-    /// Serde for the enum: the name or the number.
-    fn serde_ty_bodies(
-        &self,
-        repr: SerdeRepr,
-    ) -> (TokenStream, TokenStream) {
-        let el = &self.el;
-        let deserializer = generated("__D");
-        let de = lifetime("__de");
-        let visitor = generated(SERDE_FLAG_VISITOR);
-        let undeclared = self.enum_messages.head(Failure::FlagValue);
-        let serialize_as_name =
-            repr.names(quote! { serializer.is_human_readable() });
-        let deserialize_as_name =
-            repr.names(quote! { deserializer.is_human_readable() });
-        let serialized = quote! {
-            if #serialize_as_name {
-                return serializer.serialize_str(self.name());
-            }
-            return <#el as ::serde::Serialize>::serialize(
-                &self.raw(),
-                serializer,
-            );
-        };
-        let deserialized = quote! {
-            if #deserialize_as_name {
-                return deserializer.deserialize_str(#visitor);
-            }
-
-            let bits =
-                <#el as ::serde::Deserialize<#de>>::deserialize(
-                    deserializer,
-                )?;
-            let items = Self::items();
-            let mut index = 0;
-            while index < items.len() {
-                let flag = items[index];
-                if flag.raw() == bits {
-                    return ::core::result::Result::Ok(flag);
-                }
-                index += 1;
-            }
-            return ::core::result::Result::Err(
-                <#deserializer::Error as ::serde::de::Error>::custom(
-                    ::core::format_args!(
-                        "{}{}",
-                        #undeclared,
-                        bits,
-                    ),
-                ),
-            );
-        };
-        return (serialized, deserialized);
-    }
-
-    /// Serde for the value type: the names or the bits.
-    fn serde_vl_bodies(
-        &self,
-        repr: SerdeRepr,
-        validation: &zz::Validation,
-    ) -> (TokenStream, TokenStream) {
-        let el = &self.el;
-        let deserializer = generated("__D");
-        let de = lifetime("__de");
-        let text = generated(SERDE_FLAG_VALUE);
-        let visitor = generated(SERDE_VALUE_VISITOR);
-        let serialize_as_name =
-            repr.names(quote! { serializer.is_human_readable() });
-        let deserialize_as_name =
-            repr.names(quote! { deserializer.is_human_readable() });
-        let head = self.messages.head(Failure::Value);
-        let deserialized = validation.construct(
-            zz::Check::Validate,
-            zz::OnInvalid::Err(quote! {
-                <#deserializer::Error as ::serde::de::Error>::custom(
-                    ::core::format_args!("{}{}", #head, bits),
-                )
-            }),
-            self.vl_of_bits(quote! { Self }),
-        );
-        let serialized = quote! {
-            if #serialize_as_name {
-                return serializer.collect_str(&#text(*self));
-            }
-            return <#el as ::serde::Serialize>::serialize(
-                &self.bits(),
-                serializer,
-            );
-        };
-        let deserialized = quote! {
-            if #deserialize_as_name {
-                return deserializer.deserialize_str(
-                    #visitor,
-                );
-            }
-
-            let bits =
-                <#el as ::serde::Deserialize<#de>>::deserialize(
-                    deserializer,
-                )?;
-            #deserialized
-        };
-        return (serialized, deserialized);
+        })
+        .collect();
     }
 
     /// `From` and `!` for the value type.
@@ -1277,6 +897,19 @@ impl Maker {
         let vl = &self.vl;
         let konst = &self.konst.not;
         let track_caller = self.track_retain();
+        let not = self.own.not.then(|| {
+            return quote! {
+                #konst impl ::core::ops::Not for #vl {
+                    type Output = Self;
+
+                    #[inline(always)]
+                    #track_caller
+                    fn not(self) -> Self::Output {
+                        return self.complemented();
+                    }
+                }
+            };
+        });
 
         return quote! {
             impl ::core::convert::From<#ty> for #vl {
@@ -1287,55 +920,11 @@ impl Maker {
                 }
             }
 
-            #konst impl ::core::ops::Not for #vl {
-                type Output = Self;
-
-                #[inline(always)]
-                #track_caller
-                fn not(self) -> Self::Output {
-                    return self.complemented();
-                }
-            }
+            #not
         };
     }
 
     // ---------------------------------
-
-    /// The iterators of the enum. With the facet crate they are in a trait.
-    fn ty_iterators(&self) -> TokenStream {
-        if self.cfg.int.facet().is_some() {
-            return TokenStream::new();
-        }
-        let vl = &self.vl;
-        let iterator_konst = &self.konst.iterator;
-        let known = known();
-        let iter_items = iterator_name(IterKind::Items);
-        let iter_values = iterator_name(IterKind::Values);
-
-        return quote! {
-            #[inline(always)]
-            pub #iterator_konst fn iter(
-            ) -> impl ::core::iter::Iterator<Item = Self> {
-                return #iter_items { index: 0 };
-            }
-
-            #[inline(always)]
-            pub #iterator_konst fn iter_values(
-            ) -> impl ::core::iter::Iterator<Item = #vl> {
-                return #iter_values {
-                    source: #known,
-                    remaining: #known,
-                    index: 0,
-                };
-            }
-
-            #[inline(always)]
-            pub fn iter_defined_names(
-            ) -> impl ::core::iter::Iterator<Item = (&'static ::core::primitive::str, #vl)> {
-                return #vl::iter_defined_names();
-            }
-        };
-    }
 
     /// How the enum's functions that return a set look for this type.
     fn enum_site(&self) -> EnumSite {
@@ -1355,9 +944,9 @@ impl Maker {
         };
     }
 
-    /// `name`, `items`, `raw` and `from_name`. They are methods of the enum
-    /// (`inherent`), or belong to the trait `FlagEnum`. If both exist, the
-    /// trait calls the methods.
+    /// `name`, `items` and `raw`. They are methods of the enum (`inherent`), or
+    /// belong to the trait `FlagEnum`, which also has `from_name`. If both
+    /// exist, the trait calls the methods.
     fn ty_required(
         &self,
         inherent: bool,
@@ -1367,29 +956,25 @@ impl Maker {
         let visibility = inherent.then(|| quote! { pub });
         let must_use = inherent.then(|| quote! { #[must_use] });
         let konst = self.konst.value.as_ref().filter(|_| inherent);
-        let from_name =
-            (!inherent || self.cfg.int.facet().is_none()).then(|| {
-                let from_konst =
-                    self.konst.conversion.as_ref().filter(|_| inherent);
-                let arms = self.items.iter().map(|it| {
-                    let name = it.unraw().to_string();
-                    return quote! {
-                        #name => ::core::option::Option::Some(#ty::#it),
-                    };
-                });
+        let from_name = (!inherent).then(|| {
+            let arms = self.items.iter().map(|it| {
+                let name = it.unraw().to_string();
                 return quote! {
-                    #must_use
-                    #[inline(always)]
-                    #visibility #from_konst fn from_name(
-                        name: &::core::primitive::str,
-                    ) -> ::core::option::Option<Self> {
-                        return match name {
-                            #(#arms)*
-                            _ => ::core::option::Option::None,
-                        };
-                    }
+                    #name => ::core::option::Option::Some(#ty::#it),
                 };
             });
+            return quote! {
+                #[inline(always)]
+                fn from_name(
+                    name: &::core::primitive::str,
+                ) -> ::core::option::Option<Self> {
+                    return match name {
+                        #(#arms)*
+                        _ => ::core::option::Option::None,
+                    };
+                }
+            };
+        });
         if !inherent && self.inline_values() {
             return quote! {
                 #[inline(always)]
@@ -1466,7 +1051,6 @@ impl Maker {
         let konst = &self.konst.value;
         let track_caller = self.track_retain();
         let required = self.ty_required(true);
-        let iterators = self.ty_iterators();
         let site = self.enum_site();
         let (all, inserted) = (site.all(), site.inserted());
         let delegates = site.delegates();
@@ -1483,8 +1067,6 @@ impl Maker {
                 }
 
                 #all
-
-                #iterators
 
                 #inserted
 
@@ -1583,29 +1165,12 @@ impl Maker {
         let ty = &self.ty;
         let value = &self.vl;
         let parameter = generated("__T");
-        let (seal, bit_capability, conversion) = match self.root_facet() {
-            Some(facet) => {
-                let seal = facet.path("Seal", value);
-                (
-                    seal.clone(),
-                    facet.path("Bit", value),
-                    quote! { <#parameter as #seal>::conversion },
-                )
-            }
-            None => {
-                let seal = self.names.get(BitflagName::SealTrait);
-                let fn_conv = &self.fn_conv;
-                let bit = self.names.get(BitflagName::BitTrait);
-                (
-                    quote! { #seal },
-                    quote! { #bit },
-                    quote! { #seal::#fn_conv },
-                )
-            }
-        };
+        let facet = self.root_facet();
+        let seal = facet.path("Seal", value);
+        let bit_capability = facet.path("Bit", value);
         let is_konst = self.cfg.int.konst_for(&op.konsts());
         let konst = Konst::konst(is_konst);
-        let bounds = Konst::bound(is_konst, seal);
+        let bounds = Konst::bound(is_konst, seal.clone());
         let operator = format_ident!("{}", op.trait_name);
         let method = format_ident!("{}", op.method);
         let symbol = op.token();
@@ -1620,7 +1185,7 @@ impl Maker {
                 #[inline(always)]
                 #track_caller
                 fn #method(self, rhs: #parameter) -> Self::Output {
-                    let rhs = #conversion(rhs);
+                    let rhs = <#parameter as #seal>::conversion(rhs);
                     return #value::from_bits_retain(self.raw() #symbol rhs);
                 }
             }
@@ -1681,6 +1246,9 @@ impl Maker {
 
     /// `!flag`: a set of all other flags.
     fn ty_not_impl(&self) -> TokenStream {
+        if !self.own.not {
+            return TokenStream::new();
+        }
         let ty = &self.ty;
         let value = &self.vl;
         let konst = &self.konst.not;
@@ -1701,88 +1269,8 @@ impl Maker {
 
     // ---------------------------------
 
-    /// The iterators. With the facet crate they come from there.
-    fn ekran_iter(&self) -> TokenStream {
-        if self.cfg.int.facet().is_some() {
-            return TokenStream::new();
-        }
-        let ty = &self.ty;
-        let vl = &self.vl;
-        let el = &self.el;
-        let konst = &self.konst.iterator;
-        let ops = BitOps { int: None };
-        let [
-            items,
-            flags,
-            values,
-        ] = [
-            IterKind::Items,
-            IterKind::Flags,
-            IterKind::Values,
-        ]
-        .map(|kind| {
-            return methods::iter_fns(
-                kind,
-                &quote! { #ty },
-                &quote! { 0 },
-                &ops,
-                &quote! { #vl::try_make },
-            );
-        });
-        let [
-            iter_items,
-            iter_flags,
-            iter_values,
-        ] = [
-            IterKind::Items,
-            IterKind::Flags,
-            IterKind::Values,
-        ]
-        .map(iterator_name);
-
-        return quote! {
-            struct #iter_items {
-                index: ::core::primitive::usize,
-            }
-
-            #konst impl ::core::iter::Iterator for #iter_items {
-                type Item = #ty;
-
-                #items
-            }
-
-            struct #iter_flags {
-                source: #el,
-                remaining: #el,
-                index: ::core::primitive::usize,
-            }
-
-            #konst impl ::core::iter::Iterator for #iter_flags {
-                type Item = #ty;
-
-                #flags
-            }
-
-            struct #iter_values {
-                source: #el,
-                remaining: #el,
-                index: ::core::primitive::usize,
-            }
-
-            #konst impl ::core::iter::Iterator for #iter_values {
-                type Item = #vl;
-
-                #values
-            }
-        };
-    }
-
     /// The traits of the facet crate for both types.
     fn make_facet_flags(&self) -> TokenStream {
-        let Some(facet) = self.cfg.int.facet()
-        else {
-            return TokenStream::new();
-        };
         let ty = &self.ty;
         let vl = &self.vl;
         let el = &self.el;
@@ -1798,7 +1286,7 @@ impl Maker {
             "FlagSet",
             "FlagSetNonConst",
         ]
-        .map(|it| facet.item(it));
+        .map(facet_item);
         let required = self.ty_required(false);
         let failures = ENUM_FAILURES.iter().map(|it| {
             let name = format_ident!("{}", it.name);
@@ -1829,17 +1317,13 @@ impl Maker {
 
     /// Imports these traits, if the generated code calls their methods.
     fn facet_imports(&self) -> TokenStream {
-        let Some(facet) = self.cfg.int.facet()
-        else {
-            return TokenStream::new();
-        };
         let inline = self.inline_values();
-        let flag_enum = (!inline || self.value_text.from_str).then(|| {
-            let path = facet.item("FlagEnum");
+        let flag_enum = (!inline || self.own.from_str).then(|| {
+            let path = facet_item("FlagEnum");
             return quote! { use #path as _; };
         });
         let flag_set = (!inline).then(|| {
-            let path = facet.item("FlagSet");
+            let path = facet_item("FlagSet");
             return quote! { use #path as _; };
         });
         return quote! {
@@ -1858,32 +1342,18 @@ impl Maker {
             .iter()
             .map(|friend| self.protocol_friend(friend))
             .vec();
-        let facet = self.root_facet();
         // The traits of the facet crate need the value type here.
-        let target = match &facet {
-            Some(_) => &self.vl,
-            None => &self.ty,
-        };
-
+        let target = &self.vl;
         let proofs = self.friend_proofs();
         let protocol = emit_protocol(Protocol {
             target: quote! { #target },
             generics: syn::Generics::default(),
             relation,
-            seal: self.names.get(BitflagName::SealTrait),
-            conversion: self.fn_conv.clone(),
-            capabilities: vec![
-                ProtocolCapability {
-                    capability: Capability::Bit,
-                    name: self.names.get(BitflagName::BitTrait),
-                },
-            ],
             friends,
-            emit_seal: true,
             target_conversion: None,
             construction: None,
             konst: self.cfg.int.konst_for(&[Konsts::Friendship]),
-            facet,
+            facet: self.root_facet(),
         })
         .tokens;
         return quote! { #proofs #protocol };
@@ -1910,13 +1380,10 @@ impl Maker {
     /// The facet crate's traits for the friends of the enum. They have their
     /// own token, so that they are not mixed up with the friends of the value
     /// type (ADR 0038).
-    fn root_facet(&self) -> Option<FacetProtocol> {
-        return self.cfg.int.facet().map(|facet| {
-            return FacetProtocol {
-                facet,
-                token: self.names.get(BitflagName::Token),
-            };
-        });
+    fn root_facet(&self) -> FacetProtocol {
+        return FacetProtocol {
+            token: self.names.get(BitflagName::Token),
+        };
     }
 
     /// One friend: what it can do, and how it becomes bits.
@@ -1928,14 +1395,10 @@ impl Maker {
             .capabilities
             .iter()
             .map(|written| {
-                let capability = Capability::of(written)
+                return Capability::of(written)
                     .expect("bitflag root capabilities are validated");
-                // Errors should point to what you wrote.
-                let mut name = self.names.get(BitflagName::BitTrait);
-                name.set_span(written.span());
-                return (name, capability);
             })
-            .collect::<Vec<_>>();
+            .vec();
         let relation = &self.el;
         let conversion = match &friend.conv {
             Some(conv) => {

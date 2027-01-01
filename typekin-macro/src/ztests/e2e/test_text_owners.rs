@@ -302,7 +302,7 @@ mod constness {
     use super::*;
 
     #[test]
-    fn static_str_literal_macro_builds_a_constant() {
+    fn static_str_literal_builds_a_constant() {
         assert_eq!(HTTP.as_str(), "http");
     }
 
@@ -338,12 +338,6 @@ mod constness {
         let moved = StringTag::try_from_str("abc").unwrap();
         assert_eq!(NightlyString::of(moved).as_str(), "abc");
         assert_eq!(NightlyArc::try_from_str("abc").unwrap().len(), 3);
-    }
-
-    #[test]
-    fn owned_literal_macros_build_at_runtime() {
-        assert_eq!(box_tag!("abc").as_str(), "abc");
-        assert_eq!(arc_tag!("abc").as_str(), "abc");
     }
 }
 

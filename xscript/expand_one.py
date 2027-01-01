@@ -19,7 +19,7 @@ takes about a second.
 `TYPEKIN_UNSAFE=always_required` in the environment.
 
 `--summary` lists, per generated module, the inherent items of each type
-(the type's API and handle, the carrier's helpers), the remaining
+(the type's API, the carrier's helpers), the remaining
 `use super::*` imports, and every `__`-prefixed identifier with its count,
 then the items at the call site. It reads rustc's pretty-printed output with
 a small lexer, so it is a reading aid, not a parser of record.

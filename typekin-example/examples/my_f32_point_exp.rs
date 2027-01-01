@@ -280,6 +280,18 @@ mod __position {
             pub const fn try_make(it: f32) -> Result<Self, f32> {
                 return Ok(PositionItems::or_panic(it));
             }
+            #[doc(hidden)]
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn __make_or_panic(value: f32) -> Self {
+                return match Self::try_make(value) {
+                    Ok(value) => value,
+                    Err(_) => {
+                        core::panic!("Position: value rejected")
+                    }
+                };
+            }
         }
         impl PositionItems {
             #[must_use]
@@ -294,8 +306,7 @@ mod __position {
                     typekin::proof::FloatKind::F32,
                 )
                 .with_extremes(Self(-f32::INFINITY), Self(f32::INFINITY))
-                .with_domain_dsl("_")
-                .with_declaration(10595397438388322159u64);
+                .with_domain_dsl("_");
         }
         impl AsRef<f32> for Position {
             #[inline(always)]
@@ -425,6 +436,26 @@ mod __position {
                 return T::apply_sub(self, rhs);
             }
         }
+        impl core::fmt::LowerExp for Position {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                let raw = Self::raw(*self);
+                return core::fmt::LowerExp::fmt(&raw, f);
+            }
+        }
+        impl core::fmt::UpperExp for Position {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                let raw = Self::raw(*self);
+                return core::fmt::UpperExp::fmt(&raw, f);
+            }
+        }
         #[cfg(any(target_arch = "aarch64", target_arch = "arm"))]
         impl PartialOrd for Position {
             #[inline(always)]
@@ -463,26 +494,6 @@ mod __position {
                 rhs: &Self,
             ) -> bool {
                 return Self::raw(*self) >= Self::raw(*rhs);
-            }
-        }
-        impl core::fmt::LowerExp for Position {
-            #[inline(always)]
-            fn fmt(
-                &self,
-                f: &mut core::fmt::Formatter<'_>,
-            ) -> core::fmt::Result {
-                let raw = Self::raw(*self);
-                return core::fmt::LowerExp::fmt(&raw, f);
-            }
-        }
-        impl core::fmt::UpperExp for Position {
-            #[inline(always)]
-            fn fmt(
-                &self,
-                f: &mut core::fmt::Formatter<'_>,
-            ) -> core::fmt::Result {
-                let raw = Self::raw(*self);
-                return core::fmt::UpperExp::fmt(&raw, f);
             }
         }
         impl typekin::facet::Typekin for Position {

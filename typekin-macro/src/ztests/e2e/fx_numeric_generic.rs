@@ -2,17 +2,20 @@
 
 use core::marker::PhantomData;
 
+#[cfg(feature = "nightly")]
+use typekin::prelude::*;
+
 use crate::*;
 
 pub(crate) struct NotTraits;
 
-#[typekin::integral(with = [display, serde, primitive_left])]
+#[typekin::integral(overlay = [display, serde, primitive_left])]
 pub(crate) struct Tagged<T: ?Sized = NotTraits>(u32);
 
 #[typekin::integral]
 pub(crate) struct Untagged(u32);
 
-#[typekin::integral(with = [display, serde, primitive_left])]
+#[typekin::integral(overlay = [display, serde, primitive_left])]
 pub(crate) struct Mixed<
     'de,
     T,
@@ -39,7 +42,7 @@ pub(crate) struct ConstTagged<const BYTE: u8 = 3, const SYMBOL: char = 'x'>(
 #[typekin::integral(domain = 1..)]
 pub(crate) struct Positive<T>(u16);
 
-#[typekin::integral(overlay = wrapping {})]
+#[typekin::integral(overlay = wrapping)]
 pub(crate) struct Wrapped<T>(u8);
 
 pub(crate) struct CheckedFriend<T>(pub(crate) u32, pub(crate) PhantomData<T>);
@@ -50,10 +53,9 @@ pub(crate) const fn is_even(value: u32) -> bool {
 
 #[typekin::integral(
     domain = 2..=100 & self::is_even(_),
-    overlay = wrapping {},
+    overlay = [wrapping, serde],
     friend = Math + Rel for u32,
     mapped = Make for Self::checked_raw(CheckedFriend<T>),
-    with = serde,
 )]
 pub(crate) struct Checked<T>(u32);
 
@@ -78,7 +80,7 @@ pub(crate) trait OwnIdentity<T> {}
 pub(crate) struct OnlySelf;
 
 #[typekin::integral(
-    overlay = circular {},
+    overlay = circular,
     mapped = Math for Self::delta_raw(Tagged<T>),
 )]
 pub(crate) struct WhereSelf<T>(u8)
@@ -98,7 +100,7 @@ where
 
 /// `primitive_left` beside a `Self` predicate: in the impls on `u64`,
 /// `Self` still names the type.
-#[typekin::integral(with = primitive_left)]
+#[typekin::integral(overlay = primitive_left)]
 pub(crate) struct SelfBoundLeft<T>(u64)
 where
     T: OwnIdentity<Self>;
@@ -128,7 +130,7 @@ impl<'a, D: Direction, const SPACE: u8> Point<'a, D, SPACE> {
     }
 }
 
-#[typekin::integral(without = external)]
+#[typekin::integral]
 pub(crate) struct ConstValue<T>(u8);
 
 pub(crate) const CONST_CLONED: ConstValue<NotTraits> = ConstValue::make(7);
@@ -145,8 +147,7 @@ pub(crate) const CONST_CHECKED: Checked<NotTraits> = match Checked::try_make(4)
 };
 
 #[typekin::integral(
-    without = external,
-    overlay = circular {},
+    overlay = circular,
     mapped = Math for Tagged::raw(Tagged<T>),
 )]
 pub(crate) struct ConstFriend<T>(u32);

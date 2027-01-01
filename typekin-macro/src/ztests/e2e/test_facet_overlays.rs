@@ -16,11 +16,6 @@ mod markers {
     fn limit_type_is_limit() {
         is_limit::<Retries>();
     }
-
-    #[test]
-    fn limit_type_without_facet_is_no_facet_type() {
-        assert_not_impl!(InlineRetries: typekin::facet::Typekin);
-    }
 }
 
 #[cfg(test)]
@@ -67,14 +62,14 @@ mod map {
     }
 }
 
-/// Without the facet crate's traits in scope: what remains inherent.
+/// Without the facet traits in scope: what remains inherent.
 #[cfg(test)]
 mod inherent {
     use crate::fx_facet_overlays::*;
     use crate::*;
 
     #[test]
-    fn map_is_no_inherent_method_under_facet() {
+    fn map_is_no_inherent_method() {
         assert_no_method!(Retries, map);
         assert_no_method!(Retries, try_map);
     }

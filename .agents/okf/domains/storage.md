@@ -12,12 +12,12 @@ sources:
 - Only a storage overlay chooses how a private integer field is stored (`OverlaySpec::storage`, `Overlays::storage`,
   ADR 0014): `plain_storage`, `enum_storage`, `narrow_storage`, `niche_storage`, `pattern_storage`. It has a say on
   nothing else, and the last one in the list wins. A fixed-overlay entry point takes none; a bitflag's nested
-  `integral = [overlay = ..]` takes only storage overlays; floats take none.
+  `integral = [overlay = ..]` takes them beside features; floats take none.
 - Without one, prefer enum storage where the type may use `unsafe` (its overlay `unsafe`, or the build's
   [`always_required`](../governance/configuration.md#unsafe-code-precedence)), for an owned integer field
   (`Cfg::owns_value`) with a common hull across pointer widths, narrower than the primitive and holding at most 256
-  values; never on bitflag value types. Otherwise use `NonZero` if the domain excludes zero at every width (there is no
-  `with = non_zero`), else the primitive.
+  values; never on bitflag value types. Otherwise use `NonZero` if the domain excludes zero at every width (`overlay`
+  has no name for it), else the primitive.
 - `plain_storage` keeps the primitive (or `NonZero` for a domain without zero), never an enum.
 - `enum_storage` asks for the enum, also in safe output, up to 256 values including holes (ADR 0012 Q21).
 - `narrow_storage` (changes `size_of`) stores the narrowest fixed-width primitive of the same signedness holding the
@@ -31,9 +31,8 @@ sources:
   `always_required`, and the caller's `#![feature(pattern_types)]`. Typekin writes its
   `Copy`/`Clone` and `==` by hand (no structural `PartialEq`), and bitflag values reject it.
 - Rewritten storage (enum, narrow, niche, pattern) requires a private field, and `raw()` still returns the primitive. It
-  has no `AsRef<raw>`: an explicit `with = as_ref` beside it, automatic enum storage included, is an error naming
-  `plain_storage`. The one exception is a type without the overlay `unsafe` under `always_required`: with an explicit
-  `with = as_ref` it gets no automatic enum and keeps its primitive, while a default `AsRef` is dropped.
+  has no `AsRef<raw>`, automatic enum storage included: the part is dropped silently, also if the type names
+  `conversions`, whose other parts stay. `plain_storage` keeps the borrow in every build (ADR 0012).
   `NonZero` storage lends the raw value through core's `From<&NonZero<T>> for &T`, with and without
   `unsafe`. `without = non_zero` suppresses the `NonZero` choice, not the declared domain's validation.
 - Use the set of the domain, not a callback result, for storage facts. Include holes in the

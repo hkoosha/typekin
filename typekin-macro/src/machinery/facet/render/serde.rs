@@ -1,20 +1,21 @@
 //! Writes the module `typekin::facet::serde`, for the feature `serde`.
 //!
 //! Each type has its own small impls of `Serialize` and `Deserialize`. They
-//! call the functions in this module, which do the work. The error messages are
-//! the same as without the facet crate: the message of the type, and then what
-//! was read (ADR 0007).
+//! call the functions in this module, which do the work. An error message is the
+//! message of the type, and then what was read (ADR 0007).
 
 use proc_macro2::TokenStream;
 use quote::quote;
 use testable::testable;
 
 use crate::machinery::lib::Named as _;
-use crate::typ::bitflag::methods::{
-    SERDE_FLAG_EXPECTED,
-    SERDE_FLAGS_EXPECTED,
-    SerdeRepr,
-};
+use crate::typ::bitflag::methods::SerdeRepr;
+
+/// What Serde says it expects for a flag.
+const SERDE_FLAG_EXPECTED: &str = "a declared flag name";
+/// What Serde says it expects for a set.
+const SERDE_FLAGS_EXPECTED: &str =
+    "a string of flag names and hexadecimal bits separated by |";
 
 /// The whole module. It is the same for stable and nightly Rust.
 #[testable]
@@ -23,8 +24,7 @@ fn serde_module() -> TokenStream {
     let text = text_fns();
     let flags = flag_fns();
     return quote! {
-        /// The bodies of the Serde impls typekin generates under `external`
-        /// (feature `serde`). A rejection is the type's message, `: `, and
+        /// The bodies of the Serde impls typekin generates (feature `serde`). A rejection is the type's message, `: `, and
         /// what was read.
         #[cfg(feature = "serde")]
         pub mod serde {

@@ -4,9 +4,9 @@
 
 ## Context
 
-An operation such as appending a character has a common meaning for `String`-backed types. Whether the result is
-valid depends on the type. Generating the whole operation for every type repeats compiler work, while sharing the
-whole operation without a validation boundary would allow an edit to violate the type's invariant.
+An operation such as appending a character has a common meaning for `String`-backed types. Whether the result is valid
+depends on the type. Generating the whole operation for every type repeats compiler work, while sharing the whole
+operation without a validation boundary would allow an edit to violate the type's invariant.
 
 ## Decision
 
@@ -27,13 +27,13 @@ value to types that intentionally offer only checked construction.
 
 The type determines how to read its value, validate a candidate and report failure. Shared operations depend on that
 public contract, not on the field representation. A more specific implementation can exploit a fact about the type, such
-as a proof that a result is always valid. Both forms express the same operation (ADR 0001). Whether a particular
-declaration uses a shared implementation is a separate choice (ADR 0041).
+as a proof that a result is always valid. Both forms express the same operation (ADR 0001). Where a shared
+implementation would lose a constant call, the operation stays with the type (ADR 0041).
 
-A private string restricted to digits illustrates why the type sometimes takes over the operation. Appending `7`
-cannot invalidate the previous digits. Rechecking only the new suffix is sound when the operation starts with a valid
-value. It would be unsound to expose a general hook taking arbitrary bytes and an offset and trust the caller's claim
-that the prefix had already passed. A public trait method is callable even by code that has never seen the generated
+A private string restricted to digits illustrates why the type sometimes takes over the operation. Appending `7` cannot
+invalidate the previous digits. Rechecking only the new suffix is sound when the operation starts with a valid value. It
+would be unsound to expose a general hook taking arbitrary bytes and an offset and trust the caller's claim that the
+prefix had already passed. A public trait method is callable even by code that has never seen the generated
 implementation (ADR 0032).
 
 ### What still belongs to the consuming crate
@@ -54,7 +54,7 @@ The aim is to avoid making the compiler parse and type-check the same body once 
 still produce specialized code for each type that uses it. Those are different stages, so a reduction in check time need
 not mean either a smaller executable or runtime dispatch.
 
-In the 200-type integer workload in `xscript/facet_bench.py`, sharing forwards, conversions and counter operations
+In a 200-type integer workload (`5df8dc1:xscript/facet_bench.py`), sharing forwards, conversions and counter operations
 reduced median warm check time from 2.84 to 2.10 seconds. Both executables had 247,123 bytes of code. This is evidence
 for sharing compiler work, not for the cost of any one operation (ADR 0040).
 
@@ -67,9 +67,9 @@ for sharing compiler work, not for the cost of any one operation (ADR 0040).
   safety cannot depend on the caller being a generated method.
 - **Blanket permission or proof specializations.** A blanket implementation can overlap a more specific one or apply a
   proof to operands it does not cover. A separate marker for every combination has the same coherence problem.
-- **A separate handwritten catalogue of shared methods.** The shared and local definitions could disagree about
+- **A separate handwritten catalogue of shared methods.** The shared and the inherent definitions could disagree about
   validation, arithmetic or failure handling.
-- **Proof engines and a separate `Bounded` trait in the facet library.** Domain facts would then depend on an optional
+- **Proof engines and a separate `Bounded` trait in the facet library.** Domain facts would then change with the
   behavior library. A common proof interface makes them available independently of sharing (ADR 0023, ADR 0026).
 
 ## Consequences

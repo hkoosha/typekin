@@ -1,18 +1,17 @@
 //! Whether an operation such as `+` can leave the domain, for a domain that
-//! calls your own functions. The macro can't look into them, so a constant
+//! calls your own functions. The macro can't look into them, so the compiler
 //! tries every pair of valid values instead. That needs at most 256 values to
 //! try: every value of an 8-bit type, or, for a wider type, the values the rest
 //! of the domain admits. The macro answers the question itself for a domain
 //! without your own functions, at any width.
+//!
+//! The answer never stops a build: where an operation can leave the domain,
+//! its result is checked when your program runs.
 
 use testable::testable;
 
+use crate::IntPiece;
 use crate::internal::int_within::RawInt;
-use crate::internal::message::Message;
-use crate::{
-    IntPiece,
-    IntValue,
-};
 
 /// An operation on integers.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -94,33 +93,87 @@ pub enum OverflowPolicy {
 
 /// What is on the right of the operation.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[repr(u8)]
 pub enum Operand {
     /// Another valid value of the same type.
-    Valid,
+    Valid = 0,
 
     /// Any value of the raw type, valid or not: a primitive or a friend. Only
     /// 8-bit types have few enough to try them all.
-    Every,
+    Every = 1,
 
     /// How many bits to shift by. Only for shifts.
-    ShiftAmount,
+    ShiftAmount = 2,
 
     /// Nothing: `Neg`, `Not`, `Abs` and `Isqrt` take only one value.
-    Unary,
+    Unary = 3,
 }
 
-/// Two values whose result is not valid.
+/// Is the result of `op` always valid, with `rhs` on the right?
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-#[testable(level = 1)]
-struct Counterexample {
-    /// The value on the left.
-    lhs: IntValue,
+pub struct Question {
+    pub op: IntOp,
+    pub rhs: Operand,
+    pub policy: OverflowPolicy,
+}
 
-    /// The value on the right, `None` if the operation takes only one.
-    rhs: Option<IntValue>,
+impl Question {
+    /// The question as a number, because a generated function can have only a
+    /// number as its parameter. One byte each for the operation, the
+    /// right-hand side and the policy.
+    #[must_use]
+    pub const fn code(self) -> u32 {
+        return self.op as u32
+            | (self.rhs as u32) << 8
+            | (self.policy as u32) << 16;
+    }
 
-    /// The result that is not valid.
-    result: IntValue,
+    /// The question with this [`code`](Self::code).
+    ///
+    /// # Panics
+    ///
+    /// If there is none.
+    #[must_use]
+    pub const fn of_code(code: u32) -> Self {
+        // In the order of their numbers.
+        const OPS: [IntOp; 19] = [
+            IntOp::Add,
+            IntOp::Sub,
+            IntOp::Mul,
+            IntOp::Div,
+            IntOp::Rem,
+            IntOp::DivEuclid,
+            IntOp::RemEuclid,
+            IntOp::BitAnd,
+            IntOp::BitOr,
+            IntOp::BitXor,
+            IntOp::Neg,
+            IntOp::Not,
+            IntOp::Abs,
+            IntOp::Isqrt,
+            IntOp::Midpoint,
+            IntOp::Shr,
+            IntOp::UnboundedShr,
+            IntOp::Shl,
+            IntOp::UnboundedShl,
+        ];
+        const RIGHTS: [Operand; 4] = [
+            Operand::Valid,
+            Operand::Every,
+            Operand::ShiftAmount,
+            Operand::Unary,
+        ];
+        const POLICIES: [OverflowPolicy; 3] = [
+            OverflowPolicy::Checked,
+            OverflowPolicy::Wrapping,
+            OverflowPolicy::Saturating,
+        ];
+        return Self {
+            op: OPS[(code & 0xff) as usize - 1],
+            rhs: RIGHTS[(code >> 8 & 0xff) as usize],
+            policy: POLICIES[(code >> 16) as usize],
+        };
+    }
 }
 
 /// How many values [`Values`] can hold. Trying every pair of them takes at
@@ -331,73 +384,176 @@ impl Values {
     }
 }
 
-/// Stops the build with `head` and the calculation that fails, such as `1 + 100
-/// = 101`. `before`, `between` and `after` are the texts around the two values.
-/// If there is only one value, `between` is left out.
-// FIXME: format in `panic!` directly once it can in constants.
-const fn fail_with_counterexample(
-    head: &str,
-    (before, between, after): (&str, &str, &str),
-    Counterexample { lhs, rhs, result }: Counterexample,
-) -> ! {
-    let mut message = Message::new();
-    message.push(head);
-    message.push(before);
-    message.push_value(lhs);
-    if let Some(rhs) = rhs {
-        message.push(between);
-        message.push_value(rhs);
-    }
-    message.push(after);
-    message.push(" = ");
-    message.push_value(result);
-    panic!("{}", message.as_str());
-}
-
-/// Stops the build if `op` can give a result that is not one of the `valid`
+/// Whether the answer to `question` is yes: every result is one of the `valid`
 /// values.
-pub const fn prove_closed(
-    valid: &Values,
-    op: IntOp,
-    policy: OverflowPolicy,
-    operand: Operand,
-    head: &str,
-    (before, between, after): (&str, &str, &str),
-) {
-    if let Some(counterexample) = closed(valid, op, policy, operand) {
-        fail_with_counterexample(
-            head,
-            (before, between, after),
-            counterexample,
-        );
-    }
-}
-
-/// The first two values whose result is not valid, or `None` if every result
-/// is.
 ///
-/// On the left, every `valid` value is tried, from the smallest. `operand` says
-/// what is tried on the right, also from the smallest. Where there is no
-/// result, such as for a division by zero, nothing can be invalid.
+/// On the left, every `valid` value is tried. `question.rhs` says what is tried
+/// on the right. Where there is no result, such as for a division by zero,
+/// nothing can be invalid.
 ///
 /// # Panics
 ///
 /// With [`Operand::Every`], if the type doesn't have 8 bits.
 #[must_use]
-#[testable]
-const fn closed(
+pub const fn closed(
     valid: &Values,
-    op: IntOp,
-    policy: OverflowPolicy,
-    operand: Operand,
-) -> Option<Counterexample> {
+    question: Question,
+) -> bool {
+    if valid.bits == 8 && valid.count == CAPACITY {
+        return true;
+    }
+    return match question.rhs {
+        Operand::Valid | Operand::Every if valid.bits == 8 => {
+            closed_bytes(valid, question)
+        }
+        _ => closed_any(valid, question),
+    };
+}
+
+/// [`closed`] for an operation on two values of an 8-bit type. There can be
+/// 65536 pairs, so the loop has only what it needs: 32-bit arithmetic, and a
+/// table that says which bytes are valid.
+#[testable]
+const fn closed_bytes(
+    valid: &Values,
+    Question { op, rhs, policy }: Question,
+) -> bool {
+    let (min, max) = match valid.signed {
+        true => (-128, 127),
+        false => (0, 255),
+    };
+    let mut accepted = [false; CAPACITY];
+    let mut lefts = [0; CAPACITY];
+    let mut index = 0;
+    while index < valid.count {
+        let value = valid.raw(index) as i32;
+        accepted[(value & 0xff) as usize] = true;
+        lefts[index] = value;
+        index += 1;
+    }
+    let (mut rights, mut count) = (lefts, valid.count);
+    if matches!(rhs, Operand::Every) {
+        count = 0;
+        while count < CAPACITY {
+            rights[count] = min + count as i32;
+            count += 1;
+        }
+    }
+    let wraps = matches!(policy, OverflowPolicy::Wrapping);
+    let checks = matches!(policy, OverflowPolicy::Checked);
+
+    let once = matches!(rhs, Operand::Valid) && commutes(op);
+
+    // Tries every pair. `$skips` says for which ones there is no result.
+    macro_rules! every_pair {
+        (|$a:ident, $b:ident| $result:expr, $skips:expr) => {
+            let mut left = 0;
+            while left < valid.count {
+                let $a = lefts[left];
+                let mut right = if once { left } else { 0 };
+                left += 1;
+                while right < count {
+                    let $b = rights[right];
+                    right += 1;
+                    if $skips {
+                        continue;
+                    }
+                    let mut result: i32 = $result;
+                    if !wraps && (result < min || result > max) {
+                        if checks {
+                            continue;
+                        }
+                        result = if result < min { min } else { max };
+                    }
+                    if !accepted[(result & 0xff) as usize] {
+                        return false;
+                    }
+                }
+            }
+        };
+    }
+    match op {
+        IntOp::Add => {
+            every_pair!(|a, b| a + b, false);
+        }
+        IntOp::Sub => {
+            every_pair!(|a, b| a - b, false);
+        }
+        IntOp::Mul => {
+            every_pair!(|a, b| a * b, false);
+        }
+        IntOp::Div => {
+            every_pair!(|a, b| a / b, b == 0);
+        }
+        // `MIN % -1` is 0, but Rust's checked version gives no result.
+        IntOp::Rem => {
+            every_pair!(
+                |a, b| a % b,
+                b == 0 || (checks && b == -1 && a == min)
+            );
+        }
+        IntOp::DivEuclid => {
+            every_pair!(|a, b| a.div_euclid(b), b == 0);
+        }
+        IntOp::RemEuclid => {
+            every_pair!(
+                |a, b| a.rem_euclid(b),
+                b == 0 || (checks && b == -1 && a == min)
+            );
+        }
+        IntOp::BitAnd => {
+            every_pair!(|a, b| a & b, false);
+        }
+        IntOp::BitOr => {
+            every_pair!(|a, b| a | b, false);
+        }
+        IntOp::BitXor => {
+            every_pair!(|a, b| a ^ b, false);
+        }
+        IntOp::Midpoint => {
+            every_pair!(|a, b| (a + b) / 2, false);
+        }
+        IntOp::Neg
+        | IntOp::Not
+        | IntOp::Abs
+        | IntOp::Isqrt
+        | IntOp::Shr
+        | IntOp::UnboundedShr
+        | IntOp::Shl
+        | IntOp::UnboundedShl => {
+            panic!("typekin closure enumeration violated")
+        }
+    }
+    return true;
+}
+
+/// Whether `a op b` is always the same as `b op a`. Then it is enough to try
+/// each pair of valid values once.
+const fn commutes(op: IntOp) -> bool {
+    return matches!(
+        op,
+        IntOp::Add
+            | IntOp::Mul
+            | IntOp::BitAnd
+            | IntOp::BitOr
+            | IntOp::BitXor
+            | IntOp::Midpoint
+    );
+}
+
+/// [`closed`] for any type and any operation.
+#[testable]
+const fn closed_any(
+    valid: &Values,
+    Question { op, rhs, policy }: Question,
+) -> bool {
     let (signed, bits) = (valid.signed, valid.bits);
     let bounds = bounds(signed, bits);
     // The values on the right. A shift by the width stands for every larger
     // shift too.
     let mut rights = [0; CAPACITY];
     let mut count = 0;
-    match operand {
+    match rhs {
         Operand::Valid => {
             while count < valid.count {
                 rights[count] = valid.raw(count);
@@ -425,27 +581,18 @@ const fn closed(
     }
 
     let (rights, _) = rights.as_slice().split_at(count);
+    let once = matches!(rhs, Operand::Valid) && commutes(op);
     let mut left = 0;
     while left < valid.count {
         let lhs = valid.raw(left);
+        let (_, rights) = rights.split_at(if once { left } else { 0 });
         left += 1;
-        let Some((rhs, result)) =
-            row(op, policy, (signed, bits), valid, bounds, lhs, rights)
-        else {
-            continue;
-        };
-        let rhs = match operand {
-            Operand::Unary => None,
-            Operand::ShiftAmount => Some(IntValue::gte0(rhs)),
-            Operand::Valid | Operand::Every => Some(value_of(rhs, signed)),
-        };
-        return Some(Counterexample {
-            lhs: value_of(lhs, signed),
-            rhs,
-            result: value_of(result, signed),
-        });
+        if row(op, policy, (signed, bits), valid, bounds, lhs, rights).is_some()
+        {
+            return false;
+        }
     }
-    return None;
+    return true;
 }
 
 /// The result of `op` on `lhs` and `rhs`, or `None` if there is none. The
@@ -465,10 +612,7 @@ const fn apply(
     // With no valid values, every result is reported.
     const NONE: Values = Values::of_unsigned(8);
     let bounds = bounds(signed, bits);
-    return match row(op, policy, (signed, bits), &NONE, bounds, lhs, &[rhs]) {
-        Some((_, result)) => Some(result),
-        None => None,
-    };
+    return row(op, policy, (signed, bits), &NONE, bounds, lhs, &[rhs]);
 }
 
 /// The result of an operation, before the policy says what to do if it
@@ -484,7 +628,7 @@ enum Exact {
 }
 
 /// Tries `lhs` with each of `rights`, of the type with `signed` and `bits`.
-/// Returns the first one whose result is not one of `valid`, and that result.
+/// Returns the first result that is not one of `valid`.
 /// `(min, max)` are the smallest and the largest value of the type.
 ///
 /// A signed type calculates in `i128` and an unsigned one in `u128`, so only a
@@ -499,7 +643,7 @@ const fn row(
     (min, max): (u128, u128),
     lhs: u128,
     rights: &[u128],
-) -> Option<(u128, u128)> {
+) -> Option<u128> {
     // Keys as in `Values`, so that `<` orders both signs.
     let flip = if signed { SIGN } else { 0 };
     let (min_key, max_key) = (min ^ flip, max ^ flip);
@@ -668,7 +812,7 @@ const fn row(
             false => valid.outside && valid.contains(result),
         };
         if !found {
-            return Some((rhs, result));
+            return Some(result);
         }
     }
     return None;
@@ -742,15 +886,4 @@ const fn wrap(
         return low | !mask;
     }
     return low;
-}
-
-/// The value with the bits `raw`.
-const fn value_of(
-    raw: u128,
-    signed: bool,
-) -> IntValue {
-    return match signed {
-        true => IntValue::new(raw as i128),
-        false => IntValue::gte0(raw),
-    };
 }

@@ -37,63 +37,6 @@ mod __unit {
     #[doc(hidden)]
     pub struct UnitItems;
 
-    #[doc(hidden)]
-    #[macro_export]
-    macro_rules! __typekin_unit_ac7349ebbed4d348 {
-        (const $value: expr) => {
-            const {
-                {
-                    #[allow(clippy::redundant_pattern)]
-                    let __value = match Unit::try_make($value) {
-                        ::core::result::Result::Ok(__value @ _) => {
-                            const _: () = ::core::assert!(
-                                <Unit as ::typekin::proof::FloatKin>::DOMAIN
-                                    .declaration()
-                                    == 12426357073713091400u64
-                            );
-                            __value
-                        }
-                        ::core::result::Result::Err(_) => ::core::panic!(
-                            "{}",
-                            ::core::concat!(
-                                "Unit: literal not in 0.0..=1.0: ",
-                                ::core::stringify!($value)
-                            ),
-                        ),
-                    };
-                    __value
-                }
-            }
-        };
-        ($value: expr) => {{
-            const __TYPEKIN_LIT_AC7349EBBED4D348: Unit = {
-                #[allow(clippy::redundant_pattern)]
-                let __value = match Unit::try_make($value) {
-                    ::core::result::Result::Ok(__value @ _) => {
-                        const _: () = ::core::assert!(
-                            <Unit as ::typekin::proof::FloatKin>::DOMAIN
-                                .declaration()
-                                == 12426357073713091400u64
-                        );
-                        __value
-                    }
-                    ::core::result::Result::Err(_) => ::core::panic!(
-                        "{}",
-                        ::core::concat!(
-                            "Unit: literal not in 0.0..=1.0: ",
-                            ::core::stringify!($value)
-                        ),
-                    ),
-                };
-                __value
-            };
-            __TYPEKIN_LIT_AC7349EBBED4D348
-        }};
-    }
-    #[doc = " A compile-time checked [`Unit`] literal."]
-    #[doc(inline)]
-    #[allow(unused_imports)]
-    pub use __typekin_unit_ac7349ebbed4d348 as unit;
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
     #[allow(private_bounds)]
@@ -581,6 +524,18 @@ mod __unit {
                     Err(it)
                 };
             }
+            #[doc(hidden)]
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn __make_or_panic(value: f64) -> Self {
+                return match Self::try_make(value) {
+                    Ok(value) => value,
+                    Err(_) => {
+                        core::panic!("Unit: value not in 0.0..=1.0")
+                    }
+                };
+            }
         }
         impl UnitItems {
             #[must_use]
@@ -635,8 +590,7 @@ mod __unit {
                     },
                 ))
                 .with_extremes(Self(0.0 + 0.0), Self(1.0 + 0.0))
-                .with_domain_dsl("0.0..=1.0")
-                .with_declaration(12426357073713091400u64);
+                .with_domain_dsl("0.0..=1.0");
         }
         impl AsRef<f64> for Unit {
             #[inline(always)]
@@ -923,6 +877,26 @@ mod __unit {
                 return core::fmt::Display::fmt(&raw, f);
             }
         }
+        impl core::fmt::LowerExp for Unit {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                let raw = Self::raw(*self);
+                return core::fmt::LowerExp::fmt(&raw, f);
+            }
+        }
+        impl core::fmt::UpperExp for Unit {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                let raw = Self::raw(*self);
+                return core::fmt::UpperExp::fmt(&raw, f);
+            }
+        }
         impl PartialEq<f64> for Unit
         where
             f64: Copy,
@@ -1049,26 +1023,6 @@ mod __unit {
                 rhs: &Self,
             ) -> bool {
                 return Self::raw(*self) >= Self::raw(*rhs);
-            }
-        }
-        impl core::fmt::LowerExp for Unit {
-            #[inline(always)]
-            fn fmt(
-                &self,
-                f: &mut core::fmt::Formatter<'_>,
-            ) -> core::fmt::Result {
-                let raw = Self::raw(*self);
-                return core::fmt::LowerExp::fmt(&raw, f);
-            }
-        }
-        impl core::fmt::UpperExp for Unit {
-            #[inline(always)]
-            fn fmt(
-                &self,
-                f: &mut core::fmt::Formatter<'_>,
-            ) -> core::fmt::Result {
-                let raw = Self::raw(*self);
-                return core::fmt::UpperExp::fmt(&raw, f);
             }
         }
         impl core::iter::Sum for Unit {
@@ -1241,8 +1195,6 @@ mod __unit {
 }
 #[allow(unused_imports)]
 pub use __unit::Unit;
-#[allow(unused_imports)]
-pub use __unit::unit;
 
 fn main() {
     assert!(Unit::try_make(f64::NAN).is_err());

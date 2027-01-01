@@ -23,13 +23,13 @@ use syn::parse::{
 use crate::machinery::carrier::items_name;
 use crate::machinery::flags::{
     Flag,
-    FlagRow,
-    FlagSettings,
     Flags,
+    Group,
+    Part,
+    parse_without,
 };
 use crate::machinery::friend::{
     BITFLAG_ROOT,
-    Capability,
     Declaration,
     Friend,
 };
@@ -45,7 +45,6 @@ use crate::machinery::lib::{
 };
 use crate::machinery::names::NameKey;
 use crate::machinery::runner::{
-    self,
     MkErr,
     MySpanned,
 };
@@ -59,7 +58,7 @@ use crate::typ::numeric::cfg::{
 use crate::typ::numeric::flags::NumericFlag;
 use crate::typ::numeric::overlay::{
     OverlayKind,
-    parse_unsafe_overlay,
+    Resolved,
 };
 use crate::typing::marker_tree;
 
@@ -67,7 +66,8 @@ use crate::typing::marker_tree;
 pub(crate) struct Cfg {
     /// Types whose bits can be combined with a flag, as in `flag | friend`.
     pub(crate) friends: BTreeSet<Friend>,
-    pub(crate) bit: BitFlags,
+    /// Which parts are on.
+    pub(crate) bit: Flags<BitFlag>,
     /// How Serde writes the flags. `None` without `serde = …`.
     pub(crate) serde: Option<SerdeRepr>,
     /// The settings of the value type.
@@ -79,8 +79,6 @@ pub(crate) struct Cfg {
     /// Settings that are written once but count for both types, such as
     /// `konst`.
     pub(crate) wide: TypeWide,
-    /// Everything written in `with` and `without`.
-    settings: FlagSettings<BitFlag>,
     /// `value_name = …`: the name of the value type.
     pub(crate) value_name: Option<Ident>,
     /// The generated code goes into a private module of its own. This is always
@@ -115,23 +113,27 @@ impl Parse for Cfg {
     fn parse(input: ParseStream) -> syn::Result<Self> {
         let mut this = Self {
             friends: Default::default(),
-            bit: BitFlags::default(),
+            bit: Flags::default(),
             serde: None,
             int: Box::new(numeric::cfg::Cfg::without_konst()),
             tree: None,
             repr: None,
             wide: TypeWide::default(),
-            settings: FlagSettings::default(),
             value_name: None,
             hide_in: Default::default(),
         };
 
         let mut nested = false;
+        let mut without = Flags::of(&[]);
         zz::parse_inner(input, zz::Site::Root, |attr, rest| {
+            if attr == Key::Without {
+                without = parse_without(rest)?;
+                return Ok(true);
+            }
             nested |= attr == Key::Integral;
             return this.parse_attr(attr, rest);
         })?;
-        this.settings.apply(&mut this.bit);
+        this.bit.remove(without);
         // Without `integral = […]`, this is the same as an empty one.
         if !nested {
             *this.int = parse_integral.parse2(TokenStream::new())?;
@@ -145,10 +147,6 @@ impl Parse for Cfg {
         this.int.const_validation_required = true;
         // The code of both types is in the same module.
         this.int.hide_in = this.hide_in.clone();
-        // `external` counts for both types.
-        this.int
-            .flags
-            .set(NumericFlag::External, this.bit.has(BitFlag::External));
 
         return Ok(this);
     }
@@ -161,12 +159,12 @@ impl Cfg {
         if self.serde.is_none() {
             return Ok(());
         }
-        return match self.int.explicit_flag(NumericFlag::Serde) {
-            Some((true, span)) => span.fail(
+        return match self.int.features.span_of(NumericFlag::Serialize) {
+            Some(span) => span.fail(
                 "the bitflag root's `serde = ...` already serializes the \
                 value type; remove `serde` from integral = [..]",
             ),
-            _ => Ok(()),
+            None => Ok(()),
         };
     }
 
@@ -177,7 +175,7 @@ impl Cfg {
         rest: ParseStream,
     ) -> syn::Result<bool> {
         match attr {
-            Key::Konst | Key::Noun | Key::Message => {
+            Key::Konst | Key::Message => {
                 return self.wide.parse_attr(attr, rest);
             }
             Key::Repr => {
@@ -188,10 +186,10 @@ impl Cfg {
                 }
             }
             Key::Overlay => {
-                self.wide.unsafe_requested = parse_unsafe_overlay(rest)?;
+                let overlay = rest.parse::<Resolved<BitFlag>>()?;
+                self.wide.unsafe_requested = overlay.unsafe_requested;
+                self.bit = overlay.flags;
             }
-            Key::With => self.settings.parse(rest, true)?,
-            Key::Without => self.settings.parse(rest, false)?,
             Key::Friend => {
                 BITFLAG_ROOT.parse_into(
                     &mut self.friends,
@@ -240,7 +238,8 @@ fn parse_integral(content: ParseStream) -> syn::Result<numeric::cfg::Cfg> {
     }
     if let Some(overlay) = int.overlay.beyond_storage() {
         return overlay.span().fail(
-            "bitflag integral configuration only supports storage overlays",
+            "bitflag integral configuration only supports storage overlays \
+            and features",
         );
     }
     int.resolve()?;
@@ -259,58 +258,37 @@ fn parse_integral(content: ParseStream) -> syn::Result<numeric::cfg::Cfg> {
         }
         _ => {}
     }
-    if let Some((_, span)) = int.explicit_flag(NumericFlag::External) {
-        return span.fail(
-            "`external` belongs on the bitflag root, not in integral = [..]",
-        );
-    }
-    // A set of flags is not a number, so it has no `+` and no conversion to
-    // `f32`. Shifts are allowed (ADR 0028).
-    int.deny_flags(NOT_A_NUMBER, |flag| {
-        let name = flag.name();
-        return format!(
-            "bitflag value types have no `{name}`; a set of flags is no number"
-        );
-    });
-    // `-flags` makes no sense either. The opposite of a set is `!flags` (ADR
-    // 0028).
-    int.deny_flags(NumericFlag::NEG, |flag| {
-        let name = flag.name();
-        return format!(
-            "bitflag value types have no `{name}`; the complement of a set \
-            of flags is `!`"
-        );
-    });
-    // Of the methods of the primitive, only those about bits are useful.
-    int.deny_flags(
-        &[
-            NumericFlag::CoreBytes,
-            NumericFlag::CoreMath,
-            NumericFlag::CoreWrapping,
-            NumericFlag::CoreSaturating,
-            NumericFlag::CoreOverflowing,
-            NumericFlag::CoreStrict,
-            NumericFlag::CoreAscii,
-        ],
-        |flag| {
-            let name = flag.name();
+    // `-flags` makes no sense. The opposite of a set is `!flags`.
+    int.flags.remove(Flags::of(NOT_A_NUMBER));
+    for parts in [
+        Flags::group(Group::CoreOverflow),
+        Flags::of(&[NumericFlag::CoreAscii]),
+    ] {
+        int.deny(parts, |name| {
             return format!(
                 "bitflag value types have no `{name}`; a set of flags keeps \
                 only `core_bits`"
             );
-        },
-    );
+        });
+    }
+    int.features.check()?;
     return Ok(int);
 }
 
-/// What a set of flags doesn't have, because it is not a number.
+/// What a set of flags doesn't have, because it is not a number (ADR 0028).
+/// Shifts are allowed, and of the methods of the primitive, those about bits.
 const NOT_A_NUMBER: &[NumericFlag] = &[
     NumericFlag::MathAdd,
     NumericFlag::MathSub,
     NumericFlag::MathMul,
     NumericFlag::MathDiv,
     NumericFlag::MathRem,
+    NumericFlag::MathNeg,
     NumericFlag::IntoFloat,
+    NumericFlag::FmtExpLower,
+    NumericFlag::FmtExpUpper,
+    NumericFlag::CoreBytes,
+    NumericFlag::CoreMath,
 ];
 
 // =============================================================================
@@ -318,14 +296,8 @@ const NOT_A_NUMBER: &[NumericFlag] = &[
 /// The names of generated items.
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub(crate) enum BitflagName {
-    /// `__FlagSeal`: the private trait of the enum's friends.
-    SealTrait,
-    /// `__FlagBit`: the trait of types that can be combined with a flag.
-    BitTrait,
-    /// `conv_perm` for an enum `Perm`: turns a friend into bits.
-    Conversion,
-    /// `__FlagToken`: used instead of the traits if they come from the facet
-    /// crate (ADR 0038).
+    /// `__FlagToken`: an empty type that shows which enum a friend of the facet
+    /// crate's traits belongs to (ADR 0038).
     Token,
     /// `PermValue` for an enum `Perm`: the value type. `value_name` can change
     /// it.
@@ -342,12 +314,7 @@ impl NameKey for BitflagName {
         owner: &Ident,
     ) -> String {
         return match self {
-            Self::SealTrait => "__FlagSeal".to_string(),
             Self::Token => "__FlagToken".to_string(),
-            Self::BitTrait => format!("__{}", Capability::Bit.flag_ident()),
-            Self::Conversion => {
-                format!("conv_{}", runner::snake_case_of(&owner.to_string()))
-            }
             Self::Value => format!("{}Value", owner.unraw()),
             Self::Items => items_name(&owner.unraw().to_string()),
         };
@@ -359,19 +326,12 @@ impl NameKey for BitflagName {
     ) -> Span {
         return match self {
             Self::Value => owner.span(),
-            Self::SealTrait
-            | Self::BitTrait
-            | Self::Conversion
-            | Self::Token
-            | Self::Items => Span::call_site(),
+            Self::Token | Self::Items => Span::call_site(),
         };
     }
 }
 
-/// Which flags are on.
-type BitFlags = Flags<BitFlag>;
-
-/// Everything that can be in `with = …` and `without = …`.
+/// A part of the enum, or of both types.
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub(crate) enum BitFlag {
     /// `Hash` for the enum.
@@ -382,17 +342,14 @@ pub(crate) enum BitFlag {
     MakeValue,
     /// `Display` for both types.
     Display,
-    /// Uses the traits of the facet crate.
-    External,
 }
 
 impl Flag for BitFlag {
-    const ROWS: &'static [FlagRow<Self>] = &[
-        FlagRow::on(Self::Hash, "hash"),
-        FlagRow::on(Self::Debug, "debug"),
-        FlagRow::on(Self::MakeValue, "make_value"),
-        FlagRow::off(Self::Display, "display"),
-        FlagRow::on(Self::External, "external"),
+    const PARTS: &'static [Part<Self>] = &[
+        Part::on(Self::Hash, "hash"),
+        Part::on(Self::Debug, "debug"),
+        Part::removable(Self::MakeValue, "make_value"),
+        Part::off(Self::Display, "display"),
     ];
 
     fn index(self) -> u32 {
@@ -400,4 +357,4 @@ impl Flag for BitFlag {
     }
 }
 
-assert_in_order!(<BitFlag as Flag>::ROWS, flag);
+assert_in_order!(<BitFlag as Flag>::PARTS, flag);

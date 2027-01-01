@@ -2,59 +2,6 @@ use std::sync::LazyLock;
 
 use crate::*;
 
-/// An independent Cargo graph: no other consumer can enable the facet crate.
-pub(crate) fn inline_crate() -> std::path::PathBuf {
-    return write_crate("no_std_inline", &[], "", INLINE);
-}
-
-const INLINE: &str = r#"
-#![no_std]
-extern crate alloc;
-
-use typekin::prelude::*;
-
-#[typekin::integral(without = external, domain = ..=127, prove = bitand)]
-pub struct Code(u8);
-
-#[typekin::integral(without = external, domain = ..=255, friend = Within for Code)]
-pub struct Byte(u16);
-
-#[typekin::integral(without = external, domain = ..=100, friend = Rescale for Code)]
-pub struct Share(u16);
-
-#[typekin::integral(without = external, domain = 1..=127, friend = Make for Code)]
-pub struct Positive(u8);
-
-#[typekin::ieee_float(without = external, domain = 0.0..=127.0, friend = Within for Code)]
-pub struct Amount(f32);
-
-#[typekin::bitflag(without = external, repr = u8)]
-pub enum Mode { Ready = 1 }
-
-#[typekin::packed(without = external, repr = u16)]
-pub struct Header {
-    #[bits(0..7)]
-    pub code: Code,
-    #[bits(8..16)]
-    pub mode: ModeValue,
-}
-
-#[typekin::text(without = external, std = false, len = 1..=5)]
-pub struct Tag(&'static str);
-
-#[typekin::text(without = external, std = false, len = 1.., friend = Make for Tag)]
-pub struct Label(&'static str);
-
-const _: () = assert!(Code::DOMAIN.max().unwrap().raw() == 127);
-const _: () = assert!(Tag::DOMAIN.length().last == 5);
-const _: () = assert!(Amount::DOMAIN.min().unwrap().raw() == 0.0);
-
-pub fn convert(h: Header) -> (Byte, Share, Positive, Amount, Label) {
-    let code = h.code() & code!(63);
-    (Byte::of(code), Share::rescale(code), Positive::of(code), Amount::of(code), Label::of(tag!("tag")))
-}
-"#;
-
 // -------------------------------------------------------------------------
 // core only
 
@@ -63,7 +10,7 @@ pub(crate) const CORE: Fixture = Fixture {
     toolchain: Toolchain::Nightly,
     target: None,
     header: "#![no_std]",
-    features: &["facet"],
+    features: &[],
     dependencies: "",
 };
 
@@ -75,10 +22,7 @@ pub(crate) const CORE_NIGHTLY: Fixture = Fixture {
 #![no_std]
 #![feature(core_float_math)]
 ",
-    features: &[
-        "facet",
-        "nightly",
-    ],
+    features: &["nightly"],
     ..CORE
 };
 
@@ -269,7 +213,7 @@ pub struct Color(&'static str);
 )]
 pub struct Slug(&'static str);
 
-pub const RED: Color = color!("red");
+pub const RED: Color = typekin::lit!("red" as Color);
 
 pub fn build_slug(value: &'static str) -> Result<Slug, SlugError> {
     return Slug::try_make(value);
@@ -407,7 +351,7 @@ pub(crate) const FACET_TEXT: Case = Case {
 use alloc::string::String;
 use typekin::facet::prelude::*;
 
-#[typekin::text(std = false, len = 1..=8, with = external)]
+#[typekin::text(std = false, len = 1..=8)]
 pub struct Tag(String);
 
 pub fn tagged(tag: Tag) -> Result<Tag, ()> {
@@ -429,16 +373,16 @@ use alloc::boxed::Box;
 use alloc::sync::Arc;
 use typekin::facet::Text;
 
-#[typekin::text(std = false, len = 1..=8, chars = ascii_lowercase, with = external)]
+#[typekin::text(std = false, len = 1..=8, chars = ascii_lowercase)]
 pub struct Code(&'static str);
 
-#[typekin::text(std = false, len = 1..=8, friend = Make for Code, with = external)]
+#[typekin::text(std = false, len = 1..=8, friend = Make for Code)]
 pub struct BoxCode(Box<str>);
 
-#[typekin::text(std = false, domain = {"tcp", "udp"}, error = ProtoError, with = external)]
+#[typekin::text(std = false, domain = {"tcp", "udp"}, error = ProtoError)]
 pub struct Proto(Arc<str>);
 
-pub const HTTP: Code = code!("http");
+pub const HTTP: Code = typekin::lit!("http" as Code);
 
 pub fn boxed(code: Code) -> BoxCode {
     return BoxCode::of(code);
@@ -495,10 +439,10 @@ const fn is_even(value: u8) -> bool {
     return value % 2 == 0;
 }
 
-#[typekin::integral(domain = self::is_even(_), with = serde)]
+#[typekin::integral(domain = self::is_even(_), overlay = serde)]
 pub struct Even(u8);
 
-#[typekin::text(std = false, with = serde)]
+#[typekin::text(std = false, overlay = serde)]
 pub struct Text(String);
 
 #[typekin::bitflag(
@@ -524,10 +468,7 @@ pub(crate) const STABLE: Fixture = Fixture {
     toolchain: Toolchain::Stable,
     target: None,
     header: "#![no_std]",
-    features: &[
-        "facet",
-        "facet_serde",
-    ],
+    features: &["facet_serde"],
     dependencies: r#"serde = { version = "1", default-features = false }"#,
 };
 
@@ -537,8 +478,7 @@ pub(crate) const GENERIC: Case = Case {
 use typekin::prelude::*;
 
 #[typekin::integral(
-    overlay = wrapping {},
-    with = serde,
+    overlay = [wrapping, serde],
 )]
 pub struct Stored<'de, T: ?Sized, const SPACE: u8>(u32);
 
@@ -551,16 +491,62 @@ pub fn transform<'a, T: ?Sized, const SPACE: u8>(raw: u32) -> u32 {
 "#,
 };
 
+/// Friends of every kind of number, and every family.
+pub(crate) const FRIENDS: Case = Case {
+    name: "friends_of_every_family_compile_in_no_std_on_stable",
+    source: r#"
+use typekin::prelude::*;
+
+#[typekin::integral(domain = ..=127)]
+pub struct Code(u8);
+
+#[typekin::integral(domain = ..=255, friend = Within for Code)]
+pub struct Byte(u16);
+
+#[typekin::integral(domain = ..=100, friend = Rescale for Code)]
+pub struct Share(u16);
+
+#[typekin::integral(domain = 1..=127, friend = Make for Code)]
+pub struct Positive(u8);
+
+#[typekin::ieee_float(domain = 0.0..=127.0, friend = Within for Code)]
+pub struct Amount(f32);
+
+#[typekin::bitflag(repr = u8)]
+pub enum Mode { Ready = 1 }
+
+#[typekin::packed(repr = u16)]
+pub struct Header {
+    #[bits(0..7)]
+    pub code: Code,
+    #[bits(8..16)]
+    pub mode: ModeValue,
+}
+
+#[typekin::text(std = false, len = 1..=5)]
+pub struct Tag(&'static str);
+
+const _: () = assert!(Code::DOMAIN.max().unwrap().raw() == 127);
+const _: () = assert!(Tag::DOMAIN.length().last == 5);
+const _: () = assert!(Amount::DOMAIN.min().unwrap().raw() == 0.0);
+
+pub fn convert(h: Header) -> (Byte, Share, Positive, Amount) {
+    let code = h.code() & typekin::lit!(63 as Code);
+    (Byte::of(code), Share::rescale(code), Positive::of(code), Amount::of(code))
+}
+"#,
+};
+
 /// The facet traits on stable: plain impls, in a `no_std` crate.
 pub(crate) const FACET: Case = Case {
     name: "facet_traits_compile_in_no_std_on_stable",
     source: r#"
 use typekin::facet::{Construct, Typekin};
 
-#[typekin::integral(domain = 1..=1023, with = external)]
+#[typekin::integral(domain = 1..=1023)]
 pub struct Port(u16);
 
-#[typekin::integral(with = external)]
+#[typekin::integral]
 pub struct Plain(u32);
 
 pub fn rebuild<T: Typekin>(raw: T::Raw) -> Result<T, T::Error> {
@@ -605,19 +591,19 @@ pub(crate) const FACET_INT: Case = Case {
     source: r#"
 use typekin::facet::prelude::*;
 
-#[typekin::integral(domain = 1..=1000, with = external)]
+#[typekin::integral(domain = 1..=1000)]
 pub struct Load(u16);
 
-#[typekin::integral(domain = 97..=122, with = [external, core_ascii])]
+#[typekin::integral(domain = 97..=122, overlay = core_ascii)]
 pub struct Lower(u8);
 
-#[typekin::counter(domain = 1.., with = external)]
+#[typekin::counter(domain = 1..)]
 pub struct Ticket(u32);
 
-#[typekin::integral(domain = ..=1000, with = external, friend = Within for Load)]
+#[typekin::integral(domain = ..=1000, friend = Within for Load)]
 pub struct Wide(u32);
 
-#[typekin::integral(domain = ..=1000, with = external, friend = Rescale for Lower)]
+#[typekin::integral(domain = ..=1000, friend = Rescale for Lower)]
 pub struct Scaled(u16);
 
 pub fn ones<T: CoreBits>(it: T) -> u32 {
@@ -657,10 +643,10 @@ pub(crate) const FACET_FLOAT: Case = Case {
     source: r#"
 use typekin::facet::prelude::*;
 
-#[typekin::ieee_float(domain = 0.0..=1.0, with = external)]
+#[typekin::ieee_float(domain = 0.0..=1.0)]
 pub struct Ratio(f64);
 
-#[typekin::ieee_float(with = external)]
+#[typekin::ieee_float]
 pub struct Reading(f32);
 
 pub fn inverse(ratio: Ratio) -> Option<Ratio> {
@@ -684,7 +670,7 @@ pub(crate) const FACET_BITFLAG: Case = Case {
     source: r#"
 use typekin::facet::prelude::*;
 
-#[typekin::bitflag(repr = u8, with = [external, display], integral = [with = from_str])]
+#[typekin::bitflag(repr = u8, overlay = display, integral = [overlay = from_str])]
 pub enum Perm {
     Read = 1,
     Write = 2,
@@ -709,10 +695,10 @@ pub fn parsed(text: &str) -> Option<PermValue> {
 pub(crate) const FACET_SERDE: Case = Case {
     name: "facet_serde_helpers_compile_in_no_std_on_stable",
     source: r#"
-#[typekin::integral(domain = 1..=1023, with = [external, serde])]
+#[typekin::integral(domain = 1..=1023, overlay = serde)]
 pub struct Port(u16);
 
-#[typekin::bitflag(repr = u8, with = external, serde = auto)]
+#[typekin::bitflag(repr = u8, serde = auto)]
 pub enum Perm {
     Read = 1,
     Write = 2,
@@ -729,6 +715,7 @@ pub(crate) static STABLE_CHECKED: LazyLock<Checked> = LazyLock::new(|| {
         &STABLE,
         &cases(&[
             &GENERIC,
+            &FRIENDS,
             &FACET,
             &FACET_PRIMITIVES,
             &FACET_INT,

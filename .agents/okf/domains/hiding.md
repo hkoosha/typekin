@@ -1,11 +1,11 @@
 ---
 type: domain
-title: "Hiding and literal macros"
-description: "Path anchoring, carriers, public exports and compile-time literal validation."
+title: "Hiding and literals"
+description: "Path anchoring, carriers and compile-time literal validation."
 sources:
-  - resource: "typekin macro hide, names and lit machinery; ADRs 0013, 0026 and 0034"
+  - resource: "typekin macro hide and names machinery, and the lit macro of typekin-proof; ADRs 0013, 0026 and 0034"
 ---
-# Hiding and literal macros
+# Hiding and literals
 
 ## Private modules and path anchoring
 
@@ -39,38 +39,23 @@ sources:
   unprefixed associated item of the carrier, never of the type (`or_panic`, `proven`, `within`, `is_valid`, proof
   constants, …), since a caller's inherent item of the name anywhere in the crate would collide with one on the type.
   The type's own expansion names the carrier directly; other expansions read what a type publishes only through its
-  `Kin` trait. The one exception is a text literal macro: the type gets
-  `#[doc(hidden)] pub const __TYPEKIN`, the carrier, through which its literal macro reaches the literal functions.
-  Carrier bodies write the type as `Type::<Args>` where its own impls write `Self`.
+  `Kin` trait. The one exception is the hidden inherent function `__make_or_panic` on the type itself, since `lit!` runs
+  in the caller's code (below). Carrier bodies write the type as `Type::<Args>` where its own impls write `Self`.
 
-## Numeric and text literals
+## Literals
 
-- A validated integral, float or bitflag value type gets a literal macro by default when `try_make` is `const`.
-  `with = lit_macro` can opt in even without validation, but still requires a constant check (also for text).
-  An unvalidated numeric `try_make` stays `const` even under `konst = false`. `without = lit_macro` disables the macro.
-  `lit_name` overrides the snake-cased name; both `lit_name` and `lit_path` require an enabled macro.
-- For numbers, `name!(v)` checks `v` in a block-level `const` item named with the declaration's hash, so `cargo check`
-  reports invalid values. A generic type needs `name!([Args]: v)` unless every type and const parameter has a
-  default. An inline `const` block can use enclosing generic parameters, with inferred arguments (`name!(const v)`)
-  or explicit ones (`name!(const [D]: v)`). Errors can then surface only at instantiation.
-- Below `pub` the macro is a `macro_rules!` made path-addressable by a `use`; `pub` types export it with
-  `#[macro_export]` and re-export it beside the type (rustc rejects absolute paths to macro-expanded exports).
-  The expansion names the type as written,
-  and a check against its published domain (`const _: () = assert!(<Type as IntKin>::DOMAIN.declaration() == HASH);`,
-  `FloatKin` and `TextKin` alike, ADR 0034) rejects a different type of the same name; the export is then
-  `__typekin_{name}_<hash>`, the hash of the type's name and its location (the file relative to `CARGO_MANIFEST_DIR`,
-  line, column), so the same in every checkout. Two `pub` declarations at one location (a `macro_rules!` expanded twice)
-  are a typekin error at the second that recommends `lit_path`. With `lit_path` (a crate-relative path) the expansion
-  names `$crate::…`, a check beside the type proves the path names it (no guard), and the export is `__typekin__{name}`
-  plus `__{module}` per module of the path (ADR 0034). Names, derived or `lit_name`, that are keywords or shadow prelude
-  macros are rejected.
-- Text defaults to a literal macro for a literal `domain` or declarative constraints without callbacks or `parsed`,
-  under `konst = true`. With callbacks an explicit request leaves the const-call
-  check to rustc. Reject a request with `parsed` or `konst = false`.
-- Check the static slice independently of building the owner (ADR 0031). The check follows `try_make` and returns `Option<__{Type}Literal>`, a proof with a private field.
-  `name!("lit")` checks it in a `const _` item for `cargo check` as well as the inline `const` block that produces it;
-  `name!(const v)` uses only the inline block. Construction from the proof keeps a debug assertion for validated text.
-  Owned text is built at runtime; a `&'static str`-backed type can be a constant. Every mode reaches the
-  carrier's `literal` and `literal_proven` through `__TYPEKIN`.
+- `typekin::lit!(VALUE as Type)` (`typekin-proof/src/lit.rs`, re-exported by `typekin`) is the one macro for constants
+  of every type (ADR 0034). It calls the hidden inherent function `__make_or_panic` in a constant. The plain form uses a
+  block-level `const` item, so `cargo check` reports an invalid value; `lit!(const VALUE as Type)` uses an inline
+  `const` block, which can use enclosing generic parameters and infer arguments (`_`), and whose errors can surface only
+  at instantiation. Items of a `macro_rules!` are not hygienic, so the item has a `__` name that no constant of the
+  caller should have.
+- `VALUE` is a literal (also a negative one), one token such as a name, or a group in parentheses: `macro_rules!` allows
+  no `expr` before `as`.
+- `__make_or_panic` (`machinery::lib::lit_constructor`) is `try_make` with a panic that carries the type's `Value`
+  message, so `message` applies. It exists exactly where `try_make` is `const`, with or without validation and under
+  `checked` too (ADR 0008): `Cfg::try_make_konst` decides for numbers, `TextMaker::ingress_konst` for a
+  `&'static str` text. A bitflag value type that the user writes has none (`Cfg::user_declared`), nor has a `String`,
+  `Box<str>` or `Arc<str>` text, whose value is no constant (ADR 0031). No flag or key configures it.
 
 Follow the [generated name conventions](../governance/emission.md) and [constness rules](constness.md).

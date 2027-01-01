@@ -20,7 +20,7 @@ mod t_domain_int_form;
 #[cfg(test)]
 mod t_domain_prover;
 
-/// The `external` flag and fixed dependency paths.
+/// Fixed dependency paths.
 #[cfg(test)]
 mod t_facet;
 
@@ -47,10 +47,6 @@ mod t_integral_rescale;
 /// `Within` friends.
 #[cfg(test)]
 mod t_integral_within;
-
-/// The macro for literals.
-#[cfg(test)]
-mod t_lit;
 
 /// Marker types.
 #[cfg(test)]
@@ -80,7 +76,7 @@ mod t_packed;
 #[cfg(test)]
 mod t_pointer_width;
 
-/// `prove = [...]`, and the checks that a proof removes.
+/// The checks that a proof removes.
 #[cfg(test)]
 mod t_proof;
 

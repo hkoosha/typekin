@@ -41,7 +41,7 @@ a failed batch as a collection of successful rejections (`c49ef40:adr/adr0039__t
 ### What a downstream example cannot establish
 
 Suppose an optimizer removes validation for a division. All ordinary examples might still pass if the proof omitted a
-single troublesome pair of operands. Running those examples in another expansion mode would repeat the mistake if the
+single troublesome pair of operands. Running those examples in both expansion modes would repeat the mistake, since the
 modes share the prover.
 
 For claims about all possible inputs, the reference is independent of the generator. In particular, the soundness of an

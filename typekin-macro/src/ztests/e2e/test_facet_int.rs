@@ -167,7 +167,7 @@ mod conversions {
 
     #[test]
     fn small_unsigned_domain_reaches_every_primitive() {
-        #[typekin::limit(domain = ..=100, with = external)]
+        #[typekin::limit(domain = ..=100)]
         struct Percent(u128);
 
         fn signed<T>(value: T) -> i8
@@ -186,7 +186,7 @@ mod conversions {
 
     #[test]
     fn a_custom_set_selects_signed_and_unsigned_targets_by_range() {
-        #[typekin::limit(domain = ..=500, with = external)]
+        #[typekin::limit(domain = ..=500)]
         struct Quantity(u128);
 
         let value = Quantity::DOMAIN.max().unwrap();
@@ -199,7 +199,7 @@ mod conversions {
 
     #[test]
     fn domain_makes_a_wide_raw_type_lossless() {
-        #[typekin::limit(domain = ..=255, with = external)]
+        #[typekin::limit(domain = ..=255)]
         struct Octet(u128);
 
         let value = Octet::DOMAIN.max().unwrap();
@@ -224,7 +224,7 @@ mod conversions {
 
     #[test]
     fn a_user_conversion_does_not_opt_in_to_the_method() {
-        #[typekin::integral(with = external, without = into)]
+        #[typekin::integral(without = into)]
         struct Manual(u16);
 
         impl From<Manual> for u64 {

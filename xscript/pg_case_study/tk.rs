@@ -1,5 +1,7 @@
 //! PostgreSQL scalar and bit-layout types written with typekin.
 
+use typekin::prelude::Map as _;
+
 /// `OffsetNumber`: 1..=MaxOffsetNumber (BLCKSZ 8192 / sizeof(ItemIdData)).
 #[typekin::integral(domain = 1..=2048)]
 pub struct OffsetNumber(u16);
@@ -22,14 +24,9 @@ impl NormalXid {
 /// `XLogRecPtr` as a position; `InvalidXLogRecPtr` (0) is excluded.
 #[typekin::integral(
     konst = false,
-    profile = [sequential, point],
+    overlay = [sequential, point],
     domain = 1..,
     produce = Self::distance(_) -> WalBytes,
-    facet = sequential {
-        with = math_add,
-        mapped = Math for Self::bytes_raw(WalBytes),
-        produce = Self,
-    },
 )]
 pub struct Lsn(u64);
 
@@ -38,12 +35,26 @@ pub struct Lsn(u64);
 pub struct WalBytes(u64);
 
 impl Lsn {
-    fn distance(self) -> WalBytes {
-        return WalBytes::make(self.raw());
+    fn distance(raw: u64) -> WalBytes {
+        return WalBytes::make(raw);
     }
+}
 
-    fn bytes_raw(bytes: WalBytes) -> u64 {
-        return bytes.raw();
+impl core::ops::Add<WalBytes> for Lsn {
+    type Output = Self;
+
+    fn add(self, bytes: WalBytes) -> Self {
+        let raw = self.raw().checked_add(bytes.raw()).unwrap();
+        return Self::try_make(raw).unwrap();
+    }
+}
+
+impl core::ops::Sub<WalBytes> for Lsn {
+    type Output = Self;
+
+    fn sub(self, bytes: WalBytes) -> Self {
+        let raw = self.raw().checked_sub(bytes.raw()).unwrap();
+        return Self::try_make(raw).unwrap();
     }
 }
 
@@ -66,10 +77,10 @@ pub struct LpLen(u16);
 pub struct LpFlags(u8);
 
 impl LpFlags {
-    pub const UNUSED: Self = lp_flags!(0);
-    pub const NORMAL: Self = lp_flags!(1);
-    pub const REDIRECT: Self = lp_flags!(2);
-    pub const DEAD: Self = lp_flags!(3);
+    pub const UNUSED: Self = typekin::lit!(0 as LpFlags);
+    pub const NORMAL: Self = typekin::lit!(1 as LpFlags);
+    pub const REDIRECT: Self = typekin::lit!(2 as LpFlags);
+    pub const DEAD: Self = typekin::lit!(3 as LpFlags);
 }
 
 /// `ItemIdData` (little-endian GCC bit-field order).

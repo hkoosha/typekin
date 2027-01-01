@@ -9,7 +9,6 @@
 #![feature(step_trait)]
 
 #[typekin::integral(
-    without = external,
     overlay = step,
     mapped = Make for MyFriend::my_conv(MyFriend),
 )]

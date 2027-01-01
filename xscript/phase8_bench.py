@@ -31,10 +31,10 @@ constants, `lo16`/`hi16`) can be read off the before side.
 Shapes (100 declarations unless noted):
 - `int`: `#[typekin::integral] struct T(u32)`;
 - `int_wrapping`, `int_saturating`, `int_overflowing`, `int_strict`: the
-  same with `with = core_<group>`, one group each;
-- `int_core4`: the same with all four groups;
+  same with `overlay = core_overflow`, and `without` for all but one part;
+- `int_core4`: the same with all four parts;
 - `valid`: `integral(domain = 1..=N)` on `u32`, `valid_core4` the same
-  with the four groups;
+  with the four parts;
 - `float`: `#[typekin::ieee_float] struct F(f64)`;
 - `bitflag`: 200 `#[typekin::bitflag(repr = u8)]` enums of three
   variants;
@@ -62,16 +62,21 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 COUNT = 100
 GROUPS = ["core_wrapping", "core_saturating", "core_overflowing", "core_strict"]
-ALL_GROUPS = "[" + ", ".join(GROUPS) + "]"
 
 
-def integral(with_: str):
-    return lambda it: f"#[typekin::integral{with_}]\npub struct T{it}(u32);\n"
+def only(group: str) -> str:
+    """The settings that turn on only this part of `core_overflow`."""
+    others = ", ".join(it for it in GROUPS if it != group)
+    return f"overlay = core_overflow, without = [{others}]"
 
 
-def valid(with_: str):
+def integral(settings: str):
+    return lambda it: f"#[typekin::integral{settings}]\npub struct T{it}(u32);\n"
+
+
+def valid(settings: str):
     return lambda it: (
-        f"#[typekin::integral(domain = 1..={it + 2}{with_})]\n"
+        f"#[typekin::integral(domain = 1..={it + 2}{settings})]\n"
         f"pub struct V{it}(u32);\n"
     )
 
@@ -101,13 +106,13 @@ SHAPES = {
     **{
         f"int_{group.removeprefix('core_')}": (
             COUNT,
-            integral(f"(with = {group})"),
+            integral(f"({only(group)})"),
         )
         for group in GROUPS
     },
-    "int_core4": (COUNT, integral(f"(with = {ALL_GROUPS})")),
+    "int_core4": (COUNT, integral("(overlay = core_overflow)")),
     "valid": (COUNT, valid("")),
-    "valid_core4": (COUNT, valid(f", with = {ALL_GROUPS}")),
+    "valid_core4": (COUNT, valid(", overlay = core_overflow")),
     "float": (
         COUNT,
         lambda it: f"#[typekin::ieee_float]\npub struct F{it}(f64);\n",

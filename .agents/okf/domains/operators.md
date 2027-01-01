@@ -12,18 +12,18 @@ sources:
 - Resolve each enabled operator's slots from the root declaration (ADR 0020). All operands share its arithmetic and
   `produce`. Arithmetic and bitwise slots take the enabled same-type operand and the `Math` or `Bit` friends respectively,
   including the primitive only where eligible. Shifts take a raw `u32` count. No friend enables a missing operator.
-- The typekin type's crate owns the standard operator impls. Inline binary arithmetic and bitwise impls name each right-hand
-  type and forward to its `{Op}Rhs` impl. Facet dispatch uses one covered impl per operator and likewise for assignment:
+- The typekin type's crate owns the standard operator impls: one covered impl per operator and likewise for assignment,
+  except for a `saturating` type under `checked`, which names each right-hand type (`Maker::facet_operators`):
   `facet_operand_sets` in `numeric/friend.rs` keys local eligibility on the complete type (`W<D>`, not `D`) and
   implies dispatch through its supertraits. A shared capability alone is not an eligibility bound. Keep shifts, unary
   operators and `Rel` comparisons concrete. A caller's `Sub<Other<D>> for W<D>` can then coexist with generated
-  subtraction. Open families such as `Sub<E> where E: Extra` may need concrete inline dispatch (`without = external`).
+  subtraction. An open family such as `Sub<E> where E: Extra` can overlap it (E0119): write one impl per operand instead.
 - A caller-defined operand with its own arithmetic or output (`point ± offset` beside generated `point - point`,
   `Current * Voltage = Power`) needs a hand-written impl, including its own widening, validation through `make` or
   `try_make`, checked method and assignment where applicable. There is no per-operand configuration.
 - Assignment replaces the left value with the corresponding operator result. Generate it only beside a generated binary
-  operator, with the same operands and constness and a `Self` output. `without = assign` removes the family; explicit
-  `with = assign` requires an eligible operator and is incompatible with `checked`.
+  operator, with the same operands and constness and a `Self` output. `without = assign_ops` removes them all,
+  and `without = add_assign` one. Under `checked` there are none.
 - `produce = callback(_) -> Type` calls the callback once on the operation's raw result (`fn(Raw) -> Type`), computed
   with the slot's arithmetic but never validated as `Self`: a point's difference is not a position, so only the target
   validates. Under `checked` it fails only where there is no result. `produce = P`, the type's own primitive, outputs
@@ -36,7 +36,7 @@ sources:
 ## Checked operator methods
 
 - `Maker::has_checked_form` requires an enabled operator with an operand slot, including a unary slot. Include the method
-  when at least one slot can panic or needs result validation before optional proofs, or under `with = checked_all`.
+  when at least one slot can panic or needs result validation before optional proofs, or with the feature `checked_all`.
   Cover all generated operands with the operator's constness. Do not generate checked assignments or let a disabled
   primitive method group remove an operator's checked form. `checked_next` belongs to `counter`, not `Add`.
 - Return `Option<T>` for the successful output `T` under either reporting policy (ADR 0021). Check arithmetic before
@@ -57,7 +57,7 @@ sources:
   `numeric::cfg::translate(fails, panic_at, fixed_output)` alone decides whether a form exists and whether a failure is
   passed on or panics. Where a body lives is a `Placement` (`Inline`, `FacetDefault`, `FacetOverride`), decided once
   per operator slot by `Maker::slot_plan` (a `SlotPlan` with its `SlotProofs`, memoized per `Maker`), per forward row by
-  `Maker::forward_placement`, and for the counter by `Maker::counter_placement`; the inline impls, the facet crate's markers
+  `Maker::forward_placement`, and for the counter by `Maker::counter_placement`; the type's own impls, the facet crate's markers
   and overrides, and the checked forms read it. Do not branch on `checked` (`panic_at`) or a proof in an emitter; read
   the slot plan, the `Body`, the `Constructor`, and the `Translation`.
 

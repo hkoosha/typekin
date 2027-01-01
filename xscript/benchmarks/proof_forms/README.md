@@ -30,7 +30,6 @@ Measured on 2026-12-24, on an AMD Ryzen 9 9950X3D2 with `rustc 1.103.0-nightly (
 | `mul60`          | 1.341  | 1.347  | 1.345  | +0.3%  |
 | `lens60`         | 1.447  | 1.462  | 1.476  | +2.0%  |
 | `intervals200`   | 0.401  | 0.416  | 0.417  | +4.0%  |
-| `closure20prove` | 0.453  | 0.459  | 0.462  | +2.0%  |
 | `stepwithin100`  | 3.529  | 3.869  | 3.774  | +6.9%  |
 | `steprescale20`  | 0.545  | 4.155  | 0.490  | -10.1% |
 
@@ -43,7 +42,6 @@ Bytes of the expanded crate:
 | `mul60`          | 6103875  | 6102135  | 6102135  |
 | `lens60`         | 5798215  | 5839405  | 5827165  |
 | `intervals200`   | 2318696  | 2322256  | 2322256  |
-| `closure20prove` | 1961805  | 1961395  | 1961395  |
 | `stepwithin100`  | 10551486 | 11116957 | 10770457 |
 | `steprescale20`  | 2367614  | 2370761  | 2344638  |
 
@@ -80,7 +78,6 @@ Each case is a library crate with many declarations. All but the last two are de
 | `mul60` | 60 `mul(3)` with an upper bound | One stepped piece |
 | `lens60` | 60 unions of `rem_euclid(1000)` and `abs_diff` | A large modulus |
 | `intervals200` | 10 unions of 200 ranges | Many pieces without a step |
-| `closure20prove` | 20 types with `prove = [..]` | Operator proofs |
 | `stepwithin100` | 100 `Within` friends, 30 to 49 classes modulo 60 | Many classes that do not all join |
 | `steprescale20` | 20 `Rescale` friends of a source with 256 classes modulo 256 | Many classes that join into one range |
 

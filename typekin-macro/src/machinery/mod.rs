@@ -6,7 +6,7 @@ pub(crate) mod carrier;
 /// The facet crate: how generated code uses it, and how it is made.
 pub(crate) mod facet;
 
-/// The flags in `with = …` and `without = …`.
+/// The parts that `overlay = …` and `without = …` turn on and off.
 pub(crate) mod flags;
 
 /// The tables of methods that are passed on to the primitive.
@@ -20,9 +20,6 @@ pub(crate) mod hide;
 
 /// Everything else that is shared, such as `const`, checks and error messages.
 pub(crate) mod lib;
-
-/// The macro for literals, such as `port!(443)`.
-pub(crate) mod lit;
 
 /// The names of everything that typekin generates.
 pub(crate) mod names;

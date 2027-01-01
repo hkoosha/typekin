@@ -100,27 +100,25 @@ pub struct EvenPercent(u8);
 #[typekin::integral(
     domain = ..=100,
     friend = Math for u8,
-    prove = [div, div(u8), rem, midpoint, isqrt],
 )]
 pub struct ProvenPercent(u8);
 
-#[typekin::integral(domain = mul(3), prove = neg)]
+#[typekin::integral(domain = mul(3))]
 pub struct Triple(i32);
 
 /// A lens domain: its values are the interval `-1000..=1000`.
-#[typekin::integral(domain = abs in ..=1000, prove = [div, rem])]
+#[typekin::integral(domain = abs in ..=1000)]
 pub struct Spread(i32);
 
 /// A domain with a hole: its values are two intervals.
-#[typekin::integral(domain = ..=100 & !{50}, prove = isqrt)]
+#[typekin::integral(domain = ..=100 & !{50})]
 pub struct HoledPercent(u8);
 
 /// Multiples of 3 with checked arithmetic: sums, differences, and products
 /// stay multiples where they do not overflow (ADR 0005 E17, E18).
 #[typekin::sequential(
     domain = mul(3),
-    with = core_strict,
-    prove = [add, sub, strict_mul],
+    overlay = core_overflow,
 )]
 pub struct CheckedTriple(u8);
 
@@ -128,24 +126,22 @@ pub struct CheckedTriple(u8);
 /// differences, and products stay multiples (E20).
 #[typekin::integral(
     domain = mul(4),
-    with = core_wrapping,
-    prove = [add, sub, mul, wrapping_add, wrapping_sub, wrapping_mul],
+    overlay = core_overflow,
 )]
 pub struct Quad(u8);
 
 /// Multiples of 16: the low four bits stay clear under the bit operators
 /// and `<<` (ADR 0005 E22-E24).
-#[typekin::integral(domain = mul(16), prove = [bitand, bitor, bitxor, shl])]
+#[typekin::integral(domain = mul(16))]
 pub struct Sixteenths(u8);
 
 /// Zero and the values from 16 with every tenth one left out: 25 pieces,
-/// over the proof's work, so `prove` widens them (ADR 0005 E27); products of
-/// two nonzero values overflow.
+/// over the proof's work, which widens them (ADR 0005 E27); products of two
+/// nonzero values overflow.
 #[typekin::sequential(
     domain = {0} | 16.. & !{20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120, 130,
         140, 150, 160, 170, 180, 190, 200, 210, 220, 230, 240, 250},
-    with = core_strict,
-    prove = [strict_mul],
+    overlay = core_overflow,
 )]
 pub struct SparseHigh(u8);
 
@@ -157,43 +153,43 @@ pub(crate) const fn is_large(value: u8) -> bool {
     return value >= 100;
 }
 
-/// Even values under a callback, opaque to typekin's proofs: wrapped sums,
-/// differences, products, `&` with any `u8`, and `<<` stay even, which
-/// rustc proves by enumeration (ADR 0005).
+/// Even values under a function: wrapped sums, differences, products, `&` with
+/// any `u8`, and `<<` stay even, which the compiler finds out by trying every
+/// value (ADR 0005). Quotients and midpoints can be odd.
 #[typekin::integral(
     domain = self::is_even(_),
-    prove = [add, sub, mul, bitand(u8), shl],
-    without = external,
+    overlay = core_overflow,
 )]
 pub struct EnumeratedEven(u8);
 
+/// The same without proofs.
+#[typekin::integral(
+    domain = self::is_even(_),
+    without = proven,
+)]
+pub struct UnprovenEven(u8);
+
 /// Odd values: products and negations stay odd.
-#[typekin::integral(domain = self::is_odd(_), prove = [mul, neg])]
+#[typekin::integral(domain = self::is_odd(_))]
 pub struct EnumeratedOdd(i8);
 
-/// Checked arithmetic under a callback: sums of values from 100 stay there
+/// Checked arithmetic under a function: sums of values from 100 stay there
 /// where they do not overflow, which has no result.
-#[typekin::sequential(domain = self::is_large(_), prove = add)]
+#[typekin::sequential(domain = self::is_large(_))]
 pub struct EnumeratedLarge(u8);
 
-/// A generic type, proven where a constructor is instantiated.
-#[typekin::integral(domain = self::is_even(_), prove = bitand(u8))]
+/// A generic type: the compiler tries the values for each `T` that is used.
+#[typekin::integral(domain = self::is_even(_))]
 pub struct EnumeratedTagged<T>(u8);
-
-/// The same enumeration with facet operator dispatch.
-#[typekin::integral(domain = self::is_even(_), prove = [add, bitand(u8)])]
-pub struct EnumeratedEvenFacet(u8);
 
 pub(crate) const fn is_not_fifty(value: i16) -> bool {
     return value % 100 != 50 && value % 100 != -50;
 }
 
-/// A wider type whose domain admits 201 values without the callback, so
-/// rustc proves by trying them (ADR 0005): the callback is symmetric, so
-/// negations stay valid.
+/// A wider type whose domain admits 201 values without the function, so the
+/// compiler can try them: the function is symmetric, so negations stay valid.
 #[typekin::integral(
     domain = -1000..=1000 & mul(10) & self::is_not_fifty(_),
-    prove = neg,
 )]
 pub struct EnumeratedTens(i16);
 
@@ -202,5 +198,5 @@ pub(crate) const fn is_even_word(value: u32) -> bool {
 }
 
 /// Even values up to 255 in a `u32`: `&` and `%` stay even and in range.
-#[typekin::integral(domain = ..=255 & self::is_even_word(_), prove = [bitand, rem])]
+#[typekin::integral(domain = ..=255 & self::is_even_word(_))]
 pub struct EnumeratedEvenWord(u32);

@@ -6,7 +6,7 @@ use typekin::facet::{
 };
 
 /// Unvalidated, with value `Display` and `FromStr`.
-#[typekin::bitflag(repr = u8, with = display, integral = [with = from_str])]
+#[typekin::bitflag(repr = u8, overlay = display, integral = [overlay = from_str])]
 pub(crate) enum Perm {
     Read = 0b001,
     Write = 0b010,
@@ -25,7 +25,7 @@ pub(crate) enum Small {
 }
 
 /// A signed representation.
-#[typekin::bitflag(repr = i8, with = display)]
+#[typekin::bitflag(repr = i8, overlay = display)]
 pub(crate) enum Signed {
     Low = 1,
     High = -128,

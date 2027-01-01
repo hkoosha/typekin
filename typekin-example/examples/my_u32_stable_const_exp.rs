@@ -775,6 +775,18 @@ mod __my_u32 {
             pub const fn try_make(it: u32) -> Result<Self, u32> {
                 return Ok(MyU32Items::or_panic(it));
             }
+            #[doc(hidden)]
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn __make_or_panic(value: u32) -> Self {
+                return match Self::try_make(value) {
+                    Ok(value) => value,
+                    Err(_) => {
+                        core::panic!("MyU32: value rejected")
+                    }
+                };
+            }
         }
         impl MyU32Items {
             #[must_use]
@@ -835,8 +847,7 @@ mod __my_u32 {
             const DOMAIN: typekin::proof::IntDomain<Self> =
                 typekin::proof::IntDomain::of_unsigned(u32::BITS)
                     .with_extremes(Self(u32::MIN), Self(u32::MAX))
-                    .with_domain_dsl("_")
-                    .with_declaration(11458384485217820892u64);
+                    .with_domain_dsl("_");
         }
         impl AsRef<u32> for MyU32 {
             #[inline(always)]
@@ -1228,6 +1239,26 @@ mod __my_u32 {
             ) -> core::fmt::Result {
                 let raw = Self::raw(*self);
                 return core::fmt::UpperHex::fmt(&raw, f);
+            }
+        }
+        impl core::fmt::LowerExp for MyU32 {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                let raw = Self::raw(*self);
+                return core::fmt::LowerExp::fmt(&raw, f);
+            }
+        }
+        impl core::fmt::UpperExp for MyU32 {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                let raw = Self::raw(*self);
+                return core::fmt::UpperExp::fmt(&raw, f);
             }
         }
         impl PartialEq<u32> for MyU32

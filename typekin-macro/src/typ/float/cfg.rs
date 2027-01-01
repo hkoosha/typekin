@@ -7,8 +7,6 @@
 use proc_macro2::Span;
 use syn::parse::ParseStream;
 
-use crate::domain::float::MathProvider;
-use crate::machinery::flags::Flag as _;
 use crate::machinery::runner::MkErr as _;
 use crate::typ::numeric::cfg::{
     Cfg,
@@ -17,16 +15,6 @@ use crate::typ::numeric::cfg::{
 use crate::typ::numeric::flags::NumericFlag;
 
 impl Cfg {
-    /// Turns on what floats have by default. `float_math` is on if it is known
-    /// where functions such as `sin` come from.
-    pub(crate) fn apply_float_defaults(&mut self) {
-        for &flag in NumericFlag::FLOAT_DEFAULT_ON {
-            self.flags.set(flag, true);
-        }
-        self.flags
-            .set(NumericFlag::FloatMath, self.math != MathProvider::None);
-    }
-
     /// Turns off `Eq`, `Ord` and `Hash` if an `ieee_float` can be NaN. The
     /// other two float macros don't have that problem: `total_float` compares
     /// NaN like any other value, and for `normalized_float` it is never valid.
@@ -34,13 +22,14 @@ impl Cfg {
         if self.kind != Kind::IeeeFloat || !self.validation.admits_nan() {
             return;
         }
-        self.deny_flags(NumericFlag::TOTALITY_FLAGS, |flag| {
-            let name = flag.name();
-            return format!(
-                "{name} requires a NaN-free float type; use normalized_float, \
-                which rejects NaN, or total_float, which orders it"
-            );
-        });
+        self.clear_totality();
+    }
+
+    /// Turns off `Eq`, `Ord` and `Hash`.
+    pub(crate) fn clear_totality(&mut self) {
+        for flag in NumericFlag::TOTALITY {
+            self.flags.set(flag, false);
+        }
     }
 
     /// Decides what to do about `-0.0`.
@@ -61,15 +50,7 @@ impl Cfg {
             (domain.contains(-0.0), domain.contains(0.0));
         match self.kind {
             Kind::IeeeFloat if negative && positive => {
-                self.deny_flags(NumericFlag::TOTALITY_FLAGS, |flag| {
-                    let name = flag.name();
-                    return format!(
-                        "{name} requires a float domain that admits at most \
-                        one zero: -0.0 and +0.0 compare equal yet differ; use \
-                        normalized_float, which stores -0.0 as +0.0, or \
-                        total_float, which orders them apart"
-                    );
-                });
+                self.clear_totality();
             }
             Kind::NormalizedFloat if negative != positive => {
                 let (admitted, rejected) = match positive {

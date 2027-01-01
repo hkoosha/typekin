@@ -500,7 +500,7 @@ fn aspects(variant: Variant) -> TokenStream {
         .as_ref()
         .map(|it| quote! { where W::OpError: #it, });
     return quote! {
-        /// How an `external` type's operators compute (ADR 0038): one facet
+        /// How a type's operators compute (ADR 0038): one facet
         /// type per arithmetic, per level, and per output, never per overlay.
         pub #konst trait Aspects: #typekin {
             /// How the raw values combine: `Primitive`, `Wrapping`,

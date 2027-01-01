@@ -17,7 +17,7 @@ use typekin::facet::{
 /// Validated: the facet crate's default methods validate every `Self` result.
 #[typekin::integral(
     domain = 1..=1000,
-    with = [core_wrapping, core_overflowing],
+    overlay = core_overflow,
 )]
 pub(crate) struct Load(u16);
 
@@ -26,14 +26,14 @@ pub(crate) struct Load(u16);
 pub(crate) struct Offset(i32);
 
 /// Unvalidated: every result is valid, but the primitive can still panic.
-#[typekin::integral(with = core_wrapping)]
+#[typekin::integral(overlay = core_overflow)]
 pub(crate) struct Count(u32);
 
-#[typekin::integral(with = core_ascii)]
+#[typekin::integral(overlay = core_ascii)]
 pub(crate) struct Byte(u8);
 
 /// The lowercase ASCII letters: `to_ascii_uppercase` leaves the domain.
-#[typekin::integral(domain = 97..=122, with = core_ascii)]
+#[typekin::integral(domain = 97..=122, overlay = core_ascii)]
 pub(crate) struct Lower(u8);
 
 /// Narrower than its raw type: `try_into_u8` always succeeds.

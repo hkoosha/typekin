@@ -7,7 +7,7 @@ pub(crate) const MIRI_SOUND: Fixture = Fixture {
     toolchain: Toolchain::Nightly,
     target: None,
     header: "",
-    features: &["facet"],
+    features: &[],
     dependencies: "",
 };
 
@@ -16,10 +16,7 @@ pub(crate) const MIRI_SOUND: Fixture = Fixture {
 pub(crate) const MIRI_PATTERN: Fixture = Fixture {
     name: "miri_pattern",
     header: "#![feature(pattern_types)]",
-    features: &[
-        "facet",
-        "nightly",
-    ],
+    features: &["nightly"],
     ..MIRI_SOUND
 };
 
@@ -32,16 +29,16 @@ pub(crate) const MIRI_FACET: Case = Case {
 use typekin::facet::prelude::*;
 use typekin::facet::Typekin;
 
-#[typekin::integral(domain = 1..=200, with = external, overlay = enum_storage)]
+#[typekin::integral(domain = 1..=200, overlay = enum_storage)]
 pub struct Level(u8);
 
-#[typekin::integral(domain = 1.., with = [external, core_wrapping])]
+#[typekin::integral(domain = 1.., overlay = core_overflow)]
 pub struct Count(u32);
 
-#[typekin::counter(domain = 1..=100, with = external)]
+#[typekin::counter(domain = 1..=100)]
 pub struct Ticket(u8);
 
-#[typekin::bitflag(repr = u8, with = external, integral = [domain = 0..=7, overlay = enum_storage])]
+#[typekin::bitflag(repr = u8, integral = [domain = 0..=7, overlay = enum_storage])]
 pub enum Perm {
     Read = 1,
     Write = 2,
@@ -289,9 +286,9 @@ fn int_operations_match_the_primitive() {
 "#,
 };
 
-/// Operations rustc proves by enumeration over a callback build through
-/// `proven`, here into `NonZero` storage (U2). `plain_storage` keeps it: a hull
-/// this small would otherwise get enum storage, whose writes check.
+/// Operations under your own function that the compiler finds closed build
+/// through `proven`, here into `NonZero` storage (U2). `plain_storage` keeps it:
+/// a hull this small would otherwise get enum storage, whose writes check.
 pub(crate) const MIRI_ENUMERATED_OPERATIONS: Case = Case {
     name: "enumerated_operations",
     source: r#"
@@ -302,7 +299,6 @@ const fn is_odd(raw: u8) -> bool {
 #[typekin::integral(
     domain = 1.. & self::is_odd(_),
     overlay = plain_storage,
-    prove = [mul, bitor(u8)],
 )]
 pub struct Odd(u8);
 
@@ -381,7 +377,7 @@ pub struct Present(u8);
 #[typekin::integral(domain = ..=10, overlay = enum_storage, friend = Rescale for Liar)]
 pub struct Decile(u8);
 
-#[typekin::packed(repr = u16, with = non_zero)]
+#[typekin::packed(repr = u16, overlay = non_zero)]
 pub struct Pair {
     #[bits(0..7)]
     pub liar: Liar,

@@ -1,8 +1,8 @@
 //! The assembly fixture crate. Every `asm_case_*.rs` is one of its modules;
 //! one crate is built per target, opt-level and [`Mode`] under
 //! [`fixture_root`]. Cargo features and `TYPEKIN_UNSAFE` count for a whole
-//! build, so each case names the modes it is built in, and a case that contrasts safe code with
-//! `unsafe` code is one source built in both. Keeping modes in separate
+//! build, so each case names the modes it is built in, and a case that
+//! contrasts safe code with `unsafe` code is one source built in both. Keeping modes in separate
 //! crates also prevents LLVM merging a probe with its twin. Each test
 //! compares its own case symbol by symbol.
 //!
@@ -26,8 +26,6 @@ use std::sync::{
     Mutex,
     OnceLock,
 };
-
-use proc_macro2::TokenTree;
 
 use crate::{
     ALWAYS_UNSAFE,
@@ -55,9 +53,6 @@ pub struct AsmCase {
 /// the same comparisons run in each mode that applies to a case.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 struct Mode {
-    /// The types take the facet crate's traits. Otherwise the build has no
-    /// facet crate, and every type gets `without = external`.
-    facet: bool,
     /// Every type uses `unsafe` ([`ALWAYS_UNSAFE`]).
     vouches: bool,
     /// Typekin's feature `nightly`.
@@ -66,13 +61,8 @@ struct Mode {
 
 impl Mode {
     const DEFAULT: Self = Self {
-        facet: true,
         vouches: false,
         nightly: false,
-    };
-    const INLINE: Self = Self {
-        facet: false,
-        ..Self::DEFAULT
     };
     const NIGHTLY: Self = Self {
         nightly: true,
@@ -82,48 +72,28 @@ impl Mode {
         vouches: true,
         ..Self::DEFAULT
     };
-    const INLINE_UNSAFE: Self = Self {
-        vouches: true,
-        ..Self::INLINE
-    };
     const UNSAFE_NIGHTLY: Self = Self {
         nightly: true,
         ..Self::UNSAFE
     };
-    const INLINE_UNSAFE_NIGHTLY: Self = Self {
-        nightly: true,
-        ..Self::INLINE_UNSAFE
-    };
 }
 
-const MODES: [Mode; 7] = [
+const MODES: [Mode; 4] = [
     Mode::DEFAULT,
-    Mode::INLINE,
     Mode::NIGHTLY,
     Mode::UNSAFE,
-    Mode::INLINE_UNSAFE,
     Mode::UNSAFE_NIGHTLY,
-    Mode::INLINE_UNSAFE_NIGHTLY,
 ];
 
 /// Safe code on stable: the probes assume nothing about a value.
-const SAFE: &[Mode] = &[
-    Mode::DEFAULT,
-    Mode::INLINE,
-];
+const SAFE: &[Mode] = &[Mode::DEFAULT];
 
 /// `unsafe` code on stable: storage and reads tell LLVM the domain.
-const UNSAFE: &[Mode] = &[
-    Mode::UNSAFE,
-    Mode::INLINE_UNSAFE,
-];
+const UNSAFE: &[Mode] = &[Mode::UNSAFE];
 
-/// What only a nightly compiler has. One pair of builds serves the cases
-/// that need `unsafe` as well and those it does not affect.
-const UNSAFE_NIGHTLY: &[Mode] = &[
-    Mode::UNSAFE_NIGHTLY,
-    Mode::INLINE_UNSAFE_NIGHTLY,
-];
+/// What only a nightly compiler has. One build serves the cases that need
+/// `unsafe` as well and those it does not affect.
+const UNSAFE_NIGHTLY: &[Mode] = &[Mode::UNSAFE_NIGHTLY];
 
 pub const MY_U32: AsmCase = AsmCase {
     name: "my_u32",
@@ -131,16 +101,13 @@ pub const MY_U32: AsmCase = AsmCase {
     modes: SAFE,
 };
 
-/// In every kind of constness. Its type has no domain, so `unsafe` changes
-/// nothing in it.
+/// In every kind of constness.
 pub const MY_U64_CONST: AsmCase = AsmCase {
     name: "my_u64_const",
     source: include_str!("../asm_case_my_u64_const.rs"),
     modes: &[
         Mode::DEFAULT,
-        Mode::INLINE,
         Mode::NIGHTLY,
-        Mode::INLINE_UNSAFE_NIGHTLY,
     ],
 };
 
@@ -257,7 +224,6 @@ pub const FACET_OPS: AsmCase = AsmCase {
     ],
 };
 
-/// It compares an inline with a facet `Rescale` target itself.
 pub const RESCALE: AsmCase = AsmCase {
     name: "rescale",
     source: include_str!("../asm_case_rescale.rs"),
@@ -302,11 +268,6 @@ pub const DATA: AsmCase = AsmCase {
     modes: &[Mode::DEFAULT],
 };
 
-/// The cases also compile as ordinary modules of the e2e test binary,
-/// which uses the default facet. `main_source` sets the same constant
-/// for the fixture so raw probes can use the corresponding panic path.
-pub const WITH_FACET: bool = true;
-
 /// Every case. The two entries of one source have no mode in common.
 const CASES: [&AsmCase; 27] = [
     &MY_U32,
@@ -344,90 +305,12 @@ impl Mode {
     }
 
     /// The features of `typekin`, as its dependency entry lists them.
-    fn features(self) -> String {
-        let features = [
-            (self.facet, "facet_std"),
-            (self.nightly, "nightly"),
-        ];
-        let enabled = features
-            .into_iter()
-            .filter_map(|(enabled, name)| enabled.then_some(name))
-            .collect::<Vec<_>>();
-        return format!("{enabled:?}");
-    }
-
-    fn source(
-        self,
-        case: &AsmCase,
-    ) -> &str {
-        // Parse once per source, not per build.
-        static INLINE: LazyLock<HashMap<&str, String>> = LazyLock::new(|| {
-            return CASES
-                .into_iter()
-                .filter(|case| case.modes.iter().any(|it| !it.facet))
-                .map(|case| (case.name, inline_source(case)))
-                .collect();
-        });
-        return match self.facet {
-            true => case.source,
-            false => &INLINE[case.name],
+    fn features(self) -> &'static str {
+        return match self.nightly {
+            true => r#"["facet_std", "nightly"]"#,
+            false => r#"["facet_std"]"#,
         };
     }
-}
-
-/// `case` with `without = external` on every type, inserted at the parsed
-/// attribute's argument list (or in the existing `without = [...]` list).
-/// Every other byte is copied verbatim: in particular, never rewrite a
-/// probe, a literal or a comment.
-fn inline_source(case: &AsmCase) -> String {
-    let option = "without = external";
-    let file = syn::parse_file(case.source).unwrap();
-    let mut source = String::with_capacity(case.source.len());
-    let mut start = 0;
-    for item in file.items {
-        let attrs = match item {
-            syn::Item::Struct(it) => it.attrs,
-            syn::Item::Enum(it) => it.attrs,
-            _ => continue,
-        };
-        for attr in attrs {
-            let path = attr.path();
-            if path.segments.len() != 2 || path.segments[0].ident != "typekin" {
-                continue;
-            }
-            match attr.meta {
-                syn::Meta::Path(path) => {
-                    let at = path.segments[1].ident.span().byte_range().end;
-                    source.push_str(&case.source[start..at]);
-                    write!(source, "({option})").unwrap();
-                    start = at;
-                }
-                syn::Meta::List(list) => {
-                    let mut open = list.delimiter.span().open();
-                    let mut insert = option;
-                    let mut args = list.tokens.into_iter();
-                    if args.any(|it| {
-                        matches!(it, TokenTree::Ident(id) if id == "without")
-                    }) {
-                        let Some(TokenTree::Group(flags)) = args.nth(1)
-                        else {
-                            panic!("{}: write `without` as a list", case.name);
-                        };
-                        open = flags.span_open();
-                        insert = "external";
-                    }
-                    let at = open.byte_range().end;
-                    source.push_str(&case.source[start..at]);
-                    write!(source, "{insert}, ").unwrap();
-                    start = at;
-                }
-                syn::Meta::NameValue(_) => unreachable!(),
-            };
-        }
-    }
-    assert_ne!(start, 0, "no typekin declarations in {}", case.name);
-    source.push_str(&case.source[start..]);
-    return source;
 }
 
 /// The nightly modes of `my_u64_const`, `facet_ops` and `pattern_storage` need
@@ -567,7 +450,6 @@ fn crate_name(
     opt_level: OptLevel,
 ) -> String {
     let suffixes = [
-        (!mode.facet, "_inline"),
         (mode.vouches, "_unsafe"),
         (mode.nightly, "_nightly"),
     ];
@@ -797,7 +679,7 @@ impl Build {
         );
         write_if_changed(
             &directory.join("src").join("main.rs"),
-            &main_source(mode, cases),
+            &main_source(cases),
         );
         seed_lock(directory);
 
@@ -1009,7 +891,7 @@ publish = false
 [workspace]
 
 [dependencies]
-typekin = {{ path = "{}", default-features = false, features = {features} }}
+typekin = {{ path = "{}", features = {features} }}
 
 [profile.release]
 opt-level = {level}
@@ -1026,15 +908,10 @@ panic = "abort"
 
 /// One module per case, and a `main` running the case its first argument
 /// names.
-fn main_source(
-    mode: Mode,
-    cases: &[&AsmCase],
-) -> String {
+fn main_source(cases: &[&AsmCase]) -> String {
     let mut result = String::from(HEADER);
-    writeln!(result, "pub const WITH_FACET: bool = {};", mode.facet).unwrap();
     for case in cases {
-        let source = mode.source(case);
-        write!(result, "\nmod {} {{\n{source}}}\n", case.name).unwrap();
+        write!(result, "\nmod {} {{\n{}}}\n", case.name, case.source).unwrap();
     }
     result.push_str(
         "

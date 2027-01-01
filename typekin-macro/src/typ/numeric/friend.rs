@@ -25,7 +25,7 @@ use syn::{
     parse_quote,
 };
 
-use crate::machinery::facet::base::Facet;
+use crate::machinery::facet::base::facet_item;
 use crate::machinery::facet::rows::{
     MathOps,
     SLOT_GROUPS,
@@ -33,17 +33,14 @@ use crate::machinery::facet::rows::{
 use crate::machinery::friend::{
     Capability,
     Construction,
-    FacetProtocol,
     Friend,
     Grant,
     Implied,
     Narrow,
     Protocol,
-    ProtocolCapability,
     ProtocolFriend,
     Reporting,
     TryMakeWith,
-    any_friend_has,
     emit_protocol,
     upsert_friend,
 };
@@ -108,16 +105,6 @@ use crate::typ::numeric::overlay::{
     Slot,
 };
 use crate::typ::numeric::produce::Produce;
-
-/// The traits for friends, in the order they are written.
-const PROTOCOL_TRAITS: &[Capability] = &[
-    Capability::Make,
-    Capability::Math,
-    Capability::Bit,
-    Capability::Rel,
-    Capability::Within,
-    Capability::Rescale,
-];
 
 /// The right-hand side of an operator, as it is written in an impl.
 struct RhsSide {
@@ -242,10 +229,11 @@ impl Maker {
         if compares {
             return Ok(());
         }
-        return cfg.explicit_span(NumericFlag::PrimitiveLeft).fail(format!(
-            "primitive_left needs `{el}` to compare with the type; \
-            declare `friend = Rel for {el}`",
-        ));
+        let why = format!(
+            "primitive_left needs `{el}` to compare with the type; declare \
+            `friend = Rel for {el}`",
+        );
+        return cfg.features.fail_at(NumericFlag::PrimitiveLeft, why);
     }
 
     /// Stops the build if the type is `mapped` to itself.
@@ -440,7 +428,8 @@ impl Maker {
     }
 
     /// The traits such as `__AddRhs`, one for each operator with a right-hand
-    /// side. Not used with the facet crate, which has its own.
+    /// side. Only for operators that don't come from the facet crate
+    /// (`facet_operators`).
     fn make_rhs_traits(
         &self,
         visibility: &Visibility,
@@ -538,14 +527,10 @@ impl Maker {
             RhsKind::Friend(capability) => {
                 let rhs_ty = &self.ctx.rhs_ty;
                 let friend = self.ctx.friends.bound(*capability);
-                let seal = (is_konst || self.ctx.friends.facet().is_none())
-                    .then(|| {
-                        let bound = Konst::bound(
-                            is_konst,
-                            self.ctx.friends.seal_with_arguments(),
-                        );
-                        quote! { + #bound }
-                    });
+                let seal = is_konst.then(|| {
+                    let bound = Konst::bound(is_konst, self.ctx.friends.seal());
+                    return quote! { + #bound };
+                });
                 let (parameters, where_clause) = self.target.external_header(
                     &[parse_quote! { #rhs_ty }],
                     &[parse_quote! { #rhs_ty: #friend #seal }],
@@ -573,7 +558,7 @@ impl Maker {
     ) -> bool {
         let unproven = slot.produce.is_self()
             && matches!(
-                self.constructor(body.fails, form.translation),
+                self.constructor(body, form.translation),
                 Constructor::Direct
             );
         return form.panics || (unproven && self.validation_panics());
@@ -611,7 +596,7 @@ impl Maker {
             true => {
                 // This impl is not on the type itself, so it can't make a value
                 // directly. It uses `or_panic` instead.
-                let constructor = self.constructor(body.fails, translation);
+                let constructor = self.constructor(body, translation);
                 let constructor =
                     constructor.path().unwrap_or(&self.ctx.fp_or_panic);
                 let constructor = self.target.qualify_path(constructor);
@@ -680,10 +665,10 @@ impl Maker {
                 }
             });
         };
-        // With the facet crate, one impl for every friend `T` would conflict
-        // with the ones in that crate. So each friend gets its own.
+        // One impl for every friend `T` would conflict with the ones in the
+        // facet crate. So each friend gets its own.
         if self.facet_operators() && matches!(slot.rhs, RhsKind::Friend(_)) {
-            let seal = self.ctx.friends.seal_with_arguments();
+            let seal = self.ctx.friends.seal();
             for ty in self.rhs_types(slot) {
                 let (parameters, where_clause) =
                     self.rhs_operator_header(slot, &ty, is_konst);
@@ -710,7 +695,7 @@ impl Maker {
         if !self.facet_operators() {
             return None;
         }
-        let facet = self.ctx.friends.facet()?;
+        let facet = self.ctx.friends.protocol();
         let name = operator.trait_name;
         return Some(facet.path(&format!("{name}Rhs"), rhs_ty));
     }
@@ -724,7 +709,7 @@ impl Maker {
         let saturating_reports = cfg.overlay.arithmetic()
             == Arithmetic::Saturating
             && cfg.wide.panic_at.fallible();
-        return self.ctx.friends.facet().is_some() && !saturating_reports;
+        return !saturating_reports;
     }
 
     /// The checked variant in the same impl, such as `checked_add`.
@@ -844,10 +829,7 @@ impl Maker {
     ) -> (TokenStream, TokenStream) {
         let bounds: Vec<syn::WherePredicate> = match (&slot.rhs, is_konst) {
             (RhsKind::Friend(_), true) => {
-                let seal = Konst::bound(
-                    is_konst,
-                    self.ctx.friends.seal_with_arguments(),
-                );
+                let seal = Konst::bound(is_konst, self.ctx.friends.seal());
                 vec![parse_quote! { #rhs_ty: #seal }]
             }
             _ => Vec::new(),
@@ -856,7 +838,7 @@ impl Maker {
     }
 
     /// The name of the trait for everything that can be on the right of an
-    /// operator, with the facet crate: one for arithmetic, and one for bit
+    /// operator from the facet crate: one for arithmetic, and one for bit
     /// operators.
     fn eligibility(
         &self,
@@ -873,8 +855,8 @@ impl Maker {
     /// that no other crate can add one (ADR 0020).
     fn facet_operand_sets(&self) -> TokenStream {
         let mut out = TokenStream::new();
-        let protocol = self.ctx.friends.facet().expect("facet operator");
-        let aspects = protocol.facet.item("Aspects");
+        let protocol = self.ctx.friends.protocol();
+        let aspects = facet_item("Aspects");
         let operand = generated("__W");
         let target = self.target.ty();
         let (parameters, clause) = self.target.external_header(&[], &[]);
@@ -922,7 +904,7 @@ impl Maker {
         group: &Slot,
         out: &mut TokenStream,
     ) {
-        let protocol = self.ctx.friends.facet().expect("facet operator");
+        let protocol = self.ctx.friends.protocol();
         let mut choices = TokenStream::new();
         let mut enabled = false;
         let mut is_konst = false;
@@ -946,7 +928,7 @@ impl Maker {
                     "Override"
                 }
             };
-            let choice = protocol.facet.item(choice);
+            let choice = facet_item(choice);
             let name = format_ident!("{}", row.trait_name);
             choices.extend(quote! { type #name = #choice; });
         }
@@ -1061,12 +1043,9 @@ impl Maker {
     ) -> (TokenStream, TokenStream) {
         let el = &self.el;
         let raw_fn = &self.ctx.raw_fn;
-        let capabilities = self.protocol_capabilities();
-        let facet = self.ctx.friends.facet().cloned();
-        // With the facet crate, `a + b` reads the raw value of `b` like that of
-        // a friend.
-        let same_slot = facet.is_some()
-            && self.facet_operators()
+        // The facet crate's `a + b` reads the raw value of `b` like that of a
+        // friend.
+        let same_slot = self.facet_operators()
             && OPS.iter().any(|operator| {
                 return self.ctx.cfg.slots.of(operator.op).iter().any(|slot| {
                     return matches!(slot.rhs, RhsKind::Same);
@@ -1080,14 +1059,7 @@ impl Maker {
             .friends
             .iter()
             .filter_map(|friend| {
-                if let Some(facet) = &facet
-                    && self.facet_grant(
-                        facet,
-                        friend,
-                        &mut own_seal,
-                        &mut grants,
-                    )
-                {
+                if self.facet_grant(friend, &mut own_seal, &mut grants) {
                     return None;
                 }
                 return self.protocol_friend(friend);
@@ -1095,21 +1067,16 @@ impl Maker {
             .vec();
         let target_conversion =
             own_seal.then(|| quote! { return #raw_fn(self); });
-        let emit_seal = !capabilities.is_empty() || target_conversion.is_some();
 
         let protocol = emit_protocol(Protocol {
             target: self.ctx.ty.clone(),
             generics: self.target.external_generics(),
             relation: parse_quote! { #el },
-            seal: self.ctx.friends.seal().clone(),
-            conversion: self.ctx.friends.conversion().clone(),
-            capabilities,
             friends,
-            emit_seal,
             target_conversion,
             construction: Some(self.protocol_construction()),
             konst: self.ctx.cfg.konst_for(&[Konsts::Friendship]),
-            facet,
+            facet: self.ctx.friends.protocol().clone(),
         });
 
         let rhs_traits = if self.facet_operators() {
@@ -1129,7 +1096,6 @@ impl Maker {
     /// that always fit. All others may need a check, so they return `false`.
     fn facet_grant(
         &self,
-        protocol: &FacetProtocol,
         friend: &Friend,
         own_seal: &mut bool,
         out: &mut TokenStream,
@@ -1171,9 +1137,9 @@ impl Maker {
             }
             quote! { #source }
         };
-        let token = &protocol.token;
-        let grant = protocol.facet.item("Grant");
-        let rights = protocol.facet.item("Rights");
+        let token = &self.ctx.friends.protocol().token;
+        let grant = facet_item("Grant");
+        let rights = facet_item("Rights");
         let slots = Grant::ALL.map(|slot| match slot {
             Grant::TryMake => friend.has(Capability::Make),
             Grant::Direct(Capability::Make) => {
@@ -1191,20 +1157,6 @@ impl Maker {
         return true;
     }
 
-    /// The traits for friends that this type needs.
-    fn protocol_capabilities(&self) -> Vec<ProtocolCapability> {
-        return PROTOCOL_TRAITS
-            .iter()
-            .filter(|&&capability| {
-                return self.protocol_trait_used(capability);
-            })
-            .filter_map(|&capability| {
-                let name = self.emitted_trait(capability)?;
-                return Some(ProtocolCapability { capability, name });
-            })
-            .vec();
-    }
-
     /// Whether the type is its own friend.
     fn own_friendship(&self) -> bool {
         return self
@@ -1218,43 +1170,29 @@ impl Maker {
             });
     }
 
-    /// Whether some friend needs this trait. `of` and `try_of` always need the
-    /// one for `Make`.
-    fn protocol_trait_used(
+    /// Whether friends with this capability implement its trait. A `Within`
+    /// friend does so only under `checked`. Otherwise it uses the one for
+    /// `Make`.
+    fn emits_trait(
         &self,
         capability: Capability,
     ) -> bool {
-        let cfg = &self.ctx.cfg;
-        return any_friend_has(&cfg.friends, capability)
-            || (capability == Capability::Make && !cfg.without_of);
-    }
-
-    /// The name of the trait for a capability. `Within` only has one under
-    /// `checked`. Otherwise a `Within` friend uses the one for `Make`.
-    fn emitted_trait(
-        &self,
-        capability: Capability,
-    ) -> Option<Ident> {
-        if capability == Capability::Within && self.fixed_form().is_some() {
-            return None;
-        }
-        return Some(self.ctx.friends.of(capability).clone());
+        return capability != Capability::Within || self.fixed_form().is_none();
     }
 
     /// The traits that `friend` implements.
     fn emitted_capabilities(
         &self,
         friend: &Friend,
-    ) -> Vec<(Ident, Capability)> {
+    ) -> Vec<Capability> {
         return friend
             .capabilities
             .iter()
-            .filter_map(|written| {
-                let capability = Capability::of(written)
+            .map(|written| {
+                return Capability::of(written)
                     .expect("numeric friend capabilities are validated");
-                let name = self.emitted_trait(capability)?;
-                return Some((name, capability));
             })
+            .filter(|it| self.emits_trait(*it))
             .vec();
     }
 
@@ -1285,9 +1223,8 @@ impl Maker {
         let rescale = friend
             .has(Capability::Rescale)
             .then(|| self.rescale_make(friend));
-        let rescale_only = capabilities
-            .iter()
-            .all(|(_, it)| *it == Capability::Rescale);
+        let rescale_only =
+            capabilities.iter().all(|it| *it == Capability::Rescale);
         let conversion = if self.target.is_target(friend.ty.path()) {
             None
         }
@@ -1427,17 +1364,10 @@ impl Maker {
             )),
         };
         let error = self.ctx.error.as_ref().map(|it| quote! { #it });
-        // For a friend that needs no special treatment.
-        let make_panics = match self.fixed_form() {
-            None => self.rejecting_write_panics(),
-            Some(_) => self.validation_panics(),
-        };
         return Construction {
             or_panic,
             reporting,
             error,
-            make_panics,
-            try_make_panics: self.rejecting_write_panics(),
         };
     }
 
@@ -1446,37 +1376,35 @@ impl Maker {
     /// (ADR 0038).
     pub(crate) fn make_facet_operators(
         &self,
-        protocol: &FacetProtocol,
         operations: MathOps,
     ) -> TokenStream {
-        let facet = protocol.facet;
         let is_konst = self.ctx.cfg.konst_for(&[Konsts::Facet]);
         let arithmetic = match self.el {
             Num::Float(_) => None,
             Num::Int(_) => Some(self.ctx.cfg.overlay.arithmetic()),
         };
-        let arith = facet.item(FacetArith::of(arithmetic).name);
+        let arith = facet_item(FacetArith::of(arithmetic).name);
         let reports = self.ctx.cfg.wide.panic_at.fallible();
         let level = match reports {
-            true => facet.item("Reports"),
-            false => facet.item("Panics"),
+            true => facet_item("Reports"),
+            false => facet_item("Panics"),
         };
-        let (produce, producer) = self.facet_produce(facet, is_konst);
+        let (produce, producer) = self.facet_produce(is_konst);
         let aspects = self.impl_trait(
             is_konst,
-            facet.item("Aspects"),
+            facet_item("Aspects"),
             quote! {
                 type Arith = #arith;
                 type Level = #level;
                 type Produce = #produce;
             },
         );
-        let reported = reports.then(|| self.facet_reported(facet, is_konst));
+        let reported = reports.then(|| self.facet_reported(is_konst));
         let saturation =
             (arithmetic == Some(Arithmetic::Saturating)).then(|| {
                 return self.impl_trait(
                     false,
-                    facet.item("Saturation"),
+                    facet_item("Saturation"),
                     self.saturation_consts(),
                 );
             });
@@ -1485,16 +1413,16 @@ impl Maker {
                 .iter()
                 .find(|(_, ops)| *ops == operations)
             {
-                Some((name, _)) => facet.item(name),
+                Some((name, _)) => facet_item(name),
                 None => {
-                    let ops = facet.item("MathOps");
+                    let ops = facet_item("MathOps");
                     let flags = operations.flags();
                     quote! { #ops<#(#flags),*> }
                 }
             };
             return self.impl_trait(
                 false,
-                protocol.tokened("TypekinMath"),
+                self.ctx.friends.protocol().tokened("TypekinMath"),
                 quote! { type Operations = #selection; },
             );
         });
@@ -1511,14 +1439,13 @@ impl Maker {
     /// plain number, or the result of your `produce` function.
     fn facet_produce(
         &self,
-        facet: Facet,
         is_konst: bool,
     ) -> (TokenStream, TokenStream) {
         let produce = &self.ctx.cfg.ty_out;
         return match produce {
-            Produce::Type(_) => (facet.item("Validated"), TokenStream::new()),
+            Produce::Type(_) => (facet_item("Validated"), TokenStream::new()),
             Produce::Raw { .. } => {
-                (facet.item("RawResult"), TokenStream::new())
+                (facet_item("RawResult"), TokenStream::new())
             }
             Produce::Callback { .. } => {
                 let name = self.ctx.names.get(NumericName::Producer);
@@ -1528,7 +1455,7 @@ impl Maker {
                     output.produce(quote! { raw }, &self.no_result());
                 let el = &self.el;
                 let target = &self.ctx.ty;
-                let produce = facet.item("Produce");
+                let produce = facet_item("Produce");
                 let (parameters, where_clause) =
                     self.target.external_header(&[], &[]);
                 let konst = Konst::konst(is_konst);
@@ -1556,7 +1483,6 @@ impl Maker {
     /// crate.
     fn facet_reported(
         &self,
-        facet: Facet,
         is_konst: bool,
     ) -> TokenStream {
         let el = &self.el;
@@ -1584,7 +1510,7 @@ impl Maker {
             };
         return self.impl_trait(
             is_konst,
-            facet.item("Reported"),
+            facet_item("Reported"),
             quote! {
                 type OpError = #failure;
 

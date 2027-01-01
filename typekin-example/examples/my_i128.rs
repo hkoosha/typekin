@@ -12,7 +12,7 @@
     )
 )]
 
-#[typekin::integral(without = external)]
+#[typekin::integral]
 pub struct MyU128(i128);
 
 fn main() {

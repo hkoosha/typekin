@@ -45,7 +45,7 @@ sources:
   and related records together. Put a displaced choice and its rationale under rejected alternatives in the original
   record, not in a later override or a chronology of revisions.
 - With the same approval, move a record whose whole decision is rejected to `adr/rejected/`, with the status Rejected
-  and the reason. Number rejected records downward from 0999 (the next is 0998). Rewrite the accepted records as if the
+  and the reason. Number rejected records downward from 0999 (the next is 0996). Rewrite the accepted records as if the
   decision had never applied: they neither cite the rejected record nor mention its mechanism.
 - Keep contributor rules and verification procedures in the relevant [policy](index.md), and implementation details
   and feature inventories in the [domain contracts](../domains/index.md). Link existing owners instead of copying

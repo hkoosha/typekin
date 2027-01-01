@@ -57,8 +57,8 @@ policy. Infinities reach the endpoints and only NaN has no result.
   products accommodate the full integer range without introducing another rounding step.
 - **Per-friend rounding or per-constructor switches.** The same destination could assign different values to the same
   fraction, or offer clipping where its order gives no meaning to an endpoint.
-- **Per-target or facet-only scale proofs and maps.** One repeats the proof machinery for each type; the other excludes
-  inline targets from the shared proof rules (ADR 0026).
+- **Per-target scale proofs and maps.** They repeat the proof machinery for each type instead of using the shared proof
+  rules (ADR 0026).
 - **Clamping across holes or mapping NaN to an endpoint.** Neither case has a unique answer set by the interval.
 
 ## Consequences

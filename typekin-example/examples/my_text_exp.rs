@@ -5,6 +5,7 @@
 
 use std::sync::Arc;
 
+use typekin::lit;
 use typekin::prelude::*;
 
 #[doc(hidden)]
@@ -355,7 +356,7 @@ mod __my_tag {
             }
         }
         impl typekin::proof::TextKin for MyTag {
-            const DOMAIN: typekin::proof::TextDomain<Self>  =  typekin::proof::TextDomain:: <MyTag> ::new(typekin::proof::TextOwner::String).with_values(&["draft", "published", "published-new", "archive", "-"]).with_domain_dsl("domain = {\"draft\", \"published\", \"published-new\", \"archive\", \"-\"}").with_declaration(15497530753596367386u64);
+            const DOMAIN: typekin::proof::TextDomain<Self>  =  typekin::proof::TextDomain:: <MyTag> ::new(typekin::proof::TextOwner::String).with_values(&["draft", "published", "published-new", "archive", "-"]).with_domain_dsl("domain = {\"draft\", \"published\", \"published-new\", \"archive\", \"-\"}");
         }
     };
 }
@@ -380,65 +381,13 @@ mod __my_stage {
         ::core::cmp::PartialOrd,
         ::core::cmp::Ord,
     )]
-    #[doc = " Text borrowed for `\'static`: `Copy`, and `try_make` and the literal"]
-    #[doc = " macro work in constants."]
+    #[doc = " Text borrowed for `\'static`: `Copy`, and `try_make` and `lit!` work in"]
+    #[doc = " constants."]
     pub struct MyStage(&'static str);
-
-    #[doc(hidden)]
-    #[allow(dead_code)]
-    #[allow(unused_qualifications)]
-    #[allow(clippy::self_named_constructors)]
-    #[allow(clippy::diverging_sub_expression)]
-    #[allow(clippy::multiple_bound_locations)]
-    pub struct __MyStageLiteral(&'static str);
 
     #[doc(hidden)]
     pub struct MyStageItems;
 
-    #[doc(hidden)]
-    #[macro_export]
-    macro_rules! __typekin_my_stage_bc0c749263618b60 {
-        (const $value: expr) => {
-            {
-                let __value = MyStage::__TYPEKIN.literal_proven(const {
-                    {
-                        #[allow(clippy::redundant_pattern)]let __proof = match MyStage::__TYPEKIN.literal($value){
-                            ::core::option::Option::Some(__proof@_) => __proof, ::core::option::Option::None =>  ::core::panic!("{}", ::core::concat!("MyStage: literal not in {\"draft\", \"published\"}: ", ::core::stringify!($value)),),
-                        };
-                        __proof
-                    }
-                });
-                const _: () =  ::core::assert!(<MyStage as ::typekin::proof::TextKin> ::DOMAIN.declaration()==13550333550932364128u64);
-                __value
-            }
-        };
-        ($value: expr) => {
-            {
-                const _: () = {
-                    {
-                        #[allow(clippy::redundant_pattern)]let __proof = match MyStage::__TYPEKIN.literal($value){
-                            ::core::option::Option::Some(__proof@_) => __proof, ::core::option::Option::None =>  ::core::panic!("{}", ::core::concat!("MyStage: literal not in {\"draft\", \"published\"}: ", ::core::stringify!($value)),),
-                        };
-                        __proof
-                    };
-                };
-                let __value = MyStage::__TYPEKIN.literal_proven(const {
-                    {
-                        #[allow(clippy::redundant_pattern)]let __proof = match MyStage::__TYPEKIN.literal($value){
-                            ::core::option::Option::Some(__proof@_) => __proof, ::core::option::Option::None =>  ::core::panic!("{}", ::core::concat!("MyStage: literal not in {\"draft\", \"published\"}: ", ::core::stringify!($value)),),
-                        };
-                        __proof
-                    }
-                });
-                const _: () =  ::core::assert!(<MyStage as ::typekin::proof::TextKin> ::DOMAIN.declaration()==13550333550932364128u64);
-                __value
-            }
-        };
-    }
-    #[doc = " A compile-time checked [`MyStage`] literal."]
-    #[doc(inline)]
-    #[allow(unused_imports)]
-    pub use __typekin_my_stage_bc0c749263618b60 as my_stage;
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
     #[allow(clippy::self_named_constructors)]
@@ -468,6 +417,20 @@ mod __my_stage {
                 return match MyStageItems::check(value) {
                     Ok(()) => Ok(Self(value)),
                     Err(error) => Err(error),
+                };
+            }
+            #[doc(hidden)]
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn __make_or_panic(value: &'static str) -> Self {
+                return match Self::try_make(value) {
+                    Ok(value) => value,
+                    Err(_) => {
+                        core::panic!(
+                            "MyStage: value not in {{\"draft\", \"published\"}}"
+                        )
+                    }
                 };
             }
             #[must_use]
@@ -627,53 +590,18 @@ mod __my_stage {
                     "draft",
                     "published",
                 ])
-                .with_domain_dsl("domain = {\"draft\", \"published\"}")
-                .with_declaration(13550333550932364128u64);
-        }
-        impl MyStage {
-            #[doc(hidden)]
-            pub const __TYPEKIN: MyStageItems = MyStageItems;
-        }
-        impl MyStageItems {
-            #[must_use]
-            #[inline(always)]
-            pub const fn literal(
-                &self,
-                value: &'static str,
-            ) -> Option<__MyStageLiteral> {
-                return if typekin::proof::internal::hot::same(value, "draft")
-                    || typekin::proof::internal::hot::same(value, "published")
-                {
-                    Some(__MyStageLiteral(value))
-                }
-                else {
-                    None
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            pub const fn literal_proven(
-                &self,
-                proof: __MyStageLiteral,
-            ) -> MyStage {
-                debug_assert!(
-                    self::MyStageItems::is_valid(proof.0),
-                    "typekin literal proof violated",
-                );
-                return MyStage(proof.0);
-            }
+                .with_domain_dsl("domain = {\"draft\", \"published\"}");
         }
     };
 }
 #[allow(unused_imports)]
-pub use __my_stage::__MyStageLiteral;
-#[allow(unused_imports)]
 pub use __my_stage::MyStage;
-#[allow(unused_imports)]
-pub use __my_stage::my_stage;
 const _: fn(MyStage) -> &'static str = MyStage::into_inner;
 
-pub const DRAFT: MyStage = my_stage!("draft");
+pub const DRAFT: MyStage = {
+    const __LIT_VALUE: MyStage = <MyStage>::__make_or_panic("draft");
+    __LIT_VALUE
+};
 const DRAFT_LEN: usize = DRAFT.len();
 
 #[doc(hidden)]
@@ -690,94 +618,8 @@ mod __my_label {
     pub struct MyLabel(std::sync::Arc<str>);
 
     #[doc(hidden)]
-    #[allow(dead_code)]
-    #[allow(unused_qualifications)]
-    #[allow(clippy::self_named_constructors)]
-    #[allow(clippy::diverging_sub_expression)]
-    #[allow(clippy::multiple_bound_locations)]
-    pub struct __MyLabelLiteral(&'static str);
-
-    #[doc(hidden)]
     pub struct MyLabelItems;
 
-    #[doc(hidden)]
-    #[macro_export]
-    macro_rules! __typekin_my_label_2da2ce22ee565904 {
-        (const $value: expr) => {{
-            let __value = MyLabel::__TYPEKIN.literal_proven(
-                const {
-                    {
-                        #[allow(clippy::redundant_pattern)]
-                        let __proof = match MyLabel::__TYPEKIN.literal($value) {
-                            ::core::option::Option::Some(__proof @ _) => {
-                                __proof
-                            }
-                            ::core::option::Option::None => ::core::panic!(
-                                "{}",
-                                ::core::concat!(
-                                    "MyLabel: literal rejected by len: ",
-                                    ::core::stringify!($value)
-                                ),
-                            ),
-                        };
-                        __proof
-                    }
-                },
-            );
-            const _: () = ::core::assert!(
-                <MyLabel as ::typekin::proof::TextKin>::DOMAIN.declaration()
-                    == 3288417327356729604u64
-            );
-            __value
-        }};
-        ($value: expr) => {{
-            const _: () = {
-                {
-                    #[allow(clippy::redundant_pattern)]
-                    let __proof = match MyLabel::__TYPEKIN.literal($value) {
-                        ::core::option::Option::Some(__proof @ _) => __proof,
-                        ::core::option::Option::None => ::core::panic!(
-                            "{}",
-                            ::core::concat!(
-                                "MyLabel: literal rejected by len: ",
-                                ::core::stringify!($value)
-                            ),
-                        ),
-                    };
-                    __proof
-                };
-            };
-            let __value = MyLabel::__TYPEKIN.literal_proven(
-                const {
-                    {
-                        #[allow(clippy::redundant_pattern)]
-                        let __proof = match MyLabel::__TYPEKIN.literal($value) {
-                            ::core::option::Option::Some(__proof @ _) => {
-                                __proof
-                            }
-                            ::core::option::Option::None => ::core::panic!(
-                                "{}",
-                                ::core::concat!(
-                                    "MyLabel: literal rejected by len: ",
-                                    ::core::stringify!($value)
-                                ),
-                            ),
-                        };
-                        __proof
-                    }
-                },
-            );
-            const _: () = ::core::assert!(
-                <MyLabel as ::typekin::proof::TextKin>::DOMAIN.declaration()
-                    == 3288417327356729604u64
-            );
-            __value
-        }};
-    }
-    #[doc = " A compile-time checked [`MyLabel`] literal."]
-    #[doc(inline)]
-    #[allow(unused_imports)]
-    pub use __typekin_my_label_2da2ce22ee565904 as my_label;
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
     #[allow(clippy::self_named_constructors)]
@@ -1089,52 +931,12 @@ mod __my_label {
                     typekin::proof::TextOwner::ArcStr,
                 )
                 .with_length(1u64, 64u64)
-                .with_domain_dsl("len = 1..=64")
-                .with_declaration(3288417327356729604u64);
-        }
-        impl MyLabel {
-            #[doc(hidden)]
-            pub const __TYPEKIN: MyLabelItems = MyLabelItems;
-        }
-        impl MyLabelItems {
-            #[must_use]
-            #[inline(always)]
-            pub const fn literal(
-                &self,
-                value: &'static str,
-            ) -> Option<__MyLabelLiteral> {
-                return if 1u64 <= value.len() as u64
-                    && value.len() as u64 <= 64u64
-                {
-                    Some(__MyLabelLiteral(value))
-                }
-                else {
-                    None
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            pub fn literal_proven(
-                &self,
-                proof: __MyLabelLiteral,
-            ) -> MyLabel {
-                debug_assert!(
-                    self::MyLabelItems::is_valid(proof.0),
-                    "typekin literal proof violated",
-                );
-                return MyLabel(<std::sync::Arc<str> as From<&str>>::from(
-                    proof.0,
-                ));
-            }
+                .with_domain_dsl("len = 1..=64");
         }
     };
 }
 #[allow(unused_imports)]
-pub use __my_label::__MyLabelLiteral;
-#[allow(unused_imports)]
 pub use __my_label::MyLabel;
-#[allow(unused_imports)]
-pub use __my_label::my_label;
 const _: fn(MyLabel) -> Arc<str> = MyLabel::into_inner;
 
 pub struct MyHeadline<'a>(pub &'a str);

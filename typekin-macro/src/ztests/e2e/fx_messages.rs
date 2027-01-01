@@ -25,7 +25,7 @@ pub(crate) const fn is_name(value: &str) -> bool {
 }
 
 /// A domain verdict.
-#[typekin::integral(domain = 200..=60000, with = core_saturating)]
+#[typekin::integral(domain = 200..=60000, overlay = core_overflow)]
 pub(crate) struct IntervalMs(u32);
 
 /// A callback verdict, each callback by its last segment.
@@ -41,7 +41,7 @@ pub(crate) struct EvenUpTo50(u8);
 pub(crate) struct Ticket(u8);
 
 /// A default that validation rejects.
-#[typekin::integral(domain = self::is_odd(_), with = default_or_panic)]
+#[typekin::integral(domain = self::is_odd(_), overlay = default_or_panic)]
 pub(crate) struct Odd(u8);
 
 pub(crate) struct NameSource(pub(crate) String);
@@ -64,7 +64,7 @@ pub(crate) struct Name(String);
 pub(crate) struct Proto(String);
 
 /// A text default that validation rejects.
-#[typekin::text(domain = self::is_name(_), with = default_or_panic)]
+#[typekin::text(domain = self::is_name(_), overlay = default_or_panic)]
 pub(crate) struct Word(String);
 
 /// A bitflag value type with a nested domain.
@@ -85,38 +85,26 @@ pub(crate) fn panic_message(
     };
 }
 
-/// `noun` in the consumer's words.
 #[typekin::integral(
     domain = 1..=10,
-    noun = "retry limit",
     error = RetryLimitError,
-    with = [serde, core_saturating],
+    overlay = [serde, core_overflow],
     friend = u8,
 )]
 pub(crate) struct RetryLimit(u8);
 
-/// `message` replaces the ingress message; `noun` words the others.
+/// `message` replaces the ingress message. The others keep the type.
 #[typekin::integral(
     domain = 1..=10,
-    noun = "retry limit",
     message = "retries must be 1 to 10",
     error = RetriesError,
-    with = [serde, core_saturating],
+    overlay = [serde, core_overflow],
     friend = u8,
 )]
 pub(crate) struct Retries(u8);
 
-/// `message` alone: the other messages keep the type.
-#[typekin::integral(
-    domain = 1..=10,
-    message = "attempts must be 1 to 10",
-    friend = u8,
-    with = core_saturating,
-)]
-pub(crate) struct Attempts(u8);
-
 /// A float error's `Display`.
-#[typekin::ieee_float(domain = 0.0..=1.0, noun = "share", error = ShareError)]
+#[typekin::ieee_float(domain = 0.0..=1.0, error = ShareError)]
 pub(crate) struct Share(f64);
 
 pub(crate) const fn is_quiet(raw: u8) -> bool {
@@ -126,7 +114,7 @@ pub(crate) const fn is_quiet(raw: u8) -> bool {
 /// A domain and a callback, for the Serde rejection's wording.
 #[typekin::integral(
     domain = 1..=100 & self::is_quiet(_),
-    with = serde,
+    overlay = serde,
 )]
 pub(crate) struct Volume(u8);
 
@@ -151,7 +139,7 @@ impl UserSource {
     domain = self::user_name(_),
     error = UsernameError,
     mapped = Make for UserSource::into_string(UserSource),
-    with = serde,
+    overlay = serde,
 )]
 pub(crate) struct Username(String);
 
@@ -163,14 +151,13 @@ pub(crate) struct Username(String);
 pub(crate) struct ShortName(String);
 
 /// Two functions with `error = ()`.
-#[typekin::text(domain = self::is_short(_) & self::user_name(_), with = serde)]
+#[typekin::text(domain = self::is_short(_) & self::user_name(_), overlay = serde)]
 pub(crate) struct Login(String);
 
-/// A function beside a constraint, under `noun`.
+/// A function beside a constraint.
 #[typekin::text(
     len = 1..,
     domain = self::user_name(_),
-    noun = "user name",
     error = HandleError,
 )]
 pub(crate) struct Handle(String);
@@ -196,7 +183,6 @@ impl Phone {
 #[typekin::integral(
     overlay = checked,
     domain = ..=100 & self::is_quiet(_),
-    noun = "level",
     error = LevelError,
 )]
 pub(crate) struct Level(u8);
@@ -250,20 +236,20 @@ impl<const LIMIT: u32> Slot<LIMIT> {
 #[typekin::text(domain = {"say \"hi\", {x}", r"a\b"}, error = PhraseError)]
 pub(crate) struct Phrase(String);
 
-/// The bitflag root's `noun`, which the value type takes.
-#[typekin::bitflag(repr = u8, noun = "access", integral = [domain = ..=3, error = AccessError])]
+/// The bitflag root's `message`, which the value type takes.
+#[typekin::bitflag(repr = u8, message = "no such access", integral = [domain = ..=3, error = AccessError])]
 pub(crate) enum Access {
     Read = 1,
     Write = 2,
 }
 
-/// Packed's `noun`.
-#[typekin::packed(repr = u8, noun = "header", error = TagError)]
+/// Packed's `message`.
+#[typekin::packed(repr = u8, message = "malformed tag", error = TagError)]
 pub(crate) struct Tag {
     #[bit(0)]
     pub(crate) flag: bool,
 }
 
-/// A fixed-overlay entry point takes `noun` too.
-#[typekin::limit(domain = 1..=10, noun = "batch size", error = BatchSizeError)]
+/// A fixed-overlay entry point takes `message` too.
+#[typekin::limit(domain = 1..=10, message = "batch too large", error = BatchSizeError)]
 pub(crate) struct BatchSize(u8);

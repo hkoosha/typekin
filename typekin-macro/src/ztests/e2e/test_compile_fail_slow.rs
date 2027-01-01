@@ -17,6 +17,16 @@ mod extremes {
 }
 
 #[cfg(test)]
+mod parts {
+    use super::*;
+
+    #[test]
+    fn without_partial_eq_leaves_an_eq_that_rustc_rejects() {
+        assert_rejected(&CHECKED, &WITHOUT_PARTIAL_EQ);
+    }
+}
+
+#[cfg(test)]
 mod hiding {
     use super::*;
 
@@ -256,72 +266,49 @@ mod generic_markers {
 }
 
 #[cfg(test)]
-mod literal_macros {
+mod literals {
     use super::*;
 
-    #[test]
-    fn literal_rejects_a_same_named_type_at_the_call_site() {
-        assert_rejected(&CHECKED, &LITERAL_SAME_NAMED_TYPE);
-    }
-
-    #[test]
-    fn lit_path_must_name_the_annotated_type() {
-        assert_rejected(&CHECKED, &LITERAL_PATH_OF_ANOTHER_TYPE);
-    }
-
-    #[test]
-    fn literal_export_of_one_macro_needs_lit_path() {
-        assert_rejected(&CHECKED, &LITERAL_EXPORT_OF_ONE_MACRO);
-    }
+    // `at` in each case: the error is at the call of `lit!`.
 
     #[test]
     fn literal_item_form_rejects_outer_generic_parameters() {
-        assert_rejected(&CHECKED, &LITERAL_OUTER_GENERICS);
+        assert_rejected_at(&CHECKED, &LITERAL_OUTER_GENERICS, "lit!(");
     }
 
     #[test]
     fn literal_rejects_a_value_outside_the_domain() {
-        assert_rejected(&CHECKED, &LITERAL_OUTSIDE_DOMAIN);
+        assert_rejected_at(&CHECKED, &LITERAL_OUTSIDE_DOMAIN, "lit!(");
+    }
+
+    #[test]
+    fn inline_literal_rejects_a_value_outside_the_domain() {
+        assert_rejected_at(&BUILT, &LITERAL_INLINE, "lit!(");
     }
 
     #[test]
     fn literal_rejects_a_float_outside_the_domain() {
-        assert_rejected(&CHECKED, &LITERAL_FLOAT_OUTSIDE_DOMAIN);
+        assert_rejected_at(&CHECKED, &LITERAL_FLOAT_OUTSIDE_DOMAIN, "lit!(");
     }
 
     #[test]
     fn literal_rejects_a_value_failing_a_valid_callback() {
-        assert_rejected(&CHECKED, &LITERAL_FAILING_CALLBACK);
-    }
-
-    #[test]
-    fn literal_error_appends_the_tokens_unquoted() {
-        assert_rejected(&CHECKED, &LITERAL_TOKENS_UNQUOTED);
-    }
-
-    #[test]
-    fn literal_error_uses_the_noun() {
-        assert_rejected(&CHECKED, &LITERAL_NOUN);
+        assert_rejected_at(&CHECKED, &LITERAL_FAILING_CALLBACK, "lit!(");
     }
 
     #[test]
     fn text_literal_rejects_a_text_failing_a_constraint() {
-        assert_rejected(&CHECKED, &TEXT_LITERAL_CONSTRAINT);
+        assert_rejected_at(&CHECKED, &TEXT_LITERAL_CONSTRAINT, "lit!(");
     }
 
     #[test]
     fn text_literal_rejects_a_text_outside_the_domain() {
-        assert_rejected(&CHECKED, &TEXT_LITERAL_DOMAIN);
+        assert_rejected_at(&CHECKED, &TEXT_LITERAL_DOMAIN, "lit!(");
     }
 
     #[test]
     fn text_literal_rejects_a_text_failing_a_valid_callback() {
-        assert_rejected(&CHECKED, &TEXT_LITERAL_CALLBACK);
-    }
-
-    #[test]
-    fn text_literal_needs_a_const_callback() {
-        assert_rejected(&CHECKED, &TEXT_LITERAL_NON_CONST_CALLBACK);
+        assert_rejected_at(&CHECKED, &TEXT_LITERAL_CALLBACK, "lit!(");
     }
 }
 
@@ -466,31 +453,6 @@ mod within {
 }
 
 #[cfg(test)]
-mod prove_enumeration {
-    use super::*;
-
-    #[test]
-    fn prove_enumeration_refutes_an_operation() {
-        assert_rejected(&CHECKED, &PROVE_ENUMERATION_REFUTED);
-    }
-
-    #[test]
-    fn prove_enumeration_refutes_a_signed_forward() {
-        assert_rejected(&CHECKED, &PROVE_ENUMERATION_FORWARD);
-    }
-
-    #[test]
-    fn prove_enumeration_refutes_a_wider_type() {
-        assert_rejected(&CHECKED, &PROVE_ENUMERATION_WIDE);
-    }
-
-    #[test]
-    fn prove_enumeration_refutes_a_generic_type_where_instantiated() {
-        assert_rejected(&BUILT, &PROVE_ENUMERATION_GENERIC);
-    }
-}
-
-#[cfg(test)]
 mod rescale {
     use super::*;
 
@@ -578,46 +540,6 @@ mod packed {
     #[should_panic(expected = "was rejected elsewhere than at")]
     fn rejection_at_another_line_fails_the_located_assertion() {
         assert_rejected_at(&CHECKED, &PACKED_PLAIN_ENUM_FIELD, "#[bits(0..2)]");
-    }
-}
-
-#[cfg(test)]
-mod facet {
-    use super::*;
-
-    #[test]
-    fn facet_needs_the_facet_feature() {
-        assert_rejected(&FACET_ABSENT_CHECKED, &FACET_WITHOUT_FEATURE);
-    }
-
-    #[test]
-    fn facet_within_refutes_a_value_outside_the_domain() {
-        assert_rejected(&CHECKED, &FACET_WITHIN_OUTSIDE_DOMAIN);
-    }
-
-    #[test]
-    fn facet_within_reports_an_opaque_source() {
-        assert_rejected(&CHECKED, &FACET_WITHIN_OPAQUE_SOURCE);
-    }
-
-    #[test]
-    fn facet_within_reports_a_check_over_budget() {
-        assert_rejected(&CHECKED, &FACET_WITHIN_OVER_BUDGET);
-    }
-
-    #[test]
-    fn facet_rescale_rejects_a_source_with_holes() {
-        assert_rejected(&CHECKED, &FACET_RESCALE_HOLEY_SOURCE);
-    }
-
-    #[test]
-    fn facet_within_refutes_a_generic_target_where_instantiated() {
-        assert_rejected(&BUILT, &FACET_WITHIN_GENERIC_TARGET);
-    }
-
-    #[test]
-    fn facet_rescale_rejects_a_generic_target_where_instantiated() {
-        assert_rejected(&BUILT, &FACET_RESCALE_GENERIC_TARGET);
     }
 }
 

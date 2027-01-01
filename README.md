@@ -27,7 +27,7 @@ pub struct UserId(u64);
 #[typekin::circular]
 pub struct Seq(u32);
 
-const HTTPS: Port = port!(443); // `port!(0)` fails the build
+const HTTPS: Port = typekin::lit!(443 as Port); // `0 as Port` fails the build
 
 fn main() {
     // One rule, checked at every way in: `try_make`, `FromStr`, operator results, Serde.
@@ -59,11 +59,11 @@ operations it has. A friend says which other types it works with.
 
 ## A wrong claim fails the build
 
-Each declaration below makes a claim that `cargo check` proves: `/` and `%` cannot leave `..=100`, every `Percent` is a
-valid `Byte`, and every `Version` fits in six bits.
+Two of the declarations below make a claim that `cargo check` proves: every `Percent` is a valid `Byte`, and every
+`Version` fits in six bits.
 
 ```rust
-#[typekin::integral(domain = ..=100, prove = [div, rem])]
+#[typekin::integral(domain = ..=100)]
 pub struct Percent(u8);
 
 #[typekin::integral(domain = ..=255, friend = Within for Percent)]
@@ -94,9 +94,6 @@ fn main() {
 A claim that is false is a compile error that names a value that breaks it:
 
 ```text
-// `add` added to `prove`:
-error: `Percent + Percent` is not closed: 1 + 100 = 101 is outside `..=100`
-
 // `domain = 1..=255` on `Byte`:
 error[E0080]: evaluation panicked: Percent not within Byte: value not in 1..=255: 0
 
@@ -104,10 +101,10 @@ error[E0080]: evaluation panicked: Percent not within Byte: value not in 1..=255
 error[E0080]: evaluation panicked: Version does not fit bits 0..6 of Tag: value needs more than 6 bits: 64
 ```
 
-What typekin cannot prove keeps its check. Optimized assembly comparisons for covered integral and float operations
-verify that typekin code matches primitive equivalents after inlining. On x86-64, adding two `u32` values restricted to
-multiples of four takes two instructions with the proof, the same as raw addition, and ten with the check
-([ADR 0005](adr/adr0005__closure_proofs.md)).
+An operation that cannot leave the domain, such as `Percent / Percent`, skips its check. What typekin cannot prove keeps
+it. Optimized assembly comparisons for covered integral and float operations verify that typekin code matches primitive
+equivalents after inlining. On x86-64, adding two `u32` values restricted to multiples of four takes two instructions
+with the proof, the same as raw addition, and ten with the check ([ADR 0005](adr/adr0005__closure_proofs.md)).
 
 ## Find your comment
 
@@ -171,8 +168,8 @@ for the proofs between types.
   that has it. A value of that type that your own `unsafe` code builds outside its domain is then undefined behavior.
 - The macros run on every rebuild of the crate that uses them. 100 integer declarations expand to about 4.8 MB and take
   about 1.3 s of warm `cargo check` ([ADR 0041](adr/adr0041__expansion_modes.md)).
-- Operators in constants need nightly and the Cargo feature `nightly`. Construction, `raw`, and the literal macros are
-  `const` on stable.
+- Operators in constants need nightly and the Cargo feature `nightly`. Construction and `raw` are `const` on stable, so
+  `lit!` works there.
 - It needs Rust 1.101 or newer, and it makes no backward-compatibility guarantees before version 1.0.0.
 
 [The Catch](#the-catch), [Generated `unsafe` code](#generated-unsafe-code), and [Const mode](#const-mode) have the
@@ -184,7 +181,7 @@ Add `typekin` to your `Cargo.toml`. You don't need to depend on the other [works
 directly.
 
 Integers, floats, bitflags, and packed records work with the default features. A `String` text needs the `facet_alloc`
-feature, float `math = std` needs `facet_std`, and `with = serde` needs `facet_serde` (see
+feature, float `math = std` needs `facet_std`, and `overlay = serde` needs `facet_serde` (see
 [Facet traits](#facet-traits)).
 
 Generated integral, float, bitflag, and packed code requires neither `std` nor `alloc` (except float `math = std`) and
@@ -228,7 +225,7 @@ fn main() {
 
 Integral types also implement `FromStr`. Parsing first uses the wrapped primitive's parser and then applies the same
 validation; either failure returns `Err(())`, or the zero-sized `{Type}ParseError` with `error = Name`. Use
-`without = [from_str]` to omit this implementation.
+`without = from_str` to omit this implementation.
 
 An unvalidated integral has raw `make`. Configuring `domain` suppresses that constructor and exposes
 `try_make(raw) -> Result<Self, Raw>` instead. The rustdoc of every validated integral or float type ends with a
@@ -303,10 +300,9 @@ clamping constructor. Floats have only `make_clamped`, which panics on NaN.
 
 `error = Name` replaces the raw value and `()` in the fallible results with generated types: the enum `Name`
 (`Invalid(Raw)`, `Unrepresentable` with a friend whose value may not fit the raw type, and `Arithmetic` under `checked`)
-for `try_make`, `try_map`, `try_of`, and `checked` operators, and the
-zero-sized `{Type}ParseError` for `FromStr`. Each has `message()`, `Display`, and `core::error::Error`, and no `Result`
-grows. `noun = "retry limit"` words the messages for your users (`retry limit not in 1..=10`); `message = "..."`
-replaces the ingress message.
+for `try_make`, `try_map`, `try_of`, and `checked` operators, and the zero-sized `{Type}ParseError` for `FromStr`. Each
+has `message()`, `Display`, and `core::error::Error`, and no `Result` grows. `message = "retries must be 1 to 10"` words
+the rejection of a value for your users.
 
 Where several checks can fail, the error names the one that did. A numeric error finds it when asked, by running the
 checks again: `Display` and `rejected_by()`, which returns the function's name. Text has a variant per function, named
@@ -325,34 +321,47 @@ fn main() {
 
 ### Compile-time literals
 
-Every validated `integral`, float, and bitflag value type with a const `try_make` gets a literal macro named after its
-snake-cased type (`Port` → `port!`, `PermValue` → `perm_value!`). It builds the value from a constant; an invalid
-constant fails the build, including under `cargo check`, and a valid one leaves no panic path.
+`typekin::lit!` makes a value from a constant and checks it at compile time. An invalid constant fails the build,
+including under `cargo check`, and a valid one leaves no check and no panic path in the program.
 
 ```rust
+use typekin::lit;
+
 #[typekin::integral(domain = 1..=1023 | 49_152..=65_535)]
 pub struct Port(u16);
 
-const HTTPS: Port = port!(443);
+#[typekin::integral(domain = 1..)]
+pub struct Tagged<T>(u32);
+
+const HTTPS: Port = lit!(443 as Port);
+const BASE: u16 = 8000;
+
+fn first<T>() -> Tagged<T> {
+    return lit!(const 1 as Tagged<T>);
+}
 
 fn main() {
-    let ssh = port!(22);
-    assert_eq!((HTTPS.raw(), ssh.raw()), (443, 22));
+    let ssh = lit!(22 as Port);
+    let proxy = lit!((BASE - 7080) as Port);
+    assert_eq!((HTTPS.raw(), ssh.raw(), proxy.raw()), (443, 22, 920));
+    assert_eq!(first::<u8>().raw(), 1);
 }
 ```
 
+`lit!(0 as Port)` reports:
+
 ```text
-error[E0080]: evaluation panicked: Port: literal not in 1..=1023 | 49_152..=65_535: 0
+error[E0080]: evaluation panicked: Port: value not in 1..=1023 | 49_152..=65_535
 ```
 
-- `port!(EXPR)` checks `EXPR` in a block-level `const` item. `port!(const EXPR)` uses an inline `const` block, which
-  generic code needs: `packet!(const 1)` infers `Packet<D>`'s arguments, `packet!([Out]: 7)` names them. `cargo check`
-  does not report an invalid inline form in a fn body; `cargo build` does.
-- The expansion names the type as written, so import the type beside the macro, or set `lit_path = crate::net::Port` to
-  make the macro self-contained. Two `pub` types of one name declared by the same `macro_rules!` call would export the
-  same macro; that is an error asking for `lit_path`.
-- `lit_name = name` renames the macro; a type whose macro name would be a keyword or shadow a prelude macro (`Ref`,
-  `Line`) must set it, and a chosen name follows the same rule. `without = lit_macro` omits the macro.
+- The value is a literal (also `-5`), a name such as `MAX`, or anything in parentheses. A path such as `crate::MAX`
+  needs the parentheses too.
+- `lit!(VALUE as Type)` checks in a `const` item, which cannot use the generic parameters of the function around it.
+  `lit!(const VALUE as Type)` checks in a `const` block, which can, and which also infers arguments: `Tagged<_>`.
+  `cargo check` does not report an invalid value in this form; `cargo build` does.
+- It works for every type with a `const` `try_make`: integers, floats, packed records, the value types of bitflags
+  (`PermValue`), and `&'static str` texts. So it does not work for a type with a `domain` and `konst = false`, for a
+  `String`, `Box<str>`, or `Arc<str>` text, or for a bitflag value type that you wrote yourself.
 
 ### Hiding
 
@@ -466,62 +475,44 @@ closure panics retain their normal Rust behavior. The `nominal` overlay leaves o
 Operations that cannot leave the domain skip the check. For every integer, typekin decides at expansion, per operation
 and right-hand-side type and at every pointer width, whether every result is valid. A proof needs written evidence for
 the operation and evaluates at most 64 operand part pairs per width (8 parts of a same-type operand), merging the
-nearest parts of larger domains; `with = max_proof_budget` (or any `prove` list) raises that to 256 (16 parts) and
-`without = [proven]` turns proofs off. Intervals, holes, lenses and multiples (`mul`) qualify. Your functions are opaque
-to it (`prove` can enumerate them where there are at most 256 values to try, below). Proven operations compile without
-validation and document "Cannot fail validation"; a proof also drops the overflow or division-by-zero test the domain
-rules out. The rest keep their check. Under `checked` nothing is proven. `prove` lists operations that must be proven
-and fails expansion with a counterexample. It checks that the operation is closed over `domain`, then that the
-generated operation really skips validation; the operators of a `saturating` type always pass, as they stop at the
-bounds of the domain. Naming a right-hand side the type has no operator for (`div(u64)` on a `u8`-backed type without a
-`u64` `Math` friend) is an error too:
+nearest parts of larger domains; `overlay = max_proof_budget` raises that to 256 (16 parts) and `without = proven` turns
+proofs off. Intervals, holes, lenses and multiples (`mul`) qualify. Your functions are opaque to it; see below for what
+happens then. Proven operations compile without validation and document "Cannot fail validation"; a proof also drops the
+overflow or division-by-zero test the domain rules out. The operators of a `saturating` type never validate, as they
+stop at the bounds of the domain. The rest keep their check. Under `checked` nothing is proven.
 
 ```rust
-#[typekin::integral(domain = ..=100, prove = [div, rem, midpoint])]
+#[typekin::integral(domain = ..=100)]
 pub struct Percent(u8);
 
 #[typekin::integral(domain = 1..=1023 | 49_152..=65_535)]
 pub struct Port(u16);
 ```
 
-```text
-// with `add` added to `prove`:
-error: `Percent + Percent` is not closed: 1 + 100 = 101 is outside `..=100`
-```
+`Percent / Percent` is proven and `Percent + Percent` is not: `1 + 100` is outside `..=100`. `Port | Port` is proven,
+but `Port | u16` is not, so it keeps its check. The runnable [proofs example](typekin-example/examples/my_proven.rs)
+uses both types.
 
-`Port | Port` is proven here, but `Port | u16` is not, so it keeps its check. The runnable
-[proofs example](typekin-example/examples/my_proven.rs) uses both types.
-
-The functions of a domain are code typekin cannot read, so over them `prove` asks rustc instead, where there are at most
-256 values to try: on a `u8` or `i8` type, or on a wider type whose domain admits at most 256 values without its
-functions. The validation must run in constants (`konst = true`, the default). Each listed operation gets a hidden
-constant that `cargo check` evaluates on every valid operand; a right-hand side of any primitive value, such as
-`bitand(u8)`, is tried on `u8` and `i8` only. The build fails with the first result the validation rejects; otherwise
-the operation skips validation like a proven one, and the type's other operations keep their check.
+Typekin cannot look into the functions of a domain, but the compiler can run them. Where there are at most 256 values to
+try, it tries every one of them for each operation that your program uses, and the operation skips its check if every
+result is valid. That covers `u8` and `i8`, and wider types whose domain admits at most 256 values without the
+functions. If some result is not valid, the operation keeps its check; the build never fails because of that.
 
 ```rust
 const fn is_even(value: u8) -> bool {
     return value % 2 == 0;
 }
 
-#[typekin::integral(domain = self::is_even(_), prove = [add, mul, bitand(u8)])]
+#[typekin::integral(domain = self::is_even(_))]
 pub struct Even(u8);
 ```
 
-```rust
-const fn is_sparse(value: u16) -> bool {
-    return value.count_ones() <= 4;
-}
+`Even + Even`, `Even & u8` and `Even << u32` compile to the bare operation. `Even / Even` and `Even + u8` can give an odd
+number, so they validate. A right-hand side of a primitive or a friend type is tried on `u8` and `i8` only.
 
-// `..=1000 & mul(4)` admits 251 values, so rustc tries them all.
-#[typekin::integral(domain = ..=1000 & mul(4) & self::is_sparse(_), prove = bitand)]
-pub struct Slots(u16);
-```
-
-```text
-// with `domain = self::is_small(_)` (`value <= 100`) and `prove = [add]`:
-error[E0080]: evaluation panicked: Small + Small not closed: result rejected by is_small: 1 + 100 = 101
-```
+The catch: your function runs while your program is compiled, on every value that the rest of the domain admits. If it
+panics for one of them, the build fails; `without = proven` avoids that for wider types. Each operation that you use
+costs some milliseconds of `cargo build`. Operations you don't use cost nothing, and neither does `cargo check`.
 
 ### Who checks: the `checked` overlay
 
@@ -529,9 +520,9 @@ Validation always runs, in every build. Arithmetic overflow and shifts past the 
 `overflow-checks`, as in plain Rust: they panic in debug builds and wrap in release builds unless the release build sets
 `overflow-checks = true`; `/ 0` and `MIN / -1` panic in every build. The `checked` overlay makes failures surface as
 `Result` instead of a panic. It selects no arithmetic, so it combines with any other overlay in either order
-(`overlay = [sequential, checked]`); fixed-overlay macros take only their own overlay and `unsafe`, so write such a type
-with `integral` or a float macro. A function never changes its signature, so under `checked` a form that would have to
-panic is omitted, and the type's generated API cannot panic:
+(`overlay = [sequential, checked]`); fixed-overlay macros such as `sequential` don't take it, so write such a type with
+`integral` or a float macro. A function never changes its signature, so under `checked` a form that would have to panic
+is omitted, and the type's generated API cannot panic:
 
 | Overlay           | Validation | `sequential` overflow | `/ 0`, `MIN / -1` | Overflow, shift ≥ BITS    |
 | ----------------- | ---------- | --------------------- | ----------------- | ------------------------- |
@@ -559,8 +550,8 @@ fn main() {
 
 Every operation that can fail has a `checked_op` form returning `Option<T>`, where `T` is the operation's output
 (`Self`, or the `produce` target), and `None` for overflow, division by zero, and an invalid result alike.
-`with = checked_all` adds checked forms for the operations that cannot fail. Besides it there is one regular form: the
-trait impl (`a + b`, `-a`, `a += b`; no inherent `add()`) or, without a trait, the named method (`pow()`).
+`overlay = checked_all` adds checked forms for the operations that cannot fail. Besides it there is one regular form:
+the trait impl (`a + b`, `-a`, `a += b`; no inherent `add()`) or, without a trait, the named method (`pow()`).
 
 ### Integral production and overlays
 
@@ -635,9 +626,10 @@ Overlays select the ordinary arithmetic policy and default API surface:
 Each overlay except `int` also has a fixed-overlay attribute macro: `#[typekin::sequential(...)]`,
 `#[typekin::wrapping(...)]`, `#[typekin::circular(...)]`, `#[typekin::delta(...)]`, `#[typekin::point(...)]`,
 `#[typekin::nominal(...)]`, `#[typekin::counter(...)]`, `#[typekin::limit(...)]`, and `#[typekin::saturating(...)]`.
-Each is equivalent to `#[typekin::integral(overlay = NAME, ...)]`; use `integral` for overlay lists. Its arguments are
-ordinary integral arguments, while `circular` additionally accepts `precedes` directly. Its `overlay` takes only its own
-overlay, for example to give it a body, and `unsafe`: `#[typekin::sequential(overlay = unsafe)]`.
+Each is equivalent to `#[typekin::integral(overlay = NAME, ...)]` and takes the arguments of `integral`. Its own
+`overlay` takes `unsafe` and every [feature](#what-a-type-has-overlay-and-without) beside its own overlay, which comes
+first unless you write it elsewhere in the list: `#[typekin::sequential(overlay = [unsafe, display])]`. Use `integral`
+to combine several roles.
 
 ```rust
 use typekin::prelude::*;
@@ -648,7 +640,7 @@ pub struct UserId(u64);
 #[typekin::counter(domain = 1..)]
 pub struct Revision(u64);
 
-#[typekin::limit(domain = 1..=65535, with = primitive_left)]
+#[typekin::limit(domain = 1..=65535, overlay = primitive_left)]
 pub struct PayloadLimit(usize);
 
 #[typekin::saturating(domain = 1..=100)]
@@ -664,26 +656,25 @@ fn main() {
 ```
 
 - `nominal` values are only told apart: they keep construction, `raw()`, `Eq`, `Hash`, `Debug`, `Copy`, and `Clone`, and
-  drop every operator, ordering, conversion, radix formatting, `AsRef`, the `core_*` groups, `FromStr`, and `map`.
+  drop every operator, ordering, conversion, number format, `AsRef`, the `core_*` groups, `FromStr`, and `map`.
 - `counter` adds `FIRST` (the lowest valid value), `next()`, which panics past the domain, `saturating_next()`, and
   `checked_next()`, and drops every operator. `FIRST` is found at expansion, so functions in the domain are an error.
-- `limit` keeps comparison with its primitive (`limit < len`; `len > limit` with `with = primitive_left`) and the
+- `limit` keeps comparison with its primitive (`limit < len`; `len > limit` with `overlay = primitive_left`) and the
   lossless `into_*`. It drops every operator, so no `limit * 2` can leave the domain at run time, and the fallible
-  conversions (`with = try_into`).
+  conversions (`overlay = conversions` brings them back).
 - `saturating` clamps `+`, `-`, `*`, `/`, their assignments, and signed `Neg` at the bounds of the domain, not the
   primitive's; only division by zero can fail. The domain must be one interval without functions, and `%` and the
   bitwise operators are errors.
 
 For `circular`, `delta`, and `sequential`, same-type `+`, `-`, and their assignments remain enabled. Primitive
 arithmetic, bitwise operators, shifts, the `core_*` groups, and a bit of access are disabled by default. `wrapping`
-retains the normal integral API surface. An overlay body can use `with` and `without` to change its operation set;
-re-enabled arithmetic uses that overlay's wrapping or checked policy. Bitwise operations retain ordinary bitwise
-semantics.
+retains the normal integral API surface. A later overlay can bring operators back; they then follow the wrapping or
+checked policy of the last role that has one. Bitwise operations retain ordinary bitwise semantics.
 
 `point` models positions rather than offsets. It uses the same restricted API as `circular`, `delta`, and `sequential`,
 additionally disables `+` and `+=`, and leaves subtraction enabled. Compose it with an arithmetic overlay, such as
-`[circular, point]` or `[sequential, point]`. It preserves that overlay's arithmetic, storage, ordering, and `precedes`
-setting. Configure `produce` for point differences; the offset type and conversions are not inferred.
+`[circular, point]` or `[sequential, point]`. It preserves that overlay's arithmetic, storage, ordering, and `precedes`.
+Configure `produce` for point differences; the offset type and conversions are not inferred.
 
 `produce` and the overlay's arithmetic apply to every right-hand side: the type, its own primitive, and every `Math` or
 `Bit` friend. A right-hand type with an output or arithmetic of its own, such as point-plus-offset beside a generated
@@ -691,9 +682,8 @@ point-minus-point, or `Current * Voltage = Power`, is an ordinary `impl Add<Offs
 generates one concrete impl per right-hand type, so yours compiles beside them, also on generic types. Build the result
 with `make` or `try_make` so it is validated like a generated one.
 
-`delta` inherits `circular` and fixes `precedes = false`. Use it for signed or unsigned relative changes, where serial
-precedence is meaningless. It keeps circular's primitive storage and wrapping arithmetic while omitting the `precedes`
-method.
+`delta` is `circular` without the method `precedes`. Use it for signed or unsigned relative changes, where serial
+precedence is meaningless. It keeps circular's primitive storage and wrapping arithmetic.
 
 `wrapping` keeps the storage any overlay gets and ordinary `Ord` and `PartialOrd`. `circular` removes linear ordering
 and emits `precedes`. `delta` keeps the same arithmetic but omits serial precedence. All three overlays wrap at the
@@ -703,12 +693,12 @@ Physical storage rewriting requires a private tuple field.
 
 `overlay` accepts one overlay or an ordered list, stacked like the layers of a layered filesystem. The base is typekin's
 defaults; each overlay in list order applies its configuration. For each setting an overlay either has a say (turns it
-on, turns it off, or sets a value) or has none, and the layer below shows through. An overlay's body (`with`/`without`)
-belongs to the same layer, on top of its own settings, and the root `with`/`without` is the top layer. Operators, `map`,
-the counter API, the clamping constructors, and `range` cannot be named by `with`/`without`; only overlays have a say
-about them. A later overlay can bring back what an earlier one removed where it has a say. Conflicts are checked on the
-resolved result: a counter API with circular arithmetic is an error at the overlay that set the latter of the two. An
-overlay listed twice is an error. Each overlay's say (on, off, or a value; — is no say):
+on, turns it off, or sets a value) or has none, and the layer below shows through. A later overlay can bring back what
+an earlier one removed where it has a say. An overlay is only a name and takes no settings. Besides the overlays below,
+the list takes [features](#what-a-type-has-overlay-and-without) such as `display`, each of which turns on one group of
+traits or methods. Conflicts are checked on the resolved result: a counter API with circular arithmetic is an error at
+the overlay that set the latter of the two. An overlay listed twice is an error. Each overlay's say (on, off, or a
+value; — is no say):
 
 | Overlay | Arithmetic, ordering | `+` `-` `Neg` | `*` `/` `%`, bitwise, shifts, `core_*`, bit access | Other |
 | -------------- | --------------------------------------- | ----------------------- | ---------------------------------------------------- | --------------------------------------------- |
@@ -728,10 +718,8 @@ overlay listed twice is an error. Each overlay's say (on, off, or a value; — i
 
 So `[circular, point]` wraps, is circular, and keeps only `-`; `[point, circular]` is plain `circular`;
 `[counter, sequential]` is `sequential` with the counter API; `[nominal, int]` has int's operators and ordering but
-keeps nominal's removed conversions and formatting, which int has no say on.
-
-Empty bodies are optional for overlays: `overlay = circular`, `overlay = [circular, point]`, and `overlay = delta` use
-defaults. Keep braces for configuration, such as `delta { without = assign }`.
+keeps nominal's removed conversions and formatting, which int has no say on. `[nominal, number_format]` is a nominal
+type with number formats; in `[number_format, nominal]` the role turns them off again.
 
 `tree` uses its annotated trait as a seal rather than a marker node. It emits branch traits and zero-sized leaves that
 implement every ancestor branch. Each branch extends its semantic parent and the seal.
@@ -795,11 +783,10 @@ The runnable [TCP sequence example](typekin-example/examples/my_tcp.rs) models d
 including typed `SND.NXT`, `RCV.NXT`, and `SND.UNA` state. Run `cargo +stable run -p typekin-example --example my_tcp`.
 It demonstrates sequence arithmetic and stream separation, not a TCP transport.
 
-`precedes` is only valid inside `circular`; it defaults to `true`. `delta` always omits it, while `int`, `sequential`,
-and `wrapping` reject it. Circular and delta overlays also reject explicit `ord` or `partial_ord`. Of the overlays,
-generated bitflag value types take only `plain_storage`, `enum_storage`, and `niche_storage`, in the nested `integral`
-configuration, which also has no `produce`; `unsafe` belongs on the bitflag itself. Bitflag domains must include zero,
-and nested bitflag configuration cannot enable `non_zero`.
+Only `circular` has the method `precedes`. `circular` and `delta` have no linear order, so `ordering` after them is an
+error. A generated bitflag value type takes the storage overlays `plain_storage`, `enum_storage`, and `niche_storage`,
+and features, in the nested `integral` configuration, which has no `produce`; `unsafe` belongs on the bitflag itself.
+Bitflag domains must include zero.
 
 The `step` overlay implements the nightly `core::iter::Step`, so ordinary ranges of the type iterate values. It needs
 typekin's `nightly` feature and, in your crate, `#![feature(step_trait)]`. Unless `konst = false`, the implementation is
@@ -847,14 +834,13 @@ bound, such as one using `count_ones`; functions only reject more and do not wid
 
 An integer-backed type forwards the primitive's methods in groups: `core_bits` (`count_ones`, `rotate_left`, `ilog2`, …,
 and `BITS`), `core_bytes` (`to_be_bytes`, `from_le`, …), and `core_math` (`abs`, `pow`, `div_euclid`, `midpoint`, …) are
-on by default; `with = [core_wrapping, core_saturating, core_overflowing, core_strict]` adds the `wrapping_*`,
-`saturating_*`, `overflowing_*`, and `strict_*` methods. Unsigned integer-backed types also read their raw value in
-parts (`byte0`, `word1`, …; `without = bit_access` removes them). Only unsigned types have `funnel_shl` and
-`funnel_shr`.
+on by default; `overlay = core_overflow` adds the `wrapping_*`, `saturating_*`, `overflowing_*`, and `strict_*` methods.
+Unsigned integer-backed types also read their raw value in parts (`byte0`, `word1`, …; `without = bit_access` removes
+them). Only unsigned types have `funnel_shl` and `funnel_shr`.
 
-`with = core_ascii` forwards `u8`'s ASCII methods: the `is_ascii*` queries, `eq_ignore_ascii_case`, `escape_ascii`, and
-`to_ascii_uppercase` and `to_ascii_lowercase`, which return `Self` and validate it. It is off by default and an error on
-any type other than `u8`.
+`overlay = core_ascii` forwards `u8`'s ASCII methods: the `is_ascii*` queries, `eq_ignore_ascii_case`, `escape_ascii`,
+and `to_ascii_uppercase` and `to_ascii_lowercase`, which return `Self` and validate it. It is off by default and an
+error on any type other than `u8`.
 
 ## Who a type knows: friends
 
@@ -910,8 +896,8 @@ fn main() {
 The syntax is `[CAPABILITY + ... for] TYPE`, one entry or a bracketed list, with `FUNCTION(TYPE)` in place of the type
 under `mapped`. Without a capability, integers and floats grant `Math`; text needs `Make` and a bitflag's root needs
 `Bit`. `of` panics on an invalid value and `try_of` returns `try_make`'s error. For an integer friend whose value may
-not fit the raw type, the error is an `Option`: `Some` holds the rejected raw value, and `None` means that the value does
-not fit. A named error has `Unrepresentable` instead.
+not fit the raw type, the error is an `Option`: `Some` holds the rejected raw value, and `None` means that the value
+does not fit. A named error has `Unrepresentable` instead.
 
 A `friend` must publish its values. That is a primitive, whose domain is its whole type, or a type that implements
 `IntKin`, `FloatKin`, or `TextKin`, as every typekin type does. Its value is its own `raw()`, or for text
@@ -952,7 +938,7 @@ friend is validated.
 
 #### Example: operators with `mapped` types
 
-With friendships, one can have full control over _how_ different types are cast to each other and how they interact. For
+With friendships, one can have full control over *how* different types are cast to each other and how they interact. For
 example, if `PageId(u8)`, `PageState(u8)` and `PageData(u8)` are to be combined into a single `PageHeader(u32)` before
 being written to disk:
 
@@ -1083,7 +1069,7 @@ type is an error), and a wider `Make` friend is range-tested before the cast, so
 than stored as 7.
 
 The type's own primitive is a `Rel` friend under `int`, `wrapping`, and `limit` (and for floats), so `percent == 5u8`
-compiles. The mirrored `5u8 == percent` needs `with = primitive_left`: an impl on a primitive is seen by every crate
+compiles. The mirrored `5u8 == percent` needs `overlay = primitive_left`: an impl on a primitive is seen by every crate
 that links the type's, and beside `u8`'s own `PartialEq<u8>` it makes `byte == "5".parse().unwrap()` ambiguous there.
 
 ### Proven friendship (`Within`)
@@ -1161,8 +1147,8 @@ published range. Except for `Make`, a value that fails is one its type published
 as well. A handwritten type can be a `friend` too: it needs a `raw()` (or `into_inner()`) method and an `IntKin`,
 `FloatKin`, or `TextKin` impl; `vouched()` is its author's choice. The traits and domain types live in `typekin::proof`
 (the `typekin-proof` crate, re-exported by `typekin::prelude`), which is part of `typekin` whatever its features, so
-types in every mode prove each other. The proofs run only at compile time. The few functions of the crate that generated
-code calls at run time are small, such as the one behind `Rescale`.
+types in both [modes](#facet-traits) prove each other. The proofs run only at compile time. The few functions of the
+crate that generated code calls at run time are small, such as the one behind `Rescale`.
 
 ```rust
 use typekin::prelude::*;
@@ -1241,15 +1227,15 @@ fn main() {
 }
 ```
 
-All three take the integral configuration (`konst`, `domain`, `error`, `friend`, `with`, `without`, `produce`, `tree`,
-and the `int`, `point`, `checked`, or `unsafe` overlay) and add `math`. Ranges, listed values, and multiples in a float
-`domain` reject NaN; their complements admit it (`!{0.5}`). There is no `>`: `0.0.. & !{0.0}` accepts the positive
-values and compiles to `> 0.0`.
+All three take the integral configuration (`konst`, `domain`, `error`, `friend`, `without`, `produce`, `tree`, and
+`overlay` with `int`, `point`, `checked`, `unsafe`, and the features of floats) and add `math`. Ranges, listed values,
+and multiples in a float `domain` reject NaN; their complements admit it (`!{0.5}`). There is no `>`: `0.0.. & !{0.0}`
+accepts the positive values and compiles to `> 0.0`.
 
 The catches:
 
 - An `ieee_float` that can hold NaN (`domain = !{0.5}`, callbacks alone, no domain) or both zeros (`0.0..=1.0`) has no
-  `Eq`, `Ord`, or `Hash`; requesting them is an error, as is requesting them with a public value field.
+  `Eq`, `Ord`, or `Hash`, and neither has one with a public value field. `PartialEq` and `PartialOrd` stay.
 - `Sum` and `Product` fold raw values like `f64`'s own implementations and validate once, at the end. An empty sum is
   `+0.0` and an empty product `1.0`.
 - There are no bitwise operations, `non_zero` storage, `Step`, or circular, delta, sequential, and wrapping overlays.
@@ -1280,18 +1266,18 @@ owner's operation does.
   `capacity`, `map`, `+`, and the checked edits (`try_push` … `try_pop`).
 - `Box<str>` and `Arc<str>` (in scope from `std::sync` or `alloc::sync`): `try_from_str`, `FromStr`, `TryFrom<&str>`,
   `TryFrom<String>`, and `Deserialize`, but no edits; an `Arc<str>` clone shares the allocation.
-- `&'static str`: `Copy`, and a `const` `try_make`, so the literal macro yields a constant; no `FromStr`,
-  `try_from_str`, `TryFrom<&str>`, `TryFrom<String>`, or `Deserialize`, since the input does not live for `'static`.
+- `&'static str`: `Copy`, and a `const` `try_make`, so `lit!` can build it; no `FromStr`, `try_from_str`,
+  `TryFrom<&str>`, `TryFrom<String>`, or `Deserialize`, since the input does not live for `'static`.
 
 Every owner has `try_make(owner)`, `into_inner`, `as_str`, `len`, `Deref<Target = str>`, `Eq`, `Ord`, `PartialEq<str>`
-and `PartialEq<&str>` (`name == "abc"`), `Hash`, friends, and the literal macro. `raw()` lends a `String`, `Box<str>`,
-or `Arc<str>` text's `&str`, and gives a `&'static str` text's `&'static str` by value (`const`, so it works in
-constants). What an owner cannot have is off by default, and asking for it (`with = from_str`) is an error. By default
-(`std = true`), generated paths use `::std`; set `std = false` to use `::alloc`, with the allocator crate in scope.
-Unlike other types, `Display` is generated by default for `text`; use `without = [display]` to opt out.
+and `PartialEq<&str>` (`name == "abc"`), `Hash`, and friends. `raw()` lends a `String`, `Box<str>`, or `Arc<str>` text's
+`&str`, and gives a `&'static str` text's `&'static str` by value (`const`, so it works in constants). What an owner
+cannot have is left out, and asking for it (`overlay = from_str`) is an error. By default (`std = true`), generated
+paths use `::std`; set `std = false` to use `::alloc`, with the allocator crate in scope. Unlike other types, `Display`
+is generated by default for `text`; use `without = display` to opt out.
 
 `try_insert`, `try_insert_str`, `try_replace_range`, `try_truncate`, and `try_remove` panic as `String`'s methods do on
-an index outside the text or inside a character. `overlay = unsafe` is the only overlay text takes. It decides only
+an index outside the text or inside a character. Beside its features, text takes the overlay `unsafe`. It decides only
 whether the type vouches for its published domain, the one `unsafe` text code can hold (see
 [Proofs between types](#proofs-between-types)). Text friends are described under
 [`friend` and `mapped`](#friend-and-mapped).
@@ -1331,8 +1317,8 @@ Besides `domain`, text takes declarative constraints: `len = RANGE` bounds the b
 only characters allowed, `forbid = [..]` the characters never allowed except those `allow = [..]` lists, and
 `case = lower | upper` rejects ASCII letters of the other case. A member is a `char` literal or a `char::is_ascii_*`
 class without `is_` (`ascii_alphanumeric`). They combine with functions in the `domain`, check in one pass without
-allocating, and, unlike functions, keep the literal macro. `parsed = T` validates with `T::from_str` and generates
-`parsed()`, which parses again: the layout stays the owner.
+allocating. `parsed = T` validates with `T::from_str` and generates `parsed()`, which parses again: the layout stays the
+owner.
 
 ```rust
 use std::net::SocketAddr;
@@ -1346,11 +1332,11 @@ pub struct Stage(&'static str);
 #[typekin::text(parsed = SocketAddr)]
 pub struct BindAddress(Box<str>);
 
-const DRAFT: Stage = stage!("draft");
+const DRAFT: Stage = typekin::lit!("draft" as Stage);
 
 fn main() {
     assert!(DisplayName::try_from_str("Ada!").is_err());
-    assert_eq!(display_name!("Ada Lovelace").as_str(), "Ada Lovelace");
+    assert_eq!(DisplayName::try_from_str("Ada Lovelace").unwrap().as_str(), "Ada Lovelace");
     assert_eq!(DRAFT.raw(), "draft");
 
     let bind: BindAddress = "127.0.0.1:8080".parse().unwrap();
@@ -1385,15 +1371,16 @@ complement of a set of flags is `!`), no `+`, `-`, `*`, `/`, or `%`, no conversi
 crate's where it has one: `all`, `union`, `intersection`, `difference`, `symmetric_difference`, `intersects`,
 `insert`/`remove`/`toggle`, `truncate`, and the by-value `inserted`/`removed`/`toggled`/`truncated`.
 
-The enum takes one overlay, `overlay = unsafe`, which also covers its value type (see
-[Generated `unsafe` code](#generated-unsafe-code)).
+The enum takes the features `debug`, `display`, and `hash`, and the overlay `unsafe`, which also covers its value type
+(see [Generated `unsafe` code](#generated-unsafe-code)). `display` is for both types. Everything else about the value
+type is set in `integral = [...]`, where `without` has the last word for it.
 
 ### Example
 
 ```rust
 use typekin::prelude::*;
 
-#[typekin::bitflag(repr = u8, with = [display])]
+#[typekin::bitflag(repr = u8, overlay = display)]
 pub enum Perm {
     None = 0,
     Read = 0b001,
@@ -1457,7 +1444,7 @@ pub enum PageState {
     Pinned = 0b10,
 }
 
-#[typekin::packed(repr = u32, with = non_zero)]
+#[typekin::packed(repr = u32, overlay = non_zero)]
 pub struct PageHeader {
     /// Page number; 0 is reserved.
     #[bits(24..32)]
@@ -1515,12 +1502,12 @@ may not overlap, and field docs and visibility carry over to the accessors.
   value. Raw ingress (`try_make`, Serde) rejects a set unclaimed bit and any field bits the field's `try_make` rejects.
 - Getters re-check through the field's `try_make`. When the window implies the domain (`Version`), optimization removes
   the check; otherwise (`PageId`'s `1..` in 8 bits) one compare and a cold, unreachable panic remain.
-- `with = non_zero` stores the record as `NonZero` once rustc proves that some typekin field excludes zero. `with = ord`
-  orders by the raw value and `with = serde` (de)serializes it. `without = debug`, `eq`, `hash`, and `values_struct`
-  remove those items.
-- There are no operators or conversions besides `raw`. The only overlay is `overlay = unsafe`, which lets the record
-  vouch for its published domain (see [Proofs between types](#proofs-between-types)), its one `unsafe`. Whether `make`
-  and the setters validate depends on the overlays of the field types, not on the record's.
+- `overlay = non_zero` stores the record as `NonZero` once rustc proves that some typekin field excludes zero. The
+  feature `ordering` orders by the raw value and `serde` (de)serializes it. `without = debug`, `equality`, and
+  `values_struct` remove those items.
+- There are no operators or conversions besides `raw`. Beside its features, it takes the overlay `unsafe`, which lets
+  the record vouch for its published domain (see [Proofs between types](#proofs-between-types)), its one `unsafe`.
+  Whether `make` and the setters validate depends on the overlays of the field types, not on the record's.
 - Unless `konst = false`, the accessors are `const`, so each typekin field type needs a const `try_make`; a field
   declared with `konst = false` needs `konst = false` on the record too.
 
@@ -1592,11 +1579,11 @@ pub struct PacketNumber<D: Direction>(u32);
 
 ## Serde
 
-Use `with = serde` on `integral`, the float macros, `text`, `bitflag`, or `packed` to generate `Serialize` and
-`Deserialize`. Deserialization applies every configured validator and rejects with the type's own message, such as
-`Port: value not in 1..=1023`. No Cargo feature gives a type Serde support by itself. By default, `with = serde` also
-needs typekin's `facet_serde` feature, which provides the shared code; with `without = external` it needs no feature. In
-both cases the consuming crate must add `serde` directly and apply any desired `cfg` gating to the macro invocation.
+Use `overlay = serde` on `integral`, the float macros, `text`, or `packed` to generate `Serialize` and `Deserialize`,
+and `serde = auto | name | value` on `bitflag`. Deserialization applies every configured validator and rejects with the
+type's own message, such as `Port: value not in 1..=1023`. No Cargo feature gives a type Serde support by itself.
+`overlay = serde` also needs typekin's `facet_serde` feature, which provides the shared code. The consuming crate must
+add `serde` directly and apply any desired `cfg` gating to the macro invocation.
 
 Integer-backed and float-backed types and packed records serialize as their raw number, and text-backed types as
 strings. Do not also derive the same Serde traits on a type using this option.
@@ -1605,25 +1592,116 @@ strings. Do not also derive the same Serde traits on a type using this option.
 
 A typekin type accepts a key only where it uses it and lets you choose its value; any other key is an error at the key.
 
-Generation of individual features can be disabled with `without`; see the flag lists in
-[integral](typekin-macro/src/typ/numeric/flags.rs), [bitflag](typekin-macro/src/typ/bitflag/cfg.rs),
-[packed](typekin-macro/src/typ/packed/maker.rs), and [text](typekin-macro/src/typ/text/cfg.rs).
+### What a type has: `overlay` and `without`
 
-A `with` that the rest of the configuration turns off again (`bit_access` on a signed type, `float_math` without a
-`math` provider) is an error at the flag. A flag that is on only by default drops silently when what it needs is
-removed: `without = eq` also drops `Ord`, while `with = ord` beside `without = eq` is an error.
+Everything that typekin generates beyond construction and `raw()` is divided into **parts**: one trait, or one group of
+methods. Parts that belong together form a **group**. Two keys decide which parts a type has:
+
+- **`overlay`** turns things on. A group there is a *feature*, in the same list as roles such as `sequential`.
+- **`without`** leaves things out. It takes groups and single parts.
+
+```rust
+#[typekin::integral(
+    domain = ..=100,
+    overlay = [sequential, display, core_methods],
+    without = [number_format, core_bytes],
+)]
+struct Percent(u8);
+
+fn main() {
+    let half = Percent::try_make(50).unwrap();
+    assert_eq!(half.to_string(), "50");
+    assert_eq!(half.count_ones(), 3);
+}
+```
+
+These are all groups and parts. "on" and "off" are the defaults, and "—" means that the macro doesn't know the name.
+`overlay` takes the names in the first column of the upper half (and `hash` on a `bitflag`). `without` takes every name
+that the macro knows, also those of single parts.
+
+| Group or single part | Parts of the group | Integers | Floats | `text` | `bitflag` | `packed` |
+| --- | --- | --- | --- | --- | --- | --- |
+| `debug` | | on | on | on | on | on |
+| `equality` | `partial_eq`, `eq`, `hash` | on | on | on | only `hash`, on | on |
+| `ordering` | `partial_ord`, `ord` | on | on | — | — | off |
+| `number_format` | `binary`, `octal`, `lower_hex`, `upper_hex`, `lower_exp`, `upper_exp` | on | on, only `lower_exp` and `upper_exp` | — | — | — |
+| `from_str` | | on | on | on | — | — |
+| `conversions` | `into`, `try_into`, `as_ref` | on | on | — | — | — |
+| `bit_access` | | on, unsigned | no | — | — | — |
+| `core_methods` | integers: `core_bits`, `core_bytes`, `core_math`; floats: `core_float`, `float_math` | on | on, `float_math` with `math` | — | — | — |
+| `sum_ops` | `sum`, `product` | no | on | — | — | — |
+| `display` | | off | off | on | off | — |
+| `serde` | `serialize`, `deserialize` | off | off | off | — | off |
+| `primitive_left` | | off | off | — | — | — |
+| `core_overflow` | `core_wrapping`, `core_saturating`, `core_overflowing`, `core_strict` | off | no | — | — | — |
+| `core_ascii` | | off, only `u8` | no | — | — | — |
+| `checked_all` | | off | off | — | — | — |
+| `default_or_panic` | | off | off | off | — | — |
+| `max_proof_budget` | | off | no | — | — | — |
+| `non_zero` | | on if 0 is invalid, only for `without` | no | — | — | off |
+| **Only for `without`** | | | | | | |
+| `math_ops` | `add`, `sub`, `mul`, `div`, `rem`, `neg` | on | on | — | — | — |
+| `bit_ops` | `bit_and`, `bit_or`, `bit_xor`, `not`, `shl`, `shr` | on | no | — | — | — |
+| `assign_ops` | `add_assign`, `sub_assign`, `mul_assign`, `div_assign`, `rem_assign`, `bit_and_assign`, `bit_or_assign`, `bit_xor_assign`, `shl_assign`, `shr_assign` | on | on, without the bitwise ones | — | — | — |
+| `clamped` | `make_clamped`, `from_f64_clamped` | on | on, only `make_clamped` | — | — | — |
+| `map` | | on | on | — | — | — |
+| `self_math`, `self_bit` | | on | on, only `self_math` | — | — | — |
+| `proven` | | on | no | — | — | — |
+| `clone` | | — | — | on | — | — |
+| `make_value` | | — | — | — | on | — |
+| `values_struct` | | — | — | — | — | on |
+
+- **Names** can also be written like the trait: `LowerHex` is `lower_hex`, and `Add` is `add`.
+- **"no"** means that the type can't have it. `without` accepts the name anyway. `overlay` reports an error at the name
+  if nothing of a group is left, such as `core_ascii` on a `u16` or `ordering` on a circular type. If only some parts
+  are impossible, the type gets the others: an `ieee_float` that can hold NaN has `PartialEq` but not `Eq`. What is only
+  on by default is left out silently.
+- **Roles** such as `nominal` turn some groups off. Name the group after the role to bring it back.
+- **Inside `integral = [...]`** of a bitflag, the names are those of integers. The value type is a set and no number, so
+  it has no arithmetic, no exponent formats, and of the `core_*` groups only `core_bits`.
+- **`text`** always has `PartialOrd` and `Ord`. So without `partial_eq` or `eq` you have to write that trait yourself.
+- **`tree`** has no overlays. Its `without` takes `clone`, `copy`, `debug`, `default`, `partial_eq`, `eq`, `hash`,
+  `partial_ord`, and `ord`.
+
+`without` applies after all overlays, wherever you write it, and what it removes stays removed. An operator is removed
+with all of its right-hand sides, its assignment, and its `checked_*` form.
+
+**Use `without` with care.** Typekin removes exactly what you name and doesn't check whether the rest still compiles.
+`without = partial_eq` leaves `Eq` behind, which needs `PartialEq`, so rustc reports an error at the type. That is fine
+if you write `PartialEq` yourself, and this is what `without` is mostly for. To have no equality at all, remove
+everything that needs it: `without = [equality, ordering]`. Generated code never calls a part that you can remove, so a
+missing part never changes what the other parts do. With the `nightly` feature the other comparisons are `const` impls,
+and then your `PartialEq` has to be one too, unless the type has `konst = false`.
+
+```rust
+use std::fmt;
+
+#[typekin::integral(without = debug)]
+struct Secret(u32);
+
+impl fmt::Debug for Secret {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        return formatter.write_str("Secret(..)");
+    }
+}
+
+fn main() {
+    assert_eq!(format!("{:?}", Secret::make(7)), "Secret(..)");
+}
+```
 
 ## Reference: type-wide keys
 
-These settings are policy rather than values: whether generated code may use `unsafe`, how the value is stored, which
-generated items are `const`, and whether the shared facet traits are implemented. One of them involves a Cargo feature
-of `typekin`, `nightly`, which is off by default. Cargo unifies features over the dependency graph, so when one crate
-enables it, it counts for every typekin type of the build. In a published library, leave it to the application.
+These settings are policy rather than values: whether generated code may use `unsafe`, how the value is stored, and
+which generated items are `const`. One of them involves a Cargo feature of `typekin`, `nightly`, which is off by
+default. Cargo unifies features over the dependency graph, so when one crate enables it, it counts for every typekin
+type of the build. In a published library, leave it to the application.
 
 ### Generated `unsafe` code
 
 By default, generated code contains no `unsafe` at all. The `unsafe` overlay lets the code generated for one type use
-it. It changes nothing else, such as arithmetic or flags, so it combines with any other overlay, in any position:
+it. It changes nothing else, such as arithmetic or the parts of the type, so it combines with any other overlay, in any
+position:
 
 ```rust
 use typekin::prelude::*;
@@ -1647,8 +1725,8 @@ fn main() {
 }
 ```
 
-`integral`, the float macros, `text`, `packed`, and `bitflag` accept it. On the last three it is the only overlay.
-Fixed-overlay macros such as `sequential` take it beside their own overlay.
+`integral`, the float macros, `text`, `packed`, and `bitflag` accept it. Fixed-overlay macros such as `sequential` take
+it beside their own overlay.
 
 With the overlay, an integer-backed type or a bitflag's value type uses `unsafe` to save work: where a validation has
 run or a proof holds, generated code tells LLVM the domain with `unsafe` (`assert_unchecked` of the hull on reads,
@@ -1691,8 +1769,8 @@ Any other value fails the build. Cargo applies `[env]` only to the build at hand
 so a published crate cannot impose the variable on its users.
 
 The catches of `always_required`: types whose authors never asked for `unsafe` get the undefined behavior above, the
-size of an `Option` can change, a type with a small domain can lose the `AsRef` it has by default, and a crate of your
-workspace with `#![forbid(unsafe_code)]` that declares typekin types no longer compiles.
+size of an `Option` can change, a type with a small domain can lose its `AsRef` (`plain_storage` keeps it), and a crate
+of your workspace with `#![forbid(unsafe_code)]` that declares typekin types no longer compiles.
 
 A type without `unsafe` costs speed and size: a small domain gets no automatic enum and narrow storage loses its enum,
 so `Option<W>` may grow; reads and arithmetic are checked. The type does not vouch, so as a `friend` it is checked like
@@ -1702,8 +1780,7 @@ an error. The facet crate contains no `unsafe`, and `typekin::proof` only declar
 ### Storage
 
 When the domain excludes zero, the generated private field uses the matching `core::num::NonZero*` type.
-`without = [non_zero]` opts out of `NonZero*` storage only: it leaves the declared domain and its validation unchanged.
-`with = non_zero` is an error; exclude zero in the domain instead.
+`without = non_zero` opts out of `NonZero*` storage only: it leaves the declared domain and its validation unchanged.
 
 By default, the field is `NonZero` for a domain without zero, and the primitive otherwise. With the `unsafe` overlay, a
 private validated field whose domain has one hull at every pointer width, of at most 256 values and narrower than the
@@ -1733,13 +1810,12 @@ fn main() {
 }
 ```
 
-`raw()` always returns the declared primitive. `AsRef<raw>` exists on primitive and `NonZero` storage; `with = as_ref`
-beside any other storage, the automatic enum included, is an error that `plain_storage` resolves. Only where
-`TYPEKIN_UNSAFE=always_required` asks for the automatic enum and the type itself does not, `with = as_ref` keeps the
-primitive instead. The catch of niche and pattern storage: the stored bits are no longer the value, so a
-`#[repr(transparent)]` type read through FFI, `transmute`, or `bytemuck` sees `!raw`, and a stored 0 (niche) or a value
-past the hull (pattern) is undefined behavior. Bitflag value types take `enum_storage` or `niche_storage` through
-`integral = [overlay = ..]`; `narrow_storage` and `pattern_storage` are errors there.
+`raw()` always returns the declared primitive. `AsRef<raw>` exists only on primitive and `NonZero` storage. Any other
+storage, the automatic enum included, has nothing to lend, so the type is without it and keeps its other conversions. If
+you need the borrow in every build, add `plain_storage`. The catch of niche and pattern storage: the stored bits are no
+longer the value, so a `#[repr(transparent)]` type read through FFI, `transmute`, or `bytemuck` sees `!raw`, and a
+stored 0 (niche) or a value past the hull (pattern) is undefined behavior. Bitflag value types take `enum_storage` or
+`niche_storage` through `integral = [overlay = ..]`; `narrow_storage` and `pattern_storage` are errors there.
 
 ### Const mode
 
@@ -1756,8 +1832,7 @@ The default follows typekin's minimum Rust version, not your compiler. For integ
 checked construction, raw value access, and core integer and float methods const. A `checked_op` form is `const` exactly
 when its operator is, so it needs the `nightly` feature. For packed records, the default also makes `make`, `fields`,
 the getters, and the setters const. For text, it enables const read-only accessors; `nightly` additionally enables
-supported owned construction and conversion. Beside the facet crate (the default), the feature also selects the nightly
-mode (see
+supported owned construction and conversion. The feature also selects the nightly mode (see
 [Facet traits](#facet-traits)).
 
 The catch of the `nightly` feature: it counts for every type with `konst = true` in the build. Each crate that declares
@@ -1793,7 +1868,6 @@ fn main() { assert_eq!(NEXT.raw(), 11); }
 #![feature(const_clone)]
 #![feature(const_destruct)]
 #![feature(derive_const)]
-#![feature(const_iter)]
 
 #[typekin::bitflag(repr = u8)]
 enum Permission {
@@ -1822,21 +1896,17 @@ const fn ones(it: Even) -> u32 {
 
 ### Facet traits
 
-The `external` macro flag tells Typekin to implement shared traits from `typekin::facet`. It is on by default. These
-traits use static dispatch and can inline into the caller. The `facet` Cargo feature makes the traits available; it does
-not select a declaration's mode. The `nightly` feature does.
+`integral` (and its entry points), the float macros, `text`, `bitflag`, and `packed` implement shared traits from
+`typekin::facet`. They use static dispatch and can inline into the caller. Generic code can build and read any of these
+types. A declaration expands in one of two modes:
 
-| Mode                    | Selected by           | What it is                                                        |
-| ----------------------- | --------------------- | ----------------------------------------------------------------- |
-| Facet, stable (default) | nothing               | Forwards to `typekin::facet` without losing stable const methods. |
-| Facet, nightly          | the `nightly` feature | Uses `const` facet traits, unless `konst = false`.                |
-| Inline                  | `without = external`  | Generates methods locally without referring to `typekin::facet`.  |
+| Mode             | Selected by           | What it is                                                        |
+| ---------------- | --------------------- | ----------------------------------------------------------------- |
+| Stable (default) | nothing               | Forwards to `typekin::facet` without losing stable const methods. |
+| Nightly          | the `nightly` feature | Uses `const` facet traits, unless `konst = false`.                |
 
-With `external`, `integral` (and its entry points), the float macros, `text`, `bitflag`, and `packed` implement shared
-traits. Generic code can build and read any of these types. The `facet` Cargo feature is enabled by default. Enable
-`facet_std` for float math, `facet_alloc` for `String` text, and `facet_serde` beside `with = serde`. With
-`default-features = false` and no `facet` feature, use `without = external` on each declaration. This mode still uses
-`typekin::proof`. Types in every mode prove from and befriend each other.
+Enable `facet_std` for float math, `facet_alloc` for `String` text, and `facet_serde` beside `overlay = serde`. Types in
+both modes prove from and befriend each other.
 
 ```rust
 use typekin::prelude::*;
@@ -1847,9 +1917,6 @@ pub struct Port(u16);
 
 #[typekin::integral(domain = ..=100)]
 pub struct Percent(u8);
-
-#[typekin::integral(domain = ..=100, without = external)]
-pub struct Standalone(u8);
 
 /// Any `u16`-backed type, from text.
 fn parse<T: Nominal<Raw=u16>>(text: &str) -> Option<T> {
@@ -1862,20 +1929,17 @@ fn main() {
     let half = Percent::try_make(64).unwrap();
     // A trait method, in scope through the prelude:
     assert_eq!(half.checked_add(half), None);
-    // Inherent and `const` in every mode:
+    // Inherent and `const` on stable:
     assert_eq!(half.count_ones(), 1);
-    // An inherent method on an inline type:
-    assert_eq!(Standalone::try_make(64).unwrap().checked_add(5u8).map(Standalone::raw), Some(69));
 }
 ```
 
-The catch, and the rule that limits it: in the default mode every function that the default `konst` makes `const` stays
-an inherent `const fn`, so the default mode is as `const` on stable as `without = external`. `make`, `try_make`, `raw`,
-the `core_*` forwards, the lossless conversions, bit-part access, and a counter's `next` stay where they are. What is
-not `const` on stable anyway (`map`, the `checked_*` forms, a text's edits, a bitflag's set algebra) becomes trait
-methods, which callers bring into scope with `use typekin::prelude::*`; operators keep their syntax and need no import.
-The nightly mode moves everything to `const` facet traits. `typekin::prelude` also brings `IntKin`, `FloatKin`, and
-`TextKin`.
+The catch, and the rule that limits it: in the stable mode every function that the default `konst` makes `const` stays
+an inherent `const fn`, so sharing costs no constant call. `make`, `try_make`, `raw`, the `core_*` forwards, the
+lossless conversions, bit-part access, and a counter's `next` stay where they are. What is not `const` on stable anyway
+(`map`, the `checked_*` forms, a text's edits, a bitflag's set algebra) becomes trait methods, which callers bring into
+scope with `use typekin::prelude::*`; operators keep their syntax and need no import. The nightly mode moves everything
+to `const` facet traits. `typekin::prelude` also brings `IntKin`, `FloatKin`, and `TextKin`.
 
 ## Attribute Macro Inventory and Item Requirements
 
@@ -1901,8 +1965,8 @@ The supported public attribute macros are:
 
 | Crate             | Role                                                                                    |
 | ----------------- | --------------------------------------------------------------------------------------- |
-| `typekin`         | Re-exports the macros, `typekin::proof`, and, by default, `typekin::facet`.             |
+| `typekin`         | Re-exports the macros, `typekin::proof`, and `typekin::facet`.                          |
 | `typekin-macro`   | Implements the procedural macros that turn annotated Rust items into types and APIs.    |
-| `typekin-proof`   | Defines domains and checks proofs at compile time, even with `without = external`.      |
-| `typekin-facet`   | Provides shared traits and methods for generated types. The `facet` feature enables it. |
+| `typekin-proof`   | Defines domains and checks proofs at compile time.                                      |
+| `typekin-facet`   | Provides shared traits and methods for generated types.                                 |
 | `typekin-example` | Holds runnable examples and their macro expansions. It cannot be used as a dependency.  |

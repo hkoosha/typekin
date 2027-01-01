@@ -360,8 +360,6 @@ pub(crate) enum Gate {
 /// domain looks like.
 #[derive(Clone, Copy)]
 pub(crate) enum Structural {
-    /// `-x`: the domain is the same on both sides of zero.
-    Neg,
     /// `x.abs()`
     Abs,
     /// `x.signum()`
@@ -377,7 +375,6 @@ impl Structural {
         validation: &ValidationCfg,
     ) -> bool {
         return match self {
-            Self::Neg => validation.neg_closed(),
             Self::Abs => validation.abs_closed(),
             Self::Signum => validation.signum_closed(),
             Self::Select => validation.select_closed(),

@@ -4,7 +4,7 @@ use typekin::facet::Typekin;
 #[typekin::integral(domain = 1..=5)]
 pub(crate) struct Gauge(u8);
 
-/// A record under `facet`, with unclaimed bits (3..7).
+/// A record with unclaimed bits (3..7).
 #[typekin::packed(repr = u8)]
 pub(crate) struct Frame {
     #[bits(0..3)]

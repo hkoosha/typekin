@@ -224,7 +224,7 @@ impl Maker {
         let cfg = &self.ctx.cfg;
         let mut parts = cfg.validation.parts(value);
         if parts.len() < 2
-            || cfg.wide.wording.message.is_some()
+            || cfg.wide.message.is_some()
             || !self.reruns_callbacks()
         {
             return None;

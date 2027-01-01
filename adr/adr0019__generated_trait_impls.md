@@ -4,8 +4,8 @@
 
 ## Context
 
-A type can store the complement of an integer to give `Option` a spare bit pattern (ADR 0012). A derived equality
-test still works, but a derived ordering reverses the numbers. Conversely, replacing derived equality with an equivalent
+A type can store the complement of an integer to give `Option` a spare bit pattern (ADR 0012). A derived equality test
+still works, but a derived ordering reverses the numbers. Conversely, replacing derived equality with an equivalent
 hand-written comparison can make a constant of the type unusable as a Rust pattern.
 
 ## Decision
@@ -62,8 +62,8 @@ When a standard method delegates to generated code, the most useful diagnostic s
 the request. Otherwise two different invalid uses of a port could point to exactly the same line in the declaration.
 
 The location of a failure is part of the caller's experience of an operation. Where Rust can identify the caller, a
-panic points to the use of the type, not to an internal forwarding method. A fold invoked by the standard library
-cannot identify the original caller that way.
+panic points to the use of the type, not to an internal forwarding method. A fold invoked by the standard library cannot
+identify the original caller that way.
 
 ## Rejected alternatives
 

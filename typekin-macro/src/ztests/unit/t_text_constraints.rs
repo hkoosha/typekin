@@ -414,7 +414,7 @@ mod tests {
         assert_eq!(
             error.to_string(),
             "`Default` cannot be derived with `parsed`; use \
-            `with = default_or_panic` for a `Default` that panics when \"\" \
+            `overlay = default_or_panic` for a `Default` that panics when \"\" \
             does not parse, or implement `Default` by hand",
         );
     }
@@ -422,7 +422,7 @@ mod tests {
     #[test]
     fn default_or_panic_rejects_len_without_the_empty_text() {
         let input =
-            "konst = false, len = 1.., parsed = u8, with = default_or_panic";
+            "konst = false, len = 1.., parsed = u8, overlay = default_or_panic";
         let source = "struct Count(String);";
         let error = expansion_error(input, source);
 
@@ -434,7 +434,7 @@ mod tests {
 
     #[test]
     fn default_or_panic_rejects_declarative_constraints_alone() {
-        let input = "chars = ascii_digit, with = default_or_panic";
+        let input = "chars = ascii_digit, overlay = default_or_panic";
         let source = "struct Digits(String);";
         let error = expansion_error(input, source);
 

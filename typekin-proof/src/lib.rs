@@ -63,6 +63,7 @@
 
 mod float;
 mod int;
+mod lit;
 mod text;
 
 mod kin;

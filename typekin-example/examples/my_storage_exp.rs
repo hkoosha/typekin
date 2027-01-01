@@ -587,7 +587,7 @@ mod __reading {
                 None => {
                     core::panic!("Reading: value outside the stored range")
                 }
-            })).with_domain_dsl("..=4_000_000_000").with_declaration(3851194062834027524u64);
+            })).with_domain_dsl("..=4_000_000_000");
         }
         impl core::str::FromStr for Reading {
             type Err = ();
@@ -1294,6 +1294,26 @@ mod __reading {
             ) -> core::fmt::Result {
                 let raw = Self::raw(*self);
                 return core::fmt::UpperHex::fmt(&raw, f);
+            }
+        }
+        impl core::fmt::LowerExp for Reading {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                let raw = Self::raw(*self);
+                return core::fmt::LowerExp::fmt(&raw, f);
+            }
+        }
+        impl core::fmt::UpperExp for Reading {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                let raw = Self::raw(*self);
+                return core::fmt::UpperExp::fmt(&raw, f);
             }
         }
         impl PartialEq<u32> for Reading
@@ -2169,7 +2189,7 @@ mod __sample {
                     unsafe {
                         core::mem::transmute:: < u32, pattern_type!(::core::primitive::u32 is 0..=4000000000)>(value)
                     }
-                })).with_domain_dsl("..=4_000_000_000").with_declaration(3316902568644471784u64);
+                })).with_domain_dsl("..=4_000_000_000");
                 unsafe { domain.vouched() }
             };
         }
@@ -2889,6 +2909,26 @@ mod __sample {
             ) -> core::fmt::Result {
                 let raw = Self::raw(*self);
                 return core::fmt::UpperHex::fmt(&raw, f);
+            }
+        }
+        impl core::fmt::LowerExp for Sample {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                let raw = Self::raw(*self);
+                return core::fmt::LowerExp::fmt(&raw, f);
+            }
+        }
+        impl core::fmt::UpperExp for Sample {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                let raw = Self::raw(*self);
+                return core::fmt::UpperExp::fmt(&raw, f);
             }
         }
         impl PartialEq<Sample> for Sample

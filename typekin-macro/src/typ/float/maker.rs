@@ -65,7 +65,6 @@ use crate::machinery::lib::{
     panic_with,
     unsafe_block,
 };
-use crate::machinery::lit;
 use crate::machinery::names::{
     generated,
     lifetime,
@@ -387,9 +386,8 @@ impl Maker {
         let shape = self.float_source_shape();
         let extremes = extremes.map(|it| it.builder(Width::ALL[0]));
         let dsl = self.domain_dsl();
-        let declaration = lit::declaration(&self.target.ident);
         let builder = quote! {
-            #domain::new(#kind) #shape #extremes #dsl .with_declaration(#declaration)
+            #domain::new(#kind) #shape #extremes #dsl
         };
         // SAFETY (U8): the type enforces the published domain on every
         // ingress, or publishes every value of the raw type.
@@ -724,14 +722,6 @@ impl Maker {
         return Some((quote! { #[doc = #doc] }, quote! { return #answer; }));
     }
 
-    /// `{:e}` and `{:E}`.
-    pub(crate) fn make_fmt_exp(&self) -> TokenStream {
-        return self.make_fmt_traits(&[
-            (NumericFlag::FmtExpLower, "LowerExp"),
-            (NumericFlag::FmtExpUpper, "UpperExp"),
-        ]);
-    }
-
     /// `Sum` and `Product`, for values and for references.
     pub(crate) fn make_iterator_folds(&self) -> TokenStream {
         let lifetime = lifetime("__item");
@@ -773,8 +763,7 @@ impl Maker {
             .expect("the output of a fold is free");
         return match self.passed_failure(body.fails, translation) {
             Some(failure) => {
-                let construction =
-                    self.result_constructor(body.fails, translation);
+                let construction = self.result_constructor(&body, translation);
                 let constructor = construction
                     .path()
                     .expect("a failure is passed on by its constructor");
@@ -799,8 +788,7 @@ impl Maker {
         // For values, this is the default of the trait, so it can be left out.
         let items = fold.lifetime.map(|_| quote! { <#borrow #ty> });
         let raw = &body.tokens;
-        let result =
-            self.result_constructed(body.fails, translation, quote! { raw });
+        let result = self.result_constructed(body, translation, quote! { raw });
         let mut stream = TokenStream::new();
         self.append_trait_with(
             false,

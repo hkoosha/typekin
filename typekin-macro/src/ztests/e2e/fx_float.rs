@@ -9,7 +9,7 @@ use std::hash::{
 
 use crate::*;
 
-#[typekin::ieee_float(konst = false, with = primitive_left)]
+#[typekin::ieee_float(konst = false, overlay = primitive_left)]
 pub struct Meters(f64);
 
 pub(crate) const METERS_TWO: Meters = Meters::make(2.0);
@@ -20,7 +20,7 @@ pub struct Small(f32);
 #[typekin::total_float]
 pub(crate) struct Key64(f64);
 
-#[typekin::total_float(without = [external, core_float])]
+#[typekin::total_float(without = core_float)]
 pub(crate) struct Key32(pub f32);
 
 #[typekin::total_float(domain = !is_nan, without = ord)]
@@ -75,7 +75,7 @@ pub(crate) struct NegativeSign(f64);
 #[typekin::normalized_float(domain = self::has_positive_sign(_))]
 pub(crate) struct PositiveSign(f64);
 
-#[typekin::ieee_float(konst = false, domain = 0.0..=1.0, with = [display, serde])]
+#[typekin::ieee_float(konst = false, domain = 0.0..=1.0, overlay = [display, serde])]
 pub struct SerdeUnit(f64);
 
 #[typekin::ieee_float(
@@ -114,7 +114,7 @@ impl FiniteReading {
     error = SensorValueError,
     produce = f64,
     friend = Rel for f64,
-    with = [serde, display],
+    overlay = [serde, display],
 )]
 pub struct SensorValue(f64);
 
@@ -258,11 +258,6 @@ pub struct CoreMath(f64);
 #[typekin::ieee_float(konst = false, math = core, domain = sqrt in ..=2.0)]
 pub struct CoreRootAtMostTwo(f64);
 
-/// `CoreMath` without the facet crate.
-#[cfg(feature = "nightly")]
-#[typekin::ieee_float(konst = false, math = core, without = external)]
-pub struct InlineCoreMath(f64);
-
 #[typekin::ieee_float(konst = false, math = std, without = float_math)]
 pub struct StdWithoutFloatMath(f64);
 
@@ -346,7 +341,7 @@ pub struct Pointer(usize);
 #[typekin::integral(konst = false, overlay = point)]
 pub struct Tick(i32);
 
-#[typekin::integral(konst = false, with = fmt_exp_lower)]
+#[typekin::integral(konst = false)]
 pub struct Scientific(u32);
 
 pub(crate) const NORMALIZED: Normalized = match Normalized::try_make(1.5) {
@@ -374,7 +369,7 @@ pub(crate) const fn is_non_negative(value: f32) -> bool {
 }
 
 /// A callback admitting `0.0`: `Default` validates it at runtime.
-#[typekin::ieee_float(domain = self::is_non_negative(_), with = default_or_panic)]
+#[typekin::ieee_float(domain = self::is_non_negative(_), overlay = default_or_panic)]
 pub(crate) struct DefaultOrPanicLength(f32);
 
 pub(crate) const fn is_positive(value: f32) -> bool {
@@ -382,11 +377,11 @@ pub(crate) const fn is_positive(value: f32) -> bool {
 }
 
 /// A callback rejecting `0.0`: `Default` panics.
-#[typekin::ieee_float(domain = self::is_positive(_), with = default_or_panic)]
+#[typekin::ieee_float(domain = self::is_positive(_), overlay = default_or_panic)]
 pub(crate) struct DefaultOrPanicScale(f32);
 
 /// With the feature `nightly`, a `const impl Default`.
-#[typekin::ieee_float(domain = 0.0..=1.0, without = external)]
+#[typekin::ieee_float(domain = 0.0..=1.0)]
 #[derive(Default)]
 pub(crate) struct ConstDefaultRatio(f64);
 
@@ -396,7 +391,6 @@ pub(crate) const CONST_DEFAULT_RATIO: ConstDefaultRatio =
 
 #[typekin::ieee_float(
     domain = 0.0..1.0,
-    without = external,
 )]
 pub(crate) struct Sample(f32);
 
@@ -407,7 +401,6 @@ pub(crate) struct Sample(f32);
 pub(crate) struct EvenTicks(u32);
 
 #[typekin::ieee_float(
-    with = external,
     overlay = unsafe,
     domain = 0.0..=33554432.0,
     friend = [
@@ -419,14 +412,12 @@ pub(crate) struct EvenTicks(u32);
 pub(crate) struct Reading32(f32);
 
 #[typekin::ieee_float(
-    without = external,
     domain = 0.0..=1.0,
     friend = Within for Sample,
 )]
 pub(crate) struct Reading64(f64);
 
 #[typekin::ieee_float(
-    without = external,
     friend = [Within for f32, Within for Small, Within for i32],
 )]
 pub(crate) struct WideSample(f64);

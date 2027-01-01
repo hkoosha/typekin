@@ -23,8 +23,8 @@ constant, so its validity is a declaration-time obligation even when callers can
 (ADR 0010).
 
 The distinction matters even for a query that never returns a set. Suppose a device permits one of three modes at a
-time. Detecting unknown bits requires considering the union of all three modes. Constructing that union as a value
-would make the query fail for every input, including a valid single mode.
+time. Detecting unknown bits requires considering the union of all three modes. Constructing that union as a value would
+make the query fail for every input, including a valid single mode.
 
 The **known mask** is the union of the patterns, not a set value. With flags `1`, `2` and `4` and valid sets
 `{0, 1, 2, 4}`, queries still have a mask of `7`. Raw constructors can reject, discard or retain unknown bits, but the

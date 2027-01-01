@@ -15,7 +15,8 @@ pub(crate) mod compute;
 /// The error types of `error = Name`.
 mod error;
 
-/// The flags for `with` and `without`, and the names of everything generated.
+/// The parts for `overlay` and `without`, and the names of everything
+/// generated.
 pub(crate) mod flags;
 
 /// The methods of the primitive, such as `count_ones`.

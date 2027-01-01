@@ -1,7 +1,7 @@
 ---
 type: governance
 title: "Configuration"
-description: "Accepted keys, item attributes, flag resolution and unsafe-code precedence."
+description: "Accepted keys, item attributes, part resolution and unsafe-code precedence."
 sources:
   - resource: "typekin macro configuration and attribute checks, and workspace manifests"
 ---
@@ -23,7 +23,7 @@ sources:
   above it, as the item's attributes, so one shared check (`machinery::lib::check_attributes`, after `take_derive`)
   sees them all: doc comments and lint attributes (`allow`, `expect`, `warn`, `deny`, `forbid`) on the item, its fields,
   and its variants (packed fields: doc comments and their position), and on the item `#[derive]` of a standard trait
-  only where the family's `ITEM_ATTRS` row names the flag of typekin's own and that flag is off (`without = debug`
+  only where the family's `ITEM_ATTRS` row names typekin's own part and that part is off (`without = debug`
   beside `#[derive(Debug)]`). Anything else, a `#[repr]` or another macro's attribute or derive included, is an error:
   it could reshape the type or build it without validation.
 
@@ -31,11 +31,13 @@ sources:
 
 Resolve each option at its owning layer. Follow [overlay precedence](../domains/overlays.md), [forward groups](../domains/numeric-api.md#forward-groups), [constness](../domains/constness.md) and [mode selection](../domains/facets.md). The [emission tables](emission.md) own names and defaults. Use [consumer checks](testing.md) for resolved behavior and unit tests for targeted macro errors.
 
-- Reject a repeated flag or a `with`/`without` conflict at the second occurrence within the same layer. A setting on
-  a different layer participates in precedence, not duplicate detection.
-- For integral and float groups, settle prerequisites on the resolved configuration. Drop an unavailable default,
-  reject an explicit `with` at the flag with the reason, and accept `without` for a selectable group already absent.
-  Use `Cfg::deny_flags` so losing a prerequisite cannot silently cancel an explicit request.
+- `overlay` is the only key that turns something on, and `without` the only one that removes a part; `without` applies
+  last. Reject a name that is in one of them twice at its second occurrence. The same name in both is no conflict:
+  `without` wins.
+- Settle what a type can have on the resolved configuration. Drop an unavailable default, reject a feature at its name
+  with the reason if nothing of it is left, and accept `without` for a part that is already absent. Use `Cfg::deny`
+  (`Features::deny`), so that a named feature cannot disappear silently. Don't check whether the remaining parts fit
+  together (ADR 0022).
 - Accept `konst = true` although it is the default, and `konst = false` on a declaration where it changes nothing.
 - A Cargo feature permits; the declaration asks. What exists only with a feature (`step`, `pattern_storage`,
   `math = core`) is an error at its name that says which feature to enable. The one feature that changes generated code,
@@ -72,13 +74,12 @@ dependent without a build script. Never read the variable during expansion (untr
 Safe and unsafe output differ in cost, not in proofs: in safe output a small domain gets no automatic enum, narrow
 storage loses its enum (`Option` may grow), and reads and arithmetic are checked. The type does not vouch, so as a
 `friend` it is checked like a `mapped` type, and a packed record with such a field validates at run time. No declaration
-compiles in only one of the two because of a vouch. Two requests do depend on the answer:
+compiles in only one of the two because of a vouch. Two things do depend on the answer:
 
 - `pattern_storage` has no safe form. `Cfg::settle_pattern_storage` rejects it, in this order, under `always_forbidden`
   (the error names the variable), without the `nightly` feature, and without the overlay (unless `always_required`).
-- `with = as_ref` on a small domain is an error naming `plain_storage` where the type's own overlay leads to the
-  automatic enum. Under `always_required` a type without the overlay that explicitly asks for it keeps its primitive
-  (`Cfg::settle_enum_storage`), so the variable does not break it. A default `AsRef` still gives way to the enum.
+- A small domain has `AsRef` only where the answer leaves the automatic enum out. Code that needs the borrow in every
+  build names `plain_storage`.
 
 Under `always_required`, `Option` sizes can change, and a crate with `#![forbid(unsafe_code)]`, which the macro cannot
 see, fails at its types' names. `typekin-facet` has no `unsafe`, and `typekin-proof` only declares `vouched()`.

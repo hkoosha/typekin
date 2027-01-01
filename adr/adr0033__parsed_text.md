@@ -16,9 +16,9 @@ Parsing the long address and printing the result can produce the short address. 
 network stack but a destructive edit for a configuration file. The editor needs the parser as an authority on syntax,
 not as the owner of the stored value.
 
-`parsed = T` makes success of `T::from_str` a condition of membership, not a change of representation. The type
-stores only the text. The parser sees the original spelling after declarative checks, as do subsequent validation
-callbacks. A successful parse by another type says nothing about what this invocation will accept.
+`parsed = T` makes success of `T::from_str` a condition of membership, not a change of representation. The type stores
+only the text. The parser sees the original spelling after declarative checks, as do subsequent validation callbacks. A
+successful parse by another type says nothing about what this invocation will accept.
 
 A boolean predicate such as `s.parse::<T>().is_ok()` already answers the membership question. What it discards is the
 only evidence a caller may have for distinguishing, for example, an invalid address from an invalid port. Asking the
@@ -49,5 +49,6 @@ implementations authority over memory safety.
 ## Consequences
 
 Equality, hashing and serialization distinguish the two spellings. Each `parsed()` call costs a parse, and a named error
-can grow with `T::Err`. Because `FromStr` is a runtime operation, parsing precludes constant validation, including
-checked literals and a statically proven empty default.
+can grow with `T::Err`. Because `FromStr` is a runtime operation, parsing precludes constant validation and a statically
+proven empty default. `lit!` accepts only `&'static str` texts with a constant constructor (ADR 0034), so no parsed text
+can be written as a literal.

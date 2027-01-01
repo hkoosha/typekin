@@ -1,61 +1,45 @@
 //! Decides whether a result needs a check. With `domain = 0..=100`, dividing
 //! two valid values always gives a valid value, so `a / b` needs none.
 //!
-//! There are two ways to know this. Typekin calculates it from the ranges of
-//! the domain. If the domain calls your own functions, typekin can't look into
-//! them. Then the compiler can try every value instead, but only for what you
-//! list in `prove = [...]`, and only if there are at most 256 values to try:
-//! those of an 8-bit type, or those the rest of the domain admits.
+//! There are two ways to know this. Typekin calculates it from the ranges of the
+//! domain. If the domain calls your own functions, typekin can't look into
+//! them. Then the generated code asks the compiler to try every value, if there
+//! are at most 256 to try: those of an 8-bit type, or those the rest of the
+//! domain admits. If some result is not valid, or if there are more values, the
+//! result is checked.
 
 use std::cell::{
-    Ref,
+    OnceCell,
     RefCell,
 };
 
 use proc_macro2::{
     Ident,
+    Literal,
     TokenStream,
 };
 use quote::{
-    ToTokens,
     format_ident,
     quote,
-};
-use syn::Path;
-use syn::ext::IdentExt as _;
-use syn::parse::{
-    Parse,
-    ParseStream,
 };
 use testable::testable;
 use typekin_proof::internal::closure::{
     IntOp,
     Operand,
     OverflowPolicy,
+    Question,
 };
 
 use crate::domain::int::ResolvedDomain;
-use crate::domain::int_closure::Closure;
-use crate::domain::int_form::{
-    Form,
-    Opaque,
-};
-use crate::machinery::forward::{
-    CoreFwd,
-    Structural,
-};
-use crate::machinery::friend::{
-    Capability,
-    Friend,
-};
+use crate::domain::int_form::Form;
 use crate::machinery::lib::{
+    FnAttrs,
+    Konst,
     Konsts,
-    Named as _,
-    ValidationCfg,
+    Output,
 };
-use crate::machinery::runner::MkErr;
+use crate::machinery::names::generated;
 use crate::machinery::values::{
-    FnName,
     N,
     Num,
     OPS,
@@ -63,15 +47,14 @@ use crate::machinery::values::{
     OpKind,
     OpSpec,
     Width,
+    by_width,
 };
 use crate::typ::numeric::flags::{
     NumericFlag,
     NumericName,
 };
-use crate::typ::numeric::friend_proofs::{
-    of_sign,
-    per_width_const,
-};
+use crate::typ::numeric::forward::OptionHelpers;
+use crate::typ::numeric::friend_proofs::of_sign;
 use crate::typ::numeric::maker::Maker;
 use crate::typ::numeric::overlay::{
     Arithmetic,
@@ -79,9 +62,34 @@ use crate::typ::numeric::overlay::{
     Slot,
 };
 
+/// Whether the result of an operation is always valid.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum Closed {
+    /// Nothing shows it, so the result is checked.
+    Unknown,
+    /// Only the compiler can tell, by trying every value. So the generated code
+    /// has both: making the value without a check, and with one.
+    Asked(Question),
+    /// Yes.
+    Proven,
+}
+
+impl Closed {
+    /// What the generated code asks the compiler.
+    pub(crate) fn question(self) -> Option<Question> {
+        return match self {
+            Self::Asked(question) => Some(question),
+            Self::Unknown | Self::Proven => None,
+        };
+    }
+}
+
 /// The answers found so far, so that nothing is calculated twice.
 #[derive(Default)]
-pub(crate) struct ProofMemo(RefCell<Vec<(Question, Closure)>>);
+pub(crate) struct ProofMemo {
+    answers: RefCell<Vec<(Question, bool)>>,
+    enumerable: OnceCell<bool>,
+}
 
 /// How many pairs of ranges a proof may look at. 64 is enough for 8 ranges on
 /// each side. A domain with more ranges is simplified first, so a proof may
@@ -89,49 +97,29 @@ pub(crate) struct ProofMemo(RefCell<Vec<(Question, Closure)>>);
 #[testable]
 const DEFAULT_WORK: usize = 64;
 
-/// The limit with `max_proof_budget` or `prove`. 256 is enough for 16 ranges on
+/// The limit with `max_proof_budget`. 256 is enough for 16 ranges on
 /// each side.
 #[testable]
 const MAX_WORK: usize = 256;
 
-/// The most values that enumeration tries, so that it tries at most 65536
+/// The most values that the compiler tries, so that it tries at most 65536
 /// pairs.
 const MAX_ENUMERATED: u128 = 256;
 
-/// An entry of `prove` that the compiler checks by trying every value.
-pub(crate) struct Enumeration {
-    question: Question,
-    /// How error messages name the operation, such as `Even + Even`.
-    expression: String,
-    /// The text before, between and after the two values in an error message,
-    /// such as `midpoint(1, 3)`.
-    shape: [String; 3],
-}
-
-/// Is the result of `op` always valid, with `rhs` on the right?
-#[derive(Clone, Copy, Eq, PartialEq)]
-struct Question {
-    op: IntOp,
-    rhs: Operand,
-    policy: OverflowPolicy,
-}
-
-impl Question {
-    /// Whether a yes to this question is also a yes to `other`. If `a + b` is
-    /// valid for every `b`, then it is also valid for every valid `b`. The same
-    /// goes for wrapping arithmetic: it has all the results of checked
-    /// arithmetic, and more. A no says nothing about `other`.
-    fn covers(
-        self,
-        other: Self,
-    ) -> bool {
-        let rhs = self.rhs == other.rhs
-            || (self.rhs == Operand::Every && other.rhs == Operand::Valid);
-        let policy = self.policy == other.policy
-            || (self.policy == OverflowPolicy::Wrapping
-                && other.policy == OverflowPolicy::Checked);
-        return self.op == other.op && rhs && policy;
-    }
+/// Whether a yes to `asked` is also a yes to `other`. If `a + b` is valid for
+/// every `b`, then it is also valid for every valid `b`. The same goes for
+/// wrapping arithmetic: it has all the results of checked arithmetic, and more.
+/// A no says nothing about `other`.
+fn covers(
+    asked: Question,
+    other: Question,
+) -> bool {
+    let rhs = asked.rhs == other.rhs
+        || (asked.rhs == Operand::Every && other.rhs == Operand::Valid);
+    let policy = asked.policy == other.policy
+        || (asked.policy == OverflowPolicy::Wrapping
+            && other.policy == OverflowPolicy::Checked);
+    return asked.op == other.op && rhs && policy;
 }
 
 impl Maker {
@@ -139,7 +127,7 @@ impl Maker {
     /// domain, without your own functions, and not under `checked`. Nobody else
     /// may change the stored value, because a proof only holds for valid
     /// values.
-    fn proofs_available(&self) -> bool {
+    pub(crate) fn proofs_available(&self) -> bool {
         let cfg = &self.ctx.cfg;
         return matches!(self.el, Num::Int(_))
             && cfg.owns_value()
@@ -152,12 +140,9 @@ impl Maker {
     /// a check. Saturating types need it too, because their results are always
     /// valid (ADR 0016).
     pub(crate) fn has_proven(&self) -> bool {
-        return self.closure_proofs() || self.saturation.is_some();
-    }
-
-    /// Whether there can be a proof at all, by typekin or by the compiler.
-    pub(crate) fn closure_proofs(&self) -> bool {
-        return self.proofs_available() || !self.enumerations.is_empty();
+        return self.proofs_available()
+            || self.enumerable()
+            || self.saturation.is_some();
     }
 
     /// Whether the compiler can try every value: only if your functions are
@@ -165,13 +150,15 @@ impl Maker {
     /// functions there is no need for it, because typekin calculates the proof.
     fn enumerable(&self) -> bool {
         let cfg = &self.ctx.cfg;
-        return matches!(self.el, Num::Int(_))
-            && cfg.owns_value()
-            && !cfg.validation.callbacks.is_empty()
-            && !cfg.wide.panic_at.fallible()
-            && cfg.flags.has(NumericFlag::Proven)
-            && self.validation_konst()
-            && self.enumeration_candidates().is_some();
+        return *self.proofs.enumerable.get_or_init(|| {
+            return matches!(self.el, Num::Int(_))
+                && cfg.owns_value()
+                && !cfg.validation.callbacks.is_empty()
+                && !cfg.wide.panic_at.fallible()
+                && cfg.flags.has(NumericFlag::Proven)
+                && self.validation_konst()
+                && self.enumeration_candidates().is_some();
+        });
     }
 
     /// Whether the compiler can try every value with `rhs` on the right. Any
@@ -205,139 +192,141 @@ impl Maker {
         return Some(forms.map(|it| it.expect("every width has candidates")));
     }
 
-    /// The entries of `prove` that the compiler checks. Wrong entries are
-    /// skipped here, and `check_prove` reports them.
-    pub(crate) fn plan_enumerations(&self) -> Vec<Enumeration> {
-        let mut result = Vec::<Enumeration>::new();
-        if !self.enumerable() {
-            return result;
-        }
-        for item in &self.ctx.cfg.prove {
-            let Some(target) = self.prove_target(&item.name)
-            else {
-                continue;
-            };
-            let Ok((rhs, rhs_text, _)) = self.prove_rhs(item, &target)
-            else {
-                continue;
-            };
-            let question = Question {
-                op: target.op,
-                rhs,
-                policy: target.policy,
-            };
-            if !target.enabled
-                || !self.enumerates(rhs)
-                || result.iter().any(|it| it.question == question)
-            {
-                continue;
-            }
-            let name = &item.name;
-            let shape = match (target.symbol, rhs) {
-                (Some(symbol), Operand::Unary) => [
-                    symbol.to_string(),
-                    String::new(),
-                    String::new(),
-                ],
-                (Some(symbol), _) => [
-                    String::new(),
-                    format!(" {symbol} "),
-                    String::new(),
-                ],
-                (None, _) => [
-                    format!("{name}("),
-                    ", ".to_string(),
-                    ")".to_string(),
-                ],
-            };
-            let expression =
-                prove_expression(&self.target.ident, name, &target, &rhs_text);
-            result.push(Enumeration {
-                question,
-                expression,
-                shape,
+    /// The private functions that ask the compiler: `closed`, and for each of
+    /// `or_panic`, `result_or_panic` and `make` a variant that checks the value
+    /// only if the answer is no. Written only if some operation uses them.
+    pub(crate) fn make_asked(
+        &self,
+        helpers: &OptionHelpers,
+    ) -> TokenStream {
+        let operators = OPS.iter().any(|operator| {
+            return self.ctx.cfg.slots.of(operator.op).iter().any(|slot| {
+                let closed = self.slot_plan(operator, slot).proofs.regular;
+                return closed.question().is_some();
             });
-        }
-        return result;
-    }
-
-    /// One constant for each of these entries. It tries every value, and stops
-    /// the build at the first result that is not valid.
-    pub(crate) fn make_closure_proofs(&self) -> TokenStream {
-        if self.enumerations.is_empty() {
+        });
+        let or_panic = self.ctx.names.get(NumericName::OrPanic);
+        let variants = [
+            operators.then(|| {
+                let konst = self.ctx.cfg.helper_konst();
+                return self.make_unless_closed(&or_panic, konst, false);
+            }),
+            helpers.asked_result.then(|| {
+                let name = format_ident!("result_or_panic");
+                let konst = helpers.result.unwrap_or(false);
+                return self.make_unless_closed(&name, konst, false);
+            }),
+            helpers.asked_make.then(|| {
+                let name = format_ident!("make");
+                let konst = helpers.make.unwrap_or(false);
+                return self.make_unless_closed(&name, konst, true);
+            }),
+        ];
+        if variants.iter().all(Option::is_none) {
             return TokenStream::new();
         }
-        let names = &self.ctx.names;
-        let items = &self.ctx.items;
-        let closure = quote! { ::typekin::proof::internal::closure };
-        let values = names.get(NumericName::ClosureValues);
-        let verdict = self.ctx.cfg.validation.verdict().unwrap_or_default();
-        let proofs = self.enumerations.iter().enumerate().map(|(index, it)| {
-            let name = names.get(NumericName::ClosureProof(index));
-            let question = it.question;
-            let op = format_ident!("{}", format!("{:?}", question.op));
-            let policy = format_ident!("{}", format!("{:?}", question.policy));
-            let operand = format_ident!("{}", format!("{:?}", question.rhs));
-            let head =
-                format!("{} not closed: result {verdict}: ", it.expression);
-            let [
-                before,
-                between,
-                after,
-            ] = &it.shape;
-            return quote! {
-                #[doc(hidden)]
-                const #name: () = #closure::prove_closed(
-                    &#items::#values,
-                    #closure::IntOp::#op,
-                    #closure::OverflowPolicy::#policy,
-                    #closure::Operand::#operand,
-                    #head,
-                    (#before, #between, #after),
-                );
-            };
-        });
-        let proofs = proofs.collect::<TokenStream>();
-        let values = self.make_closure_values(&closure, &values);
-        return quote! { #values #proofs };
+        let closed = self.make_closed();
+        return quote! { #closed #(#variants)* };
     }
 
-    /// `CLOSURE_VALUES`: the candidates that the validation accepts.
-    fn make_closure_values(
+    /// The variant of the private function `name` that checks the value only if
+    /// the compiler can't show that it is always valid. `optional` says that
+    /// it returns an `Option`. Otherwise it panics if the value is not valid.
+    fn make_unless_closed(
         &self,
-        closure: &TokenStream,
         name: &Ident,
+        konst: bool,
+        optional: bool,
     ) -> TokenStream {
         let el = &self.el;
+        let items = &self.ctx.items;
+        let proven = self.ctx.names.get(NumericName::ProvenFn);
+        let variant = unless_closed(name);
+        let question = generated("__QUESTION");
+        let (output, value, panics) = match optional {
+            true => (
+                quote! { ::core::option::Option<Self> },
+                quote! { ::core::option::Option::Some(#items::#proven(value)) },
+                self.storage.write_panics(),
+            ),
+            false => (quote! { Self }, quote! { #items::#proven(value) }, true),
+        };
+        let konst = Konst::konst(konst);
+        let FnAttrs {
+            must_use,
+            track_caller,
+        } = FnAttrs::of(panics, Output::Value);
+        return quote! {
+            #must_use
+            #[inline(always)]
+            #track_caller
+            pub(self) #konst fn #variant<
+                const #question: ::core::primitive::u32,
+            >(value: #el) -> #output {
+                if #items::closed::<#question>() {
+                    return #value;
+                }
+                return #items::#name(value);
+            }
+        };
+    }
+
+    /// `closed`: the compiler's answer to a question, and the values it tries.
+    ///
+    /// Both are constants inside of generic functions. So the compiler
+    /// calculates them only for the operations that a program uses. It would
+    /// calculate an ordinary constant always.
+    fn make_closed(&self) -> TokenStream {
+        let el = &self.el;
+        let items = &self.ctx.items;
+        let closure = quote! { ::typekin::proof::internal::closure };
+        let question = generated("__QUESTION");
+        let used = generated("__USED");
         let of_sign = of_sign(self.repr().is_signed());
         let validation = self.validate_call(&quote! { value });
         let candidates = self
             .enumeration_candidates()
             .expect("`enumerable` found the candidates");
-        let values = candidates.map(|form| {
-            let pieces = form.borrowed();
-            return quote! {{
-                let empty = #closure::Values::#of_sign(#el::BITS);
+        let candidates = by_width(candidates.map(|it| it.borrowed()));
+        let candidates = candidates.into_iter().map(|(cfg, pieces)| {
+            return quote! {
+                #cfg
                 let candidates = empty.with_pieces(#pieces);
-                let mut valid = empty;
-                let mut index = 0;
-                while index < candidates.len() {
-                    let raw = candidates.get(index);
-                    let value = raw as #el;
-                    if #validation {
-                        valid.insert(raw);
-                    }
-                    index += 1;
-                }
-                valid
-            }};
+            };
         });
-        return per_width_const(
-            &quote! { #[doc(hidden)] },
-            name,
-            &quote! { #closure::Values },
-            values,
-        );
+        return quote! {
+            #[inline(always)]
+            pub(self) const fn closed<
+                const #question: ::core::primitive::u32,
+            >() -> ::core::primitive::bool {
+                return const {
+                    #closure::closed(
+                        &#items::valid_values::<true>(),
+                        #closure::Question::of_code(#question),
+                    )
+                };
+            }
+
+            pub(self) const fn valid_values<
+                const #used: ::core::primitive::bool,
+            >() -> #closure::Values {
+                return const {
+                    let empty = #closure::Values::#of_sign(#el::BITS);
+                    #(#candidates)*
+                    let mut valid = empty;
+                    let mut index = 0;
+                    while index < candidates.len() {
+                        let raw = candidates.get(index);
+                        let value = raw as #el;
+                        if #validation {
+                            valid.insert(raw);
+                        }
+                        index += 1;
+                    }
+                    valid
+                };
+            }
+        };
     }
 
     /// Whether `next` always gives a valid value, unless it overflows. That is
@@ -355,57 +344,52 @@ impl Maker {
         op: IntOp,
         rhs: Operand,
         policy: OverflowPolicy,
-    ) -> bool {
-        if !self.ctx.cfg.flags.has(NumericFlag::Proven) {
-            return false;
-        }
+    ) -> Closed {
         let question = Question { op, rhs, policy };
-        if self
-            .enumerations
-            .iter()
-            .any(|it| it.question.covers(question))
-        {
-            return true;
+        if self.enumerates(rhs) {
+            return Closed::Asked(question);
         }
-        if !self.proofs_available() {
-            return false;
-        }
-        return self
-            .verdict(question)
-            .is_some_and(|it| *it == Closure::Proven);
+        let proven = self.ctx.cfg.flags.has(NumericFlag::Proven)
+            && self.proofs_available()
+            && self.answer(question);
+        return match proven {
+            true => Closed::Proven,
+            false => Closed::Unknown,
+        };
     }
 
-    /// The answer to `question`, calculated only once. `None` if there is no
+    /// The answer to `question`, calculated only once. `false` if there is no
     /// integer domain.
-    fn verdict(
+    fn answer(
         &self,
         question: Question,
-    ) -> Option<Ref<'_, Closure>> {
-        let mut proofs = self.proofs.0.borrow_mut();
-        let known = proofs.iter().rposition(|(asked, result)| {
-            return *asked == question
-                || (*result == Closure::Proven && asked.covers(question));
-        });
-        let index = match known {
-            Some(index) => index,
-            None => {
-                let domain = self.ctx.cfg.validation.resolved()?;
-                let Question { op, rhs, policy } = question;
-                let result = domain.closure(op, rhs, policy, self.proof_work());
-                proofs.push((question, result));
-                proofs.len() - 1
-            }
+    ) -> bool {
+        let known =
+            self.proofs
+                .answers
+                .borrow()
+                .iter()
+                .find_map(|(asked, closed)| {
+                    let answers = *asked == question
+                        || (*closed && covers(*asked, question));
+                    return answers.then_some(*closed);
+                });
+        if let Some(closed) = known {
+            return closed;
+        }
+        let Some(domain) = self.ctx.cfg.validation.resolved()
+        else {
+            return false;
         };
-        drop(proofs);
-        return Some(Ref::map(self.proofs.0.borrow(), |it| &it[index].1));
+        let Question { op, rhs, policy } = question;
+        let closed = domain.closed(op, rhs, policy, self.proof_work());
+        self.proofs.answers.borrow_mut().push((question, closed));
+        return closed;
     }
 
     /// How many pairs of ranges a proof may look at.
     fn proof_work(&self) -> usize {
-        let cfg = &self.ctx.cfg;
-        return match !cfg.prove.is_empty()
-            || cfg.flags.has(NumericFlag::MaxProofBudget)
-        {
+        return match self.ctx.cfg.flags.has(NumericFlag::MaxProofBudget) {
             true => MAX_WORK,
             false => DEFAULT_WORK,
         };
@@ -450,12 +434,15 @@ impl Maker {
         &self,
         operator: &OpSpec,
         slot: &Slot,
-    ) -> bool {
+    ) -> Closed {
         if !slot.produce.is_self() {
-            return false;
+            return Closed::Unknown;
         }
         if slot.arithmetic == Arithmetic::Saturating {
-            return self.saturation.is_some();
+            return match self.saturation.is_some() {
+                true => Closed::Proven,
+                false => Closed::Unknown,
+            };
         }
         let policy = overflow_policy(slot.arithmetic);
         return self.proof_under(operator, slot, policy);
@@ -467,42 +454,55 @@ impl Maker {
         &self,
         operator: &OpSpec,
         slot: &Slot,
-    ) -> bool {
+    ) -> Closed {
+        if !slot.produce.is_self() {
+            return Closed::Unknown;
+        }
         let policy = match slot.arithmetic {
             Arithmetic::Primitive
             | Arithmetic::Checked
             | Arithmetic::Saturating => OverflowPolicy::Checked,
             Arithmetic::PrimitiveWrapping => OverflowPolicy::Wrapping,
         };
-        return slot.produce.is_self()
-            && self.proof_under(operator, slot, policy);
+        return self.proof_under(operator, slot, policy);
     }
 
     /// Whether the result is always valid with this overflow behavior. For two
-    /// values of the type, it first tries any value on the right, because that
-    /// answer can be used for friends too. `-x` is also valid if the domain is
+    /// values of the type, typekin first calculates it for any value on the
+    /// right, because that answer can be used for friends too. `-x` is also valid if the domain is
     /// symmetric, such as `-5..=5`.
     fn proof_under(
         &self,
         operator: &OpSpec,
         slot: &Slot,
         policy: OverflowPolicy,
-    ) -> bool {
+    ) -> Closed {
         let (op, policy, rhs) = op_closure(operator, policy);
+        let cfg = &self.ctx.cfg;
         return match operator.kind {
             OpKind::Unary => {
-                let cfg = &self.ctx.cfg;
-                let symmetric =
-                    operator.op == Op::Neg && cfg.validation.neg_closed();
-                cfg.validation.has_validation()
+                let symmetric = operator.op == Op::Neg
+                    && cfg.validation.has_validation()
                     && cfg.owns_value()
-                    && (symmetric || self.proven(op, rhs, policy))
+                    && cfg.validation.neg_closed();
+                match symmetric {
+                    true => Closed::Proven,
+                    false => self.proven(op, rhs, policy),
+                }
             }
             OpKind::Shift => self.proven(op, rhs, policy),
             OpKind::Arith | OpKind::Bitwise => {
-                self.proven(op, Operand::Every, policy)
-                    || (slot.rhs == RhsKind::Same
-                        && self.proven(op, Operand::Valid, policy))
+                let same = slot.rhs == RhsKind::Same;
+                // The compiler tries only the values that the operator gets.
+                if same && self.enumerable() {
+                    return self.proven(op, Operand::Valid, policy);
+                }
+                match self.proven(op, Operand::Every, policy) {
+                    Closed::Unknown if same => {
+                        self.proven(op, Operand::Valid, policy)
+                    }
+                    answer => answer,
+                }
             }
         };
     }
@@ -526,241 +526,23 @@ impl Maker {
         operator: &OpSpec,
         slot: &Slot,
     ) -> TokenStream {
-        return self.proof_doc(self.slot_plan(operator, slot).proofs.regular);
+        let closed = self.slot_plan(operator, slot).proofs.regular;
+        return self.proof_doc(closed == Closed::Proven);
     }
+}
 
-    /// Checks `prove = [...]`. If the result of an operation in it is not
-    /// always valid, this stops the build and shows an example.
-    pub(crate) fn check_prove(&self) -> syn::Result<()> {
-        for item in &self.ctx.cfg.prove {
-            self.check_prove_item(item)?;
-        }
-        return Ok(());
-    }
+/// The name of the variant of a private function that checks the value only if
+/// the compiler can't show that it is always valid.
+pub(crate) fn unless_closed(name: &Ident) -> Ident {
+    return format_ident!("{}_unless_closed", name);
+}
 
-    /// Checks one entry of `prove`.
-    fn check_prove_item(
-        &self,
-        item: &ProveItem,
-    ) -> syn::Result<()> {
-        let name = &item.name;
-        if !matches!(self.el, Num::Int(_)) {
-            return name
-                .fail("closure proofs support integer-backed types only");
-        }
-        let Some(target) = self.prove_target(name)
-        else {
-            return name
-                .fail(format!("unknown operation `{name}` for `prove`"));
-        };
-        if !target.enabled {
-            return name.fail(format!(
-                "`prove` lists `{name}`, which is not generated"
-            ));
-        }
-        let (rhs, rhs_text, slot) = self.prove_rhs(item, &target)?;
-        let expression =
-            prove_expression(&self.target.ident, name, &target, &rhs_text);
-        if !self.ctx.cfg.validation.has_validation() {
-            return name.fail("`prove` needs a domain");
-        }
-
-        let Some(emitted) = self.prove_emitted(&target, &slot)
-        else {
-            return name.fail(format!(
-                "`prove` lists `{expression}`, which is not generated"
-            ));
-        };
-
-        // rustc proves these later (`make_closure_proofs`).
-        if !self.enumerates(rhs) {
-            self.check_prove_closed(item, &target, rhs, &expression)?;
-        }
-        if emitted {
-            return Ok(());
-        }
-        return name.fail(format!(
-            "cannot prove `{expression}`: typekin still validates its result"
-        ));
-    }
-
-    /// Checks that the result of `target` is always valid.
-    fn check_prove_closed(
-        &self,
-        item: &ProveItem,
-        target: &ProveTarget,
-        rhs: Operand,
-        expression: &str,
-    ) -> syn::Result<()> {
-        let name = &item.name;
-        let validation = &self.ctx.cfg.validation;
-        // A saturating operator limits its result to the domain.
-        let saturates = self.saturation.is_some()
-            && matches!(target.emitter, Emitter::Operator(_));
-        if saturates
-            || target.structural.is_some_and(|it| it.closed(validation))
-        {
-            return Ok(());
-        }
-        if !validation.callbacks.is_empty() {
-            let hint = self.enumeration_hint(rhs);
-            return name.fail(format!(
-                "`prove` needs an interval domain; the functions in \
-                `domain` are opaque to closure proofs{hint}",
-            ));
-        }
-        let question = Question {
-            op: target.op,
-            rhs,
-            policy: target.policy,
-        };
-        let closure = self
-            .verdict(question)
-            .expect("an integer domain is resolved before `prove`");
-        return closure_failure(
-            item,
-            expression,
-            target.symbol,
-            validation,
-            &closure,
-        );
-    }
-
-    /// Whether the generated code really has no check for `target`. `None` if
-    /// there is no such code.
-    fn prove_emitted(
-        &self,
-        target: &ProveTarget,
-        slot: &RhsKind,
-    ) -> Option<bool> {
-        let operator = match target.emitter {
-            Emitter::Forward(row) => {
-                return Some(self.core_fwd_closed(row));
-            }
-            Emitter::Operator(operator) => operator,
-        };
-        return self
-            .ctx
-            .cfg
-            .slots
-            .of(operator.op)
-            .iter()
-            .filter(|it| it.rhs == *slot)
-            .map(|it| self.slot_plan(operator, it).proofs.regular)
-            .reduce(|one, other| one && other);
-    }
-
-    /// The operation that `name` stands for: an operator such as `add` or
-    /// `neg`, or a method of the primitive such as `midpoint`.
-    fn prove_target(
-        &self,
-        name: &Ident,
-    ) -> Option<ProveTarget> {
-        let text = name.to_string();
-        if let Some(operator) = OPS.iter().find(|it| it.method == text) {
-            let arithmetic = self.ctx.cfg.overlay.arithmetic();
-            let (op, policy, rhs) =
-                op_closure(operator, overflow_policy(arithmetic));
-            let flag = NumericFlag::of_op(operator.op);
-            return Some(ProveTarget {
-                op,
-                policy,
-                rhs,
-                enabled: self.ctx.cfg.flags.has(flag),
-                symbol: Some(operator.symbol),
-                structural: (operator.op == Op::Neg).then_some(Structural::Neg),
-                emitter: Emitter::Operator(operator),
-            });
-        }
-
-        let function = FnName::of(&text)?;
-        let (_, forward) = self.core_forward(function)?;
-        let (op, policy) = forward.proof?;
-        return Some(ProveTarget {
-            op,
-            policy,
-            rhs: forward.rhs(),
-            enabled: self.forward_generated(function),
-            symbol: None,
-            structural: forward.structural,
-            emitter: Emitter::Forward(forward),
-        });
-    }
-
-    /// What is on the right in an entry of `prove`. `add` means the type
-    /// itself, and `add(u8)` means a `u8`, which must be a friend.
-    fn prove_rhs(
-        &self,
-        item: &ProveItem,
-        target: &ProveTarget,
-    ) -> syn::Result<(Operand, String, RhsKind)> {
-        let ty = self.target.ident.unraw();
-        let Some(path) = &item.rhs
-        else {
-            let slot = match target.rhs {
-                Operand::Unary => RhsKind::Unary,
-                Operand::ShiftAmount => RhsKind::ShiftAmount,
-                Operand::Valid | Operand::Every => RhsKind::Same,
-            };
-            return Ok((target.rhs, ty.to_string(), slot));
-        };
-        let (Operand::Valid, Emitter::Operator(operator)) =
-            (target.rhs, target.emitter)
-        else {
-            return path.fail(format!(
-                "`{}` takes no right-hand side type in `prove`",
-                item.name,
-            ));
-        };
-        let capability = match operator.family {
-            Konsts::Bit => Capability::Bit,
-            _ => Capability::Math,
-        };
-        let slot = RhsKind::Friend(capability);
-        let held = self
-            .ctx
-            .cfg
-            .friends
-            .get(&Friend::from(path))
-            .is_some_and(|it| it.has(capability));
-        let taken = self
-            .ctx
-            .cfg
-            .slots
-            .of(operator.op)
-            .iter()
-            .any(|it| it.rhs == slot);
-        let text = path.to_token_stream().to_string();
-        if !(held && taken) {
-            return path.fail(format!(
-                "`{text}` is not a `{}` friend of `{ty}`: `{ty} {} {text}` is \
-                not generated",
-                capability.name(),
-                operator.symbol,
-            ));
-        }
-        return Ok((Operand::Every, text, slot));
-    }
-
-    /// The end of the error message if the compiler can't try every value: why
-    /// not.
-    fn enumeration_hint(
-        &self,
-        rhs: Operand,
-    ) -> &'static str {
-        if self.enumeration_candidates().is_none() {
-            return "; enumeration needs the rest of the domain to admit at \
-                    most 256 values";
-        }
-        if rhs == Operand::Every && !matches!(self.repr(), N::U008 | N::I008) {
-            return "; enumeration tries every right-hand side value on `u8` \
-                    and `i8` types only";
-        }
-        if !self.validation_konst() {
-            return "; enumeration needs const validation; omit `konst = false`";
-        }
-        return "";
-    }
+/// The question as the parameter of these functions. It has one byte each for
+/// the policy, the right-hand side and the operation.
+pub(crate) fn question_code(question: Question) -> Literal {
+    return format!("{:#08x}", question.code())
+        .parse()
+        .expect("a hexadecimal number is a literal");
 }
 
 /// What an overflow means for a proof. A plain `+` panics in debug builds but
@@ -790,120 +572,4 @@ fn op_closure(
         OpKind::Unary => Operand::Unary,
     };
     return (operator.closure, policy, rhs);
-}
-
-/// The operation of a `prove` entry.
-struct ProveTarget {
-    op: IntOp,
-    policy: OverflowPolicy,
-    rhs: Operand,
-    /// Whether the type has this operation.
-    enabled: bool,
-    /// Only for operators, such as `+`.
-    symbol: Option<&'static str>,
-    structural: Option<Structural>,
-    emitter: Emitter,
-}
-
-/// Where the generated code of the operation comes from.
-#[derive(Clone, Copy)]
-enum Emitter {
-    /// An operator.
-    Operator(&'static OpSpec),
-    /// A method of the primitive.
-    Forward(&'static CoreFwd),
-}
-
-/// How error messages name the operation: `-T`, `T >> u32`, `T + u8` or
-/// `T::midpoint`.
-fn prove_expression(
-    ty: &Ident,
-    name: &Ident,
-    target: &ProveTarget,
-    rhs: &str,
-) -> String {
-    let ty = ty.unraw();
-    return match (target.symbol, target.rhs) {
-        (Some(symbol), Operand::Unary) => format!("{symbol}{ty}"),
-        (Some(symbol), Operand::ShiftAmount) => format!("{ty} {symbol} u32"),
-        (Some(symbol), Operand::Valid | Operand::Every) => {
-            format!("{ty} {symbol} {rhs}")
-        }
-        (None, _) => format!("{ty}::{name}"),
-    };
-}
-
-/// The error if the proof failed.
-fn closure_failure(
-    item: &ProveItem,
-    expression: &str,
-    symbol: Option<&str>,
-    validation: &ValidationCfg,
-    closure: &Closure,
-) -> syn::Result<()> {
-    let name = &item.name;
-    return match closure {
-        Closure::Proven => Ok(()),
-        Closure::Ineligible(atom) => name.fail(format!(
-            "`prove` needs an interval domain; `{atom}` is opaque to \
-            closure proofs"
-        )),
-        Closure::Refuted {
-            lhs,
-            rhs: value,
-            result,
-            width,
-            all_widths,
-        } => {
-            let example = match (symbol, value) {
-                (Some(symbol), None) => format!("{symbol}{lhs}"),
-                (Some(symbol), Some(value)) => {
-                    format!("{lhs} {symbol} {value}")
-                }
-                (None, None) => format!("{name}({lhs})"),
-                (None, Some(value)) => format!("{name}({lhs}, {value})"),
-            };
-            let at = match *all_widths {
-                true => String::new(),
-                false => format!(" at {width}-bit pointer width"),
-            };
-            let domain = validation.domain_text();
-            name.fail(format!(
-                "`{expression}` is not closed: {example} = {result} is \
-                outside `{domain}`{at}"
-            ))
-        }
-        Closure::Unknown { lo, hi, width: _ } => {
-            let domain = validation.domain_text();
-            name.fail(format!(
-                "cannot prove `{expression}`: results may reach {lo}..={hi}, \
-                outside `{domain}`"
-            ))
-        }
-        Closure::TooManyPieces => name.fail(format!(
-            "cannot prove `{expression}`: {}",
-            Opaque::Pieces.cause()
-        )),
-    };
-}
-
-/// One entry of `prove`: `add`, `add(u8)`, or the name of a method.
-pub(crate) struct ProveItem {
-    pub(crate) name: Ident,
-    rhs: Option<Path>,
-}
-
-impl Parse for ProveItem {
-    fn parse(input: ParseStream) -> syn::Result<Self> {
-        let name = input.parse::<Ident>()?;
-        let rhs = match input.peek(syn::token::Paren) {
-            true => {
-                let content;
-                syn::parenthesized!(content in input);
-                Some(content.parse::<Path>()?)
-            }
-            false => None,
-        };
-        return Ok(Self { name, rhs });
-    }
 }

@@ -646,27 +646,10 @@ impl Maker {
             .map(|(index, ..)| names.get(NumericName::WithinProof(index)));
         let exact =
             exact.map(|(index, _)| names.get(NumericName::FriendProof(index)));
-        let closure = (0..self.enumerations.len())
-            .map(|index| names.get(NumericName::ClosureProof(index)));
         return quote! {
             #(const _: () = #items::#within;)*
             #(const _: () = #items::#exact;)*
-            #(const _: () = #items::#closure;)*
         };
-    }
-
-    /// The lines that make the compiler look at the `prove` constants of a
-    /// generic type, wherever a value of it is made.
-    pub(crate) fn forced_proofs(&self) -> TokenStream {
-        if !self.target.has_generics() {
-            return TokenStream::new();
-        }
-        let items = &self.ctx.items;
-        let names = &self.ctx.names;
-        return (0..self.enumerations.len())
-            .map(|index| names.get(NumericName::ClosureProof(index)))
-            .map(|name| quote! { let () = #items::#name; })
-            .collect();
     }
 
     /// What a friend published. For an 8-bit primitive, that is a table in

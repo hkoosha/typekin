@@ -19,8 +19,8 @@ after an ordinary addition would lose the evidence that it overflowed.
 
 `checked` therefore governs how regular operations report failure, independently of the order in which the arithmetic
 and reporting overlays were chosen. Where arithmetic can fail, the operation detects that failure before information is
-lost, in every build. Where a candidate exists, the type still decides whether to accept it. This is a
-declaration-wide contract; choosing a `checked_*` method for a single call is a different decision (ADR 0021).
+lost, in every build. Where a candidate exists, the type still decides whether to accept it. This is a declaration-wide
+contract; choosing a `checked_*` method for a single call is a different decision (ADR 0021).
 
 ### Which failures callers can distinguish
 
@@ -40,6 +40,14 @@ The distinction is whether the guarantee is part of the contract. An optional cl
 analysis budget changes; it cannot choose the return type. Ordinary reporting operations still validate. Saturation into
 the domain, on the other hand, guarantees a valid candidate by definition. Only an operation such as division with a
 possibly zero divisor still needs a failure channel (ADR 0016).
+
+### A panic that only the compiler can meet
+
+Every type with a constant `try_make` has the hidden function `__make_or_panic`, which panics on an invalid value (ADR
+0034). It exists under `checked` too, although a form that would have to panic is otherwise absent. `checked` promises
+that no call of the type's API panics while the program runs. The function is not part of that API: it is hidden and
+undocumented, and `lit!` only calls it in a constant, where the panic stops the build. Leaving it out would protect no
+running program, and would take compile-time checks away from the types whose authors care most about failures.
 
 ## Rejected alternatives
 

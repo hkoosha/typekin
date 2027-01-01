@@ -40,61 +40,6 @@ mod __chunk_len {
     #[doc(hidden)]
     pub struct ChunkLenItems;
 
-    #[doc = " A compile-time checked [`ChunkLen`] literal."]
-    #[allow(unused_macros)]
-    macro_rules! chunk_len {
-        (const $value: expr) => {
-            const {
-                {
-                    #[allow(clippy::redundant_pattern)]
-                    let __value = match ChunkLen::try_make($value) {
-                        ::core::result::Result::Ok(__value @ _) => {
-                            const _: () = ::core::assert!(
-                                <ChunkLen as ::typekin::proof::IntKin>::DOMAIN
-                                    .declaration()
-                                    == 6651217871050711858u64
-                            );
-                            __value
-                        }
-                        ::core::result::Result::Err(_) => ::core::panic!(
-                            "{}",
-                            ::core::concat!(
-                                "ChunkLen: literal not in 1..=1400: ",
-                                ::core::stringify!($value)
-                            ),
-                        ),
-                    };
-                    __value
-                }
-            }
-        };
-        ($value: expr) => {{
-            const __TYPEKIN_LIT_5C4DDF69FFB52332: ChunkLen = {
-                #[allow(clippy::redundant_pattern)]
-                let __value = match ChunkLen::try_make($value) {
-                    ::core::result::Result::Ok(__value @ _) => {
-                        const _: () = ::core::assert!(
-                            <ChunkLen as ::typekin::proof::IntKin>::DOMAIN
-                                .declaration()
-                                == 6651217871050711858u64
-                        );
-                        __value
-                    }
-                    ::core::result::Result::Err(_) => ::core::panic!(
-                        "{}",
-                        ::core::concat!(
-                            "ChunkLen: literal not in 1..=1400: ",
-                            ::core::stringify!($value)
-                        ),
-                    ),
-                };
-                __value
-            };
-            __TYPEKIN_LIT_5C4DDF69FFB52332
-        }};
-    }
-    #[allow(unused_imports)]
-    pub(crate) use chunk_len;
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
     #[allow(private_bounds)]
@@ -982,6 +927,18 @@ mod __chunk_len {
                 }
                 return Err(it);
             }
+            #[doc(hidden)]
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn __make_or_panic(value: u16) -> Self {
+                return match Self::try_make(value) {
+                    Ok(value) => value,
+                    Err(_) => {
+                        core::panic!("ChunkLen: value not in 1..=1400")
+                    }
+                };
+            }
         }
         impl ChunkLenItems {
             #[must_use]
@@ -1082,8 +1039,7 @@ mod __chunk_len {
                             }
                         }),
                     )
-                    .with_domain_dsl("1..=1400")
-                    .with_declaration(6651217871050711858u64);
+                    .with_domain_dsl("1..=1400");
         }
         impl AsRef<u16> for ChunkLen {
             #[inline(always)]
@@ -1475,6 +1431,26 @@ mod __chunk_len {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
+        impl core::fmt::LowerExp for ChunkLen {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                let raw = Self::raw(*self);
+                return core::fmt::LowerExp::fmt(&raw, f);
+            }
+        }
+        impl core::fmt::UpperExp for ChunkLen {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                let raw = Self::raw(*self);
+                return core::fmt::UpperExp::fmt(&raw, f);
+            }
+        }
         impl PartialEq<u16> for ChunkLen
         where
             u16: Copy,
@@ -1650,8 +1626,6 @@ mod __chunk_len {
 }
 #[allow(unused_imports)]
 use __chunk_len::ChunkLen;
-#[allow(unused_imports)]
-use __chunk_len::chunk_len;
 
 #[doc(hidden)]
 mod __offset {
@@ -1675,61 +1649,6 @@ mod __offset {
         >,
     );
 
-    #[doc = " A compile-time checked [`Offset`] literal."]
-    #[allow(unused_macros)]
-    macro_rules! offset {
-        (const [$($args: tt)*]: $value: expr) => {
-            const {
-                {
-                    #[allow(clippy::redundant_pattern)]let __value = match Offset:: < $($args)* > ::try_make($value){
-                        ::core::result::Result::Ok(__value@_) => {
-                            const fn __declaration<__T: ::typekin::proof::IntKin+ ::core::marker::Copy>(_: &__T)-> ::core::primitive::u64 {
-                                return<__T as ::typekin::proof::IntKin> ::DOMAIN.declaration();
-                            }::core::assert!(__declaration(&__value)==14808567293574836463u64);
-                            __value
-                        }::core::result::Result::Err(_) =>  ::core::panic!("{}", ::core::concat!("Offset: literal not in ..=1_000_000: ", ::core::stringify!($value)),),
-                    };
-                    __value
-                }
-            }
-        };
-        (const $value: expr) => {
-            const {
-                {
-                    #[allow(clippy::redundant_pattern)]let __value = match Offset::try_make($value){
-                        ::core::result::Result::Ok(__value@_) => {
-                            const fn __declaration<__T: ::typekin::proof::IntKin+ ::core::marker::Copy>(_: &__T)-> ::core::primitive::u64 {
-                                return<__T as ::typekin::proof::IntKin> ::DOMAIN.declaration();
-                            }::core::assert!(__declaration(&__value)==14808567293574836463u64);
-                            __value
-                        }::core::result::Result::Err(_) =>  ::core::panic!("{}", ::core::concat!("Offset: literal not in ..=1_000_000: ", ::core::stringify!($value)),),
-                    };
-                    __value
-                }
-            }
-        };
-        ([$($args: tt)*]: $value: expr) => {
-            {
-                const __TYPEKIN_LIT_CD82997E8DFEF0EF: Offset< $($args)* >  = {
-                    #[allow(clippy::redundant_pattern)]let __value = match Offset:: < $($args)* > ::try_make($value){
-                        ::core::result::Result::Ok(__value@_) => {
-                            const fn __declaration<__T: ::typekin::proof::IntKin+ ::core::marker::Copy>(_: &__T)-> ::core::primitive::u64 {
-                                return<__T as ::typekin::proof::IntKin> ::DOMAIN.declaration();
-                            }::core::assert!(__declaration(&__value)==14808567293574836463u64);
-                            __value
-                        }::core::result::Result::Err(_) =>  ::core::panic!("{}", ::core::concat!("Offset: literal not in ..=1_000_000: ", ::core::stringify!($value)),),
-                    };
-                    __value
-                };
-                __TYPEKIN_LIT_CD82997E8DFEF0EF
-            }
-        };
-        ($value: expr) => {
-            ::core::compile_error!("`offset!` needs generic arguments: `offset!([Args]: value)`, or `offset!(const value)` to infer them")
-        };
-    }
-    #[allow(unused_imports)]
-    pub(crate) use offset;
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
     #[allow(private_bounds)]
@@ -2159,6 +2078,18 @@ mod __offset {
                     Err(it)
                 };
             }
+            #[doc(hidden)]
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn __make_or_panic(value: u32) -> Self {
+                return match Self::try_make(value) {
+                    Ok(value) => value,
+                    Err(_) => {
+                        core::panic!("Offset: value not in ..=1_000_000")
+                    }
+                };
+            }
         }
         impl<Direction> OffsetItems<Direction> {
             #[must_use]
@@ -2230,8 +2161,7 @@ mod __offset {
                             Self(1000000, core::marker::PhantomData)
                         },
                     )
-                    .with_domain_dsl("..=1_000_000")
-                    .with_declaration(14808567293574836463u64);
+                    .with_domain_dsl("..=1_000_000");
         }
         impl<Direction> AsRef<u32> for Offset<Direction> {
             #[inline(always)]
@@ -2570,6 +2500,26 @@ mod __offset {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
+        impl<Direction> core::fmt::LowerExp for Offset<Direction> {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                let raw = Self::raw(*self);
+                return core::fmt::LowerExp::fmt(&raw, f);
+            }
+        }
+        impl<Direction> core::fmt::UpperExp for Offset<Direction> {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                let raw = Self::raw(*self);
+                return core::fmt::UpperExp::fmt(&raw, f);
+            }
+        }
         impl<Direction> PartialEq<Offset<Direction>> for Offset<Direction>
         where
             Offset<Direction>:
@@ -2714,8 +2664,6 @@ mod __offset {
 }
 #[allow(unused_imports)]
 use __offset::Offset;
-#[allow(unused_imports)]
-use __offset::offset;
 
 #[doc(hidden)]
 mod __confirmed {
@@ -2740,61 +2688,6 @@ mod __confirmed {
         >,
     );
 
-    #[doc = " A compile-time checked [`Confirmed`] literal."]
-    #[allow(unused_macros)]
-    macro_rules! confirmed {
-        (const [$($args: tt)*]: $value: expr) => {
-            const {
-                {
-                    #[allow(clippy::redundant_pattern)]let __value = match Confirmed:: < $($args)* > ::try_make($value){
-                        ::core::result::Result::Ok(__value@_) => {
-                            const fn __declaration<__T: ::typekin::proof::IntKin+ ::core::marker::Copy>(_: &__T)-> ::core::primitive::u64 {
-                                return<__T as ::typekin::proof::IntKin> ::DOMAIN.declaration();
-                            }::core::assert!(__declaration(&__value)==738353261019918955u64);
-                            __value
-                        }::core::result::Result::Err(_) =>  ::core::panic!("{}", ::core::concat!("Confirmed: literal not in ..=2_000_000: ", ::core::stringify!($value)),),
-                    };
-                    __value
-                }
-            }
-        };
-        (const $value: expr) => {
-            const {
-                {
-                    #[allow(clippy::redundant_pattern)]let __value = match Confirmed::try_make($value){
-                        ::core::result::Result::Ok(__value@_) => {
-                            const fn __declaration<__T: ::typekin::proof::IntKin+ ::core::marker::Copy>(_: &__T)-> ::core::primitive::u64 {
-                                return<__T as ::typekin::proof::IntKin> ::DOMAIN.declaration();
-                            }::core::assert!(__declaration(&__value)==738353261019918955u64);
-                            __value
-                        }::core::result::Result::Err(_) =>  ::core::panic!("{}", ::core::concat!("Confirmed: literal not in ..=2_000_000: ", ::core::stringify!($value)),),
-                    };
-                    __value
-                }
-            }
-        };
-        ([$($args: tt)*]: $value: expr) => {
-            {
-                const __TYPEKIN_LIT_0A3F286101D7F26B: Confirmed< $($args)* >  = {
-                    #[allow(clippy::redundant_pattern)]let __value = match Confirmed:: < $($args)* > ::try_make($value){
-                        ::core::result::Result::Ok(__value@_) => {
-                            const fn __declaration<__T: ::typekin::proof::IntKin+ ::core::marker::Copy>(_: &__T)-> ::core::primitive::u64 {
-                                return<__T as ::typekin::proof::IntKin> ::DOMAIN.declaration();
-                            }::core::assert!(__declaration(&__value)==738353261019918955u64);
-                            __value
-                        }::core::result::Result::Err(_) =>  ::core::panic!("{}", ::core::concat!("Confirmed: literal not in ..=2_000_000: ", ::core::stringify!($value)),),
-                    };
-                    __value
-                };
-                __TYPEKIN_LIT_0A3F286101D7F26B
-            }
-        };
-        ($value: expr) => {
-            ::core::compile_error!("`confirmed!` needs generic arguments: `confirmed!([Args]: value)`, or `confirmed!(const value)` to infer them")
-        };
-    }
-    #[allow(unused_imports)]
-    pub(crate) use confirmed;
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
     #[allow(private_bounds)]
@@ -3813,6 +3706,18 @@ mod __confirmed {
                     Err(it)
                 };
             }
+            #[doc(hidden)]
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn __make_or_panic(value: u64) -> Self {
+                return match Self::try_make(value) {
+                    Ok(value) => value,
+                    Err(_) => {
+                        core::panic!("Confirmed: value not in ..=2_000_000")
+                    }
+                };
+            }
         }
         impl<Direction> ConfirmedItems<Direction> {
             #[must_use]
@@ -4035,8 +3940,7 @@ mod __confirmed {
                             Self(2000000, core::marker::PhantomData)
                         },
                     )
-                    .with_domain_dsl("..=2_000_000")
-                    .with_declaration(738353261019918955u64);
+                    .with_domain_dsl("..=2_000_000");
         }
         impl<Direction> AsRef<u64> for Confirmed<Direction> {
             #[inline(always)]
@@ -4801,6 +4705,26 @@ mod __confirmed {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
+        impl<Direction> core::fmt::LowerExp for Confirmed<Direction> {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                let raw = Self::raw(*self);
+                return core::fmt::LowerExp::fmt(&raw, f);
+            }
+        }
+        impl<Direction> core::fmt::UpperExp for Confirmed<Direction> {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                let raw = Self::raw(*self);
+                return core::fmt::UpperExp::fmt(&raw, f);
+            }
+        }
         impl<Direction> PartialEq<Confirmed<Direction>> for Confirmed<Direction>
         where
             Confirmed<Direction>:
@@ -5130,8 +5054,6 @@ mod __confirmed {
 }
 #[allow(unused_imports)]
 use __confirmed::Confirmed;
-#[allow(unused_imports)]
-use __confirmed::confirmed;
 
 fn main() {
     let sent = Offset::<Sent>::try_make(3000).unwrap();

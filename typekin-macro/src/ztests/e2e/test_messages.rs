@@ -127,7 +127,7 @@ mod format {
         let message = panic_message(|| {
             let _ = RetryLimit::of(raw);
         });
-        assert_eq!(message, "retry limit not in 1..=10", "{raw}");
+        assert_eq!(message, "RetryLimit: value not in 1..=10", "{raw}");
     }
 
     #[test]
@@ -151,10 +151,7 @@ mod format {
     #[test]
     fn parse_error_has_no_quote() {
         let message = RetryLimitParseError.to_string();
-        assert_eq!(
-            message,
-            "retry limit: text not a u8 or value not in 1..=10"
-        );
+        assert_eq!(message, "RetryLimit: text not a u8 or value not in 1..=10");
         assert!(
             !message.contains([
                 '\'',
@@ -170,7 +167,7 @@ mod format {
         let message = AccessValueParseError.to_string();
         assert_eq!(
             message,
-            "access: text not Access names and hex bits or value not in ..=3",
+            "AccessValue: text not Access names and hex bits or value not in ..=3",
         );
         assert!(
             !message.contains([
@@ -202,40 +199,6 @@ mod wording {
     use super::*;
 
     #[test]
-    fn noun_words_the_try_make_error() {
-        let raw = 50;
-        let error = RetryLimit::try_make(raw).unwrap_err();
-        assert_eq!(error.to_string(), "retry limit not in 1..=10: 50", "{raw}");
-    }
-
-    #[test]
-    fn noun_words_the_make_panic() {
-        let raw = 0u8;
-        let message = panic_message(|| {
-            let _ = RetryLimit::of(raw);
-        });
-        assert_eq!(message, "retry limit not in 1..=10", "{raw}");
-    }
-
-    #[test]
-    fn noun_words_the_serde_rejection() {
-        assert_de_tokens_error::<RetryLimit>(
-            &[Token::U8(50)],
-            "retry limit not in 1..=10: 50",
-        );
-    }
-
-    #[test]
-    fn noun_replaces_the_type_in_other_messages() {
-        let lhs = RetryLimit::of(10u8);
-        let rhs = RetryLimit::of(10u8);
-        let message = panic_message(|| {
-            let _ = lhs.saturating_add(rhs);
-        });
-        assert_eq!(message, "retry limit: operation result not in 1..=10");
-    }
-
-    #[test]
     fn message_replaces_the_ingress_static_part() {
         let raw = 50;
         let error = Retries::try_make(raw).unwrap_err();
@@ -261,48 +224,34 @@ mod wording {
     }
 
     #[test]
-    fn noun_beside_message_words_the_other_messages() {
+    fn message_keeps_the_type_in_other_messages() {
         let lhs = Retries::of(10u8);
         let rhs = Retries::of(10u8);
         let message = panic_message(|| {
             let _ = lhs.saturating_add(rhs);
         });
-        assert_eq!(message, "retry limit: operation result not in 1..=10");
+        assert_eq!(message, "Retries: operation result not in 1..=10");
     }
 
     #[test]
-    fn message_alone_keeps_the_type_in_other_messages() {
-        let lhs = Attempts::of(10u8);
-        let rhs = Attempts::of(10u8);
-        let message = panic_message(|| {
-            let _ = lhs.saturating_add(rhs);
-        });
-        assert_eq!(message, "Attempts: operation result not in 1..=10");
-    }
-
-    #[test]
-    fn bitflag_root_noun_words_the_value_type() {
+    fn bitflag_root_message_words_the_value_type() {
         let bits = 4;
         let error = AccessValue::try_make(bits).unwrap_err();
-        assert_eq!(error.to_string(), "access not in ..=3: 4", "{bits}");
+        assert_eq!(error.to_string(), "no such access: 4", "{bits}");
     }
 
     #[test]
-    fn packed_noun_words_the_record() {
+    fn packed_message_words_the_record() {
         let raw = 0x10;
         let error = Tag::try_make(raw).unwrap_err();
-        assert_eq!(
-            error.to_string(),
-            "header has unclaimed bits set or an invalid field: 16",
-            "{raw}",
-        );
+        assert_eq!(error.to_string(), "malformed tag: 16", "{raw}",);
     }
 
     #[test]
-    fn fixed_overlay_noun_words_the_error() {
+    fn fixed_overlay_message_words_the_error() {
         let raw = 11;
         let error = BatchSize::try_make(raw).unwrap_err();
-        assert_eq!(error.to_string(), "batch size not in 1..=10: 11", "{raw}");
+        assert_eq!(error.to_string(), "batch too large: 11", "{raw}");
     }
 }
 
@@ -388,7 +337,7 @@ mod functions {
         assert_eq!(error, HandleError::UserName);
         assert_eq!(
             error.to_string(),
-            "user name rejected by user_name",
+            "Handle: value rejected by user_name",
             "{value}",
         );
     }
@@ -447,10 +396,10 @@ mod functions {
     }
 
     #[test]
-    fn noun_words_the_named_function() {
+    fn checked_error_names_the_function() {
         let raw = 70;
         let error = Level::try_make(raw).unwrap_err();
-        assert_eq!(error.to_string(), "level rejected by is_quiet: 70");
+        assert_eq!(error.to_string(), "Level: value rejected by is_quiet: 70");
     }
 
     #[test]

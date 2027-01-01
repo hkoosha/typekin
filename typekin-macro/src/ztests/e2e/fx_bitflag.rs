@@ -9,7 +9,7 @@ pub(crate) enum r#Type {
 }
 
 /// A variant written as a raw identifier.
-#[typekin::bitflag(repr = u8, with = display)]
+#[typekin::bitflag(repr = u8, overlay = display)]
 pub(crate) enum Raw {
     r#Read = 0b01,
     Write = 0b10,
@@ -17,7 +17,7 @@ pub(crate) enum Raw {
 
 #[typekin::bitflag(
     repr = u8,
-    with = display,
+    overlay = display,
     friend = Bit for u8,
     integral = [
         friend = Math + Rel for u8,
@@ -50,7 +50,7 @@ pub enum Thingy2 {
     Execute = 0b100,
 }
 
-#[typekin::bitflag(repr = u8, integral = [without = assign])]
+#[typekin::bitflag(repr = u8, integral = [without = assign_ops])]
 pub(crate) enum UnassignedFlag {
     Read = 0b01,
     Write = 0b10,
@@ -95,7 +95,7 @@ pub(crate) enum ValidatedSerdeFlag {
     Write = 0b0010,
 }
 
-#[typekin::bitflag(repr = u8, with = display)]
+#[typekin::bitflag(repr = u8, overlay = display)]
 pub(crate) enum CompositeFlag {
     Read = 0b0001,
     Write = 0b0010,
@@ -114,7 +114,7 @@ pub(crate) enum PointerFlag {
     One = 1,
 }
 
-#[typekin::bitflag(repr = u8, without = external)]
+#[typekin::bitflag(repr = u8)]
 pub(crate) enum FullyGeneratedConstFlag {
     Read = 0b0001,
 }
@@ -126,7 +126,7 @@ pub(crate) const THINGY_READ_VALUE: ThingyValue = ThingyValue::ReadThing;
 
 // =============================================================================
 
-#[typekin::bitflag(repr = u8, without = external)]
+#[typekin::bitflag(repr = u8)]
 pub(crate) enum ConstFlag {
     Empty = 0,
     Read = 0b001,
@@ -148,13 +148,13 @@ pub(crate) const VALUE_NEGATED: ConstFlagValue = !ConstFlagValue::Read;
 
 // =============================================================================
 
-#[typekin::bitflag(repr = u32, with = display)]
+#[typekin::bitflag(repr = u32, overlay = display)]
 pub(crate) enum DisplayWide {
     Low = 1,
     High = 0x8000_0000,
 }
 
-#[typekin::bitflag(repr = i16, with = display)]
+#[typekin::bitflag(repr = i16, overlay = display)]
 pub(crate) enum DisplaySigned {
     Positive = 1,
     Negative = -1,
@@ -164,7 +164,7 @@ pub(crate) enum DisplaySigned {
 
 #[typekin::bitflag(
     repr = u8,
-    with = display,
+    overlay = display,
     integral = [without = display],
 )]
 pub(crate) enum RootBeforeNested {
@@ -175,14 +175,14 @@ pub(crate) enum RootBeforeNested {
 #[typekin::bitflag(
     repr = u8,
     integral = [without = display],
-    with = display,
+    overlay = display,
 )]
 pub(crate) enum NestedBeforeRoot {
     Read = 1,
     Write = 2,
 }
 
-#[typekin::bitflag(repr = u8, integral = [with = display])]
+#[typekin::bitflag(repr = u8, integral = [overlay = display])]
 pub(crate) enum NestedOnly {
     Read = 1,
     Write = 2,
@@ -191,7 +191,7 @@ pub(crate) enum NestedOnly {
 #[typekin::bitflag(
     repr = u8,
     without = display,
-    integral = [with = display],
+    integral = [overlay = display],
 )]
 pub(crate) enum DisabledRootBeforeNested {
     Read = 1,
@@ -200,7 +200,7 @@ pub(crate) enum DisabledRootBeforeNested {
 
 #[typekin::bitflag(
     repr = u8,
-    integral = [with = display],
+    integral = [overlay = display],
     without = display,
 )]
 pub(crate) enum NestedBeforeDisabledRoot {
@@ -231,7 +231,7 @@ pub(crate) const fn is_even(bits: u8) -> bool {
 }
 
 /// The value type's `Default` validates zero through `is_even`.
-#[typekin::bitflag(repr = u8, integral = [domain = self::is_even(_), with = default_or_panic])]
+#[typekin::bitflag(repr = u8, integral = [domain = self::is_even(_), overlay = default_or_panic])]
 pub(crate) enum EvenDefault {
     Two = 2,
     Four = 4,
@@ -264,7 +264,7 @@ pub(crate) const DEFAULT_UNION: Thingies2 =
 
 // =============================================================================
 
-#[typekin::bitflag(repr = u8, with = [hash, debug])]
+#[typekin::bitflag(repr = u8, overlay = [hash, debug])]
 pub(crate) enum DerivedFlag {
     Read = 1,
 }
@@ -321,13 +321,13 @@ pub(crate) enum MathBitFlag {
     Write = 4,
 }
 
-#[typekin::bitflag(repr = u32, with = display)]
+#[typekin::bitflag(repr = u32, overlay = display)]
 pub(crate) enum Wide {
     Low = 1,
     High = 0x8000_0000,
 }
 
-#[typekin::bitflag(repr = i16, with = display)]
+#[typekin::bitflag(repr = i16, overlay = display)]
 pub(crate) enum Signed {
     Positive = 1,
     Negative = -1,
@@ -376,29 +376,6 @@ pub(crate) enum OffThreeFlag {
     High = 0b100,
 }
 
-/// The same with the iterators in this crate.
-#[typekin::bitflag(
-    repr = u8,
-    without = external,
-    integral = [domain = abs_diff(5) in !mul(3)],
-)]
-pub(crate) enum OffThreeInlineFlag {
-    Low = 0b001,
-    High = 0b100,
-}
-
-/// Text and Serde generated in this crate.
-#[typekin::bitflag(
-    repr = u8,
-    without = external,
-    with = display,
-    serde = auto,
-)]
-pub(crate) enum InlineTextFlag {
-    Read = 1,
-    Write = 2,
-}
-
 // =============================================================================
 
 /// Every valid value is one flag or none: the variants' union, 7, is not.
@@ -420,7 +397,7 @@ pub(crate) fn nested_single_values() -> [NestedSingleValue; 4] {
 }
 
 /// `C` overlaps `A`, and `Z` holds no bits.
-#[typekin::bitflag(repr = u8, with = display)]
+#[typekin::bitflag(repr = u8, overlay = display)]
 pub(crate) enum Overlapping {
     A = 1,
     C = 5,

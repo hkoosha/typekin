@@ -13,7 +13,10 @@ use quote::{
     quote,
 };
 use testable::testable;
-use typekin_proof::internal::closure::Operand;
+use typekin_proof::internal::closure::{
+    Operand,
+    Question,
+};
 
 use crate::domain::int_form::Opaque;
 use crate::machinery::forward::{
@@ -48,6 +51,7 @@ use crate::typ::numeric::overlay::{
     OverlayKind,
     Slot,
 };
+use crate::typ::numeric::proof::Closed;
 
 /// What to calculate.
 #[derive(Clone, Copy)]
@@ -104,11 +108,11 @@ pub(crate) enum Placement {
 /// because a proof shows that they never fail.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct SlotProofs {
-    /// The result of the operator is always valid.
-    pub(crate) regular: bool,
-    /// The result of the checked variant is always valid. That is easier to
-    /// prove, because an overflow gives `None` there.
-    checked: bool,
+    /// Whether the result of the operator is always valid.
+    pub(crate) regular: Closed,
+    /// Whether the result of the checked variant is always valid. That is
+    /// easier to prove, because an overflow gives `None` there.
+    checked: Closed,
     /// The calculation never overflows. So `sequential` needs no overflow
     /// check, and `int` can use `unchecked_add`.
     check_free: bool,
@@ -152,7 +156,7 @@ impl Maker {
         let cfg = &self.ctx.cfg;
         if !cfg.facet_counter()
             || (site == Site::Inherent
-                && !cfg.const_facet()
+                && !cfg.konst_for(&[Konsts::Facet])
                 && cfg.konst_for(&[Konsts::Value]))
         {
             return Placement::Inline;
@@ -174,7 +178,7 @@ impl Maker {
             checked: self.checked_slot_proven(operator, slot),
             check_free: self.has_check_free(operator, slot),
         };
-        // The type uses its own code if it can skip a check. That includes
+        // The type uses its own code if it may skip a check. That includes
         // saturation, whose results are always valid. If the facet crate
         // checked them again, the compiler would not always remove that check.
         // The type also uses its own code to return a named error, because
@@ -182,8 +186,8 @@ impl Maker {
         // (`asm_case_error`).
         let named_error =
             self.ctx.error.is_some() && self.ctx.cfg.wide.panic_at.fallible();
-        let special = proofs.regular
-            || proofs.checked
+        let special = proofs.regular != Closed::Unknown
+            || proofs.checked != Closed::Unknown
             || proofs.check_free
             || named_error;
         let placement = match (self.facet_operators(), special) {
@@ -203,6 +207,9 @@ pub(crate) struct Body {
     pub(crate) tokens: TokenStream,
     /// Whether it can fail: the result may not be valid, or there may be none.
     pub(crate) fails: bool,
+    /// What the generated code asks the compiler, to find out whether the
+    /// result is always valid after all.
+    pub(crate) asked: Option<Question>,
     /// Whether the calculation itself can panic, such as by an overflow or a
     /// division by zero.
     pub(crate) panics: bool,
@@ -238,17 +245,20 @@ impl Maker {
                 );
                 Body {
                     tokens,
-                    fails: level.fallible() || (validates && !proofs.regular),
+                    fails: level.fallible()
+                        || (validates && proofs.regular != Closed::Proven),
+                    asked: proofs.regular.question(),
                     panics,
                 }
             }
             OpRef::Forward { row, flag } => Body {
                 tokens: self.core_fwd_call(row, flag),
                 fails: self.forward_fails(row, level),
+                asked: self.core_fwd_closed(row).question(),
                 panics: row.panics != Panics::Never,
             },
             OpRef::Checked { spec, slot } => {
-                let proven = self.slot_plan(spec, slot).proofs.checked;
+                let closed = self.slot_plan(spec, slot).proofs.checked;
                 let validates = validated && slot.produce.is_self();
                 let (tokens, _) = self.operator(
                     spec,
@@ -258,15 +268,20 @@ impl Maker {
                 );
                 Body {
                     tokens,
-                    fails: validates && !proven,
+                    fails: validates && closed != Closed::Proven,
+                    asked: closed.question(),
                     panics: false,
                 }
             }
-            OpRef::CheckedForward { row, flag } => Body {
-                tokens: self.checked_forward_call(row, flag),
-                fails: validated && !self.core_fwd_closed(row),
-                panics: false,
-            },
+            OpRef::CheckedForward { row, flag } => {
+                let closed = self.core_fwd_closed(row);
+                Body {
+                    tokens: self.checked_forward_call(row, flag),
+                    fails: validated && closed != Closed::Proven,
+                    asked: closed.question(),
+                    panics: false,
+                }
+            }
             OpRef::Fold { spec, items } => {
                 let symbol = spec.token();
                 let empty = fold_of_nothing(spec);
@@ -282,6 +297,7 @@ impl Maker {
                         }
                     },
                     fails: level.fallible() || validated,
+                    asked: None,
                     panics: false,
                 }
             }
@@ -294,6 +310,7 @@ impl Maker {
                         #raw_fn(folded) #symbol #raw_fn(#item)
                     },
                     fails: level.fallible() || validated,
+                    asked: None,
                     panics: false,
                 }
             }
@@ -304,6 +321,7 @@ impl Maker {
                         <#el as ::core::iter::Step>::#method(#start, count)
                     },
                     fails: validated,
+                    asked: None,
                     panics: false,
                 }
             }
@@ -312,6 +330,7 @@ impl Maker {
                 Body {
                     tokens,
                     fails: validated && self.saturation.is_none(),
+                    asked: None,
                     panics,
                 }
             }
@@ -327,6 +346,7 @@ impl Maker {
                     tokens,
                     fails: (level.fallible() && !saturating)
                         || (validated && !proven),
+                    asked: None,
                     panics: !reports,
                 }
             }
@@ -360,7 +380,7 @@ impl Maker {
             Ret::Raw(_) => false,
             Ret::Wrap | Ret::Opt | Ret::Pair(..) => {
                 self.ctx.cfg.validation.has_validation()
-                    && !self.core_fwd_closed(row)
+                    && self.core_fwd_closed(row) != Closed::Proven
             }
         };
         return invalid || (level.fallible() && row.panics != Panics::Never);
@@ -414,6 +434,7 @@ impl Maker {
             return Body {
                 tokens: value,
                 fails: false,
+                asked: None,
                 panics: false,
             };
         }
@@ -421,12 +442,14 @@ impl Maker {
             return Body {
                 tokens: none_if(&quote! { rhs == 0 }, &some(value)),
                 fails: true,
+                asked: None,
                 panics: false,
             };
         }
         return Body {
             tokens: value,
             fails: false,
+            asked: None,
             panics: true,
         };
     }

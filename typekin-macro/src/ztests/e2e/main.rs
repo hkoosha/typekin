@@ -6,7 +6,6 @@
 #![feature(const_convert)]
 #![feature(const_default)]
 #![feature(const_destruct)]
-#![feature(const_iter)]
 #![feature(const_ops)]
 #![feature(const_trait_impl)]
 #![feature(const_unsigned_bigint_helpers)]
@@ -85,7 +84,6 @@ mod fx_facet_num;
 mod fx_facet_ops;
 mod fx_facet_overlays;
 mod fx_facet_packed;
-mod fx_facet_paired;
 mod fx_facet_serde;
 mod fx_facet_text;
 mod fx_facet_within;
@@ -108,6 +106,7 @@ mod fx_packed;
 mod fx_panic_at;
 mod fx_panic_location;
 mod fx_parsed;
+mod fx_parts;
 #[cfg(feature = "nightly")]
 mod fx_pattern_storage;
 mod fx_pointer_width_compile;
@@ -135,7 +134,6 @@ mod test_facet_num;
 mod test_facet_ops;
 mod test_facet_overlays;
 mod test_facet_packed;
-mod test_facet_paired;
 mod test_facet_serde;
 mod test_facet_text;
 mod test_facet_within;
@@ -155,6 +153,7 @@ mod test_packed;
 mod test_panic_at;
 mod test_panic_location;
 mod test_parsed;
+mod test_parts;
 #[cfg(feature = "nightly")]
 mod test_pattern_storage;
 mod test_rescale;

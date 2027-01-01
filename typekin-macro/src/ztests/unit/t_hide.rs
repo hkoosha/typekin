@@ -76,7 +76,7 @@ mod tests {
     #[test]
     fn bindings_have_no_prefix() {
         let expansion = expand(
-            "domain = 1..=100, overlay = enum_storage, without = lit_macro",
+            "domain = 1..=100, overlay = enum_storage",
             "struct Level(u8);",
         );
         assert!(expansion.is_ok(), "{expansion:?}");
@@ -102,7 +102,7 @@ mod tests {
     #[test]
     fn friend_type_is_anchored_at_the_parent() {
         let expansion = expand(
-            "without = external, domain = 1..=100, friend = Make for Source",
+            "domain = 1..=100, friend = Make for Source",
             "struct Level(u8);",
         );
         assert!(expansion.is_ok(), "{expansion:?}");
@@ -110,7 +110,7 @@ mod tests {
 
         assert!(!expansion.contains("use super :: *"), "{expansion}");
         assert!(
-            expansion.contains("impl Seal for super :: Source"),
+            expansion.contains(":: typekin :: facet :: Seal < Level , Token > for super :: Source"),
             "{expansion}"
         );
         assert!(
@@ -167,7 +167,7 @@ mod tests {
     #[test]
     fn doc_link_imports_the_caller_names_for_rustdoc_only() {
         let expansion = expand(
-            "domain = 1..=100, overlay = enum_storage, without = lit_macro",
+            "domain = 1..=100, overlay = enum_storage",
             "/// Above [`Floor`].\nstruct Level(u8);",
         );
         assert!(expansion.is_ok(), "{expansion:?}");

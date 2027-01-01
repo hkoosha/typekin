@@ -916,8 +916,8 @@ mod tests {
 
     #[test]
     fn validated_funnel_shifts_are_const() {
-        const LEFT: ConstShifts = const_shifts!(3);
-        const RIGHT: ConstShifts = const_shifts!(1);
+        const LEFT: ConstShifts = typekin::lit!(3 as ConstShifts);
+        const RIGHT: ConstShifts = typekin::lit!(1 as ConstShifts);
         const SHL: ConstShifts = LEFT.funnel_shl(RIGHT, 1);
         const SHR: ConstShifts = RIGHT.funnel_shr(LEFT, 8);
         assert_eq!(SHL.raw(), 6);
@@ -927,7 +927,8 @@ mod tests {
     #[test]
     #[should_panic]
     fn funnel_shift_outside_the_domain_panics() {
-        let _ = const_shifts!(1000).funnel_shl(const_shifts!(1), 1);
+        let _ = typekin::lit!(1000 as ConstShifts)
+            .funnel_shl(typekin::lit!(1 as ConstShifts), 1);
     }
 
     #[test]
@@ -2032,25 +2033,17 @@ mod tests {
     }
 
     #[test]
-    fn without_partial_ord_drops_ord() {
-        let value = WithoutPartialOrd::make(3);
-
-        assert_eq!(value, WithoutPartialOrd::make(3));
-        assert_not_impl!(WithoutPartialOrd: PartialOrd);
-        assert_not_impl!(WithoutPartialOrd: Ord);
+    fn without_removes_all_comparisons() {
+        assert_not_impl!(WithoutComparisons: PartialEq);
+        assert_not_impl!(WithoutComparisons: Eq);
+        assert_not_impl!(WithoutComparisons: PartialOrd);
+        assert_not_impl!(WithoutComparisons: Ord);
+        assert_not_impl!(WithoutComparisons: PartialEq<u8>);
+        assert_not_impl!(WithoutComparisons: PartialOrd<u8>);
     }
 
     #[test]
-    fn without_partial_eq_drops_all_comparisons() {
-        assert_not_impl!(WithoutPartialEq: PartialEq);
-        assert_not_impl!(WithoutPartialEq: Eq);
-        assert_not_impl!(WithoutPartialEq: PartialOrd);
-        assert_not_impl!(WithoutPartialEq: Ord);
-        assert_not_impl!(WithoutPartialEq: PartialOrd<u8>);
-    }
-
-    #[test]
-    fn without_eq_drops_ord() {
+    fn without_eq_and_ord_keeps_the_partial_comparisons() {
         let lower = WithoutEq::make(2);
         let higher = WithoutEq::make(3);
 
@@ -2280,19 +2273,11 @@ mod overlays {
     use super::*;
 
     #[test]
-    fn delta_shorthand_applies_root_settings() {
+    fn delta_shorthand_takes_a_feature() {
         let value = DeltaExtended::make(0b1011);
 
         assert_eq!(value.count_ones(), 3);
         assert_no_method!(DeltaExtended, precedes);
-    }
-
-    #[test]
-    fn delta_overlay_body_applies_its_settings() {
-        let value = DeltaBodyExtended::make(0b1011);
-
-        assert_eq!(value.count_ones(), 3);
-        assert_no_method!(DeltaBodyExtended, precedes);
     }
 
     #[test]
@@ -2327,7 +2312,7 @@ mod overlays {
     }
 
     #[test]
-    fn bare_overlay_preserves_following_root_flags() {
+    fn role_before_a_feature_keeps_its_methods() {
         let zero = BareCircularWithCoreBits::make(0);
         let one = BareCircularWithCoreBits::make(1);
 
@@ -2336,7 +2321,7 @@ mod overlays {
     }
 
     #[test]
-    fn bare_overlays_mix_with_configured_overlays() {
+    fn feature_after_several_roles_keeps_its_methods() {
         let zero = BareMixedOverlays::make(0);
         let one = BareMixedOverlays::make(1);
         let difference = zero - one;
@@ -2466,7 +2451,7 @@ mod overlays {
     }
 
     #[test]
-    fn point_overlay_resets_earlier_overrides() {
+    fn point_overlay_resets_an_earlier_feature() {
         let lhs = PointResetsCoreBits::make(5);
         let rhs = PointResetsCoreBits::make(3);
         let difference = lhs - rhs;
@@ -2560,7 +2545,7 @@ mod overlays {
         let accepted = NominalWords::try_make(5);
 
         assert_eq!(rejected, Err(4));
-        assert_eq!(accepted, Ok(nominal_words!(5)));
+        assert_eq!(accepted, Ok(typekin::lit!(5 as NominalWords)));
     }
 
     #[test]
@@ -2834,7 +2819,7 @@ mod overlays {
     fn limit_overlay_validates_construction() {
         let zero = PayloadLimit::try_make(0);
         let above = PayloadLimit::try_make(65536);
-        let literal = payload_limit!(65535);
+        let literal = typekin::lit!(65535 as PayloadLimit);
 
         assert_eq!(zero, Err(0));
         assert_eq!(above, Err(65536));
@@ -2933,12 +2918,14 @@ mod overlays {
     }
 
     #[test]
-    fn root_flags_override_overlay_body_regardless_of_attribute_order() {
-        let root_first = RootCoreBitsBeforeOverlay::make(0b1011);
-        let overlay_first = OverlayBeforeRootCoreBits::make(0b1011);
+    fn without_wins_over_overlays_regardless_of_key_order() {
+        let without_first = WithoutBeforeOverlay::make(200);
+        let overlay_first = OverlayBeforeWithout::make(200);
 
-        assert_eq!(root_first.count_ones(), 3);
-        assert_eq!(overlay_first.count_ones(), 3);
+        assert_eq!(without_first.midpoint(without_first).raw(), 200);
+        assert_eq!(overlay_first.midpoint(overlay_first).raw(), 200);
+        assert_no_method!(WithoutBeforeOverlay, count_ones);
+        assert_no_method!(OverlayBeforeWithout, count_ones);
     }
 
     #[test]
@@ -3405,32 +3392,6 @@ mod domain_membership {
 }
 
 #[cfg(test)]
-mod lit_macro_names {
-    use super::*;
-
-    #[test]
-    fn literal_macro_name_splits_a_leading_acronym() {
-        let value = http_server!(80);
-
-        assert_eq!(value.raw(), 80);
-    }
-
-    #[test]
-    fn literal_macro_name_splits_an_embedded_acronym() {
-        let value = my_url_value!(80);
-
-        assert_eq!(value.raw(), 80);
-    }
-
-    #[test]
-    fn literal_macro_name_keeps_an_alphanumeric_prefix() {
-        let value = x509_certificate!(80);
-
-        assert_eq!(value.raw(), 80);
-    }
-}
-
-#[cfg(test)]
 mod default {
     use super::*;
 
@@ -3721,8 +3682,8 @@ mod nightly {
 
     #[test]
     fn step_iterates_an_interval_domain() {
-        let first = nightly_bounded!(98);
-        let last = nightly_bounded!(100);
+        let first = typekin::lit!(98 as NightlyBounded);
+        let last = typekin::lit!(100 as NightlyBounded);
 
         let values =
             (first..=last).map(NightlyBounded::raw).collect::<Vec<_>>();
@@ -3739,8 +3700,8 @@ mod nightly {
 
     #[test]
     fn step_counts_the_steps_of_an_interval_domain() {
-        let first = nightly_bounded!(1);
-        let last = nightly_bounded!(100);
+        let first = typekin::lit!(1 as NightlyBounded);
+        let last = typekin::lit!(100 as NightlyBounded);
 
         let steps = core::iter::Step::steps_between(&first, &last);
 
@@ -3749,8 +3710,8 @@ mod nightly {
 
     #[test]
     fn checked_step_is_none_past_the_domain() {
-        let last = nightly_bounded!(100);
-        let first = nightly_bounded!(1);
+        let last = typekin::lit!(100 as NightlyBounded);
+        let first = typekin::lit!(1 as NightlyBounded);
 
         let after = core::iter::Step::forward_checked(last, 1);
         let before = core::iter::Step::backward_checked(first, 1);
@@ -3761,7 +3722,7 @@ mod nightly {
 
     #[test]
     fn overflowing_step_stops_at_the_domain_end() {
-        let start = nightly_bounded!(50);
+        let start = typekin::lit!(50 as NightlyBounded);
 
         let inside = core::iter::Step::forward_overflowing(start, 50);
         let past = core::iter::Step::forward_overflowing(start, 51);
@@ -3774,7 +3735,7 @@ mod nightly {
 
     #[test]
     fn overflowing_backward_step_stops_at_the_domain_start() {
-        let start = nightly_bounded!(3);
+        let start = typekin::lit!(3 as NightlyBounded);
 
         let past = core::iter::Step::backward_overflowing(start, 3);
 
@@ -3784,15 +3745,15 @@ mod nightly {
     #[test]
     #[should_panic(expected = "NightlyBounded: value not in 1..=100")]
     fn step_forward_panics_past_the_domain() {
-        let last = nightly_bounded!(100);
+        let last = typekin::lit!(100 as NightlyBounded);
 
         let _ = core::iter::Step::forward(last, 1);
     }
 
     #[test]
     fn saturating_step_forward_stops_at_the_domain_ends() {
-        let high = nightly_saturating!(18);
-        let low = nightly_saturating!(12);
+        let high = typekin::lit!(18 as NightlySaturating);
+        let low = typekin::lit!(12 as NightlySaturating);
 
         let up = core::iter::Step::forward(high, 9);
         let down = core::iter::Step::backward(low, 9);
@@ -3865,8 +3826,10 @@ mod nightly {
 
     #[test]
     fn written_true_makes_operators_const_as_the_default_does() {
-        const WRITTEN: WrittenKonst = written_konst!(20) + written_konst!(3);
-        const DEFAULT: DefaultKonst = default_konst!(20) + default_konst!(3);
+        const WRITTEN: WrittenKonst = typekin::lit!(20 as WrittenKonst)
+            + typekin::lit!(3 as WrittenKonst);
+        const DEFAULT: DefaultKonst = typekin::lit!(20 as DefaultKonst)
+            + typekin::lit!(3 as DefaultKonst);
 
         assert_eq!(WRITTEN.raw(), 23);
         assert_eq!(DEFAULT.raw(), 23);
@@ -3878,10 +3841,10 @@ mod automatic_storage {
     use super::*;
 
     #[test]
-    fn sequential_macro_takes_its_own_overlay_with_a_body() {
+    fn sequential_macro_takes_its_own_overlay_and_a_feature() {
         #[typekin::sequential(
             domain = ..=9,
-            overlay = [unsafe, sequential { with = display }],
+            overlay = [unsafe, sequential, display],
         )]
         struct Digit(u8);
 

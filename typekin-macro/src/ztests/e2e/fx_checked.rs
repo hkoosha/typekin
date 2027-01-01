@@ -1,3 +1,6 @@
+#[cfg(feature = "nightly")]
+use typekin::prelude::*;
+
 use crate::*;
 
 /// A friend operand that is not `Copy`.
@@ -27,11 +30,11 @@ pub(crate) struct Plain(i32);
 pub(crate) struct Bare(i32);
 
 /// Unvalidated wrapping: `+` cannot fail, `/` can.
-#[typekin::wrapping(konst = false, with = core_wrapping)]
+#[typekin::wrapping(konst = false, overlay = core_overflow)]
 pub(crate) struct Cycle(u8);
 
 /// `checked_all`: a checked form for every operation.
-#[typekin::wrapping(konst = false, with = [checked_all, core_wrapping])]
+#[typekin::wrapping(konst = false, overlay = [checked_all, core_overflow])]
 pub(crate) struct AllCycle(u8);
 
 /// Under the `checked` overlay the operators report failure.
@@ -49,7 +52,7 @@ impl Maybe {
 }
 
 /// `const` checked forms come with `const` operators.
-#[typekin::integral(without = external)]
+#[typekin::integral]
 pub(crate) struct ConstSum(u8);
 
 #[cfg(feature = "nightly")]

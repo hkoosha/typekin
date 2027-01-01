@@ -1,69 +1,81 @@
-# ADR 0034: Compile-time checked literal macros
+# ADR 0034: Compile-time checked literals with `lit!`
 
 - Status: Accepted
 
 ## Context
 
 A call to a `const fn` in an ordinary function can still run at runtime. An invalid port fixed in source could therefore
-go undetected until that function runs. Conversely, a string literal can be checked at compile time even when its owner
-needs a runtime allocation.
+go undetected until that function runs. A literal in a rarely called function is precisely where a deferred panic is
+easy to miss.
 
 ## Decision
 
 ### When the compiler is obliged to check
 
-A literal in a rarely called function is precisely where a deferred panic is easy to miss. Merely making the constructor
-eligible for constant evaluation would still leave the caller responsible for putting it in a constant context. A macro
-can introduce that obligation at the expression, while retaining the original tokens for the diagnostic.
+Making the constructor eligible for constant evaluation leaves the caller responsible for putting it in a constant
+context. A macro can introduce that obligation at the expression.
 
-A literal macro belongs to one type declaration and has its visibility. It requires a constant expression and forces
-the declaration's validation at the call site. Rejection reports the type's validation message and the expression as
-written. For numbers and bitflag sets the constant constructor supplies both the check and the value.
+`typekin::lit!(443 as Port)` is one public macro for all types. Both of its forms evaluate the constructor in a
+constant, so nobody can forget the `const`, and an invalid value never panics at runtime. They differ in what the
+constant can depend on:
 
-A separate constant item has the useful property that the compiler checks its initializer even when no caller needs the
-enclosing function. The price is lexical: the item is not a closure over that function's generic parameters. An inline
-constant can use those parameters, but there may be no value to evaluate until a concrete instantiation exists.
+- A `const` item has the useful property that the compiler checks its initializer even when no caller needs the
+  enclosing function. So `lit!(443 as Port)` reports an invalid value during `cargo check`. The price is lexical: the
+  item cannot use the generic parameters of the function around it, and it cannot infer a type argument.
+- An inline `const` block can do both, but there may be no value to evaluate until a concrete instantiation exists. So
+  `lit!(const 1 as Packet<D>)` may report an invalid value only during `cargo build`.
 
-The ordinary form, such as `port!(443)`, reports invalid values during `cargo check`. It cannot capture an enclosing
-generic parameter. The explicit `const` form permits that dependency, but evaluation may wait until instantiation.
+### How one macro can construct every type
 
-### What can cross from compilation to execution
+A macro in another crate knows nothing about the declaration of `Port`. It needs something that every type offers under
+one name, and that panics with the message of the type. `try_make` offers the first but not the second: a macro can only
+unwrap its error, and the error is a raw value without a message. A trait method would serve both, but trait methods are
+not constant on stable (ADR 0010).
 
-For `String`, requiring the final value to be a constant would rule out a check that needs only the literal's bytes.
-Passing a boolean success flag to a runtime constructor would go too far the other way: a caller could reuse success for
-`"tcp"` to construct `"invalid"`.
+Every type with a constant `try_make` therefore has a hidden inherent function, `__make_or_panic`. It calls `try_make`
+and panics with the type's message for an invalid value. The type knows how it is constructed and what it accepts; the
+macro knows only where constants are evaluated.
 
-For text the check and construction are separate. A successful check produces a type-specific proof containing the
-validated static slice. Construction takes the text from that proof, so a caller cannot substitute unchecked bytes. An
-owned string can then be allocated at runtime, while a static slice can remain a constant (ADR 0031). Eligibility
-depends on constant validation at the selected compiler baseline, not on whether construction needs allocation.
+A public function that panics on invalid input looks like the runtime constructor that this design wants to avoid. Two
+things keep it from being one. It is hidden and its name marks it as generated, so it is not part of the API. And `lit!`
+only names it inside a constant, where its panic is a build error. This is also why the function exists under `checked`
+(ADR 0008).
 
-### Which declaration checked the expression
+### Which type is meant
 
-A macro imported from a networking module and a local type might both use the name `Port`. If the local port accepts
-zero and the networking one does not, a successful call to `port!(0)` could silently check the wrong rule. The name
-alone is therefore insufficient. The macro also cannot infer a unique module path from the source file: several modules
-may live in one file.
+The caller writes the type as an ordinary path in the same expression. Rust resolves it, through imports, aliases and
+generic arguments, in the way it resolves every other type there. Nothing about the macro depends on the name of the
+type or on where it was declared.
 
-By default the type name resolves at the call site. The type's name and source location identify the declaration in its
-published domain (ADR 0026) and distinguish public exports. This guards against accidental capture of another type with
-the same name. An explicit `lit_path` instead binds the macro to a checked path in the defining crate, distinguishing
-even repeated declarations at one source location.
+The value comes first, as in a cast. Rust's macro rules do not allow an arbitrary expression before `as`. A literal or a
+name can stand alone; anything longer needs parentheses, which also keep `lit!((MAX + 1) as Port)` readable.
 
-The explicit path matters in particular when a macro generates two declarations at the same location. In that case even
-a reproducible location-based identity cannot tell the exports apart.
+### Which types take part
+
+Integers, floats, packed records and the generated value types of bitflags take part wherever `try_make` is constant,
+with or without a domain. `konst = false` on a type with a domain removes the function, and a bitflag value type that
+the author writes has none, since typekin does not own its constructor.
+
+Of the text types, only those that store a `&'static str` take part. The value of a literal is the constant itself, and
+a `String`, `Box<str>` or `Arc<str>` needs an allocation at runtime (ADR 0031). Checking such a text at compile time and
+building it later would need a second function and a proof that connects the two, for a check that `try_from_str` does
+at runtime anyway.
 
 ## Rejected alternatives
 
-- A const-generic constructor such as `Port::lit::<443>()` would exclude floats and move errors into generated code.
-- A single `typekin::lit!` would lack the declaration's knowledge of construction.
-- A panicking runtime constructor would defer failures. An unchecked text constructor would permit substitution.
-- Mandatory paths would burden even unambiguous calls. File-based module inference fails for inline modules and custom
-  paths, and export numbering by expansion order would make names unstable across builds.
-- A dedicated guard method on the type or a hidden helper would duplicate the identity in the domain.
+- **A generated macro for each type, such as `port!(443)`.** It can print the written value and can build owned text.
+  But its name derives from the type's name, so it can be a keyword or hide a macro of Rust (`Ref`, `Line`). It and its
+  type have to be in scope together, and another type of the same name in that scope is a different type with different
+  rules. A public one is exported at the crate root, where the names of all modules meet. Each of these needs a setting
+  or a guard, while a macro that is given the type has none of the problems.
+- **A const-generic constructor** such as `Port::lit::<443>()` would exclude floats and text, and move errors into
+  generated code.
+- **A visible panicking constructor** would defer failures to runtime wherever the caller forgets the constant context.
+- **A trait for the constructor** would need constant trait calls, which stable Rust does not have.
+- **An unchecked constructor for text** that was checked before would permit the substitution of other text.
 
 ## Consequences
 
-Valid literals need no runtime validation in release builds. The ordinary text form pays for early diagnostics with two
-compile-time checks. Each macro occupies a name, and default binding requires both the macro and its intended type in
-scope. The identity check detects name collisions, not forged proofs.
+Valid literals need no runtime validation. The error shows the domain and the line of the call, but not the written
+value as part of the message. Each type reserves one more inherent name, `__make_or_panic`. Code that calls it directly,
+outside a constant, can panic at runtime; the name and the missing documentation are the only things in the way.

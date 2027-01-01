@@ -363,6 +363,18 @@ mod __seq_point {
             pub const fn try_make(it: u32) -> Result<Self, u32> {
                 return Ok(SeqPointItems::<D>::or_panic(it));
             }
+            #[doc(hidden)]
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn __make_or_panic(value: u32) -> Self {
+                return match Self::try_make(value) {
+                    Ok(value) => value,
+                    Err(_) => {
+                        core::panic!("SeqPoint: value rejected")
+                    }
+                };
+            }
         }
         impl<D: super::Direction> SeqPointItems<D> {
             #[must_use]
@@ -387,8 +399,7 @@ mod __seq_point {
                             Self(u32::MAX, core::marker::PhantomData)
                         },
                     )
-                    .with_domain_dsl("_")
-                    .with_declaration(4460828817182919031u64);
+                    .with_domain_dsl("_");
         }
         impl<D: super::Direction> AsRef<u32> for SeqPoint<D> {
             #[inline(always)]
@@ -580,6 +591,26 @@ mod __seq_point {
             ) -> core::fmt::Result {
                 let raw = Self::raw(*self);
                 return core::fmt::UpperHex::fmt(&raw, f);
+            }
+        }
+        impl<D: super::Direction> core::fmt::LowerExp for SeqPoint<D> {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                let raw = Self::raw(*self);
+                return core::fmt::LowerExp::fmt(&raw, f);
+            }
+        }
+        impl<D: super::Direction> core::fmt::UpperExp for SeqPoint<D> {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                let raw = Self::raw(*self);
+                return core::fmt::UpperExp::fmt(&raw, f);
             }
         }
         impl<D: super::Direction> PartialEq<SeqPoint<D>> for SeqPoint<D>
@@ -986,6 +1017,18 @@ mod __seq_offset {
             pub const fn try_make(it: i32) -> Result<Self, i32> {
                 return Ok(SeqOffsetItems::<D>::or_panic(it));
             }
+            #[doc(hidden)]
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn __make_or_panic(value: i32) -> Self {
+                return match Self::try_make(value) {
+                    Ok(value) => value,
+                    Err(_) => {
+                        core::panic!("SeqOffset: value rejected")
+                    }
+                };
+            }
         }
         impl<D: super::Direction> SeqOffsetItems<D> {
             #[must_use]
@@ -1010,8 +1053,7 @@ mod __seq_offset {
                             Self(i32::MAX, core::marker::PhantomData)
                         },
                     )
-                    .with_domain_dsl("_")
-                    .with_declaration(4025682913712692392u64);
+                    .with_domain_dsl("_");
         }
         impl<D: super::Direction> AsRef<i32> for SeqOffset<D> {
             #[inline(always)]
@@ -1236,6 +1278,26 @@ mod __seq_offset {
             ) -> core::fmt::Result {
                 let raw = Self::raw(*self);
                 return core::fmt::UpperHex::fmt(&raw, f);
+            }
+        }
+        impl<D: super::Direction> core::fmt::LowerExp for SeqOffset<D> {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                let raw = Self::raw(*self);
+                return core::fmt::LowerExp::fmt(&raw, f);
+            }
+        }
+        impl<D: super::Direction> core::fmt::UpperExp for SeqOffset<D> {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                let raw = Self::raw(*self);
+                return core::fmt::UpperExp::fmt(&raw, f);
             }
         }
         impl<D: super::Direction> PartialEq<SeqOffset<D>> for SeqOffset<D>
@@ -1737,6 +1799,18 @@ mod __wrapping_counter {
             pub const fn try_make(it: u32) -> Result<Self, u32> {
                 return Ok(WrappingCounterItems::or_panic(it));
             }
+            #[doc(hidden)]
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn __make_or_panic(value: u32) -> Self {
+                return match Self::try_make(value) {
+                    Ok(value) => value,
+                    Err(_) => {
+                        core::panic!("WrappingCounter: value rejected")
+                    }
+                };
+            }
         }
         impl WrappingCounterItems {
             #[must_use]
@@ -1787,8 +1861,7 @@ mod __wrapping_counter {
             const DOMAIN: typekin::proof::IntDomain<Self> =
                 typekin::proof::IntDomain::of_unsigned(u32::BITS)
                     .with_extremes(Self(u32::MIN), Self(u32::MAX))
-                    .with_domain_dsl("_")
-                    .with_declaration(13129889466707959080u64);
+                    .with_domain_dsl("_");
         }
         impl AsRef<u32> for WrappingCounter {
             #[inline(always)]
@@ -2173,6 +2246,26 @@ mod __wrapping_counter {
             ) -> core::fmt::Result {
                 let raw = Self::raw(*self);
                 return core::fmt::UpperHex::fmt(&raw, f);
+            }
+        }
+        impl core::fmt::LowerExp for WrappingCounter {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                let raw = Self::raw(*self);
+                return core::fmt::LowerExp::fmt(&raw, f);
+            }
+        }
+        impl core::fmt::UpperExp for WrappingCounter {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                let raw = Self::raw(*self);
+                return core::fmt::UpperExp::fmt(&raw, f);
             }
         }
         impl PartialEq<u32> for WrappingCounter
@@ -2839,8 +2932,7 @@ mod __non_zero_serial {
                             }
                         }),
                     )
-                    .with_domain_dsl("1..")
-                    .with_declaration(641868962773829479u64);
+                    .with_domain_dsl("1..");
         }
         impl AsRef<u32> for NonZeroSerial {
             #[inline(always)]
@@ -3318,6 +3410,26 @@ mod __non_zero_serial {
             ) -> core::fmt::Result {
                 let raw = Self::raw(*self);
                 return core::fmt::UpperHex::fmt(&raw, f);
+            }
+        }
+        impl core::fmt::LowerExp for NonZeroSerial {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                let raw = Self::raw(*self);
+                return core::fmt::LowerExp::fmt(&raw, f);
+            }
+        }
+        impl core::fmt::UpperExp for NonZeroSerial {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                let raw = Self::raw(*self);
+                return core::fmt::UpperExp::fmt(&raw, f);
             }
         }
         impl PartialEq<u32> for NonZeroSerial

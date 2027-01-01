@@ -2,6 +2,7 @@
 
 use std::sync::Arc;
 
+use typekin::lit;
 use typekin::prelude::*;
 
 // `into_my_tag` is not `const`.
@@ -17,12 +18,12 @@ use typekin::prelude::*;
 )]
 pub struct MyTag(String);
 
-/// Text borrowed for `'static`: `Copy`, and `try_make` and the literal
-/// macro work in constants.
+/// Text borrowed for `'static`: `Copy`, and `try_make` and `lit!` work in
+/// constants.
 #[typekin::text(domain = {"draft", "published"})]
 pub struct MyStage(&'static str);
 
-pub const DRAFT: MyStage = my_stage!("draft");
+pub const DRAFT: MyStage = lit!("draft" as MyStage);
 const DRAFT_LEN: usize = DRAFT.len();
 
 /// Text in a shared allocation: a clone does not copy it.

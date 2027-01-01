@@ -1328,23 +1328,6 @@ impl OperandKey {
             args.iter().map(|it| it.tokens.to_string()).collect(),
         );
     }
-
-    /// The method as text, for error messages. Empty for the value itself.
-    pub(crate) fn text(&self) -> String {
-        let Self::Lens(function, args) = self
-        else {
-            return String::new();
-        };
-        if args.is_empty() {
-            return function.name().to_owned();
-        }
-        let args = args
-            .iter()
-            .map(|it| it.replace(" :: ", "::"))
-            .collect::<Vec<_>>()
-            .join(", ");
-        return format!("{}({args})", function.name());
-    }
 }
 
 /// `||` (`or`) or `&&`, if some answers are not known (`None`). `false &&

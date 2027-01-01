@@ -20,6 +20,8 @@ use syn::spanned::Spanned as _;
 use crate::machinery::facet::base::{
     BaseParts,
     Conversions,
+    base_items,
+    facet_item,
 };
 use crate::machinery::facet::rows::MathOps;
 use crate::machinery::friend::{
@@ -91,8 +93,8 @@ struct SlotForms {
     assign: Option<SlotForm>,
 }
 
-/// What the operator impl of a type looks like from the outside. With the facet
-/// crate, all right-hand sides share one impl.
+/// What the operator impl of a type looks like from the outside. If the operator
+/// comes from the facet crate, all right-hand sides share one impl.
 pub(crate) struct RhsForms {
     pub(crate) output: TokenStream,
     pub(crate) panics: bool,
@@ -100,24 +102,21 @@ pub(crate) struct RhsForms {
     pub(crate) doc: TokenStream,
 }
 
-/// The formatting traits of an integer, in the order they are written.
-const FMT_TRAITS: [(NumericFlag, &str); 5] = [
+/// The formatting traits, in the order they are written.
+const FMT_TRAITS: [(NumericFlag, &str); 7] = [
     (NumericFlag::Display, "Display"),
     (NumericFlag::FmtBinary, "Binary"),
     (NumericFlag::FmtOctal, "Octal"),
     (NumericFlag::FmtHexLower, "LowerHex"),
     (NumericFlag::FmtHexUpper, "UpperHex"),
+    (NumericFlag::FmtExpLower, "LowerExp"),
+    (NumericFlag::FmtExpUpper, "UpperExp"),
 ];
 
 /// The `cfg` of an impl (empty if it always applies), and its methods.
 type Gated = (TokenStream, TokenStream);
 
 impl Maker {
-    /// The formatting traits of an integer.
-    pub(crate) fn make_fmt(&self) -> TokenStream {
-        return self.make_fmt_traits(&FMT_TRAITS);
-    }
-
     /// Writes the trait `path(R)` for each `Rel` friend `R`. `forms` gives the
     /// methods. It gets the friend and the code that reads its raw value.
     ///
@@ -133,8 +132,7 @@ impl Maker {
         path: impl Fn(&TokenStream) -> TokenStream,
         forms: impl Fn(&TokenStream, &TokenStream) -> Vec<Gated>,
     ) -> TokenStream {
-        let seal = self.ctx.friends.seal_with_arguments();
-        let conversion = self.ctx.friends.conversion();
+        let seal = self.ctx.friends.seal();
         let bound = Konst::bound(is_konst, seal.clone());
         let mut stream = TokenStream::new();
         for friend in &self.ctx.cfg.friends {
@@ -144,7 +142,7 @@ impl Maker {
             let friend_ty = friend.ty_tokens();
             let rhs_ty =
                 self.target.external_type(&parse_quote! { #friend_ty });
-            let raw = quote! { <#rhs_ty as #seal>::#conversion(*rhs) };
+            let raw = quote! { <#rhs_ty as #seal>::conversion(*rhs) };
             let generic = self.target.has_generics()
                 && self.target.uses_generic_names(rhs_ty.clone());
             let predicate: syn::WherePredicate = match generic {
@@ -258,7 +256,7 @@ impl Maker {
         });
         let fixed_translation = translate(fixed.fails, panic_at, true)?;
         let fixed_constructed =
-            self.constructed(fixed.fails, fixed_translation, quote! { value });
+            self.constructed(&fixed, fixed_translation, quote! { value });
         let track = |panics| FnAttrs::of(panics, Output::Unmarked).track_caller;
         let fixed_track_caller = track(self.form_panics(
             fixed.panics,
@@ -311,11 +309,8 @@ impl Maker {
             }
             None => {
                 let translation = translate(stepped.fails, panic_at, true)?;
-                let constructed = self.constructed(
-                    stepped.fails,
-                    translation,
-                    quote! { value },
-                );
+                let constructed =
+                    self.constructed(&stepped, translation, quote! { value });
                 let panics = self.form_panics(
                     stepped.panics,
                     stepped.fails,
@@ -413,16 +408,16 @@ impl Maker {
             }
             None => quote! { () },
         };
-        let body = match self.ctx.cfg.facet() {
+        let body = match self.ctx.cfg.validation.has_validation() {
+            false => {
+                let parse = facet_item("parse");
+                quote! { return #parse::<Self>(source).ok_or(#error); }
+            }
             // `facet::parse` turns the error into an `Option` first. With
             // validation, that costs an extra branch even at the highest
             // optimization level (`asm_case_error`), so the code is written
             // here instead.
-            Some(facet) if !self.ctx.cfg.validation.has_validation() => {
-                let parse = facet.item("parse");
-                quote! { return #parse::<Self>(source).ok_or(#error); }
-            }
-            _ => {
+            true => {
                 let result = self.construction(
                     quote! { value },
                     Check::Validate,
@@ -459,63 +454,14 @@ impl Maker {
         );
     }
 
-    /// `Serialize` writes the raw value. `Deserialize` reads it and rejects an
-    /// invalid one. With `external`, the facet crate does both.
-    pub(crate) fn make_serde(&self) -> TokenStream {
-        if !self.ctx.cfg.flags.has(NumericFlag::Serde) {
+    /// `Serialize` writes the raw value. The facet crate does it.
+    pub(crate) fn make_serialize(&self) -> TokenStream {
+        if !self.ctx.cfg.flags.has(NumericFlag::Serialize) {
             return TokenStream::new();
         }
 
-        let el = &self.el;
-        let raw_fn = &self.ctx.raw_fn;
         let serializer = generated("__S");
-        let deserializer = generated("__D");
-        let de = lifetime("__de");
-        let (serialized, deserialized, track_caller) = match self
-            .ctx
-            .cfg
-            .facet()
-        {
-            Some(facet) => {
-                let serde = facet.item("serde");
-                (
-                    quote! { return #serde::serialize_raw(self, serializer); },
-                    quote! { return #serde::deserialize_raw(deserializer); },
-                    // A call of the facet crate cannot panic here.
-                    None,
-                )
-            }
-            None => {
-                let head = self.ctx.messages.head(Failure::Value);
-                let result = self.construction(
-                    quote! { value },
-                    Check::Validate,
-                    OnInvalid::Err(quote! {
-                        <#deserializer::Error as ::serde::de::Error>::custom(
-                            ::core::format_args!("{}{}", #head, value),
-                        )
-                    }),
-                );
-                (
-                    quote! {
-                        let value = #raw_fn(*self);
-                        return <#el as ::serde::Serialize>::serialize(
-                            &value,
-                            serializer,
-                        );
-                    },
-                    quote! {
-                        let value =
-                            <#el as ::serde::Deserialize<#de>>::deserialize(
-                                deserializer,
-                            )?;
-
-                        #result
-                    },
-                    self.track_write(),
-                )
-            }
-        };
+        let serde = facet_item("serde");
         let serialize = quote! {
             #[inline(always)]
             fn serialize<#serializer>(
@@ -525,24 +471,39 @@ impl Maker {
             where
                 #serializer: ::serde::Serializer,
             {
-                #serialized
+                return #serde::serialize_raw(self, serializer);
             }
         };
+        return self.impl_trait(
+            false,
+            quote! { ::serde::Serialize },
+            serialize,
+        );
+    }
+
+    /// `Deserialize` reads the raw value and rejects an invalid one. The facet
+    /// crate does it.
+    pub(crate) fn make_deserialize(&self) -> TokenStream {
+        if !self.ctx.cfg.flags.has(NumericFlag::Deserialize) {
+            return TokenStream::new();
+        }
+
+        let deserializer = generated("__D");
+        let de = lifetime("__de");
+        let serde = facet_item("serde");
         let deserialize = quote! {
             #[inline(always)]
-            #track_caller
             fn deserialize<#deserializer>(
                 deserializer: #deserializer,
             ) -> ::core::result::Result<Self, #deserializer::Error>
             where
                 #deserializer: ::serde::Deserializer<#de>,
             {
-                #deserialized
+                return #serde::deserialize_raw(deserializer);
             }
         };
 
-        let mut stream =
-            self.impl_trait(false, quote! { ::serde::Serialize }, serialize);
+        let mut stream = TokenStream::new();
         self.append_trait_with(
             false,
             &[parse_quote! { #de }],
@@ -561,34 +522,23 @@ impl Maker {
         &self,
         safe: bool,
     ) -> TokenStream {
-        let (flag, konsts) = match safe {
-            true => (
-                NumericFlag::Into,
-                [
-                    Konsts::Into,
-                    Konsts::Conversion,
-                ],
-            ),
-            false => (
-                NumericFlag::TryInto,
-                [
-                    Konsts::TryInto,
-                    Konsts::Conversion,
-                ],
-            ),
+        let flag = match safe {
+            true => NumericFlag::Into,
+            false => NumericFlag::TryInto,
         };
         if !self.ctx.cfg.flags.has(flag) {
             return TokenStream::new();
         }
 
-        // With the facet crate, `TryFrom` calls `TryIntoPrim`. `From` is still
+        // `TryFrom` calls the facet crate's `TryIntoPrim`. `From` is still
         // written here, because the facet crate itself uses it.
-        let facet = self.ctx.cfg.facet().filter(|_| {
-            return safe || self.ctx.cfg.facet_conversions();
-        });
-        let is_konst = match facet {
-            Some(_) => self.ctx.cfg.konst_for(&[Konsts::Facet]),
-            None => self.ctx.cfg.konst_for(&konsts),
+        let shared = safe || self.ctx.cfg.facet_conversions();
+        let is_konst = match shared {
+            true => self.ctx.cfg.konst_for(&[Konsts::Facet]),
+            false => self.ctx.cfg.konst_for(&[
+                Konsts::TryInto,
+                Konsts::Conversion,
+            ]),
         };
         // `Self` is the primitive in these impls.
         let ty = &self.ctx.ty;
@@ -599,14 +549,14 @@ impl Maker {
             true => quote! { ::core::convert::From<#ty> },
             false => quote! { ::core::convert::TryFrom<#ty> },
         };
-        let provider = match facet {
-            Some(facet) if !safe => facet.item("TryIntoPrim"),
-            _ => quote! { <#ty> },
+        let provider = match shared {
+            true => facet_item("TryIntoPrim"),
+            false => quote! { <#ty> },
         };
         let mut stream = TokenStream::new();
         for (target, cfg) in self.cast_targets(safe) {
-            let body = match (safe, facet) {
-                (true, Some(_)) => {
+            let body = match safe {
+                true => {
                     let raw = self.ctx.names.get(NumericName::RawFn);
                     quote! {
                         #[inline(always)]
@@ -615,16 +565,7 @@ impl Maker {
                         }
                     }
                 }
-                (true, None) => {
-                    let conv = self.ctx.names.get(NumericName::Into(target));
-                    quote! {
-                        #[inline(always)]
-                        fn from(value: #ty) -> Self {
-                            return <#ty>::#conv(value);
-                        }
-                    }
-                }
-                (false, _) => {
+                false => {
                     let conv = self.ctx.names.get(NumericName::TryInto(target));
                     quote! {
                         type Error = ();
@@ -716,11 +657,6 @@ impl Maker {
     /// The basic traits of the facet crate (ADR 0038): `Typekin`, and
     /// `Construct` if the type has `make`.
     pub(crate) fn make_facet(&self) -> TokenStream {
-        let Some(facet) = self.ctx.cfg.facet()
-        else {
-            return TokenStream::new();
-        };
-
         let is_konst = self.ctx.cfg.konst_for(&[Konsts::Facet]);
         let el = &self.el;
         let self_raw = self.self_raw();
@@ -738,8 +674,8 @@ impl Maker {
         };
         let typekin = self.impl_trait(
             is_konst,
-            facet.item("Typekin"),
-            facet.base_items(parts, &self.ctx.messages),
+            facet_item("Typekin"),
+            base_items(parts, &self.ctx.messages),
         );
         if !self.makes_raw() {
             return typekin;
@@ -748,7 +684,7 @@ impl Maker {
         let (track_caller, body) = self.make_body();
         let construct = self.impl_trait(
             is_konst,
-            facet.item("Construct"),
+            facet_item("Construct"),
             quote! {
                 #[inline(always)]
                 #track_caller
@@ -793,10 +729,6 @@ impl Maker {
     /// check the result. If the result is known to be valid, they are replaced
     /// by ones that don't.
     pub(crate) fn make_facet_counter(&self) -> TokenStream {
-        let Some(facet) = self.ctx.cfg.facet()
-        else {
-            return TokenStream::new();
-        };
         let overrides = match self.counter_placement(Site::Trait) {
             Placement::Inline => return TokenStream::new(),
             Placement::FacetDefault => TokenStream::new(),
@@ -822,7 +754,7 @@ impl Maker {
         };
         return self.impl_trait(
             self.ctx.cfg.konst_for(&[Konsts::Facet]),
-            facet.item("Counter"),
+            facet_item("Counter"),
             overrides,
         );
     }
@@ -869,11 +801,7 @@ impl Maker {
         &self,
         flag: NumericFlag,
     ) -> bool {
-        return self
-            .ctx
-            .cfg
-            .derived_comparison(self.target.has_generics(), flag)
-            .is_some();
+        return self.ctx.cfg.derives(self.target.has_generics(), flag);
     }
 
     /// `Eq`, unless it is derived.
@@ -947,8 +875,7 @@ impl Maker {
     /// `Rel` friend is `Copy`.
     pub(crate) fn make_assertions(&self) -> TokenStream {
         let ty = &self.ctx.ty;
-        let mut assertions =
-            self.storage.layout_assertions(ty, self.ctx.cfg.facet());
+        let mut assertions = self.storage.layout_assertions(ty);
         for friend in &self.ctx.cfg.friends {
             let path = friend.ty.path();
             if friend.has(Capability::Rel)
@@ -1013,15 +940,14 @@ impl Maker {
     }
 
     /// Writes the checked variants of all operators, such as `checked_add`, and
-    /// the facet crate's operator traits. With the facet crate, most checked
-    /// variants come from there.
+    /// the facet crate's operator traits. Most checked variants come from there.
     pub(crate) fn operator_checked_forms(
         &self,
         out: &mut CheckedItems<'_>,
         impls: &mut TokenStream,
     ) {
-        let facet = self.ctx.friends.facet().filter(|_| self.facet_operators());
-        let mut aspects = None;
+        let facet = self.facet_operators();
+        let mut aspects = false;
         let mut operations = MathOps::default();
         for operator in OPS {
             let Some(first) = self.ctx.cfg.slots.of(operator.op).first()
@@ -1034,12 +960,10 @@ impl Maker {
                 return self.slot_plan(operator, slot).placement
                     == Placement::FacetDefault;
             });
-            if let Some(facet) = facet
-                && default_body
-            {
+            if facet && default_body {
                 // `Aspects` also says what the operators return, so it is
                 // needed even if nothing else comes from the facet crate.
-                aspects = Some(facet);
+                aspects = true;
                 match operator.kind {
                     OpKind::Unary => operations.unary = true,
                     OpKind::Shift => operations.shift = true,
@@ -1059,8 +983,8 @@ impl Maker {
                 None => self.rhs_checked_form(operator, &name, &mut out.tokens),
             }
         }
-        if let Some(facet) = aspects {
-            impls.extend(self.make_facet_operators(facet, operations));
+        if aspects {
+            impls.extend(self.make_facet_operators(operations));
         }
     }
 
@@ -1118,12 +1042,11 @@ impl Maker {
         if placement != Placement::FacetDefault {
             return None;
         }
-        let protocol = self.ctx.friends.facet()?;
-        let name = protocol.facet.item(match operator.kind {
+        let name = facet_item(match operator.kind {
             OpKind::Unary => "Unary",
             _ => "Shift",
         });
-        let token = &protocol.token;
+        let token = &self.ctx.friends.protocol().token;
         return Some(quote! { #name::<#token> });
     }
 
@@ -1141,7 +1064,7 @@ impl Maker {
         let produced = match slot.produce.is_self() {
             true => {
                 let constructor = self.option_constructor(
-                    body.fails,
+                    body,
                     self.rhs_konst(operator),
                     helpers,
                 );
@@ -1163,8 +1086,9 @@ impl Maker {
         return quote! { return #result; };
     }
 
-    /// Writes one operator, for each of its right-hand sides. With the facet
-    /// crate, they share one impl of `Add`. Without it, each one has its own.
+    /// Writes one operator, for each of its right-hand sides. If it comes from
+    /// the facet crate, they share one impl of `Add`. Otherwise, each one has its
+    /// own.
     fn make_operator(
         &self,
         operator: &OpSpec,
@@ -1312,11 +1236,8 @@ impl Maker {
                 return #dispatch::#method(self, #amount);
             },
             (None, true) => {
-                let constructed = self.constructed(
-                    body.fails,
-                    form.translation,
-                    quote! { value },
-                );
+                let constructed =
+                    self.constructed(body, form.translation, quote! { value });
                 quote! {
                     let lhs = #raw_fn(self);
                     let value = #tokens;
@@ -1396,15 +1317,12 @@ impl Maker {
     }
 
     /// The formatting traits whose flag is on. Each one formats the raw value.
-    pub(crate) fn make_fmt_traits(
-        &self,
-        traits: &[(NumericFlag, &str)],
-    ) -> TokenStream {
+    pub(crate) fn make_fmt(&self) -> TokenStream {
         let raw_fn = &self.ctx.raw_fn;
 
         let mut stream = TokenStream::new();
 
-        for &(flag, name) in traits {
+        for (flag, name) in FMT_TRAITS {
             if !self.ctx.cfg.flags.has(flag) {
                 continue;
             }
@@ -1552,20 +1470,16 @@ impl Maker {
         };
     }
 
-    /// The methods of one `PartialOrd` impl. Without the facet crate they are
-    /// `explicit`. With it, they call the facet crate through `forward`. A
-    /// float uses both, each on its own targets (`explicit_float_order`).
+    /// The methods of one `PartialOrd` impl. They call the facet crate through
+    /// `forward`. A float also has `explicit` ones, for some targets
+    /// (`explicit_float_order`).
     fn partial_ord_forms(
         &self,
         rhs: &TokenStream,
         explicit: TokenStream,
         forward: impl FnOnce(&TokenStream) -> TokenStream,
     ) -> Vec<Gated> {
-        let Some(facet) = self.ctx.friends.facet()
-        else {
-            return vec![(TokenStream::new(), explicit)];
-        };
-        let call = forward(&facet.tokened("Compare"));
+        let call = forward(&self.ctx.friends.protocol().tokened("Compare"));
         let forwarded = quote! {
             #[inline(always)]
             fn partial_cmp(
@@ -1631,7 +1545,7 @@ impl Maker {
     }
 
     /// The comparisons with the primitive on the left, such as `len > limit`.
-    /// Only with `with = primitive_left`.
+    /// Only with the overlay `primitive_left`.
     pub(crate) fn make_primitive_comparisons(&self) -> TokenStream {
         let flags = &self.ctx.cfg.flags;
         if !flags.has(NumericFlag::PrimitiveLeft) {

@@ -35,39 +35,6 @@ mod __control_revision {
     #[doc(hidden)]
     pub struct ControlRevisionItems;
 
-    #[doc = " A compile-time checked [`ControlRevision`] literal."]
-    #[allow(unused_macros)]
-    macro_rules! control_revision {
-        (const $value: expr) => {
-            const {
-                {
-                    #[allow(clippy::redundant_pattern)]let __value = match ControlRevision::try_make($value){
-                        ::core::result::Result::Ok(__value@_) => {
-                            const _: () =  ::core::assert!(<ControlRevision as ::typekin::proof::IntKin> ::DOMAIN.declaration()==6326317685203395224u64);
-                            __value
-                        }::core::result::Result::Err(_) =>  ::core::panic!("{}", ::core::concat!("ControlRevision: literal not in 1..: ", ::core::stringify!($value)),),
-                    };
-                    __value
-                }
-            }
-        };
-        ($value: expr) => {
-            {
-                const __TYPEKIN_LIT_57CB986A9AD1E298: ControlRevision = {
-                    #[allow(clippy::redundant_pattern)]let __value = match ControlRevision::try_make($value){
-                        ::core::result::Result::Ok(__value@_) => {
-                            const _: () =  ::core::assert!(<ControlRevision as ::typekin::proof::IntKin> ::DOMAIN.declaration()==6326317685203395224u64);
-                            __value
-                        }::core::result::Result::Err(_) =>  ::core::panic!("{}", ::core::concat!("ControlRevision: literal not in 1..: ", ::core::stringify!($value)),),
-                    };
-                    __value
-                };
-                __TYPEKIN_LIT_57CB986A9AD1E298
-            }
-        };
-    }
-    #[allow(unused_imports)]
-    pub(crate) use control_revision;
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
     #[allow(private_bounds)]
@@ -371,6 +338,18 @@ mod __control_revision {
                 }
                 return Err(it);
             }
+            #[doc(hidden)]
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn __make_or_panic(value: u64) -> Self {
+                return match Self::try_make(value) {
+                    Ok(value) => value,
+                    Err(_) => {
+                        core::panic!("ControlRevision: value not in 1..")
+                    }
+                };
+            }
         }
         impl ControlRevisionItems {
             #[must_use]
@@ -434,8 +413,7 @@ mod __control_revision {
                             }
                         }),
                     )
-                    .with_domain_dsl("1..")
-                    .with_declaration(6326317685203395224u64);
+                    .with_domain_dsl("1..");
         }
         impl AsRef<u64> for ControlRevision {
             #[inline(always)]
@@ -629,6 +607,26 @@ mod __control_revision {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
+        impl core::fmt::LowerExp for ControlRevision {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                let raw = Self::raw(*self);
+                return core::fmt::LowerExp::fmt(&raw, f);
+            }
+        }
+        impl core::fmt::UpperExp for ControlRevision {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                let raw = Self::raw(*self);
+                return core::fmt::UpperExp::fmt(&raw, f);
+            }
+        }
         impl typekin::facet::Typekin for ControlRevision {
             type Raw = u64;
             type Error = u64;
@@ -734,8 +732,6 @@ mod __control_revision {
 }
 #[allow(unused_imports)]
 use __control_revision::ControlRevision;
-#[allow(unused_imports)]
-use __control_revision::control_revision;
 
 #[doc(hidden)]
 mod __retry {
@@ -754,61 +750,6 @@ mod __retry {
     #[doc(hidden)]
     pub struct RetryItems;
 
-    #[doc = " A compile-time checked [`Retry`] literal."]
-    #[allow(unused_macros)]
-    macro_rules! retry {
-        (const $value: expr) => {
-            const {
-                {
-                    #[allow(clippy::redundant_pattern)]
-                    let __value = match Retry::try_make($value) {
-                        ::core::result::Result::Ok(__value @ _) => {
-                            const _: () = ::core::assert!(
-                                <Retry as ::typekin::proof::IntKin>::DOMAIN
-                                    .declaration()
-                                    == 9577126522767923714u64
-                            );
-                            __value
-                        }
-                        ::core::result::Result::Err(_) => ::core::panic!(
-                            "{}",
-                            ::core::concat!(
-                                "Retry: literal not in ..=3: ",
-                                ::core::stringify!($value)
-                            ),
-                        ),
-                    };
-                    __value
-                }
-            }
-        };
-        ($value: expr) => {{
-            const __TYPEKIN_LIT_84E8C9D4A68DDA02: Retry = {
-                #[allow(clippy::redundant_pattern)]
-                let __value = match Retry::try_make($value) {
-                    ::core::result::Result::Ok(__value @ _) => {
-                        const _: () = ::core::assert!(
-                            <Retry as ::typekin::proof::IntKin>::DOMAIN
-                                .declaration()
-                                == 9577126522767923714u64
-                        );
-                        __value
-                    }
-                    ::core::result::Result::Err(_) => ::core::panic!(
-                        "{}",
-                        ::core::concat!(
-                            "Retry: literal not in ..=3: ",
-                            ::core::stringify!($value)
-                        ),
-                    ),
-                };
-                __value
-            };
-            __TYPEKIN_LIT_84E8C9D4A68DDA02
-        }};
-    }
-    #[allow(unused_imports)]
-    pub(crate) use retry;
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
     #[allow(private_bounds)]
@@ -1047,6 +988,18 @@ mod __retry {
             pub const fn try_make(it: u8) -> Result<Self, u8> {
                 return if it <= 3 { Ok(Self(it)) } else { Err(it) };
             }
+            #[doc(hidden)]
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn __make_or_panic(value: u8) -> Self {
+                return match Self::try_make(value) {
+                    Ok(value) => value,
+                    Err(_) => {
+                        core::panic!("Retry: value not in ..=3")
+                    }
+                };
+            }
         }
         impl RetryItems {
             #[must_use]
@@ -1089,8 +1042,7 @@ mod __retry {
                         },
                     )
                     .with_extremes(Self(u8::MIN), Self(3))
-                    .with_domain_dsl("..=3")
-                    .with_declaration(9577126522767923714u64);
+                    .with_domain_dsl("..=3");
         }
         impl AsRef<u8> for Retry {
             #[inline(always)]
@@ -1255,6 +1207,26 @@ mod __retry {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
+        impl core::fmt::LowerExp for Retry {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                let raw = Self::raw(*self);
+                return core::fmt::LowerExp::fmt(&raw, f);
+            }
+        }
+        impl core::fmt::UpperExp for Retry {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                let raw = Self::raw(*self);
+                return core::fmt::UpperExp::fmt(&raw, f);
+            }
+        }
         impl typekin::facet::Typekin for Retry {
             type Raw = u8;
             type Error = u8;
@@ -1317,8 +1289,6 @@ mod __retry {
 }
 #[allow(unused_imports)]
 use __retry::Retry;
-#[allow(unused_imports)]
-use __retry::retry;
 
 fn main() {
     let first = ControlRevision::FIRST;
