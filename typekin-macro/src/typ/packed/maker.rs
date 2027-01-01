@@ -1356,7 +1356,6 @@ fn numeric_cfg(
         int.validation.require_non_zero(true);
     }
     int.wide.embed(&cfg.wide);
-    int.wide.error = cfg.wide.error.clone();
     int.verdict = Some("has unclaimed bits set or an invalid field".into());
     int.domain_dsl = Some(fields_dsl(fields));
     int.opaque = Some(Opaque::Packed);
@@ -1386,7 +1385,7 @@ pub(crate) struct Cfg {
     pub(crate) hide_in: HideIn,
     /// `value_name = …`: the name of the struct with the values.
     value_name: Option<Ident>,
-    /// Settings that `numeric` also knows, such as `error` and `message`.
+    /// Settings that `numeric` also knows, such as `error_msg`.
     wide: TypeWide,
     /// Which parts are on, and the features that you wrote.
     overlay: Resolved<PackedFlag>,
@@ -1407,11 +1406,7 @@ impl HideCfg for Cfg {
     }
 
     fn chosen(&self) -> Vec<&Ident> {
-        return self
-            .value_name
-            .iter()
-            .chain(self.wide.error.named())
-            .collect();
+        return self.value_name.iter().collect();
     }
 }
 
@@ -1433,7 +1428,9 @@ impl Parse for Cfg {
             return this.parse_attr(key, rest);
         })?;
         this.overlay.flags.remove(without);
-        this.wide.konst = Konst::of(this.overlay.flags.has(PackedFlag::Konst));
+        let (flags, features) = (this.overlay.flags, &this.overlay.features);
+        this.wide.konst = Konst::of(flags.has(PackedFlag::Konst));
+        this.wide.error = features.span_if_on(PackedFlag::Error, flags);
         if let Some(name) = &this.value_name
             && !this.overlay.flags.has(PackedFlag::ValuesStruct)
         {
@@ -1456,7 +1453,7 @@ impl Cfg {
         match key {
             Key::Repr => self.repr = Some(parse_repr(rest)?),
             Key::ValueName => self.value_name = Some(rest.parse()?),
-            Key::Error | Key::Message => {
+            Key::ErrorMsg => {
                 return self.wide.parse_attr(key, rest);
             }
             Key::Overlay => {
@@ -1563,6 +1560,8 @@ enum PackedFlag {
     Ord,
     Serialize,
     Deserialize,
+    /// Generates the type of the error.
+    Error,
     /// The integer is never 0. So an `Option` of the type needs no extra space.
     NonZero,
     /// The struct with the values, and with it `make` and `fields`.
@@ -1580,6 +1579,7 @@ impl Flag for PackedFlag {
         Part::off(Self::Ord, "ord").of(Group::Ordering),
         Part::off(Self::Serialize, "serialize").of(Group::Serde),
         Part::off(Self::Deserialize, "deserialize").of(Group::Serde),
+        Part::off(Self::Error, "error"),
         Part::off(Self::NonZero, "non_zero"),
         Part::removable(Self::ValuesStruct, "values_struct"),
     ];

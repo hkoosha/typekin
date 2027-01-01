@@ -36,7 +36,7 @@ Paths beginning with `src/` are relative to `typekin-macro/`. See the [workspace
   methods that settle it), `compute.rs` (`Maker::compute`: the one writer of an operation's computation), `friend.rs`
   (friend protocol and operator dispatch), `impls.rs` (trait and operator impls), `items.rs` (inherent items),
   `forward.rs` (the emitter of the `core` forwards, integer and float, from their rows), `proof.rs` (closure-proof use:
-  `Closed`, and the questions to the compiler), `error.rs` (the error types of `error = Name`), `publish.rs` (the domain
+  `Closed`, and the questions to the compiler), `error.rs` (the error types of the overlay `error`), `publish.rs` (the domain
   each type publishes for its friends), `friend_proofs.rs` (the checks of `Within` friends), `rescale.rs` (`Rescale`
   friends; their map and hull check are `typekin-proof`'s `rescale` engine), `overlay.rs` (the overlay table
   `OverlayKind` and `OVERLAYS`, and `Overlays`, the parser of every family's list), `produce.rs` (operator outputs,
@@ -94,7 +94,7 @@ Paths beginning with `src/` are relative to `typekin-macro/`. See the [workspace
   and `Shift`), `num.rs` (the primitive layer `typekin::facet::num`), `wrap.rs` (the typekin-type traits: `CoreBits`, …,
   `TryIntoPrim`, `Counter`, `Text`, `TextString`, `TextEdit`), `flags.rs` (`FlagEnum`, `FlagSet`, `facet::flags` with the flag text grammar and the iterators), and
   `serde.rs` (`facet::serde`); the unit test `src/ztests/unit/t_facet_gen.rs` only compares and fails when they are
-  stale, and `just facet-gen` (`xscript/facet_gen.sh`) runs it with `TYPEKIN_FACET_WRITE` set, which writes them in
+  stale, and `just facet-gen` (`xscript/codegen/facet_gen.sh`) runs it with `TYPEKIN_FACET_WRITE` set, which writes them in
   place. Never edit the generated modules by hand.
 
 ### Domain analysis

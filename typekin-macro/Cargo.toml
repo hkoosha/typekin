@@ -13,8 +13,10 @@ categories.workspace = true
 
 # Enable this through the feature of `typekin` with the same name.
 [features]
-# Generated code may use what only a nightly compiler has.
-nightly = []
+# Generated code may use what only a nightly compiler has. `typekin` is only a
+# dependency of the tests: Cargo builds that of a proc macro's doctests apart,
+# so without this it would miss the feature there.
+nightly = ["typekin/nightly"]
 
 [dependencies]
 typekin-proof.workspace = true

@@ -34,15 +34,15 @@ pub(crate) struct LooseStaticTag(&'static str);
 pub(crate) struct LooseStringTag(String);
 
 /// A literal domain over `&'static str`, with a named error.
-#[typekin::text(domain = {"tcp", "udp"}, error = StaticProtoError)]
+#[typekin::text(domain = {"tcp", "udp"}, overlay = error)]
 pub(crate) struct StaticProto(&'static str);
 
 /// A literal domain over `Box<str>`, with a named error.
-#[typekin::text(domain = {"tcp", "udp"}, error = BoxProtoError)]
+#[typekin::text(domain = {"tcp", "udp"}, overlay = error)]
 pub(crate) struct BoxProto(Box<str>);
 
 /// A constraint error enum over `Arc<str>`.
-#[typekin::text(len = 1..=4, error = ArcCodeError)]
+#[typekin::text(len = 1..=4, overlay = error)]
 pub(crate) struct ArcCode(Arc<str>);
 
 /// Unvalidated owners: `Default` (`EMPTY` only where the empty text is a

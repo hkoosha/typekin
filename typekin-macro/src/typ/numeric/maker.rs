@@ -492,7 +492,7 @@ pub(crate) struct Ctx {
     pub(crate) failure: Option<TokenStream>,
     /// The error messages of the type.
     pub(crate) messages: Messages,
-    /// The name in `error = Name`.
+    /// The error type, with the overlay `error`.
     pub(crate) error: Option<Ident>,
 }
 
@@ -503,16 +503,9 @@ impl Ctx {
         el: Num,
     ) -> Self {
         cfg.validation.bind_owner(target.ty());
-        let mut names = Names::<NumericName>::default();
-        if let Some(name) = cfg.wide.error.named() {
-            names.choose(NumericName::Error, name.clone());
-        }
+        let names = Names::<NumericName>::default();
         let names = names.resolve(target.ident.clone());
-        let error = cfg
-            .wide
-            .error
-            .named()
-            .map(|_| names.get(NumericName::Error));
+        let error = cfg.wide.error.map(|_| names.get(NumericName::Error));
         let ty = target.ty();
         let (impl_generics, where_clause) = target.impl_header(&[], &[]);
         let items = target.items();
@@ -881,7 +874,7 @@ impl Maker {
     }
 
     /// The error type of `try_make` and `try_map`: the number itself, or the
-    /// enum of `error = Name`. `try_of` has it too, except for a friend whose
+    /// enum of the overlay `error`. `try_of` has it too, except for a friend whose
     /// value may not fit: without an enum, its error is an `Option`.
     pub(crate) fn rejection(&self) -> TokenStream {
         let el = &self.el;

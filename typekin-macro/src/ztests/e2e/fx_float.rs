@@ -67,7 +67,7 @@ pub(crate) const fn has_positive_sign(value: f64) -> bool {
 /// A function that would accept only the zero that is never stored.
 #[typekin::normalized_float(
     domain = self::has_negative_sign(_),
-    error = NegativeSignError,
+    overlay = error,
 )]
 pub(crate) struct NegativeSign(f64);
 
@@ -111,10 +111,9 @@ impl FiniteReading {
 /// A finite point whose differences are its raw primitive.
 #[typekin::point(
     domain = f64::MIN..=f64::MAX,
-    error = SensorValueError,
     produce = f64,
     friend = Rel for f64,
-    overlay = [serde, display],
+    overlay = [serde, display, error],
 )]
 pub struct SensorValue(f64);
 

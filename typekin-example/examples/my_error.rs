@@ -1,7 +1,7 @@
-//! `error = Name`: generated error types instead of the raw value and `()`,
+//! `overlay = error`: generated error types instead of the raw value and `()`,
 //! each with a fixed message that names the type and its validation. The
 //! message is static; `Display` appends the rejected value after `: ` and
-//! names the function that rejects it. `message`
+//! names the function that rejects it. `error_msg`
 //! words the rejection for your users.
 
 #![cfg_attr(
@@ -41,42 +41,41 @@ const fn is_multiple_of_five(value: u32) -> bool {
 
 #[typekin::integral(
     domain = 200..=60000,
-    error = IntervalMsError,
+    overlay = error,
 )]
 pub struct IntervalMs(u32);
 
 #[typekin::integral(
     domain = 1..=10,
-    message = "retries must be 1 to 10",
-    error = RetryLimitError,
+    error_msg = "retries must be 1 to 10",
+    overlay = error,
 )]
 pub struct RetryLimit(u8);
 
 #[typekin::integral(
     without = konst,
-    overlay = checked,
+    overlay = [checked, error],
     domain = ..=1000,
-    error = GaugeError,
 )]
 pub struct Gauge(u32);
 
 #[typekin::text(
     without = konst,
     domain = self::is_slug(_),
-    error = SlugError,
+    overlay = error,
 )]
 pub struct Slug(String);
 
 #[typekin::text(
     without = konst,
     domain = self::is_short(_) & self::is_alphanumeric(_),
-    error = UsernameError,
+    overlay = error,
 )]
 pub struct Username(String);
 
 #[typekin::integral(
     domain = 1..=100 & self::is_multiple_of_five(_),
-    error = StepError,
+    overlay = error,
 )]
 pub struct Step(u32);
 
@@ -98,7 +97,7 @@ fn main() {
         "IntervalMs: value not in 200..=60000: 70000",
     );
 
-    // `message` replaces the fixed part.
+    // `error_msg` replaces the fixed part.
     let limit = RetryLimit::try_make(50).unwrap_err();
     assert_eq!(limit.to_string(), "retries must be 1 to 10: 50");
 

@@ -8818,7 +8818,7 @@ impl<W: Typekin> Produce<W> for RawResult {
 /// A type whose operators report failure (the `checked` overlay,
 /// ADR 0008): the error a failing operator returns.
 pub trait Reported: Typekin {
-    /// `Option<Raw>`, or the enum of `error = Name`.
+    /// `Option<Raw>`, or the enum of the overlay `error`.
     type OpError;
     /// The error of a rejected raw result (`Some`) or of no result
     /// (`None`).

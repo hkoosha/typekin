@@ -1,5 +1,5 @@
 //! The text character scan: `try_make` of a `len`- and `chars`-constrained
-//! `&'static str` text under `error = ()` (no allocation, no decoding)
+//! `&'static str` text without an error type (no allocation, no decoding)
 //! against a hand-written scan over a 256-entry table of the rejected
 //! bytes. `raw_*` is the check as one would write it; `written_*` the same
 //! check behind `try_make`'s layers (an `#[inline]` check returning
@@ -15,7 +15,6 @@
 #[typekin::text(
     len = 1..=63,
     chars = [ascii_lowercase, ascii_digit, '-'],
-    error = (),
 )]
 pub struct Slug(&'static str);
 

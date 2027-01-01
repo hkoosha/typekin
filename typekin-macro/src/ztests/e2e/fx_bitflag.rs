@@ -284,7 +284,7 @@ pub(crate) enum UndisplayedValueFlag {
     Read = 1,
 }
 
-#[typekin::bitflag(repr = u8, integral = [error = (), domain = 0..=3])]
+#[typekin::bitflag(repr = u8, integral = [domain = 0..=3])]
 pub(crate) enum UnitErrorFlag {
     Read = 1,
     Write = 2,

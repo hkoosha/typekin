@@ -165,9 +165,9 @@ pub(crate) enum NumericName {
     MakeClampedFn,
     /// `from_f64_clamped`
     FromF64ClampedFn,
-    /// The error type, if you gave it a name with `error = Name`.
+    /// `PortError` for a type `Port`: the error type of the overlay `error`.
     Error,
-    /// The error type of `parse()`, if you use `error = Name`.
+    /// The error type of `parse()`, with the overlay `error`.
     ParseError,
 }
 
@@ -312,6 +312,9 @@ pub(crate) enum NumericFlag {
     Serialize,
     /// `Deserialize`
     Deserialize,
+    /// Generates the types of the errors: `PortError` and `PortParseError` for
+    /// a type `Port`.
+    Error,
     /// Comparisons with the primitive on the left, such as `5u8 == value`. Off
     /// by default: such an impl can break code like `5u8 ==
     /// "5".parse().unwrap()` in other crates (ADR 0024).
@@ -427,6 +430,7 @@ impl Flag for NumericFlag {
         Part::off(Self::Display, "display"),
         Part::off(Self::Serialize, "serialize").of(Group::Serde),
         Part::off(Self::Deserialize, "deserialize").of(Group::Serde),
+        Part::off(Self::Error, "error"),
         Part::off(Self::PrimitiveLeft, "primitive_left"),
         Part::off(Self::CoreWrapping, "core_wrapping")
             .of(Group::CoreOverflow)

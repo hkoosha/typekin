@@ -21,7 +21,7 @@
 
 /// Whether two texts are equal. Constants can't compare them with `==` yet.
 ///
-/// ref: xscript/hot_same/README.md
+/// ref: xscript/benchmarks/hot_same/README.md
 // FIXME: drop once `str` can be compared with `==` in constants.
 #[must_use]
 #[inline(always)]
@@ -104,7 +104,7 @@ const fn digit(
 /// Always inlined: `right` and `divisor` are usually constants, and LLVM then
 /// replaces the divisions by faster multiplications.
 ///
-/// ref: xscript/hot_map/README.md
+/// ref: xscript/benchmarks/hot_map/README.md
 // FIXME: multiply with `u128::carrying_mul` once it is stable in constants.
 #[inline(always)]
 #[must_use]
@@ -179,7 +179,7 @@ pub const fn holds(
 ///
 /// Requires that `value` is on the scale.
 ///
-/// ref: xscript/hot_map_exact/README.md
+/// ref: xscript/benchmarks/hot_map_exact/README.md
 #[inline(always)]
 #[must_use]
 const fn offset(
@@ -213,7 +213,7 @@ const fn offset(
 /// Requires `left <= divisor` and `divisor > 0`, and that `right` and `divisor`
 /// fit a `u64`.
 ///
-/// ref: xscript/hot_map_exact/README.md
+/// ref: xscript/benchmarks/hot_map_exact/README.md
 #[inline(always)]
 #[must_use]
 const fn muldiv(
@@ -262,8 +262,8 @@ const fn muldiv(
 /// `signed` says whether the target type is signed. A half is rounded away from
 /// zero, so for negative numbers it is rounded down.
 ///
-/// ref: xscript/hot_map/README.md
-/// ref: xscript/hot_map_exact/README.md
+/// ref: xscript/benchmarks/hot_map/README.md
+/// ref: xscript/benchmarks/hot_map_exact/README.md
 #[inline(always)]
 #[must_use]
 pub const fn rescale(

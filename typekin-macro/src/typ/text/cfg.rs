@@ -92,6 +92,8 @@ pub(crate) enum TextFlag {
     Konst,
     Serialize,
     Deserialize,
+    /// Generates the type of the error.
+    Error,
     /// `Default`, which panics if `""` is not valid. For your own functions and
     /// `parsed`, because typekin doesn't know what they say about `""`.
     DefaultOrPanic,
@@ -110,6 +112,7 @@ impl Flag for TextFlag {
         Part::on(Self::Konst, "konst"),
         Part::off(Self::Serialize, "serialize").of(Group::Serde),
         Part::off(Self::Deserialize, "deserialize").of(Group::Serde),
+        Part::off(Self::Error, "error"),
         Part::off(Self::DefaultOrPanic, "default_or_panic"),
         Part::removable(Self::Clone, "clone"),
     ];
@@ -207,9 +210,9 @@ pub(crate) struct Cfg {
     /// The generated code goes into a private module of its own. This is always
     /// on. Only typekin's own tests can turn it off.
     pub(crate) hide_in: HideIn,
-    /// `error = …`: the name of the error type.
-    pub(crate) error: zz::ErrorChoice,
-    /// `message = …`: your own message for an invalid text.
+    /// Where you wrote the overlay `error`, which generates an error type.
+    pub(crate) error: Option<Span>,
+    /// `error_msg = …`: your own message for an invalid text.
     pub(crate) message: Option<String>,
 }
 
@@ -431,7 +434,7 @@ impl Cfg {
             friends: BTreeSet::new(),
             overlay: Resolved::default(),
             hide_in: Default::default(),
-            error: zz::ErrorChoice::Unit,
+            error: None,
             message: None,
         };
     }
@@ -450,10 +453,6 @@ impl HideCfg for Cfg {
     fn hide_in(&self) -> &HideIn {
         return &self.hide_in;
     }
-
-    fn chosen(&self) -> Vec<&Ident> {
-        return self.error.named().into_iter().collect();
-    }
 }
 
 impl Parse for Cfg {
@@ -464,8 +463,7 @@ impl Parse for Cfg {
         zz::parse_inner(input, zz::Site::Root, |attr, rest| {
             match attr {
                 Key::Std => this.std = rest.parse::<LitBool>()?.value,
-                Key::Error => this.error = zz::parse_error(rest)?,
-                Key::Message => this.message = Some(zz::parse_message(rest)?),
+                Key::ErrorMsg => this.message = Some(zz::parse_message(rest)?),
                 Key::Domain => {
                     let span = rest.span();
                     this.validation = Self::parse_domain(rest)?;
@@ -498,6 +496,9 @@ impl Parse for Cfg {
         })?;
         this.overlay.flags.remove(without);
         this.konst = Konst::of(this.has(TextFlag::Konst));
+        let overlay = &this.overlay;
+        this.error =
+            overlay.features.span_if_on(TextFlag::Error, overlay.flags);
         this.constraints.check()?;
 
         return Ok(this);
@@ -514,7 +515,7 @@ pub(crate) enum TextName {
     EmptyConst,
     /// A method that calls the same one of the string.
     Fn(FnName),
-    /// The error type, if you gave it a name.
+    /// `SlugError` for a type `Slug`: the type of the overlay `error`.
     Error,
     /// `raw`: returns the string.
     RawFn,

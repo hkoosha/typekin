@@ -3,7 +3,7 @@
 //! Each kind of type has a list of names, for example `NumericName`. All code
 //! asks this list for a name (`names.get(NumericName::Items)`) instead of
 //! writing it itself. So a name is only decided in one place, and a setting
-//! such as `error = MyError` can change it.
+//! such as `value_name = Access` can change it.
 //!
 //! Many names start with `__` here. In the private module, the `__` is only
 //! needed if the name without it is taken, for example `T` in `struct W<T>`.
@@ -192,7 +192,7 @@ impl<K: NameKey> ResolvedNames<K> {
 }
 
 /// The name of an item next to your type, and whether you chose it
-/// (`error = MyError`).
+/// (`value_name = Access`).
 #[derive(Clone, Debug)]
 pub(crate) struct ItemName {
     pub(crate) name: Ident,
@@ -248,12 +248,6 @@ pub(crate) fn check_beside(
         (false, false) => return Ok(()),
     };
     let owner = owner.unraw();
-    if new.chosen && other.chosen {
-        return blamed.fail(format!(
-            "`{text}` is chosen for two items beside `{owner}`; choose \
-            another name"
-        ));
-    }
     if owner == text {
         return blamed.fail(format!(
             "`{text}` is the name of the type itself; choose another name"

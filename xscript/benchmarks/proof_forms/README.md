@@ -69,7 +69,7 @@ Joining is cheap only because most attempts end before any lookup. Measure `step
 ## Cases
 
 Each case is a library crate with many declarations. All but the last two are described in
-[`macro_cost_bench.py`](../../macro_cost_bench.py).
+[`macro_cost_bench.py`](../macro_cost_bench.py).
 
 | Case | Declarations | Looks at |
 | --- | --- | --- |
@@ -85,10 +85,10 @@ Each case is a library crate with many declarations. All but the last two are de
 
 ```sh
 # The three revisions above.
-python3 xscript/benchmarks/proof_forms/bench.py
+python3 xscript/benchmarks/proof_forms/bench.py.OUTDATED
 
 # This checkout against the last measured commit, on the stepped cases.
-python3 xscript/benchmarks/proof_forms/bench.py --revs 20bce4b worktree --cases stepwithin100 steprescale20
+python3 xscript/benchmarks/proof_forms/bench.py.OUTDATED --revs 20bce4b worktree --cases stepwithin100 steprescale20
 ```
 
 The script takes each revision with `git archive`, writes the crates under `target/proof_forms_bench/`, and builds the
@@ -113,7 +113,7 @@ return ((value % (2)) == 0) || ((value % (3)) == 0);
 [`runtime.rs`](runtime.rs) compares this check, and a proven `Within` conversion, with handwritten code:
 
 ```sh
-python3 xscript/asm_probe.py --levels=2,3 xscript/benchmarks/proof_forms/runtime.rs
+python3 xscript/snippets/asm_probe.py --levels=2,3 xscript/benchmarks/proof_forms/runtime.rs
 ```
 
 Instructions, the same at `opt-level` 2 and 3:

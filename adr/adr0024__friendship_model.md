@@ -42,6 +42,13 @@ declaration decides the error type, never the value or an optional proof. Ordina
 `checked` it is restricted to `Within` friends (ADR 0026). Fallible source conversion belongs to `TryFrom`, outside the
 protocol.
 
+A `mapped` function can produce such a number too. If it had to return the target's primitive, its author would have to
+cast, and the target would see only the result: 65,536 minutes, cast to `u16`, are a valid `0`. So the function may
+return another integer, which the declaration names: `minutes(Duration) -> u64`. The target tests that number before its
+own cast and reports it like that of any other friend that may not fit. The declaration has to name the type because it
+decides the error type, and a macro cannot see the function's signature. The compiler verifies the named type, and the
+target's primitive where none is named.
+
 The same ownership applies to standalone `friend`: the author defines the relation and capabilities together, and each
 `mapped` type supplies a value to the author's `of_parts`. Every one of them, including the relation itself, has `Make`.
 There is no separate validation result, and no domain against which a `friend` could prove anything.
@@ -60,7 +67,8 @@ Implicit primitive operands require lossless conversion at every supported point
 a wide integer before truncation or accept rounding to a float. Explicit grants add to the target's defaults.
 
 Comparison also explains the stricter conversion rule. A constructor can reject an integer that does not fit. Equality
-cannot report that failure, and truncation could make two distinct thresholds compare equal. An ordinary conversion
+cannot report that failure, and truncation could make two distinct thresholds compare equal. For the same reason a
+`mapped` function that serves comparison or arithmetic must return an integer that always fits. An ordinary conversion
 right is therefore neither a comparison right nor a proof about the values a source can hold.
 
 A declaration identifies its protocol by local traits or by a target-specific token on shared traits (ADR 0038). The
@@ -78,6 +86,8 @@ never evidence that validation can be omitted.
   the author wrote.
 - **`CONVERSION(TYPE) -> CAPABILITY`.** It reads as a function returning a capability. `CAPABILITY for TYPE` reads as
   the implementation it generates.
+- **Casting whatever integer a `mapped` function returns.** A function that returns a wider integer than its author
+  assumed would compile, and nothing in the declaration would show that its value may not fit.
 - **Markers, access levels or generated `From` implementations.** Markers supply no conversion. A hierarchy grants
   unrelated rights together. `From` precludes a fallible `TryFrom` for the same pair.
 - **Inverse or split capabilities.** A source could determine conversions independently of the targets that use them.
@@ -88,7 +98,7 @@ never evidence that validation can be omitted.
 - **Replacement of implicit primitive grants.** Adding a comparison could remove arithmetic granted by the overlay.
 - **`try_of` only under `checked`.** Reporting an invalid input would require changing how every operator reports
   failure, even though the caller only needs a fallible constructor.
-- **The friend's own number, the nearest representable number, or a required named error for a value that does not
+- **The friend's own number, the nearest representable number, or a required error type for a value that does not
   fit.** The first can make the result larger than the primitive needs, the second can be valid, and the third burdens
   callers that only use `of`.
 - **Automatic reverse operations.** They can overlap another target's interpretation. Even a reverse comparison on `u8`

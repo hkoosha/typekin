@@ -462,7 +462,7 @@ pub(crate) const FACET_PACKED_CONST: Case = Case {
 use typekin::facet::prelude::*;
 use typekin::facet::Typekin;
 
-#[typekin::integral(domain = 1..=7, error = InvalidCode)]
+#[typekin::integral(domain = 1..=7, overlay = error)]
 pub struct Code(u8);
 
 #[typekin::integral(domain = ..=3)]

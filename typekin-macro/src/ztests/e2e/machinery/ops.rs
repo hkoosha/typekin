@@ -650,7 +650,7 @@ pub const PACKED_OPERATIONS: &[Operation] = &[
 pub const PACKED_CONTROL_OPERATIONS: &[Operation] =
     &[Operation::new("packed id", "raw_packed_id", "wrapped_packed_id")];
 
-/// `error = Name`: `try_make`, `FromStr`, and an operator under `checked`
+/// The overlay `error`: `try_make`, `FromStr`, and an operator under `checked`
 /// must compile to hand-written code returning the same layouts.
 pub const ERROR_OPERATIONS: &[Operation] = &[
     Operation::new(

@@ -50,8 +50,9 @@ sources:
   reason); otherwise the type gets what it can have. A part that is only on by default, or that a later role decided
   about, is dropped silently.
 - `text`, `packed` and the root of `bitflag` have their own parts and take `unsafe` beside their features (`Resolved`).
-  A bitflag's nested `integral = [..]` takes storage overlays and the features of integers, without `konst`
-  (the root's covers the value type) and the parts of `NOT_A_NUMBER`. `tree` has no overlays, and its `without` takes single derives.
+  A bitflag's nested `integral = [..]` takes storage overlays and the features of integers, without `konst` and `error`
+  (`ON_THE_ROOT`: the root's cover the value type) and the parts of `NOT_A_NUMBER`. `tree` has no overlays, and its
+  `without` takes single derives.
 - The overlay `unsafe` (also `Unsafe`) lets the type's generated code use `unsafe`, unless
   [`TYPEKIN_UNSAFE`](../governance/configuration.md#unsafe-code-precedence) overrules it. It has no say on arithmetic,
   parts or storage, its position does not matter, and no type has it by default. Every family takes it,
@@ -100,7 +101,7 @@ sources:
 
 - The `checked` overlay (ADR 0008) sets `PanicAt::Nothing`: generated code reports failures rather than panicking.
   It selects no arithmetic and its position in the list does not affect reporting. Bitflag's `integral = [..]` doesn't
-  take it. Reporting operators return `Result<T, Option<Raw>>` (`error = Name`: `Result<T, Name>`)
+  take it. Reporting operators return `Result<T, Option<Raw>>` (overlay `error`: `Result<T, {Type}Error>`)
   through `or_err(Option<Raw>)` (`Some(raw)` invalid, `None` no result). `Maker::compute` checks failures in every
   build, including primitive and sequential overflow, division by zero, and ordinary signed `MIN / -1`. Wrapping still
   wraps. Validate ordinary `Self` results without optional closure proofs; saturation proves validity by construction

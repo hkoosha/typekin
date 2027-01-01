@@ -840,7 +840,7 @@ impl Failure {
     }
 }
 
-/// Reads the setting `message`. Quotes and backticks are not allowed in
+/// Reads the setting `error_msg`. Quotes and backticks are not allowed in
 /// messages.
 pub(crate) fn parse_message(input: ParseStream) -> syn::Result<String> {
     let words: syn::LitStr = input.parse()?;
@@ -868,7 +868,7 @@ pub(crate) struct Messages {
     verdict: Option<String>,
     /// What a text must look like: `a u32`.
     syntax: String,
-    /// `message = "…"` replaces the whole message for an invalid value.
+    /// `error_msg = "…"` replaces the whole message for an invalid value.
     message: Option<String>,
 }
 
@@ -956,56 +956,17 @@ impl Messages {
     }
 }
 
-/// The setting `error`.
-#[derive(Clone, Debug, Default)]
-pub(crate) enum ErrorChoice {
-    /// `error = ()`, the default. The error is the invalid value, or `()`.
-    #[default]
-    Unit,
-    /// `error = PortError`. typekin generates this type.
-    Named(Ident),
-}
-
-impl ErrorChoice {
-    /// The name of the error type, if there is one.
-    pub(crate) fn named(&self) -> Option<&Ident> {
-        return match self {
-            Self::Unit => None,
-            Self::Named(name) => Some(name),
-        };
-    }
-}
-
-/// Reads the setting `error`.
-pub(crate) fn parse_error(input: ParseStream) -> syn::Result<ErrorChoice> {
-    let error: Type = input.parse()?;
-    return match peeled(&error) {
-        Type::Tuple(tuple) if tuple.elems.is_empty() => Ok(ErrorChoice::Unit),
-        Type::Path(path) if path.qself.is_none() => {
-            match path.path.get_ident() {
-                Some(name) => Ok(ErrorChoice::Named(name.clone())),
-                None => error.fail(
-                    "`error` names the error type typekin generates: one \
-                    identifier, not a path",
-                ),
-            }
-        }
-        _ => error.fail(
-            "`error` takes `()` or the name of the error type to generate",
-        ),
-    };
-}
-
-/// Stops the build if you want an error type but every value is valid.
+/// Stops the build if you want an error type but every value is valid. `error`
+/// is where you asked for it.
 pub(crate) fn reject_needless_error(
-    error: &ErrorChoice,
+    error: Option<Span>,
     rejects: bool,
     remedy: &str,
 ) -> syn::Result<()> {
-    return match error.named() {
-        Some(name) if !rejects => name.fail(format!(
-            "`error = {name}` needs something to reject: {remedy}"
-        )),
+    return match error {
+        Some(span) if !rejects => {
+            span.fail(format!("`error` needs something to reject: {remedy}"))
+        }
         _ => Ok(()),
     };
 }
@@ -2091,14 +2052,13 @@ pub(crate) enum Key {
     Case,
     Chars,
     Domain,
-    Error,
+    ErrorMsg,
     Forbid,
     Friend,
     Integral,
     Len,
     Mapped,
     Math,
-    Message,
     Method,
     Parsed,
     Produce,
@@ -2122,14 +2082,13 @@ impl Named for Key {
         (Self::Case, "case"),
         (Self::Chars, "chars"),
         (Self::Domain, "domain"),
-        (Self::Error, "error"),
+        (Self::ErrorMsg, "error_msg"),
         (Self::Forbid, "forbid"),
         (Self::Friend, "friend"),
         (Self::Integral, "integral"),
         (Self::Len, "len"),
         (Self::Mapped, "mapped"),
         (Self::Math, "math"),
-        (Self::Message, "message"),
         (Self::Method, "method"),
         (Self::Parsed, "parsed"),
         (Self::Produce, "produce"),
@@ -2177,8 +2136,8 @@ const REJECTIONS: &[(Site, Key, &str)] = &[
     ),
     (
         Site::Nested,
-        Key::Message,
-        "message belongs on the bitflag root, not in integral = [..]",
+        Key::ErrorMsg,
+        "`error_msg` belongs on the bitflag root, not in integral = [..]",
     ),
 ];
 

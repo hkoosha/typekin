@@ -1,5 +1,5 @@
-//! Names a user chooses for items typekin declares beside a type (`error =
-//! Name`, `value_name`, `seal`): a clash with another name beside the type,
+//! Names a user chooses for items typekin declares beside a type
+//! (`value_name`, `seal`): a clash with another name beside the type,
 //! or the reserved `__` prefix, is reported at the chosen name, not by
 //! rustc at the attribute. Names that a generated variable could have are
 //! rejected, and a generated parameter keeps its `__` beside one of its name.
@@ -34,122 +34,6 @@ mod check {
 }
 
 #[cfg(test)]
-mod integral {
-    use syn::ItemStruct;
-
-    use super::check::rejected;
-    use crate::typ::numeric::cfg::Cfg;
-    use crate::typ::numeric::maker::ekran;
-
-    fn integral(
-        config: &str,
-        at: &str,
-    ) -> String {
-        return rejected(
-            config,
-            "struct Level(u8);",
-            at,
-            |config: Cfg, item: ItemStruct| ekran(Box::new(config), item),
-        );
-    }
-
-    #[test]
-    fn error_named_like_a_generated_item_fails_at_the_name() {
-        for name in [
-            "LevelItems",
-            "LevelParseError",
-        ] {
-            let config = format!("domain = 1..=9, error = {name}");
-
-            assert_eq!(
-                integral(&config, name),
-                format!(
-                    "`{name}` is also the name of an item typekin generates beside \
-                    `Level`; choose another name"
-                ),
-                "{config}",
-            );
-        }
-    }
-
-    #[test]
-    fn error_named_like_the_type_fails_at_the_name() {
-        assert_eq!(
-            integral("domain = 1..=9, error = Level", "Level"),
-            "`Level` is the name of the type itself; choose another name",
-        );
-    }
-
-    #[test]
-    fn error_with_the_reserved_prefix_fails_at_the_name() {
-        assert_eq!(
-            integral("domain = 1..=9, error = __Level", "__Level"),
-            "`__Level` starts with `__`, which typekin reserves for the names \
-            it generates; choose another name",
-        );
-    }
-
-    /// A chosen name equal to a generated one is free beside the type: the
-    /// generated one keeps its `__`, here the storage enum.
-    #[test]
-    fn error_named_like_the_storage_enum_keeps_it_reserved() {
-        let config =
-            "domain = 1..=9, error = LevelStorage, overlay = enum_storage";
-        let config = syn::parse_str::<Cfg>(config).unwrap();
-        let item = syn::parse_str::<ItemStruct>("struct Level(u8);").unwrap();
-        let expansion = ekran(Box::new(config), item);
-        assert!(expansion.is_ok(), "{expansion:?}");
-        let expansion = expansion.unwrap().to_string();
-
-        assert!(expansion.contains("enum __LevelStorage"), "{expansion}");
-        assert!(
-            expansion.contains("__level :: LevelStorage ;"),
-            "{expansion}"
-        );
-    }
-}
-
-#[cfg(test)]
-mod float {
-    use syn::ItemStruct;
-    use syn::parse::{
-        Parse,
-        ParseStream,
-    };
-
-    use super::check::rejected;
-    use crate::typ::numeric::cfg::Cfg;
-    use crate::typ::numeric::maker::ekran;
-
-    struct FloatCfg(Cfg);
-
-    impl Parse for FloatCfg {
-        fn parse(input: ParseStream) -> syn::Result<Self> {
-            return Cfg::parse_ieee_float(input).map(Self);
-        }
-    }
-
-    #[test]
-    fn error_named_like_the_parse_error_fails_at_the_name() {
-        let config = "domain = 0.0..=1.0, error = RatioParseError";
-        let message = rejected(
-            config,
-            "struct Ratio(f64);",
-            "RatioParseError",
-            |config: FloatCfg, item: ItemStruct| {
-                ekran(Box::new(config.0), item)
-            },
-        );
-
-        assert_eq!(
-            message,
-            "`RatioParseError` is also the name of an item typekin generates \
-            beside `Ratio`; choose another name",
-        );
-    }
-}
-
-#[cfg(test)]
 mod bitflag {
     use syn::ItemEnum;
 
@@ -177,25 +61,11 @@ mod bitflag {
     }
 
     #[test]
-    fn value_error_named_like_the_enum_fails_at_the_name() {
+    fn value_name_with_the_reserved_prefix_fails_at_the_name() {
         assert_eq!(
-            bitflag(
-                "repr = u8, integral = [domain = ..=3, error = Level]",
-                "Level"
-            ),
-            "`Level` is the name of the type itself; choose another name",
-        );
-    }
-
-    #[test]
-    fn value_error_named_like_the_value_parse_error_fails_at_the_name() {
-        let config = "repr = u8, integral = [domain = ..=3, error = \
-            LevelValueParseError]";
-
-        assert_eq!(
-            bitflag(config, "LevelValueParseError"),
-            "`LevelValueParseError` is also the name of an item typekin \
-            generates beside `Level`; choose another name",
+            bitflag("repr = u8, value_name = __Level", "__Level"),
+            "`__Level` starts with `__`, which typekin reserves for the names \
+            it generates; choose another name",
         );
     }
 }
@@ -237,47 +107,13 @@ mod packed {
     }
 
     #[test]
-    fn error_named_like_the_values_struct_fails_at_the_name() {
+    fn value_name_like_the_error_fails_at_the_name() {
+        let config = "repr = u16, overlay = error, value_name = HeaderError";
+
         assert_eq!(
-            packed("repr = u16, error = HeaderValues", "HeaderValues",),
-            "`HeaderValues` is also the name of an item typekin generates \
+            packed(config, "HeaderError"),
+            "`HeaderError` is also the name of an item typekin generates \
             beside `Header`; choose another name",
-        );
-    }
-
-    #[test]
-    fn error_named_like_the_chosen_value_name_fails_at_the_error() {
-        let config = "repr = u16, value_name = Parts, error = Parts";
-
-        assert_eq!(
-            packed(config, "Parts"),
-            "`Parts` is chosen for two items beside `Header`; choose another \
-            name",
-        );
-    }
-}
-
-#[cfg(test)]
-mod text {
-    use syn::ItemStruct;
-
-    use super::check::rejected;
-    use crate::typ::text::cfg::Cfg;
-    use crate::typ::text::maker::ekran;
-
-    #[test]
-    fn error_named_like_the_type_fails_at_the_name() {
-        let config = "domain = self::is_slug(_), error = Slug";
-        let message = rejected(
-            config,
-            "struct Slug(String);",
-            "Slug",
-            |config: Cfg, item: ItemStruct| ekran(config, item),
-        );
-
-        assert_eq!(
-            message,
-            "`Slug` is the name of the type itself; choose another name",
         );
     }
 }
@@ -326,7 +162,6 @@ mod lowercase {
         bitflag,
         numeric,
         packed,
-        text,
     };
 
     fn message(name: &str) -> String {
@@ -372,49 +207,9 @@ mod lowercase {
     }
 
     #[test]
-    fn integral_error_is_rejected_at_the_name() {
-        let message_at = rejected(
-            "domain = 1..=9, error = it",
-            "struct Level(u8);",
-            "it",
-            |config: numeric::cfg::Cfg, item: ItemStruct| {
-                return numeric::maker::ekran(Box::new(config), item);
-            },
-        );
-
-        assert_eq!(message_at, message("it"));
-    }
-
-    #[test]
-    fn text_error_is_rejected_at_the_name() {
-        let message_at = rejected(
-            "len = 1..=9, error = value",
-            "struct Name(String);",
-            "value",
-            text::maker::ekran,
-        );
-
-        assert_eq!(message_at, message("value"));
-    }
-
-    #[test]
     fn bitflag_value_name_is_rejected_at_the_name() {
         let message_at = rejected(
             "repr = u8, value_name = bits",
-            "enum Level { Read = 1 }",
-            "bits",
-            |config: bitflag::cfg::Cfg, item: ItemEnum| {
-                return bitflag::maker::ekran(Box::new(config), item);
-            },
-        );
-
-        assert_eq!(message_at, message("bits"));
-    }
-
-    #[test]
-    fn bitflag_value_error_is_rejected_at_the_name() {
-        let message_at = rejected(
-            "repr = u8, integral = [domain = ..=1, error = bits]",
             "enum Level { Read = 1 }",
             "bits",
             |config: bitflag::cfg::Cfg, item: ItemEnum| {

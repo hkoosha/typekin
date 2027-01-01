@@ -26,7 +26,7 @@ contract; choosing a `checked_*` method for a single call is a different decisio
 
 A reporting operator returns a `Result` so an expression can propagate failure with `?`. Doubling 120 gives
 `Err(Some(240))`: a caller may want the rejected value. Doubling 160 under ordinary arithmetic gives `Err(None)`: there
-is no byte to return. A named error preserves this distinction. A fold reports the first failing step, since a later
+is no byte to return. A generated error type preserves this distinction. A fold reports the first failing step, since a later
 operation could otherwise move an invalid intermediate back into range.
 
 ### When a reporting form is unnecessary

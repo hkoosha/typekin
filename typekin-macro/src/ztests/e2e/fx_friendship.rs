@@ -441,10 +441,10 @@ pub(crate) const fn probe_raw(probe: Probe) -> u8 {
 #[typekin::integral(domain = 1..=10, mapped = Make for probe_raw(Probe))]
 pub(crate) struct Level(u8);
 
-/// `try_of` reporting `error = Name`.
+/// `try_of` reporting the overlay `error`.
 #[typekin::integral(
     domain = 1..=10,
-    error = GradeError,
+    overlay = error,
     mapped = Make for probe_raw(Probe),
 )]
 pub(crate) struct Grade(u8);
@@ -578,19 +578,18 @@ pub(crate) struct CheckedNarrow(u8);
 )]
 pub(crate) struct MixedNarrow(u8);
 
-/// A narrowing friend with `error = Name`.
+/// A narrowing friend with the overlay `error`.
 #[typekin::integral(
     domain = 1..=10,
-    error = NamedNarrowError,
+    overlay = error,
     friend = Make for i16,
 )]
 pub(crate) struct NamedNarrow(u8);
 
-/// `error = Name` without validation: only a value that does not fit is
+/// The overlay `error` without validation: only a value that does not fit is
 /// rejected.
 #[typekin::integral(
-    overlay = checked,
-    error = CheckedCountError,
+    overlay = [checked, error],
     friend = Make for u64,
 )]
 pub(crate) struct CheckedCount(u8);
@@ -644,10 +643,10 @@ pub(crate) const fn offset_value(offset: Offset) -> i64 {
     return offset.0;
 }
 
-/// A signed return for an unsigned type, with `error = Name`.
+/// A signed return for an unsigned type, with the overlay `error`.
 #[typekin::integral(
     domain = 1..=10,
-    error = PositionError,
+    overlay = error,
     mapped = Make for offset_value(Offset) -> i64,
 )]
 pub(crate) struct Position(u8);

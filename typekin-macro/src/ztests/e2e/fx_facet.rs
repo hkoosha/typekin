@@ -10,10 +10,10 @@ pub(crate) struct Plain(u32);
 #[typekin::integral(domain = 1..=1023)]
 pub(crate) struct Port(u16);
 
-#[typekin::integral(domain = 1..=10, error = RetryError)]
+#[typekin::integral(domain = 1..=10, overlay = error)]
 pub(crate) struct Retry(u8);
 
-#[typekin::integral(domain = 1..=10, message = "too many retries")]
+#[typekin::integral(domain = 1..=10, error_msg = "too many retries")]
 pub(crate) struct RetryLimit(u8);
 
 /// Enum storage: `raw` decodes.

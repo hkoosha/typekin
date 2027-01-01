@@ -184,7 +184,7 @@ pub(crate) struct NonZeroRecord {
 
 /// A one-bit signed field. Its named error must be droppable in a const
 /// getter, and its domain cannot establish `non_zero`.
-#[typekin::integral(domain = -1..=0, error = SignError)]
+#[typekin::integral(domain = -1..=0, overlay = error)]
 pub(crate) struct Sign(i16);
 
 /// Proves `non_zero` and fills exactly the other 127 bits.

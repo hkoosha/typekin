@@ -40,7 +40,7 @@ sources:
   [friend proofs](within.md#implied-checks-of-make).
   Check length before scanning once for the first character outside the combined set. Attribute a rejection in
   `chars`, `forbid`, `case` order. Named errors retain the actual length or the character and its byte offset.
-  Display the character escaped. Serde reports the length or escaped character even with `error = ()`.
+  Display the character escaped. Serde reports the length or escaped character even without an error type.
 - For a private `String` with only declarative constraints, `try_push`, `try_push_str` and `+` check total length
   and scan only the suffix. Take the starting byte offset from the consumed type, never the caller; report offsets
   in the complete result. Other edits, visible fields and whole-string checks require full validation.

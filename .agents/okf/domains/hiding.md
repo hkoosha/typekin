@@ -19,16 +19,16 @@ sources:
   bare path into a dependency crate (`uuid::Uuid`) fails to resolve (write `::uuid::Uuid` or import it); `self::Result`
   names a local alias shadowing the prelude. A macro call where a path must be anchored (a discriminant `consts!()`) is
   an error, and so is a name declared there (`let`, an item, `match BASE { OTHER => 1, .. }`): a constant's pattern
-  would silently become a binding. The caller names that do exist in the module (the item, its `const` parameters, chosen
-  names such as `error = Name` and `value_name`, tree nodes) must not start with a lowercase letter
-  (`machinery::names::check_case`): generated code could not bind a variable of that name. A private field is unreachable even from the defining module. Re-anchor the item's
-  visibility one level deeper (private → `pub(super)`), never widening it. `self::`/`super::` paths in the configuration
-  and item gain one level, except inside visibilities (`pub(in …)`): those stay as written, and each consumer re-anchors
-  them where its item lands (`inner_visibility`: hidden fields, tree nodes; tree re-exports use them as written). A
-  `pub(self)` field stays private to the child. Leave string literals alone; supported attributes do not contain paths
-  in strings. Types whose names snake-case alike (`HTTPServer`, `HttpServer`) cannot be hidden in one module (both
-  declare `__http_server`, E0428). `HideIn::Off` is reachable only from typekin's own tests: an unhidden private field
-  lets the defining module store a value outside the domain, so an integer-backed type does not own it
+  would silently become a binding. The caller names that do exist in the module (the item, its `const` parameters, a
+  chosen `value_name`, tree nodes) must not start with a lowercase letter (`machinery::names::check_case`): generated
+  code could not bind a variable of that name. A private field is unreachable even from the defining module. Re-anchor
+  the item's visibility one level deeper (private → `pub(super)`), never widening it. `self::`/`super::` paths in the
+  configuration and item gain one level, except inside visibilities (`pub(in …)`): those stay as written, and each
+  consumer re-anchors them where its item lands (`inner_visibility`: hidden fields, tree nodes; tree re-exports use them
+  as written). A `pub(self)` field stays private to the child. Leave string literals alone; supported attributes do not
+  contain paths in strings. Types whose names snake-case alike (`HTTPServer`, `HttpServer`) cannot be hidden in one
+  module (both declare `__http_server`, E0428). `HideIn::Off` is reachable only from typekin's own tests: an unhidden
+  private field lets the defining module store a value outside the domain, so an integer-backed type does not own it
   (`Cfg::owns_value`) and its generated code trusts no stored value. Fn-local declarations cannot see fn-local items
   from the module; that is rustc's error, not a typekin diagnostic.
 
@@ -53,7 +53,7 @@ sources:
 - `VALUE` is a literal (also a negative one), one token such as a name, or a group in parentheses: `macro_rules!` allows
   no `expr` before `as`.
 - `__make_or_panic` (`machinery::lib::lit_constructor`) is `try_make` with a panic that carries the type's `Value`
-  message, so `message` applies. It exists exactly where `try_make` is `const`, with or without validation and under
+  message, so `error_msg` applies. It exists exactly where `try_make` is `const`, with or without validation and under
   `checked` too (ADR 0008): `Cfg::try_make_konst` decides for numbers, `TextMaker::ingress_konst` for a
   `&'static str` text. A bitflag value type that the user writes has none (`Cfg::user_declared`), nor has a `String`,
   `Box<str>` or `Arc<str>` text, whose value is no constant (ADR 0031). No flag or key configures it.

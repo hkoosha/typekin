@@ -83,8 +83,8 @@ msrv:
   stage: lanes
   script:
     - cargo fetch --locked
-    - xscript/msrv.sh --install
-    - xscript/msrv.sh
+    - xscript/compat/msrv.sh --install
+    - xscript/compat/msrv.sh
 
 unsafe-forbidden:
   stage: lanes

@@ -12,7 +12,7 @@ pub(crate) mod cfg;
 /// The calculation behind an operator or method.
 pub(crate) mod compute;
 
-/// The error types of `error = Name`.
+/// The error types of the overlay `error`.
 mod error;
 
 /// The parts for `overlay` and `without`, and the names of everything

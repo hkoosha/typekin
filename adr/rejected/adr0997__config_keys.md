@@ -1,5 +1,4 @@
-# ADR 0997: The keys `noun`, `prove`, `with` and `konst`, overlay bodies, the flag `external`, and the generated literal
-macros
+# ADR 0997: Dropped keys (`noun`, `prove`, `with`, `konst`, `error`), overlay bodies, `external`, and literal macros
 
 - Status: Rejected
 
@@ -11,20 +10,21 @@ macros
 - The generated literal macros, with `lit_name`, `lit_path` and `lit_macro`, are brittle.
 - `with` and overlay bodies do the same as overlays. Two ways to turn something on need rules about which one wins.
 - The key `konst` does the same as an overlay that is on by default.
+- The key `error` does the same as an overlay that is off by default. A free name for the error type is not needed.
 
 ## Context
 
-Nine settings of a declaration changed something that already had a good default. `noun` worded messages that name the
+Ten settings of a declaration changed something that already had a good default. `noun` worded messages that name the
 type. `prove` turned a proof that typekin attempts anyway into a demand. `without = external` replaced the shared
 methods with generated ones. `lit_name`, `lit_path` and `lit_macro` configured a macro that each type generated for its
 literals. `with` turned single flags on, and an overlay could have a body with flags of its own. `konst` was a key with
-`true` or `false`. Each worked and was tested. Most of them also reached into most macro families or emitters, so every
-change to messages, operators or friends had to consider it.
+`true` or `false`, and `error` named the error type. Each worked and was tested. Most of them also reached into most
+macro families or emitters, so every change to messages, operators or friends had to consider it.
 
 ## `noun`
 
-`noun = "words"` replaced the name of the type in failure messages. It stood beside `message`, on integers, floats,
-text, packed records and the root of a bitflag, which forwarded it to its value type:
+`noun = "words"` replaced the name of the type in failure messages. It stood beside `error_msg`, then called `message`,
+on integers, floats, text, packed records and the root of a bitflag, which forwarded it to its value type:
 
 ```rust
 #[typekin::integral(domain = 1..=10, noun = "retry limit")]
@@ -37,7 +37,7 @@ In the message for a rejected value it replaced the type and the word "value": `
 literal, not empty, without a quote or a backtick. Where `message` was also given, it worded the rejected value and
 `noun` the other messages.
 
-It is not critical feature and dropped for simpler code base. `message` words the one failure that users of an
+It is not critical feature and dropped for simpler code base. `error_msg` words the one failure that users of an
 application see: the rejection of their input. The other messages report a mistake in the program, where the name of the
 type helps more than a description. Keeping both needed two kinds of wording in every message and a rule for which one
 wins.
@@ -225,6 +225,34 @@ the old `true`, which nobody has to write. The key asked a yes-or-no question ab
 off, and a declaration that left out two things named them in two places.
 
 In `integral = [..]` of a bitflag the key was an error, and the name is still one there, in `overlay` and in `without`.
+
+## The key `error`
+
+`error = Name` generated an error type with that name. `error = ()` was the default: the rejected value, or `()`.
+Integers, floats, text and packed records took it, and for the value type of a bitflag it stood in `integral = [..]`:
+
+```rust
+#[typekin::integral(domain = ..=100, error = TooHigh)]
+struct Percent(u8);
+
+#[typekin::bitflag(repr = u8, message = "unknown access", integral = [domain = ..=3, error = AccessError])]
+enum Access {
+    Read = 1,
+    Write = 2,
+}
+```
+
+The name was one identifier. A path or another type was an error, and so was a name that already existed beside the
+type, such as `PercentParseError`, one that started with `__` or with a lowercase letter, or the same name as
+`value_name`. Almost every declaration in typekin's own tests and examples chose the name of the type with `Error`
+behind it.
+
+`overlay = error` generates the same type, and its name always is `{Type}Error`. So the key was one more way to turn a
+part on, with a name that nobody needed to choose. What is lost is that choice: an author who wants `TooHigh` writes
+`type TooHigh = PercentError;`, but documentation and compiler messages show `PercentError`. The error of a bitflag's
+value type is `AccessValueError`, and the overlay stands on the enum, beside the wording.
+
+`message` is not gone. It is called `error_msg` now, because the overlay and the wording belong to one topic.
 
 ## Consequences
 

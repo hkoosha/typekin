@@ -286,7 +286,7 @@ impl Maker {
     }
 
     /// `try_of`: like `of`, but returns an error for an invalid value. The
-    /// error is the value itself, or the enum of `error = Name`. If the value
+    /// error is the value itself, or the enum of the overlay `error`. If the value
     /// of a friend may not fit into the primitive and there is no enum, each
     /// friend has its own error type: `Some(raw)` is an invalid value, and
     /// `None` means that it doesn't fit.
@@ -1146,7 +1146,7 @@ impl Maker {
     /// `or_err`: makes the type from the result of an operation, for types
     /// under `checked`. The error says whether the result was not valid
     /// (`Some(raw)`) or whether there was none, such as after an overflow
-    /// (`None`). With `error = Name` it is that enum.
+    /// (`None`). With the overlay `error` it is that enum.
     pub(crate) fn make_or_err(&self) -> TokenStream {
         let Some(failure) = &self.ctx.failure
         else {

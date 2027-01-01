@@ -134,13 +134,13 @@ pub fn root(value: Fraction) -> Fraction {
 pub(crate) const ERROR_TYPES: Case = Case {
     name: "error_types_compile_for_a_no_std_consumer",
     source: r#"
-#[typekin::integral(domain = 1..=9, error = DigitError)]
+#[typekin::integral(domain = 1..=9, overlay = error)]
 pub struct Digit(u8);
 
-#[typekin::integral(without = konst, overlay = checked, error = CountError)]
+#[typekin::integral(without = konst, overlay = [checked, error])]
 pub struct Count(u32);
 
-#[typekin::bitflag(repr = u8, integral = [domain = ..=3, error = PermError])]
+#[typekin::bitflag(repr = u8, overlay = error, integral = [domain = ..=3])]
 pub enum Perm {
     Read = 0b01,
     Write = 0b10,
@@ -209,7 +209,7 @@ pub struct Color(&'static str);
     std = false,
     len = 1..=8,
     chars = ascii_lowercase,
-    error = SlugError,
+    overlay = error,
 )]
 pub struct Slug(&'static str);
 
@@ -298,7 +298,7 @@ pub(crate) const TEXT_ERROR: Case = Case {
     source: r#"
 use alloc::string::String;
 
-#[typekin::text(std = false, domain = {"tcp", "udp"}, error = ProtoError)]
+#[typekin::text(std = false, domain = {"tcp", "udp"}, overlay = error)]
 pub struct Proto(String);
 
 pub fn build_proto(value: &str) -> Result<Proto, ProtoError> {
@@ -322,7 +322,7 @@ use alloc::string::String;
     chars = [ascii_alphanumeric, 'é'],
     forbid = '0',
     case = lower,
-    error = CodeError,
+    overlay = error,
     friend = Make for Short,
 )]
 pub struct Code(String);
@@ -330,7 +330,7 @@ pub struct Code(String);
 #[typekin::text(std = false, len = 1..=2, chars = ascii_digit)]
 pub struct Short(String);
 
-#[typekin::text(std = false, parsed = u16, error = PortTextError)]
+#[typekin::text(std = false, parsed = u16, overlay = error)]
 pub struct PortText(String);
 
 pub fn build_code(value: &str) -> Result<Code, CodeError> {
@@ -379,7 +379,7 @@ pub struct Code(&'static str);
 #[typekin::text(std = false, len = 1..=8, friend = Make for Code)]
 pub struct BoxCode(Box<str>);
 
-#[typekin::text(std = false, domain = {"tcp", "udp"}, error = ProtoError)]
+#[typekin::text(std = false, domain = {"tcp", "udp"}, overlay = error)]
 pub struct Proto(Arc<str>);
 
 pub const HTTP: Code = typekin::lit!("http" as Code);

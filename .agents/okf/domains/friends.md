@@ -10,9 +10,9 @@ sources:
 ## Friend syntax
 
 - `friend` and `mapped` each accept one entry or a bracketed list. An entry is `[CAPABILITY + ... for] Type` under
-  `friend` and `[CAPABILITY + ... for] function(Type)` under `mapped`. Integers and floats default an omitted capability
-  to `Math`; text and bitflag's root require it. A type declared twice, under either key, is an error at the second
-  declaration in every family but standalone `friend`.
+  `friend` and `[CAPABILITY + ... for] function(Type) [-> INTEGER]` under `mapped`. Integers and floats default an
+  omitted capability to `Math`; text and bitflag's root require it. A type declared twice, under either key, is an error
+  at the second declaration in every family but standalone `friend`.
 - A `friend` is a primitive or a type that publishes its domain (`Kin`), vouched or not. It is read through `raw()`
   (`into_inner()` for text), never through `Into`. An entry without a `Kin` impl fails at the trait bound, and a
   conversion under `friend` at parse time with the `mapped` entry to write.
@@ -22,6 +22,11 @@ sources:
   Those panic, under `checked` too: the type published its values wrongly. The compile-time proofs run either way, so
   the same declarations compile with and without vouching. Never reject a `friend` for not vouching.
 - A `mapped` type is converted by the author's function and always validated in full. It takes no `Within` or `Rescale`.
+- A `mapped` function returns the raw type unless `-> INTEGER` (`Friend::returns`) names another primitive integer. rustc
+  checks both at the function: the call is typed (`identity::<INTEGER>`) before the cast, which would accept any integer.
+  Only integer-backed types take it (`CapabilityPolicy::returns`); float, text, bitflag's root and standalone `friend`
+  reject it. One that may not fit at some pointer width is for `Make` alone: `reject_lossy_returns` runs after the
+  implicit grants, because the type's own primitive holds `Rel` and `Math` by default.
 - Do not restore the obsolete `_(Type)`, `self(Type)`, `typekin`, `via`, `-> Capability` or `conv`/`cap` grammars.
 - Standalone `#[typekin::friend]` takes only `mapped`: a relation has no domain. The author selects the relation,
   capability names and protocol scope. Each capability exposes the same consuming conversion. Repeated declarations of
@@ -33,8 +38,9 @@ sources:
 - Friend conversions consume the friend and return the relation by value. Do not restore blanket forwarding through `&T`
   or `&mut T`. Friendship is an infallible contract; use Rust's `TryFrom`/`TryInto` for expected rejection.
 - Type `try_of` accepts every `Make` friend and reports the same rejection as the target's `try_make` (ADR 0024).
-  A friend whose value may not fit the raw type (`Maker::narrow_source`) reports `Option<Raw>` instead: `Some` for a
-  value that fits but is invalid, `None` for one that does not fit, and with `error = Name` `Invalid` and
+  A friend whose value may not fit the raw type (`Maker::narrow_source`), a `mapped` one with such a return type
+  included, reports `Option<Raw>` instead: `Some` for a
+  value that fits but is invalid, `None` for one that does not fit, and with the overlay `error` `Invalid` and
   `Unrepresentable`. The declaration alone decides that, so a published typekin friend counts even where all its values
   fit, unless it is `Within` or converts exactly (`Rel`, `Math`, `Bit`). Each friend's impl names its error
   (`Rejection`).

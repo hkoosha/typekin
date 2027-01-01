@@ -17,9 +17,9 @@ number be represented as a byte? Treating all three as casts would answer the fi
 admitting values that happen to fit but are not digits.
 
 Construction establishes membership in the type's domain. `try_make` preserves a rejected raw input, directly or in a
-named error (ADR 0007). Only a type without validation offers unconditional `make`. Parsing and default construction
-have the same obligation: the numeric default denotes primitive zero, not an all-zero storage pattern. A derived default
-requires known membership; runtime validation of zero is a separate, explicitly panicking choice.
+generated error type (ADR 0007). Only a type without validation offers unconditional `make`. Parsing and default
+construction have the same obligation: the numeric default denotes primitive zero, not an all-zero storage pattern. A
+derived default requires known membership; runtime validation of zero is a separate, explicitly panicking choice.
 
 The same issue arises inside a larger expression. Rust gives the result of the first `Add` its own type. That result
 could be bound to a variable, passed to another function, or used in the next addition. None of those uses can be

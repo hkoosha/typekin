@@ -9,7 +9,7 @@ pub(crate) struct EchoId(u16);
 #[typekin::limit(domain = 1..=10)]
 pub(crate) struct Retries(u8);
 
-#[typekin::limit(domain = 1..=10, error = AttemptsError)]
+#[typekin::limit(domain = 1..=10, overlay = error)]
 pub(crate) struct Attempts(u8);
 
 /// Failures are results: there is no panicking `map`.

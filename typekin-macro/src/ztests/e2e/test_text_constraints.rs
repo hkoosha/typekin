@@ -336,7 +336,7 @@ mod characters {
     }
 }
 
-/// Messages, the error type, and the default `error = ()`.
+/// Messages, the error type, and the default without one.
 #[cfg(test)]
 mod messages {
     use super::*;

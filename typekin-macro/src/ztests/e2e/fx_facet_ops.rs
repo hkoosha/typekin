@@ -49,8 +49,7 @@ pub(crate) struct Gauge(u8);
 /// The same with a named error.
 #[typekin::integral(
     domain = 1..=100,
-    overlay = checked,
-    error = MeterError,
+    overlay = [checked, error],
 )]
 pub(crate) struct Meter(u8);
 

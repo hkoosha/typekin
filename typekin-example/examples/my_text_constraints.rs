@@ -5,8 +5,7 @@ use typekin::prelude::*;
 #[typekin::text(
     len = 3..=30,
     chars = [ascii_alphanumeric, ' ', '-', '_'],
-    error = DisplayNameError,
-    overlay = unsafe,
+    overlay = [unsafe, error],
 )]
 pub struct DisplayName(String);
 

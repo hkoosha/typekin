@@ -1,4 +1,4 @@
-//! `error = Name`: the generated error enum and zero-sized errors, beside
+//! The overlay `error`: the generated error enum and zero-sized errors, beside
 //! the same types without it for today's signatures and sizes.
 
 use crate::*;
@@ -26,8 +26,7 @@ pub(crate) fn size_of_output<T>(_operation: impl FnOnce() -> T) -> usize {
 #[typekin::integral(
     domain = 200..=60000,
     friend = Make for u16,
-    error = DelayError,
-    overlay = core_overflow,
+    overlay = [core_overflow, error],
 )]
 pub(crate) struct Delay(u32);
 
@@ -39,57 +38,57 @@ pub(crate) struct Delay(u32);
 )]
 pub(crate) struct PlainDelay(u32);
 
-#[typekin::integral(domain = ..=9, error = DigitError)]
+#[typekin::integral(domain = ..=9, overlay = error)]
 pub(crate) struct Digit(u8);
 
 #[typekin::integral(domain = ..=9)]
 pub(crate) struct PlainDigit(u8);
 
-#[typekin::integral(domain = ..=9, error = WideDigitError)]
+#[typekin::integral(domain = ..=9, overlay = error)]
 pub(crate) struct WideDigit(u64);
 
 #[typekin::integral(domain = ..=9)]
 pub(crate) struct PlainWideDigit(u64);
 
-#[typekin::integral(domain = ..=9, error = HugeDigitError)]
+#[typekin::integral(domain = ..=9, overlay = error)]
 pub(crate) struct HugeDigit(u128);
 
 #[typekin::integral(domain = ..=9)]
 pub(crate) struct PlainHugeDigit(u128);
 
-#[typekin::ieee_float(domain = 0.0..=1.0, error = RatioError)]
+#[typekin::ieee_float(domain = 0.0..=1.0, overlay = error)]
 pub(crate) struct Ratio(f64);
 
 #[typekin::ieee_float(domain = 0.0..=1.0)]
 pub(crate) struct PlainRatio(f64);
 
 /// `NonZero` storage of each width.
-#[typekin::integral(domain = 1..=9, error = Slot8Error)]
+#[typekin::integral(domain = 1..=9, overlay = error)]
 pub(crate) struct Slot8(u8);
 
 #[typekin::integral(domain = 1..=9)]
 pub(crate) struct PlainSlot8(u8);
 
-#[typekin::integral(domain = 1..=9, error = Slot32Error)]
+#[typekin::integral(domain = 1..=9, overlay = error)]
 pub(crate) struct Slot32(u32);
 
 #[typekin::integral(domain = 1..=9)]
 pub(crate) struct PlainSlot32(u32);
 
-#[typekin::integral(domain = 1..=9, error = Slot64Error)]
+#[typekin::integral(domain = 1..=9, overlay = error)]
 pub(crate) struct Slot64(u64);
 
 #[typekin::integral(domain = 1..=9)]
 pub(crate) struct PlainSlot64(u64);
 
-#[typekin::integral(domain = 1..=9, error = Slot128Error)]
+#[typekin::integral(domain = 1..=9, overlay = error)]
 pub(crate) struct Slot128(u128);
 
 #[typekin::integral(domain = 1..=9)]
 pub(crate) struct PlainSlot128(u128);
 
 /// A callback, generic.
-#[typekin::integral(domain = self::is_even(_), error = TaggedError)]
+#[typekin::integral(domain = self::is_even(_), overlay = error)]
 pub(crate) struct Tagged<D>(u8);
 
 // -----------------------------------------------------------------------------
@@ -98,10 +97,9 @@ pub(crate) struct Tagged<D>(u8);
 /// Validated: both variants.
 #[typekin::integral(
     without = konst,
-    overlay = checked,
+    overlay = [checked, error],
     domain = ..=1000,
     friend = Make for u16,
-    error = GaugeError,
 )]
 pub(crate) struct Gauge(u32);
 
@@ -116,35 +114,33 @@ pub(crate) struct PlainGauge(u32);
 /// A float fold passing the enum on.
 #[typekin::ieee_float(
     without = konst,
-    overlay = [checked, sum_ops],
+    overlay = [checked, sum_ops, error],
     domain = 0.0..=1.0,
-    error = PortionError,
 )]
 pub(crate) struct Portion(f64);
 
 /// Unvalidated: `Arithmetic` only.
-#[typekin::integral(without = konst, overlay = checked, error = CountError)]
+#[typekin::integral(without = konst, overlay = [checked, error])]
 pub(crate) struct Count(u32);
 
 #[typekin::integral(without = konst, overlay = checked)]
 pub(crate) struct PlainCount(u32);
 
-#[typekin::integral(overlay = checked, domain = ..=100, error = Gauge8Error)]
+#[typekin::integral(overlay = [checked, error], domain = ..=100)]
 pub(crate) struct Gauge8(u8);
 
 #[typekin::integral(overlay = checked, domain = ..=100)]
 pub(crate) struct PlainGauge8(u8);
 
-#[typekin::integral(overlay = checked, domain = ..=100, error = Gauge64Error)]
+#[typekin::integral(overlay = [checked, error], domain = ..=100)]
 pub(crate) struct Gauge64(u64);
 
 #[typekin::integral(overlay = checked, domain = ..=100)]
 pub(crate) struct PlainGauge64(u64);
 
 #[typekin::integral(
-    overlay = checked,
+    overlay = [checked, error],
     domain = ..=100,
-    error = Gauge128Error,
 )]
 pub(crate) struct Gauge128(u128);
 
@@ -152,7 +148,7 @@ pub(crate) struct Gauge128(u128);
 pub(crate) struct PlainGauge128(u128);
 
 /// `NonZero` storage under `checked`.
-#[typekin::integral(overlay = checked, domain = 1..=100, error = StretchError)]
+#[typekin::integral(overlay = [checked, error], domain = 1..=100)]
 pub(crate) struct Stretch(u32);
 
 #[typekin::integral(overlay = checked, domain = 1..=100)]
@@ -160,9 +156,8 @@ pub(crate) struct PlainStretch(u32);
 
 /// Const operators passing the enum on.
 #[typekin::integral(
-    overlay = checked,
+    overlay = [checked, error],
     domain = 1..=100,
-    error = ConstScoreError,
 )]
 pub(crate) struct ConstScore(u8);
 
@@ -178,10 +173,9 @@ pub(crate) const CONST_SCORE_SUM: Result<ConstScore, ConstScoreError> = {
 /// `produce` outputs.
 #[typekin::integral(
     without = konst,
-    overlay = checked,
+    overlay = [checked, error],
     domain = ..=1000,
     produce = Self::is_large(_) -> bool,
-    error = LargeError,
 )]
 pub(crate) struct Large(u32);
 
@@ -207,10 +201,9 @@ impl PlainLarge {
 
 #[typekin::integral(
     without = konst,
-    overlay = checked,
+    overlay = [checked, error],
     domain = ..=1000,
     produce = Self::widened(_) -> u64,
-    error = WidenedError,
 )]
 pub(crate) struct Widened(u32);
 
@@ -236,10 +229,9 @@ impl PlainWidened {
 
 #[typekin::integral(
     without = konst,
-    overlay = checked,
+    overlay = [checked, error],
     domain = ..=1000,
     produce = Self::successor(_) -> core::num::NonZeroU64,
-    error = SuccessorError,
 )]
 pub(crate) struct Successor(u32);
 
@@ -266,16 +258,16 @@ impl PlainSuccessor {
 // -----------------------------------------------------------------------------
 // Text, bitflag, packed
 
-#[typekin::text(domain = self::is_slug(_), error = SlugError)]
+#[typekin::text(domain = self::is_slug(_), overlay = error)]
 pub(crate) struct Slug(String);
 
 #[typekin::text(domain = self::is_slug(_))]
 pub(crate) struct PlainSlug(String);
 
-#[typekin::text(domain = {"tcp", "udp"}, error = ProtoError)]
+#[typekin::text(domain = {"tcp", "udp"}, overlay = error)]
 pub(crate) struct Proto(String);
 
-#[typekin::bitflag(repr = u8, integral = [domain = ..=3, error = PermError])]
+#[typekin::bitflag(repr = u8, overlay = error, integral = [domain = ..=3])]
 pub(crate) enum Perm {
     Read = 1,
     Write = 2,
@@ -287,7 +279,7 @@ pub(crate) enum PlainPerm {
     Write = 2,
 }
 
-#[typekin::packed(repr = u16, error = HeaderError)]
+#[typekin::packed(repr = u16, overlay = error)]
 pub(crate) struct Header {
     #[bits(0..4)]
     pub(crate) digit: Digit,

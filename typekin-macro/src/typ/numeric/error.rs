@@ -1,5 +1,5 @@
-//! The error types of `error = Name`. `Name` is an enum that says why a value
-//! could not be made. `{Type}ParseError` is the error of `parse()`.
+//! The error types of the overlay `error`. `{Type}Error` is an enum that says why
+//! a value could not be made. `{Type}ParseError` is the error of `parse()`.
 //!
 //! The error only stores the invalid number. The message is put together when
 //! it is printed.

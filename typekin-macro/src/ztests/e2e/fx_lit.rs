@@ -81,7 +81,7 @@ pub(crate) const HTTPS: Port = lit!(443 as Port);
 #[typekin::text(len = 1..=8, chars = ascii_lowercase)]
 pub(crate) struct ChipName(&'static str);
 
-#[typekin::text(domain = {"tcp", "udp"}, error = ProtoError)]
+#[typekin::text(domain = {"tcp", "udp"}, overlay = error)]
 pub(crate) struct Proto(&'static str);
 
 pub(crate) const fn even_len(value: &str) -> bool {

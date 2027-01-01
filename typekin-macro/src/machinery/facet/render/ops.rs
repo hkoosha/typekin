@@ -557,7 +557,7 @@ fn aspects(variant: Variant) -> TokenStream {
         /// A type whose operators report failure (the `checked` overlay,
         /// ADR 0008): the error a failing operator returns.
         pub #konst trait Reported: #typekin {
-            /// `Option<Raw>`, or the enum of `error = Name`.
+            /// `Option<Raw>`, or the enum of the overlay `error`.
             type OpError;
 
             /// The error of a rejected raw result (`Some`) or of no result

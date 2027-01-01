@@ -14,7 +14,7 @@ pub(crate) struct Frame {
 }
 
 /// A named error.
-#[typekin::packed(repr = u8, error = PacketError)]
+#[typekin::packed(repr = u8, overlay = error)]
 pub(crate) struct Packet {
     #[bits(0..3)]
     pub(crate) gauge: Gauge,

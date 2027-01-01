@@ -145,8 +145,10 @@ pub(crate) trait HideCfg {
     /// Whether the type is hidden.
     fn hide_in(&self) -> &HideIn;
     /// The names that you chose for other generated types, such as
-    /// `error = PortError`.
-    fn chosen(&self) -> Vec<&Ident>;
+    /// `value_name = Access`.
+    fn chosen(&self) -> Vec<&Ident> {
+        return Vec::new();
+    }
 }
 
 /// Names that work everywhere without an import. They get no `super::`, because

@@ -1,10 +1,10 @@
 // Expanded by `just expand`: generated code as source, which lints
 // typekin's macro output is exempt from would otherwise reach.
 #![allow(clippy::all, unused, non_shorthand_field_patterns)]
-//! `error = Name`: generated error types instead of the raw value and `()`,
+//! `overlay = error`: generated error types instead of the raw value and `()`,
 //! each with a fixed message that names the type and its validation. The
 //! message is static; `Display` appends the rejected value after `: ` and
-//! names the function that rejects it. `message`
+//! names the function that rejects it. `error_msg`
 //! words the rejection for your users.
 
 #![cfg_attr(
@@ -7854,7 +7854,7 @@ fn main() {
         "IntervalMs: value not in 200..=60000: 70000",
     );
 
-    // `message` replaces the fixed part.
+    // `error_msg` replaces the fixed part.
     let limit = RetryLimit::try_make(50).unwrap_err();
     assert_eq!(limit.to_string(), "retries must be 1 to 10: 50");
 

@@ -11,12 +11,13 @@ sources:
 
 Run project commands from the workspace root. Use rustup with the named toolchain, Cargo and locked dependencies. Cargo writes build output under `target/`, can fetch dependencies, and runs build scripts and macros. These checks do not regenerate tracked files. Commands describe available checks, not recorded passes.
 
-Typekin's `nightly` feature and the variable `TYPEKIN_UNSAFE` count for the whole build, so a test sees one of three [lanes](governance/testing.md#feature-lanes): neither, `--features nightly`, or `--features nightly` with `TYPEKIN_UNSAFE=always_required`. Add them to a command below to run it in another lane, and name both packages (`-p typekin-macro -p typekin`): with `typekin-macro` alone the facade misses the feature. Changing the variable rebuilds `typekin-macro` and everything that depends on it.
+Typekin's `nightly` feature and the variable `TYPEKIN_UNSAFE` count for the whole build, so a test sees one of three [lanes](governance/testing.md#feature-lanes): neither, `--features nightly`, or `--features nightly` with `TYPEKIN_UNSAFE=always_required`. Add them to a command below to run it in another lane. The `nightly` features of `typekin-macro` and `typekin` enable each other. Changing the variable rebuilds `typekin-macro` and everything that depends on it.
 
 | Scope | Invocation | Coverage and prerequisites |
 | --- | --- | --- |
 | [Text append rejection](domains/project.md#example-a-forbidden-character-appended-to-a-string) | `cargo +nightly test --locked -p typekin-macro -p typekin --test e2e -- test_text_constraints::appending::push_reports_forbid --exact` | Expect one test. The macro crate's dev dependency enables `facet_std` and `facet_serde`. |
 | Macro analysis or diagnostics | `cargo +nightly test --locked -p typekin-macro -p typekin --lib -- t_domain_prover::` | Proof sweeps; replace the filter with the affected unit module, e.g. `t_facet_gen::` for facet freshness. |
+| Documentation examples | `cargo +nightly test --locked --workspace --doc` | Every doctest. A plain `cargo test` skips those of `typekin-macro` (`doctest = false`). They must pass in every lane and, without the feature, on stable. |
 | Downstream behavior | `cargo +nightly test --locked -p typekin-macro -p typekin --test e2e -- test_text_constraints::` | Substitute the affected module. Check actual test counts. |
 | Behavior that needs the feature | `cargo +nightly test --locked -p typekin-macro -p typekin --features nightly --test e2e -- <filter>` | Without the feature the gated modules do not exist and the filter matches nothing. |
 | Every type with `unsafe` | `TYPEKIN_UNSAFE=always_required cargo +nightly test --locked -p typekin-macro -p typekin --features nightly --test e2e -- <filter> --skip unsafe_off::` | The `unsafe_off` modules state what types without the overlay do, so they fail here. |
@@ -59,13 +60,12 @@ Use `just` and Bash from the root. `TYPEKIN_NIGHTLY` selects the nightly for tes
 - `just test` runs format, Clippy and every test, in all three lanes (slow tests only in the first, `unsafe_off` modules not in the third). `just test-lane FEATURES POLICY` runs Clippy and the tests of one lane, where `POLICY` is the value of `TYPEKIN_UNSAFE`, e.g. `just test-lane nightly always_required -- some_module::`; the first lane is `just test-lane '' ''`. `just test-fast` runs the tests that are [not marked slow](governance/testing.md#fast-and-slow-tests) in every lane, `just test-slow` the others. `just test-baseline` uses the dated nightly from `justfile`. Run only the lanes needed.
 - `just msrv` checks downstream MSRV consumers. `just compat-mixed` exercises modes together. `just compat-latest-deps` resolves newer dependencies in a copy and may need network access.
 - For a declaration, a scratch snippet, an LLVM probe or a before/after comparison use [generated code inspection](recipes/inspect-generated.md). Snippet tools require Python 3.
-- `python3 xscript/float_cmp_bench.py` compares NaN-free `ieee_float` ordering with equality followed by `total_cmp` on
-  the host. Add `--asm --levels 3` for the four assembly targets instead. Both use the offline scratch crate tools.
-- `python3 xscript/benchmarks/proof_forms/bench.py` compares the compile time of `Within` and `Rescale` proofs across
-  revisions. Its `README.md` holds the cases and results. A full run takes minutes: narrow it with `--revs`, `--cases`.
-- `python3 xscript/hot_same/inline.py` and `xscript/hot_map/inline.py` measure what inlining `hot::same` and
-  `hot::rescale` of `typekin-proof` is worth, `xscript/hot_same/bench.py` ways to compare texts, and
-  `xscript/hot_map_exact/bench.py` `hot::rescale` against the same calculation in `u128`. The `README.md` beside each holds the results: measure again when changing the
+- Scripts whose name ends in `.OUTDATED` no longer work as they describe, such as
+  `xscript/benchmarks/float_cmp_bench.py.OUTDATED` and `xscript/benchmarks/proof_forms/bench.py.OUTDATED`. Do not use
+  them as checks. The `README.md` in `proof_forms/` still holds the results.
+- `python3 xscript/benchmarks/hot_same/inline.py` and `xscript/benchmarks/hot_map/inline.py` measure what inlining `hot::same` and
+  `hot::rescale` of `typekin-proof` is worth, `xscript/benchmarks/hot_same/bench.py` ways to compare texts, and
+  `xscript/benchmarks/hot_map_exact/bench.py` `hot::rescale` against the same calculation in `u128`. The `README.md` beside each holds the results: measure again when changing the
   function.
 - Run the affected slow module instead of the whole suite: `just test-fixtures`
   (compile-fail and compile-pass cases, which proof functions run at runtime (`test_hot_slow`), `no_std`, pointer widths; tens of seconds warm),

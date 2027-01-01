@@ -123,7 +123,7 @@ with the proof, the same as raw addition, and ten with the check ([ADR 0005](adr
 | `// the low 6 bits` | `packed` with `#[bits(0..6)]` | a typed field; a type that may not fit is a compile error |
 | `// never NaN` | `normalized_float` | `Eq`, `Ord`, and `Hash`: a float that can be a map key |
 | `// 3 to 30 letters or digits` | `text(len = 3..=30, chars = [ascii_alphanumeric])` | one pass, no allocation of its own; edits are checked again |
-| `/// Valid: 200..=60000` | `domain = 200..=60000, error = Name` | the rustdoc paragraph and the error text come from the rule |
+| `/// Valid: 200..=60000` | `domain = 200..=60000, overlay = error` | the rustdoc paragraph and the error text come from the rule |
 
 `integral` and `domain` are described under [What a type holds](#what-a-type-holds-domain), and the overlays, from
 `saturating` to `counter`, under [Integral production and overlays](#integral-production-and-overlays). The other kinds
@@ -224,7 +224,7 @@ fn main() {
 ```
 
 Integral types also implement `FromStr`. Parsing first uses the wrapped primitive's parser and then applies the same
-validation; either failure returns `Err(())`, or the zero-sized `{Type}ParseError` with `error = Name`. Use
+validation; either failure returns `Err(())`, or the zero-sized `{Type}ParseError` with `overlay = error`. Use
 `without = from_str` to omit this implementation.
 
 An unvalidated integral has raw `make`. Configuring `domain` suppresses that constructor and exposes
@@ -298,18 +298,22 @@ clamping constructor. Floats have only `make_clamped`, which panics on NaN.
 
 ### Error types
 
-`error = Name` replaces the raw value and `()` in the fallible results with generated types: the enum `Name`
+`overlay = error` replaces the raw value and `()` in the fallible results with generated types: the enum `{Type}Error`
 (`Invalid(Raw)`, `Unrepresentable` with a friend whose value may not fit the raw type, and `Arithmetic` under `checked`)
 for `try_make`, `try_map`, `try_of`, and `checked` operators, and the zero-sized `{Type}ParseError` for `FromStr`. Each
-has `message()`, `Display`, and `core::error::Error`, and no `Result` grows. `message = "retries must be 1 to 10"` words
-the rejection of a value for your users.
+has `message()`, `Display`, and `core::error::Error`, and no `Result` grows. The names are fixed: the error of `Level`
+is `LevelError`. On a `bitflag`, the overlay belongs on the macro itself and is for the value type, so the error of
+`PermValue` is `PermValueError`.
+
+`error_msg = "retries must be 1 to 10"` words the rejection of a value for your users. It works with and without
+`overlay = error`, since panics, `lit!`, and Serde report a rejection too.
 
 Where several checks can fail, the error names the one that did. A numeric error finds it when asked, by running the
 checks again: `Display` and `rejected_by()`, which returns the function's name. Text has a variant per function, named
 after it: `UsernameError::IsShort` for `self::is_short(_)`.
 
 ```rust
-#[typekin::integral(domain = 200..=60000, error = IntervalMsError)]
+#[typekin::integral(domain = 200..=60000, overlay = error)]
 pub struct IntervalMs(u32);
 
 fn main() {
@@ -394,7 +398,7 @@ fn main() {
   `type u8 = u16`) never collide with them. Beside a parameter of your own, as in `struct W<T>`, the generated one is
   `__T`.
 - Names of yours that move into the module must not start with a lowercase letter, as generated locals do: the type's,
-  its `const` parameters', the nodes' of an embedded `tree`, and those you choose (`error = Name`, `value_name`). A
+  its `const` parameters', the nodes' of an embedded `tree`, and those you choose (`value_name`). A
   chosen name must also not start with `__` or repeat another name generated beside the type.
 - Callbacks, friend types, and private helpers of the defining module resolve as usual: the expansion writes `is_port`
   as `super::is_port`, and adjusts `self::` and `super::` paths in the configuration and item for the extra level. Names
@@ -875,12 +879,12 @@ use std::time::Duration;
 #[typekin::integral(domain = ..=100)]
 pub struct Percent(u8);
 
-const fn minutes(it: Duration) -> u16 { (it.as_secs() / 60) as u16 }
+const fn minutes(it: Duration) -> u64 { it.as_secs() / 60 }
 
 #[typekin::integral(
     domain = ..=1000,
     friend = [Make + Rel for Percent, u16],
-    mapped = Make for self::minutes(Duration),
+    mapped = Make for self::minutes(Duration) -> u64,
 )]
 pub struct Score(u16);
 
@@ -889,7 +893,9 @@ fn main() {
     assert_eq!(Score::of(Percent::try_make(7).unwrap()).raw(), 7);
     // The result of `minutes` is always checked.
     assert_eq!(Score::of(Duration::from_secs(120)).raw(), 2);
-    assert!(Score::try_of(Duration::from_secs(60 * 1001)).is_err());
+    assert_eq!(Score::try_of(Duration::from_secs(60 * 1001)).unwrap_err(), Some(1001));
+    // As a `u16`, 65536 would be a valid 0.
+    assert_eq!(Score::try_of(Duration::from_secs(60 * 65_536)).unwrap_err(), None);
 }
 ```
 
@@ -897,7 +903,12 @@ The syntax is `[CAPABILITY + ... for] TYPE`, one entry or a bracketed list, with
 under `mapped`. Without a capability, integers and floats grant `Math`; text needs `Make` and a bitflag's root needs
 `Bit`. `of` panics on an invalid value and `try_of` returns `try_make`'s error. For an integer friend whose value may
 not fit the raw type, the error is an `Option`: `Some` holds the rejected raw value, and `None` means that the value
-does not fit. A named error has `Unrepresentable` instead.
+does not fit. With `overlay = error` it is `Unrepresentable` instead.
+
+The function returns the raw type, and rustc rejects any other. To return another integer, as `minutes` does, declare it
+after `->`: `FUNCTION(TYPE) -> INTEGER`. Its value is tested before the cast, so prefer this to a cast in your function,
+which can turn an invalid value into a valid one before typekin sees it. Only `Make` takes an integer that may not fit,
+so name it: the default is `Math`. Only integer types accept a return type, a bitflag's root not included.
 
 A `friend` must publish its values. That is a primitive, whose domain is its whole type, or a type that implements
 `IntKin`, `FloatKin`, or `TextKin`, as every typekin type does. Its value is its own `raw()`, or for text
@@ -911,7 +922,8 @@ is, is known at compile time.
 - `Make` skips validation where a vouched friend's domain proves the target's, and otherwise validates all of it. Your
   own functions and `parsed` always run. A value that the raw type cannot hold is rejected before the cast.
 - `Rel`, `Math`, and `Bit` have no way to reject a value, so rustc proves that every value of the friend fits the raw
-  type. A float target needs that for `Make` too, since a rounded value would be another number.
+  type, and a declared return type must always fit it. A float target needs that for `Make` too, since a rounded value
+  would be another number.
 
 Text takes other text types the same way, whatever owns the text:
 
@@ -1227,7 +1239,7 @@ fn main() {
 }
 ```
 
-All three take the integral configuration (`domain`, `error`, `friend`, `without`, `produce`, `tree`, and
+All three take the integral configuration (`domain`, `error_msg`, `friend`, `without`, `produce`, `tree`, and
 `overlay` with `int`, `point`, `checked`, `unsafe`, and the features of floats) and add `math`. Ranges, listed values,
 and multiples in a float `domain` reject NaN; their complements admit it (`!{0.5}`). There is no `>`: `0.0.. & !{0.0}`
 accepts the positive values and compiles to `> 0.0`.
@@ -1351,7 +1363,7 @@ The catches:
   match arm compiles.
 - A `domain` of literals lists every value and excludes functions, the declarative constraints, and `parsed`.
 - A failure message names the key, never its characters (`DisplayName: character not allowed by chars`); with
-  `error = Name`, the error's `Display` appends the first rejected character or the length found.
+  `overlay = error`, the error's `Display` appends the first rejected character or the length found.
 - `parsed()` panics when a text its `FromStr` once accepted no longer parses, so `T::from_str` must be deterministic.
   `parsed` beside a `&'static str` owner's `const` `try_make` is an error.
 
@@ -1371,8 +1383,9 @@ complement of a set of flags is `!`), no `+`, `-`, `*`, `/`, or `%`, no conversi
 crate's where it has one: `all`, `union`, `intersection`, `difference`, `symmetric_difference`, `intersects`,
 `insert`/`remove`/`toggle`, `truncate`, and the by-value `inserted`/`removed`/`toggled`/`truncated`.
 
-The enum takes the features `debug`, `display`, and `hash`, and the overlay `unsafe`, which also covers its value type
-(see [Generated `unsafe` code](#generated-unsafe-code)). `display` is for both types. Everything else about the value
+The enum takes the features `debug`, `display`, `error`, `hash`, and `konst`, and the overlay `unsafe`, which also
+covers its value type (see [Generated `unsafe` code](#generated-unsafe-code)). `display` and `konst` are for both types,
+and `error` is for the value type. Everything else about the value
 type is set in `integral = [...]`, where `without` has the last word for it.
 
 ### Example
@@ -1633,6 +1646,7 @@ that the macro knows, also those of single parts.
 | `konst` | | on | on | on | on | on |
 | `display` | | off | off | on | off | — |
 | `serde` | `serialize`, `deserialize` | off | off | off | — | off |
+| `error` | | off | off | off | off | off |
 | `primitive_left` | | off | off | — | — | — |
 | `core_overflow` | `core_wrapping`, `core_saturating`, `core_overflowing`, `core_strict` | off | no | — | — | — |
 | `core_ascii` | | off, only `u8` | no | — | — | — |
@@ -1658,8 +1672,9 @@ that the macro knows, also those of single parts.
   are impossible, the type gets the others: an `ieee_float` that can hold NaN has `PartialEq` but not `Eq`. What is only
   on by default is left out silently.
 - **Roles** such as `nominal` turn some groups off. Name the group after the role to bring it back.
-- **Inside `integral = [...]`** of a bitflag, the names are those of integers, except `konst`. The value type is a set
-  and no number, so it has no arithmetic, no exponent formats, and of the `core_*` groups only `core_bits`.
+- **Inside `integral = [...]`** of a bitflag, the names are those of integers, except `konst` and `error`. The value
+  type is a set and no number, so it has no arithmetic, no exponent formats, and of the `core_*` groups only
+  `core_bits`.
 - **`text`** always has `PartialOrd` and `Ord`. So without `partial_eq` or `eq` you have to write that trait yourself.
 - **`tree`** has no overlays. Its `without` takes `clone`, `copy`, `debug`, `default`, `partial_eq`, `eq`, `hash`,
   `partial_ord`, and `ord`.

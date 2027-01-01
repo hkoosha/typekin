@@ -1,4 +1,4 @@
-// What a stepped domain costs at runtime, for `xscript/asm_probe.py`.
+// What a stepped domain costs at runtime, for `xscript/snippets/asm_probe.py`.
 
 #[typekin::integral(domain = mul(2) | mul(3))]
 pub struct Either(u32);

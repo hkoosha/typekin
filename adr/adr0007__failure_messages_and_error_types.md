@@ -31,12 +31,24 @@ the input identifiable without imposing formatting on an ordinary validation fai
 
 A caller trying a fallback may discard the error immediately. A caller propagating it with `?` into a general error type
 needs more than a bare number, but not a copy of the message with each number. These two uses account for the difference
-between the default and named forms.
+between the default and a generated error type.
 
 Returned errors carry data rather than the explanation. By default that means the rejected raw number, an optional
 number when arithmetic itself can fail (ADR 0008) or a friend's value may not fit the primitive (ADR 0024), or `()` when
-there is no payload. `error = Name` gives the declaration its own concrete `core::error::Error` with a static
-`message()`. Naming a numeric failure preserves the size of its result; a failure without data needs no storage.
+there is no payload. The overlay `error` gives the declaration its own concrete `core::error::Error` with a static
+`message()`. Such a type for a numeric failure preserves the size of its result; a failure without data needs no
+storage.
+
+Whether to have an error type is a yes-or-no question, so it is an overlay (ADR 0014). Its name is not a question at
+all: the error of `Level` is `LevelError`. Whoever reads a signature then knows which type failed, and whoever writes
+one needs no lookup. An author who needs another name can write `type BadLevel = LevelError;`. The parsing error,
+`LevelParseError`, already worked like this.
+
+The wording is separate, in `error_msg`. It is not part of the error value, which holds the rejected number. It also
+applies where there is no error type, since a panic and a deserializer explain a rejection too.
+
+The flags of a bitflag and their value type are two types, but only the value type rejects anything. So the overlay is
+written once, on the enum beside `error_msg`, and the error carries the name of the value type.
 
 The distinction between retaining data and collecting a report is measurable. In the original integer probe, adding a
 backtrace turned an eight-byte result into a 56-byte result returned through memory. Even a caller that immediately took
@@ -58,9 +70,9 @@ the value now, the next one would get the blame. Such an error names only the se
 `rejected_by()`.
 
 **Text (G4).** Retaining an input buffer can cost more than explaining its rejection, so a text error cannot ask again.
-It records the failure instead: a named error identifies the first failed constraint and its location where applicable,
-the function by a variant of its name, or carries a parser's error, which can enlarge the result. Checks of text are
-mostly loops, which seldom join. Without a named error the caller gets `()` even when a deserializer can name the check.
+It records the failure instead: a generated error identifies the first failed constraint and its location where
+applicable, the function by a variant of its name, or carries a parser's error, which can enlarge the result. Checks of
+text are mostly loops, which seldom join. Without one the caller gets `()` even when a deserializer can name the check.
 
 ## Rejected alternatives
 
@@ -70,6 +82,10 @@ mostly loops, which seldom join. Without a named error the caller gets `()` even
   constructors, logs and deserialization.
 - **Messages, call sites or backtraces stored in each error.** Capture and storage costs apply even to a discarded
   error. The application knows which context matters.
+- **A free name for the error type, `error = TooHigh`.** The name has to be looked up, and it can clash with the other
+  names beside the type, which needs rules and diagnostics of its own. An alias does the same (ADR 0997).
+- **The wording as a part of the error, `error = LevelError("words")`.** It looks like a value that holds the text, and
+  it leaves a type without an error type no natural place for its wording.
 - **One caller-supplied or crate-wide error.** Unrelated payloads can enlarge small results, and generic conversions
   introduce bounds into constant construction.
 - **Reasons returned by the author's functions**, `check(_) -> Reason`. The macro cannot see what a function returns, so

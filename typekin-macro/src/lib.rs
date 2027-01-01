@@ -1,3 +1,20 @@
+// With `nightly`, generated code needs these in every crate that declares a
+// type, and each doctest is one.
+#![cfg_attr(
+    feature = "nightly",
+    doc(test(attr(feature(
+        const_clone,
+        const_cmp,
+        const_convert,
+        const_default,
+        const_destruct,
+        const_ops,
+        const_trait_impl,
+        const_unsigned_bigint_helpers,
+        derive_const
+    ))))
+)]
+
 extern crate core;
 
 use syn::{
@@ -60,8 +77,8 @@ mod ztests;
 ///     for example when validation calls a runtime function. Numeric `raw`,
 ///     unvalidated `make` and `try_make`, required constants, and compile-time
 ///     proofs remain. Typekin never downgrades a call to fit a callback.
-/// - `domain = SET`, `domain = FUNCTIONS`, or `domain = SET & FUNCTIONS`, and
-///   `error = () | Name`. `SET` combines ranges, rosters (`{1, 3}`), multiples (`mul(3)`), and
+/// - `domain = SET`, `domain = FUNCTIONS`, or `domain = SET & FUNCTIONS`.
+///   `SET` combines ranges, rosters (`{1, 3}`), multiples (`mul(3)`), and
 ///   integer functions (`abs in ..=3`, `abs !in ..=3`, `count_ones in {1}`,
 ///   `ilog2 in 3..=5`, `is_power_of_two`) with `!`, `&`, `|`, and parentheses:
 ///   `domain = (1..12 | 87..) & !{10} & !mul(3)`. `FUNCTIONS` are your own,
@@ -84,7 +101,7 @@ mod ztests;
 ///   (below)
 /// - `tree = NODE | [NODE | without = TRAITS, ...]`
 /// - `round = half_away | floor | ceil`: how `Rescale` friends round
-/// - `message = "words"`: the rejection of a value in your own words (below)
+/// - `error_msg = "words"`: the rejection of a value in your own words (below)
 ///
 /// The Cargo feature `nightly` of `typekin` changes the generated code of
 /// every typekin type in the build, since Cargo unifies features. It lets the
@@ -200,27 +217,28 @@ mod ztests;
 /// Panics name the type, what failed, and the validation as written, as
 /// literals fixed at expansion: `IntervalMs: value not in 200..=60000`,
 /// `Ticket: arithmetic overflow`. A panic is that literal alone, never
-/// formatted and never carrying the value. `error = Name` generates error
+/// formatted and never carrying the value. `overlay = error` generates error
 /// types for the fallible results instead of the raw value and `()`,
-/// without growing any `Result`: the enum `Name` (`Invalid(Raw)` where there
+/// without growing any `Result`: the enum `{Type}Error` (`Invalid(Raw)` where there
 /// is validation, `Unrepresentable` with a friend whose value may not fit
 /// the raw type, `Arithmetic` under `checked`) for `try_make`,
 /// `try_map`, `try_of`, and operators under `checked`, and the zero-sized
-/// `{Type}ParseError` for `FromStr`. `try_into_*` keeps `()`. Each has
+/// `{Type}ParseError` for `FromStr`. Both names are fixed. `try_into_*` keeps `()`. Each has
 /// `message()`, the panic literal, `Display`, and `core::error::Error`;
-/// `error = Name` without anything to reject is an error. Every message
+/// `overlay = error` without anything to reject is an error. Every message
 /// starts with that literal, and context only follows it after `: `: the
 /// enum's `Display` appends the rejected value, and so does the rejection of
 /// `overlay = serde`. Typekin's words never contain a quote or a backtick, so a
 /// message can be matched with `starts_with` and embedded in a quoted field.
 ///
-/// `message = "retries must be 1 to 10"` words the rejection of a value for
+/// `error_msg = "retries must be 1 to 10"` words the rejection of a value, with or
+/// without `overlay = error`, for
 /// your users: what `try_make`'s error, `of`, `lit!`, and Serde report. It replaces
 /// the whole literal (`RetryLimit: value not in 1..=10`); the other messages
 /// keep the type's name. It is a literal without a quote or a backtick.
 ///
 /// ```
-/// #[typekin::integral(domain = 200..=60000, error = IntervalMsError)]
+/// #[typekin::integral(domain = 200..=60000, overlay = error)]
 /// struct IntervalMs(u32);
 ///
 /// let rejected = IntervalMs::try_make(70000).unwrap_err();
@@ -234,8 +252,8 @@ mod ztests;
 ///
 /// #[typekin::integral(
 ///     domain = 1..=10,
-///     message = "retries must be 1 to 10",
-///     error = RetryLimitError,
+///     error_msg = "retries must be 1 to 10",
+///     overlay = error,
 /// )]
 /// struct RetryLimit(u8);
 ///
@@ -309,7 +327,7 @@ mod ztests;
 /// `1..9 | self::check(_)` and `!self::check(_)` are errors. The set is
 /// checked first, wherever it is written, then the functions in order.
 ///
-/// With `error = Name`, `rejected_by()` and `Display` name the first check
+/// With `overlay = error`, `rejected_by()` and `Display` name the first check
 /// that rejects the value. They run the checks again to find it, so
 /// validation itself pays nothing. For a function that has changed its
 /// answer since, `Display` lists every check, as `message()` always does.
@@ -324,7 +342,7 @@ mod ztests;
 ///
 /// #[typekin::integral(
 ///     domain = 100..=999 & self::has_known_prefix(_) & Self::is_assigned(_),
-///     error = ExtensionError,
+///     overlay = error,
 /// )]
 /// struct Extension(u32);
 ///
@@ -377,14 +395,14 @@ mod ztests;
 /// #[typekin::integral(domain = ..=100)]
 /// struct Percent(u8);
 ///
-/// const fn minutes(it: Duration) -> u16 {
-///     return (it.as_secs() / 60) as u16;
+/// const fn minutes(it: Duration) -> u64 {
+///     return it.as_secs() / 60;
 /// }
 ///
 /// #[typekin::integral(
 ///     domain = ..=1000,
 ///     friend = [Make for Percent, u16],
-///     mapped = Make for self::minutes(Duration),
+///     mapped = Make for self::minutes(Duration) -> u64,
 /// )]
 /// struct Score(u16);
 ///
@@ -402,10 +420,10 @@ mod ztests;
 /// value fits. A friend without a capability gets `Math`. `Math` expands to `Make` and `Bit` for integral friends,
 /// and `Bit` implies `Make`:
 /// `of(friend)` panics on an invalid one and `try_of(friend)` returns it
-/// (`Result<Self, Raw>`, or `error = Name`), with or without `checked`.
+/// (`Result<Self, Raw>`, or `{Type}Error` with `overlay = error`), with or without `checked`.
 /// For an integer friend whose value may not fit the raw type, the error is
 /// `Option<Raw>`: `Some` holds the rejected raw value, and `None` means that
-/// the value does not fit. `error = Name` has `Unrepresentable` instead.
+/// the value does not fit. `{Type}Error` has `Unrepresentable` instead.
 /// The type's own primitive is a friend without being declared: `Math`,
 /// `Bit` (integers), and `Rel` under `int` and `wrapping`, `Rel` under
 /// `limit`, nothing under the other overlays, and `Make` for an
@@ -778,11 +796,11 @@ mod ztests;
 /// # fn main() {}
 /// ```
 ///
-/// Const friendship (the `nightly` feature) also rejects a non-const function:
+/// Const friendship (the `nightly` feature) also rejects a non-const function.
+/// Without the feature, this compiles:
 ///
-/// ```compile_fail
-/// #![feature(const_clone, const_cmp, const_convert, const_destruct)]
-/// #![feature(const_ops, const_trait_impl, const_unsigned_bigint_helpers, derive_const)]
+#[cfg_attr(feature = "nightly", doc = "```compile_fail")]
+#[cfg_attr(not(feature = "nightly"), doc = "```")]
 /// struct Source;
 /// fn convert(_: Source) -> u32 { 0 }
 /// #[typekin::integral(mapped = Make for convert(Source))]
@@ -817,6 +835,7 @@ mod ztests;
 /// | --- | --- |
 /// | `display` | |
 /// | `serde` | `serialize`, `deserialize` |
+/// | `error` | the types `{Type}Error` and `{Type}ParseError` |
 /// | `primitive_left` | |
 /// | `core_overflow` | `core_wrapping`, `core_saturating`, `core_overflowing`, `core_strict`; integers only |
 /// | `core_ascii` | `u8` only |
@@ -1239,6 +1258,8 @@ pub fn nominal(
 /// `FIRST` is found at expansion, so functions in the domain are an error.
 ///
 /// ```
+/// use typekin::prelude::*;
+///
 /// #[typekin::counter(domain = 1..)]
 /// struct Revision(u64);
 ///
@@ -1274,6 +1295,8 @@ pub fn counter(
 /// arithmetic or ordering.
 ///
 /// ```
+/// use typekin::prelude::*;
+///
 /// #[typekin::limit(domain = 1..=65535)]
 /// struct PayloadLimit(usize);
 ///
@@ -1429,19 +1452,21 @@ pub fn tree(
 /// - `friend = SPEC | [SPEC, ...]` and `mapped = SPEC | [SPEC, ...]`, as in
 ///   [`integral`], with `Bit` as the only capability
 /// - `overlay = OVERLAY | [OVERLAY, ...]`: the features `debug`, `hash`,
-///   and `konst` (on by default) and `display` (off by default, for both types), and
+///   and `konst` (on by default), `display` (off by default, for both types),
+///   `error` (off by default: the value type's error types `{Value}Error` and
+///   `{Value}ParseError`), and
 ///   `unsafe`: the code generated for the value type may use `unsafe`, as in
 ///   [`integral`]
 /// - `without = PART | [PART, ...]`: `debug`, `hash`, `konst`, `display`,
-///   and `make_value` of the enum
+///   `error`, and `make_value` of the enum
 /// - `integral = [INTEGRAL_CONFIGURATION]`
 /// - `tree = NODE | [NODE | without = TRAITS, ...]`
-/// - `message = "words"` (root only; forwarded to the value type, whose
+/// - `error_msg = "words"` (root only; forwarded to the value type, whose
 ///   rejection it words as in [`integral`])
 ///
 /// The bracketed `integral`
 /// configuration accepts integral validation, friends, `without`, and as
-/// overlays the features of [`integral`] except `konst` and the storages `plain_storage` (the
+/// overlays the features of [`integral`] except `konst` and `error`, and the storages `plain_storage` (the
 /// default), `enum_storage`, and `niche_storage` (`unsafe` belongs on the
 /// enum, above). It rejects `produce` and `tree`, and its storage is never
 /// `NonZero`. The value type has no `Neg`,
@@ -1449,9 +1474,8 @@ pub fn tree(
 /// `%` (nor their assignments), no conversions to `f32` or `f64`, no
 /// exponent formats, and of the `core_*` groups only `core_bits`; its shifts
 /// stay. Its own `without` has the last word for it, also about `display` and
-/// `serde` from the enum. Its `error = Name` names
-/// the value type's error enum, and the value type's `FromStr` fails with
-/// `{Value}ParseError`; the enum's `FromStr` keeps `()`.
+/// `serde` from the enum. With `overlay = error` on the enum, the value type's
+/// `FromStr` fails with `{Value}ParseError`; the enum's `FromStr` keeps `()`.
 /// A value type is always `Clone` and `Copy`; `without` cannot remove them.
 /// Pointer-sized conversions follow the target width, as with [`integral`].
 /// The value type, its errors, and its parse error take the enum's
@@ -1500,12 +1524,11 @@ pub fn bitflag(
 /// - `overlay = konst` (the default) or `without = konst`, as in [`integral`].
 ///   `without = konst` allows runtime field validation but does not disable field fit proofs.
 /// - `value_name = Ident` (default `{Type}Values`)
-/// - `error = () | Name`: `Name` replaces the raw value in `try_make`'s error
-///   with a generated enum, as in [`integral`]
-/// - `message = "words"`: the rejection's words, as in [`integral`]
+/// - `error_msg = "words"`: the rejection's words, as in [`integral`]
 /// - `overlay = OVERLAY | [OVERLAY, ...]`: the features `debug`,
-///   `equality`, and `konst` (on by default), `ordering`, `serde`, and `non_zero` (off by
-///   default), and `unsafe`: the record vouches for its published domain, as in
+///   `equality`, and `konst` (on by default), `ordering`, `serde`, `non_zero`, and
+///   `error` (off by default; `error` replaces the raw value in `try_make`'s
+///   error with the enum `{Type}Error`, as in [`integral`]), and `unsafe`: the record vouches for its published domain, as in
 ///   [`integral`]. Its code has no other `unsafe`
 /// - `without = PART | [PART, ...]`: a feature, one of its parts (such as
 ///   `hash`, as in [`integral`]), or `values_struct`
@@ -1613,6 +1636,8 @@ pub fn packed(
 /// ```
 /// use std::sync::Arc;
 ///
+/// use typekin::prelude::*;
+///
 /// #[typekin::text(domain = {"draft", "final"})]
 /// struct Stage(&'static str);
 ///
@@ -1644,14 +1669,13 @@ pub fn packed(
 /// - `len = RANGE`, `chars = MEMBERS`, `forbid = MEMBERS`,
 ///   `allow = MEMBERS`, and `case = lower | upper`: declarative constraints
 /// - `parsed = Type`: the text parses as `Type` by `FromStr`
-/// - `error = () | Name`
-/// - `message = "words"`: the rejection's words, as in [`integral`]
+/// - `error_msg = "words"`: the rejection's words, as in [`integral`]
 /// - `friend = Make for Type | [Make for Type, ...]`: other text types
 /// - `mapped = Make for function(Type) | [Make for function(Type), ...]`: any
 ///   other type, whose text is always checked
 /// - `overlay = OVERLAY | [OVERLAY, ...]`: the features `debug`, `display`,
-///   `from_str`, `equality`, and `konst` (on by default), `serde` and
-///   `default_or_panic` (off by default), and `unsafe`: the text vouches for its
+///   `from_str`, `equality`, and `konst` (on by default), `serde`, `error`,
+///   and `default_or_panic` (off by default), and `unsafe`: the text vouches for its
 ///   published domain, as in [`integral`], so that its targets can skip checks.
 ///   Its code has no other `unsafe`
 /// - `without = PART | [PART, ...]`: a feature, one of its parts (`partial_eq`,
@@ -1664,7 +1688,7 @@ pub fn packed(
 /// `try_of` returns `try_make`'s error. Text compares with itself and
 /// with `str` and `&str` on its right, so a `Rel` friend is an error. Set
 /// `std = false` for an `alloc`-backed
-/// generated API. `error = Name` generates the zero-sized `Name`, with a
+/// generated API. `overlay = error` generates the zero-sized `{Type}Error`, with a
 /// message naming the type and its validation, in place of `()` in every
 /// fallible result; the rejected candidate is still dropped. A failure
 /// message writes a `domain`'s members in `str`'s `Debug` form
@@ -1698,7 +1722,7 @@ pub fn packed(
 /// `DisplayName: length not in 3..=30`,
 /// `DisplayName: character not allowed by chars`. `Display` and the Serde
 /// rejection append the length found or the first rejected character
-/// (escaped as `char::escape_debug` does). With `error = Name`, `Name` is
+/// (escaped as `char::escape_debug` does). With `overlay = error`, `{Type}Error` is
 /// an enum carrying what failed: `Length { length }`, and
 /// `Chars`, `Forbid`, or `Case` with `{ character, offset }`, the byte
 /// offset of that character; each variant has its own `message()`. Panics
@@ -1709,7 +1733,7 @@ pub fn packed(
 /// #[typekin::text(
 ///     len = 3..=30,
 ///     chars = [ascii_alphanumeric, ' ', '-', '_'],
-///     error = DisplayNameError,
+///     overlay = error,
 /// )]
 /// struct DisplayName(String);
 ///
@@ -1742,6 +1766,7 @@ pub fn packed(
 ///
 /// ```
 /// use typekin::lit;
+/// use typekin::prelude::*;
 ///
 /// #[typekin::text(len = 1..=8, chars = ascii_lowercase)]
 /// struct ChipName(&'static str);
@@ -1759,7 +1784,7 @@ pub fn packed(
 /// `String`. The static message names `T`'s last segment
 /// (`BindAddress: text not a SocketAddr`); `Display` of the error and the
 /// Serde rejection append the `FromStr` error's `Display`, which `T::Err`
-/// must implement; panics do not. With `error = Name`, `Name::Parse`
+/// must implement; panics do not. With `overlay = error`, `{Type}Error::Parse`
 /// carries the `FromStr` error. Functions still take `&str`. A `FromStr`
 /// that is not deterministic is the consumer's problem: `parsed()` panics
 /// with `typekin parsed text invariant violated` when the text it once
@@ -1768,7 +1793,12 @@ pub fn packed(
 /// ```
 /// use std::net::SocketAddr;
 ///
-/// #[typekin::text(parsed = std::net::SocketAddr, error = BindAddressError)]
+/// // `FromStr` is not const, so neither is the constructor.
+/// #[typekin::text(
+///     parsed = std::net::SocketAddr,
+///     overlay = error,
+///     without = konst,
+/// )]
 /// struct BindAddress(String);
 ///
 /// fn main() {
@@ -1788,10 +1818,10 @@ pub fn packed(
 ///
 /// A function in the `domain` is a `fn(&str) -> bool`, called by a path as in
 /// [`integral`]. It says only yes or no, so write one function per rule: the
-/// error names the one that rejects. With `error = Name` and more than one
-/// check, `Name` is an enum with a variant per function, named after it. The
-/// Serde rejection names the function too, and appends the string, even with
-/// `error = ()`. Panics (`of`, `+`) keep one static message that lists every
+/// error names the one that rejects. With `overlay = error` and more than one
+/// check, `{Type}Error` is an enum with a variant per function, named after it. The
+/// Serde rejection names the function too, and appends the string, even
+/// without `overlay = error`. Panics (`of`, `+`) keep one static message that lists every
 /// function.
 ///
 /// ```
@@ -1803,9 +1833,11 @@ pub fn packed(
 ///     return value.starts_with(|it: char| it.is_ascii_alphabetic());
 /// }
 ///
+/// // The functions are not const, so neither is the constructor.
 /// #[typekin::text(
 ///     domain = self::is_short(_) & self::starts_with_a_letter(_),
-///     error = UsernameError,
+///     overlay = error,
+///     without = konst,
 /// )]
 /// struct Username(String);
 ///
@@ -1861,7 +1893,9 @@ pub fn packed(
 /// `#![feature(const_trait_impl, const_default)]`).
 ///
 /// ```
-/// fn is_short(value: &str) -> bool {
+/// use typekin::prelude::*;
+///
+/// const fn is_short(value: &str) -> bool {
 ///     return value.len() < 4;
 /// }
 ///

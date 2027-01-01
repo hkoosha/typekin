@@ -20,7 +20,7 @@ sources:
   caller count and cost, so how widely an `#[inline(always)]` helper is shared does not matter, and inline items are
   copied into every codegen unit that uses them, so how the crate is split does not block inlining. A non-inline callee
   shared across cases (core's `Option::expect` behind the facet crate's `fail`) can still be specialized differently batched
-  than alone; it changes both probes of a raw/wrapped pair alike, which `xscript/asm_layout.py` reports as known.
+  than alone; it changes both probes of a raw/wrapped pair alike, which `xscript/asm/asm_layout.py` reports as known.
   LLVM can still merge identical probes of different cases into an alias or a jump, so each case declares its own types
   and gives its probes distinct bodies; merging is not disabled with compiler flags. Panic locations, anonymous
   constants, and local labels are numbered across the whole crate, so the comparison normalizes labels and relocations.

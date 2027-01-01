@@ -87,24 +87,22 @@ pub(crate) fn panic_message(
 
 #[typekin::integral(
     domain = 1..=10,
-    error = RetryLimitError,
-    overlay = [serde, core_overflow],
+    overlay = [serde, core_overflow, error],
     friend = u8,
 )]
 pub(crate) struct RetryLimit(u8);
 
-/// `message` replaces the ingress message. The others keep the type.
+/// `error_msg` replaces the ingress message. The others keep the type.
 #[typekin::integral(
     domain = 1..=10,
-    message = "retries must be 1 to 10",
-    error = RetriesError,
-    overlay = [serde, core_overflow],
+    error_msg = "retries must be 1 to 10",
+    overlay = [serde, core_overflow, error],
     friend = u8,
 )]
 pub(crate) struct Retries(u8);
 
 /// A float error's `Display`.
-#[typekin::ieee_float(domain = 0.0..=1.0, error = ShareError)]
+#[typekin::ieee_float(domain = 0.0..=1.0, overlay = error)]
 pub(crate) struct Share(f64);
 
 pub(crate) const fn is_quiet(raw: u8) -> bool {
@@ -137,20 +135,19 @@ impl UserSource {
 /// One function, with a generated error.
 #[typekin::text(
     domain = self::user_name(_),
-    error = UsernameError,
     mapped = Make for UserSource::into_string(UserSource),
-    overlay = serde,
+    overlay = [serde, error],
 )]
 pub(crate) struct Username(String);
 
 /// Two functions, which the error tells apart.
 #[typekin::text(
     domain = self::is_short(_) & self::user_name(_),
-    error = ShortNameError,
+    overlay = error,
 )]
 pub(crate) struct ShortName(String);
 
-/// Two functions with `error = ()`.
+/// Two functions without an error type.
 #[typekin::text(domain = self::is_short(_) & self::user_name(_), overlay = serde)]
 pub(crate) struct Login(String);
 
@@ -158,7 +155,7 @@ pub(crate) struct Login(String);
 #[typekin::text(
     len = 1..,
     domain = self::user_name(_),
-    error = HandleError,
+    overlay = error,
 )]
 pub(crate) struct Handle(String);
 
@@ -169,7 +166,7 @@ pub(crate) const fn has_prefix(raw: u32) -> bool {
 /// A set, a function of the module, and one of the type.
 #[typekin::integral(
     domain = (100..=199 | 300..=399) & self::has_prefix(_) & Self::is_known(_),
-    error = PhoneError,
+    overlay = error,
 )]
 pub(crate) struct Phone(u32);
 
@@ -181,9 +178,8 @@ impl Phone {
 
 /// The same rejections under `checked`, which adds a variant.
 #[typekin::integral(
-    overlay = checked,
+    overlay = [checked, error],
     domain = ..=100 & self::is_quiet(_),
-    error = LevelError,
 )]
 pub(crate) struct Level(u8);
 
@@ -197,7 +193,7 @@ pub(crate) fn refuses_once(raw: u32) -> bool {
 #[typekin::integral(
     without = konst,
     domain = ..=9 & self::refuses_once(_),
-    error = FickleError,
+    overlay = error,
 )]
 pub(crate) struct Fickle(u32);
 
@@ -217,12 +213,12 @@ pub(crate) fn is_not_seven(raw: u32) -> bool {
 #[typekin::integral(
     without = konst,
     domain = ..=9 & self::refuses_first(_) & self::is_not_seven(_),
-    error = FicklePairError,
+    overlay = error,
 )]
 pub(crate) struct FicklePair(u32);
 
 /// `Self` with a parameter, which the error does not have.
-#[typekin::integral(domain = 1..=100 & Self::fits(_), error = SlotError)]
+#[typekin::integral(domain = 1..=100 & Self::fits(_), overlay = error)]
 pub(crate) struct Slot<const LIMIT: u32>(u32);
 
 impl<const LIMIT: u32> Slot<LIMIT> {
@@ -233,23 +229,23 @@ impl<const LIMIT: u32> Slot<LIMIT> {
 
 /// Members holding a quote, a comma, braces, and a backslash (a raw
 /// string).
-#[typekin::text(domain = {"say \"hi\", {x}", r"a\b"}, error = PhraseError)]
+#[typekin::text(domain = {"say \"hi\", {x}", r"a\b"}, overlay = error)]
 pub(crate) struct Phrase(String);
 
-/// The bitflag root's `message`, which the value type takes.
-#[typekin::bitflag(repr = u8, message = "no such access", integral = [domain = ..=3, error = AccessError])]
+/// The bitflag root's `error_msg`, which the value type takes.
+#[typekin::bitflag(repr = u8, overlay = error, error_msg = "no such access", integral = [domain = ..=3])]
 pub(crate) enum Access {
     Read = 1,
     Write = 2,
 }
 
-/// Packed's `message`.
-#[typekin::packed(repr = u8, message = "malformed tag", error = TagError)]
+/// Packed's `error_msg`.
+#[typekin::packed(repr = u8, error_msg = "malformed tag", overlay = error)]
 pub(crate) struct Tag {
     #[bit(0)]
     pub(crate) flag: bool,
 }
 
-/// A fixed-overlay entry point takes `message` too.
-#[typekin::limit(domain = 1..=10, message = "batch too large", error = BatchSizeError)]
+/// A fixed-overlay entry point takes `error_msg` too.
+#[typekin::limit(domain = 1..=10, error_msg = "batch too large", overlay = error)]
 pub(crate) struct BatchSize(u8);

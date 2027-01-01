@@ -205,7 +205,6 @@ mod tests {
     #[test]
     fn rejects_repeated_keys() {
         for setting in [
-            "error = ()",
             "friend = Make for Source",
             "without = konst",
         ] {
@@ -222,39 +221,19 @@ mod tests {
     }
 
     #[test]
-    fn error_rejects_a_path() {
-        let it = "without = konst, domain = self::is_slug(_), \
-            error = errors::SlugError";
-        let this = syn::parse_str::<Cfg>(it);
-        assert!(this.is_err(), "{it}");
-        let error = this.unwrap_err();
-
-        assert_eq!(
-            error.to_string(),
-            "`error` names the error type typekin generates: one identifier, \
-            not a path",
-        );
-        assert_eq!(
-            error.span().start().column,
-            it.find("errors").unwrap(),
-            "{it}",
-        );
-    }
-
-    #[test]
     fn error_rejects_text_without_validation() {
-        let input = "without = konst, error = NameError";
+        let input = "without = konst, overlay = error";
         let source = "struct Name(String);";
         let error = expansion_error(input, source);
 
         assert_eq!(
             error.to_string(),
-            "`error = NameError` needs something to reject: a `domain`, \
+            "`error` needs something to reject: a `domain`, \
             `len`, `chars`, `forbid`, `case`, or `parsed`",
         );
         assert_eq!(
             error.span().start().column,
-            input.find("NameError").unwrap(),
+            input.rfind("error").unwrap(),
             "{input}",
         );
     }
@@ -318,7 +297,7 @@ mod tests {
     #[test]
     fn takes_its_own_features_and_parts() {
         for input in [
-            "overlay = [unsafe, debug, display, from_str, equality, konst, serde]",
+            "overlay = [unsafe, debug, display, from_str, equality, error, konst, serde]",
             "without = [clone, debug, display, from_str, Eq, hash, konst]",
         ] {
             let this = syn::parse_str::<Cfg>(input);
@@ -384,7 +363,7 @@ mod tests {
 
     #[test]
     fn reporting_error_emits_no_is_valid() {
-        let input = "len = 1..=8, error = TagError";
+        let input = "len = 1..=8, overlay = error";
         let config = syn::parse_str::<Cfg>(input);
         assert!(config.is_ok(), "{input}");
         let item = syn::parse_str::<syn::ItemStruct>("struct Tag(String);");
@@ -561,7 +540,7 @@ mod functions {
     #[test]
     fn named_error_rejects_two_functions_of_one_name() {
         let input = "domain = self::is_short(_) & other::is_short(_), \
-            error = NameError";
+            overlay = error";
         let config = syn::parse_str::<Cfg>(input);
         assert!(config.is_ok(), "{input}");
         let item = syn::parse_quote! { struct Name(String); };
@@ -579,7 +558,7 @@ mod functions {
     #[test]
     fn named_error_keeps_a_function_name_that_makes_no_variant() {
         let input = "domain = self::_1(_) & self::self_(_), \
-            error = NameError";
+            overlay = error";
         let config = syn::parse_str::<Cfg>(input);
         assert!(config.is_ok(), "{input}");
         let item = syn::parse_quote! { struct Name(String); };
@@ -593,7 +572,7 @@ mod functions {
 
     #[test]
     fn message_rejects_a_backtick_at_the_key() {
-        let input = r#"domain = self::a(_), message = "not a `name`""#;
+        let input = r#"domain = self::a(_), error_msg = "not a `name`""#;
         let parsed = syn::parse_str::<Cfg>(input);
         assert!(parsed.is_err(), "{input}");
         let error = parsed.unwrap_err();

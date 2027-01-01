@@ -16,7 +16,7 @@
 //!
 //! What else is special:
 //!
-//! - **Errors:** with `error = …`, the error can say which rule was broken, and
+//! - **Errors:** with the overlay `error`, the error can say which rule was broken, and
 //!   by which character.
 //! - **Friends:** if the rules of another text type are at least as strict, its
 //!   values are valid here too. The compiler finds that out, and then they are
@@ -271,7 +271,7 @@ struct TextMaker {
     /// The `Default` that you derived. Typekin removes it and writes its own.
     default: Option<Path>,
     messages: zz::Messages,
-    /// The error type: `()`, or the name from `error = …`.
+    /// The error type: `()`, or the one of the overlay `error`.
     error: TokenStream,
     /// Whether the field is not private. Then other code can store any text, so
     /// nothing can be promised about it.
@@ -311,16 +311,12 @@ impl TextMaker {
             cfg.overlay.flags,
         )?;
         zz::reject_needless_error(
-            &cfg.error,
+            cfg.error,
             cfg.has_validation(),
             "a `domain`, `len`, `chars`, `forbid`, `case`, or `parsed`",
         )?;
-        let mut names = Names::default();
-        if let Some(name) = cfg.error.named() {
-            names.choose(TextName::Error, name.clone());
-        }
-        let names = names.resolve(item.ident.clone());
-        let error = match cfg.error.named() {
+        let names = Names::default().resolve(item.ident.clone());
+        let error = match cfg.error {
             Some(_) => names.get(TextName::Error).to_token_stream(),
             None => quote! { () },
         };
@@ -389,12 +385,12 @@ impl TextMaker {
         return self.cfg.konst_for(&[Konsts::TryMake]);
     }
 
-    /// The error type of `error = …`, and its name.
+    /// The error type of the overlay `error`, and its name.
     fn ekran_error(
         &self,
         visibility: &syn::Visibility,
     ) -> Option<(TokenStream, ItemName)> {
-        self.cfg.error.named()?;
+        self.cfg.error?;
         let name = self.names.get(TextName::Error);
         let doc = format!(" Why a [`{}`] could not be built.", self.ty.unraw());
         let error = match self.cfg.reports_parts() {
@@ -543,7 +539,7 @@ impl TextMaker {
 
     /// The name of the error enum. `None` if the error has no variants.
     fn parts_error_name(&self) -> Option<Ident> {
-        self.cfg.error.named()?;
+        self.cfg.error?;
         return self
             .cfg
             .reports_parts()

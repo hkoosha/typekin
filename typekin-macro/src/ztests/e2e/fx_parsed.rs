@@ -15,8 +15,7 @@ pub(crate) fn nonzero_port(value: &str) -> bool {
     without = konst,
     parsed = std::net::SocketAddr,
     domain = self::nonzero_port(_),
-    error = BindAddressError,
-    overlay = serde,
+    overlay = [serde, error],
     friend = Make for Endpoint,
 )]
 pub(crate) struct BindAddress(String);
@@ -32,7 +31,7 @@ pub(crate) struct Endpoint(String);
 #[typekin::text(parsed = u8)]
 pub(crate) struct DefaultKonst(String);
 
-/// `parsed` with the default `error = ()`, beside declarative constraints.
+/// `parsed` without an error type, beside declarative constraints.
 #[typekin::text(without = konst, parsed = u8, len = 1..=3, chars = ascii_digit, overlay = serde)]
 pub(crate) struct Octet(String);
 
@@ -66,7 +65,7 @@ impl FromStr for Even {
 }
 
 /// A `FromStr` error without `Debug` and an article for a vowel.
-#[typekin::text(without = konst, parsed = Even, error = EvenTextError)]
+#[typekin::text(without = konst, parsed = Even, overlay = error)]
 pub(crate) struct EvenText(String);
 
 /// `parsed` with `overlay = default_or_panic`: `""` does not parse.

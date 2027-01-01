@@ -101,14 +101,6 @@ mod fragments {
     }
 
     #[test]
-    fn error_from_a_fragment() {
-        let invalid = 0_u32;
-        let this = Errored::try_make(invalid);
-
-        assert_eq!(this, Err(ErroredError::Invalid(invalid)));
-    }
-
-    #[test]
     fn bitflag_repr_from_a_fragment() {
         let both = ModeValue::from(Mode::Read) | Mode::Write;
         let raw: u8 = both.raw();

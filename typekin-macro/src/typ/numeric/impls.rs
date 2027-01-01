@@ -394,7 +394,7 @@ impl Maker {
     }
 
     /// `FromStr`: reads the number and checks that it is valid. The error is
-    /// `()`, or `{Type}ParseError` with `error = Name`.
+    /// `()`, or `{Type}ParseError` with the overlay `error`.
     pub(crate) fn make_from_str(&self) -> TokenStream {
         if !self.ctx.cfg.flags.has(NumericFlag::FromStr) {
             return TokenStream::new();

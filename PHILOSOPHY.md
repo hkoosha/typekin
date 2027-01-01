@@ -179,11 +179,11 @@ Allocation behavior is API behavior and should be covered by tests where it is i
 Typekin does not introduce generic validation-error types into every generated API. Doing so would spread extra type
 parameters and bounds throughout construction, friendship, operations, and const code.
 
-`error = ()` is the default: fallible results return the rejected raw value, an `Option` of it at `panic_at = nothing`
-or for a friend whose value may not fit the raw type, or `()`. `error = Name` asks typekin to generate the error
-instead: an enum carrying the raw value where one is returned today, and a zero-sized error with one fixed message where
-`()` is. Both are concrete, non-generic, `Copy`, and available in `core`, and no `Result` grows: the opt-in buys a
-message and `core::error::Error`, not a different cost model.
+By default, fallible results return the rejected raw value, an `Option` of it under `checked` or for a friend whose
+value may not fit the raw type, or `()`. `overlay = error` asks typekin to generate `{Type}Error` instead: an enum
+carrying the raw value where one is returned today, and a zero-sized error with one fixed message where `()` is. Both
+are concrete, non-generic, `Copy`, and available in `core`, and no `Result` grows: the opt-in buys a message and
+`core::error::Error`, not a different cost model.
 
 Messages are literals built at expansion, `{Type}: {what} {validation}`, the same text in panics, `message()`, and
 `lit!`. They never format the bad value; only an error's `Display` writes it, when the caller asks.

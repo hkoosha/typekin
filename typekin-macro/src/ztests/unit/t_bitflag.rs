@@ -264,10 +264,12 @@ mod tests {
     }
 
     #[test]
-    fn rejects_konst_in_nested_integral_configuration() {
-        for it in [
-            "integral = [overlay = konst]",
-            "integral = [without = konst]",
+    fn rejects_root_parts_in_nested_integral_configuration() {
+        for (it, part) in [
+            ("integral = [overlay = konst]", "konst"),
+            ("integral = [without = konst]", "konst"),
+            ("integral = [overlay = error]", "error"),
+            ("integral = [without = error]", "error"),
         ] {
             let this = syn::parse_str::<Cfg>(it);
             assert!(this.is_err(), "{it}");
@@ -275,13 +277,16 @@ mod tests {
 
             assert_eq!(
                 error.to_string(),
-                "`konst` belongs on the bitflag root, not in integral = [..]",
+                format!(
+                    "`{part}` belongs on the bitflag root, not in \
+                    integral = [..]"
+                ),
                 "{it}",
             );
             assert_eq!(error.span().start().line, 1, "{it}");
             assert_eq!(
                 error.span().start().column,
-                it.find("konst").unwrap(),
+                it.find(part).unwrap(),
                 "{it}",
             );
         }
@@ -391,7 +396,7 @@ mod tests {
     #[test]
     fn root_takes_its_own_features_and_parts() {
         for it in [
-            "overlay = [unsafe, debug, display, hash, konst]",
+            "overlay = [unsafe, debug, display, error, hash, konst]",
             "without = [debug, display, hash, konst, make_value]",
             "overlay = Display, without = Hash",
         ] {
@@ -583,14 +588,13 @@ mod tests {
 
     #[test]
     fn error_rejects_a_value_type_without_validation() {
-        let input =
-            "without = konst, repr = u8, integral = [error = PermError]";
+        let input = "without = konst, repr = u8, overlay = error";
         let source = "enum Perm { Read = 1 }";
         let error = expansion_error(input, source);
 
         assert_eq!(
             error.to_string(),
-            "`error = PermError` needs something to reject: a `domain` or the `checked` overlay",
+            "`error` needs something to reject: a `domain` or the `checked` overlay",
         );
     }
 
@@ -816,21 +820,21 @@ mod wording {
     use crate::typ::bitflag::cfg::Cfg;
 
     #[test]
-    fn nested_integral_rejects_the_message() {
-        let it = "integral = [message = \"access\"]";
+    fn nested_integral_rejects_the_error_msg() {
+        let it = "integral = [error_msg = \"access\"]";
         let this = syn::parse_str::<Cfg>(it);
         assert!(this.is_err(), "{it}");
 
         assert_eq!(
             this.unwrap_err().to_string(),
-            "message belongs on the bitflag root, not in integral = [..]",
+            "`error_msg` belongs on the bitflag root, not in integral = [..]",
             "{it}",
         );
     }
 
     #[test]
     fn root_rejects_a_quote_in_the_message() {
-        let it = r#"message = "the user's access is wrong""#;
+        let it = r#"error_msg = "the user's access is wrong""#;
         let this = syn::parse_str::<Cfg>(it);
         assert!(this.is_err(), "{it}");
         assert_eq!(

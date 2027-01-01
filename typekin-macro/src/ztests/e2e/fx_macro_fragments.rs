@@ -86,16 +86,6 @@ macro_rules! befriended {
 
 befriended!(Befriended, u16);
 
-/// An integer-backed type whose `error` is the fragment `$error`.
-macro_rules! errored {
-    ($name:ident, $error:ty) => {
-        #[typekin::integral(domain = 1.., error = $error)]
-        pub(crate) struct $name(u32);
-    };
-}
-
-errored!(Errored, ErroredError);
-
 /// A bitflag over the fragment `$repr`.
 macro_rules! bitflag_of {
     ($name:ident, $repr:ty) => {

@@ -282,7 +282,7 @@ struct Maker {
     messages: Messages,
     /// Error messages about the enum.
     enum_messages: Messages,
-    /// The error type of `FromStr`, if you gave it a name with `error = …`.
+    /// The error type of `FromStr`, with the overlay `error`.
     parse_error: Option<Ident>,
     /// How the value type is stored: normally as the primitive.
     storage: StoragePlan,
@@ -312,7 +312,7 @@ impl Maker {
         cfg.int.syntax = Some(format!("{} names and hex bits", ty.unraw()));
         let messages = cfg.int.messages(&vl, Num::Int(el));
         let enum_messages = Messages::new(&ty, None, String::new(), None);
-        let parse_error = cfg.int.wide.error.named().map(|_| {
+        let parse_error = cfg.int.wide.error.map(|_| {
             return integral_name(&vl, NumericName::ParseError);
         });
         let mut this = Self {

@@ -9,7 +9,7 @@ fn nonzero_port(value: &str) -> bool {
     without = konst,
     parsed = std::net::SocketAddr,
     domain = self::nonzero_port(_),
-    error = BindAddressError,
+    overlay = error,
 )]
 pub struct BindAddress(String);
 

@@ -13,7 +13,7 @@ pub(crate) struct Note(String);
 pub(crate) struct Tag(String);
 
 /// A literal domain with a named error.
-#[typekin::text(domain = {"red", "green"}, error = ColorError)]
+#[typekin::text(domain = {"red", "green"}, overlay = error)]
 pub(crate) struct Color(String);
 
 /// `std = false`: the same facet traits over `alloc`'s `String`.

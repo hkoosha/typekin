@@ -9,10 +9,12 @@ sources:
 
 ## Entrypoints
 
-- `xscript/`: scripts that ADRs rely on, such as `macro_cost_bench.py` (expansion size and compile time) and `asm_layout.py` (ADR
-  0040's batched-against-per-case assembly check), and the lanes `facet_gen.sh`, `msrv.sh` (downstream consumers on
-  exactly the `rust-version`), `compat/mixed.sh` (a graph mixing both
-  modes), and `compat/latest_deps.sh` (the newest compatible dependencies, in a copy).
+- `xscript/`: scripts by purpose. `benchmarks/` holds every benchmark, such as `macro_cost_bench.py` (expansion size and
+  compile time); `asm/` compares assembly, such as `asm_layout.py` (ADR 0040's batched-against-per-case check);
+  `snippets/` expands or probes a snippet in a scratch crate; `codegen/` holds the generator `facet_gen.sh`; `words/`
+  syncs the spelling dictionary. `compat/` holds the lanes `msrv.sh` (downstream consumers on exactly the
+  `rust-version`), `mixed.sh` (a graph mixing both modes), and `latest_deps.sh` (the newest compatible dependencies, in
+  a copy). The suffix `.OUTDATED` marks a script that no longer works as it describes.
   `.gitlab-ci.DISABLED_BUT_KEPT_UPDATED.yml` holds a pipeline for these lanes, disabled: keep it
   current, do not enable it.
 - `justfile`: check, test, lane, and maintenance recipes. The [catalog](../commands.md#commands-that-rewrite-files)

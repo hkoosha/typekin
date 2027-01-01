@@ -121,7 +121,7 @@ mod variants {
     fn bitflag_value_try_make_reports_an_invalid_value() {
         let bits = 4;
         let made = PermValue::try_make(bits);
-        assert_eq!(made.err(), Some(PermError::Invalid(bits)), "{bits}");
+        assert_eq!(made.err(), Some(PermValueError::Invalid(bits)), "{bits}");
     }
 
     #[test]
@@ -267,7 +267,7 @@ mod messages {
 
     #[test]
     fn bitflag_value_error_names_the_value_type() {
-        let error = PermError::Invalid(4);
+        let error = PermValueError::Invalid(4);
         assert_eq!(error.to_string(), "PermValue: value not in ..=3: 4");
     }
 

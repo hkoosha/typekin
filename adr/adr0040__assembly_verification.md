@@ -54,7 +54,7 @@ optimizer see other functions. A sequence repeated often enough may be factored 
 apparent cost of one type depend on unrelated neighbors. Disabling that optimization would change the program being
 measured.
 
-The batched and isolated builds compared by `xscript/asm_layout.py` covered 426 probes, four targets and six
+The batched and isolated builds compared by `xscript/asm/asm_layout.py` covered 426 probes, four targets and six
 optimization levels. Of 10,224 comparisons, 144 differed. In 22, specialization of a shared callee affected both sides
 alike. The other 122 involved outlining on AArch64 at `z`. That combination calls for isolation; elsewhere batching
 preserved the conclusion of the comparison. The general erasure claim excludes `z` because the savings from sharing

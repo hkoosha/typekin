@@ -30,7 +30,7 @@ export RUST_BACKTRACE := 'full'
 [group("ungroup")]
 init:
   cargo install expandem
-  xscript/msrv.sh --install
+  xscript/compat/msrv.sh --install
   for toolchain in nightly {{ baseline }}; do \
     rustup toolchain install "$toolchain" --profile minimal \
       --component rustfmt,clippy,llvm-tools,miri,rust-src; \
@@ -130,13 +130,13 @@ test-miri *what:
 
 [group("test")]
 msrv:
-  xscript/msrv.sh
+  xscript/compat/msrv.sh
 
 # Compares a snippet's `raw_*`/`wrapped_*` probe pairs in assembly per target
-# and opt-level, compiled as objects (`xscript/asm_probe.py`).
+# and opt-level, compiled as objects (`xscript/snippets/asm_probe.py`).
 [group("test")]
 asm-probe *args:
-  python3 xscript/asm_probe.py "$@"
+  python3 xscript/snippets/asm_probe.py "$@"
 
 
 # ==============================================================================
@@ -195,5 +195,5 @@ fix-all:
 
 [group("build")]
 facet-gen:
-  xscript/facet_gen.sh
+  xscript/codegen/facet_gen.sh
 

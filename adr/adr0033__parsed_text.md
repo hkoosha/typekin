@@ -48,7 +48,7 @@ implementations authority over memory safety.
 
 ## Consequences
 
-Equality, hashing and serialization distinguish the two spellings. Each `parsed()` call costs a parse, and a named error
-can grow with `T::Err`. Because `FromStr` is a runtime operation, parsing precludes constant validation and a statically
-proven empty default. `lit!` accepts only `&'static str` texts with a constant constructor (ADR 0034), so no parsed text
-can be written as a literal.
+Equality, hashing and serialization distinguish the two spellings. Each `parsed()` call costs a parse, and a generated
+error can grow with `T::Err`. Because `FromStr` is a runtime operation, parsing precludes constant validation and a
+statically proven empty default. `lit!` accepts only `&'static str` texts with a constant constructor (ADR 0034), so no
+parsed text can be written as a literal.

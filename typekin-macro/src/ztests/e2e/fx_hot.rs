@@ -29,8 +29,7 @@ pub struct Offset(i8);
 
 #[typekin::integral(
     domain = -1000..=1000,
-    error = TiltError,
-    overlay = niche_storage,
+    overlay = [niche_storage, error],
     friend = Within + Rescale for Offset,
 )]
 pub struct Tilt(i16);

@@ -1,17 +1,16 @@
-//! `error = Name`: `raw_*` returns hand-written error types of the same
+//! The overlay `error`: `raw_*` returns hand-written error types of the same
 //! layout (an enum carrying the raw value, a zero-sized parse error),
 //! `wrapped_*` the generated ones. Optimized, they must be identical. The
 //! domains admit zero: `NonZero` storage is `asm_case_domain_int`'s. Built
 //! in safe code, as the probes are written.
 
-#[typekin::integral(domain = ..=60000, error = DelayError)]
+#[typekin::integral(domain = ..=60000, overlay = error)]
 pub struct Delay(u32);
 
 #[typekin::integral(
     without = konst,
-    overlay = checked,
+    overlay = [checked, error],
     domain = ..=1000,
-    error = GaugeError,
 )]
 pub struct Gauge(u32);
 

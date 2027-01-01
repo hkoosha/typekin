@@ -159,24 +159,12 @@ mod configuration {
     #[test]
     fn takes_its_own_features_and_parts() {
         for it in [
-            "overlay = [unsafe, debug, equality, konst, ordering, serde, non_zero]",
+            "overlay = [unsafe, debug, equality, error, konst, ordering, serde, non_zero]",
             "without = [debug, equality, konst, Ord, serialize, values_struct]",
         ] {
             let this = syn::parse_str::<Cfg>(it);
             assert!(this.is_ok(), "{it}: {:?}", this.err());
         }
-    }
-
-    #[test]
-    fn error_rejects_a_path() {
-        let it = "repr = u32, error = errors::HeaderError";
-        let error = error(it, RECORD);
-        assert_eq!(
-            error,
-            "`error` names the error type typekin generates: one identifier, \
-            not a path",
-            "{it}",
-        );
     }
 
     #[test]

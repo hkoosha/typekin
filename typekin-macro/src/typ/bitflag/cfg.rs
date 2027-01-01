@@ -53,9 +53,10 @@ use crate::machinery::values::N;
 use crate::typ::bitflag::methods::SerdeRepr;
 use crate::typ::numeric;
 use crate::typ::numeric::cfg::{
-    KONST_ON_THE_ROOT,
+    ON_THE_ROOT,
     Storage,
     TypeWide,
+    on_the_root,
 };
 use crate::typ::numeric::flags::NumericFlag;
 use crate::typ::numeric::overlay::{
@@ -79,7 +80,7 @@ pub(crate) struct Cfg {
     /// `repr = …`: the integer that holds the bits.
     pub(crate) repr: Option<N>,
     /// Settings that are written once but count for both types, such as
-    /// `message`.
+    /// `error_msg`.
     pub(crate) wide: TypeWide,
     /// `value_name = …`: the name of the value type.
     pub(crate) value_name: Option<Ident>,
@@ -103,11 +104,7 @@ impl HideCfg for Cfg {
     }
 
     fn chosen(&self) -> Vec<&Ident> {
-        return self
-            .value_name
-            .iter()
-            .chain(self.int.wide.error.named())
-            .collect();
+        return self.value_name.iter().collect();
     }
 }
 
@@ -137,6 +134,9 @@ impl Parse for Cfg {
         })?;
         this.bit.remove(without);
         this.wide.konst = Konst::of(this.bit.has(BitFlag::Konst));
+        if !this.bit.has(BitFlag::Error) {
+            this.wide.error = None;
+        }
         // Without `integral = […]`, this is the same as an empty one.
         if !nested {
             *this.int = parse_integral.parse2(TokenStream::new())?;
@@ -178,7 +178,7 @@ impl Cfg {
         rest: ParseStream,
     ) -> syn::Result<bool> {
         match attr {
-            Key::Message => {
+            Key::ErrorMsg => {
                 return self.wide.parse_attr(attr, rest);
             }
             Key::Repr => {
@@ -191,6 +191,7 @@ impl Cfg {
             Key::Overlay => {
                 let overlay = rest.parse::<Resolved<BitFlag>>()?;
                 self.wide.unsafe_requested = overlay.unsafe_requested;
+                self.wide.error = overlay.features.span_of(BitFlag::Error);
                 self.bit = overlay.flags;
             }
             Key::Friend => {
@@ -246,8 +247,10 @@ fn parse_integral(content: ParseStream) -> syn::Result<numeric::cfg::Cfg> {
         );
     }
     int.resolve()?;
-    if let Some(span) = int.features.span_of(NumericFlag::Konst) {
-        return span.fail(KONST_ON_THE_ROOT);
+    for part in ON_THE_ROOT {
+        if let Some(span) = int.features.span_of(part) {
+            return span.fail(on_the_root(part));
+        }
     }
     match int.wide.storage {
         Some((Storage::Narrow, span)) => {
@@ -351,6 +354,8 @@ pub(crate) enum BitFlag {
     MakeValue,
     /// `Display` for both types.
     Display,
+    /// Generates the types of the errors of the value type.
+    Error,
 }
 
 impl Flag for BitFlag {
@@ -360,6 +365,7 @@ impl Flag for BitFlag {
         Part::on(Self::Konst, "konst"),
         Part::removable(Self::MakeValue, "make_value"),
         Part::off(Self::Display, "display"),
+        Part::off(Self::Error, "error"),
     ];
 
     fn index(self) -> u32 {

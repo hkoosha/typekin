@@ -283,8 +283,7 @@ pub(crate) mod shadowed {
 
     #[typekin::integral(
         domain = ..=1000,
-        error = ScoreError,
-        overlay = [serde, display, checked_all, number_format],
+        overlay = [serde, display, checked_all, number_format, error],
         friend = [
             Within for Percent,
             Make for Small,
@@ -296,9 +295,8 @@ pub(crate) mod shadowed {
 
     #[typekin::integral(
         without = konst,
-        overlay = [checked, serde],
+        overlay = [checked, serde, error],
         domain = ..=1000,
-        error = GaugeError,
         friend = Within for Percent,
     )]
     pub(crate) struct Gauge(u16);
@@ -406,9 +404,8 @@ pub(crate) mod shadowed {
 
     #[typekin::ieee_float(
         without = konst,
-        overlay = checked,
+        overlay = [checked, error],
         domain = !is_nan,
-        error = MetersError,
         friend = Math for u16,
     )]
     pub(crate) struct Meters(f32);
@@ -419,7 +416,7 @@ pub(crate) mod shadowed {
     #[typekin::bitflag(
         repr = u8,
         serde = auto,
-        overlay = display,
+        overlay = [display, error],
         friend = Bit for u8,
         tree = FlagState {
             Enabled,
@@ -427,7 +424,6 @@ pub(crate) mod shadowed {
         },
         integral = [
             domain = ..=0b111,
-            error = AccessError,
             friend = Math + Rel for u8,
         ],
     )]
@@ -459,7 +455,7 @@ pub(crate) mod shadowed {
         pub(crate) flag: bool,
     }
 
-    #[typekin::packed(repr = u32, overlay = non_zero, error = HeaderError)]
+    #[typekin::packed(repr = u32, overlay = [non_zero, error])]
     pub(crate) struct Header {
         #[bits(16..32)]
         pub(crate) inner: Inner,
@@ -537,8 +533,7 @@ pub(crate) mod shadowed_text {
 
     #[typekin::text(
         domain = self::is_slug(_),
-        error = SlugError,
-        overlay = [serde, default_or_panic],
+        overlay = [serde, default_or_panic, error],
         friend = Make for Tag,
     )]
     pub(crate) struct Slug(String);

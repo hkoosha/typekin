@@ -12,7 +12,7 @@ sources:
 - Every message typekin generates is `{static}` or `{static}: {context}` (ADR 0007). The static part is a literal built
   at expansion by `machinery::lib::Messages`: `{Type}: {subject} {verdict}`, the subject a `machinery::lib::Failure`
   row and the verdict the validation as written (`not in {domain}`, `rejected by {callbacks}`, both, a text set with
-  members in `str` `Debug` form, packed's own). `message = "..."` replaces the whole ingress (`Value`)
+  members in `str` `Debug` form, packed's own). `error_msg = "..."` replaces the whole ingress (`Value`)
   message. It is type-wide (integral and its entry points, float, text, packed, and the bitflag root, which forwards it
   to its value type). Every runtime panic
   is the static part alone, never formatted and never carrying the value; code typekin emits writes it with
@@ -20,33 +20,34 @@ sources:
   argument in the code. Code in `typekin-facet` panics with `facet::fail(Self::FAILURE_VALUE)` (and the other
   `FAILURE_*` constants), an `Option::expect` on `None`: core prints the `&str` in its cold `expect_failed`, and the
   call site holds no `Display` (ADR 0038). Context is only appended after `:` (`Messages::head`): the value. The error's `Display` and typekin's Serde rejection append it. Typekin's words never contain `'`, `"`, or a
-  backtick (text set members excepted); a `message` holding one is rejected at the key. Proof failures at
+  backtick (text set members excepted); an `error_msg` holding one is rejected at the key. Proof failures at
   const evaluation (`Within`, packed fit and `non_zero`) follow the same format (`Byte not within Positive: value not in
   1..: 0`). Typekin's internal invariant messages (`typekin … violated`) stay as they are.
 
 ## Error types and size
 
-- `error = ()` is the default. `error = Name` (integral, float, the fixed-overlay entry points, `text`, `packed`,
-  bitflag's `integral = [..]`) generates the error: an enum with `Invalid(Raw)` where there is validation,
-  `Unrepresentable` where a `Make` friend's value may not fit the raw type, and
-  `Arithmetic` under `checked` (variants follow the configuration), replacing `Raw` in `try_make`, `try_map`, `try_of`
-  and the friend's `try_make`, and `Option<Raw>` in operator results and in `try_of` of such a friend (`Some` is the
-  rejected raw value, `None` a value that does not fit; never report the cast result); a zero-sized `{Type}ParseError` as
-  `FromStr::Err`; text's own `Name` is zero-sized, except beside several callbacks, declarative constraints, or `parsed`: then an enum
-  of what failed (`Length`, `Chars`/`Forbid`/`Case` with the character and its offset, `Parse(T::Err)`, and one variant
-  per callback, named after it: `IsShort`), and carrying `T::Err` is the one exception to "no `Result` may grow". `try_into_*` and `TryInto` keep `()`. No `Result` may grow: a payload is never wider than the raw type, and a
-  payload-free error is zero-sized. Each error has `message()` (const by `Konsts::TryMake`), `Display` (`message()`, then
-  `:` and the value), and `core::error::Error`, derives `Clone`, `Copy`, `Debug`, `PartialEq`, and `Eq` as far
-  as its payload allows (a float drops `Eq`, a foreign payload drops them all) and never `Hash`, and is declared beside
-  the item (outside the lint scope) and re-exported from the hidden module. A path, another type, or a configuration
-  that rejects nothing is an error.
+- By default a rejection returns the raw value or `()`. The overlay `error` (every family; on a bitflag it belongs on
+  the root and is for the value type) generates `{Type}Error`. Nobody can choose that name. It is an enum with
+  `Invalid(Raw)` where there is validation, `Unrepresentable` where a `Make` friend's value may not fit the raw type,
+  and `Arithmetic` under `checked` (variants follow the configuration), replacing `Raw` in `try_make`, `try_map`,
+  `try_of` and the friend's `try_make`, and `Option<Raw>` in operator results and in `try_of` of such a friend (`Some`
+  is the rejected raw value, `None` a value that does not fit; never report the cast result); a zero-sized
+  `{Type}ParseError` as `FromStr::Err`; text's own error is zero-sized, except beside several callbacks, declarative
+  constraints, or `parsed`: then an enum of what failed (`Length`, `Chars`/`Forbid`/`Case` with the character and its
+  offset, `Parse(T::Err)`, and one variant per callback, named after it: `IsShort`), and carrying `T::Err` is the one
+  exception to "no `Result` may grow". `try_into_*` and `TryInto` keep `()`. No `Result` may grow: a payload is never
+  wider than the raw type, and a payload-free error is zero-sized. Each error has `message()` (const by
+  `Konsts::TryMake`), `Display` (`message()`, then `:` and the value), and `core::error::Error`, derives `Clone`,
+  `Copy`, `Debug`, `PartialEq`, and `Eq` as far as its payload allows (a float drops `Eq`, a foreign payload drops them
+  all) and never `Hash`, and is declared beside the item (outside the lint scope) and re-exported from the hidden
+  module. The overlay on a type that rejects nothing is an error (`reject_needless_error`).
 - Name the check that failed without slowing validation down (ADR 0007). A numeric error holds the value, so `Display`
   and `rejected_by()` run the checks again (`Maker::failed_part`, `ValidationCfg::parts`); keep the validation itself one
   condition. They fall back to the whole verdict where every check passes the second time and for a callback naming a
   parameter of a generic type. Several callbacks that need not be `const fn` (`without = konst`) could answer differently
   the second time and shift the blame, so `Display` names only the set or the whole verdict and there is no
   `rejected_by()` (`Maker::tells_callbacks_apart`). Text drops the value, so it records the first failure in validation
-  order. Even without a named error, Serde names the check while ordinary fallible construction returns `Err(())`.
+  order. Even without an error type, Serde names the check while ordinary fallible construction returns `Err(())`.
 
 ## Failure channels
 

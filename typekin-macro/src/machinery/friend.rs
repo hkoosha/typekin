@@ -774,7 +774,7 @@ pub(crate) struct Construction {
     pub(crate) or_panic: TokenStream,
     /// The one that returns an error.
     pub(crate) reporting: Reporting,
-    /// The error type from `error = …`. `None` if the error is the value
+    /// The error type of the overlay `error`. `None` if the error is the value
     /// itself.
     pub(crate) error: Option<TokenStream>,
 }
@@ -923,7 +923,7 @@ impl Protocol {
             };
     }
 
-    /// The error type of `try_make`: the one from `error = …`, or the value. If
+    /// The error type of `try_make`: the one of the overlay `error`, or the value. If
     /// the value of the friend may not fit, there may be none to return, so it
     /// is an `Option`.
     fn rejection(

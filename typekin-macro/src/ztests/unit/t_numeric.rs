@@ -684,10 +684,9 @@ mod tests {
     #[test]
     fn repeated_keys_are_rejected_at_the_second() {
         for setting in [
-            "error = ()",
             "friend = u8",
             "without = konst",
-            "message = \"a\"",
+            "error_msg = \"a\"",
             "overlay = int",
         ] {
             let input = format!("{setting}, {setting}");
@@ -991,47 +990,14 @@ mod tests {
     }
 
     #[test]
-    fn error_rejects_a_path() {
-        let it = "without = konst, domain = 1.., error = errors::PortError";
-        let this = syn::parse_str::<Cfg>(it);
-        assert!(this.is_err(), "{it}");
-        let error = this.unwrap_err();
-
-        assert_eq!(
-            error.to_string(),
-            "`error` names the error type typekin generates: one identifier, \
-            not a path",
-        );
-        assert_eq!(
-            error.span().start().column,
-            it.find("errors").unwrap(),
-            "{it}",
-        );
-    }
-
-    #[test]
-    fn error_rejects_a_type_that_is_no_name() {
-        let it = "without = konst, domain = 1.., error = &str";
-        let this = syn::parse_str::<Cfg>(it);
-        assert!(this.is_err(), "{it}");
-        let error = this.unwrap_err();
-
-        assert_eq!(
-            error.to_string(),
-            "`error` takes `()` or the name of the error type to generate",
-        );
-        assert_eq!(error.span().start().column, it.find('&').unwrap(), "{it}",);
-    }
-
-    #[test]
     fn error_rejects_a_type_that_rejects_nothing() {
-        let input = "without = konst, error = PlainError";
+        let input = "without = konst, overlay = error";
         let source = "struct Plain(u32);";
         let error = item_error(input, source);
 
         assert_eq!(
             error,
-            "`error = PlainError` needs something to reject: a `domain` or the `checked` overlay",
+            "`error` needs something to reject: a `domain` or the `checked` overlay",
         );
     }
 
@@ -1948,7 +1914,7 @@ mod wording {
             '`',
         ] {
             let message = format!("{:?}", format!("retry {quote}limit{quote}"));
-            let input = format!("domain = 1..=10, message = {message}");
+            let input = format!("domain = 1..=10, error_msg = {message}");
             let error = error_at(&input, &message);
 
             assert_eq!(
@@ -1964,21 +1930,21 @@ mod wording {
 
     #[test]
     fn message_rejects_an_empty_string() {
-        let input = r#"domain = 1..=10, message = """#;
+        let input = r#"domain = 1..=10, error_msg = """#;
         let error = error_at(input, r#""""#);
         assert_eq!(error, "failure message words cannot be empty");
     }
 
     #[test]
     fn message_rejects_a_blank_string() {
-        let input = r#"domain = 1..=10, message = "  ""#;
+        let input = r#"domain = 1..=10, error_msg = "  ""#;
         let error = error_at(input, r#""  ""#);
         assert_eq!(error, "failure message words cannot be empty");
     }
 
     #[test]
     fn message_takes_a_string_literal() {
-        let input = "domain = 1..=10, message = retry_limit";
+        let input = "domain = 1..=10, error_msg = retry_limit";
         let parsed = syn::parse_str::<Cfg>(input);
         assert!(parsed.is_err(), "{input}");
     }
@@ -2312,7 +2278,7 @@ mod parts {
     };
 
     /// Every feature with its parts, for integers.
-    const INTEGER: [(&str, &[NumericFlag]); 17] = [
+    const INTEGER: [(&str, &[NumericFlag]); 18] = [
         ("debug", &[Debug]),
         (
             "equality",
@@ -2367,6 +2333,7 @@ mod parts {
                 Deserialize,
             ],
         ),
+        ("error", &[Error]),
         ("primitive_left", &[PrimitiveLeft]),
         (
             "core_overflow",

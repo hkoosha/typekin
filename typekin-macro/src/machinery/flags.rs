@@ -452,6 +452,15 @@ impl<F: Flag> Features<F> {
             .map(|it| it.span);
     }
 
+    /// The same, but also `None` if the part is off after all.
+    pub(crate) fn span_if_on(
+        &self,
+        flag: F,
+        flags: Flags<F>,
+    ) -> Option<Span> {
+        return self.span_of(flag).filter(|_| flags.has(flag));
+    }
+
     /// An error at the overlay that turned on `flag`.
     pub(crate) fn fail_at<T>(
         &self,

@@ -34,6 +34,7 @@ use crate::domain::int_form::{
 use crate::domain::syntax::Domain;
 use crate::machinery::flags::{
     Features,
+    Flag as _,
     Flags,
     Group,
     parse_without,
@@ -114,7 +115,7 @@ const COMPARISONS: [NumericFlag; 4] = [
 ///
 /// Under `checked` it never may. An operation that can fail then returns an
 /// error: `Some(5)` if the result was not valid, and `None` if there was no
-/// result, such as after an overflow. With `error = Name` it is that enum.
+/// result, such as after an overflow. With the overlay `error` it is that enum.
 /// Functions that would have to panic are left out.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub(crate) enum PanicAt {
@@ -215,9 +216,20 @@ pub(crate) fn translate(
     };
 }
 
-/// The error for `konst` in `integral = […]` of a bitflag.
-pub(crate) const KONST_ON_THE_ROOT: &str =
-    "`konst` belongs on the bitflag root, not in integral = [..]";
+/// The parts that a bitflag has only once, for the enum and the value type
+/// together. So `integral = […]` can't name them.
+pub(crate) const ON_THE_ROOT: [NumericFlag; 2] = [
+    NumericFlag::Konst,
+    NumericFlag::Error,
+];
+
+/// The error for a part that `integral = […]` can't name.
+pub(crate) fn on_the_root(part: NumericFlag) -> String {
+    return format!(
+        "`{}` belongs on the bitflag root, not in integral = [..]",
+        part.name()
+    );
+}
 
 /// The settings that hold for the whole type.
 #[derive(Default)]
@@ -226,14 +238,16 @@ pub(crate) struct TypeWide {
     /// When the generated code may panic. Only the `checked` overlay changes
     /// this.
     pub(crate) panic_at: PanicAt,
-    /// `error = ...`: the error type of everything that can fail.
-    pub(crate) error: zz::ErrorChoice,
+    /// Where you wrote the overlay `error`. Then everything that can fail
+    /// returns a generated error type. Otherwise the error is the invalid
+    /// value, or `()`.
+    pub(crate) error: Option<Span>,
     /// The storage that an overlay asks for, and where you wrote it.
     pub(crate) storage: Option<(Storage, Span)>,
     /// Whether the type has the overlay `unsafe`. The build can overrule it
     /// (`generates_unsafe`).
     pub(crate) unsafe_requested: bool,
-    /// `message = …`: your own message for an invalid value.
+    /// `error_msg = …`: your own message for an invalid value.
     pub(crate) message: Option<String>,
     /// `round = ...`, and where you wrote it.
     pub(crate) round: Option<(Round, Span)>,
@@ -247,8 +261,7 @@ impl TypeWide {
         rest: ParseStream,
     ) -> syn::Result<bool> {
         match attr {
-            Key::Error => self.error = zz::parse_error(rest)?,
-            Key::Message => self.message = Some(zz::parse_message(rest)?),
+            Key::ErrorMsg => self.message = Some(zz::parse_message(rest)?),
             Key::Round => self.round = Some(zz::parse_spanned_choice(rest)?),
             _ => return Ok(false),
         }
@@ -269,6 +282,7 @@ impl TypeWide {
     ) {
         self.konst = outer.konst;
         self.message = outer.message.clone();
+        self.error = outer.error;
         self.unsafe_requested = outer.unsafe_requested;
     }
 }
@@ -701,7 +715,7 @@ impl Cfg {
         let rejects =
             self.validation.has_validation() || self.wide.panic_at.fallible();
         zz::reject_needless_error(
-            &self.wide.error,
+            self.wide.error,
             rejects,
             "a `domain` or the `checked` overlay",
         )?;
@@ -1064,10 +1078,12 @@ impl Cfg {
                 Key::Without => {
                     let span = rest.span();
                     self.without = parse_without(rest)?;
-                    if site == Site::Nested
-                        && self.without.has(NumericFlag::Konst)
-                    {
-                        return span.fail(KONST_ON_THE_ROOT);
+                    let misplaced = ON_THE_ROOT
+                        .into_iter()
+                        .find(|it| self.without.has(*it))
+                        .filter(|_| site == Site::Nested);
+                    if let Some(part) = misplaced {
+                        return span.fail(on_the_root(part));
                     }
                 }
                 Key::Friend => {
@@ -1140,6 +1156,8 @@ impl Cfg {
         this.parse_attrs(input, site)?;
         this.wide.konst = Konst::of(!this.without.has(NumericFlag::Konst));
         this.resolve()?;
+        this.wide.error =
+            this.features.span_if_on(NumericFlag::Error, this.flags);
         return Ok(this);
     }
 
@@ -1172,10 +1190,6 @@ impl Debug for Cfg {
 impl HideCfg for Cfg {
     fn hide_in(&self) -> &HideIn {
         return &self.hide_in;
-    }
-
-    fn chosen(&self) -> Vec<&Ident> {
-        return self.wide.error.named().into_iter().collect();
     }
 }
 

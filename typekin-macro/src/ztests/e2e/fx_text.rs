@@ -348,7 +348,7 @@ pub(crate) fn self_make_text(text: SelfMakeText) -> String {
 )]
 pub(crate) struct SelfMakeText(String);
 
-#[typekin::text(error = (), domain = self::is_slug(_))]
+#[typekin::text(domain = self::is_slug(_))]
 pub(crate) struct UnitErrorText(String);
 
 #[typekin::text(without = [serde])]

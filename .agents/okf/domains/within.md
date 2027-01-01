@@ -77,7 +77,7 @@ sources:
   forms alone: a target with functions, or a form missing on either side, is always validated.
 - `FRIEND_PROOF_{n}` proves that the published values of any other typekin friend fit the raw type where they must
   (`int_within::int_fits`, `prove_exact`): for `Rel`, `Math` and `Bit`, for every float target, and where an unvalidated
-  type with an `error = Name` could not report a misfit. A non-generic target evaluates it in `cargo check`, as does a
+  type with the overlay `error` could not report a misfit. A non-generic target evaluates it in `cargo check`, as does a
   generic one whose friend names none of its parameters; otherwise the seal conversion forces it.
 - Text friends convert through `Source::into_inner`, then to the target's
   owner (the private `TextOwnerInto`: moved for the same owner, else `From` or a copy through `&str`; an owned source of

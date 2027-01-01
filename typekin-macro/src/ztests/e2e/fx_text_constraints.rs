@@ -10,8 +10,7 @@ use crate::*;
 #[typekin::text(
     len = 3..=30,
     chars = [ascii_alphanumeric, ' ', '-', '_'],
-    error = DisplayNameError,
-    overlay = serde,
+    overlay = [serde, error],
 )]
 pub(crate) struct DisplayName(String);
 
@@ -20,12 +19,12 @@ pub(crate) struct DisplayName(String);
     len = 1..,
     chars = ascii_graphic,
     forbid = ['/', '"'],
-    error = ToolIdError,
+    overlay = error,
 )]
 pub(crate) struct ToolId(String);
 
 /// Free text from a device: at most 16 bytes, no NUL.
-#[typekin::text(len = ..=16, forbid = '\0', error = DeviceTextError)]
+#[typekin::text(len = ..=16, forbid = '\0', overlay = error)]
 #[derive(Default)]
 pub(crate) struct DeviceText(String);
 
@@ -33,7 +32,7 @@ pub(crate) struct DeviceText(String);
 #[typekin::text(
     forbid = ascii_control,
     allow = '\t',
-    error = FieldValueError,
+    overlay = error,
 )]
 pub(crate) struct FieldValue(String);
 
@@ -42,18 +41,18 @@ pub(crate) struct FieldValue(String);
     len = 1..,
     chars = [ascii_alphanumeric, '-'],
     case = lower,
-    error = TokenError,
+    overlay = error,
 )]
 pub(crate) struct Token(String);
 
 /// Upper case alone: every character but an ASCII lower-case letter.
-#[typekin::text(case = upper, error = ShoutError)]
+#[typekin::text(case = upper, overlay = error)]
 pub(crate) struct Shout(String);
 
 /// A member above ASCII: the scan decodes characters above ASCII.
 #[typekin::text(
     chars = [ascii_lowercase, 'é', '€'],
-    error = AccentedError,
+    overlay = error,
 )]
 pub(crate) struct Accented(String);
 
@@ -65,11 +64,11 @@ pub(crate) struct Pair(String);
 #[typekin::text(
     len = 1..=4,
     chars = [ascii_digit, '€'],
-    error = ConstPinError,
+    overlay = error,
 )]
 pub(crate) struct ConstPin(String);
 
-/// The default `error = ()`.
+/// Without an error type.
 #[typekin::text(len = 1..=8, chars = ascii_digit, overlay = serde)]
 pub(crate) struct Digits(String);
 
@@ -82,8 +81,7 @@ pub(crate) const fn not_admin(value: &str) -> bool {
     len = 3..=10,
     chars = ascii_lowercase,
     domain = self::not_admin(_),
-    error = UserError,
-    overlay = serde,
+    overlay = [serde, error],
 )]
 pub(crate) struct User(String);
 
@@ -91,8 +89,8 @@ pub(crate) struct User(String);
 #[typekin::text(
     len = 1..=4,
     chars = ascii_digit,
-    message = "not a pin",
-    error = PinCodeError,
+    error_msg = "not a pin",
+    overlay = error,
 )]
 pub(crate) struct PinCode(String);
 
