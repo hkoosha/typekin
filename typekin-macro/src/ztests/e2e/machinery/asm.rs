@@ -1,7 +1,10 @@
 //! The assembly fixture crate. Every `asm_case_*.rs` is one of its modules;
-//! one crate is built per target, opt-level and expansion mode under
-//! [`fixture_root`]. Keeping modes in separate crates prevents LLVM merging
-//! a probe with its twin. Each test compares its own case symbol by symbol.
+//! one crate is built per target, opt-level and [`Mode`] under
+//! [`fixture_root`]. A Cargo feature counts for a whole build, so each case
+//! names the modes it is built in, and a case that contrasts safe code with
+//! `unsafe` code is one source built in both. Keeping modes in separate
+//! crates also prevents LLVM merging a probe with its twin. Each test
+//! compares its own case symbol by symbol.
 //!
 //! A probe is an `#[unsafe(no_mangle)]`, `#[inline(never)]` function whose
 //! parameters keep its inputs opaque to the optimizer. Probe names are unique
@@ -43,116 +46,259 @@ pub struct AsmCase {
     /// The module name.
     pub name: &'static str,
     pub source: &'static str,
+    /// The builds it is a module of.
+    modes: &'static [Mode],
 }
+
+/// What one build of the fixture crate compiles its cases with. ADR 0040:
+/// the same comparisons run in each mode that applies to a case.
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+struct Mode {
+    /// The types take the facet crate's traits. Otherwise the build has no
+    /// facet crate, and every type gets `without = external`.
+    facet: bool,
+    /// Typekin's feature `unsafe`.
+    vouches: bool,
+    /// Typekin's feature `nightly`.
+    nightly: bool,
+}
+
+impl Mode {
+    const DEFAULT: Self = Self {
+        facet: true,
+        vouches: false,
+        nightly: false,
+    };
+    const INLINE: Self = Self {
+        facet: false,
+        ..Self::DEFAULT
+    };
+    const NIGHTLY: Self = Self {
+        nightly: true,
+        ..Self::DEFAULT
+    };
+    const UNSAFE: Self = Self {
+        vouches: true,
+        ..Self::DEFAULT
+    };
+    const INLINE_UNSAFE: Self = Self {
+        vouches: true,
+        ..Self::INLINE
+    };
+    const UNSAFE_NIGHTLY: Self = Self {
+        nightly: true,
+        ..Self::UNSAFE
+    };
+    const INLINE_UNSAFE_NIGHTLY: Self = Self {
+        nightly: true,
+        ..Self::INLINE_UNSAFE
+    };
+}
+
+const MODES: [Mode; 7] = [
+    Mode::DEFAULT,
+    Mode::INLINE,
+    Mode::NIGHTLY,
+    Mode::UNSAFE,
+    Mode::INLINE_UNSAFE,
+    Mode::UNSAFE_NIGHTLY,
+    Mode::INLINE_UNSAFE_NIGHTLY,
+];
+
+/// Safe code on stable: the probes assume nothing about a value.
+const SAFE: &[Mode] = &[
+    Mode::DEFAULT,
+    Mode::INLINE,
+];
+
+/// `unsafe` code on stable: storage and reads tell LLVM the domain.
+const UNSAFE: &[Mode] = &[
+    Mode::UNSAFE,
+    Mode::INLINE_UNSAFE,
+];
+
+/// What only a nightly compiler has. One pair of builds serves the cases
+/// that need `unsafe` as well and those it does not affect.
+const UNSAFE_NIGHTLY: &[Mode] = &[
+    Mode::UNSAFE_NIGHTLY,
+    Mode::INLINE_UNSAFE_NIGHTLY,
+];
 
 pub const MY_U32: AsmCase = AsmCase {
     name: "my_u32",
     source: include_str!("../asm_case_my_u32.rs"),
+    modes: SAFE,
 };
 
+/// In every kind of constness. Its type has no domain, so `unsafe` changes
+/// nothing in it.
 pub const MY_U64_CONST: AsmCase = AsmCase {
     name: "my_u64_const",
     source: include_str!("../asm_case_my_u64_const.rs"),
+    modes: &[
+        Mode::DEFAULT,
+        Mode::INLINE,
+        Mode::NIGHTLY,
+        Mode::INLINE_UNSAFE_NIGHTLY,
+    ],
 };
 
 pub const MY_SEQUENCE: AsmCase = AsmCase {
     name: "my_sequence",
     source: include_str!("../asm_case_my_sequence.rs"),
+    modes: SAFE,
 };
 
 pub const MY_F64: AsmCase = AsmCase {
     name: "my_f64",
     source: include_str!("../asm_case_my_f64.rs"),
+    modes: SAFE,
 };
 
 pub const MY_F32: AsmCase = AsmCase {
     name: "my_f32",
     source: include_str!("../asm_case_my_f32.rs"),
+    modes: SAFE,
 };
 
 pub const MY_UNIT: AsmCase = AsmCase {
     name: "my_unit",
     source: include_str!("../asm_case_my_unit.rs"),
+    modes: SAFE,
 };
 
 pub const MY_I32: AsmCase = AsmCase {
     name: "my_i32",
     source: include_str!("../asm_case_my_i32.rs"),
+    modes: SAFE,
 };
 
 pub const DOMAIN_INT: AsmCase = AsmCase {
     name: "domain_int",
     source: include_str!("../asm_case_domain_int.rs"),
+    modes: SAFE,
 };
 
 pub const COMPILE_TIME: AsmCase = AsmCase {
     name: "compile_time",
     source: include_str!("../asm_case_compile_time.rs"),
+    modes: SAFE,
 };
 
 pub const WITHIN: AsmCase = AsmCase {
     name: "within",
     source: include_str!("../asm_case_within.rs"),
+    modes: UNSAFE,
+};
+
+/// `WITHIN`'s source without `unsafe`.
+pub const WITHIN_SAFE: AsmCase = AsmCase {
+    modes: SAFE,
+    ..WITHIN
 };
 
 pub const PACKED: AsmCase = AsmCase {
     name: "packed",
     source: include_str!("../asm_case_packed.rs"),
+    modes: UNSAFE,
 };
 
 pub const ERROR: AsmCase = AsmCase {
     name: "error",
     source: include_str!("../asm_case_error.rs"),
+    modes: SAFE,
 };
 
+/// The `step` overlay needs `nightly`. Its type has no domain, so `unsafe`
+/// changes nothing in it.
 pub const STEP: AsmCase = AsmCase {
     name: "step",
     source: include_str!("../asm_case_step.rs"),
+    modes: UNSAFE_NIGHTLY,
 };
 
 pub const STORAGE: AsmCase = AsmCase {
     name: "storage",
     source: include_str!("../asm_case_storage.rs"),
+    modes: UNSAFE,
+};
+
+/// `STORAGE`'s source without `unsafe`.
+pub const STORAGE_SAFE: AsmCase = AsmCase {
+    modes: SAFE,
+    ..STORAGE
+};
+
+pub const PATTERN_STORAGE: AsmCase = AsmCase {
+    name: "pattern_storage",
+    source: include_str!("../asm_case_pattern_storage.rs"),
+    modes: UNSAFE_NIGHTLY,
 };
 
 pub const FACET_INT: AsmCase = AsmCase {
     name: "facet_int",
     source: include_str!("../asm_case_facet_int.rs"),
+    modes: &[Mode::DEFAULT],
 };
 
 pub const FACET_KINDS: AsmCase = AsmCase {
     name: "facet_kinds",
     source: include_str!("../asm_case_facet_kinds.rs"),
+    modes: &[Mode::DEFAULT],
 };
 
 pub const FACET_OPS: AsmCase = AsmCase {
     name: "facet_ops",
     source: include_str!("../asm_case_facet_ops.rs"),
+    modes: &[
+        Mode::DEFAULT,
+        Mode::NIGHTLY,
+    ],
+};
+
+/// It compares an inline with a facet `Rescale` target itself.
+pub const RESCALE: AsmCase = AsmCase {
+    name: "rescale",
+    source: include_str!("../asm_case_rescale.rs"),
+    modes: &[Mode::UNSAFE],
 };
 
 pub const SATURATING: AsmCase = AsmCase {
     name: "saturating",
     source: include_str!("../asm_case_saturating.rs"),
+    modes: UNSAFE,
+};
+
+/// `SATURATING`'s source without `unsafe`.
+pub const SATURATING_SAFE: AsmCase = AsmCase {
+    modes: SAFE,
+    ..SATURATING
 };
 
 pub const FLAG_OPS: AsmCase = AsmCase {
     name: "flag_ops",
     source: include_str!("../asm_case_flag_ops.rs"),
+    modes: SAFE,
 };
 
 pub const TEXT_SCAN: AsmCase = AsmCase {
     name: "text_scan",
     source: include_str!("../asm_case_text_scan.rs"),
+    modes: SAFE,
 };
 
+/// No typekin type takes part.
 pub const PARTIAL_ORD: AsmCase = AsmCase {
     name: "partial_ord",
     source: include_str!("../asm_case_partial_ord.rs"),
+    modes: &[Mode::DEFAULT],
 };
 
+/// No typekin type takes part.
 pub const DATA: AsmCase = AsmCase {
     name: "data",
     source: include_str!("../asm_case_data.rs"),
+    modes: &[Mode::DEFAULT],
 };
 
 /// The cases also compile as ordinary modules of the e2e test binary,
@@ -160,8 +306,8 @@ pub const DATA: AsmCase = AsmCase {
 /// for the fixture so raw probes can use the corresponding panic path.
 pub const WITH_FACET: bool = true;
 
-/// Every case, before selecting a mode.
-const CASES: [&AsmCase; 22] = [
+/// Every case. The two entries of one source have no mode in common.
+const CASES: [&AsmCase; 27] = [
     &MY_U32,
     &MY_U64_CONST,
     &MY_SEQUENCE,
@@ -172,104 +318,69 @@ const CASES: [&AsmCase; 22] = [
     &DOMAIN_INT,
     &COMPILE_TIME,
     &WITHIN,
+    &WITHIN_SAFE,
     &PACKED,
     &ERROR,
     &STEP,
     &STORAGE,
+    &STORAGE_SAFE,
+    &PATTERN_STORAGE,
     &FACET_INT,
     &FACET_KINDS,
     &FACET_OPS,
+    &RESCALE,
     &SATURATING,
+    &SATURATING_SAFE,
     &FLAG_OPS,
     &TEXT_SCAN,
     &PARTIAL_ORD,
     &DATA,
 ];
 
-/// ADR 0040: run the existing comparisons unchanged in each applicable
-/// mode. `partial_ord` and `data` have no typekin declarations. The two
-/// facet-only cases exercise facet traits directly, including `facet_int`'s
-/// comparison of an inline and a facet `Rescale` target.
-#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
-enum Mode {
-    Default,
-    Inline,
-    Nightly,
-}
-
-const MODES: [Mode; 3] = [
-    Mode::Default,
-    Mode::Inline,
-    Mode::Nightly,
-];
-
 impl Mode {
-    fn covers(
-        self,
-        case: &AsmCase,
-    ) -> bool {
-        return match self {
-            Self::Default => true,
-            Self::Inline => {
-                case.name != FACET_INT.name
-                    && case.name != FACET_KINDS.name
-                    && case.name != FACET_OPS.name
-                    && case.name != PARTIAL_ORD.name
-                    && case.name != DATA.name
-            }
-            Self::Nightly => {
-                case.name == FACET_OPS.name || case.name == MY_U64_CONST.name
-            }
-        };
+    fn cases(self) -> impl Iterator<Item = &'static AsmCase> {
+        return CASES.into_iter().filter(move |it| it.modes.contains(&self));
     }
 
-    fn cases(self) -> impl Iterator<Item = &'static AsmCase> {
-        return CASES.into_iter().filter(move |case| self.covers(case));
+    /// The features of `typekin`, as its dependency entry lists them.
+    fn features(self) -> String {
+        let features = [
+            (self.facet, "facet_std"),
+            (self.vouches, "unsafe"),
+            (self.nightly, "nightly"),
+        ];
+        let enabled = features
+            .into_iter()
+            .filter_map(|(enabled, name)| enabled.then_some(name))
+            .collect::<Vec<_>>();
+        return format!("{enabled:?}");
     }
 
     fn source(
         self,
         case: &AsmCase,
     ) -> &str {
-        // Parse once per alternate case, not per target and opt-level.
-        static ALTERNATES: LazyLock<HashMap<(Mode, &str), String>> =
-            LazyLock::new(|| {
-                let mut sources = HashMap::new();
-                for mode in [
-                    Mode::Inline,
-                    Mode::Nightly,
-                ] {
-                    for case in mode.cases() {
-                        sources.insert(
-                            (mode, case.name),
-                            alternate_source(case, mode),
-                        );
-                    }
-                }
-                return sources;
-            });
-        return match self {
-            Self::Default => case.source,
-            _ => &ALTERNATES[&(self, case.name)],
+        // Parse once per source, not per build.
+        static INLINE: LazyLock<HashMap<&str, String>> = LazyLock::new(|| {
+            return CASES
+                .into_iter()
+                .filter(|case| case.modes.iter().any(|it| !it.facet))
+                .map(|case| (case.name, inline_source(case)))
+                .collect();
+        });
+        return match self.facet {
+            true => case.source,
+            false => &INLINE[case.name],
         };
     }
 }
 
-/// Insert the mode at the parsed attribute's argument list (or the
-/// existing `without = [...]` list). Copy every other byte verbatim: in
-/// particular, never rewrite a probe, a literal or a comment.
-fn alternate_source(
-    case: &AsmCase,
-    mode: Mode,
-) -> String {
-    let option = match mode {
-        Mode::Inline if case.name == MY_U64_CONST.name => {
-            "without = external, konst = nightly"
-        }
-        Mode::Inline => "without = external",
-        Mode::Nightly => "konst = nightly",
-        Mode::Default => unreachable!(),
-    };
+/// `case` with `without = external` on every type, inserted at the parsed
+/// attribute's argument list (or in the existing `without = [...]` list).
+/// Every other byte is copied verbatim: in particular, never rewrite a
+/// probe, a literal or a comment.
+fn inline_source(case: &AsmCase) -> String {
+    let option = "without = external";
     let file = syn::parse_file(case.source).unwrap();
     let mut source = String::with_capacity(case.source.len());
     let mut start = 0;
@@ -295,7 +406,7 @@ fn alternate_source(
                     let mut open = list.delimiter.span().open();
                     let mut insert = option;
                     let mut args = list.tokens.into_iter();
-                    if mode == Mode::Inline && args.any(|it| {
+                    if args.any(|it| {
                         matches!(it, TokenTree::Ident(id) if id == "without")
                     }) {
                         let Some(TokenTree::Group(flags)) = args.nth(1)
@@ -319,8 +430,9 @@ fn alternate_source(
     return source;
 }
 
-/// `my_u64_const` and nightly `facet_ops` need the const-trait features,
-/// `step` the `Step` trait, `storage` pattern types.
+/// The nightly modes of `my_u64_const`, `facet_ops` and `pattern_storage` need
+/// the const-trait features, `step` the `Step` trait, `pattern_storage`
+/// pattern types.
 const HEADER: &str = "
 #![feature(const_clone)]
 #![feature(const_cmp)]
@@ -339,7 +451,9 @@ static PROBES: LazyLock<HashMap<&str, &str>> = LazyLock::new(|| {
     let mut result = HashMap::new();
     for case in CASES {
         for probe in probes(case.source) {
-            if let Some(other) = result.insert(probe, case.name) {
+            if let Some(other) = result.insert(probe, case.name)
+                && other != case.name
+            {
                 panic!(
                     "probe `{probe}` is declared by `{other}` and `{}`",
                     case.name
@@ -393,10 +507,10 @@ pub fn builds(
     target: Option<&'static str>,
     opt_level: OptLevel,
 ) -> impl Iterator<Item = Arc<Build>> {
-    return MODES
-        .into_iter()
-        .filter(move |mode| mode.covers(case))
-        .map(move |mode| build(mode, case, target, opt_level));
+    return case
+        .modes
+        .iter()
+        .map(move |mode| build(*mode, case, target, opt_level));
 }
 
 fn build(
@@ -452,16 +566,22 @@ fn crate_name(
     target: Option<&str>,
     opt_level: OptLevel,
 ) -> String {
-    let suffix = match mode {
-        Mode::Default => "",
-        Mode::Inline => "_inline",
-        Mode::Nightly => "_nightly",
-    };
-    return format!(
-        "asm_{}_o{}{suffix}",
+    let suffixes = [
+        (!mode.facet, "_inline"),
+        (mode.vouches, "_unsafe"),
+        (mode.nightly, "_nightly"),
+    ];
+    let mut name = format!(
+        "asm_{}_o{}",
         target.unwrap_or("host").replace('-', "_"),
         opt_level.cargo_value()
     );
+    for (enabled, suffix) in suffixes {
+        if enabled {
+            name.push_str(suffix);
+        }
+    }
+    return name;
 }
 
 /// What `compare_layouts` found for one target and opt-level.
@@ -490,7 +610,7 @@ pub struct LayoutComparison {
 pub fn compare_layouts(
     target: Option<&str>,
     opt_level: OptLevel,
-) -> [LayoutComparison; 3] {
+) -> [LayoutComparison; MODES.len()] {
     return MODES.map(|mode| compare_mode(mode, target, opt_level));
 }
 
@@ -550,6 +670,50 @@ fn compare_mode(
     return result;
 }
 
+/// Each of `probes`, which `case` declares, has at most as many instructions
+/// in a build with `unsafe` as in the build of `safe`, the same source, that
+/// differs only in that feature.
+pub fn assert_unsafe_not_longer(
+    case: &'static AsmCase,
+    safe: &'static AsmCase,
+    opt_level: OptLevel,
+    probes: &[&str],
+) {
+    for mode in case.modes {
+        let safe_mode = Mode {
+            vouches: false,
+            ..*mode
+        };
+        let actual = build(*mode, case, None, opt_level);
+        let reference = build(safe_mode, safe, None, opt_level);
+        for (build, case) in [
+            (&actual, case),
+            (&reference, safe),
+        ] {
+            build.run(case);
+            build.assert_isolated(case, &[]);
+        }
+        let longer = probes
+            .iter()
+            .filter_map(|probe| {
+                let actual = actual.disassembly(probe).lines;
+                let reference = reference.disassembly(probe).lines;
+                return (actual.len() > reference.len()).then(|| {
+                    let mut diff = format!("`{probe}`, safe (-):\n");
+                    write_line_diff(&mut diff, &reference, &actual);
+                    return diff;
+                });
+            })
+            .collect::<Vec<_>>();
+        assert!(
+            longer.is_empty(),
+            "case `{}` ({actual}), longer than without `unsafe`:\n\n{}",
+            case.name,
+            longer.join("\n")
+        );
+    }
+}
+
 /// One build of a fixture crate: its function symbols and disassembly.
 pub struct Build {
     /// The target and opt-level, for messages.
@@ -598,7 +762,7 @@ impl Build {
         // The mode-specific binaries have distinct names, but Cargo can
         // reuse the macro and proof crates across modes at this level.
         let target_dir = root
-            .join(crate_name(Mode::Default, target, opt_level))
+            .join(crate_name(Mode::DEFAULT, target, opt_level))
             .join("target");
         return Self::new_in(
             name,
@@ -671,9 +835,10 @@ impl Build {
         exe("build_asm_fixture", command);
 
         let label = format!(
-            "{mode:?} {} at opt-level {}",
+            "{} at opt-level {}, features {}",
             target.unwrap_or("host"),
-            opt_level.cargo_value()
+            opt_level.cargo_value(),
+            mode.features()
         );
         return Self::read(label, name, binary);
     }
@@ -816,11 +981,7 @@ fn manifest(
     opt_level: OptLevel,
 ) -> String {
     let typekin = typekin_crate();
-    let features = match mode {
-        Mode::Default => r#"features = ["facet_std"]"#,
-        Mode::Inline => "default-features = false",
-        Mode::Nightly => r#"features = ["facet_std", "facet_nightly"]"#,
-    };
+    let features = mode.features();
     let level = match opt_level {
         OptLevel::Os | OptLevel::Oz => {
             format!("\"{}\"", opt_level.cargo_value())
@@ -837,7 +998,7 @@ publish = false
 [workspace]
 
 [dependencies]
-typekin = {{ path = "{}", {features} }}
+typekin = {{ path = "{}", default-features = false, features = {features} }}
 
 [profile.release]
 opt-level = {level}
@@ -859,12 +1020,7 @@ fn main_source(
     cases: &[&AsmCase],
 ) -> String {
     let mut result = String::from(HEADER);
-    writeln!(
-        result,
-        "pub const WITH_FACET: bool = {};",
-        mode != Mode::Inline
-    )
-    .unwrap();
+    writeln!(result, "pub const WITH_FACET: bool = {};", mode.facet).unwrap();
     for case in cases {
         let source = mode.source(case);
         write!(result, "\nmod {} {{\n{source}}}\n", case.name).unwrap();

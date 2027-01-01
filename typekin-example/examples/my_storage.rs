@@ -1,27 +1,27 @@
 //! Storage that gives `Option` a niche where the domain leaves one.
-//! `storage = niche` stores the value in `NonZero` with an excluded value
-//! moved onto 0 (here `!raw`, since `u32::MAX` is excluded): stable, one
-//! instruction per read and write. `storage = pattern` (with
-//! `with = nightly`) stores a nightly pattern type over the domain's hull:
-//! free reads, every value past the hull a niche, but it needs
-//! `#![feature(pattern_types)]` here, in the crate that declares the type,
-//! and `unsafe = allow`.
+//! `overlay = niche_storage` stores the value in `NonZero` with an excluded
+//! value moved onto 0 (here `!raw`, since `u32::MAX` is excluded): stable, one
+//! instruction per read and write. `overlay = pattern_storage` stores a
+//! nightly pattern type over the domain's hull: free reads, every value past
+//! the hull a niche, but it needs typekin's `nightly` and `unsafe` features
+//! and `#![feature(pattern_types)]` here, in the crate that declares the type.
+//! `konst = false` avoids the other Rust features that const traits need.
 
 #![feature(pattern_types)]
 
 use core::mem::size_of;
 
 #[typekin::integral(
+    konst = false,
     domain = ..=4_000_000_000,
-    storage = niche,
+    overlay = niche_storage,
 )]
 pub struct Reading(u32);
 
 #[typekin::integral(
+    konst = false,
     domain = ..=4_000_000_000,
-    storage = pattern,
-    unsafe = allow,
-    with = nightly,
+    overlay = pattern_storage,
 )]
 pub struct Sample(u32);
 

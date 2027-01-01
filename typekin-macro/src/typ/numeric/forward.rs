@@ -360,7 +360,7 @@ impl Maker {
         if flag == NumericFlag::FloatMath {
             match self.ctx.cfg.math {
                 MathProvider::Std => {}
-                MathProvider::Nightly => {
+                MathProvider::Core => {
                     // `::core::fNN::math`, the module of the primitive's
                     // name.
                     let module = format_ident!("{}", self.el.name());
@@ -368,7 +368,7 @@ impl Maker {
                         ::core::#module::math::#name(#raw_fn(self) #(, #passed)*)
                     };
                 }
-                MathProvider::Core => {
+                MathProvider::None => {
                     unreachable!("float_math is rejected without a provider")
                 }
             }

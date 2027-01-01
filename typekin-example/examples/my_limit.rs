@@ -1,6 +1,18 @@
 //! Limits are compared and converted, never computed: no operator can leave
 //! the domain at run time.
 
+#![cfg_attr(
+    feature = "nightly",
+    feature(
+        const_clone,
+        const_cmp,
+        const_convert,
+        const_destruct,
+        const_trait_impl,
+        derive_const
+    )
+)]
+
 use typekin::prelude::*;
 
 #[typekin::limit(domain = 1..=65535, with = primitive_left)]

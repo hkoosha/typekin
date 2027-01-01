@@ -2,22 +2,23 @@
 //! `wrapped_*` typekin's `make`, `with_*`, and getters). Optimized pairs must
 //! be identical; `PACKED_CONTROL_OPERATIONS` pairs the bare shift with the
 //! `id` getter, which re-checks `PageId`'s domain and must still differ.
+//! Built with the feature `unsafe`.
 
 use std::num::NonZeroU8;
 
-#[typekin::integral(domain = 1.., unsafe = allow)]
+#[typekin::integral(domain = 1..)]
 pub struct PageId(u8);
 
-#[typekin::integral(domain = ..64, unsafe = allow)]
+#[typekin::integral(domain = ..64)]
 pub struct Version(u8);
 
-#[typekin::bitflag(repr = u8, unsafe = allow)]
+#[typekin::bitflag(repr = u8)]
 pub enum PageState {
     Dirty = 0b01,
     Pinned = 0b10,
 }
 
-#[typekin::packed(repr = u32, unsafe = allow)]
+#[typekin::packed(repr = u32)]
 pub struct PageHeader {
     #[bits(24..32)]
     pub id: PageId,

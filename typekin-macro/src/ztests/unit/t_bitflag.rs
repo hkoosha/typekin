@@ -9,7 +9,7 @@ mod tests {
 
     fn expand(source: &str) -> syn::Result<TokenStream> {
         let configuration = syn::parse_str::<Cfg>(
-            "without = external, konst = none, repr = u8",
+            "without = external, konst = false, repr = u8",
         )?;
         let item = syn::parse_str::<ItemEnum>(source)?;
         return ekran(Box::new(configuration), item);
@@ -19,7 +19,7 @@ mod tests {
     fn attrs_friends_and_konst() {
         let it = "
             mapped = Bit for crate::convert(crate::source::Source),
-            konst = stable_1_97
+            konst = true
         ";
         let this = syn::parse_str::<Cfg>(it);
         assert!(this.is_ok(), "{it}");
@@ -40,43 +40,29 @@ mod tests {
     }
 
     #[test]
-    fn rejects_dangling_friend() {
-        let it = "
-            mapped = Bit for convert(Source),
-            Bit for convert(Other)
-        ";
-        let this = syn::parse_str::<Cfg>(it);
-        assert!(this.is_err(), "{it}");
+    fn root_friend_rejects_a_malformed_entry() {
+        for entry in [
+            "",
+            "Bit + 1 for Source",
+            "Bit for Source, Bit for Other",
+        ] {
+            let it = format!("friend = {entry}");
+            let this = syn::parse_str::<Cfg>(&it);
+            assert!(this.is_err(), "{it}");
+        }
     }
 
     #[test]
-    fn rejects_dangling_friend_in_integral() {
-        let it = "
-            integral = [
-                friend = Math for Source,
-                Math for Other
-            ]
-        ";
-        let this = syn::parse_str::<Cfg>(it);
-        assert!(this.is_err(), "{it}");
-    }
-
-    #[test]
-    fn rejects_incomplete_friend() {
-        let it = "
-            friend =
-        ";
-        let this = syn::parse_str::<Cfg>(it);
-        assert!(this.is_err(), "{it}");
-    }
-
-    #[test]
-    fn rejects_incomplete_friend_in_integral() {
-        let it = "
-            integral = [friend =]
-        ";
-        let this = syn::parse_str::<Cfg>(it);
-        assert!(this.is_err(), "{it}");
+    fn integral_friend_rejects_a_malformed_entry() {
+        for entry in [
+            "",
+            "Inspector for Source",
+            "Math for Source, Math for Other",
+        ] {
+            let it = format!("integral = [friend = {entry}]");
+            let this = syn::parse_str::<Cfg>(&it);
+            assert!(this.is_err(), "{it}");
+        }
     }
 
     #[test]
@@ -96,15 +82,6 @@ mod tests {
                 friend =,
                 domain = self::is_valid(_)
             ]
-        ";
-        let this = syn::parse_str::<Cfg>(it);
-        assert!(this.is_err(), "{it}");
-    }
-
-    #[test]
-    fn rejects_invalid_cap() {
-        let it = "
-            mapped = Bit + 1 for convert(Source)
         ";
         let this = syn::parse_str::<Cfg>(it);
         assert!(this.is_err(), "{it}");
@@ -153,21 +130,21 @@ mod tests {
     }
 
     #[test]
-    fn rejects_root_make_capability_at_its_span() {
+    fn rejects_a_root_value_capability_beside_bit_at_its_span() {
         let it = "mapped = Bit + Make for convert(Source)";
         assert_root_capability_rejected(it, "Make");
     }
 
     #[test]
-    fn rejects_root_math_capability_at_its_span() {
-        let it = "mapped = Math for convert(Source)";
-        assert_root_capability_rejected(it, "Math");
-    }
-
-    #[test]
-    fn rejects_root_rel_capability_at_its_span() {
-        let it = "friend = Rel for u8";
-        assert_root_capability_rejected(it, "Rel");
+    fn rejects_root_value_capabilities_at_their_span() {
+        for capability in [
+            "Make",
+            "Math",
+            "Rel",
+        ] {
+            let it = format!("friend = {capability} for u8");
+            assert_root_capability_rejected(&it, capability);
+        }
     }
 
     #[test]
@@ -205,31 +182,10 @@ mod tests {
     }
 
     #[test]
-    fn rejects_invalid_cap_in_integral() {
-        let it = "
-            integral = [friend = Inspector for Source]
-        ";
-        let this = syn::parse_str::<Cfg>(it);
-        assert!(this.is_err(), "{it}");
-    }
-
-    #[test]
     fn rejects_unknown_attr() {
         let it = "
             friend = Bit for Source,
             unknown = true
-        ";
-        let this = syn::parse_str::<Cfg>(it);
-        assert!(this.is_err(), "{it}");
-    }
-
-    #[test]
-    fn rejects_unknown_attr_in_integral_combined() {
-        let it = "
-            integral = [
-                friend = Math + Bit for Source,
-                unknown = true
-            ]
         ";
         let this = syn::parse_str::<Cfg>(it);
         assert!(this.is_err(), "{it}");
@@ -256,52 +212,47 @@ mod tests {
 
     #[test]
     fn value_copy_flags_are_unknown() {
-        for (input, at) in [
-            ("integral = [without = clone]", "clone"),
-            ("integral = [with = copy]", "copy"),
+        for flag in [
+            "clone",
+            "copy",
         ] {
-            let parsed = syn::parse_str::<Cfg>(input);
+            let input = format!("integral = [without = {flag}]");
+            let parsed = syn::parse_str::<Cfg>(&input);
+            assert!(parsed.is_err(), "{input}");
             let error = parsed.unwrap_err();
+
             assert_eq!(error.to_string(), "unknown flag", "{input}");
-            assert_eq!(error.span().start().column, input.find(at).unwrap());
+            assert_eq!(
+                error.span().start().column,
+                input.find(flag).unwrap(),
+                "{input}",
+            );
         }
     }
 
     #[test]
-    fn rejects_unsafe_in_nested_integral_configuration() {
-        let it = "integral = [unsafe = deny]";
-        let this = syn::parse_str::<Cfg>(it);
-        assert!(this.is_err(), "{it}");
-
-        assert_eq!(
-            this.unwrap_err().to_string(),
-            "unsafe belongs on the bitflag root, not in integral = [..]",
-        );
-    }
-
-    #[test]
     fn rejects_narrow_storage_in_nested_integral_configuration() {
-        let it = "integral = [domain = ..=3, storage = narrow]";
+        let it = "integral = [domain = ..=3, overlay = narrow_storage]";
         let this = syn::parse_str::<Cfg>(it);
         assert!(this.is_err(), "{it}");
 
         assert_eq!(
             this.unwrap_err().to_string(),
             "bitflag value types keep the enum's representation; remove \
-            `storage = narrow`",
+            `narrow_storage`",
         );
     }
 
     #[test]
     fn rejects_pattern_storage_in_nested_integral_configuration() {
-        let it = "integral = [domain = ..=3, storage = pattern]";
+        let it = "integral = [domain = ..=3, overlay = pattern_storage]";
         let this = syn::parse_str::<Cfg>(it);
         assert!(this.is_err(), "{it}");
 
         assert_eq!(
             this.unwrap_err().to_string(),
             "bitflag value types derive `Clone` and `PartialEq`, which a \
-            pattern-type field does not support; remove `storage = pattern`",
+            pattern-type field does not support; remove `pattern_storage`",
         );
     }
 
@@ -325,7 +276,7 @@ mod tests {
 
     #[test]
     fn rejects_konst_in_nested_integral_configuration() {
-        let it = "integral = [konst = stable_1_97]";
+        let it = "integral = [konst = false]";
         let this = syn::parse_str::<Cfg>(it);
         let error = this.unwrap_err();
 
@@ -379,28 +330,41 @@ mod tests {
     }
 
     #[test]
-    fn rejects_non_default_overlay_in_integral() {
-        let it = "integral = [overlay = int]";
-        let parsed = syn::parse_str::<Cfg>(it);
-        let error = parsed.unwrap_err();
+    fn rejects_an_integral_overlay_beyond_storage_at_its_name() {
+        for overlay in [
+            "[int {}, circular {}]",
+            "[niche_storage, int]",
+            "int",
+        ] {
+            let it = format!("integral = [domain = ..=3, overlay = {overlay}]");
+            let this = syn::parse_str::<Cfg>(&it);
+            assert!(this.is_err(), "{it}");
+            let error = this.unwrap_err();
 
-        assert_eq!(
-            error.to_string(),
-            "bitflag integral configuration only supports the default overlay",
-        );
+            assert_eq!(
+                error.to_string(),
+                "bitflag integral configuration only supports storage overlays",
+                "{it}",
+            );
+            assert_eq!(
+                error.span().start().column,
+                it.rfind("int").unwrap(),
+                "{it}",
+            );
+        }
     }
 
     #[test]
-    fn rejects_overlay_lists_in_integral() {
-        let input = "integral = [overlay = [int {}, circular {}]]";
-        let parsed = syn::parse_str::<Cfg>(input);
-        let error = parsed.unwrap_err();
-
-        assert_eq!(
-            error.to_string(),
-            "bitflag integral configuration only supports the default overlay",
-            "{input}",
-        );
+    fn accepts_integral_storage_overlays() {
+        for overlay in [
+            "enum_storage",
+            "niche_storage",
+            "plain_storage",
+        ] {
+            let it = format!("integral = [domain = ..=3, overlay = {overlay}]");
+            let this = syn::parse_str::<Cfg>(&it);
+            assert!(this.is_ok(), "{it}: {:?}", this.err());
+        }
     }
 
     #[test]
@@ -417,7 +381,7 @@ mod tests {
 
     #[test]
     fn rejects_integral_domain_that_excludes_zero() {
-        let input = "konst = none, repr = u8, integral = [domain = 1..]";
+        let input = "konst = false, repr = u8, integral = [domain = 1..]";
         let source = "enum Perm { Read = 1 }";
         let error = expansion_error(input, source);
 
@@ -430,7 +394,7 @@ mod tests {
     #[test]
     fn rejects_negative_pointer_domain_in_integral() {
         let input = "
-            konst = none,
+            konst = false,
             repr = isize,
             integral = [
                 domain = isize::MIN..-2_147_483_648 | -isize::MAX..0
@@ -448,7 +412,7 @@ mod tests {
     #[test]
     fn rejects_integral_domain_that_excludes_zero_at_its_repr_s_width() {
         let input = "
-            konst = none,
+            konst = false,
             repr = u8,
             integral = [domain = count_zeros !in {8}]
         ";
@@ -462,22 +426,12 @@ mod tests {
     }
 
     #[test]
-    fn stable_konst_leaves_math_non_const() {
-        let it = "konst = stable_1_97";
-        let this = syn::parse_str::<Cfg>(it);
-        assert!(this.is_ok(), "{it}");
-        let config = this.unwrap();
-
-        assert!(!config.int.konst_for(&[Konsts::Math]), "{it}");
-    }
-
-    #[test]
-    fn accepts_konst_none() {
+    fn konst_false_turns_constness_off() {
         let it = "
-            konst = none
+            konst = false
         ";
-        let config = syn::parse_str::<Cfg>(it)
-            .expect("top-level none konst should parse");
+        let config =
+            syn::parse_str::<Cfg>(it).expect("a root `konst` should parse");
         assert_eq!(config.int.wide.konst, crate::machinery::lib::Konst::None);
     }
 
@@ -497,7 +451,7 @@ mod tests {
 
     #[test]
     fn requires_the_repr_key() {
-        let input = "konst = none";
+        let input = "konst = false";
         let source = "pub enum Flag { Read = 1 }";
         let error = expansion_error(input, source);
 
@@ -608,7 +562,7 @@ mod tests {
 
     #[test]
     fn error_rejects_a_value_type_without_validation() {
-        let input = "konst = none, repr = u8, integral = [error = PermError]";
+        let input = "konst = false, repr = u8, integral = [error = PermError]";
         let source = "enum Perm { Read = 1 }";
         let error = expansion_error(input, source);
 
@@ -620,7 +574,7 @@ mod tests {
 
     #[test]
     fn rejects_an_enum_without_variants() {
-        let input = "konst = none, repr = u8";
+        let input = "konst = false, repr = u8";
         let source = "enum Perm {}";
         let error = expansion_error(input, source);
 
@@ -634,7 +588,7 @@ mod tests {
 
     #[test]
     fn rejects_a_variant_named_like_the_core_bits_bits() {
-        let input = "repr = u8";
+        let input = "konst = false, repr = u8";
         let source = "enum Perm { Read = 1, BITS = 2 }";
         let error = expansion_error(input, source);
 
@@ -654,15 +608,16 @@ mod tests {
     #[test]
     fn raw_identifier_does_not_hide_a_bits_collision() {
         let source = "enum Perm { r#BITS = 1 }";
-        let error = expansion_error("repr = u8, with = external", source);
+        let input = "konst = false, repr = u8, with = external";
+        let error = expansion_error(input, source);
 
         assert!(error.to_string().contains("`PermValue::BITS`"));
         assert_eq!(error.span().start().column, source.find("r#BITS").unwrap());
     }
 
     #[test]
-    fn rejects_bits_without_the_facet_even_with_konst_none() {
-        let input = "repr = u8, without = external, konst = none";
+    fn rejects_bits_without_the_facet_without_constness() {
+        let input = "repr = u8, without = external, konst = false";
         let source = "enum Perm { BITS = 1 }";
         let error = expansion_error(input, source);
 
@@ -672,7 +627,7 @@ mod tests {
 
     #[test]
     fn rejects_a_core_group_other_than_core_bits() {
-        let input = "konst = none, repr = u8, integral = [with = core_math]";
+        let input = "konst = false, repr = u8, integral = [with = core_math]";
         let source = "enum Perm { Read = 1 }";
         let error = expansion_error(input, source);
 
@@ -690,7 +645,8 @@ mod tests {
 
     #[test]
     fn value_type_of_the_whole_type_never_takes_enum_storage() {
-        let input = "konst = none, repr = u8, integral = [storage = enum]";
+        let input =
+            "konst = false, repr = u8, integral = [overlay = enum_storage]";
         let source = "enum Perm { Read = 1, Write = 2 }";
         let error = expansion_error(input, source);
 
@@ -701,21 +657,29 @@ mod tests {
     }
 
     #[test]
-    fn root_level_controls_nested_validation() {
-        let it = "mapped = Bit for Foo(u8)";
-        let this = syn::parse_str::<Cfg>(it);
-        assert!(this.is_ok(), "{it}");
-        let config = this.unwrap();
+    fn root_constness_reaches_the_nested_validation() {
+        for (konst, expected) in [
+            (false, false),
+            (true, true),
+        ] {
+            let it = format!("konst = {konst}");
+            let this = syn::parse_str::<Cfg>(&it);
+            assert!(this.is_ok(), "{it}");
+            let config = this.unwrap();
 
-        assert!(config.int.konst_for(&[Konsts::TryMake]), "{it}");
-        assert!(!config.int.konst_for(&[Konsts::Friendship]), "{it}");
+            assert_eq!(
+                config.int.wide.konst.enables(&[Konsts::TryMake]),
+                expected,
+                "{it}"
+            );
+        }
     }
 
     #[test]
     fn rejects_friendship_trait_configuration() {
         let it = "
             with = [trait_seal],
-            integral = [konst = none]
+            integral = [konst = false]
         ";
 
         let error = syn::parse_str::<Cfg>(it).unwrap_err();
@@ -744,31 +708,15 @@ mod tests {
     }
 
     #[test]
-    fn rejects_duplicated_with_attr() {
-        let it = "
-            with = [display, display]
-        ";
-        let this = syn::parse_str::<Cfg>(it);
-        assert!(this.is_err(), "{it}");
-    }
-
-    #[test]
-    fn rejects_with_unsupported_attr() {
-        let it = "
-            with = [display, display_names]
-        ";
-        let this = syn::parse_str::<Cfg>(it);
-        assert!(this.is_err(), "{it}");
-    }
-
-    #[test]
-    fn rejects_without_unsupported_attr() {
-        let it = "
-            konst = none,
-            without = [display_names]
-        ";
-        let this = syn::parse_str::<Cfg>(it);
-        assert!(this.is_err(), "{it}");
+    fn with_and_without_reject_an_unknown_flag() {
+        for key in [
+            "with",
+            "without",
+        ] {
+            let it = format!("{key} = [display_names]");
+            let this = syn::parse_str::<Cfg>(&it);
+            assert!(this.is_err(), "{it}");
+        }
     }
 
     #[test]
@@ -838,6 +786,38 @@ mod tests {
         assert!(!iterator.contains("# [must_use]"), "{source}: {iterator}");
         assert!(option.contains("# [must_use]"), "{source}: {option}");
     }
+
+    #[cfg(all(test, not(feature = "nightly")))]
+    mod nightly_off {
+        use super::*;
+
+        #[test]
+        fn friends_and_operators_are_not_const() {
+            let it = "konst = true";
+            let this = syn::parse_str::<Cfg>(it);
+            assert!(this.is_ok(), "{it}");
+            let config = this.unwrap();
+
+            assert!(!config.int.konst_for(&[Konsts::Friendship]), "{it}");
+            assert!(!config.int.konst_for(&[Konsts::Math]), "{it}");
+        }
+    }
+
+    #[cfg(all(test, feature = "nightly"))]
+    mod nightly_on {
+        use super::*;
+
+        #[test]
+        fn friends_and_operators_are_const() {
+            let it = "konst = true";
+            let this = syn::parse_str::<Cfg>(it);
+            assert!(this.is_ok(), "{it}");
+            let config = this.unwrap();
+
+            assert!(config.int.konst_for(&[Konsts::Friendship]), "{it}");
+            assert!(config.int.konst_for(&[Konsts::Math]), "{it}");
+        }
+    }
 }
 
 #[cfg(test)]
@@ -845,25 +825,23 @@ mod wording {
     use crate::typ::bitflag::cfg::Cfg;
 
     #[test]
-    fn nested_integral_rejects_the_noun() {
-        let it = r#"integral = [noun = "access"]"#;
-        let this = syn::parse_str::<Cfg>(it);
-        assert!(this.is_err(), "{it}");
-        assert_eq!(
-            this.unwrap_err().to_string(),
-            "noun belongs on the bitflag root, not in integral = [..]",
-        );
-    }
+    fn nested_integral_rejects_the_wording() {
+        for key in [
+            "message",
+            "noun",
+        ] {
+            let it = format!("integral = [{key} = \"access\"]");
+            let this = syn::parse_str::<Cfg>(&it);
+            assert!(this.is_err(), "{it}");
 
-    #[test]
-    fn nested_integral_rejects_the_message() {
-        let it = r#"integral = [message = "bad access"]"#;
-        let this = syn::parse_str::<Cfg>(it);
-        assert!(this.is_err(), "{it}");
-        assert_eq!(
-            this.unwrap_err().to_string(),
-            "message belongs on the bitflag root, not in integral = [..]",
-        );
+            assert_eq!(
+                this.unwrap_err().to_string(),
+                format!(
+                    "{key} belongs on the bitflag root, not in integral = [..]"
+                ),
+                "{it}",
+            );
+        }
     }
 
     #[test]

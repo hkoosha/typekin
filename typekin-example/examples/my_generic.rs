@@ -2,6 +2,20 @@
 //! method and operator works for each of them. `Offset<Sent>` and
 //! `Offset<Received>` hold the same number, but can't be mixed up.
 
+#![cfg_attr(
+    feature = "nightly",
+    feature(
+        const_clone,
+        const_cmp,
+        const_convert,
+        const_destruct,
+        const_ops,
+        const_trait_impl,
+        const_unsigned_bigint_helpers,
+        derive_const
+    )
+)]
+
 struct Sent;
 struct Received;
 

@@ -1,15 +1,15 @@
-//! Storage that tells LLVM the domain (ADR 0012) and the `unsafe` forms of
-//! `unsafe = allow` (ADR 0011): `raw_*` is hand-written code that
-//! states the domain to LLVM (a `NonZero` parameter, `assert_unchecked`, an
-//! unchecked index), `wrapped_*` typekin's code. Optimized pairs must be
-//! identical; `STORAGE_CONTROL_OPERATIONS` pairs the same hand-written code
-//! with `unsafe = deny` types, whose checks must stay, and
-//! `STORAGE_ALLOW_OPERATIONS` pairs those safe probes with the `allow`
-//! ones, which must not be longer. `STORAGE_MATCH_OPERATIONS` pins why U5
-//! exists: enum storage built from a narrower type by the safe `match`
-//! keeps a lookup table. Pattern storage (U6) and narrow storage's enum
-//! match U1's `assert_unchecked` of the hull; niche storage (ADR 0012)
-//! matches hand-written code on the encoded `NonZero`, including a
+//! Storage that tells LLVM the domain (ADR 0012) and the `unsafe` forms
+//! (ADR 0011): `raw_*` is hand-written code that states the domain to LLVM
+//! (a `NonZero` parameter, `assert_unchecked`, an unchecked index),
+//! `wrapped_*` typekin's code. This source is built with typekin's feature
+//! `unsafe` (`STORAGE`), where optimized pairs must be identical, and
+//! without it (`STORAGE_SAFE`). In the safe builds, the checks of
+//! `STORAGE_CONTROL_OPERATIONS` must stay, and no probe of
+//! `STORAGE_UNSAFE_PROBES` may be longer with `unsafe` than there.
+//! `STORAGE_MATCH_OPERATIONS` pins why U5 exists: enum storage built from a
+//! narrower type by the safe `match` keeps a lookup table. Narrow storage's
+//! enum matches U1's `assert_unchecked` of the hull; niche storage (ADR
+//! 0012) matches hand-written code on the encoded `NonZero`, including a
 //! register-only chain of fallible constructions per encoding. `int`'s
 //! proven sum matches `unchecked_add` (U3), and
 //! `STORAGE_NO_WRAP_OPERATIONS` shows what that buys at opt-level 1.
@@ -25,59 +25,36 @@ use core::num::{
     NonZeroU32,
 };
 
-/// Enum storage over `0..=100`.
-#[typekin::integral(domain = ..=100, unsafe = allow)]
+/// `0..=100`: enum storage with `unsafe`, the primitive without.
+#[typekin::integral(domain = ..=100)]
 pub struct Pct(u8);
 
-/// `Pct` on primitive storage in safe code.
-#[typekin::integral(domain = ..=100, unsafe = deny)]
-pub struct SafePct(u8);
-
-/// Enum storage over `1..=100`: no zero.
-#[typekin::integral(domain = 1..=100, unsafe = allow)]
-pub struct Divisor(u8);
-
-/// `Divisor` on primitive storage in safe code.
+/// `1..=100`, so no zero: enum storage with `unsafe`. Without, the
+/// primitive rather than `NonZero`, which would state the same to LLVM.
 #[typekin::integral(
     domain = 1..=100,
     without = [non_zero],
-    unsafe = deny,
 )]
-pub struct SafeDivisor(u8);
+pub struct Divisor(u8);
 
 /// A hull too wide for enum storage: reads assume it (U1).
-#[typekin::integral(domain = ..=1000, unsafe = allow)]
+#[typekin::integral(domain = ..=1000)]
 pub struct Reading(u32);
 
-/// `Reading` in safe code.
-#[typekin::integral(domain = ..=1000, unsafe = deny)]
-pub struct SafeReading(u32);
-
-/// `NonZero` storage, built with `new_unchecked` after validation (U2).
-#[typekin::integral(domain = 1..=100_000, unsafe = allow)]
+/// `NonZero` storage, built with `new_unchecked` after validation (U2), or
+/// with `NonZeroU32::new` in safe code.
+#[typekin::integral(domain = 1..=100_000)]
 pub struct Count(u32);
-
-/// `Count` built with `NonZeroU32::new`.
-#[typekin::integral(domain = 1..=100_000, unsafe = deny)]
-pub struct SafeCount(u32);
 
 /// Proven operations: `sequential`'s `unchecked_add` (U3), and a quotient
 /// of raw values whose divisor the reads assume in the hull (U1).
-#[typekin::sequential(domain = 1..=1000, unsafe = allow)]
+#[typekin::sequential(domain = 1..=1000)]
 pub struct Score(i32);
 
-/// `Score` in safe code.
-#[typekin::sequential(domain = 1..=1000, unsafe = deny)]
-pub struct SafeScore(i32);
-
 /// Enum storage over `1..=200` on a `u32`, built from a `u8`: the range
-/// test and `transmute` (U5) fold.
-#[typekin::integral(domain = 1..=200, unsafe = allow)]
+/// test and `transmute` (U5) fold. The safe `match` loads from a table.
+#[typekin::integral(domain = 1..=200, overlay = enum_storage)]
 pub struct Widened(u32);
-
-/// `Widened` built by the safe `match`, which loads from a table.
-#[typekin::integral(domain = 1..=200, storage = enum, unsafe = deny)]
-pub struct SafeWidened(u32);
 
 pub static PERCENT_TABLE: [u8; 101] = {
     let mut table = [0u8; 101];
@@ -114,12 +91,6 @@ pub extern "C" fn wrapped_storage_index(pct: Pct) -> u8 {
 
 #[unsafe(no_mangle)]
 #[inline(never)]
-pub extern "C" fn wrapped_storage_index_safe(pct: SafePct) -> u8 {
-    return PERCENT_TABLE[pct.raw() as usize];
-}
-
-#[unsafe(no_mangle)]
-#[inline(never)]
 pub extern "C" fn raw_storage_divisor(
     value: u8,
     divisor: NonZeroU8,
@@ -132,15 +103,6 @@ pub extern "C" fn raw_storage_divisor(
 pub extern "C" fn wrapped_storage_divisor(
     value: u8,
     divisor: Divisor,
-) -> u8 {
-    return value / divisor.raw();
-}
-
-#[unsafe(no_mangle)]
-#[inline(never)]
-pub extern "C" fn wrapped_storage_divisor_safe(
-    value: u8,
-    divisor: SafeDivisor,
 ) -> u8 {
     return value / divisor.raw();
 }
@@ -162,15 +124,6 @@ pub extern "C" fn wrapped_storage_halve(pct: Pct) -> u8 {
 
 #[unsafe(no_mangle)]
 #[inline(never)]
-pub extern "C" fn wrapped_storage_halve_safe(pct: SafePct) -> u8 {
-    return match SafePct::try_make(pct.raw() / 2) {
-        Ok(half) => half.raw(),
-        Err(_) => 0,
-    };
-}
-
-#[unsafe(no_mangle)]
-#[inline(never)]
 pub extern "C" fn raw_assumed_index(reading: u32) -> u16 {
     // SAFETY: the caller passes a value in `0..=1000`.
     unsafe { core::hint::assert_unchecked(reading <= 1000) };
@@ -185,23 +138,8 @@ pub extern "C" fn wrapped_assumed_index(reading: Reading) -> u16 {
 
 #[unsafe(no_mangle)]
 #[inline(never)]
-pub extern "C" fn wrapped_assumed_index_safe(reading: SafeReading) -> u16 {
-    return READING_TABLE[reading.raw() as usize];
-}
-
-#[unsafe(no_mangle)]
-#[inline(never)]
 pub extern "C" fn wrapped_storage_count(raw: u32) -> u32 {
     return match Count::try_make(raw) {
-        Ok(count) => count.raw(),
-        Err(_) => 0,
-    };
-}
-
-#[unsafe(no_mangle)]
-#[inline(never)]
-pub extern "C" fn wrapped_storage_count_safe(raw: u32) -> u32 {
-    return match SafeCount::try_make(raw) {
         Ok(count) => count.raw(),
         Err(_) => 0,
     };
@@ -218,27 +156,9 @@ pub extern "C" fn wrapped_storage_sum(
 
 #[unsafe(no_mangle)]
 #[inline(never)]
-pub extern "C" fn wrapped_storage_sum_safe(
-    lhs: SafeScore,
-    rhs: SafeScore,
-) -> i32 {
-    return (lhs + rhs).raw();
-}
-
-#[unsafe(no_mangle)]
-#[inline(never)]
 pub extern "C" fn wrapped_storage_quotient(
     lhs: Score,
     rhs: Score,
-) -> i32 {
-    return lhs.raw() / rhs.raw();
-}
-
-#[unsafe(no_mangle)]
-#[inline(never)]
-pub extern "C" fn wrapped_storage_quotient_safe(
-    lhs: SafeScore,
-    rhs: SafeScore,
 ) -> i32 {
     return lhs.raw() / rhs.raw();
 }
@@ -272,26 +192,11 @@ pub extern "C" fn wrapped_storage_widened(
     };
 }
 
-#[unsafe(no_mangle)]
-#[inline(never)]
-pub extern "C" fn wrapped_storage_widened_safe(
-    raw: u8,
-    out: &mut SafeWidened,
-) -> bool {
-    return match SafeWidened::try_make(raw as u32) {
-        Ok(widened) => {
-            *out = widened;
-            true
-        }
-        Err(_) => false,
-    };
-}
-
 /// `int` arithmetic proven free of overflow: `unchecked_add` (U3), as
 /// `sequential` has, and reads that assume the hull (U1). Its operators
 /// produce the raw `i32` unvalidated, so the probes have no panic, whose
 /// location would differ from hand-written code's.
-#[typekin::integral(domain = -1000..=1000, produce = i32, unsafe = allow)]
+#[typekin::integral(domain = -1000..=1000, produce = i32)]
 pub struct Swing(i32);
 
 /// `Swing`'s raw value of `raw`, with the hull its reads assume.
@@ -337,7 +242,7 @@ pub extern "C" fn wrapped_swing_grows(
 /// Narrow storage of a hull of at most 256 values: an enum over `u8`,
 /// against hand-written code on a `u8` that assumes the hull, as narrow
 /// storage of the primitive does (U1).
-#[typekin::integral(domain = 1..=200, storage = narrow, unsafe = allow)]
+#[typekin::integral(domain = 1..=200, overlay = narrow_storage)]
 pub struct Narrowed(u32);
 
 pub static NARROW_TABLE: [u16; 201] = {
@@ -412,96 +317,22 @@ pub extern "C" fn wrapped_narrow_store(
     };
 }
 
-/// Pattern storage over `1..=1000` (U6).
-#[typekin::integral(
-    domain = 1..=1000,
-    storage = pattern,
-    with = nightly,
-    unsafe = allow,
-)]
-pub struct Gauge(u32);
-
-pub static GAUGE_TABLE: [u32; 1001] = {
-    let mut table = [0u32; 1001];
-    let mut index = 0;
-    while index < 1001 {
-        table[index] = (index * 11) as u32;
-        index += 1;
-    }
-    table
-};
-
-#[unsafe(no_mangle)]
-#[inline(never)]
-pub extern "C" fn raw_gauge_index(gauge: u32) -> u32 {
-    // SAFETY: the caller passes a value in `1..=1000`. The hull is two
-    // compares, not `RangeInclusive::contains`, which opt-level z leaves
-    // as a call, so the assumption would state nothing.
-    unsafe { assert_unchecked((1 <= gauge) & (gauge <= 1000)) };
-    return GAUGE_TABLE[gauge as usize];
-}
-
-#[unsafe(no_mangle)]
-#[inline(never)]
-pub extern "C" fn wrapped_gauge_index(gauge: Gauge) -> u32 {
-    return GAUGE_TABLE[gauge.raw() as usize];
-}
-
-#[unsafe(no_mangle)]
-#[inline(never)]
-pub extern "C" fn raw_gauge_divisor(
-    value: u32,
-    gauge: u32,
-) -> u32 {
-    // SAFETY: the caller passes a value in `1..=1000`.
-    unsafe { assert_unchecked((1 <= gauge) & (gauge <= 1000)) };
-    return value / gauge;
-}
-
-#[unsafe(no_mangle)]
-#[inline(never)]
-pub extern "C" fn wrapped_gauge_divisor(
-    value: u32,
-    gauge: Gauge,
-) -> u32 {
-    return value / gauge.raw();
-}
-
-#[unsafe(no_mangle)]
-#[inline(never)]
-pub extern "C" fn raw_gauge_halve(gauge: u32) -> u32 {
-    // SAFETY: the caller passes a value in `1..=1000`.
-    unsafe { assert_unchecked((1 <= gauge) & (gauge <= 1000)) };
-    return gauge / 2 + 1;
-}
-
-#[unsafe(no_mangle)]
-#[inline(never)]
-pub extern "C" fn wrapped_gauge_halve(gauge: Gauge) -> u32 {
-    return match Gauge::try_make(gauge.raw() / 2 + 1) {
-        Ok(half) => half.raw(),
-        Err(_) => 0,
-    };
-}
-
 /// Niche storage of an excluded unsigned `MAX`: `!raw`.
 #[typekin::integral(
     domain = ..=4_294_967_290,
-    storage = niche,
-    unsafe = allow,
+    overlay = niche_storage,
 )]
 pub struct Tally(u32);
 
 /// Niche storage of an excluded signed `MIN`: `raw ^ MIN`.
 #[typekin::integral(
     domain = -1000..=1000,
-    storage = niche,
-    unsafe = allow,
+    overlay = niche_storage,
 )]
 pub struct Drift(i32);
 
 /// Niche storage of the excluded `7`: `raw.wrapping_sub(7)`.
-#[typekin::integral(domain = !{7}, storage = niche, unsafe = allow)]
+#[typekin::integral(domain = !{7}, overlay = niche_storage)]
 pub struct Spaced(u32);
 
 /// `Tally`'s raw value of `stored`, with the hull its reads assume.
@@ -719,37 +550,17 @@ fn pct(raw: u8) -> Pct {
     };
 }
 
-fn safe_pct(raw: u8) -> SafePct {
-    return match SafePct::try_make(raw) {
-        Ok(value) => value,
-        Err(_) => unreachable!(),
-    };
-}
-
 pub fn main() {
     for raw in 0..=100u8 {
         assert_eq!(raw_storage_index(raw), wrapped_storage_index(pct(raw)));
-        assert_eq!(
-            raw_storage_index(raw),
-            wrapped_storage_index_safe(safe_pct(raw)),
-        );
         assert_eq!(raw_storage_halve(raw), wrapped_storage_halve(pct(raw)));
-        assert_eq!(
-            raw_storage_halve(raw),
-            wrapped_storage_halve_safe(safe_pct(raw)),
-        );
     }
     for raw in 1..=100u8 {
         let divisor = Divisor::try_make(raw).unwrap();
-        let safe = SafeDivisor::try_make(raw).unwrap();
         let non_zero = NonZeroU8::new(raw).unwrap();
         assert_eq!(
             raw_storage_divisor(200, non_zero),
             wrapped_storage_divisor(200, divisor),
-        );
-        assert_eq!(
-            raw_storage_divisor(200, non_zero),
-            wrapped_storage_divisor_safe(200, safe),
         );
     }
     for raw in [
@@ -759,9 +570,7 @@ pub fn main() {
         1000,
     ] {
         let reading = Reading::try_make(raw).unwrap();
-        let safe = SafeReading::try_make(raw).unwrap();
         assert_eq!(raw_assumed_index(raw), wrapped_assumed_index(reading));
-        assert_eq!(raw_assumed_index(raw), wrapped_assumed_index_safe(safe));
     }
     for raw in [
         0u32,
@@ -769,40 +578,31 @@ pub fn main() {
         100_000,
         100_001,
     ] {
-        assert_eq!(wrapped_storage_count(raw), wrapped_storage_count_safe(raw));
+        let expected = if (1..=100_000).contains(&raw) { raw } else { 0 };
+        assert_eq!(wrapped_storage_count(raw), expected);
     }
     let score = |raw: i32| Score::try_make(raw).unwrap();
-    let safe = |raw: i32| SafeScore::try_make(raw).unwrap();
     for (lhs, rhs) in [
         (1, 1),
         (1, 999),
         (500, 500),
     ] {
-        assert_eq!(
-            wrapped_storage_sum(score(lhs), score(rhs)),
-            wrapped_storage_sum_safe(safe(lhs), safe(rhs)),
-        );
+        assert_eq!(wrapped_storage_sum(score(lhs), score(rhs)), lhs + rhs);
     }
     for (lhs, rhs) in [
         (1, 1),
         (1000, 7),
         (3, 1000),
     ] {
-        assert_eq!(
-            wrapped_storage_quotient(score(lhs), score(rhs)),
-            wrapped_storage_quotient_safe(safe(lhs), safe(rhs)),
-        );
+        assert_eq!(wrapped_storage_quotient(score(lhs), score(rhs)), lhs / rhs);
     }
     for raw in 0..=255u8 {
         let mut stored = 0;
         let mut widened = Widened::try_make(1).unwrap();
-        let mut safe = SafeWidened::try_make(1).unwrap();
         let held = raw_storage_widened(raw, &mut stored);
         assert_eq!(held, wrapped_storage_widened(raw, &mut widened));
-        assert_eq!(held, wrapped_storage_widened_safe(raw, &mut safe));
         if held {
             assert_eq!(stored, widened.raw());
-            assert_eq!(stored, safe.raw());
         }
     }
     for (lhs, rhs) in [
@@ -832,20 +632,6 @@ pub fn main() {
                 wrapped_narrow_divisor(7000, narrowed),
             );
         }
-    }
-    for raw in [
-        1u32,
-        2,
-        999,
-        1000,
-    ] {
-        let gauge = Gauge::try_make(raw).unwrap();
-        assert_eq!(raw_gauge_index(raw), wrapped_gauge_index(gauge));
-        assert_eq!(
-            raw_gauge_divisor(7000, raw),
-            wrapped_gauge_divisor(7000, gauge)
-        );
-        assert_eq!(raw_gauge_halve(raw), wrapped_gauge_halve(gauge));
     }
     let tally = |raw: u32| Tally::try_make(raw).unwrap();
     let stored_tally = |raw: u32| NonZeroU32::new(!raw).unwrap();

@@ -3,6 +3,20 @@
 //! (or as `round` says). Both domains must be single intervals.
 //! The examples also show `make_clamped` and `from_f64_clamped`.
 
+#![cfg_attr(
+    feature = "nightly",
+    feature(
+        const_clone,
+        const_cmp,
+        const_convert,
+        const_destruct,
+        const_ops,
+        const_trait_impl,
+        const_unsigned_bigint_helpers,
+        derive_const
+    )
+)]
+
 /// A colour channel, every `u8`.
 #[typekin::integral(domain = ..=255)]
 pub struct Channel(u16);

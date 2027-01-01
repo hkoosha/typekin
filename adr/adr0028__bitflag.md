@@ -17,10 +17,10 @@ general have that type: a composite need not be a declared discriminant. Convers
 argument is required would lose the very restriction the enum gives the caller.
 
 `bitflag` pairs a nonempty unit enum for individual flags with a transparent integer-backed type for sets. The two types
-share an explicit representation, visibility and compiler settings. The enum names patterns, which may overlap. The set
-has its own validation and can represent unnamed patterns. Its domain includes zero for the empty set. Each named flag
-is a set constant, so its validity is a declaration-time obligation even when callers cannot invoke constructors in
-constants (ADR 0010).
+share an explicit representation, visibility and constness. The enum names patterns, which may overlap. The set has its
+own validation and can represent unnamed patterns. Its domain includes zero for the empty set. Each named flag is a set
+constant, so its validity is a declaration-time obligation even when callers cannot invoke constructors in constants
+(ADR 0010).
 
 The distinction matters even for a query that never returns a set. Suppose a device permits one of three modes at a
 time. Detecting unknown bits requires considering the union of all three modes. Constructing that union as a value

@@ -1,10 +1,11 @@
+#![cfg_attr(feature = "nightly", feature(const_destruct, const_trait_impl))]
+
 use typekin::prelude::*;
 
 #[typekin::text(
     len = 3..=30,
     chars = [ascii_alphanumeric, ' ', '-', '_'],
     error = DisplayNameError,
-    unsafe = allow,
 )]
 pub struct DisplayName(String);
 
@@ -22,8 +23,8 @@ pub struct ToolId(String);
 )]
 pub struct FieldValue(String);
 
-/// Every `DisplayName` is a `Label`, and `unsafe = allow` lets it vouch
-/// for that: the construction skips validation.
+/// Every `DisplayName` is a `Label`. With typekin's `unsafe` feature it
+/// vouches for that, and the construction skips validation.
 #[typekin::text(
     len = ..=64,
     chars = [ascii_alphanumeric, ' ', '-', '_', '.'],

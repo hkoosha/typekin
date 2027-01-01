@@ -1,31 +1,27 @@
 //! Proven `Within` friends (`raw_*` is the bare cast, `wrapped_*` typekin's
 //! `of`), including the float identity and exact widenings, and a `Make`
-//! friend whose domain proves the validation.
-//! Optimized pairs must be identical; `WITHIN_CONTROL_OPERATIONS` pairs the
-//! same cast with a friend that validates a source LLVM knows nothing of,
-//! which must still differ.
+//! friend whose domain proves the validation. They are compared with the
+//! feature `unsafe` (`WITHIN`): optimized pairs must be identical.
+//! `WITHIN_CONTROL_OPERATIONS` pairs the same cast with a friend that is
+//! validated. With `unsafe`, a read tells LLVM the source's domain and the
+//! check folds; without (`WITHIN_SAFE`), LLVM knows nothing of the source,
+//! and the pair must differ.
 
 use std::num::NonZeroU16;
 
-#[typekin::integral(domain = ..=100, unsafe = allow)]
+#[typekin::integral(domain = ..=100)]
 pub struct Percent(u8);
-
-/// `Percent` in safe code: a read assumes nothing (`unsafe = deny`),
-/// so that validating friends of it keep their checks.
-#[typekin::integral(domain = ..=100, unsafe = deny)]
-pub struct SafePercent(u8);
 
 #[typekin::integral(
     domain = ..=100,
     friend = Within for Percent,
-    unsafe = allow,
 )]
 pub struct Score(u16);
 
+/// Validated: a conversion written as an expression proves nothing.
 #[typekin::integral(
     domain = ..=100,
-    mapped = Make for u16::from(SafePercent),
-    unsafe = allow,
+    mapped = Make for u16::from(Percent),
 )]
 pub struct Validated(u16);
 
@@ -33,65 +29,58 @@ pub struct Validated(u16);
 #[typekin::integral(
     domain = ..=200,
     friend = Make for Percent,
-    unsafe = allow,
 )]
 pub struct Implied(u32);
 
 /// `NonZero` storage on both sides.
-#[typekin::integral(domain = 1..=1023 | 49_152.., unsafe = allow)]
+#[typekin::integral(domain = 1..=1023 | 49_152..)]
 pub struct Port(u16);
 
 #[typekin::integral(
     domain = 1..,
     friend = Within for Port,
-    unsafe = allow,
 )]
 pub struct Positive(u16);
 
 #[typekin::integral(
     domain = -128..=127,
     friend = Within for i8,
-    unsafe = allow,
 )]
 pub struct Signed(i16);
 
 /// Under `checked`, a `Within` friend keeps `of`.
-#[typekin::integral(domain = ..=50, unsafe = allow)]
+#[typekin::integral(domain = ..=50)]
 pub struct Level(u8);
 
 #[typekin::integral(
     overlay = checked,
     domain = ..=1000,
     friend = Within for Level,
-    unsafe = allow,
 )]
 pub struct Reported(u32);
 
-#[typekin::ieee_float(domain = -1.0..=1.0, unsafe = allow)]
+#[typekin::ieee_float(domain = -1.0..=1.0)]
 pub struct Ratio(f32);
 
 #[typekin::ieee_float(
     domain = -2.0..=2.0,
     friend = Within for Ratio,
-    unsafe = allow,
 )]
 pub struct Same(f32);
 
 #[typekin::ieee_float(
     domain = -2.0..=2.0,
     friend = Within for Ratio,
-    unsafe = allow,
 )]
 pub struct Wider(f64);
 
 /// The full `i32` would round; every integer in this domain is exact.
-#[typekin::integral(domain = -16_777_216..=16_777_216, unsafe = allow)]
+#[typekin::integral(domain = -16_777_216..=16_777_216)]
 pub struct Exact(i32);
 
 #[typekin::ieee_float(
     domain = -16_777_216.0..=16_777_216.0,
     friend = Within for Exact,
-    unsafe = allow,
 )]
 pub struct RoundedFree(f32);
 
@@ -109,7 +98,7 @@ pub extern "C" fn wrapped_within_score(percent: Percent) -> Score {
 
 #[unsafe(no_mangle)]
 #[inline(never)]
-pub extern "C" fn wrapped_within_validated(percent: SafePercent) -> Validated {
+pub extern "C" fn wrapped_within_validated(percent: Percent) -> Validated {
     return Validated::of(percent);
 }
 
@@ -207,13 +196,12 @@ pub fn main() {
         std::hint::black_box(raw_within_score);
     let score: extern "C" fn(Percent) -> Score =
         std::hint::black_box(wrapped_within_score);
-    let validated: extern "C" fn(SafePercent) -> Validated =
+    let validated: extern "C" fn(Percent) -> Validated =
         std::hint::black_box(wrapped_within_validated);
     for raw in 0..=100u8 {
         let percent = Percent::try_make(raw).unwrap();
-        let safe = SafePercent::try_make(raw).unwrap();
         assert_eq!(raw_score(raw), score(percent).raw());
-        assert_eq!(raw_score(raw), validated(safe).raw());
+        assert_eq!(raw_score(raw), validated(percent).raw());
     }
 
     let raw_implied: extern "C" fn(u8) -> u32 =

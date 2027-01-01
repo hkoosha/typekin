@@ -30,7 +30,6 @@ mod layout {
     #[test]
     fn option_of_an_excluded_unsigned_max_keeps_the_size() {
         assert_eq!(size_of::<Option<Capped>>(), size_of::<Capped>());
-        assert_eq!(size_of::<Option<SafeCapped>>(), size_of::<SafeCapped>());
     }
 
     #[test]
@@ -131,17 +130,6 @@ mod round_trip {
         let low = Capped::try_make(0).map(Capped::raw);
         let high = Capped::try_make(4_294_967_290).map(Capped::raw);
         let past = Capped::try_make(u32::MAX).map(Capped::raw);
-
-        assert_eq!(low, Ok(0));
-        assert_eq!(high, Ok(4_294_967_290));
-        assert_eq!(past, Err(u32::MAX));
-    }
-
-    #[test]
-    fn safe_excluded_unsigned_max_round_trips() {
-        let low = SafeCapped::try_make(0).map(SafeCapped::raw);
-        let high = SafeCapped::try_make(4_294_967_290).map(SafeCapped::raw);
-        let past = SafeCapped::try_make(u32::MAX).map(SafeCapped::raw);
 
         assert_eq!(low, Ok(0));
         assert_eq!(high, Ok(4_294_967_290));

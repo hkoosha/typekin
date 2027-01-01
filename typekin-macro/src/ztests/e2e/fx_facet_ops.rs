@@ -3,7 +3,7 @@ use core::marker::PhantomData;
 /// A friend that can hold values outside `Level`'s domain.
 pub(crate) struct Big(pub(crate) u16);
 
-impl From<Big> for u16 {
+const impl From<Big> for u16 {
     fn from(it: Big) -> u16 {
         return it.0;
     }
@@ -16,7 +16,6 @@ impl From<Big> for u16 {
     with = external,
     friend = Math for u8,
     mapped = Make for u16::from(Big),
-    unsafe = allow,
 )]
 pub(crate) struct Level(u16);
 
@@ -70,7 +69,7 @@ pub(crate) struct Mark(u8);
 pub(crate) struct Score(u8);
 
 impl Score {
-    pub(crate) fn is_large(value: u8) -> bool {
+    pub(crate) const fn is_large(value: u8) -> bool {
         return value > 50;
     }
 }
@@ -82,7 +81,7 @@ pub(crate) struct Wide(u16);
 pub(crate) struct Source(pub(crate) String);
 
 impl Source {
-    pub(crate) fn into_string(self) -> String {
+    pub(crate) const fn into_string(self) -> String {
         return self.0;
     }
 }
@@ -92,7 +91,6 @@ impl Source {
     domain = {"draft", "published"},
     with = external,
     mapped = Make for Source::into_string(Source),
-    unsafe = allow,
 )]
 pub(crate) struct Status(String);
 
@@ -115,10 +113,10 @@ pub(crate) trait Direction {}
 pub(crate) struct Inbound;
 impl Direction for Inbound {}
 
-pub(crate) struct Step(pub(crate) Box<u32>);
+pub(crate) struct Step(pub(crate) u32);
 
-fn step_raw(step: Step) -> u32 {
-    return *step.0;
+const fn step_raw(step: Step) -> u32 {
+    return step.0;
 }
 
 #[typekin::integral(with = external, mapped = Math for step_raw(Step))]

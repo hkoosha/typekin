@@ -272,24 +272,13 @@ mod domain {
     }
 
     #[test]
-    fn a_record_under_allow_vouches() {
-        let domain = Gapped::DOMAIN;
+    fn a_record_converts_into_a_number() {
+        let low = Low::try_make(9).unwrap();
+        let record = LowRecord::make(LowRecordValues { low });
 
-        assert!(domain.is_vouched());
-    }
+        let nibble = Nibble::of(record);
 
-    #[test]
-    fn a_record_does_not_vouch_by_default() {
-        let domain = Mixed::DOMAIN;
-
-        assert!(!domain.is_vouched());
-    }
-
-    #[test]
-    fn a_record_under_deny_does_not_vouch() {
-        let domain = DeniedRecord::DOMAIN;
-
-        assert!(!domain.is_vouched());
+        assert_eq!(nibble.raw(), 9, "{record:?}");
     }
 }
 
@@ -299,16 +288,6 @@ mod domain {
 mod unvouched {
     use super::*;
     use crate::fx_within::LookAlike;
-
-    #[test]
-    fn a_denied_record_converts_through_mapped() {
-        let low = Low::try_make(9).unwrap();
-        let record = DeniedRecord::make(DeniedRecordValues { low });
-
-        let nibble = Nibble::of(record);
-
-        assert_eq!(nibble.raw(), 9, "{record:?}");
-    }
 
     #[test]
     fn make_keeps_a_lying_field_out_of_the_next_window() {
@@ -350,75 +329,63 @@ mod signed {
     use super::*;
 
     #[test]
-    fn signed_backed_reads_its_window_minimum() {
-        let offset = -8;
-        let record = signed_of(offset, 0);
+    fn signed_backed_field_sign_extends() {
+        for (offset, bits) in [
+            (-8, 0b1000),
+            (-1, 0b1111),
+            (0, 0),
+            (7, 0b0111),
+        ] {
+            let record = signed_of(offset, 0);
 
-        assert_eq!(record.offset().raw(), offset);
-        assert_eq!(record.raw() & 0xF, 0b1000);
+            assert_eq!(record.offset().raw(), offset, "{offset}");
+            assert_eq!(record.raw(), bits, "{offset}");
+        }
     }
 
     #[test]
-    fn signed_backed_reads_minus_one() {
-        let offset = -1;
-        let record = signed_of(offset, 0);
+    fn signed_backed_field_ignores_its_set_neighbor() {
+        for (offset, bits) in [
+            (-8, 0b1000),
+            (-1, 0b1111),
+            (0, 0),
+            (7, 0b0111),
+        ] {
+            let record = signed_of(offset, -1);
 
-        assert_eq!(record.offset().raw(), offset);
-        assert_eq!(record.raw() & 0xF, 0b1111);
+            assert_eq!(record.offset().raw(), offset, "{offset}");
+            assert_eq!(record.raw(), 0xFF << 4 | bits, "{offset}");
+        }
     }
 
     #[test]
-    fn signed_backed_reads_zero() {
-        let offset = 0;
-        let record = signed_of(offset, -1);
+    fn signed_primitive_field_sign_extends() {
+        for (byte, bits) in [
+            (i8::MIN, 0x80),
+            (-1, 0xFF),
+            (0, 0),
+            (i8::MAX, 0x7F),
+        ] {
+            let record = signed_of(0, byte);
 
-        assert_eq!(record.offset().raw(), offset);
-        assert_eq!(record.raw() & 0xF, 0);
+            assert_eq!(record.byte(), byte, "{byte}");
+            assert_eq!(record.raw(), bits << 4, "{byte}");
+        }
     }
 
     #[test]
-    fn signed_backed_reads_its_window_maximum() {
-        let offset = 7;
-        let record = signed_of(offset, -1);
+    fn signed_primitive_field_ignores_its_set_neighbor() {
+        for (byte, bits) in [
+            (i8::MIN, 0x80),
+            (-1, 0xFF),
+            (0, 0),
+            (i8::MAX, 0x7F),
+        ] {
+            let record = signed_of(-1, byte);
 
-        assert_eq!(record.offset().raw(), offset);
-        assert_eq!(record.raw() & 0xF, 0b0111);
-    }
-
-    #[test]
-    fn signed_primitive_reads_its_minimum() {
-        let byte = i8::MIN;
-        let record = signed_of(0, byte);
-
-        assert_eq!(record.byte(), byte);
-        assert_eq!(record.raw(), 0x80 << 4);
-    }
-
-    #[test]
-    fn signed_primitive_reads_minus_one() {
-        let byte = -1;
-        let record = signed_of(0, byte);
-
-        assert_eq!(record.byte(), byte);
-        assert_eq!(record.raw(), 0xFF << 4);
-    }
-
-    #[test]
-    fn signed_primitive_reads_zero() {
-        let byte = 0;
-        let record = signed_of(-1, byte);
-
-        assert_eq!(record.byte(), byte);
-        assert_eq!(record.raw(), 0xF);
-    }
-
-    #[test]
-    fn signed_primitive_reads_its_maximum() {
-        let byte = i8::MAX;
-        let record = signed_of(-1, byte);
-
-        assert_eq!(record.byte(), byte);
-        assert_eq!(record.raw(), 0x7F << 4 | 0xF);
+            assert_eq!(record.byte(), byte, "{byte}");
+            assert_eq!(record.raw(), bits << 4 | 0xF, "{byte}");
+        }
     }
 
     #[test]
@@ -820,7 +787,7 @@ mod constness {
     }
 
     #[test]
-    fn nightly_without_facet_reads_a_stable_field_in_const_code() {
+    fn an_inline_record_reads_a_facet_field_in_const_code() {
         const RAW: u16 = 0x2001;
         const ELEVEN: Eleven = match ElevenHolder::try_make(RAW) {
             Ok(record) => record.eleven(),
@@ -829,13 +796,18 @@ mod constness {
 
         assert_eq!(ELEVEN.raw(), RAW >> 5);
     }
+}
+
+#[cfg(all(test, feature = "nightly"))]
+mod nightly {
+    use super::*;
 
     #[test]
     #[allow(
         clippy::assertions_on_constants,
         reason = "the constants are what const code computed"
     )]
-    fn nightly_konst_compares_in_const_items() {
+    fn nightly_compares_in_const_items() {
         const LEVEL: NightlyLevel = match NightlyLevel::try_make(2) {
             Ok(level) => level,
             Err(_) => panic!("valid level rejected"),
@@ -851,5 +823,29 @@ mod constness {
 
         assert!(EQUAL);
         assert!(DIFFERENT);
+    }
+}
+
+#[cfg(all(test, feature = "unsafe"))]
+mod vouched {
+    use super::*;
+
+    #[test]
+    fn a_record_vouches() {
+        let domain = Gapped::DOMAIN;
+
+        assert!(domain.is_vouched());
+    }
+}
+
+#[cfg(all(test, not(feature = "unsafe")))]
+mod unvouched_by_default {
+    use super::*;
+
+    #[test]
+    fn a_record_does_not_vouch() {
+        let domain = Gapped::DOMAIN;
+
+        assert!(!domain.is_vouched());
     }
 }

@@ -1,6 +1,6 @@
 //! Writes the facet crate: the main part, with the trait `Typekin`.
 //!
-//! The files `typekin-facet/src/zz_gen_*.rs` are generated from the same tables
+//! The files `typekin-facet/src/gen_*.rs` are generated from the same tables
 //! that the macro uses. So the crate always has exactly what the generated code
 //! expects. The other files in this folder write the other parts.
 //!
@@ -107,7 +107,7 @@ fn failure_constants() -> TokenStream {
         .collect();
 }
 
-/// The whole file `zz_gen_stable.rs` or `zz_gen_nightly.rs`.
+/// The whole file `gen_stable.rs` or `gen_nightly.rs`.
 #[testable]
 fn traits(variant: Variant) -> TokenStream {
     // The crate has no names of yours, so no generated name is taken.
@@ -255,7 +255,7 @@ fn traits(variant: Variant) -> TokenStream {
         #ops
 
         /// Asserts that `W` has the size and alignment of its storage
-        /// primitive, which can differ from its raw type under `storage = narrow`.
+        /// primitive, which can differ from its raw type under `narrow_storage`.
         ///
         /// # Panics
         ///

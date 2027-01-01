@@ -3,6 +3,20 @@
 //! message is static; `Display` appends the rejected value after `: ` and
 //! names the function that rejects it. `noun` words the messages for your users.
 
+#![cfg_attr(
+    feature = "nightly",
+    feature(
+        const_clone,
+        const_cmp,
+        const_convert,
+        const_destruct,
+        const_ops,
+        const_trait_impl,
+        const_unsigned_bigint_helpers,
+        derive_const
+    )
+)]
+
 use typekin::prelude::*;
 
 fn is_slug(value: &str) -> bool {
@@ -38,17 +52,22 @@ pub struct IntervalMs(u32);
 pub struct RetryLimit(u8);
 
 #[typekin::integral(
-    konst = none,
+    konst = false,
     overlay = checked,
     domain = ..=1000,
     error = GaugeError,
 )]
 pub struct Gauge(u32);
 
-#[typekin::text(domain = self::is_slug(_), error = SlugError)]
+#[typekin::text(
+    konst = false,
+    domain = self::is_slug(_),
+    error = SlugError,
+)]
 pub struct Slug(String);
 
 #[typekin::text(
+    konst = false,
     domain = self::is_short(_) & self::is_alphanumeric(_),
     error = UsernameError,
 )]

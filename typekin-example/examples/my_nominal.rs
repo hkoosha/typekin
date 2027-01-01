@@ -1,6 +1,17 @@
 //! Nominal values are only told apart: no operators, ordering, or numeric
 //! conversions; construction, `raw()`, `Eq`, and `Hash` remain.
 
+#![cfg_attr(
+    feature = "nightly",
+    feature(
+        const_clone,
+        const_cmp,
+        const_destruct,
+        const_trait_impl,
+        derive_const
+    )
+)]
+
 #[typekin::nominal(with = display)]
 struct Port(u16);
 

@@ -69,7 +69,7 @@ impl<T> Checked<T> {
 pub(crate) struct Producing<T>(u32);
 
 impl<T> Producing<T> {
-    fn into_tagged(raw: u32) -> Tagged<T> {
+    const fn into_tagged(raw: u32) -> Tagged<T> {
         return Tagged::make(raw);
     }
 }
@@ -91,7 +91,7 @@ impl<T> WhereSelf<T>
 where
     T: OwnIdentity<Self>,
 {
-    fn delta_raw(delta: Tagged<T>) -> u8 {
+    const fn delta_raw(delta: Tagged<T>) -> u8 {
         return delta.raw() as u8;
     }
 }
@@ -123,33 +123,35 @@ pub(crate) struct Point<'a, D: Direction, const SPACE: u8>(u32);
 pub(crate) struct Offset<'a, D: Direction, const SPACE: u8>(i32);
 
 impl<'a, D: Direction, const SPACE: u8> Point<'a, D, SPACE> {
-    fn into_offset(raw: u32) -> Offset<'a, D, SPACE> {
+    const fn into_offset(raw: u32) -> Offset<'a, D, SPACE> {
         return Offset::make(raw as i32);
     }
 }
 
-#[typekin::integral(konst = nightly, without = external)]
+#[typekin::integral(without = external)]
 pub(crate) struct ConstValue<T>(u8);
 
 pub(crate) const CONST_CLONED: ConstValue<NotTraits> = ConstValue::make(7);
+#[cfg(feature = "nightly")]
 pub(crate) const CONST_ADDED: ConstValue<NotTraits> =
     ConstValue::make(2) + ConstValue::make(3);
+#[cfg(feature = "nightly")]
 pub(crate) const CONST_MAPPED: ConstValue<NotTraits> =
     ConstValue::make(2).map(const |value| value + 3);
-pub(crate) const STABLE_CHECKED: Checked<NotTraits> = match Checked::try_make(4)
+pub(crate) const CONST_CHECKED: Checked<NotTraits> = match Checked::try_make(4)
 {
     Ok(value) => value,
     Err(_) => panic!("valid generic value rejected"),
 };
 
 #[typekin::integral(
-    konst = nightly,
     without = external,
     overlay = circular {},
     mapped = Math for Tagged::raw(Tagged<T>),
 )]
 pub(crate) struct ConstFriend<T>(u32);
 
+#[cfg(feature = "nightly")]
 pub(crate) const CONST_FRIEND_RESULT: ConstFriend<NotTraits> =
     ConstFriend::make(u32::MAX)
         + match Tagged::<NotTraits>::try_make(2) {
@@ -248,7 +250,7 @@ pub(crate) struct Position<F: Flow>(u32);
 pub(crate) struct Shift<F: Flow>(i32);
 
 impl<F: Flow> Position<F> {
-    fn into_shift(raw: u32) -> Shift<F> {
+    const fn into_shift(raw: u32) -> Shift<F> {
         return Shift::make(raw as i32);
     }
 }
@@ -289,7 +291,7 @@ pub(crate) struct Step<F: Flow>(u32);
 pub(crate) struct Bonus<F: Flow>(pub(crate) u32, pub(crate) PhantomData<F>);
 
 impl<F: Flow> Tally<F> {
-    fn step_raw(step: Step<F>) -> u32 {
+    const fn step_raw(step: Step<F>) -> u32 {
         return step.raw();
     }
 }

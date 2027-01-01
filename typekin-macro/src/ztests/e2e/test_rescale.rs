@@ -1,3 +1,5 @@
+use typekin::prelude::*;
+
 use crate::fx_rescale::*;
 use crate::*;
 
@@ -199,10 +201,10 @@ mod wide {
     fn u64_onto_u8_has_no_intermediate_overflow() {
         for value in [
             1,
-            u64::MAX / 2,
-            u64::MAX / 2 + 1,
             u64::MAX / 255,
             u64::MAX / 255 + 1,
+            u64::MAX / 2,
+            u64::MAX / 2 + 1,
             u64::MAX - 1,
         ] {
             let expected = u64_onto_u8(value);

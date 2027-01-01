@@ -4,6 +4,20 @@
 //! The default mode implements the facet traits. The prelude brings
 //! methods such as `checked_add` into scope; operators need no import.
 
+#![cfg_attr(
+    feature = "nightly",
+    feature(
+        const_clone,
+        const_cmp,
+        const_convert,
+        const_destruct,
+        const_ops,
+        const_trait_impl,
+        const_unsigned_bigint_helpers,
+        derive_const
+    )
+)]
+
 use typekin::prelude::*;
 
 #[doc(hidden)]
@@ -1311,7 +1325,8 @@ impl MyFriend {
     }
 }
 
-// Stable const methods remain inherent, just as in `my_facet_no`.
+// Without typekin's `nightly` feature, `const` methods remain inherent, just
+// as in `my_facet_no`.
 const ONES: u32 = MyU32WithFacet::make(0b1101).count_ones();
 const HIGH_BYTE: u8 = MyU32WithFacet::make(0x1234_5678).byte3();
 

@@ -9,52 +9,52 @@ use std::hash::{
 
 use crate::*;
 
-#[typekin::ieee_float(konst = none, with = primitive_left)]
+#[typekin::ieee_float(konst = false, with = primitive_left)]
 pub struct Meters(f64);
 
 pub(crate) const METERS_TWO: Meters = Meters::make(2.0);
 
-#[typekin::ieee_float(konst = none)]
+#[typekin::ieee_float(konst = false)]
 pub struct Small(f32);
 
 #[typekin::total_float]
 pub(crate) struct Key64(f64);
 
-#[typekin::total_float(konst = nightly, without = [external, core_float])]
+#[typekin::total_float(without = [external, core_float])]
 pub(crate) struct Key32(pub f32);
 
 #[typekin::total_float(domain = !is_nan, without = ord)]
 pub(crate) struct NonNanKey<T>(f64);
 
-#[typekin::ieee_float(konst = none, domain = 0.0..=1.0)]
+#[typekin::ieee_float(konst = false, domain = 0.0..=1.0)]
 pub struct Unit(f64);
 
-#[typekin::normalized_float(konst = none, domain = 0.0..=1.0)]
+#[typekin::normalized_float(konst = false, domain = 0.0..=1.0)]
 pub struct NormalizedUnit(f64);
 
 /// Symmetric: `Neg` skips validation, and its `-0.0` is still normalized.
-#[typekin::normalized_float(konst = none, domain = -1.0..=1.0)]
+#[typekin::normalized_float(konst = false, domain = -1.0..=1.0)]
 pub struct NormalizedSigned(f64);
 
-#[typekin::normalized_float(konst = none, overlay = point, produce = f64)]
+#[typekin::normalized_float(konst = false, overlay = point, produce = f64)]
 pub struct NormalizedPosition(f64);
 
-#[typekin::ieee_float(konst = none, domain = 1.0..)]
+#[typekin::ieee_float(konst = false, domain = 1.0..)]
 pub struct AtLeastOne(f64);
 
 /// `+0.0` but not `-0.0`: an empty sum must be `+0.0`.
 #[typekin::ieee_float(
-    konst = none,
+    konst = false,
     domain = is_sign_positive & 0.0..,
     friend = Within for NormalizedUnit,
 )]
 pub struct Tare(f64);
 
-#[typekin::ieee_float(konst = none, domain = !{0.5})]
+#[typekin::ieee_float(konst = false, domain = !{0.5})]
 pub struct NotHalf(f64);
 
-#[typekin::normalized_float(konst = stable_1_97)]
-pub struct Stable(f64);
+#[typekin::normalized_float]
+pub struct Normalized(f64);
 
 pub(crate) const fn has_negative_sign(value: f64) -> bool {
     return value.is_sign_negative();
@@ -75,11 +75,11 @@ pub(crate) struct NegativeSign(f64);
 #[typekin::normalized_float(domain = self::has_positive_sign(_))]
 pub(crate) struct PositiveSign(f64);
 
-#[typekin::ieee_float(konst = none, domain = 0.0..=1.0, with = [display, serde])]
+#[typekin::ieee_float(konst = false, domain = 0.0..=1.0, with = [display, serde])]
 pub struct SerdeUnit(f64);
 
 #[typekin::ieee_float(
-    konst = none,
+    konst = false,
     friend = [
         Rel for f32,
         Make for u32,
@@ -89,14 +89,14 @@ pub struct SerdeUnit(f64);
 pub struct Friendly(f64);
 
 #[typekin::point(
-    konst = none,
+    konst = false,
     produce = f64,
 )]
 pub struct Instant(f64);
 
 /// A finite point: the difference of two may overflow to infinity.
 #[typekin::point(
-    konst = none,
+    konst = false,
     domain = f64::MIN..=f64::MAX,
     produce = Self::into_difference(_) -> f64,
 )]
@@ -126,27 +126,27 @@ pub(crate) fn offset_raw(offset: Offset) -> f64 {
 }
 
 #[typekin::point(
-    konst = none,
+    konst = false,
     produce = f64,
     mapped = Math for offset_raw(Offset),
 )]
 pub struct Position(f64);
 
 #[typekin::ieee_float(
-    konst = none,
+    konst = false,
     tree = FloatDirection {
         FloatIn,
     },
 )]
 pub struct TreeFloat(f64);
 
-#[typekin::ieee_float(konst = none, domain = 0.0..)]
+#[typekin::ieee_float(konst = false, domain = 0.0..)]
 pub struct Tagged<T>(f64);
 
-#[typekin::integral(konst = none)]
+#[typekin::integral(konst = false)]
 pub struct Steps(u32);
 
-#[typekin::ieee_float(konst = none, friend = Make for Steps)]
+#[typekin::ieee_float(konst = false, friend = Make for Steps)]
 pub struct Distance(f64);
 
 pub struct Feet(pub(crate) f64);
@@ -155,19 +155,19 @@ pub(crate) const fn feet_to_meters(feet: Feet) -> f64 {
     return feet.0 * 0.3048;
 }
 
-#[typekin::ieee_float(konst = none, mapped = Make for feet_to_meters(Feet))]
+#[typekin::ieee_float(konst = false, mapped = Make for feet_to_meters(Feet))]
 pub struct Converted(f64);
 
-#[typekin::ieee_float(konst = none, math = std)]
+#[typekin::ieee_float(konst = false, math = std)]
 pub struct StdMath(f64);
 
-#[typekin::ieee_float(konst = none, domain = -1.0..0.5)]
+#[typekin::ieee_float(konst = false, domain = -1.0..0.5)]
 pub struct Lopsided(f64);
 
-#[typekin::ieee_float(konst = none, domain = 0.0..)]
+#[typekin::ieee_float(konst = false, domain = 0.0..)]
 pub struct NonNegative(f64);
 
-#[typekin::ieee_float(konst = none, domain = -1.0..=1.0)]
+#[typekin::ieee_float(konst = false, domain = -1.0..=1.0)]
 pub struct Signed(f64);
 
 pub(crate) const fn is_not_one(value: f64) -> bool {
@@ -175,90 +175,102 @@ pub(crate) const fn is_not_one(value: f64) -> bool {
 }
 
 #[typekin::ieee_float(
-    konst = none,
+    konst = false,
     domain = 0.0..=2.0 & self::is_not_one(_),
 )]
 pub struct Checked(f64);
 
-#[typekin::ieee_float(konst = none, domain = 1.0e-40..=1.0)]
+#[typekin::ieee_float(konst = false, domain = 1.0e-40..=1.0)]
 pub struct Tiny(f32);
 
-#[typekin::ieee_float(konst = none, domain = 0.0..=1.0)]
+#[typekin::ieee_float(konst = false, domain = 0.0..=1.0)]
 pub struct ExposedUnit(pub f64);
 
 /// A symmetric domain, so `-x` of a valid value is valid.
-#[typekin::ieee_float(konst = none, domain = -1.0..=1.0)]
+#[typekin::ieee_float(konst = false, domain = -1.0..=1.0)]
 pub struct ExposedSigned(pub f64);
 
-#[typekin::ieee_float(konst = none, domain = 0.0..1.0)]
+#[typekin::ieee_float(konst = false, domain = 0.0..1.0)]
 pub struct HalfOpen(f64);
 
-#[typekin::ieee_float(konst = none, domain = ..1.5)]
+#[typekin::ieee_float(konst = false, domain = ..1.5)]
 pub struct BelowOneAndAHalf(f64);
 
-#[typekin::ieee_float(konst = none, domain = ..=1.5)]
+#[typekin::ieee_float(konst = false, domain = ..=1.5)]
 pub struct UpToOneAndAHalf(f64);
 
-#[typekin::ieee_float(konst = none, domain = 0.0..1.0 | 10.0..)]
+#[typekin::ieee_float(konst = false, domain = 0.0..1.0 | 10.0..)]
 pub struct SplitRange(f64);
 
-#[typekin::ieee_float(konst = none, domain = (0.0..1.0 | 10.0..) & !{0.5})]
+#[typekin::ieee_float(konst = false, domain = (0.0..1.0 | 10.0..) & !{0.5})]
 pub struct Grouped(f64);
 
-#[typekin::ieee_float(konst = none, domain = ..f64::MAX)]
+#[typekin::ieee_float(konst = false, domain = ..f64::MAX)]
 pub struct BelowMax(f64);
 
-#[typekin::ieee_float(konst = none, domain = 0.0..=f64::INFINITY)]
+#[typekin::ieee_float(konst = false, domain = 0.0..=f64::INFINITY)]
 pub struct UpToInfinity(f64);
 
-#[typekin::ieee_float(konst = none, domain = 0.0..std::f64::consts::TAU)]
+#[typekin::ieee_float(konst = false, domain = 0.0..std::f64::consts::TAU)]
 pub struct Angle(f64);
 
-#[typekin::ieee_float(konst = none, domain = is_finite)]
+#[typekin::ieee_float(konst = false, domain = is_finite)]
 pub struct Finite(f64);
 
-#[typekin::ieee_float(konst = none, domain = ..=0.1)]
+#[typekin::ieee_float(konst = false, domain = ..=0.1)]
 pub struct TenthOrLess(f32);
 
-#[typekin::ieee_float(konst = none, domain = mul(0.25))]
+#[typekin::ieee_float(konst = false, domain = mul(0.25))]
 pub struct Quarters(f64);
 
 #[typekin::ieee_float(
-    konst = none,
+    konst = false,
     math = std,
     domain = sqrt in ..=2.0,
 )]
 pub struct RootAtMostTwo(f64);
 
-#[typekin::ieee_float(konst = none, domain = ..0.0 | 1.0..)]
+#[typekin::ieee_float(konst = false, domain = ..0.0 | 1.0..)]
 pub struct OutsideUnit(f64);
 
-#[typekin::ieee_float(konst = none, domain = !(..5.0))]
+#[typekin::ieee_float(konst = false, domain = !(..5.0))]
 pub struct NotBelowFive(f64);
 
 pub(crate) fn is_not_two(value: f64) -> bool {
     return value != 2.0;
 }
 
-#[typekin::ieee_float(konst = none, domain = self::is_not_two(_))]
+#[typekin::ieee_float(konst = false, domain = self::is_not_two(_))]
 pub struct CallbackOnly(f64);
 
-#[typekin::normalized_float(konst = none, without = ord)]
+#[typekin::normalized_float(konst = false, without = ord)]
 pub struct Unordered(f64);
 
-#[typekin::ieee_float(konst = none, without = bit_access)]
+#[typekin::ieee_float(konst = false, without = bit_access)]
 pub struct WithoutBitAccess(f64);
 
-#[typekin::ieee_float(konst = none, math = core)]
+#[cfg(feature = "nightly")]
+#[typekin::ieee_float(konst = false, math = core)]
 pub struct CoreMath(f64);
 
-#[typekin::ieee_float(konst = none, math = std, without = float_math)]
+/// The domain calls `::core::f64::math::sqrt`.
+#[cfg(feature = "nightly")]
+#[typekin::ieee_float(konst = false, math = core, domain = sqrt in ..=2.0)]
+pub struct CoreRootAtMostTwo(f64);
+
+/// `CoreMath` without the facet crate.
+#[cfg(feature = "nightly")]
+#[typekin::ieee_float(konst = false, math = core, without = external)]
+pub struct InlineCoreMath(f64);
+
+#[typekin::ieee_float(konst = false, math = std, without = float_math)]
 pub struct StdWithoutFloatMath(f64);
 
-#[typekin::point(with = nightly)]
-pub struct NightlyPoint(f64);
+#[cfg(feature = "nightly")]
+#[typekin::point(math = core)]
+pub struct CoreMathPoint(f64);
 
-#[typekin::ieee_float(konst = none, without = core_float)]
+#[typekin::ieee_float(konst = false, without = core_float)]
 pub struct ZeroSignum(f64);
 
 impl ZeroSignum {
@@ -272,10 +284,10 @@ impl ZeroSignum {
     }
 }
 
-#[typekin::ieee_float(konst = none, overlay = int)]
+#[typekin::ieee_float(konst = false, overlay = int)]
 pub struct IntOverlay(f64);
 
-#[typekin::ieee_float(konst = none, overlay = point)]
+#[typekin::ieee_float(konst = false, overlay = point)]
 pub struct PointOverlay(f64);
 
 #[derive(Clone, Copy)]
@@ -285,7 +297,7 @@ pub(crate) fn boost_raw(boost: Boost) -> f64 {
     return boost.0;
 }
 
-#[typekin::ieee_float(konst = none, mapped = Math for boost_raw(Boost))]
+#[typekin::ieee_float(konst = false, mapped = Math for boost_raw(Boost))]
 pub struct Boosted(f64);
 
 pub struct Reading(pub(crate) f64);
@@ -313,37 +325,37 @@ impl Gauge {
     }
 }
 
-#[typekin::integral(konst = none)]
+#[typekin::integral(konst = false)]
 pub struct Short(u16);
 
-#[typekin::integral(konst = none)]
+#[typekin::integral(konst = false)]
 pub struct SignedShort(i16);
 
-#[typekin::integral(konst = none)]
+#[typekin::integral(konst = false)]
 pub struct SignedCount(i32);
 
-#[typekin::integral(konst = none)]
+#[typekin::integral(konst = false)]
 pub struct Large(u64);
 
-#[typekin::integral(konst = none)]
+#[typekin::integral(konst = false)]
 pub struct SignedLarge(i64);
 
-#[typekin::integral(konst = none)]
+#[typekin::integral(konst = false)]
 pub struct Pointer(usize);
 
-#[typekin::integral(konst = none, overlay = point)]
+#[typekin::integral(konst = false, overlay = point)]
 pub struct Tick(i32);
 
-#[typekin::integral(konst = none, with = fmt_exp_lower)]
+#[typekin::integral(konst = false, with = fmt_exp_lower)]
 pub struct Scientific(u32);
 
-pub(crate) const STABLE: Stable = match Stable::try_make(1.5) {
+pub(crate) const NORMALIZED: Normalized = match Normalized::try_make(1.5) {
     Ok(it) => it,
     Err(_) => panic!("1.5 is not NaN"),
 };
 
-pub(crate) fn stable(value: f64) -> Stable {
-    return Stable::try_make(value).unwrap();
+pub(crate) fn normalized(value: f64) -> Normalized {
+    return Normalized::try_make(value).unwrap();
 }
 
 pub(crate) fn hash_of<T: Hash>(value: T) -> u64 {
@@ -373,25 +385,24 @@ pub(crate) const fn is_positive(value: f32) -> bool {
 #[typekin::ieee_float(domain = self::is_positive(_), with = default_or_panic)]
 pub(crate) struct DefaultOrPanicScale(f32);
 
-/// `konst = nightly`: a `const impl Default`.
-#[typekin::ieee_float(domain = 0.0..=1.0, konst = nightly, without = external)]
+/// With the feature `nightly`, a `const impl Default`.
+#[typekin::ieee_float(domain = 0.0..=1.0, without = external)]
 #[derive(Default)]
 pub(crate) struct ConstDefaultRatio(f64);
 
+#[cfg(feature = "nightly")]
 pub(crate) const CONST_DEFAULT_RATIO: ConstDefaultRatio =
     ConstDefaultRatio::default();
 
 #[typekin::ieee_float(
     domain = 0.0..1.0,
     without = external,
-    unsafe = allow,
 )]
 pub(crate) struct Sample(f32);
 
 /// Above 2^24 the even values still widen exactly through 2^25.
 #[typekin::integral(
     domain = 16777216..=33554432 & mul(2),
-    unsafe = allow,
 )]
 pub(crate) struct EvenTicks(u32);
 
@@ -408,7 +419,6 @@ pub(crate) struct Reading32(f32);
 
 #[typekin::ieee_float(
     without = external,
-    unsafe = deny,
     domain = 0.0..=1.0,
     friend = Within for Sample,
 )]
@@ -416,7 +426,6 @@ pub(crate) struct Reading64(f64);
 
 #[typekin::ieee_float(
     without = external,
-    konst = nightly,
     friend = [Within for f32, Within for Small, Within for i32],
 )]
 pub(crate) struct WideSample(f64);

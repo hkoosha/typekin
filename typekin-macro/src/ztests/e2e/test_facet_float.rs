@@ -161,6 +161,20 @@ mod inherent {
     use crate::*;
 
     #[test]
+    fn non_const_forwards_need_their_traits() {
+        assert_no_method!(Fraction, sqrt);
+        assert_no_method!(Fraction, sin);
+    }
+}
+
+/// Without the facet crate's traits in scope, and without const traits: the
+/// `const` methods are inherent.
+#[cfg(all(test, not(feature = "nightly")))]
+mod stable_inherent {
+    use crate::fx_facet_float::*;
+    use crate::*;
+
+    #[test]
     fn stable_forwards_are_inherent_and_const() {
         const fn reciprocal(value: Ratio) -> Ratio {
             return value.recip();
@@ -176,9 +190,34 @@ mod inherent {
     }
 
     #[test]
-    fn non_const_forwards_need_their_traits() {
+    fn total_cmp_needs_its_trait() {
         assert_no_method!(Reading, total_cmp);
-        assert_no_method!(Fraction, sqrt);
-        assert_no_method!(Fraction, sin);
+    }
+}
+
+/// With the feature `nightly` the facet crate's traits are `const`, so the
+/// shared methods work in constants.
+#[cfg(all(test, feature = "nightly"))]
+mod nightly {
+    use super::*;
+
+    #[test]
+    fn facet_forwards_are_const() {
+        const fn reciprocal(value: Ratio) -> Ratio {
+            return value.recip();
+        }
+        const HIGH: Reading =
+            CoreFloatUnordered::max(Reading::make(1.0), Reading::make(2.0));
+
+        assert_eq!(reciprocal(Ratio::try_make(1.0).unwrap()).raw(), 1.0);
+        assert_eq!(HIGH.raw(), 2.0);
+    }
+
+    #[test]
+    fn total_cmp_is_inherent_and_const() {
+        const ORDER: core::cmp::Ordering =
+            Reading::make(-0.0).total_cmp(&Reading::make(0.0));
+
+        assert_eq!(ORDER, core::cmp::Ordering::Less);
     }
 }

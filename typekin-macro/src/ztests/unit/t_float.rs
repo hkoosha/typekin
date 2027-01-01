@@ -25,10 +25,6 @@ mod tests {
         ekran,
         ekran_with,
     };
-    use crate::typ::numeric::overlay::{
-        OverlayKind,
-        overlay_kind,
-    };
     use crate::typ::numeric::storage::StoragePlan;
 
     struct FloatCfg(Cfg);
@@ -362,17 +358,6 @@ mod tests {
         let emitted = emitted(input, F::F064);
 
         assert_eq!(emitted, "((it) . sqrt () <= (2.0))", "{input}");
-    }
-
-    #[test]
-    fn provider_function_resolves_with_nightly_core_math() {
-        let input = "with = nightly, domain = sqrt in ..=2.0";
-        let emitted = emitted(input, F::F032);
-
-        assert_eq!(
-            emitted, "(:: core :: f32 :: math :: sqrt (it) <= (2.0))",
-            "{input}"
-        );
     }
 
     #[test]
@@ -1051,35 +1036,23 @@ mod tests {
     // Totality flags on NaN-able types
 
     #[test]
-    fn eq_on_nan_able_type_is_rejected() {
-        let input = "domain = !{0.5}, with = eq";
-        let error = config_error(input);
+    fn totality_flags_on_a_nan_able_type_are_rejected() {
+        for flag in [
+            "eq",
+            "hash",
+            "ord",
+        ] {
+            let input = format!("with = {flag}");
+            let error = config_error(&input);
 
-        assert!(
-            error.contains("eq requires a NaN-free float type"),
-            "{error}"
-        );
-        assert!(error.contains("use normalized_float"), "{error}");
-    }
-
-    #[test]
-    fn ord_on_nan_able_type_is_rejected() {
-        let input = "with = ord";
-        let error = config_error(input);
-
-        assert!(
-            error.contains("ord requires a NaN-free float type"),
-            "{error}"
-        );
-        assert!(error.contains("use normalized_float"), "{error}");
-    }
-
-    #[test]
-    fn hash_on_nan_able_type_is_rejected() {
-        let input = "with = hash";
-        let error = config_error(input);
-
-        assert!(error.contains("hash requires a NaN-free"), "{error}");
+            assert!(
+                error.contains(&format!(
+                    "{flag} requires a NaN-free float type; \
+                    use normalized_float"
+                )),
+                "{input}: {error}"
+            );
+        }
     }
 
     #[test]
@@ -1121,65 +1094,24 @@ mod tests {
     }
 
     #[test]
-    fn bit_access_is_rejected() {
-        let input = "with = bit_access";
-        let error = config_error(input);
+    fn integer_flags_are_rejected() {
+        for flag in [
+            "bit_access",
+            "core_bits",
+            "fmt_binary",
+            "fmt_hex_upper",
+            "max_proof_budget",
+            "proven",
+            "self_bit",
+        ] {
+            let input = format!("with = {flag}");
+            let error = config_error(&input);
 
-        assert!(error.contains("bit_access requires an integer"), "{error}");
-    }
-
-    #[test]
-    fn core_bits_is_rejected() {
-        let input = "with = core_bits";
-        let error = config_error(input);
-
-        assert!(error.contains("core_bits requires an integer"), "{error}");
-    }
-
-    #[test]
-    fn proven_is_rejected() {
-        let input = "with = proven";
-        let error = config_error(input);
-
-        assert!(error.contains("proven requires an integer"), "{error}");
-    }
-
-    #[test]
-    fn max_proof_budget_is_rejected() {
-        let input = "with = max_proof_budget";
-        let error = config_error(input);
-
-        assert!(
-            error.contains("max_proof_budget requires an integer"),
-            "{error}"
-        );
-    }
-
-    #[test]
-    fn fmt_binary_is_rejected() {
-        let input = "with = fmt_binary";
-        let error = config_error(input);
-
-        assert!(error.contains("fmt_binary requires an integer"), "{error}");
-    }
-
-    #[test]
-    fn fmt_hex_upper_is_rejected() {
-        let input = "with = fmt_hex_upper";
-        let error = config_error(input);
-
-        assert!(
-            error.contains("fmt_hex_upper requires an integer"),
-            "{error}"
-        );
-    }
-
-    #[test]
-    fn self_bit_is_rejected() {
-        let input = "with = self_bit";
-        let error = config_error(input);
-
-        assert!(error.contains("self_bit requires an integer"), "{error}");
+            assert!(
+                error.contains(&format!("{flag} requires an integer")),
+                "{input}: {error}"
+            );
+        }
     }
 
     #[test]
@@ -1280,7 +1212,7 @@ mod tests {
     #[test]
     fn within_cannot_call_a_non_const_callback_on_a_table() {
         let input =
-            "konst = none, domain = self::positive(_), friend = Within for u8";
+            "konst = false, domain = self::positive(_), friend = Within for u8";
         let error = expansion_error(input, F::F032);
 
         assert_eq!(
@@ -1292,7 +1224,7 @@ mod tests {
 
     #[test]
     fn within_does_not_force_facet_math_into_const_evaluation() {
-        let input = "konst = none, math = std, domain = sqrt in ..=20.0,
+        let input = "konst = false, math = std, domain = sqrt in ..=20.0,
                      friend = Within for u8";
         let error = expansion_error(input, F::F032);
 
@@ -1306,92 +1238,60 @@ mod tests {
     // Overlays
 
     #[test]
-    fn circular_entry_point_rejects_a_float_field() {
-        let item = quote! { struct Angle(f64); };
-        let kind = overlay_kind(OverlayKind::Circular, &item);
-        let error = kind.unwrap_err();
+    fn integer_overlays_are_rejected_at_their_name() {
+        for overlay in [
+            "circular",
+            "counter",
+            "delta",
+            "enum_storage",
+            "limit",
+            "narrow_storage",
+            "niche_storage",
+            "nominal",
+            "pattern_storage",
+            "plain_storage",
+            "saturating",
+            "sequential",
+            "step",
+            "wrapping",
+        ] {
+            let input = format!("overlay = {overlay}");
+            let this = syn::parse_str::<FloatCfg>(&input);
+            assert!(this.is_err(), "{input}");
+            let error = this.err().unwrap();
 
-        assert_eq!(
-            error.to_string(),
-            "the circular overlay requires an integer value field",
-        );
-    }
-
-    #[test]
-    fn circular_overlay_is_rejected() {
-        let input = "overlay = circular";
-        let error = config_error(input);
-
-        assert!(
-            error.contains(
-                "float types support only the int, point, and checked"
-            ),
-            "{error}"
-        );
-    }
-
-    #[test]
-    fn delta_overlay_is_rejected() {
-        let input = "overlay = delta";
-        let error = config_error(input);
-
-        assert!(
-            error.contains("only the int, point, and checked"),
-            "{error}"
-        );
-    }
-
-    #[test]
-    fn sequential_overlay_is_rejected() {
-        let input = "overlay = sequential";
-        let error = config_error(input);
-
-        assert!(
-            error.contains("only the int, point, and checked"),
-            "{error}"
-        );
-    }
-
-    #[test]
-    fn wrapping_overlay_is_rejected() {
-        let input = "overlay = wrapping";
-        let error = config_error(input);
-
-        assert!(
-            error.contains("only the int, point, and checked"),
-            "{error}"
-        );
+            assert_eq!(
+                error.to_string(),
+                "float types support only the int, point, and checked overlays",
+                "{input}",
+            );
+            assert_eq!(
+                error.span().start().column,
+                input.find(overlay).unwrap(),
+                "{input}",
+            );
+        }
     }
 
     // -------------------------------------------------------------------------
     // Math provider
 
     #[test]
-    fn nightly_selects_core_math_with_float_math() {
-        let input = "with = nightly";
+    fn omitted_math_has_no_float_math() {
+        let input = "";
         let config = config(input);
 
-        assert_eq!(config.math, MathProvider::Nightly, "{input}");
-        assert!(config.flags.has(NumericFlag::FloatMath), "{input}");
+        assert_eq!(config.math, MathProvider::None, "{input}");
+        assert!(!config.flags.has(NumericFlag::FloatMath), "{input}");
     }
 
     #[test]
-    fn math_beside_nightly_is_rejected_at_math() {
-        let input = "with = nightly, math = std";
-        let this = syn::parse_str::<FloatCfg>(input);
-        assert!(this.is_err(), "{input}");
-        let error = this.err().unwrap();
+    fn std_math_turns_float_math_on() {
+        let input = "math = std";
+        let config = config(input);
 
-        assert_eq!(
-            error.to_string(),
-            "`with = nightly` reads float math from `::core::fNN::math`; \
-            remove `math`",
-        );
-        assert_eq!(
-            error.span().start().column,
-            input.find("std").unwrap(),
-            "{input}",
-        );
+        assert_eq!(config.math, MathProvider::Std, "{input}");
+        assert!(config.flags.has(NumericFlag::FloatMath), "{input}");
     }
 
     #[test]
@@ -1404,7 +1304,7 @@ mod tests {
 
     #[test]
     fn duplicate_math_is_rejected() {
-        let input = "math = std, math = core";
+        let input = "math = std, math = std";
         let this = syn::parse_str::<FloatCfg>(input);
 
         assert!(this.is_err(), "{input}");
@@ -1420,7 +1320,7 @@ mod tests {
         assert_eq!(
             error.to_string(),
             "float_math needs a math provider; add `math = std` or \
-            `with = nightly`",
+            `math = core`",
         );
         assert_eq!(
             error.span().start().column,
@@ -1450,25 +1350,20 @@ mod tests {
     }
 
     #[test]
-    fn integral_core_float_is_rejected() {
-        let input = "with = core_float";
-        let error = integral_error(input);
+    fn integral_rejects_float_flags() {
+        for flag in [
+            "core_float",
+            "float_math",
+            "sum",
+        ] {
+            let input = format!("with = {flag}");
+            let error = integral_error(&input);
 
-        assert!(
-            error.contains("core_float requires a float type"),
-            "{error}"
-        );
-    }
-
-    #[test]
-    fn integral_float_math_is_rejected() {
-        let input = "with = float_math";
-        let error = integral_error(input);
-
-        assert!(
-            error.contains("float_math requires a float type"),
-            "{error}"
-        );
+            assert!(
+                error.contains(&format!("{flag} requires a float type")),
+                "{input}: {error}"
+            );
+        }
     }
 
     #[test]
@@ -1497,36 +1392,8 @@ mod tests {
         assert_eq!(error, "`eq` needs `partial_eq`; remove both");
     }
 
-    #[test]
-    fn integral_sum_is_rejected() {
-        let input = "with = sum";
-        let error = integral_error(input);
-
-        assert!(error.contains("sum requires a float type"), "{error}");
-    }
-
     // -------------------------------------------------------------------------
     // Emission
-
-    #[test]
-    fn decided_query_returns_its_answer() {
-        let input = "domain = 0.0..=1.0";
-        let expansion = expansion_of(input, F::F064);
-
-        assert!(
-            expansion.contains(
-                "\" Always `false`: no value in the type's domain is NaN.\""
-            ),
-            "{expansion}"
-        );
-        assert!(
-            expansion.contains(
-                "pub const fn is_nan (self) -> :: core :: primitive :: bool { return \
-                false ; }"
-            ),
-            "{expansion}"
-        );
-    }
 
     #[test]
     fn type_summary_merges_touching_float_intervals() {
@@ -1551,20 +1418,6 @@ mod tests {
                 "Always `false`: no value in the type's domain has a negative sign."
             ),
             "{input}"
-        );
-    }
-
-    #[test]
-    fn undecided_query_reads_the_value() {
-        let input = "domain = 0.0..=1.0";
-        let expansion = expansion_of(input, F::F064);
-
-        assert!(
-            expansion.contains(
-                "pub const fn is_sign_negative (self) -> :: core :: primitive :: \
-                bool { return Self :: raw (self) . is_sign_negative () ; }"
-            ),
-            "{expansion}"
         );
     }
 
@@ -1633,7 +1486,7 @@ mod tests {
 
     #[test]
     fn exact_integer_conversion_uses_the_round_trip_only() {
-        let input = "";
+        let input = "konst = false";
         let expansion = expansion_of(input, F::F064);
         let start = expansion.find("fn try_into_i32").unwrap();
         let body = &expansion[start..start + 400];
@@ -1647,7 +1500,7 @@ mod tests {
 
     #[test]
     fn f32_usize_conversion_bounds_narrow_pointer_widths() {
-        let input = "";
+        let input = "konst = false";
         let expansion = expansion_of(input, F::F032);
 
         assert_eq!(expansion.matches("fn try_into_usize").count(), 3);
@@ -1656,7 +1509,7 @@ mod tests {
 
     #[test]
     fn pointer_sized_conversion_varies_by_width() {
-        let input = "";
+        let input = "konst = false";
         let expansion = expansion_of(input, F::F064);
 
         assert_eq!(expansion.matches("fn try_into_usize").count(), 2);
@@ -1679,5 +1532,88 @@ mod tests {
             "`Default` builds 0.0, which the domain does not admit; admit \
             0.0 or remove `Default`",
         );
+    }
+
+    #[cfg(all(test, not(feature = "nightly")))]
+    mod nightly_off {
+        use super::*;
+
+        #[test]
+        fn core_math_needs_the_nightly_feature() {
+            let input = "math = core";
+            let this = syn::parse_str::<FloatCfg>(input);
+            assert!(this.is_err(), "{input}");
+            let error = this.err().unwrap();
+
+            assert_eq!(
+                error.to_string(),
+                "`math = core` reads the nightly `::core::fNN::math`; enable \
+                typekin's `nightly` feature, or use `math = std`",
+            );
+            assert_eq!(
+                error.span().start().column,
+                input.find("core").unwrap(),
+                "{input}",
+            );
+        }
+
+        #[test]
+        fn decided_query_returns_its_answer() {
+            let input = "domain = 0.0..=1.0";
+            let expansion = expansion_of(input, F::F064);
+
+            assert!(
+                expansion.contains(
+                    "\" Always `false`: no value in the type's domain is NaN.\""
+                ),
+                "{expansion}"
+            );
+            assert!(
+                expansion.contains(
+                    "pub const fn is_nan (self) -> :: core :: primitive :: bool { return \
+                    false ; }"
+                ),
+                "{expansion}"
+            );
+        }
+
+        #[test]
+        fn undecided_query_reads_the_value() {
+            let input = "domain = 0.0..=1.0";
+            let expansion = expansion_of(input, F::F064);
+
+            assert!(
+                expansion.contains(
+                    "pub const fn is_sign_negative (self) -> :: core :: primitive :: \
+                    bool { return Self :: raw (self) . is_sign_negative () ; }"
+                ),
+                "{expansion}"
+            );
+        }
+    }
+
+    #[cfg(all(test, feature = "nightly"))]
+    mod nightly_on {
+        use super::*;
+
+        #[test]
+        fn provider_function_resolves_with_core_math() {
+            let input = "math = core, domain = sqrt in ..=2.0";
+            let emitted = emitted(input, F::F032);
+
+            assert_eq!(
+                emitted, "(:: core :: f32 :: math :: sqrt (it) <= (2.0))",
+                "{input}"
+            );
+        }
+
+        #[test]
+        fn core_math_turns_float_math_on() {
+            let input = "math = core";
+            let config = config(input);
+
+            assert_eq!(config.math, MathProvider::Core, "{input}");
+            assert!(config.flags.has(NumericFlag::FloatMath), "{input}");
+        }
     }
 }

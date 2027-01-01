@@ -5,18 +5,6 @@ use crate::*;
 
 /// What the modes of [`consumer`] share.
 const HEADER: &str = r#"
-#![allow(dead_code)]
-#![feature(
-    const_clone,
-    const_cmp,
-    const_convert,
-    const_destruct,
-    const_ops,
-    const_trait_impl,
-    const_unsigned_bigint_helpers,
-    derive_const,
-)]
-
 const fn is_even(value: u8) -> bool {
     return value % 2 == 0;
 }
@@ -41,13 +29,13 @@ pub struct Mask(u8);
 )]
 pub struct Checked(u8);
 
-#[typekin::integral(domain = -50..=50, unsafe = deny, SETTING)]
+#[typekin::integral(domain = -50..=50, SETTING)]
 pub struct Offset(i8);
 
 #[typekin::integral(
     domain = -1000..=1000,
     error = TiltError,
-    storage = niche,
+    overlay = niche_storage,
     friend = Within + Rescale for Offset,
     SETTING
 )]
@@ -113,13 +101,12 @@ pub struct Header {
 }
 "#;
 
-/// One consumer of the inline, stable, and nightly modes. Rustc keeps every
-/// function the types generate, so none needs a call.
+/// One consumer of the inline and the facet mode. Rustc keeps every function
+/// the types generate, so none needs a call.
 fn consumer() -> String {
     let modes = [
         ("inline", "without = external"),
-        ("stable", ""),
-        ("nightly", "konst = nightly"),
+        ("facet", ""),
     ];
     let mut source = String::from(HEADER);
     for (mode, setting) in modes {
@@ -130,21 +117,33 @@ fn consumer() -> String {
 }
 
 /// The functions of `typekin-proof` that rustc emits for [`consumer`], by path
-/// within the crate. A function that runs only in constants is never emitted.
-///
-/// This is a debug build: a release build drops calls whose result it knows.
+/// within the crate, without and with the `nightly` feature. A function that
+/// runs only in constants is never emitted.
 pub(crate) static EMITTED: LazyLock<BTreeSet<String>> = LazyLock::new(|| {
-    const NAME: &str = "hot_functions";
-
-    let directory = write_crate(
-        NAME,
+    let mut functions = emitted("hot_functions", &["facet_std"], "");
+    functions.extend(emitted(
+        "hot_functions_nightly",
         &[
             "facet_std",
-            "facet_nightly",
+            "nightly",
         ],
-        "",
-        &consumer(),
-    );
+        // The inline iterators of a bitflag need one more gate.
+        &format!("#![feature(const_iter)]\n{NIGHTLY_GATES}"),
+    ));
+    return functions;
+});
+
+/// The functions of `typekin-proof` that [`consumer`] emits as the crate `name`
+/// with these features of typekin.
+///
+/// This is a debug build: a release build drops calls whose result it knows.
+fn emitted(
+    name: &str,
+    features: &[&str],
+    gates: &str,
+) -> BTreeSet<String> {
+    let source = format!("#![allow(dead_code)]\n{gates}{}", consumer());
+    let directory = write_crate(name, features, "", &source);
     let cargo = |arguments: &[&str]| {
         let mut command = fixture_cargo();
         command
@@ -162,7 +161,7 @@ pub(crate) static EMITTED: LazyLock<BTreeSet<String>> = LazyLock::new(|| {
         "--offline",
         "--quiet",
         "--package",
-        NAME,
+        name,
     ]);
     let output = cargo(&[
         "rustc",
@@ -173,13 +172,13 @@ pub(crate) static EMITTED: LazyLock<BTreeSet<String>> = LazyLock::new(|| {
         "-Zprint-mono-items=yes",
         "-Clink-dead-code=yes",
     ]);
-    let emitted = output
+    let items = output
         .lines()
         .filter_map(|it| it.strip_prefix("MONO_ITEM fn "))
         .collect::<Vec<_>>();
-    assert!(!emitted.is_empty(), "rustc listed no functions:\n{output}");
-    return emitted.into_iter().filter_map(proof_function).collect();
-});
+    assert!(!items.is_empty(), "rustc listed no functions:\n{output}");
+    return items.into_iter().filter_map(proof_function).collect();
+}
 
 /// The path within `typekin-proof` of a listed function, without generic
 /// arguments: `internal::hot::rescale`. `None` for a function of another crate,

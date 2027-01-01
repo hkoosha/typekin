@@ -1,6 +1,20 @@
 //! `without = external` generates the methods and operators here. This also works
 //! with `typekin`'s default features disabled, without `typekin-facet`.
 
+#![cfg_attr(
+    feature = "nightly",
+    feature(
+        const_clone,
+        const_cmp,
+        const_convert,
+        const_destruct,
+        const_ops,
+        const_trait_impl,
+        const_unsigned_bigint_helpers,
+        derive_const
+    )
+)]
+
 #[typekin::integral(
     without = external,
     mapped = Make for MyFriend::my_conv(MyFriend),

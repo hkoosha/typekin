@@ -1,17 +1,10 @@
 //! Exercise the default facet's methods explicitly: method syntax could
 //! instead pick a stable-const inherent method. They must inline into the
-//! hand-written check, and a proven override into the bare operation. `Rescale`
-//! calls `proof::internal::hot::rescale` in both modes; the same code should result,
-//! and match the hand-written arithmetic of the same map. The
+//! hand-written check, and a proven override into the bare operation. The
 //! facet panics through `Option::expect` with the type's message
 //! (the facet crate's `fail`), written out here; the probes that panic take their
-//! caller's location (`#[track_caller]`, so the Rust ABI). The code stays safe
-//! (`unsafe = deny`) on primitive storage: the domains admit zero. The
-//! exceptions: `Gauge`, the `Rescale` source, keeps `unsafe = allow`,
-//! so its `IntDomain` vouches for its hull and its targets
-//! map without clamping; and `GaugeEnum`, an enum-storage `Rescale` target,
-//! whose map equals `GaugeHalf`'s with the steps clamped, which
-//! `GaugeHalf`'s lacks.
+//! caller's location (`#[track_caller]`, so the Rust ABI). Built without the
+//! feature `unsafe`, on primitive storage: the domains admit zero.
 #![allow(
     clippy::manual_range_contains,
     clippy::unnecessary_literal_unwrap,
@@ -22,54 +15,15 @@ use typekin::prelude::*;
 
 #[typekin::integral(
     domain = ..=1000,
-    unsafe = deny,
     with = core_wrapping,
 )]
 pub struct Level(u16);
 
-#[typekin::counter(domain = ..=1000, unsafe = deny)]
+#[typekin::counter(domain = ..=1000)]
 pub struct Turn(u16);
 
 #[typekin::ieee_float(domain = 0.0..=1.0, math = std)]
 pub struct Share(f64);
-
-/// Vouches for its hull (`unsafe = allow`).
-#[typekin::integral(domain = ..=200, unsafe = allow)]
-pub struct Gauge(u8);
-
-#[typekin::integral(
-    domain = ..=100,
-    unsafe = deny,
-    without = external,
-    friend = Rescale for Gauge,
-)]
-pub struct GaugeHalf(u8);
-
-#[typekin::integral(
-    domain = ..=100,
-    unsafe = deny,
-    friend = Rescale for Gauge,
-)]
-pub struct FacetGaugeHalf(u8);
-
-#[typekin::integral(
-    unsafe = deny,
-    without = external,
-    friend = Rescale for Gauge,
-)]
-pub struct GaugeWide(u128);
-
-#[typekin::integral(unsafe = deny, friend = Rescale for Gauge)]
-pub struct FacetGaugeWide(u128);
-
-/// Enum storage (`unsafe = allow`): the map's result lies in the hull,
-/// so the storage's range test folds away.
-#[typekin::integral(
-    domain = ..=100,
-    friend = Rescale for Gauge,
-    unsafe = allow,
-)]
-pub struct GaugeEnum(u8);
 
 /// `Option::expect`'s panic with `message`, as the facet crate's `fail` writes it.
 #[inline(always)]
@@ -239,66 +193,9 @@ pub fn wrapped_facet_float_sqrt(it: Share) -> f64 {
     return FloatMathNonConst::sqrt(it).raw();
 }
 
-#[unsafe(no_mangle)]
-#[inline(never)]
-pub fn raw_facet_rescale_half(it: Gauge) -> u8 {
-    return GaugeHalf::rescale(it).raw();
-}
-
-#[unsafe(no_mangle)]
-#[inline(never)]
-pub fn wrapped_facet_rescale_half(it: Gauge) -> u8 {
-    return FacetGaugeHalf::rescale(it).raw();
-}
-
-#[unsafe(no_mangle)]
-#[inline(never)]
-pub fn raw_facet_rescale_wide(it: Gauge) -> u128 {
-    return GaugeWide::rescale(it).raw();
-}
-
-#[unsafe(no_mangle)]
-#[inline(never)]
-pub fn wrapped_facet_rescale_wide(it: Gauge) -> u128 {
-    return FacetGaugeWide::rescale(it).raw();
-}
-
-#[unsafe(no_mangle)]
-#[inline(never)]
-pub fn wrapped_rescale_primitive(it: Gauge) -> u8 {
-    return GaugeHalf::rescale(it).raw();
-}
-
-/// `GaugeHalf`'s map written by hand: the source value times the target's
-/// span over the source's, rounded half up, in `u32` as the map computes
-/// it.
-#[unsafe(no_mangle)]
-#[inline(never)]
-pub fn raw_rescale_written(it: Gauge) -> u8 {
-    let product = u32::from(it.raw()) * 100;
-    return ((product + 100) / 200) as u8;
-}
-
-/// A primitive-storage target's map with its steps clamped to the target's
-/// span: what an enum-storage target emits, and what a primitive-storage
-/// one does not.
-#[unsafe(no_mangle)]
-#[inline(never)]
-pub fn raw_rescale_enum(it: Gauge) -> u8 {
-    return GaugeHalf::rescale(it).raw().min(100);
-}
-
-#[unsafe(no_mangle)]
-#[inline(never)]
-pub fn wrapped_rescale_enum(it: Gauge) -> u8 {
-    return GaugeEnum::rescale(it).raw();
-}
-
 pub fn main() {
     let (low, high) = (Level::try_make(300).unwrap(), Level::make_clamped(900));
     let share = Share::try_make(1.0).unwrap();
-    let (odd, top) =
-        (Gauge::try_make(101).unwrap(), Gauge::try_make(200).unwrap());
     assert_eq!(raw_facet_wrapping_add(300, 400), 700);
     assert_eq!(wrapped_facet_wrapping_add(low, low), 600);
     assert_eq!(raw_facet_checked_wrapping_sub(300, 900), None);
@@ -322,20 +219,4 @@ pub fn main() {
     assert_eq!(wrapped_facet_float_recip(share), 1.0);
     assert_eq!(raw_facet_float_sqrt(1.0), 1.0);
     assert_eq!(wrapped_facet_float_sqrt(share), 1.0);
-    assert_eq!(raw_facet_rescale_half(odd), 51);
-    assert_eq!(wrapped_facet_rescale_half(odd), 51);
-    assert_eq!(raw_facet_rescale_wide(top), u128::MAX);
-    assert_eq!(wrapped_facet_rescale_wide(top), u128::MAX);
-    assert_eq!(wrapped_facet_rescale_wide(odd), raw_facet_rescale_wide(odd));
-    assert_eq!(wrapped_rescale_primitive(odd), 51);
-    assert_eq!(raw_rescale_enum(odd), 51);
-    assert_eq!(wrapped_rescale_enum(odd), 51);
-    for raw in 0..=200 {
-        let gauge = Gauge::try_make(raw).unwrap();
-        assert_eq!(
-            raw_rescale_written(gauge),
-            wrapped_rescale_primitive(gauge),
-            "{raw}"
-        );
-    }
 }

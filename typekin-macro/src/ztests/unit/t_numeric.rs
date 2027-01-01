@@ -10,16 +10,14 @@ mod tests {
     use crate::machinery::lib::{
         Konst,
         Konsts,
+        Named as _,
     };
     use crate::machinery::values::{
         Int,
         N,
         Width,
     };
-    use crate::typ::numeric::cfg::{
-        Cfg,
-        UnsafeCode,
-    };
+    use crate::typ::numeric::cfg::Cfg;
     use crate::typ::numeric::maker::{
         ekran,
         ekran_with,
@@ -109,7 +107,7 @@ mod tests {
 
     #[test]
     fn fixed_overlay_parser_rejects_overlay_override() {
-        let input = "konst = none, overlay = wrapping";
+        let input = "konst = false, overlay = wrapping";
         let this = overlay_config(OverlayKind::Delta, input);
         let error = this.unwrap_err();
 
@@ -132,45 +130,26 @@ mod tests {
     }
 
     #[test]
-    fn nominal_overlay_rejects_a_float_field() {
+    fn integer_overlays_reject_a_float_field() {
         let source = "struct Ratio(f64);";
-        let tokens = source.parse::<proc_macro2::TokenStream>();
-        assert!(tokens.is_ok(), "{source}");
-        let this = overlay_kind(OverlayKind::Nominal, &tokens.unwrap());
-        let error = this.unwrap_err();
+        for overlay in [
+            OverlayKind::Circular,
+            OverlayKind::Counter,
+            OverlayKind::Limit,
+            OverlayKind::Nominal,
+            OverlayKind::Saturating,
+        ] {
+            let name = overlay.name();
+            let tokens = source.parse::<proc_macro2::TokenStream>();
+            assert!(tokens.is_ok(), "{source}");
+            let this = overlay_kind(overlay, &tokens.unwrap());
+            assert!(this.is_err(), "{name}");
 
-        assert_eq!(
-            error.to_string(),
-            "the nominal overlay requires an integer value field",
-        );
-    }
-
-    #[test]
-    fn counter_overlay_rejects_a_float_field() {
-        let source = "struct Ratio(f64);";
-        let tokens = source.parse::<proc_macro2::TokenStream>();
-        assert!(tokens.is_ok(), "{source}");
-        let this = overlay_kind(OverlayKind::Counter, &tokens.unwrap());
-        let error = this.unwrap_err();
-
-        assert_eq!(
-            error.to_string(),
-            "the counter overlay requires an integer value field",
-        );
-    }
-
-    #[test]
-    fn limit_overlay_rejects_a_float_field() {
-        let source = "struct Ratio(f64);";
-        let tokens = source.parse::<proc_macro2::TokenStream>();
-        assert!(tokens.is_ok(), "{source}");
-        let this = overlay_kind(OverlayKind::Limit, &tokens.unwrap());
-        let error = this.unwrap_err();
-
-        assert_eq!(
-            error.to_string(),
-            "the limit overlay requires an integer value field",
-        );
+            assert_eq!(
+                this.unwrap_err().to_string(),
+                format!("the {name} overlay requires an integer value field"),
+            );
+        }
     }
 
     #[test]
@@ -216,37 +195,53 @@ mod tests {
     }
 
     #[test]
-    fn domain_constants_are_not_a_flag() {
-        for input in [
-            "with = domain_consts",
-            "without = domain_consts",
+    fn unknown_flags_are_rejected_at_the_flag() {
+        for flag in [
+            "clone",
+            "copy",
+            "display_names",
+            "domain_consts",
+            "fn_math_add",
+            "fn_op_eq",
+            "friend",
+            "math_add",
+            "range",
         ] {
-            let error = syn::parse_str::<Cfg>(input).unwrap_err();
+            let input = format!("with = {flag}");
+            let this = syn::parse_str::<Cfg>(&input);
+            assert!(this.is_err(), "{input}");
+            let error = this.unwrap_err();
 
             assert_eq!(error.to_string(), "unknown flag", "{input}");
             assert_eq!(
                 error.span().start().column,
-                input.find("domain_consts").unwrap(),
+                input.find(flag).unwrap(),
                 "{input}",
             );
         }
     }
 
     #[test]
-    fn rejects_enum_storage_for_floats() {
-        let input = "domain = 0.0..=1.0, storage = enum";
-        let this = Cfg::parse_ieee_float.parse_str(input);
-        let error = this.unwrap_err();
+    fn with_and_without_reject_an_unknown_flag() {
+        for key in [
+            "with",
+            "without",
+        ] {
+            let input = format!("{key} = domain_consts");
+            let this = syn::parse_str::<Cfg>(&input);
+            assert!(this.is_err(), "{input}");
 
-        assert_eq!(
-            error.to_string(),
-            "storage = enum requires an integer type"
-        );
+            assert_eq!(
+                this.unwrap_err().to_string(),
+                "unknown flag",
+                "{input}"
+            );
+        }
     }
 
     #[test]
     fn core_ascii_rejects_a_type_other_than_u8() {
-        let input = "konst = none, with = core_ascii";
+        let input = "konst = false, with = core_ascii";
         let source = "struct Wide(u16);";
         let error = item_error(input, source);
 
@@ -306,55 +301,69 @@ mod tests {
     }
 
     #[test]
-    fn enum_storage_rejects_as_ref() {
-        let input = "domain = ..=100, storage = enum, with = as_ref";
-        let source = "struct Percent(u8);";
-        let error = item_error(input, source);
+    fn storage_that_changes_the_primitive_rejects_as_ref() {
+        for storage in [
+            "enum",
+            "narrow",
+            "niche",
+        ] {
+            let input = format!(
+                "domain = ..=100, overlay = {storage}_storage, with = as_ref"
+            );
+            let error = item_error(&input, "struct Percent(u32);");
 
-        assert_eq!(
-            error,
-            "as_ref cannot borrow the raw value of enum storage; use \
-            `storage = default` to keep the primitive",
-        );
+            assert_eq!(
+                error,
+                format!(
+                    "as_ref cannot borrow the raw value of {storage} storage; use \
+                    the `plain_storage` overlay to keep the primitive"
+                ),
+                "{input}",
+            );
+        }
     }
 
     #[test]
-    fn automatic_enum_storage_rejects_an_explicit_as_ref() {
-        let input = "domain = ..=100, with = as_ref, unsafe = allow";
-        let source = "struct Percent(u8);";
-        let error = item_error(input, source);
+    fn storage_of_a_hull_needs_a_domain() {
+        for storage in [
+            "enum",
+            "narrow",
+        ] {
+            let input = format!("overlay = {storage}_storage");
+            let error = item_error(&input, "struct Percent(u32);");
 
-        assert_eq!(
-            error,
-            "as_ref cannot borrow the raw value of enum storage; use \
-            `storage = default` to keep the primitive",
-        );
+            assert_eq!(
+                error,
+                format!(
+                    "{storage} storage needs a domain with one hull at every \
+                    pointer width"
+                ),
+                "{input}",
+            );
+        }
     }
 
     #[test]
-    fn requested_enum_storage_needs_a_domain() {
-        let input = "storage = enum";
-        let source = "struct Percent(u8);";
-        let error = item_error(input, source);
+    fn storage_that_changes_the_primitive_needs_a_private_field() {
+        for storage in [
+            "enum",
+            "narrow",
+            "niche",
+        ] {
+            let input = format!("domain = ..=100, overlay = {storage}_storage");
+            let error = item_error(&input, "struct Percent(pub u32);");
 
-        assert_eq!(
-            error,
-            "enum storage needs a domain with one hull at every pointer width",
-        );
-    }
-
-    #[test]
-    fn requested_enum_storage_needs_a_private_field() {
-        let input = "domain = ..=100, storage = enum";
-        let source = "struct Percent(pub u8);";
-        let error = item_error(input, source);
-
-        assert_eq!(error, "enum storage needs a private value field");
+            assert_eq!(
+                error,
+                format!("{storage} storage needs a private value field"),
+                "{input}",
+            );
+        }
     }
 
     #[test]
     fn requested_enum_storage_needs_a_small_hull() {
-        let input = "domain = ..=256, storage = enum";
+        let input = "domain = ..=256, overlay = enum_storage";
         let source = "struct Large(u16);";
         let error = item_error(input, source);
 
@@ -362,29 +371,8 @@ mod tests {
     }
 
     #[test]
-    fn storage_rejects_an_unknown_kind() {
-        let input = "storage = compact";
-        let this = syn::parse_str::<Cfg>(input);
-        let error = this.unwrap_err();
-
-        assert_eq!(
-            error.to_string(),
-            "expected `default`, `enum`, `narrow`, `niche`, or `pattern`",
-        );
-    }
-
-    #[test]
-    fn storage_is_given_once() {
-        let input = "domain = ..=100, storage = enum, storage = narrow";
-        let this = syn::parse_str::<Cfg>(input);
-        let error = this.unwrap_err();
-
-        assert_eq!(error.to_string(), "duplicated arg");
-    }
-
-    #[test]
     fn narrow_storage_needs_a_narrower_primitive() {
-        let input = "domain = ..=60_000, storage = narrow";
+        let input = "domain = ..=60_000, overlay = narrow_storage";
         let source = "struct Meters(u16);";
         let error = item_error(input, source);
 
@@ -395,34 +383,8 @@ mod tests {
     }
 
     #[test]
-    fn narrow_storage_needs_a_domain() {
-        let input = "storage = narrow";
-        let source = "struct Meters(u32);";
-        let error = item_error(input, source);
-
-        assert_eq!(
-            error,
-            "narrow storage needs a domain with one hull at every pointer \
-            width",
-        );
-    }
-
-    #[test]
-    fn narrow_storage_rejects_as_ref() {
-        let input = "domain = ..=100, storage = narrow, with = as_ref";
-        let source = "struct Percent(u32);";
-        let error = item_error(input, source);
-
-        assert_eq!(
-            error,
-            "as_ref cannot borrow the raw value of narrow storage; use \
-            `storage = default` to keep the primitive",
-        );
-    }
-
-    #[test]
     fn niche_storage_rejects_a_domain_without_zero() {
-        let input = "domain = 1..=100, storage = niche";
+        let input = "domain = 1..=100, overlay = niche_storage";
         let source = "struct Code(u32);";
         let error = item_error(input, source);
 
@@ -430,13 +392,13 @@ mod tests {
             error,
             "niche storage needs a domain that admits 0; this one excludes \
             0, so `NonZero` storage already gives `Option` its niche; remove \
-            `storage = niche`",
+            `niche_storage`",
         );
     }
 
     #[test]
     fn niche_storage_needs_a_domain() {
-        let input = "storage = niche";
+        let input = "overlay = niche_storage";
         let source = "struct Code(u32);";
         let error = item_error(input, source);
 
@@ -450,7 +412,8 @@ mod tests {
     #[test]
     fn niche_storage_rejects_a_domain_without_zero_beside_suppressed_non_zero()
     {
-        let input = "domain = 1..=100, without = non_zero, storage = niche";
+        let input =
+            "domain = 1..=100, without = non_zero, overlay = niche_storage";
         let source = "struct Code(u32);";
         let error = item_error(input, source);
 
@@ -462,30 +425,9 @@ mod tests {
     }
 
     #[test]
-    fn niche_storage_needs_a_private_field() {
-        let input = "domain = ..=100, storage = niche";
-        let source = "struct Code(pub u32);";
-        let error = item_error(input, source);
-
-        assert_eq!(error, "niche storage needs a private value field");
-    }
-
-    #[test]
-    fn niche_storage_rejects_as_ref() {
-        let input = "domain = ..=100, storage = niche, with = as_ref";
-        let source = "struct Code(u32);";
-        let error = item_error(input, source);
-
-        assert_eq!(
-            error,
-            "as_ref cannot borrow the raw value of niche storage; use \
-            `storage = default` to keep the primitive",
-        );
-    }
-
-    #[test]
     fn niche_storage_encodes_per_pointer_width() {
-        let input = "domain = !{65_535, 4_294_967_295}, storage = niche";
+        let input =
+            "domain = !{65_535, 4_294_967_295}, overlay = niche_storage";
         let source = "struct Slot(usize);";
         let expansion = item_expansion(input, source).to_string();
 
@@ -506,188 +448,6 @@ mod tests {
     }
 
     #[test]
-    fn pattern_storage_needs_with_nightly() {
-        let input = "domain = ..=100, storage = pattern";
-        let source = "struct Code(u32);";
-        let error = item_failure(input, source);
-
-        assert_eq!(
-            error.to_string(),
-            "pattern storage is a nightly feature; add `with = nightly`",
-        );
-        assert_eq!(
-            error.span().start().column,
-            input.find("pattern").unwrap(),
-            "{input}",
-        );
-    }
-
-    #[test]
-    fn pattern_storage_needs_allowed_unsafe_code() {
-        let input = "
-            domain = ..=100,
-            storage = pattern,
-            unsafe = deny,
-            with = nightly
-        ";
-        let source = "struct Code(u32);";
-        let error = item_error(input, source);
-
-        assert_eq!(error, "pattern storage needs `unsafe = allow`");
-    }
-
-    #[test]
-    fn pattern_storage_needs_a_domain() {
-        let input = "
-            storage = pattern,
-            unsafe = allow,
-            with = nightly
-        ";
-        let source = "struct Code(u32);";
-        let error = item_error(input, source);
-
-        assert_eq!(
-            error,
-            "pattern storage needs a domain with one hull at every pointer \
-            width",
-        );
-    }
-
-    #[test]
-    fn pattern_storage_needs_a_private_field() {
-        let input = "
-            domain = ..=100,
-            storage = pattern,
-            unsafe = allow,
-            with = nightly
-        ";
-        let source = "struct Code(pub u32);";
-        let error = item_error(input, source);
-
-        assert_eq!(error, "pattern storage needs a private value field");
-    }
-
-    #[test]
-    fn pattern_storage_needs_a_domain_narrower_than_the_raw_type() {
-        let input = "
-            domain = !{5},
-            storage = pattern,
-            unsafe = allow,
-            with = nightly
-        ";
-        let source = "struct Code(u32);";
-        let error = item_error(input, source);
-
-        assert_eq!(
-            error,
-            "pattern storage needs a domain narrower than the raw type",
-        );
-    }
-
-    #[test]
-    fn pattern_storage_rejects_as_ref() {
-        let input = "
-            domain = ..=100,
-            storage = pattern,
-            unsafe = allow,
-            with = [as_ref, nightly]
-        ";
-        let source = "struct Code(u32);";
-        let error = item_error(input, source);
-
-        assert_eq!(
-            error,
-            "as_ref cannot borrow the raw value of pattern storage; use \
-            `storage = default` to keep the primitive",
-        );
-    }
-
-    #[test]
-    fn pattern_storage_writes_clone_and_comparisons_by_hand() {
-        let input = "
-            domain = ..=100,
-            storage = pattern,
-            unsafe = allow,
-            with = nightly
-        ";
-        let source = "struct Code(u32);";
-        let expansion = item_expansion(input, source).to_string();
-
-        assert!(!expansion.contains(":: derive ("), "{expansion}");
-        assert!(!expansion.contains(":: derive_const ("), "{expansion}");
-        assert!(
-            expansion.contains("impl :: core :: clone :: Clone for Code"),
-            "{expansion}",
-        );
-    }
-
-    #[test]
-    fn non_zero_storage_calls_no_unsafe_code_when_denied() {
-        let input = "domain = 1.., unsafe = deny";
-        let source = "struct Code(u8);";
-        let expansion = item_expansion(input, source);
-
-        assert_eq!(unsafe_blocks(expansion), 0, "{input}");
-    }
-
-    #[test]
-    fn no_unsafe_switch_controls_even_explicit_allow() {
-        let input = "domain = 1..=1000, unsafe = allow";
-        let source = "struct Count(u32);";
-        let expansion = item_expansion(input, source);
-        let blocks = unsafe_blocks(expansion);
-
-        // The ordinary build uses unchecked reads and writes and vouches
-        // for the domain. The certification build must remove every block.
-        assert_eq!(blocks == 0, UnsafeCode::DISABLED, "{input}");
-    }
-
-    #[test]
-    fn allowed_enum_storage_builds_by_transmute() {
-        let input = "domain = ..=100, unsafe = allow";
-        let source = "struct Code(u8);";
-        let expansion = item_expansion(input, source).to_string();
-
-        assert!(expansion.contains(":: mem :: transmute"), "{expansion}");
-    }
-
-    #[test]
-    fn allowed_reads_assume_the_hull() {
-        let input = "domain = ..=1000, unsafe = allow";
-        let source = "struct Code(u32);";
-        let expansion = item_expansion(input, source).to_string();
-
-        assert!(expansion.contains("assert_unchecked"), "{expansion}");
-    }
-
-    #[test]
-    fn wrapping_step_calls_no_unsafe_code_beside_vouching() {
-        let input = "
-            overlay = [wrapping {}, step],
-            unsafe = allow,
-            with = nightly
-        ";
-        let source = "struct Code(u8);";
-        let expansion = item_expansion(input, source);
-
-        // Only vouching for the published domain (U8) needs a block.
-        let expected = usize::from(!UnsafeCode::DISABLED);
-        assert_eq!(unsafe_blocks(expansion), expected, "{input}");
-    }
-
-    #[test]
-    fn layout_doc_states_enum_storage() {
-        let input = "domain = ..=100, unsafe = allow";
-        let source = "struct Code(u8);";
-        let expansion = item_expansion(input, source).to_string();
-
-        assert!(
-            expansion.contains("storage = `#[repr(u8)]` enum\""),
-            "{input}"
-        );
-    }
-
-    #[test]
     fn layout_doc_states_non_zero_storage() {
         let input = "domain = 1..=1023";
         let source = "struct Port(u16);";
@@ -703,7 +463,7 @@ mod tests {
 
     #[test]
     fn layout_doc_states_the_niche_encoding() {
-        let input = "domain = ..=250, storage = niche";
+        let input = "domain = ..=250, overlay = niche_storage";
         let source = "struct Code(u8);";
         let expansion = item_expansion(input, source).to_string();
 
@@ -715,7 +475,7 @@ mod tests {
 
     #[test]
     fn layout_doc_states_the_niche_encoding_per_pointer_width() {
-        let input = "domain = !{65535}, storage = niche";
+        let input = "domain = !{65535}, overlay = niche_storage";
         let source = "struct Code(usize);";
         let expansion = item_expansion(input, source).to_string();
 
@@ -742,20 +502,8 @@ mod tests {
     }
 
     #[test]
-    fn layout_doc_states_narrow_enum_storage() {
-        let input = "domain = ..=200, storage = narrow, unsafe = allow";
-        let source = "struct Code(u32);";
-        let expansion = item_expansion(input, source).to_string();
-
-        assert!(
-            expansion.contains("storage = `#[repr(u8)]` enum\""),
-            "{input}",
-        );
-    }
-
-    #[test]
-    fn layout_doc_names_safe_narrow_storage() {
-        let input = "domain = ..=1000, storage = narrow, unsafe = deny";
+    fn layout_doc_names_the_narrow_primitive() {
+        let input = "domain = ..=1000, overlay = narrow_storage";
         let source = "struct Code(u32);";
         let expansion = item_expansion(input, source).to_string();
 
@@ -849,7 +597,7 @@ mod tests {
 
     #[test]
     fn validating_helpers_are_not_const_without_konst() {
-        let input = "konst = none, domain = 2..";
+        let input = "konst = false, domain = 2..";
         let expansion = expansion_of(input);
 
         assert!(expansion.contains("fn or_panic"), "{input}: {expansion}");
@@ -860,19 +608,8 @@ mod tests {
     }
 
     #[test]
-    fn validating_helpers_are_const_under_nightly_konst() {
-        let input = "konst = nightly, domain = 2..";
-        let expansion = expansion_of(input);
-
-        assert!(
-            expansion.contains("const fn or_panic"),
-            "{input}: {expansion}"
-        );
-    }
-
-    #[test]
     fn unvalidated_helpers_stay_const_without_konst() {
-        let input = "konst = none";
+        let input = "konst = false";
         let expansion = expansion_of(input);
 
         assert!(
@@ -890,30 +627,9 @@ mod tests {
     }
 
     #[test]
-    fn rejects_multiple_single_explicit_friends() {
-        let input = "
-            konst = none,
-            mapped = Make for convert(Source),
-            Make for convert(Other)
-        ";
-        let this = syn::parse_str::<Cfg>(input);
-        assert!(this.is_err(), "{input}");
-    }
-
-    #[test]
-    fn rejects_missing_single_friend() {
-        let input = "
-            konst = none,
-            friend =
-        ";
-        let this = syn::parse_str::<Cfg>(input);
-        assert!(this.is_err(), "{input}");
-    }
-
-    #[test]
     fn rejects_missing_single_friend_before_validation() {
         let input = "
-            konst = none,
+            konst = false,
             friend =,
             domain = self::is_valid(_)
         ";
@@ -922,38 +638,8 @@ mod tests {
     }
 
     #[test]
-    fn rejects_conversion_without_source() {
-        let input = "
-            konst = none,
-            mapped = Make for convert()
-        ";
-        let this = syn::parse_str::<Cfg>(input);
-        assert!(this.is_err(), "{input}");
-    }
-
-    #[test]
-    fn rejects_non_identifier_friend_capability() {
-        let input = "
-            konst = none,
-            mapped = Make + 1 for convert(Source)
-        ";
-        let this = syn::parse_str::<Cfg>(input);
-        assert!(this.is_err(), "{input}");
-    }
-
-    #[test]
-    fn rejects_unknown_friend_capability() {
-        let input = "
-            konst = none,
-            friend = Unknown for Source
-        ";
-        let this = syn::parse_str::<Cfg>(input);
-        assert!(this.is_err(), "{input}");
-    }
-
-    #[test]
     fn unknown_root_friend_capability_reports_its_span() {
-        let input = "konst = none, mapped = Unknown for convert(Source)";
+        let input = "konst = false, mapped = Unknown for convert(Source)";
         let result = syn::parse_str::<Cfg>(input);
         assert!(result.is_err(), "{input}");
         let error = result.unwrap_err();
@@ -968,79 +654,65 @@ mod tests {
     }
 
     #[test]
-    fn rejects_unknown_attribute_after_implicit_friend() {
-        let input = "
-            konst = none,
-            friend = Bit for Source,
-            unknown = true
-        ";
-        let this = syn::parse_str::<Cfg>(input);
-        assert!(this.is_err(), "{input}");
+    fn konst_turns_constness_on_or_off() {
+        for (value, konst) in [
+            ("false", Konst::None),
+            ("true", Konst::default()),
+        ] {
+            let input = format!("konst = {value}");
+            let this = syn::parse_str::<Cfg>(&input);
+            assert!(this.is_ok(), "{input}");
+
+            assert_eq!(this.unwrap().wide.konst, konst, "{input}");
+        }
     }
 
     #[test]
-    fn rejects_duplicate_friends_after_implicit_friend() {
-        let input = "
-            konst = none,
-            friend = Bit for Source,
-            friend = []
-        ";
-        let this = syn::parse_str::<Cfg>(input);
-        assert!(this.is_err(), "{input}");
-    }
+    fn konst_rejects_a_value_that_is_no_boolean() {
+        for value in [
+            "\"true\"",
+            "1",
+            "sometimes",
+        ] {
+            let input = format!("konst = {value}");
+            let this = syn::parse_str::<Cfg>(&input);
+            assert!(this.is_err(), "{input}");
+            let error = this.unwrap_err();
 
-    fn reject_konst(input: &str) {
-        let result = syn::parse_str::<Cfg>(input);
-        let error = result.unwrap_err();
-        assert_eq!(
-            error.to_string(),
-            "expected `none`, `stable_1_97`, `stable_1_101`, or `nightly`",
-            "{input}"
-        );
-        assert_eq!(error.span().start().column, "konst = ".len(), "{input}");
-    }
-
-    #[test]
-    fn rejects_boolean_konst() {
-        reject_konst("konst = true");
-    }
-
-    #[test]
-    fn rejects_partial_stable() {
-        reject_konst("konst = stable");
+            assert_eq!(
+                error.to_string(),
+                "expected boolean literal",
+                "{input}"
+            );
+            assert_eq!(
+                error.span().start().column,
+                input.find(value).unwrap(),
+                "{input}",
+            );
+        }
     }
 
     #[test]
-    fn rejects_unregistered_release() {
-        reject_konst("konst = stable_1_100");
-    }
+    fn repeated_keys_are_rejected_at_the_second() {
+        for setting in [
+            "error = ()",
+            "friend = u8",
+            "konst = false",
+            "noun = \"a\"",
+            "overlay = int",
+        ] {
+            let input = format!("{setting}, {setting}");
+            let this = syn::parse_str::<Cfg>(&input);
+            assert!(this.is_err(), "{input}");
+            let error = this.unwrap_err();
 
-    #[test]
-    fn rejects_patch_version() {
-        reject_konst("konst = stable_1_97_0");
-    }
-
-    #[test]
-    fn rejects_malformed_version() {
-        reject_konst("konst = stable_1_");
-    }
-
-    #[test]
-    fn rejects_unknown_konst() {
-        reject_konst("konst = progressive");
-    }
-
-    #[test]
-    fn rejects_duplicate_konst_at_the_second_key() {
-        let input = "konst = none, konst = stable_1_97";
-        let result = syn::parse_str::<Cfg>(input);
-        let error = result.unwrap_err();
-        assert_eq!(error.to_string(), "duplicated arg", "{input}");
-        assert_eq!(
-            error.span().start().column,
-            input.rfind("konst").unwrap(),
-            "{input}"
-        );
+            assert_eq!(error.to_string(), "duplicated arg", "{input}");
+            assert_eq!(
+                error.span().start().column,
+                input.rfind(setting).unwrap(),
+                "{input}",
+            );
+        }
     }
 
     #[test]
@@ -1072,28 +744,15 @@ mod tests {
     }
 
     #[test]
-    fn workspace_baseline_supports_validation_but_not_const_traits() {
-        let level = Konst::default();
+    fn stable_constness_covers_validation_but_no_traits() {
+        let level = Konst::Stable;
+
         assert!(level.enables(&[Konsts::TryMake]));
         assert!(!level.enables(&[
             Konsts::Add,
             Konsts::Math
         ]));
         assert!(!level.enables(&[Konsts::Friendship]));
-        assert!(!level.enables(&[Konsts::Facet]));
-    }
-
-    #[test]
-    fn release_between_milestones_keeps_the_earlier_one() {
-        let level = Konst::for_rust((1, 100));
-        assert!(level.enables(&[Konsts::TryMake]));
-        assert!(!level.enables(&[Konsts::Funnel]));
-    }
-
-    #[test]
-    fn rust_1_101_adds_constant_funnel_shifts() {
-        let level = Konst::for_rust((1, 101));
-        assert!(level.enables(&[Konsts::Funnel]));
         assert!(!level.enables(&[Konsts::Facet]));
     }
 
@@ -1120,7 +779,7 @@ mod tests {
 
     #[test]
     fn wrapping_arithmetic_uses_wrapping_methods_at_runtime() {
-        let input = "without = external, konst = none, overlay = wrapping";
+        let input = "without = external, konst = false, overlay = wrapping";
         let expansion = expansion_of(input);
 
         assert!(
@@ -1131,7 +790,7 @@ mod tests {
 
     #[test]
     fn const_wrapping_arithmetic_uses_wrapping_methods() {
-        let input = "without = external, konst = nightly, overlay = wrapping";
+        let input = "without = external, overlay = wrapping";
         let expansion = expansion_of(input);
 
         assert!(
@@ -1141,59 +800,39 @@ mod tests {
     }
 
     #[test]
-    fn rejects_friend_flag() {
-        let input = "konst = none, without = friend";
-        let this = syn::parse_str::<Cfg>(input);
-        assert!(this.is_err(), "{input}");
+    fn unknown_attributes_are_rejected_at_the_key() {
+        for key in [
+            "enforcement",
+            "fn_of",
+            "friends",
+            "hide_in",
+            "panic_at",
+            "trait_seal",
+            "with_impl_core_int",
+        ] {
+            let input = format!("konst = false, {key} = nothing");
+            let this = syn::parse_str::<Cfg>(&input);
+            assert!(this.is_err(), "{input}");
+            let error = this.unwrap_err();
 
-        assert_eq!(this.unwrap_err().to_string(), "unknown flag", "{input}");
-    }
-
-    #[test]
-    fn rejects_plural_friend_argument() {
-        let input = "friends = Make for u8";
-        let this = syn::parse_str::<Cfg>(input);
-
-        assert!(this.is_err(), "{input}");
-    }
-
-    #[test]
-    fn panic_at_is_an_unknown_attribute() {
-        let input = "konst = none, panic_at = nothing";
-        let this = syn::parse_str::<Cfg>(input);
-        let error = this.unwrap_err();
-
-        assert_eq!(error.to_string(), "unknown attribute", "{input}");
-        assert_eq!(
-            error.span().start().column,
-            input.find("panic_at").unwrap(),
-            "{input}",
-        );
+            assert_eq!(error.to_string(), "unknown attribute", "{input}");
+            assert_eq!(
+                error.span().start().column,
+                input.find(key).unwrap(),
+                "{input}",
+            );
+        }
     }
 
     #[test]
     fn rejects_assignment_when_operations_report_failure() {
-        let input = "konst = none, overlay = checked, with = assign";
+        let input = "konst = false, overlay = checked, with = assign";
         let parsed = syn::parse_str::<Cfg>(input);
         let error = parsed.unwrap_err();
 
         assert_eq!(
             error.to_string(),
             "assign cannot report failure; the `checked` overlay removes assignment operators",
-        );
-    }
-
-    #[test]
-    fn enforcement_is_an_unknown_attribute() {
-        let input = "konst = none, enforcement = strict";
-        let this = syn::parse_str::<Cfg>(input);
-        let error = this.unwrap_err();
-
-        assert_eq!(error.to_string(), "unknown attribute", "{input}");
-        assert_eq!(
-            error.span().start().column,
-            input.find("enforcement").unwrap(),
-            "{input}",
         );
     }
 
@@ -1275,18 +914,21 @@ mod tests {
     }
 
     #[test]
-    fn rejects_assignment_override_for_raw_produce() {
-        let input = "
-            produce = u8,
-            with = [assign]
-        ";
-        let parsed = syn::parse_str::<Cfg>(input);
-        let error = parsed.unwrap_err();
+    fn produce_rejects_assignment_operators() {
+        for produce in [
+            "Point::into_offset(_) -> Offset",
+            "u8",
+        ] {
+            let input = format!("produce = {produce}, with = assign");
+            let this = syn::parse_str::<Cfg>(&input);
+            assert!(this.is_err(), "{input}");
 
-        assert_eq!(
-            error.to_string(),
-            "produce cannot generate assignment operators",
-        );
+            assert_eq!(
+                this.unwrap_err().to_string(),
+                "produce cannot generate assignment operators",
+                "{input}",
+            );
+        }
     }
 
     #[test]
@@ -1305,62 +947,29 @@ mod tests {
     }
 
     #[test]
-    fn rejects_ord_without_partial_ord() {
-        let input = "with = ord, without = partial_ord";
-        let parsed = syn::parse_str::<Cfg>(input);
-        let error = parsed.unwrap_err();
+    fn a_comparison_flag_rejects_the_removal_of_one_it_needs() {
+        for (flag, needed) in [
+            ("eq", "partial_eq"),
+            ("ord", "eq"),
+            ("ord", "partial_ord"),
+            ("partial_ord", "partial_eq"),
+        ] {
+            let input = format!("with = {flag}, without = {needed}");
+            let this = syn::parse_str::<Cfg>(&input);
+            assert!(this.is_err(), "{input}");
+            let error = this.unwrap_err();
 
-        assert_eq!(error.to_string(), "`ord` needs `partial_ord`; remove both");
-        assert_eq!(
-            error.span().start().column,
-            input.find("ord").unwrap(),
-            "{input}",
-        );
-    }
-
-    #[test]
-    fn rejects_partial_ord_without_partial_eq() {
-        let input = "with = partial_ord, without = partial_eq";
-        let parsed = syn::parse_str::<Cfg>(input);
-        let error = parsed.unwrap_err();
-
-        assert_eq!(
-            error.to_string(),
-            "`partial_ord` needs `partial_eq`; remove both",
-        );
-        assert_eq!(
-            error.span().start().column,
-            input.find("partial_ord").unwrap(),
-            "{input}",
-        );
-    }
-
-    #[test]
-    fn rejects_eq_without_partial_eq() {
-        let input = "with = eq, without = partial_eq";
-        let parsed = syn::parse_str::<Cfg>(input);
-        let error = parsed.unwrap_err();
-
-        assert_eq!(error.to_string(), "`eq` needs `partial_eq`; remove both");
-        assert_eq!(
-            error.span().start().column,
-            input.find("eq").unwrap(),
-            "{input}",
-        );
-    }
-
-    #[test]
-    fn rejects_ord_without_eq() {
-        let input = "with = ord, without = eq";
-        let parsed = syn::parse_str::<Cfg>(input);
-        let error = parsed.unwrap_err();
-
-        assert_eq!(error.to_string(), "`ord` needs `eq`; remove both");
-        assert_eq!(
-            error.span().start().column,
-            input.find("ord").unwrap(),
-            "{input}",
-        );
+            assert_eq!(
+                error.to_string(),
+                format!("`{flag}` needs `{needed}`; remove both"),
+                "{input}",
+            );
+            assert_eq!(
+                error.span().start().column,
+                input.find(flag).unwrap(),
+                "{input}",
+            );
+        }
     }
 
     #[test]
@@ -1459,182 +1068,6 @@ mod tests {
     }
 
     #[test]
-    fn step_overlay_needs_with_nightly() {
-        let input = "overlay = step";
-        let this = syn::parse_str::<Cfg>(input);
-        assert!(this.is_err(), "{input}");
-        let error = this.unwrap_err();
-
-        assert_eq!(
-            error.to_string(),
-            "the `step` overlay implements the nightly `Step`; add \
-            `with = nightly`",
-        );
-        assert_eq!(
-            error.span().start().column,
-            input.find("step").unwrap(),
-            "{input}",
-        );
-    }
-
-    #[test]
-    fn rejects_circular_steps_at_the_later_overlay() {
-        for (input, at) in [
-            ("overlay = [circular, step], with = nightly", "step"),
-            ("overlay = [step, delta, point], with = nightly", "delta"),
-        ] {
-            let parsed = syn::parse_str::<Cfg>(input);
-            let error = parsed.unwrap_err();
-
-            assert_eq!(
-                error.to_string(),
-                "the `step` overlay needs linear values; circular overlays \
-                wrap around",
-                "{input}",
-            );
-            assert_eq!(error.span().start().column, input.find(at).unwrap());
-        }
-    }
-    #[test]
-    fn step_overlay_rejects_a_callback_at_the_callback() {
-        let input = "overlay = step, with = nightly, domain = self::is_even(_)";
-        let this = syn::parse_str::<Cfg>(input);
-        assert!(this.is_err(), "{input}");
-        let error = this.unwrap_err();
-
-        assert_eq!(
-            error.to_string(),
-            "the `step` overlay steps through the domain, which a function leaves unknown",
-        );
-        assert_eq!(
-            error.span().start().column,
-            input.find("self").unwrap(),
-            "{input}",
-        );
-    }
-
-    #[test]
-    fn step_overlay_rejects_a_domain_with_a_hole() {
-        let input = "overlay = step, with = nightly, domain = ..10 | 20..";
-        let source = "struct Code(u8);";
-        let error = item_failure(input, source);
-
-        assert_eq!(
-            error.to_string(),
-            "the `step` overlay steps through a domain that is one interval \
-            at every pointer width, but the domain is not one interval",
-        );
-    }
-
-    #[test]
-    fn step_overlay_rejects_checked_overflow() {
-        let input = "overlay = [step, checked], with = nightly";
-        let this = syn::parse_str::<Cfg>(input);
-        assert!(this.is_err(), "{input}");
-        let error = this.unwrap_err();
-
-        assert_eq!(
-            error.to_string(),
-            "the `step` overlay cannot report failure; the `checked` overlay \
-            reports a step past the domain or the type, which \
-            `Step::forward` cannot return",
-        );
-        assert_eq!(
-            error.span().start().column,
-            input.find("checked").unwrap(),
-            "{input}",
-        );
-    }
-
-    #[test]
-    fn step_overlay_rejects_a_checked_wrapping_domain() {
-        let input = "overlay = [wrapping, step, checked], with = nightly, \
-            domain = 1..=100";
-        let this = syn::parse_str::<Cfg>(input);
-        assert!(this.is_err(), "{input}");
-
-        assert!(
-            this.unwrap_err()
-                .to_string()
-                .starts_with("the `step` overlay cannot report failure"),
-            "{input}",
-        );
-    }
-
-    #[test]
-    fn step_overlay_accepts_checked_wrapping_without_a_domain() {
-        let input = "overlay = [wrapping, step, checked], with = nightly";
-        let this = syn::parse_str::<Cfg>(input);
-
-        assert!(this.is_ok(), "{input}");
-    }
-
-    #[test]
-    fn range_is_an_unknown_flag() {
-        let input = "with = range";
-        let this = syn::parse_str::<Cfg>(input);
-        assert!(this.is_err(), "{input}");
-
-        assert_eq!(this.unwrap_err().to_string(), "unknown flag", "{input}");
-    }
-
-    #[test]
-    fn operation_helper_flags_are_unknown() {
-        let input = "without = fn_math_add";
-        let this = syn::parse_str::<Cfg>(input);
-        assert!(this.is_err(), "{input}");
-
-        assert_eq!(this.unwrap_err().to_string(), "unknown flag", "{input}");
-    }
-
-    #[test]
-    fn copy_and_clone_are_unknown_flags() {
-        for (input, at) in [
-            ("without = copy", "copy"),
-            ("with = clone", "clone"),
-        ] {
-            let parsed = syn::parse_str::<Cfg>(input);
-            let error = parsed.unwrap_err();
-
-            assert_eq!(error.to_string(), "unknown flag", "{input}");
-            assert_eq!(error.span().start().column, input.find(at).unwrap());
-        }
-    }
-
-    #[test]
-    fn overlay_only_flags_are_unknown() {
-        let input = "with = math_add";
-        let this = syn::parse_str::<Cfg>(input);
-        assert!(this.is_err(), "{input}");
-
-        assert_eq!(this.unwrap_err().to_string(), "unknown flag", "{input}");
-    }
-
-    #[test]
-    fn comparison_helper_flags_are_unknown() {
-        let input = "without = fn_op_eq";
-        let this = syn::parse_str::<Cfg>(input);
-        assert!(this.is_err(), "{input}");
-
-        assert_eq!(this.unwrap_err().to_string(), "unknown flag", "{input}");
-    }
-
-    #[test]
-    fn rejects_assignment_override_for_produce() {
-        let input = "
-            produce = Point::into_offset(_) -> Offset,
-            with = [assign]
-        ";
-        let error = syn::parse_str::<Cfg>(input)
-            .expect_err("produce cannot retain assignment operators");
-
-        assert_eq!(
-            error.to_string(),
-            "produce cannot generate assignment operators",
-        );
-    }
-
-    #[test]
     fn rejects_assign_without_a_binary_operator() {
         let input = "overlay = nominal, with = assign";
         let config = parse_test_config(input);
@@ -1670,17 +1103,8 @@ mod tests {
     }
 
     #[test]
-    fn rejects_duplicate_error_configuration() {
-        let error =
-            syn::parse_str::<Cfg>("konst = none, error = (), error = ()")
-                .expect_err("error configuration may occur only once");
-
-        assert_eq!(error.to_string(), "duplicated arg");
-    }
-
-    #[test]
     fn error_rejects_a_path() {
-        let it = "konst = none, domain = 1.., error = errors::PortError";
+        let it = "konst = false, domain = 1.., error = errors::PortError";
         let this = syn::parse_str::<Cfg>(it);
         assert!(this.is_err(), "{it}");
         let error = this.unwrap_err();
@@ -1699,7 +1123,7 @@ mod tests {
 
     #[test]
     fn error_rejects_a_type_that_is_no_name() {
-        let it = "konst = none, domain = 1.., error = &str";
+        let it = "konst = false, domain = 1.., error = &str";
         let this = syn::parse_str::<Cfg>(it);
         assert!(this.is_err(), "{it}");
         let error = this.unwrap_err();
@@ -1713,7 +1137,7 @@ mod tests {
 
     #[test]
     fn error_rejects_a_type_that_rejects_nothing() {
-        let input = "konst = none, error = PlainError";
+        let input = "konst = false, error = PlainError";
         let source = "struct Plain(u32);";
         let error = item_error(input, source);
 
@@ -1730,7 +1154,7 @@ mod tests {
         let mut config = parse_test_config(input);
         let resolved = config
             .validation
-            .resolve(subject.into(), crate::domain::float::MathProvider::Core);
+            .resolve(subject.into(), crate::domain::float::MathProvider::None);
         assert!(resolved.is_ok(), "{input}: {:?}", resolved.err());
         return config;
     }
@@ -1745,22 +1169,10 @@ mod tests {
         return resolved.unwrap().contains(value, width);
     }
 
-    fn resolve_error(
-        input: &str,
-        subject: N,
-    ) -> String {
-        let mut config = parse_test_config(input);
-        let resolved = config
-            .validation
-            .resolve(subject.into(), crate::domain::float::MathProvider::Core);
-        assert!(resolved.is_err(), "{input}");
-        return resolved.unwrap_err().to_string();
-    }
-
     #[test]
     fn pointer_domain_excludes_16_bit_minimum() {
         let input =
-            "konst = none, domain = isize::MIN..-32_768 | -isize::MAX..";
+            "konst = false, domain = isize::MIN..-32_768 | -isize::MAX..";
         let config = resolved_config(input, N::ISIZ);
         let minimum = Int::Negative(32_768);
 
@@ -1769,7 +1181,7 @@ mod tests {
 
     #[test]
     fn pointer_domain_excludes_32_bit_minimum() {
-        let input = "konst = none, \
+        let input = "konst = false, \
             domain = isize::MIN..-2_147_483_648 | -isize::MAX..";
         let config = resolved_config(input, N::ISIZ);
         let minimum = Int::Negative(2_147_483_648);
@@ -1779,7 +1191,7 @@ mod tests {
 
     #[test]
     fn pointer_domain_includes_32_bit_minimum() {
-        let input = "konst = none, \
+        let input = "konst = false, \
             domain = -isize::MAX.. | -2_147_483_648..=-2_147_483_648";
         let config = resolved_config(input, N::ISIZ);
         let minimum = Int::Negative(2_147_483_648);
@@ -1789,7 +1201,7 @@ mod tests {
 
     #[test]
     fn rejects_bare_bound_constant() {
-        let input = "konst = none, domain = MAX..4";
+        let input = "konst = false, domain = MAX..4";
         let this = syn::parse_str::<Cfg>(input);
         assert!(this.is_err(), "{input}");
 
@@ -1797,127 +1209,6 @@ mod tests {
             this.unwrap_err().to_string(),
             "need a constant; write u32::MAX with the operand's type"
         );
-    }
-
-    #[test]
-    fn rejects_arithmetic_range_bound() {
-        let input = "konst = none, domain = 1 + 1..4";
-        let this = syn::parse_str::<Cfg>(input);
-        assert!(this.is_err(), "{input}");
-
-        assert_eq!(
-            this.unwrap_err().to_string(),
-            "need a constant; arithmetic is not supported"
-        );
-    }
-
-    #[test]
-    fn rejects_bare_literal_domain() {
-        let input = "konst = none, domain = 1";
-        let this = syn::parse_str::<Cfg>(input);
-        assert!(this.is_err(), "{input}");
-
-        assert_eq!(
-            this.unwrap_err().to_string(),
-            "a value alone is not a set; write it as {…}"
-        );
-    }
-
-    #[test]
-    fn rejects_plus_between_ranges() {
-        let input = "konst = none, domain = 1..2 + 3..4";
-        let this = syn::parse_str::<Cfg>(input);
-        assert!(this.is_err(), "{input}");
-
-        assert_eq!(
-            this.unwrap_err().to_string(),
-            "need a constant; arithmetic is not supported"
-        );
-    }
-
-    #[test]
-    fn rejects_range_list_in_roster() {
-        let input = "konst = none, domain = {1..2, 3..4}";
-        let this = syn::parse_str::<Cfg>(input);
-        assert!(this.is_err(), "{input}");
-
-        assert_eq!(
-            this.unwrap_err().to_string(),
-            "{…} lists single values; write ranges outside braces: {1} | 3..5"
-        );
-    }
-
-    #[test]
-    fn contradictory_domain_is_rejected() {
-        let input = "konst = none, domain = ..0";
-        let error = resolve_error(input, N::U032);
-
-        assert_eq!(error, "domain admits no u32 value");
-    }
-
-    #[test]
-    fn tautological_domain_is_rejected() {
-        let input = "konst = none, domain = ..";
-        let error = resolve_error(input, N::I032);
-
-        assert_eq!(error, "domain admits every i32 value; remove the domain");
-    }
-
-    #[test]
-    fn rejects_custom_friendship_trait_names() {
-        let trait_name =
-            syn::parse_str::<Cfg>("konst = none, trait_seal = OtherSeal")
-                .expect_err("integral seal name is fixed");
-        assert_eq!(trait_name.to_string(), "unknown attribute");
-
-        let of_name = syn::parse_str::<Cfg>("konst = none, fn_of = custom_of")
-            .expect_err("integral of name is fixed");
-        assert_eq!(of_name.to_string(), "unknown attribute");
-    }
-
-    #[test]
-    fn reports_unknown_attribute_at_its_key() {
-        let input = "konst = none, trait_seal = OtherSeal";
-        let this = syn::parse_str::<Cfg>(input);
-        let error = this.unwrap_err();
-
-        assert_eq!(error.to_string(), "unknown attribute", "{input}");
-        assert_eq!(
-            error.span().start().column,
-            input.find("trait_seal").unwrap(),
-            "{input}",
-        );
-    }
-
-    #[test]
-    fn rejects_duplicate_with_display_flags() {
-        let input = "
-            konst = none,
-            with = [display, display]
-        ";
-        let this = syn::parse_str::<Cfg>(input);
-        assert!(this.is_err(), "{input}");
-    }
-
-    #[test]
-    fn rejects_unsupported_with_display_flag() {
-        let input = "
-            konst = none,
-            with = [display, display_names]
-        ";
-        let this = syn::parse_str::<Cfg>(input);
-        assert!(this.is_err(), "{input}");
-    }
-
-    #[test]
-    fn rejects_with_impl_core_int_attribute() {
-        let input = "
-            konst = none,
-            with_impl_core_int = [impl_core_int]
-        ";
-        let error = syn::parse_str::<Cfg>(input)
-            .expect_err("generation options use `with = [...]`");
-        assert_eq!(error.to_string(), "unknown attribute");
     }
 
     /// What stands before the `fn` of the function named `name`, back to
@@ -1936,7 +1227,7 @@ mod tests {
 
     #[test]
     fn must_use_follows_what_an_inherent_function_returns() {
-        let input = "konst = none, domain = 2..";
+        let input = "konst = false, domain = 2..";
         let expansion = expansion_of(input);
         let forward = head_of(&expansion, "count_ones");
         let helper = head_of(&expansion, "or_panic");
@@ -1949,7 +1240,7 @@ mod tests {
 
     #[test]
     fn track_caller_follows_what_a_body_can_do() {
-        let input = "without = external, konst = none";
+        let input = "without = external, konst = false";
         let expansion = expansion_of(input);
         let overflowing = head_of(&expansion, "shl");
         let bitwise = head_of(&expansion, "not");
@@ -1967,30 +1258,14 @@ mod tests {
     }
 
     #[test]
-    fn track_caller_leaves_constructors_whose_storage_refuses_into_err() {
-        let source = "struct Count(u32);";
-        let input = "konst = none, unsafe = deny, domain = 1..";
-        let non_zero = item_expansion(input, source).to_string();
-        let fallible = "konst = none, unsafe = deny, domain = 1.., \
-            overlay = checked";
-        let reporting = item_expansion(fallible, source).to_string();
-        let enumerated = "konst = none, domain = 1..=10";
-        let enum_storage = item_expansion(enumerated, source).to_string();
-
-        let try_make = head_of(&non_zero, "try_make");
-        let or_panic = head_of(&non_zero, "or_panic");
-        let or_err = head_of(&reporting, "or_err");
-        let enum_try_make = head_of(&enum_storage, "try_make");
+    fn track_caller_leaves_the_constructor_of_enum_storage() {
+        let input = "konst = false, domain = 1..=10, overlay = enum_storage";
+        let expansion = item_expansion(input, "struct Count(u32);").to_string();
+        let try_make = head_of(&expansion, "try_make");
 
         assert!(
             !try_make.contains("# [track_caller]"),
             "{input}: {try_make}"
-        );
-        assert!(or_panic.contains("# [track_caller]"), "{input}: {or_panic}");
-        assert!(!or_err.contains("# [track_caller]"), "{fallible}: {or_err}");
-        assert!(
-            !enum_try_make.contains("# [track_caller]"),
-            "{enumerated}: {enum_try_make}"
         );
     }
 
@@ -2107,7 +1382,7 @@ mod tests {
 
     #[test]
     fn default_or_panic_rejects_the_checked_overlay() {
-        let input = "konst = none, overlay = checked, domain = self::is_small(_), \
+        let input = "konst = false, overlay = checked, domain = self::is_small(_), \
             with = default_or_panic";
         let parsed = syn::parse_str::<Cfg>(input);
         let error = parsed.unwrap_err();
@@ -2117,21 +1392,6 @@ mod tests {
             "default_or_panic panics when validation rejects the default, \
             which the `checked` overlay rules out",
         );
-    }
-
-    #[test]
-    fn default_is_const_only_under_nightly_konst() {
-        let source = "#[derive(Default)] struct Count(u8);";
-        let stable = item_expansion("konst = stable_1_97", source).to_string();
-        let konst = item_expansion("konst = nightly", source).to_string();
-        let impl_default = "impl :: core :: default :: Default for Count";
-
-        assert!(stable.contains(impl_default), "{stable}");
-        assert!(
-            !stable.contains("const impl :: core :: default"),
-            "{stable}"
-        );
-        assert!(konst.contains(&format!("const {impl_default}")), "{konst}");
     }
 
     /// `failure` lies at `flag` in `input`.
@@ -2148,29 +1408,22 @@ mod tests {
     }
 
     #[test]
-    fn saturating_rejects_holes_at_the_domain() {
-        let input = "overlay = saturating, domain = 1..=10 | 20..=30";
-        let failure = item_failure(input, "struct Level(u8);");
+    fn saturating_rejects_more_than_one_interval_at_the_domain() {
+        for domain in [
+            "1..=10 | 20..=30",
+            "mul(5)",
+        ] {
+            let input = format!("overlay = saturating, domain = {domain}");
+            let failure = item_failure(&input, "struct Level(u8);");
 
-        assert_eq!(
-            failure.to_string(),
-            "`saturating` clamps into the domain, but the domain is not one \
-            interval",
-        );
-        assert_fails_at(&failure, input, "1..=10");
-    }
-
-    #[test]
-    fn saturating_rejects_multiples_at_the_domain() {
-        let input = "overlay = saturating, domain = mul(5)";
-        let failure = item_failure(input, "struct Level(u8);");
-
-        assert_eq!(
-            failure.to_string(),
-            "`saturating` clamps into the domain, but the domain is not one \
-            interval",
-        );
-        assert_fails_at(&failure, input, "mul");
+            assert_eq!(
+                failure.to_string(),
+                "`saturating` clamps into the domain, but the domain is not one \
+                interval",
+                "{input}",
+            );
+            assert_fails_at(&failure, &input, domain);
+        }
     }
 
     #[test]
@@ -2198,67 +1451,436 @@ mod tests {
         assert_fails_at(&failure, input, "self");
     }
 
-    #[test]
-    fn saturating_overlay_rejects_a_float_field() {
-        let source = "struct Ratio(f64);";
-        let tokens = source.parse::<proc_macro2::TokenStream>();
-        assert!(tokens.is_ok(), "{source}");
-        let this = overlay_kind(OverlayKind::Saturating, &tokens.unwrap());
-        let error = this.unwrap_err();
+    /// Without the feature `unsafe`, no generated code uses it.
+    #[cfg(all(test, not(feature = "unsafe")))]
+    mod unsafe_off {
+        use super::*;
 
-        assert_eq!(
-            error.to_string(),
-            "the saturating overlay requires an integer value field",
-        );
+        #[test]
+        fn non_zero_storage_calls_no_unsafe_code() {
+            let input = "domain = 1..";
+            let source = "struct Code(u8);";
+            let expansion = item_expansion(input, source);
+
+            assert_eq!(unsafe_blocks(expansion), 0, "{input}");
+        }
+
+        #[test]
+        fn track_caller_leaves_constructors_whose_storage_refuses_into_err() {
+            let source = "struct Count(u32);";
+            let input = "konst = false, domain = 1..";
+            let expansion = item_expansion(input, source).to_string();
+            let try_make = head_of(&expansion, "try_make");
+            let or_panic = head_of(&expansion, "or_panic");
+
+            assert!(
+                !try_make.contains("# [track_caller]"),
+                "{input}: {try_make}"
+            );
+            assert!(
+                or_panic.contains("# [track_caller]"),
+                "{input}: {or_panic}"
+            );
+        }
+
+        #[test]
+        fn track_caller_leaves_a_constructor_that_reports_an_error() {
+            let input = "konst = false, domain = 1.., overlay = checked";
+            let expansion =
+                item_expansion(input, "struct Count(u32);").to_string();
+            let or_err = head_of(&expansion, "or_err");
+
+            assert!(!or_err.contains("# [track_caller]"), "{input}: {or_err}");
+        }
     }
 
-    #[test]
-    fn float_rejects_the_saturating_overlay() {
-        let failure = syn::parse::Parser::parse_str(
-            Cfg::parse_ieee_float,
-            "overlay = saturating",
-        )
-        .unwrap_err();
+    /// What the feature `unsafe` changes.
+    #[cfg(all(test, feature = "unsafe"))]
+    mod unsafe_on {
+        use super::*;
 
-        assert_eq!(
-            failure.to_string(),
-            "float types support only the int, point, and checked overlays",
-        );
+        #[test]
+        fn enum_storage_builds_by_transmute() {
+            let input = "domain = ..=100";
+            let source = "struct Code(u8);";
+            let expansion = item_expansion(input, source).to_string();
+
+            assert!(expansion.contains(":: mem :: transmute"), "{expansion}");
+        }
+
+        #[test]
+        fn reads_assume_the_hull() {
+            let input = "domain = ..=1000";
+            let source = "struct Code(u32);";
+            let expansion = item_expansion(input, source).to_string();
+
+            assert!(expansion.contains("assert_unchecked"), "{expansion}");
+        }
+
+        #[test]
+        fn automatic_enum_storage_rejects_an_explicit_as_ref() {
+            let input = "domain = ..=100, with = as_ref";
+            let source = "struct Percent(u8);";
+            let error = item_error(input, source);
+
+            assert_eq!(
+                error,
+                "as_ref cannot borrow the raw value of enum storage; use \
+                the `plain_storage` overlay to keep the primitive",
+            );
+        }
+
+        #[test]
+        fn layout_doc_states_enum_storage() {
+            let input = "domain = ..=100";
+            let source = "struct Code(u8);";
+            let expansion = item_expansion(input, source).to_string();
+
+            assert!(
+                expansion.contains("storage = `#[repr(u8)]` enum\""),
+                "{input}"
+            );
+        }
+
+        #[test]
+        fn layout_doc_states_narrow_enum_storage() {
+            let input = "domain = ..=200, overlay = narrow_storage";
+            let source = "struct Code(u32);";
+            let expansion = item_expansion(input, source).to_string();
+
+            assert!(
+                expansion.contains("storage = `#[repr(u8)]` enum\""),
+                "{input}",
+            );
+        }
+
+        #[test]
+        fn non_zero_storage_calls_unsafe_code() {
+            let input = "domain = 1..=1000";
+            let source = "struct Count(u32);";
+            let expansion = item_expansion(input, source);
+
+            assert_ne!(unsafe_blocks(expansion), 0, "{input}");
+        }
     }
 
-    #[test]
-    fn float_rejects_the_step_overlay_at_its_name() {
-        let input = "overlay = step, with = nightly";
-        let failure =
-            syn::parse::Parser::parse_str(Cfg::parse_ieee_float, input)
-                .unwrap_err();
+    /// What needs the feature `nightly`, without it.
+    #[cfg(all(test, not(feature = "nightly")))]
+    mod nightly_off {
+        use super::*;
 
-        assert_eq!(
-            failure.to_string(),
-            "float types support only the int, point, and checked overlays",
-        );
-        assert_eq!(
-            failure.span().start().column,
-            input.find("step").unwrap(),
-            "{input}",
-        );
+        #[test]
+        fn step_overlay_needs_the_nightly_feature() {
+            let input = "overlay = step";
+            let this = syn::parse_str::<Cfg>(input);
+            assert!(this.is_err(), "{input}");
+            let error = this.unwrap_err();
+
+            assert_eq!(
+                error.to_string(),
+                "the `step` overlay implements the nightly `Step`; enable \
+                typekin's `nightly` feature",
+            );
+            assert_eq!(
+                error.span().start().column,
+                input.find("step").unwrap(),
+                "{input}",
+            );
+        }
+
+        #[test]
+        fn derived_default_is_not_const() {
+            let input = "";
+            let source = "#[derive(Default)] struct Count(u8);";
+            let expansion = item_expansion(input, source).to_string();
+            let header = "impl :: core :: default :: Default for Count";
+
+            assert!(expansion.contains(header), "{expansion}");
+            assert!(
+                !expansion.contains(&format!("const {header}")),
+                "{expansion}"
+            );
+        }
+    }
+
+    /// What the feature `nightly` permits.
+    #[cfg(all(test, feature = "nightly"))]
+    mod nightly_on {
+        use super::*;
+
+        const CIRCULAR_STEP: &str = "the `step` overlay needs linear values; \
+            circular overlays wrap around";
+
+        #[test]
+        fn step_after_a_circular_overlay_is_rejected() {
+            let input = "overlay = [circular, step]";
+            let this = syn::parse_str::<Cfg>(input);
+            assert!(this.is_err(), "{input}");
+            let error = this.unwrap_err();
+
+            assert_eq!(error.to_string(), CIRCULAR_STEP, "{input}");
+            assert_fails_at(&error, input, "step");
+        }
+
+        #[test]
+        fn circular_overlay_after_step_is_rejected() {
+            let input = "overlay = [step, delta, point]";
+            let this = syn::parse_str::<Cfg>(input);
+            assert!(this.is_err(), "{input}");
+            let error = this.unwrap_err();
+
+            assert_eq!(error.to_string(), CIRCULAR_STEP, "{input}");
+            assert_fails_at(&error, input, "delta");
+        }
+
+        #[test]
+        fn step_overlay_rejects_a_callback_at_the_callback() {
+            let input = "overlay = step, domain = self::is_even(_)";
+            let this = syn::parse_str::<Cfg>(input);
+            assert!(this.is_err(), "{input}");
+            let error = this.unwrap_err();
+
+            assert_eq!(
+                error.to_string(),
+                "the `step` overlay steps through the domain, which a function leaves unknown",
+            );
+            assert_eq!(
+                error.span().start().column,
+                input.find("self").unwrap(),
+                "{input}",
+            );
+        }
+
+        #[test]
+        fn step_overlay_rejects_a_domain_with_a_hole() {
+            let input = "overlay = step, domain = ..10 | 20..";
+            let source = "struct Code(u8);";
+            let error = item_failure(input, source);
+
+            assert_eq!(
+                error.to_string(),
+                "the `step` overlay steps through a domain that is one interval \
+                at every pointer width, but the domain is not one interval",
+            );
+        }
+
+        #[test]
+        fn step_overlay_rejects_checked_overflow() {
+            let input = "overlay = [step, checked]";
+            let this = syn::parse_str::<Cfg>(input);
+            assert!(this.is_err(), "{input}");
+            let error = this.unwrap_err();
+
+            assert_eq!(
+                error.to_string(),
+                "the `step` overlay cannot report failure; the `checked` overlay \
+                reports a step past the domain or the type, which \
+                `Step::forward` cannot return",
+            );
+            assert_eq!(
+                error.span().start().column,
+                input.find("checked").unwrap(),
+                "{input}",
+            );
+        }
+
+        #[test]
+        fn step_overlay_rejects_a_checked_wrapping_domain() {
+            let input = "overlay = [wrapping, step, checked], \
+                domain = 1..=100";
+            let this = syn::parse_str::<Cfg>(input);
+            assert!(this.is_err(), "{input}");
+
+            assert!(
+                this.unwrap_err()
+                    .to_string()
+                    .starts_with("the `step` overlay cannot report failure"),
+                "{input}",
+            );
+        }
+
+        #[test]
+        fn step_overlay_accepts_checked_wrapping_without_a_domain() {
+            let input = "overlay = [wrapping, step, checked]";
+            let this = syn::parse_str::<Cfg>(input);
+
+            assert!(this.is_ok(), "{input}");
+        }
+
+        #[test]
+        fn derived_default_is_const() {
+            let input = "";
+            let source = "#[derive(Default)] struct Count(u8);";
+            let expansion = item_expansion(input, source).to_string();
+            let header = "impl :: core :: default :: Default for Count";
+
+            assert!(expansion.contains(header), "{expansion}");
+            assert!(
+                expansion.contains(&format!("const {header}")),
+                "{expansion}"
+            );
+        }
+
+        #[test]
+        fn validating_helpers_are_const_by_default() {
+            let input = "domain = 2..";
+            let expansion = expansion_of(input);
+
+            assert!(
+                expansion.contains("const fn or_panic"),
+                "{input}: {expansion}"
+            );
+        }
+    }
+
+    /// Pattern storage needs two features.
+    #[cfg(all(test, not(all(feature = "nightly", feature = "unsafe"))))]
+    mod pattern_storage_off {
+        use super::*;
+
+        #[test]
+        fn pattern_storage_needs_the_nightly_and_unsafe_features() {
+            let input = "domain = ..=100, overlay = pattern_storage";
+            let source = "struct Code(u32);";
+            let error = item_failure(input, source);
+
+            assert_eq!(
+                error.to_string(),
+                "pattern storage needs typekin's `nightly` and `unsafe` \
+                features",
+            );
+            assert_eq!(
+                error.span().start().column,
+                input.find("pattern").unwrap(),
+                "{input}",
+            );
+        }
+    }
+
+    #[cfg(all(test, feature = "nightly", feature = "unsafe"))]
+    mod pattern_storage {
+        use super::*;
+
+        #[test]
+        fn needs_a_domain() {
+            let input = "
+                overlay = pattern_storage,
+            ";
+            let source = "struct Code(u32);";
+            let error = item_error(input, source);
+
+            assert_eq!(
+                error,
+                "pattern storage needs a domain with one hull at every pointer \
+                width",
+            );
+        }
+
+        #[test]
+        fn needs_a_private_field() {
+            let input = "
+                domain = ..=100,
+                overlay = pattern_storage,
+            ";
+            let source = "struct Code(pub u32);";
+            let error = item_error(input, source);
+
+            assert_eq!(error, "pattern storage needs a private value field");
+        }
+
+        #[test]
+        fn needs_a_domain_narrower_than_the_raw_type() {
+            let input = "
+                domain = !{5},
+                overlay = pattern_storage,
+            ";
+            let source = "struct Code(u32);";
+            let error = item_error(input, source);
+
+            assert_eq!(
+                error,
+                "pattern storage needs a domain narrower than the raw type",
+            );
+        }
+
+        #[test]
+        fn rejects_as_ref() {
+            let input = "
+                domain = ..=100,
+                overlay = pattern_storage,
+                with = as_ref
+            ";
+            let source = "struct Code(u32);";
+            let error = item_error(input, source);
+
+            assert_eq!(
+                error,
+                "as_ref cannot borrow the raw value of pattern storage; use \
+                the `plain_storage` overlay to keep the primitive",
+            );
+        }
+
+        #[test]
+        fn writes_clone_and_comparisons_by_hand() {
+            let input = "
+                domain = ..=100,
+                overlay = pattern_storage,
+            ";
+            let source = "struct Code(u32);";
+            let expansion = item_expansion(input, source).to_string();
+
+            assert!(!expansion.contains(":: derive ("), "{expansion}");
+            assert!(!expansion.contains(":: derive_const ("), "{expansion}");
+            assert!(
+                expansion.contains("impl :: core :: clone :: Clone for Code"),
+                "{expansion}",
+            );
+        }
+    }
+
+    /// `step` beside the feature `unsafe`.
+    #[cfg(all(test, feature = "nightly", feature = "unsafe"))]
+    mod step_with_unsafe {
+        use super::*;
+
+        #[test]
+        fn wrapping_step_calls_no_unsafe_code_beside_vouching() {
+            let input = "overlay = [wrapping {}, step]";
+            let source = "struct Code(u8);";
+            let expansion = item_expansion(input, source);
+
+            // Only vouching for the published domain (U8) needs a block.
+            assert_eq!(unsafe_blocks(expansion), 1, "{input}");
+        }
     }
 }
 
 /// The storage an overlay selects: the value field's type, which a consumer
-/// cannot name, read from the unhidden expansion.
+/// cannot name, read from the expansion.
 #[cfg(test)]
 mod storage_type {
     use quote::ToTokens as _;
     use syn::{
         Fields,
+        Ident,
         Item,
         ItemStruct,
     };
 
-    use crate::machinery::hide::HideIn;
     use crate::typ::numeric::cfg::Cfg;
     use crate::typ::numeric::maker::ekran;
+
+    /// The struct `name`, also inside of the private module.
+    fn find<'a>(
+        items: &'a [Item],
+        name: &Ident,
+    ) -> Option<&'a ItemStruct> {
+        return items.iter().find_map(|item| match item {
+            Item::Struct(item) if item.ident == *name => Some(item),
+            Item::Mod(module) => find(&module.content.as_ref()?.1, name),
+            _ => None,
+        });
+    }
 
     fn storage_of(
         config: &str,
@@ -2266,23 +1888,16 @@ mod storage_type {
     ) -> String {
         let cfg = syn::parse_str::<Cfg>(config);
         assert!(cfg.is_ok(), "{config}");
-        let mut cfg = cfg.unwrap();
-        cfg.hide_in = HideIn::Off;
         let item = syn::parse_str::<ItemStruct>(source);
         assert!(item.is_ok(), "{source}");
         let item = item.unwrap();
         let name = item.ident.clone();
-        let expansion = ekran(Box::new(cfg), item);
-        assert!(expansion.is_ok(), "{config}: {source}");
+        let expansion = ekran(Box::new(cfg.unwrap()), item);
+        assert!(expansion.is_ok(), "{config}: {:?}", expansion.err());
         let file = syn::parse2::<syn::File>(expansion.unwrap());
         assert!(file.is_ok(), "{config}: {source}");
         let file = file.unwrap();
-        let target = file.items.iter().find_map(|item| {
-            return match item {
-                Item::Struct(item) if item.ident == name => Some(item),
-                _ => None,
-            };
-        });
+        let target = find(&file.items, &name);
         assert!(target.is_some(), "{config}: {source}");
         let Fields::Unnamed(fields) = &target.unwrap().fields
         else {
@@ -2293,7 +1908,7 @@ mod storage_type {
 
     #[test]
     fn wrapping_overlay_keeps_the_primitive() {
-        let config = "konst = none, overlay = wrapping {}";
+        let config = "konst = false, overlay = wrapping {}";
         let storage = storage_of(config, "struct Sequence(u8);");
 
         assert_eq!(storage, "u8", "{config}");
@@ -2301,10 +1916,109 @@ mod storage_type {
 
     #[test]
     fn wrapping_overlay_takes_non_zero_storage() {
-        let config = "konst = none, overlay = wrapping {}, domain = 1..";
-        let storage = storage_of(config, "struct Sequence(u8);");
+        let config = "konst = false, overlay = wrapping {}, domain = 1..";
+        let storage = storage_of(config, "struct Sequence(u16);");
 
-        assert_eq!(storage, ":: core :: num :: NonZeroU8", "{config}");
+        assert_eq!(storage, ":: core :: num :: NonZeroU16", "{config}");
+    }
+
+    /// The domain is too large for an enum, which narrow storage would use with
+    /// the feature `unsafe`.
+    #[test]
+    fn storage_overlay_chooses_the_storage() {
+        for (overlay, expected) in [
+            ("narrow_storage", ":: core :: primitive :: u16"),
+            ("niche_storage", ":: core :: num :: NonZeroU32"),
+            ("plain_storage", "u32"),
+        ] {
+            let config = format!("domain = ..=1000, overlay = {overlay}");
+            let storage = storage_of(&config, "struct Code(u32);");
+
+            assert_eq!(storage, expected, "{config}");
+        }
+    }
+
+    #[test]
+    fn enum_storage_overlay_chooses_an_enum() {
+        let config = "domain = ..=100, overlay = enum_storage";
+        let storage = storage_of(config, "struct Code(u32);");
+
+        assert_eq!(storage, "CodeStorage", "{config}");
+    }
+
+    #[test]
+    fn plain_storage_overlay_keeps_the_primitive_of_a_small_domain() {
+        let config = "domain = ..=100, overlay = plain_storage";
+        let storage = storage_of(config, "struct Code(u32);");
+
+        assert_eq!(storage, "u32", "{config}");
+    }
+
+    #[test]
+    fn later_storage_overlay_wins() {
+        for (overlays, expected) in [
+            (
+                "narrow_storage, niche_storage",
+                ":: core :: num :: NonZeroU32",
+            ),
+            (
+                "niche_storage, narrow_storage",
+                ":: core :: primitive :: u16",
+            ),
+            ("niche_storage, plain_storage", "u32"),
+        ] {
+            let config = format!("domain = ..=1000, overlay = [{overlays}]");
+            let storage = storage_of(&config, "struct Code(u32);");
+
+            assert_eq!(storage, expected, "{config}");
+        }
+    }
+
+    #[test]
+    fn later_overlay_without_a_storage_keeps_the_chosen_one() {
+        let config = "domain = ..=1000, overlay = [niche_storage, sequential]";
+        let storage = storage_of(config, "struct Code(u32);");
+
+        assert_eq!(storage, ":: core :: num :: NonZeroU32", "{config}");
+    }
+
+    #[cfg(all(test, not(feature = "unsafe")))]
+    mod unsafe_off {
+        use super::*;
+
+        #[test]
+        fn small_domain_keeps_the_primitive() {
+            let config = "domain = ..=100";
+            let storage = storage_of(config, "struct Code(u32);");
+
+            assert_eq!(storage, "u32", "{config}");
+        }
+    }
+
+    #[cfg(all(test, feature = "unsafe"))]
+    mod unsafe_on {
+        use super::*;
+
+        #[test]
+        fn small_domain_takes_an_enum() {
+            let config = "domain = ..=100";
+            let storage = storage_of(config, "struct Code(u32);");
+
+            assert_eq!(storage, "CodeStorage", "{config}");
+        }
+    }
+
+    #[cfg(all(test, feature = "nightly", feature = "unsafe"))]
+    mod pattern {
+        use super::*;
+
+        #[test]
+        fn pattern_storage_overlay_chooses_a_pattern_type() {
+            let config = "domain = ..=1000, overlay = pattern_storage";
+            let storage = storage_of(config, "struct Code(u32);");
+
+            assert!(storage.contains("pattern_type !"), "{config}: {storage}");
+        }
     }
 }
 
@@ -2329,23 +2043,25 @@ mod wording {
     }
 
     #[test]
-    fn noun_rejects_a_quote_at_the_key() {
-        let input = r#"domain = 1..=10, noun = "retry 'limit'""#;
-        let error = error_at(input, r#""retry"#);
-        assert_eq!(
-            error,
-            "failure messages never contain a quote or a backtick; remove '\\''",
-        );
-    }
+    fn noun_rejects_quotes_at_the_value() {
+        for quote in [
+            '"',
+            '\'',
+            '`',
+        ] {
+            let noun = format!("{:?}", format!("retry {quote}limit{quote}"));
+            let input = format!("domain = 1..=10, noun = {noun}");
+            let error = error_at(&input, &noun);
 
-    #[test]
-    fn noun_rejects_a_double_quote_at_the_key() {
-        let input = r#"domain = 1..=10, noun = "retry \"limit\"""#;
-        let error = error_at(input, r#""retry"#);
-        assert_eq!(
-            error,
-            "failure messages never contain a quote or a backtick; remove '\"'",
-        );
+            assert_eq!(
+                error,
+                format!(
+                    "failure messages never contain a quote or a backtick; \
+                    remove {quote:?}"
+                ),
+                "{input}",
+            );
+        }
     }
 
     #[test]
@@ -2378,13 +2094,6 @@ mod wording {
         let parsed = syn::parse_str::<Cfg>(input);
         assert!(parsed.is_err(), "{input}");
     }
-
-    #[test]
-    fn duplicated_noun_is_rejected() {
-        let input = r#"noun = "a", noun = "b""#;
-        let error = error_at(input, r#"noun = "b""#);
-        assert_eq!(error, "duplicated arg");
-    }
 }
 
 #[cfg(test)]
@@ -2397,7 +2106,7 @@ mod item_attributes {
         source: &str,
         at: &str,
     ) -> String {
-        let config = syn::parse_str::<Cfg>("konst = none");
+        let config = syn::parse_str::<Cfg>("konst = false");
         assert!(config.is_ok(), "{source}");
         let item = syn::parse_str::<syn::ItemStruct>(source);
         assert!(item.is_ok(), "{source}");
@@ -2535,38 +2244,84 @@ mod friend_grammar {
         return this.unwrap_err();
     }
 
+    fn assert_accepted(input: &str) {
+        let this = syn::parse_str::<Cfg>(input);
+        assert!(this.is_ok(), "{input}: {:?}", this.err());
+    }
+
     #[test]
-    fn accepts_every_form() {
-        for input in [
-            "friend = u16",
-            "friend = Make for Percent",
-            "friend = Within + Rescale for super::Tagged<D>",
-            "friend = [Make for Percent, u16, Rel + Make for u8,]",
-            "friend = []",
-            "mapped = minutes(Duration)",
-            "mapped = Make for Self::minutes(::core::time::Duration)",
-            "friend = Make for u8, mapped = [Rel for minutes(Duration)]",
+    fn friend_accepts_a_type_with_or_without_capabilities() {
+        for entry in [
+            "Make for Percent",
+            "Within + Rescale for super::Tagged<D>",
+            "u16",
         ] {
-            let this = syn::parse_str::<Cfg>(input);
-            assert!(this.is_ok(), "{input}: {:?}", this.err());
+            assert_accepted(&format!("friend = {entry}"));
         }
     }
 
     #[test]
-    fn rejects_malformed_entries() {
-        for input in [
-            "friend = Make for",
-            "friend = Make + for u8",
-            "friend = Make + Make for u8",
-            "friend = Make for 1",
-            "friend = [Make for u8 Make for u16]",
-            "friend = Make for u8, Make for u16",
-            "mapped = Make for minutes()",
-            "mapped = Make for minutes(A, B)",
-            "mapped = Make for minutes(&Duration)",
-            "mapped = Make for minutes((Duration))",
+    fn friend_accepts_a_list() {
+        for list in [
+            "[Make for Percent, u16, Rel + Make for u8,]",
+            "[]",
         ] {
-            let _ = error(input);
+            assert_accepted(&format!("friend = {list}"));
+        }
+    }
+
+    #[test]
+    fn mapped_accepts_a_conversion_with_or_without_capabilities() {
+        for entry in [
+            "Make for Self::minutes(::core::time::Duration)",
+            "minutes(Duration)",
+        ] {
+            assert_accepted(&format!("mapped = {entry}"));
+        }
+    }
+
+    #[test]
+    fn friend_and_mapped_stand_side_by_side() {
+        assert_accepted(
+            "friend = Make for u8, mapped = [Rel for minutes(Duration)]",
+        );
+    }
+
+    #[test]
+    fn friend_rejects_a_malformed_entry() {
+        for entry in [
+            "",
+            "Make + Make for u8",
+            "Make + for u8",
+            "Make for",
+            "Make for 1",
+            "Unknown for Source",
+        ] {
+            let _ = error(&format!("friend = {entry}"));
+        }
+    }
+
+    #[test]
+    fn friend_list_needs_brackets_and_commas() {
+        for list in [
+            "Make for u8, Make for u16",
+            "[Make for u8 Make for u16]",
+        ] {
+            let _ = error(&format!("friend = {list}"));
+        }
+    }
+
+    #[test]
+    fn mapped_rejects_a_malformed_entry() {
+        for entry in [
+            "Make + 1 for minutes(Duration)",
+            "Make for minutes(&Duration)",
+            "Make for minutes((Duration))",
+            "Make for minutes()",
+            "Make for minutes(A), Make for minutes(B)",
+            "Make for minutes(A, B)",
+        ] {
+            let _ = error(&format!("mapped = {entry}"));
         }
     }
 

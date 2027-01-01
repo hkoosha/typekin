@@ -9,10 +9,8 @@
 #![feature(step_trait)]
 
 #[typekin::integral(
-    konst = nightly,
     without = external,
     overlay = step,
-    with = nightly,
     mapped = Make for MyFriend::my_conv(MyFriend),
 )]
 pub struct MyU32(u32);

@@ -9,48 +9,32 @@ mod tests {
     use crate::typ::numeric::maker::ekran;
 
     #[test]
-    fn u16_fits_a_16_bit_usize() {
-        let source = N::U016;
-        let target = N::USIZ;
-        let width = Width::W16;
-        let safe = source.can_safe_cast_to(target, width);
+    fn a_16_bit_usize_holds_up_to_16_unsigned_bits() {
+        for (source, expected) in [
+            (N::U016, true),
+            (N::U032, false),
+        ] {
+            let safe = source.can_safe_cast_to(N::USIZ, Width::W16);
 
-        assert!(safe, "{source:?} -> {target:?} on {width} bits");
+            assert_eq!(safe, expected, "{source:?} -> usize on 16 bits");
+        }
     }
 
     #[test]
-    fn u32_does_not_fit_a_16_bit_usize() {
-        let source = N::U032;
-        let target = N::USIZ;
-        let width = Width::W16;
-        let safe = source.can_safe_cast_to(target, width);
+    fn a_16_bit_isize_holds_i16_but_not_u16() {
+        for (source, expected) in [
+            (N::I016, true),
+            (N::U016, false),
+        ] {
+            let safe = source.can_safe_cast_to(N::ISIZ, Width::W16);
 
-        assert!(!safe, "{source:?} -> {target:?} on {width} bits");
-    }
-
-    #[test]
-    fn u16_does_not_fit_a_16_bit_isize() {
-        let source = N::U016;
-        let target = N::ISIZ;
-        let width = Width::W16;
-        let safe = source.can_safe_cast_to(target, width);
-
-        assert!(!safe, "{source:?} -> {target:?} on {width} bits");
-    }
-
-    #[test]
-    fn i16_fits_a_16_bit_isize() {
-        let source = N::I016;
-        let target = N::ISIZ;
-        let width = Width::W16;
-        let safe = source.can_safe_cast_to(target, width);
-
-        assert!(safe, "{source:?} -> {target:?} on {width} bits");
+            assert_eq!(safe, expected, "{source:?} -> isize on 16 bits");
+        }
     }
 
     #[test]
     fn automatic_usize_friend_uses_defaults_only_at_16_and_32_bits() {
-        let cfg = syn::parse_quote! { konst = none, with = external };
+        let cfg = syn::parse_quote! { konst = false, with = external };
         let item = syn::parse_quote! { struct Word(u32); };
         let expansion = ekran(Box::new(cfg), item);
         assert!(expansion.is_ok());

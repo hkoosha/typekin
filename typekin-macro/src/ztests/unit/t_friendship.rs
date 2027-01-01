@@ -13,59 +13,53 @@ mod tests {
     }
 
     #[test]
-    fn rejects_flags() {
-        let it = "
-            relation = u8,
-            mapped = Make for convert(Source),
-            with = [serde]
-        ";
+    fn rejects_an_unknown_attribute_at_its_key() {
+        for key in [
+            "friends",
+            "mod",
+            "with",
+        ] {
+            let it = format!("relation = u8, {key} = nothing");
+            let this = syn::parse_str::<Cfg>(&it);
+            assert!(this.is_err(), "{it}");
+            let error = this.unwrap_err();
 
-        let error = syn::parse_str::<Cfg>(it).unwrap_err();
-
-        assert_eq!(error.to_string(), "unknown attribute");
+            assert_eq!(error.to_string(), "unknown attribute", "{it}");
+            assert_eq!(
+                error.span().start().column,
+                it.find(key).unwrap(),
+                "{it}",
+            );
+        }
     }
 
     #[test]
-    fn rejects_duplicate_capability_for_source() {
-        let it = "
-            relation = u8,
-            mapped = [
-                Make for into_make(Source),
-                Make for into_other(Source),
-            ]
-        ";
-        assert!(syn::parse_str::<Cfg>(it).is_err(), "{it}");
+    fn rejects_a_capability_declared_twice_for_a_source() {
+        for first in [
+            "Bit",
+            "Make + Bit",
+        ] {
+            let it = format!(
+                "relation = u8, \
+                mapped = [{first} for a(Source), Bit for b(Source)]"
+            );
+            let this = syn::parse_str::<Cfg>(&it);
+            assert!(this.is_err(), "{it}");
+        }
     }
 
     #[test]
-    fn rejects_duplicate_capability_in_multi_capability_friend() {
-        let it = "
-            relation = u8,
-            mapped = [
-                Make + Bit for into(Source),
-                Bit for into_other(Source),
-            ]
-        ";
-        assert!(syn::parse_str::<Cfg>(it).is_err(), "{it}");
-    }
-
-    #[test]
-    fn rejects_multiple_single_explicit_friends() {
-        let it = "
-            relation = u8,
-            mapped = Inspect for convert(Source),
-            Inspect for convert(Other)
-        ";
-        assert!(syn::parse_str::<Cfg>(it).is_err(), "{it}");
-    }
-
-    #[test]
-    fn rejects_missing_single_friend() {
-        let it = "
-            relation = u8,
-            mapped =
-        ";
-        assert!(syn::parse_str::<Cfg>(it).is_err(), "{it}");
+    fn rejects_a_malformed_mapped_entry() {
+        for entry in [
+            "",
+            "Inspect + 1 for convert(Source)",
+            "Inspect for convert()",
+            "Inspect for convert(Source), Inspect for convert(Other)",
+        ] {
+            let it = format!("relation = u8, mapped = {entry}");
+            let this = syn::parse_str::<Cfg>(&it);
+            assert!(this.is_err(), "{it}");
+        }
     }
 
     #[test]
@@ -79,34 +73,6 @@ mod tests {
     }
 
     #[test]
-    fn rejects_conversion_without_source() {
-        let it = "
-            relation = u8,
-            mapped = Inspect for convert()
-        ";
-        assert!(syn::parse_str::<Cfg>(it).is_err(), "{it}");
-    }
-
-    #[test]
-    fn rejects_non_identifier_friend_capability() {
-        let it = "
-            relation = u8,
-            mapped = Inspect + 1 for convert(Source)
-        ";
-        assert!(syn::parse_str::<Cfg>(it).is_err(), "{it}");
-    }
-
-    #[test]
-    fn rejects_unknown_attribute_after_custom_friend() {
-        let it = "
-            relation = u8,
-            mapped = Inspect for Foo(Source),
-            unknown = true
-        ";
-        assert!(syn::parse_str::<Cfg>(it).is_err(), "{it}");
-    }
-
-    #[test]
     fn rejects_duplicate_friends_after_custom_friend() {
         let it = "
             relation = u8,
@@ -114,21 +80,6 @@ mod tests {
             mapped = []
         ";
         assert!(syn::parse_str::<Cfg>(it).is_err(), "{it}");
-    }
-
-    #[test]
-    fn mod_is_an_unknown_key() {
-        let it = "relation = u8, mod = protocol, mapped = convert(Source)";
-        let this = syn::parse_str::<Cfg>(it);
-        assert!(this.is_err(), "{it}");
-
-        let error = this.unwrap_err();
-        assert_eq!(error.to_string(), "unknown attribute", "{it}");
-        assert_eq!(
-            error.span().start().column,
-            it.find("mod").unwrap(),
-            "{it}"
-        );
     }
 }
 

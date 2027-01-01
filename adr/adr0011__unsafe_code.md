@@ -10,10 +10,10 @@ reduce the comparison to `b > 0`. A false assurance, however, can cause undefine
 
 ## Decision
 
-The type's API stays safe. `unsafe = allow` permits generated code to rely on a proven fact when safe Rust cannot
-express the same guarantee or optimization. `deny` means the expansion contains no unsafe code. The choice applies to
-the whole declaration, including a bitflag's value type. It changes neither the accepted values nor the proof needed to
-omit validation. `deny` is the default.
+The type's API stays safe. By default the expansion contains no unsafe code. The Cargo feature `unsafe` of `typekin`
+permits generated code to rely on a proven fact when safe Rust cannot express the same guarantee or optimization. The
+choice applies to every typekin type of the build. It changes neither the accepted values nor the proof needed to omit
+validation.
 
 There are two gaps between the constructor and the comparison above. After a load, the compiler may know only that an
 operand is an `i32`. Even if it knows the sum lies in `-2000..=2000`, that proves the addition fits in `i32`, not that
@@ -39,34 +39,48 @@ hold any raw value. The following distinctions determine what an operation can a
 ### Who accepts the risk of unsafe output
 
 The two settings fail differently. Suppose a caller's own unsafe code builds the value 5000 of a type limited to
-`-1000..=1000`. Under `deny` that is an invalid number, and the worst a proof error can do is store another one. Under
-`allow` the first read is undefined behavior. What `deny` costs instead is visible and bounded: a repeated check on a
-conversion, or a larger option. An author who only asked for a range has not weighed the first outcome against the
-second. **Generated code is therefore safe unless the declaring crate permits otherwise.** Measuring the cost first and
-then permitting unsafe code is possible; noticing an assumption nobody knew about is not.
+`-1000..=1000`. In safe output that is an invalid number, and the worst a proof error can do is store another one. In
+unsafe output the first read is undefined behavior. What safe output costs instead is visible and bounded: a repeated
+check on a conversion, or a larger option. An author who only asked for a range has not weighed the first outcome
+against the second. **Generated code is therefore safe unless the build permits otherwise.** Measuring the cost first
+and then permitting unsafe code is possible; noticing an assumption nobody knew about is not.
 
-A library can reasonably permit unsafe expansions throughout its own typekin types. It cannot make that choice for
-unrelated libraries that happen to share a copy of the macro: it would expose their users to the risk, and can change an
-option's size. The declaring crate's manifest is a useful place for the choice precisely because it belongs to that
-crate. A crate-root lint is not generally visible in the item presented to an attribute macro.
+The question is the same for every type: does this program trust typekin's proofs as it trusts the compiler's? The
+proofs are verified once, in typekin's own tests, so no declaration has better or worse evidence than its neighbor. An
+answer per type or per crate would offer distinctions without evidence to base them on. One feature asks the question
+once.
 
-The declaring crate's Cargo `unsafe_code` lint selects the default, including inherited workspace settings: `allow`
-permits unsafe output. `warn`, `deny` and `forbid` do not, and neither does the absence of a level: Rust itself allows
-unsafe code there, but the crate has not said so. A declaration can override the default. Only the builder can force
-`deny` across dependencies with `TYPEKIN_NO_UNSAFE=1`. This overrides an explicit `allow` without making that preference
-a build error. A request that has no safe form still fails.
+Most of the benefit also crosses types. A `Percent` in one crate saves a check in another crate only if `Percent`
+vouches. If each crate decided for itself, an application could measure the cost of that check and still have no way to
+remove it.
 
-The exception for the builder has a different purpose. A build that excludes generated unsafe code needs to cover
-dependencies whose authors did not anticipate that build. Rejecting every explicit permission would make those
-dependencies unusable even where a safe construction exists. Conversely, silently substituting another representation
-for an explicitly requested one would change the contract rather than merely the cost.
+### What one feature costs
+
+Cargo unifies features over the dependency graph. One crate that enables `typekin/unsafe` switches it on for every
+typekin type of the build, in crates that never asked for it. That exposes their users to the risk above and can change
+the size of an option or remove the borrow of a raw value (ADR 0012). A workspace crate with `#![forbid(unsafe_code)]`
+then fails to compile, because its expansions contain `unsafe`. A published library should leave the feature to the
+application, but nothing enforces that.
+
+The smaller surface is worth this because the builder has the last word. `TYPEKIN_NO_UNSAFE=1` overrides the feature:
+all generated code of the build is safe, whichever crate enabled it. A feature cannot express that refusal, since
+unification only adds. A variable can, because only whoever runs the build sets it. Unset and `0` leave the feature
+alone. Any other value stops the build: a certification build that misspells its refusal should not silently contain
+unsafe code.
+
+Under the refusal a request that has no safe form still fails. Silently substituting another representation for an
+explicitly requested one would change the contract rather than merely the cost.
 
 ## Rejected alternatives
 
-- **Per-declaration permission alone.** A crate that permits unsafe code throughout would repeat it on every type, and
-  its manifest could state the opposite.
+- **A key on each declaration, with the crate's `unsafe_code` lint level as its default.** It gives each author control
+  over their own types, which no dependency can change, and the manifest states the crate's choice. But it needs three
+  sources with an order of precedence. An ordinary lint level acquires a second meaning, and the macro has to find it in
+  the compiler's arguments, where a crate-root attribute does not appear. An application still cannot obtain vouched
+  sources from its dependencies. The control it adds is between types whose evidence is the same.
 - **Unsafe output by default.** It gives smaller options (ADR 0012) and fewer checks to authors who did not ask for
   them, and with them undefined behavior from a broken assumption that they did not know about.
+- **A feature that forbids unsafe code.** Any dependency could impose it on the whole build, and none could undo it.
 - **Permission only for locally checked casts.** It adds a permission level without removing the dependence on correct
   proofs for validation. A second prover in every expansion would also duplicate that analysis.
 - **U4 — unchecked division and remainder.** Range information already lets the optimizer remove redundant checks. A
@@ -76,15 +90,16 @@ for an explicitly requested one would change the contract rather than merely the
 - **Debug checks as proof, or an assumption of the full predicate on reads.** Debug checks disappear in release builds.
   Repeating an opaque callback can cost as much as validation and its result need not stay true.
 - **Unsafe publication traits.** A safe implementation could no longer describe a domain without vouching for it.
-- **Hidden unsafe code or a Cargo feature for permission.** The former evades the caller's lint. Feature unification
-  would give a dependency control over another crate's layout and API.
+- **Hidden unsafe code.** It evades the caller's lint.
 
 ## Consequences
 
-Rust's lint sees generated unsafe code at the type name. A crate-root `#![forbid(unsafe_code)]` can therefore reject an
-expansion that the manifest or the declaration permits, even though the macro cannot see that attribute.
+Rust's lint sees generated unsafe code at the type name, so a crate that denies or forbids unsafe code learns which of
+its types are affected.
 
-Permission can change `Option` layout. Under `deny` the type's own domain stays unvouched, so by default a conversion
-from a generated type is checked at run time even where a proof shows that it cannot fail. That does not prevent the
-type from relying on another type's promise. A false promise can carry an invalid value through safe code to an
-unchecked operation. Rust's validity rules apply under either setting, including to values received by FFI.
+The feature can change `Option` layout. Without it a type's own domain stays unvouched, so a conversion from a generated
+type is checked at run time even where a proof shows that it cannot fail. That does not prevent the type from relying on
+a handwritten type's promise. A false promise can carry an invalid value through safe code to an unchecked operation.
+Rust's validity rules apply under either setting, including to values received by FFI.
+
+Safe and unsafe output are two programs to test. Evidence about one does not carry over to the other (ADR 0039).

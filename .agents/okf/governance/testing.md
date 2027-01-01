@@ -37,9 +37,9 @@ Test behavior at the layer where it is observable:
   assertion already covers.
 - Tests never include or depend on `examples/`; examples are not tests. Declare test-specific types in `src/ztests/e2e`
   instead.
-- For a [constness milestone](../domains/constness.md), check the claimed calls on the named compiler. Demonstrate a
-  newly available constant call and preserve the preceding milestone's calls. The increase is across typekin, not per
-  typekin type. For cross-mode proofs, put producer and consumer in the same dependency graph.
+- For a change in what is [constant](../domains/constness.md), check the claimed calls on the `rust-version` toolchain,
+  or with the `nightly` feature for nightly constness. For cross-mode proofs, put producer and consumer in the same
+  dependency graph.
 
 ## Fixtures and modules
 
@@ -50,7 +50,8 @@ Test behavior at the layer where it is observable:
   function in the fixture file. Items used by a single test stay in its body. The test file imports them with
   `use crate::fx_<name>::*;`.
 - Machinery and fixtures are unconditional: they compile in every build. Gate one only when compiling it needs something
-  the environment does not otherwise provide (a pointer width, a target, a binary required at compile time).
+  the environment does not otherwise provide (a pointer width, a target, a Cargo feature, a binary required at compile
+  time).
 - Gate tests on modules, never on a `#[test]` function. Every inline test module in a `test_*.rs` file carries
   `#[cfg(test)]`. A test needing an extra condition moves into an inline module that adds it (`mod pointer_width_64`).
   Apart from its crate-level `#![…]` attributes and `extern crate alloc` (for `text(std = false)`),
@@ -65,13 +66,28 @@ Test behavior at the layer where it is observable:
   mutable output between independent runs. For rejection cases, verify that the harness rejects unrelated errors
   and errors attributed to the wrong case; see [fixture execution](../commands.md#fixture-crates-and-toolchains).
 
+## Feature lanes
+
+Cargo features count for a whole build, so one test binary sees one combination. The tests run in three lanes:
+
+1. no features: stable constness, safe code;
+2. `unsafe`;
+3. `unsafe,nightly`.
+
+- A test belongs in every lane where its claim holds; leave it ungated. One that needs a feature, or its absence, sits in
+  a module with `#[cfg(all(test, feature = "nightly"))]` (or `"unsafe"`, `not(feature = "unsafe")`), and its fixture
+  item in `fx_*.rs` carries the same `#[cfg(feature = ..)]`.
+- A fixture crate chooses its features itself (`Fixture::features`), so its tests do not depend on the lane. Slow tests
+  run once, in the lane without features, so a slow test of a feature belongs in a fixture crate that enables it.
+- A zero-match filter often means the wrong lane. Name the lanes that ran in the report.
+
 ## Fast and slow tests
 
 - A test is slow when it takes 30 ms or more by itself, under the workspace's test profile and with nothing else
   running, or when it needs a fixture crate, whose build the first test of a run pays for. Every other test is fast.
 - The name of a slow test's module ends in `slow`, so its path contains `slow::`. That is the only marker:
   `just test-fast` skips it and `just test-slow` selects it, so every test is in exactly one of them. `just test`
-  filters nothing.
+  runs both.
 - A `test_*.rs` file whose tests all build fixture crates is named `test_<name>_slow.rs`. Elsewhere a slow test goes into
   an inline module: `slow` inside the module whose helpers it uses, or `<name>_slow` when the whole module is slow.
 - An unmarked test runs in the fast set, however long it takes. Measure a new test that sweeps or expands many inputs:
@@ -84,8 +100,14 @@ Test behavior at the layer where it is observable:
 - Keep unrelated behavior in separate tests. A test's name and scope should identify the single behavior that can make
   it fail. This is not a single-assertion rule: use every assertion useful to verify the smallest helpful unit of
   behavior.
-- Do not use table-driven tests. Every case must be an individually named `#[test]`, even when cases share setup or
-  assertions. Helper functions are allowed; loops over a table of test cases are not.
+- A table-driven test is allowed when its rows vary in one way only: one kind of input changes, with the result that
+  follows from it, and everything else is the same for every row, the operation under test included. For a math
+  expression, `lhs` and `rhs` can be rows; the operator cannot, so another operator is another test. Sort the rows by
+  input, name each row's values, and put them in every assertion message, so that a failure names its row. Prefer a
+  table over several tests that restate one fact for other values. Whether to write a table is the decision of the
+  test's author, human or agent; this rule decides only what a table may hold.
+- A sweep that generates its inputs (every `u8`, each pair of operands, the prover's corpus) and compares each result
+  with a reference checks one property. It is not a table, and may combine dimensions.
 - Boundary tests matter: signed/unsigned conversion limits, ranges, invalid operation results, duplicate configuration,
   generic marker identity, ownership of non-`Copy` friends, and invariant-preserving text mutation.
 

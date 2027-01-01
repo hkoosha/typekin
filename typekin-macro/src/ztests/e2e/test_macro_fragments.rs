@@ -1,5 +1,7 @@
 //! Declarations whose types arrive as `macro_rules!` `$t:ty` fragments.
 
+use typekin::prelude::*;
+
 use crate::fx_macro_fragments::*;
 
 #[cfg(test)]

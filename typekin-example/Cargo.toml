@@ -11,13 +11,36 @@ license.workspace = true
 [dev-dependencies]
 typekin = { workspace = true, features = ["facet_std"] }
 
+# typekin's features of the same names. An example that also works without
+# `nightly` opts into the Rust features that the const traits need with
+# `cfg_attr(feature = "nightly", ..)`.
+[features]
+nightly = ["typekin/nightly"]
+unsafe = ["typekin/unsafe"]
+
 [[example]]
 name = "my_facet_nightly"
-required-features = ["typekin/facet_nightly"]
+required-features = ["nightly"]
 
 [[example]]
 name = "my_facet_nightly_exp"
-required-features = ["typekin/facet_nightly"]
+required-features = ["nightly"]
+
+[[example]]
+name = "my_storage"
+required-features = ["nightly", "unsafe"]
+
+[[example]]
+name = "my_storage_exp"
+required-features = ["nightly", "unsafe"]
+
+[[example]]
+name = "my_u32"
+required-features = ["nightly"]
+
+[[example]]
+name = "my_u32_exp"
+required-features = ["nightly"]
 
 [lints]
 workspace = true

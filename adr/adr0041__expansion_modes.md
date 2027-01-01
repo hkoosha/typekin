@@ -1,4 +1,4 @@
-# ADR 0041: Expansion mode belongs to the declaration
+# ADR 0041: Sharing belongs to the declaration, const sharing to the build
 
 - Status: Accepted
 
@@ -21,26 +21,36 @@ operation inherent because one is constant would duplicate all the other bodies 
 of that decision is the operation, not the whole type.
 
 In the default **stable facet** mode, shared traits provide behavior except where doing so would lose an inline constant
-call. This covers `none` and every stable milestone (ADR 0010). As Rust gains support for individual constant
-operations, a milestone can change which calls need inherent implementations without changing the meaning of the mode.
+call. As typekin's minimum Rust version gains support for individual constant operations, the set of calls that need
+inherent implementations can change without changing the meaning of the mode (ADR 0010).
 
-The **nightly facet** mode takes advantage of const trait calls. It follows `konst = nightly`, because it is the
-permission to use those calls that removes the obstacle to sharing. Permission to use an unrelated unstable facility,
-such as a pattern type for storage, does not remove it.
+The **nightly facet** mode takes advantage of const trait calls, whose availability removes the obstacle to sharing. It
+applies to a declaration with `konst = true` when the Cargo feature `nightly` permits const traits. With `konst = false`
+there is no constant call to take advantage of, so the declaration stays in the stable mode.
 
-A library can instead choose **inline** behavior with `without = external`. It supplies its own methods at any constness
-level and needs no facet traits. This is a dependency choice, not a request for less precise validation or fewer proofs.
+A library can instead choose **inline** behavior with `without = external`. It supplies its own methods whatever its
+constness and needs no facet traits. This is a dependency choice, not a request for less precise validation or fewer
+proofs.
 
-### Why the declaration chooses and the dependency graph does not
+### Which choices a dependency graph may make
 
 Suppose two libraries use the same release of typekin. One wants no facet dependency; the other uses the shared traits.
-Cargo can unify their feature requests. If that changed the first library's mode, an inherent method could become a
-trait method without the library having imported the trait. Code that builds by itself could stop compiling merely
-because an application added the second library.
+Cargo can unify their feature requests. If that changed the first library to shared traits, an inherent method could
+become a trait method without the library having imported the trait. Code that builds by itself could stop compiling
+merely because an application added the second library.
 
-Features therefore make dependencies available but do not select a declaration's mode. A missing dependency is an error.
-For the same reason the common prelude is selective: bringing a consuming `raw(self)` into method lookup can make a call
-on an owned text move the value instead of borrowing it through `raw(&self)`.
+Whether a declaration shares is therefore its own choice. The `facet` feature makes the traits available and does not
+select them; a missing dependency is an error. For the same reason the common prelude is selective: bringing a consuming
+`raw(self)` into method lookup can make a call on an owned text move the value instead of borrowing it through
+`raw(&self)`.
+
+The `nightly` feature is an exception, and it has exactly that cost. One crate enabling it moves every shared
+`konst = true` declaration of the build to the nightly mode, where more methods come from traits and the declaring crate
+needs Rust's feature gates. The facet library leaves little choice: its traits are either const or not, for the whole
+build. A level on each declaration would protect a library only from a feature that its own nightly declarations need
+anyway, and a nightly build is a decision about the whole graph (ADR 0010). A library that must not change uses
+`konst = false`. The inline mode alone keeps its methods inherent, but still gains constant trait implementations and
+the gates they need.
 
 The two libraries still need a common language for a proof. A target accepting a source from the other library needs its
 domain, not its methods. The proof interface is shared in all three modes (ADR 0026); its constant evaluation does not
@@ -60,8 +70,12 @@ results support a default across several workloads, not a uniform speedup or a c
 
 ## Rejected alternatives
 
-- **Selection by compiler channel or Cargo feature.** A toolchain change or another library's feature request could
-  change method resolution in a declaration that did not opt in.
+- **Selection of sharing by a Cargo feature.** Another library's feature request could change method resolution in a
+  declaration that did not opt in.
+- **No mode selected by a feature, const sharing included.** Each declaration then writes its own nightly level. That
+  keeps its method lookup independent of the graph, at the price of a third constness value on every declaration and a
+  feature that has to be enabled beside it.
+- **Selection by compiler channel.** A toolchain change alone could change method resolution.
 - **A separate mode key.** It would duplicate the external and constness choices and introduce contradictory settings.
 - **Inline by default or one placement for every compiler.** The former repeats compilation even when sharing costs no
   capability. The latter either loses constant calls or prevents sharing where const traits suffice.

@@ -3,17 +3,11 @@ use crate::*;
 #[typekin::integral(domain = (1..12 | 87..) & !{10} & !mul(3))]
 pub struct Code(u32);
 
-#[typekin::integral(domain = (-5..12 | 87..) & !{10} & !mul(3))]
-pub struct SignedCode(i64);
-
-/// `SignedCode` without `unsafe`: `NonZeroI64::new` builds the storage, and
-/// validation's rejection takes the zero it refuses.
 #[typekin::integral(
     domain = (-5..12 | 87..) & !{10} & !mul(3),
     friend = Make for i64,
-    unsafe = deny,
 )]
-pub struct DeniedSignedCode(i64);
+pub struct SignedCode(i64);
 
 #[typekin::integral(domain = !{0})]
 pub struct NotZero(u16);
@@ -21,7 +15,7 @@ pub struct NotZero(u16);
 #[typekin::integral(domain = is_positive)]
 pub struct Positive(i32);
 
-#[typekin::integral(domain = mul(2) | 100..=200, storage = default)]
+#[typekin::integral(domain = mul(2) | 100..=200, overlay = plain_storage)]
 pub struct EvenOrBand(u8);
 
 #[typekin::integral(domain = (abs in ..=100) & !mul(7))]

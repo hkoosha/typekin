@@ -51,25 +51,20 @@ mod tests {
     }
 
     #[test]
-    fn rejects_an_empty_chars_list() {
-        let input = "chars = []";
-        let error = parse_error(input);
+    fn rejects_an_empty_list() {
+        for key in [
+            "chars",
+            "forbid",
+        ] {
+            let input = format!("{key} = []");
+            let error = parse_error(&input);
 
-        assert_eq!(
-            error.to_string(),
-            "`chars` lists at least one character or class",
-        );
-    }
-
-    #[test]
-    fn rejects_an_empty_forbid_list() {
-        let input = "forbid = []";
-        let error = parse_error(input);
-
-        assert_eq!(
-            error.to_string(),
-            "`forbid` lists at least one character or class",
-        );
+            assert_eq!(
+                error.to_string(),
+                format!("`{key}` lists at least one character or class"),
+                "{input}",
+            );
+        }
     }
 
     #[test]
@@ -281,49 +276,38 @@ mod tests {
     }
 
     #[test]
-    fn rejects_an_empty_length_range() {
-        let input = "len = 5..5";
-        let error = parse_error(input);
+    fn rejects_a_length_range_without_a_length() {
+        for range in [
+            "..0",
+            "5..5",
+            "5..=3",
+        ] {
+            let input = format!("len = {range}");
+            let error = parse_error(&input);
 
-        assert_eq!(error.to_string(), "`len = 5..5` admits no length");
+            assert_eq!(
+                error.to_string(),
+                format!("`{input}` admits no length"),
+                "{input}",
+            );
+        }
     }
 
     #[test]
-    fn rejects_an_inverted_length_range() {
-        let input = "len = 5..=3";
-        let error = parse_error(input);
+    fn rejects_a_length_range_of_every_length() {
+        for range in [
+            "..",
+            "0..",
+        ] {
+            let input = format!("len = {range}");
+            let error = parse_error(&input);
 
-        assert_eq!(error.to_string(), "`len = 5..=3` admits no length");
-    }
-
-    #[test]
-    fn rejects_an_exclusive_range_ending_at_zero() {
-        let input = "len = ..0";
-        let error = parse_error(input);
-
-        assert_eq!(error.to_string(), "`len = ..0` admits no length");
-    }
-
-    #[test]
-    fn rejects_a_length_range_from_zero() {
-        let input = "len = 0..";
-        let error = parse_error(input);
-
-        assert_eq!(
-            error.to_string(),
-            "`len = 0..` admits every length; remove it",
-        );
-    }
-
-    #[test]
-    fn rejects_an_unbounded_length_range() {
-        let input = "len = ..";
-        let error = parse_error(input);
-
-        assert_eq!(
-            error.to_string(),
-            "`len = ..` admits every length; remove it",
-        );
+            assert_eq!(
+                error.to_string(),
+                format!("`{input}` admits every length; remove it"),
+                "{input}",
+            );
+        }
     }
 
     #[test]
@@ -338,25 +322,20 @@ mod tests {
     }
 
     #[test]
-    fn rejects_a_negative_length() {
-        let input = "len = -1..3";
-        let error = parse_error(input);
+    fn rejects_a_length_bound_that_is_no_plain_integer() {
+        for bound in [
+            "-1",
+            "1u8",
+        ] {
+            let input = format!("len = {bound}..3");
+            let error = parse_error(&input);
 
-        assert_eq!(
-            error.to_string(),
-            "a `len` bound is a non-negative integer literal",
-        );
-    }
-
-    #[test]
-    fn rejects_a_bound_of_another_type() {
-        let input = "len = 1u8..3";
-        let error = parse_error(input);
-
-        assert_eq!(
-            error.to_string(),
-            "a `len` bound is a non-negative integer literal",
-        );
+            assert_eq!(
+                error.to_string(),
+                "a `len` bound is a non-negative integer literal",
+                "{input}",
+            );
+        }
     }
 
     #[test]
@@ -428,7 +407,7 @@ mod tests {
 
     #[test]
     fn default_rejects_parsed() {
-        let input = "parsed = u8";
+        let input = "konst = false, parsed = u8";
         let source = "#[derive(Default)] struct Count(String);";
         let error = expansion_error(input, source);
 
@@ -442,7 +421,8 @@ mod tests {
 
     #[test]
     fn default_or_panic_rejects_len_without_the_empty_text() {
-        let input = "len = 1.., parsed = u8, with = default_or_panic";
+        let input =
+            "konst = false, len = 1.., parsed = u8, with = default_or_panic";
         let source = "struct Count(String);";
         let error = expansion_error(input, source);
 

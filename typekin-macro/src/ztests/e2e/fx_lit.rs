@@ -77,7 +77,7 @@ macro_rules! unlisted {
 
 pub(crate) use unlisted;
 
-#[typekin::integral(domain = 1.., konst = none)]
+#[typekin::integral(domain = 1.., konst = false)]
 pub struct Runtime(u16);
 
 macro_rules! runtime {
@@ -211,7 +211,7 @@ macro_rules! unlisted_text {
 
 pub(crate) use unlisted_text;
 
-#[typekin::text(len = 1.., konst = none)]
+#[typekin::text(len = 1.., konst = false)]
 pub struct RuntimeText(String);
 
 macro_rules! runtime_text {
@@ -222,15 +222,18 @@ macro_rules! runtime_text {
 
 pub(crate) use runtime_text;
 
+#[cfg(not(feature = "nightly"))]
 #[typekin::text(parsed = u8)]
 pub struct ParsedText(String);
 
+#[cfg(not(feature = "nightly"))]
 macro_rules! parsed_text {
     () => {
         "caller's parsed_text!"
     };
 }
 
+#[cfg(not(feature = "nightly"))]
 pub(crate) use parsed_text;
 
 #[typekin::text]

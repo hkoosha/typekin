@@ -55,7 +55,7 @@ mod core_only {
 
     #[test]
     fn nightly_math_float_compiles_for_a_no_std_consumer() {
-        assert_compiles(&CORE_CHECKED, &NIGHTLY_MATH_FLOAT);
+        assert_compiles(&CORE_NIGHTLY_CHECKED, &NIGHTLY_MATH_FLOAT);
     }
 
     #[test]

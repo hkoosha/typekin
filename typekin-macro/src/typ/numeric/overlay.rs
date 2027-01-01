@@ -45,6 +45,7 @@ use crate::machinery::values::{
 use crate::typ::numeric::cfg::{
     Cfg,
     Kind,
+    Storage,
 };
 use crate::typ::numeric::flags::{
     NumericFlag,
@@ -161,6 +162,8 @@ struct OverlaySpec {
     float: bool,
     /// Whether it returns errors instead of panicking (ADR 0008).
     checked: bool,
+    /// How the value is stored (ADR 0012). `None` changes nothing.
+    storage: Option<Storage>,
 }
 
 /// All operators and methods, and ordering.
@@ -179,8 +182,24 @@ const CIRCULAR: &[FlagSay] = &[
     FlagSay::Off(NumericFlag::ORDERING),
 ];
 
+/// An overlay that only chooses the storage.
+const fn stored(
+    kind: OverlayKind,
+    storage: Storage,
+) -> OverlaySpec {
+    return OverlaySpec {
+        kind,
+        arithmetic: ArithmeticSay::Inherit,
+        flags: &[],
+        primitive: PrimitiveSay::Inherit,
+        float: false,
+        checked: false,
+        storage: Some(storage),
+    };
+}
+
 /// All overlays, in the order of `OverlayKind`.
-const OVERLAYS: [OverlaySpec; 12] = [
+const OVERLAYS: [OverlaySpec; 17] = [
     OverlaySpec {
         kind: OverlayKind::Int,
         arithmetic: ArithmeticSay::Linear(Arithmetic::Primitive),
@@ -188,6 +207,7 @@ const OVERLAYS: [OverlaySpec; 12] = [
         primitive: PrimitiveSay::All,
         float: true,
         checked: false,
+        storage: None,
     },
     OverlaySpec {
         kind: OverlayKind::Circular,
@@ -196,6 +216,7 @@ const OVERLAYS: [OverlaySpec; 12] = [
         primitive: PrimitiveSay::Only(&[]),
         float: false,
         checked: false,
+        storage: None,
     },
     OverlaySpec {
         kind: OverlayKind::Delta,
@@ -204,6 +225,7 @@ const OVERLAYS: [OverlaySpec; 12] = [
         primitive: PrimitiveSay::Only(&[]),
         float: false,
         checked: false,
+        storage: None,
     },
     OverlaySpec {
         kind: OverlayKind::Sequential,
@@ -217,6 +239,7 @@ const OVERLAYS: [OverlaySpec; 12] = [
         primitive: PrimitiveSay::Only(&[]),
         float: false,
         checked: false,
+        storage: None,
     },
     OverlaySpec {
         kind: OverlayKind::Wrapping,
@@ -225,6 +248,7 @@ const OVERLAYS: [OverlaySpec; 12] = [
         primitive: PrimitiveSay::All,
         float: false,
         checked: false,
+        storage: None,
     },
     OverlaySpec {
         kind: OverlayKind::Point,
@@ -237,6 +261,7 @@ const OVERLAYS: [OverlaySpec; 12] = [
         primitive: PrimitiveSay::Only(&[]),
         float: true,
         checked: false,
+        storage: None,
     },
     OverlaySpec {
         kind: OverlayKind::Nominal,
@@ -254,6 +279,7 @@ const OVERLAYS: [OverlaySpec; 12] = [
         primitive: PrimitiveSay::Only(&[]),
         float: false,
         checked: false,
+        storage: None,
     },
     OverlaySpec {
         kind: OverlayKind::Counter,
@@ -268,6 +294,7 @@ const OVERLAYS: [OverlaySpec; 12] = [
         primitive: PrimitiveSay::Only(&[]),
         float: false,
         checked: false,
+        storage: None,
     },
     OverlaySpec {
         kind: OverlayKind::Limit,
@@ -281,6 +308,7 @@ const OVERLAYS: [OverlaySpec; 12] = [
         primitive: PrimitiveSay::Only(&[Capability::Rel]),
         float: false,
         checked: false,
+        storage: None,
     },
     OverlaySpec {
         kind: OverlayKind::Saturating,
@@ -298,6 +326,7 @@ const OVERLAYS: [OverlaySpec; 12] = [
         primitive: PrimitiveSay::Only(&[]),
         float: false,
         checked: false,
+        storage: None,
     },
     OverlaySpec {
         kind: OverlayKind::Checked,
@@ -306,6 +335,7 @@ const OVERLAYS: [OverlaySpec; 12] = [
         primitive: PrimitiveSay::Inherit,
         float: true,
         checked: true,
+        storage: None,
     },
     // `Cfg::settle_step` checks that the type can step and turns `range` on.
     OverlaySpec {
@@ -315,7 +345,13 @@ const OVERLAYS: [OverlaySpec; 12] = [
         primitive: PrimitiveSay::Inherit,
         float: false,
         checked: false,
+        storage: None,
     },
+    stored(OverlayKind::PlainStorage, Storage::Plain),
+    stored(OverlayKind::EnumStorage, Storage::Enum),
+    stored(OverlayKind::NarrowStorage, Storage::Narrow),
+    stored(OverlayKind::NicheStorage, Storage::Niche),
+    stored(OverlayKind::PatternStorage, Storage::Pattern),
 ];
 
 assert_in_order!(&OVERLAYS, kind);
@@ -335,6 +371,11 @@ pub(crate) enum OverlayKind {
     Saturating,
     Checked,
     Step,
+    PlainStorage,
+    EnumStorage,
+    NarrowStorage,
+    NicheStorage,
+    PatternStorage,
 }
 
 impl Named for OverlayKind {
@@ -351,6 +392,11 @@ impl Named for OverlayKind {
         (Self::Saturating, "saturating"),
         (Self::Checked, "checked"),
         (Self::Step, "step"),
+        (Self::PlainStorage, "plain_storage"),
+        (Self::EnumStorage, "enum_storage"),
+        (Self::NarrowStorage, "narrow_storage"),
+        (Self::NicheStorage, "niche_storage"),
+        (Self::PatternStorage, "pattern_storage"),
     ];
 
     fn index(self) -> usize {
@@ -513,9 +559,18 @@ impl Overlays {
         return matches!(self.effective(), ArithmeticSay::Circular { .. });
     }
 
-    /// Whether there is no overlay.
-    pub(crate) fn is_default(&self) -> bool {
-        return self.0.is_empty();
+    /// The storage of the last overlay that has one, and where you wrote it.
+    pub(crate) fn storage(&self) -> Option<(Storage, Span)> {
+        return self
+            .0
+            .iter()
+            .rev()
+            .find_map(|it| Some((it.kind.spec().storage?, it.span)));
+    }
+
+    /// The first overlay that changes more than the storage.
+    pub(crate) fn beyond_storage(&self) -> Option<&Overlay> {
+        return self.0.iter().find(|it| it.kind.spec().storage.is_none());
     }
 
     /// Whether the type gets `precedes`.

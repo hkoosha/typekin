@@ -10,6 +10,7 @@
 #![feature(const_ops)]
 #![feature(const_trait_impl)]
 #![feature(const_unsigned_bigint_helpers)]
+#![feature(core_float_math)]
 #![feature(derive_const)]
 #![feature(negative_impls)]
 #![feature(pattern_types)]
@@ -25,9 +26,15 @@ pub use machinery::asserts::*;
 pub use machinery::fixture::*;
 pub use machinery::ops::*;
 pub use machinery::proc::*;
+pub use machinery::text::*;
 
 pub mod machinery;
 
+// The assembly cases run in a fixture crate that picks its own features
+// (`machinery/asm.rs`); here they only have to compile. Those gated by
+// `not(nightly)` are never built with it: they have non-const callbacks, or
+// call methods that the nightly facet moves into the prelude.
+#[cfg(not(feature = "nightly"))]
 mod asm_case_compile_time;
 mod asm_case_data;
 mod asm_case_domain_int;
@@ -35,17 +42,26 @@ mod asm_case_error;
 mod asm_case_facet_int;
 mod asm_case_facet_kinds;
 mod asm_case_facet_ops;
+#[cfg(not(feature = "nightly"))]
 mod asm_case_flag_ops;
 mod asm_case_my_f32;
 mod asm_case_my_f64;
+#[cfg(not(feature = "nightly"))]
 mod asm_case_my_i32;
+#[cfg(not(feature = "nightly"))]
 mod asm_case_my_sequence;
 mod asm_case_my_u32;
 mod asm_case_my_u64_const;
+#[cfg(not(feature = "nightly"))]
 mod asm_case_my_unit;
+#[cfg(not(feature = "nightly"))]
 mod asm_case_packed;
 mod asm_case_partial_ord;
+#[cfg(all(feature = "nightly", feature = "unsafe"))]
+mod asm_case_pattern_storage;
+mod asm_case_rescale;
 mod asm_case_saturating;
+#[cfg(feature = "nightly")]
 mod asm_case_step;
 mod asm_case_storage;
 mod asm_case_text_scan;
@@ -92,6 +108,7 @@ mod fx_packed;
 mod fx_panic_at;
 mod fx_panic_location;
 mod fx_parsed;
+#[cfg(all(feature = "nightly", feature = "unsafe"))]
 mod fx_pattern_storage;
 mod fx_pointer_width_compile;
 mod fx_proof_sweep;
@@ -138,6 +155,7 @@ mod test_packed;
 mod test_panic_at;
 mod test_panic_location;
 mod test_parsed;
+#[cfg(all(feature = "nightly", feature = "unsafe"))]
 mod test_pattern_storage;
 mod test_rescale;
 mod test_saturating;

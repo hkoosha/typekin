@@ -1,13 +1,18 @@
 #![allow(dead_code)]
-#![feature(const_clone)]
-#![feature(const_cmp)]
-#![feature(const_convert)]
-#![feature(const_destruct)]
-#![feature(const_ops)]
-#![feature(const_trait_impl)]
-#![feature(derive_const)]
+#![cfg_attr(
+    feature = "nightly",
+    feature(
+        const_clone,
+        const_cmp,
+        const_convert,
+        const_destruct,
+        const_ops,
+        const_trait_impl,
+        derive_const
+    )
+)]
 
-#[typekin::integral(konst = nightly, without = external)]
+#[typekin::integral(without = external)]
 pub struct MyPlain(i64);
 
 fn main() {

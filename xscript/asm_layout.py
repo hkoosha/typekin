@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """ADR 0040's batching check: the assembly fixture crate built batched (one
-crate per target and opt-level, one module per case) against each case built
+crate per target, opt-level and mode, one module per case) against each case built
 alone, compared probe by probe after the same normalization the assembly
 tests use.
 

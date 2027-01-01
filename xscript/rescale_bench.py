@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """The ADR 0027 measurement: what one `Rescale` map costs at run time.
 
-It writes one binary crate under `target/rescale_bench/<label>/`, against
-the typekin at `--typekin` (default: this repository), builds it with
-`cargo +nightly build --release` (opt-level 3, one codegen unit), runs it
-`--runs` times, and prints the best (least) nanoseconds per call of each
-probe. Run it once on the commit before a change and once on the change,
+It writes one binary crate per feature set under
+`target/rescale_bench/<label>/`, against the typekin at `--typekin` (default:
+this repository): `safe` without features, `unsafe` with typekin's `unsafe`
+feature. It builds each with `cargo +nightly build --release` (opt-level 3,
+one codegen unit), runs it `--runs` times, and prints the best (least)
+nanoseconds per call of each probe. Run it once on the commit before a change and once on the change,
 with distinct labels, and compare the two tables:
 
     git archive <before> | tar -x -C /tmp/typekin-before
@@ -15,8 +16,9 @@ with distinct labels, and compare the two tables:
 
 Probes, each `rescale` on a `black_box`ed source over its whole hull:
 - `narrow`: `Gauge(u8)` (`..=200`) onto `u8` (`..=100`), both spans below
-  `2^64`: one `u128` multiplication;
-- `enum`: the same onto enum storage (`unsafe = allow`);
+  `2^64`: one `u128` multiplication, stored as a plain `u8`;
+- `enum`: the same with the storage that typekin chooses: an enum in the
+  `unsafe` crate, and as `narrow` in the `safe` one;
 - `wide_target`: `Gauge` onto a `u128` without a domain: a 256-bit
   product divided by a span below `2^64`;
 - `wide_source`: a `u128` source onto `u8`: a span of `2^128 - 1`;
@@ -36,22 +38,26 @@ SOURCE = """#![allow(dead_code, clippy::needless_return)]
 use std::hint::black_box;
 use std::time::Instant;
 
-#[typekin::integral(domain = ..=200, unsafe = allow)]
+#[typekin::integral(domain = ..=200)]
 pub struct Gauge(u8);
 
-#[typekin::integral(domain = ..=100, unsafe = deny, friend = Rescale for Gauge)]
+#[typekin::integral(
+    domain = ..=100,
+    overlay = plain_storage,
+    friend = Rescale for Gauge,
+)]
 pub struct Narrow(u8);
 
-#[typekin::integral(domain = ..=100, unsafe = allow, friend = Rescale for Gauge)]
+#[typekin::integral(domain = ..=100, friend = Rescale for Gauge)]
 pub struct Stored(u8);
 
-#[typekin::integral(unsafe = deny, friend = Rescale for Gauge)]
+#[typekin::integral(friend = Rescale for Gauge)]
 pub struct WideTarget(u128);
 
-#[typekin::integral(unsafe = deny, friend = Rescale for u128)]
+#[typekin::integral(friend = Rescale for u128)]
 pub struct WideSource(u8);
 
-#[typekin::integral(unsafe = deny, friend = Rescale for u64)]
+#[typekin::integral(friend = Rescale for u64)]
 pub struct U64Source(u128);
 
 /// Nanoseconds per call of `probe` over `calls` inputs.
@@ -90,7 +96,12 @@ fn main() {
 """
 
 
-def manifest(typekin: Path) -> str:
+# typekin's features, by the name of the crate that enables them.
+FEATURES = {"safe": [], "unsafe": ["unsafe"]}
+
+
+def manifest(typekin: Path, features: list[str]) -> str:
+    listed = ", ".join(f'"{it}"' for it in features)
     return f"""[package]
 name = "rescale_bench"
 version = "0.0.0"
@@ -100,12 +111,41 @@ publish = false
 [workspace]
 
 [dependencies]
-typekin = {{ path = "{typekin / 'typekin'}" }}
+typekin = {{ path = "{typekin / 'typekin'}", features = [{listed}] }}
 
 [profile.release]
 opt-level = 3
 codegen-units = 1
 """
+
+
+def measure(
+    work: Path,
+    typekin: Path,
+    build: str,
+    runs: int,
+) -> dict[str, float]:
+    """The best nanoseconds per call of each probe of one crate."""
+    crate = work / build
+    if crate.exists():
+        shutil.rmtree(crate)
+    (crate / "src").mkdir(parents=True)
+    (crate / "Cargo.toml").write_text(manifest(typekin, FEATURES[build]))
+    (crate / "src" / "main.rs").write_text(
+        SOURCE.replace("CALLS", f"{CALLS}u64", 1)
+    )
+    command = ["cargo", "+nightly", "build", "--release", "--offline"]
+    subprocess.run([*command, "--quiet"], check=True, cwd=crate)
+    binary = crate / "target" / "release" / "rescale_bench"
+    best: dict[str, float] = {}
+    for _ in range(runs):
+        output = subprocess.run(
+            [str(binary)], check=True, capture_output=True, text=True
+        ).stdout
+        for line in output.splitlines():
+            name, value = line.split()
+            best[name] = min(best.get(name, float("inf")), float(value))
+    return best
 
 
 def main() -> None:
@@ -114,29 +154,15 @@ def main() -> None:
     parser.add_argument("--label", default="current")
     parser.add_argument("--typekin", type=Path, default=ROOT)
     args = parser.parse_args()
-    crate = ROOT / "target" / "rescale_bench" / args.label
-    if crate.exists():
-        shutil.rmtree(crate)
-    (crate / "src").mkdir(parents=True)
-    (crate / "Cargo.toml").write_text(manifest(args.typekin.resolve()))
-    (crate / "src" / "main.rs").write_text(
-        SOURCE.replace("CALLS", f"{CALLS}u64", 1)
-    )
-    command = ["cargo", "+nightly", "build", "--release", "--offline"]
-    subprocess.run([*command, "--quiet"], check=True, cwd=crate)
-    binary = crate / "target" / "release" / "rescale_bench"
-    best: dict[str, float] = {}
-    for _ in range(args.runs):
-        output = subprocess.run(
-            [str(binary)], check=True, capture_output=True, text=True
-        ).stdout
-        for line in output.splitlines():
-            name, value = line.split()
-            best[name] = min(best.get(name, float("inf")), float(value))
-    print(f"| probe | ns/call ({args.label}, best of {args.runs}) |")
-    print("| --- | --- |")
-    for name, value in best.items():
-        print(f"| {name} | {value:.2f} |")
+    work = ROOT / "target" / "rescale_bench" / args.label
+    typekin = args.typekin.resolve()
+    best = {it: measure(work, typekin, it, args.runs) for it in FEATURES}
+    print(f"ns per call, {args.label}, best of {args.runs}:\n")
+    print("| probe | " + " | ".join(FEATURES) + " |")
+    print("| --- " * (1 + len(FEATURES)) + "|")
+    for name in best["safe"]:
+        cells = " | ".join(f"{best[it][name]:.2f}" for it in FEATURES)
+        print(f"| {name} | {cells} |")
 
 
 if __name__ == "__main__":

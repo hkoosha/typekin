@@ -4408,7 +4408,7 @@ pub mod conversions {
 /// A type that converts losslessly to `usize`.
 ///
 /// Import `typekin::prelude::*` for `into_usize` on generic types. Concrete types keep the inherent const method on stable.
-/// Const trait calls require `facet_nightly` and `konst = nightly`.
+/// Const trait calls require the `nightly` feature.
 pub trait IntoUsize: Typekin + ::core::convert::Into<usize> {
     /// The value as `usize`, without loss.
     #[must_use]
@@ -4426,7 +4426,7 @@ where
 /// A type that converts losslessly to `isize`.
 ///
 /// Import `typekin::prelude::*` for `into_isize` on generic types. Concrete types keep the inherent const method on stable.
-/// Const trait calls require `facet_nightly` and `konst = nightly`.
+/// Const trait calls require the `nightly` feature.
 pub trait IntoIsize: Typekin + ::core::convert::Into<isize> {
     /// The value as `isize`, without loss.
     #[must_use]
@@ -4444,7 +4444,7 @@ where
 /// A type that converts losslessly to `u8`.
 ///
 /// Import `typekin::prelude::*` for `into_u8` on generic types. Concrete types keep the inherent const method on stable.
-/// Const trait calls require `facet_nightly` and `konst = nightly`.
+/// Const trait calls require the `nightly` feature.
 pub trait IntoU8: Typekin + ::core::convert::Into<u8> {
     /// The value as `u8`, without loss.
     #[must_use]
@@ -4462,7 +4462,7 @@ where
 /// A type that converts losslessly to `u16`.
 ///
 /// Import `typekin::prelude::*` for `into_u16` on generic types. Concrete types keep the inherent const method on stable.
-/// Const trait calls require `facet_nightly` and `konst = nightly`.
+/// Const trait calls require the `nightly` feature.
 pub trait IntoU16: Typekin + ::core::convert::Into<u16> {
     /// The value as `u16`, without loss.
     #[must_use]
@@ -4480,7 +4480,7 @@ where
 /// A type that converts losslessly to `u32`.
 ///
 /// Import `typekin::prelude::*` for `into_u32` on generic types. Concrete types keep the inherent const method on stable.
-/// Const trait calls require `facet_nightly` and `konst = nightly`.
+/// Const trait calls require the `nightly` feature.
 pub trait IntoU32: Typekin + ::core::convert::Into<u32> {
     /// The value as `u32`, without loss.
     #[must_use]
@@ -4498,7 +4498,7 @@ where
 /// A type that converts losslessly to `u64`.
 ///
 /// Import `typekin::prelude::*` for `into_u64` on generic types. Concrete types keep the inherent const method on stable.
-/// Const trait calls require `facet_nightly` and `konst = nightly`.
+/// Const trait calls require the `nightly` feature.
 pub trait IntoU64: Typekin + ::core::convert::Into<u64> {
     /// The value as `u64`, without loss.
     #[must_use]
@@ -4516,7 +4516,7 @@ where
 /// A type that converts losslessly to `u128`.
 ///
 /// Import `typekin::prelude::*` for `into_u128` on generic types. Concrete types keep the inherent const method on stable.
-/// Const trait calls require `facet_nightly` and `konst = nightly`.
+/// Const trait calls require the `nightly` feature.
 pub trait IntoU128: Typekin + ::core::convert::Into<u128> {
     /// The value as `u128`, without loss.
     #[must_use]
@@ -4534,7 +4534,7 @@ where
 /// A type that converts losslessly to `i8`.
 ///
 /// Import `typekin::prelude::*` for `into_i8` on generic types. Concrete types keep the inherent const method on stable.
-/// Const trait calls require `facet_nightly` and `konst = nightly`.
+/// Const trait calls require the `nightly` feature.
 pub trait IntoI8: Typekin + ::core::convert::Into<i8> {
     /// The value as `i8`, without loss.
     #[must_use]
@@ -4552,7 +4552,7 @@ where
 /// A type that converts losslessly to `i16`.
 ///
 /// Import `typekin::prelude::*` for `into_i16` on generic types. Concrete types keep the inherent const method on stable.
-/// Const trait calls require `facet_nightly` and `konst = nightly`.
+/// Const trait calls require the `nightly` feature.
 pub trait IntoI16: Typekin + ::core::convert::Into<i16> {
     /// The value as `i16`, without loss.
     #[must_use]
@@ -4570,7 +4570,7 @@ where
 /// A type that converts losslessly to `i32`.
 ///
 /// Import `typekin::prelude::*` for `into_i32` on generic types. Concrete types keep the inherent const method on stable.
-/// Const trait calls require `facet_nightly` and `konst = nightly`.
+/// Const trait calls require the `nightly` feature.
 pub trait IntoI32: Typekin + ::core::convert::Into<i32> {
     /// The value as `i32`, without loss.
     #[must_use]
@@ -4588,7 +4588,7 @@ where
 /// A type that converts losslessly to `i64`.
 ///
 /// Import `typekin::prelude::*` for `into_i64` on generic types. Concrete types keep the inherent const method on stable.
-/// Const trait calls require `facet_nightly` and `konst = nightly`.
+/// Const trait calls require the `nightly` feature.
 pub trait IntoI64: Typekin + ::core::convert::Into<i64> {
     /// The value as `i64`, without loss.
     #[must_use]
@@ -4606,7 +4606,7 @@ where
 /// A type that converts losslessly to `i128`.
 ///
 /// Import `typekin::prelude::*` for `into_i128` on generic types. Concrete types keep the inherent const method on stable.
-/// Const trait calls require `facet_nightly` and `konst = nightly`.
+/// Const trait calls require the `nightly` feature.
 pub trait IntoI128: Typekin + ::core::convert::Into<i128> {
     /// The value as `i128`, without loss.
     #[must_use]
@@ -4624,7 +4624,7 @@ where
 /// A type that converts losslessly to `f32`.
 ///
 /// Import `typekin::prelude::*` for `into_f32` on generic types. Concrete types keep the inherent const method on stable.
-/// Const trait calls require `facet_nightly` and `konst = nightly`.
+/// Const trait calls require the `nightly` feature.
 pub trait IntoF32: Typekin + ::core::convert::Into<f32> {
     /// The value as `f32`, without loss.
     #[must_use]
@@ -4642,7 +4642,7 @@ where
 /// A type that converts losslessly to `f64`.
 ///
 /// Import `typekin::prelude::*` for `into_f64` on generic types. Concrete types keep the inherent const method on stable.
-/// Const trait calls require `facet_nightly` and `konst = nightly`.
+/// Const trait calls require the `nightly` feature.
 pub trait IntoF64: Typekin + ::core::convert::Into<f64> {
     /// The value as `f64`, without loss.
     #[must_use]
@@ -12392,7 +12392,7 @@ pub trait Compare<Token>: Typekin + ::core::marker::Copy {
 }
 impl<W: Typekin + Copy, Token> Compare<Token> for W {}
 /// Asserts that `W` has the size and alignment of its storage
-/// primitive, which can differ from its raw type under `storage = narrow`.
+/// primitive, which can differ from its raw type under `narrow_storage`.
 ///
 /// # Panics
 ///

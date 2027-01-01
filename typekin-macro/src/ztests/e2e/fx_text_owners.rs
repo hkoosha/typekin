@@ -17,12 +17,11 @@ pub(crate) struct ArcTag(Arc<str>);
     len = 1..=8,
     chars = ascii_lowercase,
     with = serde,
-    unsafe = allow,
 )]
 pub(crate) struct StaticTag(&'static str);
 
 /// A `String` text with the same constraints, a friend source.
-#[typekin::text(len = 1..=8, chars = ascii_lowercase, unsafe = allow)]
+#[typekin::text(len = 1..=8, chars = ascii_lowercase)]
 pub(crate) struct StringTag(String);
 
 /// A literal domain over `&'static str`, with a named error.
@@ -94,7 +93,7 @@ pub(crate) struct StaticLabel(&'static str);
 /// A callback `Make` friend returns the target's owner.
 pub(crate) struct Headline(pub(crate) &'static str);
 
-pub(crate) fn headline_tag(headline: Headline) -> &'static str {
+pub(crate) const fn headline_tag(headline: Headline) -> &'static str {
     return headline.0;
 }
 
@@ -134,11 +133,10 @@ pub(crate) fn facet_length<T: typekin::facet::Text>(it: &T) -> usize {
     return it.len();
 }
 
-/// `konst = nightly` over each owner: what the owner can make `const` is,
-/// the rest silently is not.
+/// The default `konst` over each owner: what the owner can make `const` is, the
+/// rest silently is not.
 #[typekin::text(
     len = ..=8,
-    konst = nightly,
     without = external,
     friend = Make for StaticTag,
 )]
@@ -147,28 +145,27 @@ pub(crate) struct NightlyBox(Box<str>);
 
 #[typekin::text(
     len = ..=8,
-    konst = nightly,
     without = external,
     friend = [Make for StringTag, Make for StaticTag],
 )]
 pub(crate) struct NightlyString(String);
 
-#[typekin::text(len = 1..=8, konst = nightly, with = serde, without = external)]
+#[typekin::text(len = 1..=8, with = serde, without = external)]
 pub(crate) struct NightlyArc(Arc<str>);
 
 #[typekin::text(
     len = ..=8,
-    konst = nightly,
     without = external,
     friend = Make for StaticTag,
 )]
 #[derive(Default)]
 pub(crate) struct NightlyStatic(&'static str);
 
-/// A `&'static str` friend in a constant, under `konst = nightly`.
+/// A `&'static str` friend in a constant.
+#[cfg(feature = "nightly")]
 pub(crate) const NIGHTLY_HTTP: NightlyStatic = NightlyStatic::of(HTTP);
 
-/// The `Default` of a `&'static str` text in a constant, under
-/// `konst = nightly`.
+/// The `Default` of a `&'static str` text in a constant.
+#[cfg(feature = "nightly")]
 pub(crate) const NIGHTLY_BLANK: NightlyStatic =
     <NightlyStatic as Default>::default();

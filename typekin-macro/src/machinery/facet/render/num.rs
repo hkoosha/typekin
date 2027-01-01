@@ -536,7 +536,7 @@ fn try_into_prim(variant: Variant) -> TokenStream {
     };
 }
 
-/// The whole file `zz_gen_num_stable.rs` or `zz_gen_num_nightly.rs`.
+/// The whole file `gen_num_stable.rs` or `gen_num_nightly.rs`.
 #[testable]
 fn num(variant: Variant) -> TokenStream {
     let traits = ROW_TRAITS.iter().map(|it| prim_trait(it, variant));

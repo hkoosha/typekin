@@ -2,7 +2,7 @@ use crate::*;
 
 /// A typekin source over an even span: every odd value maps halfway
 /// between two targets.
-#[typekin::integral(domain = ..=200, unsafe = allow)]
+#[typekin::integral(domain = ..=200)]
 pub(crate) struct Level(u8);
 
 #[typekin::integral(
@@ -36,7 +36,7 @@ pub(crate) struct Ceil(u8);
 
 /// A signed integer-backed source over an even span, so that values map halfway
 /// below zero too.
-#[typekin::integral(domain = -100..=100, unsafe = allow)]
+#[typekin::integral(domain = -100..=100)]
 pub(crate) struct Swing(i8);
 
 #[typekin::integral(

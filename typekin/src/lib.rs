@@ -11,6 +11,19 @@
 //! default. [`proof`] publishes the typed domains and compile-time proof
 //! engines used by generated code, even without the facet crate.
 //!
+//! # Features
+//!
+//! Cargo unifies features over the dependency graph, so `nightly` and `unsafe`
+//! count for every typekin type of the build. Both are off by default.
+//!
+//! - `nightly`: generated code can use what only a nightly compiler has: const
+//!   traits (unless `konst = false`), the `step` and `pattern_storage` overlays,
+//!   and `math = core`. Each declaring crate needs Rust's feature gates.
+//! - `unsafe`: generated code can use `unsafe` where that makes it faster or
+//!   smaller. `TYPEKIN_NO_UNSAFE=1` in the environment of the build overrides it.
+//! - `facet` (on by default), `facet_std`, `facet_alloc`, and `facet_serde`: the
+//!   shared traits, and their support for float math, `String` text, and Serde.
+//!
 //! # Compile time
 //!
 //! Typekin's macros run on every rebuild of the crate that uses them, and

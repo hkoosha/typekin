@@ -3,8 +3,8 @@
 //! hand-written code that calls the callback once on the combined bits. The
 //! callback stays out of line and opaque (`black_box`), so every validation
 //! is a call. The panicking probes take their caller's location
-//! (`#[track_caller]`, so the Rust ABI). The code stays safe
-//! (`unsafe = deny`) on primitive storage.
+//! (`#[track_caller]`, so the Rust ABI). Built without the feature
+//! `unsafe`, on primitive storage.
 
 /// Rejects `Write` and `Exec` together.
 #[inline(never)]
@@ -14,7 +14,6 @@ pub const fn grant_valid(bits: u8) -> bool {
 
 #[typekin::bitflag(
     repr = u8,
-    unsafe = deny,
     integral = [domain = self::grant_valid(_)],
 )]
 pub enum Grant {

@@ -41,9 +41,10 @@ pub(crate) struct FillNothing(u8);
 pub(crate) struct VolumeNothing(u8);
 
 /// Const operators.
-#[typekin::saturating(konst = nightly, domain = 1..=100, without = external)]
+#[typekin::saturating(domain = 1..=100, without = external)]
 pub(crate) struct ConstVolume(u8);
 
+#[cfg(feature = "nightly")]
 pub(crate) const CONST_LOUD: ConstVolume =
     const_volume!(90) + const_volume!(20);
 

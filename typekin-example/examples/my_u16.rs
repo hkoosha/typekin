@@ -1,5 +1,5 @@
 #[typekin::integral(
-    konst = none,
+    konst = false,
     tree = Unit {
         Byte,
         Word,

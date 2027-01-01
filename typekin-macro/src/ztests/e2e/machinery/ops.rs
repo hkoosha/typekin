@@ -586,7 +586,8 @@ pub const WITHIN_FLOAT_OPERATIONS: &[Operation] = &[
     ),
 ];
 
-/// A validated friend of the same pair: the check stays.
+/// A validated friend of the same pair: the check stays in safe code
+/// (`WITHIN_SAFE`) and folds with `unsafe` (`WITHIN`).
 pub const WITHIN_CONTROL_OPERATIONS: &[Operation] = &[
     Operation::new(
         "validated score",
@@ -652,58 +653,60 @@ pub const STEP_OPERATIONS: &[Operation] = &[
     ),
 ];
 
-/// `saturating` (ADR 0016) in safe code on primitive storage: `+` and `*`
-/// equal the hand-written `saturating_*` and clamp at every opt-level.
+/// `saturating` (ADR 0016) in safe code on primitive storage
+/// (`SATURATING_SAFE`): `+` and `*` equal the hand-written `saturating_*` and
+/// clamp at every opt-level.
 pub const SATURATING_OPERATIONS: &[Operation] = &[
     Operation::new(
         "saturating safe add",
-        "raw_saturating_safe_volume_add",
-        "wrapped_saturating_safe_volume_add",
-    ),
-    Operation::new(
-        "saturating safe mul",
-        "raw_saturating_safe_volume_mul",
-        "wrapped_saturating_safe_volume_mul",
-    ),
-    Operation::new(
-        "saturating safe signed add",
-        "raw_saturating_safe_balance_add",
-        "wrapped_saturating_safe_balance_add",
-    ),
-    Operation::new(
-        "saturating safe signed mul",
-        "raw_saturating_safe_balance_mul",
-        "wrapped_saturating_safe_balance_mul",
-    ),
-];
-
-/// `saturating` on the default enum storage, against hand-written code
-/// that assumes the domain: equal from opt-level 2. Below it (and at `s`,
-/// `z`) LLVM keeps the enum storage's write test of the clamped result.
-pub const SATURATING_STORAGE_OPERATIONS: &[Operation] = &[
-    Operation::new(
-        "saturating add",
         "raw_saturating_volume_add",
         "wrapped_saturating_volume_add",
     ),
     Operation::new(
-        "saturating mul",
+        "saturating safe mul",
         "raw_saturating_volume_mul",
         "wrapped_saturating_volume_mul",
     ),
     Operation::new(
-        "saturating signed add",
+        "saturating safe signed add",
         "raw_saturating_balance_add",
         "wrapped_saturating_balance_add",
     ),
     Operation::new(
-        "saturating signed mul",
+        "saturating safe signed mul",
         "raw_saturating_balance_mul",
         "wrapped_saturating_balance_mul",
     ),
 ];
 
-/// Enum storage and the `unsafe` forms: typekin's default equals
+/// `saturating` on the automatic enum storage of `unsafe` builds
+/// (`SATURATING`), against hand-written code that assumes the domain: equal
+/// from opt-level 2. Below it (and at `s`, `z`) LLVM keeps the enum
+/// storage's write test of the clamped result.
+pub const SATURATING_STORAGE_OPERATIONS: &[Operation] = &[
+    Operation::new(
+        "saturating add",
+        "raw_saturating_volume_add_assumed",
+        "wrapped_saturating_volume_add",
+    ),
+    Operation::new(
+        "saturating mul",
+        "raw_saturating_volume_mul_assumed",
+        "wrapped_saturating_volume_mul",
+    ),
+    Operation::new(
+        "saturating signed add",
+        "raw_saturating_balance_add_assumed",
+        "wrapped_saturating_balance_add",
+    ),
+    Operation::new(
+        "saturating signed mul",
+        "raw_saturating_balance_mul_assumed",
+        "wrapped_saturating_balance_mul",
+    ),
+];
+
+/// Enum storage and the `unsafe` forms (`STORAGE`): typekin's code equals
 /// hand-written code that states the domain to LLVM.
 pub const STORAGE_OPERATIONS: &[Operation] = &[
     Operation::new(
@@ -804,7 +807,7 @@ pub const STORAGE_NARROW_OPERATIONS: &[Operation] = &[
 /// `assert_unchecked` (U1): identical from opt-level 2, and never longer at
 /// opt-level 1, where LLVM keeps the checks an assumption should remove but
 /// not those the storage type's range removes.
-pub const STORAGE_PATTERN_OPERATIONS: &[Operation] = &[
+pub const PATTERN_STORAGE_OPERATIONS: &[Operation] = &[
     Operation::new(
         "pattern storage index",
         "raw_gauge_index",
@@ -822,84 +825,48 @@ pub const STORAGE_PATTERN_OPERATIONS: &[Operation] = &[
     ),
 ];
 
-/// The same code under `unsafe = deny`: the checks stay.
+/// The same code without `unsafe` (`STORAGE_SAFE`): the checks stay.
 pub const STORAGE_CONTROL_OPERATIONS: &[Operation] = &[
-    Operation::new(
-        "safe index",
-        "raw_storage_index",
-        "wrapped_storage_index_safe",
-    ),
+    Operation::new("safe index", "raw_storage_index", "wrapped_storage_index"),
     Operation::new(
         "safe divisor",
         "raw_storage_divisor",
-        "wrapped_storage_divisor_safe",
+        "wrapped_storage_divisor",
     ),
     Operation::new(
         "safe validation",
         "raw_storage_halve",
-        "wrapped_storage_halve_safe",
+        "wrapped_storage_halve",
     ),
     Operation::new(
         "safe hull index",
         "raw_assumed_index",
-        "wrapped_assumed_index_safe",
-    ),
-];
-
-/// `unsafe = allow` against the same code under `deny`, the default:
-/// the `unsafe` forms are never longer than the safe output.
-pub const STORAGE_ALLOW_OPERATIONS: &[Operation] = &[
-    Operation::new(
-        "allowed index",
-        "wrapped_storage_index_safe",
-        "wrapped_storage_index",
-    ),
-    Operation::new(
-        "allowed divisor",
-        "wrapped_storage_divisor_safe",
-        "wrapped_storage_divisor",
-    ),
-    Operation::new(
-        "allowed validation",
-        "wrapped_storage_halve_safe",
-        "wrapped_storage_halve",
-    ),
-    Operation::new(
-        "allowed hull index",
-        "wrapped_assumed_index_safe",
         "wrapped_assumed_index",
     ),
-    Operation::new(
-        "allowed NonZero construction",
-        "wrapped_storage_count_safe",
-        "wrapped_storage_count",
-    ),
-    Operation::new(
-        "allowed proven sum",
-        "wrapped_storage_sum_safe",
-        "wrapped_storage_sum",
-    ),
-    Operation::new(
-        "allowed proven quotient",
-        "wrapped_storage_quotient_safe",
-        "wrapped_storage_quotient",
-    ),
-    Operation::new(
-        "allowed enum storage from a narrower type",
-        "wrapped_storage_widened_safe",
-        "wrapped_storage_widened",
-    ),
 ];
 
-/// Enum storage built from a narrower type by the safe `match` of
-/// `unsafe = deny` against the range test it should be: LLVM loads
+/// Probes of `STORAGE` that are never longer than in `STORAGE_SAFE`: what
+/// the feature `unsafe` changes in them never costs an instruction.
+pub const STORAGE_UNSAFE_PROBES: &[&str] = &[
+    "wrapped_storage_index",
+    "wrapped_storage_divisor",
+    "wrapped_storage_halve",
+    "wrapped_assumed_index",
+    "wrapped_storage_count",
+    "wrapped_storage_sum",
+    "wrapped_storage_quotient",
+    "wrapped_storage_widened",
+];
+
+/// Enum storage built from a narrower type by the safe `match`
+/// (`STORAGE_SAFE`) against the range test it should be: LLVM loads
 /// the variant from a table (ADR 0012, "The safe `match` is not free").
 /// When this pair matches, U5 no longer buys anything.
 pub const STORAGE_MATCH_OPERATIONS: &[Operation] = &[
     Operation::new(
         "safe enum storage from a narrower type",
         "raw_storage_widened",
-        "wrapped_storage_widened_safe",
+        "wrapped_storage_widened",
     ),
 ];
 

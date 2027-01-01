@@ -48,7 +48,7 @@ text_of!(BoxedLabel, Box<str>);
 /// A text-backed type parsed as the fragment `$parsed`.
 macro_rules! parsed_text_of {
     ($name:ident, $parsed:ty) => {
-        #[typekin::text(parsed = $parsed)]
+        #[typekin::text(konst = false, parsed = $parsed)]
         pub(crate) struct $name(String);
     };
 }

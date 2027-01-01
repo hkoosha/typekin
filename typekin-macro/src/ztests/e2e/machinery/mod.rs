@@ -20,3 +20,6 @@ pub mod ops;
 
 /// Runs other programs, such as `cargo`.
 pub mod proc;
+
+/// Checks text in constants.
+pub mod text;

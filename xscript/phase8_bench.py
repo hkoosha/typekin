@@ -40,7 +40,7 @@ Shapes (100 declarations unless noted):
   variants;
 - `wrapping`: `#[typekin::wrapping] struct W(u32)`;
 - `enum256`, `enum4096`: 20 `integral(domain = ..=255 | ..=4095,
-  storage = enum, unsafe = allow)` on `u16`;
+  overlay = enum_storage)` on `u16`, with typekin's `unsafe` feature;
 - `friends`: standalone `#[typekin::friend]` with one `Make` and `Bit`
   friend, `friends_caps` the same with `extra_caps = [Extra]`.
 
@@ -78,7 +78,7 @@ def valid(with_: str):
 
 def enum_storage(hull: int):
     return lambda it: (
-        f"#[typekin::integral(domain = ..={hull - 1}, storage = enum, unsafe = allow)]\n"
+        f"#[typekin::integral(domain = ..={hull - 1}, overlay = enum_storage)]\n"
         f"pub struct E{it}(u16);\n"
     )
 
@@ -126,6 +126,8 @@ SHAPES = {
     "friends": (COUNT, friends("")),
     "friends_caps": (COUNT, friends(", extra_caps = [Extra]")),
 }
+# The shapes measured with typekin's `unsafe` feature.
+UNSAFE = ("enum256", "enum4096")
 
 
 def write_crate(
@@ -139,6 +141,7 @@ def write_crate(
     if crate.exists():
         shutil.rmtree(crate)
     (crate / "src").mkdir(parents=True)
+    features = ', features = ["unsafe"]' if shape in UNSAFE else ""
     (crate / "Cargo.toml").write_text(f"""[package]
 name = "{name}"
 version = "0.0.0"
@@ -148,7 +151,7 @@ publish = false
 [workspace]
 
 [dependencies]
-typekin = {{ path = "{typekin / 'typekin'}" }}
+typekin = {{ path = "{typekin / 'typekin'}"{features} }}
 """)
     lock = typekin / "Cargo.lock"
     if lock.exists():

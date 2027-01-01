@@ -122,15 +122,6 @@ mod integer {
     }
 
     #[test]
-    fn safe_storage_publishes_them() {
-        let min = DeniedDigit::DOMAIN.min().unwrap().raw();
-        let max = DeniedDigit::DOMAIN.max().unwrap().raw();
-
-        assert_eq!(min, 1);
-        assert_eq!(max, 9);
-    }
-
-    #[test]
     fn visible_field_publishes_them() {
         let min = Visible::DOMAIN.min().unwrap().0;
         let max = Visible::DOMAIN.max().unwrap().0;

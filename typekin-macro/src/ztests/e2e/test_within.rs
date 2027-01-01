@@ -1,3 +1,4 @@
+use typekin::prelude::*;
 use typekin::proof::{
     IntKin,
     IntPiece,
@@ -200,12 +201,12 @@ mod relations {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "nightly"))]
 mod constness {
     use super::*;
 
     #[test]
-    fn nightly_konst_constructs_in_a_const_item() {
+    fn nightly_constructs_in_a_const_item() {
         const PERCENT: Percent = percent!(42);
         const BYTE: ConstByte = ConstByte::of(PERCENT);
 
@@ -274,7 +275,7 @@ mod validated_friends {
     }
 }
 
-/// Text friends trust the source's published literal domain.
+/// Text friends compare the source's published literal domain with their own.
 #[cfg(test)]
 mod text_friends {
     use super::*;
@@ -286,15 +287,6 @@ mod text_friends {
         let paint = Paint::of(color);
 
         assert_eq!(paint.as_str(), "green");
-    }
-
-    #[test]
-    fn implied_source_skips_validation() {
-        let outside = color_outside("purple");
-
-        let paint = Paint::of(outside);
-
-        assert_eq!(paint.as_str(), "purple");
     }
 
     #[test]
@@ -312,15 +304,6 @@ mod text_friends {
         let shade = Shade::try_make(String::from("black")).unwrap();
 
         let _ = Pigment::of(shade);
-    }
-
-    #[test]
-    fn try_of_skips_what_the_source_implies() {
-        let outside = color_outside("purple");
-
-        let paint = Paint::try_of(outside);
-
-        assert!(paint.is_ok());
     }
 
     #[test]
@@ -348,33 +331,11 @@ mod table_tiers {
     }
 }
 
-/// Sources that do not vouch for their published domain
-/// (`typekin::proof`): a hand-written look-alike and a genuine type under
-/// `unsafe = deny`, the default. They are no `friend`; `mapped` checks their values.
+/// A hand-written look-alike does not vouch for its published domain
+/// (`typekin::proof`), whatever the features: its values are checked.
 #[cfg(test)]
 mod unvouched {
     use super::*;
-
-    #[test]
-    fn a_generated_type_under_allow_vouches() {
-        let domain = Centile::DOMAIN;
-
-        assert!(domain.is_vouched());
-    }
-
-    #[test]
-    fn a_generated_type_does_not_vouch_by_default() {
-        let domain = Byte::DOMAIN;
-
-        assert!(!domain.is_vouched());
-    }
-
-    #[test]
-    fn a_generated_type_under_deny_does_not_vouch() {
-        let domain = DeniedLevel::DOMAIN;
-
-        assert!(!domain.is_vouched());
-    }
 
     #[test]
     fn a_look_alike_does_not_vouch() {
@@ -431,13 +392,67 @@ mod unvouched {
 
         let _ = Balance::make(-56) == lying;
     }
+}
+
+/// With the feature `unsafe`, generated types vouch for their domain, so what
+/// it implies is not checked again.
+#[cfg(all(test, feature = "unsafe"))]
+mod vouched {
+    use super::*;
 
     #[test]
-    fn within_converts_a_denied_source() {
-        let level = DeniedLevel::try_make(50).unwrap();
+    fn implied_source_skips_validation() {
+        let outside = color_outside("purple");
 
-        let level100 = Level100::of(level);
+        let paint = Paint::of(outside);
 
-        assert_eq!(level100.raw(), 50, "{level:?}");
+        assert_eq!(paint.as_str(), "purple");
+    }
+
+    #[test]
+    fn try_of_skips_what_the_source_implies() {
+        let outside = color_outside("purple");
+
+        let paint = Paint::try_of(outside);
+
+        assert!(paint.is_ok());
+    }
+
+    #[test]
+    fn a_generated_type_vouches() {
+        let domain = Centile::DOMAIN;
+
+        assert!(domain.is_vouched());
+    }
+}
+
+/// Without the feature `unsafe` nothing vouches: a source is checked even where
+/// its published domain implies the target's.
+#[cfg(all(test, not(feature = "unsafe")))]
+mod unvouched_by_default {
+    use super::*;
+
+    #[test]
+    fn a_generated_type_does_not_vouch() {
+        let domain = Centile::DOMAIN;
+
+        assert!(!domain.is_vouched());
+    }
+
+    #[test]
+    #[should_panic(expected = "Paint: friend value not in")]
+    fn implied_source_is_validated() {
+        let outside = color_outside("purple");
+
+        let _ = Paint::of(outside);
+    }
+
+    #[test]
+    fn try_of_validates_what_the_source_implies() {
+        let outside = color_outside("purple");
+
+        let paint = Paint::try_of(outside);
+
+        assert!(paint.is_err());
     }
 }

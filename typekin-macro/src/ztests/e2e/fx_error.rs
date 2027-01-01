@@ -7,11 +7,11 @@ pub(crate) const fn is_even(raw: u8) -> bool {
     return raw % 2 == 0;
 }
 
-pub(crate) fn is_slug(value: &str) -> bool {
+pub(crate) const fn is_slug(value: &str) -> bool {
     return !value.is_empty()
-        && value
-            .bytes()
-            .all(|it| it.is_ascii_lowercase() || it == b'-');
+        && crate::every_byte(value, const |it| {
+            it.is_ascii_lowercase() || it == b'-'
+        });
 }
 
 /// The size of what `operation` returns, without running it.
@@ -97,7 +97,7 @@ pub(crate) struct Tagged<D>(u8);
 
 /// Validated: both variants.
 #[typekin::integral(
-    konst = none,
+    konst = false,
     overlay = checked,
     domain = ..=1000,
     friend = Make for u16,
@@ -106,7 +106,7 @@ pub(crate) struct Tagged<D>(u8);
 pub(crate) struct Gauge(u32);
 
 #[typekin::integral(
-    konst = none,
+    konst = false,
     overlay = checked,
     domain = ..=1000,
     friend = Make for u16,
@@ -115,7 +115,7 @@ pub(crate) struct PlainGauge(u32);
 
 /// A float fold passing the enum on.
 #[typekin::ieee_float(
-    konst = none,
+    konst = false,
     overlay = checked,
     domain = 0.0..=1.0,
     with = sum,
@@ -124,10 +124,10 @@ pub(crate) struct PlainGauge(u32);
 pub(crate) struct Portion(f64);
 
 /// Unvalidated: `Arithmetic` only.
-#[typekin::integral(konst = none, overlay = checked, error = CountError)]
+#[typekin::integral(konst = false, overlay = checked, error = CountError)]
 pub(crate) struct Count(u32);
 
-#[typekin::integral(konst = none, overlay = checked)]
+#[typekin::integral(konst = false, overlay = checked)]
 pub(crate) struct PlainCount(u32);
 
 #[typekin::integral(overlay = checked, domain = ..=100, error = Gauge8Error)]
@@ -161,7 +161,6 @@ pub(crate) struct PlainStretch(u32);
 
 /// Const operators passing the enum on.
 #[typekin::integral(
-    konst = nightly,
     without = external,
     overlay = checked,
     domain = 1..=100,
@@ -169,6 +168,7 @@ pub(crate) struct PlainStretch(u32);
 )]
 pub(crate) struct ConstScore(u8);
 
+#[cfg(feature = "nightly")]
 pub(crate) const CONST_SCORE_SUM: Result<ConstScore, ConstScoreError> = {
     let score = match ConstScore::try_make(60) {
         Ok(it) => it,
@@ -179,7 +179,7 @@ pub(crate) const CONST_SCORE_SUM: Result<ConstScore, ConstScoreError> = {
 
 /// `produce` outputs.
 #[typekin::integral(
-    konst = none,
+    konst = false,
     overlay = checked,
     domain = ..=1000,
     produce = Self::is_large(_) -> bool,
@@ -194,7 +194,7 @@ impl Large {
 }
 
 #[typekin::integral(
-    konst = none,
+    konst = false,
     overlay = checked,
     domain = ..=1000,
     produce = Self::is_large(_) -> bool,
@@ -208,7 +208,7 @@ impl PlainLarge {
 }
 
 #[typekin::integral(
-    konst = none,
+    konst = false,
     overlay = checked,
     domain = ..=1000,
     produce = Self::widened(_) -> u64,
@@ -223,7 +223,7 @@ impl Widened {
 }
 
 #[typekin::integral(
-    konst = none,
+    konst = false,
     overlay = checked,
     domain = ..=1000,
     produce = Self::widened(_) -> u64,
@@ -237,7 +237,7 @@ impl PlainWidened {
 }
 
 #[typekin::integral(
-    konst = none,
+    konst = false,
     overlay = checked,
     domain = ..=1000,
     produce = Self::successor(_) -> core::num::NonZeroU64,
@@ -252,7 +252,7 @@ impl Successor {
 }
 
 #[typekin::integral(
-    konst = none,
+    konst = false,
     overlay = checked,
     domain = ..=1000,
     produce = Self::successor(_) -> core::num::NonZeroU64,

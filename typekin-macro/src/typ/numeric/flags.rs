@@ -561,9 +561,6 @@ pub(crate) enum NumericFlag {
     SelfBit,
     /// Uses the traits of the facet crate (ADR 0038).
     External,
-    /// Allows what only a nightly compiler can do, such as `Step` (ADR 0010).
-    /// `const` functions have their own setting, `konst = nightly`.
-    Nightly,
 }
 
 impl Flag for NumericFlag {
@@ -631,7 +628,6 @@ impl Flag for NumericFlag {
         FlagRow::on(Self::SelfMath, "self_math"),
         FlagRow::on(Self::SelfBit, "self_bit"),
         FlagRow::on(Self::External, "external"),
-        FlagRow::off(Self::Nightly, "nightly"),
     ];
 
     fn index(self) -> u32 {

@@ -632,8 +632,6 @@ mod tests {
         assert_eq!(TRUNCATED.raw(), 0b011);
         assert_eq!(SET_ALGEBRA.raw(), 0b111);
         assert_eq!(FROM_ENUM.raw(), 0b001);
-        assert_eq!(ENUM_NEGATED.raw(), 0b110);
-        assert_eq!(VALUE_NEGATED.raw(), 0b110);
     }
 
     #[test]
@@ -760,18 +758,16 @@ mod tests {
     #[test]
     fn signed_text_round_trips() {
         for raw in [
-            0,
             i16::MIN,
             -123,
-            i16::MAX,
             -1,
+            0,
+            i16::MAX,
         ] {
             let value = DisplaySigned::from_bits_retain(raw);
-            assert_eq!(
-                DisplaySignedValue::from_str(&value.to_string())
-                    .map(DisplaySignedValue::bits),
-                Ok(raw),
-            );
+            let parsed = DisplaySignedValue::from_str(&value.to_string());
+
+            assert_eq!(parsed.map(DisplaySignedValue::bits), Ok(raw), "{raw}");
         }
     }
 
@@ -822,26 +818,64 @@ mod tests {
     }
 
     #[test]
-    fn bit_friends_validate_results() {
-        let root_source = BitOnlyBits(4);
-        assert_eq!((Flags::Read | root_source).raw(), 6);
-        let value_source = BitOnlyBits(4);
-        assert_eq!((Flags::Read.into_value() | value_source).raw(), 6);
+    fn bit_friend_combines_with_the_enum_and_its_value() {
+        assert_eq!((Flags::Read | BitOnlyBits(4)).raw(), 6);
+        assert_eq!((Flags::Read.into_value() | BitOnlyBits(4)).raw(), 6);
+    }
 
+    #[test]
+    fn bit_friend_of_the_enum_validates_the_result() {
         for rhs in [
             1,
             8,
         ] {
-            assert_panics(|| Flags::Read | BitOnlyBits(rhs));
-            assert_panics(|| Flags::Read.into_value() | BitOnlyBits(rhs));
+            let result = std::panic::catch_unwind(|| {
+                return Flags::Read | BitOnlyBits(rhs);
+            });
 
-            let mut flags = Flags::Read.into_value();
-            unsafe_assert_panics(|| flags |= BitOnlyBits(rhs));
-            assert_eq!(flags.raw(), 2);
+            assert!(result.is_err(), "{rhs}");
         }
+    }
 
-        assert_eq!(FlagsValue::try_make(3), Err(3));
-        assert_eq!(FlagsValue::try_make(8), Err(8));
+    #[test]
+    fn bit_friend_of_the_value_validates_the_result() {
+        for rhs in [
+            1,
+            8,
+        ] {
+            let result = std::panic::catch_unwind(|| {
+                return Flags::Read.into_value() | BitOnlyBits(rhs);
+            });
+
+            assert!(result.is_err(), "{rhs}");
+        }
+    }
+
+    #[test]
+    fn rejected_bit_friend_assignment_keeps_the_value() {
+        for rhs in [
+            1,
+            8,
+        ] {
+            let mut flags = Flags::Read.into_value();
+            let result =
+                std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                    flags |= BitOnlyBits(rhs)
+                }));
+
+            assert!(result.is_err(), "{rhs}");
+            assert_eq!(flags.raw(), 2, "{rhs}");
+        }
+    }
+
+    #[test]
+    fn value_try_make_rejects_invalid_and_unknown_bits() {
+        for raw in [
+            3,
+            8,
+        ] {
+            assert_eq!(FlagsValue::try_make(raw), Err(raw), "{raw}");
+        }
     }
 
     #[test]
@@ -859,12 +893,6 @@ mod tests {
 
         assert_eq!(zero_result, Ok(zero), "{zero}");
         assert_eq!(OffThreeFlagValue::try_make(multiple), Err(multiple));
-    }
-
-    #[test]
-    fn stable_konst_makes_value_api_const() {
-        assert_eq!(STABLE_RETAINED.raw(), 0b111);
-        assert_eq!(STABLE_UNION.raw(), 0b11);
     }
 
     #[test]
@@ -1495,5 +1523,16 @@ mod size_hints {
 
         assert!(least <= left, "{least} <= {left}");
         assert!(most.is_some_and(|it| left <= it), "{left} <= {most:?}");
+    }
+}
+
+#[cfg(all(test, feature = "nightly"))]
+mod nightly {
+    use super::*;
+
+    #[test]
+    fn bitflag_negation_is_const() {
+        assert_eq!(ENUM_NEGATED.raw(), 0b110);
+        assert_eq!(VALUE_NEGATED.raw(), 0b110);
     }
 }

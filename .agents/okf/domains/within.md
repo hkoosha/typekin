@@ -15,7 +15,7 @@ sources:
   `typekin::proof::IntKin`, a float-backed type `FloatKin` (ADR 0026), in every mode (ADR 0041): its
   `const DOMAIN` is an `IntDomain<Self>` (`FloatDomain<Self>`) built by `const fn` builders (`of_signed(bits)` or
   `of_unsigned(bits)`, per-width `with_form` or `without_form` why it has none, an 8-bit `with_table`, `with_extremes`,
-  `with_declaration`, and under `unsafe = allow` the `unsafe` `vouched()`). Forms and tables cover every value the type can
+  `with_declaration`, and with the `unsafe` feature the `unsafe` `vouched()`). Forms and tables cover every value the type can
   hold. The [extremes](numeric-domains.md#published-extremes) describe accepted values. No flag withdraws
   publication. Generated code reads `<Src as ::typekin::proof::IntKin>::DOMAIN` without an import or a collision
   with an inherent item, and reads the raw value through `raw()`. A target proves each type source in a constant
@@ -44,7 +44,7 @@ sources:
   errors, and an integer target rejects a float source at the capability (F3).
 - Keep the vouch invariant in the owner type, including against subtype coercions. Changing any published facts
   clears it. When extending the proof interface, default new facts to unavailable so older publishers remain usable.
-  Constant trait calls are not a prerequisite for consuming a published constant across compiler baselines.
+  Constant trait calls are not a prerequisite for consuming a published constant.
 - Integer `Form` pieces are disjoint, bounded progressions by residue. Each domain leaf must have constant truth
   between breakpoints within each residue class of the combined period. Keep `MAX_MODULUS`, `MAX_EVALUATIONS` and
   `MAX_PIECES` in `domain/int_form.rs` and the shared subset work budget distinct from refutations: an exceeded limit

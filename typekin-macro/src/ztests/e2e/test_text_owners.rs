@@ -330,13 +330,7 @@ mod constness {
     }
 
     #[test]
-    fn static_str_friend_and_default_run_in_constants_under_nightly() {
-        assert_eq!(NIGHTLY_HTTP.as_str(), "http");
-        assert_eq!(NIGHTLY_BLANK.as_str(), "");
-    }
-
-    #[test]
-    fn owned_texts_under_nightly_stay_non_const_where_they_must() {
+    fn owned_texts_construct_where_const_cannot() {
         let source = StaticTag::try_make("abc").unwrap();
         assert_eq!(NightlyBox::of(source).as_str(), "abc");
         assert_eq!(NightlyBox::default().as_str(), "");
@@ -434,24 +428,6 @@ mod friends {
         let source = StaticTag::try_make("abc").unwrap();
         let label = StaticLabel::try_of(source).unwrap();
         assert_eq!(label.as_str().as_ptr(), source.as_str().as_ptr());
-    }
-
-    #[test]
-    fn implied_string_source_skips_validation_into_box_str() {
-        let outside = string_tag_outside("NOT A TAG!");
-
-        let label = BoxLabel::of(outside);
-
-        assert_eq!(label.as_str(), "NOT A TAG!");
-    }
-
-    #[test]
-    fn implied_static_source_skips_validation_into_box_str() {
-        let outside = static_tag_outside("NOT A TAG!");
-
-        let label = BoxLabel::of(outside);
-
-        assert_eq!(label.as_str(), "NOT A TAG!");
     }
 
     #[test]
@@ -668,5 +644,64 @@ mod facet {
         let raw: Arc<str> = Typekin::raw(shared);
         assert_eq!(&*raw, "ab");
         assert!(FacetStatic::try_construct("").is_err(), "empty");
+    }
+}
+
+#[cfg(all(test, feature = "nightly"))]
+mod nightly {
+    use super::*;
+
+    #[test]
+    fn static_str_friend_and_default_run_in_constants_under_nightly() {
+        assert_eq!(NIGHTLY_HTTP.as_str(), "http");
+        assert_eq!(NIGHTLY_BLANK.as_str(), "");
+    }
+}
+
+#[cfg(all(test, feature = "unsafe"))]
+mod vouched {
+    use super::*;
+
+    #[test]
+    fn implied_string_source_skips_validation_into_box_str() {
+        let outside = string_tag_outside("NOT A TAG!");
+
+        let label = BoxLabel::of(outside);
+
+        assert_eq!(label.as_str(), "NOT A TAG!");
+    }
+
+    #[test]
+    fn implied_static_source_skips_validation_into_box_str() {
+        let outside = static_tag_outside("NOT A TAG!");
+
+        let label = BoxLabel::of(outside);
+
+        assert_eq!(label.as_str(), "NOT A TAG!");
+    }
+}
+
+/// Without the feature `unsafe` nothing vouches: a source is checked even where
+/// its published domain implies the target's.
+#[cfg(all(test, not(feature = "unsafe")))]
+mod unvouched_by_default {
+    use super::*;
+
+    #[test]
+    fn string_source_is_validated_into_box_str() {
+        let outside = string_tag_outside("NOT A TAG!");
+
+        let label = BoxLabel::try_of(outside);
+
+        assert!(label.is_err());
+    }
+
+    #[test]
+    fn static_source_is_validated_into_box_str() {
+        let outside = static_tag_outside("NOT A TAG!");
+
+        let label = BoxLabel::try_of(outside);
+
+        assert!(label.is_err());
     }
 }

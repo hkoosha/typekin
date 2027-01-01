@@ -15,8 +15,8 @@ categories.workspace = true
 default = ["traits"]
 # The traits generated types implement in facet modes.
 traits = []
-# The traits as `const trait`s, for `konst = nightly`'s `const impl`; the
-# float math through `::core::fNN::math`.
+# The traits as `const trait`s, for the `const impl`s of typekin's feature of
+# the same name; the float math through `::core::fNN::math`.
 nightly = ["traits"]
 # `String`: the `String` text traits, `TextString` and `TextEdit`.
 alloc = ["traits"]

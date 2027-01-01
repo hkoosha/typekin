@@ -322,7 +322,7 @@ mod aarch64 {
     #[test]
     fn optimized_rescale_aarch64_level3() {
         assert_cross(
-            &FACET_INT,
+            &RESCALE,
             AARCH64,
             OptLevel::O3,
             Expect::Match,
@@ -333,7 +333,7 @@ mod aarch64 {
     #[test]
     fn optimized_rescale_written_aarch64_level3() {
         assert_cross(
-            &FACET_INT,
+            &RESCALE,
             AARCH64,
             OptLevel::O3,
             Expect::Match,
@@ -502,7 +502,7 @@ mod aarch64_opt_level_z {
     #[test]
     fn optimized_rescale_aarch64_level_z() {
         assert_cross(
-            &FACET_INT,
+            &RESCALE,
             AARCH64,
             OptLevel::Oz,
             Expect::Match,
@@ -513,7 +513,7 @@ mod aarch64_opt_level_z {
     #[test]
     fn optimized_rescale_written_aarch64_level_z() {
         assert_cross(
-            &FACET_INT,
+            &RESCALE,
             AARCH64,
             OptLevel::Oz,
             Expect::Match,

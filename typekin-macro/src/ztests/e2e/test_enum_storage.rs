@@ -20,12 +20,6 @@ mod layout {
     }
 
     #[test]
-    fn option_takes_a_niche() {
-        assert_eq!(size_of::<Option<Hulled>>(), size_of::<Hulled>());
-        assert_eq!(size_of::<Option<Around>>(), size_of::<Around>());
-    }
-
-    #[test]
     fn opting_out_keeps_the_primitive() {
         assert_eq!(size_of::<Option<Unhulled>>(), 2 * size_of::<u8>());
     }
@@ -36,7 +30,7 @@ mod layout {
     }
 
     #[test]
-    fn default_storage_keeps_the_primitive() {
+    fn plain_storage_keeps_and_lends_the_primitive() {
         let lent = Lent::try_make(5).unwrap();
 
         assert_eq!(*AsRef::<u8>::as_ref(&lent), 5);
@@ -44,7 +38,7 @@ mod layout {
     }
 
     #[test]
-    fn default_storage_beside_a_domain_without_zero_keeps_non_zero_storage() {
+    fn plain_storage_of_a_domain_without_zero_keeps_and_lends_non_zero() {
         let raw = 5;
         let lent = LentNonZero::try_make(raw).unwrap();
 
@@ -53,21 +47,50 @@ mod layout {
     }
 
     #[test]
-    fn automatic_and_explicit_storage_include_the_last_allowed_hull() {
-        #[typekin::limit(domain = ..=255, unsafe = allow)]
-        struct Automatic(u16);
-        #[typekin::limit(domain = ..=255, storage = enum, unsafe = deny)]
+    fn explicit_storage_includes_the_last_allowed_hull() {
+        #[typekin::integral(
+            domain = ..=255,
+            overlay = [limit, enum_storage],
+        )]
         struct Explicit(u16);
 
-        assert_eq!(size_of::<Option<Automatic>>(), size_of::<u16>());
         assert_eq!(size_of::<Option<Explicit>>(), size_of::<u16>());
-        assert_eq!(Automatic::DOMAIN.max().unwrap().raw(), 255);
         assert_eq!(Explicit::DOMAIN.max().unwrap().raw(), 255);
     }
 
     #[test]
+    fn later_storage_overlay_wins() {
+        #[typekin::integral(
+            domain = ..=1000,
+            overlay = [narrow_storage, niche_storage],
+        )]
+        struct Niche(u32);
+        #[typekin::integral(
+            domain = ..=1000,
+            overlay = [niche_storage, narrow_storage],
+        )]
+        struct Narrow(u32);
+
+        assert_eq!(size_of::<Niche>(), size_of::<u32>());
+        assert_eq!(size_of::<Option<Niche>>(), size_of::<u32>());
+        assert_eq!(size_of::<Narrow>(), size_of::<u16>());
+        assert_eq!(size_of::<Option<Narrow>>(), 2 * size_of::<u16>());
+    }
+
+    #[test]
+    fn later_behavior_overlay_leaves_the_storage() {
+        #[typekin::integral(
+            domain = ..=1000,
+            overlay = [narrow_storage, sequential],
+        )]
+        struct Narrow(u32);
+
+        assert_eq!(size_of::<Narrow>(), size_of::<u16>());
+    }
+
+    #[test]
     fn one_more_value_keeps_the_primitive() {
-        #[typekin::limit(domain = ..=256, unsafe = allow)]
+        #[typekin::limit(domain = ..=256)]
         struct Wider(u16);
 
         assert_eq!(size_of::<Option<Wider>>(), 2 * size_of::<u16>());
@@ -75,15 +98,7 @@ mod layout {
     }
 
     #[test]
-    fn small_hull_keeps_the_primitive_by_default() {
-        #[typekin::integral(domain = ..=100)]
-        struct Percent(u8);
-
-        assert_eq!(size_of::<Option<Percent>>(), 2 * size_of::<u8>());
-    }
-
-    #[test]
-    fn default_limit_keeps_a_large_hull_primitive() {
+    fn large_hull_keeps_the_primitive() {
         assert_eq!(size_of::<Option<Thousand>>(), 2 * size_of::<u16>());
     }
 
@@ -96,15 +111,6 @@ mod layout {
     fn bitflag_value_opts_in() {
         assert_eq!(size_of::<Option<DuoValue>>(), size_of::<u8>());
     }
-
-    #[test]
-    fn float_takes_default_storage() {
-        let raw = 0.5;
-        let share = Share::try_make(raw).unwrap();
-
-        assert_eq!(share.raw(), raw);
-        assert_eq!(size_of::<Share>(), size_of::<f64>());
-    }
 }
 
 #[cfg(test)]
@@ -112,39 +118,33 @@ mod construction {
     use super::*;
 
     #[test]
-    fn hull_edges_construct() {
-        let low = Hulled::try_make(10).map(Hulled::raw);
-        let high = Hulled::try_make(20).map(Hulled::raw);
+    fn the_hull_constructs_except_its_hole() {
+        for (raw, expected) in [
+            (9, Err(9)),
+            (10, Ok(10)),
+            (15, Err(15)),
+            (20, Ok(20)),
+            (21, Err(21)),
+        ] {
+            let result = Hulled::try_make(raw).map(Hulled::raw);
 
-        assert_eq!(low, Ok(10));
-        assert_eq!(high, Ok(20));
-    }
-
-    #[test]
-    fn values_past_the_hull_are_rejected() {
-        let below = Hulled::try_make(9).map(Hulled::raw);
-        let above = Hulled::try_make(21).map(Hulled::raw);
-
-        assert_eq!(below, Err(9));
-        assert_eq!(above, Err(21));
-    }
-
-    #[test]
-    fn holes_are_rejected() {
-        let hole = Hulled::try_make(15).map(Hulled::raw);
-
-        assert_eq!(hole, Err(15));
+            assert_eq!(result, expected, "{raw}");
+        }
     }
 
     #[test]
     fn signed_hull_constructs() {
-        let low = Around::try_make(-3).map(Around::raw);
-        let zero = Around::try_make(0).map(Around::raw);
-        let below = Around::try_make(-4).map(Around::raw);
+        for (raw, expected) in [
+            (-4, Err(-4)),
+            (-3, Ok(-3)),
+            (0, Ok(0)),
+            (3, Ok(3)),
+            (4, Err(4)),
+        ] {
+            let result = Around::try_make(raw).map(Around::raw);
 
-        assert_eq!(low, Ok(-3));
-        assert_eq!(zero, Ok(0));
-        assert_eq!(below, Err(-4));
+            assert_eq!(result, expected, "{raw}");
+        }
     }
 
     #[test]
@@ -262,7 +262,7 @@ mod outside_the_hull {
     #[test]
     #[should_panic(expected = "Entry: value not in 10..=20 & !{15}")]
     fn mapped_value_outside_the_hull_panics() {
-        let outside = narrow_outside(200);
+        let outside = Loose(200);
 
         let _ = Entry::of(outside);
     }
@@ -275,27 +275,18 @@ mod narrow_storage {
     #[test]
     fn size_shrinks_to_the_narrow_type() {
         assert_eq!(size_of::<Meters>(), size_of::<u16>());
-        assert_eq!(size_of::<Offset>(), size_of::<i8>());
+        assert_eq!(size_of::<Percent>(), size_of::<u8>());
+        assert_eq!(size_of::<Tilt>(), size_of::<i8>());
+        assert_eq!(size_of::<Altitude>(), size_of::<u16>());
     }
 
     #[test]
-    fn values_round_trip() {
+    fn primitive_ends_at_the_domain() {
         let far = Meters::try_make(60_000).map(Meters::raw);
-        let low = Offset::try_make(-100).map(Offset::raw);
-        let high = Offset::try_make(100).map(Offset::raw);
+        let past = Meters::try_make(60_001).map(Meters::raw);
 
         assert_eq!(far, Ok(60_000));
-        assert_eq!(low, Ok(-100));
-        assert_eq!(high, Ok(100));
-    }
-
-    #[test]
-    fn values_past_the_domain_are_rejected() {
-        let far = Meters::try_make(60_001).map(Meters::raw);
-        let low = Offset::try_make(-101).map(Offset::raw);
-
-        assert_eq!(far, Err(60_001));
-        assert_eq!(low, Err(-101));
+        assert_eq!(past, Err(60_001));
     }
 
     #[test]
@@ -307,21 +298,7 @@ mod narrow_storage {
     }
 
     #[test]
-    fn a_small_hull_gives_option_a_niche() {
-        assert_eq!(size_of::<Percent>(), size_of::<u8>());
-        assert_eq!(size_of::<Option<Percent>>(), 1);
-        assert_eq!(size_of::<Option<Tilt>>(), 1);
-        assert_eq!(size_of::<Option<Altitude>>(), 2);
-    }
-
-    #[test]
-    fn a_large_hull_or_safe_code_keeps_the_primitive() {
-        assert_eq!(size_of::<Option<Meters>>(), 2 * size_of::<u16>());
-        assert_eq!(size_of::<Option<Offset>>(), 2 * size_of::<i8>());
-    }
-
-    #[test]
-    fn every_unsigned_value_round_trips_through_the_enum() {
+    fn every_unsigned_value_round_trips() {
         for raw in 0..=300 {
             let expected = if raw <= 200 { Ok(raw) } else { Err(raw) };
             let stored = Percent::try_make(raw).ok();
@@ -332,7 +309,7 @@ mod narrow_storage {
     }
 
     #[test]
-    fn every_signed_value_round_trips_through_the_enum() {
+    fn every_signed_value_round_trips() {
         for raw in -200..=200 {
             let valid = (-100..=100).contains(&raw);
             let expected = if valid { Ok(raw) } else { Err(raw) };
@@ -344,7 +321,7 @@ mod narrow_storage {
     }
 
     #[test]
-    fn every_value_away_from_zero_round_trips_through_the_enum() {
+    fn every_value_away_from_zero_round_trips() {
         for raw in 900..=1200 {
             let valid = (1000..=1100).contains(&raw);
             let expected = if valid { Ok(raw) } else { Err(raw) };
@@ -356,7 +333,7 @@ mod narrow_storage {
     }
 
     #[test]
-    fn the_enum_is_built_and_read_in_const() {
+    fn narrow_storage_is_built_and_read_in_const() {
         const LOW: i64 = match Tilt::try_make(-100) {
             Ok(it) => it.raw(),
             Err(_) => 0,
@@ -366,12 +343,81 @@ mod narrow_storage {
     }
 
     #[test]
-    fn operations_read_the_enum() {
+    fn operations_read_the_narrow_value() {
         let lhs = Percent::try_make(150).unwrap();
         let rhs = Percent::try_make(50).unwrap();
         let low = Tilt::try_make(-100).unwrap();
 
         assert_eq!((lhs + rhs).raw(), 200);
         assert_eq!((low * Tilt::try_make(-1).unwrap()).raw(), 100);
+    }
+
+    #[test]
+    fn a_large_hull_keeps_the_primitive() {
+        assert_eq!(size_of::<Option<Meters>>(), 2 * size_of::<u16>());
+    }
+}
+
+/// With the feature `unsafe`, a hull of at most 256 values takes an enum
+/// without being asked.
+#[cfg(all(test, feature = "unsafe"))]
+mod automatic {
+    use super::*;
+
+    #[test]
+    fn option_takes_a_niche() {
+        assert_eq!(size_of::<Option<Hulled>>(), size_of::<Hulled>());
+        assert_eq!(size_of::<Option<Around>>(), size_of::<Around>());
+    }
+
+    #[test]
+    fn a_small_hull_gives_option_a_niche() {
+        assert_eq!(size_of::<Percent>(), size_of::<u8>());
+        assert_eq!(size_of::<Option<Percent>>(), 1);
+        assert_eq!(size_of::<Option<Tilt>>(), 1);
+        assert_eq!(size_of::<Option<Altitude>>(), 2);
+    }
+
+    #[test]
+    fn automatic_storage_includes_the_last_allowed_hull() {
+        #[typekin::limit(domain = ..=255)]
+        struct Automatic(u16);
+
+        assert_eq!(size_of::<Option<Automatic>>(), size_of::<u16>());
+        assert_eq!(Automatic::DOMAIN.max().unwrap().raw(), 255);
+    }
+
+    #[test]
+    fn automatic_storage_lends_no_raw_value() {
+        assert_not_impl!(Hulled: AsRef<u8>);
+        assert_not_impl!(Around: AsRef<i16>);
+    }
+}
+
+/// Without the feature `unsafe`, only `enum_storage` takes an enum.
+#[cfg(all(test, not(feature = "unsafe")))]
+mod safe_code {
+    use super::*;
+
+    #[test]
+    fn small_hull_keeps_the_primitive() {
+        #[typekin::integral(domain = ..=100)]
+        struct Percent(u8);
+
+        assert_eq!(size_of::<Option<Percent>>(), 2 * size_of::<u8>());
+    }
+
+    #[test]
+    fn small_narrow_hull_keeps_the_primitive() {
+        assert_eq!(size_of::<Option<Percent>>(), 2 * size_of::<u8>());
+        assert_eq!(size_of::<Option<Tilt>>(), 2 * size_of::<i8>());
+    }
+
+    #[test]
+    fn default_storage_lends_the_raw_value() {
+        let raw = 12;
+        let value = Hulled::try_make(raw).unwrap();
+
+        assert_eq!(*AsRef::<u8>::as_ref(&value), raw);
     }
 }

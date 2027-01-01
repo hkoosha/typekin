@@ -56,41 +56,36 @@ mod tests {
 
     #[test]
     fn unoptimized_rescale_asm_level0() {
-        assert_ok(
-            &FACET_INT,
-            OptLevel::O0,
-            Expect::DiffAny,
-            RESCALE_OPERATIONS,
-        );
+        assert_ok(&RESCALE, OptLevel::O0, Expect::DiffAny, RESCALE_OPERATIONS);
     }
 
     // The enum target's clamp compares more bits than the hand-written one.
     #[test]
     fn optimized_rescale_asm_level1() {
-        assert_not_longer(&FACET_INT, OptLevel::O1, RESCALE_OPERATIONS);
+        assert_not_longer(&RESCALE, OptLevel::O1, RESCALE_OPERATIONS);
     }
 
     // On x86-64, different inlining orders have made LLVM schedule the
     // quotient differently between modes (one more `mov`).
     #[test]
     fn optimized_rescale_asm_level2() {
-        assert_not_longer(&FACET_INT, OptLevel::O2, RESCALE_OPERATIONS);
+        assert_not_longer(&RESCALE, OptLevel::O2, RESCALE_OPERATIONS);
     }
 
     #[test]
     fn optimized_rescale_asm_level3() {
-        assert_not_longer(&FACET_INT, OptLevel::O3, RESCALE_OPERATIONS);
+        assert_not_longer(&RESCALE, OptLevel::O3, RESCALE_OPERATIONS);
     }
 
     #[test]
     fn optimized_rescale_asm_level_s() {
-        assert_ok(&FACET_INT, OptLevel::Os, Expect::Match, RESCALE_OPERATIONS);
+        assert_ok(&RESCALE, OptLevel::Os, Expect::Match, RESCALE_OPERATIONS);
     }
 
     #[test]
     fn optimized_rescale_clamp_is_free_asm_level3() {
         assert_ok(
-            &FACET_INT,
+            &RESCALE,
             OptLevel::O3,
             Expect::Match,
             RESCALE_CLAMP_OPERATIONS,
@@ -100,7 +95,7 @@ mod tests {
     #[test]
     fn optimized_rescale_clamp_is_free_asm_level_s() {
         assert_ok(
-            &FACET_INT,
+            &RESCALE,
             OptLevel::Os,
             Expect::Match,
             RESCALE_CLAMP_OPERATIONS,
@@ -110,7 +105,7 @@ mod tests {
     #[test]
     fn unoptimized_rescale_written_asm_level0() {
         assert_ok(
-            &FACET_INT,
+            &RESCALE,
             OptLevel::O0,
             Expect::DiffAny,
             RESCALE_WRITTEN_OPERATIONS,
@@ -120,7 +115,7 @@ mod tests {
     #[test]
     fn optimized_rescale_written_asm_level1() {
         assert_ok(
-            &FACET_INT,
+            &RESCALE,
             OptLevel::O1,
             Expect::Match,
             RESCALE_WRITTEN_OPERATIONS,
@@ -130,7 +125,7 @@ mod tests {
     #[test]
     fn optimized_rescale_written_asm_level2() {
         assert_ok(
-            &FACET_INT,
+            &RESCALE,
             OptLevel::O2,
             Expect::Match,
             RESCALE_WRITTEN_OPERATIONS,
@@ -140,7 +135,7 @@ mod tests {
     #[test]
     fn optimized_rescale_written_asm_level3() {
         assert_ok(
-            &FACET_INT,
+            &RESCALE,
             OptLevel::O3,
             Expect::Match,
             RESCALE_WRITTEN_OPERATIONS,
@@ -151,7 +146,7 @@ mod tests {
     // schedules the map's inlined layers differently from the flat code.
     #[test]
     fn optimized_rescale_written_asm_level_s() {
-        assert_not_longer(&FACET_INT, OptLevel::Os, RESCALE_WRITTEN_OPERATIONS);
+        assert_not_longer(&RESCALE, OptLevel::Os, RESCALE_WRITTEN_OPERATIONS);
     }
 
     #[test]
@@ -345,13 +340,13 @@ mod opt_level_z {
 
     #[test]
     fn optimized_rescale_asm_level_z() {
-        assert_ok(&FACET_INT, OptLevel::Oz, Expect::Match, RESCALE_OPERATIONS);
+        assert_ok(&RESCALE, OptLevel::Oz, Expect::Match, RESCALE_OPERATIONS);
     }
 
     // As at opt-level s.
     #[test]
     fn optimized_rescale_written_asm_level_z() {
-        assert_not_longer(&FACET_INT, OptLevel::Oz, RESCALE_WRITTEN_OPERATIONS);
+        assert_not_longer(&RESCALE, OptLevel::Oz, RESCALE_WRITTEN_OPERATIONS);
     }
 
     #[test]

@@ -466,7 +466,7 @@ fn into_prim(
             "Import `typekin::prelude::*` for `{method}` on generic types. \
             Concrete types keep the inherent const method on stable."
         )),
-        doc("Const trait calls require `facet_nightly` and `konst = nightly`."),
+        doc("Const trait calls require the `nightly` feature."),
     ];
     let method_doc = doc(&format!("The value as `{target}`, without loss."));
     let tokens = quote! {

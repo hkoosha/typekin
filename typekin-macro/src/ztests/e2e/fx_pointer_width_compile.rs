@@ -66,27 +66,17 @@ pub(crate) static ACCEPTED_CHECKED: LazyLock<Checked> = LazyLock::new(|| {
 
 // -------------------------------------------------------------------------
 // Accepted with the facet crate: its conversions and integer defaults at 32 bits,
-// evaluated in constants (`facet_nightly`, `konst = nightly`).
+// evaluated in constants (typekin's `nightly` feature).
 
 pub(crate) const FACET_ACCEPTED: Fixture = Fixture {
     name: "wasm32_facet_accepted",
     toolchain: Toolchain::Nightly,
     target: Some(TARGET),
-    header: concat!(
-        "
-#![no_std]
-#![feature(const_clone)]
-#![feature(const_cmp)]
-#![feature(const_convert)]
-#![feature(const_destruct)]
-#![feature(const_ops)]
-#![feature(const_trait_impl)]
-#![feature(const_unsigned_bigint_helpers)]
-#![feature(derive_const)]
-",
-        include_str!("machinery/absent.rs"),
-    ),
-    features: &["facet_nightly"],
+    header: concat!("#![no_std]\n", include_str!("machinery/absent.rs")),
+    features: &[
+        "facet",
+        "nightly",
+    ],
     dependencies: "",
 };
 
@@ -108,13 +98,13 @@ pub(crate) const FACET_USIZE_AT_32_BITS: Case = Case {
 use typekin::proof::IntKin;
 use typekin::facet::prelude::*;
 
-#[typekin::integral(konst = nightly, with = external)]
+#[typekin::integral(with = external)]
 struct Wide(u64);
 
-#[typekin::integral(konst = nightly, with = external)]
+#[typekin::integral(with = external)]
 struct Size(usize);
 
-#[typekin::integral(domain = 1..=4_294_967_296, konst = nightly, with = external)]
+#[typekin::integral(domain = 1..=4_294_967_296, with = external)]
 struct Capacity(usize);
 
 const _: () = assert!(Capacity::DOMAIN.min().unwrap().raw() == 1);
@@ -158,13 +148,13 @@ pub(crate) const FACET_WORD_AT_32_BITS: Case = Case {
     source: r#"
 use typekin::facet::prelude::*;
 
-#[typekin::integral(konst = nightly, with = external)]
+#[typekin::integral(with = external)]
 struct Word(u32);
 
-#[typekin::integral(konst = nightly, with = external)]
+#[typekin::integral(with = external)]
 struct SignedWord(i32);
 
-#[typekin::limit(domain = ..=2_147_483_647, konst = nightly, with = external)]
+#[typekin::limit(domain = ..=2_147_483_647, with = external)]
 struct Index(u64);
 
 const _: () = assert!(<Index as typekin::proof::IntKin>::DOMAIN.max().unwrap().into_isize() == isize::MAX);
@@ -188,7 +178,7 @@ const _: () = assert!(SignedWord::make(i32::MIN).into_isize() == isize::MIN);
 pub(crate) const U64_TO_USIZE_CHECKED: Case = Case {
     name: "wasm32_u64_to_usize_checked_conversion_rejects_truncation",
     source: r#"
-#[typekin::integral(konst = stable_1_97)]
+#[typekin::integral]
 struct Wide(u64);
 
 const fn wide(raw: u64) -> Wide {
@@ -216,7 +206,7 @@ fn checked_trait(value: Wide) -> Result<usize, ()> {
 pub(crate) const U32_TO_ISIZE_CHECKED: Case = Case {
     name: "wasm32_u32_to_isize_rejects_values_above_the_signed_maximum",
     source: r#"
-#[typekin::integral(konst = stable_1_97)]
+#[typekin::integral]
 struct Number(u32);
 
 const fn number(raw: u32) -> Number {
@@ -244,7 +234,7 @@ fn checked_trait(value: Number) -> Result<isize, ()> {
 pub(crate) const U32_TO_USIZE_INFALLIBLE: Case = Case {
     name: "wasm32_u32_to_usize_remains_infallible",
     source: r#"
-#[typekin::integral(konst = stable_1_97)]
+#[typekin::integral]
 struct Number(u32);
 
 const MAX: Number = match Number::try_make(u32::MAX) {
@@ -271,7 +261,7 @@ fn reporting_friend(raw: usize) -> Result<Number, u32> {
 pub(crate) const USIZE_NO_FIFTH_BYTE: Case = Case {
     name: "wasm32_usize_has_no_fifth_byte_accessor",
     source: r#"
-#[typekin::integral(konst = none)]
+#[typekin::integral(konst = false)]
 struct Pointer(usize);
 
 fn absent() {
@@ -283,7 +273,7 @@ fn absent() {
 pub(crate) const USIZE_FOURTH_BYTE: Case = Case {
     name: "wasm32_usize_keeps_the_fourth_byte_accessor",
     source: r#"
-#[typekin::integral(konst = stable_1_97)]
+#[typekin::integral]
 struct Pointer(usize);
 
 const POINTER: Pointer = match Pointer::try_make(0x1234_5678) {
@@ -298,7 +288,7 @@ const _: () = assert!(POINTER.byte3() == 0x12);
 pub(crate) const U64_NO_USIZE_METHOD: Case = Case {
     name: "wasm32_u64_has_no_infallible_usize_method",
     source: r#"
-#[typekin::integral(konst = none)]
+#[typekin::integral(konst = false)]
 struct Wide(u64);
 
 fn absent() {
@@ -310,7 +300,7 @@ fn absent() {
 pub(crate) const U64_NO_USIZE_TRAIT: Case = Case {
     name: "wasm32_u64_has_no_infallible_usize_trait",
     source: r#"
-#[typekin::integral(konst = none)]
+#[typekin::integral(konst = false)]
 struct Wide(u64);
 
 fn absent() {
@@ -322,7 +312,7 @@ fn absent() {
 pub(crate) const EXPLICIT_U64_FRIEND: Case = Case {
     name: "wasm32_explicit_u64_friend_is_retained",
     source: r#"
-#[typekin::integral(konst = none, friend = Make for u64)]
+#[typekin::integral(konst = false, friend = Make for u64)]
 struct Pointer(usize);
 
 fn explicit() -> usize {
@@ -334,7 +324,7 @@ fn explicit() -> usize {
 pub(crate) const BITFLAG_NO_FIFTH_BYTE: Case = Case {
     name: "wasm32_bitflag_nested_usize_has_no_fifth_byte_accessor",
     source: r#"
-#[typekin::bitflag(repr = usize, konst = none)]
+#[typekin::bitflag(repr = usize, konst = false)]
 enum Flag {
     One = 1,
 }
@@ -348,7 +338,7 @@ fn absent() {
 pub(crate) const BITFLAG_U32_CONVERSION: Case = Case {
     name: "wasm32_bitflag_nested_usize_has_infallible_u32_conversion",
     source: r#"
-#[typekin::bitflag(repr = usize, konst = stable_1_97)]
+#[typekin::bitflag(repr = usize)]
 enum Flag {
     One = 1,
 }
@@ -385,7 +375,7 @@ pub(crate) const USIZE_NICHE_ENCODING: Case = Case {
     source: r#"
 #[typekin::integral(
     domain = !{65_535, 4_294_967_295},
-    storage = niche,
+    overlay = niche_storage,
 )]
 pub struct Slot(usize);
 
@@ -462,7 +452,7 @@ pub(crate) const U64_NOT_AUTOMATIC_FRIEND: Rejection = Rejection {
     name: "wasm32_u64_is_not_an_automatic_usize_make_friend",
     expected: "the trait bound `__pointer::Pointer: Grant<(__pointer::_::Token, u64)>` is not satisfied",
     source: r#"
-#[typekin::integral(konst = none)]
+#[typekin::integral(konst = false)]
 struct Pointer(usize);
 
 fn invalid() {
@@ -475,7 +465,7 @@ pub(crate) const BITFLAG_U64_NOT_AUTOMATIC_FRIEND: Rejection = Rejection {
     name: "wasm32_bitflag_nested_usize_has_no_automatic_u64_friend",
     expected: "the trait bound `FlagValue: Grant<(__flag::_::Token, u64)>` is not satisfied",
     source: r#"
-#[typekin::bitflag(repr = usize, konst = none)]
+#[typekin::bitflag(repr = usize, konst = false)]
 enum Flag {
     One = 1,
 }

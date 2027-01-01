@@ -1,6 +1,19 @@
+#![cfg_attr(
+    feature = "nightly",
+    feature(
+        const_clone,
+        const_cmp,
+        const_convert,
+        const_destruct,
+        const_ops,
+        const_trait_impl,
+        derive_const
+    )
+)]
+
 // `without = core_float` drops the generated `core_float` methods, so
 // `Meters` can define its own `signum`.
-#[typekin::ieee_float(konst = none, without = core_float)]
+#[typekin::ieee_float(konst = false, without = core_float)]
 pub struct Meters(f64);
 
 // `total_cmp` makes every bit pattern usable as a key.

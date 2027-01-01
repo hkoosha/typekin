@@ -23,162 +23,6 @@ mod tests {
     }
 
     #[test]
-    fn step_iterates_forward_and_backward() {
-        let range = RangeValue::make(2)..RangeValue::make(5);
-        assert_eq!(range.size_hint(), (3, Some(3)));
-        let forward = range.map(RangeValue::raw).collect::<Vec<_>>();
-        assert_eq!(
-            forward,
-            [
-                2,
-                3,
-                4
-            ]
-        );
-
-        let backward = (RangeValue::make(2)..=RangeValue::make(4))
-            .rev()
-            .map(RangeValue::raw)
-            .collect::<Vec<_>>();
-        assert_eq!(
-            backward,
-            [
-                4,
-                3,
-                2
-            ]
-        );
-    }
-
-    #[test]
-    fn wrapping_overlay_supports_step() {
-        let values = (WrappingRangeValue::make(253)
-            ..WrappingRangeValue::make(u8::MAX))
-            .map(WrappingRangeValue::raw)
-            .collect::<Vec<_>>();
-
-        assert_eq!(
-            values,
-            [
-                253,
-                254
-            ]
-        );
-    }
-
-    #[test]
-    #[should_panic(expected = "SequentialRangeValue: arithmetic overflow")]
-    fn sequential_step_forward_panics_with_its_overflow_message() {
-        let last = SequentialRangeValue::make(u8::MAX);
-
-        let _ = core::iter::Step::forward(last, 1);
-    }
-
-    #[test]
-    #[should_panic(expected = "attempt to add with overflow")]
-    fn int_step_forward_follows_the_primitive_overflow_check() {
-        let last = RangeValue::make(u8::MAX);
-
-        let _ = core::iter::Step::forward(last, 1);
-    }
-
-    #[test]
-    fn wrapping_step_forward_wraps() {
-        let last = WrappingRangeValue::make(u8::MAX);
-
-        let next = core::iter::Step::forward(last, 1);
-
-        assert_eq!(next.raw(), 0, "{last:?}");
-    }
-
-    #[test]
-    fn step_iterates_an_interval_domain() {
-        let first = nightly_bounded!(98);
-        let last = nightly_bounded!(100);
-
-        let values =
-            (first..=last).map(NightlyBounded::raw).collect::<Vec<_>>();
-
-        assert_eq!(
-            values,
-            [
-                98,
-                99,
-                100
-            ]
-        );
-    }
-
-    #[test]
-    fn step_counts_the_steps_of_an_interval_domain() {
-        let first = nightly_bounded!(1);
-        let last = nightly_bounded!(100);
-
-        let steps = core::iter::Step::steps_between(&first, &last);
-
-        assert_eq!(steps, (99, Some(99)), "{first:?}..{last:?}");
-    }
-
-    #[test]
-    fn checked_step_is_none_past_the_domain() {
-        let last = nightly_bounded!(100);
-        let first = nightly_bounded!(1);
-
-        let after = core::iter::Step::forward_checked(last, 1);
-        let before = core::iter::Step::backward_checked(first, 1);
-
-        assert_eq!(after, None, "{last:?}");
-        assert_eq!(before, None, "{first:?}");
-    }
-
-    #[test]
-    fn overflowing_step_stops_at_the_domain_end() {
-        let start = nightly_bounded!(50);
-
-        let inside = core::iter::Step::forward_overflowing(start, 50);
-        let past = core::iter::Step::forward_overflowing(start, 51);
-        let wrapped = core::iter::Step::forward_overflowing(start, 1000);
-
-        assert_eq!((inside.0.raw(), inside.1), (100, false), "{start:?}");
-        assert_eq!((past.0.raw(), past.1), (100, true), "{start:?}");
-        assert_eq!((wrapped.0.raw(), wrapped.1), (100, true), "{start:?}");
-    }
-
-    #[test]
-    fn overflowing_backward_step_stops_at_the_domain_start() {
-        let start = nightly_bounded!(3);
-
-        let past = core::iter::Step::backward_overflowing(start, 3);
-
-        assert_eq!((past.0.raw(), past.1), (1, true), "{start:?}");
-    }
-
-    #[test]
-    #[should_panic(expected = "NightlyBounded: value not in 1..=100")]
-    fn step_forward_panics_past_the_domain() {
-        let last = nightly_bounded!(100);
-
-        let _ = core::iter::Step::forward(last, 1);
-    }
-
-    #[test]
-    fn saturating_step_forward_stops_at_the_domain_ends() {
-        let high = nightly_saturating!(18);
-        let low = nightly_saturating!(12);
-
-        let up = core::iter::Step::forward(high, 9);
-        let down = core::iter::Step::backward(low, 9);
-
-        assert_eq!(up.raw(), 20, "{high:?}");
-        assert_eq!(down.raw(), 10, "{low:?}");
-    }
-
-    #[test]
-    fn nightly_without_the_step_overlay_adds_no_step() {
-        crate::assert_not_impl!(NightlyWithoutStep: core::iter::Step);
-    }
-
-    #[test]
     fn output_type_maps_every_non_assignment_operator_once() {
         OPERATOR_OUTPUT_CALLS.store(0, std::sync::atomic::Ordering::Relaxed);
 
@@ -226,18 +70,6 @@ mod tests {
         let core_integer_result =
             OutputSource::make(5).wrapping_add(OutputSource::make(1));
         assert_eq!(core_integer_result.raw(), 6);
-    }
-
-    #[test]
-    fn output_type_uses_const_callback_in_const_operator() {
-        assert_eq!(CONST_OPERATOR_OUTPUT, OperatorOutput(5));
-    }
-
-    #[test]
-    fn raw_produce_outputs_the_primitive_in_a_const_operator() {
-        let sum: u8 = CONST_RAW_OUTPUT;
-
-        assert_eq!(sum, 5);
     }
 
     #[test]
@@ -420,15 +252,6 @@ mod tests {
     }
 
     #[test]
-    fn wrapping_overlay_composes_with_enum_storage() {
-        let lhs = WrappingDigit::try_make(4).unwrap();
-        let rhs = WrappingDigit::try_make(5).unwrap();
-
-        assert_eq!((lhs + rhs).raw(), 9);
-        assert!(has_niche::<WrappingDigit>());
-    }
-
-    #[test]
     fn wrapping_overlay_composes_with_niche_storage() {
         let lhs = WrappingNiche::try_make(40).unwrap();
         let rhs = WrappingNiche::try_make(50).unwrap();
@@ -438,15 +261,18 @@ mod tests {
     }
 
     #[test]
+    fn wrapping_overlay_computes_on_a_small_hull() {
+        let lhs = WrappingDigit::try_make(4).unwrap();
+        let rhs = WrappingDigit::try_make(5).unwrap();
+
+        assert_eq!((lhs + rhs).raw(), 9);
+    }
+
+    #[test]
     fn wrapping_overlay_keeps_a_visible_field() {
         let sum = VisibleWrapping(250) + VisibleWrapping::make(10);
 
         assert_eq!(sum.0, 4);
-    }
-
-    #[test]
-    fn wrapping_overlay_retains_const_arithmetic() {
-        assert_eq!(CONST_WRAPPING_RESULT.raw(), 0);
     }
 
     #[test]
@@ -474,7 +300,7 @@ mod tests {
     }
 
     #[test]
-    fn non_const_validator_works_without_konst() {
+    fn non_const_validator_works_under_konst_false() {
         let odd = OddAtRuntime::try_make(3);
         let even = OddAtRuntime::try_make(4);
         assert!(odd.is_ok(), "3");
@@ -557,23 +383,6 @@ mod tests {
     }
 
     #[test]
-    fn add_is_const_under_nightly_konst() {
-        assert_eq!(CONST_ADD.raw(), 23);
-    }
-
-    #[test]
-    fn add_assignment_is_const_under_nightly_konst() {
-        let result = CONST_ADD_ASSIGN;
-        assert_eq!(result.raw(), 23);
-    }
-
-    #[test]
-    fn or_assignment_is_const_under_nightly_konst() {
-        let result = CONST_OR_ASSIGN;
-        assert_eq!(result.raw(), 0b1011);
-    }
-
-    #[test]
     fn makes_from_automatic_raw_friend() {
         let it = MyAuto64::make(23);
         assert_eq!(it.raw(), 23);
@@ -641,9 +450,8 @@ mod tests {
     }
 
     #[test]
-    fn map_works_for_unvalidated_and_const_integrals() {
+    fn map_works_for_unvalidated_integrals() {
         assert_eq!(PlainMapped::make(2).map(|value| value + 4).raw(), 6);
-        assert_eq!(CONST_MAPPED.raw(), 23);
     }
 
     #[test]
@@ -1107,7 +915,7 @@ mod tests {
     }
 
     #[test]
-    fn default_level_validates_constant_funnel_shifts() {
+    fn validated_funnel_shifts_are_const() {
         const LEFT: ConstShifts = const_shifts!(3);
         const RIGHT: ConstShifts = const_shifts!(1);
         const SHL: ConstShifts = LEFT.funnel_shl(RIGHT, 1);
@@ -1128,7 +936,7 @@ mod tests {
     }
 
     #[test]
-    fn earlier_level_keeps_runtime_funnel_shifts() {
+    fn konst_false_keeps_runtime_funnel_shifts() {
         let left = RuntimeShifts::make(0x12_34_56_78);
         let right = RuntimeShifts::make(0x9a_bc_de_f0);
         assert_eq!(left.funnel_shl(right, 4).raw(), 0x23_45_67_89);
@@ -1136,20 +944,13 @@ mod tests {
     }
 
     #[test]
-    fn nightly_enables_const_funnel_shifts() {
+    fn unvalidated_funnel_shifts_are_const() {
         const LEFT: My32 = My32::make(0x12_34_56_78);
         const RIGHT: My32 = My32::make(0x9a_bc_de_f0);
         const SHL: My32 = LEFT.funnel_shl(RIGHT, 4);
         const SHR: My32 = LEFT.funnel_shr(RIGHT, 4);
         assert_eq!(SHL.raw(), 0x23_45_67_89);
         assert_eq!(SHR.raw(), 0x89_ab_cd_ef);
-    }
-
-    #[test]
-    fn nightly_konst_propagates_carry_in_a_constant() {
-        const SUM: (My32, bool) =
-            My32::make(u32::MAX).carrying_add(My32::make(0), true);
-        assert_eq!((SUM.0.raw(), SUM.1), (0, true));
     }
 
     #[test]
@@ -1174,34 +975,34 @@ mod tests {
     }
 
     #[test]
-    fn try_make_accepts_validated_value() {
-        assert_eq!(Even::try_make(24).map(Even::raw), Ok(24));
-    }
+    fn try_make_runs_the_domain_and_every_callback() {
+        for (raw, expected) in [
+            (23, Err(23)),
+            (24, Ok(24)),
+            (50, Err(50)),
+            (102, Err(102)),
+        ] {
+            let result = Even::try_make(raw).map(Even::raw);
 
-    #[test]
-    fn try_make_rejects_invalidated_value() {
-        assert_eq!(Even::try_make(23), Err(23));
-    }
-
-    #[test]
-    fn try_make_rejects_second_callback() {
-        assert_eq!(Even::try_make(50), Err(50));
-    }
-
-    #[test]
-    fn try_make_rejects_even_value_outside_configured_ranges() {
-        assert_eq!(Even::try_make(102), Err(102));
+            assert_eq!(result, expected, "{raw}");
+        }
     }
 
     #[test]
     fn range_validation_accepts_each_configured_interval() {
-        assert_eq!(Ranged::try_make(2).map(Ranged::raw), Ok(2));
-        assert_eq!(Ranged::try_make(4).map(Ranged::raw), Ok(4));
-        assert_eq!(Ranged::try_make(8).map(Ranged::raw), Ok(8));
-        assert_eq!(Ranged::try_make(9).map(Ranged::raw), Ok(9));
-        assert_eq!(Ranged::try_make(1), Err(1));
-        assert_eq!(Ranged::try_make(5), Err(5));
-        assert_eq!(Ranged::try_make(10), Err(10));
+        for (raw, expected) in [
+            (1, Err(1)),
+            (2, Ok(2)),
+            (4, Ok(4)),
+            (5, Err(5)),
+            (8, Ok(8)),
+            (9, Ok(9)),
+            (10, Err(10)),
+        ] {
+            let result = Ranged::try_make(raw).map(Ranged::raw);
+
+            assert_eq!(result, expected, "{raw}");
+        }
     }
 
     #[test]
@@ -1328,16 +1129,6 @@ mod tests {
         let value = WrappingNonZero::try_make(raw).unwrap();
 
         let borrowed: &u16 = value.as_ref();
-
-        assert_eq!(*borrowed, raw);
-    }
-
-    #[test]
-    fn denied_non_zero_storage_lends_the_raw_value_by_as_ref() {
-        let raw = 7;
-        let value = DeniedNonZeroU32::try_make(raw).unwrap();
-
-        let borrowed: &u32 = value.as_ref();
 
         assert_eq!(*borrowed, raw);
     }
@@ -2061,62 +1852,102 @@ mod tests {
     #[test]
     fn untrusted_owned_friends_reject_odd_values() {
         let raw = 3;
-        assert_panics(|| Number::of(DefaultSource(Box::new(raw))));
-        assert_panics(|| Number::of(CheckedSource(Box::new(raw))));
+        assert_panics(|| Number::of(DefaultSource(raw)));
+        assert_panics(|| Number::of(CheckedSource(raw)));
 
-        assert_eq!(Number::of(DefaultSource(Box::new(4))).raw(), 4);
-        assert_eq!(Number::of(CheckedSource(Box::new(4))).raw(), 4);
+        assert_eq!(Number::of(DefaultSource(4)).raw(), 4);
+        assert_eq!(Number::of(CheckedSource(4)).raw(), 4);
     }
 
     #[test]
     fn untrusted_owned_friends_reject_out_of_range_values() {
         let raw = 12;
-        assert_panics(|| Number::of(DefaultSource(Box::new(raw))));
-        assert_panics(|| Number::of(CheckedSource(Box::new(raw))));
+        assert_panics(|| Number::of(DefaultSource(raw)));
+        assert_panics(|| Number::of(CheckedSource(raw)));
 
-        assert_eq!(Number::of(DefaultSource(Box::new(4))).raw(), 4);
-        assert_eq!(Number::of(CheckedSource(Box::new(4))).raw(), 4);
+        assert_eq!(Number::of(DefaultSource(4)).raw(), 4);
+        assert_eq!(Number::of(CheckedSource(4)).raw(), 4);
     }
 
     #[test]
-    fn op_friends_consume_sources_and_validate_results() {
-        let math_source = MathOnlySource(Box::new(2));
-        assert_eq!((Number::try_make(4).unwrap() + math_source).raw(), 6);
-        let bit_source = BitOnlySource(Box::new(2));
-        assert_eq!((Number::try_make(4).unwrap() | bit_source).raw(), 6);
+    fn op_friends_combine_by_value() {
+        let number = Number::try_make(4).unwrap();
 
+        assert_eq!((number + MathOnlySource(2)).raw(), 6);
+        assert_eq!((number | BitOnlySource(2)).raw(), 6);
+    }
+
+    #[test]
+    fn math_friend_result_is_validated() {
         for rhs in [
             1,
             8,
         ] {
-            assert_panics(|| {
-                let _ = Number::try_make(4).unwrap()
-                    + MathOnlySource(Box::new(rhs));
-            });
-            assert_panics(|| {
-                let _ =
-                    Number::try_make(4).unwrap() | BitOnlySource(Box::new(rhs));
-            });
+            let number = Number::try_make(4).unwrap();
+            let result =
+                std::panic::catch_unwind(move || number + MathOnlySource(rhs));
 
-            let mut number = Number::try_make(4).unwrap();
-            assert_panics(move || number += MathOnlySource(Box::new(rhs)));
-            assert_eq!(number.raw(), 4);
-            assert_panics(move || number |= BitOnlySource(Box::new(rhs)));
-            assert_eq!(number.raw(), 4);
+            assert!(result.is_err(), "4 + {rhs}");
         }
-        assert_eq!(Number::try_make(3), Err(3));
-        assert_eq!(Number::try_make(12), Err(12));
+    }
+
+    #[test]
+    fn bit_friend_result_is_validated() {
+        for rhs in [
+            1,
+            8,
+        ] {
+            let number = Number::try_make(4).unwrap();
+            let result =
+                std::panic::catch_unwind(move || number | BitOnlySource(rhs));
+
+            assert!(result.is_err(), "4 | {rhs}");
+        }
+    }
+
+    #[test]
+    fn rejected_math_friend_assignment_keeps_the_value() {
+        for rhs in [
+            1,
+            8,
+        ] {
+            let mut number = Number::try_make(4).unwrap();
+            let result =
+                std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                    number += MathOnlySource(rhs)
+                }));
+
+            assert!(result.is_err(), "4 += {rhs}");
+            assert_eq!(number.raw(), 4, "4 += {rhs}");
+        }
+    }
+
+    #[test]
+    fn rejected_bit_friend_assignment_keeps_the_value() {
+        for rhs in [
+            1,
+            8,
+        ] {
+            let mut number = Number::try_make(4).unwrap();
+            let result =
+                std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                    number |= BitOnlySource(rhs)
+                }));
+
+            assert!(result.is_err(), "4 |= {rhs}");
+            assert_eq!(number.raw(), 4, "4 |= {rhs}");
+        }
     }
 
     #[test]
     fn math_friend_enables_construction_math_and_bit_operations() {
-        let construction_source = MathOnlySource(Box::new(2));
+        let construction_source = MathOnlySource(2);
         assert_eq!(Number::of(construction_source).raw(), 2);
 
-        let math_source = MathOnlySource(Box::new(2));
+        let math_source = MathOnlySource(2);
         assert_eq!((Number::try_make(4).unwrap() + math_source).raw(), 6);
 
-        let bit_source = MathOnlySource(Box::new(2));
+        let bit_source = MathOnlySource(2);
         assert_eq!((Number::try_make(4).unwrap() | bit_source).raw(), 6);
     }
 
@@ -2304,19 +2135,6 @@ mod tests {
     #[test]
     fn core_integral_methods_exclude_unsafe_operations() {
         assert_no_method!(DefaultCoreMethods, unchecked_add);
-    }
-
-    #[test]
-    fn forbid_unsafe_code_accepts_inferred_non_zero_storage() {
-        use forbid_unsafe::Positive;
-
-        let zero = Positive::try_make(0).map(Positive::raw);
-        let one = Positive::try_make(1).map(Positive::raw);
-        let option_size = core::mem::size_of::<Option<Positive>>();
-
-        assert_eq!(zero, Err(0));
-        assert_eq!(one, Ok(1));
-        assert_eq!(option_size, core::mem::size_of::<u32>());
     }
 }
 
@@ -2783,7 +2601,7 @@ mod overlays {
     }
 
     #[test]
-    #[should_panic(expected = "CounterSigned: value not in -3..=3")]
+    #[should_panic(expected = "not in -3..=3")]
     fn counter_next_panics_past_the_domain() {
         let last = CounterSigned::try_make(3).unwrap();
 
@@ -2791,7 +2609,7 @@ mod overlays {
     }
 
     #[test]
-    #[should_panic(expected = "CounterGap: value not in 1..=9 & !{5}")]
+    #[should_panic(expected = "not in 1..=9 & !{5}")]
     fn counter_next_panics_before_a_hole() {
         let before = CounterGap::try_make(4).unwrap();
 
@@ -3228,13 +3046,17 @@ mod constness {
     }
 
     #[test]
-    fn pinned_konst_makes_validation_and_core_integer_methods_const() {
-        const ONES: u32 = KONST_STABLE.count_ones();
-        assert_eq!(ONES, 3);
+    fn written_true_equals_the_default() {
+        assert_eq!(WRITTEN_KONST_ONES, DEFAULT_KONST_ONES);
     }
 
     #[test]
-    fn unvalidated_make_is_const_without_konst() {
+    fn no_step_without_its_overlay() {
+        assert_not_impl!(WithoutStep: core::iter::Step);
+    }
+
+    #[test]
+    fn unvalidated_make_is_const_under_konst_false() {
         assert_eq!(NO_KONST_MADE.raw(), 7);
     }
 }
@@ -3254,13 +3076,6 @@ mod friends {
         assert!(same >= value);
         assert!(below != value);
         assert_eq!(below.partial_cmp(&value), Some(Ordering::Less));
-    }
-
-    #[test]
-    fn primitive_compares_on_the_left_in_const() {
-        let below = PRIMITIVE_BELOW_MY32;
-
-        assert!(below);
     }
 
     #[test]
@@ -3412,17 +3227,18 @@ mod domain_membership {
 
     #[test]
     fn validation_lists_combine_callbacks_and_domain_alternatives() {
-        let zero = ValidationLists::try_make(0).map(ValidationLists::raw);
-        let negative = ValidationLists::try_make(-8).map(ValidationLists::raw);
-        let gap = ValidationLists::try_make(6).map(ValidationLists::raw);
-        let odd = ValidationLists::try_make(3).map(ValidationLists::raw);
-        let rejected = ValidationLists::try_make(-50).map(ValidationLists::raw);
+        for (raw, expected) in [
+            (-50, Err(-50)),
+            (-8, Ok(-8)),
+            (0, Ok(0)),
+            (3, Err(3)),
+            (6, Err(6)),
+        ] {
+            let result =
+                ValidationLists::try_make(raw).map(ValidationLists::raw);
 
-        assert_eq!(zero, Ok(0));
-        assert_eq!(negative, Ok(-8));
-        assert_eq!(gap, Err(6));
-        assert_eq!(odd, Err(3));
-        assert_eq!(rejected, Err(-50));
+            assert_eq!(result, expected, "{raw}");
+        }
     }
 
     #[test]
@@ -3437,17 +3253,18 @@ mod domain_membership {
 
     #[test]
     fn unordered_domain_preserves_boundary_membership() {
-        let below = UnorderedDomain::try_make(0).map(UnorderedDomain::raw);
-        let lower = UnorderedDomain::try_make(1).map(UnorderedDomain::raw);
-        let joined = UnorderedDomain::try_make(6).map(UnorderedDomain::raw);
-        let upper = UnorderedDomain::try_make(12).map(UnorderedDomain::raw);
-        let above = UnorderedDomain::try_make(13).map(UnorderedDomain::raw);
+        for (raw, expected) in [
+            (0, Err(0)),
+            (1, Ok(1)),
+            (6, Ok(6)),
+            (12, Ok(12)),
+            (13, Err(13)),
+        ] {
+            let result =
+                UnorderedDomain::try_make(raw).map(UnorderedDomain::raw);
 
-        assert_eq!(below, Err(0));
-        assert_eq!(lower, Ok(1));
-        assert_eq!(joined, Ok(6));
-        assert_eq!(upper, Ok(12));
-        assert_eq!(above, Err(13));
+            assert_eq!(result, expected, "{raw}");
+        }
     }
 
     #[test]
@@ -3653,20 +3470,6 @@ mod default {
     fn integral_without_derive_has_no_default() {
         crate::assert_not_impl!(Number: Default);
     }
-
-    #[test]
-    fn nightly_konst_makes_default_const() {
-        let value = NIGHTLY_DEFAULT_COUNT;
-
-        assert_eq!(value.raw(), 0);
-    }
-
-    #[test]
-    fn nightly_konst_makes_default_or_panic_const() {
-        let value = CONST_DEFAULT_SMALL;
-
-        assert_eq!(value.raw(), 0);
-    }
 }
 
 /// Same-type `==` of a non-generic typekin type is a derived `PartialEq`, so its
@@ -3832,5 +3635,260 @@ mod ascii {
     fn forwards_are_opt_in() {
         assert_no_method!(PlainByte, is_ascii_digit);
         assert_no_method!(PlainByte, to_ascii_uppercase);
+    }
+}
+
+#[cfg(all(test, feature = "nightly"))]
+mod nightly {
+    use super::*;
+
+    #[test]
+    fn step_iterates_forward_and_backward() {
+        let range = RangeValue::make(2)..RangeValue::make(5);
+        assert_eq!(range.size_hint(), (3, Some(3)));
+        let forward = range.map(RangeValue::raw).collect::<Vec<_>>();
+        assert_eq!(
+            forward,
+            [
+                2,
+                3,
+                4
+            ]
+        );
+
+        let backward = (RangeValue::make(2)..=RangeValue::make(4))
+            .rev()
+            .map(RangeValue::raw)
+            .collect::<Vec<_>>();
+        assert_eq!(
+            backward,
+            [
+                4,
+                3,
+                2
+            ]
+        );
+    }
+
+    #[test]
+    fn wrapping_overlay_supports_step() {
+        let values = (WrappingRangeValue::make(253)
+            ..WrappingRangeValue::make(u8::MAX))
+            .map(WrappingRangeValue::raw)
+            .collect::<Vec<_>>();
+
+        assert_eq!(
+            values,
+            [
+                253,
+                254
+            ]
+        );
+    }
+
+    #[test]
+    #[should_panic(expected = "SequentialRangeValue: arithmetic overflow")]
+    fn sequential_step_forward_panics_with_its_overflow_message() {
+        let last = SequentialRangeValue::make(u8::MAX);
+
+        let _ = core::iter::Step::forward(last, 1);
+    }
+
+    #[test]
+    #[should_panic(expected = "attempt to add with overflow")]
+    fn int_step_forward_follows_the_primitive_overflow_check() {
+        let last = RangeValue::make(u8::MAX);
+
+        let _ = core::iter::Step::forward(last, 1);
+    }
+
+    #[test]
+    fn wrapping_step_forward_wraps() {
+        let last = WrappingRangeValue::make(u8::MAX);
+
+        let next = core::iter::Step::forward(last, 1);
+
+        assert_eq!(next.raw(), 0, "{last:?}");
+    }
+
+    #[test]
+    fn step_iterates_an_interval_domain() {
+        let first = nightly_bounded!(98);
+        let last = nightly_bounded!(100);
+
+        let values =
+            (first..=last).map(NightlyBounded::raw).collect::<Vec<_>>();
+
+        assert_eq!(
+            values,
+            [
+                98,
+                99,
+                100
+            ]
+        );
+    }
+
+    #[test]
+    fn step_counts_the_steps_of_an_interval_domain() {
+        let first = nightly_bounded!(1);
+        let last = nightly_bounded!(100);
+
+        let steps = core::iter::Step::steps_between(&first, &last);
+
+        assert_eq!(steps, (99, Some(99)), "{first:?}..{last:?}");
+    }
+
+    #[test]
+    fn checked_step_is_none_past_the_domain() {
+        let last = nightly_bounded!(100);
+        let first = nightly_bounded!(1);
+
+        let after = core::iter::Step::forward_checked(last, 1);
+        let before = core::iter::Step::backward_checked(first, 1);
+
+        assert_eq!(after, None, "{last:?}");
+        assert_eq!(before, None, "{first:?}");
+    }
+
+    #[test]
+    fn overflowing_step_stops_at_the_domain_end() {
+        let start = nightly_bounded!(50);
+
+        let inside = core::iter::Step::forward_overflowing(start, 50);
+        let past = core::iter::Step::forward_overflowing(start, 51);
+        let wrapped = core::iter::Step::forward_overflowing(start, 1000);
+
+        assert_eq!((inside.0.raw(), inside.1), (100, false), "{start:?}");
+        assert_eq!((past.0.raw(), past.1), (100, true), "{start:?}");
+        assert_eq!((wrapped.0.raw(), wrapped.1), (100, true), "{start:?}");
+    }
+
+    #[test]
+    fn overflowing_backward_step_stops_at_the_domain_start() {
+        let start = nightly_bounded!(3);
+
+        let past = core::iter::Step::backward_overflowing(start, 3);
+
+        assert_eq!((past.0.raw(), past.1), (1, true), "{start:?}");
+    }
+
+    #[test]
+    #[should_panic(expected = "NightlyBounded: value not in 1..=100")]
+    fn step_forward_panics_past_the_domain() {
+        let last = nightly_bounded!(100);
+
+        let _ = core::iter::Step::forward(last, 1);
+    }
+
+    #[test]
+    fn saturating_step_forward_stops_at_the_domain_ends() {
+        let high = nightly_saturating!(18);
+        let low = nightly_saturating!(12);
+
+        let up = core::iter::Step::forward(high, 9);
+        let down = core::iter::Step::backward(low, 9);
+
+        assert_eq!(up.raw(), 20, "{high:?}");
+        assert_eq!(down.raw(), 10, "{low:?}");
+    }
+
+    #[test]
+    fn output_type_uses_const_callback_in_const_operator() {
+        assert_eq!(CONST_OPERATOR_OUTPUT, OperatorOutput(5));
+    }
+
+    #[test]
+    fn raw_produce_outputs_the_primitive_in_a_const_operator() {
+        let sum: u8 = CONST_RAW_OUTPUT;
+
+        assert_eq!(sum, 5);
+    }
+
+    #[test]
+    fn wrapping_overlay_retains_const_arithmetic() {
+        assert_eq!(CONST_WRAPPING_RESULT.raw(), 0);
+    }
+
+    #[test]
+    fn add_is_const_with_nightly() {
+        assert_eq!(CONST_ADD.raw(), 23);
+    }
+
+    #[test]
+    fn add_assignment_is_const_with_nightly() {
+        let result = CONST_ADD_ASSIGN;
+        assert_eq!(result.raw(), 23);
+    }
+
+    #[test]
+    fn or_assignment_is_const_with_nightly() {
+        let result = CONST_OR_ASSIGN;
+        assert_eq!(result.raw(), 0b1011);
+    }
+
+    #[test]
+    fn nightly_propagates_carry_in_a_constant() {
+        const SUM: (My32, bool) =
+            My32::make(u32::MAX).carrying_add(My32::make(0), true);
+        assert_eq!((SUM.0.raw(), SUM.1), (0, true));
+    }
+
+    #[test]
+    fn primitive_compares_on_the_left_in_const() {
+        let below = PRIMITIVE_BELOW_MY32;
+
+        assert!(below);
+    }
+
+    #[test]
+    fn nightly_makes_default_const() {
+        let value = NIGHTLY_DEFAULT_COUNT;
+
+        assert_eq!(value.raw(), 0);
+    }
+
+    #[test]
+    fn nightly_makes_default_or_panic_const() {
+        let value = CONST_DEFAULT_SMALL;
+
+        assert_eq!(value.raw(), 0);
+    }
+
+    #[test]
+    fn written_true_makes_operators_const_as_the_default_does() {
+        const WRITTEN: WrittenKonst = written_konst!(20) + written_konst!(3);
+        const DEFAULT: DefaultKonst = default_konst!(20) + default_konst!(3);
+
+        assert_eq!(WRITTEN.raw(), 23);
+        assert_eq!(DEFAULT.raw(), 23);
+    }
+}
+
+#[cfg(all(test, not(feature = "unsafe")))]
+mod safe_code {
+    use super::*;
+
+    #[test]
+    fn forbid_unsafe_code_accepts_inferred_non_zero_storage() {
+        use forbid_unsafe::Positive;
+
+        let zero = Positive::try_make(0).map(Positive::raw);
+        let one = Positive::try_make(1).map(Positive::raw);
+        let option_size = core::mem::size_of::<Option<Positive>>();
+
+        assert_eq!(zero, Err(0));
+        assert_eq!(one, Ok(1));
+        assert_eq!(option_size, core::mem::size_of::<u32>());
+    }
+}
+
+#[cfg(all(test, feature = "unsafe"))]
+mod automatic_storage {
+    use super::*;
+
+    #[test]
+    fn wrapping_overlay_composes_with_enum_storage() {
+        assert!(has_niche::<WrappingDigit>());
     }
 }

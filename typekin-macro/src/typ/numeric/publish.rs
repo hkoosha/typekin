@@ -23,6 +23,7 @@ use crate::machinery::values::{
 };
 use crate::typ::numeric::friend_proofs::of_sign;
 use crate::typ::numeric::maker::Maker;
+use crate::typ::numeric::storage::generates_unsafe;
 
 impl Maker {
     /// The impl of `IntKin`. If `unsafe` code is allowed, the type also
@@ -31,7 +32,6 @@ impl Maker {
         &self,
         extremes: Option<&DomainConsts>,
     ) -> TokenStream {
-        let cfg = &self.ctx.cfg;
         let el = &self.el;
         let of_sign = of_sign(self.repr().is_signed());
         let domain = quote! { ::typekin::proof::IntDomain };
@@ -50,7 +50,7 @@ impl Maker {
                     #dsl
                     .with_declaration(#hash)
             };
-            if !cfg.generates_unsafe(self.el) {
+            if !generates_unsafe(self.el) {
                 return value;
             }
             // Only the promise is in the `unsafe` block, not your own

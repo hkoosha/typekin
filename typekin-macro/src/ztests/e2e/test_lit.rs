@@ -219,6 +219,8 @@ mod tests {
 
 #[cfg(test)]
 mod text {
+    use typekin::prelude::*;
+
     use crate::fx_lit::chips::{
         ChipName,
         chip_name,
@@ -324,17 +326,10 @@ mod text {
     }
 
     #[test]
-    fn konst_none_leaves_the_text_literal_name_free() {
+    fn konst_false_leaves_the_text_literal_name_free() {
         let runtime = runtime_text!();
 
         assert_eq!(runtime, "caller's runtime_text!");
-    }
-
-    #[test]
-    fn parsed_leaves_the_literal_name_free() {
-        let parsed = parsed_text!();
-
-        assert_eq!(parsed, "caller's parsed_text!");
     }
 
     #[test]
@@ -342,5 +337,17 @@ mod text {
         let plain = plain_text!();
 
         assert_eq!(plain, "caller's plain_text!");
+    }
+}
+
+#[cfg(all(test, not(feature = "nightly")))]
+mod stable_text {
+    use super::*;
+
+    #[test]
+    fn parsed_leaves_the_literal_name_free() {
+        let parsed = parsed_text!();
+
+        assert_eq!(parsed, "caller's parsed_text!");
     }
 }

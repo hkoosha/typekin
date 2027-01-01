@@ -46,26 +46,20 @@ mod ztests;
 ///
 /// # Configuration
 ///
-/// - `konst = none | stable_1_97 | stable_1_101 | nightly` selects a
-///   compiler baseline for the whole declaration. Omit it for the highest
-///   supported stable level at typekin's minimum Rust version (currently
-///   1.101). An explicit pin stays fixed when that minimum rises. Neither the
-///   build toolchain nor Cargo features advance the selection.
-///   - `stable_1_97` (Rust 1.97 or newer): constant validation, `try_make`,
-///     counter successors and primitive forwards such as `rotate_left` and
-///     `pow`. Operators and friend construction remain runtime calls.
-///     Rust 1.98 through 1.100 add no further supported constant calls.
-///   - `stable_1_101` (Rust 1.101 or newer): also `funnel_shl` and
-///     `funnel_shr`.
-///   - `none`: disable configurable constness, including configurable reads,
+/// - `konst = true | false` (default `true`): whether generated code can run
+///   in constants, for the whole declaration.
+///   - `true`: every call is `const` that typekin's minimum Rust version
+///     (1.101) supports: constant validation, `try_make`, counter successors,
+///     and primitive forwards such as `rotate_left`, `pow`, and `funnel_shl`.
+///     Operators and friend construction remain runtime calls. With
+///     `typekin`'s `nightly` feature, const traits, operators, friendship, and
+///     nightly primitives are `const` too (`total_cmp` with `const_cmp`,
+///     unsigned carry/borrow methods with `const_unsigned_bigint_helpers`);
+///     the crate then needs the corresponding Rust feature gates.
+///   - `false`: disable configurable constness, including configurable reads,
 ///     for example when validation calls a runtime function. Numeric `raw`,
 ///     unvalidated `make` and `try_make`, required constants, and compile-time
 ///     proofs remain. Typekin never downgrades a call to fit a callback.
-///   - `nightly`: also enable const traits, operators, friendship and
-///     supported nightly primitives (including `total_cmp` with `const_cmp`
-///     and unsigned carry/borrow methods with `const_unsigned_bigint_helpers`).
-///     Enable the corresponding Rust feature gates and, in facet mode,
-///     `typekin/facet_nightly`. This does not enable `with = nightly`.
 /// - `domain = SET`, `domain = FUNCTIONS`, or `domain = SET & FUNCTIONS`, and
 ///   `error = () | Name`. `SET` combines ranges, rosters (`{1, 3}`), multiples (`mul(3)`), and
 ///   integer functions (`abs in ..=3`, `abs !in ..=3`, `count_ones in {1}`,
@@ -78,21 +72,16 @@ mod ztests;
 /// - `mapped = SPEC | [SPEC, ...]`, where `SPEC` is
 ///   `[CAPABILITY + ... for] function(Type)`: any other type, whose values
 ///   are always checked (below)
-/// - `with = FLAG | [FLAG, ...]` and `without = FLAG | [FLAG, ...]`;
-///   `with = nightly` permits every nightly-only item that is no constness
-///   (`konst = nightly` stays separate): the `step` overlay,
-///   `storage = pattern`, and for floats `core::fNN::math`
+/// - `with = FLAG | [FLAG, ...]` and `without = FLAG | [FLAG, ...]`
 /// - `without = external`: use the inline expansion mode (below)
 /// - `produce = CALLBACK(_) -> Type`: operators output `CALLBACK(raw)`, the
 ///   raw result, computed with the slot's arithmetic but never validated as
 ///   `Self` (a point's difference need not be a position); the target
 ///   validates. `produce = P`, the type's primitive (`produce = f64`),
 ///   outputs the raw result itself
-/// - `overlay = OVERLAY | [OVERLAY, ...]`
+/// - `overlay = OVERLAY | [OVERLAY, ...]`: what the type does, and how it
+///   stores its value (below)
 /// - `tree = NODE | [NODE | without = FLAGS, ...]`
-/// - `unsafe = allow | deny` (default `deny`, below)
-/// - `storage = default | enum | narrow | niche | pattern`: what the private
-///   value field holds (below)
 /// - `round = half_away | floor | ceil`: how `Rescale` friends round
 /// - `prove = OP | [OP, ...]`: operations that must be proven closed over the
 ///   domain (or, by enumeration, over the functions of a domain with at most
@@ -104,8 +93,16 @@ mod ztests;
 /// - `noun = "words"` and `message = "words"`: failure messages in your own
 ///   words (below)
 ///
+/// Two Cargo features of `typekin` change the generated code of every
+/// typekin type in the build, since Cargo unifies features: `unsafe` lets it
+/// use `unsafe` code (below), and `nightly` lets it use what only a nightly
+/// compiler has: constness (above), the `step` and `pattern_storage` overlays,
+/// and `math = core` for floats. Both are off by default.
+///
 /// `OVERLAY` is `int`, `circular`, `delta`, `sequential`, `wrapping`, `point`,
-/// `nominal`, `counter`, `limit`, `saturating`, `checked`, or `step`. An
+/// `nominal`, `counter`, `limit`, `saturating`, `checked`, `step`, or a
+/// storage overlay: `plain_storage`, `enum_storage`, `narrow_storage`,
+/// `niche_storage`, or `pattern_storage`. An
 /// overlay body accepts `with` and `without`. Overlays are layers over
 /// typekin's defaults, applied in order: for each setting an overlay either
 /// has a say (sets it on, off, or to a value) or has none (the layer below
@@ -166,8 +163,8 @@ mod ztests;
 /// step can fail.
 ///
 /// The `step` overlay implements the nightly `core::iter::Step`, so ranges
-/// of the type iterate (the crate needs `#![feature(step_trait)]` and the
-/// type `with = nightly`). Like `checked` it selects no arithmetic and
+/// of the type iterate. It needs `typekin`'s `nightly` feature, and the crate
+/// `#![feature(step_trait)]`. Like `checked` it selects no arithmetic and
 /// stands beside any other overlay. A domain must be one interval at every
 /// pointer width: a step past it is `None` from `forward_checked`, the end
 /// with the overflow flag from `forward_overflowing`, and from `forward`
@@ -266,9 +263,9 @@ mod ztests;
 ///   forwards to them wherever that costs no constness on stable: every
 ///   function that is `const` on stable without the facet crate stays an
 ///   inherent `const fn`. It needs `typekin`'s `facet` feature, on by default.
-/// - **Facet, nightly** (`konst = nightly`): uses `const` facet traits
-///   (`typekin`'s `facet_nightly` feature). A constant call stays inherent
-///   when the corresponding trait is not const.
+/// - **Facet, nightly** (`typekin`'s `nightly` feature, unless
+///   `konst = false`): uses `const` facet traits. A constant call stays
+///   inherent when the corresponding trait is not const.
 /// - **Inline** (`without = external`): the inline expansion, which names no
 ///   `typekin-facet` item.
 ///
@@ -327,7 +324,7 @@ mod ztests;
 /// that rejects the value. They run the checks again to find it, so
 /// validation itself pays nothing. For a function that has changed its
 /// answer since, `Display` lists every check, as `message()` always does.
-/// Under `konst = none`, functions need not be `const fn`, so a second run
+/// Under `konst = false`, functions need not be `const fn`, so a second run
 /// cannot tell several of them apart: `Display` then names only the set or
 /// lists every check, and there is no `rejected_by()`.
 ///
@@ -384,7 +381,7 @@ mod ztests;
 /// `impl Make for Percent` reads. A `friend` is a primitive, or a type that
 /// publishes its domain (`IntKin`), as every typekin type does. Its value is
 /// its `raw()`. Anything else is a compile error. Only a type that also
-/// vouches for its domain, as typekin types do under `unsafe = allow`,
+/// vouches for its domain, as typekin types do with the `unsafe` feature,
 /// skips a check; any other is checked like a `mapped` one. For any other type, such as `Duration`, name a
 /// function under `mapped`:
 ///
@@ -561,50 +558,52 @@ mod ztests;
 /// ```
 ///
 /// Storage: the private field is `NonZero` when the domain excludes zero
-/// (`without = non_zero` keeps the primitive). Without a `storage` key and
-/// under `unsafe = allow`, a private validated field whose domain hull
+/// (`without = non_zero` keeps the primitive), and the primitive otherwise.
+/// With the `unsafe` feature, a private validated field whose domain hull
 /// holds at most 256 values at every pointer width, narrower than the raw
-/// type, is stored as a generated `{Type}Storage` enum, so rustc knows the
-/// range; `size_of` is unchanged. `storage` chooses instead:
+/// type, is stored as a generated `{Type}Storage` enum instead, so rustc knows
+/// the range; `size_of` is unchanged. A storage overlay chooses instead. It
+/// has a say on nothing else, so it stands beside any other overlay
+/// (`overlay = [sequential, niche_storage]`), and the last one wins:
 ///
-/// - `storage = default`: the primitive, or `NonZero` for a domain without
+/// - `plain_storage`: the primitive, or `NonZero` for a domain without
 ///   zero; never an enum.
-/// - `storage = enum`: the enum, also under `unsafe = deny`, up to
+/// - `enum_storage`: the enum, also without the `unsafe` feature, up to
 ///   256 values.
-/// - `storage = narrow`: the narrowest primitive of the same signedness that
-///   holds the hull, which changes `size_of`; under `unsafe = allow`,
+/// - `narrow_storage`: the narrowest primitive of the same signedness that
+///   holds the hull, which changes `size_of`; with the `unsafe` feature,
 ///   where the hull holds at most 256 values, an enum over that
-///   primitive, so `Option<W>` keeps the size of `W` too.
-/// - `storage = niche` and `storage = pattern` (below).
+///   primitive, so `Option<W>` can keep the size of `W` too.
+/// - `niche_storage` and `pattern_storage` (below).
 ///
 /// `raw()` always returns the declared primitive. `AsRef<raw>` exists on
 /// primitive and `NonZero` storage; an explicit `with = as_ref` beside any other
-/// storage, the automatic enum included, is an error: `storage = default`
+/// storage, the automatic enum included, is an error: `plain_storage`
 /// keeps the primitive.
 ///
 /// Two opt-in storages give `Option<W>` the size of `W` where the domain
 /// leaves a value out; each needs a private field and generated field
 /// access, and has no `AsRef<raw>`:
 ///
-/// - `storage = niche`: a domain that admits 0 and excludes some value
+/// - `niche_storage`: a domain that admits 0 and excludes some value
 ///   at every pointer width (one without 0 is `NonZero` already) is stored
 ///   in `NonZero` with an excluded value moved onto 0: `!raw` when unsigned
 ///   `MAX` or signed `-1` is excluded, `raw ^ MIN` when signed `MIN` is,
 ///   else `raw.wrapping_sub(e)` for the excluded `e` past the hull or next
 ///   to a hole, per pointer width where that differs. Reads decode and
 ///   writes encode, one instruction each (comparisons are free under `!`
-///   and `^ MIN`); `Option<Option<W>>` stays wider. Under `unsafe =
-///   deny` writes test `NonZero::new`. Bitflag value types take it through
-///   their nested `integral = [storage = niche]`.
-/// - `storage = pattern`: the field is `core::pat::pattern_type!(raw is
+///   and `^ MIN`); `Option<Option<W>>` stays wider. Without the `unsafe`
+///   feature writes test `NonZero::new`. Bitflag value types take it through
+///   their nested `integral = [overlay = niche_storage]`.
+/// - `pattern_storage`: the field is `core::pat::pattern_type!(raw is
 ///   lo..=hi)` over the domain's hull (one hull at every pointer width,
 ///   narrower than the raw type, any size), so rustc and LLVM know the range
 ///   with no decoding, and every value past the hull is a niche
 ///   (`Option<Option<W>>` keeps the size too). Pattern types are an incomplete
-///   nightly feature: the crate declaring the type needs
-///   `#![feature(pattern_types)]`, which typekin cannot enable, and the type
-///   `with = nightly`. Writes and
-///   reads `transmute` (U6): it needs `unsafe = allow`, writes after
+///   nightly feature: it needs `typekin`'s `nightly` feature, and the crate
+///   declaring the type `#![feature(pattern_types)]`, which typekin cannot
+///   enable. Writes and
+///   reads `transmute` (U6): it also needs the `unsafe` feature, writes after
 ///   validation test the hull only in debug builds, and bitflag value types
 ///   reject it. A pattern type implements no `PartialEq` and rustc cannot yet
 ///   derive `Clone` over one, so typekin writes `Clone` and `==` itself:
@@ -617,7 +616,7 @@ mod ztests;
 /// and `Within` all go through the decoded value.
 ///
 /// ```
-/// #[typekin::integral(domain = ..=4_000_000_000, storage = niche)]
+/// #[typekin::integral(domain = ..=4_000_000_000, overlay = niche_storage)]
 /// struct Reading(u32);
 ///
 /// fn main() {
@@ -631,30 +630,20 @@ mod ztests;
 /// `improper_ctypes` lints do not flag these types; pass the raw primitive
 /// across FFI and build with `try_make`.
 ///
-/// The default of `unsafe` comes from the declaring crate's level of the
-/// `unsafe_code` lint, as Cargo passes it to rustc: its
-/// `[lints.rust] unsafe_code` (or, with `[lints] workspace = true`, the
-/// workspace's `[workspace.lints.rust]`), and lint flags in `RUSTFLAGS`. The
-/// level `allow` makes `unsafe = allow` the default for every typekin type in
-/// that crate; any other level, or none, keeps `deny`. The per-type key overrides it. A
-/// level written in the crate root (`#![allow(unsafe_code)]`) is invisible to
-/// the macro, so a crate that opts in uses the manifest table or the
-/// per-type key.
+/// Generated code is safe by default, and the type is unvouched, so targets
+/// of its friendships validate its values. `typekin`'s `unsafe` feature
+/// changes that for every typekin type of the build, dependencies included:
+/// one crate that enables it enables it for all. A library should leave it to
+/// the application.
 ///
-/// The environment variable `TYPEKIN_NO_UNSAFE=1`, set by whoever builds
-/// (CI, a certification build, or a workspace's `.cargo/config.toml`
-/// `[env]`), is a kill switch: every typekin type of every crate in that
-/// build, dependencies included, expands as `unsafe = deny`, over the
-/// per-type key and the manifest (precedence: the variable, key, manifest,
-/// `deny`). `1`, `true`, `TRUE`, and `True` turn it on; unset, `0`, `false`,
-/// `FALSE`, and `False` leave it off; any other value fails the build. Changing
-/// it rebuilds this crate. A per-type `unsafe = allow` is overridden, not
-/// an error; `storage = pattern` stays an error that names
-/// `TYPEKIN_NO_UNSAFE`. Narrow storage then loses its enum (`Option` may grow),
-/// and unchecked reads and arithmetic become checked. No type
-/// vouches in such a build, so every `friend` is checked like a `mapped` type.
+/// Whoever builds has the last word. The environment variable
+/// `TYPEKIN_NO_UNSAFE=1` (in CI, a certification build, or a workspace's
+/// `.cargo/config.toml` `[env]`) overrides the feature, and generated code
+/// stays safe. Unset and `0` have no effect; any other value fails the build.
+/// Changing it rebuilds this crate. `pattern_storage`, which has no safe form,
+/// is then an error that names the variable.
 ///
-/// Under `unsafe = allow`, integer generated code uses
+/// With the `unsafe` feature, integer generated code uses
 /// `unsafe` where it rests on a validation that has run or a proof, telling
 /// LLVM the domain (`assert_unchecked` on reads, `NonZero::new_unchecked`,
 /// `unchecked_add` for proven operations, `transmute` into enum and pattern
@@ -665,8 +654,6 @@ mod ztests;
 /// merely an invalid value. It also vouches for the type's published domain
 /// (its `IntKin` constant calls the `unsafe` `vouched()`), so `Within`,
 /// `Rescale`, `typekin`, and packed targets trust it.
-/// `unsafe = deny`, the default, generates only safe code and leaves the
-/// type unvouched, so those targets validate its values.
 /// Generated `unsafe` is reported at the type's name, so a crate with
 /// `#![forbid(unsafe_code)]` (or `deny`) rejects it there.
 ///
@@ -680,8 +667,7 @@ mod ztests;
 /// their own `count_ones` writes `without = core_bits` and defines the
 /// methods they need. The bit-access methods (`bit_access`; unsigned only)
 /// read the raw value in parts: `byte{i}`, `word{i}`, `dword{i}`, and
-/// `qword{i}`. Calling `funnel_shl` or `funnel_shr` (unsigned
-/// only) in a constant requires `konst = stable_1_101` or later.
+/// `qword{i}`. Only unsigned integers have `funnel_shl` and `funnel_shr`.
 ///
 /// The item and its field take doc comments and lint attributes (`allow`,
 /// `expect`, `warn`, `deny`, `forbid`). `#[derive]` of `Debug`, `PartialEq`,
@@ -702,7 +688,7 @@ mod ztests;
 /// `with = default_or_panic` (instead of the derive): `Default` validates
 /// zero at runtime and **panics** when validation rejects it. Without
 /// functions, or under `checked`, the flag is an error. Both are
-/// a `const impl` under `konst = nightly`, like the
+/// a `const impl` with the `nightly` feature, like the
 /// other trait impls; the caller then needs
 /// `#![feature(const_trait_impl, const_default)]`.
 ///
@@ -734,7 +720,7 @@ mod ztests;
 /// pointer width, including when cross-compiling:
 ///
 /// ```
-/// #[typekin::integral(konst = none)]
+/// #[typekin::integral(konst = false)]
 /// struct Wide(u64);
 ///
 /// let value = Wide::make(1u64 << 32);
@@ -752,7 +738,7 @@ mod ztests;
 /// ```compile_fail
 /// struct Source;
 /// fn convert(_: u16) -> u32 { 0 }
-/// #[typekin::integral(konst = none, mapped = Make for convert(Source))]
+/// #[typekin::integral(konst = false, mapped = Make for convert(Source))]
 /// struct Value(u32);
 /// # fn main() {}
 /// ```
@@ -760,22 +746,19 @@ mod ztests;
 /// ```compile_fail
 /// struct Source;
 /// fn convert(_: Source) -> u16 { 0 }
-/// #[typekin::integral(konst = none, mapped = Make for convert(Source))]
+/// #[typekin::integral(konst = false, mapped = Make for convert(Source))]
 /// struct Value(u32);
 /// # fn main() {}
 /// ```
 ///
-/// Const friendship (`konst = nightly`) also rejects a non-const function:
+/// Const friendship (the `nightly` feature) also rejects a non-const function:
 ///
 /// ```compile_fail
 /// #![feature(const_clone, const_cmp, const_convert, const_destruct)]
 /// #![feature(const_ops, const_trait_impl, const_unsigned_bigint_helpers, derive_const)]
 /// struct Source;
 /// fn convert(_: Source) -> u32 { 0 }
-/// #[typekin::integral(
-///     konst = nightly,
-///     mapped = Make for convert(Source),
-/// )]
+/// #[typekin::integral(mapped = Make for convert(Source))]
 /// struct Value(u32);
 /// # fn main() {}
 /// ```
@@ -825,8 +808,7 @@ pub fn integral(
 /// - `overlay` takes only `int`, `point`, and `checked`.
 /// - `prove` is rejected, and so are the integer-only flags (`proven`,
 ///   `non_zero`, the integer `core_*` groups, `core_ascii`, `bit_access`,
-///   the bitwise operators, binary/octal/hex formatting), and `storage`
-///   other than `default`.
+///   the bitwise operators, binary/octal/hex formatting).
 /// - `domain` uses float constants (`0.0..=1.0 & !{0.5} & is_finite`).
 ///   Ranges, rosters, and multiples reject NaN; their complements (`!{0.5}`)
 ///   admit it. Values keep the sign of zero: `-0.0 == 0.0`, but
@@ -837,10 +819,10 @@ pub fn integral(
 ///   [`normalized_float`] to reject NaN and store `-0.0` as `+0.0`, or
 ///   [`total_float`] to order all bit patterns, including NaNs.
 /// - `math = core | std` selects where `floor`, `sqrt`, … come from in
-///   domains and the `float_math` API: `std` uses inherent methods.
-///   `with = nightly` instead uses `core::fNN::math` (no_std,
-///   `#![feature(core_float_math)]`) and turns on `float_math`; `math` beside
-///   it is an error.
+///   domains and the `float_math` API, and turns `float_math` on: `std` uses
+///   inherent methods; `core` uses `core::fNN::math` (no_std,
+///   `#![feature(core_float_math)]`) and needs `typekin`'s `nightly` feature.
+///   Without `math` there are only the functions of stable `core`.
 /// - `Math` friends grant `Make` and arithmetic only; `Bit` is rejected.
 ///   `Within for Source` takes a float source of the same primitive kind,
 ///   an `f32` source into an `f64` target, or an integer source whose every
@@ -850,8 +832,8 @@ pub fn integral(
 ///   refutation names the first inexact value. Typekin computes a float
 ///   only where the conversion is exact: an `f64` source into `f32` is an
 ///   error, floats take no `Rescale`, and an integer target rejects a float
-///   `Within` source. `unsafe` decides only whether the type
-///   vouches for its published domain (and U8), as for `text` and `packed`.
+///   `Within` source. The `unsafe` feature decides only whether the type
+///   vouches for its published domain (U8), as for `text` and `packed`.
 /// - Floats add `Neg`, `LowerExp`/`UpperExp`, `Sum`/`Product` (one validation
 ///   per call), `core_float` methods, and exact float-to-integer `try_into_*`.
 /// - `without = core_float` and `without = float_math` remove those groups,
@@ -878,7 +860,7 @@ pub fn integral(
 /// ```
 ///
 /// ```
-/// #[typekin::ieee_float(konst = none)]
+/// #[typekin::ieee_float(konst = false)]
 /// struct Meters(f64);
 ///
 /// let width = Meters::make(2.5);
@@ -889,7 +871,7 @@ pub fn integral(
 /// A domain without NaN and with at most one zero is totally ordered:
 ///
 /// ```
-/// #[typekin::ieee_float(konst = none, domain = 1.0..=10.0)]
+/// #[typekin::ieee_float(konst = false, domain = 1.0..=10.0)]
 /// struct Gain(f64);
 ///
 /// assert!(Gain::try_make(f64::NAN).is_err());
@@ -901,7 +883,7 @@ pub fn integral(
 /// Both zeros compare equal, yet keep their sign:
 ///
 /// ```
-/// #[typekin::ieee_float(konst = none, domain = 0.0..=1.0)]
+/// #[typekin::ieee_float(konst = false, domain = 0.0..=1.0)]
 /// struct Unit(f64);
 ///
 /// let negative = Unit::try_make(-0.0).unwrap();
@@ -912,7 +894,7 @@ pub fn integral(
 /// Conversions to integers are checked; `as` would round or saturate:
 ///
 /// ```
-/// #[typekin::ieee_float(konst = none)]
+/// #[typekin::ieee_float(konst = false)]
 /// struct Meters(f64);
 ///
 /// assert_eq!(Meters::make(4.0).try_into_u8(), Ok(4));
@@ -924,7 +906,7 @@ pub fn integral(
 /// `Ord` needs a private value field: a public one could store NaN.
 ///
 /// ```compile_fail
-/// #[typekin::ieee_float(konst = none, domain = 1.0..=10.0, with = ord)]
+/// #[typekin::ieee_float(konst = false, domain = 1.0..=10.0, with = ord)]
 /// pub struct Exposed(pub f64);
 /// # fn main() {}
 /// ```
@@ -1314,8 +1296,8 @@ pub fn tree(
 ///
 /// # Configuration
 ///
-/// - `konst = none | stable_1_97 | stable_1_101 | nightly`, as in [`integral`], also
-///   applies to the value type. Even under `none`, functions in the nested
+/// - `konst = true | false`, as in [`integral`], also
+///   applies to the value type. Even under `false`, functions in the nested
 ///   `domain` must be `const fn` to validate the named flag constants.
 /// - `value_name = Ident` (default `{Enum}Value`)
 /// - `serde = auto | name | value`: `Serialize` and `Deserialize` for the
@@ -1329,20 +1311,18 @@ pub fn tree(
 ///   (off by default)
 /// - `integral = [INTEGRAL_CONFIGURATION]`
 /// - `tree = NODE | [NODE | without = FLAGS, ...]`
-/// - `unsafe = allow | deny`, `noun = "words"`, and `message = "words"`
-///   (root only; forwarded to the value type, whose failure messages they
-///   word as in [`integral`])
+/// - `noun = "words"` and `message = "words"` (root only; forwarded to the
+///   value type, whose failure messages they word as in [`integral`])
 ///
 /// The bracketed `integral`
-/// configuration accepts default-overlay integral validation, friend,
-/// flag, and accessor settings; it rejects `overlay`,
+/// configuration accepts integral validation, friend, flag, accessor, and
+/// storage settings; of the overlays it takes only `plain_storage` (the
+/// default), `enum_storage`, and `niche_storage`, and it rejects
 /// `produce`, `tree`, and nonzero storage: the value type has no `Neg`,
 /// since the complement of a set of flags is `!`, no `+`, `-`, `*`, `/`, or
 /// `%` (nor their assignments), no conversions to `f32` or `f64`, and of
 /// the `core_*` groups only `core_bits` (the others, `core_ascii`
-/// included, are errors in `integral = [..]`); its shifts stay. Its
-/// `storage` is `default` unless `storage = enum` or `storage = niche` asks
-/// otherwise; `narrow` and `pattern` are errors. Its `error = Name` names
+/// included, are errors in `integral = [..]`); its shifts stay. Its `error = Name` names
 /// the value type's error enum, and the value type's `FromStr` fails with
 /// `{Value}ParseError`; the enum's `FromStr` keeps `()`.
 /// A value type is always `Clone` and `Copy`; its nested `with` and
@@ -1391,16 +1371,13 @@ pub fn bitflag(
 ///
 /// # Configuration
 ///
-/// - `konst = none | stable_1_97 | stable_1_101 | nightly`, as in [`integral`]. `none`
+/// - `konst = true | false`, as in [`integral`]. `false`
 ///   allows runtime field validation but does not disable field fit proofs.
 /// - `value_name = Ident` (default `{Type}Values`)
 /// - `error = () | Name`: `Name` replaces the raw value in `try_make`'s error
 ///   with a generated enum, as in [`integral`]
 /// - `noun = "words"` and `message = "words"`: the failure messages' words,
 ///   as in [`integral`]
-/// - `unsafe = allow | deny` (default `deny`, or from the crate's
-///   manifest, as in [`integral`]): whether the record vouches for its
-///   published domain, its `IntKin` constant's one `unsafe`
 /// - `with = FLAG | [FLAG, ...]` and `without = FLAG | [FLAG, ...]`: `debug`,
 ///   `eq`, `hash`, `values_struct`, and `external` (on by default), `non_zero`,
 ///   `ord`, and `serde` (off by default)
@@ -1479,8 +1456,8 @@ pub fn packed(
 ///   the owner is built, without Serde's `rc` feature), and a non-`const`
 ///   `Default`; no edits, no `capacity`, no `EMPTY`. An `Arc<str>` clone
 ///   shares the allocation, and its reads are not `const`.
-/// - `&'static str`: `Copy`, `EMPTY`, and `try_make` `const` by default
-///   (`konst = stable_1_97`), so the literal macro
+/// - `&'static str`: `Copy`, `EMPTY`, and `try_make` `const` by default,
+///   so the literal macro
 ///   yields a constant; no `FromStr`, `try_from_str`, `TryFrom<&str>`,
 ///   `TryFrom<String>`, or `Deserialize` (the
 ///   input does not live for `'static`): `with = serde` generates
@@ -1488,11 +1465,11 @@ pub fn packed(
 ///
 /// What an owner cannot have is off by default; asking for it (`with =
 /// from_str`) is an error, and `konst` makes `const` only what the owner
-/// can. At `stable_1_97`, unvalidated `try_make` can move any owner. A
+/// can. By default, unvalidated `try_make` can move any owner. A
 /// validated owned text may have to drop a rejected value, so construction
 /// is not const on stable even when a literal is checked at compile time.
 /// Where `try_make` is const, functions in the `domain` must be `const fn` and
-/// `parsed` is an error. Use `konst = none` for runtime validation. A `typekin`
+/// `parsed` is an error. Use `konst = false` for runtime validation. A `typekin`
 /// friend converts the source's value to the target's owner: moved for the
 /// same owner, else copied or converted by `From`; a `&'static str` target
 /// of an owned source fails to compile.
@@ -1531,8 +1508,8 @@ pub fn packed(
 ///
 /// # Configuration
 ///
-/// - `std = bool` and `konst = none | stable_1_97 | stable_1_101 | nightly`, as in
-///   [`integral`]. `none` also turns off the literal macro.
+/// - `std = bool` and `konst = true | false`, as in
+///   [`integral`]. `konst = false` also turns off the literal macro.
 /// - `domain = {"literal", ...}`, or your own functions joined by `&`:
 ///   `domain = self::is_slug(_) & self::is_free(_)`; `domain = _` is every
 ///   text, the same as no `domain`
@@ -1545,10 +1522,6 @@ pub fn packed(
 /// - `friend = Make for Type | [Make for Type, ...]`: other text types
 /// - `mapped = Make for function(Type) | [Make for function(Type), ...]`: any
 ///   other type, whose text is always checked
-/// - `unsafe = allow | deny` (default `deny`, or from the crate's
-///   manifest, as in [`integral`]): only whether the type vouches for the domain it publishes, its `TextKin` constant's one
-///   `unsafe`; text generates no other `unsafe`. Under `deny` it does not,
-///   and as a `friend` its text is checked again
 /// - `with = FLAG | [FLAG, ...]` and `without = FLAG | [FLAG, ...]`
 /// - `tree = NODE | [NODE | without = FLAGS, ...]`
 /// - `lit_name = IDENT` and `lit_path = crate::PATH::Type` for the literal
@@ -1639,7 +1612,7 @@ pub fn packed(
 /// an inline `const` block instead, which only a build evaluates. Functions
 /// in the `domain` leave it off: `with = lit_macro` turns it on, and each
 /// must then be a `const fn`. With `parsed` (`FromStr` is not `const`) or
-/// `konst = none` the flag is an error.
+/// `konst = false` the flag is an error.
 ///
 /// ```
 /// #[typekin::text(len = 1..=8, chars = ascii_lowercase)]
@@ -1756,7 +1729,7 @@ pub fn packed(
 /// the derive): `Default` runs them on `""` and **panics** when they
 /// reject it. There is no `EMPTY`. Without functions the flag is an error:
 /// typekin decides `""` at expansion there. Both `Default` impls are
-/// `const` under `konst = nightly` (nightly:
+/// `const` with the `nightly` feature (and
 /// `#![feature(const_trait_impl, const_default)]`).
 ///
 /// ```

@@ -24,7 +24,7 @@ sources:
   `Neg`/`abs`'s structural proofs don't depend on the flag. Proven results construct through `make_proven`, which skips
   validation in release builds, and a proof also removes
   checks the domain makes impossible (`check_free`: `sequential`'s overflow tests and its `Neg` test), so a wrong proof
-  stores an invalid value, or reaches undefined behavior under `unsafe = allow`: keep proofs sound
+  stores an invalid value, or reaches undefined behavior with the `unsafe` feature: keep proofs sound
   over-approximations, keep the exhaustive `u8`/`i8` soundness tests and the prover verification of
   `src/ztests/unit/t_domain_prover.rs` (every domain of one and two intervals of narrow types against a reference
   evaluator on Rust's own arithmetic, sampled wide types; ADR 0005), and keep `make_proven`'s `debug_assert!`. A proof for
@@ -36,7 +36,7 @@ sources:
 - `prove` entries over callbacks are proven by enumeration (E28–E29 below) where there are at most 256 values to
   try at every pointer width (`Maker::enumeration_candidates`): the members of the domain's set without its callbacks
   (`ValidationCfg::set_form`), or else every value of the primitive, which only `u8` and `i8` have few enough of. The
-  type must also own its value field and validate in constants (`validation_konst`: a stable milestone or `nightly`),
+  type must also own its value field and validate in constants (`validation_konst`: `konst = true`),
   without the `checked` overlay (`Maker::enumerable`). A right-hand side of any primitive value (`Operand::Every`,
   `bitand(u8)`) is enumerated on `u8` and `i8` only (`Maker::enumerates`). The hidden constant `CLOSURE_VALUES` of the
   carrier holds the candidates that validation accepts (`closure::Values`, per pointer width); each listed entry becomes

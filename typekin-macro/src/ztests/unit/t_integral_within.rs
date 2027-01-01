@@ -34,21 +34,6 @@ mod expand {
         assert!(expansion.is_err(), "{config}: {source}");
         return expansion.unwrap_err().to_string();
     }
-
-    /// The text from `start` up to the next `# [inline (always)]`.
-    pub(crate) fn body_from<'a>(
-        expansion: &'a str,
-        start: &str,
-    ) -> &'a str {
-        let at = expansion
-            .find(start)
-            .unwrap_or_else(|| panic!("no {start}: {expansion}"));
-        let rest = &expansion[at..];
-        let end = rest[start.len()..]
-            .find("# [inline (always)]")
-            .map_or(rest.len(), |it| it + start.len());
-        return &rest[..end];
-    }
 }
 
 /// One test per `Within` diagnostic typekin reports during expansion.
@@ -69,19 +54,19 @@ mod diagnostics {
     }
 
     #[test]
-    fn self_friend_is_rejected() {
-        let config = "friend = Within for Self";
-        let error = error(config, "pub struct Byte(u16);");
+    fn the_type_itself_is_rejected() {
+        for name in [
+            "Byte",
+            "Self",
+        ] {
+            let config = format!("friend = Within for {name}");
+            let error = error(&config, "pub struct Byte(u16);");
 
-        assert_eq!(error, "a type is always within itself; remove this friend");
-    }
-
-    #[test]
-    fn own_name_friend_is_rejected() {
-        let config = "friend = Within for Byte";
-        let error = error(config, "pub struct Byte(u16);");
-
-        assert_eq!(error, "a type is always within itself; remove this friend");
+            assert_eq!(
+                error, "a type is always within itself; remove this friend",
+                "{config}",
+            );
+        }
     }
 
     #[test]
@@ -186,7 +171,7 @@ mod primitives {
     #[test]
     fn non_const_callback_target_cannot_prove_an_eight_bit_source() {
         let config =
-            "konst = none, domain = self::is_odd(_), friend = Within for u8";
+            "konst = false, domain = self::is_odd(_), friend = Within for u8";
         let error = error(config, "pub struct Odd(u16);");
 
         assert_eq!(
@@ -213,10 +198,7 @@ mod primitives {
 /// where they are forced, and the constants sources publish.
 #[cfg(test)]
 mod tokens {
-    use super::expand::{
-        body_from,
-        expanded,
-    };
+    use super::expand::expanded;
 
     #[test]
     fn make_constructs_through_the_proven_constructor() {
@@ -284,21 +266,6 @@ mod tokens {
     }
 
     #[test]
-    fn proven_constructor_checks_in_debug_without_unsafe_when_denied() {
-        let config = "domain = 1.., unsafe = deny, friend = \
-            Within for Port";
-        let expansion = expanded(config, "pub struct Positive(u16);");
-        let body = body_from(
-            &expansion,
-            "fn within (raw : :: core :: primitive :: u16) -> Positive",
-        );
-
-        assert!(body.contains(":: core :: debug_assert !"), "{body}");
-        assert!(body.contains("NonZeroU16 :: new (raw)"), "{body}");
-        assert!(!body.contains("unsafe"), "{body}");
-    }
-
-    #[test]
     fn non_generic_target_forces_its_proof() {
         let config = "domain = ..=255, friend = Within for Percent";
         let expansion = expanded(config, "pub struct Byte(u16);");
@@ -338,5 +305,39 @@ mod tokens {
             3,
             "{config}: {expansion}"
         );
+    }
+}
+
+#[cfg(all(test, not(feature = "unsafe")))]
+mod unsafe_off {
+    use super::expand::expanded;
+
+    /// The text from `start` up to the next `# [inline (always)]`.
+    fn body_from<'a>(
+        expansion: &'a str,
+        start: &str,
+    ) -> &'a str {
+        let at = expansion
+            .find(start)
+            .unwrap_or_else(|| panic!("no {start}: {expansion}"));
+        let rest = &expansion[at..];
+        let end = rest[start.len()..]
+            .find("# [inline (always)]")
+            .map_or(rest.len(), |it| it + start.len());
+        return &rest[..end];
+    }
+
+    #[test]
+    fn proven_constructor_checks_in_debug() {
+        let config = "domain = 1.., friend = Within for Port";
+        let expansion = expanded(config, "pub struct Positive(u16);");
+        let body = body_from(
+            &expansion,
+            "fn within (raw : :: core :: primitive :: u16) -> Positive",
+        );
+
+        assert!(body.contains(":: core :: debug_assert !"), "{body}");
+        assert!(body.contains("NonZeroU16 :: new (raw)"), "{body}");
+        assert!(!body.contains("unsafe"), "{body}");
     }
 }

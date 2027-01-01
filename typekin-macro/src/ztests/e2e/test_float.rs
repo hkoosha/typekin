@@ -15,7 +15,6 @@ use typekin::prelude::*;
 
 use crate::fx_float::{
     Checked,
-    CoreMath,
     *,
 };
 use crate::{
@@ -284,19 +283,6 @@ mod total_float {
     }
 
     #[test]
-    fn inline_public_field_orders_nan_in_const_comparisons() {
-        const SIGNALING: Key32 = Key32(f32::from_bits(0x7f80_0001));
-        const QUIET: Key32 = Key32(f32::from_bits(0x7fc0_0001));
-        const ORDER: Ordering = SIGNALING.cmp(&QUIET);
-        const PARTIAL: Option<Ordering> = SIGNALING.partial_cmp(&QUIET);
-
-        assert_eq!(ORDER, Ordering::Less);
-        assert_eq!(PARTIAL, Some(ORDER));
-        assert_ne!(SIGNALING, QUIET);
-        assert_eq!(hash_of(SIGNALING), hash_of(0x7f80_0001_u32));
-    }
-
-    #[test]
     fn domain_and_ord_opt_out_do_not_change_partial_comparisons() {
         struct Tag;
         type Key = NonNanKey<Tag>;
@@ -326,8 +312,8 @@ mod totality_of_nan_free_types {
 
     #[test]
     fn negative_zero_is_stored_as_positive_zero() {
-        let positive = stable(0.0);
-        let negative = stable(-0.0);
+        let positive = normalized(0.0);
+        let negative = normalized(-0.0);
 
         assert_eq!(negative.raw().to_bits(), 0.0_f64.to_bits());
         assert_eq!(positive.cmp(&negative), Ordering::Equal);
@@ -358,7 +344,7 @@ mod totality_of_nan_free_types {
     fn normalized_float_rejects_nan_without_a_domain() {
         let nan = f64::NAN;
 
-        let result = Stable::try_make(nan);
+        let result = Normalized::try_make(nan);
 
         assert!(result.is_err(), "{nan}");
     }
@@ -366,7 +352,7 @@ mod totality_of_nan_free_types {
     #[test]
     #[should_panic]
     fn nan_arithmetic_result_panics() {
-        let infinity = stable(f64::INFINITY);
+        let infinity = normalized(f64::INFINITY);
 
         let _ = infinity - infinity;
     }
@@ -393,15 +379,15 @@ mod totality_of_nan_free_types {
     #[test]
     fn nan_free_values_sort_totally() {
         let mut values = [
-            stable(3.0),
-            stable(f64::NEG_INFINITY),
-            stable(-1.0),
-            stable(f64::INFINITY),
+            normalized(3.0),
+            normalized(f64::NEG_INFINITY),
+            normalized(-1.0),
+            normalized(f64::INFINITY),
         ];
 
         values.sort();
 
-        let raw = values.map(Stable::raw);
+        let raw = values.map(Normalized::raw);
         assert_eq!(
             raw,
             [
@@ -469,83 +455,56 @@ mod conversions {
     }
 
     #[test]
-    fn narrowing_keeps_exact_values() {
-        let exact = Meters::make(0.5);
+    fn narrowing_keeps_exact_values_only() {
+        for (raw, expected) in [
+            (0.1, Err(())),
+            (0.5, Ok(0.5)),
+            (1e300, Err(())),
+            (f64::INFINITY, Ok(f32::INFINITY)),
+        ] {
+            let narrowed = Meters::make(raw).try_into_f32();
 
-        assert_eq!(exact.try_into_f32(), Ok(0.5));
+            assert_eq!(narrowed, expected, "{raw}");
+        }
     }
 
     #[test]
-    fn narrowing_rejects_rounding() {
-        let rounded = Meters::make(0.1);
-
-        assert_eq!(rounded.try_into_f32(), Err(()));
-    }
-
-    #[test]
-    fn narrowing_keeps_nan_and_infinity() {
+    fn narrowing_keeps_nan() {
         let nan = Meters::make(f64::NAN);
-        let infinity = Meters::make(f64::INFINITY);
 
         assert!(nan.try_into_f32().unwrap().is_nan());
-        assert_eq!(infinity.try_into_f32(), Ok(f32::INFINITY));
     }
 
     #[test]
-    fn narrowing_rejects_overflow() {
-        let large = Meters::make(1e300);
+    fn signed_conversion_keeps_exact_values_only() {
+        for (raw, expected) in [
+            (f64::NEG_INFINITY, Err(())),
+            (-9_223_372_036_854_775_808.0, Ok(i64::MIN)),
+            (0.5, Err(())),
+            (9_223_372_036_854_775_808.0, Err(())),
+            (f64::INFINITY, Err(())),
+            (f64::NAN, Err(())),
+        ] {
+            let converted = Meters::make(raw).try_into_i64();
 
-        assert_eq!(large.try_into_f32(), Err(()));
+            assert_eq!(converted, expected, "{raw}");
+        }
     }
 
     #[test]
-    fn integer_conversion_accepts_the_signed_minimum() {
-        let minimum = Meters::make(-9_223_372_036_854_775_808.0);
+    fn unsigned_conversion_keeps_exact_values_only() {
+        for (raw, expected) in [
+            (f64::NEG_INFINITY, Err(())),
+            (-1.0, Err(())),
+            (-0.0, Ok(0)),
+            (255.0, Ok(255)),
+            (256.0, Err(())),
+            (f64::INFINITY, Err(())),
+        ] {
+            let converted = Meters::make(raw).try_into_u8();
 
-        assert_eq!(minimum.try_into_i64(), Ok(i64::MIN));
-    }
-
-    #[test]
-    fn integer_conversion_rejects_two_to_the_63() {
-        let above = Meters::make(9_223_372_036_854_775_808.0);
-
-        assert_eq!(above.try_into_i64(), Err(()));
-    }
-
-    #[test]
-    fn integer_conversion_rejects_fractions() {
-        let fraction = Meters::make(0.5);
-
-        assert_eq!(fraction.try_into_i64(), Err(()));
-    }
-
-    #[test]
-    fn integer_conversion_rejects_nan_and_infinity() {
-        let nan = Meters::make(f64::NAN);
-        let infinity = Meters::make(f64::INFINITY);
-        let negative_infinity = Meters::make(f64::NEG_INFINITY);
-
-        assert_eq!(nan.try_into_i64(), Err(()));
-        assert_eq!(infinity.try_into_u64(), Err(()));
-        assert_eq!(negative_infinity.try_into_i8(), Err(()));
-    }
-
-    #[test]
-    fn integer_conversion_accepts_negative_zero() {
-        let negative_zero = Meters::make(-0.0);
-
-        assert_eq!(negative_zero.try_into_u8(), Ok(0));
-    }
-
-    #[test]
-    fn unsigned_conversion_rejects_negatives_and_its_bound() {
-        let negative = Meters::make(-1.0);
-        let maximum = Meters::make(255.0);
-        let bound = Meters::make(256.0);
-
-        assert_eq!(negative.try_into_u8(), Err(()));
-        assert_eq!(maximum.try_into_u8(), Ok(255));
-        assert_eq!(bound.try_into_u8(), Err(()));
+            assert_eq!(converted, expected, "{raw}");
+        }
     }
 
     #[test]
@@ -715,30 +674,26 @@ mod proofs {
 
         assert_eq!(same.raw().to_bits(), raw.to_bits());
         assert_eq!(widened.raw().to_bits(), f64::from(raw).to_bits());
-        assert!(!Reading64::DOMAIN.is_vouched());
     }
 
     #[test]
-    fn a_float_does_not_vouch_by_default() {
-        let domain = Reading32::DOMAIN;
-
-        assert!(!domain.is_vouched());
-    }
-
-    #[test]
-    fn widening_keeps_subnormals_infinities_and_nan() {
+    fn widening_keeps_subnormals_and_infinities() {
         for raw in [
-            f32::from_bits(1),
             f32::NEG_INFINITY,
+            f32::from_bits(1),
             f32::INFINITY,
         ] {
-            let sample = Small::make(raw);
-            let widened = WideSample::of(sample);
+            let widened = WideSample::of(Small::make(raw));
 
             assert_eq!(widened.raw(), f64::from(raw), "{raw}");
         }
-        const NAN: WideSample = WideSample::of(f32::NAN);
-        assert!(NAN.raw().is_nan());
+    }
+
+    #[test]
+    fn widening_keeps_nan() {
+        let widened = WideSample::of(f32::NAN);
+
+        assert!(widened.raw().is_nan(), "{widened:?}");
     }
 
     #[test]
@@ -825,11 +780,11 @@ mod friends_constness_overlays {
     }
 
     #[test]
-    fn stable_konst_evaluates_at_compile_time() {
-        const RAW: f64 = STABLE.raw();
-        const CHECKED: Result<Stable, f64> = Stable::try_make(f64::NAN);
-        const CONVERTED: Result<i64, ()> = STABLE.try_into_i64();
-        const EXACT: Result<f32, ()> = STABLE.try_into_f32();
+    fn default_konst_evaluates_at_compile_time() {
+        const RAW: f64 = NORMALIZED.raw();
+        const CHECKED: Result<Normalized, f64> = Normalized::try_make(f64::NAN);
+        const CONVERTED: Result<i64, ()> = NORMALIZED.try_into_i64();
+        const EXACT: Result<f32, ()> = NORMALIZED.try_into_f32();
 
         assert_eq!(RAW, 1.5);
         assert!(CHECKED.is_err());
@@ -1081,13 +1036,6 @@ mod core_float {
 
         assert_eq!(negative_zero.total_cmp(&zero), Ordering::Less);
         assert_eq!(zero.total_cmp(&nan), Ordering::Less);
-    }
-
-    #[test]
-    fn nightly_konst_orders_signed_zeros_in_a_constant() {
-        const ORDER: Ordering =
-            WideSample::make(-0.0).total_cmp(&WideSample::make(0.0));
-        assert_eq!(ORDER, Ordering::Less);
     }
 }
 
@@ -1555,18 +1503,8 @@ mod flags_overlays_math_friends {
     }
 
     #[test]
-    fn core_math_has_no_float_math() {
-        crate::assert_no_method!(CoreMath, sqrt);
-    }
-
-    #[test]
     fn float_math_can_be_disabled() {
         crate::assert_no_method!(StdWithoutFloatMath, sqrt);
-    }
-
-    #[test]
-    fn nightly_math_defaults_do_not_override_point() {
-        crate::assert_no_method!(NightlyPoint, sqrt);
     }
 
     #[test]
@@ -1805,11 +1743,90 @@ mod default {
     fn default_or_panic_panics_when_validation_rejects_zero() {
         assert_panics(DefaultOrPanicScale::default);
     }
+}
+
+#[cfg(all(test, feature = "nightly"))]
+mod nightly {
+    use super::*;
+    use crate::fx_float::CoreMath;
 
     #[test]
-    fn nightly_konst_makes_default_const() {
+    fn inline_public_field_orders_nan_in_const_comparisons() {
+        const SIGNALING: Key32 = Key32(f32::from_bits(0x7f80_0001));
+        const QUIET: Key32 = Key32(f32::from_bits(0x7fc0_0001));
+        const ORDER: Ordering = SIGNALING.cmp(&QUIET);
+        const PARTIAL: Option<Ordering> = SIGNALING.partial_cmp(&QUIET);
+
+        assert_eq!(ORDER, Ordering::Less);
+        assert_eq!(PARTIAL, Some(ORDER));
+        assert_ne!(SIGNALING, QUIET);
+        assert_eq!(hash_of(SIGNALING), hash_of(0x7f80_0001_u32));
+    }
+
+    #[test]
+    fn nightly_orders_signed_zeros_in_a_constant() {
+        const ORDER: Ordering =
+            WideSample::make(-0.0).total_cmp(&WideSample::make(0.0));
+        assert_eq!(ORDER, Ordering::Less);
+    }
+
+    #[test]
+    fn nightly_makes_default_const() {
         let value = CONST_DEFAULT_RATIO;
 
         assert_eq!(value.raw().to_bits(), 0.0f64.to_bits());
+    }
+
+    #[test]
+    fn core_math_turns_float_math_on() {
+        let facet = CoreMath::make(2.25);
+        let inline = InlineCoreMath::make(2.25);
+
+        assert_eq!(facet.sqrt().raw(), 1.5, "{facet:?}");
+        assert_eq!(facet.floor().raw(), 2.0, "{facet:?}");
+        assert_eq!(inline.sqrt().raw(), 1.5, "{inline:?}");
+        assert_eq!(inline.floor().raw(), 2.0, "{inline:?}");
+    }
+
+    #[test]
+    fn core_math_function_bounds_the_domain() {
+        for (raw, expected) in [
+            (4.0, Ok(4.0)),
+            (4.5, Err(4.5)),
+        ] {
+            let result =
+                CoreRootAtMostTwo::try_make(raw).map(CoreRootAtMostTwo::raw);
+
+            assert_eq!(result, expected, "{raw}");
+        }
+    }
+
+    #[test]
+    fn core_math_does_not_override_point() {
+        crate::assert_no_method!(CoreMathPoint, sqrt);
+    }
+}
+
+#[cfg(all(test, feature = "unsafe"))]
+mod vouched {
+    use super::*;
+
+    #[test]
+    fn a_float_vouches() {
+        let domain = Reading32::DOMAIN;
+
+        assert!(domain.is_vouched());
+    }
+}
+
+#[cfg(all(test, not(feature = "unsafe")))]
+mod unvouched_by_default {
+    use super::*;
+
+    #[test]
+    fn a_float_does_not_vouch() {
+        let domain = Reading32::DOMAIN;
+
+        assert!(!domain.is_vouched());
     }
 }

@@ -1,74 +1,38 @@
 /// The accepted values of `TYPEKIN_NO_UNSAFE`.
 #[cfg(test)]
 mod switch {
-    use crate::typ::numeric::cfg::UnsafeCode;
+    use crate::machinery::lib::forbids_unsafe;
 
     #[test]
-    fn unset_is_off() {
-        assert!(!UnsafeCode::is_disabled_by(None));
+    fn only_one_forbids_unsafe() {
+        for (value, expected) in [
+            (None, false),
+            (Some("0"), false),
+            (Some("1"), true),
+        ] {
+            assert_eq!(forbids_unsafe(value), expected, "{value:?}");
+        }
     }
 
     #[test]
-    fn zero_is_off() {
-        assert!(!UnsafeCode::is_disabled_by(Some("0")));
-    }
+    fn other_values_are_rejected() {
+        for value in [
+            "",
+            "1 ",
+            "2",
+            "true",
+        ] {
+            let result = std::panic::catch_unwind(|| {
+                return forbids_unsafe(Some(value));
+            });
+            assert!(result.is_err(), "{value:?}");
+            let panic = result.unwrap_err();
 
-    #[test]
-    fn lowercase_false_is_off() {
-        assert!(!UnsafeCode::is_disabled_by(Some("false")));
-    }
-
-    #[test]
-    fn uppercase_false_is_off() {
-        assert!(!UnsafeCode::is_disabled_by(Some("FALSE")));
-    }
-
-    #[test]
-    fn capitalized_false_is_off() {
-        assert!(!UnsafeCode::is_disabled_by(Some("False")));
-    }
-
-    #[test]
-    fn one_is_on() {
-        assert!(UnsafeCode::is_disabled_by(Some("1")));
-    }
-
-    #[test]
-    fn lowercase_true_is_on() {
-        assert!(UnsafeCode::is_disabled_by(Some("true")));
-    }
-
-    #[test]
-    fn uppercase_true_is_on() {
-        assert!(UnsafeCode::is_disabled_by(Some("TRUE")));
-    }
-
-    #[test]
-    fn capitalized_true_is_on() {
-        assert!(UnsafeCode::is_disabled_by(Some("True")));
-    }
-
-    #[test]
-    #[should_panic(expected = "TYPEKIN_NO_UNSAFE must be unset or one of")]
-    fn empty_is_rejected() {
-        let _ = UnsafeCode::is_disabled_by(Some(""));
-    }
-
-    #[test]
-    #[should_panic(expected = "TYPEKIN_NO_UNSAFE must be unset or one of")]
-    fn other_case_is_rejected() {
-        let _ = UnsafeCode::is_disabled_by(Some("tRUE"));
-    }
-
-    #[test]
-    #[should_panic(expected = "TYPEKIN_NO_UNSAFE must be unset or one of")]
-    fn surrounding_space_is_rejected() {
-        let _ = UnsafeCode::is_disabled_by(Some("1 "));
-    }
-
-    #[test]
-    #[should_panic(expected = "TYPEKIN_NO_UNSAFE must be unset or one of")]
-    fn other_number_is_rejected() {
-        let _ = UnsafeCode::is_disabled_by(Some("2"));
+            assert_eq!(
+                panic.downcast_ref::<&str>(),
+                Some(&"TYPEKIN_NO_UNSAFE must be unset, 0 or 1"),
+                "{value:?}",
+            );
+        }
     }
 }

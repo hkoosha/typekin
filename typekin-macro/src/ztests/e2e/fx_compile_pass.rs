@@ -3,13 +3,19 @@ use std::sync::LazyLock;
 
 use crate::fx_compile_fail::{
     FACET_WITHIN_GENERIC_SOURCE,
+    FORBIDDEN_BITFLAG_UNSAFE,
+    FORBIDDEN_ENUM_UNSAFE,
+    FORBIDDEN_FLOAT_UNSAFE,
+    FORBIDDEN_PACKED_UNSAFE,
+    FORBIDDEN_PROVEN_UNSAFE,
+    FORBIDDEN_TEXT_UNSAFE,
     WITHIN_GENERIC_SOURCE,
 };
 use crate::*;
 
 pub(crate) const LITERAL_PROVIDER: &str = r#"
 pub mod net {
-    #[typekin::integral(domain = 1..=1023, unsafe = allow)]
+    #[typekin::integral(domain = 1..=1023)]
     pub struct Port(u16);
 
     #[typekin::integral(
@@ -37,32 +43,30 @@ pub(crate) static LITERAL_PROVIDER_CRATE: LazyLock<PathBuf> =
         );
     });
 
-/// Depends on `literal_provider`, a sibling fixture directory; `facet_nightly`
-/// makes the facet traits `const trait`s, and `konst = nightly` the
-/// `TryInto` impls that call them `const`.
+/// A consumer of the defaults on stable Rust: no typekin feature but the facet
+/// traits. Depends on `literal_provider`, a sibling fixture directory.
 pub(crate) const LITERAL_CONSUMER: Fixture = Fixture {
     name: "literal_consumer",
+    toolchain: Toolchain::Stable,
+    target: None,
+    header: include_str!("machinery/absent.rs"),
+    features: &["facet_alloc"],
+    dependencies: r#"literal_provider = { path = "../literal_provider" }"#,
+};
+
+/// A consumer of the `nightly` feature: everything here runs in constants. It
+/// has no typekin dependency of its own, since the feature would count for that
+/// one too.
+pub(crate) const NIGHTLY_CONSUMER: Fixture = Fixture {
+    name: "nightly_consumer",
     toolchain: Toolchain::Nightly,
     target: None,
-    header: concat!(
-        "
-#![feature(const_clone)]
-#![feature(const_closures)]
-#![feature(const_cmp)]
-#![feature(const_convert)]
-#![feature(const_destruct)]
-#![feature(const_ops)]
-#![feature(const_trait_impl)]
-#![feature(const_unsigned_bigint_helpers)]
-#![feature(derive_const)]
-",
-        include_str!("machinery/absent.rs"),
-    ),
+    header: "#![feature(const_closures)]",
     features: &[
-        "facet_nightly",
+        "nightly",
         "facet_alloc",
     ],
-    dependencies: r#"literal_provider = { path = "../literal_provider" }"#,
+    dependencies: "",
 };
 
 pub(crate) const PUBLIC_LITERAL: Case = Case {
@@ -158,17 +162,17 @@ pub fn distance(mut point: SeqPoint<Inbound>) -> i64 {
 "#,
 };
 
-/// `konst = nightly`: the facet traits' impls are `const impl`, usable in
-/// constants and `const fn`s.
+/// The facet traits' impls are `const impl`, usable in constants and
+/// `const fn`s.
 pub(crate) const FACET_CONST: Case = Case {
-    name: "facet_traits_are_const_under_nightly_konst",
+    name: "facet_traits_are_const_with_nightly",
     source: r#"
 use typekin::facet::{Construct, Typekin};
 
-#[typekin::integral(domain = 1..=1023, konst = nightly, with = external)]
+#[typekin::integral(domain = 1..=1023, with = external)]
 pub struct Port(u16);
 
-#[typekin::integral(konst = nightly, with = external)]
+#[typekin::integral(with = external)]
 pub struct Plain(u32);
 
 pub const fn rebuild<T: [const] Typekin>(raw: T::Raw) -> Result<T, T::Error> {
@@ -184,10 +188,9 @@ pub const SEVEN: u32 = Typekin::raw(<Plain as Construct>::construct(7));
 "#,
 };
 
-/// The primitive layer under `facet_nightly`: `const impl`s for the
-/// primitives.
+/// The primitive layer: `const impl`s for the primitives.
 pub(crate) const FACET_PRIMITIVES_CONST: Case = Case {
-    name: "facet_primitives_are_const_with_facet_nightly",
+    name: "facet_primitives_are_const_with_nightly",
     source: r#"
 use typekin::facet::num::{Int, TryIntoPrim, UnsignedInt};
 
@@ -212,14 +215,13 @@ pub const NARROW: u8 = narrow(300_u16);
 "#,
 };
 
-/// `konst = nightly`: the facet crate's `map` and `try_map` in constants, with
-/// `const` closures.
+/// The facet crate's `map` and `try_map` in constants, with `const` closures.
 pub(crate) const FACET_MAP_CONST: Case = Case {
-    name: "facet_map_is_const_under_nightly_konst",
+    name: "facet_map_is_const_with_nightly",
     source: r#"
 use typekin::facet::{Map, TryMap, Typekin};
 
-#[typekin::limit(domain = 1..=10, konst = nightly, with = external)]
+#[typekin::limit(domain = 1..=10, with = external)]
 pub struct Retries(u8);
 
 const THREE: Retries = match Retries::try_make(3) {
@@ -232,31 +234,29 @@ pub const TOO_MANY: bool = THREE.try_map(const |it| it + 8).is_err();
 "#,
 };
 
-/// `konst = nightly`: operators, checked forms and friends dispatched
-/// through the facet crate in constants.
+/// Operators, checked forms and friends dispatched through the facet crate in
+/// constants.
 pub(crate) const FACET_OPS_CONST: Case = Case {
-    name: "facet_operators_are_const_under_nightly_konst",
+    name: "facet_operators_are_const_with_nightly",
     source: r#"
 use typekin::facet::prelude::*;
 
 #[typekin::integral(
     domain = ..=1000,
-    konst = nightly,
     with = external,
     friend = Math for u8,
 )]
 pub struct Level(u16);
 
-#[typekin::integral(domain = -100..=100, konst = nightly, with = external)]
+#[typekin::integral(domain = -100..=100, with = external)]
 pub struct Offset(i16);
 
-#[typekin::saturating(domain = 10..=90, konst = nightly, with = external)]
+#[typekin::saturating(domain = 10..=90, with = external)]
 pub struct Clamp(u8);
 
 #[typekin::integral(
     domain = 1..=100,
     overlay = checked,
-    konst = nightly,
     with = external,
 )]
 pub struct Gauge(u8);
@@ -268,7 +268,6 @@ const fn even(value: u8) -> bool {
 #[typekin::integral(
     domain = self::even(_),
     prove = [add, bitand(u8)],
-    konst = nightly,
     with = external,
 )]
 pub struct Even(u8);
@@ -293,7 +292,7 @@ pub trait Direction {}
 pub struct Inbound;
 impl Direction for Inbound {}
 
-#[typekin::integral(konst = nightly, with = external)]
+#[typekin::integral(with = external)]
 pub struct SeqPoint<D: Direction>(u32);
 
 const fn retreat<D: Direction>(mut point: SeqPoint<D>) -> SeqPoint<D> {
@@ -345,15 +344,15 @@ pub const REPORTED: bool = matches!(gauge(60) + gauge(70), Err(Some(130)));
 "#,
 };
 
-/// `konst = nightly` with `with = nightly`: the float-backed type traits in
-/// constants, `core_float` and the `const` float math, which the facet
-/// reads from `::core::fNN::math`.
+/// The float-backed type traits in constants: `core_float` and, with
+/// `math = core`, the `const` float math, which the facet reads from
+/// `::core::fNN::math`.
 pub(crate) const FACET_FLOAT_CONST: Case = Case {
-    name: "facet_float_traits_are_const_under_nightly_konst",
+    name: "facet_float_traits_are_const_with_nightly",
     source: r#"
 use typekin::facet::prelude::*;
 
-#[typekin::ieee_float(domain = 0.0..=1.0, konst = nightly, with = [external, nightly])]
+#[typekin::ieee_float(domain = 0.0..=1.0, math = core, with = external)]
 pub struct Fraction(f64);
 
 const fn fraction(raw: f64) -> Fraction {
@@ -370,28 +369,27 @@ pub const INVERSE: bool = fraction(0.5).checked_recip().is_none();
 #[typekin::ieee_float(without = external, domain = 0.0..=1.0)]
 pub struct Small(f32);
 
-#[typekin::ieee_float(konst = nightly, domain = 0.0..=1.0, friend = Within for Small)]
+#[typekin::ieee_float(domain = 0.0..=1.0, friend = Within for Small)]
 pub struct Wide(f64);
 
 const _: () = assert!(Wide::of(small!(0.5)).raw() == 0.5);
 "#,
 };
 
-/// `konst = nightly`: the integer-backed type traits in constants, a validated
-/// default method, a proven override, a conversion, and the counter.
+/// The integer-backed type traits in constants, a validated default method, a
+/// proven override, a conversion, and the counter.
 pub(crate) const FACET_INT_CONST: Case = Case {
-    name: "facet_integer_traits_are_const_under_nightly_konst",
+    name: "facet_integer_traits_are_const_with_nightly",
     source: r#"
 use typekin::facet::prelude::*;
 
 #[typekin::integral(
     domain = 1..=1000,
-    konst = nightly,
     with = [external, core_wrapping],
 )]
 pub struct Load(u16);
 
-#[typekin::counter(domain = 1..=3, konst = nightly, with = external)]
+#[typekin::counter(domain = 1..=3, with = external)]
 pub struct Ticket(u8);
 
 const fn load(raw: u16) -> Load {
@@ -411,18 +409,18 @@ pub const LAST: Option<Ticket> = match Ticket::try_make(2) {
 "#,
 };
 
-/// `konst = nightly`: the text reads of `Text` in constants, through the
-/// `const` `try_construct` that the `const` validation allows.
+/// The text reads of `Text` in constants, through the `const` `try_construct`
+/// that the `const` validation allows.
 pub(crate) const FACET_TEXT_CONST: Case = Case {
-    name: "facet_text_reads_are_const_under_nightly_konst",
+    name: "facet_text_reads_are_const_with_nightly",
     source: r#"
 use typekin::facet::prelude::*;
 use typekin::facet::Typekin;
 
-#[typekin::text(len = ..=8, konst = nightly, with = external)]
+#[typekin::text(len = ..=8, with = external)]
 pub struct Note(String);
 
-#[typekin::text(len = 1..=8, konst = nightly)]
+#[typekin::text(len = 1..=8)]
 pub struct Tag(&'static str);
 
 pub const TAG: Tag = tag!("label");
@@ -451,14 +449,14 @@ pub const EMPTY: (usize, bool) = empty_length();
 "#,
 };
 
-/// `konst = nightly`: `FlagEnum` and `FlagSet` in constants; matching
-/// `from_name` in a `const fn` needs `const_cmp`.
+/// `FlagEnum` and `FlagSet` in constants; matching `from_name` in a `const fn`
+/// needs `const_cmp`.
 pub(crate) const FACET_BITFLAG_CONST: Case = Case {
-    name: "facet_bitflag_traits_are_const_under_nightly_konst",
+    name: "facet_bitflag_traits_are_const_with_nightly",
     source: r#"
 use typekin::facet::prelude::*;
 
-#[typekin::bitflag(repr = u8, konst = nightly, with = external)]
+#[typekin::bitflag(repr = u8, with = external)]
 pub enum Perm {
     Read = 0b001,
     Write = 0b010,
@@ -472,7 +470,6 @@ pub const FLAG: Result<Perm, PermValue> = PermValue::Exec.into_flag();
 
 #[typekin::bitflag(
     repr = u8,
-    konst = nightly,
     with = external,
     integral = [domain = {0, 1, 2, 4}],
 )]
@@ -487,20 +484,20 @@ const _: () = assert!(REJECTED.is_none());
 "#,
 };
 
-/// `konst = nightly`: the base traits of a packed record in constants.
+/// The base traits of a packed record in constants.
 pub(crate) const FACET_PACKED_CONST: Case = Case {
-    name: "facet_packed_base_traits_are_const_under_nightly_konst",
+    name: "facet_packed_base_traits_are_const_with_nightly",
     source: r#"
 use typekin::facet::prelude::*;
 use typekin::facet::Typekin;
 
-#[typekin::integral(domain = 1..=7, konst = nightly, error = InvalidCode)]
+#[typekin::integral(domain = 1..=7, error = InvalidCode)]
 pub struct Code(u8);
 
 #[typekin::integral(domain = ..=3, without = external)]
 pub struct Channel(u8);
 
-#[typekin::packed(repr = u8, konst = nightly)]
+#[typekin::packed(repr = u8)]
 pub struct PackedCode {
     #[bits(1..4)]
     pub code: Code,
@@ -514,7 +511,7 @@ const _: () = match PackedCode::try_make(38) {
     Err(_) => panic!("valid code rejected"),
 };
 
-#[typekin::packed(repr = u8, konst = nightly, with = external)]
+#[typekin::packed(repr = u8, with = external)]
 pub struct Frame {
     #[bit(0)]
     pub on: bool,
@@ -540,7 +537,16 @@ pub(crate) static LITERAL: LazyLock<Checked> = LazyLock::new(|| {
             &WITHIN_OTHER_CRATE_SOURCE,
             &WITHIN_GENERIC_UNINSTANTIATED,
             &FACET_WITHIN_GENERIC_UNINSTANTIATED,
-            &SAFE_BY_DEFAULT,
+            &SAFE_FAMILIES,
+            &STABLE_CONST,
+        ]),
+    );
+});
+
+pub(crate) static NIGHTLY: LazyLock<Checked> = LazyLock::new(|| {
+    return check(
+        &NIGHTLY_CONSUMER,
+        &cases(&[
             &FACET_CONST,
             &FACET_PRIMITIVES_CONST,
             &FACET_MAP_CONST,
@@ -554,315 +560,81 @@ pub(crate) static LITERAL: LazyLock<Checked> = LazyLock::new(|| {
     );
 });
 
-/// A crate without a lint level or a per-type key gets no generated `unsafe`,
-/// so it can forbid `unsafe` in Rust source, which the macro cannot see.
-pub(crate) const SAFE_BY_DEFAULT: Case = Case {
-    name: "forbidden_unsafe_code_compiles_by_default",
+/// Calls that the default constness makes `const` on stable Rust. The funnel
+/// shifts are the last ones Rust stabilized.
+pub(crate) const STABLE_CONST: Case = Case {
+    name: "default_constness_works_on_stable",
+    source: r#"
+#[typekin::integral(domain = 1..)]
+pub struct Word(u32);
+
+const LEFT: Word = match Word::try_make(0x1234_5678) {
+    Ok(it) => it,
+    Err(_) => panic!("valid word rejected"),
+};
+const RIGHT: Word = word!(0x9abc_def0);
+
+const _: () = assert!(LEFT.funnel_shl(RIGHT, 4).raw() == 0x2345_6789);
+const _: () = assert!(LEFT.funnel_shr(RIGHT, 4).raw() == 0x89ab_cdef);
+"#,
+};
+
+/// Every family, with friends, borrows and a `NonZero` record. Without the
+/// `unsafe` feature, or with `TYPEKIN_NO_UNSAFE=1`, none of it is `unsafe`.
+pub(crate) const SAFE_FAMILIES: Case = Case {
+    name: "every_family_compiles_under_forbidden_unsafe_code",
     source: r#"
 #![forbid(unsafe_code)]
 
 #[typekin::integral(domain = 1..=100)]
 pub struct Level(u8);
 
-#[typekin::integral(domain = 1..)]
+#[typekin::integral(domain = 1.., with = as_ref)]
 pub struct Count(u32);
 
-#[typekin::ieee_float]
+#[typekin::integral(domain = 1.., friend = [Within for Count, Make for Level])]
+pub struct Total(u64);
+
+#[typekin::ieee_float(friend = Within for Level)]
 pub struct Ratio(f32);
 
-#[typekin::text(len = 1..=8)]
-pub struct Name(String);
+#[typekin::text(len = 1..=4)]
+pub struct Tag(String);
 
-#[typekin::bitflag(repr = u8, integral = [domain = 0..=7, storage = enum])]
+#[typekin::text(len = 1..=8, friend = Make for Tag)]
+pub struct Label(String);
+
+#[typekin::bitflag(repr = u8, integral = [domain = 0..=7, overlay = enum_storage])]
 pub enum Flag {
     A,
     B,
     C,
 }
 
-#[typekin::packed(repr = u16)]
+#[typekin::packed(repr = u16, with = non_zero)]
 pub struct Header {
-    #[bits(0..8)]
-    pub count: Count8,
+    #[bits(0..7)]
+    pub level: Level,
     #[bits(8..16)]
     pub data: u8,
 }
-
-#[typekin::integral(domain = 1..)]
-pub struct Count8(u8);
 "#,
 };
 
-/// The package lints apply to the root; only the member opts in to the
-/// workspace lints. Both forbid unsafe code without any per-type keys.
-pub(crate) const MANIFEST_LINTS: Fixture = Fixture {
-    name: "manifest_lints",
-    toolchain: Toolchain::Stable,
-    target: None,
-    header: "",
-    features: &["facet_alloc"],
-    dependencies: r#"inherited = { path = "member" }
-
-[lints.rust]
-unsafe_code = "forbid"
-
-[workspace.lints.rust]
-unsafe_code = { level = "forbid", priority = 1 }
-"#,
-};
-
-pub(crate) const LOCAL_LINT: Case = Case {
-    name: "manifest_forbids_unsafe",
-    source: r#"
-#[typekin::integral(domain = 1..)]
-pub struct Count(u32);
-
-#[typekin::ieee_float]
-pub struct Ratio(f32);
-
-#[typekin::bitflag(repr = u8, integral = [domain = 0..=7, storage = enum])]
-pub enum Flag { A, B, C }
-
-#[typekin::packed(repr = u16)]
-pub struct Header {
-    #[bits(0..8)]
-    pub data: u8,
-}
-
-#[typekin::text(len = 1..=8)]
-pub struct Name(String);
-"#,
-};
-
-pub(crate) const INHERITED_LINT: Case = Case {
-    name: "workspace_forbids_unsafe",
-    source: "pub use inherited::Port;",
-};
-
-pub(crate) static LINTS: LazyLock<Checked> = LazyLock::new(|| {
-    let member = fixture_root().join(MANIFEST_LINTS.name).join("member");
-    let manifest = format!(
-        r#"[package]
-name = "inherited"
-version = "0.0.0"
-edition = "2024"
-
-[dependencies]
-typekin = {{ path = "{}" }}
-
-[lints]
-workspace = true
-"#,
-        typekin_crate().display(),
-    );
-    write_if_changed(&member.join("Cargo.toml"), &manifest);
-    write_if_changed(
-        &member.join("src/lib.rs"),
-        "#[typekin::integral(domain = 1..=1023)]
-pub struct Port(u16);
-",
-    );
-    return check(
-        &MANIFEST_LINTS,
-        &cases(&[
-            &LOCAL_LINT,
-            &INHERITED_LINT,
-        ]),
-    );
-});
-
-pub(crate) const WARN_LINT: Fixture = Fixture {
-    name: "warn_lint",
-    dependencies: r#"
-[lints.rust]
-unsafe_code = "warn"
-"#,
-    ..MANIFEST_LINTS
-};
-
-pub(crate) const WARN_DEFAULT: Case = Case {
-    name: "warn_defaults_to_deny",
-    source: "
-#![forbid(unsafe_code)]
-
-#[typekin::integral(domain = 1..)]
-pub struct Count(u32);
-
-#[typekin::integral(domain = ..=100)]
-pub struct Percent(u8);
-
-#[typekin::text(len = 1..=4)]
-pub struct Tag(String);
-
-#[typekin::integral(domain = 1.., friend = [Within for Count, Make for Percent])]
-pub struct Total(u64);
-
-#[typekin::ieee_float(friend = Within for Percent)]
-pub struct Ratio(f32);
-
-#[typekin::text(len = 1..=8, friend = Make for Tag)]
-pub struct Label(String);
-",
-};
-
-/// The key overrides the crate's lint: this type may use `unsafe`.
-pub(crate) const EXPLICIT_ALLOW: Case = Case {
-    name: "explicit_allow_overrides_warn",
-    source: "
-#[typekin::integral(domain = 1.., unsafe = allow, with = as_ref)]
-pub struct Count(u32);
-
-pub fn borrow(count: &Count) -> &u32 {
-    return count.as_ref();
-}
-",
-};
-
-pub(crate) static WARNINGS: LazyLock<Checked> = LazyLock::new(|| {
-    return check(
-        &WARN_LINT,
-        &cases(&[
-            &WARN_DEFAULT,
-            &EXPLICIT_ALLOW,
-        ]),
-    );
-});
-
-pub(crate) const ALLOW_LINT: Fixture = Fixture {
-    name: "allow_lint",
-    dependencies: r#"
-[lints.rust]
-unsafe_code = "allow"
-"#,
-    ..MANIFEST_LINTS
-};
-
-/// Every family vouches for its domain where the crate allows `unsafe`.
-pub(crate) const ALLOW_DEFAULT: Case = Case {
-    name: "allow_defaults_to_allow",
-    source: "
-use typekin::proof::{FloatKin, IntKin, TextKin};
-
-#[typekin::integral(domain = 1..)]
-pub struct Count(u32);
-
-#[typekin::ieee_float]
-pub struct Ratio(f32);
-
-#[typekin::bitflag(repr = u8)]
-pub enum Flag { A, B }
-
-#[typekin::packed(repr = u16)]
-pub struct Header {
-    #[bits(0..8)]
-    pub data: u8,
-}
-
-#[typekin::text(len = 1..=8)]
-pub struct Name(String);
-
-const _: () = assert!(Count::DOMAIN.is_vouched());
-const _: () = assert!(Ratio::DOMAIN.is_vouched());
-const _: () = assert!(FlagValue::DOMAIN.is_vouched());
-const _: () = assert!(Header::DOMAIN.is_vouched());
-const _: () = assert!(Name::DOMAIN.is_vouched());
-",
-};
-
-/// The key overrides the crate's lint: this type stays safe.
-pub(crate) const EXPLICIT_DENY: Case = Case {
-    name: "explicit_deny_overrides_allow",
-    source: "
-#![forbid(unsafe_code)]
-
-use typekin::proof::IntKin;
-
-#[typekin::integral(domain = 1.., unsafe = deny)]
-pub struct Count(u32);
-
-const _: () = assert!(!Count::DOMAIN.is_vouched());
-",
-};
-
-pub(crate) static ALLOWED: LazyLock<Checked> = LazyLock::new(|| {
-    return check(
-        &ALLOW_LINT,
-        &cases(&[
-            &ALLOW_DEFAULT,
-            &EXPLICIT_DENY,
-        ]),
-    );
-});
-
-/// The same source must fail without the build switch, even after Cargo
-/// has cached a successful build. There is no lint table in the manifest.
+/// The `unsafe` feature, which `TYPEKIN_NO_UNSAFE` can override: the same crate
+/// must compile with the variable and fail without it, even after Cargo has
+/// cached a successful build.
 pub(crate) const SWITCH: Fixture = Fixture {
     name: "unsafe_switch",
-    header: "#![forbid(unsafe_code)]",
-    dependencies: r#"literal_provider = { path = "../literal_provider" }"#,
-    ..MANIFEST_LINTS
+    header: "",
+    features: &[
+        "facet_alloc",
+        "unsafe",
+    ],
+    ..LITERAL_CONSUMER
 };
 
-/// Each source would vouch for its domain without the switch.
-pub(crate) const SWITCH_FRIENDS: Case = Case {
-    name: "explicit_allow_friends",
-    source: "
-#[typekin::integral(domain = 1.., unsafe = allow)]
-pub struct Count(u32);
-
-#[typekin::integral(domain = ..=100, unsafe = allow)]
-pub struct Percent(u8);
-
-#[typekin::text(len = 1..=4, unsafe = allow)]
-pub struct Tag(String);
-
-#[typekin::integral(
-    domain = 1..,
-    friend = [Within for Count, Make for Percent],
-    unsafe = allow,
-)]
-pub struct Total(u64);
-
-#[typekin::ieee_float(friend = Within for Percent, unsafe = allow)]
-pub struct Ratio(f32);
-
-#[typekin::text(len = 1..=8, friend = Make for Tag, unsafe = allow)]
-pub struct Label(String);
-",
-};
-
-pub(crate) const SWITCH_ALLOW: Case = Case {
-    name: "explicit_allow",
-    source: "
-#[typekin::integral(domain = 1..=100, unsafe = allow)]
-pub struct Level(u8);
-
-#[typekin::integral(domain = 1.., unsafe = allow, with = as_ref)]
-pub struct Count(u32);
-
-#[typekin::text(len = 1..=8, unsafe = allow)]
-pub struct Name(String);
-
-#[typekin::ieee_float(unsafe = allow)]
-pub struct Ratio(f64);
-
-#[typekin::bitflag(repr = u8, unsafe = allow)]
-pub enum Flag { A, B }
-
-#[typekin::packed(repr = u16, unsafe = allow)]
-pub struct Header {
-    #[bits(0..8)]
-    pub data: u8,
-}
-
-#[typekin::packed(repr = u16, with = non_zero)]
-pub struct Present {
-    #[bits(0..7)]
-    pub level: Level,
-}
-",
-};
-
+/// Both the feature and the variable reach the dependencies of a build.
 pub(crate) const SWITCH_DEPENDENCY: Case = Case {
     name: "dependency_does_not_vouch",
     source: "
@@ -874,21 +646,32 @@ const _: () = assert!(
 ",
 };
 
+/// Checks [`SWITCH`] with this value of `TYPEKIN_NO_UNSAFE`.
 pub(crate) fn check_switch(value: Option<&str>) -> Checked {
     LazyLock::force(&LITERAL_PROVIDER_CRATE);
-    return check_with_env(
-        &SWITCH,
-        &cases(&[
-            &SWITCH_FRIENDS,
-            &SWITCH_ALLOW,
-            &SWITCH_DEPENDENCY,
-        ]),
-        &[("TYPEKIN_NO_UNSAFE", value)],
-    );
+    let mut modules = cases(&[
+        &SAFE_FAMILIES,
+        &SWITCH_DEPENDENCY,
+    ]);
+    modules.extend(rejections(&[
+        &FORBIDDEN_ENUM_UNSAFE,
+        &FORBIDDEN_PROVEN_UNSAFE,
+        &FORBIDDEN_FLOAT_UNSAFE,
+        &FORBIDDEN_BITFLAG_UNSAFE,
+        &FORBIDDEN_TEXT_UNSAFE,
+        &FORBIDDEN_PACKED_UNSAFE,
+    ]));
+    return check_with_env(&SWITCH, &modules, &[("TYPEKIN_NO_UNSAFE", value)]);
 }
 
 pub(crate) static SWITCH_ON: LazyLock<Checked> =
     LazyLock::new(|| check_switch(Some("1")));
+
+pub(crate) static SWITCH_UNSET: LazyLock<Checked> =
+    LazyLock::new(|| check_switch(None));
+
+pub(crate) static SWITCH_ZERO: LazyLock<Checked> =
+    LazyLock::new(|| check_switch(Some("0")));
 
 pub(crate) const WITHIN_OTHER_CRATE_SOURCE: Case = Case {
     name: "within_accepts_a_source_from_another_crate",

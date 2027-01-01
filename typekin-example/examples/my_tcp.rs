@@ -1,3 +1,15 @@
+#![cfg_attr(
+    feature = "nightly",
+    feature(
+        const_clone,
+        const_cmp,
+        const_convert,
+        const_destruct,
+        const_ops,
+        const_trait_impl
+    )
+)]
+
 /// `point - point` is generated and gives an offset; `point ± offset` keeps
 /// the point, an output of its own, so it is written by hand below.
 #[typekin::integral(

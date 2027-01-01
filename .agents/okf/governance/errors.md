@@ -44,7 +44,7 @@ sources:
 - Name the check that failed without slowing validation down (ADR 0007). A numeric error holds the value, so `Display`
   and `rejected_by()` run the checks again (`Maker::failed_part`, `ValidationCfg::parts`); keep the validation itself one
   condition. They fall back to the whole verdict where every check passes the second time and for a callback naming a
-  parameter of a generic type. Several callbacks that need not be `const fn` (`konst = none`) could answer differently
+  parameter of a generic type. Several callbacks that need not be `const fn` (`konst = false`) could answer differently
   the second time and shift the blame, so `Display` names only the set or the whole verdict and there is no
   `rejected_by()` (`Maker::tells_callbacks_apart`). Text drops the value, so it records the first failure in validation
   order. Even without a named error, Serde names the check while ordinary fallible construction returns `Err(())`.

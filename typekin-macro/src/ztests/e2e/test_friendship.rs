@@ -480,14 +480,6 @@ mod narrowing_friends {
 
         assert_eq!(narrow.unwrap_err(), Some(11), "{sample:?}");
     }
-
-    #[test]
-    fn constant_evaluation_reports_a_value_that_does_not_fit() {
-        const REJECTED: Result<ConstNarrow, Option<u8>> =
-            ConstNarrow::try_of(-255i16);
-
-        assert_eq!(REJECTED.unwrap_err(), None);
-    }
 }
 
 #[cfg(all(test, target_pointer_width = "64"))]
@@ -527,5 +519,18 @@ mod pointer_width_64 {
     fn explicit_usize_friend_panics_on_the_first_overflow() {
         let overflow = u32::MAX as usize + 1;
         let _ = Word::of(overflow);
+    }
+}
+
+#[cfg(all(test, feature = "nightly"))]
+mod nightly {
+    use super::*;
+
+    #[test]
+    fn constant_evaluation_reports_a_value_that_does_not_fit() {
+        const REJECTED: Result<ConstNarrow, Option<u8>> =
+            ConstNarrow::try_of(-255i16);
+
+        assert_eq!(REJECTED.unwrap_err(), None);
     }
 }

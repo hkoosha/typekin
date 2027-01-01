@@ -27,7 +27,6 @@ use typekin_proof::internal::closure::{
 use crate::domain::int::LensKind;
 use crate::domain::int_closure::is_shift;
 use crate::machinery::lib::{
-    Konst,
     Konsts,
     ValidationCfg,
 };
@@ -314,20 +313,19 @@ pub(crate) enum FwdKonst {
     Always,
     /// If `konst` allows it for these methods.
     Setting,
-    /// Only if the compiler is new enough too.
+    /// Only if `konst` allows this too.
     Requires(Konsts),
     /// Never, because the one of the primitive isn't.
     Never,
 }
 
 impl CoreFwd {
-    /// Whether the trait in the facet crate can have it as `const`. It must
-    /// work with the oldest version of Rust that typekin supports.
+    /// Whether the trait in the facet crate can have it as `const`. What needs
+    /// more than `Setting` is left out.
     pub(crate) fn const_trait(&self) -> bool {
         return match self.konst {
             FwdKonst::Always | FwdKonst::Setting => true,
-            FwdKonst::Requires(it) => Konst::default().enables(&[it]),
-            FwdKonst::Never => false,
+            FwdKonst::Requires(_) | FwdKonst::Never => false,
         };
     }
 }
@@ -537,7 +535,7 @@ const fn gated(
     };
 }
 
-/// Only `const` if the compiler is new enough.
+/// Only `const` if `konst` allows this group.
 const fn requires(
     group: Konsts,
     it: CoreFwd,
@@ -710,14 +708,8 @@ const CORE_BITS: &[CoreFwd] = {
         proven(FnName::UnboundedShr, Wrap, RHS, UnboundedShr, C),
         signed(proven(FnName::CheckedIsqrt, Opt, UNARY, Isqrt, C)),
         unsigned(row(FnName::BitWidth, Raw(U32), UNARY)),
-        unsigned(requires(
-            Konsts::Funnel,
-            past_bits(row(FnName::FunnelShl, Wrap, FUNNEL)),
-        )),
-        unsigned(requires(
-            Konsts::Funnel,
-            past_bits(row(FnName::FunnelShr, Wrap, FUNNEL)),
-        )),
+        unsigned(past_bits(row(FnName::FunnelShl, Wrap, FUNNEL))),
+        unsigned(past_bits(row(FnName::FunnelShr, Wrap, FUNNEL))),
     ]
 };
 

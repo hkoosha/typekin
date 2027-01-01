@@ -1,13 +1,15 @@
+//! Signed `Neg` and `abs`, and integer-to-float conversions. Built without
+//! the feature `unsafe`, as the probes are written.
+
 #[typekin::integral]
 pub struct MyI32(i32);
 
-/// Symmetric: `Neg` and `abs` need no check. Safe code (`unsafe =
-/// deny`), as the probes are written.
-#[typekin::integral(domain = -10..=10, unsafe = deny)]
+/// Symmetric: `Neg` and `abs` need no check.
+#[typekin::integral(domain = -10..=10)]
 pub struct MySymmetric(i32);
 
 /// Non-negative: `abs` needs no check.
-#[typekin::integral(domain = 0..=10, unsafe = deny)]
+#[typekin::integral(domain = 0..=10)]
 pub struct MyNonNegative(i32);
 
 #[typekin::integral]

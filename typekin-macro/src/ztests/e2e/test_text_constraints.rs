@@ -1010,16 +1010,6 @@ mod surface {
         assert_eq!(device, DeviceText::EMPTY);
         assert_eq!(device.as_str(), "");
     }
-
-    #[test]
-    fn nightly_konst_makes_the_checks_const() {
-        const LENGTH: ConstPinError = match ConstPin::try_make(String::new()) {
-            Ok(_) => panic!("len rejects the empty text"),
-            Err(error) => error,
-        };
-
-        assert_eq!(LENGTH, ConstPinError::Length { length: 0 });
-    }
 }
 
 #[cfg(test)]
@@ -1129,15 +1119,6 @@ mod typekin_friends {
     }
 
     #[test]
-    fn implied_source_skips_validation() {
-        let outside = word_outside("NOT A WORD!");
-
-        let phrase = Phrase::of(outside);
-
-        assert_eq!(phrase.as_str(), "NOT A WORD!");
-    }
-
-    #[test]
     fn narrower_characters_still_validate_a_valid_value() {
         let letters = Letters::try_from_str("AB").unwrap();
 
@@ -1155,15 +1136,6 @@ mod typekin_friends {
     }
 
     #[test]
-    fn implied_constraints_skip_only_the_declarative_part() {
-        let outside = word_outside("NOT A WORD!");
-
-        let command = Command::of(outside);
-
-        assert_eq!(command.as_str(), "NOT A WORD!");
-    }
-
-    #[test]
     #[should_panic(
         expected = "Command: friend value rejected by len, chars, not_stop"
     )]
@@ -1171,25 +1143,6 @@ mod typekin_friends {
         let word = Word::try_from_str("stop").unwrap();
 
         let _ = Command::of(word);
-    }
-
-    #[test]
-    fn literal_source_whose_values_pass_is_implied() {
-        let outside = hue_outside("NOT A HUE!");
-
-        let tint = Tint::of(outside);
-
-        assert_eq!(tint.as_str(), "NOT A HUE!");
-    }
-
-    #[test]
-    fn literal_subset_skips_the_membership_check() {
-        let text = "purple";
-        let outside = hue_outside(text);
-
-        let paint = Paint::of(outside);
-
-        assert_eq!(paint.as_str(), text);
     }
 
     #[test]
@@ -1213,16 +1166,6 @@ mod typekin_friends {
     }
 
     #[test]
-    fn try_of_skips_only_the_declarative_part() {
-        let outside = word_outside("NOT A WORD!");
-
-        let command = Command::try_of(outside);
-
-        assert!(command.is_ok());
-        assert_eq!(command.unwrap().as_str(), "NOT A WORD!");
-    }
-
-    #[test]
     fn try_of_still_runs_the_callback() {
         let word = Word::try_from_str("stop").unwrap();
 
@@ -1241,8 +1184,8 @@ mod typekin_friends {
     }
 }
 
-/// Friends that do not vouch for their published domain: a
-/// hand-written type and a text under `unsafe = deny`.
+/// A hand-written friend does not vouch for its published domain, whatever
+/// the features.
 #[cfg(test)]
 mod unvouched_sources {
     use super::*;
@@ -1271,49 +1214,6 @@ mod unvouched_sources {
         let caption = Caption::of(lookalike);
 
         assert_eq!(caption.as_str(), "hello");
-    }
-
-    #[test]
-    fn denied_source_converts() {
-        let word = DeniedWord::try_from_str("hello").unwrap();
-
-        let caption = Caption::of(word);
-
-        assert_eq!(caption.as_str(), "hello");
-    }
-
-    #[test]
-    fn try_of_validates_a_denied_source() {
-        let outside = denied_word_outside("NOT A WORD!");
-
-        let caption = Caption::try_of(outside);
-
-        assert!(caption.is_err());
-    }
-
-    #[test]
-    fn denied_source_does_not_vouch() {
-        let domain = DeniedWord::DOMAIN;
-
-        assert!(!domain.is_vouched());
-        assert_eq!(domain.length(), (1..=8).into());
-        assert_eq!(domain.chars(), &[97..=122]);
-    }
-
-    #[test]
-    fn a_text_does_not_vouch_by_default() {
-        let domain = Caption::DOMAIN;
-
-        assert!(!domain.is_vouched());
-    }
-
-    #[test]
-    fn a_text_under_allow_vouches() {
-        let domain = Word::DOMAIN;
-
-        assert!(domain.is_vouched());
-        assert_eq!(domain.length(), (1..=8).into());
-        assert_eq!(domain.chars(), &[97..=122]);
     }
 }
 
@@ -1379,5 +1279,135 @@ mod visible_field_sources {
         let paint = Paint::try_of(hue);
 
         assert!(paint.is_err());
+    }
+}
+
+#[cfg(all(test, feature = "nightly"))]
+mod nightly {
+    use super::*;
+
+    #[test]
+    fn nightly_makes_the_checks_const() {
+        const LENGTH: ConstPinError = match ConstPin::try_make(String::new()) {
+            Ok(_) => panic!("len rejects the empty text"),
+            Err(error) => error,
+        };
+
+        assert_eq!(LENGTH, ConstPinError::Length { length: 0 });
+    }
+}
+
+/// With the feature `unsafe`, generated texts vouch for their domain, so what
+/// it implies is not checked again.
+#[cfg(all(test, feature = "unsafe"))]
+mod vouched {
+    use super::*;
+
+    #[test]
+    fn implied_source_skips_validation() {
+        let outside = word_outside("NOT A WORD!");
+
+        let phrase = Phrase::of(outside);
+
+        assert_eq!(phrase.as_str(), "NOT A WORD!");
+    }
+
+    #[test]
+    fn implied_constraints_skip_only_the_declarative_part() {
+        let outside = word_outside("NOT A WORD!");
+
+        let command = Command::of(outside);
+
+        assert_eq!(command.as_str(), "NOT A WORD!");
+    }
+
+    #[test]
+    fn literal_source_whose_values_pass_is_implied() {
+        let outside = hue_outside("NOT A HUE!");
+
+        let tint = Tint::of(outside);
+
+        assert_eq!(tint.as_str(), "NOT A HUE!");
+    }
+
+    #[test]
+    fn literal_subset_skips_the_membership_check() {
+        let text = "purple";
+        let outside = hue_outside(text);
+
+        let paint = Paint::of(outside);
+
+        assert_eq!(paint.as_str(), text);
+    }
+
+    #[test]
+    fn try_of_skips_only_the_declarative_part() {
+        let outside = word_outside("NOT A WORD!");
+
+        let command = Command::try_of(outside);
+
+        assert!(command.is_ok());
+        assert_eq!(command.unwrap().as_str(), "NOT A WORD!");
+    }
+
+    #[test]
+    fn a_text_vouches() {
+        let domain = Word::DOMAIN;
+
+        assert!(domain.is_vouched());
+        assert_eq!(domain.length(), (1..=8).into());
+        assert_eq!(domain.chars(), &[97..=122]);
+    }
+}
+
+/// Without the feature `unsafe` nothing vouches: a source is checked even where
+/// its published domain implies the target's.
+#[cfg(all(test, not(feature = "unsafe")))]
+mod unvouched_by_default {
+    use super::*;
+
+    #[test]
+    fn a_text_does_not_vouch() {
+        let domain = Word::DOMAIN;
+
+        assert!(!domain.is_vouched());
+        assert_eq!(domain.length(), (1..=8).into());
+        assert_eq!(domain.chars(), &[97..=122]);
+    }
+
+    #[test]
+    #[should_panic(expected = "Phrase: friend value rejected by len, chars")]
+    fn implied_source_is_validated() {
+        let outside = word_outside("NOT A WORD!");
+
+        let _ = Phrase::of(outside);
+    }
+
+    #[test]
+    fn try_of_validates_what_the_source_implies() {
+        let outside = word_outside("NOT A WORD!");
+
+        let phrase = Phrase::try_of(outside);
+
+        assert!(phrase.is_err());
+    }
+
+    #[test]
+    fn literal_source_is_validated() {
+        let outside = hue_outside("NOT A HUE!");
+
+        let tint = Tint::try_of(outside);
+
+        assert!(tint.is_err());
+    }
+
+    #[test]
+    fn literal_subset_checks_the_membership() {
+        let text = "purple";
+        let outside = hue_outside(text);
+
+        let paint = Paint::try_of(outside);
+
+        assert!(paint.is_err(), "{text}");
     }
 }

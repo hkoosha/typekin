@@ -19,7 +19,7 @@ mod tests {
     #[test]
     fn optimized_saturating_asm_level1() {
         assert_ok(
-            &SATURATING,
+            &SATURATING_SAFE,
             OptLevel::O1,
             Expect::Match,
             SATURATING_OPERATIONS,
@@ -29,7 +29,7 @@ mod tests {
     #[test]
     fn optimized_saturating_asm_level2() {
         assert_ok(
-            &SATURATING,
+            &SATURATING_SAFE,
             OptLevel::O2,
             Expect::Match,
             SATURATING_OPERATIONS,
@@ -45,7 +45,7 @@ mod tests {
     #[test]
     fn optimized_saturating_asm_level3() {
         assert_ok(
-            &SATURATING,
+            &SATURATING_SAFE,
             OptLevel::O3,
             Expect::Match,
             SATURATING_OPERATIONS,
@@ -61,7 +61,7 @@ mod tests {
     #[test]
     fn optimized_saturating_asm_level_s() {
         assert_ok(
-            &SATURATING,
+            &SATURATING_SAFE,
             OptLevel::Os,
             Expect::Match,
             SATURATING_OPERATIONS,
@@ -76,7 +76,7 @@ mod opt_level_z {
     #[test]
     fn optimized_saturating_asm_level_z() {
         assert_ok(
-            &SATURATING,
+            &SATURATING_SAFE,
             OptLevel::Oz,
             Expect::Match,
             SATURATING_OPERATIONS,

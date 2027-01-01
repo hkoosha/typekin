@@ -242,15 +242,17 @@ Examples include:
 - `with = [serde]` accepts a direct dependency on caller-visible Serde paths;
 - operation flags select which generated behavior becomes part of the public API.
 
-The same holds for generated `unsafe` code, which is off by default. `unsafe = allow` lets LLVM see the domain and
-lets other types skip checks. It rests only on validations that have run and on proofs that typekin's own tests verify
-once, as a compiler's are, and it is visible to rustc's `unsafe_code` lint at each type's name. Its cost is that a value
-built outside its domain by user `unsafe` code becomes undefined behavior rather than an invalid value. Whoever declares
-the type accepts that cost, so typekin does not accept it for them.
+The same holds for generated `unsafe` code, which is off by default. The Cargo feature `unsafe` lets LLVM see the domain
+and lets other types skip checks. It rests only on validations that have run and on proofs that typekin's own tests
+verify once, as a compiler's are, and it is visible to rustc's `unsafe_code` lint at each type's name. Its cost is that
+a value built outside its domain by user `unsafe` code becomes undefined behavior rather than an invalid value. Cargo
+unifies features, so one crate accepts that cost for every typekin type of the build. Whoever runs the build can refuse
+it with `TYPEKIN_NO_UNSAFE=1`.
 
-Keys and levels are not free. Each type-wide key, and each level of one, multiplies with the profiles, `konst`,
-storage, `unsafe`, and `external`, and every combination it opens is API to test and document. A new one therefore needs
-a workload the existing ones cannot express; a preference or a hedge is not enough.
+Configuration is not free. Each type-wide key, each value of one, and each Cargo feature multiplies with the overlays,
+`konst`, `unsafe`, and `external`, and every combination it opens is API to test and document. A new one therefore needs
+a workload the existing ones cannot express; a preference or a hedge is not enough. Where one choice for the whole build
+serves, it is preferred to a choice on every type.
 
 Unsupported combinations should fail during macro expansion with a diagnostic at the relevant configuration span. They
 must not be ignored or silently downgraded.
@@ -290,10 +292,10 @@ check that optimized calls match the corresponding primitive operations.
 `without = external` generates the implementation locally. It needs `typekin::proof` but not `typekin-facet`. The
 choice belongs to the declaration, not to Cargo feature resolution:
 
-- the `facet` Cargo feature makes the shared traits available. `facet_std`, `facet_alloc`, `facet_serde`, and
-  `facet_nightly` provide the corresponding optional functionality;
-- `typekin::prelude::*` brings the trait methods into scope. Stable `const fn`s stay inherent by default; the
-  nightly mode uses `const` traits with `facet_nightly` and `konst = nightly`;
+- the `facet` Cargo feature makes the shared traits available. `facet_std`, `facet_alloc`, and `facet_serde` provide the
+  corresponding optional functionality;
+- `typekin::prelude::*` brings the trait methods into scope. Stable `const fn`s stay inherent by default; with the
+  `nightly` feature, a type with `konst = true` uses `const` traits;
 - what the facet crate needs from a type is a public, documented trait item, so generic code can build and read any typekin
   type through the same validation;
 - validation, storage, proofs, and anything whose shape follows the domain stay generated. The macro overrides a
@@ -301,8 +303,9 @@ choice belongs to the declaration, not to Cargo feature resolution:
 
 ## Constness Is Public API
 
-Const generation is selected explicitly. Stable and nightly capabilities must not be conflated, and enabling an
-unrelated feature must not silently require a new nightly gate.
+By default, everything is `const` that typekin's minimum Rust version can evaluate in a constant; `konst = false` opts a
+type out. Stable and nightly capabilities must not be conflated: what needs a nightly compiler, constness included,
+exists only with the `nightly` feature, and no other feature may require a nightly gate.
 
 Operations involving arbitrary closures, formatters, serializers, or deserializers are non-const unless Rust provides
 the necessary language and trait support. Typekin should not promise constness that downstream code cannot actually use.

@@ -1,3 +1,5 @@
+use typekin::prelude::*;
+
 use crate::*;
 
 #[typekin::bitflag(repr = u8)]
@@ -107,12 +109,12 @@ pub(crate) enum FullyGeneratedFlag {
 }
 
 #[cfg(target_pointer_width = "64")]
-#[typekin::bitflag(repr = usize, konst = none)]
+#[typekin::bitflag(repr = usize, konst = false)]
 pub(crate) enum PointerFlag {
     One = 1,
 }
 
-#[typekin::bitflag(repr = u8, konst = nightly, without = external)]
+#[typekin::bitflag(repr = u8, without = external)]
 pub(crate) enum FullyGeneratedConstFlag {
     Read = 0b0001,
 }
@@ -124,7 +126,7 @@ pub(crate) const THINGY_READ_VALUE: ThingyValue = ThingyValue::ReadThing;
 
 // =============================================================================
 
-#[typekin::bitflag(repr = u8, konst = nightly, without = external)]
+#[typekin::bitflag(repr = u8, without = external)]
 pub(crate) enum ConstFlag {
     Empty = 0,
     Read = 0b001,
@@ -139,7 +141,9 @@ pub(crate) const SET_ALGEBRA: ConstFlagValue = ConstFlagValue::Read
     .union(ConstFlagValue::Write)
     .toggled(ConstFlagValue::Execute);
 pub(crate) const FROM_ENUM: ConstFlagValue = ConstFlag::Read.into_value();
+#[cfg(feature = "nightly")]
 pub(crate) const ENUM_NEGATED: ConstFlagValue = !ConstFlag::Read;
+#[cfg(feature = "nightly")]
 pub(crate) const VALUE_NEGATED: ConstFlagValue = !ConstFlagValue::Read;
 
 // =============================================================================
@@ -252,17 +256,6 @@ pub(crate) enum Flags {
 }
 
 // =============================================================================
-
-#[typekin::bitflag(repr = u8, konst = stable_1_97)]
-pub(crate) enum StableFlag {
-    Read = 0b01,
-    Write = 0b10,
-}
-
-pub(crate) const STABLE_RETAINED: StableFlagValue =
-    StableFlag::from_bits_retain(0b111);
-pub(crate) const STABLE_UNION: StableFlagValue =
-    StableFlagValue::Read.union(StableFlagValue::Write);
 
 pub(crate) const DEFAULT_RETAINED: Thingies2 =
     Thingy2::from_bits_retain(0b1011);

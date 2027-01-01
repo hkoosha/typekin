@@ -1,41 +1,41 @@
 use crate::*;
 
-/// The crates opt in to the `unsafe` forms, which are off by default.
-const ALLOW_UNSAFE: &str = r#"
-[lints.rust]
-unsafe_code = "allow"
-"#;
-
-/// Tests of the `unsafe` forms (ADR 0011) on valid values, under Miri;
-/// pattern storage (U6) needs the nightly feature.
+/// Tests of the `unsafe` forms (ADR 0011) on valid values, under Miri.
 pub(crate) const MIRI_SOUND: Fixture = Fixture {
     name: "miri_sound",
     toolchain: Toolchain::Nightly,
     target: None,
+    header: "",
+    features: &[
+        "facet",
+        "unsafe",
+    ],
+    dependencies: "",
+};
+
+/// Pattern storage (U6) also needs the `nightly` feature, which would make the
+/// types of [`MIRI_SOUND`] nightly ones too.
+pub(crate) const MIRI_PATTERN: Fixture = Fixture {
+    name: "miri_pattern",
     header: "#![feature(pattern_types)]",
-    features: &["facet"],
-    dependencies: ALLOW_UNSAFE,
+    features: &[
+        "facet",
+        "nightly",
+        "unsafe",
+    ],
+    ..MIRI_SOUND
 };
 
 /// The facet crate's defaults over the `unsafe` forms: enum storage (U5) read
 /// with the hull assumed (U1), `NonZero` storage (U2), and a bitflag value
 /// on enum storage, built and read only through `typekin::facet`.
-pub(crate) const MIRI_FACET_SOUND: Fixture = Fixture {
-    name: "miri_facet_sound",
-    toolchain: Toolchain::Nightly,
-    target: None,
-    header: "",
-    features: &["facet"],
-    dependencies: ALLOW_UNSAFE,
-};
-
 pub(crate) const MIRI_FACET: Case = Case {
     name: "facet_paths",
     source: r#"
 use typekin::facet::prelude::*;
 use typekin::facet::Typekin;
 
-#[typekin::integral(domain = 1..=200, with = external, storage = enum)]
+#[typekin::integral(domain = 1..=200, with = external, overlay = enum_storage)]
 pub struct Level(u8);
 
 #[typekin::integral(domain = 1.., with = [external, core_wrapping])]
@@ -44,7 +44,7 @@ pub struct Count(u32);
 #[typekin::counter(domain = 1..=100, with = external)]
 pub struct Ticket(u8);
 
-#[typekin::bitflag(repr = u8, with = external, integral = [domain = 0..=7, storage = enum])]
+#[typekin::bitflag(repr = u8, with = external, integral = [domain = 0..=7, overlay = enum_storage])]
 pub enum Perm {
     Read = 1,
     Write = 2,
@@ -99,11 +99,7 @@ fn flag_values_on_enum_storage_through_the_facet() {
 /// The negative control: a value outside what a read assumes.
 pub(crate) const MIRI_UNDEFINED: Fixture = Fixture {
     name: "miri_undefined",
-    toolchain: Toolchain::Nightly,
-    target: None,
-    header: "",
-    features: &["facet"],
-    dependencies: ALLOW_UNSAFE,
+    ..MIRI_SOUND
 };
 
 /// Niche storage built with `new_unchecked` (U2) from each encoding of ADR
@@ -111,16 +107,16 @@ pub(crate) const MIRI_UNDEFINED: Fixture = Fixture {
 pub(crate) const MIRI_NICHE_STORAGE: Case = Case {
     name: "niche_storage",
     source: r#"
-#[typekin::integral(domain = ..=250, storage = niche)]
+#[typekin::integral(domain = ..=250, overlay = niche_storage)]
 pub struct Capped(u8);
 
-#[typekin::integral(domain = -50..=50, storage = niche)]
+#[typekin::integral(domain = -50..=50, overlay = niche_storage)]
 pub struct Level(i8);
 
-#[typekin::integral(domain = !{-1}, storage = niche)]
+#[typekin::integral(domain = !{-1}, overlay = niche_storage)]
 pub struct Handle(i8);
 
-#[typekin::integral(domain = !{7}, storage = niche)]
+#[typekin::integral(domain = !{7}, overlay = niche_storage)]
 pub struct Gapped(u8);
 
 #[test]
@@ -155,15 +151,13 @@ pub(crate) const MIRI_PATTERN_STORAGE: Case = Case {
     source: r#"
 #[typekin::integral(
     domain = -50..=50 & !{7},
-    storage = pattern,
-    with = nightly,
+    overlay = pattern_storage,
 )]
 pub struct Level(i8);
 
 #[typekin::integral(
     domain = ..=4_294_967_290,
-    storage = pattern,
-    with = nightly,
+    overlay = pattern_storage,
 )]
 pub struct Reading(u32);
 
@@ -218,10 +212,10 @@ fn every_value_round_trips() {
 pub(crate) const MIRI_NARROW_STORAGE: Case = Case {
     name: "narrow_storage",
     source: r#"
-#[typekin::integral(domain = ..=200, storage = narrow)]
+#[typekin::integral(domain = ..=200, overlay = narrow_storage)]
 pub struct Percent(u32);
 
-#[typekin::integral(domain = -100..=100, storage = narrow)]
+#[typekin::integral(domain = -100..=100, overlay = narrow_storage)]
 pub struct Tilt(i64);
 
 #[test]
@@ -299,8 +293,8 @@ fn int_operations_match_the_primitive() {
 };
 
 /// Operations rustc proves by enumeration over a callback build through
-/// `proven`, here into `NonZero` storage (U2). `storage = default` keeps it:
-/// a hull this small would otherwise get enum storage, whose writes check.
+/// `proven`, here into `NonZero` storage (U2). `plain_storage` keeps it: a hull
+/// this small would otherwise get enum storage, whose writes check.
 pub(crate) const MIRI_ENUMERATED_OPERATIONS: Case = Case {
     name: "enumerated_operations",
     source: r#"
@@ -310,7 +304,7 @@ const fn is_odd(raw: u8) -> bool {
 
 #[typekin::integral(
     domain = 1.. & self::is_odd(_),
-    storage = default,
+    overlay = plain_storage,
     prove = [mul, bitor(u8)],
 )]
 pub struct Odd(u8);
@@ -382,12 +376,12 @@ impl Liar {
 }
 
 /// `NonZero` storage written unchecked after validation (U2), which
-/// `storage = default` keeps instead of enum storage.
-#[typekin::integral(domain = 1..=100, storage = default, friend = Within for Liar)]
+/// `plain_storage` keeps instead of enum storage.
+#[typekin::integral(domain = 1..=100, overlay = plain_storage, friend = Within for Liar)]
 pub struct Present(u8);
 
 /// Enum storage (U5) read with its hull assumed (U1).
-#[typekin::integral(domain = ..=10, storage = enum, friend = Rescale for Liar)]
+#[typekin::integral(domain = ..=10, overlay = enum_storage, friend = Rescale for Liar)]
 pub struct Decile(u8);
 
 #[typekin::packed(repr = u16, with = non_zero)]

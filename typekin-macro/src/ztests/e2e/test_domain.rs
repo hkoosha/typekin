@@ -39,32 +39,17 @@ mod tests {
         assert_eq!(size_of::<Option<SignedCode>>(), size_of::<SignedCode>());
         assert_eq!(SignedCode::try_make(-4).map(SignedCode::raw), Ok(-4));
         assert_eq!(SignedCode::try_make(-3), Err(-3));
-    }
-
-    #[test]
-    fn denied_non_zero_storage_rejects_zero_through_validation() {
-        let zero = 0;
-        let valid = -4;
-
-        assert_eq!(
-            size_of::<Option<DeniedSignedCode>>(),
-            size_of::<DeniedSignedCode>(),
-        );
-        assert_eq!(DeniedSignedCode::try_make(zero), Err(zero));
-        assert_eq!(
-            DeniedSignedCode::try_make(valid).map(DeniedSignedCode::raw),
-            Ok(valid),
-        );
+        assert_eq!(SignedCode::try_make(0), Err(0));
     }
 
     #[test]
     #[should_panic(
-        expected = "DeniedSignedCode: value not in (-5..12 | 87..) & !{10} & !mul(3)"
+        expected = "SignedCode: value not in (-5..12 | 87..) & !{10} & !mul(3)"
     )]
-    fn denied_non_zero_storage_panics_on_zero_with_the_validation_message() {
+    fn non_zero_storage_panics_on_zero_with_the_validation_message() {
         let zero = 0;
 
-        let _ = DeniedSignedCode::of(zero);
+        let _ = SignedCode::of(zero);
     }
 
     #[test]

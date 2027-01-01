@@ -116,6 +116,11 @@ impl AllocationWatch {
         return with(|it| it.deallocations);
     }
 
+    #[must_use]
+    pub fn reallocations(&self) -> usize {
+        return with(|it| it.reallocations);
+    }
+
     pub fn assert_released(mut self) {
         self.active = false;
 

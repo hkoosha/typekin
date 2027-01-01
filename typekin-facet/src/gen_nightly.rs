@@ -5060,7 +5060,7 @@ pub mod conversions {
 /// A type that converts losslessly to `usize`.
 ///
 /// Import `typekin::prelude::*` for `into_usize` on generic types. Concrete types keep the inherent const method on stable.
-/// Const trait calls require `facet_nightly` and `konst = nightly`.
+/// Const trait calls require the `nightly` feature.
 pub const trait IntoUsize:
     [const] Typekin + [const] ::core::convert::Into<usize>
 {
@@ -5080,7 +5080,7 @@ where
 /// A type that converts losslessly to `isize`.
 ///
 /// Import `typekin::prelude::*` for `into_isize` on generic types. Concrete types keep the inherent const method on stable.
-/// Const trait calls require `facet_nightly` and `konst = nightly`.
+/// Const trait calls require the `nightly` feature.
 pub const trait IntoIsize:
     [const] Typekin + [const] ::core::convert::Into<isize>
 {
@@ -5100,7 +5100,7 @@ where
 /// A type that converts losslessly to `u8`.
 ///
 /// Import `typekin::prelude::*` for `into_u8` on generic types. Concrete types keep the inherent const method on stable.
-/// Const trait calls require `facet_nightly` and `konst = nightly`.
+/// Const trait calls require the `nightly` feature.
 pub const trait IntoU8:
     [const] Typekin + [const] ::core::convert::Into<u8>
 {
@@ -5120,7 +5120,7 @@ where
 /// A type that converts losslessly to `u16`.
 ///
 /// Import `typekin::prelude::*` for `into_u16` on generic types. Concrete types keep the inherent const method on stable.
-/// Const trait calls require `facet_nightly` and `konst = nightly`.
+/// Const trait calls require the `nightly` feature.
 pub const trait IntoU16:
     [const] Typekin + [const] ::core::convert::Into<u16>
 {
@@ -5140,7 +5140,7 @@ where
 /// A type that converts losslessly to `u32`.
 ///
 /// Import `typekin::prelude::*` for `into_u32` on generic types. Concrete types keep the inherent const method on stable.
-/// Const trait calls require `facet_nightly` and `konst = nightly`.
+/// Const trait calls require the `nightly` feature.
 pub const trait IntoU32:
     [const] Typekin + [const] ::core::convert::Into<u32>
 {
@@ -5160,7 +5160,7 @@ where
 /// A type that converts losslessly to `u64`.
 ///
 /// Import `typekin::prelude::*` for `into_u64` on generic types. Concrete types keep the inherent const method on stable.
-/// Const trait calls require `facet_nightly` and `konst = nightly`.
+/// Const trait calls require the `nightly` feature.
 pub const trait IntoU64:
     [const] Typekin + [const] ::core::convert::Into<u64>
 {
@@ -5180,7 +5180,7 @@ where
 /// A type that converts losslessly to `u128`.
 ///
 /// Import `typekin::prelude::*` for `into_u128` on generic types. Concrete types keep the inherent const method on stable.
-/// Const trait calls require `facet_nightly` and `konst = nightly`.
+/// Const trait calls require the `nightly` feature.
 pub const trait IntoU128:
     [const] Typekin + [const] ::core::convert::Into<u128>
 {
@@ -5200,7 +5200,7 @@ where
 /// A type that converts losslessly to `i8`.
 ///
 /// Import `typekin::prelude::*` for `into_i8` on generic types. Concrete types keep the inherent const method on stable.
-/// Const trait calls require `facet_nightly` and `konst = nightly`.
+/// Const trait calls require the `nightly` feature.
 pub const trait IntoI8:
     [const] Typekin + [const] ::core::convert::Into<i8>
 {
@@ -5220,7 +5220,7 @@ where
 /// A type that converts losslessly to `i16`.
 ///
 /// Import `typekin::prelude::*` for `into_i16` on generic types. Concrete types keep the inherent const method on stable.
-/// Const trait calls require `facet_nightly` and `konst = nightly`.
+/// Const trait calls require the `nightly` feature.
 pub const trait IntoI16:
     [const] Typekin + [const] ::core::convert::Into<i16>
 {
@@ -5240,7 +5240,7 @@ where
 /// A type that converts losslessly to `i32`.
 ///
 /// Import `typekin::prelude::*` for `into_i32` on generic types. Concrete types keep the inherent const method on stable.
-/// Const trait calls require `facet_nightly` and `konst = nightly`.
+/// Const trait calls require the `nightly` feature.
 pub const trait IntoI32:
     [const] Typekin + [const] ::core::convert::Into<i32>
 {
@@ -5260,7 +5260,7 @@ where
 /// A type that converts losslessly to `i64`.
 ///
 /// Import `typekin::prelude::*` for `into_i64` on generic types. Concrete types keep the inherent const method on stable.
-/// Const trait calls require `facet_nightly` and `konst = nightly`.
+/// Const trait calls require the `nightly` feature.
 pub const trait IntoI64:
     [const] Typekin + [const] ::core::convert::Into<i64>
 {
@@ -5280,7 +5280,7 @@ where
 /// A type that converts losslessly to `i128`.
 ///
 /// Import `typekin::prelude::*` for `into_i128` on generic types. Concrete types keep the inherent const method on stable.
-/// Const trait calls require `facet_nightly` and `konst = nightly`.
+/// Const trait calls require the `nightly` feature.
 pub const trait IntoI128:
     [const] Typekin + [const] ::core::convert::Into<i128>
 {
@@ -5300,7 +5300,7 @@ where
 /// A type that converts losslessly to `f32`.
 ///
 /// Import `typekin::prelude::*` for `into_f32` on generic types. Concrete types keep the inherent const method on stable.
-/// Const trait calls require `facet_nightly` and `konst = nightly`.
+/// Const trait calls require the `nightly` feature.
 pub const trait IntoF32:
     [const] Typekin + [const] ::core::convert::Into<f32>
 {
@@ -5320,7 +5320,7 @@ where
 /// A type that converts losslessly to `f64`.
 ///
 /// Import `typekin::prelude::*` for `into_f64` on generic types. Concrete types keep the inherent const method on stable.
-/// Const trait calls require `facet_nightly` and `konst = nightly`.
+/// Const trait calls require the `nightly` feature.
 pub const trait IntoF64:
     [const] Typekin + [const] ::core::convert::Into<f64>
 {
@@ -13225,7 +13225,7 @@ pub const trait Compare<Token>:
 }
 const impl<W: [const] Typekin + Copy, Token> Compare<Token> for W {}
 /// Asserts that `W` has the size and alignment of its storage
-/// primitive, which can differ from its raw type under `storage = narrow`.
+/// primitive, which can differ from its raw type under `narrow_storage`.
 ///
 /// # Panics
 ///

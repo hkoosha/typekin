@@ -23,11 +23,6 @@ pub(crate) static CHECKED: LazyLock<Checked> = LazyLock::new(|| {
             &HIDDEN_TUPLE_CONSTRUCTION,
             &HIDDEN_FIELD_ACCESS,
             &HIDDEN_FN_LOCAL_VALIDATOR,
-            &FORBIDDEN_ENUM_UNSAFE,
-            &FORBIDDEN_PROVEN_UNSAFE,
-            &FORBIDDEN_BITFLAG_UNSAFE,
-            &FORBIDDEN_TEXT_UNSAFE,
-            &FORBIDDEN_PACKED_UNSAFE,
             &BITFLAG_VARIANT_OUTSIDE_DOMAIN,
             &BITFLAG_NON_CONST_CALLBACK,
             &BITFLAG_PRIVATE_VALUE,
@@ -58,7 +53,6 @@ pub(crate) static CHECKED: LazyLock<Checked> = LazyLock::new(|| {
             &STATIC_TEXT_NON_CONST_CALLBACK,
             &NONE_VALIDATION_NOT_CONST,
             &NONE_BIT_COUNT_NOT_CONST,
-            &FUNNEL_SHIFT_NOT_CONST,
             &SQRT_DOMAIN_NOT_CONST,
             &WITHIN_OUTSIDE_DOMAIN,
             &WITHIN_OUTSIDE_RAW_RANGE,
@@ -148,7 +142,7 @@ pub(crate) const HIDDEN_TUPLE_CONSTRUCTION: Rejection = Rejection {
     name: "hidden_type_rejects_tuple_construction_in_defining_module",
     expected: "cannot initialize a tuple struct which contains private fields",
     source: r#"
-#[typekin::integral(konst = none)]
+#[typekin::integral(konst = false)]
 pub struct Port(u16);
 
 pub fn forge() -> Port {
@@ -161,7 +155,7 @@ pub(crate) const HIDDEN_FIELD_ACCESS: Rejection = Rejection {
     name: "hidden_type_rejects_field_access_in_defining_module",
     expected: "field `0` of struct `hidden_type_rejects_field_access_in_defining_module::__port::Port` is private",
     source: r#"
-#[typekin::integral(konst = none)]
+#[typekin::integral(konst = false)]
 pub struct Port(u16);
 
 pub fn peek(port: Port) -> u16 {
@@ -177,7 +171,7 @@ pub(crate) const HIDDEN_FN_LOCAL_VALIDATOR: Rejection = Rejection {
 pub fn local() {
     const fn is_valid(raw: u8) -> bool { raw != 0 }
 
-    #[typekin::integral(konst = none, domain = self::is_valid(_))]
+    #[typekin::integral(konst = false, domain = self::is_valid(_))]
     struct Local(u8);
 }
 "#,
@@ -188,22 +182,25 @@ pub fn local() {
 
 pub(crate) const SWITCH_REJECTIONS: Fixture = Fixture {
     name: "unsafe_switch_rejections",
-    toolchain: Toolchain::Stable,
+    toolchain: Toolchain::Nightly,
     target: None,
-    header: "",
-    features: &["facet"],
+    header: "#![feature(pattern_types)]",
+    features: &[
+        "facet",
+        "nightly",
+        "unsafe",
+    ],
     dependencies: "",
 };
 
+/// Both features that pattern storage needs are on; the variable wins.
 pub(crate) const SWITCH_PATTERN: Rejection = Rejection {
     name: "switch_rejects_pattern",
-    expected: "needs `unsafe = allow`, but TYPEKIN_NO_UNSAFE is on",
+    expected: "pattern storage needs `unsafe`, but TYPEKIN_NO_UNSAFE is on",
     source: "
 #[typekin::integral(
     domain = 1..=100,
-    storage = pattern,
-    with = nightly,
-    unsafe = allow,
+    overlay = pattern_storage,
 )]
 pub struct Level(u8);
 ",
@@ -217,6 +214,9 @@ pub(crate) static SWITCH_ERRORS: LazyLock<Checked> = LazyLock::new(|| {
     );
 });
 
+// The `FORBIDDEN_*` cases are modules of `fx_compile_pass::SWITCH`, which has
+// the `unsafe` feature on.
+
 /// Enum storage built by `transmute` (U5).
 pub(crate) const FORBIDDEN_ENUM_UNSAFE: Rejection = Rejection {
     name: "forbidden_unsafe_code_rejects_enum_unsafe",
@@ -224,7 +224,7 @@ pub(crate) const FORBIDDEN_ENUM_UNSAFE: Rejection = Rejection {
     source: r#"
 #![forbid(unsafe_code)]
 
-#[typekin::integral(domain = 1..=100, unsafe = allow)]
+#[typekin::integral(domain = 1..=100)]
 pub struct Level(u8);
 "#,
 };
@@ -236,8 +236,20 @@ pub(crate) const FORBIDDEN_PROVEN_UNSAFE: Rejection = Rejection {
     source: r#"
 #![forbid(unsafe_code)]
 
-#[typekin::sequential(domain = 1..=1000, unsafe = allow)]
+#[typekin::sequential(domain = 1..=1000)]
 pub struct Score(i32);
+"#,
+};
+
+/// A float type vouching for its published domain by minting its voucher.
+pub(crate) const FORBIDDEN_FLOAT_UNSAFE: Rejection = Rejection {
+    name: "forbidden_unsafe_code_rejects_float_vouching",
+    expected: "usage of an `unsafe` block",
+    source: r#"
+#![forbid(unsafe_code)]
+
+#[typekin::ieee_float]
+pub struct Ratio(f32);
 "#,
 };
 
@@ -250,8 +262,7 @@ pub(crate) const FORBIDDEN_BITFLAG_UNSAFE: Rejection = Rejection {
 
 #[typekin::bitflag(
     repr = u8,
-    unsafe = allow,
-    integral = [domain = 0..=7, storage = enum],
+    integral = [domain = 0..=7, overlay = enum_storage],
 )]
 pub enum Flag {
     A,
@@ -268,7 +279,7 @@ pub(crate) const FORBIDDEN_TEXT_UNSAFE: Rejection = Rejection {
     source: r#"
 #![forbid(unsafe_code)]
 
-#[typekin::text(len = 1..=8, unsafe = allow)]
+#[typekin::text(len = 1..=8)]
 pub struct Name(String);
 "#,
 };
@@ -280,7 +291,7 @@ pub(crate) const FORBIDDEN_PACKED_UNSAFE: Rejection = Rejection {
     source: r#"
 #![forbid(unsafe_code)]
 
-#[typekin::packed(repr = u16, unsafe = allow)]
+#[typekin::packed(repr = u16)]
 pub struct Header {
     #[bits(0..8)]
     pub data: u8,
@@ -314,7 +325,7 @@ fn even_at_runtime(bits: u8) -> bool {
     return bits % 2 == 0;
 }
 
-#[typekin::bitflag(repr = u8, konst = none, integral = [domain = self::even_at_runtime(_)])]
+#[typekin::bitflag(repr = u8, konst = false, integral = [domain = self::even_at_runtime(_)])]
 pub enum Flag {
     Read = 2,
     Write = 4,
@@ -769,14 +780,14 @@ pub struct Short(String);
 // Constness
 
 pub(crate) const INTEGRAL_NON_CONST_CALLBACK: Rejection = Rejection {
-    name: "pinned_validation_rejects_a_runtime_callback",
+    name: "default_validation_rejects_a_runtime_callback",
     expected: "even_at_runtime` in constant functions",
     source: r#"
 fn even_at_runtime(value: u32) -> bool {
     return value % 2 == 0;
 }
 
-#[typekin::integral(konst = stable_1_97, domain = self::even_at_runtime(_))]
+#[typekin::integral(domain = self::even_at_runtime(_))]
 pub struct Even(u32);
 "#,
 };
@@ -795,10 +806,10 @@ pub struct Short(&'static str);
 };
 
 pub(crate) const NONE_VALIDATION_NOT_CONST: Rejection = Rejection {
-    name: "none_disables_constant_validation",
+    name: "konst_false_disables_constant_validation",
     expected: "try_make` in constants",
     source: r#"
-#[typekin::integral(konst = none, domain = 1..)]
+#[typekin::integral(konst = false, domain = 1..)]
 pub struct Positive(u32);
 
 pub const ONE: Result<Positive, u32> = Positive::try_make(1);
@@ -806,14 +817,14 @@ pub const ONE: Result<Positive, u32> = Positive::try_make(1);
 };
 
 pub(crate) const NONE_BIT_COUNT_NOT_CONST: Rejection = Rejection {
-    name: "none_disables_constant_bit_counts_with_a_runtime_callback",
+    name: "konst_false_disables_constant_bit_counts",
     expected: "bit_width` in constant functions",
     source: r#"
 fn even_at_runtime(value: u32) -> bool {
     return value % 2 == 0;
 }
 
-#[typekin::integral(konst = none, domain = self::even_at_runtime(_), without = external)]
+#[typekin::integral(konst = false, domain = self::even_at_runtime(_), without = external)]
 pub struct Even(u32);
 
 pub const fn width(value: Even) -> u32 {
@@ -822,23 +833,11 @@ pub const fn width(value: Even) -> u32 {
 "#,
 };
 
-pub(crate) const FUNNEL_SHIFT_NOT_CONST: Rejection = Rejection {
-    name: "stable_1_97_does_not_make_funnel_shifts_const",
-    expected: "funnel_shl` in constants",
-    source: r#"
-#[typekin::integral(konst = stable_1_97, without = external)]
-pub struct Word(u32);
-
-pub const SHIFT: Word = Word::make(1).funnel_shl(Word::make(2), 4);
-"#,
-};
-
 pub(crate) const SQRT_DOMAIN_NOT_CONST: Rejection = Rejection {
     name: "float_domain_sqrt_is_not_const",
     expected: "cannot call non-const method `std::f64::<impl f64>::sqrt` in constant functions",
     source: r#"
 #[typekin::ieee_float(
-    konst = stable_1_97,
     math = std,
     domain = sqrt in ..=2.0,
 )]
@@ -891,7 +890,6 @@ const fn not_seven(raw: i16) -> bool {
 }
 
 #[typekin::integral(
-    konst = stable_1_97,
     domain = self::not_seven(_),
     friend = Within for Odd,
 )]
@@ -1427,7 +1425,7 @@ pub(crate) const PACKED_FIELD_TOO_WIDE: Rejection = Rejection {
 #[typekin::integral(domain = ..=64)]
 pub struct Version(u8);
 
-#[typekin::packed(repr = u16, konst = none)]
+#[typekin::packed(repr = u16, konst = false)]
 pub struct Header {
     #[bits(10..16)]
     pub version: Version,
@@ -1470,12 +1468,12 @@ pub struct Flags {
 };
 
 /// The record's default validator calls the field's
-/// `try_make`, which `konst = none` leaves non-const.
+/// `try_make`, which `konst = false` leaves non-const.
 pub(crate) const PACKED_NON_CONST_FIELD: Rejection = Rejection {
-    name: "packed_rejects_a_non_const_field_under_stable_konst",
+    name: "packed_rejects_a_non_const_field_by_default",
     expected: "cannot call non-const",
     source: r#"
-#[typekin::integral(konst = none, domain = 1..)]
+#[typekin::integral(konst = false, domain = 1..)]
 pub struct Id(u8);
 
 #[typekin::packed(repr = u8)]

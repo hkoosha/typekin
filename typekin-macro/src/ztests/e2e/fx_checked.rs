@@ -9,37 +9,37 @@ pub(crate) fn amount(it: Amount) -> u8 {
 
 /// Validated: every operation can fail.
 #[typekin::integral(
-    konst = none,
+    konst = false,
     domain = ..=100,
     mapped = Math for amount(Amount),
 )]
 pub(crate) struct Share(u8);
 
 /// Unvalidated `int`: rustc's checks are what can fail.
-#[typekin::integral(konst = none)]
+#[typekin::integral(konst = false)]
 pub(crate) struct Plain(i32);
 
 /// Without the `core_*` groups the operators keep their checked forms.
 #[typekin::integral(
-    konst = none,
+    konst = false,
     without = [core_bits, core_bytes, core_math],
 )]
 pub(crate) struct Bare(i32);
 
 /// Unvalidated wrapping: `+` cannot fail, `/` can.
-#[typekin::wrapping(konst = none, with = core_wrapping)]
+#[typekin::wrapping(konst = false, with = core_wrapping)]
 pub(crate) struct Cycle(u8);
 
 /// `checked_all`: a checked form for every operation.
-#[typekin::wrapping(konst = none, with = [checked_all, core_wrapping])]
+#[typekin::wrapping(konst = false, with = [checked_all, core_wrapping])]
 pub(crate) struct AllCycle(u8);
 
 /// Under the `checked` overlay the operators report failure.
-#[typekin::integral(konst = none, overlay = checked, domain = 1..=100)]
+#[typekin::integral(konst = false, overlay = checked, domain = 1..=100)]
 pub(crate) struct Reported(u8);
 
 /// Operators that produce an `Option` of their own.
-#[typekin::integral(konst = none, produce = Self::small(_) -> Option<u8>)]
+#[typekin::integral(konst = false, produce = Self::small(_) -> Option<u8>)]
 pub(crate) struct Maybe(u8);
 
 impl Maybe {
@@ -49,11 +49,13 @@ impl Maybe {
 }
 
 /// `const` checked forms come with `const` operators.
-#[typekin::integral(konst = nightly, without = external)]
+#[typekin::integral(without = external)]
 pub(crate) struct ConstSum(u8);
 
+#[cfg(feature = "nightly")]
 pub(crate) const CONST_SUM: Option<ConstSum> =
     ConstSum::make(1).checked_add(ConstSum::make(2));
 
+#[cfg(feature = "nightly")]
 pub(crate) const CONST_OVERFLOW: Option<ConstSum> =
     ConstSum::make(u8::MAX).checked_add(ConstSum::make(1));

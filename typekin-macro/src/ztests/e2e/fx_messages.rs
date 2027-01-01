@@ -19,9 +19,9 @@ pub(crate) const fn is_odd(raw: u8) -> bool {
     return raw % 2 == 1;
 }
 
-pub(crate) fn is_name(value: &str) -> bool {
+pub(crate) const fn is_name(value: &str) -> bool {
     return !value.is_empty()
-        && value.bytes().all(|it| it.is_ascii_lowercase());
+        && every_byte(value, const |it| it.is_ascii_lowercase());
 }
 
 /// A domain verdict.
@@ -47,7 +47,7 @@ pub(crate) struct Odd(u8);
 pub(crate) struct NameSource(pub(crate) String);
 
 impl NameSource {
-    pub(crate) fn into_string(self) -> String {
+    pub(crate) const fn into_string(self) -> String {
         return self.0;
     }
 }
@@ -130,18 +130,18 @@ pub(crate) const fn is_quiet(raw: u8) -> bool {
 )]
 pub(crate) struct Volume(u8);
 
-pub(crate) fn user_name(value: &str) -> bool {
-    return value.chars().all(|it| it.is_ascii_alphanumeric());
+pub(crate) const fn user_name(value: &str) -> bool {
+    return every_byte(value, const |it| it.is_ascii_alphanumeric());
 }
 
-pub(crate) fn is_short(value: &str) -> bool {
+pub(crate) const fn is_short(value: &str) -> bool {
     return value.len() <= 8;
 }
 
 pub(crate) struct UserSource(pub(crate) String);
 
 impl UserSource {
-    pub(crate) fn into_string(self) -> String {
+    pub(crate) const fn into_string(self) -> String {
         return self.0;
     }
 }
@@ -209,7 +209,7 @@ pub(crate) fn refuses_once(raw: u32) -> bool {
 }
 
 #[typekin::integral(
-    konst = none,
+    konst = false,
     domain = ..=9 & self::refuses_once(_),
     error = FickleError,
 )]
@@ -229,7 +229,7 @@ pub(crate) fn is_not_seven(raw: u32) -> bool {
 
 /// Two functions, the first of which changes its answer.
 #[typekin::integral(
-    konst = none,
+    konst = false,
     domain = ..=9 & self::refuses_first(_) & self::is_not_seven(_),
     error = FicklePairError,
 )]

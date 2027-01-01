@@ -17,7 +17,7 @@ mod tests {
                 &MIRI_NARROW_STORAGE,
                 &MIRI_NON_ZERO_STORAGE,
                 &MIRI_NICHE_STORAGE,
-                &MIRI_PATTERN_STORAGE,
+                &MIRI_FACET,
                 &MIRI_PROVEN_OPERATIONS,
                 &MIRI_ENUMERATED_OPERATIONS,
                 &MIRI_VISIBLE_FIELD,
@@ -29,10 +29,10 @@ mod tests {
     }
 
     #[test]
-    fn facet_paths_are_sound_on_valid_values() {
-        let checked = miri(&MIRI_FACET_SOUND, &cases(&[&MIRI_FACET]));
+    fn pattern_storage_is_sound_on_valid_values() {
+        let checked = miri(&MIRI_PATTERN, &cases(&[&MIRI_PATTERN_STORAGE]));
 
-        assert_compiles(&checked, &MIRI_FACET);
+        assert_compiles(&checked, &MIRI_PATTERN_STORAGE);
     }
 
     #[test]

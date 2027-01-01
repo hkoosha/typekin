@@ -608,7 +608,6 @@ pub(crate) struct FromWide(u8);
 /// A narrowing friend in constants.
 #[typekin::integral(
     domain = 1..=10,
-    konst = nightly,
     without = external,
     friend = Make for i16,
 )]

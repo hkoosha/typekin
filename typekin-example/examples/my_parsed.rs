@@ -4,7 +4,9 @@ fn nonzero_port(value: &str) -> bool {
     return !value.ends_with(":0");
 }
 
+// `SocketAddr`'s `FromStr` is not `const`, so no function here can be either.
 #[typekin::text(
+    konst = false,
     parsed = std::net::SocketAddr,
     domain = self::nonzero_port(_),
     error = BindAddressError,

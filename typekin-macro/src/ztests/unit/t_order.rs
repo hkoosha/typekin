@@ -94,7 +94,7 @@ mod tests {
 
     #[test]
     fn hidden_integral_module_comes_first_and_starts_with_the_item() {
-        let config = "konst = none, tree = Unit { Byte, Word }";
+        let config = "konst = false, tree = Unit { Byte, Word }";
         let items = integral(config, "pub struct Port(u16);");
 
         let module = first_module_items(&items, "__port");
@@ -103,7 +103,7 @@ mod tests {
 
     #[test]
     fn unhidden_integral_item_precedes_the_tree() {
-        let config = "konst = none, tree = Unit { Byte }";
+        let config = "konst = false, tree = Unit { Byte }";
         let items = unhidden_integral(config, "pub struct Port(u16);");
 
         assert_struct(items.first(), "Port");
@@ -111,7 +111,7 @@ mod tests {
 
     #[test]
     fn unhidden_integral_item_precedes_const_markers() {
-        let config = "konst = none";
+        let config = "konst = false";
         let source = "pub struct Slot<const N: usize>(u16);";
         let items = unhidden_integral(config, source);
 
@@ -137,7 +137,7 @@ mod tests {
 
     #[test]
     fn hidden_bitflag_module_comes_first_and_starts_with_the_enum() {
-        let config = "konst = none, repr = u8, tree = Kind { Small }";
+        let config = "konst = false, repr = u8, tree = Kind { Small }";
         let config = syn::parse_str::<crate::typ::bitflag::cfg::Cfg>(config);
         assert!(config.is_ok(), "{:?}", config.as_ref().err());
         let source = "pub enum Flag { A, B }";

@@ -1,6 +1,6 @@
-//! `konst = nightly` implements the facet traits as `const impl`s.
-//! Run with `cargo +nightly run -p typekin-example --example my_facet_nightly
-//! --features typekin/facet_nightly`.
+//! With typekin's `nightly` feature, the facet traits are implemented as
+//! `const impl`s, and operators work in constants. Run with `cargo +nightly
+//! run -p typekin-example --features nightly --example my_facet_nightly`.
 
 #![feature(const_clone)]
 #![feature(const_cmp)]
@@ -13,7 +13,7 @@
 
 use typekin::prelude::*;
 
-#[typekin::integral(konst = nightly)]
+#[typekin::integral]
 pub struct MyU32(u32);
 
 // Generic callers can use the facet crate in a constant, too.

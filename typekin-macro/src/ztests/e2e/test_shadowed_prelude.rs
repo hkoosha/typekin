@@ -2,6 +2,8 @@
 //! compiling is the main assertion; these tests call generated functions
 //! whose signatures name `Option`, `Result`, and `Iterator`.
 
+use typekin::prelude::*;
+
 use crate::fx_shadowed_prelude::shadowed::*;
 use crate::fx_shadowed_prelude::shadowed_text::*;
 use crate::*;
@@ -119,7 +121,7 @@ mod text {
 
     #[test]
     fn friend_converts_through_callback() {
-        let headline = Headline("Draft");
+        let headline = Headline("draft".to_string());
 
         let tag = Tag::of(headline);
 

@@ -24,151 +24,35 @@ mod tests {
     }
 
     #[test]
-    fn rejects_unit_struct() {
-        let source = "
-            #[repr(transparent)]
-            struct Value;
-        ";
-        let marker = "Value";
-        reject_at(source, marker);
+    fn rejects_a_struct_without_exactly_one_tuple_field() {
+        for (declaration, marker) in [
+            ("struct Value { inner: String }", "{"),
+            ("struct Value();", "()"),
+            ("struct Value(String, u8);", "(String"),
+            ("struct Value;", "Value"),
+        ] {
+            let source = format!("#[repr(transparent)]\n{declaration}");
+            reject_at(&source, marker);
+        }
     }
 
     #[test]
-    fn rejects_unit_tuple_struct() {
-        let source = "
-            #[repr(transparent)]
-            struct Value();
-        ";
-        let marker = "()";
-        reject_at(source, marker);
-    }
-
-    #[test]
-    fn rejects_multi_field_tuple_struct() {
-        let source = "
-            #[repr(transparent)]
-            struct Value(String, u8);
-        ";
-        let marker = "(String";
-        reject_at(source, marker);
-    }
-
-    #[test]
-    fn rejects_named_field_struct() {
-        let source = "
-            #[repr(transparent)]
-            struct Value { inner: String }
-        ";
-        let marker = "{";
-        reject_at(source, marker);
-    }
-
-    #[test]
-    fn rejects_u8_field() {
-        let field = "u8";
-        let source = format!(
-            "
-                #[repr(transparent)]
-                struct Value({field});
-            "
-        );
-        reject_at(&source, field);
-    }
-
-    #[test]
-    fn rejects_mutable_static_str_field() {
-        let field = "&'static mut str";
-        let source = format!(
-            "
-            #[repr(transparent)]
-            struct Value({field});
-        "
-        );
-        reject_at(&source, field);
-    }
-
-    #[test]
-    fn rejects_unnamed_lifetime_str_field() {
-        let field = "&str";
-        let source = format!(
-            "
-            #[repr(transparent)]
-            struct Value({field});
-        "
-        );
-        reject_at(&source, field);
-    }
-
-    #[test]
-    fn rejects_boxed_string_field() {
-        let field = "Box<String>";
-        let source = format!(
-            "
-            #[repr(transparent)]
-            struct Value({field});
-        "
-        );
-        reject_at(&source, field);
-    }
-
-    #[test]
-    fn rejects_qualified_arc_field() {
-        let field = "std::sync::Arc<str>";
-        let source = format!(
-            "
-            #[repr(transparent)]
-            struct Value({field});
-        "
-        );
-        reject_at(&source, field);
-    }
-
-    #[test]
-    fn rejects_tuple_string_field() {
-        let field = "(String,)";
-        let source = format!(
-            "
-            #[repr(transparent)]
-            struct Value({field});
-        "
-        );
-        reject_at(&source, field);
-    }
-
-    #[test]
-    fn rejects_string_array_field() {
-        let field = "[String; 1]";
-        let source = format!(
-            "
-            #[repr(transparent)]
-            struct Value({field});
-        "
-        );
-        reject_at(&source, field);
-    }
-
-    #[test]
-    fn rejects_qualified_string_field() {
-        let field = "alloc::string::String";
-        let source = format!(
-            "
-            #[repr(transparent)]
-            struct Value({field});
-        "
-        );
-        reject_at(&source, field);
-    }
-
-    #[test]
-    fn rejects_generic_string_field() {
-        let field = "String<u8>";
-        let source = format!(
-            "
-            #[repr(transparent)]
-            struct Value({field});
-        "
-        );
-        reject_at(&source, field);
+    fn rejects_a_field_that_is_no_text_owner() {
+        for field in [
+            "&'static mut str",
+            "&str",
+            "(String,)",
+            "Box<String>",
+            "String<u8>",
+            "[String; 1]",
+            "alloc::string::String",
+            "std::sync::Arc<str>",
+            "u8",
+        ] {
+            let source =
+                format!("#[repr(transparent)]\nstruct Value({field});");
+            reject_at(&source, field);
+        }
     }
 
     #[test]

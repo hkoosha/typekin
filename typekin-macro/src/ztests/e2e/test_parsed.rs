@@ -47,7 +47,7 @@ mod validation {
     use super::*;
 
     #[test]
-    fn static_text_runs_the_parser_under_none() {
+    fn static_text_runs_the_parser_under_konst_false() {
         let port = Port::try_make("8080").unwrap();
         assert_eq!(port.parsed(), 8080);
         assert!(Port::try_make("http").is_err());
@@ -209,5 +209,20 @@ mod panics {
     #[should_panic(expected = "Count: default value not a u8")]
     fn default_or_panic_panics_when_the_empty_text_does_not_parse() {
         let _ = Count::default();
+    }
+}
+
+#[cfg(all(test, not(feature = "nightly")))]
+mod stable {
+    use super::*;
+
+    #[test]
+    fn default_konst_runs_the_parser() {
+        let (valid, invalid) = ("7", "seven");
+
+        let parsed = DefaultKonst::try_from_str(valid);
+
+        assert_eq!(parsed.map(|it| it.parsed()), Ok(7), "{valid}");
+        assert!(DefaultKonst::try_from_str(invalid).is_err(), "{invalid}");
     }
 }

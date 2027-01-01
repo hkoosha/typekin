@@ -23,12 +23,8 @@ impl Cfg {
         for &flag in NumericFlag::FLOAT_DEFAULT_ON {
             self.flags.set(flag, true);
         }
-        let nightly =
-            matches!(self.explicit_flag(NumericFlag::Nightly), Some((true, _)));
-        self.flags.set(
-            NumericFlag::FloatMath,
-            nightly || self.math != MathProvider::Core,
-        );
+        self.flags
+            .set(NumericFlag::FloatMath, self.math != MathProvider::None);
     }
 
     /// Turns off `Eq`, `Ord` and `Hash` if an `ieee_float` can be NaN. The

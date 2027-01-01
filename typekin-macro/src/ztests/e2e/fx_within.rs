@@ -5,7 +5,7 @@ use typekin::proof::{
 
 use crate::*;
 
-#[typekin::integral(domain = ..=100, unsafe = allow)]
+#[typekin::integral(domain = ..=100)]
 pub(crate) struct Percent(u8);
 
 #[typekin::integral(
@@ -44,7 +44,6 @@ pub(crate) const fn is_wide_odd(raw: i32) -> bool {
 }
 
 #[typekin::integral(
-    konst = stable_1_97,
     domain = -60..=60 & self::is_wide_odd(_),
     friend = Within for Odd,
 )]
@@ -93,7 +92,6 @@ pub(crate) struct Carried<D>(u32);
 pub(crate) struct Score(u16);
 
 #[typekin::integral(
-    konst = nightly,
     without = external,
     domain = ..=255,
     friend = Within for Percent,
@@ -116,10 +114,11 @@ pub(crate) struct Hundred(u16);
 pub(crate) struct BitBuilt(u16);
 
 /// A source for text friends.
-#[typekin::text(domain = {"red", "green"}, unsafe = allow)]
+#[typekin::text(domain = {"red", "green"})]
 pub(crate) struct Color(String);
 
-/// Every `Color` is a `Paint`: its construction skips validation.
+/// Every `Color` is a `Paint`: where `Color` vouches, its construction skips
+/// validation.
 #[typekin::text(
     domain = {"red", "green", "blue"},
     friend = Make for Color,
@@ -158,11 +157,11 @@ pub(crate) struct Open(pub u8);
 #[typekin::integral(domain = count_ones in {3})]
 pub(crate) struct OpaqueBits(u64);
 
-#[typekin::integral(konst = none, domain = self::is_odd(_))]
+#[typekin::integral(konst = false, domain = self::is_odd(_))]
 pub(crate) struct RuntimeOdd(i8);
 
 /// The domain `LookAlike` copies.
-#[typekin::integral(domain = 1..=100, unsafe = allow)]
+#[typekin::integral(domain = 1..=100)]
 pub(crate) struct Centile(u8);
 
 /// A hand-written type that copies `Centile`'s form and table (`1..=100`)
@@ -200,7 +199,6 @@ impl LookAlike {
 #[typekin::integral(
     domain = 1..=100,
     friend = Within for LookAlike,
-    unsafe = allow,
 )]
 pub(crate) struct Present(u8);
 
@@ -213,17 +211,9 @@ pub(crate) struct Share(u8);
 #[typekin::integral(
     domain = ..=10,
     friend = Rescale for LookAlike,
-    unsafe = allow,
 )]
 pub(crate) struct Decile(u8);
 
 /// Every value `LookAlike` publishes fits `i8`; `200` does not.
 #[typekin::integral(friend = Rel for LookAlike)]
 pub(crate) struct Balance(i8);
-
-/// A genuine source that cannot vouch: `unsafe = deny`.
-#[typekin::integral(domain = 1..=50, unsafe = deny)]
-pub(crate) struct DeniedLevel(u8);
-
-#[typekin::integral(domain = 1..=100, friend = Within for DeniedLevel)]
-pub(crate) struct Level100(u8);

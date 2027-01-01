@@ -5,9 +5,10 @@ inline `Rescale` map against hand-written arithmetic), ADR 0028 (a
 bitflag's `|` under a function of its domain, with the callback's calls), and ADR
 0032 (the text character scan).
 
-The e2e assembly tests build one host crate per opt-level under
-`target/typekin-fixtures/asm_host_o<level>/`; build them first, then count,
-from the repository root:
+The e2e assembly tests build host crates per opt-level under
+`target/typekin-fixtures/`, `asm_host_o<level>` and, for the cases with
+typekin's `unsafe` feature, `asm_host_o<level>_unsafe`; build them first, then
+count, from the repository root:
 
     cargo +nightly test --locked --test e2e -- \
         test_facet_asm_slow test_flag_ops_asm_slow test_text_scan_asm_slow
@@ -104,12 +105,16 @@ def main() -> None:
     print(f"{'probe':<{width}}  " + "  ".join(f"o{it:<9}" for it in arguments.levels))
     table = {it: [] for it in arguments.probes}
     for level in arguments.levels:
-        name = f"asm_host_o{level}"
-        binary = fixtures / name / "target" / "release" / name
-        found = symbols(binary)
-        seen: dict[int, str] = {}
+        found = {}
+        for name in (f"asm_host_o{level}_unsafe", f"asm_host_o{level}"):
+            binary = (
+                fixtures / f"asm_host_o{level}" / "target" / "release" / name
+            )
+            for symbol, place in symbols(binary).items():
+                found[symbol] = (binary, *place)
+        seen: dict[tuple[Path, int], str] = {}
         for probe in arguments.probes:
-            address, size = found[probe]
+            binary, address, size = found[probe]
             body = instructions(binary, address, size)
             cell = str(len(body))
             if arguments.calls is not None:
@@ -117,10 +122,10 @@ def main() -> None:
                     1 for it in body if it.startswith("call") and arguments.calls in it
                 )
                 cell += f"/{calls}c"
-            if address in seen:
-                cell += f" ={seen[address]}"
+            if (binary, address) in seen:
+                cell += f" ={seen[binary, address]}"
             else:
-                seen[address] = probe
+                seen[binary, address] = probe
             table[probe].append(cell)
     for probe, cells in table.items():
         print(f"{probe:<{width}}  " + "  ".join(f"{it:<10}" for it in cells))

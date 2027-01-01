@@ -83,11 +83,6 @@ mod variants {
     }
 
     #[test]
-    fn const_operator_reports_an_invalid_result() {
-        assert_eq!(CONST_SCORE_SUM.err(), Some(ConstScoreError::Invalid(120)));
-    }
-
-    #[test]
     fn float_try_make_reports_an_invalid_value() {
         let raw = 1.5;
         let made = Ratio::try_make(raw);
@@ -584,5 +579,15 @@ mod derives {
     #[test]
     fn zero_sized_error_has_no_hash() {
         assert_not_impl!(DelayParseError: core::hash::Hash);
+    }
+}
+
+#[cfg(all(test, feature = "nightly"))]
+mod nightly {
+    use super::*;
+
+    #[test]
+    fn const_operator_reports_an_invalid_result() {
+        assert_eq!(CONST_SCORE_SUM.err(), Some(ConstScoreError::Invalid(120)));
     }
 }

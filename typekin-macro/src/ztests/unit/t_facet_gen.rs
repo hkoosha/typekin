@@ -231,22 +231,22 @@ mod tests {
 
         #[test]
         fn facet_nightly_primitives_are_current() {
-            assert_current("zz_gen_num_nightly.rs", num(Variant::Nightly));
+            assert_current("gen_num_nightly.rs", num(Variant::Nightly));
         }
 
         #[test]
         fn facet_nightly_traits_are_current() {
-            assert_current("zz_gen_nightly.rs", traits(Variant::Nightly));
+            assert_current("gen_nightly.rs", traits(Variant::Nightly));
         }
 
         #[test]
         fn facet_stable_primitives_are_current() {
-            assert_current("zz_gen_num_stable.rs", num(Variant::Stable));
+            assert_current("gen_num_stable.rs", num(Variant::Stable));
         }
 
         #[test]
         fn facet_stable_traits_are_current() {
-            assert_current("zz_gen_stable.rs", traits(Variant::Stable));
+            assert_current("gen_stable.rs", traits(Variant::Stable));
         }
     }
 }

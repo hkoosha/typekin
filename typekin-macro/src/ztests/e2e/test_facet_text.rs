@@ -139,6 +139,20 @@ mod inherent {
     use crate::*;
 
     #[test]
+    fn edits_and_consuming_reads_need_their_traits() {
+        assert_no_method!(Note, try_push);
+        assert_no_method!(Note, into_bytes);
+    }
+}
+
+/// Without the facet crate's traits in scope, and without const traits: the
+/// `const` methods are inherent.
+#[cfg(all(test, not(feature = "nightly")))]
+mod stable_inherent {
+    use crate::fx_facet_text::*;
+    use crate::*;
+
+    #[test]
     fn string_reads_are_inherent_and_const() {
         const fn read(note: &Note) -> (&str, usize, usize) {
             return (note.as_str(), note.len(), note.capacity());
@@ -149,10 +163,23 @@ mod inherent {
         assert_eq!((text, len), ("héllo", 6));
         assert!(capacity >= len);
     }
+}
+
+/// With the feature `nightly` the facet crate's traits are `const`, so the
+/// shared methods work in constants.
+#[cfg(all(test, feature = "nightly"))]
+mod nightly {
+    use super::*;
 
     #[test]
-    fn edits_and_consuming_reads_need_their_traits() {
-        assert_no_method!(Note, try_push);
-        assert_no_method!(Note, into_bytes);
+    fn string_reads_are_const() {
+        const fn read(note: &Note) -> (&str, usize, usize) {
+            return (Text::as_str(note), Text::len(note), note.capacity());
+        }
+
+        let note = Note::try_from_str("héllo").unwrap();
+        let (text, len, capacity) = read(&note);
+        assert_eq!((text, len), ("héllo", 6));
+        assert!(capacity >= len);
     }
 }

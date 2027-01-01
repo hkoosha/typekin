@@ -295,7 +295,7 @@ pub(crate) mod shadowed {
     pub(crate) struct Score(u16);
 
     #[typekin::integral(
-        konst = none,
+        konst = false,
         overlay = checked,
         domain = ..=1000,
         error = GaugeError,
@@ -304,11 +304,10 @@ pub(crate) mod shadowed {
     )]
     pub(crate) struct Gauge(u16);
 
+    #[cfg(feature = "nightly")]
     #[typekin::integral(
-        konst = nightly,
         without = external,
         overlay = step,
-        with = nightly,
     )]
     #[derive(Default)]
     pub(crate) struct Nightly(u32);
@@ -322,15 +321,14 @@ pub(crate) mod shadowed {
 
     #[typekin::integral(
         domain = -100..=100,
-        unsafe = deny,
     )]
     pub(crate) struct Offset(i16);
 
-    #[typekin::integral(domain = 1..=200, storage = narrow)]
+    #[typekin::integral(domain = 1..=200, overlay = narrow_storage)]
     pub(crate) struct Narrowed(u32);
 
     #[typekin::integral(
-        konst = none,
+        konst = false,
         overlay = checked,
         domain = -1000..=1000,
     )]
@@ -349,7 +347,7 @@ pub(crate) mod shadowed {
     trait MakerSeal {}
 
     #[typekin::integral(
-        konst = none,
+        konst = false,
         overlay = [circular, point],
         produce = Self::into_offset(_) -> SeqOffset<D>,
         mapped = Math for Self::offset_raw(SeqOffset<D>),
@@ -366,7 +364,7 @@ pub(crate) mod shadowed {
         }
     }
 
-    #[typekin::delta(konst = none)]
+    #[typekin::delta(konst = false)]
     pub(crate) struct SeqOffset<D: Direction>(i32);
 
     #[typekin::integral(
@@ -389,26 +387,26 @@ pub(crate) mod shadowed {
     #[typekin::limit(domain = 1..=65535)]
     pub(crate) struct PayloadLimit(usize);
 
-    #[typekin::point(konst = none, produce = i64)]
+    #[typekin::point(konst = false, produce = i64)]
     pub(crate) struct Instant(i64);
 
     #[typekin::nominal(with = display)]
     pub(crate) struct Port(u16);
 
-    #[typekin::sequential(konst = none, domain = ..=200)]
+    #[typekin::sequential(konst = false, domain = ..=200)]
     pub(crate) struct Step(u8);
 
-    #[typekin::wrapping(konst = none, domain = 1..)]
+    #[typekin::wrapping(konst = false, domain = 1..)]
     pub(crate) struct Serial(u32);
 
-    #[typekin::integral(konst = none, with = core_ascii)]
+    #[typekin::integral(konst = false, with = core_ascii)]
     pub(crate) struct Ascii(u8);
 
     #[typekin::ieee_float(domain = 0.0..=1.0, with = [display, serde])]
     pub(crate) struct Ratio(f64);
 
     #[typekin::ieee_float(
-        konst = none,
+        konst = false,
         overlay = checked,
         domain = !is_nan,
         error = MetersError,
@@ -416,7 +414,7 @@ pub(crate) mod shadowed {
     )]
     pub(crate) struct Meters(f32);
 
-    #[typekin::point(konst = none, produce = f64)]
+    #[typekin::point(konst = false, produce = f64)]
     pub(crate) struct Position(f64);
 
     #[typekin::bitflag(
@@ -446,7 +444,7 @@ pub(crate) mod shadowed {
         High = 2,
     }
 
-    #[typekin::bitflag(repr = u16, konst = nightly, without = external)]
+    #[typekin::bitflag(repr = u16, without = external)]
     pub(crate) enum Mode {
         Fast = 1,
         Safe = 2,
@@ -514,17 +512,17 @@ pub(crate) mod shadowed {
 pub(crate) mod shadowed_text {
     shadow_prelude_except_string!();
 
-    pub(crate) fn is_slug(value: &str) -> bool {
+    pub(crate) const fn is_slug(value: &str) -> bool {
         return !value.is_empty()
-            && value
-                .bytes()
-                .all(|byte| byte.is_ascii_lowercase() || byte == b'-');
+            && crate::every_byte(value, const |byte| {
+                byte.is_ascii_lowercase() || byte == b'-'
+            });
     }
 
-    pub(crate) struct Headline(pub(crate) &'static str);
+    pub(crate) struct Headline(pub(crate) String);
 
-    pub(crate) fn headline_tag(headline: Headline) -> String {
-        return headline.0.to_ascii_lowercase();
+    pub(crate) const fn headline_tag(headline: Headline) -> String {
+        return headline.0;
     }
 
     #[typekin::text(
@@ -555,14 +553,13 @@ pub(crate) mod shadowed_text {
     }
 
     #[typekin::text(
-        konst = nightly,
         without = external,
         domain = self::is_short(_),
         with = default_or_panic,
     )]
     pub(crate) struct Short(String);
 
-    #[typekin::text(konst = nightly, without = external)]
+    #[typekin::text(without = external)]
     #[derive(Default)]
     pub(crate) struct Plain(String);
 

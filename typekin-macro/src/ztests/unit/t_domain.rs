@@ -96,13 +96,19 @@ mod tests {
 
     #[test]
     fn range_in_a_roster_is_rejected() {
-        let source = "{1..3}";
-        let error = parse_error(source);
+        for source in [
+            "{1..2, 3..4}",
+            "{1..3}",
+        ] {
+            let error = parse_error(source);
 
-        assert_eq!(
-            error,
-            "{…} lists single values; write ranges outside braces: {1} | 3..5"
-        );
+            assert_eq!(
+                error,
+                "{…} lists single values; write ranges outside braces: \
+                {1} | 3..5",
+                "{source}",
+            );
+        }
     }
 
     #[test]
@@ -159,13 +165,19 @@ mod tests {
 
     #[test]
     fn complement_before_an_image_suggests_not_in() {
-        let source = "!abs in ..3";
-        let error = parse_error(source);
+        for source in [
+            "!!!abs in ..3",
+            "!abs in ..3",
+        ] {
+            let error = parse_error(source);
 
-        assert_eq!(
-            error,
-            "a leading `!` reads as complementing `abs`; write `abs !in ..3`"
-        );
+            assert_eq!(
+                error,
+                "a leading `!` reads as complementing `abs`; write \
+                `abs !in ..3`",
+                "{source}",
+            );
+        }
     }
 
     #[test]
@@ -273,26 +285,33 @@ mod tests {
 
     #[test]
     fn arithmetic_in_a_bound_is_rejected() {
-        let source = "1..10 - 2";
-        let error = parse_error(source);
+        for source in [
+            "1 + 1..4",
+            "1..10 - 2",
+            "1..2 + 3..4",
+        ] {
+            let error = parse_error(source);
 
-        assert_eq!(error, "need a constant; arithmetic is not supported");
+            assert_eq!(
+                error, "need a constant; arithmetic is not supported",
+                "{source}",
+            );
+        }
     }
 
     #[test]
     fn parenthesized_constant_is_rejected() {
-        let source = "(1)..5";
-        let error = parse_error(source);
+        for source in [
+            "(1)..5",
+            "{(5)}",
+        ] {
+            let error = parse_error(source);
 
-        assert_eq!(error, "constants take no parentheses; write 1..5");
-    }
-
-    #[test]
-    fn parenthesized_constant_in_a_roster_is_rejected() {
-        let source = "{(5)}";
-        let error = parse_error(source);
-
-        assert_eq!(error, "constants take no parentheses; write 1..5");
+            assert_eq!(
+                error, "constants take no parentheses; write 1..5",
+                "{source}",
+            );
+        }
     }
 
     #[test]
@@ -507,35 +526,32 @@ mod tests {
     }
 
     #[test]
-    fn tautology_is_rejected() {
-        let source = "0..";
-        let error = resolve_error(source, N::U032);
+    fn domain_of_every_value_is_rejected() {
+        for source in [
+            "0..",
+            "isqrt in ..=15",
+            "{1} | !{1}",
+        ] {
+            let error = resolve_error(source, N::U008);
 
-        assert_eq!(error, "domain admits every u32 value; remove the domain");
+            assert_eq!(
+                error, "domain admits every u8 value; remove the domain",
+                "{source}",
+            );
+        }
     }
 
     #[test]
-    fn contradiction_is_rejected() {
-        let source = "..0";
-        let error = resolve_error(source, N::U008);
+    fn domain_without_a_value_is_rejected() {
+        for source in [
+            "..0",
+            "mul(2) & !mul(2)",
+            "{5} & !{5}",
+        ] {
+            let error = resolve_error(source, N::U008);
 
-        assert_eq!(error, "domain admits no u8 value");
-    }
-
-    #[test]
-    fn complement_of_its_own_value_admits_every_value() {
-        let source = "{1} | !{1}";
-        let error = resolve_error(source, N::U008);
-
-        assert_eq!(error, "domain admits every u8 value; remove the domain");
-    }
-
-    #[test]
-    fn lens_covering_every_result_admits_every_value() {
-        let source = "isqrt in ..=15";
-        let error = resolve_error(source, N::U008);
-
-        assert_eq!(error, "domain admits every u8 value; remove the domain");
+            assert_eq!(error, "domain admits no u8 value", "{source}",);
+        }
     }
 
     #[test]
@@ -544,14 +560,6 @@ mod tests {
         let error = resolve_error(source, N::I008);
 
         assert_eq!(error, "domain admits no i8 value");
-    }
-
-    #[test]
-    fn multiples_and_their_complement_admit_no_value() {
-        let source = "mul(2) & !mul(2)";
-        let error = resolve_error(source, N::U008);
-
-        assert_eq!(error, "domain admits no u8 value");
     }
 
     #[test]
@@ -579,35 +587,21 @@ mod tests {
     }
 
     #[test]
-    fn lens_argument_outside_a_fixed_width_type_names_no_width() {
-        let source = "abs_diff(300) in ..5";
-        let error = resolve_error(source, N::U008);
-
-        assert_eq!(error, "300 does not fit u8");
-    }
-
-    #[test]
-    fn negative_lens_argument_on_usize_names_no_width() {
-        let source = "abs_diff(-1) in ..5";
-        let error = resolve_error(source, N::USIZ);
-
-        assert_eq!(error, "-1 does not fit usize");
-    }
-
-    #[test]
     fn constant_outside_a_fixed_width_type_is_rejected() {
-        let source = "1..=300";
-        let error = resolve_error(source, N::U008);
+        for (source, constant) in [
+            ("!mul(300)", "300"),
+            ("-5..10", "-5"),
+            ("1..=300", "300"),
+            ("abs_diff(300) in ..5", "300"),
+        ] {
+            let error = resolve_error(source, N::U008);
 
-        assert_eq!(error, "300 does not fit u8");
-    }
-
-    #[test]
-    fn negative_constant_on_an_unsigned_type_is_rejected() {
-        let source = "-5..10";
-        let error = resolve_error(source, N::U008);
-
-        assert_eq!(error, "-5 does not fit u8");
+            assert_eq!(
+                error,
+                format!("{constant} does not fit u8"),
+                "{source}",
+            );
+        }
     }
 
     #[test]
@@ -616,14 +610,6 @@ mod tests {
         let error = resolve_error(source, N::I008);
 
         assert_eq!(error, "1000 does not fit u8, which abs yields here");
-    }
-
-    #[test]
-    fn divisor_outside_a_fixed_width_type_is_rejected() {
-        let source = "!mul(300)";
-        let error = resolve_error(source, N::U008);
-
-        assert_eq!(error, "300 does not fit u8");
     }
 
     #[test]
@@ -638,22 +624,19 @@ mod tests {
     }
 
     #[test]
-    fn constant_outside_usize_at_every_width_is_rejected() {
-        let source = "-5..10";
-        let error = resolve_error(source, N::USIZ);
+    fn constant_outside_usize_at_every_width_names_no_width() {
+        for (source, constant) in [
+            ("-5..10", "-5"),
+            ("abs_diff(-1) in ..5", "-1"),
+        ] {
+            let error = resolve_error(source, N::USIZ);
 
-        assert_eq!(error, "-5 does not fit usize");
-    }
-
-    #[test]
-    fn complement_run_before_an_image_suggests_not_in() {
-        let source = "!!!abs in ..3";
-        let error = parse_error(source);
-
-        assert_eq!(
-            error,
-            "a leading `!` reads as complementing `abs`; write `abs !in ..3`"
-        );
+            assert_eq!(
+                error,
+                format!("{constant} does not fit usize"),
+                "{source}",
+            );
+        }
     }
 
     #[test]
@@ -687,19 +670,15 @@ mod tests {
     }
 
     #[test]
-    fn overlapping_intervals_merge() {
-        let source = "1..5 | 3..10";
-        let emitted = emitted(source, N::U032);
+    fn overlapping_and_adjacent_intervals_merge() {
+        for source in [
+            "1..5 | 3..10",
+            "1..=4 | 5..10",
+        ] {
+            let emitted = emitted(source, N::U032);
 
-        assert_eq!(emitted, "((it >= (1)) & (it < (10)))", "{source}");
-    }
-
-    #[test]
-    fn adjacent_intervals_merge() {
-        let source = "1..=4 | 5..10";
-        let emitted = emitted(source, N::U032);
-
-        assert_eq!(emitted, "((it >= (1)) & (it < (10)))", "{source}");
+            assert_eq!(emitted, "((it >= (1)) & (it < (10)))", "{source}");
+        }
     }
 
     #[test]
@@ -752,14 +731,6 @@ mod tests {
         let emitted = emitted(source, N::U008);
 
         assert_eq!(emitted, "((it > (6)) & (it <= (10)))", "{source}");
-    }
-
-    #[test]
-    fn excluding_a_singleton_interval_leaves_nothing() {
-        let source = "{5} & !{5}";
-        let error = resolve_error(source, N::U008);
-
-        assert_eq!(error, "domain admits no u8 value");
     }
 
     #[test]
@@ -1074,26 +1045,25 @@ mod functions {
     }
 
     #[test]
-    fn underscore_is_every_value() {
-        assert_dsl("_", "_");
-    }
-
-    #[test]
     fn underscore_stands_alone() {
-        let message = "`_` is every value and stands alone; remove it to \
-            restrict the type";
-        assert_eq!(error("_ & 1.."), message);
-        assert_eq!(error("_ & self::f(_)"), message);
+        for rest in [
+            "1..",
+            "self::f(_)",
+        ] {
+            let domain = format!("_ & {rest}");
+
+            assert_eq!(
+                error(&domain),
+                "`_` is every value and stands alone; remove it to restrict \
+                the type",
+                "{domain}",
+            );
+        }
     }
 
     #[test]
     fn dsl_keeps_the_parentheses_of_a_union() {
         assert_dsl("(1..5|{9})&self::f(_)", "(1..5 | {9}) & self::f(_)");
-    }
-
-    #[test]
-    fn dsl_keeps_the_parentheses_of_an_image() {
-        assert_dsl("(abs in ..5) & self::f(_)", "(abs in ..5) & self::f(_)");
     }
 
     #[test]
@@ -1105,20 +1075,16 @@ mod functions {
     }
 
     #[test]
-    fn dsl_of_a_union_is_as_written() {
-        assert_dsl("1..5 & !{2} | 7..9", "1..5 & !{2} | 7..9");
-    }
-
-    #[test]
-    fn dsl_of_functions_alone() {
-        let domain = "::a::b(_) & super::c(_) & crate::d(_) & e::f(_)";
-        assert_dsl(domain, domain);
-    }
-
-    #[test]
-    fn constant_path_stays_a_bound() {
-        let domain = "..=u8::MAX & self::f(_)";
-        assert_dsl(domain, domain);
+    fn dsl_is_as_written() {
+        for domain in [
+            "(abs in ..5) & self::f(_)",
+            "..=u8::MAX & self::f(_)",
+            "1..5 & !{2} | 7..9",
+            "::a::b(_) & super::c(_) & crate::d(_) & e::f(_)",
+            "_",
+        ] {
+            assert_dsl(domain, domain);
+        }
     }
 
     #[test]
@@ -1131,59 +1097,34 @@ mod functions {
     }
 
     #[test]
-    fn argument_other_than_the_value_is_rejected() {
-        assert_eq!(
-            error("::foo::bar::baz(_ * 21)"),
-            "a function takes the value and nothing else: `::foo::bar::baz(_)`",
-        );
-    }
-
-    #[test]
-    fn second_argument_is_rejected() {
-        assert_eq!(
-            error("self::f(_, 2)"),
-            "a function takes the value and nothing else: `self::f(_)`",
-        );
-    }
-
-    #[test]
-    fn path_without_a_call_is_rejected() {
-        assert_eq!(
-            error("self::f"),
-            "a function takes the value and nothing else: `self::f(_)`",
-        );
+    fn function_takes_the_value_alone() {
+        for function in [
+            "self::f",
+            "self::f(_ * 21)",
+            "self::f(_, 2)",
+        ] {
+            assert_eq!(
+                error(function),
+                "a function takes the value and nothing else: `self::f(_)`",
+                "{function}",
+            );
+        }
     }
 
     const MISPLACED: &str = "typekin cannot see what `self::f` admits, so a \
         function only narrows the whole domain: write `(..) & self::f(_)`";
 
     #[test]
-    fn function_in_a_union_is_rejected() {
-        assert_eq!(error("1..5 | self::f(_)"), MISPLACED);
-    }
-
-    #[test]
-    fn function_before_a_union_is_rejected() {
-        assert_eq!(error("self::f(_) | 1..5"), MISPLACED);
-    }
-
-    #[test]
-    fn function_inside_a_term_of_a_union_is_rejected() {
-        assert_eq!(error("1..5 | 7..9 & self::f(_)"), MISPLACED);
-    }
-
-    #[test]
-    fn complemented_function_is_rejected() {
-        assert_eq!(error("!self::f(_)"), MISPLACED);
-    }
-
-    #[test]
-    fn parenthesized_function_is_rejected() {
-        assert_eq!(error("1..5 & (self::f(_))"), MISPLACED);
-    }
-
-    #[test]
-    fn function_after_in_is_rejected() {
-        assert_eq!(error("abs in self::f(_)"), MISPLACED);
+    fn function_that_does_not_narrow_the_whole_domain_is_rejected() {
+        for domain in [
+            "!self::f(_)",
+            "1..5 & (self::f(_))",
+            "1..5 | 7..9 & self::f(_)",
+            "1..5 | self::f(_)",
+            "abs in self::f(_)",
+            "self::f(_) | 1..5",
+        ] {
+            assert_eq!(error(domain), MISPLACED, "{domain}");
+        }
     }
 }

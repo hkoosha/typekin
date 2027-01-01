@@ -24,7 +24,10 @@ use crate::machinery::facet::base::Facet;
 use crate::machinery::flags::Flag as _;
 use crate::machinery::lib::{
     Failure,
+    NIGHTLY,
+    NO_UNSAFE,
     Named as _,
+    UNSAFE,
     derive_attr,
     panic_with,
     unsafe_block,
@@ -42,7 +45,6 @@ use crate::typ::numeric::cfg::{
     Cfg,
     Kind,
     Storage,
-    UnsafeCode,
 };
 use crate::typ::numeric::flags::{
     NumericFlag,
@@ -126,11 +128,11 @@ fn niche_code(
     });
 }
 
-/// Chooses the storage: first what `storage = …` asks for, then an enum if the
+/// Chooses the storage: first what an overlay asks for, then an enum if the
 /// domain is small enough, then `NonZero`, and otherwise the primitive.
 ///
-/// With `unsafe = allow`, writes skip the second check, and reads tell the
-/// compiler the range of the domain where the storage doesn't already show it.
+/// With `unsafe`, writes skip the second check, and reads tell the compiler the
+/// range of the domain where the storage doesn't already show it.
 pub(crate) fn storage_plan(
     cfg: &mut Cfg,
     target: &NumericTarget,
@@ -168,7 +170,7 @@ pub(crate) fn storage_plan(
             }
         }
     };
-    if !cfg.generates_unsafe(raw) {
+    if !generates_unsafe(raw) {
         return Ok(plan);
     }
     let assumed = match plan.base {
@@ -243,18 +245,18 @@ pub(crate) enum Base {
     /// An enum with one variant for each value from `lo` to `hi`. Nothing else
     /// can be stored, and the compiler knows that (ADR 0012).
     Enum { lo: Int, hi: Int, name: Ident },
-    /// A smaller primitive, `ty`, so the type itself gets smaller (`storage =
-    /// narrow`). `enumerated` is an enum of that size, used if there are few
-    /// enough values and `unsafe = allow`. It keeps `Option` small.
+    /// A smaller primitive, `ty`, so the type itself gets smaller (the overlay
+    /// `narrow_storage`). `enumerated` is an enum of that size, used if there
+    /// are few enough values and `unsafe` is allowed. It keeps `Option` small.
     Narrow {
         ty: N,
         enumerated: Option<(Int, Int, Ident)>,
     },
     /// A `NonZero` that holds the value in a changed form, so that a value
-    /// outside the domain becomes 0 (`storage = niche`, ADR 0012).
+    /// outside the domain becomes 0 (the overlay `niche_storage`, ADR 0012).
     Niche([Niche; Width::COUNT]),
-    /// A `pattern_type!` from `lo` to `hi`, of any size (`storage = pattern`,
-    /// nightly only).
+    /// A `pattern_type!` from `lo` to `hi`, of any size (the overlay
+    /// `pattern_storage`, nightly only).
     Pattern { lo: Int, hi: Int },
 }
 
@@ -299,7 +301,7 @@ impl Niche {
 pub(crate) struct StoragePlan {
     pub(crate) raw: Num,
     pub(crate) base: Base,
-    /// `unsafe = allow`: a value that was already checked or proven is
+    /// `unsafe` is allowed: a value that was already checked or proven is
     /// written without checking it again.
     unchecked: bool,
     /// The range that every stored value is in. Reads tell it to the compiler
@@ -371,9 +373,9 @@ impl StoragePlan {
         };
     }
 
-    /// The same storage for `unsafe = allow`: writes are checked only in
-    /// debug builds, and reads may assume that the value is in `assumed`.
-    /// `span` is the name of the type.
+    /// The same storage with `unsafe`: writes are checked only in debug builds,
+    /// and reads may assume that the value is in `assumed`. `span` is the name
+    /// of the type.
     pub(crate) fn unchecked(
         self,
         assumed: Option<(Int, Int)>,
@@ -401,7 +403,7 @@ impl StoragePlan {
     }
 
     /// Whether a write can panic. Only the primitive takes every value. With
-    /// `unsafe = allow`, most storage checks only in debug builds.
+    /// `unsafe`, most storage checks only in debug builds.
     pub(crate) fn write_panics(&self) -> bool {
         return self.rewrites_field();
     }
@@ -525,8 +527,8 @@ impl StoragePlan {
     /// proven, so this fails only if that was wrong. It then panics with
     /// `unstorable`.
     ///
-    /// With `unsafe = allow`, only debug builds check this again (U2, U5,
-    /// U6). Enum storage always does.
+    /// With `unsafe`, only debug builds check this again (U2, U5, U6). Enum
+    /// storage always does.
     pub(crate) fn storage_expression(
         &self,
         raw: TokenStream,
@@ -862,8 +864,8 @@ impl StoragePlan {
     }
 
     /// The function that turns a raw value into a variant, or returns `None`.
-    /// With `unsafe = allow` it checks the range and uses `transmute`
-    /// (U5). Otherwise it uses a `match`.
+    /// With `unsafe` it checks the range and uses `transmute` (U5). Otherwise it
+    /// uses a `match`.
     fn store(
         &self,
         lo: Int,
@@ -947,8 +949,13 @@ fn layout_checks(
     };
 }
 
+/// Whether reads, writes and arithmetic may use `unsafe`. Only integers do.
+pub(crate) fn generates_unsafe(raw: Num) -> bool {
+    return UNSAFE && matches!(raw, Num::Int(_));
+}
+
 impl Cfg {
-    /// Where `storage = kind` was written, if it was.
+    /// Where the overlay for this storage was written, if it was.
     pub(crate) fn storage_span(
         &self,
         kind: Storage,
@@ -970,15 +977,15 @@ impl Cfg {
             let storage = storage.name();
             return format!(
                 "{name} cannot borrow the raw value of {storage} storage; use \
-                `storage = default` to keep the primitive"
+                the `plain_storage` overlay to keep the primitive"
             );
         });
     }
 
     /// The range for enum storage, or `None` if the type gets another storage.
     ///
-    /// `storage = enum` asks for it. Without `storage`, it is used if the
-    /// domain allows it and `unsafe = allow`. Without `unsafe` it would
+    /// The overlay `enum_storage` asks for it. Without a storage overlay, it is
+    /// used if the domain allows it and `unsafe` does too. Otherwise it would
     /// need a `match`, which can become slower than the primitive.
     pub(crate) fn settle_enum_storage(
         &mut self,
@@ -989,8 +996,7 @@ impl Cfg {
             Some(_) => return Ok(None),
             None => None,
         };
-        let deny = self.wide.unsafe_code == UnsafeCode::Deny;
-        if explicit.is_none() && deny {
+        if explicit.is_none() && !UNSAFE {
             return Ok(None);
         }
         let hull = match self.enum_hull(raw, ENUM_STORAGE_MAX) {
@@ -1008,15 +1014,6 @@ impl Cfg {
         return Ok(Some(hull));
     }
 
-    /// Whether reads, writes and arithmetic may use `unsafe`. Only integers do.
-    pub(crate) fn generates_unsafe(
-        &self,
-        raw: Num,
-    ) -> bool {
-        return matches!(raw, Num::Int(_))
-            && self.wide.unsafe_code == UnsafeCode::Allow;
-    }
-
     /// The range that reads may assume (U1). `None` if it is not known or
     /// covers the whole primitive.
     fn assumed_hull(
@@ -1026,8 +1023,8 @@ impl Cfg {
         return self.enum_hull(raw, u128::MAX).ok();
     }
 
-    /// The primitive for `storage = narrow`: the smallest one with the same
-    /// sign that holds the domain at every pointer width.
+    /// The primitive for `narrow_storage`: the smallest one with the same sign
+    /// that holds the domain at every pointer width.
     fn settle_narrow_storage(
         &mut self,
         raw: Num,
@@ -1074,14 +1071,13 @@ impl Cfg {
         &self,
         raw: Num,
     ) -> Option<(Int, Int)> {
-        if !self.generates_unsafe(raw) {
+        if !generates_unsafe(raw) {
             return None;
         }
         return self.enum_hull(raw, ENUM_STORAGE_MAX).ok();
     }
 
-    /// The range for `storage = pattern`. It needs nightly and `unsafe =
-    /// allow`.
+    /// The range for `pattern_storage`. It needs nightly and `unsafe`.
     fn settle_pattern_storage(
         &mut self,
         raw: Num,
@@ -1090,19 +1086,17 @@ impl Cfg {
         else {
             return Ok(None);
         };
-        if UnsafeCode::DISABLED {
+        if NO_UNSAFE {
             return span.fail(
-                "storage = pattern needs `unsafe = allow`, but \
-                TYPEKIN_NO_UNSAFE is on for this build",
+                "pattern storage needs `unsafe`, but TYPEKIN_NO_UNSAFE is on \
+                for this build",
             );
         }
-        if !self.flags.has(NumericFlag::Nightly) {
+        if !NIGHTLY || !UNSAFE {
             return span.fail(
-                "pattern storage is a nightly feature; add `with = nightly`",
+                "pattern storage needs typekin's `nightly` and `unsafe` \
+                features",
             );
-        }
-        if !self.generates_unsafe(raw) {
-            return span.fail("pattern storage needs `unsafe = allow`");
         }
         let hull = self.enum_hull(raw, u128::MAX).or_else(|reason| {
             span.fail(format!("pattern storage needs {reason}"))
@@ -1111,7 +1105,7 @@ impl Cfg {
         return Ok(Some(hull));
     }
 
-    /// How `storage = niche` changes the value, per pointer width. The domain
+    /// How `niche_storage` changes the value, per pointer width. The domain
     /// must include 0, since `NonZero` is enough otherwise, and leave out at
     /// least one other value.
     pub(crate) fn settle_niche_storage(
@@ -1126,7 +1120,7 @@ impl Cfg {
             return span.fail(
                 "niche storage needs a domain that admits 0; this one \
                 excludes 0, so `NonZero` storage already gives `Option` its \
-                niche; remove `storage = niche`",
+                niche; remove `niche_storage`",
             );
         }
         let codes = self.niche_codes(raw).or_else(|reason| {

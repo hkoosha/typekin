@@ -65,7 +65,7 @@ mod expand {
     ";
 }
 
-/// One test per rejected configuration key, flag, and `repr`.
+/// Rejected configuration keys, flags, and `repr`s.
 #[cfg(test)]
 mod configuration {
     use super::expand::{
@@ -75,7 +75,7 @@ mod configuration {
 
     #[test]
     fn rejects_missing_repr() {
-        let it = "konst = stable_1_97";
+        let it = "konst = false";
         let error = error(it, RECORD);
         assert_eq!(
             error, "`packed` requires `repr = u8 | u16 | u32 | u64 | u128`",
@@ -113,10 +113,24 @@ mod configuration {
     }
 
     #[test]
-    fn rejects_domain() {
-        let it = "repr = u32, domain = 1..";
-        let error = error(it, RECORD);
-        assert_eq!(error, "`packed` does not support `domain`", "{it}");
+    fn rejects_keys_of_the_other_macros() {
+        for key in [
+            "domain",
+            "friend",
+            "math",
+            "overlay",
+            "produce",
+            "tree",
+        ] {
+            let it = format!("repr = u32, {key} = nothing");
+            let error = error(&it, RECORD);
+
+            assert_eq!(
+                error,
+                format!("`packed` does not support `{key}`"),
+                "{it}"
+            );
+        }
     }
 
     #[test]
@@ -129,41 +143,6 @@ mod configuration {
             not a path",
             "{it}",
         );
-    }
-
-    #[test]
-    fn rejects_friend() {
-        let it = "repr = u32, friend = Make for u8";
-        let error = error(it, RECORD);
-        assert_eq!(error, "`packed` does not support `friend`", "{it}");
-    }
-
-    #[test]
-    fn rejects_overlay() {
-        let it = "repr = u32, overlay = wrapping";
-        let error = error(it, RECORD);
-        assert_eq!(error, "`packed` does not support `overlay`", "{it}");
-    }
-
-    #[test]
-    fn rejects_produce() {
-        let it = "repr = u32, produce = wrap(_) -> Other";
-        let error = error(it, RECORD);
-        assert_eq!(error, "`packed` does not support `produce`", "{it}");
-    }
-
-    #[test]
-    fn rejects_tree() {
-        let it = "repr = u32, tree = Leaf";
-        let error = error(it, RECORD);
-        assert_eq!(error, "`packed` does not support `tree`", "{it}");
-    }
-
-    #[test]
-    fn rejects_math() {
-        let it = "repr = u32, math = std";
-        let error = error(it, RECORD);
-        assert_eq!(error, "`packed` does not support `math`", "{it}");
     }
 
     #[test]
@@ -241,17 +220,13 @@ mod configuration {
     }
 
     #[test]
-    fn rejects_read_konst_at_the_value() {
+    fn rejects_a_konst_that_is_no_boolean_at_the_value() {
         let it = "repr = u32, konst = read";
         let this = syn::parse_str::<crate::typ::packed::maker::Cfg>(it);
         assert!(this.is_err(), "{it}");
         let error = this.unwrap_err();
 
-        assert_eq!(
-            error.to_string(),
-            "expected `none`, `stable_1_97`, `stable_1_101`, or `nightly`",
-            "{it}",
-        );
+        assert_eq!(error.to_string(), "expected boolean literal", "{it}",);
         assert_eq!(
             error.span().start().column,
             it.find("read").unwrap(),
@@ -273,38 +248,18 @@ mod item {
     const POSITION: &str = "each field needs one `#[bits(..)]` or `#[bit(..)]`";
 
     #[test]
-    fn rejects_enum() {
-        let source = "enum Header { A }";
-        let error = error(CONFIG, source);
-        assert_eq!(error, SHAPE, "{source}");
-    }
+    fn rejects_an_item_without_named_fields_or_with_generics() {
+        for source in [
+            "enum Header { A }",
+            "struct Header where u8: Copy { #[bit(0)] on: bool }",
+            "struct Header(u32);",
+            "struct Header;",
+            "struct Header<T> { #[bit(0)] on: bool, tag: T }",
+        ] {
+            let error = error(CONFIG, source);
 
-    #[test]
-    fn rejects_tuple_struct() {
-        let source = "struct Header(u32);";
-        let error = error(CONFIG, source);
-        assert_eq!(error, SHAPE, "{source}");
-    }
-
-    #[test]
-    fn rejects_unit_struct() {
-        let source = "struct Header;";
-        let error = error(CONFIG, source);
-        assert_eq!(error, SHAPE, "{source}");
-    }
-
-    #[test]
-    fn rejects_generics() {
-        let source = "struct Header<T> { #[bit(0)] on: bool, tag: T }";
-        let error = error(CONFIG, source);
-        assert_eq!(error, SHAPE, "{source}");
-    }
-
-    #[test]
-    fn rejects_where_clause() {
-        let source = "struct Header where u8: Copy { #[bit(0)] on: bool }";
-        let error = error(CONFIG, source);
-        assert_eq!(error, SHAPE, "{source}");
+            assert_eq!(error, SHAPE, "{source}");
+        }
     }
 
     #[test]
@@ -315,17 +270,16 @@ mod item {
     }
 
     #[test]
-    fn rejects_missing_position() {
-        let source = "struct Header { #[bit(0)] on: bool, off: bool }";
-        let error = error(CONFIG, source);
-        assert_eq!(error, POSITION, "{source}");
-    }
+    fn rejects_a_field_without_exactly_one_position() {
+        for attributes in [
+            "",
+            "#[bit(0)] #[bit(1)]",
+        ] {
+            let source = format!("struct Header {{ {attributes} on: bool }}");
+            let error = error(CONFIG, &source);
 
-    #[test]
-    fn rejects_duplicate_position() {
-        let source = "struct Header { #[bit(0)] #[bit(1)] on: bool }";
-        let error = error(CONFIG, source);
-        assert_eq!(error, POSITION, "{source}");
+            assert_eq!(error, POSITION, "{source}");
+        }
     }
 
     #[test]
@@ -356,24 +310,21 @@ mod item {
     }
 
     #[test]
-    fn rejects_extra_tokens_in_bits() {
-        let source = "struct Header { #[bits(0..8, offset = 1)] byte: u8 }";
-        let error = error(CONFIG, source);
-        assert_eq!(error, "`#[bits(..)]` takes only a bit range", "{source}");
-    }
+    fn rejects_bits_without_one_closed_range() {
+        for arguments in [
+            "",
+            "(0..)",
+            "(0..8, offset = 1)",
+        ] {
+            let source =
+                format!("struct Header {{ #[bits{arguments}] byte: u8 }}");
+            let error = error(CONFIG, &source);
 
-    #[test]
-    fn rejects_bits_without_range() {
-        let source = "struct Header { #[bits] byte: u8 }";
-        let error = error(CONFIG, source);
-        assert_eq!(error, "`#[bits(..)]` takes only a bit range", "{source}");
-    }
-
-    #[test]
-    fn rejects_open_range() {
-        let source = "struct Header { #[bits(0..)] byte: u8 }";
-        let error = error(CONFIG, source);
-        assert_eq!(error, "`#[bits(..)]` takes only a bit range", "{source}");
+            assert_eq!(
+                error, "`#[bits(..)]` takes only a bit range",
+                "{source}"
+            );
+        }
     }
 
     #[test]
@@ -384,48 +335,52 @@ mod item {
     }
 
     #[test]
-    fn rejects_empty_range() {
-        let source = "struct Header { #[bits(4..4)] byte: u8 }";
-        let error = error(CONFIG, source);
-        assert_eq!(error, "bits 4..4 are empty", "{source}");
+    fn rejects_an_empty_range() {
+        for range in [
+            "4..4",
+            "8..=3",
+        ] {
+            let source =
+                format!("struct Header {{ #[bits({range})] byte: u8 }}");
+            let error = error(CONFIG, &source);
+
+            assert_eq!(error, format!("bits {range} are empty"), "{source}");
+        }
     }
 
     #[test]
-    fn rejects_reversed_inclusive_range() {
-        let source = "struct Header { #[bits(8..=3)] byte: u8 }";
-        let error = error(CONFIG, source);
-        assert_eq!(error, "bits 8..=3 are empty", "{source}");
+    fn rejects_a_range_past_the_repr() {
+        for (range, reported) in [
+            ("0..=4294967295", "0..4294967296"),
+            ("30..34", "30..34"),
+        ] {
+            let source =
+                format!("struct Header {{ #[bits({range})] small: Small }}");
+            let error = error(CONFIG, &source);
+
+            assert_eq!(
+                error,
+                format!("bits {reported} exceed `u32` (32 bits)"),
+                "{source}"
+            );
+        }
     }
 
     #[test]
-    fn rejects_range_past_repr() {
-        let source = "struct Header { #[bits(30..34)] small: Small }";
-        let error = error(CONFIG, source);
-        assert_eq!(error, "bits 30..34 exceed `u32` (32 bits)", "{source}");
-    }
+    fn rejects_a_bit_past_the_repr() {
+        for bit in [
+            32_u32,
+            u32::MAX,
+        ] {
+            let source = format!("struct Header {{ #[bit({bit})] on: bool }}");
+            let error = error(CONFIG, &source);
 
-    #[test]
-    fn rejects_bit_past_repr() {
-        let source = "struct Header { #[bit(32)] on: bool }";
-        let error = error(CONFIG, source);
-        assert_eq!(error, "bit 32 exceeds `u32` (32 bits)", "{source}");
-    }
-
-    #[test]
-    fn rejects_bit_past_every_index_as_too_high() {
-        let source = "struct Header { #[bit(4294967295)] on: bool }";
-        let error = error(CONFIG, source);
-        assert_eq!(error, "bit 4294967295 exceeds `u32` (32 bits)", "{source}");
-    }
-
-    #[test]
-    fn rejects_inclusive_range_past_every_index_as_too_high() {
-        let source = "struct Header { #[bits(0..=4294967295)] small: Small }";
-        let error = error(CONFIG, source);
-        assert_eq!(
-            error, "bits 0..4294967296 exceed `u32` (32 bits)",
-            "{source}"
-        );
+            assert_eq!(
+                error,
+                format!("bit {bit} exceeds `u32` (32 bits)"),
+                "{source}"
+            );
+        }
     }
 
     #[test]
@@ -511,10 +466,17 @@ mod item {
     }
 
     #[test]
-    fn rejects_float_field() {
-        let source = "struct Header { #[bits(0..32)] ratio: f32 }";
-        let error = error(CONFIG, source);
-        assert_eq!(error, "packed fields cannot be floats", "{source}");
+    fn rejects_a_float_field() {
+        for ty in [
+            "core::primitive::f32",
+            "f32",
+        ] {
+            let source =
+                format!("struct Header {{ #[bits(0..32)] ratio: {ty} }}");
+            let error = error(CONFIG, &source);
+
+            assert_eq!(error, "packed fields cannot be floats", "{source}");
+        }
     }
 
     #[test]
@@ -542,14 +504,6 @@ mod item {
     }
 
     #[test]
-    fn rejects_a_float_named_through_core_primitive() {
-        let source =
-            "struct Header { #[bits(0..32)] ratio: core::primitive::f32 }";
-        let error = error(CONFIG, source);
-        assert_eq!(error, "packed fields cannot be floats", "{source}");
-    }
-
-    #[test]
     fn rejects_text_field() {
         let source = "struct Header { #[bits(0..32)] name: String }";
         let error = error(CONFIG, source);
@@ -569,33 +523,24 @@ mod item {
     }
 
     #[test]
-    fn rejects_field_named_raw() {
-        let source = "struct Header { #[bits(0..8)] raw: u8 }";
-        let error = error(CONFIG, source);
-        assert_eq!(
-            error, "field `raw` collides with the generated `raw()`",
-            "{source}"
-        );
-    }
+    fn rejects_a_field_named_like_a_generated_function() {
+        for name in [
+            "make",
+            "raw",
+            "try_make",
+        ] {
+            let source =
+                format!("struct Header {{ #[bits(0..8)] {name}: u8 }}");
+            let error = error(CONFIG, &source);
 
-    #[test]
-    fn rejects_field_named_try_make() {
-        let source = "struct Header { #[bits(0..8)] try_make: u8 }";
-        let error = error(CONFIG, source);
-        assert_eq!(
-            error, "field `try_make` collides with the generated `try_make()`",
-            "{source}"
-        );
-    }
-
-    #[test]
-    fn rejects_field_named_make() {
-        let source = "struct Header { #[bits(0..8)] make: u8 }";
-        let error = error(CONFIG, source);
-        assert_eq!(
-            error, "field `make` collides with the generated `make()`",
-            "{source}"
-        );
+            assert_eq!(
+                error,
+                format!(
+                    "field `{name}` collides with the generated `{name}()`"
+                ),
+                "{source}"
+            );
+        }
     }
 
     #[test]
@@ -647,12 +592,6 @@ mod tokens {
     }
 
     #[test]
-    fn emits_only_the_domain_promise_unsafe_block_without_non_zero() {
-        let expansion = expanded("repr = u32, unsafe = allow", RECORD);
-        assert_eq!(expansion.matches("unsafe {").count(), 1, "{expansion}");
-    }
-
-    #[test]
     fn validator_checks_unclaimed_bits() {
         let expansion = expanded("repr = u32", RECORD);
         let valid = body_of(&expansion, "fields_valid");
@@ -665,5 +604,40 @@ mod tokens {
         let expansion = expanded("repr = u16", source);
         let valid = body_of(&expansion, "fields_valid");
         assert!(!valid.contains("!= 0"), "{valid}");
+    }
+}
+
+#[cfg(all(test, not(feature = "unsafe")))]
+mod unsafe_off {
+    use super::expand::{
+        RECORD,
+        expanded,
+    };
+
+    #[test]
+    fn emits_no_unsafe_code() {
+        for flag in [
+            "with",
+            "without",
+        ] {
+            let config = format!("repr = u32, {flag} = non_zero");
+            let expansion = expanded(&config, RECORD);
+
+            assert!(!expansion.contains("unsafe {"), "{config}: {expansion}");
+        }
+    }
+}
+
+#[cfg(all(test, feature = "unsafe"))]
+mod unsafe_on {
+    use super::expand::{
+        RECORD,
+        expanded,
+    };
+
+    #[test]
+    fn emits_only_the_domain_promise_unsafe_block_without_non_zero() {
+        let expansion = expanded("repr = u32", RECORD);
+        assert_eq!(expansion.matches("unsafe {").count(), 1, "{expansion}");
     }
 }

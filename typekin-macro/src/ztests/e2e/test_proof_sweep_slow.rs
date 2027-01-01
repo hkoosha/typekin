@@ -16,13 +16,25 @@ mod tests {
             &PROOF_SWEEP,
             &cases(&[
                 &SWEEP,
-                &SWEEP_CONTROL,
                 &SWEEP_INT,
                 &SWEEP_WRAPPING,
                 &SWEEP_SEQUENTIAL,
                 &SWEEP_CIRCULAR,
                 &SWEEP_DELTA,
                 &SWEEP_SATURATING,
+            ]),
+        );
+
+        assert_compiles(&checked, &SWEEP);
+    }
+
+    #[test]
+    fn an_invalid_operand_fails_the_sweep() {
+        let checked = test_asserted(
+            &PROOF_SWEEP_CONTROL,
+            &cases(&[
+                &SWEEP,
+                &SWEEP_CONTROL,
             ]),
         );
 

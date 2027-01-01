@@ -1,7 +1,7 @@
 ---
 type: domain
 title: "Constness and nightly features"
-description: "Compiler milestones, validation, float math, nightly items and Step."
+description: "What konst selects, validation, float math, the nightly feature and Step."
 sources:
   - resource: "typekin Konst rows and family constness checks; ADR 0010"
 ---
@@ -9,18 +9,19 @@ sources:
 
 ## Compiler baseline and requirements
 
-- `integral`, the float macros, `bitflag`, `packed`, and `text` take one compiler baseline per declaration, including embedded
-  types (ADR 0010). Omission selects the highest registered stable milestone supported by the macro crate's inherited
-  `rust-version`, currently `stable_1_101`. An explicit milestone does not follow the MSRV, build compiler, consumer
-  manifest or unified features. Register a new `stable_<major>_<minor>` only for a strict increase in usable constant
-  calls, verified on that release. Keep bare `stable` for complete stable support.
-- `stable_1_101` adds constant `funnel_shl` and `funnel_shr` (`Konsts::Funnel`); at an earlier level both stay
-  callable at runtime.
-- `none` opts out of configurable constness, not domain publication, proofs or named flag validation. Use it where a
-  constant call would need a runtime callback or parser. `nightly` permits const traits and unstable const operations
-  (`const_unsigned_bigint_helpers` for unsigned carry and borrow methods, `const_cmp` for `total_cmp`). It also selects
-  the nightly facet mode when using the facet crate (ADR 0041). A milestone never selects a new mode.
-- Each `KonstRow` names the first level supporting its `Konsts` requirement. Alternative routes use `Konst::enables`;
+- `integral`, the float macros, `bitflag`, `packed`, and `text` take `konst = true | false` (default `true`) per
+  declaration, including embedded types (ADR 0010). `true` makes every call `const` that the macro crate's inherited
+  `rust-version` can evaluate in a constant, `funnel_shl` and `funnel_shr` included. Neither the build compiler nor the
+  consumer manifest changes that set; raising `rust-version` may.
+- With `typekin`'s Cargo feature `nightly`, `konst = true` also gives const traits and unstable const operations
+  (`const_unsigned_bigint_helpers` for unsigned carry and borrow methods, `const_cmp` for `total_cmp`), and the nightly
+  facet mode when using the facet crate (ADR 0041). Features are unified, so this reaches every such type of the build:
+  each declaring crate needs Rust's feature gates, and a type whose callback or `parsed` is not const needs
+  `konst = false`.
+- `false` opts out of configurable constness, not domain publication, proofs or named flag validation. Use it where a
+  constant call would need a runtime callback or parser.
+- The levels in code are `Konst::{None, Stable, Nightly}`; `Konst::default()` follows the feature. Each `KonstRow` says
+  whether its `Konsts` requirement is met on stable or only on nightly. Alternative routes use `Konst::enables`;
   prerequisites of one route must all hold. Keep unsupported operations distinct from nightly-only ones. A text's
   owner decides what can be borrowed, moved or dropped: unvalidated `try_make` just moves the owner, while rejection
   may have to drop it. Literal checking is independent of building an owned text.
@@ -32,20 +33,22 @@ sources:
 
 ## Float math providers
 
-- `math = core | std` selects float domain functions and the `float_math` API: `std` calls inherent methods;
-  `with = nightly` selects `::core::fNN::math` instead (no_std, `core_float_math`; `MathProvider::Nightly`, which no
-  `math` names) and turns `float_math` on, and `math` beside it is an error. `rust-version` is 1.101; float constness (rounding family and `mul_add` const, `sqrt` and friends
-  not) follows it.
+- `math = core | std` selects float domain functions and the `float_math` API, and turns `float_math` on: `std` calls
+  inherent methods; `core` calls `::core::fNN::math` (no_std, the caller's `core_float_math`) and is an error without the
+  `nightly` feature. Without `math` there are only the functions of stable `core` and no `float_math`
+  (`MathProvider::None`, which no `math` names). `rust-version` is 1.101; float constness (rounding family and `mul_add`
+  const, `sqrt` and friends not) follows it.
 
 ## Nightly gates and Step
 
-- `with = nightly` (ADR 0010) permits every nightly-only item that is no constness; `konst = nightly` stays separate.
-  The `step` overlay (a modifier like
-  `checked`; it needs `with = nightly`) emits unstable `Step` (the overlay-only flag `range`, even with `konst = none`),
-  and nothing else does. `Cfg::settle_step` rejects it beside a circular overlay, callbacks, or `checked` where a step
-  can fail, and on floats; `Maker::plan_step` where the domain is not one interval at every pointer width. Over
-  a domain, `forward_checked` validates (`None` past it), `forward_overflowing` clamps to the hull with the flag set
-  (`Step`'s fold invariant), and `forward` fails as the overlay's arithmetic does (`saturating` clamps). It also selects
-  `::core::fNN::math` for floats and permits `storage = pattern`.
+- The Cargo feature `nightly` permits every nightly-only item: const traits (above), the `step` overlay,
+  `pattern_storage` (with `unsafe` too), and `math = core`. Except for const traits, each exists only where the
+  declaration names it.
+- The `step` overlay (a modifier like `checked`) emits unstable `Step` (the overlay-only flag `range`, `const` under
+  `konst = true` and also available with `konst = false`), and nothing else does. `Cfg::settle_step` rejects it without
+  the feature, beside a circular overlay, callbacks, or `checked` where a step can fail, and on floats;
+  `Maker::plan_step` where the domain is not one interval at every pointer width. Over a domain, `forward_checked`
+  validates (`None` past it), `forward_overflowing` clamps to the hull with the flag set (`Step`'s fold invariant), and
+  `forward` fails as the overlay's arithmetic does (`saturating` clamps).
 
 See [expansion modes](facets.md) for trait placement and [type defaults](backed-types.md#derived-and-checked-defaults) for const Default.

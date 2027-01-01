@@ -869,7 +869,7 @@ pub(crate) struct Protocol {
 /// Parts that every trait and impl needs.
 struct ProtocolHeader<'a> {
     konst: Option<TokenStream>,
-    bonst: Option<TokenStream>,
+    maybe_const: Option<TokenStream>,
     parameters: ImplGenerics<'a>,
     arguments: TypeGenerics<'a>,
     where_clause: Option<&'a WhereClause>,
@@ -883,7 +883,7 @@ impl<'a> ProtocolHeader<'a> {
 
         return Self {
             konst: Konst::konst(protocol.konst),
-            bonst: Konst::bonst(protocol.konst),
+            maybe_const: Konst::maybe_const(protocol.konst),
             parameters,
             arguments,
             where_clause,
@@ -1057,7 +1057,7 @@ fn emit_capability_declaration(
 ) {
     let ProtocolHeader {
         konst,
-        bonst,
+        maybe_const,
         parameters,
         arguments,
         where_clause,
@@ -1118,7 +1118,7 @@ fn emit_capability_declaration(
 
     out.tokens.extend(quote! {
         #visibility #konst trait #name #parameters:
-            #bonst #seal #arguments
+            #maybe_const #seal #arguments
         #where_clause {
             #make
             #try_make

@@ -26,6 +26,16 @@ with it. A declaration-wide adjustment expresses a choice about the final type, 
 Only overlays choose the operators and role-specific operations. A friend supplies an operand, not permission to add
 positions (ADR 0024). Likewise, `checked` changes how failure is reported without choosing how to compute (ADR 0008).
 
+### Storage is one more setting
+
+How a value is held is independent of how it computes (ADR 0012). A position on a sequence may need a spare bit pattern
+for `None`; that says nothing about subtraction. The three possibilities above fit without an exception: most layers
+inherit the storage, and a storage overlay sets it while inheriting everything else. `[circular, point, niche_storage]`
+is the position above with a niche, in any order. Two storage overlays make competing choices, so the later one holds.
+
+This is why storage overlays are the only ones that an embedded bitflag value admits. A set of flags has no arithmetic
+for a role to choose, but it is still held somewhere.
+
 ### Conflicts concern the resulting type
 
 Consider a counter. It starts at the least accepted value and advances by exactly one. A hole stops the count: jumping
@@ -45,7 +55,7 @@ the resolved choices, not just the names present in the list.
 - **Individual operator switches.** A request for arbitrary addition on a counter would need rules separate from those
   for composing numeric roles.
 - **An implicit `int` layer.** Inheriting family defaults would count as selecting arithmetic even on an embedded
-  bitflag value that admits no explicit overlay.
+  bitflag value that admits no arithmetic overlay.
 - **Separate entry points for modifiers.** Reporting and range iteration would each require variants of unrelated roles,
   including combinations of those modifiers.
 

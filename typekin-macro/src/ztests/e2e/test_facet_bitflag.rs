@@ -263,6 +263,27 @@ mod inherent {
     use crate::*;
 
     #[test]
+    fn non_const_flag_functions_need_their_traits() {
+        assert_no_method!(PermValue, iter_known_flags);
+        assert_no_associated_fn!(Perm, iter);
+        assert_no_associated_fn!(Perm, from_name);
+    }
+
+    #[test]
+    fn variant_constants_stay_inherent() {
+        let value = PermValue::Exec;
+        assert_eq!(value.raw(), 0b100);
+    }
+}
+
+/// Without the facet crate's traits in scope, and without const traits: the
+/// `const` methods are inherent.
+#[cfg(all(test, not(feature = "nightly")))]
+mod stable_inherent {
+    use crate::fx_facet_bitflag::*;
+    use crate::*;
+
+    #[test]
     fn set_algebra_is_inherent_and_const() {
         const EMPTY: PermValue = PermValue::empty();
         const READ: PermValue = EMPTY.union(PermValue::Read);
@@ -277,17 +298,26 @@ mod inherent {
 
         assert_eq!(FLAGS[1].name(), "Write");
     }
+}
+
+/// With the feature `nightly` the facet crate's traits are `const`, so the
+/// shared methods work in constants.
+#[cfg(all(test, feature = "nightly"))]
+mod nightly {
+    use super::*;
 
     #[test]
-    fn non_const_flag_functions_need_their_traits() {
-        assert_no_method!(PermValue, iter_known_flags);
-        assert_no_associated_fn!(Perm, iter);
-        assert_no_associated_fn!(Perm, from_name);
+    fn set_algebra_is_const() {
+        const READ: PermValue = PermValue::empty().union(PermValue::Read);
+        const KNOWN: u8 = READ.known_bits();
+
+        assert_eq!(KNOWN, 0b001);
     }
 
     #[test]
-    fn variant_constants_stay_inherent() {
-        let value = PermValue::Exec;
-        assert_eq!(value.raw(), 0b100);
+    fn enum_items_are_const() {
+        const FLAGS: &[Perm] = Perm::items();
+
+        assert_eq!(FLAGS[1].name(), "Write");
     }
 }

@@ -14,13 +14,13 @@ sources:
   - **facet, stable const** (the default): implements the traits of `typekin-facet` at `::typekin::facet` and
     forwards to them only where that costs no stable constness: every function `const` on stable
     in the inline expansion stays inherent and inline (its `Placement` stays `Inline`);
-  - **facet, nightly** (`konst = nightly` beside the facet crate; `typekin`'s `facet_nightly`): `const` facet traits
+  - **facet, nightly** (`typekin`'s feature `nightly`, with `konst = true` beside the facet crate): `const` facet traits
     (`Konsts::Facet`), keeping a constant call inherent when the shared trait cannot express it;
   - **inline** (`without = external`): the inline expansion, naming no `typekin-facet` item.
-- `with = nightly` (nightly-only items) is independent of the modes. No Cargo feature changes a declaration's mode:
-  feature unification would let another crate change it (`TYPEKIN_NO_UNSAFE`, not a feature, changes `unsafe`,
-  never a mode). A `typekin-macro` feature mirroring `typekin/facet` may only improve the diagnostic when the facet crate is
-  missing.
+- The feature `nightly` counts for the whole build (ADR 0041), so it moves every `konst = true` facet declaration to
+  the nightly mode; `konst = false` stays in the stable one. No other Cargo feature selects a mode: `facet` only makes
+  the traits available, and `unsafe` never changes one. A `typekin-macro` feature mirroring `typekin/facet` may only
+  improve the diagnostic when the facet crate is missing.
 - Every mode depends on `typekin-proof` (associated constants and `const fn`s that run at compile time; only the
   functions in `internal::hot` run in the binary, which `test_hot_slow` checks), so every mode publishes domains and
   supports every proof: closure proofs, friends, packed typekin-type fields. Generated code always names
@@ -45,8 +45,8 @@ sources:
 - Everything the facet crate needs from a type is a public, documented trait item: never `#[doc(hidden)]` or a name that
   pretends to be internal.
 - `Konsts::Facet` (nightly-only, on in the nightly mode) emits `const impl`; the facet crate declares `const trait`s under its
-  `nightly` feature (`facet_nightly` on `typekin`). Stable rejects `const trait` even where a `cfg` removes it, so the
-  facet holds each trait in `zz_gen_stable.rs` and `zz_gen_nightly.rs` and loads one. A group the facet crate provides is
+  `nightly` feature, which `typekin`'s forwards to. Stable rejects `const trait` even where a `cfg` removes it, so the
+  facet holds each trait in `gen_stable.rs` and `gen_nightly.rs` and loads one. A group the facet crate provides is
   as `const` as its impls.
 - In a facet mode, a moved function's inherent form is not emitted; its facet trait (`TryMap`, `Map`, `CoreBits` and
   the other typekin-type row traits of `facet::rows::ROW_TRAITS`, `TryIntoPrim`, `Counter`) is implemented instead, with an

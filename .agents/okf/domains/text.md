@@ -22,8 +22,8 @@ sources:
   `TryFrom<String>`, `From<&str>`, or `Deserialize` (Serde generates `Serialize` only). What an owner cannot have is off
   by default, and an explicit `with` of it (`from_str`) is an error at the flag. Resolve constant calls against the
   [compiler baseline](constness.md#compiler-baseline-and-requirements): a validated `try_make` needs both a constant
-  borrow and disposal of the rejected owner. A static slice supports both from `stable_1_97`; its literal can be a
-  constant too. Use `konst = none` when a runtime callback or `parsed` would otherwise be called in a const constructor.
+  borrow and disposal of the rejected owner. A static slice supports both on stable; its literal can be a
+  constant too. Use `konst = false` when a runtime callback or `parsed` would otherwise be called in a const constructor.
 
 ## Membership and failures
 

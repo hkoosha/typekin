@@ -41,21 +41,14 @@ mod tests {
 
     #[test]
     fn pow2_literal_is_exact_beyond_u64() {
-        let exponent = 64;
-        let literal = pow2_literal(exponent);
+        for (exponent, expected) in [
+            (64, "18446744073709551616.0"),
+            (128, "340282366920938463463374607431768211456.0"),
+        ] {
+            let literal = pow2_literal(exponent);
 
-        assert_eq!(literal, "18446744073709551616.0", "2^{exponent}");
-    }
-
-    #[test]
-    fn pow2_literal_covers_the_u128_bound() {
-        let exponent = 128;
-        let literal = pow2_literal(exponent);
-
-        assert_eq!(
-            literal, "340282366920938463463374607431768211456.0",
-            "2^{exponent}"
-        );
+            assert_eq!(literal, expected, "2^{exponent}");
+        }
     }
 
     #[test]

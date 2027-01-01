@@ -1465,11 +1465,7 @@ impl Cfg {
         match key {
             Key::Repr => self.repr = Some(parse_repr(rest)?),
             Key::ValueName => self.value_name = Some(rest.parse()?),
-            Key::Konst
-            | Key::Error
-            | Key::Noun
-            | Key::Message
-            | Key::Unsafe => {
+            Key::Konst | Key::Error | Key::Noun | Key::Message => {
                 return self.wide.parse_attr(key, rest);
             }
             Key::With | Key::Without => {

@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # The newest-compatible-dependencies lane: a disposable copy of the
 # workspace whose `Cargo.lock` is re-resolved to the newest versions the
-# manifests allow, then checked and run through the fast test set. The
-# checkout's own `Cargo.lock` stays the reproducible baseline, which the
-# fixture crates start from (`fixture::seed_lock`); this lane shows an
-# upstream regression without moving that baseline.
+# manifests allow, then checked and run through the fast test set of each
+# feature set. The checkout's own `Cargo.lock` stays the reproducible
+# baseline, which the fixture crates start from (`fixture::seed_lock`); this
+# lane shows an upstream regression without moving that baseline.
 #
 # Usage: xscript/compat/latest_deps.sh [TOOLCHAIN]   (default: nightly)
 # Needs the network (it resolves and downloads); it fails, never skips,
@@ -21,6 +21,10 @@ tar -C "$root" --exclude=./target --exclude=./.git --exclude=./arena -cf - . |
 cd "$work"
 cargo "+$toolchain" update
 export CARGO_TARGET_DIR="$root/target/latest-deps"
-cargo "+$toolchain" clippy --locked --lib -- -D warnings
-cargo "+$toolchain" test --locked -- --skip slow::
+for features in '' unsafe unsafe,nightly; do
+    cargo "+$toolchain" clippy --locked --workspace --lib --features "$features" \
+        -- -D warnings
+    cargo "+$toolchain" test --locked --workspace --features "$features" \
+        -- --skip slow::
+done
 echo "the newest compatible dependencies pass on $toolchain"

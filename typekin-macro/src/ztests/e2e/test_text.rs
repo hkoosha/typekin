@@ -502,56 +502,163 @@ mod tests {
     }
 
     #[test]
-    fn checked_mutations_validate_once_and_reject_callback_violations() {
-        type Mutation =
-            fn(CheckedMutationText) -> Result<CheckedMutationText, ()>;
-        let accepting: [Mutation; 9] = [
-            |text| text.try_push('d'),
-            |text| text.try_push_str("de"),
-            |text| text.try_insert(0, 'd'),
-            |text| text.try_insert_str(0, "de"),
-            |text| text.try_replace_range(.., "é"),
-            |text| text.try_truncate(2),
-            |text| text.try_retain(|character| character != 'b'),
-            |text| text.try_remove(0).map(|(text, _)| text),
-            |text| text.try_pop().map(|(text, _)| text),
-        ];
-        for mutate in accepting {
-            let text = CheckedMutationText::try_from_str("abc").unwrap();
-            reset();
-            assert!(mutate(text).is_ok());
-            require(1);
+    fn push_validates_once() {
+        let initial = "abc";
+        for (pushed, expected) in [
+            ('!', None),
+            ('d', Some("abcd")),
+        ] {
+            let result = validated_once(initial, |text| text.try_push(pushed));
+
+            assert_eq!(result.as_deref(), expected, "{initial:?} + {pushed:?}");
         }
+    }
 
-        let rejecting: [Mutation; 10] = [
-            |text| text.try_push('!'),
-            |text| text.try_push_str("!"),
-            |text| text.try_insert(0, '!'),
-            |text| text.try_insert_str(0, "!"),
-            |text| text.try_replace_range(.., "!"),
-            |text| text.try_truncate(0),
-            |text| text.try_clear(),
-            |text| text.try_retain(|_| false),
-            |text| text.try_remove(0).map(|(text, _)| text),
-            |text| text.try_pop().map(|(text, _)| text),
-        ];
-        for (index, mutate) in rejecting.into_iter().enumerate() {
-            let initial = match index {
-                8 => "ab",
-                9 => "ba",
-                _ => "abc",
-            };
-            let text = CheckedMutationText::try_from_str(initial).unwrap();
-            reset();
-            assert_eq!(mutate(text), Err(()));
-            require(1);
+    #[test]
+    fn push_str_validates_once() {
+        let initial = "abc";
+        for (pushed, expected) in [
+            ("!", None),
+            ("de", Some("abcde")),
+        ] {
+            let result =
+                validated_once(initial, |text| text.try_push_str(pushed));
+
+            assert_eq!(result.as_deref(), expected, "{initial:?} + {pushed:?}");
         }
+    }
 
-        let text = CheckedMutationText::try_from_str("abc").unwrap();
-        reset();
-        assert_eq!((text + "d").as_str(), "abcd");
-        require(1);
+    #[test]
+    fn insert_validates_once() {
+        let initial = "abc";
+        for (inserted, expected) in [
+            ('!', None),
+            ('d', Some("dabc")),
+        ] {
+            let result =
+                validated_once(initial, |text| text.try_insert(0, inserted));
 
+            assert_eq!(
+                result.as_deref(),
+                expected,
+                "{inserted:?} before {initial:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn insert_str_validates_once() {
+        let initial = "abc";
+        for (inserted, expected) in [
+            ("!", None),
+            ("de", Some("deabc")),
+        ] {
+            let result = validated_once(initial, |text| {
+                text.try_insert_str(0, inserted)
+            });
+
+            assert_eq!(
+                result.as_deref(),
+                expected,
+                "{inserted:?} before {initial:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn replace_range_validates_once() {
+        let initial = "abc";
+        for (with, expected) in [
+            ("!", None),
+            ("é", Some("é")),
+        ] {
+            let result = validated_once(initial, |text| {
+                text.try_replace_range(.., with)
+            });
+
+            assert_eq!(result.as_deref(), expected, "{initial:?} by {with:?}");
+        }
+    }
+
+    #[test]
+    fn truncate_validates_once() {
+        let initial = "abc";
+        for (length, expected) in [
+            (0, None),
+            (2, Some("ab")),
+        ] {
+            let result =
+                validated_once(initial, |text| text.try_truncate(length));
+
+            assert_eq!(result.as_deref(), expected, "{initial:?} to {length}");
+        }
+    }
+
+    #[test]
+    fn retain_validates_once() {
+        let initial = "ab";
+        for (dropped, expected) in [
+            ('a', None),
+            ('b', Some("a")),
+        ] {
+            let result = validated_once(initial, |text| {
+                text.try_retain(|character| character != dropped)
+            });
+
+            assert_eq!(
+                result.as_deref(),
+                expected,
+                "{initial:?} without {dropped:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn remove_validates_once() {
+        for (initial, expected) in [
+            ("ab", None),
+            ("abc", Some("bc")),
+        ] {
+            let result = validated_once(initial, |text| {
+                text.try_remove(0).map(|(text, _)| text)
+            });
+
+            assert_eq!(result.as_deref(), expected, "{initial:?}");
+        }
+    }
+
+    #[test]
+    fn pop_validates_once() {
+        for (initial, expected) in [
+            ("abc", Some("ab")),
+            ("ba", None),
+        ] {
+            let result = validated_once(initial, |text| {
+                text.try_pop().map(|(text, _)| text)
+            });
+
+            assert_eq!(result.as_deref(), expected, "{initial:?}");
+        }
+    }
+
+    #[test]
+    fn clear_validates_once() {
+        let initial = "abc";
+        let result = validated_once(initial, |text| text.try_clear());
+
+        assert_eq!(result, None, "{initial:?}");
+    }
+
+    #[test]
+    fn add_validates_once() {
+        let (initial, added) = ("abc", "d");
+        let result = validated_once(initial, |text| Ok(text + added));
+
+        assert_eq!(result.as_deref(), Some("abcd"), "{initial:?} + {added:?}");
+    }
+
+    #[test]
+    fn rejected_add_validates_once_and_panics() {
         let text = CheckedMutationText::try_from_str("abc").unwrap();
         reset();
 
@@ -561,82 +668,236 @@ mod tests {
     }
 
     #[test]
-    fn checked_mutations_reject_membership_violations_without_callbacks() {
-        type Mutation =
-            fn(MemberMutationText) -> Result<MemberMutationText, ()>;
-        let mutations: [Mutation; 10] = [
-            |text| text.try_push('x'),
-            |text| text.try_push_str("xy"),
-            |text| text.try_insert(0, 'x'),
-            |text| text.try_insert_str(0, "xy"),
-            |text| text.try_replace_range(.., "x"),
-            |text| text.try_truncate(0),
-            |text| text.try_clear(),
-            |text| text.try_retain(|character| character != 'a'),
-            |text| text.try_remove(0).map(|(text, _)| text),
-            |text| text.try_pop().map(|(text, _)| text),
-        ];
-        for mutate in mutations {
-            let text = MemberMutationText::try_from_str("a").unwrap();
-            assert_eq!(mutate(text), Err(()));
+    fn push_checks_membership() {
+        let initial = "a";
+        for (pushed, expected) in [
+            ('b', Some("ab")),
+            ('x', None),
+        ] {
+            let result = accepted(member(initial).try_push(pushed));
+
+            assert_eq!(result.as_deref(), expected, "{initial:?} + {pushed:?}");
         }
-
-        assert_panics(|| {
-            let _ = MemberMutationText::try_from_str("a").unwrap() + "x";
-        });
-
-        let text = MemberMutationText::try_from_str("a").unwrap() + "bc";
-        assert_eq!(text.as_str(), "abc");
     }
 
     #[test]
-    fn checked_mutations_preserve_string_index_panics_before_validation() {
-        let invalid: [fn(CheckedMutationText); 12] = [
-            |text| {
-                let _ = text.try_insert(1, 'x');
-            },
-            |text| {
-                let _ = text.try_insert(3, 'x');
-            },
-            |text| {
-                let _ = text.try_insert_str(1, "x");
-            },
-            |text| {
-                let _ = text.try_insert_str(3, "x");
-            },
-            |text| {
-                let _ = text.try_remove(1);
-            },
-            |text| {
-                let _ = text.try_remove(2);
-            },
-            |text| {
-                let _ = text.try_replace_range(1..2, "x");
-            },
-            |text| {
-                let _ = text.try_replace_range(0..1, "x");
-            },
-            |text| {
-                let _ = text.try_replace_range(0..3, "x");
-            },
-            |text| {
-                let _ = text.try_replace_range(3.., "x");
-            },
-            |text| {
-                let start = text.len();
-                let _ = text.try_replace_range(start..0, "x");
-            },
-            |text| {
-                let _ = text.try_truncate(1);
-            },
-        ];
-        for mutate in invalid {
-            let text = CheckedMutationText::try_from_str("é").unwrap();
-            reset();
-            assert_panics(|| mutate(text));
-            require(0);
-        }
+    fn push_str_checks_membership() {
+        let initial = "a";
+        for (pushed, expected) in [
+            ("bc", Some("abc")),
+            ("xy", None),
+        ] {
+            let result = accepted(member(initial).try_push_str(pushed));
 
+            assert_eq!(result.as_deref(), expected, "{initial:?} + {pushed:?}");
+        }
+    }
+
+    #[test]
+    fn insert_checks_membership() {
+        let initial = "a";
+        for (inserted, expected) in [
+            ('b', Some("ab")),
+            ('x', None),
+        ] {
+            let result = accepted(member(initial).try_insert(1, inserted));
+
+            assert_eq!(
+                result.as_deref(),
+                expected,
+                "{initial:?} + {inserted:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn insert_str_checks_membership() {
+        let initial = "a";
+        for (inserted, expected) in [
+            ("bc", Some("abc")),
+            ("xy", None),
+        ] {
+            let result = accepted(member(initial).try_insert_str(1, inserted));
+
+            assert_eq!(
+                result.as_deref(),
+                expected,
+                "{initial:?} + {inserted:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn replace_range_checks_membership() {
+        let initial = "a";
+        for (with, expected) in [
+            ("ab", Some("ab")),
+            ("x", None),
+        ] {
+            let result = accepted(member(initial).try_replace_range(.., with));
+
+            assert_eq!(result.as_deref(), expected, "{initial:?} by {with:?}");
+        }
+    }
+
+    #[test]
+    fn truncate_checks_membership() {
+        let initial = "abc";
+        for (length, expected) in [
+            (0, None),
+            (1, Some("a")),
+        ] {
+            let result = accepted(member(initial).try_truncate(length));
+
+            assert_eq!(result.as_deref(), expected, "{initial:?} to {length}");
+        }
+    }
+
+    #[test]
+    fn retain_checks_membership() {
+        let initial = "ab";
+        for (dropped, expected) in [
+            ('a', None),
+            ('b', Some("a")),
+        ] {
+            let result = accepted(
+                member(initial).try_retain(|character| character != dropped),
+            );
+
+            assert_eq!(
+                result.as_deref(),
+                expected,
+                "{initial:?} without {dropped:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn remove_checks_membership() {
+        let initial = "abc";
+        for (index, expected) in [
+            (0, None),
+            (2, Some("ab")),
+        ] {
+            let result = accepted(
+                member(initial).try_remove(index).map(|(text, _)| text),
+            );
+
+            assert_eq!(result.as_deref(), expected, "{initial:?} at {index}");
+        }
+    }
+
+    #[test]
+    fn pop_checks_membership() {
+        for (initial, expected) in [
+            ("a", None),
+            ("ab", Some("a")),
+        ] {
+            let result =
+                accepted(member(initial).try_pop().map(|(text, _)| text));
+
+            assert_eq!(result.as_deref(), expected, "{initial:?}");
+        }
+    }
+
+    #[test]
+    fn clear_checks_membership() {
+        let initial = "a";
+
+        assert_eq!(accepted(member(initial).try_clear()), None, "{initial:?}");
+    }
+
+    #[test]
+    fn add_checks_membership() {
+        assert_eq!((member("a") + "bc").as_str(), "abc");
+        assert_panics(|| member("a") + "x");
+    }
+
+    #[test]
+    fn insert_keeps_the_index_panic_of_string() {
+        let initial = "é";
+        for index in [
+            1,
+            3,
+        ] {
+            let panics = panics_unvalidated(initial, move |text| {
+                let _ = text.try_insert(index, 'x');
+            });
+
+            assert!(panics, "{initial:?} at {index}");
+        }
+    }
+
+    #[test]
+    fn insert_str_keeps_the_index_panic_of_string() {
+        let initial = "é";
+        for index in [
+            1,
+            3,
+        ] {
+            let panics = panics_unvalidated(initial, move |text| {
+                let _ = text.try_insert_str(index, "x");
+            });
+
+            assert!(panics, "{initial:?} at {index}");
+        }
+    }
+
+    #[test]
+    fn remove_keeps_the_index_panic_of_string() {
+        let initial = "é";
+        for index in [
+            1,
+            2,
+        ] {
+            let panics = panics_unvalidated(initial, move |text| {
+                let _ = text.try_remove(index);
+            });
+
+            assert!(panics, "{initial:?} at {index}");
+        }
+    }
+
+    #[test]
+    fn replace_range_keeps_the_index_panic_of_string() {
+        let initial = "é";
+        for (start, end) in [
+            (0, 1),
+            (0, 3),
+            (1, 2),
+            (2, 0),
+            (3, 3),
+        ] {
+            let panics = panics_unvalidated(initial, move |text| {
+                let _ = text.try_replace_range(start..end, "x");
+            });
+
+            assert!(panics, "{initial:?} at {start}..{end}");
+        }
+    }
+
+    #[test]
+    fn open_range_keeps_the_index_panic_of_string() {
+        let initial = "é";
+        let panics = panics_unvalidated(initial, |text| {
+            let _ = text.try_replace_range(3.., "x");
+        });
+
+        assert!(panics, "{initial:?} at 3..");
+    }
+
+    #[test]
+    fn truncate_keeps_the_index_panic_of_string() {
+        let initial = "é";
+        let panics = panics_unvalidated(initial, |text| {
+            let _ = text.try_truncate(1);
+        });
+
+        assert!(panics, "{initial:?} at 1");
+    }
+
+    #[test]
+    fn remove_from_an_empty_text_panics() {
         assert_panics(|| {
             let _ = FullyGeneratedText::from("").try_remove(0);
         });
@@ -740,41 +1001,54 @@ mod tests {
         assert!(earlier < later);
         assert_eq!(earlier.cmp(&later), core::cmp::Ordering::Less);
         assert_eq!(earlier, OrderedText::try_from_str("draft").unwrap());
+    }
+
+    #[test]
+    fn validated_text_rejects_owned_and_borrowed_text() {
         for invalid in [
             "",
             "Draft",
             "é",
         ] {
-            let checked: Result<OrderedText, ()> =
-                OrderedText::try_make(String::from(invalid));
-            assert_eq!(checked, Err(()));
-            assert_eq!(OrderedText::try_from_str(invalid), Err(()));
+            let owned = OrderedText::try_make(String::from(invalid));
+            let borrowed = OrderedText::try_from_str(invalid);
+
+            assert_eq!(owned, Err(()), "{invalid:?}");
+            assert_eq!(borrowed, Err(()), "{invalid:?}");
         }
     }
 
     #[test]
-    fn empty_membership_rejects_every_checked_input_with_and_without_callbacks()
-    {
+    fn empty_membership_rejects_every_input() {
         for value in [
             "",
+            "\0",
             "draft",
             "reserved",
             "é🦀",
-            "\0",
         ] {
-            let owned: Result<EmptyDomain, ()> =
-                EmptyDomain::try_make(String::from(value));
-            let borrowed: Result<EmptyDomain, ()> =
-                EmptyDomain::try_from_str(value);
-            assert_eq!(owned, Err(()));
-            assert_eq!(borrowed, Err(()));
+            let owned = CallbackEmptyDomain::try_make(String::from(value));
+            let borrowed = CallbackEmptyDomain::try_from_str(value);
 
-            let owned: Result<CallbackEmptyDomain, ()> =
-                CallbackEmptyDomain::try_make(String::from(value));
-            let borrowed: Result<CallbackEmptyDomain, ()> =
-                CallbackEmptyDomain::try_from_str(value);
-            assert_eq!(owned, Err(()));
-            assert_eq!(borrowed, Err(()));
+            assert_eq!(owned.err(), Some(()), "{value:?}");
+            assert_eq!(borrowed.err(), Some(()), "{value:?}");
+        }
+    }
+
+    #[test]
+    fn empty_membership_beside_a_friend_rejects_every_input() {
+        for value in [
+            "",
+            "\0",
+            "draft",
+            "reserved",
+            "é🦀",
+        ] {
+            let owned = EmptyDomain::try_make(String::from(value));
+            let borrowed = EmptyDomain::try_from_str(value);
+
+            assert_eq!(owned.err(), Some(()), "{value:?}");
+            assert_eq!(borrowed.err(), Some(()), "{value:?}");
         }
     }
 
@@ -909,38 +1183,6 @@ mod tests {
         let text = FullyGeneratedText::from(value);
         assert_eq!(read(&text), (value, value.as_bytes(), 4, false));
     }
-
-    #[test]
-    fn stable_konst_makes_read_only_accessors_const() {
-        const fn read(text: &StableKonstText) -> (&str, &[u8], usize, bool) {
-            let _ = text.capacity();
-            return (
-                text.as_str(),
-                text.as_bytes(),
-                text.len(),
-                text.is_empty(),
-            );
-        }
-
-        let value = "stable";
-        let text = StableKonstText::from(value);
-        assert_eq!(read(&text), (value, value.as_bytes(), 6, false));
-    }
-
-    #[test]
-    fn nightly_konst_makes_owned_operations_const() {
-        const MADE: NightlyKonstText =
-            match NightlyKonstText::try_make(String::new()) {
-                Ok(text) => text,
-                Err(()) => panic!("unvalidated text accepts every value"),
-            };
-        const FROM: NightlyKonstText = NightlyKonstText::from(String::new());
-        const INNER: String = MADE.into_inner();
-        const BYTES: Vec<u8> = FROM.into_bytes();
-
-        assert_eq!(INNER, "");
-        assert!(BYTES.is_empty());
-    }
 }
 
 #[cfg(test)]
@@ -952,71 +1194,50 @@ mod test_mutation_drop {
     use super::*;
 
     #[test]
-    fn empty_membership_releases_rejected_empty_inputs() {
-        type Construction = fn(String) -> bool;
-        let constructors: [(&str, Construction); 3] = [
-            ("checked", |raw| EmptySetText::try_make(raw).is_err()),
-            ("membership", |raw| {
-                CallbackEmptyDomain::try_make(raw).is_err()
-            }),
-            ("untrusted friend", |raw| {
-                assert_panics(|| EmptySetText::of(EmptySetSource(raw)));
-                true
-            }),
-        ];
-        for (name, construct) in constructors {
-            let value = "";
-            let mut raw = String::with_capacity(64);
-            raw.push_str(value);
-            let watch = AllocationWatch::watch(raw.as_ptr());
-            assert!(construct(raw), "{name} must reject {value:?}");
-            watch.assert_released();
+    fn try_make_releases_rejected_text() {
+        for value in [
+            "",
+            "safe",
+            "é🦀",
+        ] {
+            let release = release_by(value, |raw| {
+                return CallbackEmptyDomain::try_make(raw).is_err();
+            });
+
+            assert_eq!(release, RELEASED, "{value:?}");
         }
     }
 
     #[test]
-    fn empty_membership_releases_rejected_ascii_inputs() {
-        type Construction = fn(String) -> bool;
-        let constructors: [(&str, Construction); 3] = [
-            ("checked", |raw| EmptySetText::try_make(raw).is_err()),
-            ("membership", |raw| {
-                CallbackEmptyDomain::try_make(raw).is_err()
-            }),
-            ("untrusted friend", |raw| {
-                assert_panics(|| EmptySetText::of(EmptySetSource(raw)));
-                true
-            }),
-        ];
-        for (name, construct) in constructors {
-            let value = "safe";
-            let mut raw = String::with_capacity(64);
-            raw.push_str(value);
-            let watch = AllocationWatch::watch(raw.as_ptr());
-            assert!(construct(raw), "{name} must reject {value:?}");
-            watch.assert_released();
+    fn try_make_beside_a_friend_releases_rejected_text() {
+        for value in [
+            "",
+            "safe",
+            "é🦀",
+        ] {
+            let release = release_by(value, |raw| {
+                return EmptySetText::try_make(raw).is_err();
+            });
+
+            assert_eq!(release, RELEASED, "{value:?}");
         }
     }
 
     #[test]
-    fn empty_membership_releases_rejected_unicode_inputs() {
-        type Construction = fn(String) -> bool;
-        let constructors: [(&str, Construction); 3] = [
-            ("checked", |raw| EmptySetText::try_make(raw).is_err()),
-            ("membership", |raw| {
-                CallbackEmptyDomain::try_make(raw).is_err()
-            }),
-            ("untrusted friend", |raw| {
-                assert_panics(|| EmptySetText::of(EmptySetSource(raw)));
-                true
-            }),
-        ];
-        for (name, construct) in constructors {
-            let value = "é🦀";
-            let mut raw = String::with_capacity(64);
-            raw.push_str(value);
-            let watch = AllocationWatch::watch(raw.as_ptr());
-            assert!(construct(raw), "{name} must reject {value:?}");
-            watch.assert_released();
+    fn friend_construction_releases_rejected_text() {
+        for value in [
+            "",
+            "safe",
+            "é🦀",
+        ] {
+            let release = release_by(value, |raw| {
+                return std::panic::catch_unwind(|| {
+                    return EmptySetText::of(EmptySetSource(raw));
+                })
+                .is_err();
+            });
+
+            assert_eq!(release, RELEASED, "{value:?}");
         }
     }
 
@@ -1033,31 +1254,87 @@ mod test_mutation_drop {
     }
 
     #[test]
-    fn every_rejected_mutation_releases_the_owned_backing_allocation() {
-        type Mutation = fn(OwnedText) -> bool;
-        let mutations: [(&str, Mutation); 11] = [
-            ("push", |text| text.try_push('!').is_err()),
-            ("push_str", |text| text.try_push_str("!").is_err()),
-            ("insert", |text| text.try_insert(1, '!').is_err()),
-            ("insert_str", |text| text.try_insert_str(1, "!").is_err()),
-            ("replace_range", |text| {
-                text.try_replace_range(0..1, "x").is_err()
-            }),
-            ("truncate", |text| text.try_truncate(3).is_err()),
-            ("clear", |text| text.try_clear().is_err()),
-            ("retain", |text| {
-                text.try_retain(|character| character != 's').is_err()
-            }),
-            ("remove", |text| text.try_remove(0).is_err()),
-            ("pop", |text| text.try_pop().is_err()),
-            ("map", |text| text.map(|value| value.clear()).is_err()),
-        ];
+    fn rejected_push_releases_the_buffer() {
+        let release = release_by_rejection(|text| text.try_push('!'));
 
-        for (name, mutate) in mutations {
-            let (text, watch) = tracked_text("safe");
-            assert!(mutate(text), "{name} must reject invalid output");
-            watch.assert_released();
-        }
+        assert_eq!(release, RELEASED);
+    }
+
+    #[test]
+    fn rejected_push_str_releases_the_buffer() {
+        let release = release_by_rejection(|text| text.try_push_str("!"));
+
+        assert_eq!(release, RELEASED);
+    }
+
+    #[test]
+    fn rejected_insert_releases_the_buffer() {
+        let release = release_by_rejection(|text| text.try_insert(1, '!'));
+
+        assert_eq!(release, RELEASED);
+    }
+
+    #[test]
+    fn rejected_insert_str_releases_the_buffer() {
+        let release = release_by_rejection(|text| text.try_insert_str(1, "!"));
+
+        assert_eq!(release, RELEASED);
+    }
+
+    #[test]
+    fn rejected_replace_range_releases_the_buffer() {
+        let release =
+            release_by_rejection(|text| text.try_replace_range(0..1, "x"));
+
+        assert_eq!(release, RELEASED);
+    }
+
+    #[test]
+    fn rejected_truncate_releases_the_buffer() {
+        let release = release_by_rejection(|text| text.try_truncate(3));
+
+        assert_eq!(release, RELEASED);
+    }
+
+    #[test]
+    fn rejected_clear_releases_the_buffer() {
+        let release = release_by_rejection(|text| text.try_clear());
+
+        assert_eq!(release, RELEASED);
+    }
+
+    #[test]
+    fn rejected_retain_releases_the_buffer() {
+        let release = release_by_rejection(|text| {
+            text.try_retain(|character| character != 's')
+        });
+
+        assert_eq!(release, RELEASED);
+    }
+
+    #[test]
+    fn rejected_remove_releases_the_buffer() {
+        let release = release_by_rejection(|text| {
+            text.try_remove(0).map(|(text, _)| text)
+        });
+
+        assert_eq!(release, RELEASED);
+    }
+
+    #[test]
+    fn rejected_pop_releases_the_buffer() {
+        let release =
+            release_by_rejection(|text| text.try_pop().map(|(text, _)| text));
+
+        assert_eq!(release, RELEASED);
+    }
+
+    #[test]
+    fn rejected_map_releases_the_buffer() {
+        let release =
+            release_by_rejection(|text| text.map(|value| value.clear()));
+
+        assert_eq!(release, RELEASED);
     }
 
     #[test]
@@ -1068,43 +1345,68 @@ mod test_mutation_drop {
     }
 
     #[test]
-    fn native_string_index_panics_release_the_consumed_buffer() {
-        type Mutation = fn(OwnedText);
-        let mutations: [(&str, Mutation); 9] = [
-            ("insert inside UTF-8", |text| {
-                let _ = text.try_insert(5, 'x');
-            }),
-            ("insert_str inside UTF-8", |text| {
-                let _ = text.try_insert_str(5, "x");
-            }),
-            ("remove inside UTF-8", |text| {
-                let _ = text.try_remove(5);
-            }),
-            ("replace_range inside UTF-8", |text| {
-                let _ = text.try_replace_range(5..6, "x");
-            }),
-            ("truncate inside UTF-8", |text| {
-                let _ = text.try_truncate(5);
-            }),
-            ("insert past end", |text| {
-                let _ = text.try_insert(99, 'x');
-            }),
-            ("insert_str past end", |text| {
-                let _ = text.try_insert_str(99, "x");
-            }),
-            ("remove past end", |text| {
-                let _ = text.try_remove(99);
-            }),
-            ("replace_range past end", |text| {
-                let _ = text.try_replace_range(99..100, "x");
-            }),
-        ];
+    fn insert_index_panic_releases_the_buffer() {
+        for index in [
+            5,
+            99,
+        ] {
+            let release = release_by_panic(move |text| {
+                let _ = text.try_insert(index, 'x');
+            });
 
-        for (_, mutate) in mutations {
-            let (text, watch) = tracked_text(MY_WORD);
-            assert_panics(move || mutate(text));
-            watch.assert_released();
+            assert_eq!(release, RELEASED, "{MY_WORD:?} at {index}");
         }
+    }
+
+    #[test]
+    fn insert_str_index_panic_releases_the_buffer() {
+        for index in [
+            5,
+            99,
+        ] {
+            let release = release_by_panic(move |text| {
+                let _ = text.try_insert_str(index, "x");
+            });
+
+            assert_eq!(release, RELEASED, "{MY_WORD:?} at {index}");
+        }
+    }
+
+    #[test]
+    fn remove_index_panic_releases_the_buffer() {
+        for index in [
+            5,
+            99,
+        ] {
+            let release = release_by_panic(move |text| {
+                let _ = text.try_remove(index);
+            });
+
+            assert_eq!(release, RELEASED, "{MY_WORD:?} at {index}");
+        }
+    }
+
+    #[test]
+    fn replace_range_index_panic_releases_the_buffer() {
+        for (start, end) in [
+            (5, 6),
+            (99, 100),
+        ] {
+            let release = release_by_panic(move |text| {
+                let _ = text.try_replace_range(start..end, "x");
+            });
+
+            assert_eq!(release, RELEASED, "{MY_WORD:?} at {start}..{end}");
+        }
+    }
+
+    #[test]
+    fn truncate_index_panic_releases_the_buffer() {
+        let release = release_by_panic(|text| {
+            let _ = text.try_truncate(5);
+        });
+
+        assert_eq!(release, RELEASED, "{MY_WORD:?} at 5");
     }
 
     #[test]
@@ -1280,20 +1582,6 @@ mod default {
     fn callback_text_without_the_flag_has_no_default() {
         assert_not_impl!(CallbackText: Default);
     }
-
-    #[test]
-    fn nightly_konst_makes_default_const() {
-        let text = NIGHTLY_DEFAULT_TEXT;
-
-        assert_eq!(text.as_str(), "");
-    }
-
-    #[test]
-    fn nightly_konst_makes_default_or_panic_const() {
-        let text = CONST_DEFAULT_SHORT;
-
-        assert_eq!(text.as_str(), "");
-    }
 }
 
 #[cfg(test)]
@@ -1316,5 +1604,39 @@ mod large_domain {
         let text = LargeDomainText::try_from_str(value);
 
         assert!(text.is_err(), "{value}");
+    }
+}
+
+#[cfg(all(test, feature = "nightly"))]
+mod nightly {
+    use super::*;
+
+    #[test]
+    fn nightly_makes_default_const() {
+        let text = NIGHTLY_DEFAULT_TEXT;
+
+        assert_eq!(text.as_str(), "");
+    }
+
+    #[test]
+    fn nightly_makes_default_or_panic_const() {
+        let text = CONST_DEFAULT_SHORT;
+
+        assert_eq!(text.as_str(), "");
+    }
+
+    #[test]
+    fn nightly_makes_owned_operations_const() {
+        const MADE: NightlyKonstText =
+            match NightlyKonstText::try_make(String::new()) {
+                Ok(text) => text,
+                Err(()) => panic!("unvalidated text accepts every value"),
+            };
+        const FROM: NightlyKonstText = NightlyKonstText::from(String::new());
+        const INNER: String = MADE.into_inner();
+        const BYTES: Vec<u8> = FROM.into_bytes();
+
+        assert_eq!(INNER, "");
+        assert!(BYTES.is_empty());
     }
 }

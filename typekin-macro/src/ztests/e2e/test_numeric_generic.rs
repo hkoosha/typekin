@@ -113,7 +113,7 @@ mod tests {
 
     #[test]
     fn combined_storage_retains_raw_api_and_layout() {
-        let value = STABLE_CHECKED;
+        let value = CONST_CHECKED;
 
         assert_eq!(value.raw(), 4);
         assert_eq!(size_of_val(&value), size_of::<u32>());
@@ -306,14 +306,6 @@ mod tests {
 
         assert_eq!(difference.raw(), -3);
         assert_not_impl!(Point<'static, In, 9>: core::ops::Sub<Point<'static, Out, 9>>);
-    }
-
-    #[test]
-    fn generic_nightly_const_paths_keep_marker_bounds_absent() {
-        assert_eq!(CONST_CLONED.raw(), 7);
-        assert_eq!(CONST_ADDED.raw(), 5);
-        assert_eq!(CONST_MAPPED.raw(), 5);
-        assert_eq!(CONST_FRIEND_RESULT.raw(), 1);
     }
 
     #[test]
@@ -526,5 +518,18 @@ mod caller_operators {
         assert!(tally < larger);
         assert!(tally < raw);
         assert!(tally < bonus);
+    }
+}
+
+#[cfg(all(test, feature = "nightly"))]
+mod nightly {
+    use super::*;
+
+    #[test]
+    fn generic_nightly_const_paths_keep_marker_bounds_absent() {
+        assert_eq!(CONST_CLONED.raw(), 7);
+        assert_eq!(CONST_ADDED.raw(), 5);
+        assert_eq!(CONST_MAPPED.raw(), 5);
+        assert_eq!(CONST_FRIEND_RESULT.raw(), 1);
     }
 }

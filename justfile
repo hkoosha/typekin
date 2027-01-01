@@ -58,10 +58,10 @@ fmt-markdown:
 [group("fmt")]
 fmt-arena:
   mkdir -p arena
-  find arena -name '*.md' -exec pandoc --standalone \
+  cd arena && fd -e md -x pandoc --standalone \
     --from=markdown-smart-fancy_lists \
     --to=markdown-smart-fancy_lists-simple_tables-pipe_tables-multiline_tables \
-    --columns=120 --lua-filter=.pandoc-arena.lua --output={} {} || true
+    --columns=120 --lua-filter=../.pandoc-arena.lua --output={} {} || true
 
 [group("fmt")]
 fmt-rust:
@@ -71,19 +71,28 @@ fmt-rust:
 fmt: fmt-arena fmt-markdown fmt-rust
 
 # ==============================================================================
-# Every test, unfiltered: `test-fast` and `test-slow` split the same run by name,
-# so together they cover it.
+# The features of typekin count for a whole build, so the tests run in three
+# lanes: without features (stable and safe), with `unsafe`, and with both. Slow
+# tests run only in the first: most build fixture crates, which choose their own
+# features, and the others do not depend on them.
 [group("test")]
-test *what:
-  {{ time }} cargo +{{ nightly }} fmt -- --check
-  {{ time }} cargo +{{ nightly }} clippy --locked --workspace --all-targets -- -D warnings
-  {{ time }} TYPEKIN_NIGHTLY={{ nightly }} RUST_TEST_THREADS={{ test-threads }} cargo +{{ nightly }} test --locked {{ what }}
+test *what: check-fmt (test-lane "" what) (test-featured (if what =~ '(^|\s)--(\s|$)' { what } else { what + " --" }))
+
+[private]
+test-featured *what: (test-lane "unsafe" what "--skip slow::") (test-lane "unsafe,nightly" what "--skip slow::")
+
+# One lane, such as `just test-lane unsafe,nightly -- some_module::`.
+[group("test")]
+test-lane features *what:
+  {{ time }} cargo +{{ nightly }} clippy --locked --workspace --all-targets --features '{{ features }}' -- -D warnings
+  {{ time }} TYPEKIN_NIGHTLY={{ nightly }} RUST_TEST_THREADS={{ test-threads }} cargo +{{ nightly }} test --locked --features '{{ features }}' {{ what }}
 
 [group("test")]
-test-nextest *what:
-  {{ time }} cargo +{{ nightly }} fmt -- --check
-  {{ time }} cargo +{{ nightly }} clippy --locked --workspace --all-targets -- -D warnings
-  {{ time }} TYPEKIN_NIGHTLY={{ nightly }} cargo +{{ nightly }} nextest run --locked {{ what }}
+test-nextest *what: check-fmt
+  for features in '' unsafe unsafe,nightly; do \
+    cargo +{{ nightly }} clippy --locked --workspace --all-targets --features "$features" -- -D warnings; \
+    TYPEKIN_NIGHTLY={{ nightly }} cargo +{{ nightly }} nextest run --locked --features "$features" \
+      ${features:+-E 'not test(slow::)'} {{ what }}; done
 
 [group("test")]
 test-baseline *what:
@@ -95,7 +104,7 @@ test-baseline *what:
 test-fast: (test "-- --skip slow::")
 
 [group("test")]
-test-slow: (test "-- slow::")
+test-slow: check-fmt (test-lane "" "-- slow::")
 
 # The slow `e2e` modules by kind, each alone (ADR 0039): the fixture crates
 # (compile-fail and compile-pass cases, `no_std`, other pointer widths), the
@@ -137,7 +146,7 @@ clippy-all:
 
 [group("check")]
 check-fmt:
-  cargo +nightly fmt -- --check
+  cargo +{{ nightly }} fmt -- --check
 
 # ==============================================================================
 
@@ -149,9 +158,15 @@ compat-mixed:
 compat-latest-deps:
   xscript/compat/latest_deps.sh {{ nightly }}
 
+# The examples with `required-features` in `typekin-example/Cargo.toml` are
+# expanded again with those features.
 [group("build")]
 expand:
   expandem --daemon --timed --fix -g '{{ dir-examples }}/**:_exp' 'typekin::**'
+  expandem --daemon --timed --fix -r typekin-example/nightly \
+    -g '{{ dir-examples }}/my_facet_nightly.rs:_exp' -g '{{ dir-examples }}/my_u32.rs:_exp' 'typekin::**'
+  expandem --daemon --timed --fix -r typekin-example/nightly,typekin-example/unsafe \
+    -g '{{ dir-examples }}/my_storage.rs:_exp' 'typekin::**'
   @for file in '{{ dir-examples }}/'*_exp.rs; do \
     { printf '%s' {{ quote(expand-header) }}; cat "$file"; } > "$file.tmp"; \
     mv "$file.tmp" "$file"; done

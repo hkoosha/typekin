@@ -8,7 +8,8 @@
 The program has 20 `Rescale` pairs, each converted in `--uses` functions of its
 own, which it calls in random order. `inlined` is the code as the macro writes
 it; `called` wraps the conversion of each pair in one function that is never
-inlined; `none` is the same program without the conversions.
+inlined; `none` is the same program without the conversions. typekin's `unsafe`
+feature is on.
 
 It builds with cargo's release profile under `target/hot_map_program/`.
 """
@@ -80,7 +81,7 @@ def program(kind: str, uses: int, variant: str) -> str:
         source, target = KINDS[kind][pair % len(KINDS[kind])]
         greatest = {"u8": 100 + pair, "u128": (1 << 120) + pair}.get(target, 9_000 + pair)
         lines.append(
-            f"#[typekin::integral(domain = 0..={greatest}, unsafe = allow, friend = Rescale for {source})]\n"
+            f"#[typekin::integral(domain = 0..={greatest}, friend = Rescale for {source})]\n"
             f"pub struct Target{pair}({target});\n\n"
             f"{VARIANTS[variant]}\nfn convert_{pair}(value: {source}) -> {target} {{\n"
             f"    return Target{pair}::rescale(value).raw();\n}}"
@@ -111,7 +112,7 @@ def build(variant: str, source: str, level: str, toolchain: str) -> tuple[Path, 
     (crate / "Cargo.toml").write_text(
         '[package]\nname = "program"\nversion = "0.0.0"\nedition = "2024"\n\n'
         "[workspace]\n\n[dependencies]\n"
-        f'typekin = {{ path = "{ROOT / "typekin"}" }}\n\n'
+        f'typekin = {{ path = "{ROOT / "typekin"}", features = ["unsafe"] }}\n\n'
         f"[profile.release]\nopt-level = {level if level.isdigit() else repr(level)}\n"
     )
     command = ["cargo", f"+{toolchain}", "build", "--release", "--offline", "--quiet"]

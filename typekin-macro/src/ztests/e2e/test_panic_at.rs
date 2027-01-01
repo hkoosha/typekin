@@ -190,11 +190,6 @@ mod outputs {
         assert_eq!(three - ninety, Err(None));
         assert_eq!(hundred * hundred, Err(None));
     }
-
-    #[test]
-    fn const_operators_report_failure() {
-        assert_eq!(CONST_SCORE_SUM.map(ConstScore::raw), Ok(80));
-    }
 }
 
 #[cfg(test)]
@@ -425,5 +420,15 @@ mod counters {
         let after = last.checked_next();
 
         assert_eq!(after, None, "{last:?}");
+    }
+}
+
+#[cfg(all(test, feature = "nightly"))]
+mod nightly {
+    use super::*;
+
+    #[test]
+    fn const_operators_report_failure() {
+        assert_eq!(CONST_SCORE_SUM.map(ConstScore::raw), Ok(80));
     }
 }

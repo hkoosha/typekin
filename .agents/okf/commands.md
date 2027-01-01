@@ -11,11 +11,14 @@ sources:
 
 Run project commands from the workspace root. Use rustup with the named toolchain, Cargo and locked dependencies. Cargo writes build output under `target/`, can fetch dependencies, and runs build scripts and macros. These checks do not regenerate tracked files. Commands describe available checks, not recorded passes.
 
+Cargo features count for the whole build, so a test sees one of three [lanes](governance/testing.md#feature-lanes): none, `--features unsafe`, or `--features unsafe,nightly`. Add the flag to a command below to run it in another lane, and name both packages (`-p typekin-macro -p typekin`): with `typekin-macro` alone the facade misses the feature.
+
 | Scope | Invocation | Coverage and prerequisites |
 | --- | --- | --- |
-| [Text append rejection](domains/project.md#example-a-forbidden-character-appended-to-a-string) | `cargo +nightly test --locked -p typekin-macro --test e2e -- test_text_constraints::appending::push_reports_forbid test_text_constraints::appending_facet::push_reports_forbid --exact` | Expect two tests: inline and default facet. The macro crate's dev dependency enables `facet_std` and `facet_serde`. |
-| Macro analysis or diagnostics | `cargo +nightly test --locked -p typekin-macro --lib -- t_domain_prover::` | Proof sweeps; replace the filter with the affected unit module, e.g. `t_facet_gen::` for facet freshness. |
-| Downstream behavior | `cargo +nightly test --locked -p typekin-macro --test e2e -- test_text_constraints::` | Substitute the affected module. Check actual test counts. |
+| [Text append rejection](domains/project.md#example-a-forbidden-character-appended-to-a-string) | `cargo +nightly test --locked -p typekin-macro -p typekin --test e2e -- test_text_constraints::appending::push_reports_forbid test_text_constraints::appending_facet::push_reports_forbid --exact` | Expect two tests: inline and default facet. The macro crate's dev dependency enables `facet_std` and `facet_serde`. |
+| Macro analysis or diagnostics | `cargo +nightly test --locked -p typekin-macro -p typekin --lib -- t_domain_prover::` | Proof sweeps; replace the filter with the affected unit module, e.g. `t_facet_gen::` for facet freshness. |
+| Downstream behavior | `cargo +nightly test --locked -p typekin-macro -p typekin --test e2e -- test_text_constraints::` | Substitute the affected module. Check actual test counts. |
+| Behavior that needs a feature | `cargo +nightly test --locked -p typekin-macro -p typekin --features unsafe,nightly --test e2e -- <filter>` | Without the features the gated modules do not exist and the filter matches nothing. |
 | Static checks | `just check-fmt` or the workspace Clippy command below | Nightly rustfmt or Clippy respectively. `just clippy` is not the all-target warnings-as-errors check. |
 
 ## Workspace commands
@@ -25,25 +28,34 @@ Use these commands from the repository root:
 ```sh
 cargo +nightly fmt -- --check
 cargo +nightly clippy --locked --workspace --all-targets -- -D warnings
+cargo +nightly clippy --locked --workspace --all-targets --features unsafe -- -D warnings
+cargo +nightly clippy --locked --workspace --all-targets --features unsafe,nightly -- -D warnings
 cargo +nightly test --locked -- --skip slow::
-cargo +nightly test --locked
+cargo +nightly test --locked --features unsafe -- --skip slow::
+cargo +nightly test --locked --features unsafe,nightly -- --skip slow::
+cargo +nightly test --locked -- slow::
 cargo +stable run --locked --example my_text
 cargo +1.101.0 check --locked -p typekin-proof
 ```
 
 ## Example smoke tests
 
-Run a relevant example as a smoke test for the changed macro. On stable, `my_u32_non_const` exercises `konst = none`,
+Run a relevant example as a smoke test for the changed macro. On stable, `my_u32_non_const` exercises `konst = false`,
 while `my_u32_stable_const`, `my_tcp`, `my_text`, `my_flag`, `my_f64`, `my_unit`, `my_f32_point`, `my_packed`,
-`my_within`, and `my_facet_yes` exercise the default mode, and `my_facet_no` the inline mode (`without = external`); the
-nightly-mode example (`konst = nightly`) runs on nightly. Nightly const settings and other unstable features require the
-corresponding feature gates.
+`my_within`, and `my_facet_yes` exercise the default mode, and `my_facet_no` the inline mode (`without = external`).
+An example that needs a feature says so in `typekin-example/Cargo.toml` (`required-features`). The package's own
+features `nightly` and `unsafe` forward to `typekin/nightly` and `typekin/unsafe`:
+
+```sh
+cargo +nightly run --locked -p typekin-example --features nightly --example my_facet_nightly
+cargo +nightly run --locked -p typekin-example --features unsafe,nightly --example my_storage
+```
 
 ## Lanes and probes
 
 Use `just` and Bash from the root. `TYPEKIN_NIGHTLY` selects the nightly for test recipes and nested builds. See `justfile` for toolchain and target setup; `just init` installs tools and targets, not a check.
 
-- `just test` runs format, Clippy and every test. `just test-fast` and `just test-slow` run format, Clippy and the tests that are [not marked slow](governance/testing.md#fast-and-slow-tests), or that are. `just test-baseline` uses the dated nightly from `justfile`. Run only the lanes needed.
+- `just test` runs format, Clippy and every test, in all three feature lanes (slow tests only in the one without features). `just test-lane FEATURES` runs Clippy and the tests of one lane, e.g. `just test-lane unsafe,nightly -- some_module::`; the lane without features is `just test-lane ''`. `just test-fast` runs the tests that are [not marked slow](governance/testing.md#fast-and-slow-tests) in every lane, `just test-slow` the others. `just test-baseline` uses the dated nightly from `justfile`. Run only the lanes needed.
 - `just msrv` checks downstream MSRV consumers. `just compat-mixed` exercises modes together. `just compat-latest-deps` resolves newer dependencies in a copy and may need network access.
 - For a declaration, a scratch snippet, an LLVM probe or a before/after comparison use [generated code inspection](recipes/inspect-generated.md). Snippet tools require Python 3.
 - `python3 xscript/float_cmp_bench.py` compares NaN-free `ieee_float` ordering with equality followed by `total_cmp` on
@@ -76,7 +88,7 @@ skip when the target is missing. The Miri fixture (`src/ztests/e2e/test_miri_slo
 `cargo miri test --release` over the `unsafe` forms and requires the nightly `miri` component.
 
 Assembly cases
-(`asm_case_*.rs`) are the modules of one fixture crate per target and opt-level (AArch64 at opt-level z: one per case),
+(`asm_case_*.rs`) are the modules of one fixture crate per target, opt-level and mode (AArch64 at opt-level z: one per case),
 built once per test run; each test compares its own case's probes symbol by symbol. Host checks run that crate and
 require `nm` and `objdump`; the cross checks compile it as an object for `aarch64-unknown-linux-gnu`,
 `armv7-unknown-linux-gnueabihf`, and `i686-unknown-linux-gnu` (nightly targets) and read it with
@@ -90,14 +102,14 @@ See [assembly verification](governance/assembly.md) for level-specific requireme
 
 ## Command effects
 
-`just test`, `just test-fast`, `just test-slow`, `just test-nextest`, `just test-baseline` (every command on the pinned nightly),
+`just test`, `just test-lane`, `just test-fast`, `just test-slow`, `just test-nextest`, `just test-baseline` (every command on the pinned nightly),
 `just test-fixtures`, `just test-asm`, `just test-miri`, `just check-fmt`, `just build`, `just clippy`, `just msrv`,
 `just compat-mixed`, and `just compat-latest-deps` rewrite nothing; `just expand-one` and `just asm-probe` write only
 under `target/typekin-scratch/`.
 
 ## Commands that rewrite files
 
-- `just facet-gen` overwrites `typekin-facet/src/zz_gen_*.rs` in place. Use only when the defining inputs change.
+- `just facet-gen` overwrites `typekin-facet/src/gen_*.rs` in place. Use only when the defining inputs change.
 - `just expand` regenerates the example expansions with `expandem --daemon` and adds their header. It is the preferred way to [expand](governance/documentation.md#examples-and-expansions).
 - `just fmt` formats Rust and Markdown, including `arena/` via `just fmt-arena`. Both `just fmt` and `just fmt-markdown`
   format the root and `adr/`, including README: do not run them unless that README change is explicitly requested.

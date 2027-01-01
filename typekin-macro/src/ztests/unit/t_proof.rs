@@ -24,7 +24,7 @@ mod tests {
     ) -> syn::Result<String> {
         let mut config = syn::parse_str::<Cfg>(input)?;
         // Storage follows the resolved domain, as `ekran` settles it.
-        config.validation.resolve(el.into(), MathProvider::Core)?;
+        config.validation.resolve(el.into(), MathProvider::None)?;
         let storage = StoragePlan::new(el, config.requires_non_zero_storage());
         return ekran_with(
             format_ident!("{}", name),
@@ -138,7 +138,7 @@ mod tests {
     fn facet_mixed_overrides_keep_both_option_constructors() {
         // Addition cannot overflow, but its result may exceed the domain.
         // Checked subtraction, when it has a result, stays in the domain.
-        let input = "overlay = sequential, domain = ..=100, konst = nightly";
+        let input = "overlay = sequential, domain = ..=100";
         let expansion = proven_expansion_of(input, N::U008);
 
         assert!(
@@ -153,7 +153,7 @@ mod tests {
     #[test]
     fn facet_proven_only_overrides_omit_the_validating_constructor() {
         // Here addition can overflow and uses the facet default.
-        let input = "overlay = sequential, domain = ..=200, konst = nightly";
+        let input = "overlay = sequential, domain = ..=200";
         let expansion = proven_expansion_of(input, N::U008);
 
         assert!(expansion.contains(MAKE_PROVEN), "{input}");
@@ -163,7 +163,7 @@ mod tests {
 
     #[test]
     fn facet_defaults_need_neither_option_constructor() {
-        let input = "overlay = sequential, without = proven, domain = 10..=90, konst = nightly";
+        let input = "overlay = sequential, without = proven, domain = 10..=90";
         let expansion = proven_expansion_of(input, N::U008);
 
         assert!(!expansion.contains("fn make (value"), "{input}");
@@ -172,7 +172,7 @@ mod tests {
 
     #[test]
     fn saturating_overrides_validate_unclamped_checked_results() {
-        let input = "overlay = saturating, domain = 10..=90, konst = nightly";
+        let input = "overlay = saturating, domain = 10..=90";
         let expansion = proven_expansion_of(input, N::U008);
 
         // Only regular forms clamp. A checked result can be out of range.
@@ -214,14 +214,6 @@ mod tests {
         assert!(body.contains(MAKE_PROVEN), "{input}: {body}");
     }
 
-    /// A domain of eight intervals, the default work's parts.
-    const EIGHT_INTERVALS: &str = "1..=2 | 4..=5 | 7..=8 | 10..=11 | 13..=14 \
-        | 16..=17 | 19..=20 | 22..=23";
-
-    /// A domain of nine intervals, one part past the default work.
-    const NINE_INTERVALS: &str = "1..=2 | 4..=5 | 7..=8 | 10..=11 | 13..=14 \
-        | 16..=17 | 19..=20 | 22..=23 | 25..=26";
-
     /// The masks `2^k - 1` up to 1023: closed under a same-type `&` (the
     /// lesser of two), not under a raw one, and no longer shown so once
     /// widening to the default work's eight parts joins 0 to 7.
@@ -236,37 +228,6 @@ mod tests {
         let body = impl_body(expansion, header);
         let end = body.find("type Value").unwrap_or(body.len());
         return &body[..end];
-    }
-
-    /// The `sequential` same-type addition of `domain` under `unsafe =
-    /// deny`: `wrapping_add` where a proof shows it cannot overflow,
-    /// `checked_add` otherwise.
-    fn sequential_add(
-        flags: &str,
-        domain: &str,
-    ) -> String {
-        let input = format!(
-            "overlay = sequential, unsafe = deny, {flags} \
-            domain = {domain}"
-        );
-        let expansion = proven_expansion_of(&input, N::U016);
-        return regular_form(&expansion, "AddRhs for Percent").to_string();
-    }
-
-    #[test]
-    fn default_work_covers_eight_intervals() {
-        let body = sequential_add("without = external,", EIGHT_INTERVALS);
-
-        assert!(body.contains("wrapping_add"), "{body}");
-        assert!(!body.contains("checked_add"), "{body}");
-    }
-
-    #[test]
-    fn widened_intervals_still_fit() {
-        let body = sequential_add("without = external,", NINE_INTERVALS);
-
-        assert!(body.contains("wrapping_add"), "{body}");
-        assert!(!body.contains("checked_add"), "{body}");
     }
 
     /// The same-type `&` of `MASKS` under `flags`.
@@ -301,14 +262,6 @@ mod tests {
     }
 
     #[test]
-    fn opting_out_keeps_the_check() {
-        let body =
-            sequential_add("without = [external, proven],", EIGHT_INTERVALS);
-
-        assert!(body.contains("checked_add"), "{body}");
-    }
-
-    #[test]
     fn sequential_neg_without_min_wraps() {
         let input = "overlay = sequential, domain = -100..=100";
         let expansion = proven_expansion_of(input, N::I032);
@@ -316,42 +269,6 @@ mod tests {
 
         assert!(body.contains("wrapping_neg"), "{input}: {body}");
         assert!(!body.contains("checked_neg"), "{input}: {body}");
-    }
-
-    #[test]
-    fn proven_addition_is_unchecked_when_unsafe_is_allowed() {
-        let input = "without = external, overlay = sequential, \
-            domain = ..=1000, unsafe = allow";
-        let expansion = proven_expansion_of(input, N::U016);
-        let body = regular_form(&expansion, "AddRhs for Percent");
-
-        assert!(
-            body.contains("unsafe { lhs . unchecked_add (rhs) }"),
-            "{body}"
-        );
-        assert!(body.contains(":: core :: debug_assert !"), "{body}");
-    }
-
-    #[test]
-    fn int_addition_proven_to_fit_is_unchecked_when_unsafe_is_allowed() {
-        let input = "without = external, domain = ..=1000, unsafe = allow";
-        let expansion = proven_expansion_of(input, N::U016);
-        let body = regular_form(&expansion, "AddRhs for Percent");
-
-        assert!(
-            body.contains("unsafe { lhs . unchecked_add (rhs) }"),
-            "{body}"
-        );
-    }
-
-    #[test]
-    fn int_addition_stays_the_operator_when_unsafe_is_denied() {
-        let input = "without = external, domain = ..=1000, unsafe = deny";
-        let expansion = proven_expansion_of(input, N::U016);
-        let body = regular_form(&expansion, "AddRhs for Percent");
-
-        assert!(body.contains("lhs + rhs"), "{body}");
-        assert!(!body.contains("unchecked_add"), "{body}");
     }
 
     #[test]
@@ -414,28 +331,23 @@ mod tests {
     }
 
     #[test]
-    fn rejects_max_proof_budget_when_operations_report_failure() {
-        let input =
-            "overlay = checked, with = max_proof_budget, domain = ..=100";
-        let expansion = expansion_of(input, N::U008);
-        assert!(expansion.is_err(), "{input}");
+    fn checked_overlay_rejects_proof_flags() {
+        for flag in [
+            "max_proof_budget",
+            "proven",
+        ] {
+            let input =
+                format!("overlay = checked, with = {flag}, domain = ..=100");
+            let expansion = expansion_of(&input, N::U008);
+            assert!(expansion.is_err(), "{input}");
 
-        assert_eq!(
-            expansion.unwrap_err().to_string(),
-            "the `checked` overlay validates every result and takes no closure proofs"
-        );
-    }
-
-    #[test]
-    fn rejects_proofs_when_operations_report_failure() {
-        let input = "overlay = checked, with = proven, domain = ..=100";
-        let expansion = expansion_of(input, N::U008);
-        assert!(expansion.is_err(), "{input}");
-
-        assert_eq!(
-            expansion.unwrap_err().to_string(),
-            "the `checked` overlay validates every result and takes no closure proofs"
-        );
+            assert_eq!(
+                expansion.unwrap_err().to_string(),
+                "the `checked` overlay validates every result and takes no \
+                closure proofs",
+                "{input}",
+            );
+        }
     }
 
     #[test]
@@ -633,14 +545,14 @@ mod tests {
 
     #[test]
     fn prove_rejects_callbacks_outside_constants() {
-        let input = "konst = none, domain = crate::is_valid(_), prove = div";
+        let input = "konst = false, domain = crate::is_valid(_), prove = div";
         let expansion = expansion_of(input, N::U008);
         assert!(expansion.is_err(), "{input}");
 
         assert_eq!(
             expansion.unwrap_err().to_string(),
             "`prove` needs an interval domain; the functions in `domain` are opaque to closure proofs; enumeration needs const validation; omit \
-            `konst = none`"
+            `konst = false`"
         );
     }
 
@@ -767,28 +679,23 @@ mod tests {
 
     #[test]
     fn prove_rejects_a_right_hand_side_that_is_not_a_friend() {
-        let input = "domain = ..=100, prove = div(Other)";
-        let expansion = expansion_of(input, N::U008);
-        assert!(expansion.is_err(), "{input}");
+        for rhs in [
+            "Other",
+            "u64",
+        ] {
+            let input = format!("domain = ..=100, prove = div({rhs})");
+            let expansion = expansion_of(&input, N::U008);
+            assert!(expansion.is_err(), "{input}");
 
-        assert_eq!(
-            expansion.unwrap_err().to_string(),
-            "`Other` is not a `Math` friend of `Percent`: `Percent / Other` is \
-            not generated"
-        );
-    }
-
-    #[test]
-    fn prove_rejects_a_primitive_right_hand_side_that_is_not_a_friend() {
-        let input = "domain = ..=100, prove = div(u64)";
-        let expansion = expansion_of(input, N::U008);
-        assert!(expansion.is_err(), "{input}");
-
-        assert_eq!(
-            expansion.unwrap_err().to_string(),
-            "`u64` is not a `Math` friend of `Percent`: `Percent / u64` is not \
-            generated"
-        );
+            assert_eq!(
+                expansion.unwrap_err().to_string(),
+                format!(
+                    "`{rhs}` is not a `Math` friend of `Percent`: \
+                    `Percent / {rhs}` is not generated"
+                ),
+                "{input}",
+            );
+        }
     }
 
     #[test]
@@ -801,5 +708,102 @@ mod tests {
             expansion.unwrap_err().to_string(),
             "`midpoint` takes no right-hand side type in `prove`"
         );
+    }
+
+    /// Without the feature `unsafe`, a proof picks a safe method.
+    #[cfg(all(test, not(feature = "unsafe")))]
+    mod unsafe_off {
+        use super::*;
+
+        /// A domain of eight intervals, the default work's parts.
+        const EIGHT_INTERVALS: &str = "1..=2 | 4..=5 | 7..=8 | 10..=11 | 13..=14 \
+            | 16..=17 | 19..=20 | 22..=23";
+
+        /// A domain of nine intervals, one part past the default work.
+        const NINE_INTERVALS: &str = "1..=2 | 4..=5 | 7..=8 | 10..=11 | 13..=14 \
+            | 16..=17 | 19..=20 | 22..=23 | 25..=26";
+
+        /// The `sequential` same-type addition of `domain` without
+        /// `unsafe`: `wrapping_add` where a proof shows it cannot overflow,
+        /// `checked_add` otherwise.
+        fn sequential_add(
+            flags: &str,
+            domain: &str,
+        ) -> String {
+            let input = format!(
+                "overlay = sequential, {flags} \
+                domain = {domain}"
+            );
+            let expansion = proven_expansion_of(&input, N::U016);
+            return regular_form(&expansion, "AddRhs for Percent").to_string();
+        }
+
+        #[test]
+        fn default_work_covers_eight_intervals() {
+            let body = sequential_add("without = external,", EIGHT_INTERVALS);
+
+            assert!(body.contains("wrapping_add"), "{body}");
+            assert!(!body.contains("checked_add"), "{body}");
+        }
+
+        #[test]
+        fn widened_intervals_still_fit() {
+            let body = sequential_add("without = external,", NINE_INTERVALS);
+
+            assert!(body.contains("wrapping_add"), "{body}");
+            assert!(!body.contains("checked_add"), "{body}");
+        }
+
+        #[test]
+        fn opting_out_keeps_the_check() {
+            let body = sequential_add(
+                "without = [external, proven],",
+                EIGHT_INTERVALS,
+            );
+
+            assert!(body.contains("checked_add"), "{body}");
+        }
+
+        #[test]
+        fn int_addition_stays_the_operator() {
+            let input = "without = external, domain = ..=1000";
+            let expansion = proven_expansion_of(input, N::U016);
+            let body = regular_form(&expansion, "AddRhs for Percent");
+
+            assert!(body.contains("lhs + rhs"), "{body}");
+            assert!(!body.contains("unchecked_add"), "{body}");
+        }
+    }
+
+    /// With the feature `unsafe`, a proof removes the overflow check.
+    #[cfg(all(test, feature = "unsafe"))]
+    mod unsafe_on {
+        use super::*;
+
+        #[test]
+        fn proven_addition_is_unchecked() {
+            let input = "without = external, overlay = sequential, \
+                domain = ..=1000";
+            let expansion = proven_expansion_of(input, N::U016);
+            let body = regular_form(&expansion, "AddRhs for Percent");
+
+            assert!(
+                body.contains("unsafe { lhs . unchecked_add (rhs) }"),
+                "{body}"
+            );
+            assert!(body.contains(":: core :: debug_assert !"), "{body}");
+        }
+
+        #[test]
+        fn int_addition_proven_to_fit_is_unchecked() {
+            let input = "without = external, domain = ..=1000";
+            let expansion = proven_expansion_of(input, N::U016);
+            let body = regular_form(&expansion, "AddRhs for Percent");
+
+            assert!(
+                body.contains("unsafe { lhs . unchecked_add (rhs) }"),
+                "{body}"
+            );
+        }
     }
 }

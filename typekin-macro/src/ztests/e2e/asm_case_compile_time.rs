@@ -2,13 +2,13 @@
 //! (`raw_*` is the bare primitive operation, `wrapped_*` typekin's) and
 //! literal macros (`raw_*` returns the constant). Optimized pairs must be
 //! identical; `CLOSURE_CONTROL_OPERATIONS` keeps a validated operation that
-//! must still differ. The code stays safe (`unsafe = deny`), as the
-//! probes are written.
+//! must still differ. Built without the feature `unsafe`, as the probes
+//! are written.
 
-#[typekin::integral(domain = ..=100, unsafe = deny)]
+#[typekin::integral(domain = ..=100)]
 pub struct Percent(u8);
 
-#[typekin::integral(domain = 1..=1023 | 49_152..=65_535, unsafe = deny)]
+#[typekin::integral(domain = 1..=1023 | 49_152..=65_535)]
 pub struct Port(u16);
 
 #[unsafe(no_mangle)]

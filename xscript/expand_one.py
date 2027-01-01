@@ -14,6 +14,8 @@ takes about a second.
     EOF
     python3 xscript/expand_one.py --source '#[typekin::text(len = 1..=8)] pub struct Tag(String);'
 
+`--features unsafe,nightly` enables those features of typekin.
+
 `--summary` lists, per generated module, the inherent items of each type
 (the type's API and handle, the carrier's helpers), the remaining
 `use super::*` imports, and every `__`-prefixed identifier with its count,
@@ -37,6 +39,7 @@ def main() -> int:
     source.add_argument("--source", help="the snippet itself")
     parser.add_argument("--summary", action="store_true", help="print a summary")
     parser.add_argument("--serde", action="store_true", help="add `serde` and `facet_serde`")
+    scratch_crate.add_features_option(parser)
     parser.add_argument("--name", default="expand_one", help="scratch crate name")
     arguments = parser.parse_args()
 
@@ -47,7 +50,12 @@ def main() -> int:
     else:
         snippet = Path(arguments.file).read_text()
 
-    directory = scratch_crate.write(arguments.name, snippet, serde=arguments.serde)
+    directory = scratch_crate.write(
+        arguments.name,
+        snippet,
+        serde=arguments.serde,
+        features=arguments.features,
+    )
     result = scratch_crate.cargo(
         directory,
         "rustc",

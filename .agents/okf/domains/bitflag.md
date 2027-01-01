@@ -10,10 +10,10 @@ sources:
 - Bitflag takes a non-generic enum with unit variants, at least one; its numeric representation is the required
   `repr = Type`, and a `#[repr(..)]` on the enum is an error (typekin writes it). The enum always derives `Clone` and
   `Copy`, and the value type (`{Enum}Value` unless renamed with `value_name`) always has its integral impls. The
-  root selects the expansion mode and compiler baseline for both. The value type, its errors, and its parse error take the
+  root selects the expansion mode and constness for both. The value type, its errors, and its parse error take the
   enum's visibility. A variant named like a constant the value type gets (`BITS` with an inline `core_bits`) is an
   error.
-- Bitflag's nested integral configuration uses only the default overlay and rejects non-`Self` output and nonzero
+- Bitflag's nested integral configuration takes only storage overlays (not narrow or pattern) and rejects non-`Self` output and nonzero
   storage. Its declared domain must include zero. Masks, queries, and iterators read raw bits (`KNOWN`, the variants'
   union) and never build `all()`; `from_bits` returns `None` for unknown bits and for known bits the nested validation
   rejects; `from_bits_truncate` clears unknown bits before validating and panics if the result is invalid.

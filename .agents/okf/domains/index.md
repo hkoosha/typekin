@@ -9,7 +9,7 @@ Read the affected contracts, not the entire tree. Source paths beginning with `s
 - [Typekin type invariants](backed-types.md) — Shape, ownership, validation, raw access, Default and Serde.
 - [Hiding and literal macros](hiding.md) — Path anchoring, carriers, public exports and compile-time literal validation.
 - [Friends and comparisons](friends.md) — Declaration syntax, capabilities, consuming conversion and comparison impls.
-- [Constness and nightly features](constness.md) — Compiler milestones, validation, float math, nightly items and Step.
+- [Constness and nightly features](constness.md) — What konst selects, validation, float math, the nightly feature and Step.
 - [Expansion modes and facet traits](facets.md) — Stable facet, nightly facet and inline placement, dispatch and per-family overrides.
 
 ## Integral and float

@@ -2,13 +2,13 @@
 // typekin's macro output is exempt from would otherwise reach.
 #![allow(clippy::all, unused, non_shorthand_field_patterns)]
 //! Storage that gives `Option` a niche where the domain leaves one.
-//! `storage = niche` stores the value in `NonZero` with an excluded value
-//! moved onto 0 (here `!raw`, since `u32::MAX` is excluded): stable, one
-//! instruction per read and write. `storage = pattern` (with
-//! `with = nightly`) stores a nightly pattern type over the domain's hull:
-//! free reads, every value past the hull a niche, but it needs
-//! `#![feature(pattern_types)]` here, in the crate that declares the type,
-//! and `unsafe = allow`.
+//! `overlay = niche_storage` stores the value in `NonZero` with an excluded
+//! value moved onto 0 (here `!raw`, since `u32::MAX` is excluded): stable, one
+//! instruction per read and write. `overlay = pattern_storage` stores a
+//! nightly pattern type over the domain's hull: free reads, every value past
+//! the hull a niche, but it needs typekin's `nightly` and `unsafe` features
+//! and `#![feature(pattern_types)]` here, in the crate that declares the type.
+//! `konst = false` avoids the other Rust features that const traits need.
 
 #![feature(pattern_types)]
 
@@ -29,63 +29,6 @@ mod __reading {
     #[doc(hidden)]
     pub struct ReadingItems;
 
-    #[doc(hidden)]
-    #[macro_export]
-    macro_rules! __typekin_reading_357230987c50cc04 {
-        (const $value: expr) => {
-            const {
-                {
-                    #[allow(clippy::redundant_pattern)]
-                    let __value = match Reading::try_make($value) {
-                        ::core::result::Result::Ok(__value @ _) => {
-                            const _: () = ::core::assert!(
-                                <Reading as ::typekin::proof::IntKin>::DOMAIN
-                                    .declaration()
-                                    == 3851194062834027524u64
-                            );
-                            __value
-                        }
-                        ::core::result::Result::Err(_) => ::core::panic!(
-                            "{}",
-                            ::core::concat!(
-                                "Reading: literal not in ..=4_000_000_000: ",
-                                ::core::stringify!($value)
-                            ),
-                        ),
-                    };
-                    __value
-                }
-            }
-        };
-        ($value: expr) => {{
-            const __TYPEKIN_LIT_357230987C50CC04: Reading = {
-                #[allow(clippy::redundant_pattern)]
-                let __value = match Reading::try_make($value) {
-                    ::core::result::Result::Ok(__value @ _) => {
-                        const _: () = ::core::assert!(
-                            <Reading as ::typekin::proof::IntKin>::DOMAIN
-                                .declaration()
-                                == 3851194062834027524u64
-                        );
-                        __value
-                    }
-                    ::core::result::Result::Err(_) => ::core::panic!(
-                        "{}",
-                        ::core::concat!(
-                            "Reading: literal not in ..=4_000_000_000: ",
-                            ::core::stringify!($value)
-                        ),
-                    ),
-                };
-                __value
-            };
-            __TYPEKIN_LIT_357230987C50CC04
-        }};
-    }
-    #[doc = " A compile-time checked [`Reading`] literal."]
-    #[doc(inline)]
-    #[allow(unused_imports)]
-    pub use __typekin_reading_357230987c50cc04 as reading;
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
     #[allow(private_bounds)]
@@ -191,18 +134,6 @@ mod __reading {
             pub const fn trailing_ones(self) -> u32 {
                 return Self::raw(self).trailing_ones();
             }
-            #[doc = " Cannot fail validation: every result lies in the type's domain."]
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn isqrt(self) -> Self {
-                return ReadingItems::proven(Self::raw(self).isqrt());
-            }
-            #[must_use]
-            #[inline(always)]
-            pub const fn is_power_of_two(self) -> bool {
-                return Self::raw(self).is_power_of_two();
-            }
             #[must_use]
             #[inline(always)]
             pub const fn highest_one(self) -> Option<u32> {
@@ -254,233 +185,6 @@ mod __reading {
             }
             #[must_use]
             #[inline(always)]
-            #[track_caller]
-            pub const fn rotate_left(
-                self,
-                n: u32,
-            ) -> Self {
-                return ReadingItems::result_or_panic(
-                    Self::raw(self).rotate_left(n),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn checked_rotate_left(
-                self,
-                n: u32,
-            ) -> Option<Self> {
-                return match Some(Self::raw(self).rotate_left(n)) {
-                    Some(value) => ReadingItems::make(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn rotate_right(
-                self,
-                n: u32,
-            ) -> Self {
-                return ReadingItems::result_or_panic(
-                    Self::raw(self).rotate_right(n),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn checked_rotate_right(
-                self,
-                n: u32,
-            ) -> Option<Self> {
-                return match Some(Self::raw(self).rotate_right(n)) {
-                    Some(value) => ReadingItems::make(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn swap_bytes(self) -> Self {
-                return ReadingItems::result_or_panic(
-                    Self::raw(self).swap_bytes(),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn checked_swap_bytes(self) -> Option<Self> {
-                return match Some(Self::raw(self).swap_bytes()) {
-                    Some(value) => ReadingItems::make(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn reverse_bits(self) -> Self {
-                return ReadingItems::result_or_panic(
-                    Self::raw(self).reverse_bits(),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn checked_reverse_bits(self) -> Option<Self> {
-                return match Some(Self::raw(self).reverse_bits()) {
-                    Some(value) => ReadingItems::make(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn isolate_highest_one(self) -> Self {
-                return ReadingItems::result_or_panic(
-                    Self::raw(self).isolate_highest_one(),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn checked_isolate_highest_one(self) -> Option<Self> {
-                return match Some(Self::raw(self).isolate_highest_one()) {
-                    Some(value) => ReadingItems::make(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn isolate_lowest_one(self) -> Self {
-                return ReadingItems::result_or_panic(
-                    Self::raw(self).isolate_lowest_one(),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn checked_isolate_lowest_one(self) -> Option<Self> {
-                return match Some(Self::raw(self).isolate_lowest_one()) {
-                    Some(value) => ReadingItems::make(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn unbounded_shl(
-                self,
-                rhs: u32,
-            ) -> Self {
-                return ReadingItems::result_or_panic(
-                    Self::raw(self).unbounded_shl(rhs),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn checked_unbounded_shl(
-                self,
-                rhs: u32,
-            ) -> Option<Self> {
-                return match Some(Self::raw(self).unbounded_shl(rhs)) {
-                    Some(value) => ReadingItems::make(value),
-                    None => None,
-                };
-            }
-            #[doc = " Cannot fail validation: every result lies in the type's domain."]
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn unbounded_shr(
-                self,
-                rhs: u32,
-            ) -> Self {
-                return ReadingItems::proven(
-                    Self::raw(self).unbounded_shr(rhs),
-                );
-            }
-            #[doc = " Cannot fail validation: every result lies in the type's domain."]
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn checked_unbounded_shr(
-                self,
-                rhs: u32,
-            ) -> Option<Self> {
-                return match Some(Self::raw(self).unbounded_shr(rhs)) {
-                    Some(value) => ReadingItems::make_proven(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            pub const fn bit_width(self) -> u32 {
-                return Self::raw(self).bit_width();
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn funnel_shl(
-                self,
-                right: Self,
-                n: u32,
-            ) -> Self {
-                return ReadingItems::result_or_panic(
-                    Self::raw(self).funnel_shl(Self::raw(right), n),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn checked_funnel_shl(
-                self,
-                right: Self,
-                n: u32,
-            ) -> Option<Self> {
-                return match if n >= u32::BITS {
-                    None
-                }
-                else {
-                    Some(Self::raw(self).funnel_shl(Self::raw(right), n))
-                } {
-                    Some(value) => ReadingItems::make(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn funnel_shr(
-                self,
-                right: Self,
-                n: u32,
-            ) -> Self {
-                return ReadingItems::result_or_panic(
-                    Self::raw(self).funnel_shr(Self::raw(right), n),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn checked_funnel_shr(
-                self,
-                right: Self,
-                n: u32,
-            ) -> Option<Self> {
-                return match if n >= u32::BITS {
-                    None
-                }
-                else {
-                    Some(Self::raw(self).funnel_shr(Self::raw(right), n))
-                } {
-                    Some(value) => ReadingItems::make(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
             pub const fn to_be_bytes(self) -> [u8; size_of::<u32>()] {
                 return Self::raw(self).to_be_bytes();
             }
@@ -493,262 +197,6 @@ mod __reading {
             #[inline(always)]
             pub const fn to_ne_bytes(self) -> [u8; size_of::<u32>()] {
                 return Self::raw(self).to_ne_bytes();
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn to_be(self) -> Self {
-                return ReadingItems::result_or_panic(Self::raw(self).to_be());
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn checked_to_be(self) -> Option<Self> {
-                return match Some(Self::raw(self).to_be()) {
-                    Some(value) => ReadingItems::make(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn to_le(self) -> Self {
-                return ReadingItems::result_or_panic(Self::raw(self).to_le());
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn checked_to_le(self) -> Option<Self> {
-                return match Some(Self::raw(self).to_le()) {
-                    Some(value) => ReadingItems::make(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn from_be(value: Self) -> Self {
-                return ReadingItems::result_or_panic(u32::from_be(Self::raw(
-                    value,
-                )));
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn from_le(value: Self) -> Self {
-                return ReadingItems::result_or_panic(u32::from_le(Self::raw(
-                    value,
-                )));
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn from_ne_bytes(bytes: [u8; size_of::<u32>()]) -> Self {
-                return ReadingItems::result_or_panic(u32::from_ne_bytes(
-                    bytes,
-                ));
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn from_be_bytes(bytes: [u8; size_of::<u32>()]) -> Self {
-                return ReadingItems::result_or_panic(u32::from_be_bytes(
-                    bytes,
-                ));
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn from_le_bytes(bytes: [u8; size_of::<u32>()]) -> Self {
-                return ReadingItems::result_or_panic(u32::from_le_bytes(
-                    bytes,
-                ));
-            }
-            #[must_use]
-            #[inline(always)]
-            pub const fn abs_diff(
-                self,
-                rhs: Self,
-            ) -> u32 {
-                return Self::raw(self).abs_diff(Self::raw(rhs));
-            }
-            #[doc = " Cannot fail validation: every result lies in the type's domain."]
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn rem_euclid(
-                self,
-                rhs: Self,
-            ) -> Self {
-                return ReadingItems::proven(
-                    Self::raw(self).rem_euclid(Self::raw(rhs)),
-                );
-            }
-            #[doc = " Cannot fail validation: every result lies in the type's domain."]
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn div_euclid(
-                self,
-                rhs: Self,
-            ) -> Self {
-                return ReadingItems::proven(
-                    Self::raw(self).div_euclid(Self::raw(rhs)),
-                );
-            }
-            #[doc = " Cannot fail validation: every result lies in the type's domain."]
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn checked_div_euclid(
-                self,
-                rhs: Self,
-            ) -> Option<Self> {
-                return match Self::raw(self).checked_div_euclid(Self::raw(rhs))
-                {
-                    Some(value) => ReadingItems::make_proven(value),
-                    None => None,
-                };
-            }
-            #[doc = " Cannot fail validation: every result lies in the type's domain."]
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn checked_rem_euclid(
-                self,
-                rhs: Self,
-            ) -> Option<Self> {
-                return match Self::raw(self).checked_rem_euclid(Self::raw(rhs))
-                {
-                    Some(value) => ReadingItems::make_proven(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            pub const fn checked_pow(
-                self,
-                exp: u32,
-            ) -> Option<Self> {
-                return match Self::raw(self).checked_pow(exp) {
-                    Some(value) => ReadingItems::make(value),
-                    None => None,
-                };
-            }
-            #[doc = " Cannot fail validation: every result lies in the type's domain."]
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn midpoint(
-                self,
-                rhs: Self,
-            ) -> Self {
-                return ReadingItems::proven(
-                    Self::raw(self).midpoint(Self::raw(rhs)),
-                );
-            }
-            #[doc = " Cannot fail validation: every result lies in the type's domain."]
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn checked_midpoint(
-                self,
-                rhs: Self,
-            ) -> Option<Self> {
-                return match Some(Self::raw(self).midpoint(Self::raw(rhs))) {
-                    Some(value) => ReadingItems::make_proven(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn pow(
-                self,
-                exp: u32,
-            ) -> Self {
-                return ReadingItems::result_or_panic(Self::raw(self).pow(exp));
-            }
-            #[must_use]
-            #[inline(always)]
-            pub const fn cast_signed(self) -> i32 {
-                return Self::raw(self).cast_signed();
-            }
-            #[must_use]
-            #[inline(always)]
-            pub const fn is_multiple_of(
-                self,
-                rhs: Self,
-            ) -> bool {
-                return Self::raw(self).is_multiple_of(Self::raw(rhs));
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn next_power_of_two(self) -> Self {
-                return ReadingItems::result_or_panic(
-                    Self::raw(self).next_power_of_two(),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            pub const fn checked_next_power_of_two(self) -> Option<Self> {
-                return match Self::raw(self).checked_next_power_of_two() {
-                    Some(value) => ReadingItems::make(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn div_ceil(
-                self,
-                rhs: Self,
-            ) -> Self {
-                return ReadingItems::result_or_panic(
-                    Self::raw(self).div_ceil(Self::raw(rhs)),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn checked_div_ceil(
-                self,
-                rhs: Self,
-            ) -> Option<Self> {
-                return match if Self::raw(rhs) == 0 {
-                    None
-                }
-                else {
-                    Some(Self::raw(self).div_ceil(Self::raw(rhs)))
-                } {
-                    Some(value) => ReadingItems::make(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn next_multiple_of(
-                self,
-                rhs: Self,
-            ) -> Self {
-                return ReadingItems::result_or_panic(
-                    Self::raw(self).next_multiple_of(Self::raw(rhs)),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            pub const fn checked_next_multiple_of(
-                self,
-                rhs: Self,
-            ) -> Option<Self> {
-                return match Self::raw(self)
-                    .checked_next_multiple_of(Self::raw(rhs))
-                {
-                    Some(value) => ReadingItems::make(value),
-                    None => None,
-                };
             }
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[must_use]
@@ -776,6 +224,7 @@ mod __reading {
                 return <T as typekin::facet::Make<Reading, Token>>::make(it);
             }
             #[inline(always)]
+            #[track_caller]
             pub fn try_of<T>(it: T) -> Result<Reading, u32>
             where
                 T: typekin::facet::TryMake<Reading, Token, Rejection = u32>,
@@ -786,8 +235,15 @@ mod __reading {
             #[inline(always)]
             pub const fn raw(self) -> u32 {
                 return {
-                    let raw: u32 = self.0.get();
-                    !raw
+                    let raw = {
+                        let raw: u32 = self.0.get();
+                        !raw
+                    };
+                    #[allow(unused_comparisons)]
+                    let held = (0 <= raw) & (raw <= 4000000000);
+                    debug_assert!(held, "typekin storage invariant violated");
+                    unsafe { core::hint::assert_unchecked(held) };
+                    raw
                 };
             }
             #[cfg(any(
@@ -954,31 +410,28 @@ mod __reading {
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub const fn make_clamped(raw: u32) -> Self {
+            pub fn make_clamped(raw: u32) -> Self {
                 let raw = if raw > 4000000000 { 4000000000 } else { raw };
                 debug_assert!(
                     self::ReadingItems::is_valid(raw),
                     "typekin clamp violated",
                 );
-                return Self(
-                    match core::num::NonZeroU32::new({
+                return Self({
+                    let value = {
                         let raw: u32 = raw;
                         !raw
-                    }) {
-                        Some(value) => value,
-                        None => {
-                            core::panic!(
-                                "Reading: value outside the stored range"
-                            )
-                        }
-                    },
-                );
+                    };
+                    if cfg!(debug_assertions) && value == 0 {
+                        core::panic!("Reading: value outside the stored range")
+                    }
+                    unsafe { core::num::NonZeroU32::new_unchecked(value) }
+                });
             }
             #[doc = " Rounds half away from zero, then clamps to the type's domain. Returns `None` only for NaN."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub const fn from_f64_clamped(value: f64) -> Option<Self> {
+            pub fn from_f64_clamped(value: f64) -> Option<Self> {
                 if value.is_nan() {
                     return None;
                 }
@@ -1006,31 +459,37 @@ mod __reading {
                     self::ReadingItems::is_valid(raw),
                     "typekin clamp violated",
                 );
-                return Some(Self(
-                    match core::num::NonZeroU32::new({
+                return Some(Self({
+                    let value = {
                         let raw: u32 = raw;
                         !raw
-                    }) {
-                        Some(value) => value,
-                        None => {
+                    };
+                    if cfg!(debug_assertions) && value == 0 {
+                        core::panic!("Reading: value outside the stored range")
+                    }
+                    unsafe { core::num::NonZeroU32::new_unchecked(value) }
+                }));
+            }
+            #[inline(always)]
+            #[track_caller]
+            pub fn try_make(it: u32) -> Result<Self, u32> {
+                return if it <= 4_000_000_000 {
+                    Ok(Self({
+                        let value = {
+                            let raw: u32 = it;
+                            !raw
+                        };
+                        if cfg!(debug_assertions) && value == 0 {
                             core::panic!(
                                 "Reading: value outside the stored range"
                             )
                         }
-                    },
-                ));
-            }
-            #[inline(always)]
-            pub const fn try_make(it: u32) -> Result<Self, u32> {
-                if it <= 4_000_000_000 {
-                    if let Some(value) = core::num::NonZeroU32::new({
-                        let raw: u32 = it;
-                        !raw
-                    }) {
-                        return Ok(Self(value));
-                    }
+                        unsafe { core::num::NonZeroU32::new_unchecked(value) }
+                    }))
                 }
-                return Err(it);
+                else {
+                    Err(it)
+                };
             }
         }
         impl ReadingItems {
@@ -1043,15 +502,23 @@ mod __reading {
             #[inline(always)]
             #[track_caller]
             pub(self) fn or_panic(it: u32) -> Reading {
-                if it <= 4_000_000_000 {
-                    if let Some(value) = core::num::NonZeroU32::new({
-                        let raw: u32 = it;
-                        !raw
-                    }) {
-                        return Reading(value);
-                    }
+                return if it <= 4_000_000_000 {
+                    Reading({
+                        let value = {
+                            let raw: u32 = it;
+                            !raw
+                        };
+                        if cfg!(debug_assertions) && value == 0 {
+                            core::panic!(
+                                "Reading: value outside the stored range"
+                            )
+                        }
+                        unsafe { core::num::NonZeroU32::new_unchecked(value) }
+                    })
                 }
-                core::panic!("Reading: value not in ..=4_000_000_000")
+                else {
+                    core::panic!("Reading: value not in ..=4_000_000_000")
+                };
             }
             #[doc(hidden)]
             #[must_use]
@@ -1062,49 +529,16 @@ mod __reading {
                     self::ReadingItems::is_valid(raw),
                     "typekin closure proof violated",
                 );
-                return Reading(
-                    match core::num::NonZeroU32::new({
+                return Reading({
+                    let value = {
                         let raw: u32 = raw;
                         !raw
-                    }) {
-                        Some(value) => value,
-                        None => {
-                            core::panic!(
-                                "Reading: value outside the stored range"
-                            )
-                        }
-                    },
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub(self) const fn result_or_panic(value: u32) -> Reading {
-                if value <= 4_000_000_000 {
-                    if let Some(value) = core::num::NonZeroU32::new({
-                        let raw: u32 = value;
-                        !raw
-                    }) {
-                        return Reading(value);
+                    };
+                    if cfg!(debug_assertions) && value == 0 {
+                        core::panic!("Reading: value outside the stored range")
                     }
-                }
-                core::panic!(
-                    "Reading: operation result not in ..=4_000_000_000"
-                )
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub(self) const fn make(value: u32) -> Option<Reading> {
-                if value <= 4_000_000_000 {
-                    if let Some(value) = core::num::NonZeroU32::new({
-                        let raw: u32 = value;
-                        !raw
-                    }) {
-                        return Some(Reading(value));
-                    }
-                }
-                return None;
+                    unsafe { core::num::NonZeroU32::new_unchecked(value) }
+                });
             }
             #[must_use]
             #[inline(always)]
@@ -1152,23 +586,45 @@ mod __reading {
             }
         }
         impl typekin::proof::IntKin for Reading {
-            const DOMAIN: typekin::proof::IntDomain<Self>  =  typekin::proof::IntDomain::of_unsigned(u32::BITS).with_form(typekin::proof::IntForm::new(&[typekin::proof::IntPiece::new(0, 4000000000)])).with_extremes(Self(match core::num::NonZeroU32::new({
-                let raw: u32 =  u32::MIN;
-                !raw
-            }){
-                Some(value) => value,
-                None => {
-                    core::panic!("Reading: value outside the stored range")
-                }
-            }), Self(match core::num::NonZeroU32::new({
-                let raw: u32 = 4000000000;
-                !raw
-            }){
-                Some(value) => value,
-                None => {
-                    core::panic!("Reading: value outside the stored range")
-                }
-            })).with_domain_dsl("..=4_000_000_000").with_declaration(3851194062834027524u64);
+            const DOMAIN: typekin::proof::IntDomain<Self> = {
+                let domain = typekin::proof::IntDomain::of_unsigned(u32::BITS)
+                    .with_form(typekin::proof::IntForm::new(&[
+                        typekin::proof::IntPiece::new(0, 4000000000),
+                    ]))
+                    .with_extremes(
+                        Self({
+                            let value = {
+                                let raw: u32 = u32::MIN;
+                                !raw
+                            };
+                            if cfg!(debug_assertions) && value == 0 {
+                                core::panic!(
+                                    "Reading: value outside the stored range"
+                                )
+                            }
+                            unsafe {
+                                core::num::NonZeroU32::new_unchecked(value)
+                            }
+                        }),
+                        Self({
+                            let value = {
+                                let raw: u32 = 4000000000;
+                                !raw
+                            };
+                            if cfg!(debug_assertions) && value == 0 {
+                                core::panic!(
+                                    "Reading: value outside the stored range"
+                                )
+                            }
+                            unsafe {
+                                core::num::NonZeroU32::new_unchecked(value)
+                            }
+                        }),
+                    )
+                    .with_domain_dsl("..=4_000_000_000")
+                    .with_declaration(3851194062834027524u64);
+                unsafe { domain.vouched() }
+            };
         }
         impl core::str::FromStr for Reading {
             type Err = ();
@@ -1182,15 +638,23 @@ mod __reading {
                         return Err(());
                     }
                 };
-                if value <= 4_000_000_000 {
-                    if let Some(value) = core::num::NonZeroU32::new({
-                        let raw: u32 = value;
-                        !raw
-                    }) {
-                        return Ok(Self(value));
-                    }
+                return if value <= 4_000_000_000 {
+                    Ok(Self({
+                        let value = {
+                            let raw: u32 = value;
+                            !raw
+                        };
+                        if cfg!(debug_assertions) && value == 0 {
+                            core::panic!(
+                                "Reading: value outside the stored range"
+                            )
+                        }
+                        unsafe { core::num::NonZeroU32::new_unchecked(value) }
+                    }))
                 }
-                return Err(());
+                else {
+                    Err(())
+                };
             }
         }
         #[cfg(any(target_pointer_width = "32", target_pointer_width = "64"))]
@@ -1310,8 +774,18 @@ mod __reading {
                 return f
                     .debug_tuple("Reading")
                     .field(&{
-                        let raw: u32 = self.0.get();
-                        !raw
+                        let raw = {
+                            let raw: u32 = self.0.get();
+                            !raw
+                        };
+                        #[allow(unused_comparisons)]
+                        let held = (0 <= raw) & (raw <= 4000000000);
+                        debug_assert!(
+                            held,
+                            "typekin storage invariant violated"
+                        );
+                        unsafe { core::hint::assert_unchecked(held) };
+                        raw
                     })
                     .finish();
             }
@@ -1326,8 +800,18 @@ mod __reading {
             {
                 return core::hash::Hash::hash(
                     &{
-                        let raw: u32 = self.0.get();
-                        !raw
+                        let raw = {
+                            let raw: u32 = self.0.get();
+                            !raw
+                        };
+                        #[allow(unused_comparisons)]
+                        let held = (0 <= raw) & (raw <= 4000000000);
+                        debug_assert!(
+                            held,
+                            "typekin storage invariant violated"
+                        );
+                        unsafe { core::hint::assert_unchecked(held) };
+                        raw
                     },
                     state,
                 );
@@ -1934,22 +1418,38 @@ mod __reading {
                 "Reading: division by zero";
             const FAILURE_SYNTAX: &'static str = "Reading: text not a u32";
             #[inline(always)]
+            #[track_caller]
             fn try_construct(it: u32) -> Result<Self, u32> {
-                if it <= 4_000_000_000 {
-                    if let Some(value) = core::num::NonZeroU32::new({
-                        let raw: u32 = it;
-                        !raw
-                    }) {
-                        return Ok(Self(value));
-                    }
+                return if it <= 4_000_000_000 {
+                    Ok(Self({
+                        let value = {
+                            let raw: u32 = it;
+                            !raw
+                        };
+                        if cfg!(debug_assertions) && value == 0 {
+                            core::panic!(
+                                "Reading: value outside the stored range"
+                            )
+                        }
+                        unsafe { core::num::NonZeroU32::new_unchecked(value) }
+                    }))
                 }
-                return Err(it);
+                else {
+                    Err(it)
+                };
             }
             #[inline(always)]
             fn raw(self) -> u32 {
                 return {
-                    let raw: u32 = self.0.get();
-                    !raw
+                    let raw = {
+                        let raw: u32 = self.0.get();
+                        !raw
+                    };
+                    #[allow(unused_comparisons)]
+                    let held = (0 <= raw) & (raw <= 4000000000);
+                    debug_assert!(held, "typekin storage invariant violated");
+                    unsafe { core::hint::assert_unchecked(held) };
+                    raw
                 };
             }
         }
@@ -2115,8 +1615,6 @@ mod __reading {
 }
 #[allow(unused_imports)]
 pub use __reading::Reading;
-#[allow(unused_imports)]
-pub use __reading::reading;
 
 #[doc(hidden)]
 mod __sample {
@@ -2127,63 +1625,6 @@ mod __sample {
     #[doc(hidden)]
     pub struct SampleItems;
 
-    #[doc(hidden)]
-    #[macro_export]
-    macro_rules! __typekin_sample_2e08014ffea26be8 {
-        (const $value: expr) => {
-            const {
-                {
-                    #[allow(clippy::redundant_pattern)]
-                    let __value = match Sample::try_make($value) {
-                        ::core::result::Result::Ok(__value @ _) => {
-                            const _: () = ::core::assert!(
-                                <Sample as ::typekin::proof::IntKin>::DOMAIN
-                                    .declaration()
-                                    == 3316902568644471784u64
-                            );
-                            __value
-                        }
-                        ::core::result::Result::Err(_) => ::core::panic!(
-                            "{}",
-                            ::core::concat!(
-                                "Sample: literal not in ..=4_000_000_000: ",
-                                ::core::stringify!($value)
-                            ),
-                        ),
-                    };
-                    __value
-                }
-            }
-        };
-        ($value: expr) => {{
-            const __TYPEKIN_LIT_2E08014FFEA26BE8: Sample = {
-                #[allow(clippy::redundant_pattern)]
-                let __value = match Sample::try_make($value) {
-                    ::core::result::Result::Ok(__value @ _) => {
-                        const _: () = ::core::assert!(
-                            <Sample as ::typekin::proof::IntKin>::DOMAIN
-                                .declaration()
-                                == 3316902568644471784u64
-                        );
-                        __value
-                    }
-                    ::core::result::Result::Err(_) => ::core::panic!(
-                        "{}",
-                        ::core::concat!(
-                            "Sample: literal not in ..=4_000_000_000: ",
-                            ::core::stringify!($value)
-                        ),
-                    ),
-                };
-                __value
-            };
-            __TYPEKIN_LIT_2E08014FFEA26BE8
-        }};
-    }
-    #[doc = " A compile-time checked [`Sample`] literal."]
-    #[doc(inline)]
-    #[allow(unused_imports)]
-    pub use __typekin_sample_2e08014ffea26be8 as sample;
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
     #[allow(private_bounds)]
@@ -2319,18 +1760,6 @@ mod __sample {
             pub const fn trailing_ones(self) -> u32 {
                 return Self::raw(self).trailing_ones();
             }
-            #[doc = " Cannot fail validation: every result lies in the type's domain."]
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn isqrt(self) -> Self {
-                return SampleItems::proven(Self::raw(self).isqrt());
-            }
-            #[must_use]
-            #[inline(always)]
-            pub const fn is_power_of_two(self) -> bool {
-                return Self::raw(self).is_power_of_two();
-            }
             #[must_use]
             #[inline(always)]
             pub const fn highest_one(self) -> Option<u32> {
@@ -2382,231 +1811,6 @@ mod __sample {
             }
             #[must_use]
             #[inline(always)]
-            #[track_caller]
-            pub const fn rotate_left(
-                self,
-                n: u32,
-            ) -> Self {
-                return SampleItems::result_or_panic(
-                    Self::raw(self).rotate_left(n),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn checked_rotate_left(
-                self,
-                n: u32,
-            ) -> Option<Self> {
-                return match Some(Self::raw(self).rotate_left(n)) {
-                    Some(value) => SampleItems::make(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn rotate_right(
-                self,
-                n: u32,
-            ) -> Self {
-                return SampleItems::result_or_panic(
-                    Self::raw(self).rotate_right(n),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn checked_rotate_right(
-                self,
-                n: u32,
-            ) -> Option<Self> {
-                return match Some(Self::raw(self).rotate_right(n)) {
-                    Some(value) => SampleItems::make(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn swap_bytes(self) -> Self {
-                return SampleItems::result_or_panic(
-                    Self::raw(self).swap_bytes(),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn checked_swap_bytes(self) -> Option<Self> {
-                return match Some(Self::raw(self).swap_bytes()) {
-                    Some(value) => SampleItems::make(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn reverse_bits(self) -> Self {
-                return SampleItems::result_or_panic(
-                    Self::raw(self).reverse_bits(),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn checked_reverse_bits(self) -> Option<Self> {
-                return match Some(Self::raw(self).reverse_bits()) {
-                    Some(value) => SampleItems::make(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn isolate_highest_one(self) -> Self {
-                return SampleItems::result_or_panic(
-                    Self::raw(self).isolate_highest_one(),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn checked_isolate_highest_one(self) -> Option<Self> {
-                return match Some(Self::raw(self).isolate_highest_one()) {
-                    Some(value) => SampleItems::make(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn isolate_lowest_one(self) -> Self {
-                return SampleItems::result_or_panic(
-                    Self::raw(self).isolate_lowest_one(),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn checked_isolate_lowest_one(self) -> Option<Self> {
-                return match Some(Self::raw(self).isolate_lowest_one()) {
-                    Some(value) => SampleItems::make(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn unbounded_shl(
-                self,
-                rhs: u32,
-            ) -> Self {
-                return SampleItems::result_or_panic(
-                    Self::raw(self).unbounded_shl(rhs),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn checked_unbounded_shl(
-                self,
-                rhs: u32,
-            ) -> Option<Self> {
-                return match Some(Self::raw(self).unbounded_shl(rhs)) {
-                    Some(value) => SampleItems::make(value),
-                    None => None,
-                };
-            }
-            #[doc = " Cannot fail validation: every result lies in the type's domain."]
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn unbounded_shr(
-                self,
-                rhs: u32,
-            ) -> Self {
-                return SampleItems::proven(Self::raw(self).unbounded_shr(rhs));
-            }
-            #[doc = " Cannot fail validation: every result lies in the type's domain."]
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn checked_unbounded_shr(
-                self,
-                rhs: u32,
-            ) -> Option<Self> {
-                return match Some(Self::raw(self).unbounded_shr(rhs)) {
-                    Some(value) => SampleItems::make_proven(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            pub const fn bit_width(self) -> u32 {
-                return Self::raw(self).bit_width();
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn funnel_shl(
-                self,
-                right: Self,
-                n: u32,
-            ) -> Self {
-                return SampleItems::result_or_panic(
-                    Self::raw(self).funnel_shl(Self::raw(right), n),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn checked_funnel_shl(
-                self,
-                right: Self,
-                n: u32,
-            ) -> Option<Self> {
-                return match if n >= u32::BITS {
-                    None
-                }
-                else {
-                    Some(Self::raw(self).funnel_shl(Self::raw(right), n))
-                } {
-                    Some(value) => SampleItems::make(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn funnel_shr(
-                self,
-                right: Self,
-                n: u32,
-            ) -> Self {
-                return SampleItems::result_or_panic(
-                    Self::raw(self).funnel_shr(Self::raw(right), n),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn checked_funnel_shr(
-                self,
-                right: Self,
-                n: u32,
-            ) -> Option<Self> {
-                return match if n >= u32::BITS {
-                    None
-                }
-                else {
-                    Some(Self::raw(self).funnel_shr(Self::raw(right), n))
-                } {
-                    Some(value) => SampleItems::make(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
             pub const fn to_be_bytes(self) -> [u8; size_of::<u32>()] {
                 return Self::raw(self).to_be_bytes();
             }
@@ -2619,259 +1823,6 @@ mod __sample {
             #[inline(always)]
             pub const fn to_ne_bytes(self) -> [u8; size_of::<u32>()] {
                 return Self::raw(self).to_ne_bytes();
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn to_be(self) -> Self {
-                return SampleItems::result_or_panic(Self::raw(self).to_be());
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn checked_to_be(self) -> Option<Self> {
-                return match Some(Self::raw(self).to_be()) {
-                    Some(value) => SampleItems::make(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn to_le(self) -> Self {
-                return SampleItems::result_or_panic(Self::raw(self).to_le());
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn checked_to_le(self) -> Option<Self> {
-                return match Some(Self::raw(self).to_le()) {
-                    Some(value) => SampleItems::make(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn from_be(value: Self) -> Self {
-                return SampleItems::result_or_panic(u32::from_be(Self::raw(
-                    value,
-                )));
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn from_le(value: Self) -> Self {
-                return SampleItems::result_or_panic(u32::from_le(Self::raw(
-                    value,
-                )));
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn from_ne_bytes(bytes: [u8; size_of::<u32>()]) -> Self {
-                return SampleItems::result_or_panic(u32::from_ne_bytes(bytes));
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn from_be_bytes(bytes: [u8; size_of::<u32>()]) -> Self {
-                return SampleItems::result_or_panic(u32::from_be_bytes(bytes));
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn from_le_bytes(bytes: [u8; size_of::<u32>()]) -> Self {
-                return SampleItems::result_or_panic(u32::from_le_bytes(bytes));
-            }
-            #[must_use]
-            #[inline(always)]
-            pub const fn abs_diff(
-                self,
-                rhs: Self,
-            ) -> u32 {
-                return Self::raw(self).abs_diff(Self::raw(rhs));
-            }
-            #[doc = " Cannot fail validation: every result lies in the type's domain."]
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn rem_euclid(
-                self,
-                rhs: Self,
-            ) -> Self {
-                return SampleItems::proven(
-                    Self::raw(self).rem_euclid(Self::raw(rhs)),
-                );
-            }
-            #[doc = " Cannot fail validation: every result lies in the type's domain."]
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn div_euclid(
-                self,
-                rhs: Self,
-            ) -> Self {
-                return SampleItems::proven(
-                    Self::raw(self).div_euclid(Self::raw(rhs)),
-                );
-            }
-            #[doc = " Cannot fail validation: every result lies in the type's domain."]
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn checked_div_euclid(
-                self,
-                rhs: Self,
-            ) -> Option<Self> {
-                return match Self::raw(self).checked_div_euclid(Self::raw(rhs))
-                {
-                    Some(value) => SampleItems::make_proven(value),
-                    None => None,
-                };
-            }
-            #[doc = " Cannot fail validation: every result lies in the type's domain."]
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn checked_rem_euclid(
-                self,
-                rhs: Self,
-            ) -> Option<Self> {
-                return match Self::raw(self).checked_rem_euclid(Self::raw(rhs))
-                {
-                    Some(value) => SampleItems::make_proven(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn checked_pow(
-                self,
-                exp: u32,
-            ) -> Option<Self> {
-                return match Self::raw(self).checked_pow(exp) {
-                    Some(value) => SampleItems::make(value),
-                    None => None,
-                };
-            }
-            #[doc = " Cannot fail validation: every result lies in the type's domain."]
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn midpoint(
-                self,
-                rhs: Self,
-            ) -> Self {
-                return SampleItems::proven(
-                    Self::raw(self).midpoint(Self::raw(rhs)),
-                );
-            }
-            #[doc = " Cannot fail validation: every result lies in the type's domain."]
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn checked_midpoint(
-                self,
-                rhs: Self,
-            ) -> Option<Self> {
-                return match Some(Self::raw(self).midpoint(Self::raw(rhs))) {
-                    Some(value) => SampleItems::make_proven(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn pow(
-                self,
-                exp: u32,
-            ) -> Self {
-                return SampleItems::result_or_panic(Self::raw(self).pow(exp));
-            }
-            #[must_use]
-            #[inline(always)]
-            pub const fn cast_signed(self) -> i32 {
-                return Self::raw(self).cast_signed();
-            }
-            #[must_use]
-            #[inline(always)]
-            pub const fn is_multiple_of(
-                self,
-                rhs: Self,
-            ) -> bool {
-                return Self::raw(self).is_multiple_of(Self::raw(rhs));
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn next_power_of_two(self) -> Self {
-                return SampleItems::result_or_panic(
-                    Self::raw(self).next_power_of_two(),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn checked_next_power_of_two(self) -> Option<Self> {
-                return match Self::raw(self).checked_next_power_of_two() {
-                    Some(value) => SampleItems::make(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn div_ceil(
-                self,
-                rhs: Self,
-            ) -> Self {
-                return SampleItems::result_or_panic(
-                    Self::raw(self).div_ceil(Self::raw(rhs)),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn checked_div_ceil(
-                self,
-                rhs: Self,
-            ) -> Option<Self> {
-                return match if Self::raw(rhs) == 0 {
-                    None
-                }
-                else {
-                    Some(Self::raw(self).div_ceil(Self::raw(rhs)))
-                } {
-                    Some(value) => SampleItems::make(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn next_multiple_of(
-                self,
-                rhs: Self,
-            ) -> Self {
-                return SampleItems::result_or_panic(
-                    Self::raw(self).next_multiple_of(Self::raw(rhs)),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn checked_next_multiple_of(
-                self,
-                rhs: Self,
-            ) -> Option<Self> {
-                return match Self::raw(self)
-                    .checked_next_multiple_of(Self::raw(rhs))
-                {
-                    Some(value) => SampleItems::make(value),
-                    None => None,
-                };
             }
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[must_use]
@@ -3082,7 +2033,7 @@ mod __sample {
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub const fn make_clamped(raw: u32) -> Self {
+            pub fn make_clamped(raw: u32) -> Self {
                 let raw = if raw > 4000000000 { 4000000000 } else { raw };
                 debug_assert!(
                     self::SampleItems::is_valid(raw),
@@ -3107,7 +2058,7 @@ mod __sample {
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub const fn from_f64_clamped(value: f64) -> Option<Self> {
+            pub fn from_f64_clamped(value: f64) -> Option<Self> {
                 if value.is_nan() {
                     return None;
                 }
@@ -3152,7 +2103,7 @@ mod __sample {
             }
             #[inline(always)]
             #[track_caller]
-            pub const fn try_make(it: u32) -> Result<Self, u32> {
+            pub fn try_make(it: u32) -> Result<Self, u32> {
                 return if it <= 4_000_000_000 {
                     Ok(Self({
                         let value: u32 = it;
@@ -3231,60 +2182,6 @@ mod __sample {
                         >(value)
                     }
                 });
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub(self) const fn result_or_panic(value: u32) -> Sample {
-                return if value <= 4_000_000_000 {
-                    Sample({
-                        let value: u32 = value;
-                        #[allow(unused_comparisons)]
-                        let held = (0 <= value) & (value <= 4000000000);
-                        if cfg!(debug_assertions) && !held {
-                            core::panic!(
-                                "Sample: value outside the stored range"
-                            )
-                        }
-                        unsafe {
-                            core::mem::transmute::<
-                                u32,
-                                pattern_type!(::core::primitive::u32 is 0..=4000000000),
-                            >(value)
-                        }
-                    })
-                }
-                else {
-                    core::panic!(
-                        "Sample: operation result not in ..=4_000_000_000"
-                    )
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub(self) const fn make(value: u32) -> Option<Sample> {
-                return if value <= 4_000_000_000 {
-                    Some(Sample({
-                        let value: u32 = value;
-                        #[allow(unused_comparisons)]
-                        let held = (0 <= value) & (value <= 4000000000);
-                        if cfg!(debug_assertions) && !held {
-                            core::panic!(
-                                "Sample: value outside the stored range"
-                            )
-                        }
-                        unsafe {
-                            core::mem::transmute::<
-                                u32,
-                                pattern_type!(::core::primitive::u32 is 0..=4000000000),
-                            >(value)
-                        }
-                    }))
-                }
-                else {
-                    None
-                };
             }
             #[must_use]
             #[inline(always)]
@@ -4343,8 +3240,6 @@ mod __sample {
 }
 #[allow(unused_imports)]
 pub use __sample::Sample;
-#[allow(unused_imports)]
-pub use __sample::sample;
 
 fn main() {
     let reading = Reading::try_make(7).unwrap();

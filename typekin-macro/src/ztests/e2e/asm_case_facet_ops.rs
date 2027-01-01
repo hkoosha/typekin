@@ -1,12 +1,13 @@
-//! Default and nightly operators (ADR 0038): each `core::ops` impl forwards to the
+//! Stable and nightly operators (ADR 0038): each `core::ops` impl forwards to the
 //! facet's `{Op}Rhs`, whose one impl combines the raw values by the
 //! type's `Arith`, finishes by its `Level`, and produces by its `Produce`.
 //! `raw_*` writes the same computation by hand; `wrapped_*` goes through
 //! the facet crate. The facet crate panics through `Option::expect` with the type's
 //! `FAILURE_*` constant (the facet crate's `fail`), written out here; the probes
-//! that panic take their caller's location (`#[track_caller]`). Primitive
-//! storage in safe code (`unsafe = deny`, domains admitting zero), so
-//! the probes compare the operators alone.
+//! that panic take their caller's location (`#[track_caller]`). Built
+//! without the feature `unsafe`, on primitive storage (domains admitting
+//! zero), so the probes compare the operators alone; once more with
+//! `nightly`, whose impls are `const`.
 #![allow(
     clippy::manual_range_contains,
     clippy::manual_clamp,
@@ -18,21 +19,20 @@ use typekin::prelude::*;
 
 #[typekin::integral(
     domain = ..=1000,
-    unsafe = deny,
     friend = Math for u8,
 )]
 pub struct OpsLevel(u16);
 
-#[typekin::integral(domain = -100..=100, unsafe = deny)]
+#[typekin::integral(domain = -100..=100)]
 pub struct OpsOffset(i16);
 
 #[typekin::wrapping]
 pub struct OpsRing(i8);
 
-#[typekin::sequential(domain = ..=200, unsafe = deny)]
+#[typekin::sequential(domain = ..=200)]
 pub struct OpsSeq(u8);
 
-#[typekin::saturating(domain = 10..=90, unsafe = deny)]
+#[typekin::saturating(domain = 10..=90)]
 pub struct OpsClamp(u8);
 
 #[typekin::ieee_float(domain = 0.0..=1.0)]
@@ -41,11 +41,10 @@ pub struct OpsShare(f64);
 #[typekin::integral(
     domain = ..=100,
     overlay = checked,
-    unsafe = deny,
 )]
 pub struct OpsGauge(u8);
 
-#[typekin::integral(domain = ..=100, produce = u8, unsafe = deny)]
+#[typekin::integral(domain = ..=100, produce = u8)]
 pub struct OpsMark(u8);
 
 /// `Option::expect`'s panic with `message`, as the facet crate's `fail` writes it.

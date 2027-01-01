@@ -62,6 +62,7 @@ use crate::machinery::lib::{
     Konsts,
     OnInvalid,
     Output,
+    UNSAFE,
     panic_with,
     unsafe_block,
 };
@@ -84,7 +85,6 @@ use crate::typ::numeric::cfg::{
     Cfg,
     Kind,
     Translation,
-    UnsafeCode,
     translate,
 };
 use crate::typ::numeric::compute::{
@@ -383,7 +383,6 @@ impl Maker {
         &self,
         extremes: Option<&DomainConsts>,
     ) -> TokenStream {
-        let cfg = &self.ctx.cfg;
         let domain = quote! { ::typekin::proof::FloatDomain };
         let kind = self.float_kind_tokens();
         let shape = self.float_source_shape();
@@ -393,17 +392,17 @@ impl Maker {
         let builder = quote! {
             #domain::new(#kind) #shape #extremes #dsl .with_declaration(#declaration)
         };
-        let value = match cfg.wide.unsafe_code {
-            UnsafeCode::Deny => builder,
-            // SAFETY (U8): the type enforces the published domain on
-            // every ingress, or publishes every value of the raw type.
-            UnsafeCode::Allow => {
+        // SAFETY (U8): the type enforces the published domain on every
+        // ingress, or publishes every value of the raw type.
+        let value = match UNSAFE {
+            true => {
                 let promise = unsafe_block(
                     self.target.ident.span(),
                     quote! { domain.vouched() },
                 );
                 quote! { { let domain = #builder; #promise } }
             }
+            false => builder,
         };
         return self.impl_trait(
             false,

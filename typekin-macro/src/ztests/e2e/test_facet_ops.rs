@@ -286,6 +286,7 @@ mod produce {
         #[typekin::integral(
             with = external,
             overlay = checked,
+            konst = false,
             produce = Self::convert(_) -> T,
         )]
         struct Count<T: From<u8>>(u8);
@@ -322,7 +323,7 @@ mod friends {
         struct Scaled(u32);
 
         impl Scaled {
-            fn double(value: u8) -> u32 {
+            const fn double(value: u8) -> u32 {
                 return u32::from(value) * 2;
             }
         }
@@ -440,7 +441,7 @@ mod caller_operators {
         let point = SeqPoint::<Inbound>::make(10);
         assert_eq!((point - SeqPoint::make(2)).raw(), 8);
         assert_eq!((point - 3).raw(), 7);
-        assert_eq!((point - Step(Box::new(4))).raw(), 6);
+        assert_eq!((point - Step(4)).raw(), 6);
         let distance: i64 = point - Other(13, PhantomData);
         assert_eq!(distance, -3);
     }
@@ -465,8 +466,8 @@ mod caller_operators {
         let point = SeqPoint::<Inbound>::make(10);
         assert_eq!(point.checked_add(SeqPoint::make(2)).unwrap().raw(), 12);
         assert_eq!(SeqPoint::checked_add(point, 3_u32).unwrap().raw(), 13);
-        assert_eq!(point.checked_add(Step(Box::new(4))).unwrap().raw(), 14);
-        let overflow = SeqPoint::checked_add(point, Step(Box::new(u32::MAX)));
+        assert_eq!(point.checked_add(Step(4)).unwrap().raw(), 14);
+        let overflow = SeqPoint::checked_add(point, Step(u32::MAX));
         assert!(overflow.is_none());
     }
 
@@ -475,7 +476,7 @@ mod caller_operators {
         let mut point = SeqPoint::<Inbound>::make(20);
         point -= SeqPoint::make(2);
         point -= 3;
-        point -= Step(Box::new(4));
+        point -= Step(4);
         point -= Other(5, PhantomData);
         assert_eq!(point.raw(), 6);
     }

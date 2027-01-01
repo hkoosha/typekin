@@ -895,8 +895,8 @@ impl Maker {
             let bounds = rows.map(|row| {
                 let path =
                     protocol.path(&row.apply_trait(), &quote! { #operand });
-                let bonst = Konst::bonst(self.rhs_konst(row));
-                return quote! { #bonst #path };
+                let maybe_const = Konst::maybe_const(self.rhs_konst(row));
+                return quote! { #maybe_const #path };
             });
             out.extend(quote! {
                 #konst trait #marker<#operand: #aspects>: #(#bounds)+* {}
@@ -1042,9 +1042,9 @@ impl Maker {
         else {
             let rhs = &self.ctx.rhs_ty;
             let marker = self.eligibility(operator.kind);
-            let bonst = Konst::bonst(is_konst);
+            let maybe_const = Konst::maybe_const(is_konst);
             let header = self.target.impl_header(
-                &[parse_quote! { #rhs: #bonst #marker<Self> }],
+                &[parse_quote! { #rhs: #maybe_const #marker<Self> }],
                 &[],
             );
             let apply = operator.apply_method();

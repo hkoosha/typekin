@@ -2046,7 +2046,7 @@ mod float_facts {
                 F::F064,
             ] {
                 let resolved =
-                    domain.resolve_float(subject, MathProvider::Core);
+                    domain.resolve_float(subject, MathProvider::None);
                 assert!(resolved.is_ok(), "{source} as {subject:?}");
                 result.push((*source, subject, resolved.unwrap()));
             }

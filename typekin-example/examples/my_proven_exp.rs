@@ -5,6 +5,22 @@
 //! They are on by default for every integer. `prove = [...]` lists operations
 //! that must be proven: expansion fails with a counterexample otherwise.
 
+#![cfg_attr(
+    feature = "nightly",
+    feature(
+        const_clone,
+        const_cmp,
+        const_convert,
+        const_destruct,
+        const_ops,
+        const_trait_impl,
+        const_unsigned_bigint_helpers,
+        derive_const
+    )
+)]
+
+use typekin::prelude::*;
+
 #[doc(hidden)]
 mod __percent {
     #[repr(transparent)]
@@ -8271,6 +8287,7 @@ fn main() {
     // Proven: these compile to the bare `u8` operations.
     let ratio = half / third;
     let middle = half.midpoint(third);
+    assert_eq!(half.checked_div(third), Some(ratio));
 
     let ssh = Port::try_make(22).unwrap();
     let dynamic = Port::try_make(50_000).unwrap();

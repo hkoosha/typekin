@@ -4,7 +4,7 @@
 //! [`Typekin`] is the base every facet trait builds on: a raw value, the
 //! validation of `try_construct`, and the failure messages facet code
 //! panics with (`FAILURE_*`). With the `nightly` feature the traits are
-//! `const trait`s, which `konst = nightly` implements as `const impl`.
+//! `const trait`s, which generated types implement as `const impl`.
 //!
 //! The friend protocols and operator dispatch traits (`Seal`, `Make`,
 //! `AddRhs`, …) take a token only the expansion can name. An impl generic
@@ -62,27 +62,27 @@ extern crate std;
 extern crate alloc;
 
 #[cfg(all(feature = "traits", feature = "nightly"))]
-mod zz_gen_nightly;
+mod gen_nightly;
 #[cfg(all(feature = "traits", feature = "nightly"))]
-mod zz_gen_num_nightly;
+mod gen_num_nightly;
 #[cfg(all(feature = "traits", not(feature = "nightly")))]
-mod zz_gen_num_stable;
+mod gen_num_stable;
 #[cfg(all(feature = "traits", not(feature = "nightly")))]
-mod zz_gen_stable;
+mod gen_stable;
 
 #[cfg(all(feature = "traits", feature = "nightly"))]
-pub use zz_gen_nightly::*;
+pub use gen_nightly::*;
 #[cfg(all(feature = "traits", not(feature = "nightly")))]
-pub use zz_gen_stable::*;
+pub use gen_stable::*;
 
 /// The primitives as traits: the functions typekin forwards, core's checked
 /// operators, the constants, and the exact conversions between them.
 #[cfg(feature = "traits")]
 pub mod num {
     #[cfg(feature = "nightly")]
-    pub use crate::zz_gen_num_nightly::*;
+    pub use crate::gen_num_nightly::*;
     #[cfg(not(feature = "nightly"))]
-    pub use crate::zz_gen_num_stable::*;
+    pub use crate::gen_num_stable::*;
 }
 
 /// Panics with `message` alone, the way all facet code panics: through

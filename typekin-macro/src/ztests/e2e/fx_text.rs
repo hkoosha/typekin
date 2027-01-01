@@ -2,12 +2,14 @@ use std::alloc::GlobalAlloc;
 use std::cell::Cell;
 use std::rc::Rc;
 
+use typekin::prelude::*;
+
 use crate::*;
 
 //noinspection SpellCheckingInspection
 pub(crate) const MY_WORD: &str = "safeé";
 
-pub(crate) fn valid_owned_text(value: &str) -> bool {
+pub(crate) const fn valid_owned_text(value: &str) -> bool {
     if value == "panic" {
         panic!("validator panic");
     }
@@ -26,9 +28,66 @@ pub(crate) fn tracked_text(value: &str) -> (OwnedText, AllocationWatch) {
     return (text, watch);
 }
 
+/// What happened to a buffer given to an operation that fails.
+#[derive(Debug, Eq, PartialEq)]
+pub(crate) struct Release {
+    pub(crate) failed: bool,
+    pub(crate) deallocations: usize,
+    pub(crate) reallocations: usize,
+}
+
+/// The operation fails and frees the buffer, which it never grew.
+pub(crate) const RELEASED: Release = Release {
+    failed: true,
+    deallocations: 1,
+    reallocations: 0,
+};
+
+/// Builds from an owned `value`; `construct` returns whether it failed.
+pub(crate) fn release_by(
+    value: &str,
+    construct: impl FnOnce(String) -> bool,
+) -> Release {
+    let mut raw = String::with_capacity(64);
+    raw.push_str(value);
+    let watch = AllocationWatch::watch(raw.as_ptr());
+    let failed = construct(raw);
+    return Release {
+        failed,
+        deallocations: watch.deallocations(),
+        reallocations: watch.reallocations(),
+    };
+}
+
+/// Mutates the valid text `safe`, which `mutate` makes invalid.
+pub(crate) fn release_by_rejection(
+    mutate: impl FnOnce(OwnedText) -> Result<OwnedText, ()>
+) -> Release {
+    let (text, watch) = tracked_text("safe");
+    let failed = mutate(text).is_err();
+    return Release {
+        failed,
+        deallocations: watch.deallocations(),
+        reallocations: watch.reallocations(),
+    };
+}
+
+/// Mutates `MY_WORD` at an index where `String` panics.
+pub(crate) fn release_by_panic(
+    mutate: impl FnOnce(OwnedText) + std::panic::UnwindSafe
+) -> Release {
+    let (text, watch) = tracked_text(MY_WORD);
+    let failed = std::panic::catch_unwind(move || mutate(text)).is_err();
+    return Release {
+        failed,
+        deallocations: watch.deallocations(),
+        reallocations: watch.reallocations(),
+    };
+}
+
 pub(crate) struct EmptySetSource(pub(crate) String);
 
-pub(crate) fn empty_set_text(source: EmptySetSource) -> String {
+pub(crate) const fn empty_set_text(source: EmptySetSource) -> String {
     source.0
 }
 
@@ -54,21 +113,21 @@ impl Drop for DropProbe {
 
 // =============================================================================
 
-pub(crate) fn is_slug(value: &str) -> bool {
+pub(crate) const fn is_slug(value: &str) -> bool {
     return !value.is_empty()
-        && value
-            .bytes()
-            .all(|byte| byte.is_ascii_lowercase() || byte == b'-');
+        && crate::every_byte(value, const |byte| {
+            byte.is_ascii_lowercase() || byte == b'-'
+        });
 }
 
-pub(crate) fn is_not_reserved(value: &str) -> bool {
+pub(crate) const fn is_not_reserved(value: &str) -> bool {
     return value != "reserved";
 }
 
 pub(crate) struct SlugSource(pub(crate) String);
 
 impl SlugSource {
-    pub(crate) fn into_string(self) -> String {
+    pub(crate) const fn into_string(self) -> String {
         return self.0;
     }
 }
@@ -135,23 +194,25 @@ pub(crate) struct DefaultOrPanicShort(String);
 #[typekin::text(domain = self::is_slug(_), with = default_or_panic)]
 pub(crate) struct DefaultOrPanicSlug(String);
 
-/// `konst = nightly`: a `const impl Default`.
-#[typekin::text(konst = nightly, without = external)]
+/// With the feature `nightly`, a `const impl Default`.
+#[typekin::text(without = external)]
 #[derive(Default)]
 pub(crate) struct NightlyDefaultText(String);
 
+#[cfg(feature = "nightly")]
 pub(crate) const NIGHTLY_DEFAULT_TEXT: NightlyDefaultText =
     NightlyDefaultText::default();
 
-/// `konst = nightly`: the callback of `default_or_panic` runs in a constant.
+/// With the feature `nightly`, the callback of `default_or_panic` runs in a
+/// constant.
 #[typekin::text(
-    konst = nightly,
     without = external,
     domain = self::is_short(_),
     with = default_or_panic,
 )]
 pub(crate) struct ConstDefaultOrPanicShort(String);
 
+#[cfg(feature = "nightly")]
 pub(crate) const CONST_DEFAULT_SHORT: ConstDefaultOrPanicShort =
     ConstDefaultOrPanicShort::default();
 
@@ -186,7 +247,7 @@ pub(crate) fn validate_mutation(value: &str) -> bool {
     return !value.is_empty() && value != "b" && !value.contains('!');
 }
 
-#[typekin::text(domain = self::validate_mutation(_))]
+#[typekin::text(konst = false, domain = self::validate_mutation(_))]
 pub(crate) struct CheckedMutationText(String);
 
 pub(crate) fn validate_empty_mutation(value: &str) -> bool {
@@ -194,16 +255,53 @@ pub(crate) fn validate_empty_mutation(value: &str) -> bool {
     return value.is_empty();
 }
 
-#[typekin::text(domain = self::validate_empty_mutation(_))]
+#[typekin::text(konst = false, domain = self::validate_empty_mutation(_))]
 pub(crate) struct CheckedEmptyText(String);
+
+/// What `mutate` makes of `initial`, or `None` where validation rejects it.
+/// Validation runs exactly once.
+pub(crate) fn validated_once(
+    initial: &str,
+    mutate: impl FnOnce(CheckedMutationText) -> Result<CheckedMutationText, ()>,
+) -> Option<String> {
+    let text = CheckedMutationText::try_from_str(initial).unwrap();
+    reset();
+    let result = mutate(text);
+    require(1);
+    return result.ok().map(CheckedMutationText::into_inner);
+}
+
+/// Whether `mutate` panics on `initial` before it validates.
+pub(crate) fn panics_unvalidated(
+    initial: &str,
+    mutate: impl FnOnce(CheckedMutationText) + std::panic::UnwindSafe,
+) -> bool {
+    let text = CheckedMutationText::try_from_str(initial).unwrap();
+    reset();
+    let result = std::panic::catch_unwind(move || mutate(text));
+    require(0);
+    return result.is_err();
+}
 
 #[typekin::text(domain = {"a", "ab", "abc"})]
 pub(crate) struct MemberMutationText(String);
 
+/// A `MemberMutationText` of a valid `value`.
+pub(crate) fn member(value: &str) -> MemberMutationText {
+    return MemberMutationText::try_from_str(value).unwrap();
+}
+
+/// The text of an accepted mutation.
+pub(crate) fn accepted(
+    result: Result<MemberMutationText, ()>
+) -> Option<String> {
+    return result.ok().map(MemberMutationText::into_inner);
+}
+
 #[typekin::text(domain = self::is_not_reserved(_))]
 pub(crate) struct MutationAllocationText(String);
 
-pub(crate) fn is_serde_text_valid(value: &str) -> bool {
+pub(crate) const fn is_serde_text_valid(value: &str) -> bool {
     return value == "valid";
 }
 
@@ -218,7 +316,7 @@ pub(crate) struct OrderedText(String);
 
 pub(crate) struct CheckedSource(pub(crate) String);
 
-pub(crate) fn checked_text(source: CheckedSource) -> String {
+pub(crate) const fn checked_text(source: CheckedSource) -> String {
     source.0
 }
 
@@ -234,7 +332,7 @@ pub(crate) struct CallbackEmptyDomain(String);
 #[typekin::text(domain = {""})]
 pub(crate) struct EmptyStringOnly(String);
 
-#[typekin::text(konst = none, domain = self::is_slug(_))]
+#[typekin::text(konst = false, domain = self::is_slug(_))]
 pub(crate) struct ValidatedSlug(String);
 
 #[typekin::text(friend = [], domain = self::is_slug(_))]
@@ -245,6 +343,7 @@ pub(crate) fn self_make_text(text: SelfMakeText) -> String {
 }
 
 #[typekin::text(
+    konst = false,
     domain = self::is_slug(_),
     mapped = Make for self_make_text(Self),
 )]
@@ -269,13 +368,10 @@ pub(crate) fn short_at_runtime(text: &str) -> bool {
     return text.len() < 10;
 }
 
-#[typekin::text(konst = none, domain = self::short_at_runtime(_))]
+#[typekin::text(konst = false, domain = self::short_at_runtime(_))]
 pub(crate) struct ShortStatic(&'static str);
 
-#[typekin::text(konst = stable_1_97)]
-pub(crate) struct StableKonstText(String);
-
-#[typekin::text(konst = nightly, without = external)]
+#[typekin::text(without = external)]
 pub(crate) struct NightlyKonstText(String);
 
 // =============================================================================

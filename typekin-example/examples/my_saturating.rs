@@ -1,6 +1,19 @@
 //! Saturating arithmetic stops at the ends of the domain, not of the
 //! primitive: no result is ever rejected, so no operator panics on one.
 
+#![cfg_attr(
+    feature = "nightly",
+    feature(
+        const_clone,
+        const_cmp,
+        const_convert,
+        const_destruct,
+        const_ops,
+        const_trait_impl,
+        derive_const
+    )
+)]
+
 use typekin::prelude::*;
 
 #[typekin::saturating(domain = 1..=100)]

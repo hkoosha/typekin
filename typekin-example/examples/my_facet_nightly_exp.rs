@@ -1,9 +1,9 @@
 // Expanded by `just expand`: generated code as source, which lints
 // typekin's macro output is exempt from would otherwise reach.
 #![allow(clippy::all, unused, non_shorthand_field_patterns)]
-//! `konst = nightly` implements the facet traits as `const impl`s.
-//! Run with `cargo +nightly run -p typekin-example --example my_facet_nightly
-//! --features typekin/facet_nightly`.
+//! With typekin's `nightly` feature, the facet traits are implemented as
+//! `const impl`s, and operators work in constants. Run with `cargo +nightly
+//! run -p typekin-example --features nightly --example my_facet_nightly`.
 
 #![feature(const_clone)]
 #![feature(const_cmp)]

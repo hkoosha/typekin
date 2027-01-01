@@ -39,15 +39,6 @@ mod tests {
     }
 
     #[test]
-    fn hide_in_is_an_unknown_attribute() {
-        let it = "hide_in = none";
-        let this = syn::parse_str::<Cfg>(it);
-        assert!(this.is_err(), "{it}");
-
-        assert_eq!(this.unwrap_err().to_string(), "unknown attribute", "{it}");
-    }
-
-    #[test]
     fn private_item_becomes_pub_super_inside_the_module() {
         let declared = syn::Visibility::Inherited;
         let inner = inner_visibility(&declared);
@@ -77,7 +68,7 @@ mod tests {
     #[test]
     fn doc_strings_mentioning_super_are_allowed() {
         let expansion =
-            expand("konst = none", r#"#[doc = "super::codec"] struct P(u8);"#);
+            expand("konst = false", r#"#[doc = "super::codec"] struct P(u8);"#);
 
         assert!(expansion.is_ok(), "{expansion:?}");
     }
@@ -85,7 +76,7 @@ mod tests {
     #[test]
     fn bindings_have_no_prefix() {
         let expansion = expand(
-            "domain = 1..=100, without = lit_macro",
+            "domain = 1..=100, overlay = enum_storage, without = lit_macro",
             "struct Level(u8);",
         );
         assert!(expansion.is_ok(), "{expansion:?}");
@@ -176,7 +167,7 @@ mod tests {
     #[test]
     fn doc_link_imports_the_caller_names_for_rustdoc_only() {
         let expansion = expand(
-            "domain = 1..=100, unsafe = allow, without = lit_macro",
+            "domain = 1..=100, overlay = enum_storage, without = lit_macro",
             "/// Above [`Floor`].\nstruct Level(u8);",
         );
         assert!(expansion.is_ok(), "{expansion:?}");
@@ -284,38 +275,43 @@ mod tests {
         );
     }
 
+    fn assert_declared_name_rejected(value: &str) {
+        let config =
+            syn::parse_str::<crate::typ::bitflag::cfg::Cfg>("repr = u8");
+        assert!(config.is_ok(), "{value}");
+        let source = format!("enum Perm {{ Read = {value} }}");
+        let item = syn::parse_str::<ItemEnum>(&source);
+        assert!(item.is_ok(), "{value}");
+        let expansion = crate::typ::bitflag::maker::ekran(
+            Box::new(config.unwrap()),
+            item.unwrap(),
+        );
+        assert!(expansion.is_err(), "{value}");
+
+        assert_eq!(
+            expansion.unwrap_err().to_string(),
+            "typekin writes this expression in the type's hidden module \
+            and cannot tell a name declared here from a constant of \
+            yours; calculate the value in a constant and write its name",
+            "{value}",
+        );
+    }
+
     /// `OTHER` could be a constant of the caller, which would silently become
     /// a new binding inside the module.
     #[test]
-    fn name_declared_in_a_discriminant_is_an_error() {
-        for value in [
-            "match BASE { OTHER => 1, _ => 2 }",
-            "{ let it = BASE; it << 1 }",
-            "{ const IT: u8 = 1; IT }",
-        ] {
-            let config =
-                syn::parse_str::<crate::typ::bitflag::cfg::Cfg>("repr = u8");
-            assert!(config.is_ok(), "{value}");
-            let source = format!("enum Perm {{ Read = {value} }}");
-            let item = syn::parse_str::<ItemEnum>(&source);
-            assert!(item.is_ok(), "{value}");
-            let expansion = crate::typ::bitflag::maker::ekran(
-                Box::new(config.unwrap()),
-                item.unwrap(),
-            );
-            let Err(error) = expansion
-            else {
-                panic!("{value} is rejected");
-            };
+    fn pattern_name_in_a_discriminant_is_an_error() {
+        assert_declared_name_rejected("match BASE { OTHER => 1, _ => 2 }");
+    }
 
-            assert_eq!(
-                error.to_string(),
-                "typekin writes this expression in the type's hidden module \
-                and cannot tell a name declared here from a constant of \
-                yours; calculate the value in a constant and write its name",
-                "{value}",
-            );
-        }
+    #[test]
+    fn variable_in_a_discriminant_is_an_error() {
+        assert_declared_name_rejected("{ let it = BASE; it << 1 }");
+    }
+
+    #[test]
+    fn constant_declared_in_a_discriminant_is_an_error() {
+        assert_declared_name_rejected("{ const IT: u8 = 1; IT }");
     }
 
     #[test]

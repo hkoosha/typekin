@@ -1,21 +1,29 @@
 //! Proven friendship: with `Within for Source`, rustc proves at compile time
-//! that every value of the source lies in the target's domain. The sources
-//! here set `unsafe = allow` to vouch for their values, so `of` skips
+//! that every value of the source lies in the target's domain. With typekin's
+//! `unsafe` feature, the sources vouch for their values, so `of` skips
 //! validation and compiles to a plain cast. Without it, `of` checks them.
 //! `Make for Source` validates what the source's domain does not prove: `of`
 //! panics on an invalid value, `try_of` returns it: `Some(0)`, because
 //! `None` would mean a value that does not fit `u8`.
 
-#[typekin::integral(
-    domain = ..=100,
-    unsafe = allow,
+#![cfg_attr(
+    feature = "nightly",
+    feature(
+        const_clone,
+        const_cmp,
+        const_convert,
+        const_destruct,
+        const_ops,
+        const_trait_impl,
+        const_unsigned_bigint_helpers,
+        derive_const
+    )
 )]
+
+#[typekin::integral(domain = ..=100)]
 pub struct Percent(u8);
 
-#[typekin::integral(
-    domain = 1..=1023 | 49_152..,
-    unsafe = allow,
-)]
+#[typekin::integral(domain = 1..=1023 | 49_152..)]
 pub struct Port(u16);
 
 #[typekin::integral(
@@ -40,10 +48,7 @@ pub struct Positive(u16);
 )]
 pub struct Score(u8);
 
-#[typekin::ieee_float(
-    domain = 0.0..=1.0,
-    unsafe = allow,
-)]
+#[typekin::ieee_float(domain = 0.0..=1.0)]
 pub struct Share(f32);
 
 #[typekin::ieee_float(
@@ -59,7 +64,7 @@ fn main() {
     let percent = Percent::try_make(42).unwrap();
     let port = Port::try_make(443).unwrap();
 
-    // No validation and no panic path: each is the bare conversion.
+    // Valid by proof: none of these can panic.
     let from_percent = Byte::of(percent);
     let from_u8 = Byte::of(7u8);
     let positive = Positive::of(port);

@@ -757,7 +757,7 @@ impl Maker {
                     and `i8` types only";
         }
         if !self.validation_konst() {
-            return "; enumeration needs const validation; omit `konst = none`";
+            return "; enumeration needs const validation; omit `konst = false`";
         }
         return "";
     }

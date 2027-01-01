@@ -1,6 +1,8 @@
 // Expanded by `just expand`: generated code as source, which lints
 // typekin's macro output is exempt from would otherwise reach.
 #![allow(clippy::all, unused, non_shorthand_field_patterns)]
+#![cfg_attr(feature = "nightly", feature(const_trait_impl))]
+
 use std::sync::Arc;
 
 use typekin::prelude::*;
@@ -67,60 +69,8 @@ mod __my_tag {
     impl MarkerTreeRoot for Invalid {}
     impl TextState for Invalid {}
     #[doc(hidden)]
-    #[allow(dead_code)]
-    #[allow(unused_qualifications)]
-    #[allow(clippy::self_named_constructors)]
-    #[allow(clippy::diverging_sub_expression)]
-    #[allow(clippy::multiple_bound_locations)]
-    pub struct __MyTagLiteral(&'static str);
-
-    #[doc(hidden)]
     pub struct MyTagItems;
 
-    #[doc(hidden)]
-    #[macro_export]
-    macro_rules! __typekin_my_tag_d7124a1c67cda21a {
-        (const $value: expr) => {
-            {
-                let __value = MyTag::__TYPEKIN.literal_proven(const {
-                    {
-                        #[allow(clippy::redundant_pattern)]let __proof = match MyTag::__TYPEKIN.literal($value){
-                            ::core::option::Option::Some(__proof@_) => __proof, ::core::option::Option::None =>  ::core::panic!("{}", ::core::concat!("MyTag: literal not in {\"draft\", \"published\", \"published-new\", \"archive\", \"-\"}: ", ::core::stringify!($value)),),
-                        };
-                        __proof
-                    }
-                });
-                const _: () =  ::core::assert!(<MyTag as ::typekin::proof::TextKin> ::DOMAIN.declaration()==15497530753596367386u64);
-                __value
-            }
-        };
-        ($value: expr) => {
-            {
-                const _: () = {
-                    {
-                        #[allow(clippy::redundant_pattern)]let __proof = match MyTag::__TYPEKIN.literal($value){
-                            ::core::option::Option::Some(__proof@_) => __proof, ::core::option::Option::None =>  ::core::panic!("{}", ::core::concat!("MyTag: literal not in {\"draft\", \"published\", \"published-new\", \"archive\", \"-\"}: ", ::core::stringify!($value)),),
-                        };
-                        __proof
-                    };
-                };
-                let __value = MyTag::__TYPEKIN.literal_proven(const {
-                    {
-                        #[allow(clippy::redundant_pattern)]let __proof = match MyTag::__TYPEKIN.literal($value){
-                            ::core::option::Option::Some(__proof@_) => __proof, ::core::option::Option::None =>  ::core::panic!("{}", ::core::concat!("MyTag: literal not in {\"draft\", \"published\", \"published-new\", \"archive\", \"-\"}: ", ::core::stringify!($value)),),
-                        };
-                        __proof
-                    }
-                });
-                const _: () =  ::core::assert!(<MyTag as ::typekin::proof::TextKin> ::DOMAIN.declaration()==15497530753596367386u64);
-                __value
-            }
-        };
-    }
-    #[doc = " A compile-time checked [`MyTag`] literal."]
-    #[doc(inline)]
-    #[allow(unused_imports)]
-    pub use __typekin_my_tag_d7124a1c67cda21a as my_tag;
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
     #[allow(clippy::self_named_constructors)]
@@ -181,35 +131,8 @@ mod __my_tag {
             }
             #[must_use]
             #[inline(always)]
-            pub const fn raw(&self) -> &str {
+            pub fn raw(&self) -> &str {
                 return self.0.as_str();
-            }
-        }
-        impl MyTag {
-            #[must_use]
-            #[inline(always)]
-            pub const fn as_str(&self) -> &str {
-                return self.0.as_str();
-            }
-            #[must_use]
-            #[inline(always)]
-            pub const fn as_bytes(&self) -> &[u8] {
-                return self.0.as_str().as_bytes();
-            }
-            #[must_use]
-            #[inline(always)]
-            pub const fn len(&self) -> usize {
-                return self.0.as_str().len();
-            }
-            #[must_use]
-            #[inline(always)]
-            pub const fn is_empty(&self) -> bool {
-                return self.0.as_str().is_empty();
-            }
-            #[must_use]
-            #[inline(always)]
-            pub const fn capacity(&self) -> usize {
-                return self.0.capacity();
             }
         }
         impl typekin::facet::Typekin for MyTag {
@@ -434,49 +357,8 @@ mod __my_tag {
         impl typekin::proof::TextKin for MyTag {
             const DOMAIN: typekin::proof::TextDomain<Self>  =  typekin::proof::TextDomain:: <MyTag> ::new(typekin::proof::TextOwner::String).with_values(&["draft", "published", "published-new", "archive", "-"]).with_domain_dsl("domain = {\"draft\", \"published\", \"published-new\", \"archive\", \"-\"}").with_declaration(15497530753596367386u64);
         }
-        impl MyTag {
-            #[doc(hidden)]
-            pub const __TYPEKIN: MyTagItems = MyTagItems;
-        }
-        impl MyTagItems {
-            #[must_use]
-            #[inline(always)]
-            pub const fn literal(
-                &self,
-                value: &'static str,
-            ) -> Option<__MyTagLiteral> {
-                return if typekin::proof::internal::hot::same(value, "draft")
-                    || typekin::proof::internal::hot::same(value, "published")
-                    || typekin::proof::internal::hot::same(
-                        value,
-                        "published-new",
-                    )
-                    || typekin::proof::internal::hot::same(value, "archive")
-                    || typekin::proof::internal::hot::same(value, "-")
-                {
-                    Some(__MyTagLiteral(value))
-                }
-                else {
-                    None
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            pub fn literal_proven(
-                &self,
-                proof: __MyTagLiteral,
-            ) -> MyTag {
-                debug_assert!(
-                    self::MyTagItems::is_valid(proof.0),
-                    "typekin literal proof violated",
-                );
-                return MyTag(<String as From<&str>>::from(proof.0));
-            }
-        }
     };
 }
-#[allow(unused_imports)]
-pub use __my_tag::__MyTagLiteral;
 #[allow(unused_imports)]
 pub use __my_tag::Invalid;
 #[allow(unused_imports)]
@@ -485,8 +367,6 @@ pub use __my_tag::MyTag;
 pub use __my_tag::TextState;
 #[allow(unused_imports)]
 pub use __my_tag::Valid;
-#[allow(unused_imports)]
-pub use __my_tag::my_tag;
 const _: fn(MyTag) -> String = MyTag::into_inner;
 
 #[doc(hidden)]
@@ -794,6 +674,7 @@ pub use __my_stage::my_stage;
 const _: fn(MyStage) -> &'static str = MyStage::into_inner;
 
 pub const DRAFT: MyStage = my_stage!("draft");
+const DRAFT_LEN: usize = DRAFT.len();
 
 #[doc(hidden)]
 mod __my_label {
@@ -1256,10 +1137,6 @@ pub use __my_label::MyLabel;
 pub use __my_label::my_label;
 const _: fn(MyLabel) -> Arc<str> = MyLabel::into_inner;
 
-const fn tag_len(tag: &MyTag) -> usize {
-    return tag.len();
-}
-
 pub struct MyHeadline<'a>(pub &'a str);
 
 fn into_my_tag(source: MyHeadline) -> String {
@@ -1280,8 +1157,8 @@ fn main() {
         assert!(result.is_err());
     }
 
-    let it = my_tag!("draft");
-    assert_eq!(tag_len(&it), 5);
+    let it = MyTag::try_from_str("draft").unwrap();
+    assert_eq!(it.len(), DRAFT_LEN);
     let it = it.try_replace_range(.., "published").unwrap();
 
     assert!(it.clone().try_clear().is_err());

@@ -5,7 +5,22 @@
 //! Enable `typekin`'s `facet_std` for `std` float math and `String` text,
 //! or just `facet_alloc` for `String` text alone.
 //! The prelude brings in methods like `map`, `checked_add`, and `try_push`.
-//! Stable `const fn`s such as `count_ones` and `next` stay inherent.
+//! `const fn`s such as `count_ones` and `next` stay inherent, unless typekin's
+//! `nightly` feature makes them methods of `const` traits.
+
+#![cfg_attr(
+    feature = "nightly",
+    feature(
+        const_clone,
+        const_cmp,
+        const_convert,
+        const_destruct,
+        const_ops,
+        const_trait_impl,
+        const_unsigned_bigint_helpers,
+        derive_const
+    )
+)]
 
 use typekin::facet::{
     Limit,

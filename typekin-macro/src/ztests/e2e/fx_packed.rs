@@ -2,20 +2,20 @@ use crate::fx_within::LookAlike;
 use crate::*;
 
 /// A validated field: three bits hold more than its domain admits.
-#[typekin::integral(domain = 1..=5, unsafe = allow)]
+#[typekin::integral(domain = 1..=5)]
 pub(crate) struct Level(u8);
 
 /// A signed field filling exactly a 4-bit window.
-#[typekin::integral(domain = -8..8, unsafe = allow)]
+#[typekin::integral(domain = -8..8)]
 pub(crate) struct Offset(i8);
 
 /// An unvalidated-by-window field: six bits hold exactly its domain.
-#[typekin::integral(domain = ..64, unsafe = allow)]
+#[typekin::integral(domain = ..64)]
 pub(crate) struct Tag(u8);
 
 /// A validated field, a signed field, a `bool`, an unclaimed gap (bits
 /// 8..10), and a field whose window implies its domain.
-#[typekin::packed(repr = u16, unsafe = allow)]
+#[typekin::packed(repr = u16)]
 pub(crate) struct Gapped {
     #[bits(0..3)]
     pub(crate) level: Level,
@@ -32,20 +32,19 @@ pub(crate) const GAPPED_OFFSET_MASK: u16 = 0b1111 << 3;
 pub(crate) const GAPPED_FLAG_MASK: u16 = 1 << 7;
 pub(crate) const GAPPED_TAG_MASK: u16 = 0b11_1111 << 10;
 
-/// `unsafe = deny`: the record does not vouch for its published
-/// domain, so it writes no `unsafe`.
-#[typekin::packed(repr = u8, unsafe = deny)]
-pub(crate) struct DeniedRecord {
+/// A record of one field, the friend of a typekin integer.
+#[typekin::packed(repr = u8)]
+pub(crate) struct LowRecord {
     #[bits(0..4)]
     pub(crate) low: Low,
 }
 
-/// `DeniedRecord`'s field.
+/// `LowRecord`'s field.
 #[typekin::integral(domain = ..16)]
 pub(crate) struct Low(u8);
 
-/// Takes a record that does not vouch, whose value it checks.
-#[typekin::integral(domain = ..16, friend = Within for DeniedRecord)]
+/// Takes a record as its friend.
+#[typekin::integral(domain = ..16, friend = Within for LowRecord)]
 pub(crate) struct Nibble(u8);
 
 /// A field whose type does not vouch for its published domain
@@ -140,7 +139,7 @@ pub(crate) struct Eleven {
 }
 
 /// `Eleven` in an 11-bit window, which its claimed bits prove.
-#[typekin::packed(repr = u16, konst = nightly, without = external)]
+#[typekin::packed(repr = u16, without = external)]
 pub(crate) struct ElevenHolder {
     #[bits(5..16)]
     pub(crate) eleven: Eleven,
@@ -184,7 +183,7 @@ pub(crate) struct NonZeroRecord {
 
 /// A one-bit signed field. Its named error must be droppable in a const
 /// getter, and its domain cannot establish `non_zero`.
-#[typekin::integral(domain = -1..=0, error = SignError, unsafe = deny)]
+#[typekin::integral(domain = -1..=0, error = SignError)]
 pub(crate) struct Sign(i16);
 
 /// Proves `non_zero` and fills exactly the other 127 bits.
@@ -261,11 +260,11 @@ pub(crate) fn hidden_secret_after(
     return (hidden.secret(), secret);
 }
 
-#[typekin::integral(konst = nightly, without = external, domain = 1..=5)]
+#[typekin::integral(without = external, domain = 1..=5)]
 pub(crate) struct NightlyLevel(u8);
 
-/// Generated traits are `const` under `konst = nightly`.
-#[typekin::packed(repr = u8, konst = nightly, without = external)]
+/// Generated traits are `const` with the feature `nightly`.
+#[typekin::packed(repr = u8, without = external)]
 pub(crate) struct NightlyRecord {
     #[bits(0..3)]
     pub(crate) level: NightlyLevel,

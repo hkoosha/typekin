@@ -10,7 +10,6 @@ use std::fmt::{
     Debug,
     Formatter,
 };
-use std::sync::LazyLock;
 
 use proc_macro2::{
     Ident,
@@ -23,6 +22,7 @@ use syn::parse::{
     Parse,
     ParseStream,
 };
+#[cfg(test)]
 use testable::testable;
 use typekin_proof::internal::hot::Round;
 
@@ -57,6 +57,7 @@ use crate::machinery::lib::{
     Key,
     Konst,
     Konsts,
+    NIGHTLY,
     Named,
     Site,
     ValidationCfg,
@@ -147,146 +148,6 @@ impl PanicAt {
     }
 }
 
-/// `unsafe = allow` or `deny`: whether the generated code may use `unsafe`
-/// where that makes it faster (ADR 0011). `deny` unless you ask for `allow`.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(crate) enum UnsafeCode {
-    Allow,
-    Deny,
-}
-
-impl Named for UnsafeCode {
-    const TABLE: &'static [(Self, &'static str)] = &[
-        (Self::Allow, "allow"),
-        (Self::Deny, "deny"),
-    ];
-
-    fn index(self) -> usize {
-        return self as usize;
-    }
-}
-
-assert_in_order!(UnsafeCode::TABLE, 0);
-
-impl UnsafeCode {
-    /// Whether the variable `TYPEKIN_NO_UNSAFE` is on. That wins even over an
-    /// explicit `allow`. rustc records that it read the variable, so Cargo
-    /// notices when it changes.
-    pub(crate) const DISABLED: bool =
-        Self::is_disabled_by(option_env!("TYPEKIN_NO_UNSAFE"));
-
-    /// Whether this value of `TYPEKIN_NO_UNSAFE` turns `unsafe` off. An unknown
-    /// value stops the build of this crate.
-    #[testable]
-    const fn is_disabled_by(value: Option<&str>) -> bool {
-        let Some(value) = value
-        else {
-            return false;
-        };
-        return match value.as_bytes() {
-            b"1" | b"true" | b"TRUE" | b"True" => true,
-            b"0" | b"false" | b"FALSE" | b"False" => false,
-            _ => panic!(
-                "TYPEKIN_NO_UNSAFE must be unset or one of: \
-                0, 1, true, false, TRUE, FALSE, True, False"
-            ),
-        };
-    }
-
-    /// The setting to use: what you wrote, or else what the lints of your crate
-    /// say about `unsafe_code`, or else `deny`.
-    fn resolve(written: Option<Self>) -> Self {
-        if Self::DISABLED {
-            return Self::Deny;
-        }
-        if let Some(policy) = written {
-            return policy;
-        }
-
-        // The compiler starts once per crate, so this never changes.
-        static DEFAULT: LazyLock<UnsafeCode> =
-            LazyLock::new(|| UnsafeCode::from_args(&rustc_args()));
-        return *DEFAULT;
-    }
-
-    /// Reads the lint level of `unsafe_code` from the arguments of the
-    /// compiler. Cargo turns `[lints]` in your `Cargo.toml` into arguments such
-    /// as `--allow=unsafe_code`. If there are several, the last one counts.
-    /// Only `allow` permits `unsafe`; without a level it is `deny`.
-    fn from_args(args: &[String]) -> Self {
-        const LEVELS: [(&str, &str, UnsafeCode); 5] = [
-            ("-A", "--allow", UnsafeCode::Allow),
-            ("-W", "--warn", UnsafeCode::Deny),
-            ("", "--force-warn", UnsafeCode::Deny),
-            ("-D", "--deny", UnsafeCode::Deny),
-            ("-F", "--forbid", UnsafeCode::Deny),
-        ];
-        const LINT: &str = "unsafe_code";
-        let mut found = Self::Deny;
-        let mut args = args.iter();
-        while let Some(arg) = args.next() {
-            for (short, long, policy) in LEVELS {
-                let name = if arg == long || (!short.is_empty() && arg == short)
-                {
-                    args.next().map(String::as_str)
-                }
-                else {
-                    arg.strip_prefix(long)
-                        .and_then(|it| it.strip_prefix('='))
-                        .or_else(|| {
-                            arg.strip_prefix(short)
-                                .filter(|_| !short.is_empty())
-                        })
-                };
-                let Some(name) = name
-                else {
-                    continue;
-                };
-                // `unsafe-code` is the same lint.
-                if name
-                    .bytes()
-                    .map(|it| if it == b'-' { b'_' } else { it })
-                    .eq(LINT.bytes())
-                {
-                    found = policy;
-                }
-                break;
-            }
-        }
-        return found;
-    }
-}
-
-/// The arguments of the compiler, which this macro is a part of. If they are
-/// too long, Cargo writes them to a file and passes `@path`.
-fn rustc_args() -> Vec<String> {
-    let mut args = Vec::new();
-    for arg in std::env::args().skip(1) {
-        let Some(path) = arg.strip_prefix('@')
-        else {
-            args.push(arg);
-            continue;
-        };
-        let text = std::fs::read_to_string(path).unwrap_or_else(|error| {
-            panic!("cannot read the rustc argument file {path}: {error}")
-        });
-        args.extend(text.lines().map(str::to_owned));
-    }
-    return args;
-}
-
-impl Default for UnsafeCode {
-    fn default() -> Self {
-        return Self::resolve(None);
-    }
-}
-
-impl Parse for UnsafeCode {
-    fn parse(input: ParseStream) -> syn::Result<Self> {
-        return Ok(Self::resolve(Some(zz::parse_choice(input)?)));
-    }
-}
-
 /// `round = half_away`, `floor` or `ceil`: how a `Rescale` friend is rounded if
 /// the result is not a whole number.
 impl Named for Round {
@@ -303,12 +164,13 @@ impl Named for Round {
 
 assert_in_order!(Round::TABLE, 0);
 
-/// `storage = ...`: how the value is stored. If you don't say, typekin chooses
-/// `Enum` for small domains, and `Default` otherwise.
+/// How the value is stored. Only the storage overlays choose it, such as
+/// `niche_storage`. If there is none, typekin uses `Enum` for small domains if
+/// it may use `unsafe`, and `Plain` otherwise.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum Storage {
     /// As the primitive, or as a `NonZero` if zero is not valid.
-    Default,
+    Plain,
     /// As an enum with one variant for each number, so that the compiler knows
     /// which ones are valid. Only for small domains (`ENUM_STORAGE_MAX`).
     Enum,
@@ -325,7 +187,7 @@ pub(crate) enum Storage {
 
 impl Named for Storage {
     const TABLE: &'static [(Self, &'static str)] = &[
-        (Self::Default, "default"),
+        (Self::Plain, "plain"),
         (Self::Enum, "enum"),
         (Self::Narrow, "narrow"),
         (Self::Niche, "niche"),
@@ -378,9 +240,7 @@ pub(crate) struct TypeWide {
     pub(crate) panic_at: PanicAt,
     /// `error = ...`: the error type of everything that can fail.
     pub(crate) error: zz::ErrorChoice,
-    /// `unsafe = ...`, or what the lints say.
-    pub(crate) unsafe_code: UnsafeCode,
-    /// `storage = ...`, and where you wrote it.
+    /// The storage that an overlay asks for, and where you wrote it.
     pub(crate) storage: Option<(Storage, Span)>,
     /// `noun` and `message`, for error messages.
     pub(crate) wording: zz::Wording,
@@ -401,10 +261,6 @@ impl TypeWide {
             Key::Noun | Key::Message => {
                 return self.wording.parse_attr(attr, rest);
             }
-            Key::Unsafe => self.unsafe_code = rest.parse()?,
-            Key::Storage => {
-                self.storage = Some(zz::parse_spanned_choice(rest)?)
-            }
             Key::Round => self.round = Some(zz::parse_spanned_choice(rest)?),
             _ => return Ok(false),
         }
@@ -419,7 +275,6 @@ impl TypeWide {
         outer: &Self,
     ) {
         self.konst = outer.konst;
-        self.unsafe_code = outer.unsafe_code;
         self.wording = outer.wording.clone();
     }
 }
@@ -624,8 +479,9 @@ impl Cfg {
     }
 
     /// Whether `==` is derived. Only then can constants of the type be used in
-    /// a `match`. A derive is not possible for generic types, for `storage =
-    /// pattern`, for `total_float`, and if you wrote the struct yourself.
+    /// a `match`. A derive is not possible for generic types, for the overlay
+    /// `pattern_storage`, for `total_float`, and if you wrote the struct
+    /// yourself.
     pub(crate) fn structural_eq(
         &self,
         generic: bool,
@@ -638,7 +494,7 @@ impl Cfg {
     }
 
     /// Whether `Copy` and `Clone` are derived. For a generic type, a derive
-    /// would also require `T: Copy`. For `storage = pattern`, it crashes the
+    /// would also require `T: Copy`. For `pattern_storage`, it crashes the
     /// compiler (rustc 1.102).
     pub(crate) fn derives_copy_clone(
         &self,
@@ -647,7 +503,7 @@ impl Cfg {
         return !generic && self.storage_span(Storage::Pattern).is_none();
     }
 
-    /// Whether `<` is derived. Not for `storage = niche`, because the stored
+    /// Whether `<` is derived. Not for `niche_storage`, because the stored
     /// numbers are in a different order than the values.
     fn structural_ord(
         &self,
@@ -876,14 +732,6 @@ impl Cfg {
                         checked overlays",
                     );
                 }
-                if let Some((storage, span)) = self.wide.storage
-                    && storage != Storage::Default
-                {
-                    return span.fail(format!(
-                        "storage = {} requires an integer type",
-                        storage.name()
-                    ));
-                }
                 if let Some((flag, span)) =
                     self.first_explicit_on(NumericFlag::INT_ONLY_FLAGS)
                 {
@@ -1086,6 +934,7 @@ impl Cfg {
         if self.overlay.iter().any(Overlay::checks) {
             self.wide.panic_at = PanicAt::Nothing;
         }
+        self.wide.storage = self.overlay.storage();
         if self.kind == Kind::NormalizedFloat {
             let domain = self.validation.domain.take();
             self.validation.domain =
@@ -1202,7 +1051,7 @@ impl Cfg {
             self.deny_flags(&[flag], |_| needs(flag, needed));
         }
 
-        self.settle_nightly()?;
+        self.settle_math()?;
         self.settle_step()?;
 
         if !self.ty_out.is_self() {
@@ -1219,26 +1068,26 @@ impl Cfg {
         return Ok(());
     }
 
-    /// Decides where the functions of `float_math` come from. With `nightly`
-    /// they come from `core`. Without `nightly` or `math` there are none.
-    fn settle_nightly(&mut self) -> syn::Result<()> {
+    /// Decides whether there is `float_math`. Without `math` there is none.
+    /// `math = core` needs a nightly compiler.
+    fn settle_math(&mut self) -> syn::Result<()> {
         if self.kind == Kind::Int {
             return Ok(());
         }
-        if self.flags.has(NumericFlag::Nightly) {
-            if let Some(span) = self.math_span {
-                return span.fail(
-                    "`with = nightly` reads float math from \
-                    `::core::fNN::math`; remove `math`",
-                );
-            }
-            self.math = MathProvider::Nightly;
+        if self.math == MathProvider::Core
+            && !NIGHTLY
+            && let Some(span) = self.math_span
+        {
+            return span.fail(
+                "`math = core` reads the nightly `::core::fNN::math`; enable \
+                typekin's `nightly` feature, or use `math = std`",
+            );
         }
-        if self.math == MathProvider::Core {
+        if self.math == MathProvider::None {
             self.deny_flags(&[NumericFlag::FloatMath], |flag| {
                 return format!(
                     "{} needs a math provider; add `math = std` or \
-                    `with = nightly`",
+                    `math = core`",
                     flag.name(),
                 );
             });
@@ -1254,10 +1103,10 @@ impl Cfg {
         else {
             return Ok(());
         };
-        if !self.flags.has(NumericFlag::Nightly) {
+        if !NIGHTLY {
             return span.fail(
-                "the `step` overlay implements the nightly `Step`; add \
-                `with = nightly`",
+                "the `step` overlay implements the nightly `Step`; enable \
+                typekin's `nightly` feature",
             );
         }
         if self.overlay.is_circular() {
@@ -1362,8 +1211,8 @@ impl Cfg {
         return self.lit.resolve(
             self.explicit_flag(NumericFlag::LitMacro),
             const_try_make,
-            "`lit_macro` needs a const `try_make`, which `konst = none` turns \
-            off; change `konst` or add `without = lit_macro`",
+            "`lit_macro` needs a const `try_make`, which `konst = false` turns \
+            off; remove one of them",
             const_try_make && self.validation.has_validation(),
         );
     }

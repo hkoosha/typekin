@@ -1,8 +1,12 @@
+#![cfg_attr(feature = "nightly", feature(const_trait_impl))]
+
 use std::sync::Arc;
 
 use typekin::prelude::*;
 
+// `into_my_tag` is not `const`.
 #[typekin::text(
+    konst = false,
     std = true,
     domain = {"draft", "published", "published-new", "archive", "-"},
     tree = TextState {
@@ -19,6 +23,7 @@ pub struct MyTag(String);
 pub struct MyStage(&'static str);
 
 pub const DRAFT: MyStage = my_stage!("draft");
+const DRAFT_LEN: usize = DRAFT.len();
 
 /// Text in a shared allocation: a clone does not copy it.
 #[typekin::text(
@@ -26,10 +31,6 @@ pub const DRAFT: MyStage = my_stage!("draft");
     friend = Make for MyStage,
 )]
 pub struct MyLabel(Arc<str>);
-
-const fn tag_len(tag: &MyTag) -> usize {
-    return tag.len();
-}
 
 pub struct MyHeadline<'a>(pub &'a str);
 
@@ -51,8 +52,8 @@ fn main() {
         assert!(result.is_err());
     }
 
-    let it = my_tag!("draft");
-    assert_eq!(tag_len(&it), 5);
+    let it = MyTag::try_from_str("draft").unwrap();
+    assert_eq!(it.len(), DRAFT_LEN);
     let it = it.try_replace_range(.., "published").unwrap();
 
     assert!(it.clone().try_clear().is_err());

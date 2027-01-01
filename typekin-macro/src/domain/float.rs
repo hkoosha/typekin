@@ -12,7 +12,7 @@
 //!   range, but not for `mul(0.1)`. It would test for multiples of a slightly
 //!   different number, so it is an error.
 //! - **Methods:** `floor`, `sqrt` and some others are not in stable `core`.
-//!   They need `math = std` or `with = nightly`.
+//!   They need `math = std` or `math = core`.
 //!
 //! The macro often needs to know which values are valid, for example the
 //! smallest and the largest one. There are too many floats to try them all. But
@@ -81,16 +81,16 @@ use crate::machinery::values::{
 /// Where methods such as `sqrt` come from (`math = …`).
 #[derive(Debug, Clone, Copy, Default, Eq, PartialEq)]
 pub(crate) enum MathProvider {
-    /// Only what stable `core` has.
-    #[default]
+    /// `core::f64::math`, which only nightly has.
     Core,
 
     /// The standard library.
     Std,
 
-    /// `core::f64::math`, which only nightly has. You get it by
-    /// `with = nightly`, so it can't be written after `math =`.
-    Nightly,
+    /// Without `math`: only the methods that stable `core` has. You can't write
+    /// this one.
+    #[default]
+    None,
 }
 
 impl Named for MathProvider {
@@ -171,7 +171,7 @@ fn nan_atom(
 enum Provided {
     /// Nothing, it is in stable `core`.
     Core,
-    /// `math = std` or `with = nightly`.
+    /// `math = std` or `math = core`.
     Provider,
 }
 
@@ -260,9 +260,9 @@ fn float_function(
         Ok((row, Provided::Core))
     }
     else if let Some(row) = domain_row(FLOAT_MATH, lens, InDomain::Float) {
-        if math == MathProvider::Core {
+        if math == MathProvider::None {
             return lens.name.fail(format!(
-                "{name} needs math = std (std) or with = nightly (no_std, \
+                "{name} needs math = std (std) or math = core (no_std, \
                 nightly core_float_math)"
             ));
         }
@@ -282,7 +282,7 @@ fn float_function(
     else {
         lens.name.fail(format!(
             "unknown domain function {name}; available for {}: {}, and with \
-            math = std or nightly: {}",
+            math = std or core: {}",
             subject.name(),
             listing(&domain_functions(CORE_FLOAT, false)),
             listing(&domain_functions(FLOAT_MATH, false)),
@@ -1796,7 +1796,7 @@ fn operand_tokens(
     let name = &call.name;
     let args = call.args.iter().map(|it| quote! { (#it) });
     return match (call.provided, math) {
-        (Provided::Provider, MathProvider::Nightly) => {
+        (Provided::Provider, MathProvider::Core) => {
             let ty = format_ident!("{}", subject.name());
             quote! { ::core::#ty::math::#name(#value #(, #args)*) }
         }

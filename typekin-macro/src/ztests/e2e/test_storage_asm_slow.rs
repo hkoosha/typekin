@@ -30,9 +30,9 @@ mod tests {
     }
 
     #[test]
-    fn denied_unsafe_keeps_checks_level2() {
+    fn safe_code_keeps_checks_level2() {
         assert_ok(
-            &STORAGE,
+            &STORAGE_SAFE,
             OptLevel::O2,
             Expect::DiffEach,
             STORAGE_CONTROL_OPERATIONS,
@@ -41,7 +41,12 @@ mod tests {
 
     #[test]
     fn unsafe_forms_are_not_longer_level1() {
-        assert_not_longer(&STORAGE, OptLevel::O1, STORAGE_ALLOW_OPERATIONS);
+        assert_unsafe_not_longer(
+            &STORAGE,
+            &STORAGE_SAFE,
+            OptLevel::O1,
+            STORAGE_UNSAFE_PROBES,
+        );
     }
 
     #[test]
@@ -56,23 +61,38 @@ mod tests {
 
     #[test]
     fn unsafe_forms_are_not_longer_level2() {
-        assert_not_longer(&STORAGE, OptLevel::O2, STORAGE_ALLOW_OPERATIONS);
+        assert_unsafe_not_longer(
+            &STORAGE,
+            &STORAGE_SAFE,
+            OptLevel::O2,
+            STORAGE_UNSAFE_PROBES,
+        );
     }
 
     #[test]
     fn unsafe_forms_are_not_longer_level3() {
-        assert_not_longer(&STORAGE, OptLevel::O3, STORAGE_ALLOW_OPERATIONS);
+        assert_unsafe_not_longer(
+            &STORAGE,
+            &STORAGE_SAFE,
+            OptLevel::O3,
+            STORAGE_UNSAFE_PROBES,
+        );
     }
 
     #[test]
     fn unsafe_forms_are_not_longer_level_s() {
-        assert_not_longer(&STORAGE, OptLevel::Os, STORAGE_ALLOW_OPERATIONS);
+        assert_unsafe_not_longer(
+            &STORAGE,
+            &STORAGE_SAFE,
+            OptLevel::Os,
+            STORAGE_UNSAFE_PROBES,
+        );
     }
 
     #[test]
     fn safe_enum_construction_keeps_a_table_level1() {
         assert_ok(
-            &STORAGE,
+            &STORAGE_SAFE,
             OptLevel::O1,
             Expect::DiffEach,
             STORAGE_MATCH_OPERATIONS,
@@ -82,7 +102,7 @@ mod tests {
     #[test]
     fn safe_enum_construction_keeps_a_table_level2() {
         assert_ok(
-            &STORAGE,
+            &STORAGE_SAFE,
             OptLevel::O2,
             Expect::DiffEach,
             STORAGE_MATCH_OPERATIONS,
@@ -92,7 +112,7 @@ mod tests {
     #[test]
     fn safe_enum_construction_keeps_a_table_level3() {
         assert_ok(
-            &STORAGE,
+            &STORAGE_SAFE,
             OptLevel::O3,
             Expect::DiffEach,
             STORAGE_MATCH_OPERATIONS,
@@ -102,7 +122,7 @@ mod tests {
     #[test]
     fn safe_enum_construction_keeps_a_table_level_s() {
         assert_ok(
-            &STORAGE,
+            &STORAGE_SAFE,
             OptLevel::Os,
             Expect::DiffEach,
             STORAGE_MATCH_OPERATIONS,
@@ -112,45 +132,49 @@ mod tests {
     #[test]
     fn unoptimized_pattern_storage_asm_level0() {
         assert_ok(
-            &STORAGE,
+            &PATTERN_STORAGE,
             OptLevel::O0,
             Expect::DiffAny,
-            STORAGE_PATTERN_OPERATIONS,
+            PATTERN_STORAGE_OPERATIONS,
         );
     }
 
     #[test]
     fn pattern_storage_is_not_longer_than_assumptions_level1() {
-        assert_not_longer(&STORAGE, OptLevel::O1, STORAGE_PATTERN_OPERATIONS);
+        assert_not_longer(
+            &PATTERN_STORAGE,
+            OptLevel::O1,
+            PATTERN_STORAGE_OPERATIONS,
+        );
     }
 
     #[test]
     fn optimized_pattern_storage_asm_level2() {
         assert_ok(
-            &STORAGE,
+            &PATTERN_STORAGE,
             OptLevel::O2,
             Expect::Match,
-            STORAGE_PATTERN_OPERATIONS,
+            PATTERN_STORAGE_OPERATIONS,
         );
     }
 
     #[test]
     fn optimized_pattern_storage_asm_level3() {
         assert_ok(
-            &STORAGE,
+            &PATTERN_STORAGE,
             OptLevel::O3,
             Expect::Match,
-            STORAGE_PATTERN_OPERATIONS,
+            PATTERN_STORAGE_OPERATIONS,
         );
     }
 
     #[test]
     fn optimized_pattern_storage_asm_level_s() {
         assert_ok(
-            &STORAGE,
+            &PATTERN_STORAGE,
             OptLevel::Os,
             Expect::Match,
-            STORAGE_PATTERN_OPERATIONS,
+            PATTERN_STORAGE_OPERATIONS,
         );
     }
 
@@ -211,13 +235,18 @@ mod opt_level_z {
 
     #[test]
     fn unsafe_forms_are_not_longer_level_z() {
-        assert_not_longer(&STORAGE, OptLevel::Oz, STORAGE_ALLOW_OPERATIONS);
+        assert_unsafe_not_longer(
+            &STORAGE,
+            &STORAGE_SAFE,
+            OptLevel::Oz,
+            STORAGE_UNSAFE_PROBES,
+        );
     }
 
     #[test]
     fn safe_enum_construction_keeps_a_table_level_z() {
         assert_ok(
-            &STORAGE,
+            &STORAGE_SAFE,
             OptLevel::Oz,
             Expect::DiffEach,
             STORAGE_MATCH_OPERATIONS,
@@ -227,10 +256,10 @@ mod opt_level_z {
     #[test]
     fn optimized_pattern_storage_asm_level_z() {
         assert_ok(
-            &STORAGE,
+            &PATTERN_STORAGE,
             OptLevel::Oz,
             Expect::Match,
-            STORAGE_PATTERN_OPERATIONS,
+            PATTERN_STORAGE_OPERATIONS,
         );
     }
 

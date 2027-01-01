@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """The ADR 0012 (narrow storage's enum) and ADR 0011 (`int`'s U3)
-measurement: the x86-64 code of probes over `storage = narrow` and over
+measurement: the x86-64 code of probes over `overlay = narrow_storage` and over
 `int` arithmetic that a proof shows free of overflow, between two typekin
 trees, and `size_of::<Option<W>>()` of the narrow types.
 
-It writes one binary crate per tree under `target/storage_asm/<label>/`
+Both need typekin's `unsafe` feature, which the crates enable. It writes one
+binary crate per tree under `target/storage_asm/<label>/`
 (the same probes against each tree's `typekin`), builds it once per
 opt-level with `cargo rustc --release -- --emit asm` (one codegen unit),
 runs it for the sizes, and prints per probe and opt-level the instruction
@@ -29,19 +30,21 @@ ROOT = Path(__file__).resolve().parents[1]
 
 SOURCE = r"""#![allow(dead_code, clippy::needless_return)]
 
-#[typekin::integral(domain = ..=200, storage = narrow)]
+use typekin::prelude::*;
+
+#[typekin::integral(domain = ..=200, overlay = narrow_storage)]
 pub struct Pct(u32);
 
-#[typekin::integral(domain = 1..=200, storage = narrow)]
+#[typekin::integral(domain = 1..=200, overlay = narrow_storage)]
 pub struct Div(u32);
 
-#[typekin::integral(domain = -100..=100, storage = narrow)]
+#[typekin::integral(domain = -100..=100, overlay = narrow_storage)]
 pub struct Off(i64);
 
-#[typekin::integral(domain = 1000..=1100, storage = narrow)]
+#[typekin::integral(domain = 1000..=1100, overlay = narrow_storage)]
 pub struct Far(u32);
 
-#[typekin::sequential(domain = 1..=100, storage = narrow)]
+#[typekin::integral(domain = 1..=100, overlay = [sequential, narrow_storage])]
 pub struct Score(i32);
 
 #[typekin::integral(domain = 1..=1000)]
@@ -142,10 +145,7 @@ publish = false
 [workspace]
 
 [dependencies]
-typekin = {{ path = "{typekin / 'typekin'}" }}
-
-[lints.rust]
-unsafe_code = "allow"
+typekin = {{ path = "{typekin / 'typekin'}", features = ["unsafe"] }}
 
 [profile.release]
 codegen-units = 1

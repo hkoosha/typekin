@@ -15,7 +15,7 @@ sources:
 
 ## Batching and isolation
 
-- Assembly fixtures may share one crate per target and opt-level, one module per case. What they check runs through
+- Assembly fixtures may share one crate per target, opt-level and mode (facet or inline, and typekin's features), one module per case. What they check runs through
   `#[inline(always)]` paths, which other cases in the same crate cannot inline differently: `alwaysinline` ignores
   caller count and cost, so how widely an `#[inline(always)]` helper is shared does not matter, and inline items are
   copied into every codegen unit that uses them, so how the crate is split does not block inlining. A non-inline callee

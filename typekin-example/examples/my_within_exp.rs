@@ -2,12 +2,26 @@
 // typekin's macro output is exempt from would otherwise reach.
 #![allow(clippy::all, unused, non_shorthand_field_patterns)]
 //! Proven friendship: with `Within for Source`, rustc proves at compile time
-//! that every value of the source lies in the target's domain. The sources
-//! here set `unsafe = allow` to vouch for their values, so `of` skips
+//! that every value of the source lies in the target's domain. With typekin's
+//! `unsafe` feature, the sources vouch for their values, so `of` skips
 //! validation and compiles to a plain cast. Without it, `of` checks them.
 //! `Make for Source` validates what the source's domain does not prove: `of`
 //! panics on an invalid value, `try_of` returns it: `Some(0)`, because
 //! `None` would mean a value that does not fit `u8`.
+
+#![cfg_attr(
+    feature = "nightly",
+    feature(
+        const_clone,
+        const_cmp,
+        const_convert,
+        const_destruct,
+        const_ops,
+        const_trait_impl,
+        const_unsigned_bigint_helpers,
+        derive_const
+    )
+)]
 
 #[doc(hidden)]
 mod __percent {
@@ -20,136 +34,12 @@ mod __percent {
         ::core::cmp::PartialOrd,
         ::core::cmp::Ord,
     )]
-    #[doc = "\n\ndomain = `..=100`, storage = `#[repr(u8)]` enum"]
-    pub struct Percent(PercentStorage);
+    #[doc = "\n\ndomain = `..=100`, storage = `u8`"]
+    pub struct Percent(u8);
 
     #[doc(hidden)]
     pub struct PercentItems;
 
-    #[doc(hidden)]
-    #[allow(dead_code)]
-    #[derive(
-        ::core::marker::Copy,
-        ::core::clone::Clone,
-        ::core::cmp::PartialEq,
-        ::core::cmp::Eq,
-        ::core::cmp::PartialOrd,
-        ::core::cmp::Ord,
-    )]
-    #[repr(u8)]
-    enum PercentStorage {
-        V0 = 0,
-        V1 = 1,
-        V2 = 2,
-        V3 = 3,
-        V4 = 4,
-        V5 = 5,
-        V6 = 6,
-        V7 = 7,
-        V8 = 8,
-        V9 = 9,
-        V10 = 10,
-        V11 = 11,
-        V12 = 12,
-        V13 = 13,
-        V14 = 14,
-        V15 = 15,
-        V16 = 16,
-        V17 = 17,
-        V18 = 18,
-        V19 = 19,
-        V20 = 20,
-        V21 = 21,
-        V22 = 22,
-        V23 = 23,
-        V24 = 24,
-        V25 = 25,
-        V26 = 26,
-        V27 = 27,
-        V28 = 28,
-        V29 = 29,
-        V30 = 30,
-        V31 = 31,
-        V32 = 32,
-        V33 = 33,
-        V34 = 34,
-        V35 = 35,
-        V36 = 36,
-        V37 = 37,
-        V38 = 38,
-        V39 = 39,
-        V40 = 40,
-        V41 = 41,
-        V42 = 42,
-        V43 = 43,
-        V44 = 44,
-        V45 = 45,
-        V46 = 46,
-        V47 = 47,
-        V48 = 48,
-        V49 = 49,
-        V50 = 50,
-        V51 = 51,
-        V52 = 52,
-        V53 = 53,
-        V54 = 54,
-        V55 = 55,
-        V56 = 56,
-        V57 = 57,
-        V58 = 58,
-        V59 = 59,
-        V60 = 60,
-        V61 = 61,
-        V62 = 62,
-        V63 = 63,
-        V64 = 64,
-        V65 = 65,
-        V66 = 66,
-        V67 = 67,
-        V68 = 68,
-        V69 = 69,
-        V70 = 70,
-        V71 = 71,
-        V72 = 72,
-        V73 = 73,
-        V74 = 74,
-        V75 = 75,
-        V76 = 76,
-        V77 = 77,
-        V78 = 78,
-        V79 = 79,
-        V80 = 80,
-        V81 = 81,
-        V82 = 82,
-        V83 = 83,
-        V84 = 84,
-        V85 = 85,
-        V86 = 86,
-        V87 = 87,
-        V88 = 88,
-        V89 = 89,
-        V90 = 90,
-        V91 = 91,
-        V92 = 92,
-        V93 = 93,
-        V94 = 94,
-        V95 = 95,
-        V96 = 96,
-        V97 = 97,
-        V98 = 98,
-        V99 = 99,
-        V100 = 100,
-    }
-    impl PercentStorage {
-        #[inline(always)]
-        #[allow(unused_comparisons)]
-        const fn store(raw: u8) -> Option<Self> {
-            if (0 <= raw) & (raw <= 100) {
-                return Some(unsafe { core::mem::transmute::<u8, Self>(raw) });
-            }
-            return None;
-        }
-    }
     #[doc(hidden)]
     #[macro_export]
     macro_rules! __typekin_percent_6fb2e49ce6302edf {
@@ -240,7 +130,7 @@ mod __percent {
         }
         impl MathRhs<Percent> for Percent {}
         impl typekin::facet::MathSlots<Percent, Token> for Percent {
-            type Add = typekin::facet::Override;
+            type Add = typekin::facet::DefaultBody;
             type Sub = typekin::facet::Override;
             type Mul = typekin::facet::DefaultBody;
             type Div = typekin::facet::Override;
@@ -386,7 +276,6 @@ mod __percent {
             }
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub const fn checked_rotate_left(
                 self,
                 n: u32,
@@ -409,7 +298,6 @@ mod __percent {
             }
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub const fn checked_rotate_right(
                 self,
                 n: u32,
@@ -429,7 +317,6 @@ mod __percent {
             }
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub const fn checked_swap_bytes(self) -> Option<Self> {
                 return match Some(Self::raw(self).swap_bytes()) {
                     Some(value) => PercentItems::make(value),
@@ -446,7 +333,6 @@ mod __percent {
             }
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub const fn checked_reverse_bits(self) -> Option<Self> {
                 return match Some(Self::raw(self).reverse_bits()) {
                     Some(value) => PercentItems::make(value),
@@ -463,7 +349,6 @@ mod __percent {
             }
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub const fn checked_isolate_highest_one(self) -> Option<Self> {
                 return match Some(Self::raw(self).isolate_highest_one()) {
                     Some(value) => PercentItems::make(value),
@@ -480,7 +365,6 @@ mod __percent {
             }
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub const fn checked_isolate_lowest_one(self) -> Option<Self> {
                 return match Some(Self::raw(self).isolate_lowest_one()) {
                     Some(value) => PercentItems::make(value),
@@ -500,7 +384,6 @@ mod __percent {
             }
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub const fn checked_unbounded_shl(
                 self,
                 rhs: u32,
@@ -513,7 +396,6 @@ mod __percent {
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub const fn unbounded_shr(
                 self,
                 rhs: u32,
@@ -525,7 +407,6 @@ mod __percent {
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub const fn checked_unbounded_shr(
                 self,
                 rhs: u32,
@@ -554,7 +435,6 @@ mod __percent {
             }
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub const fn checked_funnel_shl(
                 self,
                 right: Self,
@@ -584,7 +464,6 @@ mod __percent {
             }
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub const fn checked_funnel_shr(
                 self,
                 right: Self,
@@ -623,7 +502,6 @@ mod __percent {
             }
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub const fn checked_to_be(self) -> Option<Self> {
                 return match Some(Self::raw(self).to_be()) {
                     Some(value) => PercentItems::make(value),
@@ -638,7 +516,6 @@ mod __percent {
             }
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub const fn checked_to_le(self) -> Option<Self> {
                 return match Some(Self::raw(self).to_le()) {
                     Some(value) => PercentItems::make(value),
@@ -714,7 +591,6 @@ mod __percent {
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub const fn checked_div_euclid(
                 self,
                 rhs: Self,
@@ -728,7 +604,6 @@ mod __percent {
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub const fn checked_rem_euclid(
                 self,
                 rhs: Self,
@@ -753,7 +628,6 @@ mod __percent {
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub const fn midpoint(
                 self,
                 rhs: Self,
@@ -765,7 +639,6 @@ mod __percent {
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub const fn checked_midpoint(
                 self,
                 rhs: Self,
@@ -826,7 +699,6 @@ mod __percent {
             }
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub const fn checked_div_ceil(
                 self,
                 rhs: Self,
@@ -868,7 +740,6 @@ mod __percent {
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub fn checked_shr(
                 self,
                 rhs: u32,
@@ -900,7 +771,7 @@ mod __percent {
             #[must_use]
             #[inline(always)]
             pub const fn raw(self) -> u8 {
-                return self.0 as u8;
+                return self.0;
             }
             #[must_use]
             #[inline(always)]
@@ -1031,24 +902,17 @@ mod __percent {
             #[doc = " Clamps the value to the type's domain."]
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub const fn make_clamped(raw: u8) -> Self {
                 let raw = if raw > 100 { 100 } else { raw };
                 debug_assert!(
                     self::PercentItems::is_valid(raw),
                     "typekin clamp violated",
                 );
-                return Self(match PercentStorage::store(raw) {
-                    Some(value) => value,
-                    None => {
-                        core::panic!("Percent: value outside the stored range")
-                    }
-                });
+                return Self(raw);
             }
             #[doc = " Rounds half away from zero, then clamps to the type's domain. Returns `None` only for NaN."]
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub const fn from_f64_clamped(value: f64) -> Option<Self> {
                 if value.is_nan() {
                     return None;
@@ -1077,21 +941,11 @@ mod __percent {
                     self::PercentItems::is_valid(raw),
                     "typekin clamp violated",
                 );
-                return Some(Self(match PercentStorage::store(raw) {
-                    Some(value) => value,
-                    None => {
-                        core::panic!("Percent: value outside the stored range")
-                    }
-                }));
+                return Some(Self(raw));
             }
             #[inline(always)]
             pub const fn try_make(it: u8) -> Result<Self, u8> {
-                if it <= 100 {
-                    if let Some(value) = PercentStorage::store(it) {
-                        return Ok(Self(value));
-                    }
-                }
-                return Err(it);
+                return if it <= 100 { Ok(Self(it)) } else { Err(it) };
             }
         }
         impl PercentItems {
@@ -1104,54 +958,46 @@ mod __percent {
             #[inline(always)]
             #[track_caller]
             pub(self) fn or_panic(it: u8) -> Percent {
-                if it <= 100 {
-                    if let Some(value) = PercentStorage::store(it) {
-                        return Percent(value);
-                    }
+                return if it <= 100 {
+                    Percent(it)
                 }
-                core::panic!("Percent: value not in ..=100")
+                else {
+                    core::panic!("Percent: value not in ..=100")
+                };
             }
             #[doc(hidden)]
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub(self) const fn proven(raw: u8) -> Percent {
                 debug_assert!(
                     self::PercentItems::is_valid(raw),
                     "typekin closure proof violated",
                 );
-                return Percent(match PercentStorage::store(raw) {
-                    Some(value) => value,
-                    None => {
-                        core::panic!("Percent: value outside the stored range")
-                    }
-                });
+                return Percent(raw);
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub(self) const fn result_or_panic(value: u8) -> Percent {
-                if value <= 100 {
-                    if let Some(value) = PercentStorage::store(value) {
-                        return Percent(value);
-                    }
+                return if value <= 100 {
+                    Percent(value)
                 }
-                core::panic!("Percent: operation result not in ..=100")
+                else {
+                    core::panic!("Percent: operation result not in ..=100")
+                };
             }
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub(self) const fn make(value: u8) -> Option<Percent> {
-                if value <= 100 {
-                    if let Some(value) = PercentStorage::store(value) {
-                        return Some(Percent(value));
-                    }
+                return if value <= 100 {
+                    Some(Percent(value))
                 }
-                return None;
+                else {
+                    None
+                };
             }
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub(self) const fn make_proven(value: u8) -> Option<Percent> {
                 return Some(PercentItems::proven(value));
             }
@@ -1164,8 +1010,8 @@ mod __percent {
             }
         }
         impl typekin::proof::IntKin for Percent {
-            const DOMAIN: typekin::proof::IntDomain<Self> = {
-                let domain = typekin::proof::IntDomain::of_unsigned(u8::BITS)
+            const DOMAIN: typekin::proof::IntDomain<Self> =
+                typekin::proof::IntDomain::of_unsigned(u8::BITS)
                     .with_form(typekin::proof::IntForm::new(&[
                         typekin::proof::IntPiece::new(0, 100),
                     ]))
@@ -1181,33 +1027,19 @@ mod __percent {
                             table
                         },
                     )
-                    .with_extremes(
-                        Self(match PercentStorage::store(u8::MIN) {
-                            Some(value) => value,
-                            None => {
-                                core::panic!(
-                                    "Percent: value outside the stored range"
-                                )
-                            }
-                        }),
-                        Self(match PercentStorage::store(100) {
-                            Some(value) => value,
-                            None => {
-                                core::panic!(
-                                    "Percent: value outside the stored range"
-                                )
-                            }
-                        }),
-                    )
+                    .with_extremes(Self(u8::MIN), Self(100))
                     .with_domain_dsl("..=100")
                     .with_declaration(8048746846592446175u64);
-                unsafe { domain.vouched() }
-            };
+        }
+        impl AsRef<u8> for Percent {
+            #[inline(always)]
+            fn as_ref(&self) -> &u8 {
+                return &self.0;
+            }
         }
         impl core::str::FromStr for Percent {
             type Err = ();
             #[inline(always)]
-            #[track_caller]
             fn from_str(source: &str) -> Result<Self, Self::Err> {
                 let value = match <u8 as core::str::FromStr>::from_str(source) {
                     Ok(value) => value,
@@ -1215,12 +1047,12 @@ mod __percent {
                         return Err(());
                     }
                 };
-                if value <= 100 {
-                    if let Some(value) = PercentStorage::store(value) {
-                        return Ok(Self(value));
-                    }
+                return if value <= 100 {
+                    Ok(Self(value))
                 }
-                return Err(());
+                else {
+                    Err(())
+                };
             }
         }
         impl From<Percent> for usize {
@@ -1313,10 +1145,7 @@ mod __percent {
                 &self,
                 f: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                return f
-                    .debug_tuple("Percent")
-                    .field(&(self.0 as u8))
-                    .finish();
+                return f.debug_tuple("Percent").field(&self.0).finish();
             }
         }
         impl core::hash::Hash for Percent {
@@ -1327,42 +1156,7 @@ mod __percent {
             ) where
                 H: core::hash::Hasher,
             {
-                return core::hash::Hash::hash(&(self.0 as u8), state);
-            }
-        }
-        impl typekin::facet::AddRhs<Percent, Token> for Percent {
-            type Output = Percent;
-            #[inline(always)]
-            #[track_caller]
-            fn add(
-                self,
-                rhs: Percent,
-            ) -> Self::Output {
-                let lhs = Percent::raw(self);
-                let rhs = Percent::raw(rhs);
-                let value = {
-                    debug_assert!(
-                        lhs.checked_add(rhs).is_some(),
-                        "typekin proof violated"
-                    );
-                    unsafe { lhs.unchecked_add(rhs) }
-                };
-                let value = PercentItems::or_panic(value);
-                return value;
-            }
-            type Value = Percent;
-            #[inline(always)]
-            #[track_caller]
-            fn checked_add(
-                self,
-                rhs: Percent,
-            ) -> Option<Self::Value> {
-                let lhs = Percent::raw(self);
-                let rhs = Percent::raw(rhs);
-                return match lhs.checked_add(rhs) {
-                    Some(value) => PercentItems::make(value),
-                    None => None,
-                };
+                return core::hash::Hash::hash(&self.0, state);
             }
         }
         impl<T: MathRhs<Self>> core::ops::Add<T> for Percent {
@@ -1403,7 +1197,6 @@ mod __percent {
             type Value = Percent;
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
-            #[track_caller]
             fn checked_sub(
                 self,
                 rhs: Percent,
@@ -1436,7 +1229,6 @@ mod __percent {
             type Value = Percent;
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
-            #[track_caller]
             fn checked_sub(
                 self,
                 rhs: u8,
@@ -1512,7 +1304,6 @@ mod __percent {
             type Value = Percent;
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
-            #[track_caller]
             fn checked_div(
                 self,
                 rhs: Percent,
@@ -1546,7 +1337,6 @@ mod __percent {
             type Value = Percent;
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
-            #[track_caller]
             fn checked_div(
                 self,
                 rhs: u8,
@@ -1602,7 +1392,6 @@ mod __percent {
             type Value = Percent;
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
-            #[track_caller]
             fn checked_rem(
                 self,
                 rhs: Percent,
@@ -1636,7 +1425,6 @@ mod __percent {
             type Value = Percent;
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
-            #[track_caller]
             fn checked_rem(
                 self,
                 rhs: u8,
@@ -1678,7 +1466,6 @@ mod __percent {
             type Output = Percent;
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
-            #[track_caller]
             fn bitand(
                 self,
                 rhs: Percent,
@@ -1692,7 +1479,6 @@ mod __percent {
             type Value = Percent;
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
-            #[track_caller]
             fn checked_bitand(
                 self,
                 rhs: Percent,
@@ -1709,7 +1495,6 @@ mod __percent {
             type Output = Percent;
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
-            #[track_caller]
             fn bitand(
                 self,
                 rhs: u8,
@@ -1726,7 +1511,6 @@ mod __percent {
             type Value = Percent;
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
-            #[track_caller]
             fn checked_bitand(
                 self,
                 rhs: u8,
@@ -1745,7 +1529,6 @@ mod __percent {
         impl<T: BitRhs<Self>> core::ops::BitAnd<T> for Percent {
             type Output = Self;
             #[inline(always)]
-            #[track_caller]
             fn bitand(
                 self,
                 rhs: T,
@@ -1756,7 +1539,6 @@ mod __percent {
         impl<T: BitRhs<Self>> core::ops::BitAndAssign<T> for Percent {
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
-            #[track_caller]
             fn bitand_assign(
                 &mut self,
                 rhs: T,
@@ -1945,16 +1727,11 @@ mod __percent {
             const FAILURE_SYNTAX: &'static str = "Percent: text not a u8";
             #[inline(always)]
             fn try_construct(it: u8) -> Result<Self, u8> {
-                if it <= 100 {
-                    if let Some(value) = PercentStorage::store(it) {
-                        return Ok(Self(value));
-                    }
-                }
-                return Err(it);
+                return if it <= 100 { Ok(Self(it)) } else { Err(it) };
             }
             #[inline(always)]
             fn raw(self) -> u8 {
-                return self.0 as u8;
+                return self.0;
             }
         }
         impl typekin::facet::TryIntoPrim for Percent {
@@ -1972,7 +1749,6 @@ mod __percent {
             }
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
-            #[track_caller]
             fn unbounded_shr(
                 self,
                 rhs: u32,
@@ -1983,7 +1759,6 @@ mod __percent {
             }
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
-            #[track_caller]
             fn checked_unbounded_shr(
                 self,
                 rhs: u32,
@@ -2019,7 +1794,6 @@ mod __percent {
             }
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
-            #[track_caller]
             fn checked_div_euclid(
                 self,
                 rhs: Self,
@@ -2032,7 +1806,6 @@ mod __percent {
             }
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
-            #[track_caller]
             fn checked_rem_euclid(
                 self,
                 rhs: Self,
@@ -2045,7 +1818,6 @@ mod __percent {
             }
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
-            #[track_caller]
             fn midpoint(
                 self,
                 rhs: Self,
@@ -2056,7 +1828,6 @@ mod __percent {
             }
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
-            #[track_caller]
             fn checked_midpoint(
                 self,
                 rhs: Self,
@@ -2704,7 +2475,6 @@ mod __port {
             }
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub const fn checked_div_euclid(
                 self,
                 rhs: Self,
@@ -2717,7 +2487,6 @@ mod __port {
             }
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub const fn checked_rem_euclid(
                 self,
                 rhs: Self,
@@ -2730,7 +2499,6 @@ mod __port {
             }
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub const fn checked_pow(
                 self,
                 exp: u32,
@@ -2795,7 +2563,6 @@ mod __port {
             }
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub const fn checked_next_power_of_two(self) -> Option<Self> {
                 return match Self::raw(self).checked_next_power_of_two() {
                     Some(value) => PortItems::make(value),
@@ -2843,7 +2610,6 @@ mod __port {
             }
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub const fn checked_next_multiple_of(
                 self,
                 rhs: Self,
@@ -2867,7 +2633,6 @@ mod __port {
                 return <T as typekin::facet::Make<Port, Token>>::make(it);
             }
             #[inline(always)]
-            #[track_caller]
             pub fn try_of<T>(it: T) -> Result<Port, u16>
             where
                 T: typekin::facet::TryMake<Port, Token, Rejection = u16>,
@@ -2879,14 +2644,7 @@ mod __port {
             #[must_use]
             #[inline(always)]
             pub const fn raw(self) -> u16 {
-                return {
-                    let raw = self.0.get();
-                    #[allow(unused_comparisons)]
-                    let held = (1 <= raw) & (raw <= 65535);
-                    debug_assert!(held, "typekin storage invariant violated");
-                    unsafe { core::hint::assert_unchecked(held) };
-                    raw
-                };
+                return self.0.get();
             }
             #[must_use]
             #[inline(always)]
@@ -3036,20 +2794,13 @@ mod __port {
                 };
             }
             #[inline(always)]
-            #[track_caller]
             pub const fn try_make(it: u16) -> Result<Self, u16> {
-                return if (it >= 1) & (it <= 1023) || it >= 49_152 {
-                    Ok(Self({
-                        let value = it;
-                        if cfg!(debug_assertions) && value == 0 {
-                            core::panic!("Port: zero cannot be stored")
-                        }
-                        unsafe { core::num::NonZeroU16::new_unchecked(value) }
-                    }))
+                if (it >= 1) & (it <= 1023) || it >= 49_152 {
+                    if let Some(value) = core::num::NonZeroU16::new(it) {
+                        return Ok(Self(value));
+                    }
                 }
-                else {
-                    Err(it)
-                };
+                return Err(it);
             }
         }
         impl PortItems {
@@ -3062,18 +2813,12 @@ mod __port {
             #[inline(always)]
             #[track_caller]
             pub(self) fn or_panic(it: u16) -> Port {
-                return if (it >= 1) & (it <= 1023) || it >= 49_152 {
-                    Port({
-                        let value = it;
-                        if cfg!(debug_assertions) && value == 0 {
-                            core::panic!("Port: zero cannot be stored")
-                        }
-                        unsafe { core::num::NonZeroU16::new_unchecked(value) }
-                    })
+                if (it >= 1) & (it <= 1023) || it >= 49_152 {
+                    if let Some(value) = core::num::NonZeroU16::new(it) {
+                        return Port(value);
+                    }
                 }
-                else {
-                    core::panic!("Port: value not in 1..=1023 | 49_152..")
-                };
+                core::panic!("Port: value not in 1..=1023 | 49_152..")
             }
             #[doc(hidden)]
             #[must_use]
@@ -3084,49 +2829,36 @@ mod __port {
                     self::PortItems::is_valid(raw),
                     "typekin closure proof violated",
                 );
-                return Port({
-                    let value = raw;
-                    if cfg!(debug_assertions) && value == 0 {
+                return Port(match core::num::NonZeroU16::new(raw) {
+                    Some(value) => value,
+                    None => {
                         core::panic!("Port: zero cannot be stored")
                     }
-                    unsafe { core::num::NonZeroU16::new_unchecked(value) }
                 });
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub(self) const fn result_or_panic(value: u16) -> Port {
-                return if (value >= 1) & (value <= 1023) || value >= 49_152 {
-                    Port({
-                        let value = value;
-                        if cfg!(debug_assertions) && value == 0 {
-                            core::panic!("Port: zero cannot be stored")
-                        }
-                        unsafe { core::num::NonZeroU16::new_unchecked(value) }
-                    })
+                if (value >= 1) & (value <= 1023) || value >= 49_152 {
+                    if let Some(value) = core::num::NonZeroU16::new(value) {
+                        return Port(value);
+                    }
                 }
-                else {
-                    core::panic!(
-                        "Port: operation result not in 1..=1023 | 49_152.."
-                    )
-                };
+                core::panic!(
+                    "Port: operation result not in 1..=1023 | 49_152.."
+                )
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub(self) const fn make(value: u16) -> Option<Port> {
-                return if (value >= 1) & (value <= 1023) || value >= 49_152 {
-                    Some(Port({
-                        let value = value;
-                        if cfg!(debug_assertions) && value == 0 {
-                            core::panic!("Port: zero cannot be stored")
-                        }
-                        unsafe { core::num::NonZeroU16::new_unchecked(value) }
-                    }))
+                if (value >= 1) & (value <= 1023) || value >= 49_152 {
+                    if let Some(value) = core::num::NonZeroU16::new(value) {
+                        return Some(Port(value));
+                    }
                 }
-                else {
-                    None
-                };
+                return None;
             }
             #[must_use]
             #[inline(always)]
@@ -3153,36 +2885,28 @@ mod __port {
             }
         }
         impl typekin::proof::IntKin for Port {
-            const DOMAIN: typekin::proof::IntDomain<Self> = {
-                let domain = typekin::proof::IntDomain::of_unsigned(u16::BITS)
+            const DOMAIN: typekin::proof::IntDomain<Self> =
+                typekin::proof::IntDomain::of_unsigned(u16::BITS)
                     .with_form(typekin::proof::IntForm::new(&[
                         typekin::proof::IntPiece::new(1, 1023),
                         typekin::proof::IntPiece::new(49152, 65535),
                     ]))
                     .with_extremes(
-                        Self({
-                            let value = 1;
-                            if cfg!(debug_assertions) && value == 0 {
+                        Self(match core::num::NonZeroU16::new(1) {
+                            Some(value) => value,
+                            None => {
                                 core::panic!("Port: zero cannot be stored")
-                            }
-                            unsafe {
-                                core::num::NonZeroU16::new_unchecked(value)
                             }
                         }),
-                        Self({
-                            let value = u16::MAX;
-                            if cfg!(debug_assertions) && value == 0 {
+                        Self(match core::num::NonZeroU16::new(u16::MAX) {
+                            Some(value) => value,
+                            None => {
                                 core::panic!("Port: zero cannot be stored")
-                            }
-                            unsafe {
-                                core::num::NonZeroU16::new_unchecked(value)
                             }
                         }),
                     )
                     .with_domain_dsl("1..=1023 | 49_152..")
                     .with_declaration(4295581389822167235u64);
-                unsafe { domain.vouched() }
-            };
         }
         impl AsRef<u16> for Port {
             #[inline(always)]
@@ -3202,18 +2926,12 @@ mod __port {
                         return Err(());
                     }
                 };
-                return if (value >= 1) & (value <= 1023) || value >= 49_152 {
-                    Ok(Self({
-                        let value = value;
-                        if cfg!(debug_assertions) && value == 0 {
-                            core::panic!("Port: zero cannot be stored")
-                        }
-                        unsafe { core::num::NonZeroU16::new_unchecked(value) }
-                    }))
+                if (value >= 1) & (value <= 1023) || value >= 49_152 {
+                    if let Some(value) = core::num::NonZeroU16::new(value) {
+                        return Ok(Self(value));
+                    }
                 }
-                else {
-                    Err(())
-                };
+                return Err(());
             }
         }
         impl From<Port> for usize {
@@ -3318,20 +3036,7 @@ mod __port {
                 &self,
                 f: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                return f
-                    .debug_tuple("Port")
-                    .field(&{
-                        let raw = self.0.get();
-                        #[allow(unused_comparisons)]
-                        let held = (1 <= raw) & (raw <= 65535);
-                        debug_assert!(
-                            held,
-                            "typekin storage invariant violated"
-                        );
-                        unsafe { core::hint::assert_unchecked(held) };
-                        raw
-                    })
-                    .finish();
+                return f.debug_tuple("Port").field(&self.0.get()).finish();
             }
         }
         impl core::hash::Hash for Port {
@@ -3342,20 +3047,7 @@ mod __port {
             ) where
                 H: core::hash::Hasher,
             {
-                return core::hash::Hash::hash(
-                    &{
-                        let raw = self.0.get();
-                        #[allow(unused_comparisons)]
-                        let held = (1 <= raw) & (raw <= 65535);
-                        debug_assert!(
-                            held,
-                            "typekin storage invariant violated"
-                        );
-                        unsafe { core::hint::assert_unchecked(held) };
-                        raw
-                    },
-                    state,
-                );
+                return core::hash::Hash::hash(&self.0.get(), state);
             }
         }
         impl<T: MathRhs<Self>> core::ops::Add<T> for Port {
@@ -3691,31 +3383,17 @@ mod __port {
                 "Port: division by zero";
             const FAILURE_SYNTAX: &'static str = "Port: text not a u16";
             #[inline(always)]
-            #[track_caller]
             fn try_construct(it: u16) -> Result<Self, u16> {
-                return if (it >= 1) & (it <= 1023) || it >= 49_152 {
-                    Ok(Self({
-                        let value = it;
-                        if cfg!(debug_assertions) && value == 0 {
-                            core::panic!("Port: zero cannot be stored")
-                        }
-                        unsafe { core::num::NonZeroU16::new_unchecked(value) }
-                    }))
+                if (it >= 1) & (it <= 1023) || it >= 49_152 {
+                    if let Some(value) = core::num::NonZeroU16::new(it) {
+                        return Ok(Self(value));
+                    }
                 }
-                else {
-                    Err(it)
-                };
+                return Err(it);
             }
             #[inline(always)]
             fn raw(self) -> u16 {
-                return {
-                    let raw = self.0.get();
-                    #[allow(unused_comparisons)]
-                    let held = (1 <= raw) & (raw <= 65535);
-                    debug_assert!(held, "typekin storage invariant violated");
-                    unsafe { core::hint::assert_unchecked(held) };
-                    raw
-                };
+                return self.0.get();
             }
         }
         impl typekin::facet::CoreBits for Port {
@@ -10125,8 +9803,8 @@ mod __share {
             }
         }
         impl typekin::proof::FloatKin for Share {
-            const DOMAIN: typekin::proof::FloatDomain<Self> = {
-                let domain = typekin::proof::FloatDomain::new(
+            const DOMAIN: typekin::proof::FloatDomain<Self> =
+                typekin::proof::FloatDomain::new(
                     typekin::proof::FloatKind::F32,
                 )
                 .with_form(typekin::proof::FloatForm::f32(
@@ -10136,8 +9814,6 @@ mod __share {
                 .with_extremes(Self(0.0), Self(1.0))
                 .with_domain_dsl("0.0..=1.0")
                 .with_declaration(2009848546910293533u64);
-                unsafe { domain.vouched() }
-            };
         }
         impl AsRef<f32> for Share {
             #[inline(always)]
@@ -12155,7 +11831,7 @@ fn main() {
     let percent = Percent::try_make(42).unwrap();
     let port = Port::try_make(443).unwrap();
 
-    // No validation and no panic path: each is the bare conversion.
+    // Valid by proof: none of these can panic.
     let from_percent = Byte::of(percent);
     let from_u8 = Byte::of(7u8);
     let positive = Positive::of(port);

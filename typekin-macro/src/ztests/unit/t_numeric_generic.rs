@@ -11,7 +11,7 @@ use crate::typ::numeric::cfg::Cfg;
 use crate::typ::numeric::maker::ekran;
 
 fn expand(source: &str) -> syn::Result<TokenStream> {
-    let mut configuration = syn::parse_str::<Cfg>("konst = none")?;
+    let mut configuration = syn::parse_str::<Cfg>("konst = false")?;
     configuration.hide_in = HideIn::Off;
     let item = syn::parse_str::<ItemStruct>(source)?;
     return ekran(Box::new(configuration), item);
@@ -208,23 +208,18 @@ fn nongeneric_declaration_emits_no_marker_helpers() {
 }
 
 #[test]
-fn generic_public_value_field_is_rejected_at_visibility() {
-    let source = "struct Tagged<T>(pub u32);";
-    reject_at(
-        source,
+fn generic_visible_value_field_is_rejected_at_visibility() {
+    for visibility in [
         "pub",
-        "generic integral types require a private value field",
-    );
-}
-
-#[test]
-fn generic_restricted_value_field_is_rejected_at_visibility() {
-    let source = "struct Tagged<T>(pub(crate) u32);";
-    reject_at(
-        source,
-        "pub",
-        "generic integral types require a private value field",
-    );
+        "pub(crate)",
+    ] {
+        let source = format!("struct Tagged<T>({visibility} u32);");
+        reject_at(
+            &source,
+            "pub",
+            "generic integral types require a private value field",
+        );
+    }
 }
 
 #[test]
@@ -240,13 +235,11 @@ fn generic_backing_field_is_rejected_at_the_field_type() {
 }
 
 #[test]
-fn named_generic_integral_is_rejected_at_the_target() {
-    let source = "struct Tagged<T> { value: u32 }";
-    reject_at(source, "Tagged", "expected a tuple struct");
-}
-
-#[test]
-fn unit_generic_integral_is_rejected_at_the_target() {
-    let source = "struct Tagged<T>;";
-    reject_at(source, "Tagged", "expected a tuple struct");
+fn generic_integral_without_a_tuple_field_is_rejected_at_the_target() {
+    for source in [
+        "struct Tagged<T> { value: u32 }",
+        "struct Tagged<T>;",
+    ] {
+        reject_at(source, "Tagged", "expected a tuple struct");
+    }
 }

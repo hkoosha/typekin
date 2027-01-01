@@ -14,7 +14,7 @@ impl Source {
 }
 
 #[typekin::integral(
-    konst = none,
+    konst = false,
     domain = self::is_even(_),
     mapped = Make for Source::into_raw(Source),
 )]
@@ -26,7 +26,7 @@ pub(crate) fn even_of_source(raw: u8) -> Even {
 }
 
 #[typekin::integral(
-    konst = none,
+    konst = false,
     produce = Self::into_wide(_) -> Wide,
 )]
 pub(crate) struct Narrow(u8);
@@ -37,11 +37,11 @@ impl Narrow {
     }
 }
 
-#[typekin::integral(konst = none)]
+#[typekin::integral(konst = false)]
 pub(crate) struct Wide(u16);
 
 #[typekin::integral(
-    konst = none,
+    konst = false,
     tree = Unit {
         Meters,
         Feet,
@@ -49,7 +49,7 @@ pub(crate) struct Wide(u16);
 )]
 pub(crate) struct Length<U: Unit>(u32);
 
-#[typekin::integral(konst = none)]
+#[typekin::integral(konst = false)]
 pub(crate) struct PageHeader(u8);
 
 /// Makes a `PageHeader` through its hidden module, private to this
@@ -58,7 +58,7 @@ pub(crate) fn page_header_in_default_module(raw: u8) -> PageHeader {
     return __page_header::PageHeader::make(raw);
 }
 
-#[typekin::integral(konst = none)]
+#[typekin::integral(konst = false)]
 pub(crate) struct HTTPCode(u16);
 
 /// Makes an `HTTPCode` through its hidden module, private to this
@@ -67,7 +67,7 @@ pub(crate) fn http_code_in_default_module(raw: u16) -> HTTPCode {
     return __http_code::HTTPCode::make(raw);
 }
 
-#[typekin::text(konst = none)]
+#[typekin::text(konst = false)]
 pub(crate) struct r#Type(String);
 
 /// Parses a `Type` through its hidden module, private to this
@@ -76,10 +76,10 @@ pub(crate) fn type_in_default_module(raw: &str) -> Result<r#Type, ()> {
     return __type::Type::try_from_str(raw);
 }
 
-#[typekin::integral(konst = none, domain = self::is_even(_))]
+#[typekin::integral(konst = false, domain = self::is_even(_))]
 pub(crate) struct SelfChecked(u8);
 
-#[typekin::integral(konst = none, domain = crate::fx_hide::is_even(_))]
+#[typekin::integral(konst = false, domain = crate::fx_hide::is_even(_))]
 pub(crate) struct CrateChecked(u8);
 
 #[typekin::bitflag(repr = u8)]
@@ -96,7 +96,7 @@ pub(crate) mod nested {
         return raw < 10;
     }
 
-    #[typekin::integral(konst = none, domain = super::nested::is_small(_))]
+    #[typekin::integral(konst = false, domain = super::nested::is_small(_))]
     pub(super) struct Small(u8);
 
     /// Validates `raw` as a `Small`, which is visible only in the parent.
@@ -105,7 +105,7 @@ pub(crate) mod nested {
     }
 
     #[typekin::integral(
-        konst = none,
+        konst = false,
         mapped = Make for super::Source::into_raw(super::Source),
     )]
     pub(super) struct Relayed(u8);
@@ -121,7 +121,7 @@ pub(crate) mod nested {
     /// too many it names a missing `crate::nested`.
     pub(crate) mod deeper {
         #[typekin::integral(
-            konst = none,
+            konst = false,
             tree = pub(in super::super::nested) Reach {
                 Far,
             },
@@ -177,7 +177,7 @@ pub(crate) mod anchored {
     use renamed::Origin as Renamed;
 
     #[typekin::integral(
-        konst = none,
+        konst = false,
         mapped = [Make for u8::from(Renamed), Make for u8::from(Globbed)],
     )]
     pub(crate) struct Imported(u8);
@@ -203,11 +203,11 @@ pub(crate) mod anchored {
         };
     }
 
-    #[typekin::integral(konst = none, produce = bounded(_) -> self::Result<u16>)]
+    #[typekin::integral(konst = false, produce = bounded(_) -> self::Result<u16>)]
     pub(crate) struct Bounded(u16);
 
     #[typekin::integral(
-        konst = none,
+        konst = false,
         mapped = Make for ::core::num::NonZeroU8::get(::core::num::NonZeroU8),
     )]
     pub(crate) struct Nonzero(u8);

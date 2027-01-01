@@ -62,12 +62,24 @@ pub(crate) const CORE: Fixture = Fixture {
     name: "no_std_core",
     toolchain: Toolchain::Nightly,
     target: None,
+    header: "#![no_std]",
+    features: &["facet"],
+    dependencies: "",
+};
+
+/// `core`'s float math needs the `nightly` feature, which would count for the
+/// types of [`CORE`] too.
+pub(crate) const CORE_NIGHTLY: Fixture = Fixture {
+    name: "no_std_core_nightly",
     header: "
 #![no_std]
 #![feature(core_float_math)]
 ",
-    features: &["facet_nightly"],
-    dependencies: "",
+    features: &[
+        "facet",
+        "nightly",
+    ],
+    ..CORE
 };
 
 pub(crate) const INTEGRAL: Case = Case {
@@ -108,7 +120,7 @@ pub fn build_permission(value: u8) -> PermissionValue {
 pub(crate) const FLOAT: Case = Case {
     name: "float_compiles_for_a_no_std_consumer",
     source: r#"
-#[typekin::ieee_float(konst = none)]
+#[typekin::ieee_float(konst = false)]
 pub struct Meters(f64);
 
 pub fn scale(value: Meters, by: f64) -> Meters {
@@ -155,8 +167,8 @@ pub(crate) const NIGHTLY_MATH_FLOAT: Case = Case {
 use typekin::prelude::*;
 
 #[typekin::ieee_float(
-    konst = none,
-    with = nightly,
+    konst = false,
+    math = core,
     domain = floor in {0.0},
 )]
 pub struct Fraction(f64);
@@ -181,7 +193,7 @@ pub(crate) const ERROR_TYPES: Case = Case {
 #[typekin::integral(domain = 1..=9, error = DigitError)]
 pub struct Digit(u8);
 
-#[typekin::integral(konst = none, overlay = checked, error = CountError)]
+#[typekin::integral(konst = false, overlay = checked, error = CountError)]
 pub struct Count(u32);
 
 #[typekin::bitflag(repr = u8, integral = [domain = ..=3, error = PermError])]
@@ -278,13 +290,17 @@ pub(crate) static CORE_CHECKED: LazyLock<Checked> = LazyLock::new(|| {
             &FLOAT,
             &VALIDATED_FLOAT,
             &FLOAT_POINT,
-            &NIGHTLY_MATH_FLOAT,
             &ERROR_TYPES,
             &RESCALE_AND_CLAMPING,
             &STATIC_TEXT,
         ]),
     );
 });
+
+pub(crate) static CORE_NIGHTLY_CHECKED: LazyLock<Checked> =
+    LazyLock::new(|| {
+        return check(&CORE_NIGHTLY, &cases(&[&NIGHTLY_MATH_FLOAT]));
+    });
 
 // -------------------------------------------------------------------------
 // alloc

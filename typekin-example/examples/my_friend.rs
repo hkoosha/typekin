@@ -1,17 +1,21 @@
-#![feature(const_clone)]
-#![feature(const_cmp)]
-#![feature(const_convert)]
-#![feature(const_destruct)]
-#![feature(const_ops)]
-#![feature(const_trait_impl)]
-#![feature(const_unsigned_bigint_helpers)]
-#![feature(derive_const)]
+#![cfg_attr(
+    feature = "nightly",
+    feature(
+        const_clone,
+        const_cmp,
+        const_convert,
+        const_destruct,
+        const_ops,
+        const_trait_impl,
+        const_unsigned_bigint_helpers,
+        derive_const
+    )
+)]
 
 // VALUE:   0b00000000_00000000_00000000_00000000;
 // FORMAT:  ^ID......^ ^STATE.^ ^UNUSED^ ^DATA..^
 #[typekin::integral(
     without = external,
-    konst = nightly,
     mapped = [
         Math + Rel for id_to_header(PageId),
         Math + Rel for state_to_header(PageState),

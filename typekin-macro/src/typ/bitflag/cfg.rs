@@ -173,7 +173,7 @@ impl Cfg {
         rest: ParseStream,
     ) -> syn::Result<bool> {
         match attr {
-            Key::Konst | Key::Unsafe | Key::Noun | Key::Message => {
+            Key::Konst | Key::Noun | Key::Message => {
                 return self.wide.parse_attr(attr, rest);
             }
             Key::Repr => {
@@ -226,9 +226,9 @@ fn parse_integral(content: ParseStream) -> syn::Result<numeric::cfg::Cfg> {
             .my_span()
             .fail("bitflag integral configuration does not support produce");
     }
-    if !int.overlay.is_default() {
-        return content.span().fail(
-            "bitflag integral configuration only supports the default overlay",
+    if let Some(overlay) = int.overlay.beyond_storage() {
+        return overlay.span().fail(
+            "bitflag integral configuration only supports storage overlays",
         );
     }
     int.resolve()?;
@@ -236,14 +236,13 @@ fn parse_integral(content: ParseStream) -> syn::Result<numeric::cfg::Cfg> {
         Some((Storage::Narrow, span)) => {
             return span.fail(
                 "bitflag value types keep the enum's representation; remove \
-                `storage = narrow`",
+                `narrow_storage`",
             );
         }
         Some((Storage::Pattern, span)) => {
             return span.fail(
                 "bitflag value types derive `Clone` and `PartialEq`, which a \
-                pattern-type field does not support; remove \
-                `storage = pattern`",
+                pattern-type field does not support; remove `pattern_storage`",
             );
         }
         _ => {}

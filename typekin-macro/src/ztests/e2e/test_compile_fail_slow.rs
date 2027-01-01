@@ -40,32 +40,19 @@ mod hiding {
 mod generated_unsafe {
     use super::*;
     use crate::fx_compile_pass::{
-        SWITCH_FRIENDS,
+        SWITCH_DEPENDENCY,
         SWITCH_ON,
+        SWITCH_UNSET,
+        SWITCH_ZERO,
         check_switch,
     };
 
-    /// Negative control for the switch fixture. Changing only the build
-    /// environment must re-expand the same source under the crate lint.
-    #[test]
-    fn unsetting_switch_restores_unsafe_at_the_type_name() {
-        assert_compiles(&SWITCH_ON, &SWITCH_FRIENDS);
-        let checked = check_switch(None);
-        let rejected = Rejection {
-            name: SWITCH_FRIENDS.name,
-            source: SWITCH_FRIENDS.source,
-            expected: "usage of an `unsafe` block",
-        };
-        assert_rejected_at(&checked, &rejected, "pub struct ");
-    }
+    const INVALID: &str = "TYPEKIN_NO_UNSAFE must be unset, 0 or 1";
 
     #[test]
     fn switch_rejects_invalid_values_at_build_time() {
-        let checked = check_switch(Some("yes"));
-        assert_build_failure(
-            &checked,
-            "TYPEKIN_NO_UNSAFE must be unset or one of",
-        );
+        let checked = check_switch(Some("true"));
+        assert_build_failure(&checked, INVALID);
     }
 
     /// Negative control: the same crate with a valid switch must not
@@ -73,10 +60,7 @@ mod generated_unsafe {
     #[test]
     #[should_panic(expected = "fixture compiled")]
     fn valid_switch_fails_the_build_failure_assertion() {
-        assert_build_failure(
-            &SWITCH_ON,
-            "TYPEKIN_NO_UNSAFE must be unset or one of",
-        );
+        assert_build_failure(&SWITCH_ON, INVALID);
     }
 
     /// Negative control: an error inside a case is no failure of a dependency,
@@ -92,33 +76,82 @@ mod generated_unsafe {
         assert_rejected_at(
             &SWITCH_ERRORS,
             &SWITCH_PATTERN,
-            "storage = pattern",
+            "overlay = pattern_storage",
         );
     }
 
     #[test]
+    fn switch_set_to_zero_leaves_the_feature_on() {
+        assert_rejected_at(
+            &SWITCH_ZERO,
+            &FORBIDDEN_ENUM_UNSAFE,
+            "struct Level",
+        );
+    }
+
+    /// Negative control of `build_switch_reaches_dependencies`.
+    #[test]
+    fn unsafe_feature_reaches_dependencies() {
+        let rejected = Rejection {
+            name: SWITCH_DEPENDENCY.name,
+            source: SWITCH_DEPENDENCY.source,
+            expected: "assertion failed",
+        };
+        assert_rejected(&SWITCH_UNSET, &rejected);
+    }
+
+    #[test]
     fn forbidden_unsafe_code_rejects_enum_unsafe() {
-        assert_rejected(&CHECKED, &FORBIDDEN_ENUM_UNSAFE);
+        assert_rejected_at(
+            &SWITCH_UNSET,
+            &FORBIDDEN_ENUM_UNSAFE,
+            "struct Level",
+        );
     }
 
     #[test]
     fn forbidden_unsafe_code_rejects_proven_unsafe() {
-        assert_rejected(&CHECKED, &FORBIDDEN_PROVEN_UNSAFE);
+        assert_rejected_at(
+            &SWITCH_UNSET,
+            &FORBIDDEN_PROVEN_UNSAFE,
+            "struct Score",
+        );
+    }
+
+    #[test]
+    fn forbidden_unsafe_code_rejects_float_vouching() {
+        assert_rejected_at(
+            &SWITCH_UNSET,
+            &FORBIDDEN_FLOAT_UNSAFE,
+            "struct Ratio",
+        );
     }
 
     #[test]
     fn forbidden_unsafe_code_rejects_bitflag_unsafe() {
-        assert_rejected(&CHECKED, &FORBIDDEN_BITFLAG_UNSAFE);
+        assert_rejected_at(
+            &SWITCH_UNSET,
+            &FORBIDDEN_BITFLAG_UNSAFE,
+            "enum Flag",
+        );
     }
 
     #[test]
     fn forbidden_unsafe_code_rejects_text_vouching() {
-        assert_rejected(&CHECKED, &FORBIDDEN_TEXT_UNSAFE);
+        assert_rejected_at(
+            &SWITCH_UNSET,
+            &FORBIDDEN_TEXT_UNSAFE,
+            "struct Name",
+        );
     }
 
     #[test]
     fn forbidden_unsafe_code_rejects_packed_vouching() {
-        assert_rejected(&CHECKED, &FORBIDDEN_PACKED_UNSAFE);
+        assert_rejected_at(
+            &SWITCH_UNSET,
+            &FORBIDDEN_PACKED_UNSAFE,
+            "struct Header",
+        );
     }
 }
 
@@ -286,7 +319,7 @@ mod constness {
     use super::*;
 
     #[test]
-    fn pinned_validation_rejects_a_runtime_callback() {
+    fn default_validation_rejects_a_runtime_callback() {
         assert_rejected(&CHECKED, &INTEGRAL_NON_CONST_CALLBACK);
     }
 
@@ -296,18 +329,13 @@ mod constness {
     }
 
     #[test]
-    fn none_disables_constant_validation() {
+    fn konst_false_disables_constant_validation() {
         assert_rejected(&CHECKED, &NONE_VALIDATION_NOT_CONST);
     }
 
     #[test]
-    fn none_disables_constant_bit_counts_with_a_runtime_callback() {
+    fn konst_false_disables_constant_bit_counts() {
         assert_rejected(&CHECKED, &NONE_BIT_COUNT_NOT_CONST);
-    }
-
-    #[test]
-    fn stable_1_97_does_not_make_funnel_shifts_const() {
-        assert_rejected(&CHECKED, &FUNNEL_SHIFT_NOT_CONST);
     }
 
     #[test]
@@ -501,7 +529,7 @@ mod packed {
     }
 
     #[test]
-    fn packed_rejects_a_non_const_field_under_stable_konst() {
+    fn packed_rejects_a_non_const_field_by_default() {
         assert_rejected(&CHECKED, &PACKED_NON_CONST_FIELD);
     }
 

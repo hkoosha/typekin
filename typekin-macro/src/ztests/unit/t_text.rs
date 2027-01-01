@@ -140,16 +140,6 @@ mod tests {
     }
 
     #[test]
-    fn rejects_multiple_single_explicit_friends() {
-        let input = "
-            mapped = Make for convert(Source),
-            Make for convert(Other)
-        ";
-        let this = syn::parse_str::<Cfg>(input);
-        assert!(this.is_err(), "{input}");
-    }
-
-    #[test]
     fn rejects_missing_single_friend() {
         let input = "
             friend =
@@ -169,12 +159,17 @@ mod tests {
     }
 
     #[test]
-    fn rejects_conversion_without_source() {
-        let input = "
-            mapped = Make for convert()
-        ";
-        let this = syn::parse_str::<Cfg>(input);
-        assert!(this.is_err(), "{input}");
+    fn mapped_rejects_a_malformed_entry() {
+        for entry in [
+            "Make + 1 for convert(Source)",
+            "Make for convert()",
+            "Make for convert(Source), Make for convert(Other)",
+            "Math for convert(Source)",
+        ] {
+            let input = format!("mapped = {entry}");
+            let this = syn::parse_str::<Cfg>(&input);
+            assert!(this.is_err(), "{input}");
+        }
     }
 
     #[test]
@@ -195,46 +190,27 @@ mod tests {
     }
 
     #[test]
-    fn rejects_non_identifier_friend_capability() {
-        let input = "
-            mapped = Make + 1 for convert(Source)
-        ";
-        let this = syn::parse_str::<Cfg>(input);
-        assert!(this.is_err(), "{input}");
-    }
+    fn rejects_repeated_keys() {
+        for setting in [
+            "error = ()",
+            "friend = Make for Source",
+            "konst = false",
+        ] {
+            let input = format!("{setting}, {setting}");
+            let this = syn::parse_str::<Cfg>(&input);
+            assert!(this.is_err(), "{input}");
 
-    #[test]
-    fn rejects_unknown_attribute_after_implicit_friend() {
-        let input = "
-            friend = Make for Source,
-            unknown = true
-        ";
-        let this = syn::parse_str::<Cfg>(input);
-        assert!(this.is_err(), "{input}");
-    }
-
-    #[test]
-    fn rejects_duplicate_friends_after_implicit_friend() {
-        let input = "
-            friend = Make for Source,
-            friend = []
-        ";
-        let this = syn::parse_str::<Cfg>(input);
-        assert!(this.is_err(), "{input}");
-    }
-
-    #[test]
-    fn rejects_duplicate_error_configuration() {
-        let error =
-            syn::parse_str::<Cfg>("konst = none, error = (), error = ()")
-                .expect_err("error configuration may occur only once");
-
-        assert_eq!(error.to_string(), "duplicated arg");
+            assert_eq!(
+                this.unwrap_err().to_string(),
+                "duplicated arg",
+                "{input}"
+            );
+        }
     }
 
     #[test]
     fn error_rejects_a_path() {
-        let it = "konst = none, domain = self::is_slug(_), error = errors::SlugError";
+        let it = "konst = false, domain = self::is_slug(_), error = errors::SlugError";
         let this = syn::parse_str::<Cfg>(it);
         assert!(this.is_err(), "{it}");
         let error = this.unwrap_err();
@@ -253,7 +229,7 @@ mod tests {
 
     #[test]
     fn error_rejects_text_without_validation() {
-        let input = "konst = none, error = NameError";
+        let input = "konst = false, error = NameError";
         let source = "struct Name(String);";
         let error = expansion_error(input, source);
 
@@ -270,25 +246,15 @@ mod tests {
     }
 
     #[test]
-    fn rejects_duplicate_literal_membership() {
-        let input = r#"domain = {"draft", "draft"}"#;
-        assert!(syn::parse_str::<Cfg>(input).is_err(), "{input}");
-    }
-
-    #[test]
-    fn rejects_equivalent_duplicate_literal_membership() {
-        let input = r#"domain = {"é", "\u{e9}"}"#;
-        assert!(syn::parse_str::<Cfg>(input).is_err(), "{input}");
-    }
-
-    #[test]
-    fn rejects_boolean_konst_modes() {
-        let error = syn::parse_str::<Cfg>("konst = false")
-            .expect_err("boolean konst values are no longer accepted");
-        assert_eq!(
-            error.to_string(),
-            "expected `none`, `stable_1_97`, `stable_1_101`, or `nightly`",
-        );
+    fn rejects_a_literal_listed_twice() {
+        for domain in [
+            r#"{"draft", "draft"}"#,
+            r#"{"é", "\u{e9}"}"#,
+        ] {
+            let input = format!("domain = {domain}");
+            let this = syn::parse_str::<Cfg>(&input);
+            assert!(this.is_err(), "{input}");
+        }
     }
 
     #[test]
@@ -306,27 +272,17 @@ mod tests {
     }
 
     #[test]
-    fn rejects_callbacks_and_literal_membership() {
-        let input = r#"domain = {"draft"} & self::is_slug(_)"#;
-        assert!(syn::parse_str::<Cfg>(input).is_err(), "{input}");
-    }
-
-    #[test]
-    fn rejects_unbraced_literal_membership() {
-        let input = r#"domain = "draft""#;
-        assert!(syn::parse_str::<Cfg>(input).is_err(), "{input}");
-    }
-
-    #[test]
-    fn rejects_expression_literal_membership() {
-        let input = r#"domain = {concat!("dra", "ft")}"#;
-        assert!(syn::parse_str::<Cfg>(input).is_err(), "{input}");
-    }
-
-    #[test]
-    fn rejects_non_string_literal_membership() {
-        let input = r#"domain = {"draft", 1}"#;
-        assert!(syn::parse_str::<Cfg>(input).is_err(), "{input}");
+    fn rejects_a_malformed_set_of_literals() {
+        for domain in [
+            r#""draft""#,
+            r#"{"draft", 1}"#,
+            r#"{"draft"} & self::is_slug(_)"#,
+            r#"{concat!("dra", "ft")}"#,
+        ] {
+            let input = format!("domain = {domain}");
+            let this = syn::parse_str::<Cfg>(&input);
+            assert!(this.is_err(), "{input}");
+        }
     }
 
     #[test]
@@ -365,12 +321,6 @@ mod tests {
             "text always compares with itself; remove the `Rel` friend",
             "{input}",
         );
-    }
-
-    #[test]
-    fn rejects_math_friend_capability() {
-        let input = "mapped = Math for convert(Source)";
-        assert!(syn::parse_str::<Cfg>(input).is_err(), "{input}");
     }
 
     #[test]
@@ -472,28 +422,14 @@ mod owners {
         assert_eq!(
             message,
             "`parsed` calls `FromStr`, which is not const, and a `&'static \
-            str` text's `try_make` is const at the selected level; write \
-            `konst = none`",
-        );
-        assert_eq!(column, input.find("u16").unwrap(), "{input}");
-    }
-
-    #[test]
-    fn nightly_string_rejects_parsed_beside_const_try_make() {
-        let input = "konst = nightly, parsed = u16";
-        let (message, column) = owner_error(input, "struct Port(String);");
-        assert_eq!(
-            message,
-            "`parsed` calls `FromStr`, which is not const, and a `String` \
-            text's `try_make` is const at the selected level; write \
-            `konst = none`",
+            str` text's `try_make` is const; write `konst = false`",
         );
         assert_eq!(column, input.find("u16").unwrap(), "{input}");
     }
 
     #[test]
     fn static_str_accepts_parsed_without_konst() {
-        let input = "parsed = u16, konst = none";
+        let input = "parsed = u16, konst = false";
         let config = syn::parse_str::<Cfg>(input);
         assert!(config.is_ok(), "{input}");
         let source = "struct Port(&'static str);";
@@ -501,6 +437,23 @@ mod owners {
         assert!(item.is_ok(), "{source}");
         let expansion = ekran(config.unwrap(), item.unwrap());
         assert!(expansion.is_ok(), "{input}");
+    }
+
+    #[cfg(all(test, feature = "nightly"))]
+    mod nightly_on {
+        use super::*;
+
+        #[test]
+        fn string_rejects_parsed_beside_const_try_make() {
+            let input = "parsed = u16";
+            let (message, column) = owner_error(input, "struct Port(String);");
+            assert_eq!(
+                message,
+                "`parsed` calls `FromStr`, which is not const, and a `String` \
+                text's `try_make` is const; write `konst = false`",
+            );
+            assert_eq!(column, input.find("u16").unwrap(), "{input}");
+        }
     }
 }
 
@@ -644,31 +597,14 @@ mod literal_macro {
     }
 
     #[test]
-    fn parsed_rejects_lit_macro_at_the_flag() {
-        let input = "parsed = u8, with = lit_macro";
+    fn konst_false_rejects_lit_macro_at_the_flag() {
+        let input = "len = 1.., konst = false, with = lit_macro";
         let error = expansion_error(input);
 
         assert_eq!(
             error.to_string(),
-            "`lit_macro` checks the literal in a `const`, and `parsed` calls \
-            `FromStr`, which is not const; remove `with = lit_macro`",
-        );
-        assert_eq!(
-            error.span().start().column,
-            input.find("lit_macro").unwrap(),
-            "{input}",
-        );
-    }
-
-    #[test]
-    fn konst_none_rejects_lit_macro_at_the_flag() {
-        let input = "len = 1.., konst = none, with = lit_macro";
-        let error = expansion_error(input);
-
-        assert_eq!(
-            error.to_string(),
-            "`lit_macro` needs a const literal check, which `konst = none` \
-            turns off; change `konst` or add `without = lit_macro`",
+            "`lit_macro` needs a const literal check, which `konst = false` \
+            turns off; remove one of them",
         );
         assert_eq!(
             error.span().start().column,
@@ -696,5 +632,28 @@ mod literal_macro {
         let error = expansion_error(input);
 
         assert_eq!(error.to_string(), "`lit_path` needs the literal macro");
+    }
+
+    /// With `nightly`, `parsed` in a `String` needs `konst = false` first.
+    #[cfg(all(test, not(feature = "nightly")))]
+    mod nightly_off {
+        use super::*;
+
+        #[test]
+        fn parsed_rejects_lit_macro_at_the_flag() {
+            let input = "parsed = u8, with = lit_macro";
+            let error = expansion_error(input);
+
+            assert_eq!(
+                error.to_string(),
+                "`lit_macro` checks the literal in a `const`, and `parsed` calls \
+                `FromStr`, which is not const; remove `with = lit_macro`",
+            );
+            assert_eq!(
+                error.span().start().column,
+                input.find("lit_macro").unwrap(),
+                "{input}",
+            );
+        }
     }
 }

@@ -12,6 +12,7 @@ pub(crate) fn nonzero_port(value: &str) -> bool {
 
 /// A socket address with a non-zero port.
 #[typekin::text(
+    konst = false,
     parsed = std::net::SocketAddr,
     domain = self::nonzero_port(_),
     error = BindAddressError,
@@ -25,11 +26,17 @@ pub(crate) struct BindAddress(String);
 #[typekin::text(len = 1..)]
 pub(crate) struct Endpoint(String);
 
+/// `parsed` under the default `konst`: on stable a `String` text's `try_make`
+/// is not const, so it can parse.
+#[cfg(not(feature = "nightly"))]
+#[typekin::text(parsed = u8)]
+pub(crate) struct DefaultKonst(String);
+
 /// `parsed` with the default `error = ()`, beside declarative constraints.
-#[typekin::text(parsed = u8, len = 1..=3, chars = ascii_digit, with = serde)]
+#[typekin::text(konst = false, parsed = u8, len = 1..=3, chars = ascii_digit, with = serde)]
 pub(crate) struct Octet(String);
 
-#[typekin::text(konst = none, parsed = u16)]
+#[typekin::text(konst = false, parsed = u16)]
 pub(crate) struct Port(&'static str);
 
 /// The error of `Even`'s `FromStr`, without `Debug`.
@@ -59,9 +66,9 @@ impl FromStr for Even {
 }
 
 /// A `FromStr` error without `Debug` and an article for a vowel.
-#[typekin::text(parsed = Even, error = EvenTextError)]
+#[typekin::text(konst = false, parsed = Even, error = EvenTextError)]
 pub(crate) struct EvenText(String);
 
 /// `parsed` with `with = default_or_panic`: `""` does not parse.
-#[typekin::text(parsed = u8, with = default_or_panic)]
+#[typekin::text(konst = false, parsed = u8, with = default_or_panic)]
 pub(crate) struct Count(String);

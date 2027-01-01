@@ -896,7 +896,7 @@ impl Maker {
     }
 
     /// `Ord`, unless it is derived. A float can't derive it. Neither can a type
-    /// with `storage = niche`, because the stored numbers are in a different
+    /// with `niche_storage`, because the stored numbers are in a different
     /// order than the values.
     pub(crate) fn make_ord(&self) -> TokenStream {
         if !self.ctx.cfg.flags.has(NumericFlag::Ord)

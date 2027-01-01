@@ -105,11 +105,6 @@ mod operators {
     }
 
     #[test]
-    fn const_operators_saturate() {
-        assert_eq!(CONST_LOUD.raw(), 100);
-    }
-
-    #[test]
     fn point_keeps_the_saturating_arithmetic() {
         let near = Position::try_make(5).unwrap();
         let far = Position::try_make(50).unwrap();
@@ -173,5 +168,15 @@ mod levels {
 
         assert_eq!(quotient.map(FillNothing::raw), Err(None));
         assert_eq!(valid.map(FillNothing::raw), Ok(2));
+    }
+}
+
+#[cfg(all(test, feature = "nightly"))]
+mod nightly {
+    use super::*;
+
+    #[test]
+    fn const_operators_saturate() {
+        assert_eq!(CONST_LOUD.raw(), 100);
     }
 }

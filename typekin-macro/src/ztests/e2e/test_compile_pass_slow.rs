@@ -10,42 +10,17 @@ mod unsafe_code {
     use super::*;
 
     #[test]
-    fn package_lint_applies_to_every_family() {
-        assert_compiles(&LINTS, &LOCAL_LINT);
+    fn forbidden_unsafe_code_compiles_without_the_feature() {
+        assert_compiles(&LITERAL, &SAFE_FAMILIES);
     }
 
     #[test]
-    fn member_inherits_workspace_lint() {
-        assert_compiles(&LINTS, &INHERITED_LINT);
+    fn build_switch_overrides_the_feature() {
+        assert_compiles(&SWITCH_ON, &SAFE_FAMILIES);
     }
 
     #[test]
-    fn warn_also_defaults_to_deny() {
-        assert_compiles(&WARNINGS, &WARN_DEFAULT);
-    }
-
-    #[test]
-    fn explicit_allow_overrides_the_manifest_default() {
-        assert_compiles(&WARNINGS, &EXPLICIT_ALLOW);
-    }
-
-    #[test]
-    fn allow_lint_opts_in_every_family() {
-        assert_compiles(&ALLOWED, &ALLOW_DEFAULT);
-    }
-
-    #[test]
-    fn explicit_deny_overrides_the_manifest_default() {
-        assert_compiles(&ALLOWED, &EXPLICIT_DENY);
-    }
-
-    #[test]
-    fn build_switch_overrides_explicit_allow() {
-        assert_compiles(&SWITCH_ON, &SWITCH_ALLOW);
-    }
-
-    #[test]
-    fn build_switch_removes_unsafe_borrows_in_dependencies() {
+    fn build_switch_reaches_dependencies() {
         assert_compiles(&SWITCH_ON, &SWITCH_DEPENDENCY);
     }
 }
@@ -80,53 +55,58 @@ mod tests {
     }
 
     #[test]
-    fn forbidden_unsafe_code_compiles_by_default() {
-        assert_compiles(&LITERAL, &SAFE_BY_DEFAULT);
+    fn default_constness_works_on_stable() {
+        assert_compiles(&LITERAL, &STABLE_CONST);
+    }
+}
+
+#[cfg(test)]
+mod nightly_feature {
+    use super::*;
+
+    #[test]
+    fn facet_traits_are_const_with_nightly() {
+        assert_compiles(&NIGHTLY, &FACET_CONST);
     }
 
     #[test]
-    fn facet_traits_are_const_under_nightly_konst() {
-        assert_compiles(&LITERAL, &FACET_CONST);
+    fn facet_primitives_are_const_with_nightly() {
+        assert_compiles(&NIGHTLY, &FACET_PRIMITIVES_CONST);
     }
 
     #[test]
-    fn facet_primitives_are_const_with_facet_nightly() {
-        assert_compiles(&LITERAL, &FACET_PRIMITIVES_CONST);
+    fn facet_map_is_const_with_nightly() {
+        assert_compiles(&NIGHTLY, &FACET_MAP_CONST);
     }
 
     #[test]
-    fn facet_map_is_const_under_nightly_konst() {
-        assert_compiles(&LITERAL, &FACET_MAP_CONST);
+    fn facet_operators_are_const_with_nightly() {
+        assert_compiles(&NIGHTLY, &FACET_OPS_CONST);
     }
 
     #[test]
-    fn facet_operators_are_const_under_nightly_konst() {
-        assert_compiles(&LITERAL, &FACET_OPS_CONST);
+    fn facet_integer_traits_are_const_with_nightly() {
+        assert_compiles(&NIGHTLY, &FACET_INT_CONST);
     }
 
     #[test]
-    fn facet_integer_traits_are_const_under_nightly_konst() {
-        assert_compiles(&LITERAL, &FACET_INT_CONST);
+    fn facet_float_traits_are_const_with_nightly() {
+        assert_compiles(&NIGHTLY, &FACET_FLOAT_CONST);
     }
 
     #[test]
-    fn facet_float_traits_are_const_under_nightly_konst() {
-        assert_compiles(&LITERAL, &FACET_FLOAT_CONST);
+    fn facet_text_reads_are_const_with_nightly() {
+        assert_compiles(&NIGHTLY, &FACET_TEXT_CONST);
     }
 
     #[test]
-    fn facet_text_reads_are_const_under_nightly_konst() {
-        assert_compiles(&LITERAL, &FACET_TEXT_CONST);
+    fn facet_bitflag_traits_are_const_with_nightly() {
+        assert_compiles(&NIGHTLY, &FACET_BITFLAG_CONST);
     }
 
     #[test]
-    fn facet_bitflag_traits_are_const_under_nightly_konst() {
-        assert_compiles(&LITERAL, &FACET_BITFLAG_CONST);
-    }
-
-    #[test]
-    fn facet_packed_base_traits_are_const_under_nightly_konst() {
-        assert_compiles(&LITERAL, &FACET_PACKED_CONST);
+    fn facet_packed_base_traits_are_const_with_nightly() {
+        assert_compiles(&NIGHTLY, &FACET_PACKED_CONST);
     }
 }
 

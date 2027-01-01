@@ -56,7 +56,7 @@ pub(crate) struct Distance(f64);
 #[typekin::ieee_float(domain = !{0.5})]
 pub(crate) struct NotHalf(f64);
 
-#[typekin::ieee_float(konst = none)]
+#[typekin::ieee_float(konst = false)]
 pub(crate) struct Meters(f64);
 
 #[typekin::ieee_float(domain = 0.0..=1.0, overlay = checked)]

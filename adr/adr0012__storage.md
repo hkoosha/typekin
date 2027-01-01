@@ -28,29 +28,34 @@ adding a field.
 
 An automatic representation can expose spare bit patterns to the compiler without changing a value's size or bits. For a
 small common hull an enum can expose every out-of-range pattern, whereas `NonZero` exposes just one. The enum is
-preferred where the type controls the field and can construct it without extra work, which takes permission for unsafe
-code and so is off by default (ADR 0011). Otherwise, exclusion of zero alone can justify `NonZero`. Neither
-representation changes the set of accepted values.
+preferred where the type controls the field and can construct it without extra work, which takes the `unsafe` feature
+and so is off by default (ADR 0011). Otherwise, exclusion of zero alone can justify `NonZero`. Neither representation
+changes the set of accepted values.
 
 **Q21 — cost of an enum.** The limit is 256 integers in the hull, including holes, for both automatic and explicit
 enums. Compiler work grows with the number of discriminants: measured extra release compilation time per `u16` enum rose
 from about 3 ms at 256 to 39 ms at 4,096, or from 8 to 132 ms with safe matching. Safe construction can also retain a
 lookup-table load where a range check and reinterpretation do not, as in widening a `u8` to a `u32` enum for `1..=200`
-on x86-64. Under `deny` that cost is explicit with `storage = enum`.
+on x86-64. In safe output only a declaration that names `enum_storage` pays that cost.
 
-### Changes to size, encoding or compiler requirements are explicit
+### Other storage is named on the declaration
 
 The automatic rule deliberately stops short of choosing the smallest object. Two applications of the same domain may
 have opposite needs: one passes individual values across an interface expecting a particular width, the other stores
 millions of optional values in memory. The declaration, unlike the domain, can express which tradeoff is acceptable.
 
-`narrow` trades layout compatibility for the smallest fixed-width integer of the same signedness that holds the common
-hull and is smaller on every target. A small hull under `allow` retains the enum's niches when the narrow type has spare
-patterns. Under `deny` the representation is the narrow primitive. For `0..=200` on `u32`, the difference can be a
-one-byte rather than a two-byte `Option`.
+It does so with a storage overlay, a layer that has a say on storage and on nothing else (ADR 0014).
+`overlay = [sequential, niche_storage]` reads as what the type is: a sequential number, held with a niche. No role needs
+to know about storage, and no storage changes what a role computes. `plain_storage` keeps the primitive, or `NonZero`,
+where the automatic rule would choose an enum. `enum_storage` asks for the enum also in safe output.
 
-`niche` trades decoding work for a spare pattern on stable Rust when every width admits zero but excludes some other
-value. A reversible encoding maps an excluded value to zero, leaving only nonzero encodings for valid values. For
+`narrow_storage` trades layout compatibility for the smallest fixed-width integer of the same signedness that holds the
+common hull and is smaller on every target. With the `unsafe` feature a small hull retains the enum's niches when the
+narrow type has spare patterns. Without it the representation is the narrow primitive. For `0..=200` on `u32`, the
+difference can be a one-byte rather than a two-byte `Option`.
+
+`niche_storage` trades decoding work for a spare pattern on stable Rust when every width admits zero but excludes some
+other value. A reversible encoding maps an excluded value to zero, leaving only nonzero encodings for valid values. For
 example, complementing an unsigned value whose maximum is excluded preserves equality but reverses order (ADR 0019).
 Smaller arrays of options can benefit from this encoding while sums of plain values pay to decode each element.
 
@@ -59,12 +64,15 @@ options sped up by about 1.4–1.9 times across encodings. The common benefit ca
 memory, not from making the decoded arithmetic faster. A value with no surrounding `Option` need not see that benefit at
 all.
 
-`pattern` expresses a common proper hull of any size without decoding or enumerating it. It depends on unstable pattern
-types and unsafe conversions (ADR 0011, U6), so it requires nightly permission independently of constness (ADR 0010).
-Constants of these types lack structural equality for pattern matching.
+`pattern_storage` expresses a common proper hull of any size without decoding or enumerating it. It depends on unstable
+pattern types and unsafe conversions (ADR 0011, U6), so it requires both the `nightly` and the `unsafe` feature (ADR
+0010). Constants of these types lack structural equality for pattern matching.
 
 ## Rejected alternatives
 
+- **A separate `storage` key.** One value per declaration cannot conflict. But it is a second way to compose the same
+  type beside the overlay list, with its own rules for who may write it and what an omission means. A layer that says
+  nothing already expresses the omission.
 - **Independent storage flags or `Wrapping<T>` for wrapping arithmetic.** Separate flags can conflict. Coupling the
   field to an operator prevents other layouts even though the operator changes only how a value is computed.
 - **A required `NonZero` field or `with = non_zero` as validation.** Both tie the accepted set to a particular
@@ -78,9 +86,10 @@ Constants of these types lack structural equality for pattern matching.
 
 ## Consequences
 
-Incompatible explicit choices are errors. Only primitive storage and, under `allow`, unencoded `NonZero` can lend the
-raw integer. `Option` size can depend on the domain and the unsafe-code setting.
+A storage that the domain or the field does not admit is an error. Only primitive storage and unencoded `NonZero` can
+lend the raw integer. `Option` size can depend on the domain and on the `unsafe` feature. So can the borrow: a type that
+asks for `AsRef` while its small domain would get the automatic enum compiles in every build only with `plain_storage`.
 
 The domain and the valid bit patterns are distinct parts of the type's contract. At a foreign interface a hole in an
 enum's hull violates the domain but is representable. An out-of-hull enum or pattern value, or a zero in `NonZero`, is
-undefined behavior even under `deny`. Rust's FFI lints do not reliably detect this distinction.
+undefined behavior even in safe output. Rust's FFI lints do not reliably detect this distinction.

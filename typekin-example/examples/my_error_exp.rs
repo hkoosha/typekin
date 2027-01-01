@@ -6,6 +6,20 @@
 //! message is static; `Display` appends the rejected value after `: ` and
 //! names the function that rejects it. `noun` words the messages for your users.
 
+#![cfg_attr(
+    feature = "nightly",
+    feature(
+        const_clone,
+        const_cmp,
+        const_convert,
+        const_destruct,
+        const_ops,
+        const_trait_impl,
+        const_unsigned_bigint_helpers,
+        derive_const
+    )
+)]
+
 use typekin::prelude::*;
 
 fn is_slug(value: &str) -> bool {
@@ -5199,7 +5213,7 @@ mod __slug {
     impl SlugError {
         #[must_use]
         #[inline(always)]
-        pub const fn message(&self) -> &'static str {
+        pub fn message(&self) -> &'static str {
             return "Slug: value rejected by is_slug";
         }
     }
@@ -5272,35 +5286,8 @@ mod __slug {
             }
             #[must_use]
             #[inline(always)]
-            pub const fn raw(&self) -> &str {
+            pub fn raw(&self) -> &str {
                 return self.0.as_str();
-            }
-        }
-        impl Slug {
-            #[must_use]
-            #[inline(always)]
-            pub const fn as_str(&self) -> &str {
-                return self.0.as_str();
-            }
-            #[must_use]
-            #[inline(always)]
-            pub const fn as_bytes(&self) -> &[u8] {
-                return self.0.as_str().as_bytes();
-            }
-            #[must_use]
-            #[inline(always)]
-            pub const fn len(&self) -> usize {
-                return self.0.as_str().len();
-            }
-            #[must_use]
-            #[inline(always)]
-            pub const fn is_empty(&self) -> bool {
-                return self.0.as_str().is_empty();
-            }
-            #[must_use]
-            #[inline(always)]
-            pub const fn capacity(&self) -> usize {
-                return self.0.capacity();
             }
         }
         impl typekin::facet::Typekin for Slug {
@@ -5515,7 +5502,7 @@ mod __username {
     impl UsernameError {
         #[must_use]
         #[inline(always)]
-        pub const fn message(&self) -> &'static str {
+        pub fn message(&self) -> &'static str {
             return match self {
                 Self::IsShort { .. } => "Username: value rejected by is_short",
                 Self::IsAlphanumeric { .. } => {
@@ -5595,35 +5582,8 @@ mod __username {
             }
             #[must_use]
             #[inline(always)]
-            pub const fn raw(&self) -> &str {
+            pub fn raw(&self) -> &str {
                 return self.0.as_str();
-            }
-        }
-        impl Username {
-            #[must_use]
-            #[inline(always)]
-            pub const fn as_str(&self) -> &str {
-                return self.0.as_str();
-            }
-            #[must_use]
-            #[inline(always)]
-            pub const fn as_bytes(&self) -> &[u8] {
-                return self.0.as_str().as_bytes();
-            }
-            #[must_use]
-            #[inline(always)]
-            pub const fn len(&self) -> usize {
-                return self.0.as_str().len();
-            }
-            #[must_use]
-            #[inline(always)]
-            pub const fn is_empty(&self) -> bool {
-                return self.0.as_str().is_empty();
-            }
-            #[must_use]
-            #[inline(always)]
-            pub const fn capacity(&self) -> usize {
-                return self.0.capacity();
             }
         }
         impl typekin::facet::Typekin for Username {

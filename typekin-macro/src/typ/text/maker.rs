@@ -86,7 +86,6 @@ use crate::machinery::runner::{
     MkErr,
     ToCollection,
 };
-use crate::typ::numeric::cfg::UnsafeCode;
 use crate::typ::numeric::maker::is_private;
 use crate::typ::text::cfg::{
     Cfg,
@@ -366,8 +365,7 @@ impl TextMaker {
         {
             return parsed.ty.fail(format!(
                 "`parsed` calls `FromStr`, which is not const, and a `{}` \
-                text's `try_make` is const at the selected level; write \
-                `konst = none`",
+                text's `try_make` is const; write `konst = false`",
                 owner.name(),
             ));
         }
@@ -1912,14 +1910,12 @@ impl TextMaker {
         let value = quote! {
             #shape.with_domain_dsl(#dsl).with_declaration(#hash)
         };
-        let value = match self.cfg.unsafe_code {
-            // SAFETY (U8): every ingress checks the declared facts or
-            // proves them from a vouched source. A visible field publishes
-            // no restrictions. `into_inner` always returns this owner.
-            UnsafeCode::Allow => {
-                zz::unsafe_block(ty.span(), quote! { #value.vouched() })
-            }
-            UnsafeCode::Deny => value,
+        // SAFETY (U8): every ingress checks the declared facts or proves
+        // them from a vouched source. A visible field publishes no
+        // restrictions. `into_inner` always returns this owner.
+        let value = match zz::UNSAFE {
+            true => zz::unsafe_block(ty.span(), quote! { #value.vouched() }),
+            false => value,
         };
         let literal = self.make_literal();
         return quote! {

@@ -47,7 +47,7 @@ sources:
 
 - A validated integral, float or bitflag value type gets a literal macro by default when `try_make` is `const`.
   `with = lit_macro` can opt in even without validation, but still requires a constant check (also for text).
-  An unvalidated numeric `try_make` stays `const` even under `konst = none`. `without = lit_macro` disables the macro.
+  An unvalidated numeric `try_make` stays `const` even under `konst = false`. `without = lit_macro` disables the macro.
   `lit_name` overrides the snake-cased name; both `lit_name` and `lit_path` require an enabled macro.
 - For numbers, `name!(v)` checks `v` in a block-level `const` item named with the declaration's hash, so `cargo check`
   reports invalid values. A generic type needs `name!([Args]: v)` unless every type and const parameter has a
@@ -65,8 +65,8 @@ sources:
   plus `__{module}` per module of the path (ADR 0034). Names, derived or `lit_name`, that are keywords or shadow prelude
   macros are rejected.
 - Text defaults to a literal macro for a literal `domain` or declarative constraints without callbacks or `parsed`,
-  at `stable_1_97` or later, including `nightly`. With callbacks an explicit request leaves the const-call
-  check to rustc. Reject a request with `parsed` or `konst = none`.
+  under `konst = true`. With callbacks an explicit request leaves the const-call
+  check to rustc. Reject a request with `parsed` or `konst = false`.
 - Check the static slice independently of building the owner (ADR 0031). The check follows `try_make` and returns `Option<__{Type}Literal>`, a proof with a private field.
   `name!("lit")` checks it in a `const _` item for `cargo check` as well as the inline `const` block that produces it;
   `name!(const v)` uses only the inline block. Construction from the proof keeps a debug assertion for validated text.

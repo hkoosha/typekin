@@ -15,6 +15,7 @@ equal; probes LLVM merged into one address are equal.
 
     just asm-probe snippet.rs
     python3 xscript/asm_probe.py snippet.rs --targets aarch64,armv7 --levels 1,s,z --diff
+    python3 xscript/asm_probe.py snippet.rs --features unsafe,nightly
 
 Targets: `host` (x86_64-unknown-linux-gnu), `aarch64`, `armv7`, `i686`
 (the nightly targets `just init` installs), or full triples. This is a
@@ -52,6 +53,7 @@ def main() -> int:
     parser.add_argument("--targets", default="host,aarch64,armv7,i686")
     parser.add_argument("--levels", default="1,2,3,s,z")
     parser.add_argument("--diff", action="store_true", help="print differing pairs")
+    scratch_crate.add_features_option(parser)
     parser.add_argument("--name", default="asm_probe", help="scratch crate name")
     arguments = parser.parse_args()
 
@@ -60,7 +62,9 @@ def main() -> int:
     if not pairs:
         sys.stderr.write("no `raw_<name>`/`wrapped_<name>` function pairs in the snippet\n")
         return 2
-    directory = scratch_crate.write(arguments.name, snippet, profile=PROFILE)
+    directory = scratch_crate.write(
+        arguments.name, snippet, profile=PROFILE, features=arguments.features
+    )
     tools = sysroot_tools()
 
     rows = []

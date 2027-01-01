@@ -1,6 +1,20 @@
 //! Literal macros: every validated type gets a macro named after its
 //! snake-cased type, which checks a constant at compile time.
 
+#![cfg_attr(
+    feature = "nightly",
+    feature(
+        const_clone,
+        const_cmp,
+        const_convert,
+        const_destruct,
+        const_ops,
+        const_trait_impl,
+        const_unsigned_bigint_helpers,
+        derive_const
+    )
+)]
+
 #[typekin::integral(domain = 1..=1023 | 49_152..=65_535)]
 pub struct Port(u16);
 

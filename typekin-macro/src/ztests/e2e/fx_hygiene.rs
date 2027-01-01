@@ -67,15 +67,17 @@ pub(crate) mod backed_t {
     }
 
     pub(crate) mod text {
-        pub(crate) fn is_slug(text: &str) -> bool {
+        pub(crate) const fn is_slug(text: &str) -> bool {
             return !text.is_empty()
-                && text.bytes().all(|byte| byte.is_ascii_lowercase());
+                && crate::every_byte(text, const |byte| {
+                    byte.is_ascii_lowercase()
+                });
         }
 
-        pub(crate) struct Source(pub(crate) &'static str);
+        pub(crate) struct Source(pub(crate) String);
 
-        pub(crate) fn source_text(source: Source) -> String {
-            return String::from(source.0);
+        pub(crate) const fn source_text(source: Source) -> String {
+            return source.0;
         }
 
         #[typekin::text(
@@ -145,15 +147,17 @@ pub(crate) mod backed_i {
     }
 
     pub(crate) mod text {
-        pub(crate) fn is_slug(text: &str) -> bool {
+        pub(crate) const fn is_slug(text: &str) -> bool {
             return !text.is_empty()
-                && text.bytes().all(|byte| byte.is_ascii_lowercase());
+                && crate::every_byte(text, const |byte| {
+                    byte.is_ascii_lowercase()
+                });
         }
 
-        pub(crate) struct Source(pub(crate) &'static str);
+        pub(crate) struct Source(pub(crate) String);
 
-        pub(crate) fn source_text(source: Source) -> String {
-            return String::from(source.0);
+        pub(crate) const fn source_text(source: Source) -> String {
+            return source.0;
         }
 
         #[typekin::text(
@@ -223,15 +227,17 @@ pub(crate) mod backed_e {
     }
 
     pub(crate) mod text {
-        pub(crate) fn is_slug(text: &str) -> bool {
+        pub(crate) const fn is_slug(text: &str) -> bool {
             return !text.is_empty()
-                && text.bytes().all(|byte| byte.is_ascii_lowercase());
+                && crate::every_byte(text, const |byte| {
+                    byte.is_ascii_lowercase()
+                });
         }
 
-        pub(crate) struct Source(pub(crate) &'static str);
+        pub(crate) struct Source(pub(crate) String);
 
-        pub(crate) fn source_text(source: Source) -> String {
-            return String::from(source.0);
+        pub(crate) const fn source_text(source: Source) -> String {
+            return source.0;
         }
 
         #[typekin::text(
@@ -301,15 +307,17 @@ pub(crate) mod backed_a {
     }
 
     pub(crate) mod text {
-        pub(crate) fn is_slug(text: &str) -> bool {
+        pub(crate) const fn is_slug(text: &str) -> bool {
             return !text.is_empty()
-                && text.bytes().all(|byte| byte.is_ascii_lowercase());
+                && crate::every_byte(text, const |byte| {
+                    byte.is_ascii_lowercase()
+                });
         }
 
-        pub(crate) struct Source(pub(crate) &'static str);
+        pub(crate) struct Source(pub(crate) String);
 
-        pub(crate) fn source_text(source: Source) -> String {
-            return String::from(source.0);
+        pub(crate) const fn source_text(source: Source) -> String {
+            return source.0;
         }
 
         #[typekin::text(
@@ -379,15 +387,17 @@ pub(crate) mod backed_f {
     }
 
     pub(crate) mod text {
-        pub(crate) fn is_slug(text: &str) -> bool {
+        pub(crate) const fn is_slug(text: &str) -> bool {
             return !text.is_empty()
-                && text.bytes().all(|byte| byte.is_ascii_lowercase());
+                && crate::every_byte(text, const |byte| {
+                    byte.is_ascii_lowercase()
+                });
         }
 
-        pub(crate) struct Source(pub(crate) &'static str);
+        pub(crate) struct Source(pub(crate) String);
 
-        pub(crate) fn source_text(source: Source) -> String {
-            return String::from(source.0);
+        pub(crate) const fn source_text(source: Source) -> String {
+            return source.0;
         }
 
         #[typekin::text(
@@ -457,15 +467,17 @@ pub(crate) mod backed_bit {
     }
 
     pub(crate) mod text {
-        pub(crate) fn is_slug(text: &str) -> bool {
+        pub(crate) const fn is_slug(text: &str) -> bool {
             return !text.is_empty()
-                && text.bytes().all(|byte| byte.is_ascii_lowercase());
+                && crate::every_byte(text, const |byte| {
+                    byte.is_ascii_lowercase()
+                });
         }
 
-        pub(crate) struct Source(pub(crate) &'static str);
+        pub(crate) struct Source(pub(crate) String);
 
-        pub(crate) fn source_text(source: Source) -> String {
-            return String::from(source.0);
+        pub(crate) const fn source_text(source: Source) -> String {
+            return source.0;
         }
 
         #[typekin::text(
@@ -535,15 +547,17 @@ pub(crate) mod backed_make {
     }
 
     pub(crate) mod text {
-        pub(crate) fn is_slug(text: &str) -> bool {
+        pub(crate) const fn is_slug(text: &str) -> bool {
             return !text.is_empty()
-                && text.bytes().all(|byte| byte.is_ascii_lowercase());
+                && crate::every_byte(text, const |byte| {
+                    byte.is_ascii_lowercase()
+                });
         }
 
-        pub(crate) struct Source(pub(crate) &'static str);
+        pub(crate) struct Source(pub(crate) String);
 
-        pub(crate) fn source_text(source: Source) -> String {
-            return String::from(source.0);
+        pub(crate) const fn source_text(source: Source) -> String {
+            return source.0;
         }
 
         #[typekin::text(
@@ -613,15 +627,17 @@ pub(crate) mod backed_math {
     }
 
     pub(crate) mod text {
-        pub(crate) fn is_slug(text: &str) -> bool {
+        pub(crate) const fn is_slug(text: &str) -> bool {
             return !text.is_empty()
-                && text.bytes().all(|byte| byte.is_ascii_lowercase());
+                && crate::every_byte(text, const |byte| {
+                    byte.is_ascii_lowercase()
+                });
         }
 
-        pub(crate) struct Source(pub(crate) &'static str);
+        pub(crate) struct Source(pub(crate) String);
 
-        pub(crate) fn source_text(source: Source) -> String {
-            return String::from(source.0);
+        pub(crate) const fn source_text(source: Source) -> String {
+            return source.0;
         }
 
         #[typekin::text(
@@ -691,15 +707,17 @@ pub(crate) mod backed_rel {
     }
 
     pub(crate) mod text {
-        pub(crate) fn is_slug(text: &str) -> bool {
+        pub(crate) const fn is_slug(text: &str) -> bool {
             return !text.is_empty()
-                && text.bytes().all(|byte| byte.is_ascii_lowercase());
+                && crate::every_byte(text, const |byte| {
+                    byte.is_ascii_lowercase()
+                });
         }
 
-        pub(crate) struct Source(pub(crate) &'static str);
+        pub(crate) struct Source(pub(crate) String);
 
-        pub(crate) fn source_text(source: Source) -> String {
-            return String::from(source.0);
+        pub(crate) const fn source_text(source: Source) -> String {
+            return source.0;
         }
 
         #[typekin::text(
@@ -769,15 +787,17 @@ pub(crate) mod backed_seal {
     }
 
     pub(crate) mod text {
-        pub(crate) fn is_slug(text: &str) -> bool {
+        pub(crate) const fn is_slug(text: &str) -> bool {
             return !text.is_empty()
-                && text.bytes().all(|byte| byte.is_ascii_lowercase());
+                && crate::every_byte(text, const |byte| {
+                    byte.is_ascii_lowercase()
+                });
         }
 
-        pub(crate) struct Source(pub(crate) &'static str);
+        pub(crate) struct Source(pub(crate) String);
 
-        pub(crate) fn source_text(source: Source) -> String {
-            return String::from(source.0);
+        pub(crate) const fn source_text(source: Source) -> String {
+            return source.0;
         }
 
         #[typekin::text(
@@ -847,15 +867,17 @@ pub(crate) mod backed_add_rhs {
     }
 
     pub(crate) mod text {
-        pub(crate) fn is_slug(text: &str) -> bool {
+        pub(crate) const fn is_slug(text: &str) -> bool {
             return !text.is_empty()
-                && text.bytes().all(|byte| byte.is_ascii_lowercase());
+                && crate::every_byte(text, const |byte| {
+                    byte.is_ascii_lowercase()
+                });
         }
 
-        pub(crate) struct Source(pub(crate) &'static str);
+        pub(crate) struct Source(pub(crate) String);
 
-        pub(crate) fn source_text(source: Source) -> String {
-            return String::from(source.0);
+        pub(crate) const fn source_text(source: Source) -> String {
+            return source.0;
         }
 
         #[typekin::text(
@@ -925,15 +947,17 @@ pub(crate) mod backed_text_make {
     }
 
     pub(crate) mod text {
-        pub(crate) fn is_slug(text: &str) -> bool {
+        pub(crate) const fn is_slug(text: &str) -> bool {
             return !text.is_empty()
-                && text.bytes().all(|byte| byte.is_ascii_lowercase());
+                && crate::every_byte(text, const |byte| {
+                    byte.is_ascii_lowercase()
+                });
         }
 
-        pub(crate) struct Source(pub(crate) &'static str);
+        pub(crate) struct Source(pub(crate) String);
 
-        pub(crate) fn source_text(source: Source) -> String {
-            return String::from(source.0);
+        pub(crate) const fn source_text(source: Source) -> String {
+            return source.0;
         }
 
         #[typekin::text(
@@ -1015,15 +1039,17 @@ pub(crate) mod callback_value {
     }
 
     pub(crate) mod text {
-        pub(crate) fn value(text: &str) -> bool {
+        pub(crate) const fn value(text: &str) -> bool {
             return !text.is_empty()
-                && text.bytes().all(|byte| byte.is_ascii_lowercase());
+                && crate::every_byte(text, const |byte| {
+                    byte.is_ascii_lowercase()
+                });
         }
 
-        pub(crate) struct Source(pub(crate) &'static str);
+        pub(crate) struct Source(pub(crate) String);
 
-        pub(crate) fn source_text(source: Source) -> String {
-            return String::from(source.0);
+        pub(crate) const fn source_text(source: Source) -> String {
+            return source.0;
         }
 
         #[typekin::text(
@@ -1105,15 +1131,17 @@ pub(crate) mod callback_bits {
     }
 
     pub(crate) mod text {
-        pub(crate) fn bits(text: &str) -> bool {
+        pub(crate) const fn bits(text: &str) -> bool {
             return !text.is_empty()
-                && text.bytes().all(|byte| byte.is_ascii_lowercase());
+                && crate::every_byte(text, const |byte| {
+                    byte.is_ascii_lowercase()
+                });
         }
 
-        pub(crate) struct Source(pub(crate) &'static str);
+        pub(crate) struct Source(pub(crate) String);
 
-        pub(crate) fn source_text(source: Source) -> String {
-            return String::from(source.0);
+        pub(crate) const fn source_text(source: Source) -> String {
+            return source.0;
         }
 
         #[typekin::text(
@@ -1197,15 +1225,17 @@ pub(crate) mod const_raw {
     pub(crate) mod text {
         pub(crate) const raw: u8 = 3;
 
-        pub(crate) fn is_slug(text: &str) -> bool {
+        pub(crate) const fn is_slug(text: &str) -> bool {
             return !text.is_empty()
-                && text.bytes().all(|byte| byte.is_ascii_lowercase());
+                && crate::every_byte(text, const |byte| {
+                    byte.is_ascii_lowercase()
+                });
         }
 
-        pub(crate) struct Source(pub(crate) &'static str);
+        pub(crate) struct Source(pub(crate) String);
 
-        pub(crate) fn source_text(source: Source) -> String {
-            return String::from(source.0);
+        pub(crate) const fn source_text(source: Source) -> String {
+            return source.0;
         }
 
         #[typekin::text(
@@ -1289,15 +1319,17 @@ pub(crate) mod const_it {
     pub(crate) mod text {
         pub(crate) const it: u8 = 3;
 
-        pub(crate) fn is_slug(text: &str) -> bool {
+        pub(crate) const fn is_slug(text: &str) -> bool {
             return !text.is_empty()
-                && text.bytes().all(|byte| byte.is_ascii_lowercase());
+                && crate::every_byte(text, const |byte| {
+                    byte.is_ascii_lowercase()
+                });
         }
 
-        pub(crate) struct Source(pub(crate) &'static str);
+        pub(crate) struct Source(pub(crate) String);
 
-        pub(crate) fn source_text(source: Source) -> String {
-            return String::from(source.0);
+        pub(crate) const fn source_text(source: Source) -> String {
+            return source.0;
         }
 
         #[typekin::text(
@@ -1381,15 +1413,17 @@ pub(crate) mod static_raw {
     pub(crate) mod text {
         pub(crate) static raw: u8 = 3;
 
-        pub(crate) fn is_slug(text: &str) -> bool {
+        pub(crate) const fn is_slug(text: &str) -> bool {
             return !text.is_empty()
-                && text.bytes().all(|byte| byte.is_ascii_lowercase());
+                && crate::every_byte(text, const |byte| {
+                    byte.is_ascii_lowercase()
+                });
         }
 
-        pub(crate) struct Source(pub(crate) &'static str);
+        pub(crate) struct Source(pub(crate) String);
 
-        pub(crate) fn source_text(source: Source) -> String {
-            return String::from(source.0);
+        pub(crate) const fn source_text(source: Source) -> String {
+            return source.0;
         }
 
         #[typekin::text(
@@ -1473,15 +1507,17 @@ pub(crate) mod struct_value {
     pub(crate) mod text {
         pub(crate) struct value;
 
-        pub(crate) fn is_slug(text: &str) -> bool {
+        pub(crate) const fn is_slug(text: &str) -> bool {
             return !text.is_empty()
-                && text.bytes().all(|byte| byte.is_ascii_lowercase());
+                && crate::every_byte(text, const |byte| {
+                    byte.is_ascii_lowercase()
+                });
         }
 
-        pub(crate) struct Source(pub(crate) &'static str);
+        pub(crate) struct Source(pub(crate) String);
 
-        pub(crate) fn source_text(source: Source) -> String {
-            return String::from(source.0);
+        pub(crate) const fn source_text(source: Source) -> String {
+            return source.0;
         }
 
         #[typekin::text(
@@ -1565,15 +1601,17 @@ pub(crate) mod type_u8 {
     pub(crate) mod text {
         pub(crate) type u8 = u16;
 
-        pub(crate) fn is_slug(text: &str) -> bool {
+        pub(crate) const fn is_slug(text: &str) -> bool {
             return !text.is_empty()
-                && text.bytes().all(|byte| byte.is_ascii_lowercase());
+                && crate::every_byte(text, const |byte| {
+                    byte.is_ascii_lowercase()
+                });
         }
 
-        pub(crate) struct Source(pub(crate) &'static str);
+        pub(crate) struct Source(pub(crate) String);
 
-        pub(crate) fn source_text(source: Source) -> String {
-            return String::from(source.0);
+        pub(crate) const fn source_text(source: Source) -> String {
+            return source.0;
         }
 
         #[typekin::text(
@@ -1625,15 +1663,17 @@ pub(crate) mod error_f {
     }
 
     pub(crate) mod text {
-        pub(crate) fn is_slug(text: &str) -> bool {
+        pub(crate) const fn is_slug(text: &str) -> bool {
             return !text.is_empty()
-                && text.bytes().all(|byte| byte.is_ascii_lowercase());
+                && crate::every_byte(text, const |byte| {
+                    byte.is_ascii_lowercase()
+                });
         }
 
-        pub(crate) struct Source(pub(crate) &'static str);
+        pub(crate) struct Source(pub(crate) String);
 
-        pub(crate) fn source_text(source: Source) -> String {
-            return String::from(source.0);
+        pub(crate) const fn source_text(source: Source) -> String {
+            return source.0;
         }
 
         #[typekin::text(
@@ -1685,15 +1725,17 @@ pub(crate) mod error_t {
     }
 
     pub(crate) mod text {
-        pub(crate) fn is_slug(text: &str) -> bool {
+        pub(crate) const fn is_slug(text: &str) -> bool {
             return !text.is_empty()
-                && text.bytes().all(|byte| byte.is_ascii_lowercase());
+                && crate::every_byte(text, const |byte| {
+                    byte.is_ascii_lowercase()
+                });
         }
 
-        pub(crate) struct Source(pub(crate) &'static str);
+        pub(crate) struct Source(pub(crate) String);
 
-        pub(crate) fn source_text(source: Source) -> String {
-            return String::from(source.0);
+        pub(crate) const fn source_text(source: Source) -> String {
+            return source.0;
         }
 
         #[typekin::text(
@@ -1745,15 +1787,17 @@ pub(crate) mod error_seal {
     }
 
     pub(crate) mod text {
-        pub(crate) fn is_slug(text: &str) -> bool {
+        pub(crate) const fn is_slug(text: &str) -> bool {
             return !text.is_empty()
-                && text.bytes().all(|byte| byte.is_ascii_lowercase());
+                && crate::every_byte(text, const |byte| {
+                    byte.is_ascii_lowercase()
+                });
         }
 
-        pub(crate) struct Source(pub(crate) &'static str);
+        pub(crate) struct Source(pub(crate) String);
 
-        pub(crate) fn source_text(source: Source) -> String {
-            return String::from(source.0);
+        pub(crate) const fn source_text(source: Source) -> String {
+            return source.0;
         }
 
         #[typekin::text(
@@ -2017,9 +2061,11 @@ pub(crate) mod caller_items {
         pub(crate) const value: u8 = 3;
         pub(crate) static raw: u8 = 3;
 
-        pub(crate) fn is_slug(text: &str) -> bool {
+        pub(crate) const fn is_slug(text: &str) -> bool {
             return !text.is_empty()
-                && text.bytes().all(|byte| byte.is_ascii_lowercase());
+                && crate::every_byte(text, const |byte| {
+                    byte.is_ascii_lowercase()
+                });
         }
 
         #[typekin::text(domain = self::is_slug(_), with = serde)]

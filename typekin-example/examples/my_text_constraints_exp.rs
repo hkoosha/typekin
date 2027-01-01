@@ -1,6 +1,8 @@
 // Expanded by `just expand`: generated code as source, which lints
 // typekin's macro output is exempt from would otherwise reach.
 #![allow(clippy::all, unused, non_shorthand_field_patterns)]
+#![cfg_attr(feature = "nightly", feature(const_destruct, const_trait_impl))]
+
 use typekin::prelude::*;
 
 #[doc(hidden)]
@@ -479,7 +481,7 @@ mod __display_name {
             }
         }
         impl typekin::proof::TextKin for DisplayName {
-            const DOMAIN: typekin::proof::TextDomain<Self> = unsafe {
+            const DOMAIN: typekin::proof::TextDomain<Self> =
                 typekin::proof::TextDomain::<DisplayName>::new(
                     typekin::proof::TextOwner::String,
                 )
@@ -495,9 +497,7 @@ mod __display_name {
                 .with_domain_dsl(
                     "len = 3..=30, chars = [ascii_alphanumeric, ' ', '-', '_']",
                 )
-                .with_declaration(12431704338020390707u64)
-                .vouched()
-            };
+                .with_declaration(12431704338020390707u64);
         }
         impl DisplayName {
             #[doc(hidden)]
@@ -1506,8 +1506,8 @@ mod __label {
         ::core::cmp::PartialOrd,
         ::core::cmp::Ord,
     )]
-    #[doc = " Every `DisplayName` is a `Label`, and `unsafe = allow` lets it vouch"]
-    #[doc = " for that: the construction skips validation."]
+    #[doc = " Every `DisplayName` is a `Label`. With typekin\'s `unsafe` feature it"]
+    #[doc = " vouches for that, and the construction skips validation."]
     pub struct Label(String);
 
     #[doc(hidden)]

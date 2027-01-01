@@ -21,7 +21,7 @@ impl NormalXid {
 
 /// `XLogRecPtr` as a position; `InvalidXLogRecPtr` (0) is excluded.
 #[typekin::integral(
-    konst = none,
+    konst = false,
     profile = [sequential, point],
     domain = 1..,
     produce = Self::distance(_) -> WalBytes,
@@ -34,7 +34,7 @@ impl NormalXid {
 pub struct Lsn(u64);
 
 /// A byte distance in the WAL stream.
-#[typekin::sequential(konst = none)]
+#[typekin::sequential(konst = false)]
 pub struct WalBytes(u64);
 
 impl Lsn {
@@ -161,7 +161,7 @@ pub enum Infomask {
 pub struct Oid<K: Catalog>(u32);
 
 /// Planner selectivity: a probability.
-#[typekin::ieee_float(konst = none, domain = 0.0..=1.0)]
+#[typekin::ieee_float(konst = false, domain = 0.0..=1.0)]
 pub struct Selectivity(f64);
 
 impl Selectivity {

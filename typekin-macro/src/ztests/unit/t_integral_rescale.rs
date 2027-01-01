@@ -119,25 +119,20 @@ mod rescale_diagnostics {
     }
 
     #[test]
-    fn self_friend_is_rejected() {
-        let config = "friend = Rescale for Self";
-        let error = error(config, SOURCE);
+    fn the_type_itself_is_rejected() {
+        for name in [
+            "Percent",
+            "Self",
+        ] {
+            let config = format!("friend = Rescale for {name}");
+            let error = error(&config, SOURCE);
 
-        assert_eq!(
-            error,
-            "a type rescales onto itself unchanged; remove this friend"
-        );
-    }
-
-    #[test]
-    fn own_name_friend_is_rejected() {
-        let config = "friend = Rescale for Percent";
-        let error = error(config, SOURCE);
-
-        assert_eq!(
-            error,
-            "a type rescales onto itself unchanged; remove this friend"
-        );
+            assert_eq!(
+                error,
+                "a type rescales onto itself unchanged; remove this friend",
+                "{config}",
+            );
+        }
     }
 
     #[test]

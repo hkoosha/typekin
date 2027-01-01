@@ -1,8 +1,9 @@
 //! Things that several kinds of types need. From top to bottom:
 //!
 //! - [`Named`]: words that you can write in the attribute, such as
-//!   `storage = enum`.
-//! - [`Konst`]: what can be `const`, depending on your version of Rust.
+//!   `math = core`.
+//! - [`NIGHTLY`], [`UNSAFE`]: what the Cargo features allow.
+//! - [`Konst`]: what can be `const`.
 //! - [`FnAttrs`], [`ScopeLint`]: attributes of the generated code.
 //! - [`Failure`], [`Messages`]: the text of all error messages.
 //! - [`ErrorEnum`]: the error types.
@@ -12,7 +13,6 @@
 
 use std::cmp::Ordering;
 use std::collections::BTreeSet;
-use std::sync::LazyLock;
 
 use proc_macro2::{
     Ident,
@@ -34,6 +34,7 @@ use syn::punctuated::Punctuated;
 use syn::spanned::Spanned;
 use syn::{
     Attribute,
+    LitBool,
     Path,
     Token,
     Type,
@@ -193,7 +194,7 @@ fn expected_choice<T: Named>() -> String {
     };
 }
 
-/// Reads one of the names. Keywords work too, such as in `storage = enum`.
+/// Reads one of the names. Keywords work too.
 pub(crate) fn parse_choice<T: Named>(input: ParseStream) -> syn::Result<T> {
     let span = input.span();
     let name = input.call(Ident::parse_any).ok();
@@ -211,8 +212,36 @@ pub(crate) fn parse_spanned_choice<T: Named>(
     return Ok((parse_choice(input)?, span));
 }
 
-/// Something that may be `const`. It depends on your version of Rust (ADR
-/// 0010).
+/// Whether the generated code may use what only a nightly compiler has: the
+/// Cargo feature `nightly` (ADR 0010). Cargo features count for every type of
+/// the build.
+pub(crate) const NIGHTLY: bool = cfg!(feature = "nightly");
+
+/// Whether the generated code may use `unsafe` where that makes it faster (ADR
+/// 0011): the Cargo feature `unsafe`, unless `TYPEKIN_NO_UNSAFE` forbids it.
+pub(crate) const UNSAFE: bool = cfg!(feature = "unsafe") && !NO_UNSAFE;
+
+/// Whether the variable `TYPEKIN_NO_UNSAFE` is on. That wins over the feature.
+/// rustc records that it read the variable, so Cargo notices when it changes.
+pub(crate) const NO_UNSAFE: bool =
+    forbids_unsafe(option_env!("TYPEKIN_NO_UNSAFE"));
+
+/// Whether this value of `TYPEKIN_NO_UNSAFE` forbids `unsafe`. An unknown value
+/// stops the build of this crate.
+#[testable]
+const fn forbids_unsafe(value: Option<&str>) -> bool {
+    let Some(value) = value
+    else {
+        return false;
+    };
+    return match value.as_bytes() {
+        b"0" => false,
+        b"1" => true,
+        _ => panic!("TYPEKIN_NO_UNSAFE must be unset, 0 or 1"),
+    };
+}
+
+/// Something that may be `const`. Some of it only works in nightly (ADR 0010).
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub(crate) enum Konsts {
     Add,
@@ -228,7 +257,6 @@ pub(crate) enum Konsts {
     Eq,
     Friendship,
     From,
-    Funnel,
     Into,
     Iterator,
     Map,
@@ -257,7 +285,7 @@ pub(crate) enum Konsts {
     Xor,
 }
 
-/// The first version of Rust in which it works.
+/// What it needs to be `const`.
 struct KonstRow {
     konst: Konsts,
     since: Konst,
@@ -266,15 +294,18 @@ struct KonstRow {
 impl KonstRow {
     /// Only in nightly.
     const fn nightly(konst: Konsts) -> Self {
-        return Self::since(konst, Konst::Nightly);
+        return Self {
+            konst,
+            since: Konst::Nightly,
+        };
     }
 
-    /// From this version on.
-    const fn since(
-        konst: Konsts,
-        since: Konst,
-    ) -> Self {
-        return Self { konst, since };
+    /// In every version of Rust that typekin supports.
+    const fn stable(konst: Konsts) -> Self {
+        return Self {
+            konst,
+            since: Konst::Stable,
+        };
     }
 }
 
@@ -287,14 +318,13 @@ impl Konsts {
         KonstRow::nightly(Self::Clone),
         KonstRow::nightly(Self::Comparison),
         KonstRow::nightly(Self::Conversion),
-        KonstRow::since(Self::CoreFloat, Konst::Stable1_97),
-        KonstRow::since(Self::CoreInt, Konst::Stable1_97),
+        KonstRow::stable(Self::CoreFloat),
+        KonstRow::stable(Self::CoreInt),
         KonstRow::nightly(Self::Default),
         KonstRow::nightly(Self::Div),
         KonstRow::nightly(Self::Eq),
         KonstRow::nightly(Self::Friendship),
         KonstRow::nightly(Self::From),
-        KonstRow::since(Self::Funnel, Konst::Stable1_101),
         KonstRow::nightly(Self::Into),
         KonstRow::nightly(Self::Iterator),
         KonstRow::nightly(Self::Map),
@@ -313,79 +343,47 @@ impl Konsts {
         KonstRow::nightly(Self::Shr),
         KonstRow::nightly(Self::Sub),
         KonstRow::nightly(Self::Text),
-        KonstRow::since(Self::TextAccess, Konst::Stable1_97),
+        KonstRow::stable(Self::TextAccess),
         KonstRow::nightly(Self::TotalCmp),
         KonstRow::nightly(Self::TryInto),
-        KonstRow::since(Self::TryMake, Konst::Stable1_97),
+        KonstRow::stable(Self::TryMake),
         KonstRow::nightly(Self::UnsignedBigint),
-        KonstRow::since(Self::Value, Konst::Stable1_97),
+        KonstRow::stable(Self::Value),
         KonstRow::nightly(Self::Xor),
     ];
 }
 
 assert_in_order!(Konsts::ROWS, konst);
 
-/// The setting `konst`: which version of Rust the `const` functions must work
-/// with. From the oldest to the newest. If you don't set it, typekin uses the
-/// oldest version that it supports.
+/// How much of a type is `const`. With `konst = false` it is `None`. Otherwise
+/// the Cargo feature `nightly` decides.
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub(crate) enum Konst {
     None,
-    Stable1_97,
-    Stable1_101,
+    /// What the oldest version of Rust that typekin supports can do.
+    Stable,
     Nightly,
 }
 
-impl Named for Konst {
-    const TABLE: &'static [(Self, &'static str)] = &[
-        (Self::None, "none"),
-        (Self::Stable1_97, "stable_1_97"),
-        (Self::Stable1_101, "stable_1_101"),
-        (Self::Nightly, "nightly"),
-    ];
-
-    fn index(self) -> usize {
-        return self as usize;
-    }
-}
-
-assert_in_order!(Konst::TABLE, 0);
-
 impl Default for Konst {
     fn default() -> Self {
-        // Cargo sets this for typekin and not for your crate.
-        static DEFAULT: LazyLock<Konst> = LazyLock::new(|| {
-            let mut parts = env!("CARGO_PKG_RUST_VERSION").split('.');
-            let mut number = || parts.next().unwrap().parse::<u32>().unwrap();
-            return Konst::for_rust((number(), number()));
-        });
-        return *DEFAULT;
+        return match NIGHTLY {
+            true => Self::Nightly,
+            false => Self::Stable,
+        };
     }
 }
 
 impl Parse for Konst {
     fn parse(input: ParseStream) -> syn::Result<Self> {
-        return parse_choice(input);
+        return Ok(match input.parse::<LitBool>()?.value {
+            true => Self::default(),
+            false => Self::None,
+        });
     }
 }
 
 impl Konst {
-    /// The setting for a version of Rust: the newest one that is not newer than
-    /// it.
-    #[testable]
-    fn for_rust(version: (u32, u32)) -> Self {
-        return Self::TABLE
-            .iter()
-            .rev()
-            .find_map(|&(level, name)| {
-                let suffix = name.strip_prefix("stable_")?;
-                let (major, minor) = suffix.split_once('_').unwrap();
-                let minimum = (major.parse().unwrap(), minor.parse().unwrap());
-                return (minimum <= version).then_some(level);
-            })
-            .expect("typekin MSRV must support a registered konst level");
-    }
-
     /// Whether one of these can be `const`. If you need all of them, ask for
     /// each one separately.
     pub(crate) fn enables(
@@ -398,7 +396,7 @@ impl Konst {
     }
 
     /// `[const]`, or nothing. For bounds: `T: [const] Add`.
-    pub(crate) fn bonst(is_const: bool) -> Option<TokenStream> {
+    pub(crate) fn maybe_const(is_const: bool) -> Option<TokenStream> {
         return is_const.then(|| quote! { [const] });
     }
 
@@ -418,9 +416,9 @@ impl Konst {
         is_const: bool,
         bound: TokenStream,
     ) -> TokenStream {
-        let bonst = Self::bonst(is_const);
+        let maybe_const = Self::maybe_const(is_const);
         let destruct = Self::destruct(is_const);
-        return quote! { #bonst #bound #destruct };
+        return quote! { #maybe_const #bound #destruct };
     }
 
     /// The derive for `Clone`.
@@ -557,7 +555,7 @@ pub(crate) enum ScopeLint {
     /// Your type can have the same name as a generated function, such as
     /// `make`.
     SelfNamedConstructors,
-    /// With `konst = nightly`, the code uses functions that older versions
+    /// With the feature `nightly`, the code uses functions that older versions
     /// don't have.
     IncompatibleMsrv,
     /// A proof that fails is a `panic!` inside of a constant.
@@ -712,7 +710,7 @@ pub(crate) enum Failure {
     DivisionByZero,
     /// A `NonZero` can't store 0.
     Zero,
-    /// The storage can't hold the value, for example with `storage = enum`.
+    /// The storage can't hold the value, for example with `enum_storage`.
     Unstorable,
     /// The result of `+` for text is invalid.
     TextAdd,
@@ -2120,9 +2118,7 @@ pub(crate) enum Key {
     Seal,
     Serde,
     Std,
-    Storage,
     Tree,
-    Unsafe,
     Value,
     ValueName,
     With,
@@ -2159,9 +2155,7 @@ impl Named for Key {
         (Self::Seal, "seal"),
         (Self::Serde, "serde"),
         (Self::Std, "std"),
-        (Self::Storage, "storage"),
         (Self::Tree, "tree"),
-        (Self::Unsafe, "unsafe"),
         (Self::Value, "value"),
         (Self::ValueName, "value_name"),
         (Self::With, "with"),
@@ -2204,11 +2198,6 @@ const REJECTIONS: &[(Site, Key, &str)] = &[
         Site::Nested,
         Key::Tree,
         "bitflag integral configuration does not support tree",
-    ),
-    (
-        Site::Nested,
-        Key::Unsafe,
-        "unsafe belongs on the bitflag root, not in integral = [..]",
     ),
     (
         Site::Nested,

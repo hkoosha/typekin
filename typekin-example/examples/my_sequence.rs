@@ -8,20 +8,20 @@ trait MakerSeal {}
 /// `point - point` is generated and gives an offset; `point + offset` has
 /// another output, so it is written by hand below.
 #[typekin::integral(
-    konst = none,
+    konst = false,
     overlay = [circular, point],
     produce = Self::into_offset(_) -> SeqOffset<D>,
 )]
 struct SeqPoint<D: Direction>(u32);
 
-#[typekin::delta(konst = none)]
+#[typekin::delta(konst = false)]
 struct SeqOffset<D: Direction>(i32);
 
-#[typekin::wrapping(konst = none)]
+#[typekin::wrapping(konst = false)]
 struct WrappingCounter(u32);
 
 #[typekin::wrapping(
-    konst = none,
+    konst = false,
     domain = 1..,
 )]
 struct NonZeroSerial(u32);

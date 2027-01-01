@@ -1,5 +1,7 @@
 //! The conversions that `bench.py` measures: a `Rescale` friend's, as the macro
-//! writes it, and the same calculated in `u128`.
+//! writes it, and the same calculated in `u128`. It is built with typekin's
+//! `unsafe` feature, where a friend's range is trusted, and without it, where
+//! each conversion checks it.
 
 #![allow(dead_code)]
 
@@ -16,6 +18,8 @@ use typekin::proof::internal::hot::{
     Scale,
 };
 
+/// Whether conversions trust that the source is in its domain.
+const TRUSTED: bool = cfg!(feature = "unsafe");
 const ROUNDS: usize = 45;
 const PASSES: usize = 100;
 
@@ -86,44 +90,31 @@ macro_rules! cases {
             };
             const SIGNED: bool = <$target>::MIN != 0;
 
-            /// Reads tell the compiler the range.
-            #[typekin::integral(domain = $($from)+, unsafe = allow)]
-            pub(super) struct Trusted($source);
+            #[typekin::integral(domain = $($from)+, overlay = plain_storage)]
+            pub(super) struct Source($source);
 
-            /// Conversions check the range.
-            #[typekin::integral(domain = $($from)+, unsafe = deny)]
-            pub(super) struct Checked($source);
-
-            /// `deny`, because the enum storage of `allow` limits the result
-            /// once more, which the `u128` variants don't.
+            /// An enum would limit the result once more, which the `u128`
+            /// variants don't.
             #[typekin::integral(
                 domain = $($onto)+,
-                unsafe = deny,
-                friend = [Rescale for Trusted, Rescale for Checked],
+                overlay = plain_storage,
+                friend = Rescale for Source,
             )]
             pub(super) struct Target($target);
 
             #[inline(always)]
-            fn trusted_u128(value: Trusted) -> $target {
-                return unknown_u128(value.raw());
-            }
-
-            #[inline(always)]
-            fn trusted_exact(value: Trusted) -> $target {
-                return Target::rescale(value).raw();
-            }
-
-            #[inline(always)]
-            fn checked_u128(value: Checked) -> $target {
+            fn friend_u128(value: Source) -> $target {
                 let value = value.raw();
-                if (value as u128).wrapping_sub(FROM.least) > FROM.span {
+                if !TRUSTED
+                    && (value as u128).wrapping_sub(FROM.least) > FROM.span
+                {
                     outside()
                 }
                 return unknown_u128(value);
             }
 
             #[inline(always)]
-            fn checked_exact(value: Checked) -> $target {
+            fn friend_exact(value: Source) -> $target {
                 return Target::rescale(value).raw();
             }
 
@@ -160,39 +151,33 @@ macro_rules! cases {
             /// Every way gives the same result.
             pub(super) fn verify() {
                 for value in inputs() {
-                    let trusted = Trusted::try_make(value).unwrap();
-                    let checked = Checked::try_make(value).unwrap();
+                    let source = Source::try_make(value).unwrap();
                     let got = [
-                        trusted_u128(trusted),
-                        trusted_exact(trusted),
-                        checked_u128(checked),
-                        checked_exact(checked),
+                        friend_u128(source),
+                        friend_exact(source),
                         unknown_exact(value),
                     ];
                     let case = stringify!($case);
-                    assert_eq!(got, [unknown_u128(value); 5], "{case}: {value}");
+                    assert_eq!(got, [unknown_u128(value); 3], "{case}: {value}");
                 }
             }
 
             pub(super) fn add(works: &mut Vec<Work>) {
                 let case = stringify!($case);
-                timed_trusted_u128::add(case, works);
-                timed_trusted_exact::add(case, works);
-                timed_checked_u128::add(case, works);
-                timed_checked_exact::add(case, works);
-                timed_unknown_u128::add(case, works);
-                timed_unknown_exact::add(case, works);
+                timed_friend_u128::add(case, works);
+                timed_friend_exact::add(case, works);
+                // These are the same in both builds.
+                if !TRUSTED {
+                    timed_unknown_u128::add(case, works);
+                    timed_unknown_exact::add(case, works);
+                }
             }
 
             timed! {
-                timed_trusted_u128: trusted_u128(Trusted) -> $target,
-                    |it| Trusted::try_make(it).unwrap();
-                timed_trusted_exact: trusted_exact(Trusted) -> $target,
-                    |it| Trusted::try_make(it).unwrap();
-                timed_checked_u128: checked_u128(Checked) -> $target,
-                    |it| Checked::try_make(it).unwrap();
-                timed_checked_exact: checked_exact(Checked) -> $target,
-                    |it| Checked::try_make(it).unwrap();
+                timed_friend_u128: friend_u128(Source) -> $target,
+                    |it| Source::try_make(it).unwrap();
+                timed_friend_exact: friend_exact(Source) -> $target,
+                    |it| Source::try_make(it).unwrap();
                 timed_unknown_u128: unknown_u128($source) -> $target, |it| it;
                 timed_unknown_exact: unknown_exact($source) -> $target, |it| it;
             }

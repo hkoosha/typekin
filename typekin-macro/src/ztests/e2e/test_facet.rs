@@ -76,7 +76,7 @@ mod base {
 mod layout {
     #[test]
     fn generic_layout_uses_the_narrow_storage_primitive() {
-        #[typekin::integral(domain = ..=100, storage = narrow, with = external)]
+        #[typekin::integral(domain = ..=100, overlay = narrow_storage, with = external)]
         struct Percent<T>(u64);
 
         const VALUE: Percent<String> = match Percent::try_make(100) {

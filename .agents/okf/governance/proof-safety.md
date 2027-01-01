@@ -1,7 +1,7 @@
 ---
 type: governance
 title: "Proof and storage safety"
-description: "Trust boundaries, permitted unsafe forms, deny behavior and evidence."
+description: "Trust boundaries, permitted unsafe forms, safe builds and evidence."
 sources:
   - resource: "typekin integral storage, shared unsafe emission, proof engines and ADRs 0005, 0011, 0012 and 0026"
 ---
@@ -18,15 +18,15 @@ A false proof can make safe generated code unsound. State what permits skipping 
   callback result. For U2 exclude zero after encoding at every width. For U3 prove the mathematical result fits before
   wrapping (ADR 0005, E13); closure of the wrapped result does not suffice. For U5 and U6 establish that the entire
   write lies in the represented interval before any narrowing cast. `NonZero` storage lends its raw value
-  safely (U7 is retired, ADR 0011). `deny` does not revoke a different source's U8 promise.
+  safely (U7 is retired, ADR 0011). A safe build does not revoke the U8 promise of a handwritten source.
 
 ## Unsafe forms
 
-- `unsafe = allow | deny` (type-wide, default `deny`) decides whether generated code uses `unsafe` where no safe
+- The Cargo feature `unsafe` (off by default, for the whole build) decides whether generated code uses `unsafe` where no safe
   form gives the same code: U1 `assert_unchecked` of the hull on reads of private fields, U2 `NonZero::new_unchecked` after validation,
   U3 `unchecked_add/sub/mul` for proven operations (U4 is a rejected form, ADR 0011), U5 enum storage built by a range
   test and `transmute` (narrow storage's enum by a cast and `transmute` after validation), U6 pattern-type storage
-  written and read by `transmute` after validation (`storage = pattern`), U8 the `unsafe` builder
+  written and read by `transmute` after validation (`pattern_storage`), U8 the `unsafe` builder
   `vouched()` in the type's `IntKin`/`FloatKin`/`TextKin` constant, so targets trust the type's published domain (ADR
   0026). Each form keeps a `debug_assert!` of its assumption (U8: the verified forms). U1, rewritten storage, U3, and
   `proven` with every check a proof removes need a value field the type owns (`Cfg::owns_value`: private, hidden,
@@ -35,16 +35,16 @@ A false proof can make safe generated code unsound. State what permits skipping 
 
 ## Safe output and proof obligations
 
-`deny`, the default, publishes an unvouched domain instead of U8 and keeps the output fully safe
+Without the feature, the output publishes an unvouched domain instead of U8 and is fully safe
 (`NonZeroX::new`/`get()`, no unchecked arithmetic, no read assumption, enum storage by a `match`, narrow storage as the
 plain narrow primitive without its enum, no pattern storage (an error)); validated construction rejects
 `NonZeroX::new`'s `None` with the invalid values. Every generated `unsafe` block goes through
 `machinery::lib::unsafe_block`, which writes the keyword and braces at the annotated type's name, so rustc's
-`unsafe_code` lint reports it there and a `#![forbid(unsafe_code)]` consumer rejects a type that allows it; never emit
+`unsafe_code` lint reports it there and a `#![forbid(unsafe_code)]` consumer rejects the type; never emit
 `unsafe` another way, and never `allow(unsafe_code)`. An unsound proof or a wrong storage hull is undefined behavior
-under `allow`: the prover and the facts the forms assume are verified once in `src/ztests/unit/t_domain_prover.rs`, and
+with the feature: the prover and the facts the forms assume are verified once in `src/ztests/unit/t_domain_prover.rs`, and
 the enumeration over callbacks in `typekin-proof`'s `src/ztests/unit/t_closure.rs` (ADR 0005); keep those sweeps, their
 reference evaluators, the Miri tests, and the operator sweep (`test_proof_sweep_slow.rs`) passing. The `STORAGE`
 assembly case pins why U5 exists (`STORAGE_MATCH_OPERATIONS`).
 
-See [configuration](configuration.md#unsafe-code-precedence) for the kill switch, manifest and per-type precedence. Use [proof sweeps and Miri](../commands.md) for safety and [assembly comparisons](assembly.md) for codegen claims.
+See [configuration](configuration.md#unsafe-code-precedence) for the feature and the variable that overrides it. Use [proof sweeps and Miri](../commands.md) for safety and [assembly comparisons](assembly.md) for codegen claims.

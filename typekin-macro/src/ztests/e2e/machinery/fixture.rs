@@ -68,12 +68,28 @@ pub struct Fixture {
     /// `--target`; the host when `None`.
     pub target: Option<&'static str>,
     /// Crate-level lines before the cases: `#![...]` and `extern crate`.
+    /// [`NIGHTLY_GATES`] come on their own.
     pub header: &'static str,
-    /// Features of `typekin`: `facet` for `typekin::facet`.
+    /// Features of `typekin`: `facet` for `typekin::facet`. They count for
+    /// every typekin type of the build, those of `dependencies` included.
     pub features: &'static [&'static str],
     /// `[dependencies]` lines besides `typekin`.
     pub dependencies: &'static str,
 }
+
+/// The Rust features that a crate needs for what typekin's `nightly` feature
+/// generates by default. A fixture with that feature gets them.
+pub const NIGHTLY_GATES: &str = "#![feature(
+    const_clone,
+    const_cmp,
+    const_convert,
+    const_destruct,
+    const_ops,
+    const_trait_impl,
+    const_unsigned_bigint_helpers,
+    derive_const,
+)]
+";
 
 /// A module of a fixture crate that must compile.
 pub struct Case {
@@ -222,14 +238,16 @@ pub fn nightly_toolchain() -> String {
 }
 
 /// Strip caller flags: `-Zmacro-backtrace` moves a const panic's diagnostic
-/// into `core`, and other flags could change the code under comparison.
+/// into `core`, and other flags could change the code under comparison. So
+/// could `TYPEKIN_NO_UNSAFE`, which overrides the crate's own features.
 #[must_use]
 pub fn fixture_cargo() -> Command {
     let mut command = Command::new("cargo");
     command
         .env_remove("RUSTFLAGS")
         .env_remove("CARGO_ENCODED_RUSTFLAGS")
-        .env_remove("CARGO_BUILD_RUSTFLAGS");
+        .env_remove("CARGO_BUILD_RUSTFLAGS")
+        .env_remove("TYPEKIN_NO_UNSAFE");
     return command;
 }
 
@@ -422,7 +440,11 @@ fn run(
     subcommand: &[&str],
     env: &[(&str, Option<&str>)],
 ) -> Checked {
-    let mut source = String::from(fixture.header);
+    let mut source = match fixture.features.contains(&"nightly") {
+        true => String::from(NIGHTLY_GATES),
+        false => String::new(),
+    };
+    source.push_str(fixture.header);
     if !source.ends_with('\n') {
         source.push('\n');
     }

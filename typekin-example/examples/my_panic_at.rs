@@ -1,15 +1,15 @@
 #[typekin::integral(
-    konst = none,
+    konst = false,
     overlay = checked,
     domain = 1..=100,
 )]
 struct Percent(u8);
 
-#[typekin::integral(konst = none, overlay = checked)]
+#[typekin::integral(konst = false, overlay = checked)]
 struct Count(u8);
 
 #[typekin::integral(
-    konst = none,
+    konst = false,
     overlay = checked,
     domain = ..=1000,
     friend = Within for Percent,

@@ -16,7 +16,7 @@ sources:
   constness groups (`Konsts`), capabilities (`Capability`), overlays (`OverlayKind`), attribute keys (`Key`), primitive
   types (`N`, `F`), and operators. Its text lives in one row table and nowhere else: `Named::TABLE` rows of
   `(variant, text)` with the default `name()` and `of()` (`machinery::lib::Named`; callers import the trait), `FlagRow`
-  rows for a flag enum (name and default), `KonstRow` rows for `Konsts` (the earliest supporting level). Each table
+  rows for a flag enum (name and default), `KonstRow` rows for `Konsts` (`stable` or `nightly`). Each table
   keeps one compile-time assertion that row `i` holds variant `i`, so a new name is a variant plus its row. Convert user
   input with `of()` (a single-word value: `parse_choice`) once at the parse boundary and work with the enum afterwards;
   never compare an `Ident`'s `to_string()` or a `&str` against a literal in logic. A lone name used in one or two places
@@ -33,7 +33,8 @@ sources:
   - an operator: an `OpSpec` row in `OPS`, its `NumericFlag::of_op` arm, and its flag and `Konsts` variants;
   - an integral or float forward: a `CoreFwd` row, not a new `quote!` block;
   - an overlay: a `OverlayKind` variant with its name and `OverlaySpec` rows;
-  - a storage kind: a `Base` arm of `StoragePlan`, the only path that reads or writes the value field;
+  - a storage kind: a `Storage` variant, its overlay (a `stored(..)` row), and a `Base` arm of `StoragePlan`, the only
+    path that reads or writes the value field;
   - a constructor: a call of `Maker::construction` (`Validation::construct`) with its `Check` and `OnInvalid`, not a
     hand-written check.
 

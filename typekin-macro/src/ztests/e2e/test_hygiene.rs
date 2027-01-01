@@ -2,6 +2,8 @@
 //! the types they declare work: each test touches every family its row
 //! declares.
 
+use typekin::prelude::*;
+
 use crate::fx_hygiene::*;
 
 /// Types named like a generic parameter or a protocol trait.

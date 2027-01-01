@@ -20,12 +20,14 @@ sources:
   overlay that set the later of the two (a counter API with circular arithmetic). An empty list inherits defaults;
   `int` actively selects primitive arithmetic and restores the full operator set. `sequential` checks overflow in every
   build. `wrapping` wraps with linear ordering; `circular` and `delta` wrap without it. Arithmetic does not change
-  storage. `point`, `limit`, and `nominal` inherit arithmetic; `nominal` keeps identity (construction, `raw()`, `Eq`,
+  storage, and a [storage overlay](storage.md#representation-selection) (`niche_storage`, …) changes only storage, in
+  any position; of several, the last wins. `point`, `limit`, and `nominal` inherit arithmetic; `nominal` keeps identity (construction, `raw()`, `Eq`,
   `Hash`). Only the effective `circular` arithmetic has `precedes`, not `delta`. Circular values keep representation
   conversions but cannot have linear ordering, counter operations, or `Step`.
   Which operators, `map`, the counter API, the clamping constructors, and `range` exist is the overlays' alone (ADR
   0014): their flags are overlay-only flags, which `with`/`without` cannot name; each `OverlaySpec` row gives every flag
   its say (on, off, or none).
+- `Overlays::beyond_storage` finds the first overlay that is more than a storage choice, for sites that take only those.
 
 ## Saturation and clamping
 
@@ -69,7 +71,7 @@ sources:
 
 - The `checked` overlay (ADR 0008) sets `PanicAt::Nothing`: generated code reports failures rather than panicking.
   It selects no arithmetic and its position in the list does not affect reporting. Bitflag's `integral = [..]` takes
-  no overlay. Reporting operators return `Result<T, Option<Raw>>` (`error = Name`: `Result<T, Name>`)
+  only storage overlays. Reporting operators return `Result<T, Option<Raw>>` (`error = Name`: `Result<T, Name>`)
   through `or_err(Option<Raw>)` (`Some(raw)` invalid, `None` no result). `Maker::compute` checks failures in every
   build, including primitive and sequential overflow, division by zero, and ordinary signed `MIN / -1`. Wrapping still
   wraps. Validate ordinary `Self` results without optional closure proofs; saturation proves validity by construction

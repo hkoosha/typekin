@@ -3,6 +3,8 @@
 
 use std::marker::PhantomData;
 
+use typekin::prelude::*;
+
 use crate::fx_hide::*;
 use crate::*;
 

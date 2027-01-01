@@ -54,15 +54,22 @@ mod integral {
     }
 
     #[test]
-    fn error_named_like_the_parse_error_fails_at_the_name() {
-        assert_eq!(
-            integral(
-                "domain = 1..=9, error = LevelParseError",
-                "LevelParseError"
-            ),
-            "`LevelParseError` is also the name of an item typekin generates \
-            beside `Level`; choose another name",
-        );
+    fn error_named_like_a_generated_item_fails_at_the_name() {
+        for name in [
+            "LevelItems",
+            "LevelParseError",
+        ] {
+            let config = format!("domain = 1..=9, error = {name}");
+
+            assert_eq!(
+                integral(&config, name),
+                format!(
+                    "`{name}` is also the name of an item typekin generates beside \
+                    `Level`; choose another name"
+                ),
+                "{config}",
+            );
+        }
     }
 
     #[test]
@@ -70,15 +77,6 @@ mod integral {
         assert_eq!(
             integral("domain = 1..=9, error = Level", "Level"),
             "`Level` is the name of the type itself; choose another name",
-        );
-    }
-
-    #[test]
-    fn error_named_like_the_carrier_fails_at_the_name() {
-        assert_eq!(
-            integral("domain = 1..=9, error = LevelItems", "LevelItems"),
-            "`LevelItems` is also the name of an item typekin generates \
-            beside `Level`; choose another name",
         );
     }
 
@@ -95,7 +93,8 @@ mod integral {
     /// generated one keeps its `__`, here the storage enum.
     #[test]
     fn error_named_like_the_storage_enum_keeps_it_reserved() {
-        let config = "domain = 1..=9, error = LevelStorage, unsafe = allow";
+        let config =
+            "domain = 1..=9, error = LevelStorage, overlay = enum_storage";
         let config = syn::parse_str::<Cfg>(config).unwrap();
         let item = syn::parse_str::<ItemStruct>("struct Level(u8);").unwrap();
         let expansion = ekran(Box::new(config), item);

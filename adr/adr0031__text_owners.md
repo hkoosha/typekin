@@ -55,6 +55,6 @@ characters remain useful (ADR 0025).
 
 ## Consequences
 
-Changing the field type changes the public API. It can also change which operations are constant at a given compiler
-baseline (ADR 0010). Reading a string needs only a borrow; fallible construction also has to dispose of the owner on
-rejection. Even a compile-time check of a literal does not supply an allocation for its bytes (ADR 0034).
+Changing the field type changes the public API. It can also change which operations are constant on a given compiler
+(ADR 0010). Reading a string needs only a borrow; fallible construction also has to dispose of the owner on rejection.
+Even a compile-time check of a literal does not supply an allocation for its bytes (ADR 0034).

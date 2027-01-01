@@ -4,6 +4,20 @@
 //! Counters only step by one: `FIRST`, `next`, `saturating_next`, and
 //! `checked_next`, with linear ordering and no arithmetic operators.
 
+#![cfg_attr(
+    feature = "nightly",
+    feature(
+        const_clone,
+        const_cmp,
+        const_convert,
+        const_destruct,
+        const_trait_impl,
+        derive_const
+    )
+)]
+
+use typekin::prelude::*;
+
 #[doc(hidden)]
 mod __control_revision {
     #[repr(transparent)]
@@ -1313,6 +1327,8 @@ fn main() {
     // Rejected by the types: `first + 1u64`, `second - first`, `-first`.
     assert!(first < second);
     assert_eq!(second.raw(), 2);
+    // A jump has to name the raw value.
+    assert_eq!(second.map(|raw| raw + 8).raw(), 10);
     assert_eq!(size_of::<Option<ControlRevision>>(), size_of::<u64>());
     let newest = ControlRevision::try_make(u64::MAX).unwrap();
     assert_eq!(newest.checked_next(), None);

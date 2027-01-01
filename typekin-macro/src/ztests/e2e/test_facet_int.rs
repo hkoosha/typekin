@@ -376,6 +376,19 @@ mod inherent {
     }
 
     #[test]
+    fn non_const_ascii_escape_needs_its_trait() {
+        assert_no_method!(Byte, escape_ascii);
+    }
+}
+
+/// Without the facet crate's traits in scope, and without const traits: the
+/// `const` methods are inherent.
+#[cfg(all(test, not(feature = "nightly")))]
+mod stable_inherent {
+    use crate::fx_facet_int::*;
+    use crate::*;
+
+    #[test]
     fn stable_forwards_are_inherent_and_const() {
         const fn double(load: Load) -> Option<Load> {
             return load.checked_wrapping_add(load);
@@ -392,20 +405,6 @@ mod inherent {
         assert_eq!(double(load).map(Load::raw), Some(14));
         assert_eq!(double(Load::try_make(501).unwrap()), None);
         assert!(digit(Byte::make(b'7')));
-    }
-
-    #[test]
-    fn pinned_facet_validation_and_bit_count_are_inherent_and_const() {
-        const ONES: u32 = match PinnedLoad::try_make(7) {
-            Ok(load) => load.count_ones(),
-            Err(_) => panic!("valid load rejected"),
-        };
-        assert_eq!(ONES, 3);
-    }
-
-    #[test]
-    fn non_const_ascii_escape_needs_its_trait() {
-        assert_no_method!(Byte, escape_ascii);
     }
 
     #[test]
@@ -429,5 +428,34 @@ mod inherent {
         assert_eq!(SECOND.raw(), 2);
         assert_eq!(PAST, None);
         assert_eq!(CAPPED.raw(), 3);
+    }
+}
+
+/// With the feature `nightly` the facet crate's traits are `const`, so the
+/// shared methods work in constants.
+#[cfg(all(test, feature = "nightly"))]
+mod nightly {
+    use super::*;
+
+    #[test]
+    fn facet_forwards_are_const() {
+        const fn ones(load: Load) -> u32 {
+            return load.count_ones();
+        }
+        const fn narrow(load: Load) -> Result<u8, ()> {
+            return load.try_into_u8();
+        }
+
+        assert_eq!(ones(Load::try_make(7).unwrap()), 3);
+        assert_eq!(narrow(Load::try_make(256).unwrap()), Err(()));
+    }
+
+    #[test]
+    fn counter_methods_are_const() {
+        const SECOND: Ticket = Ticket::FIRST.next();
+        const PAST: Option<Ticket> = SECOND.next().checked_next();
+
+        assert_eq!(SECOND.raw(), 2);
+        assert_eq!(PAST, None);
     }
 }

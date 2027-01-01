@@ -2,16 +2,16 @@
 # The minimum-supported-Rust lane: small downstream consumers, each its own
 # crate (its own manifest and lock, so a dev-dependency of the workspace
 # cannot lend it a feature), checked with exactly the toolchain the
-# workspace declares as `rust-version`. Exercise omission and the explicit
-# pin both inline (no facet) and with the core-only facet. Also cover the
-# facet crate with `alloc` and `std`, and its Serde helpers beside the
-# consumer's own `serde`.
+# workspace declares as `rust-version`. They exercise the default `konst`
+# both inline (no facet) and with the core-only facet, the facet crate with
+# `alloc` and `std`, its Serde helpers beside the consumer's own `serde`, and
+# the `unsafe` feature, which needs no nightly compiler.
 #
 # Usage: xscript/msrv.sh [--install]   (--install only installs the toolchain)
 # Needs the toolchain installed (`rustup toolchain install 1.101.0`) and the
 # registry cache filled (it runs offline); it fails, never skips, otherwise.
 set -euo pipefail
-unset RUSTFLAGS CARGO_ENCODED_RUSTFLAGS CARGO_BUILD_RUSTFLAGS
+unset RUSTFLAGS CARGO_ENCODED_RUSTFLAGS CARGO_BUILD_RUSTFLAGS TYPEKIN_NO_UNSAFE
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 msrv="$(sed -n 's/^rust-version = "\(.*\)"$/\1/p' "$root/Cargo.toml")"
@@ -72,6 +72,7 @@ pub struct Tag(&'"'"'static str);
 const _: () = assert!(Port::DOMAIN.min().unwrap().raw() == 1);
 const _: u32 = percent!(10).into_u32();
 const _: u32 = port!(10).count_ones();
+const _: Port = port!(3).funnel_shl(port!(1), 1);
 const _: usize = tag!("tag").as_str().len();
 
 pub fn use_them(port: Port, percent: Percent) -> (u16, u16, f64) {
@@ -82,11 +83,6 @@ pub fn use_them(port: Port, percent: Percent) -> (u16, u16, f64) {
     return (port.raw(), byte.raw(), ratio.raw());
 }
 '
-# What the default level has over the pinned one.
-latest='
-pub const SHIFTED: Port = port!(3).funnel_shl(port!(1), 1);
-'
-pinned="${common// FACET/, konst = stable_1_97 FACET}"
 alloc='
 #[typekin::text(len = 1..=8, chars = ascii_lowercase FACET)]
 pub struct Name(String);
@@ -95,7 +91,7 @@ pub fn named(name: Name) -> usize {
     return name.as_str().len();
 }
 
-#[typekin::text(konst = stable_1_97 FACET)]
+#[typekin::text(std = true FACET)]
 pub struct Note(String);
 
 // Move the owner into the result without borrowing or dropping it.
@@ -106,6 +102,14 @@ pub const fn wrap_note(text: String) -> Result<Note, ()> {
 serde='
 #[typekin::integral(domain = 1..=1023, with = serde)]
 pub struct Served(u16);
+'
+# Storage that only the feature gives: an enum, so `Option` has a niche.
+unsafe='
+#[typekin::integral(domain = ..=200, overlay = narrow_storage)]
+pub struct Level(u32);
+
+const _: () = assert!(size_of::<Option<Percent>>() == 1);
+const _: () = assert!(size_of::<Option<Level>>() == 1);
 '
 
 # consumer NAME FEATURES DEPENDENCIES SOURCES [INLINE]
@@ -139,11 +143,10 @@ EOF
         CARGO_TARGET_DIR="$target" cargo "+$toolchain" check --offline --locked --quiet)
 }
 
-consumer inline '' '' "$common$latest" inline
-consumer inline_pinned '' '' "$pinned$alloc" inline
-consumer facet '' '' "$common$latest"
-consumer facet_pinned '' '' "$pinned"
+consumer inline '' '' "$common$alloc" inline
+consumer facet '' '' "$common"
 consumer facet_alloc_std '"facet_alloc", "facet_std"' '' "$common$alloc"
 consumer facet_serde '"facet_serde"' \
     'serde = { version = "1", default-features = false }' "$serde"
+consumer unsafe '"unsafe"' '' "$common$unsafe"
 echo "every consumer compiled on $toolchain"

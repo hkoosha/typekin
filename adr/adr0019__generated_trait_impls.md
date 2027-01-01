@@ -44,7 +44,7 @@ not establish a domain-specific spelling for a port.
 
 ### Range iteration means contiguous values
 
-`Step` is an explicit commitment to a linear integer interval, not a consequence of nightly permission or of having a
+`Step` is an explicit commitment to a linear integer interval, not a consequence of the `nightly` feature or of having a
 successor operation. At every pointer width, each unit step between accepted endpoints has to be legal for the primitive
 distance to be exact. A hole or an opaque callback prevents that guarantee.
 
@@ -73,7 +73,7 @@ cannot identify the original caller that way.
 - **Explicit relational methods on every target.** This rules out derives even where the defaults match primitive cost.
 - **Optional numeric `Copy` and `Clone`.** Shared reads, friend comparisons and copies of packed fields depend on them.
 - **Raw-only formatting.** This loses type identity in diagnostics and flag names in display.
-- **`Step` implied by nightly permission, or limited to unvalidated types.** The former imposes an unstable trait on
+- **`Step` implied by the `nightly` feature, or limited to unvalidated types.** The former imposes an unstable trait on
   unrelated declarations. The latter excludes valid intervals. The trait's default panicking steps also fail to express
   wrapping or saturating arithmetic.
 - **Per-method attribution.** One forwarding call that loses the caller's location can make a panic point to the

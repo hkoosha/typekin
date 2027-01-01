@@ -11,6 +11,13 @@ repository.workspace = true
 keywords.workspace = true
 categories.workspace = true
 
+# Enable these through the features of `typekin` with the same names.
+[features]
+# Generated code may use what only a nightly compiler has.
+nightly = []
+# Generated code may use `unsafe`.
+unsafe = []
+
 [dependencies]
 typekin-proof.workspace = true
 quote = "1"

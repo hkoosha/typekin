@@ -1,6 +1,6 @@
 /// A position: differences are plain `f32`, and positions cannot be added.
 #[typekin::point(
-    konst = none,
+    konst = false,
     produce = f32,
 )]
 pub struct Position(f32);

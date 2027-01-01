@@ -8,9 +8,11 @@ caller's `RUSTFLAGS` (the `justfile` exports `-Zmacro-backtrace`, which a
 `+stable` run rejects and which can change the code under inspection).
 """
 
+import argparse
 import os
 import shutil
 import subprocess
+from collections.abc import Iterable
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -41,6 +43,16 @@ def nightly() -> str:
     return "+" + os.environ.get("TYPEKIN_NIGHTLY", "nightly")
 
 
+def add_features_option(parser: argparse.ArgumentParser) -> None:
+    """Adds `--features`, a comma list for the `features` of `write`."""
+    parser.add_argument(
+        "--features",
+        type=lambda text: [it for it in text.split(",") if it],
+        default=[],
+        help="typekin features of the snippet's crate, e.g. unsafe,nightly",
+    )
+
+
 def environment() -> dict[str, str]:
     """The environment without the caller's rustc flags."""
     env = dict(os.environ)
@@ -54,13 +66,16 @@ def write(
     source: str,
     serde: bool = False,
     profile: str = "",
+    features: Iterable[str] = (),
 ) -> Path:
     """Writes the crate `name` with `src/main.rs` holding `source` after the
-    header and an empty `main` unless the source declares one. Files are
-    rewritten only when they change, so cargo reuses its results."""
+    header and an empty `main` unless the source declares one. `features` are
+    typekin's, beside `facet_std`. Files are rewritten only when they change,
+    so cargo reuses its results."""
     directory = SCRATCH / name
     dependencies = 'serde = { version = "1", default-features = false, features = ["alloc", "derive"] }\n'
-    features = '["facet_std", "facet_serde"]' if serde else '["facet_std"]'
+    enabled = ["facet_std", *(["facet_serde"] if serde else []), *features]
+    listed = ", ".join(f'"{it}"' for it in enabled)
     manifest = f"""[package]
 name = "{name}"
 version = "0.0.0"
@@ -70,7 +85,7 @@ publish = false
 [workspace]
 
 [dependencies]
-typekin = {{ path = "{ROOT / 'typekin'}", features = {features} }}
+typekin = {{ path = "{ROOT / 'typekin'}", features = [{listed}] }}
 {dependencies if serde else ''}
 {profile}"""
     body = HEADER + "\n" + source

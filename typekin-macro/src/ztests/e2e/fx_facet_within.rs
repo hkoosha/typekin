@@ -1,9 +1,9 @@
 /// An inline source.
-#[typekin::integral(domain = ..=100, without = external, unsafe = allow)]
+#[typekin::integral(domain = ..=100, without = external)]
 pub(crate) struct Percent(u8);
 
 /// A default-mode source publishes the same domain.
-#[typekin::integral(domain = ..=100, unsafe = allow)]
+#[typekin::integral(domain = ..=100)]
 pub(crate) struct FacetPercent(u8);
 
 /// A default-mode target proving from sources in both modes.
@@ -35,11 +35,11 @@ pub(crate) struct Carried<D>(u32);
 pub(crate) struct In;
 
 /// An inline `Rescale` source over an even span.
-#[typekin::integral(domain = ..=200, without = external, unsafe = allow)]
+#[typekin::integral(domain = ..=200, without = external)]
 pub(crate) struct Level(u8);
 
 /// The same as a `facet` source.
-#[typekin::integral(domain = ..=200, unsafe = allow)]
+#[typekin::integral(domain = ..=200)]
 pub(crate) struct FacetLevel(u8);
 
 /// A default-mode target mapping sources in both modes.

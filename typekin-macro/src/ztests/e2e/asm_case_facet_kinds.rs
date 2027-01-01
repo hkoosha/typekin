@@ -2,8 +2,8 @@
 //! stable-const inherent counterparts. They must inline
 //! into the code a hand-written operation gives. Validation fails through
 //! the facet crate's `fail`, written out here; the probes that panic take their
-//! caller's location. The code stays safe (`unsafe = deny`) on
-//! primitive storage.
+//! caller's location. Built without the feature `unsafe`, on primitive
+//! storage.
 #![allow(
     clippy::unnecessary_literal_unwrap,
     reason = "raw probes are written as the generated code they are compared with"
@@ -11,14 +11,14 @@
 
 use typekin::prelude::*;
 
-#[typekin::bitflag(repr = u8, unsafe = deny)]
+#[typekin::bitflag(repr = u8)]
 pub enum Kind {
     Read = 0b001,
     Write = 0b010,
     Exec = 0b100,
 }
 
-#[typekin::bitflag(repr = u8, unsafe = deny, integral = [domain = 0..=3])]
+#[typekin::bitflag(repr = u8, integral = [domain = 0..=3])]
 pub enum SmallKind {
     Low = 0b01,
     High = 0b10,

@@ -32,9 +32,20 @@ mod tests {
     #[test]
     fn validated_friend_keeps_validation_level2() {
         assert_ok(
-            &WITHIN,
+            &WITHIN_SAFE,
             OptLevel::O2,
             Expect::DiffEach,
+            WITHIN_CONTROL_OPERATIONS,
+        );
+    }
+
+    /// The read states the source's domain (U1), so LLVM drops the check.
+    #[test]
+    fn validation_folds_with_unsafe_level2() {
+        assert_ok(
+            &WITHIN,
+            OptLevel::O2,
+            Expect::Match,
             WITHIN_CONTROL_OPERATIONS,
         );
     }
@@ -117,7 +128,7 @@ mod opt_level_z {
     #[test]
     fn validated_friend_keeps_validation_level_z() {
         assert_ok(
-            &WITHIN,
+            &WITHIN_SAFE,
             OptLevel::Oz,
             Expect::DiffEach,
             WITHIN_CONTROL_OPERATIONS,

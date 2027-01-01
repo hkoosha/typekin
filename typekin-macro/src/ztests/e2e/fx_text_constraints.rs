@@ -66,9 +66,8 @@ pub(crate) struct Accented(String);
 #[typekin::text(len = 2..4)]
 pub(crate) struct Pair(String);
 
-/// `konst = nightly`: validation and `try_make` are `const`.
+/// Validation and `try_make` are `const` with the feature `nightly`.
 #[typekin::text(
-    konst = nightly,
     without = external,
     len = 1..=4,
     chars = [ascii_digit, '€'],
@@ -80,7 +79,7 @@ pub(crate) struct ConstPin(String);
 #[typekin::text(len = 1..=8, chars = ascii_digit, with = serde, without = external)]
 pub(crate) struct Digits(String);
 
-pub(crate) fn not_admin(value: &str) -> bool {
+pub(crate) const fn not_admin(value: &str) -> bool {
     return value != "admin";
 }
 
@@ -113,12 +112,12 @@ pub(crate) struct PinCode(String);
 #[typekin::text(
     len = 1..=8,
     chars = ascii_lowercase,
-    unsafe = allow,
     without = external,
 )]
 pub(crate) struct Word(String);
 
-/// Every `Word` is a `Phrase`: its construction skips validation.
+/// Every `Word` is a `Phrase`: where `Word` vouches, its construction skips
+/// validation.
 #[typekin::text(
     len = 1..=64,
     chars = [ascii_lowercase, ' '],
@@ -139,7 +138,7 @@ pub(crate) struct Letters(String);
 )]
 pub(crate) struct Initials(String);
 
-pub(crate) fn not_stop(value: &str) -> bool {
+pub(crate) const fn not_stop(value: &str) -> bool {
     return value != "stop";
 }
 
@@ -153,10 +152,11 @@ pub(crate) fn not_stop(value: &str) -> bool {
 pub(crate) struct Command(String);
 
 /// A literal-domain source whose literals all pass `Phrase`'s constraints.
-#[typekin::text(domain = {"red", "green"}, unsafe = allow)]
+#[typekin::text(domain = {"red", "green"})]
 pub(crate) struct Hue(String);
 
-/// Every `Hue` is a `Tint`: its construction skips validation.
+/// Every `Hue` is a `Tint`: where `Hue` vouches, its construction skips
+/// validation.
 #[typekin::text(
     len = 1..=8,
     chars = ascii_lowercase,
@@ -250,26 +250,13 @@ impl TextKin for WordLookalike {
         .with_chars(Word::DOMAIN.chars());
 }
 
-/// `Word` under `unsafe = deny`: it does not vouch for its domain.
-#[typekin::text(len = 1..=8, chars = ascii_lowercase, unsafe = deny)]
-pub(crate) struct DeniedWord(String);
-
-/// Takes `WordLookalike` and `DeniedWord`, whose values it checks.
+/// Takes `WordLookalike`, whose values it checks.
 #[typekin::text(
     len = 1..=64,
     chars = [ascii_lowercase, ' '],
-    friend = [Make for WordLookalike, Make for DeniedWord],
+    friend = Make for WordLookalike,
 )]
 pub(crate) struct Caption(String);
-
-/// A `DeniedWord` outside its constraints, as `unsafe` code may build one.
-pub(crate) fn denied_word_outside(text: &str) -> DeniedWord {
-    // SAFETY: `DeniedWord` is a transparent `String`; the value breaks only
-    // its constraints, which these tests probe.
-    return unsafe {
-        ::core::mem::transmute::<String, DeniedWord>(String::from(text))
-    };
-}
 
 /// `DisplayName` in the default mode: the facet crate's `TextEdit` appends.
 #[typekin::text(

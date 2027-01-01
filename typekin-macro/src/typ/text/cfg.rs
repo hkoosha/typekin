@@ -77,7 +77,6 @@ use crate::machinery::runner::{
     ToCollection,
 };
 use crate::machinery::values::FnName;
-use crate::typ::numeric::cfg::UnsafeCode;
 use crate::typ::text::constraints::Constraints;
 use crate::typ::text::owner::alloc_path;
 use crate::typing::marker_tree;
@@ -217,9 +216,6 @@ pub(crate) struct Cfg {
     pub(crate) error: zz::ErrorChoice,
     /// `noun = …` and `message = …`: your own words for error messages.
     pub(crate) wording: zz::Wording,
-    /// `unsafe = …`: whether the type may promise that its published
-    /// domain is right. That is the only `unsafe` in a text type.
-    pub(crate) unsafe_code: UnsafeCode,
     /// `lit_name` and `lit_path`: settings of the macro for literals.
     pub(crate) lit: LitCfg,
 }
@@ -372,8 +368,8 @@ impl Cfg {
         return self.lit.resolve(
             explicit,
             konst,
-            "`lit_macro` needs a const literal check, which `konst = none` \
-            turns off; change `konst` or add `without = lit_macro`",
+            "`lit_macro` needs a const literal check, which `konst = false` \
+            turns off; remove one of them",
             konst
                 && self.has_validation()
                 && self.validation.callbacks().is_empty()
@@ -471,7 +467,6 @@ impl Cfg {
             hide_in: Default::default(),
             error: zz::ErrorChoice::Unit,
             wording: zz::Wording::default(),
-            unsafe_code: UnsafeCode::default(),
             lit: LitCfg::default(),
         };
     }
@@ -507,7 +502,6 @@ impl Parse for Cfg {
                     this.konst = rest.parse()?;
                 }
                 Key::Error => this.error = zz::parse_error(rest)?,
-                Key::Unsafe => this.unsafe_code = rest.parse()?,
                 Key::Noun | Key::Message => {
                     return this.wording.parse_attr(attr, rest);
                 }

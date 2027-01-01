@@ -171,12 +171,6 @@ mod operators {
         assert_eq!(large, Some(None), "{lhs:?} + 6");
         assert_eq!(overflow, None, "{lhs:?}: u8::MAX + 1");
     }
-
-    #[test]
-    fn const_with_its_operator() {
-        assert_eq!(CONST_SUM.map(ConstSum::raw), Some(3));
-        assert_eq!(CONST_OVERFLOW, None);
-    }
 }
 
 #[cfg(test)]
@@ -230,5 +224,16 @@ mod inherent {
     fn function_that_cannot_fail_has_no_inherent_checked_form() {
         crate::assert_no_method!(Cycle, checked_wrapping_add);
         crate::assert_no_method!(Plain, checked_rotate_left);
+    }
+}
+
+#[cfg(all(test, feature = "nightly"))]
+mod nightly {
+    use super::*;
+
+    #[test]
+    fn const_with_its_operator() {
+        assert_eq!(CONST_SUM.map(ConstSum::raw), Some(3));
+        assert_eq!(CONST_OVERFLOW, None);
     }
 }

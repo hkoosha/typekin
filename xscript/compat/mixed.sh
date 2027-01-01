@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Exercise proof identity across levels, modes and facade versions, offline.
-# The facet libraries share a nightly-enabled facet without upgrading the
-# pinned level. The inline library uses a separately versioned facade and
-# proc macro, but the same proof crate.
+# Cargo features count per package, so the types of one facade are all stable
+# or all nightly. The stable and the inline library therefore share a
+# separately versioned facade and proc macro without the `nightly` feature; the
+# nightly library and the consumer enable it. Both use the same proof crate.
 set -euo pipefail
 unset RUSTFLAGS CARGO_ENCODED_RUSTFLAGS CARGO_BUILD_RUSTFLAGS
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -44,17 +45,17 @@ EOF
     cat > "$name/src/lib.rs"
 }
 
-library stable_lib "$root" 'features = ["facet_alloc"]' <<'EOF'
-#[typekin::integral(domain = 1..=1023, konst = stable_1_97)]
+library stable_lib "$other" 'features = ["facet_alloc"]' <<'EOF'
+#[typekin::integral(domain = 1..=1023)]
 pub struct Port(u16);
 
 #[typekin::text(len = 1..=8)]
 pub struct Tag(String);
 EOF
-library nightly_lib "$root" 'features = ["facet_nightly"]' <<'EOF'
+library nightly_lib "$root" 'features = ["nightly"]' <<'EOF'
 #![feature(const_clone, const_cmp, const_convert, const_destruct, const_ops, const_trait_impl, derive_const)]
 #![feature(const_unsigned_bigint_helpers)]
-#[typekin::integral(domain = 1..=1023, konst = nightly)]
+#[typekin::integral(domain = 1..=1023)]
 pub struct Level(u16);
 EOF
 library inline_lib "$other" 'default-features = false' <<'EOF'
@@ -68,14 +69,14 @@ cat >> inline_lib/Cargo.toml <<'EOF'
 stable_lib = { path = "../stable_lib" }
 nightly_lib = { path = "../nightly_lib" }
 EOF
-library consumer "$root" 'features = []' <<'EOF'
+library consumer "$root" 'features = ["nightly"]' <<'EOF'
 #![feature(const_ops, const_trait_impl)]
 use inline_lib::Code;
 use nightly_lib::Level;
 use stable_lib::Port;
 use typekin::prelude::*;
 
-#[typekin::integral(domain = 1..=4095, konst = none, friend = Within for Code)]
+#[typekin::integral(domain = 1..=4095, konst = false, friend = Within for Code)]
 pub struct Identifier(u16);
 
 const _: () = assert!(Code::DOMAIN.max().unwrap().raw() == 2047);
@@ -113,16 +114,17 @@ test_consumer=(cargo "+$toolchain" test --offline --locked --quiet -p consumer -
 "${test_consumer[@]}"
 
 # Keep the compiler, feature gates, dependencies and operands unchanged.
-# Only the pinned operator in a constant should fail, on its own source line.
-echo 'include!("pinned.rs");' >> consumer/src/lib.rs
-echo 'const _: Port = PORT + PORT;' > consumer/src/pinned.rs
+# Only the stable library's operator in a constant should fail, on its own
+# source line.
+echo 'include!("stable.rs");' >> consumer/src/lib.rs
+echo 'const _: Port = PORT + PORT;' > consumer/src/stable.rs
 if "${test_consumer[@]}" --no-run --message-format=short --color=never 2>errors; then
-    echo 'konst = stable_1_97 unexpectedly permits const addition' >&2
+    echo 'the facade without `nightly` unexpectedly permits const addition' >&2
     exit 1
 fi
 if ! awk '
-    /^consumer\/src\/pinned\.rs:1:[0-9]+: error\[E0015\]: cannot call non-const operator/ ||
-    /^consumer\/src\/pinned\.rs:1:[0-9]+: error\[E0277\]: .*Port: .*const.*Add/ { expected++; next }
+    /^consumer\/src\/stable\.rs:1:[0-9]+: error\[E0015\]: cannot call non-const operator/ ||
+    /^consumer\/src\/stable\.rs:1:[0-9]+: error\[E0277\]: .*Port: .*const.*Add/ { expected++; next }
     /^error: could not compile `consumer` .* due to 1 previous error/ { next }
     /(^|: )error(\[|:)/ { unexpected++ }
     END { exit (expected != 1 || unexpected) }

@@ -27,7 +27,7 @@ mod __bind_address {
     impl BindAddressError {
         #[must_use]
         #[inline(always)]
-        pub const fn message(&self) -> &'static str {
+        pub fn message(&self) -> &'static str {
             return match self {
                 Self::Parse { .. } => "BindAddress: text not a SocketAddr",
                 Self::NonzeroPort { .. } => {
@@ -128,35 +128,8 @@ mod __bind_address {
             }
             #[must_use]
             #[inline(always)]
-            pub const fn raw(&self) -> &str {
+            pub fn raw(&self) -> &str {
                 return self.0.as_str();
-            }
-        }
-        impl BindAddress {
-            #[must_use]
-            #[inline(always)]
-            pub const fn as_str(&self) -> &str {
-                return self.0.as_str();
-            }
-            #[must_use]
-            #[inline(always)]
-            pub const fn as_bytes(&self) -> &[u8] {
-                return self.0.as_str().as_bytes();
-            }
-            #[must_use]
-            #[inline(always)]
-            pub const fn len(&self) -> usize {
-                return self.0.as_str().len();
-            }
-            #[must_use]
-            #[inline(always)]
-            pub const fn is_empty(&self) -> bool {
-                return self.0.as_str().is_empty();
-            }
-            #[must_use]
-            #[inline(always)]
-            pub const fn capacity(&self) -> usize {
-                return self.0.capacity();
             }
         }
         impl typekin::facet::Typekin for BindAddress {

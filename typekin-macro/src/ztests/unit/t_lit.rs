@@ -79,57 +79,44 @@ mod tests {
     }
 
     #[test]
-    fn prelude_shadowing_name_is_rejected() {
-        let ty = "CompileError";
-        let lit = private_lit(ty);
-        assert!(lit.is_err(), "{ty}");
+    fn a_name_that_shadows_a_prelude_macro_is_rejected() {
+        for (ty, name) in [
+            ("CfgSelect", "cfg_select"),
+            ("CompileError", "compile_error"),
+        ] {
+            let lit = private_lit(ty);
+            assert!(lit.is_err(), "{ty}");
 
-        assert_eq!(
-            lit.err().unwrap().to_string(),
-            "`CompileError` would generate `compile_error!`, shadowing \
-            `core::compile_error!`; set `lit_name` or add \
-            `without = lit_macro`"
-        );
+            assert_eq!(
+                lit.err().unwrap().to_string(),
+                format!(
+                    "`{ty}` would generate `{name}!`, shadowing `core::{name}!`; \
+                    set `lit_name` or add `without = lit_macro`"
+                ),
+                "{ty}",
+            );
+        }
     }
 
     #[test]
-    fn cfg_select_shadowing_name_is_rejected() {
-        let ty = "CfgSelect";
-        let lit = private_lit(ty);
-        assert!(lit.is_err(), "{ty}");
+    fn a_lit_name_that_shadows_a_prelude_macro_is_rejected() {
+        for name in [
+            "cfg_select",
+            "println",
+        ] {
+            let config = format!("domain = 1.., lit_name = {name}");
+            let expansion = expand(&config, "struct Port(u16);");
+            assert!(expansion.is_err(), "{config}");
 
-        assert_eq!(
-            lit.err().unwrap().to_string(),
-            "`CfgSelect` would generate `cfg_select!`, shadowing \
-            `core::cfg_select!`; set `lit_name` or add \
-            `without = lit_macro`"
-        );
-    }
-
-    #[test]
-    fn prelude_shadowing_lit_name_is_rejected() {
-        let config = "domain = 1.., lit_name = println";
-        let expansion = expand(config, "struct Port(u16);");
-        assert!(expansion.is_err(), "{config}");
-
-        assert_eq!(
-            expansion.unwrap_err().to_string(),
-            "`lit_name = println` would generate `println!`, shadowing \
-            `core::println!`; choose another name"
-        );
-    }
-
-    #[test]
-    fn cfg_select_lit_name_is_rejected() {
-        let config = "domain = 1.., lit_name = cfg_select";
-        let expansion = expand(config, "struct Port(u16);");
-        assert!(expansion.is_err(), "{config}");
-
-        assert_eq!(
-            expansion.unwrap_err().to_string(),
-            "`lit_name = cfg_select` would generate `cfg_select!`, shadowing \
-            `core::cfg_select!`; choose another name"
-        );
+            assert_eq!(
+                expansion.unwrap_err().to_string(),
+                format!(
+                    "`lit_name = {name}` would generate `{name}!`, shadowing \
+                    `core::{name}!`; choose another name"
+                ),
+                "{config}",
+            );
+        }
     }
 
     #[test]
@@ -207,14 +194,14 @@ mod tests {
 
     #[test]
     fn non_const_try_make_rejects_lit_macro() {
-        let config = "domain = 1.., konst = none, with = lit_macro";
+        let config = "domain = 1.., konst = false, with = lit_macro";
         let expansion = expand(config, "struct Port(u16);");
         assert!(expansion.is_err(), "{config}");
 
         assert_eq!(
             expansion.unwrap_err().to_string(),
-            "`lit_macro` needs a const `try_make`, which `konst = none` turns \
-            off; change `konst` or add `without = lit_macro`"
+            "`lit_macro` needs a const `try_make`, which `konst = false` turns \
+            off; remove one of them"
         );
     }
 

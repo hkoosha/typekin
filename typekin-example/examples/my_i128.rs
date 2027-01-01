@@ -1,13 +1,18 @@
 #![allow(dead_code)]
-#![feature(const_cmp)]
-#![feature(const_trait_impl)]
-#![feature(const_ops)]
-#![feature(const_convert)]
-#![feature(const_clone)]
-#![feature(const_destruct)]
-#![feature(derive_const)]
+#![cfg_attr(
+    feature = "nightly",
+    feature(
+        const_clone,
+        const_cmp,
+        const_convert,
+        const_destruct,
+        const_ops,
+        const_trait_impl,
+        derive_const
+    )
+)]
 
-#[typekin::integral(konst = nightly, without = external)]
+#[typekin::integral(without = external)]
 pub struct MyU128(i128);
 
 fn main() {
