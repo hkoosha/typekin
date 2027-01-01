@@ -2601,7 +2601,7 @@ mod overlays {
     }
 
     #[test]
-    #[should_panic(expected = "not in -3..=3")]
+    #[should_panic(expected = "CounterSigned: value not in -3..=3")]
     fn counter_next_panics_past_the_domain() {
         let last = CounterSigned::try_make(3).unwrap();
 
@@ -2609,7 +2609,15 @@ mod overlays {
     }
 
     #[test]
-    #[should_panic(expected = "not in 1..=9 & !{5}")]
+    #[should_panic(expected = "CounterRuntime: value not in -3..=3")]
+    fn counter_next_without_konst_panics_past_the_domain() {
+        let last = CounterRuntime::try_make(3).unwrap();
+
+        let _ = last.next();
+    }
+
+    #[test]
+    #[should_panic(expected = "CounterGap: value not in 1..=9 & !{5}")]
     fn counter_next_panics_before_a_hole() {
         let before = CounterGap::try_make(4).unwrap();
 

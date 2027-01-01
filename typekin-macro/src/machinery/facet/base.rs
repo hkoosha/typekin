@@ -50,8 +50,8 @@ const FACET_FAILURES: &[FacetFailure] = &[
     FacetFailure {
         failure: Failure::Value,
         name: "FAILURE_VALUE",
-        doc: "Validation rejected a raw value on ingress: \
-            `Port: value not in 1..=1023`.",
+        doc: "Validation rejected a raw value on ingress, or the result of an \
+            operator or `next`: `Port: value not in 1..=1023`.",
     },
     FacetFailure {
         failure: Failure::Result,

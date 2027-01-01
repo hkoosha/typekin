@@ -1834,7 +1834,7 @@ the `core_*` forwards, the lossless conversions, bit-part access, and a counter'
 not `const` on stable anyway (`map`, the `checked_*` forms, a text's edits, a bitflag's set algebra) becomes trait
 methods, which callers bring into scope with `use typekin::prelude::*`; operators keep their syntax and need no import.
 The nightly mode moves everything to `const` facet traits. `typekin::prelude` also brings `IntKin`, `FloatKin`, and
-`TextKin`. `external_path = PATH` overrides `::typekin::facet`. It cannot be combined with `without = external`.
+`TextKin`.
 
 ## Attribute Macro Inventory and Item Requirements
 

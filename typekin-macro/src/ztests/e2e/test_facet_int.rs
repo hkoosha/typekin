@@ -295,7 +295,7 @@ mod counter {
     }
 
     #[test]
-    #[should_panic(expected = "Ticket: operation result not in 1..=3")]
+    #[should_panic(expected = "Ticket: value not in 1..=3")]
     fn next_panics_past_the_domain() {
         let ticket = Ticket::try_make(3).unwrap();
         let _ = Counter::next(ticket);

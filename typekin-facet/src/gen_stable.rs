@@ -31,7 +31,7 @@ pub trait Typekin: Sized {
     type Error;
     /// Lossless named conversions: a `conversions` alias or `Targets`. Use `conversions::None` to opt out, even with manual `From` impls.
     type Conversions;
-    /// Validation rejected a raw value on ingress: `Port: value not in 1..=1023`.
+    /// Validation rejected a raw value on ingress, or the result of an operator or `next`: `Port: value not in 1..=1023`.
     const FAILURE_VALUE: &'static ::core::primitive::str;
     /// Validation rejected the result of a named operation: `Port: operation result not in 1..=1023`.
     const FAILURE_RESULT: &'static ::core::primitive::str;
@@ -6683,7 +6683,7 @@ where
 pub trait Counter: Typekin<Raw: crate::num::Int> {
     /// `self + 1`, validated: the type's `next`. Panics with
     /// `FAILURE_OVERFLOW` past the raw type's maximum and with
-    /// `FAILURE_RESULT` on an invalid value.
+    /// `FAILURE_VALUE` on an invalid value.
     #[inline(always)]
     #[track_caller]
     fn next(self) -> Self {
@@ -6696,7 +6696,7 @@ pub trait Counter: Typekin<Raw: crate::num::Int> {
         };
         return match Self::try_construct(value) {
             ::core::result::Result::Ok(it) => it,
-            ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
+            ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_VALUE),
         };
     }
     /// `next`, or `self` where `next` fails: the type's

@@ -145,7 +145,7 @@ pub fn raw_facet_next(it: u16) -> u16 {
         fail("Turn: arithmetic overflow");
     };
     if value > 1000 {
-        fail("Turn: operation result not in ..=1000");
+        fail("Turn: value not in ..=1000");
     }
     return value;
 }

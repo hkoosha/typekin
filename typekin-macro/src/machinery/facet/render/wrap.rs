@@ -65,14 +65,16 @@ use crate::typ::text::methods::{
     TextSite,
 };
 
-/// Makes a value of your type. If it is invalid, it panics.
-fn built(value: TokenStream) -> TokenStream {
+/// Makes a value of your type. If it is invalid, it panics with the constant
+/// `failure`.
+fn built(
+    value: TokenStream,
+    failure: TokenStream,
+) -> TokenStream {
     return quote! {
         match Self::try_construct(#value) {
             ::core::result::Result::Ok(it) => it,
-            ::core::result::Result::Err(_) => {
-                crate::fail(Self::FAILURE_RESULT)
-            }
+            ::core::result::Result::Err(_) => crate::fail(Self::#failure),
         }
     };
 }
@@ -215,10 +217,11 @@ impl RowMethod<'_> {
     /// The code of the method.
     fn body(&self) -> TokenStream {
         let call = self.call();
+        let failure = quote! { FAILURE_RESULT };
         return match self.row.ret {
             Ret::Raw(_) => quote! { return #call; },
             Ret::Wrap => {
-                let built = built(call);
+                let built = built(call, failure);
                 quote! { return #built; }
             }
             Ret::Opt => {
@@ -229,7 +232,10 @@ impl RowMethod<'_> {
                 let element = |it: RetEl| match it {
                     RetEl::Wrap(name) => {
                         let name = format_ident!("{name}");
-                        (quote! { #name }, built(quote! { #name }))
+                        (
+                            quote! { #name },
+                            built(quote! { #name }, failure.clone()),
+                        )
                     }
                     RetEl::Bool(name) => {
                         let name = format_ident!("{name}");
@@ -529,7 +535,8 @@ fn counter(variant: Variant) -> TokenStream {
     let successor = quote! { #int::checked_add(Typekin::raw(self), #int::ONE) };
     let builds = method_where(variant.nightly(), true, false);
     let copies = method_where(variant.nightly(), true, true);
-    let built = built(quote! { value });
+    // The same message as an operator, and as `next` on the type itself.
+    let built = built(quote! { value }, quote! { FAILURE_VALUE });
     let checked = built_option(successor.clone());
     let doc = doc("A counter: the value after this one, which never wraps.");
     return quote! {
@@ -537,7 +544,7 @@ fn counter(variant: Variant) -> TokenStream {
         pub #konst trait Counter: #typekin {
             /// `self + 1`, validated: the type's `next`. Panics with
             /// `FAILURE_OVERFLOW` past the raw type's maximum and with
-            /// `FAILURE_RESULT` on an invalid value.
+            /// `FAILURE_VALUE` on an invalid value.
             #[inline(always)]
             #[track_caller]
             fn next(self) -> Self

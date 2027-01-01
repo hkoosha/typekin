@@ -24,14 +24,14 @@
 #   dependencies; a signal, so a failure there does not fail the pipeline.
 
 variables:
-  BASELINE: nightly-2026-12-14
+  BASELINE: nightly-2027-01-01
   CARGO_HOME: $CI_PROJECT_DIR/.cargo
   TARGETS: wasm32-unknown-unknown aarch64-unknown-linux-gnu armv7-unknown-linux-gnueabihf i686-unknown-linux-gnu
   # Match the justfile: stable consumers cannot accept nightly rustc flags.
   RUST_BACKTRACE: full
 
 default:
-  image: rust:latest
+  image: rust:1.101.0
   cache:
     key: cargo-$CI_JOB_NAME
     paths:

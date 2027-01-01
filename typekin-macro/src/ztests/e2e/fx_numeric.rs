@@ -587,6 +587,10 @@ pub(crate) struct CounterGeneration(u8);
 #[typekin::counter(domain = -3..=3)]
 pub(crate) struct CounterSigned(i8);
 
+/// `CounterSigned` with its methods in the facet crate in every lane.
+#[typekin::counter(konst = false, domain = -3..=3)]
+pub(crate) struct CounterRuntime(i8);
+
 /// `next` fails before the hole.
 #[typekin::counter(domain = 1..=9 & !{5})]
 pub(crate) struct CounterGap(u8);

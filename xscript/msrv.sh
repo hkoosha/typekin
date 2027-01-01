@@ -15,11 +15,7 @@ unset RUSTFLAGS CARGO_ENCODED_RUSTFLAGS CARGO_BUILD_RUSTFLAGS TYPEKIN_NO_UNSAFE
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 msrv="$(sed -n 's/^rust-version = "\(.*\)"$/\1/p' "$root/Cargo.toml")"
-# A two-component rustup channel tracks patch releases, not the minimum.
 toolchain="$msrv"
-if [[ $msrv =~ ^[0-9]+\.[0-9]+$ ]]; then
-    toolchain="$msrv.0"
-fi
 if [[ $# == 1 && $1 == --install ]]; then
     exec rustup toolchain install "$toolchain" --profile minimal
 elif (( $# )); then

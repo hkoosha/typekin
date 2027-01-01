@@ -36,7 +36,7 @@ sources:
 - `math = core | std` selects float domain functions and the `float_math` API, and turns `float_math` on: `std` calls
   inherent methods; `core` calls `::core::fNN::math` (no_std, the caller's `core_float_math`) and is an error without the
   `nightly` feature. Without `math` there are only the functions of stable `core` and no `float_math`
-  (`MathProvider::None`, which no `math` names). `rust-version` is 1.101; float constness (rounding family and `mul_add`
+  (`MathProvider::None`, which no `math` names). `rust-version` is 1.101.0; float constness (rounding family and `mul_add`
   const, `sqrt` and friends not) follows it.
 
 ## Nightly gates and Step

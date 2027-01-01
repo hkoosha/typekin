@@ -5,7 +5,7 @@ set shell := ["bash", "-e", "-u", "-o", "pipefail", "-c"]
 # commands of the tests read it from `TYPEKIN_NIGHTLY`; `just test` uses the
 # latest nightly unless `TYPEKIN_NIGHTLY` names another, and `test-baseline`
 # pins this one. Moving it is a deliberate baseline update.
-baseline := "nightly-2026-12-14"
+baseline := "nightly-2027-01-01"
 nightly := env("TYPEKIN_NIGHTLY", "nightly")
 targets := "wasm32-unknown-unknown aarch64-unknown-linux-gnu armv7-unknown-linux-gnueabihf i686-unknown-linux-gnu"
 dir-examples := "typekin-example/examples"
