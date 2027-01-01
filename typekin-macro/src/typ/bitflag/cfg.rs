@@ -173,7 +173,7 @@ impl Cfg {
         rest: ParseStream,
     ) -> syn::Result<bool> {
         match attr {
-            Key::Konst | Key::UnsafeCode | Key::Noun | Key::Message => {
+            Key::Konst | Key::Unsafe | Key::Noun | Key::Message => {
                 return self.wide.parse_attr(attr, rest);
             }
             Key::Repr => {

@@ -16,6 +16,7 @@ impl From<Big> for u16 {
     with = external,
     friend = Math for u8,
     mapped = Make for u16::from(Big),
+    unsafe = allow,
 )]
 pub(crate) struct Level(u16);
 
@@ -91,6 +92,7 @@ impl Source {
     domain = {"draft", "published"},
     with = external,
     mapped = Make for Source::into_string(Source),
+    unsafe = allow,
 )]
 pub(crate) struct Status(String);
 

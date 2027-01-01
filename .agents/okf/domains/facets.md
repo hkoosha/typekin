@@ -18,7 +18,7 @@ sources:
     (`Konsts::Facet`), keeping a constant call inherent when the shared trait cannot express it;
   - **inline** (`without = external`): the inline expansion, naming no `typekin-facet` item.
 - `with = nightly` (nightly-only items) is independent of the modes. No Cargo feature changes a declaration's mode:
-  feature unification would let another crate change it (`TYPEKIN_NO_UNSAFE`, not a feature, changes `unsafe_code`,
+  feature unification would let another crate change it (`TYPEKIN_NO_UNSAFE`, not a feature, changes `unsafe`,
   never a mode). A `typekin-macro` feature mirroring `typekin/facet` may only improve the diagnostic when the facet crate is
   missing.
 - Every mode depends on `typekin-proof` (associated constants and `const fn`s that run at compile time; only the

@@ -609,8 +609,8 @@ mod __unit {
             }
         }
         impl typekin::proof::FloatKin for Unit {
-            const DOMAIN: typekin::proof::FloatDomain<Self> = {
-                let domain = typekin::proof::FloatDomain::new(
+            const DOMAIN: typekin::proof::FloatDomain<Self> =
+                typekin::proof::FloatDomain::new(
                     typekin::proof::FloatKind::F64,
                 )
                 .with_form(typekin::proof::FloatForm::f64(
@@ -624,8 +624,6 @@ mod __unit {
                 .with_extremes(Self(0.0 + 0.0), Self(1.0 + 0.0))
                 .with_domain_dsl("0.0..=1.0")
                 .with_declaration(12426357073713091400u64);
-                unsafe { domain.vouched() }
-            };
         }
         impl AsRef<f64> for Unit {
             #[inline(always)]

@@ -25,8 +25,8 @@ A `mapped` type is converted by a function of the author's choice, and its resul
 
 **Only a vouch removes a check.** A `friend` that vouches for its values skips the checks they prove (ADR 0025). One
 that does not is treated like a `mapped` type: its value is read, then checked. The compiler knows which of the two
-applies. A build that excludes generated `unsafe` code (ADR 0011) needs no rule of its own: nothing vouches there, so
-everything is checked, and the same declarations compile.
+applies. A generated type vouches only where its crate permits generated `unsafe` code, which is off by default (ADR
+0011). Without it everything is checked, and the same declarations compile.
 
 The intermediate value lets the target retain the last word. Calibration may always produce a number even when that
 number is outside a particular instrument's operating range. Making the friend responsible for constructing the final
@@ -71,8 +71,9 @@ never evidence that validation can be omitted.
 
 - **`Into` as the default conversion of a `friend`.** An implementation can return a different number than the source
   holds, so nothing the source publishes would apply to it.
-- **Rejecting a friend that does not vouch.** A setting in the source's crate would break its users, and a build without
-  generated `unsafe` code, where nothing vouches, would need an exception that accepts what other builds reject.
+- **Rejecting a friend that does not vouch.** By default no generated type would be a friend. A setting in the source's
+  crate would break its users, and a build without generated `unsafe` code, where nothing vouches, would need an
+  exception that accepts what other builds reject.
 - **One key for both.** Whether checks can be skipped would then follow from the presence of a function, not from what
   the author wrote.
 - **`CONVERSION(TYPE) -> CAPABILITY`.** It reads as a function returning a capability. `CAPABILITY for TYPE` reads as

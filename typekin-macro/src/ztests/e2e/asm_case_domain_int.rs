@@ -9,40 +9,40 @@
 //! and 26 behind it), and the comparison is of the conditions, not of the
 //! call. Optimized `raw_*` and `wrapped_*` must be identical, and
 //! `wrapped_*` never longer than `written_*`. The code stays safe
-//! (`unsafe_code = deny`), on primitive or `NonZero` storage, as the probes
+//! (`unsafe = deny`), on primitive or `NonZero` storage, as the probes
 //! are written.
 
 #[typekin::integral(
     domain = (1..12 | 87..) & !{10} & !mul(3),
-    unsafe_code = deny,
+    unsafe = deny,
 )]
 pub struct Code(u32);
 
 #[typekin::integral(
     domain = (-5..12 | 87..) & !{10} & !mul(3),
-    unsafe_code = deny,
+    unsafe = deny,
 )]
 pub struct Code64(i64);
 
-#[typekin::integral(domain = mul(2) | 100..=200, unsafe_code = deny)]
+#[typekin::integral(domain = mul(2) | 100..=200, unsafe = deny)]
 pub struct EvenOrBand(u8);
 
 #[typekin::integral(
     domain = (abs in ..=1000) & !mul(7),
-    unsafe_code = deny,
+    unsafe = deny,
 )]
 pub struct Bounded(i32);
 
 #[typekin::integral(
     domain = (count_ones in {1}) | (rem_euclid(16) in {3}),
-    unsafe_code = deny,
+    unsafe = deny,
 )]
 pub struct Bits(u32);
 
-#[typekin::integral(domain = 8..10 | 2..=4, unsafe_code = deny)]
+#[typekin::integral(domain = 8..10 | 2..=4, unsafe = deny)]
 pub struct Unsorted(u32);
 
-#[typekin::integral(domain = 1..5 | 3..10, unsafe_code = deny)]
+#[typekin::integral(domain = 1..5 | 3..10, unsafe = deny)]
 pub struct Overlapping(u32);
 
 /// The type stores `NonZeroU32` (the domain excludes zero), so the

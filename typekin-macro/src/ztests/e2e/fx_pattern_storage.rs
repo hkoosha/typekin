@@ -5,14 +5,16 @@ use crate::*;
     domain = ..=4_294_967_290,
     storage = pattern,
     with = nightly,
+    unsafe = allow,
 )]
 pub(crate) struct Reading(u32);
 
-/// A signed hull around zero, too wide for default enum storage.
+/// A signed hull around zero, too wide for automatic enum storage.
 #[typekin::integral(
     domain = -1000..=1000,
     storage = pattern,
     with = nightly,
+    unsafe = allow,
 )]
 pub(crate) struct Offset(i16);
 
@@ -21,6 +23,7 @@ pub(crate) struct Offset(i16);
     domain = 10..=1_000_000_000_000,
     storage = pattern,
     with = nightly,
+    unsafe = allow,
 )]
 pub(crate) struct Distance(u64);
 
@@ -29,11 +32,17 @@ pub(crate) struct Distance(u64);
     domain = ..=1000 & !{500},
     storage = pattern,
     with = nightly,
+    unsafe = allow,
 )]
 pub(crate) struct Holed(u32);
 
 /// A generic typekin type on pattern storage.
-#[typekin::integral(domain = 1..=100, storage = pattern, with = nightly)]
+#[typekin::integral(
+    domain = 1..=100,
+    storage = pattern,
+    with = nightly,
+    unsafe = allow,
+)]
 pub(crate) struct Tagged<T>(u8);
 
 /// A constant built through the const `try_make`.
@@ -50,6 +59,7 @@ pub(crate) const READING: Reading = match Reading::try_make(7) {
     with = nightly,
     konst = nightly,
     without = external,
+    unsafe = allow,
 )]
 pub(crate) struct Konstant(u32);
 

@@ -30,6 +30,16 @@ mod unsafe_code {
     }
 
     #[test]
+    fn allow_lint_opts_in_every_family() {
+        assert_compiles(&ALLOWED, &ALLOW_DEFAULT);
+    }
+
+    #[test]
+    fn explicit_deny_overrides_the_manifest_default() {
+        assert_compiles(&ALLOWED, &EXPLICIT_DENY);
+    }
+
+    #[test]
     fn build_switch_overrides_explicit_allow() {
         assert_compiles(&SWITCH_ON, &SWITCH_ALLOW);
     }
@@ -70,8 +80,8 @@ mod tests {
     }
 
     #[test]
-    fn forbidden_unsafe_code_compiles_with_denied_unsafe() {
-        assert_compiles(&LITERAL, &FORBIDDEN_UNSAFE_CONSUMER);
+    fn forbidden_unsafe_code_compiles_by_default() {
+        assert_compiles(&LITERAL, &SAFE_BY_DEFAULT);
     }
 
     #[test]

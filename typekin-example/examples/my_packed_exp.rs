@@ -2,10 +2,11 @@
 // typekin's macro output is exempt from would otherwise reach.
 #![allow(clippy::all, unused, non_shorthand_field_patterns)]
 //! Packed records: a named-field struct becomes a transparent `u32` whose
-//! fields are typed bit windows. `make` and the `with_*` setters never
-//! validate: each field value is already valid, and rustc proves that every
-//! value of each field type fits its window. Only raw ingress (`try_make`)
-//! checks the fields and the unclaimed bits.
+//! fields are typed bit windows. rustc proves that every value of each field
+//! type fits its window, so `make` and the `with_*` setters cannot fail. They
+//! still check the record, unless every field type vouches for its values
+//! with `unsafe = allow`. Raw ingress (`try_make`) checks the fields and
+//! the unclaimed bits.
 
 #[doc(hidden)]
 mod __page_id {
@@ -18,290 +19,12 @@ mod __page_id {
         ::core::cmp::PartialOrd,
         ::core::cmp::Ord,
     )]
-    #[doc = "\n\ndomain = `1..`, storage = `#[repr(u8)]` enum"]
-    pub struct PageId(PageIdStorage);
+    #[doc = "\n\ndomain = `1..`, storage = `NonZeroU8`"]
+    pub struct PageId(core::num::NonZeroU8);
 
     #[doc(hidden)]
     pub struct PageIdItems;
 
-    #[doc(hidden)]
-    #[allow(dead_code)]
-    #[derive(
-        ::core::marker::Copy,
-        ::core::clone::Clone,
-        ::core::cmp::PartialEq,
-        ::core::cmp::Eq,
-        ::core::cmp::PartialOrd,
-        ::core::cmp::Ord,
-    )]
-    #[repr(u8)]
-    enum PageIdStorage {
-        V1 = 1,
-        V2 = 2,
-        V3 = 3,
-        V4 = 4,
-        V5 = 5,
-        V6 = 6,
-        V7 = 7,
-        V8 = 8,
-        V9 = 9,
-        V10 = 10,
-        V11 = 11,
-        V12 = 12,
-        V13 = 13,
-        V14 = 14,
-        V15 = 15,
-        V16 = 16,
-        V17 = 17,
-        V18 = 18,
-        V19 = 19,
-        V20 = 20,
-        V21 = 21,
-        V22 = 22,
-        V23 = 23,
-        V24 = 24,
-        V25 = 25,
-        V26 = 26,
-        V27 = 27,
-        V28 = 28,
-        V29 = 29,
-        V30 = 30,
-        V31 = 31,
-        V32 = 32,
-        V33 = 33,
-        V34 = 34,
-        V35 = 35,
-        V36 = 36,
-        V37 = 37,
-        V38 = 38,
-        V39 = 39,
-        V40 = 40,
-        V41 = 41,
-        V42 = 42,
-        V43 = 43,
-        V44 = 44,
-        V45 = 45,
-        V46 = 46,
-        V47 = 47,
-        V48 = 48,
-        V49 = 49,
-        V50 = 50,
-        V51 = 51,
-        V52 = 52,
-        V53 = 53,
-        V54 = 54,
-        V55 = 55,
-        V56 = 56,
-        V57 = 57,
-        V58 = 58,
-        V59 = 59,
-        V60 = 60,
-        V61 = 61,
-        V62 = 62,
-        V63 = 63,
-        V64 = 64,
-        V65 = 65,
-        V66 = 66,
-        V67 = 67,
-        V68 = 68,
-        V69 = 69,
-        V70 = 70,
-        V71 = 71,
-        V72 = 72,
-        V73 = 73,
-        V74 = 74,
-        V75 = 75,
-        V76 = 76,
-        V77 = 77,
-        V78 = 78,
-        V79 = 79,
-        V80 = 80,
-        V81 = 81,
-        V82 = 82,
-        V83 = 83,
-        V84 = 84,
-        V85 = 85,
-        V86 = 86,
-        V87 = 87,
-        V88 = 88,
-        V89 = 89,
-        V90 = 90,
-        V91 = 91,
-        V92 = 92,
-        V93 = 93,
-        V94 = 94,
-        V95 = 95,
-        V96 = 96,
-        V97 = 97,
-        V98 = 98,
-        V99 = 99,
-        V100 = 100,
-        V101 = 101,
-        V102 = 102,
-        V103 = 103,
-        V104 = 104,
-        V105 = 105,
-        V106 = 106,
-        V107 = 107,
-        V108 = 108,
-        V109 = 109,
-        V110 = 110,
-        V111 = 111,
-        V112 = 112,
-        V113 = 113,
-        V114 = 114,
-        V115 = 115,
-        V116 = 116,
-        V117 = 117,
-        V118 = 118,
-        V119 = 119,
-        V120 = 120,
-        V121 = 121,
-        V122 = 122,
-        V123 = 123,
-        V124 = 124,
-        V125 = 125,
-        V126 = 126,
-        V127 = 127,
-        V128 = 128,
-        V129 = 129,
-        V130 = 130,
-        V131 = 131,
-        V132 = 132,
-        V133 = 133,
-        V134 = 134,
-        V135 = 135,
-        V136 = 136,
-        V137 = 137,
-        V138 = 138,
-        V139 = 139,
-        V140 = 140,
-        V141 = 141,
-        V142 = 142,
-        V143 = 143,
-        V144 = 144,
-        V145 = 145,
-        V146 = 146,
-        V147 = 147,
-        V148 = 148,
-        V149 = 149,
-        V150 = 150,
-        V151 = 151,
-        V152 = 152,
-        V153 = 153,
-        V154 = 154,
-        V155 = 155,
-        V156 = 156,
-        V157 = 157,
-        V158 = 158,
-        V159 = 159,
-        V160 = 160,
-        V161 = 161,
-        V162 = 162,
-        V163 = 163,
-        V164 = 164,
-        V165 = 165,
-        V166 = 166,
-        V167 = 167,
-        V168 = 168,
-        V169 = 169,
-        V170 = 170,
-        V171 = 171,
-        V172 = 172,
-        V173 = 173,
-        V174 = 174,
-        V175 = 175,
-        V176 = 176,
-        V177 = 177,
-        V178 = 178,
-        V179 = 179,
-        V180 = 180,
-        V181 = 181,
-        V182 = 182,
-        V183 = 183,
-        V184 = 184,
-        V185 = 185,
-        V186 = 186,
-        V187 = 187,
-        V188 = 188,
-        V189 = 189,
-        V190 = 190,
-        V191 = 191,
-        V192 = 192,
-        V193 = 193,
-        V194 = 194,
-        V195 = 195,
-        V196 = 196,
-        V197 = 197,
-        V198 = 198,
-        V199 = 199,
-        V200 = 200,
-        V201 = 201,
-        V202 = 202,
-        V203 = 203,
-        V204 = 204,
-        V205 = 205,
-        V206 = 206,
-        V207 = 207,
-        V208 = 208,
-        V209 = 209,
-        V210 = 210,
-        V211 = 211,
-        V212 = 212,
-        V213 = 213,
-        V214 = 214,
-        V215 = 215,
-        V216 = 216,
-        V217 = 217,
-        V218 = 218,
-        V219 = 219,
-        V220 = 220,
-        V221 = 221,
-        V222 = 222,
-        V223 = 223,
-        V224 = 224,
-        V225 = 225,
-        V226 = 226,
-        V227 = 227,
-        V228 = 228,
-        V229 = 229,
-        V230 = 230,
-        V231 = 231,
-        V232 = 232,
-        V233 = 233,
-        V234 = 234,
-        V235 = 235,
-        V236 = 236,
-        V237 = 237,
-        V238 = 238,
-        V239 = 239,
-        V240 = 240,
-        V241 = 241,
-        V242 = 242,
-        V243 = 243,
-        V244 = 244,
-        V245 = 245,
-        V246 = 246,
-        V247 = 247,
-        V248 = 248,
-        V249 = 249,
-        V250 = 250,
-        V251 = 251,
-        V252 = 252,
-        V253 = 253,
-        V254 = 254,
-        V255 = 255,
-    }
-    impl PageIdStorage {
-        #[inline(always)]
-        #[allow(unused_comparisons)]
-        const fn store(raw: u8) -> Option<Self> {
-            if (1 <= raw) & (raw <= 255) {
-                return Some(unsafe { core::mem::transmute::<u8, Self>(raw) });
-            }
-            return None;
-        }
-    }
     #[doc(hidden)]
     #[macro_export]
     macro_rules! __typekin_page_id_31064660153b11b4 {
@@ -1032,7 +755,7 @@ mod __page_id {
             #[must_use]
             #[inline(always)]
             pub const fn raw(self) -> u8 {
-                return self.0 as u8;
+                return self.0.get();
             }
             #[must_use]
             #[inline(always)]
@@ -1172,10 +895,10 @@ mod __page_id {
                     self::PageIdItems::is_valid(raw),
                     "typekin clamp violated",
                 );
-                return Self(match PageIdStorage::store(raw) {
+                return Self(match core::num::NonZeroU8::new(raw) {
                     Some(value) => value,
                     None => {
-                        core::panic!("PageId: value outside the stored range")
+                        core::panic!("PageId: zero cannot be stored")
                     }
                 });
             }
@@ -1211,17 +934,17 @@ mod __page_id {
                     self::PageIdItems::is_valid(raw),
                     "typekin clamp violated",
                 );
-                return Some(Self(match PageIdStorage::store(raw) {
+                return Some(Self(match core::num::NonZeroU8::new(raw) {
                     Some(value) => value,
                     None => {
-                        core::panic!("PageId: value outside the stored range")
+                        core::panic!("PageId: zero cannot be stored")
                     }
                 }));
             }
             #[inline(always)]
             pub const fn try_make(it: u8) -> Result<Self, u8> {
                 if it >= 1 {
-                    if let Some(value) = PageIdStorage::store(it) {
+                    if let Some(value) = core::num::NonZeroU8::new(it) {
                         return Ok(Self(value));
                     }
                 }
@@ -1239,7 +962,7 @@ mod __page_id {
             #[track_caller]
             pub(self) fn or_panic(it: u8) -> PageId {
                 if it >= 1 {
-                    if let Some(value) = PageIdStorage::store(it) {
+                    if let Some(value) = core::num::NonZeroU8::new(it) {
                         return PageId(value);
                     }
                 }
@@ -1254,10 +977,10 @@ mod __page_id {
                     self::PageIdItems::is_valid(raw),
                     "typekin closure proof violated",
                 );
-                return PageId(match PageIdStorage::store(raw) {
+                return PageId(match core::num::NonZeroU8::new(raw) {
                     Some(value) => value,
                     None => {
-                        core::panic!("PageId: value outside the stored range")
+                        core::panic!("PageId: zero cannot be stored")
                     }
                 });
             }
@@ -1266,7 +989,7 @@ mod __page_id {
             #[track_caller]
             pub(self) const fn result_or_panic(value: u8) -> PageId {
                 if value >= 1 {
-                    if let Some(value) = PageIdStorage::store(value) {
+                    if let Some(value) = core::num::NonZeroU8::new(value) {
                         return PageId(value);
                     }
                 }
@@ -1277,7 +1000,7 @@ mod __page_id {
             #[track_caller]
             pub(self) const fn make(value: u8) -> Option<PageId> {
                 if value >= 1 {
-                    if let Some(value) = PageIdStorage::store(value) {
+                    if let Some(value) = core::num::NonZeroU8::new(value) {
                         return Some(PageId(value));
                     }
                 }
@@ -1298,8 +1021,8 @@ mod __page_id {
             }
         }
         impl typekin::proof::IntKin for PageId {
-            const DOMAIN: typekin::proof::IntDomain<Self> = {
-                let domain = typekin::proof::IntDomain::of_unsigned(u8::BITS)
+            const DOMAIN: typekin::proof::IntDomain<Self> =
+                typekin::proof::IntDomain::of_unsigned(u8::BITS)
                     .with_form(typekin::proof::IntForm::new(&[
                         typekin::proof::IntPiece::new(1, 255),
                     ]))
@@ -1316,27 +1039,27 @@ mod __page_id {
                         },
                     )
                     .with_extremes(
-                        Self(match PageIdStorage::store(1) {
+                        Self(match core::num::NonZeroU8::new(1) {
                             Some(value) => value,
                             None => {
-                                core::panic!(
-                                    "PageId: value outside the stored range"
-                                )
+                                core::panic!("PageId: zero cannot be stored")
                             }
                         }),
-                        Self(match PageIdStorage::store(u8::MAX) {
+                        Self(match core::num::NonZeroU8::new(u8::MAX) {
                             Some(value) => value,
                             None => {
-                                core::panic!(
-                                    "PageId: value outside the stored range"
-                                )
+                                core::panic!("PageId: zero cannot be stored")
                             }
                         }),
                     )
                     .with_domain_dsl("1..")
                     .with_declaration(3532588336205730228u64);
-                unsafe { domain.vouched() }
-            };
+        }
+        impl AsRef<u8> for PageId {
+            #[inline(always)]
+            fn as_ref(&self) -> &u8 {
+                return <&u8 as From<&core::num::NonZeroU8>>::from(&self.0);
+            }
         }
         impl core::str::FromStr for PageId {
             type Err = ();
@@ -1350,7 +1073,7 @@ mod __page_id {
                     }
                 };
                 if value >= 1 {
-                    if let Some(value) = PageIdStorage::store(value) {
+                    if let Some(value) = core::num::NonZeroU8::new(value) {
                         return Ok(Self(value));
                     }
                 }
@@ -1448,7 +1171,7 @@ mod __page_id {
                 &self,
                 f: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                return f.debug_tuple("PageId").field(&(self.0 as u8)).finish();
+                return f.debug_tuple("PageId").field(&self.0.get()).finish();
             }
         }
         impl core::hash::Hash for PageId {
@@ -1459,7 +1182,7 @@ mod __page_id {
             ) where
                 H: core::hash::Hasher,
             {
-                return core::hash::Hash::hash(&(self.0 as u8), state);
+                return core::hash::Hash::hash(&self.0.get(), state);
             }
         }
         impl typekin::facet::AddRhs<PageId, Token> for PageId {
@@ -1930,7 +1653,7 @@ mod __page_id {
             #[inline(always)]
             fn try_construct(it: u8) -> Result<Self, u8> {
                 if it >= 1 {
-                    if let Some(value) = PageIdStorage::store(it) {
+                    if let Some(value) = core::num::NonZeroU8::new(it) {
                         return Ok(Self(value));
                     }
                 }
@@ -1938,7 +1661,7 @@ mod __page_id {
             }
             #[inline(always)]
             fn raw(self) -> u8 {
-                return self.0 as u8;
+                return self.0.get();
             }
         }
         impl typekin::facet::CoreBits for PageId {
@@ -2046,99 +1769,12 @@ mod __version {
         ::core::cmp::PartialOrd,
         ::core::cmp::Ord,
     )]
-    #[doc = "\n\ndomain = `..64`, storage = `#[repr(u8)]` enum"]
-    pub struct Version(VersionStorage);
+    #[doc = "\n\ndomain = `..64`, storage = `u8`"]
+    pub struct Version(u8);
 
     #[doc(hidden)]
     pub struct VersionItems;
 
-    #[doc(hidden)]
-    #[allow(dead_code)]
-    #[derive(
-        ::core::marker::Copy,
-        ::core::clone::Clone,
-        ::core::cmp::PartialEq,
-        ::core::cmp::Eq,
-        ::core::cmp::PartialOrd,
-        ::core::cmp::Ord,
-    )]
-    #[repr(u8)]
-    enum VersionStorage {
-        V0 = 0,
-        V1 = 1,
-        V2 = 2,
-        V3 = 3,
-        V4 = 4,
-        V5 = 5,
-        V6 = 6,
-        V7 = 7,
-        V8 = 8,
-        V9 = 9,
-        V10 = 10,
-        V11 = 11,
-        V12 = 12,
-        V13 = 13,
-        V14 = 14,
-        V15 = 15,
-        V16 = 16,
-        V17 = 17,
-        V18 = 18,
-        V19 = 19,
-        V20 = 20,
-        V21 = 21,
-        V22 = 22,
-        V23 = 23,
-        V24 = 24,
-        V25 = 25,
-        V26 = 26,
-        V27 = 27,
-        V28 = 28,
-        V29 = 29,
-        V30 = 30,
-        V31 = 31,
-        V32 = 32,
-        V33 = 33,
-        V34 = 34,
-        V35 = 35,
-        V36 = 36,
-        V37 = 37,
-        V38 = 38,
-        V39 = 39,
-        V40 = 40,
-        V41 = 41,
-        V42 = 42,
-        V43 = 43,
-        V44 = 44,
-        V45 = 45,
-        V46 = 46,
-        V47 = 47,
-        V48 = 48,
-        V49 = 49,
-        V50 = 50,
-        V51 = 51,
-        V52 = 52,
-        V53 = 53,
-        V54 = 54,
-        V55 = 55,
-        V56 = 56,
-        V57 = 57,
-        V58 = 58,
-        V59 = 59,
-        V60 = 60,
-        V61 = 61,
-        V62 = 62,
-        V63 = 63,
-    }
-    impl VersionStorage {
-        #[inline(always)]
-        #[allow(unused_comparisons)]
-        const fn store(raw: u8) -> Option<Self> {
-            if (0 <= raw) & (raw <= 63) {
-                return Some(unsafe { core::mem::transmute::<u8, Self>(raw) });
-            }
-            return None;
-        }
-    }
     #[doc(hidden)]
     #[macro_export]
     macro_rules! __typekin_version_aaf8c3070a588f18 {
@@ -2229,7 +1865,7 @@ mod __version {
         }
         impl MathRhs<Version> for Version {}
         impl typekin::facet::MathSlots<Version, Token> for Version {
-            type Add = typekin::facet::Override;
+            type Add = typekin::facet::DefaultBody;
             type Sub = typekin::facet::Override;
             type Mul = typekin::facet::DefaultBody;
             type Div = typekin::facet::Override;
@@ -2370,7 +2006,6 @@ mod __version {
             }
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub const fn checked_rotate_left(
                 self,
                 n: u32,
@@ -2393,7 +2028,6 @@ mod __version {
             }
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub const fn checked_rotate_right(
                 self,
                 n: u32,
@@ -2413,7 +2047,6 @@ mod __version {
             }
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub const fn checked_swap_bytes(self) -> Option<Self> {
                 return match Some(Self::raw(self).swap_bytes()) {
                     Some(value) => VersionItems::make(value),
@@ -2430,7 +2063,6 @@ mod __version {
             }
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub const fn checked_reverse_bits(self) -> Option<Self> {
                 return match Some(Self::raw(self).reverse_bits()) {
                     Some(value) => VersionItems::make(value),
@@ -2447,7 +2079,6 @@ mod __version {
             }
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub const fn checked_isolate_highest_one(self) -> Option<Self> {
                 return match Some(Self::raw(self).isolate_highest_one()) {
                     Some(value) => VersionItems::make(value),
@@ -2464,7 +2095,6 @@ mod __version {
             }
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub const fn checked_isolate_lowest_one(self) -> Option<Self> {
                 return match Some(Self::raw(self).isolate_lowest_one()) {
                     Some(value) => VersionItems::make(value),
@@ -2484,7 +2114,6 @@ mod __version {
             }
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub const fn checked_unbounded_shl(
                 self,
                 rhs: u32,
@@ -2497,7 +2126,6 @@ mod __version {
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub const fn unbounded_shr(
                 self,
                 rhs: u32,
@@ -2509,7 +2137,6 @@ mod __version {
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub const fn checked_unbounded_shr(
                 self,
                 rhs: u32,
@@ -2538,7 +2165,6 @@ mod __version {
             }
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub const fn checked_funnel_shl(
                 self,
                 right: Self,
@@ -2568,7 +2194,6 @@ mod __version {
             }
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub const fn checked_funnel_shr(
                 self,
                 right: Self,
@@ -2607,7 +2232,6 @@ mod __version {
             }
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub const fn checked_to_be(self) -> Option<Self> {
                 return match Some(Self::raw(self).to_be()) {
                     Some(value) => VersionItems::make(value),
@@ -2622,7 +2246,6 @@ mod __version {
             }
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub const fn checked_to_le(self) -> Option<Self> {
                 return match Some(Self::raw(self).to_le()) {
                     Some(value) => VersionItems::make(value),
@@ -2698,7 +2321,6 @@ mod __version {
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub const fn checked_div_euclid(
                 self,
                 rhs: Self,
@@ -2712,7 +2334,6 @@ mod __version {
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub const fn checked_rem_euclid(
                 self,
                 rhs: Self,
@@ -2737,7 +2358,6 @@ mod __version {
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub const fn midpoint(
                 self,
                 rhs: Self,
@@ -2749,7 +2369,6 @@ mod __version {
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub const fn checked_midpoint(
                 self,
                 rhs: Self,
@@ -2810,7 +2429,6 @@ mod __version {
             }
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub const fn checked_div_ceil(
                 self,
                 rhs: Self,
@@ -2852,7 +2470,6 @@ mod __version {
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub fn checked_shr(
                 self,
                 rhs: u32,
@@ -2884,7 +2501,7 @@ mod __version {
             #[must_use]
             #[inline(always)]
             pub const fn raw(self) -> u8 {
-                return self.0 as u8;
+                return self.0;
             }
             #[must_use]
             #[inline(always)]
@@ -3015,24 +2632,17 @@ mod __version {
             #[doc = " Clamps the value to the type's domain."]
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub const fn make_clamped(raw: u8) -> Self {
                 let raw = if raw > 63 { 63 } else { raw };
                 debug_assert!(
                     self::VersionItems::is_valid(raw),
                     "typekin clamp violated",
                 );
-                return Self(match VersionStorage::store(raw) {
-                    Some(value) => value,
-                    None => {
-                        core::panic!("Version: value outside the stored range")
-                    }
-                });
+                return Self(raw);
             }
             #[doc = " Rounds half away from zero, then clamps to the type's domain. Returns `None` only for NaN."]
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub const fn from_f64_clamped(value: f64) -> Option<Self> {
                 if value.is_nan() {
                     return None;
@@ -3061,21 +2671,11 @@ mod __version {
                     self::VersionItems::is_valid(raw),
                     "typekin clamp violated",
                 );
-                return Some(Self(match VersionStorage::store(raw) {
-                    Some(value) => value,
-                    None => {
-                        core::panic!("Version: value outside the stored range")
-                    }
-                }));
+                return Some(Self(raw));
             }
             #[inline(always)]
             pub const fn try_make(it: u8) -> Result<Self, u8> {
-                if it < 64 {
-                    if let Some(value) = VersionStorage::store(it) {
-                        return Ok(Self(value));
-                    }
-                }
-                return Err(it);
+                return if it < 64 { Ok(Self(it)) } else { Err(it) };
             }
         }
         impl VersionItems {
@@ -3088,54 +2688,46 @@ mod __version {
             #[inline(always)]
             #[track_caller]
             pub(self) fn or_panic(it: u8) -> Version {
-                if it < 64 {
-                    if let Some(value) = VersionStorage::store(it) {
-                        return Version(value);
-                    }
+                return if it < 64 {
+                    Version(it)
                 }
-                core::panic!("Version: value not in ..64")
+                else {
+                    core::panic!("Version: value not in ..64")
+                };
             }
             #[doc(hidden)]
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub(self) const fn proven(raw: u8) -> Version {
                 debug_assert!(
                     self::VersionItems::is_valid(raw),
                     "typekin closure proof violated",
                 );
-                return Version(match VersionStorage::store(raw) {
-                    Some(value) => value,
-                    None => {
-                        core::panic!("Version: value outside the stored range")
-                    }
-                });
+                return Version(raw);
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub(self) const fn result_or_panic(value: u8) -> Version {
-                if value < 64 {
-                    if let Some(value) = VersionStorage::store(value) {
-                        return Version(value);
-                    }
+                return if value < 64 {
+                    Version(value)
                 }
-                core::panic!("Version: operation result not in ..64")
+                else {
+                    core::panic!("Version: operation result not in ..64")
+                };
             }
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub(self) const fn make(value: u8) -> Option<Version> {
-                if value < 64 {
-                    if let Some(value) = VersionStorage::store(value) {
-                        return Some(Version(value));
-                    }
+                return if value < 64 {
+                    Some(Version(value))
                 }
-                return None;
+                else {
+                    None
+                };
             }
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub(self) const fn make_proven(value: u8) -> Option<Version> {
                 return Some(VersionItems::proven(value));
             }
@@ -3148,8 +2740,8 @@ mod __version {
             }
         }
         impl typekin::proof::IntKin for Version {
-            const DOMAIN: typekin::proof::IntDomain<Self> = {
-                let domain = typekin::proof::IntDomain::of_unsigned(u8::BITS)
+            const DOMAIN: typekin::proof::IntDomain<Self> =
+                typekin::proof::IntDomain::of_unsigned(u8::BITS)
                     .with_form(typekin::proof::IntForm::new(&[
                         typekin::proof::IntPiece::new(0, 63),
                     ]))
@@ -3165,33 +2757,19 @@ mod __version {
                             table
                         },
                     )
-                    .with_extremes(
-                        Self(match VersionStorage::store(u8::MIN) {
-                            Some(value) => value,
-                            None => {
-                                core::panic!(
-                                    "Version: value outside the stored range"
-                                )
-                            }
-                        }),
-                        Self(match VersionStorage::store(63) {
-                            Some(value) => value,
-                            None => {
-                                core::panic!(
-                                    "Version: value outside the stored range"
-                                )
-                            }
-                        }),
-                    )
+                    .with_extremes(Self(u8::MIN), Self(63))
                     .with_domain_dsl("..64")
                     .with_declaration(12319811215677755160u64);
-                unsafe { domain.vouched() }
-            };
+        }
+        impl AsRef<u8> for Version {
+            #[inline(always)]
+            fn as_ref(&self) -> &u8 {
+                return &self.0;
+            }
         }
         impl core::str::FromStr for Version {
             type Err = ();
             #[inline(always)]
-            #[track_caller]
             fn from_str(source: &str) -> Result<Self, Self::Err> {
                 let value = match <u8 as core::str::FromStr>::from_str(source) {
                     Ok(value) => value,
@@ -3199,12 +2777,7 @@ mod __version {
                         return Err(());
                     }
                 };
-                if value < 64 {
-                    if let Some(value) = VersionStorage::store(value) {
-                        return Ok(Self(value));
-                    }
-                }
-                return Err(());
+                return if value < 64 { Ok(Self(value)) } else { Err(()) };
             }
         }
         impl From<Version> for usize {
@@ -3297,10 +2870,7 @@ mod __version {
                 &self,
                 f: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                return f
-                    .debug_tuple("Version")
-                    .field(&(self.0 as u8))
-                    .finish();
+                return f.debug_tuple("Version").field(&self.0).finish();
             }
         }
         impl core::hash::Hash for Version {
@@ -3311,42 +2881,7 @@ mod __version {
             ) where
                 H: core::hash::Hasher,
             {
-                return core::hash::Hash::hash(&(self.0 as u8), state);
-            }
-        }
-        impl typekin::facet::AddRhs<Version, Token> for Version {
-            type Output = Version;
-            #[inline(always)]
-            #[track_caller]
-            fn add(
-                self,
-                rhs: Version,
-            ) -> Self::Output {
-                let lhs = Version::raw(self);
-                let rhs = Version::raw(rhs);
-                let value = {
-                    debug_assert!(
-                        lhs.checked_add(rhs).is_some(),
-                        "typekin proof violated"
-                    );
-                    unsafe { lhs.unchecked_add(rhs) }
-                };
-                let value = VersionItems::or_panic(value);
-                return value;
-            }
-            type Value = Version;
-            #[inline(always)]
-            #[track_caller]
-            fn checked_add(
-                self,
-                rhs: Version,
-            ) -> Option<Self::Value> {
-                let lhs = Version::raw(self);
-                let rhs = Version::raw(rhs);
-                return match lhs.checked_add(rhs) {
-                    Some(value) => VersionItems::make(value),
-                    None => None,
-                };
+                return core::hash::Hash::hash(&self.0, state);
             }
         }
         impl<T: MathRhs<Self>> core::ops::Add<T> for Version {
@@ -3387,7 +2922,6 @@ mod __version {
             type Value = Version;
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
-            #[track_caller]
             fn checked_sub(
                 self,
                 rhs: Version,
@@ -3420,7 +2954,6 @@ mod __version {
             type Value = Version;
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
-            #[track_caller]
             fn checked_sub(
                 self,
                 rhs: u8,
@@ -3496,7 +3029,6 @@ mod __version {
             type Value = Version;
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
-            #[track_caller]
             fn checked_div(
                 self,
                 rhs: Version,
@@ -3530,7 +3062,6 @@ mod __version {
             type Value = Version;
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
-            #[track_caller]
             fn checked_div(
                 self,
                 rhs: u8,
@@ -3586,7 +3117,6 @@ mod __version {
             type Value = Version;
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
-            #[track_caller]
             fn checked_rem(
                 self,
                 rhs: Version,
@@ -3620,7 +3150,6 @@ mod __version {
             type Value = Version;
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
-            #[track_caller]
             fn checked_rem(
                 self,
                 rhs: u8,
@@ -3662,7 +3191,6 @@ mod __version {
             type Output = Version;
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
-            #[track_caller]
             fn bitand(
                 self,
                 rhs: Version,
@@ -3676,7 +3204,6 @@ mod __version {
             type Value = Version;
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
-            #[track_caller]
             fn checked_bitand(
                 self,
                 rhs: Version,
@@ -3693,7 +3220,6 @@ mod __version {
             type Output = Version;
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
-            #[track_caller]
             fn bitand(
                 self,
                 rhs: u8,
@@ -3710,7 +3236,6 @@ mod __version {
             type Value = Version;
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
-            #[track_caller]
             fn checked_bitand(
                 self,
                 rhs: u8,
@@ -3729,7 +3254,6 @@ mod __version {
         impl<T: BitRhs<Self>> core::ops::BitAnd<T> for Version {
             type Output = Self;
             #[inline(always)]
-            #[track_caller]
             fn bitand(
                 self,
                 rhs: T,
@@ -3740,7 +3264,6 @@ mod __version {
         impl<T: BitRhs<Self>> core::ops::BitAndAssign<T> for Version {
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
-            #[track_caller]
             fn bitand_assign(
                 &mut self,
                 rhs: T,
@@ -3752,7 +3275,6 @@ mod __version {
             type Output = Version;
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
-            #[track_caller]
             fn bitor(
                 self,
                 rhs: Version,
@@ -3766,7 +3288,6 @@ mod __version {
             type Value = Version;
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
-            #[track_caller]
             fn checked_bitor(
                 self,
                 rhs: Version,
@@ -3804,7 +3325,6 @@ mod __version {
             type Output = Version;
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
-            #[track_caller]
             fn bitxor(
                 self,
                 rhs: Version,
@@ -3818,7 +3338,6 @@ mod __version {
             type Value = Version;
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
-            #[track_caller]
             fn checked_bitxor(
                 self,
                 rhs: Version,
@@ -3990,16 +3509,11 @@ mod __version {
             const FAILURE_SYNTAX: &'static str = "Version: text not a u8";
             #[inline(always)]
             fn try_construct(it: u8) -> Result<Self, u8> {
-                if it < 64 {
-                    if let Some(value) = VersionStorage::store(it) {
-                        return Ok(Self(value));
-                    }
-                }
-                return Err(it);
+                return if it < 64 { Ok(Self(it)) } else { Err(it) };
             }
             #[inline(always)]
             fn raw(self) -> u8 {
-                return self.0 as u8;
+                return self.0;
             }
         }
         impl typekin::facet::TryIntoPrim for Version {
@@ -4017,7 +3531,6 @@ mod __version {
             }
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
-            #[track_caller]
             fn unbounded_shr(
                 self,
                 rhs: u32,
@@ -4028,7 +3541,6 @@ mod __version {
             }
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
-            #[track_caller]
             fn checked_unbounded_shr(
                 self,
                 rhs: u32,
@@ -4064,7 +3576,6 @@ mod __version {
             }
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
-            #[track_caller]
             fn checked_div_euclid(
                 self,
                 rhs: Self,
@@ -4077,7 +3588,6 @@ mod __version {
             }
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
-            #[track_caller]
             fn checked_rem_euclid(
                 self,
                 rhs: Self,
@@ -4090,7 +3600,6 @@ mod __version {
             }
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
-            #[track_caller]
             fn midpoint(
                 self,
                 rhs: Self,
@@ -4101,7 +3610,6 @@ mod __version {
             }
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
-            #[track_caller]
             fn checked_midpoint(
                 self,
                 rhs: Self,
@@ -4667,14 +4175,12 @@ mod __page_state {
             }
         }
         impl typekin::proof::IntKin for PageStateValue {
-            const DOMAIN: typekin::proof::IntDomain<Self> = {
-                let domain = typekin::proof::IntDomain::of_unsigned(u8::BITS)
+            const DOMAIN: typekin::proof::IntDomain<Self> =
+                typekin::proof::IntDomain::of_unsigned(u8::BITS)
                     .with_table(&[true; 256])
                     .with_extremes(Self(u8::MIN), Self(u8::MAX))
                     .with_domain_dsl("_")
                     .with_declaration(1864311207834952269u64);
-                unsafe { domain.vouched() }
-            };
         }
         impl AsRef<u8> for PageStateValue {
             #[inline(always)]
@@ -5587,10 +5093,7 @@ mod __page_header {
             }
         }
         impl typekin::proof::IntKin for PageHeader {
-            const DOMAIN: typekin::proof::IntDomain<Self> = {
-                let domain =  typekin::proof::IntDomain::of_unsigned(u32::BITS).with_form(typekin::proof::IntForm::new(&[typekin::proof::IntPiece::new(0, 4294967039)])).with_domain_dsl("#[bits(24..32)] id: PageId, #[bits(16..24)] state: PageStateValue, #[bits(10..16)] version: Version, #[bit(9)] sealed: bool, #[bits(0..8)] data: u8").with_declaration(6183793203498636504u64);
-                unsafe { domain.vouched() }
-            };
+            const DOMAIN: typekin::proof::IntDomain<Self>  =  typekin::proof::IntDomain::of_unsigned(u32::BITS).with_form(typekin::proof::IntForm::new(&[typekin::proof::IntPiece::new(0, 4294967039)])).with_domain_dsl("#[bits(24..32)] id: PageId, #[bits(16..24)] state: PageStateValue, #[bits(10..16)] version: Version, #[bit(9)] sealed: bool, #[bits(0..8)] data: u8").with_declaration(6183793203498636504u64);
         }
         impl core::hash::Hash for PageHeader {
             #[inline(always)]
@@ -6074,7 +5577,7 @@ fn main() {
     let id = PageId::try_make(5).unwrap();
     let version = Version::try_make(42).unwrap();
 
-    // Infallible, no validation.
+    // Infallible: every field type is proven to fit.
     let header = PageHeader::make(PageHeaderValues {
         id,
         state: PageState::Dirty.into_value(),

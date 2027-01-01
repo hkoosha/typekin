@@ -449,13 +449,11 @@ mod __my_u16 {
             }
         }
         impl typekin::proof::IntKin for MyU16 {
-            const DOMAIN: typekin::proof::IntDomain<Self> = {
-                let domain = typekin::proof::IntDomain::of_unsigned(u16::BITS)
+            const DOMAIN: typekin::proof::IntDomain<Self> =
+                typekin::proof::IntDomain::of_unsigned(u16::BITS)
                     .with_extremes(Self(u16::MIN), Self(u16::MAX))
                     .with_domain_dsl("_")
                     .with_declaration(11851996428579631086u64);
-                unsafe { domain.vouched() }
-            };
         }
         impl AsRef<u16> for MyU16 {
             #[inline(always)]

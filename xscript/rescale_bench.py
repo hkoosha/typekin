@@ -16,7 +16,7 @@ with distinct labels, and compare the two tables:
 Probes, each `rescale` on a `black_box`ed source over its whole hull:
 - `narrow`: `Gauge(u8)` (`..=200`) onto `u8` (`..=100`), both spans below
   `2^64`: one `u128` multiplication;
-- `enum`: the same onto enum storage (`unsafe_code = allow`);
+- `enum`: the same onto enum storage (`unsafe = allow`);
 - `wide_target`: `Gauge` onto a `u128` without a domain: a 256-bit
   product divided by a span below `2^64`;
 - `wide_source`: a `u128` source onto `u8`: a span of `2^128 - 1`;
@@ -36,22 +36,22 @@ SOURCE = """#![allow(dead_code, clippy::needless_return)]
 use std::hint::black_box;
 use std::time::Instant;
 
-#[typekin::integral(domain = ..=200)]
+#[typekin::integral(domain = ..=200, unsafe = allow)]
 pub struct Gauge(u8);
 
-#[typekin::integral(domain = ..=100, unsafe_code = deny, friend = Rescale for Gauge)]
+#[typekin::integral(domain = ..=100, unsafe = deny, friend = Rescale for Gauge)]
 pub struct Narrow(u8);
 
-#[typekin::integral(domain = ..=100, friend = Rescale for Gauge)]
+#[typekin::integral(domain = ..=100, unsafe = allow, friend = Rescale for Gauge)]
 pub struct Stored(u8);
 
-#[typekin::integral(unsafe_code = deny, friend = Rescale for Gauge)]
+#[typekin::integral(unsafe = deny, friend = Rescale for Gauge)]
 pub struct WideTarget(u128);
 
-#[typekin::integral(unsafe_code = deny, friend = Rescale for u128)]
+#[typekin::integral(unsafe = deny, friend = Rescale for u128)]
 pub struct WideSource(u8);
 
-#[typekin::integral(unsafe_code = deny, friend = Rescale for u64)]
+#[typekin::integral(unsafe = deny, friend = Rescale for u64)]
 pub struct U64Source(u128);
 
 /// Nanoseconds per call of `probe` over `calls` inputs.

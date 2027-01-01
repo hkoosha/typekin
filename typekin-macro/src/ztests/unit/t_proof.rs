@@ -238,7 +238,7 @@ mod tests {
         return &body[..end];
     }
 
-    /// The `sequential` same-type addition of `domain` under `unsafe_code =
+    /// The `sequential` same-type addition of `domain` under `unsafe =
     /// deny`: `wrapping_add` where a proof shows it cannot overflow,
     /// `checked_add` otherwise.
     fn sequential_add(
@@ -246,7 +246,7 @@ mod tests {
         domain: &str,
     ) -> String {
         let input = format!(
-            "overlay = sequential, unsafe_code = deny, {flags} \
+            "overlay = sequential, unsafe = deny, {flags} \
             domain = {domain}"
         );
         let expansion = proven_expansion_of(&input, N::U016);
@@ -320,8 +320,8 @@ mod tests {
 
     #[test]
     fn proven_addition_is_unchecked_when_unsafe_is_allowed() {
-        let input =
-            "without = external, overlay = sequential, domain = ..=1000";
+        let input = "without = external, overlay = sequential, \
+            domain = ..=1000, unsafe = allow";
         let expansion = proven_expansion_of(input, N::U016);
         let body = regular_form(&expansion, "AddRhs for Percent");
 
@@ -334,7 +334,7 @@ mod tests {
 
     #[test]
     fn int_addition_proven_to_fit_is_unchecked_when_unsafe_is_allowed() {
-        let input = "without = external, domain = ..=1000";
+        let input = "without = external, domain = ..=1000, unsafe = allow";
         let expansion = proven_expansion_of(input, N::U016);
         let body = regular_form(&expansion, "AddRhs for Percent");
 
@@ -346,7 +346,7 @@ mod tests {
 
     #[test]
     fn int_addition_stays_the_operator_when_unsafe_is_denied() {
-        let input = "without = external, domain = ..=1000, unsafe_code = deny";
+        let input = "without = external, domain = ..=1000, unsafe = deny";
         let expansion = proven_expansion_of(input, N::U016);
         let body = regular_form(&expansion, "AddRhs for Percent");
 

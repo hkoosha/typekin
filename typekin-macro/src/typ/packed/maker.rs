@@ -1469,7 +1469,7 @@ impl Cfg {
             | Key::Error
             | Key::Noun
             | Key::Message
-            | Key::UnsafeCode => {
+            | Key::Unsafe => {
                 return self.wide.parse_attr(key, rest);
             }
             Key::With | Key::Without => {

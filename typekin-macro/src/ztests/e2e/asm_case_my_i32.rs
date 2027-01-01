@@ -1,13 +1,13 @@
 #[typekin::integral]
 pub struct MyI32(i32);
 
-/// Symmetric: `Neg` and `abs` need no check. Safe code (`unsafe_code =
+/// Symmetric: `Neg` and `abs` need no check. Safe code (`unsafe =
 /// deny`), as the probes are written.
-#[typekin::integral(domain = -10..=10, unsafe_code = deny)]
+#[typekin::integral(domain = -10..=10, unsafe = deny)]
 pub struct MySymmetric(i32);
 
 /// Non-negative: `abs` needs no check.
-#[typekin::integral(domain = 0..=10, unsafe_code = deny)]
+#[typekin::integral(domain = 0..=10, unsafe = deny)]
 pub struct MyNonNegative(i32);
 
 #[typekin::integral]

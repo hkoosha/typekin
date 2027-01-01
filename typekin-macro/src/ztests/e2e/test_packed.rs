@@ -272,10 +272,17 @@ mod domain {
     }
 
     #[test]
-    fn a_record_vouches_by_default() {
+    fn a_record_under_allow_vouches() {
         let domain = Gapped::DOMAIN;
 
         assert!(domain.is_vouched());
+    }
+
+    #[test]
+    fn a_record_does_not_vouch_by_default() {
+        let domain = Mixed::DOMAIN;
+
+        assert!(!domain.is_vouched());
     }
 
     #[test]

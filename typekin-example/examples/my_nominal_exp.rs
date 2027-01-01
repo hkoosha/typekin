@@ -91,13 +91,11 @@ mod __port {
             }
         }
         impl typekin::proof::IntKin for Port {
-            const DOMAIN: typekin::proof::IntDomain<Self> = {
-                let domain = typekin::proof::IntDomain::of_unsigned(u16::BITS)
+            const DOMAIN: typekin::proof::IntDomain<Self> =
+                typekin::proof::IntDomain::of_unsigned(u16::BITS)
                     .with_extremes(Self(u16::MIN), Self(u16::MAX))
                     .with_domain_dsl("_")
                     .with_declaration(4295581389822167235u64);
-                unsafe { domain.vouched() }
-            };
         }
         impl core::fmt::Debug for Port {
             #[inline(always)]
@@ -248,13 +246,11 @@ mod __echo_id {
             }
         }
         impl typekin::proof::IntKin for EchoId {
-            const DOMAIN: typekin::proof::IntDomain<Self> = {
-                let domain = typekin::proof::IntDomain::of_unsigned(u16::BITS)
+            const DOMAIN: typekin::proof::IntDomain<Self> =
+                typekin::proof::IntDomain::of_unsigned(u16::BITS)
                     .with_extremes(Self(u16::MIN), Self(u16::MAX))
                     .with_domain_dsl("_")
                     .with_declaration(533457084692602290u64);
-                unsafe { domain.vouched() }
-            };
         }
         impl core::fmt::Debug for EchoId {
             #[inline(always)]
@@ -319,44 +315,12 @@ mod __header_words {
         ::core::cmp::Eq,
     )]
     #[doc = " An IPv4 IHL or TCP data offset: a header length in 32-bit words."]
-    #[doc = "\n\ndomain = `5..=15`, storage = `#[repr(u8)]` enum"]
-    pub(super) struct HeaderWords(HeaderWordsStorage);
+    #[doc = "\n\ndomain = `5..=15`, storage = `NonZeroU8`"]
+    pub(super) struct HeaderWords(core::num::NonZeroU8);
 
     #[doc(hidden)]
     pub struct HeaderWordsItems;
 
-    #[doc(hidden)]
-    #[allow(dead_code)]
-    #[derive(
-        ::core::marker::Copy,
-        ::core::clone::Clone,
-        ::core::cmp::PartialEq,
-        ::core::cmp::Eq,
-    )]
-    #[repr(u8)]
-    enum HeaderWordsStorage {
-        V5 = 5,
-        V6 = 6,
-        V7 = 7,
-        V8 = 8,
-        V9 = 9,
-        V10 = 10,
-        V11 = 11,
-        V12 = 12,
-        V13 = 13,
-        V14 = 14,
-        V15 = 15,
-    }
-    impl HeaderWordsStorage {
-        #[inline(always)]
-        #[allow(unused_comparisons)]
-        const fn store(raw: u8) -> Option<Self> {
-            if (5 <= raw) & (raw <= 15) {
-                return Some(unsafe { core::mem::transmute::<u8, Self>(raw) });
-            }
-            return None;
-        }
-    }
     #[doc = " A compile-time checked [`HeaderWords`] literal."]
     #[allow(unused_macros)]
     macro_rules! header_words {
@@ -431,12 +395,12 @@ mod __header_words {
             #[must_use]
             #[inline(always)]
             pub const fn raw(self) -> u8 {
-                return self.0 as u8;
+                return self.0.get();
             }
             #[inline(always)]
             pub const fn try_make(it: u8) -> Result<Self, u8> {
                 if (it >= 5) & (it <= 15) {
-                    if let Some(value) = HeaderWordsStorage::store(it) {
+                    if let Some(value) = core::num::NonZeroU8::new(it) {
                         return Ok(Self(value));
                     }
                 }
@@ -454,7 +418,7 @@ mod __header_words {
             #[track_caller]
             pub(self) fn or_panic(it: u8) -> HeaderWords {
                 if (it >= 5) & (it <= 15) {
-                    if let Some(value) = HeaderWordsStorage::store(it) {
+                    if let Some(value) = core::num::NonZeroU8::new(it) {
                         return HeaderWords(value);
                     }
                 }
@@ -469,41 +433,53 @@ mod __header_words {
                     self::HeaderWordsItems::is_valid(raw),
                     "typekin closure proof violated",
                 );
-                return HeaderWords(match HeaderWordsStorage::store(raw) {
+                return HeaderWords(match core::num::NonZeroU8::new(raw) {
                     Some(value) => value,
                     None => {
-                        core::panic!(
-                            "HeaderWords: value outside the stored range"
-                        )
+                        core::panic!("HeaderWords: zero cannot be stored")
                     }
                 });
             }
         }
         impl typekin::proof::IntKin for HeaderWords {
-            const DOMAIN: typekin::proof::IntDomain<Self> = {
-                let domain =  typekin::proof::IntDomain::of_unsigned(u8::BITS).with_form(typekin::proof::IntForm::new(&[typekin::proof::IntPiece::new(5, 15)])).with_table(&const {
-                    let mut table = [false;
-                    256];
-                    let mut index = 0;
-                    while index<256 {
-                        let value: u8 = index as u8;
-                        table[index] = HeaderWordsItems::is_valid(value);
-                        index+=1;
-                    }
-                    table
-                }).with_extremes(Self(match HeaderWordsStorage::store(5){
-                    Some(value) => value,
-                    None => {
-                        core::panic!("HeaderWords: value outside the stored range")
-                    }
-                }), Self(match HeaderWordsStorage::store(15){
-                    Some(value) => value,
-                    None => {
-                        core::panic!("HeaderWords: value outside the stored range")
-                    }
-                })).with_domain_dsl("5..=15").with_declaration(1249122733470799586u64);
-                unsafe { domain.vouched() }
-            };
+            const DOMAIN: typekin::proof::IntDomain<Self> =
+                typekin::proof::IntDomain::of_unsigned(u8::BITS)
+                    .with_form(typekin::proof::IntForm::new(&[
+                        typekin::proof::IntPiece::new(5, 15),
+                    ]))
+                    .with_table(
+                        &const {
+                            let mut table = [false; 256];
+                            let mut index = 0;
+                            while index < 256 {
+                                let value: u8 = index as u8;
+                                table[index] =
+                                    HeaderWordsItems::is_valid(value);
+                                index += 1;
+                            }
+                            table
+                        },
+                    )
+                    .with_extremes(
+                        Self(match core::num::NonZeroU8::new(5) {
+                            Some(value) => value,
+                            None => {
+                                core::panic!(
+                                    "HeaderWords: zero cannot be stored"
+                                )
+                            }
+                        }),
+                        Self(match core::num::NonZeroU8::new(15) {
+                            Some(value) => value,
+                            None => {
+                                core::panic!(
+                                    "HeaderWords: zero cannot be stored"
+                                )
+                            }
+                        }),
+                    )
+                    .with_domain_dsl("5..=15")
+                    .with_declaration(1249122733470799586u64);
         }
         impl core::fmt::Debug for HeaderWords {
             #[inline(always)]
@@ -513,7 +489,7 @@ mod __header_words {
             ) -> core::fmt::Result {
                 return f
                     .debug_tuple("HeaderWords")
-                    .field(&(self.0 as u8))
+                    .field(&self.0.get())
                     .finish();
             }
         }
@@ -525,7 +501,7 @@ mod __header_words {
             ) where
                 H: core::hash::Hasher,
             {
-                return core::hash::Hash::hash(&(self.0 as u8), state);
+                return core::hash::Hash::hash(&self.0.get(), state);
             }
         }
         impl typekin::facet::Typekin for HeaderWords {
@@ -546,7 +522,7 @@ mod __header_words {
             #[inline(always)]
             fn try_construct(it: u8) -> Result<Self, u8> {
                 if (it >= 5) & (it <= 15) {
-                    if let Some(value) = HeaderWordsStorage::store(it) {
+                    if let Some(value) = core::num::NonZeroU8::new(it) {
                         return Ok(Self(value));
                     }
                 }
@@ -554,7 +530,7 @@ mod __header_words {
             }
             #[inline(always)]
             fn raw(self) -> u8 {
-                return self.0 as u8;
+                return self.0.get();
             }
         }
     };

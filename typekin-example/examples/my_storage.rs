@@ -4,7 +4,8 @@
 //! instruction per read and write. `storage = pattern` (with
 //! `with = nightly`) stores a nightly pattern type over the domain's hull:
 //! free reads, every value past the hull a niche, but it needs
-//! `#![feature(pattern_types)]` here, in the crate that declares the type.
+//! `#![feature(pattern_types)]` here, in the crate that declares the type,
+//! and `unsafe = allow`.
 
 #![feature(pattern_types)]
 
@@ -19,6 +20,7 @@ pub struct Reading(u32);
 #[typekin::integral(
     domain = ..=4_000_000_000,
     storage = pattern,
+    unsafe = allow,
     with = nightly,
 )]
 pub struct Sample(u32);

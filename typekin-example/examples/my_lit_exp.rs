@@ -558,7 +558,6 @@ mod __port {
             }
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub const fn checked_div_euclid(
                 self,
                 rhs: Self,
@@ -571,7 +570,6 @@ mod __port {
             }
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub const fn checked_rem_euclid(
                 self,
                 rhs: Self,
@@ -584,7 +582,6 @@ mod __port {
             }
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub const fn checked_pow(
                 self,
                 exp: u32,
@@ -649,7 +646,6 @@ mod __port {
             }
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub const fn checked_next_power_of_two(self) -> Option<Self> {
                 return match Self::raw(self).checked_next_power_of_two() {
                     Some(value) => PortItems::make(value),
@@ -697,7 +693,6 @@ mod __port {
             }
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub const fn checked_next_multiple_of(
                 self,
                 rhs: Self,
@@ -721,7 +716,6 @@ mod __port {
                 return <T as typekin::facet::Make<Port, Token>>::make(it);
             }
             #[inline(always)]
-            #[track_caller]
             pub fn try_of<T>(it: T) -> Result<Port, u16>
             where
                 T: typekin::facet::TryMake<Port, Token, Rejection = u16>,
@@ -733,14 +727,7 @@ mod __port {
             #[must_use]
             #[inline(always)]
             pub const fn raw(self) -> u16 {
-                return {
-                    let raw = self.0.get();
-                    #[allow(unused_comparisons)]
-                    let held = (1 <= raw) & (raw <= 65535);
-                    debug_assert!(held, "typekin storage invariant violated");
-                    unsafe { core::hint::assert_unchecked(held) };
-                    raw
-                };
+                return self.0.get();
             }
             #[must_use]
             #[inline(always)]
@@ -890,20 +877,13 @@ mod __port {
                 };
             }
             #[inline(always)]
-            #[track_caller]
             pub const fn try_make(it: u16) -> Result<Self, u16> {
-                return if (it >= 1) & (it <= 1023) || it >= 49_152 {
-                    Ok(Self({
-                        let value = it;
-                        if cfg!(debug_assertions) && value == 0 {
-                            core::panic!("Port: zero cannot be stored")
-                        }
-                        unsafe { core::num::NonZeroU16::new_unchecked(value) }
-                    }))
+                if (it >= 1) & (it <= 1023) || it >= 49_152 {
+                    if let Some(value) = core::num::NonZeroU16::new(it) {
+                        return Ok(Self(value));
+                    }
                 }
-                else {
-                    Err(it)
-                };
+                return Err(it);
             }
         }
         impl PortItems {
@@ -916,20 +896,12 @@ mod __port {
             #[inline(always)]
             #[track_caller]
             pub(self) fn or_panic(it: u16) -> Port {
-                return if (it >= 1) & (it <= 1023) || it >= 49_152 {
-                    Port({
-                        let value = it;
-                        if cfg!(debug_assertions) && value == 0 {
-                            core::panic!("Port: zero cannot be stored")
-                        }
-                        unsafe { core::num::NonZeroU16::new_unchecked(value) }
-                    })
+                if (it >= 1) & (it <= 1023) || it >= 49_152 {
+                    if let Some(value) = core::num::NonZeroU16::new(it) {
+                        return Port(value);
+                    }
                 }
-                else {
-                    core::panic!(
-                        "Port: value not in 1..=1023 | 49_152..=65_535"
-                    )
-                };
+                core::panic!("Port: value not in 1..=1023 | 49_152..=65_535")
             }
             #[doc(hidden)]
             #[must_use]
@@ -940,49 +912,36 @@ mod __port {
                     self::PortItems::is_valid(raw),
                     "typekin closure proof violated",
                 );
-                return Port({
-                    let value = raw;
-                    if cfg!(debug_assertions) && value == 0 {
+                return Port(match core::num::NonZeroU16::new(raw) {
+                    Some(value) => value,
+                    None => {
                         core::panic!("Port: zero cannot be stored")
                     }
-                    unsafe { core::num::NonZeroU16::new_unchecked(value) }
                 });
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub(self) const fn result_or_panic(value: u16) -> Port {
-                return if (value >= 1) & (value <= 1023) || value >= 49_152 {
-                    Port({
-                        let value = value;
-                        if cfg!(debug_assertions) && value == 0 {
-                            core::panic!("Port: zero cannot be stored")
-                        }
-                        unsafe { core::num::NonZeroU16::new_unchecked(value) }
-                    })
+                if (value >= 1) & (value <= 1023) || value >= 49_152 {
+                    if let Some(value) = core::num::NonZeroU16::new(value) {
+                        return Port(value);
+                    }
                 }
-                else {
-                    core::panic!(
-                        "Port: operation result not in 1..=1023 | 49_152..=65_535"
-                    )
-                };
+                core::panic!(
+                    "Port: operation result not in 1..=1023 | 49_152..=65_535"
+                )
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub(self) const fn make(value: u16) -> Option<Port> {
-                return if (value >= 1) & (value <= 1023) || value >= 49_152 {
-                    Some(Port({
-                        let value = value;
-                        if cfg!(debug_assertions) && value == 0 {
-                            core::panic!("Port: zero cannot be stored")
-                        }
-                        unsafe { core::num::NonZeroU16::new_unchecked(value) }
-                    }))
+                if (value >= 1) & (value <= 1023) || value >= 49_152 {
+                    if let Some(value) = core::num::NonZeroU16::new(value) {
+                        return Some(Port(value));
+                    }
                 }
-                else {
-                    None
-                };
+                return None;
             }
             #[must_use]
             #[inline(always)]
@@ -1009,36 +968,28 @@ mod __port {
             }
         }
         impl typekin::proof::IntKin for Port {
-            const DOMAIN: typekin::proof::IntDomain<Self> = {
-                let domain = typekin::proof::IntDomain::of_unsigned(u16::BITS)
+            const DOMAIN: typekin::proof::IntDomain<Self> =
+                typekin::proof::IntDomain::of_unsigned(u16::BITS)
                     .with_form(typekin::proof::IntForm::new(&[
                         typekin::proof::IntPiece::new(1, 1023),
                         typekin::proof::IntPiece::new(49152, 65535),
                     ]))
                     .with_extremes(
-                        Self({
-                            let value = 1;
-                            if cfg!(debug_assertions) && value == 0 {
+                        Self(match core::num::NonZeroU16::new(1) {
+                            Some(value) => value,
+                            None => {
                                 core::panic!("Port: zero cannot be stored")
-                            }
-                            unsafe {
-                                core::num::NonZeroU16::new_unchecked(value)
                             }
                         }),
-                        Self({
-                            let value = u16::MAX;
-                            if cfg!(debug_assertions) && value == 0 {
+                        Self(match core::num::NonZeroU16::new(u16::MAX) {
+                            Some(value) => value,
+                            None => {
                                 core::panic!("Port: zero cannot be stored")
-                            }
-                            unsafe {
-                                core::num::NonZeroU16::new_unchecked(value)
                             }
                         }),
                     )
                     .with_domain_dsl("1..=1023 | 49_152..=65_535")
                     .with_declaration(4295581389822167235u64);
-                unsafe { domain.vouched() }
-            };
         }
         impl AsRef<u16> for Port {
             #[inline(always)]
@@ -1058,18 +1009,12 @@ mod __port {
                         return Err(());
                     }
                 };
-                return if (value >= 1) & (value <= 1023) || value >= 49_152 {
-                    Ok(Self({
-                        let value = value;
-                        if cfg!(debug_assertions) && value == 0 {
-                            core::panic!("Port: zero cannot be stored")
-                        }
-                        unsafe { core::num::NonZeroU16::new_unchecked(value) }
-                    }))
+                if (value >= 1) & (value <= 1023) || value >= 49_152 {
+                    if let Some(value) = core::num::NonZeroU16::new(value) {
+                        return Ok(Self(value));
+                    }
                 }
-                else {
-                    Err(())
-                };
+                return Err(());
             }
         }
         impl From<Port> for usize {
@@ -1174,20 +1119,7 @@ mod __port {
                 &self,
                 f: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                return f
-                    .debug_tuple("Port")
-                    .field(&{
-                        let raw = self.0.get();
-                        #[allow(unused_comparisons)]
-                        let held = (1 <= raw) & (raw <= 65535);
-                        debug_assert!(
-                            held,
-                            "typekin storage invariant violated"
-                        );
-                        unsafe { core::hint::assert_unchecked(held) };
-                        raw
-                    })
-                    .finish();
+                return f.debug_tuple("Port").field(&self.0.get()).finish();
             }
         }
         impl core::hash::Hash for Port {
@@ -1198,20 +1130,7 @@ mod __port {
             ) where
                 H: core::hash::Hasher,
             {
-                return core::hash::Hash::hash(
-                    &{
-                        let raw = self.0.get();
-                        #[allow(unused_comparisons)]
-                        let held = (1 <= raw) & (raw <= 65535);
-                        debug_assert!(
-                            held,
-                            "typekin storage invariant violated"
-                        );
-                        unsafe { core::hint::assert_unchecked(held) };
-                        raw
-                    },
-                    state,
-                );
+                return core::hash::Hash::hash(&self.0.get(), state);
             }
         }
         impl<T: MathRhs<Self>> core::ops::Add<T> for Port {
@@ -1547,31 +1466,17 @@ mod __port {
                 "Port: division by zero";
             const FAILURE_SYNTAX: &'static str = "Port: text not a u16";
             #[inline(always)]
-            #[track_caller]
             fn try_construct(it: u16) -> Result<Self, u16> {
-                return if (it >= 1) & (it <= 1023) || it >= 49_152 {
-                    Ok(Self({
-                        let value = it;
-                        if cfg!(debug_assertions) && value == 0 {
-                            core::panic!("Port: zero cannot be stored")
-                        }
-                        unsafe { core::num::NonZeroU16::new_unchecked(value) }
-                    }))
+                if (it >= 1) & (it <= 1023) || it >= 49_152 {
+                    if let Some(value) = core::num::NonZeroU16::new(it) {
+                        return Ok(Self(value));
+                    }
                 }
-                else {
-                    Err(it)
-                };
+                return Err(it);
             }
             #[inline(always)]
             fn raw(self) -> u16 {
-                return {
-                    let raw = self.0.get();
-                    #[allow(unused_comparisons)]
-                    let held = (1 <= raw) & (raw <= 65535);
-                    debug_assert!(held, "typekin storage invariant violated");
-                    unsafe { core::hint::assert_unchecked(held) };
-                    raw
-                };
+                return self.0.get();
             }
         }
         impl typekin::facet::CoreBits for Port {
@@ -2302,7 +2207,6 @@ mod __packet {
             }
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub const fn checked_div_euclid(
                 self,
                 rhs: Self,
@@ -2315,7 +2219,6 @@ mod __packet {
             }
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub const fn checked_rem_euclid(
                 self,
                 rhs: Self,
@@ -2328,7 +2231,6 @@ mod __packet {
             }
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub const fn checked_pow(
                 self,
                 exp: u32,
@@ -2397,7 +2299,6 @@ mod __packet {
             }
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub const fn checked_next_power_of_two(self) -> Option<Self> {
                 return match Self::raw(self).checked_next_power_of_two() {
                     Some(value) => PacketItems::<D>::make(value),
@@ -2445,7 +2346,6 @@ mod __packet {
             }
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub const fn checked_next_multiple_of(
                 self,
                 rhs: Self,
@@ -2469,7 +2369,6 @@ mod __packet {
                 return <T as typekin::facet::Make<Packet<D>, Token>>::make(it);
             }
             #[inline(always)]
-            #[track_caller]
             pub fn try_of<T>(it: T) -> Result<Packet<D>, u32>
             where
                 T: typekin::facet::TryMake<Packet<D>, Token, Rejection = u32>,
@@ -2479,14 +2378,7 @@ mod __packet {
             #[must_use]
             #[inline(always)]
             pub const fn raw(self) -> u32 {
-                return {
-                    let raw = self.0.get();
-                    #[allow(unused_comparisons)]
-                    let held = (1 <= raw) & (raw <= 4294967295);
-                    debug_assert!(held, "typekin storage invariant violated");
-                    unsafe { core::hint::assert_unchecked(held) };
-                    raw
-                };
+                return self.0.get();
             }
             #[cfg(any(
                 target_pointer_width = "32",
@@ -2661,13 +2553,10 @@ mod __packet {
                 return {
                     let () = PacketItems::<D>::LAYOUT_ASSERT;
                     Self(
-                        {
-                            let value = raw;
-                            if cfg!(debug_assertions) && value == 0 {
+                        match core::num::NonZeroU32::new(raw) {
+                            Some(value) => value,
+                            None => {
                                 core::panic!("Packet: zero cannot be stored")
-                            }
-                            unsafe {
-                                core::num::NonZeroU32::new_unchecked(value)
                             }
                         },
                         core::marker::PhantomData,
@@ -2709,13 +2598,10 @@ mod __packet {
                 return Some({
                     let () = PacketItems::<D>::LAYOUT_ASSERT;
                     Self(
-                        {
-                            let value = raw;
-                            if cfg!(debug_assertions) && value == 0 {
+                        match core::num::NonZeroU32::new(raw) {
+                            Some(value) => value,
+                            None => {
                                 core::panic!("Packet: zero cannot be stored")
-                            }
-                            unsafe {
-                                core::num::NonZeroU32::new_unchecked(value)
                             }
                         },
                         core::marker::PhantomData,
@@ -2723,30 +2609,16 @@ mod __packet {
                 });
             }
             #[inline(always)]
-            #[track_caller]
             pub const fn try_make(it: u32) -> Result<Self, u32> {
-                return if it >= 1 {
-                    Ok({
-                        let () = PacketItems::<D>::LAYOUT_ASSERT;
-                        Self(
-                            {
-                                let value = it;
-                                if cfg!(debug_assertions) && value == 0 {
-                                    core::panic!(
-                                        "Packet: zero cannot be stored"
-                                    )
-                                }
-                                unsafe {
-                                    core::num::NonZeroU32::new_unchecked(value)
-                                }
-                            },
-                            core::marker::PhantomData,
-                        )
-                    })
+                if it >= 1 {
+                    if let Some(value) = core::num::NonZeroU32::new(it) {
+                        return Ok({
+                            let () = PacketItems::<D>::LAYOUT_ASSERT;
+                            Self(value, core::marker::PhantomData)
+                        });
+                    }
                 }
-                else {
-                    Err(it)
-                };
+                return Err(it);
             }
         }
         impl<D: Direction> PacketItems<D> {
@@ -2759,28 +2631,15 @@ mod __packet {
             #[inline(always)]
             #[track_caller]
             pub(self) fn or_panic(it: u32) -> Packet<D> {
-                return if it >= 1 {
-                    {
-                        let () = PacketItems::<D>::LAYOUT_ASSERT;
-                        Packet::<D>(
-                            {
-                                let value = it;
-                                if cfg!(debug_assertions) && value == 0 {
-                                    core::panic!(
-                                        "Packet: zero cannot be stored"
-                                    )
-                                }
-                                unsafe {
-                                    core::num::NonZeroU32::new_unchecked(value)
-                                }
-                            },
-                            core::marker::PhantomData,
-                        )
+                if it >= 1 {
+                    if let Some(value) = core::num::NonZeroU32::new(it) {
+                        return {
+                            let () = PacketItems::<D>::LAYOUT_ASSERT;
+                            Packet::<D>(value, core::marker::PhantomData)
+                        };
                     }
                 }
-                else {
-                    core::panic!("Packet: value not in 1..")
-                };
+                core::panic!("Packet: value not in 1..")
             }
             #[doc(hidden)]
             #[must_use]
@@ -2794,13 +2653,10 @@ mod __packet {
                 return {
                     let () = PacketItems::<D>::LAYOUT_ASSERT;
                     Packet::<D>(
-                        {
-                            let value = raw;
-                            if cfg!(debug_assertions) && value == 0 {
+                        match core::num::NonZeroU32::new(raw) {
+                            Some(value) => value,
+                            None => {
                                 core::panic!("Packet: zero cannot be stored")
-                            }
-                            unsafe {
-                                core::num::NonZeroU32::new_unchecked(value)
                             }
                         },
                         core::marker::PhantomData,
@@ -2811,55 +2667,29 @@ mod __packet {
             #[inline(always)]
             #[track_caller]
             pub(self) const fn result_or_panic(value: u32) -> Packet<D> {
-                return if value >= 1 {
-                    {
-                        let () = PacketItems::<D>::LAYOUT_ASSERT;
-                        Packet::<D>(
-                            {
-                                let value = value;
-                                if cfg!(debug_assertions) && value == 0 {
-                                    core::panic!(
-                                        "Packet: zero cannot be stored"
-                                    )
-                                }
-                                unsafe {
-                                    core::num::NonZeroU32::new_unchecked(value)
-                                }
-                            },
-                            core::marker::PhantomData,
-                        )
+                if value >= 1 {
+                    if let Some(value) = core::num::NonZeroU32::new(value) {
+                        return {
+                            let () = PacketItems::<D>::LAYOUT_ASSERT;
+                            Packet::<D>(value, core::marker::PhantomData)
+                        };
                     }
                 }
-                else {
-                    core::panic!("Packet: operation result not in 1..")
-                };
+                core::panic!("Packet: operation result not in 1..")
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub(self) const fn make(value: u32) -> Option<Packet<D>> {
-                return if value >= 1 {
-                    Some({
-                        let () = PacketItems::<D>::LAYOUT_ASSERT;
-                        Packet::<D>(
-                            {
-                                let value = value;
-                                if cfg!(debug_assertions) && value == 0 {
-                                    core::panic!(
-                                        "Packet: zero cannot be stored"
-                                    )
-                                }
-                                unsafe {
-                                    core::num::NonZeroU32::new_unchecked(value)
-                                }
-                            },
-                            core::marker::PhantomData,
-                        )
-                    })
+                if value >= 1 {
+                    if let Some(value) = core::num::NonZeroU32::new(value) {
+                        return Some({
+                            let () = PacketItems::<D>::LAYOUT_ASSERT;
+                            Packet::<D>(value, core::marker::PhantomData)
+                        });
+                    }
                 }
-                else {
-                    None
-                };
+                return None;
             }
             #[must_use]
             #[inline(always)]
@@ -2907,8 +2737,8 @@ mod __packet {
             }
         }
         impl<D: Direction> typekin::proof::IntKin for Packet<D> {
-            const DOMAIN: typekin::proof::IntDomain<Self> = {
-                let domain = typekin::proof::IntDomain::of_unsigned(u32::BITS)
+            const DOMAIN: typekin::proof::IntDomain<Self> =
+                typekin::proof::IntDomain::of_unsigned(u32::BITS)
                     .with_form(typekin::proof::IntForm::new(&[
                         typekin::proof::IntPiece::new(1, 4294967295),
                     ]))
@@ -2916,16 +2746,11 @@ mod __packet {
                         {
                             let () = PacketItems::<D>::LAYOUT_ASSERT;
                             Self(
-                                {
-                                    let value = 1;
-                                    if cfg!(debug_assertions) && value == 0 {
+                                match core::num::NonZeroU32::new(1) {
+                                    Some(value) => value,
+                                    None => {
                                         core::panic!(
                                             "Packet: zero cannot be stored"
-                                        )
-                                    }
-                                    unsafe {
-                                        core::num::NonZeroU32::new_unchecked(
-                                            value,
                                         )
                                     }
                                 },
@@ -2935,16 +2760,11 @@ mod __packet {
                         {
                             let () = PacketItems::<D>::LAYOUT_ASSERT;
                             Self(
-                                {
-                                    let value = u32::MAX;
-                                    if cfg!(debug_assertions) && value == 0 {
+                                match core::num::NonZeroU32::new(u32::MAX) {
+                                    Some(value) => value,
+                                    None => {
                                         core::panic!(
                                             "Packet: zero cannot be stored"
-                                        )
-                                    }
-                                    unsafe {
-                                        core::num::NonZeroU32::new_unchecked(
-                                            value,
                                         )
                                     }
                                 },
@@ -2954,8 +2774,6 @@ mod __packet {
                     )
                     .with_domain_dsl("1..")
                     .with_declaration(10047990487888933914u64);
-                unsafe { domain.vouched() }
-            };
         }
         impl<D: Direction> AsRef<u32> for Packet<D> {
             #[inline(always)]
@@ -2975,28 +2793,15 @@ mod __packet {
                         return Err(());
                     }
                 };
-                return if value >= 1 {
-                    Ok({
-                        let () = PacketItems::<D>::LAYOUT_ASSERT;
-                        Self(
-                            {
-                                let value = value;
-                                if cfg!(debug_assertions) && value == 0 {
-                                    core::panic!(
-                                        "Packet: zero cannot be stored"
-                                    )
-                                }
-                                unsafe {
-                                    core::num::NonZeroU32::new_unchecked(value)
-                                }
-                            },
-                            core::marker::PhantomData,
-                        )
-                    })
+                if value >= 1 {
+                    if let Some(value) = core::num::NonZeroU32::new(value) {
+                        return Ok({
+                            let () = PacketItems::<D>::LAYOUT_ASSERT;
+                            Self(value, core::marker::PhantomData)
+                        });
+                    }
                 }
-                else {
-                    Err(())
-                };
+                return Err(());
             }
         }
         #[cfg(any(target_pointer_width = "32", target_pointer_width = "64"))]
@@ -3113,20 +2918,7 @@ mod __packet {
                 &self,
                 f: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                return f
-                    .debug_tuple("Packet")
-                    .field(&{
-                        let raw = self.0.get();
-                        #[allow(unused_comparisons)]
-                        let held = (1 <= raw) & (raw <= 4294967295);
-                        debug_assert!(
-                            held,
-                            "typekin storage invariant violated"
-                        );
-                        unsafe { core::hint::assert_unchecked(held) };
-                        raw
-                    })
-                    .finish();
+                return f.debug_tuple("Packet").field(&self.0.get()).finish();
             }
         }
         impl<D: Direction> core::hash::Hash for Packet<D> {
@@ -3137,20 +2929,7 @@ mod __packet {
             ) where
                 H: core::hash::Hasher,
             {
-                return core::hash::Hash::hash(
-                    &{
-                        let raw = self.0.get();
-                        #[allow(unused_comparisons)]
-                        let held = (1 <= raw) & (raw <= 4294967295);
-                        debug_assert!(
-                            held,
-                            "typekin storage invariant violated"
-                        );
-                        unsafe { core::hint::assert_unchecked(held) };
-                        raw
-                    },
-                    state,
-                );
+                return core::hash::Hash::hash(&self.0.get(), state);
             }
         }
         impl<D: Direction> Eq for Packet<D> {}
@@ -3640,41 +3419,20 @@ mod __packet {
                 "Packet: division by zero";
             const FAILURE_SYNTAX: &'static str = "Packet: text not a u32";
             #[inline(always)]
-            #[track_caller]
             fn try_construct(it: u32) -> Result<Self, u32> {
-                return if it >= 1 {
-                    Ok({
-                        let () = PacketItems::<D>::LAYOUT_ASSERT;
-                        Self(
-                            {
-                                let value = it;
-                                if cfg!(debug_assertions) && value == 0 {
-                                    core::panic!(
-                                        "Packet: zero cannot be stored"
-                                    )
-                                }
-                                unsafe {
-                                    core::num::NonZeroU32::new_unchecked(value)
-                                }
-                            },
-                            core::marker::PhantomData,
-                        )
-                    })
+                if it >= 1 {
+                    if let Some(value) = core::num::NonZeroU32::new(it) {
+                        return Ok({
+                            let () = PacketItems::<D>::LAYOUT_ASSERT;
+                            Self(value, core::marker::PhantomData)
+                        });
+                    }
                 }
-                else {
-                    Err(it)
-                };
+                return Err(it);
             }
             #[inline(always)]
             fn raw(self) -> u32 {
-                return {
-                    let raw = self.0.get();
-                    #[allow(unused_comparisons)]
-                    let held = (1 <= raw) & (raw <= 4294967295);
-                    debug_assert!(held, "typekin storage invariant violated");
-                    unsafe { core::hint::assert_unchecked(held) };
-                    raw
-                };
+                return self.0.get();
             }
         }
         impl<D: Direction> typekin::facet::CoreBits for Packet<D> {

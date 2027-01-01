@@ -87,18 +87,18 @@ macro_rules! cases {
             const SIGNED: bool = <$target>::MIN != 0;
 
             /// Reads tell the compiler the range.
-            #[typekin::integral(domain = $($from)+, unsafe_code = allow)]
+            #[typekin::integral(domain = $($from)+, unsafe = allow)]
             pub(super) struct Trusted($source);
 
             /// Conversions check the range.
-            #[typekin::integral(domain = $($from)+, unsafe_code = deny)]
+            #[typekin::integral(domain = $($from)+, unsafe = deny)]
             pub(super) struct Checked($source);
 
             /// `deny`, because the enum storage of `allow` limits the result
             /// once more, which the `u128` variants don't.
             #[typekin::integral(
                 domain = $($onto)+,
-                unsafe_code = deny,
+                unsafe = deny,
                 friend = [Rescale for Trusted, Rescale for Checked],
             )]
             pub(super) struct Target($target);

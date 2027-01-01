@@ -719,6 +719,13 @@ mod proofs {
     }
 
     #[test]
+    fn a_float_does_not_vouch_by_default() {
+        let domain = Reading32::DOMAIN;
+
+        assert!(!domain.is_vouched());
+    }
+
+    #[test]
     fn widening_keeps_subnormals_infinities_and_nan() {
         for raw in [
             f32::from_bits(1),

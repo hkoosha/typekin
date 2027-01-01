@@ -648,7 +648,7 @@ mod tokens {
 
     #[test]
     fn emits_only_the_domain_promise_unsafe_block_without_non_zero() {
-        let expansion = expanded("repr = u32", RECORD);
+        let expansion = expanded("repr = u32, unsafe = allow", RECORD);
         assert_eq!(expansion.matches("unsafe {").count(), 1, "{expansion}");
     }
 

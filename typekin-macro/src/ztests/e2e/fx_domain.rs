@@ -11,7 +11,7 @@ pub struct SignedCode(i64);
 #[typekin::integral(
     domain = (-5..12 | 87..) & !{10} & !mul(3),
     friend = Make for i64,
-    unsafe_code = deny,
+    unsafe = deny,
 )]
 pub struct DeniedSignedCode(i64);
 

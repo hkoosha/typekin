@@ -147,8 +147,8 @@ impl PanicAt {
     }
 }
 
-/// `unsafe_code = allow` or `deny`: whether the generated code may use `unsafe`
-/// where that makes it faster (ADR 0011).
+/// `unsafe = allow` or `deny`: whether the generated code may use `unsafe`
+/// where that makes it faster (ADR 0011). `deny` unless you ask for `allow`.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum UnsafeCode {
     Allow,
@@ -194,7 +194,7 @@ impl UnsafeCode {
     }
 
     /// The setting to use: what you wrote, or else what the lints of your crate
-    /// say about `unsafe_code`.
+    /// say about `unsafe_code`, or else `deny`.
     fn resolve(written: Option<Self>) -> Self {
         if Self::DISABLED {
             return Self::Deny;
@@ -211,7 +211,8 @@ impl UnsafeCode {
 
     /// Reads the lint level of `unsafe_code` from the arguments of the
     /// compiler. Cargo turns `[lints]` in your `Cargo.toml` into arguments such
-    /// as `--forbid=unsafe_code`. If there are several, the last one counts.
+    /// as `--allow=unsafe_code`. If there are several, the last one counts.
+    /// Only `allow` permits `unsafe`; without a level it is `deny`.
     fn from_args(args: &[String]) -> Self {
         const LEVELS: [(&str, &str, UnsafeCode); 5] = [
             ("-A", "--allow", UnsafeCode::Allow),
@@ -220,8 +221,8 @@ impl UnsafeCode {
             ("-D", "--deny", UnsafeCode::Deny),
             ("-F", "--forbid", UnsafeCode::Deny),
         ];
-        let lint = Key::UnsafeCode.name();
-        let mut found = Self::Allow;
+        const LINT: &str = "unsafe_code";
+        let mut found = Self::Deny;
         let mut args = args.iter();
         while let Some(arg) = args.next() {
             for (short, long, policy) in LEVELS {
@@ -245,7 +246,7 @@ impl UnsafeCode {
                 if name
                     .bytes()
                     .map(|it| if it == b'-' { b'_' } else { it })
-                    .eq(lint.bytes())
+                    .eq(LINT.bytes())
                 {
                     found = policy;
                 }
@@ -377,7 +378,7 @@ pub(crate) struct TypeWide {
     pub(crate) panic_at: PanicAt,
     /// `error = ...`: the error type of everything that can fail.
     pub(crate) error: zz::ErrorChoice,
-    /// `unsafe_code = ...`, or what the lints say.
+    /// `unsafe = ...`, or what the lints say.
     pub(crate) unsafe_code: UnsafeCode,
     /// `storage = ...`, and where you wrote it.
     pub(crate) storage: Option<(Storage, Span)>,
@@ -400,7 +401,7 @@ impl TypeWide {
             Key::Noun | Key::Message => {
                 return self.wording.parse_attr(attr, rest);
             }
-            Key::UnsafeCode => self.unsafe_code = rest.parse()?,
+            Key::Unsafe => self.unsafe_code = rest.parse()?,
             Key::Storage => {
                 self.storage = Some(zz::parse_spanned_choice(rest)?)
             }

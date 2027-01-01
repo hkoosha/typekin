@@ -1,10 +1,10 @@
 //! Storage that tells LLVM the domain (ADR 0012) and the `unsafe` forms of
-//! `unsafe_code = allow` (ADR 0011): `raw_*` is hand-written code that
+//! `unsafe = allow` (ADR 0011): `raw_*` is hand-written code that
 //! states the domain to LLVM (a `NonZero` parameter, `assert_unchecked`, an
-//! unchecked index), `wrapped_*` typekin's default. Optimized pairs must be
+//! unchecked index), `wrapped_*` typekin's code. Optimized pairs must be
 //! identical; `STORAGE_CONTROL_OPERATIONS` pairs the same hand-written code
-//! with `unsafe_code = deny` types, whose checks must stay, and
-//! `STORAGE_DEFAULT_OPERATIONS` pairs those safe probes with the default
+//! with `unsafe = deny` types, whose checks must stay, and
+//! `STORAGE_ALLOW_OPERATIONS` pairs those safe probes with the `allow`
 //! ones, which must not be longer. `STORAGE_MATCH_OPERATIONS` pins why U5
 //! exists: enum storage built from a narrower type by the safe `match`
 //! keeps a lookup table. Pattern storage (U6) and narrow storage's enum
@@ -26,57 +26,57 @@ use core::num::{
 };
 
 /// Enum storage over `0..=100`.
-#[typekin::integral(domain = ..=100)]
+#[typekin::integral(domain = ..=100, unsafe = allow)]
 pub struct Pct(u8);
 
 /// `Pct` on primitive storage in safe code.
-#[typekin::integral(domain = ..=100, unsafe_code = deny)]
+#[typekin::integral(domain = ..=100, unsafe = deny)]
 pub struct SafePct(u8);
 
 /// Enum storage over `1..=100`: no zero.
-#[typekin::integral(domain = 1..=100)]
+#[typekin::integral(domain = 1..=100, unsafe = allow)]
 pub struct Divisor(u8);
 
 /// `Divisor` on primitive storage in safe code.
 #[typekin::integral(
     domain = 1..=100,
     without = [non_zero],
-    unsafe_code = deny,
+    unsafe = deny,
 )]
 pub struct SafeDivisor(u8);
 
 /// A hull too wide for enum storage: reads assume it (U1).
-#[typekin::integral(domain = ..=1000)]
+#[typekin::integral(domain = ..=1000, unsafe = allow)]
 pub struct Reading(u32);
 
 /// `Reading` in safe code.
-#[typekin::integral(domain = ..=1000, unsafe_code = deny)]
+#[typekin::integral(domain = ..=1000, unsafe = deny)]
 pub struct SafeReading(u32);
 
 /// `NonZero` storage, built with `new_unchecked` after validation (U2).
-#[typekin::integral(domain = 1..=100_000)]
+#[typekin::integral(domain = 1..=100_000, unsafe = allow)]
 pub struct Count(u32);
 
 /// `Count` built with `NonZeroU32::new`.
-#[typekin::integral(domain = 1..=100_000, unsafe_code = deny)]
+#[typekin::integral(domain = 1..=100_000, unsafe = deny)]
 pub struct SafeCount(u32);
 
 /// Proven operations: `sequential`'s `unchecked_add` (U3), and a quotient
 /// of raw values whose divisor the reads assume in the hull (U1).
-#[typekin::sequential(domain = 1..=1000)]
+#[typekin::sequential(domain = 1..=1000, unsafe = allow)]
 pub struct Score(i32);
 
 /// `Score` in safe code.
-#[typekin::sequential(domain = 1..=1000, unsafe_code = deny)]
+#[typekin::sequential(domain = 1..=1000, unsafe = deny)]
 pub struct SafeScore(i32);
 
 /// Enum storage over `1..=200` on a `u32`, built from a `u8`: the range
 /// test and `transmute` (U5) fold.
-#[typekin::integral(domain = 1..=200)]
+#[typekin::integral(domain = 1..=200, unsafe = allow)]
 pub struct Widened(u32);
 
 /// `Widened` built by the safe `match`, which loads from a table.
-#[typekin::integral(domain = 1..=200, storage = enum, unsafe_code = deny)]
+#[typekin::integral(domain = 1..=200, storage = enum, unsafe = deny)]
 pub struct SafeWidened(u32);
 
 pub static PERCENT_TABLE: [u8; 101] = {
@@ -291,7 +291,7 @@ pub extern "C" fn wrapped_storage_widened_safe(
 /// `sequential` has, and reads that assume the hull (U1). Its operators
 /// produce the raw `i32` unvalidated, so the probes have no panic, whose
 /// location would differ from hand-written code's.
-#[typekin::integral(domain = -1000..=1000, produce = i32)]
+#[typekin::integral(domain = -1000..=1000, produce = i32, unsafe = allow)]
 pub struct Swing(i32);
 
 /// `Swing`'s raw value of `raw`, with the hull its reads assume.
@@ -337,7 +337,7 @@ pub extern "C" fn wrapped_swing_grows(
 /// Narrow storage of a hull of at most 256 values: an enum over `u8`,
 /// against hand-written code on a `u8` that assumes the hull, as narrow
 /// storage of the primitive does (U1).
-#[typekin::integral(domain = 1..=200, storage = narrow)]
+#[typekin::integral(domain = 1..=200, storage = narrow, unsafe = allow)]
 pub struct Narrowed(u32);
 
 pub static NARROW_TABLE: [u16; 201] = {
@@ -413,7 +413,12 @@ pub extern "C" fn wrapped_narrow_store(
 }
 
 /// Pattern storage over `1..=1000` (U6).
-#[typekin::integral(domain = 1..=1000, storage = pattern, with = nightly)]
+#[typekin::integral(
+    domain = 1..=1000,
+    storage = pattern,
+    with = nightly,
+    unsafe = allow,
+)]
 pub struct Gauge(u32);
 
 pub static GAUGE_TABLE: [u32; 1001] = {
@@ -480,15 +485,23 @@ pub extern "C" fn wrapped_gauge_halve(gauge: Gauge) -> u32 {
 }
 
 /// Niche storage of an excluded unsigned `MAX`: `!raw`.
-#[typekin::integral(domain = ..=4_294_967_290, storage = niche)]
+#[typekin::integral(
+    domain = ..=4_294_967_290,
+    storage = niche,
+    unsafe = allow,
+)]
 pub struct Tally(u32);
 
 /// Niche storage of an excluded signed `MIN`: `raw ^ MIN`.
-#[typekin::integral(domain = -1000..=1000, storage = niche)]
+#[typekin::integral(
+    domain = -1000..=1000,
+    storage = niche,
+    unsafe = allow,
+)]
 pub struct Drift(i32);
 
 /// Niche storage of the excluded `7`: `raw.wrapping_sub(7)`.
-#[typekin::integral(domain = !{7}, storage = niche)]
+#[typekin::integral(domain = !{7}, storage = niche, unsafe = allow)]
 pub struct Spaced(u32);
 
 /// `Tally`'s raw value of `stored`, with the hull its reads assume.

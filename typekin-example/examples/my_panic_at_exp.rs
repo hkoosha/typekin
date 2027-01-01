@@ -12,135 +12,12 @@ mod __percent {
         ::core::cmp::PartialOrd,
         ::core::cmp::Ord,
     )]
-    #[doc = "\n\ndomain = `1..=100`, storage = `#[repr(u8)]` enum"]
-    pub(super) struct Percent(PercentStorage);
+    #[doc = "\n\ndomain = `1..=100`, storage = `NonZeroU8`"]
+    pub(super) struct Percent(core::num::NonZeroU8);
 
     #[doc(hidden)]
     pub struct PercentItems;
 
-    #[doc(hidden)]
-    #[allow(dead_code)]
-    #[derive(
-        ::core::marker::Copy,
-        ::core::clone::Clone,
-        ::core::cmp::PartialEq,
-        ::core::cmp::Eq,
-        ::core::cmp::PartialOrd,
-        ::core::cmp::Ord,
-    )]
-    #[repr(u8)]
-    enum PercentStorage {
-        V1 = 1,
-        V2 = 2,
-        V3 = 3,
-        V4 = 4,
-        V5 = 5,
-        V6 = 6,
-        V7 = 7,
-        V8 = 8,
-        V9 = 9,
-        V10 = 10,
-        V11 = 11,
-        V12 = 12,
-        V13 = 13,
-        V14 = 14,
-        V15 = 15,
-        V16 = 16,
-        V17 = 17,
-        V18 = 18,
-        V19 = 19,
-        V20 = 20,
-        V21 = 21,
-        V22 = 22,
-        V23 = 23,
-        V24 = 24,
-        V25 = 25,
-        V26 = 26,
-        V27 = 27,
-        V28 = 28,
-        V29 = 29,
-        V30 = 30,
-        V31 = 31,
-        V32 = 32,
-        V33 = 33,
-        V34 = 34,
-        V35 = 35,
-        V36 = 36,
-        V37 = 37,
-        V38 = 38,
-        V39 = 39,
-        V40 = 40,
-        V41 = 41,
-        V42 = 42,
-        V43 = 43,
-        V44 = 44,
-        V45 = 45,
-        V46 = 46,
-        V47 = 47,
-        V48 = 48,
-        V49 = 49,
-        V50 = 50,
-        V51 = 51,
-        V52 = 52,
-        V53 = 53,
-        V54 = 54,
-        V55 = 55,
-        V56 = 56,
-        V57 = 57,
-        V58 = 58,
-        V59 = 59,
-        V60 = 60,
-        V61 = 61,
-        V62 = 62,
-        V63 = 63,
-        V64 = 64,
-        V65 = 65,
-        V66 = 66,
-        V67 = 67,
-        V68 = 68,
-        V69 = 69,
-        V70 = 70,
-        V71 = 71,
-        V72 = 72,
-        V73 = 73,
-        V74 = 74,
-        V75 = 75,
-        V76 = 76,
-        V77 = 77,
-        V78 = 78,
-        V79 = 79,
-        V80 = 80,
-        V81 = 81,
-        V82 = 82,
-        V83 = 83,
-        V84 = 84,
-        V85 = 85,
-        V86 = 86,
-        V87 = 87,
-        V88 = 88,
-        V89 = 89,
-        V90 = 90,
-        V91 = 91,
-        V92 = 92,
-        V93 = 93,
-        V94 = 94,
-        V95 = 95,
-        V96 = 96,
-        V97 = 97,
-        V98 = 98,
-        V99 = 99,
-        V100 = 100,
-    }
-    impl PercentStorage {
-        #[inline(always)]
-        #[allow(unused_comparisons)]
-        const fn store(raw: u8) -> Option<Self> {
-            if (1 <= raw) & (raw <= 100) {
-                return Some(unsafe { core::mem::transmute::<u8, Self>(raw) });
-            }
-            return None;
-        }
-    }
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
     #[allow(private_bounds)]
@@ -555,7 +432,7 @@ mod __percent {
             #[must_use]
             #[inline(always)]
             pub const fn raw(self) -> u8 {
-                return self.0 as u8;
+                return self.0.get();
             }
             #[must_use]
             #[inline(always)]
@@ -701,10 +578,10 @@ mod __percent {
                     self::PercentItems::is_valid(raw),
                     "typekin clamp violated",
                 );
-                return Self(match PercentStorage::store(raw) {
+                return Self(match core::num::NonZeroU8::new(raw) {
                     Some(value) => value,
                     None => {
-                        core::panic!("Percent: value outside the stored range")
+                        core::panic!("Percent: zero cannot be stored")
                     }
                 });
             }
@@ -748,17 +625,17 @@ mod __percent {
                     self::PercentItems::is_valid(raw),
                     "typekin clamp violated",
                 );
-                return Some(Self(match PercentStorage::store(raw) {
+                return Some(Self(match core::num::NonZeroU8::new(raw) {
                     Some(value) => value,
                     None => {
-                        core::panic!("Percent: value outside the stored range")
+                        core::panic!("Percent: zero cannot be stored")
                     }
                 }));
             }
             #[inline(always)]
             pub fn try_make(it: u8) -> Result<Self, u8> {
                 if (it >= 1) & (it <= 100) {
-                    if let Some(value) = PercentStorage::store(it) {
+                    if let Some(value) = core::num::NonZeroU8::new(it) {
                         return Ok(Self(value));
                     }
                 }
@@ -778,7 +655,7 @@ mod __percent {
                     return Err(None);
                 };
                 if (it >= 1) & (it <= 100) {
-                    if let Some(value) = PercentStorage::store(it) {
+                    if let Some(value) = core::num::NonZeroU8::new(it) {
                         return Ok(Percent(value));
                     }
                 }
@@ -789,7 +666,7 @@ mod __percent {
             #[track_caller]
             pub(self) fn make(value: u8) -> Option<Percent> {
                 if (value >= 1) & (value <= 100) {
-                    if let Some(value) = PercentStorage::store(value) {
+                    if let Some(value) = core::num::NonZeroU8::new(value) {
                         return Some(Percent(value));
                     }
                 }
@@ -804,8 +681,8 @@ mod __percent {
             }
         }
         impl typekin::proof::IntKin for Percent {
-            const DOMAIN: typekin::proof::IntDomain<Self> = {
-                let domain = typekin::proof::IntDomain::of_unsigned(u8::BITS)
+            const DOMAIN: typekin::proof::IntDomain<Self> =
+                typekin::proof::IntDomain::of_unsigned(u8::BITS)
                     .with_form(typekin::proof::IntForm::new(&[
                         typekin::proof::IntPiece::new(1, 100),
                     ]))
@@ -822,27 +699,27 @@ mod __percent {
                         },
                     )
                     .with_extremes(
-                        Self(match PercentStorage::store(1) {
+                        Self(match core::num::NonZeroU8::new(1) {
                             Some(value) => value,
                             None => {
-                                core::panic!(
-                                    "Percent: value outside the stored range"
-                                )
+                                core::panic!("Percent: zero cannot be stored")
                             }
                         }),
-                        Self(match PercentStorage::store(100) {
+                        Self(match core::num::NonZeroU8::new(100) {
                             Some(value) => value,
                             None => {
-                                core::panic!(
-                                    "Percent: value outside the stored range"
-                                )
+                                core::panic!("Percent: zero cannot be stored")
                             }
                         }),
                     )
                     .with_domain_dsl("1..=100")
                     .with_declaration(8048746846592446175u64);
-                unsafe { domain.vouched() }
-            };
+        }
+        impl AsRef<u8> for Percent {
+            #[inline(always)]
+            fn as_ref(&self) -> &u8 {
+                return <&u8 as From<&core::num::NonZeroU8>>::from(&self.0);
+            }
         }
         impl core::str::FromStr for Percent {
             type Err = ();
@@ -856,7 +733,7 @@ mod __percent {
                     }
                 };
                 if (value >= 1) & (value <= 100) {
-                    if let Some(value) = PercentStorage::store(value) {
+                    if let Some(value) = core::num::NonZeroU8::new(value) {
                         return Ok(Self(value));
                     }
                 }
@@ -953,10 +830,7 @@ mod __percent {
                 &self,
                 f: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                return f
-                    .debug_tuple("Percent")
-                    .field(&(self.0 as u8))
-                    .finish();
+                return f.debug_tuple("Percent").field(&self.0.get()).finish();
             }
         }
         impl core::hash::Hash for Percent {
@@ -967,7 +841,7 @@ mod __percent {
             ) where
                 H: core::hash::Hasher,
             {
-                return core::hash::Hash::hash(&(self.0 as u8), state);
+                return core::hash::Hash::hash(&self.0.get(), state);
             }
         }
         impl<T: MathRhs<Self>> core::ops::Add<T> for Percent {
@@ -1163,7 +1037,7 @@ mod __percent {
             #[inline(always)]
             fn try_construct(it: u8) -> Result<Self, u8> {
                 if (it >= 1) & (it <= 100) {
-                    if let Some(value) = PercentStorage::store(it) {
+                    if let Some(value) = core::num::NonZeroU8::new(it) {
                         return Ok(Self(value));
                     }
                 }
@@ -1171,7 +1045,7 @@ mod __percent {
             }
             #[inline(always)]
             fn raw(self) -> u8 {
-                return self.0 as u8;
+                return self.0.get();
             }
         }
         impl typekin::facet::TryIntoPrim for Percent {
@@ -1906,14 +1780,12 @@ mod __count {
             }
         }
         impl typekin::proof::IntKin for Count {
-            const DOMAIN: typekin::proof::IntDomain<Self> = {
-                let domain = typekin::proof::IntDomain::of_unsigned(u8::BITS)
+            const DOMAIN: typekin::proof::IntDomain<Self> =
+                typekin::proof::IntDomain::of_unsigned(u8::BITS)
                     .with_table(&[true; 256])
                     .with_extremes(Self(u8::MIN), Self(u8::MAX))
                     .with_domain_dsl("_")
                     .with_declaration(16837323079156721857u64);
-                unsafe { domain.vouched() }
-            };
         }
         impl AsRef<u8> for Count {
             #[inline(always)]
@@ -2774,14 +2646,7 @@ mod __permille {
             #[must_use]
             #[inline(always)]
             pub const fn raw(self) -> u16 {
-                return {
-                    let raw = self.0;
-                    #[allow(unused_comparisons)]
-                    let held = (0 <= raw) & (raw <= 1000);
-                    debug_assert!(held, "typekin storage invariant violated");
-                    unsafe { core::hint::assert_unchecked(held) };
-                    raw
-                };
+                return self.0;
             }
             #[must_use]
             #[inline(always)]
@@ -3054,16 +2919,14 @@ mod __permille {
             }
         }
         impl typekin::proof::IntKin for Permille {
-            const DOMAIN: typekin::proof::IntDomain<Self> = {
-                let domain = typekin::proof::IntDomain::of_unsigned(u16::BITS)
+            const DOMAIN: typekin::proof::IntDomain<Self> =
+                typekin::proof::IntDomain::of_unsigned(u16::BITS)
                     .with_form(typekin::proof::IntForm::new(&[
                         typekin::proof::IntPiece::new(0, 1000),
                     ]))
                     .with_extremes(Self(u16::MIN), Self(1000))
                     .with_domain_dsl("..=1000")
                     .with_declaration(6393540344410172786u64);
-                unsafe { domain.vouched() }
-            };
         }
         impl AsRef<u16> for Permille {
             #[inline(always)]
@@ -3182,20 +3045,7 @@ mod __permille {
                 &self,
                 f: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                return f
-                    .debug_tuple("Permille")
-                    .field(&{
-                        let raw = self.0;
-                        #[allow(unused_comparisons)]
-                        let held = (0 <= raw) & (raw <= 1000);
-                        debug_assert!(
-                            held,
-                            "typekin storage invariant violated"
-                        );
-                        unsafe { core::hint::assert_unchecked(held) };
-                        raw
-                    })
-                    .finish();
+                return f.debug_tuple("Permille").field(&self.0).finish();
             }
         }
         impl core::hash::Hash for Permille {
@@ -3206,20 +3056,7 @@ mod __permille {
             ) where
                 H: core::hash::Hasher,
             {
-                return core::hash::Hash::hash(
-                    &{
-                        let raw = self.0;
-                        #[allow(unused_comparisons)]
-                        let held = (0 <= raw) & (raw <= 1000);
-                        debug_assert!(
-                            held,
-                            "typekin storage invariant violated"
-                        );
-                        unsafe { core::hint::assert_unchecked(held) };
-                        raw
-                    },
-                    state,
-                );
+                return core::hash::Hash::hash(&self.0, state);
             }
         }
         impl<T: MathRhs<Self>> core::ops::Add<T> for Permille {
@@ -3434,14 +3271,7 @@ mod __permille {
             }
             #[inline(always)]
             fn raw(self) -> u16 {
-                return {
-                    let raw = self.0;
-                    #[allow(unused_comparisons)]
-                    let held = (0 <= raw) & (raw <= 1000);
-                    debug_assert!(held, "typekin storage invariant violated");
-                    unsafe { core::hint::assert_unchecked(held) };
-                    raw
-                };
+                return self.0;
             }
         }
         impl typekin::facet::TryIntoPrim for Permille {

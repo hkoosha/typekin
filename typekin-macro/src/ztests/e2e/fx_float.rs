@@ -381,13 +381,17 @@ pub(crate) struct ConstDefaultRatio(f64);
 pub(crate) const CONST_DEFAULT_RATIO: ConstDefaultRatio =
     ConstDefaultRatio::default();
 
-#[typekin::ieee_float(domain = 0.0..1.0, without = external)]
+#[typekin::ieee_float(
+    domain = 0.0..1.0,
+    without = external,
+    unsafe = allow,
+)]
 pub(crate) struct Sample(f32);
 
 /// Above 2^24 the even values still widen exactly through 2^25.
 #[typekin::integral(
     domain = 16777216..=33554432 & mul(2),
-    unsafe_code = allow,
+    unsafe = allow,
 )]
 pub(crate) struct EvenTicks(u32);
 
@@ -404,7 +408,7 @@ pub(crate) struct Reading32(f32);
 
 #[typekin::ieee_float(
     without = external,
-    unsafe_code = deny,
+    unsafe = deny,
     domain = 0.0..=1.0,
     friend = Within for Sample,
 )]

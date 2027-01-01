@@ -1,7 +1,7 @@
 //! `saturating` (ADR 0016): an operator is the primitive's `saturating_*`
 //! clamped into the domain, built without validation. `raw_*` writes that
 //! by hand; `wrapped_*` is typekin's, in safe code on primitive storage
-//! (identical at every opt-level) and on the default enum storage, whose
+//! (identical at every opt-level) and on automatic enum storage, whose
 //! reads tell LLVM the domain, which the hand-written code assumes
 //! (identical from opt-level 2; below, LLVM keeps the storage's write test
 //! of the clamped result).
@@ -13,23 +13,23 @@
 use core::hint::assert_unchecked;
 
 /// Enum storage over `1..=100`.
-#[typekin::saturating(domain = 1..=100)]
+#[typekin::saturating(domain = 1..=100, unsafe = allow)]
 pub struct SatVolume(u8);
 
 /// `SatVolume` on primitive storage in safe code.
 #[typekin::saturating(
     domain = 1..=100,
     without = [non_zero],
-    unsafe_code = deny,
+    unsafe = deny,
 )]
 pub struct SafeSatVolume(u8);
 
 /// Enum storage over `-50..=50`.
-#[typekin::saturating(domain = -50..=50)]
+#[typekin::saturating(domain = -50..=50, unsafe = allow)]
 pub struct SatBalance(i16);
 
 /// `SatBalance` on primitive storage in safe code.
-#[typekin::saturating(domain = -50..=50, unsafe_code = deny)]
+#[typekin::saturating(domain = -50..=50, unsafe = deny)]
 pub struct SafeSatBalance(i16);
 
 /// `value` clamped into `lo..=hi`.

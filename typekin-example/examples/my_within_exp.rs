@@ -1,9 +1,10 @@
 // Expanded by `just expand`: generated code as source, which lints
 // typekin's macro output is exempt from would otherwise reach.
 #![allow(clippy::all, unused, non_shorthand_field_patterns)]
-//! Proven friendship: `Within for Source` builds the target without
-//! validation, because rustc proves at compile time that every value of the
-//! source lies in the target's domain. `of` compiles to a plain cast.
+//! Proven friendship: with `Within for Source`, rustc proves at compile time
+//! that every value of the source lies in the target's domain. The sources
+//! here set `unsafe = allow` to vouch for their values, so `of` skips
+//! validation and compiles to a plain cast. Without it, `of` checks them.
 //! `Make for Source` validates what the source's domain does not prove: `of`
 //! panics on an invalid value, `try_of` returns it: `Some(0)`, because
 //! `None` would mean a value that does not fit `u8`.
@@ -3797,291 +3798,12 @@ mod __byte {
         ::core::cmp::PartialOrd,
         ::core::cmp::Ord,
     )]
-    #[doc = "\n\ndomain = `..=255`, storage = `#[repr(u16)]` enum"]
-    pub struct Byte(ByteStorage);
+    #[doc = "\n\ndomain = `..=255`, storage = `u16`"]
+    pub struct Byte(u16);
 
     #[doc(hidden)]
     pub struct ByteItems;
 
-    #[doc(hidden)]
-    #[allow(dead_code)]
-    #[derive(
-        ::core::marker::Copy,
-        ::core::clone::Clone,
-        ::core::cmp::PartialEq,
-        ::core::cmp::Eq,
-        ::core::cmp::PartialOrd,
-        ::core::cmp::Ord,
-    )]
-    #[repr(u16)]
-    enum ByteStorage {
-        V0 = 0,
-        V1 = 1,
-        V2 = 2,
-        V3 = 3,
-        V4 = 4,
-        V5 = 5,
-        V6 = 6,
-        V7 = 7,
-        V8 = 8,
-        V9 = 9,
-        V10 = 10,
-        V11 = 11,
-        V12 = 12,
-        V13 = 13,
-        V14 = 14,
-        V15 = 15,
-        V16 = 16,
-        V17 = 17,
-        V18 = 18,
-        V19 = 19,
-        V20 = 20,
-        V21 = 21,
-        V22 = 22,
-        V23 = 23,
-        V24 = 24,
-        V25 = 25,
-        V26 = 26,
-        V27 = 27,
-        V28 = 28,
-        V29 = 29,
-        V30 = 30,
-        V31 = 31,
-        V32 = 32,
-        V33 = 33,
-        V34 = 34,
-        V35 = 35,
-        V36 = 36,
-        V37 = 37,
-        V38 = 38,
-        V39 = 39,
-        V40 = 40,
-        V41 = 41,
-        V42 = 42,
-        V43 = 43,
-        V44 = 44,
-        V45 = 45,
-        V46 = 46,
-        V47 = 47,
-        V48 = 48,
-        V49 = 49,
-        V50 = 50,
-        V51 = 51,
-        V52 = 52,
-        V53 = 53,
-        V54 = 54,
-        V55 = 55,
-        V56 = 56,
-        V57 = 57,
-        V58 = 58,
-        V59 = 59,
-        V60 = 60,
-        V61 = 61,
-        V62 = 62,
-        V63 = 63,
-        V64 = 64,
-        V65 = 65,
-        V66 = 66,
-        V67 = 67,
-        V68 = 68,
-        V69 = 69,
-        V70 = 70,
-        V71 = 71,
-        V72 = 72,
-        V73 = 73,
-        V74 = 74,
-        V75 = 75,
-        V76 = 76,
-        V77 = 77,
-        V78 = 78,
-        V79 = 79,
-        V80 = 80,
-        V81 = 81,
-        V82 = 82,
-        V83 = 83,
-        V84 = 84,
-        V85 = 85,
-        V86 = 86,
-        V87 = 87,
-        V88 = 88,
-        V89 = 89,
-        V90 = 90,
-        V91 = 91,
-        V92 = 92,
-        V93 = 93,
-        V94 = 94,
-        V95 = 95,
-        V96 = 96,
-        V97 = 97,
-        V98 = 98,
-        V99 = 99,
-        V100 = 100,
-        V101 = 101,
-        V102 = 102,
-        V103 = 103,
-        V104 = 104,
-        V105 = 105,
-        V106 = 106,
-        V107 = 107,
-        V108 = 108,
-        V109 = 109,
-        V110 = 110,
-        V111 = 111,
-        V112 = 112,
-        V113 = 113,
-        V114 = 114,
-        V115 = 115,
-        V116 = 116,
-        V117 = 117,
-        V118 = 118,
-        V119 = 119,
-        V120 = 120,
-        V121 = 121,
-        V122 = 122,
-        V123 = 123,
-        V124 = 124,
-        V125 = 125,
-        V126 = 126,
-        V127 = 127,
-        V128 = 128,
-        V129 = 129,
-        V130 = 130,
-        V131 = 131,
-        V132 = 132,
-        V133 = 133,
-        V134 = 134,
-        V135 = 135,
-        V136 = 136,
-        V137 = 137,
-        V138 = 138,
-        V139 = 139,
-        V140 = 140,
-        V141 = 141,
-        V142 = 142,
-        V143 = 143,
-        V144 = 144,
-        V145 = 145,
-        V146 = 146,
-        V147 = 147,
-        V148 = 148,
-        V149 = 149,
-        V150 = 150,
-        V151 = 151,
-        V152 = 152,
-        V153 = 153,
-        V154 = 154,
-        V155 = 155,
-        V156 = 156,
-        V157 = 157,
-        V158 = 158,
-        V159 = 159,
-        V160 = 160,
-        V161 = 161,
-        V162 = 162,
-        V163 = 163,
-        V164 = 164,
-        V165 = 165,
-        V166 = 166,
-        V167 = 167,
-        V168 = 168,
-        V169 = 169,
-        V170 = 170,
-        V171 = 171,
-        V172 = 172,
-        V173 = 173,
-        V174 = 174,
-        V175 = 175,
-        V176 = 176,
-        V177 = 177,
-        V178 = 178,
-        V179 = 179,
-        V180 = 180,
-        V181 = 181,
-        V182 = 182,
-        V183 = 183,
-        V184 = 184,
-        V185 = 185,
-        V186 = 186,
-        V187 = 187,
-        V188 = 188,
-        V189 = 189,
-        V190 = 190,
-        V191 = 191,
-        V192 = 192,
-        V193 = 193,
-        V194 = 194,
-        V195 = 195,
-        V196 = 196,
-        V197 = 197,
-        V198 = 198,
-        V199 = 199,
-        V200 = 200,
-        V201 = 201,
-        V202 = 202,
-        V203 = 203,
-        V204 = 204,
-        V205 = 205,
-        V206 = 206,
-        V207 = 207,
-        V208 = 208,
-        V209 = 209,
-        V210 = 210,
-        V211 = 211,
-        V212 = 212,
-        V213 = 213,
-        V214 = 214,
-        V215 = 215,
-        V216 = 216,
-        V217 = 217,
-        V218 = 218,
-        V219 = 219,
-        V220 = 220,
-        V221 = 221,
-        V222 = 222,
-        V223 = 223,
-        V224 = 224,
-        V225 = 225,
-        V226 = 226,
-        V227 = 227,
-        V228 = 228,
-        V229 = 229,
-        V230 = 230,
-        V231 = 231,
-        V232 = 232,
-        V233 = 233,
-        V234 = 234,
-        V235 = 235,
-        V236 = 236,
-        V237 = 237,
-        V238 = 238,
-        V239 = 239,
-        V240 = 240,
-        V241 = 241,
-        V242 = 242,
-        V243 = 243,
-        V244 = 244,
-        V245 = 245,
-        V246 = 246,
-        V247 = 247,
-        V248 = 248,
-        V249 = 249,
-        V250 = 250,
-        V251 = 251,
-        V252 = 252,
-        V253 = 253,
-        V254 = 254,
-        V255 = 255,
-    }
-    impl ByteStorage {
-        #[inline(always)]
-        #[allow(unused_comparisons)]
-        const fn store(raw: u16) -> Option<Self> {
-            if (0 <= raw) & (raw <= 255) {
-                return Some(unsafe { core::mem::transmute::<u16, Self>(raw) });
-            }
-            return None;
-        }
-    }
     #[doc(hidden)]
     #[macro_export]
     macro_rules! __typekin_byte_d79146dc85987c40 {
@@ -4222,7 +3944,6 @@ mod __byte {
             type Rejection = u16;
             #[doc = " Cannot fail validation: every value of the source lies in the target's domain."]
             #[inline(always)]
-            #[track_caller]
             fn try_make(self) -> Result<Byte, u16> {
                 let raw =
                     <Self as typekin::facet::Seal<Byte, Token>>::conversion(
@@ -4234,7 +3955,6 @@ mod __byte {
         impl typekin::facet::Make<Byte, Token> for u8 {
             #[doc = " Cannot fail validation: every value of the source lies in the target's domain."]
             #[inline(always)]
-            #[track_caller]
             fn make(self) -> Byte {
                 let raw =
                     <Self as typekin::facet::Seal<Byte, Token>>::conversion(
@@ -4260,6 +3980,13 @@ mod __byte {
         {
         }
         impl MathRhs<Byte> for Byte {}
+        impl typekin::facet::MathSlots<Byte, Token> for Byte {
+            type Add = typekin::facet::DefaultBody;
+            type Sub = typekin::facet::Override;
+            type Mul = typekin::facet::DefaultBody;
+            type Div = typekin::facet::Override;
+            type Rem = typekin::facet::Override;
+        }
         impl MathRhs<Byte> for u16 {}
         impl<T> typekin::facet::MathSlots<T, Token> for Byte
         where
@@ -4395,7 +4122,6 @@ mod __byte {
             }
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub const fn checked_rotate_left(
                 self,
                 n: u32,
@@ -4418,7 +4144,6 @@ mod __byte {
             }
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub const fn checked_rotate_right(
                 self,
                 n: u32,
@@ -4438,7 +4163,6 @@ mod __byte {
             }
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub const fn checked_swap_bytes(self) -> Option<Self> {
                 return match Some(Self::raw(self).swap_bytes()) {
                     Some(value) => ByteItems::make(value),
@@ -4455,7 +4179,6 @@ mod __byte {
             }
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub const fn checked_reverse_bits(self) -> Option<Self> {
                 return match Some(Self::raw(self).reverse_bits()) {
                     Some(value) => ByteItems::make(value),
@@ -4472,7 +4195,6 @@ mod __byte {
             }
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub const fn checked_isolate_highest_one(self) -> Option<Self> {
                 return match Some(Self::raw(self).isolate_highest_one()) {
                     Some(value) => ByteItems::make(value),
@@ -4489,7 +4211,6 @@ mod __byte {
             }
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub const fn checked_isolate_lowest_one(self) -> Option<Self> {
                 return match Some(Self::raw(self).isolate_lowest_one()) {
                     Some(value) => ByteItems::make(value),
@@ -4509,7 +4230,6 @@ mod __byte {
             }
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub const fn checked_unbounded_shl(
                 self,
                 rhs: u32,
@@ -4522,7 +4242,6 @@ mod __byte {
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub const fn unbounded_shr(
                 self,
                 rhs: u32,
@@ -4532,7 +4251,6 @@ mod __byte {
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub const fn checked_unbounded_shr(
                 self,
                 rhs: u32,
@@ -4561,7 +4279,6 @@ mod __byte {
             }
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub const fn checked_funnel_shl(
                 self,
                 right: Self,
@@ -4591,7 +4308,6 @@ mod __byte {
             }
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub const fn checked_funnel_shr(
                 self,
                 right: Self,
@@ -4630,7 +4346,6 @@ mod __byte {
             }
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub const fn checked_to_be(self) -> Option<Self> {
                 return match Some(Self::raw(self).to_be()) {
                     Some(value) => ByteItems::make(value),
@@ -4645,7 +4360,6 @@ mod __byte {
             }
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub const fn checked_to_le(self) -> Option<Self> {
                 return match Some(Self::raw(self).to_le()) {
                     Some(value) => ByteItems::make(value),
@@ -4721,7 +4435,6 @@ mod __byte {
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub const fn checked_div_euclid(
                 self,
                 rhs: Self,
@@ -4735,7 +4448,6 @@ mod __byte {
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub const fn checked_rem_euclid(
                 self,
                 rhs: Self,
@@ -4760,7 +4472,6 @@ mod __byte {
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub const fn midpoint(
                 self,
                 rhs: Self,
@@ -4772,7 +4483,6 @@ mod __byte {
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub const fn checked_midpoint(
                 self,
                 rhs: Self,
@@ -4833,7 +4543,6 @@ mod __byte {
             }
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub const fn checked_div_ceil(
                 self,
                 rhs: Self,
@@ -4875,7 +4584,6 @@ mod __byte {
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub fn checked_shr(
                 self,
                 rhs: u32,
@@ -4910,7 +4618,7 @@ mod __byte {
             #[must_use]
             #[inline(always)]
             pub const fn raw(self) -> u16 {
-                return self.0 as u16;
+                return self.0;
             }
             #[must_use]
             #[inline(always)]
@@ -5043,24 +4751,17 @@ mod __byte {
             #[doc = " Clamps the value to the type's domain."]
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub const fn make_clamped(raw: u16) -> Self {
                 let raw = if raw > 255 { 255 } else { raw };
                 debug_assert!(
                     self::ByteItems::is_valid(raw),
                     "typekin clamp violated",
                 );
-                return Self(match ByteStorage::store(raw) {
-                    Some(value) => value,
-                    None => {
-                        core::panic!("Byte: value outside the stored range")
-                    }
-                });
+                return Self(raw);
             }
             #[doc = " Rounds half away from zero, then clamps to the type's domain. Returns `None` only for NaN."]
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub const fn from_f64_clamped(value: f64) -> Option<Self> {
                 if value.is_nan() {
                     return None;
@@ -5089,21 +4790,11 @@ mod __byte {
                     self::ByteItems::is_valid(raw),
                     "typekin clamp violated",
                 );
-                return Some(Self(match ByteStorage::store(raw) {
-                    Some(value) => value,
-                    None => {
-                        core::panic!("Byte: value outside the stored range")
-                    }
-                }));
+                return Some(Self(raw));
             }
             #[inline(always)]
             pub const fn try_make(it: u16) -> Result<Self, u16> {
-                if it <= 255 {
-                    if let Some(value) = ByteStorage::store(it) {
-                        return Ok(Self(value));
-                    }
-                }
-                return Err(it);
+                return if it <= 255 { Ok(Self(it)) } else { Err(it) };
             }
         }
         impl ByteItems {
@@ -5116,44 +4807,32 @@ mod __byte {
             #[inline(always)]
             #[track_caller]
             pub(self) fn or_panic(it: u16) -> Byte {
-                if it <= 255 {
-                    if let Some(value) = ByteStorage::store(it) {
-                        return Byte(value);
-                    }
+                return if it <= 255 {
+                    Byte(it)
                 }
-                core::panic!("Byte: value not in ..=255")
+                else {
+                    core::panic!("Byte: value not in ..=255")
+                };
             }
             #[doc(hidden)]
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub(self) const fn proven(raw: u16) -> Byte {
                 debug_assert!(
                     self::ByteItems::is_valid(raw),
                     "typekin closure proof violated",
                 );
-                return Byte(match ByteStorage::store(raw) {
-                    Some(value) => value,
-                    None => {
-                        core::panic!("Byte: value outside the stored range")
-                    }
-                });
+                return Byte(raw);
             }
             #[doc(hidden)]
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub(self) fn within(raw: u16) -> Byte {
                 debug_assert!(
                     self::ByteItems::is_valid(raw),
                     "typekin within proof violated",
                 );
-                return Byte(match ByteStorage::store(raw) {
-                    Some(value) => value,
-                    None => {
-                        core::panic!("Byte: value outside the stored range")
-                    }
-                });
+                return Byte(raw);
             }
             #[doc(hidden)]
             const WITHIN_PROOF_0: () = {
@@ -5196,27 +4875,25 @@ mod __byte {
             #[inline(always)]
             #[track_caller]
             pub(self) const fn result_or_panic(value: u16) -> Byte {
-                if value <= 255 {
-                    if let Some(value) = ByteStorage::store(value) {
-                        return Byte(value);
-                    }
+                return if value <= 255 {
+                    Byte(value)
                 }
-                core::panic!("Byte: operation result not in ..=255")
+                else {
+                    core::panic!("Byte: operation result not in ..=255")
+                };
             }
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub(self) const fn make(value: u16) -> Option<Byte> {
-                if value <= 255 {
-                    if let Some(value) = ByteStorage::store(value) {
-                        return Some(Byte(value));
-                    }
+                return if value <= 255 {
+                    Some(Byte(value))
                 }
-                return None;
+                else {
+                    None
+                };
             }
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub(self) const fn make_proven(value: u16) -> Option<Byte> {
                 return Some(ByteItems::proven(value));
             }
@@ -5239,38 +4916,24 @@ mod __byte {
             }
         }
         impl typekin::proof::IntKin for Byte {
-            const DOMAIN: typekin::proof::IntDomain<Self> = {
-                let domain = typekin::proof::IntDomain::of_unsigned(u16::BITS)
+            const DOMAIN: typekin::proof::IntDomain<Self> =
+                typekin::proof::IntDomain::of_unsigned(u16::BITS)
                     .with_form(typekin::proof::IntForm::new(&[
                         typekin::proof::IntPiece::new(0, 255),
                     ]))
-                    .with_extremes(
-                        Self(match ByteStorage::store(u16::MIN) {
-                            Some(value) => value,
-                            None => {
-                                core::panic!(
-                                    "Byte: value outside the stored range"
-                                )
-                            }
-                        }),
-                        Self(match ByteStorage::store(255) {
-                            Some(value) => value,
-                            None => {
-                                core::panic!(
-                                    "Byte: value outside the stored range"
-                                )
-                            }
-                        }),
-                    )
+                    .with_extremes(Self(u16::MIN), Self(255))
                     .with_domain_dsl("..=255")
                     .with_declaration(15533274502725663808u64);
-                unsafe { domain.vouched() }
-            };
+        }
+        impl AsRef<u16> for Byte {
+            #[inline(always)]
+            fn as_ref(&self) -> &u16 {
+                return &self.0;
+            }
         }
         impl core::str::FromStr for Byte {
             type Err = ();
             #[inline(always)]
-            #[track_caller]
             fn from_str(source: &str) -> Result<Self, Self::Err> {
                 let value = match <u16 as core::str::FromStr>::from_str(source)
                 {
@@ -5279,12 +4942,12 @@ mod __byte {
                         return Err(());
                     }
                 };
-                if value <= 255 {
-                    if let Some(value) = ByteStorage::store(value) {
-                        return Ok(Self(value));
-                    }
+                return if value <= 255 {
+                    Ok(Self(value))
                 }
-                return Err(());
+                else {
+                    Err(())
+                };
             }
         }
         impl From<Byte> for usize {
@@ -5378,7 +5041,7 @@ mod __byte {
                 &self,
                 f: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                return f.debug_tuple("Byte").field(&(self.0 as u16)).finish();
+                return f.debug_tuple("Byte").field(&self.0).finish();
             }
         }
         impl core::hash::Hash for Byte {
@@ -5389,42 +5052,7 @@ mod __byte {
             ) where
                 H: core::hash::Hasher,
             {
-                return core::hash::Hash::hash(&(self.0 as u16), state);
-            }
-        }
-        impl typekin::facet::AddRhs<Byte, Token> for Byte {
-            type Output = Byte;
-            #[inline(always)]
-            #[track_caller]
-            fn add(
-                self,
-                rhs: Byte,
-            ) -> Self::Output {
-                let lhs = Byte::raw(self);
-                let rhs = Byte::raw(rhs);
-                let value = {
-                    debug_assert!(
-                        lhs.checked_add(rhs).is_some(),
-                        "typekin proof violated"
-                    );
-                    unsafe { lhs.unchecked_add(rhs) }
-                };
-                let value = ByteItems::or_panic(value);
-                return value;
-            }
-            type Value = Byte;
-            #[inline(always)]
-            #[track_caller]
-            fn checked_add(
-                self,
-                rhs: Byte,
-            ) -> Option<Self::Value> {
-                let lhs = Byte::raw(self);
-                let rhs = Byte::raw(rhs);
-                return match lhs.checked_add(rhs) {
-                    Some(value) => ByteItems::make(value),
-                    None => None,
-                };
+                return core::hash::Hash::hash(&self.0, state);
             }
         }
         impl<T: MathRhs<Self>> core::ops::Add<T> for Byte {
@@ -5465,7 +5093,6 @@ mod __byte {
             type Value = Byte;
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
-            #[track_caller]
             fn checked_sub(
                 self,
                 rhs: Byte,
@@ -5496,7 +5123,6 @@ mod __byte {
             type Value = Byte;
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
-            #[track_caller]
             fn checked_sub(
                 self,
                 rhs: u16,
@@ -5529,41 +5155,6 @@ mod __byte {
                 rhs: T,
             ) {
                 *self = *self - rhs;
-            }
-        }
-        impl typekin::facet::MulRhs<Byte, Token> for Byte {
-            type Output = Byte;
-            #[inline(always)]
-            #[track_caller]
-            fn mul(
-                self,
-                rhs: Byte,
-            ) -> Self::Output {
-                let lhs = Byte::raw(self);
-                let rhs = Byte::raw(rhs);
-                let value = {
-                    debug_assert!(
-                        lhs.checked_mul(rhs).is_some(),
-                        "typekin proof violated"
-                    );
-                    unsafe { lhs.unchecked_mul(rhs) }
-                };
-                let value = ByteItems::or_panic(value);
-                return value;
-            }
-            type Value = Byte;
-            #[inline(always)]
-            #[track_caller]
-            fn checked_mul(
-                self,
-                rhs: Byte,
-            ) -> Option<Self::Value> {
-                let lhs = Byte::raw(self);
-                let rhs = Byte::raw(rhs);
-                return match lhs.checked_mul(rhs) {
-                    Some(value) => ByteItems::make(value),
-                    None => None,
-                };
             }
         }
         impl<T: MathRhs<Self>> core::ops::Mul<T> for Byte {
@@ -5605,7 +5196,6 @@ mod __byte {
             type Value = Byte;
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
-            #[track_caller]
             fn checked_div(
                 self,
                 rhs: Byte,
@@ -5637,7 +5227,6 @@ mod __byte {
             type Value = Byte;
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
-            #[track_caller]
             fn checked_div(
                 self,
                 rhs: u16,
@@ -5691,7 +5280,6 @@ mod __byte {
             type Value = Byte;
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
-            #[track_caller]
             fn checked_rem(
                 self,
                 rhs: Byte,
@@ -5723,7 +5311,6 @@ mod __byte {
             type Value = Byte;
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
-            #[track_caller]
             fn checked_rem(
                 self,
                 rhs: u16,
@@ -5763,7 +5350,6 @@ mod __byte {
             type Output = Byte;
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
-            #[track_caller]
             fn bitand(
                 self,
                 rhs: Byte,
@@ -5777,7 +5363,6 @@ mod __byte {
             type Value = Byte;
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
-            #[track_caller]
             fn checked_bitand(
                 self,
                 rhs: Byte,
@@ -5794,7 +5379,6 @@ mod __byte {
             type Output = Byte;
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
-            #[track_caller]
             fn bitand(
                 self,
                 rhs: u16,
@@ -5809,7 +5393,6 @@ mod __byte {
             type Value = Byte;
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
-            #[track_caller]
             fn checked_bitand(
                 self,
                 rhs: u16,
@@ -5826,7 +5409,6 @@ mod __byte {
         impl<T: BitRhs<Self>> core::ops::BitAnd<T> for Byte {
             type Output = Self;
             #[inline(always)]
-            #[track_caller]
             fn bitand(
                 self,
                 rhs: T,
@@ -5837,7 +5419,6 @@ mod __byte {
         impl<T: BitRhs<Self>> core::ops::BitAndAssign<T> for Byte {
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
-            #[track_caller]
             fn bitand_assign(
                 &mut self,
                 rhs: T,
@@ -5849,7 +5430,6 @@ mod __byte {
             type Output = Byte;
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
-            #[track_caller]
             fn bitor(
                 self,
                 rhs: Byte,
@@ -5863,7 +5443,6 @@ mod __byte {
             type Value = Byte;
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
-            #[track_caller]
             fn checked_bitor(
                 self,
                 rhs: Byte,
@@ -5901,7 +5480,6 @@ mod __byte {
             type Output = Byte;
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
-            #[track_caller]
             fn bitxor(
                 self,
                 rhs: Byte,
@@ -5915,7 +5493,6 @@ mod __byte {
             type Value = Byte;
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
-            #[track_caller]
             fn checked_bitxor(
                 self,
                 rhs: Byte,
@@ -6086,16 +5663,11 @@ mod __byte {
             const FAILURE_SYNTAX: &'static str = "Byte: text not a u16";
             #[inline(always)]
             fn try_construct(it: u16) -> Result<Self, u16> {
-                if it <= 255 {
-                    if let Some(value) = ByteStorage::store(it) {
-                        return Ok(Self(value));
-                    }
-                }
-                return Err(it);
+                return if it <= 255 { Ok(Self(it)) } else { Err(it) };
             }
             #[inline(always)]
             fn raw(self) -> u16 {
-                return self.0 as u16;
+                return self.0;
             }
         }
         impl typekin::facet::TryIntoPrim for Byte {
@@ -6122,7 +5694,6 @@ mod __byte {
             }
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
-            #[track_caller]
             fn unbounded_shr(
                 self,
                 rhs: u32,
@@ -6131,7 +5702,6 @@ mod __byte {
             }
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
-            #[track_caller]
             fn checked_unbounded_shr(
                 self,
                 rhs: u32,
@@ -6167,7 +5737,6 @@ mod __byte {
             }
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
-            #[track_caller]
             fn checked_div_euclid(
                 self,
                 rhs: Self,
@@ -6180,7 +5749,6 @@ mod __byte {
             }
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
-            #[track_caller]
             fn checked_rem_euclid(
                 self,
                 rhs: Self,
@@ -6193,7 +5761,6 @@ mod __byte {
             }
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
-            #[track_caller]
             fn midpoint(
                 self,
                 rhs: Self,
@@ -6204,7 +5771,6 @@ mod __byte {
             }
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
-            #[track_caller]
             fn checked_midpoint(
                 self,
                 rhs: Self,
@@ -6915,7 +6481,6 @@ mod __positive {
             }
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub const fn checked_div_euclid(
                 self,
                 rhs: Self,
@@ -6928,7 +6493,6 @@ mod __positive {
             }
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub const fn checked_rem_euclid(
                 self,
                 rhs: Self,
@@ -6941,7 +6505,6 @@ mod __positive {
             }
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub const fn checked_pow(
                 self,
                 exp: u32,
@@ -7010,7 +6573,6 @@ mod __positive {
             }
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub const fn checked_next_power_of_two(self) -> Option<Self> {
                 return match Self::raw(self).checked_next_power_of_two() {
                     Some(value) => PositiveItems::make(value),
@@ -7058,7 +6620,6 @@ mod __positive {
             }
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub const fn checked_next_multiple_of(
                 self,
                 rhs: Self,
@@ -7092,14 +6653,7 @@ mod __positive {
             #[must_use]
             #[inline(always)]
             pub const fn raw(self) -> u16 {
-                return {
-                    let raw = self.0.get();
-                    #[allow(unused_comparisons)]
-                    let held = (1 <= raw) & (raw <= 65535);
-                    debug_assert!(held, "typekin storage invariant violated");
-                    unsafe { core::hint::assert_unchecked(held) };
-                    raw
-                };
+                return self.0.get();
             }
             #[must_use]
             #[inline(always)]
@@ -7258,12 +6812,11 @@ mod __positive {
                     self::PositiveItems::is_valid(raw),
                     "typekin clamp violated",
                 );
-                return Self({
-                    let value = raw;
-                    if cfg!(debug_assertions) && value == 0 {
+                return Self(match core::num::NonZeroU16::new(raw) {
+                    Some(value) => value,
+                    None => {
                         core::panic!("Positive: zero cannot be stored")
                     }
-                    unsafe { core::num::NonZeroU16::new_unchecked(value) }
                 });
             }
             #[doc = " Rounds half away from zero, then clamps to the type's domain. Returns `None` only for NaN."]
@@ -7298,29 +6851,21 @@ mod __positive {
                     self::PositiveItems::is_valid(raw),
                     "typekin clamp violated",
                 );
-                return Some(Self({
-                    let value = raw;
-                    if cfg!(debug_assertions) && value == 0 {
+                return Some(Self(match core::num::NonZeroU16::new(raw) {
+                    Some(value) => value,
+                    None => {
                         core::panic!("Positive: zero cannot be stored")
                     }
-                    unsafe { core::num::NonZeroU16::new_unchecked(value) }
                 }));
             }
             #[inline(always)]
-            #[track_caller]
             pub const fn try_make(it: u16) -> Result<Self, u16> {
-                return if it >= 1 {
-                    Ok(Self({
-                        let value = it;
-                        if cfg!(debug_assertions) && value == 0 {
-                            core::panic!("Positive: zero cannot be stored")
-                        }
-                        unsafe { core::num::NonZeroU16::new_unchecked(value) }
-                    }))
+                if it >= 1 {
+                    if let Some(value) = core::num::NonZeroU16::new(it) {
+                        return Ok(Self(value));
+                    }
                 }
-                else {
-                    Err(it)
-                };
+                return Err(it);
             }
         }
         impl PositiveItems {
@@ -7333,18 +6878,12 @@ mod __positive {
             #[inline(always)]
             #[track_caller]
             pub(self) fn or_panic(it: u16) -> Positive {
-                return if it >= 1 {
-                    Positive({
-                        let value = it;
-                        if cfg!(debug_assertions) && value == 0 {
-                            core::panic!("Positive: zero cannot be stored")
-                        }
-                        unsafe { core::num::NonZeroU16::new_unchecked(value) }
-                    })
+                if it >= 1 {
+                    if let Some(value) = core::num::NonZeroU16::new(it) {
+                        return Positive(value);
+                    }
                 }
-                else {
-                    core::panic!("Positive: value not in 1..")
-                };
+                core::panic!("Positive: value not in 1..")
             }
             #[doc(hidden)]
             #[must_use]
@@ -7355,12 +6894,11 @@ mod __positive {
                     self::PositiveItems::is_valid(raw),
                     "typekin closure proof violated",
                 );
-                return Positive({
-                    let value = raw;
-                    if cfg!(debug_assertions) && value == 0 {
+                return Positive(match core::num::NonZeroU16::new(raw) {
+                    Some(value) => value,
+                    None => {
                         core::panic!("Positive: zero cannot be stored")
                     }
-                    unsafe { core::num::NonZeroU16::new_unchecked(value) }
                 });
             }
             #[doc(hidden)]
@@ -7372,12 +6910,11 @@ mod __positive {
                     self::PositiveItems::is_valid(raw),
                     "typekin within proof violated",
                 );
-                return Positive({
-                    let value = raw;
-                    if cfg!(debug_assertions) && value == 0 {
+                return Positive(match core::num::NonZeroU16::new(raw) {
+                    Some(value) => value,
+                    None => {
                         core::panic!("Positive: zero cannot be stored")
                     }
-                    unsafe { core::num::NonZeroU16::new_unchecked(value) }
                 });
             }
             #[doc(hidden)]
@@ -7420,35 +6957,23 @@ mod __positive {
             #[inline(always)]
             #[track_caller]
             pub(self) const fn result_or_panic(value: u16) -> Positive {
-                return if value >= 1 {
-                    Positive({
-                        let value = value;
-                        if cfg!(debug_assertions) && value == 0 {
-                            core::panic!("Positive: zero cannot be stored")
-                        }
-                        unsafe { core::num::NonZeroU16::new_unchecked(value) }
-                    })
+                if value >= 1 {
+                    if let Some(value) = core::num::NonZeroU16::new(value) {
+                        return Positive(value);
+                    }
                 }
-                else {
-                    core::panic!("Positive: operation result not in 1..")
-                };
+                core::panic!("Positive: operation result not in 1..")
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub(self) const fn make(value: u16) -> Option<Positive> {
-                return if value >= 1 {
-                    Some(Positive({
-                        let value = value;
-                        if cfg!(debug_assertions) && value == 0 {
-                            core::panic!("Positive: zero cannot be stored")
-                        }
-                        unsafe { core::num::NonZeroU16::new_unchecked(value) }
-                    }))
+                if value >= 1 {
+                    if let Some(value) = core::num::NonZeroU16::new(value) {
+                        return Some(Positive(value));
+                    }
                 }
-                else {
-                    None
-                };
+                return None;
             }
             #[must_use]
             #[inline(always)]
@@ -7475,35 +7000,27 @@ mod __positive {
             }
         }
         impl typekin::proof::IntKin for Positive {
-            const DOMAIN: typekin::proof::IntDomain<Self> = {
-                let domain = typekin::proof::IntDomain::of_unsigned(u16::BITS)
+            const DOMAIN: typekin::proof::IntDomain<Self> =
+                typekin::proof::IntDomain::of_unsigned(u16::BITS)
                     .with_form(typekin::proof::IntForm::new(&[
                         typekin::proof::IntPiece::new(1, 65535),
                     ]))
                     .with_extremes(
-                        Self({
-                            let value = 1;
-                            if cfg!(debug_assertions) && value == 0 {
+                        Self(match core::num::NonZeroU16::new(1) {
+                            Some(value) => value,
+                            None => {
                                 core::panic!("Positive: zero cannot be stored")
-                            }
-                            unsafe {
-                                core::num::NonZeroU16::new_unchecked(value)
                             }
                         }),
-                        Self({
-                            let value = u16::MAX;
-                            if cfg!(debug_assertions) && value == 0 {
+                        Self(match core::num::NonZeroU16::new(u16::MAX) {
+                            Some(value) => value,
+                            None => {
                                 core::panic!("Positive: zero cannot be stored")
-                            }
-                            unsafe {
-                                core::num::NonZeroU16::new_unchecked(value)
                             }
                         }),
                     )
                     .with_domain_dsl("1..")
                     .with_declaration(3185055066088522687u64);
-                unsafe { domain.vouched() }
-            };
         }
         impl AsRef<u16> for Positive {
             #[inline(always)]
@@ -7523,18 +7040,12 @@ mod __positive {
                         return Err(());
                     }
                 };
-                return if value >= 1 {
-                    Ok(Self({
-                        let value = value;
-                        if cfg!(debug_assertions) && value == 0 {
-                            core::panic!("Positive: zero cannot be stored")
-                        }
-                        unsafe { core::num::NonZeroU16::new_unchecked(value) }
-                    }))
+                if value >= 1 {
+                    if let Some(value) = core::num::NonZeroU16::new(value) {
+                        return Ok(Self(value));
+                    }
                 }
-                else {
-                    Err(())
-                };
+                return Err(());
             }
         }
         impl From<Positive> for usize {
@@ -7639,20 +7150,7 @@ mod __positive {
                 &self,
                 f: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                return f
-                    .debug_tuple("Positive")
-                    .field(&{
-                        let raw = self.0.get();
-                        #[allow(unused_comparisons)]
-                        let held = (1 <= raw) & (raw <= 65535);
-                        debug_assert!(
-                            held,
-                            "typekin storage invariant violated"
-                        );
-                        unsafe { core::hint::assert_unchecked(held) };
-                        raw
-                    })
-                    .finish();
+                return f.debug_tuple("Positive").field(&self.0.get()).finish();
             }
         }
         impl core::hash::Hash for Positive {
@@ -7663,20 +7161,7 @@ mod __positive {
             ) where
                 H: core::hash::Hasher,
             {
-                return core::hash::Hash::hash(
-                    &{
-                        let raw = self.0.get();
-                        #[allow(unused_comparisons)]
-                        let held = (1 <= raw) & (raw <= 65535);
-                        debug_assert!(
-                            held,
-                            "typekin storage invariant violated"
-                        );
-                        unsafe { core::hint::assert_unchecked(held) };
-                        raw
-                    },
-                    state,
-                );
+                return core::hash::Hash::hash(&self.0.get(), state);
             }
         }
         impl typekin::facet::AddRhs<Positive, Token> for Positive {
@@ -8145,31 +7630,17 @@ mod __positive {
                 "Positive: division by zero";
             const FAILURE_SYNTAX: &'static str = "Positive: text not a u16";
             #[inline(always)]
-            #[track_caller]
             fn try_construct(it: u16) -> Result<Self, u16> {
-                return if it >= 1 {
-                    Ok(Self({
-                        let value = it;
-                        if cfg!(debug_assertions) && value == 0 {
-                            core::panic!("Positive: zero cannot be stored")
-                        }
-                        unsafe { core::num::NonZeroU16::new_unchecked(value) }
-                    }))
+                if it >= 1 {
+                    if let Some(value) = core::num::NonZeroU16::new(it) {
+                        return Ok(Self(value));
+                    }
                 }
-                else {
-                    Err(it)
-                };
+                return Err(it);
             }
             #[inline(always)]
             fn raw(self) -> u16 {
-                return {
-                    let raw = self.0.get();
-                    #[allow(unused_comparisons)]
-                    let held = (1 <= raw) & (raw <= 65535);
-                    debug_assert!(held, "typekin storage invariant violated");
-                    unsafe { core::hint::assert_unchecked(held) };
-                    raw
-                };
+                return self.0.get();
             }
         }
         impl typekin::facet::CoreBits for Positive {
@@ -8277,135 +7748,12 @@ mod __score {
         ::core::cmp::PartialOrd,
         ::core::cmp::Ord,
     )]
-    #[doc = "\n\ndomain = `1..=100`, storage = `#[repr(u8)]` enum"]
-    pub struct Score(ScoreStorage);
+    #[doc = "\n\ndomain = `1..=100`, storage = `NonZeroU8`"]
+    pub struct Score(core::num::NonZeroU8);
 
     #[doc(hidden)]
     pub struct ScoreItems;
 
-    #[doc(hidden)]
-    #[allow(dead_code)]
-    #[derive(
-        ::core::marker::Copy,
-        ::core::clone::Clone,
-        ::core::cmp::PartialEq,
-        ::core::cmp::Eq,
-        ::core::cmp::PartialOrd,
-        ::core::cmp::Ord,
-    )]
-    #[repr(u8)]
-    enum ScoreStorage {
-        V1 = 1,
-        V2 = 2,
-        V3 = 3,
-        V4 = 4,
-        V5 = 5,
-        V6 = 6,
-        V7 = 7,
-        V8 = 8,
-        V9 = 9,
-        V10 = 10,
-        V11 = 11,
-        V12 = 12,
-        V13 = 13,
-        V14 = 14,
-        V15 = 15,
-        V16 = 16,
-        V17 = 17,
-        V18 = 18,
-        V19 = 19,
-        V20 = 20,
-        V21 = 21,
-        V22 = 22,
-        V23 = 23,
-        V24 = 24,
-        V25 = 25,
-        V26 = 26,
-        V27 = 27,
-        V28 = 28,
-        V29 = 29,
-        V30 = 30,
-        V31 = 31,
-        V32 = 32,
-        V33 = 33,
-        V34 = 34,
-        V35 = 35,
-        V36 = 36,
-        V37 = 37,
-        V38 = 38,
-        V39 = 39,
-        V40 = 40,
-        V41 = 41,
-        V42 = 42,
-        V43 = 43,
-        V44 = 44,
-        V45 = 45,
-        V46 = 46,
-        V47 = 47,
-        V48 = 48,
-        V49 = 49,
-        V50 = 50,
-        V51 = 51,
-        V52 = 52,
-        V53 = 53,
-        V54 = 54,
-        V55 = 55,
-        V56 = 56,
-        V57 = 57,
-        V58 = 58,
-        V59 = 59,
-        V60 = 60,
-        V61 = 61,
-        V62 = 62,
-        V63 = 63,
-        V64 = 64,
-        V65 = 65,
-        V66 = 66,
-        V67 = 67,
-        V68 = 68,
-        V69 = 69,
-        V70 = 70,
-        V71 = 71,
-        V72 = 72,
-        V73 = 73,
-        V74 = 74,
-        V75 = 75,
-        V76 = 76,
-        V77 = 77,
-        V78 = 78,
-        V79 = 79,
-        V80 = 80,
-        V81 = 81,
-        V82 = 82,
-        V83 = 83,
-        V84 = 84,
-        V85 = 85,
-        V86 = 86,
-        V87 = 87,
-        V88 = 88,
-        V89 = 89,
-        V90 = 90,
-        V91 = 91,
-        V92 = 92,
-        V93 = 93,
-        V94 = 94,
-        V95 = 95,
-        V96 = 96,
-        V97 = 97,
-        V98 = 98,
-        V99 = 99,
-        V100 = 100,
-    }
-    impl ScoreStorage {
-        #[inline(always)]
-        #[allow(unused_comparisons)]
-        const fn store(raw: u8) -> Option<Self> {
-            if (1 <= raw) & (raw <= 100) {
-                return Some(unsafe { core::mem::transmute::<u8, Self>(raw) });
-            }
-            return None;
-        }
-    }
     #[doc(hidden)]
     #[macro_export]
     macro_rules! __typekin_score_5b191765111f64c6 {
@@ -8559,7 +7907,7 @@ mod __score {
         }
         impl MathRhs<Score> for Score {}
         impl typekin::facet::MathSlots<Score, Token> for Score {
-            type Add = typekin::facet::Override;
+            type Add = typekin::facet::DefaultBody;
             type Sub = typekin::facet::DefaultBody;
             type Mul = typekin::facet::DefaultBody;
             type Div = typekin::facet::DefaultBody;
@@ -9205,7 +8553,7 @@ mod __score {
             #[must_use]
             #[inline(always)]
             pub const fn raw(self) -> u8 {
-                return self.0 as u8;
+                return self.0.get();
             }
             #[must_use]
             #[inline(always)]
@@ -9351,10 +8699,10 @@ mod __score {
                     self::ScoreItems::is_valid(raw),
                     "typekin clamp violated",
                 );
-                return Self(match ScoreStorage::store(raw) {
+                return Self(match core::num::NonZeroU8::new(raw) {
                     Some(value) => value,
                     None => {
-                        core::panic!("Score: value outside the stored range")
+                        core::panic!("Score: zero cannot be stored")
                     }
                 });
             }
@@ -9398,17 +8746,17 @@ mod __score {
                     self::ScoreItems::is_valid(raw),
                     "typekin clamp violated",
                 );
-                return Some(Self(match ScoreStorage::store(raw) {
+                return Some(Self(match core::num::NonZeroU8::new(raw) {
                     Some(value) => value,
                     None => {
-                        core::panic!("Score: value outside the stored range")
+                        core::panic!("Score: zero cannot be stored")
                     }
                 }));
             }
             #[inline(always)]
             pub const fn try_make(it: u8) -> Result<Self, u8> {
                 if (it >= 1) & (it <= 100) {
-                    if let Some(value) = ScoreStorage::store(it) {
+                    if let Some(value) = core::num::NonZeroU8::new(it) {
                         return Ok(Self(value));
                     }
                 }
@@ -9426,7 +8774,7 @@ mod __score {
             #[track_caller]
             pub(self) fn or_panic(it: u8) -> Score {
                 if (it >= 1) & (it <= 100) {
-                    if let Some(value) = ScoreStorage::store(it) {
+                    if let Some(value) = core::num::NonZeroU8::new(it) {
                         return Score(value);
                     }
                 }
@@ -9435,7 +8783,7 @@ mod __score {
             #[inline(always)]
             pub(self) fn try_make_friend(it: u8) -> Result<Score, u8> {
                 if (it >= 1) & (it <= 100) {
-                    if let Some(value) = ScoreStorage::store(it) {
+                    if let Some(value) = core::num::NonZeroU8::new(it) {
                         return Ok(Score(value));
                     }
                 }
@@ -9450,10 +8798,10 @@ mod __score {
                     self::ScoreItems::is_valid(raw),
                     "typekin closure proof violated",
                 );
-                return Score(match ScoreStorage::store(raw) {
+                return Score(match core::num::NonZeroU8::new(raw) {
                     Some(value) => value,
                     None => {
-                        core::panic!("Score: value outside the stored range")
+                        core::panic!("Score: zero cannot be stored")
                     }
                 });
             }
@@ -9466,10 +8814,10 @@ mod __score {
                     self::ScoreItems::is_valid(raw),
                     "typekin within proof violated",
                 );
-                return Score(match ScoreStorage::store(raw) {
+                return Score(match core::num::NonZeroU8::new(raw) {
                     Some(value) => value,
                     None => {
-                        core::panic!("Score: value outside the stored range")
+                        core::panic!("Score: zero cannot be stored")
                     }
                 });
             }
@@ -9491,7 +8839,7 @@ mod __score {
             #[track_caller]
             pub(self) const fn result_or_panic(value: u8) -> Score {
                 if (value >= 1) & (value <= 100) {
-                    if let Some(value) = ScoreStorage::store(value) {
+                    if let Some(value) = core::num::NonZeroU8::new(value) {
                         return Score(value);
                     }
                 }
@@ -9502,7 +8850,7 @@ mod __score {
             #[track_caller]
             pub(self) const fn make(value: u8) -> Option<Score> {
                 if (value >= 1) & (value <= 100) {
-                    if let Some(value) = ScoreStorage::store(value) {
+                    if let Some(value) = core::num::NonZeroU8::new(value) {
                         return Some(Score(value));
                     }
                 }
@@ -9523,8 +8871,8 @@ mod __score {
             }
         }
         impl typekin::proof::IntKin for Score {
-            const DOMAIN: typekin::proof::IntDomain<Self> = {
-                let domain = typekin::proof::IntDomain::of_unsigned(u8::BITS)
+            const DOMAIN: typekin::proof::IntDomain<Self> =
+                typekin::proof::IntDomain::of_unsigned(u8::BITS)
                     .with_form(typekin::proof::IntForm::new(&[
                         typekin::proof::IntPiece::new(1, 100),
                     ]))
@@ -9541,27 +8889,27 @@ mod __score {
                         },
                     )
                     .with_extremes(
-                        Self(match ScoreStorage::store(1) {
+                        Self(match core::num::NonZeroU8::new(1) {
                             Some(value) => value,
                             None => {
-                                core::panic!(
-                                    "Score: value outside the stored range"
-                                )
+                                core::panic!("Score: zero cannot be stored")
                             }
                         }),
-                        Self(match ScoreStorage::store(100) {
+                        Self(match core::num::NonZeroU8::new(100) {
                             Some(value) => value,
                             None => {
-                                core::panic!(
-                                    "Score: value outside the stored range"
-                                )
+                                core::panic!("Score: zero cannot be stored")
                             }
                         }),
                     )
                     .with_domain_dsl("1..=100")
                     .with_declaration(6564303654715614406u64);
-                unsafe { domain.vouched() }
-            };
+        }
+        impl AsRef<u8> for Score {
+            #[inline(always)]
+            fn as_ref(&self) -> &u8 {
+                return <&u8 as From<&core::num::NonZeroU8>>::from(&self.0);
+            }
         }
         impl core::str::FromStr for Score {
             type Err = ();
@@ -9575,7 +8923,7 @@ mod __score {
                     }
                 };
                 if (value >= 1) & (value <= 100) {
-                    if let Some(value) = ScoreStorage::store(value) {
+                    if let Some(value) = core::num::NonZeroU8::new(value) {
                         return Ok(Self(value));
                     }
                 }
@@ -9672,7 +9020,7 @@ mod __score {
                 &self,
                 f: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                return f.debug_tuple("Score").field(&(self.0 as u8)).finish();
+                return f.debug_tuple("Score").field(&self.0.get()).finish();
             }
         }
         impl core::hash::Hash for Score {
@@ -9683,42 +9031,7 @@ mod __score {
             ) where
                 H: core::hash::Hasher,
             {
-                return core::hash::Hash::hash(&(self.0 as u8), state);
-            }
-        }
-        impl typekin::facet::AddRhs<Score, Token> for Score {
-            type Output = Score;
-            #[inline(always)]
-            #[track_caller]
-            fn add(
-                self,
-                rhs: Score,
-            ) -> Self::Output {
-                let lhs = Score::raw(self);
-                let rhs = Score::raw(rhs);
-                let value = {
-                    debug_assert!(
-                        lhs.checked_add(rhs).is_some(),
-                        "typekin proof violated"
-                    );
-                    unsafe { lhs.unchecked_add(rhs) }
-                };
-                let value = ScoreItems::or_panic(value);
-                return value;
-            }
-            type Value = Score;
-            #[inline(always)]
-            #[track_caller]
-            fn checked_add(
-                self,
-                rhs: Score,
-            ) -> Option<Self::Value> {
-                let lhs = Score::raw(self);
-                let rhs = Score::raw(rhs);
-                return match lhs.checked_add(rhs) {
-                    Some(value) => ScoreItems::make(value),
-                    None => None,
-                };
+                return core::hash::Hash::hash(&self.0.get(), state);
             }
         }
         impl<T: MathRhs<Self>> core::ops::Add<T> for Score {
@@ -10024,7 +9337,7 @@ mod __score {
             #[inline(always)]
             fn try_construct(it: u8) -> Result<Self, u8> {
                 if (it >= 1) & (it <= 100) {
-                    if let Some(value) = ScoreStorage::store(it) {
+                    if let Some(value) = core::num::NonZeroU8::new(it) {
                         return Ok(Self(value));
                     }
                 }
@@ -10032,7 +9345,7 @@ mod __score {
             }
             #[inline(always)]
             fn raw(self) -> u8 {
-                return self.0 as u8;
+                return self.0.get();
             }
         }
         impl typekin::facet::TryIntoPrim for Score {
@@ -12213,8 +11526,8 @@ mod __level {
             }
         }
         impl typekin::proof::FloatKin for Level {
-            const DOMAIN: typekin::proof::FloatDomain<Self> = {
-                let domain = typekin::proof::FloatDomain::new(
+            const DOMAIN: typekin::proof::FloatDomain<Self> =
+                typekin::proof::FloatDomain::new(
                     typekin::proof::FloatKind::F64,
                 )
                 .with_form(typekin::proof::FloatForm::f64(
@@ -12224,8 +11537,6 @@ mod __level {
                 .with_extremes(Self(0.0), Self(100.0))
                 .with_domain_dsl("0.0..=100.0")
                 .with_declaration(462865674536956974u64);
-                unsafe { domain.vouched() }
-            };
         }
         impl AsRef<f64> for Level {
             #[inline(always)]

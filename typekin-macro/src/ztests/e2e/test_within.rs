@@ -350,16 +350,23 @@ mod table_tiers {
 
 /// Sources that do not vouch for their published domain
 /// (`typekin::proof`): a hand-written look-alike and a genuine type under
-/// `unsafe_code = deny`. They are no `friend`; `mapped` checks their values.
+/// `unsafe = deny`, the default. They are no `friend`; `mapped` checks their values.
 #[cfg(test)]
 mod unvouched {
     use super::*;
 
     #[test]
-    fn ordinary_source_vouches() {
+    fn a_generated_type_under_allow_vouches() {
         let domain = Centile::DOMAIN;
 
         assert!(domain.is_vouched());
+    }
+
+    #[test]
+    fn a_generated_type_does_not_vouch_by_default() {
+        let domain = Byte::DOMAIN;
+
+        assert!(!domain.is_vouched());
     }
 
     #[test]

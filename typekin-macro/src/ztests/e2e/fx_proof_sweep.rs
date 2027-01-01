@@ -3,14 +3,18 @@ use crate::*;
 /// The generated operators of `u8` and `i8`-backed types over every operand
 /// pair, run by `test_asserted`: with debug assertions on, so `proven`'s
 /// `debug_assert!` sees every result a proof lets through, and overflow
-/// checks off, so `int` wraps as a release build does.
+/// checks off, so `int` wraps as a release build does. The crate allows
+/// `unsafe`, so the sweep also reaches `unchecked_*` (ADR 0011, U3).
 pub(crate) const PROOF_SWEEP: Fixture = Fixture {
     name: "proof_sweep",
     toolchain: Toolchain::Nightly,
     target: None,
     header: "",
     features: &["facet"],
-    dependencies: "",
+    dependencies: r#"
+[lints.rust]
+unsafe_code = "allow"
+"#,
 };
 
 /// The helpers every sweep case calls.
@@ -210,14 +214,14 @@ pub(crate) const SWEEP_CONTROL: Case = Case {
     source: r#"
 use crate::sweep::*;
 
-#[typekin::integral(domain = 0..=100, storage = default, unsafe_code = deny)]
+#[typekin::integral(domain = 0..=100, storage = default, unsafe = deny)]
 pub struct Low(u8);
 
 #[test]
 #[should_panic(expected = "typekin closure proof violated")]
 fn an_invalid_operand_fails_the_sweep() {
     // SAFETY: `Low` holds a `u8`; 200 is outside its domain, which is what
-    // the control needs, and `unsafe_code = deny` reads it without
+    // the control needs, and `unsafe = deny` reads it without
     // assuming its hull.
     let outside = unsafe { ::core::mem::transmute::<u8, Low>(200) };
     pairs(&[outside], &[outside], |lhs, rhs| lhs & rhs, |_| true);

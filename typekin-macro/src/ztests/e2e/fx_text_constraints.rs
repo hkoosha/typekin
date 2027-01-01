@@ -113,7 +113,7 @@ pub(crate) struct PinCode(String);
 #[typekin::text(
     len = 1..=8,
     chars = ascii_lowercase,
-    unsafe_code = allow,
+    unsafe = allow,
     without = external,
 )]
 pub(crate) struct Word(String);
@@ -153,7 +153,7 @@ pub(crate) fn not_stop(value: &str) -> bool {
 pub(crate) struct Command(String);
 
 /// A literal-domain source whose literals all pass `Phrase`'s constraints.
-#[typekin::text(domain = {"red", "green"})]
+#[typekin::text(domain = {"red", "green"}, unsafe = allow)]
 pub(crate) struct Hue(String);
 
 /// Every `Hue` is a `Tint`: its construction skips validation.
@@ -250,8 +250,8 @@ impl TextKin for WordLookalike {
         .with_chars(Word::DOMAIN.chars());
 }
 
-/// `Word` under `unsafe_code = deny`: it does not vouch for its domain.
-#[typekin::text(len = 1..=8, chars = ascii_lowercase, unsafe_code = deny)]
+/// `Word` under `unsafe = deny`: it does not vouch for its domain.
+#[typekin::text(len = 1..=8, chars = ascii_lowercase, unsafe = deny)]
 pub(crate) struct DeniedWord(String);
 
 /// Takes `WordLookalike` and `DeniedWord`, whose values it checks.

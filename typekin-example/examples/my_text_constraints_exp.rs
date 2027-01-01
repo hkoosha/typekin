@@ -972,7 +972,7 @@ mod __tool_id {
             }
         }
         impl typekin::proof::TextKin for ToolId {
-            const DOMAIN: typekin::proof::TextDomain<Self> = unsafe {
+            const DOMAIN: typekin::proof::TextDomain<Self> =
                 typekin::proof::TextDomain::<ToolId>::new(
                     typekin::proof::TextOwner::String,
                 )
@@ -985,9 +985,7 @@ mod __tool_id {
                 .with_domain_dsl(
                     "len = 1.., chars = ascii_graphic, forbid = ['/', '\"']",
                 )
-                .with_declaration(7502154888672590095u64)
-                .vouched()
-            };
+                .with_declaration(7502154888672590095u64);
         }
         impl ToolId {
             #[doc(hidden)]
@@ -1439,7 +1437,7 @@ mod __field_value {
             }
         }
         impl typekin::proof::TextKin for FieldValue {
-            const DOMAIN: typekin::proof::TextDomain<Self> = unsafe {
+            const DOMAIN: typekin::proof::TextDomain<Self> =
                 typekin::proof::TextDomain::<FieldValue>::new(
                     typekin::proof::TextOwner::String,
                 )
@@ -1452,9 +1450,7 @@ mod __field_value {
                 .with_domain_dsl(
                     "forbid = ascii_control, allow = '\\t', case = lower",
                 )
-                .with_declaration(2471311711810724649u64)
-                .vouched()
-            };
+                .with_declaration(2471311711810724649u64);
         }
         impl FieldValue {
             #[doc(hidden)]
@@ -1510,7 +1506,8 @@ mod __label {
         ::core::cmp::PartialOrd,
         ::core::cmp::Ord,
     )]
-    #[doc = " Every `DisplayName` is a `Label`: its construction skips validation."]
+    #[doc = " Every `DisplayName` is a `Label`, and `unsafe = allow` lets it vouch"]
+    #[doc = " for that: the construction skips validation."]
     pub struct Label(String);
 
     #[doc(hidden)]
@@ -2051,9 +2048,7 @@ mod __label {
             }
         }
         impl typekin::proof::TextKin for Label {
-            const DOMAIN: typekin::proof::TextDomain<Self> = unsafe {
-                typekin::proof::TextDomain:: <Label> ::new(typekin::proof::TextOwner::String).with_length(0u64, 64u64).with_chars(&[0x20..=0x20, 0x2D..=0x2E, 0x30..=0x39, 0x41..=0x5A, 0x5F..=0x5F, 0x61..=0x7A]).with_domain_dsl("len = ..=64, chars = [ascii_alphanumeric, ' ', '-', '_', '.']").with_declaration(5839730662651912782u64).vouched()
-            };
+            const DOMAIN: typekin::proof::TextDomain<Self>  =  typekin::proof::TextDomain:: <Label> ::new(typekin::proof::TextOwner::String).with_length(0u64, 64u64).with_chars(&[0x20..=0x20, 0x2D..=0x2E, 0x30..=0x39, 0x41..=0x5A, 0x5F..=0x5F, 0x61..=0x7A]).with_domain_dsl("len = ..=64, chars = [ascii_alphanumeric, ' ', '-', '_', '.']").with_declaration(5839730662651912782u64);
         }
         impl Label {
             #[doc(hidden)]

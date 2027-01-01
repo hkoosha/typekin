@@ -297,15 +297,13 @@ mod __meters {
             }
         }
         impl typekin::proof::FloatKin for Meters {
-            const DOMAIN: typekin::proof::FloatDomain<Self> = {
-                let domain = typekin::proof::FloatDomain::new(
+            const DOMAIN: typekin::proof::FloatDomain<Self> =
+                typekin::proof::FloatDomain::new(
                     typekin::proof::FloatKind::F64,
                 )
                 .with_extremes(Self(-f64::INFINITY), Self(f64::INFINITY))
                 .with_domain_dsl("_")
                 .with_declaration(13240656231621316972u64);
-                unsafe { domain.vouched() }
-            };
         }
         impl AsRef<f64> for Meters {
             #[inline(always)]
@@ -1257,15 +1255,13 @@ mod __key {
             }
         }
         impl typekin::proof::FloatKin for Key {
-            const DOMAIN: typekin::proof::FloatDomain<Self> = {
-                let domain = typekin::proof::FloatDomain::new(
+            const DOMAIN: typekin::proof::FloatDomain<Self> =
+                typekin::proof::FloatDomain::new(
                     typekin::proof::FloatKind::F64,
                 )
                 .with_extremes(Self(-f64::INFINITY), Self(f64::INFINITY))
                 .with_domain_dsl("_")
                 .with_declaration(7476398981927485017u64);
-                unsafe { domain.vouched() }
-            };
         }
         impl AsRef<f64> for Key {
             #[inline(always)]

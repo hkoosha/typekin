@@ -199,9 +199,9 @@ mod __interval_ms {
         }
         impl MathRhs<IntervalMs> for IntervalMs {}
         impl typekin::facet::MathSlots<IntervalMs, Token> for IntervalMs {
-            type Add = typekin::facet::Override;
+            type Add = typekin::facet::DefaultBody;
             type Sub = typekin::facet::DefaultBody;
-            type Mul = typekin::facet::Override;
+            type Mul = typekin::facet::DefaultBody;
             type Div = typekin::facet::DefaultBody;
             type Rem = typekin::facet::DefaultBody;
         }
@@ -679,7 +679,6 @@ mod __interval_ms {
             }
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub const fn checked_div_euclid(
                 self,
                 rhs: Self,
@@ -692,7 +691,6 @@ mod __interval_ms {
             }
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub const fn checked_rem_euclid(
                 self,
                 rhs: Self,
@@ -705,7 +703,6 @@ mod __interval_ms {
             }
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub const fn checked_pow(
                 self,
                 exp: u32,
@@ -774,7 +771,6 @@ mod __interval_ms {
             }
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub const fn checked_next_power_of_two(self) -> Option<Self> {
                 return match Self::raw(self).checked_next_power_of_two() {
                     Some(value) => IntervalMsItems::make(value),
@@ -822,7 +818,6 @@ mod __interval_ms {
             }
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub const fn checked_next_multiple_of(
                 self,
                 rhs: Self,
@@ -848,7 +843,6 @@ mod __interval_ms {
                 );
             }
             #[inline(always)]
-            #[track_caller]
             pub fn try_of<T>(it: T) -> Result<IntervalMs, IntervalMsError>
             where
                 T: typekin::facet::TryMake<
@@ -862,14 +856,7 @@ mod __interval_ms {
             #[must_use]
             #[inline(always)]
             pub const fn raw(self) -> u32 {
-                return {
-                    let raw = self.0.get();
-                    #[allow(unused_comparisons)]
-                    let held = (200 <= raw) & (raw <= 60000);
-                    debug_assert!(held, "typekin storage invariant violated");
-                    unsafe { core::hint::assert_unchecked(held) };
-                    raw
-                };
+                return self.0.get();
             }
             #[must_use]
             #[inline(always)]
@@ -1036,12 +1023,11 @@ mod __interval_ms {
                     self::IntervalMsItems::is_valid(raw),
                     "typekin clamp violated",
                 );
-                return Self({
-                    let value = raw;
-                    if cfg!(debug_assertions) && value == 0 {
+                return Self(match core::num::NonZeroU32::new(raw) {
+                    Some(value) => value,
+                    None => {
                         core::panic!("IntervalMs: zero cannot be stored")
                     }
-                    unsafe { core::num::NonZeroU32::new_unchecked(value) }
                 });
             }
             #[doc = " Rounds half away from zero, then clamps to the type's domain. Returns `None` only for NaN."]
@@ -1084,29 +1070,21 @@ mod __interval_ms {
                     self::IntervalMsItems::is_valid(raw),
                     "typekin clamp violated",
                 );
-                return Some(Self({
-                    let value = raw;
-                    if cfg!(debug_assertions) && value == 0 {
+                return Some(Self(match core::num::NonZeroU32::new(raw) {
+                    Some(value) => value,
+                    None => {
                         core::panic!("IntervalMs: zero cannot be stored")
                     }
-                    unsafe { core::num::NonZeroU32::new_unchecked(value) }
                 }));
             }
             #[inline(always)]
-            #[track_caller]
             pub const fn try_make(it: u32) -> Result<Self, IntervalMsError> {
-                return if (it >= 200) & (it <= 60000) {
-                    Ok(Self({
-                        let value = it;
-                        if cfg!(debug_assertions) && value == 0 {
-                            core::panic!("IntervalMs: zero cannot be stored")
-                        }
-                        unsafe { core::num::NonZeroU32::new_unchecked(value) }
-                    }))
+                if (it >= 200) & (it <= 60000) {
+                    if let Some(value) = core::num::NonZeroU32::new(it) {
+                        return Ok(Self(value));
+                    }
                 }
-                else {
-                    Err(IntervalMsError::Invalid(it))
-                };
+                return Err(IntervalMsError::Invalid(it));
             }
         }
         impl IntervalMsItems {
@@ -1119,18 +1097,12 @@ mod __interval_ms {
             #[inline(always)]
             #[track_caller]
             pub(self) fn or_panic(it: u32) -> IntervalMs {
-                return if (it >= 200) & (it <= 60000) {
-                    IntervalMs({
-                        let value = it;
-                        if cfg!(debug_assertions) && value == 0 {
-                            core::panic!("IntervalMs: zero cannot be stored")
-                        }
-                        unsafe { core::num::NonZeroU32::new_unchecked(value) }
-                    })
+                if (it >= 200) & (it <= 60000) {
+                    if let Some(value) = core::num::NonZeroU32::new(it) {
+                        return IntervalMs(value);
+                    }
                 }
-                else {
-                    core::panic!("IntervalMs: value not in 200..=60000")
-                };
+                core::panic!("IntervalMs: value not in 200..=60000")
             }
             #[doc(hidden)]
             #[must_use]
@@ -1141,49 +1113,34 @@ mod __interval_ms {
                     self::IntervalMsItems::is_valid(raw),
                     "typekin closure proof violated",
                 );
-                return IntervalMs({
-                    let value = raw;
-                    if cfg!(debug_assertions) && value == 0 {
+                return IntervalMs(match core::num::NonZeroU32::new(raw) {
+                    Some(value) => value,
+                    None => {
                         core::panic!("IntervalMs: zero cannot be stored")
                     }
-                    unsafe { core::num::NonZeroU32::new_unchecked(value) }
                 });
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub(self) const fn result_or_panic(value: u32) -> IntervalMs {
-                return if (value >= 200) & (value <= 60000) {
-                    IntervalMs({
-                        let value = value;
-                        if cfg!(debug_assertions) && value == 0 {
-                            core::panic!("IntervalMs: zero cannot be stored")
-                        }
-                        unsafe { core::num::NonZeroU32::new_unchecked(value) }
-                    })
+                if (value >= 200) & (value <= 60000) {
+                    if let Some(value) = core::num::NonZeroU32::new(value) {
+                        return IntervalMs(value);
+                    }
                 }
-                else {
-                    core::panic!(
-                        "IntervalMs: operation result not in 200..=60000"
-                    )
-                };
+                core::panic!("IntervalMs: operation result not in 200..=60000")
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub(self) const fn make(value: u32) -> Option<IntervalMs> {
-                return if (value >= 200) & (value <= 60000) {
-                    Some(IntervalMs({
-                        let value = value;
-                        if cfg!(debug_assertions) && value == 0 {
-                            core::panic!("IntervalMs: zero cannot be stored")
-                        }
-                        unsafe { core::num::NonZeroU32::new_unchecked(value) }
-                    }))
+                if (value >= 200) & (value <= 60000) {
+                    if let Some(value) = core::num::NonZeroU32::new(value) {
+                        return Some(IntervalMs(value));
+                    }
                 }
-                else {
-                    None
-                };
+                return None;
             }
             #[must_use]
             #[inline(always)]
@@ -1231,39 +1188,31 @@ mod __interval_ms {
             }
         }
         impl typekin::proof::IntKin for IntervalMs {
-            const DOMAIN: typekin::proof::IntDomain<Self> = {
-                let domain = typekin::proof::IntDomain::of_unsigned(u32::BITS)
+            const DOMAIN: typekin::proof::IntDomain<Self> =
+                typekin::proof::IntDomain::of_unsigned(u32::BITS)
                     .with_form(typekin::proof::IntForm::new(&[
                         typekin::proof::IntPiece::new(200, 60000),
                     ]))
                     .with_extremes(
-                        Self({
-                            let value = 200;
-                            if cfg!(debug_assertions) && value == 0 {
+                        Self(match core::num::NonZeroU32::new(200) {
+                            Some(value) => value,
+                            None => {
                                 core::panic!(
                                     "IntervalMs: zero cannot be stored"
                                 )
-                            }
-                            unsafe {
-                                core::num::NonZeroU32::new_unchecked(value)
                             }
                         }),
-                        Self({
-                            let value = 60000;
-                            if cfg!(debug_assertions) && value == 0 {
+                        Self(match core::num::NonZeroU32::new(60000) {
+                            Some(value) => value,
+                            None => {
                                 core::panic!(
                                     "IntervalMs: zero cannot be stored"
                                 )
-                            }
-                            unsafe {
-                                core::num::NonZeroU32::new_unchecked(value)
                             }
                         }),
                     )
                     .with_domain_dsl("200..=60000")
                     .with_declaration(6493039584930004417u64);
-                unsafe { domain.vouched() }
-            };
         }
         impl AsRef<u32> for IntervalMs {
             #[inline(always)]
@@ -1283,18 +1232,12 @@ mod __interval_ms {
                         return Err(IntervalMsParseError);
                     }
                 };
-                return if (value >= 200) & (value <= 60000) {
-                    Ok(Self({
-                        let value = value;
-                        if cfg!(debug_assertions) && value == 0 {
-                            core::panic!("IntervalMs: zero cannot be stored")
-                        }
-                        unsafe { core::num::NonZeroU32::new_unchecked(value) }
-                    }))
+                if (value >= 200) & (value <= 60000) {
+                    if let Some(value) = core::num::NonZeroU32::new(value) {
+                        return Ok(Self(value));
+                    }
                 }
-                else {
-                    Err(IntervalMsParseError)
-                };
+                return Err(IntervalMsParseError);
             }
         }
         impl From<IntervalMs> for usize {
@@ -1401,17 +1344,7 @@ mod __interval_ms {
             ) -> core::fmt::Result {
                 return f
                     .debug_tuple("IntervalMs")
-                    .field(&{
-                        let raw = self.0.get();
-                        #[allow(unused_comparisons)]
-                        let held = (200 <= raw) & (raw <= 60000);
-                        debug_assert!(
-                            held,
-                            "typekin storage invariant violated"
-                        );
-                        unsafe { core::hint::assert_unchecked(held) };
-                        raw
-                    })
+                    .field(&self.0.get())
                     .finish();
             }
         }
@@ -1423,55 +1356,7 @@ mod __interval_ms {
             ) where
                 H: core::hash::Hasher,
             {
-                return core::hash::Hash::hash(
-                    &{
-                        let raw = self.0.get();
-                        #[allow(unused_comparisons)]
-                        let held = (200 <= raw) & (raw <= 60000);
-                        debug_assert!(
-                            held,
-                            "typekin storage invariant violated"
-                        );
-                        unsafe { core::hint::assert_unchecked(held) };
-                        raw
-                    },
-                    state,
-                );
-            }
-        }
-        impl typekin::facet::AddRhs<IntervalMs, Token> for IntervalMs {
-            type Output = IntervalMs;
-            #[inline(always)]
-            #[track_caller]
-            fn add(
-                self,
-                rhs: IntervalMs,
-            ) -> Self::Output {
-                let lhs = IntervalMs::raw(self);
-                let rhs = IntervalMs::raw(rhs);
-                let value = {
-                    debug_assert!(
-                        lhs.checked_add(rhs).is_some(),
-                        "typekin proof violated"
-                    );
-                    unsafe { lhs.unchecked_add(rhs) }
-                };
-                let value = IntervalMsItems::or_panic(value);
-                return value;
-            }
-            type Value = IntervalMs;
-            #[inline(always)]
-            #[track_caller]
-            fn checked_add(
-                self,
-                rhs: IntervalMs,
-            ) -> Option<Self::Value> {
-                let lhs = IntervalMs::raw(self);
-                let rhs = IntervalMs::raw(rhs);
-                return match lhs.checked_add(rhs) {
-                    Some(value) => IntervalMsItems::make(value),
-                    None => None,
-                };
+                return core::hash::Hash::hash(&self.0.get(), state);
             }
         }
         impl<T: MathRhs<Self>> core::ops::Add<T> for IntervalMs {
@@ -1514,41 +1399,6 @@ mod __interval_ms {
                 rhs: T,
             ) {
                 *self = *self - rhs;
-            }
-        }
-        impl typekin::facet::MulRhs<IntervalMs, Token> for IntervalMs {
-            type Output = IntervalMs;
-            #[inline(always)]
-            #[track_caller]
-            fn mul(
-                self,
-                rhs: IntervalMs,
-            ) -> Self::Output {
-                let lhs = IntervalMs::raw(self);
-                let rhs = IntervalMs::raw(rhs);
-                let value = {
-                    debug_assert!(
-                        lhs.checked_mul(rhs).is_some(),
-                        "typekin proof violated"
-                    );
-                    unsafe { lhs.unchecked_mul(rhs) }
-                };
-                let value = IntervalMsItems::or_panic(value);
-                return value;
-            }
-            type Value = IntervalMs;
-            #[inline(always)]
-            #[track_caller]
-            fn checked_mul(
-                self,
-                rhs: IntervalMs,
-            ) -> Option<Self::Value> {
-                let lhs = IntervalMs::raw(self);
-                let rhs = IntervalMs::raw(rhs);
-                return match lhs.checked_mul(rhs) {
-                    Some(value) => IntervalMsItems::make(value),
-                    None => None,
-                };
             }
         }
         impl<T: MathRhs<Self>> core::ops::Mul<T> for IntervalMs {
@@ -1809,31 +1659,17 @@ mod __interval_ms {
                 "IntervalMs: division by zero";
             const FAILURE_SYNTAX: &'static str = "IntervalMs: text not a u32";
             #[inline(always)]
-            #[track_caller]
             fn try_construct(it: u32) -> Result<Self, IntervalMsError> {
-                return if (it >= 200) & (it <= 60000) {
-                    Ok(Self({
-                        let value = it;
-                        if cfg!(debug_assertions) && value == 0 {
-                            core::panic!("IntervalMs: zero cannot be stored")
-                        }
-                        unsafe { core::num::NonZeroU32::new_unchecked(value) }
-                    }))
+                if (it >= 200) & (it <= 60000) {
+                    if let Some(value) = core::num::NonZeroU32::new(it) {
+                        return Ok(Self(value));
+                    }
                 }
-                else {
-                    Err(IntervalMsError::Invalid(it))
-                };
+                return Err(IntervalMsError::Invalid(it));
             }
             #[inline(always)]
             fn raw(self) -> u32 {
-                return {
-                    let raw = self.0.get();
-                    #[allow(unused_comparisons)]
-                    let held = (200 <= raw) & (raw <= 60000);
-                    debug_assert!(held, "typekin storage invariant violated");
-                    unsafe { core::hint::assert_unchecked(held) };
-                    raw
-                };
+                return self.0.get();
             }
         }
         impl typekin::facet::TryIntoPrim for IntervalMs {
@@ -1961,45 +1797,12 @@ mod __retry_limit {
         ::core::cmp::PartialOrd,
         ::core::cmp::Ord,
     )]
-    #[doc = "\n\ndomain = `1..=10`, storage = `#[repr(u8)]` enum"]
-    pub struct RetryLimit(RetryLimitStorage);
+    #[doc = "\n\ndomain = `1..=10`, storage = `NonZeroU8`"]
+    pub struct RetryLimit(core::num::NonZeroU8);
 
     #[doc(hidden)]
     pub struct RetryLimitItems;
 
-    #[doc(hidden)]
-    #[allow(dead_code)]
-    #[derive(
-        ::core::marker::Copy,
-        ::core::clone::Clone,
-        ::core::cmp::PartialEq,
-        ::core::cmp::Eq,
-        ::core::cmp::PartialOrd,
-        ::core::cmp::Ord,
-    )]
-    #[repr(u8)]
-    enum RetryLimitStorage {
-        V1 = 1,
-        V2 = 2,
-        V3 = 3,
-        V4 = 4,
-        V5 = 5,
-        V6 = 6,
-        V7 = 7,
-        V8 = 8,
-        V9 = 9,
-        V10 = 10,
-    }
-    impl RetryLimitStorage {
-        #[inline(always)]
-        #[allow(unused_comparisons)]
-        const fn store(raw: u8) -> Option<Self> {
-            if (1 <= raw) & (raw <= 10) {
-                return Some(unsafe { core::mem::transmute::<u8, Self>(raw) });
-            }
-            return None;
-        }
-    }
     #[doc = " Why a [`RetryLimit`] could not be built."]
     #[derive(
         ::core::clone::Clone,
@@ -2154,9 +1957,9 @@ mod __retry_limit {
         }
         impl MathRhs<RetryLimit> for RetryLimit {}
         impl typekin::facet::MathSlots<RetryLimit, Token> for RetryLimit {
-            type Add = typekin::facet::Override;
+            type Add = typekin::facet::DefaultBody;
             type Sub = typekin::facet::DefaultBody;
-            type Mul = typekin::facet::Override;
+            type Mul = typekin::facet::DefaultBody;
             type Div = typekin::facet::DefaultBody;
             type Rem = typekin::facet::DefaultBody;
         }
@@ -2810,7 +2613,7 @@ mod __retry_limit {
             #[must_use]
             #[inline(always)]
             pub const fn raw(self) -> u8 {
-                return self.0 as u8;
+                return self.0.get();
             }
             #[must_use]
             #[inline(always)]
@@ -2956,12 +2759,10 @@ mod __retry_limit {
                     self::RetryLimitItems::is_valid(raw),
                     "typekin clamp violated",
                 );
-                return Self(match RetryLimitStorage::store(raw) {
+                return Self(match core::num::NonZeroU8::new(raw) {
                     Some(value) => value,
                     None => {
-                        core::panic!(
-                            "retry limit: value outside the stored range"
-                        )
+                        core::panic!("retry limit: zero cannot be stored")
                     }
                 });
             }
@@ -3005,19 +2806,17 @@ mod __retry_limit {
                     self::RetryLimitItems::is_valid(raw),
                     "typekin clamp violated",
                 );
-                return Some(Self(match RetryLimitStorage::store(raw) {
+                return Some(Self(match core::num::NonZeroU8::new(raw) {
                     Some(value) => value,
                     None => {
-                        core::panic!(
-                            "retry limit: value outside the stored range"
-                        )
+                        core::panic!("retry limit: zero cannot be stored")
                     }
                 }));
             }
             #[inline(always)]
             pub const fn try_make(it: u8) -> Result<Self, RetryLimitError> {
                 if (it >= 1) & (it <= 10) {
-                    if let Some(value) = RetryLimitStorage::store(it) {
+                    if let Some(value) = core::num::NonZeroU8::new(it) {
                         return Ok(Self(value));
                     }
                 }
@@ -3035,7 +2834,7 @@ mod __retry_limit {
             #[track_caller]
             pub(self) fn or_panic(it: u8) -> RetryLimit {
                 if (it >= 1) & (it <= 10) {
-                    if let Some(value) = RetryLimitStorage::store(it) {
+                    if let Some(value) = core::num::NonZeroU8::new(it) {
                         return RetryLimit(value);
                     }
                 }
@@ -3050,12 +2849,10 @@ mod __retry_limit {
                     self::RetryLimitItems::is_valid(raw),
                     "typekin closure proof violated",
                 );
-                return RetryLimit(match RetryLimitStorage::store(raw) {
+                return RetryLimit(match core::num::NonZeroU8::new(raw) {
                     Some(value) => value,
                     None => {
-                        core::panic!(
-                            "retry limit: value outside the stored range"
-                        )
+                        core::panic!("retry limit: zero cannot be stored")
                     }
                 });
             }
@@ -3064,7 +2861,7 @@ mod __retry_limit {
             #[track_caller]
             pub(self) const fn result_or_panic(value: u8) -> RetryLimit {
                 if (value >= 1) & (value <= 10) {
-                    if let Some(value) = RetryLimitStorage::store(value) {
+                    if let Some(value) = core::num::NonZeroU8::new(value) {
                         return RetryLimit(value);
                     }
                 }
@@ -3075,7 +2872,7 @@ mod __retry_limit {
             #[track_caller]
             pub(self) const fn make(value: u8) -> Option<RetryLimit> {
                 if (value >= 1) & (value <= 10) {
-                    if let Some(value) = RetryLimitStorage::store(value) {
+                    if let Some(value) = core::num::NonZeroU8::new(value) {
                         return Some(RetryLimit(value));
                     }
                 }
@@ -3096,30 +2893,49 @@ mod __retry_limit {
             }
         }
         impl typekin::proof::IntKin for RetryLimit {
-            const DOMAIN: typekin::proof::IntDomain<Self> = {
-                let domain =  typekin::proof::IntDomain::of_unsigned(u8::BITS).with_form(typekin::proof::IntForm::new(&[typekin::proof::IntPiece::new(1, 10)])).with_table(&const {
-                    let mut table = [false;
-                    256];
-                    let mut index = 0;
-                    while index<256 {
-                        let value: u8 = index as u8;
-                        table[index] = RetryLimitItems::is_valid(value);
-                        index+=1;
-                    }
-                    table
-                }).with_extremes(Self(match RetryLimitStorage::store(1){
-                    Some(value) => value,
-                    None => {
-                        core::panic!("retry limit: value outside the stored range")
-                    }
-                }), Self(match RetryLimitStorage::store(10){
-                    Some(value) => value,
-                    None => {
-                        core::panic!("retry limit: value outside the stored range")
-                    }
-                })).with_domain_dsl("1..=10").with_declaration(15519800922835425261u64);
-                unsafe { domain.vouched() }
-            };
+            const DOMAIN: typekin::proof::IntDomain<Self> =
+                typekin::proof::IntDomain::of_unsigned(u8::BITS)
+                    .with_form(typekin::proof::IntForm::new(&[
+                        typekin::proof::IntPiece::new(1, 10),
+                    ]))
+                    .with_table(
+                        &const {
+                            let mut table = [false; 256];
+                            let mut index = 0;
+                            while index < 256 {
+                                let value: u8 = index as u8;
+                                table[index] = RetryLimitItems::is_valid(value);
+                                index += 1;
+                            }
+                            table
+                        },
+                    )
+                    .with_extremes(
+                        Self(match core::num::NonZeroU8::new(1) {
+                            Some(value) => value,
+                            None => {
+                                core::panic!(
+                                    "retry limit: zero cannot be stored"
+                                )
+                            }
+                        }),
+                        Self(match core::num::NonZeroU8::new(10) {
+                            Some(value) => value,
+                            None => {
+                                core::panic!(
+                                    "retry limit: zero cannot be stored"
+                                )
+                            }
+                        }),
+                    )
+                    .with_domain_dsl("1..=10")
+                    .with_declaration(15519800922835425261u64);
+        }
+        impl AsRef<u8> for RetryLimit {
+            #[inline(always)]
+            fn as_ref(&self) -> &u8 {
+                return <&u8 as From<&core::num::NonZeroU8>>::from(&self.0);
+            }
         }
         impl core::str::FromStr for RetryLimit {
             type Err = RetryLimitParseError;
@@ -3133,7 +2949,7 @@ mod __retry_limit {
                     }
                 };
                 if (value >= 1) & (value <= 10) {
-                    if let Some(value) = RetryLimitStorage::store(value) {
+                    if let Some(value) = core::num::NonZeroU8::new(value) {
                         return Ok(Self(value));
                     }
                 }
@@ -3232,7 +3048,7 @@ mod __retry_limit {
             ) -> core::fmt::Result {
                 return f
                     .debug_tuple("RetryLimit")
-                    .field(&(self.0 as u8))
+                    .field(&self.0.get())
                     .finish();
             }
         }
@@ -3244,42 +3060,7 @@ mod __retry_limit {
             ) where
                 H: core::hash::Hasher,
             {
-                return core::hash::Hash::hash(&(self.0 as u8), state);
-            }
-        }
-        impl typekin::facet::AddRhs<RetryLimit, Token> for RetryLimit {
-            type Output = RetryLimit;
-            #[inline(always)]
-            #[track_caller]
-            fn add(
-                self,
-                rhs: RetryLimit,
-            ) -> Self::Output {
-                let lhs = RetryLimit::raw(self);
-                let rhs = RetryLimit::raw(rhs);
-                let value = {
-                    debug_assert!(
-                        lhs.checked_add(rhs).is_some(),
-                        "typekin proof violated"
-                    );
-                    unsafe { lhs.unchecked_add(rhs) }
-                };
-                let value = RetryLimitItems::or_panic(value);
-                return value;
-            }
-            type Value = RetryLimit;
-            #[inline(always)]
-            #[track_caller]
-            fn checked_add(
-                self,
-                rhs: RetryLimit,
-            ) -> Option<Self::Value> {
-                let lhs = RetryLimit::raw(self);
-                let rhs = RetryLimit::raw(rhs);
-                return match lhs.checked_add(rhs) {
-                    Some(value) => RetryLimitItems::make(value),
-                    None => None,
-                };
+                return core::hash::Hash::hash(&self.0.get(), state);
             }
         }
         impl<T: MathRhs<Self>> core::ops::Add<T> for RetryLimit {
@@ -3322,41 +3103,6 @@ mod __retry_limit {
                 rhs: T,
             ) {
                 *self = *self - rhs;
-            }
-        }
-        impl typekin::facet::MulRhs<RetryLimit, Token> for RetryLimit {
-            type Output = RetryLimit;
-            #[inline(always)]
-            #[track_caller]
-            fn mul(
-                self,
-                rhs: RetryLimit,
-            ) -> Self::Output {
-                let lhs = RetryLimit::raw(self);
-                let rhs = RetryLimit::raw(rhs);
-                let value = {
-                    debug_assert!(
-                        lhs.checked_mul(rhs).is_some(),
-                        "typekin proof violated"
-                    );
-                    unsafe { lhs.unchecked_mul(rhs) }
-                };
-                let value = RetryLimitItems::or_panic(value);
-                return value;
-            }
-            type Value = RetryLimit;
-            #[inline(always)]
-            #[track_caller]
-            fn checked_mul(
-                self,
-                rhs: RetryLimit,
-            ) -> Option<Self::Value> {
-                let lhs = RetryLimit::raw(self);
-                let rhs = RetryLimit::raw(rhs);
-                return match lhs.checked_mul(rhs) {
-                    Some(value) => RetryLimitItems::make(value),
-                    None => None,
-                };
             }
         }
         impl<T: MathRhs<Self>> core::ops::Mul<T> for RetryLimit {
@@ -3621,7 +3367,7 @@ mod __retry_limit {
             #[inline(always)]
             fn try_construct(it: u8) -> Result<Self, RetryLimitError> {
                 if (it >= 1) & (it <= 10) {
-                    if let Some(value) = RetryLimitStorage::store(it) {
+                    if let Some(value) = core::num::NonZeroU8::new(it) {
                         return Ok(Self(value));
                     }
                 }
@@ -3629,7 +3375,7 @@ mod __retry_limit {
             }
             #[inline(always)]
             fn raw(self) -> u8 {
-                return self.0 as u8;
+                return self.0.get();
             }
         }
         impl typekin::facet::TryIntoPrim for RetryLimit {
@@ -4230,14 +3976,7 @@ mod __gauge {
             #[must_use]
             #[inline(always)]
             pub const fn raw(self) -> u32 {
-                return {
-                    let raw = self.0;
-                    #[allow(unused_comparisons)]
-                    let held = (0 <= raw) & (raw <= 1000);
-                    debug_assert!(held, "typekin storage invariant violated");
-                    unsafe { core::hint::assert_unchecked(held) };
-                    raw
-                };
+                return self.0;
             }
             #[must_use]
             #[inline(always)]
@@ -4487,16 +4226,14 @@ mod __gauge {
             }
         }
         impl typekin::proof::IntKin for Gauge {
-            const DOMAIN: typekin::proof::IntDomain<Self> = {
-                let domain = typekin::proof::IntDomain::of_unsigned(u32::BITS)
+            const DOMAIN: typekin::proof::IntDomain<Self> =
+                typekin::proof::IntDomain::of_unsigned(u32::BITS)
                     .with_form(typekin::proof::IntForm::new(&[
                         typekin::proof::IntPiece::new(0, 1000),
                     ]))
                     .with_extremes(Self(u32::MIN), Self(1000))
                     .with_domain_dsl("..=1000")
                     .with_declaration(5940779059524678965u64);
-                unsafe { domain.vouched() }
-            };
         }
         impl AsRef<u32> for Gauge {
             #[inline(always)]
@@ -4615,20 +4352,7 @@ mod __gauge {
                 &self,
                 f: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                return f
-                    .debug_tuple("Gauge")
-                    .field(&{
-                        let raw = self.0;
-                        #[allow(unused_comparisons)]
-                        let held = (0 <= raw) & (raw <= 1000);
-                        debug_assert!(
-                            held,
-                            "typekin storage invariant violated"
-                        );
-                        unsafe { core::hint::assert_unchecked(held) };
-                        raw
-                    })
-                    .finish();
+                return f.debug_tuple("Gauge").field(&self.0).finish();
             }
         }
         impl core::hash::Hash for Gauge {
@@ -4639,20 +4363,7 @@ mod __gauge {
             ) where
                 H: core::hash::Hasher,
             {
-                return core::hash::Hash::hash(
-                    &{
-                        let raw = self.0;
-                        #[allow(unused_comparisons)]
-                        let held = (0 <= raw) & (raw <= 1000);
-                        debug_assert!(
-                            held,
-                            "typekin storage invariant violated"
-                        );
-                        unsafe { core::hint::assert_unchecked(held) };
-                        raw
-                    },
-                    state,
-                );
+                return core::hash::Hash::hash(&self.0, state);
             }
         }
         impl typekin::facet::AddRhs<Gauge, Token> for Gauge {
@@ -5356,14 +5067,7 @@ mod __gauge {
             }
             #[inline(always)]
             fn raw(self) -> u32 {
-                return {
-                    let raw = self.0;
-                    #[allow(unused_comparisons)]
-                    let held = (0 <= raw) & (raw <= 1000);
-                    debug_assert!(held, "typekin storage invariant violated");
-                    unsafe { core::hint::assert_unchecked(held) };
-                    raw
-                };
+                return self.0;
             }
         }
         impl typekin::facet::TryIntoPrim for Gauge {
@@ -5769,14 +5473,12 @@ mod __slug {
             }
         }
         impl typekin::proof::TextKin for Slug {
-            const DOMAIN: typekin::proof::TextDomain<Self> = unsafe {
+            const DOMAIN: typekin::proof::TextDomain<Self> =
                 typekin::proof::TextDomain::<Slug>::new(
                     typekin::proof::TextOwner::String,
                 )
                 .with_domain_dsl("domain = self::is_slug(_)")
-                .with_declaration(15130790333964311067u64)
-                .vouched()
-            };
+                .with_declaration(15130790333964311067u64);
         }
     };
 }
@@ -6094,16 +5796,14 @@ mod __username {
             }
         }
         impl typekin::proof::TextKin for Username {
-            const DOMAIN: typekin::proof::TextDomain<Self> = unsafe {
+            const DOMAIN: typekin::proof::TextDomain<Self> =
                 typekin::proof::TextDomain::<Username>::new(
                     typekin::proof::TextOwner::String,
                 )
                 .with_domain_dsl(
                     "domain = self::is_short(_) & self::is_alphanumeric(_)",
                 )
-                .with_declaration(8510109815976066786u64)
-                .vouched()
-            };
+                .with_declaration(8510109815976066786u64);
         }
     };
 }
@@ -6124,135 +5824,12 @@ mod __step {
         ::core::cmp::PartialOrd,
         ::core::cmp::Ord,
     )]
-    #[doc = "\n\ndomain = `1..=100` ∩ `is_multiple_of_five`, storage = `#[repr(u32)]` enum"]
-    pub struct Step(StepStorage);
+    #[doc = "\n\ndomain = `1..=100` ∩ `is_multiple_of_five`, storage = `NonZeroU32`"]
+    pub struct Step(core::num::NonZeroU32);
 
     #[doc(hidden)]
     pub struct StepItems;
 
-    #[doc(hidden)]
-    #[allow(dead_code)]
-    #[derive(
-        ::core::marker::Copy,
-        ::core::clone::Clone,
-        ::core::cmp::PartialEq,
-        ::core::cmp::Eq,
-        ::core::cmp::PartialOrd,
-        ::core::cmp::Ord,
-    )]
-    #[repr(u32)]
-    enum StepStorage {
-        V1 = 1,
-        V2 = 2,
-        V3 = 3,
-        V4 = 4,
-        V5 = 5,
-        V6 = 6,
-        V7 = 7,
-        V8 = 8,
-        V9 = 9,
-        V10 = 10,
-        V11 = 11,
-        V12 = 12,
-        V13 = 13,
-        V14 = 14,
-        V15 = 15,
-        V16 = 16,
-        V17 = 17,
-        V18 = 18,
-        V19 = 19,
-        V20 = 20,
-        V21 = 21,
-        V22 = 22,
-        V23 = 23,
-        V24 = 24,
-        V25 = 25,
-        V26 = 26,
-        V27 = 27,
-        V28 = 28,
-        V29 = 29,
-        V30 = 30,
-        V31 = 31,
-        V32 = 32,
-        V33 = 33,
-        V34 = 34,
-        V35 = 35,
-        V36 = 36,
-        V37 = 37,
-        V38 = 38,
-        V39 = 39,
-        V40 = 40,
-        V41 = 41,
-        V42 = 42,
-        V43 = 43,
-        V44 = 44,
-        V45 = 45,
-        V46 = 46,
-        V47 = 47,
-        V48 = 48,
-        V49 = 49,
-        V50 = 50,
-        V51 = 51,
-        V52 = 52,
-        V53 = 53,
-        V54 = 54,
-        V55 = 55,
-        V56 = 56,
-        V57 = 57,
-        V58 = 58,
-        V59 = 59,
-        V60 = 60,
-        V61 = 61,
-        V62 = 62,
-        V63 = 63,
-        V64 = 64,
-        V65 = 65,
-        V66 = 66,
-        V67 = 67,
-        V68 = 68,
-        V69 = 69,
-        V70 = 70,
-        V71 = 71,
-        V72 = 72,
-        V73 = 73,
-        V74 = 74,
-        V75 = 75,
-        V76 = 76,
-        V77 = 77,
-        V78 = 78,
-        V79 = 79,
-        V80 = 80,
-        V81 = 81,
-        V82 = 82,
-        V83 = 83,
-        V84 = 84,
-        V85 = 85,
-        V86 = 86,
-        V87 = 87,
-        V88 = 88,
-        V89 = 89,
-        V90 = 90,
-        V91 = 91,
-        V92 = 92,
-        V93 = 93,
-        V94 = 94,
-        V95 = 95,
-        V96 = 96,
-        V97 = 97,
-        V98 = 98,
-        V99 = 99,
-        V100 = 100,
-    }
-    impl StepStorage {
-        #[inline(always)]
-        #[allow(unused_comparisons)]
-        const fn store(raw: u32) -> Option<Self> {
-            if (1 <= raw) & (raw <= 100) {
-                return Some(unsafe { core::mem::transmute::<u32, Self>(raw) });
-            }
-            return None;
-        }
-    }
     #[doc = " Why a [`Step`] could not be built."]
     #[derive(
         ::core::clone::Clone,
@@ -6413,9 +5990,9 @@ mod __step {
         }
         impl MathRhs<Step> for Step {}
         impl typekin::facet::MathSlots<Step, Token> for Step {
-            type Add = typekin::facet::Override;
+            type Add = typekin::facet::DefaultBody;
             type Sub = typekin::facet::DefaultBody;
-            type Mul = typekin::facet::Override;
+            type Mul = typekin::facet::DefaultBody;
             type Div = typekin::facet::DefaultBody;
             type Rem = typekin::facet::DefaultBody;
         }
@@ -7050,7 +6627,7 @@ mod __step {
             #[must_use]
             #[inline(always)]
             pub const fn raw(self) -> u32 {
-                return self.0 as u32;
+                return self.0.get();
             }
             #[must_use]
             #[inline(always)]
@@ -7181,7 +6758,7 @@ mod __step {
             #[inline(always)]
             pub const fn try_make(it: u32) -> Result<Self, StepError> {
                 if (it >= 1) & (it <= 100) && super::is_multiple_of_five(it) {
-                    if let Some(value) = StepStorage::store(it) {
+                    if let Some(value) = core::num::NonZeroU32::new(it) {
                         return Ok(Self(value));
                     }
                 }
@@ -7200,7 +6777,7 @@ mod __step {
             #[track_caller]
             pub(self) fn or_panic(it: u32) -> Step {
                 if (it >= 1) & (it <= 100) && super::is_multiple_of_five(it) {
-                    if let Some(value) = StepStorage::store(it) {
+                    if let Some(value) = core::num::NonZeroU32::new(it) {
                         return Step(value);
                     }
                 }
@@ -7215,7 +6792,7 @@ mod __step {
                 if (value >= 1) & (value <= 100)
                     && super::is_multiple_of_five(value)
                 {
-                    if let Some(value) = StepStorage::store(value) {
+                    if let Some(value) = core::num::NonZeroU32::new(value) {
                         return Step(value);
                     }
                 }
@@ -7230,7 +6807,7 @@ mod __step {
                 if (value >= 1) & (value <= 100)
                     && super::is_multiple_of_five(value)
                 {
-                    if let Some(value) = StepStorage::store(value) {
+                    if let Some(value) = core::num::NonZeroU32::new(value) {
                         return Some(Step(value));
                     }
                 }
@@ -7276,10 +6853,13 @@ mod __step {
             }
         }
         impl typekin::proof::IntKin for Step {
-            const DOMAIN: typekin::proof::IntDomain<Self> = {
-                let domain =  typekin::proof::IntDomain::of_unsigned(u32::BITS).without_form("the domain of Step calls self::is_multiple_of_five, opaque to subdomain proofs").with_domain_dsl("1..=100 & self::is_multiple_of_five(_)").with_declaration(2882149098885695344u64);
-                unsafe { domain.vouched() }
-            };
+            const DOMAIN: typekin::proof::IntDomain<Self>  =  typekin::proof::IntDomain::of_unsigned(u32::BITS).without_form("the domain of Step calls self::is_multiple_of_five, opaque to subdomain proofs").with_domain_dsl("1..=100 & self::is_multiple_of_five(_)").with_declaration(2882149098885695344u64);
+        }
+        impl AsRef<u32> for Step {
+            #[inline(always)]
+            fn as_ref(&self) -> &u32 {
+                return <&u32 as From<&core::num::NonZeroU32>>::from(&self.0);
+            }
         }
         impl core::str::FromStr for Step {
             type Err = StepParseError;
@@ -7296,7 +6876,7 @@ mod __step {
                 if (value >= 1) & (value <= 100)
                     && super::is_multiple_of_five(value)
                 {
-                    if let Some(value) = StepStorage::store(value) {
+                    if let Some(value) = core::num::NonZeroU32::new(value) {
                         return Ok(Self(value));
                     }
                 }
@@ -7393,7 +6973,7 @@ mod __step {
                 &self,
                 f: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                return f.debug_tuple("Step").field(&(self.0 as u32)).finish();
+                return f.debug_tuple("Step").field(&self.0.get()).finish();
             }
         }
         impl core::hash::Hash for Step {
@@ -7404,42 +6984,7 @@ mod __step {
             ) where
                 H: core::hash::Hasher,
             {
-                return core::hash::Hash::hash(&(self.0 as u32), state);
-            }
-        }
-        impl typekin::facet::AddRhs<Step, Token> for Step {
-            type Output = Step;
-            #[inline(always)]
-            #[track_caller]
-            fn add(
-                self,
-                rhs: Step,
-            ) -> Self::Output {
-                let lhs = Step::raw(self);
-                let rhs = Step::raw(rhs);
-                let value = {
-                    debug_assert!(
-                        lhs.checked_add(rhs).is_some(),
-                        "typekin proof violated"
-                    );
-                    unsafe { lhs.unchecked_add(rhs) }
-                };
-                let value = StepItems::or_panic(value);
-                return value;
-            }
-            type Value = Step;
-            #[inline(always)]
-            #[track_caller]
-            fn checked_add(
-                self,
-                rhs: Step,
-            ) -> Option<Self::Value> {
-                let lhs = Step::raw(self);
-                let rhs = Step::raw(rhs);
-                return match lhs.checked_add(rhs) {
-                    Some(value) => StepItems::make(value),
-                    None => None,
-                };
+                return core::hash::Hash::hash(&self.0.get(), state);
             }
         }
         impl<T: MathRhs<Self>> core::ops::Add<T> for Step {
@@ -7482,41 +7027,6 @@ mod __step {
                 rhs: T,
             ) {
                 *self = *self - rhs;
-            }
-        }
-        impl typekin::facet::MulRhs<Step, Token> for Step {
-            type Output = Step;
-            #[inline(always)]
-            #[track_caller]
-            fn mul(
-                self,
-                rhs: Step,
-            ) -> Self::Output {
-                let lhs = Step::raw(self);
-                let rhs = Step::raw(rhs);
-                let value = {
-                    debug_assert!(
-                        lhs.checked_mul(rhs).is_some(),
-                        "typekin proof violated"
-                    );
-                    unsafe { lhs.unchecked_mul(rhs) }
-                };
-                let value = StepItems::or_panic(value);
-                return value;
-            }
-            type Value = Step;
-            #[inline(always)]
-            #[track_caller]
-            fn checked_mul(
-                self,
-                rhs: Step,
-            ) -> Option<Self::Value> {
-                let lhs = Step::raw(self);
-                let rhs = Step::raw(rhs);
-                return match lhs.checked_mul(rhs) {
-                    Some(value) => StepItems::make(value),
-                    None => None,
-                };
             }
         }
         impl<T: MathRhs<Self>> core::ops::Mul<T> for Step {
@@ -7779,7 +7289,7 @@ mod __step {
             #[inline(always)]
             fn try_construct(it: u32) -> Result<Self, StepError> {
                 if (it >= 1) & (it <= 100) && super::is_multiple_of_five(it) {
-                    if let Some(value) = StepStorage::store(it) {
+                    if let Some(value) = core::num::NonZeroU32::new(it) {
                         return Ok(Self(value));
                     }
                 }
@@ -7787,7 +7297,7 @@ mod __step {
             }
             #[inline(always)]
             fn raw(self) -> u32 {
-                return self.0 as u32;
+                return self.0.get();
             }
         }
         impl typekin::facet::TryIntoPrim for Step {

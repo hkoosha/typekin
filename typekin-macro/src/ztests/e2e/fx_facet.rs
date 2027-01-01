@@ -17,7 +17,7 @@ pub(crate) struct Retry(u8);
 pub(crate) struct RetryLimit(u8);
 
 /// Enum storage: `raw` decodes.
-#[typekin::integral(domain = ..=100, storage = enum)]
+#[typekin::integral(domain = ..=100, storage = enum, unsafe = allow)]
 pub(crate) struct Percent(u8);
 
 #[typekin::ieee_float(domain = 0.0..=1.0)]

@@ -40,7 +40,7 @@ mod hiding {
 mod generated_unsafe {
     use super::*;
     use crate::fx_compile_pass::{
-        SWITCH_DEFAULT,
+        SWITCH_FRIENDS,
         SWITCH_ON,
         check_switch,
     };
@@ -49,11 +49,11 @@ mod generated_unsafe {
     /// environment must re-expand the same source under the crate lint.
     #[test]
     fn unsetting_switch_restores_unsafe_at_the_type_name() {
-        assert_compiles(&SWITCH_ON, &SWITCH_DEFAULT);
+        assert_compiles(&SWITCH_ON, &SWITCH_FRIENDS);
         let checked = check_switch(None);
         let rejected = Rejection {
-            name: SWITCH_DEFAULT.name,
-            source: SWITCH_DEFAULT.source,
+            name: SWITCH_FRIENDS.name,
+            source: SWITCH_FRIENDS.source,
             expected: "usage of an `unsafe` block",
         };
         assert_rejected_at(&checked, &rejected, "pub struct ");
@@ -97,8 +97,8 @@ mod generated_unsafe {
     }
 
     #[test]
-    fn forbidden_unsafe_code_rejects_default_unsafe() {
-        assert_rejected(&CHECKED, &FORBIDDEN_DEFAULT_UNSAFE);
+    fn forbidden_unsafe_code_rejects_enum_unsafe() {
+        assert_rejected(&CHECKED, &FORBIDDEN_ENUM_UNSAFE);
     }
 
     #[test]

@@ -903,13 +903,11 @@ mod __my_u128 {
             }
         }
         impl typekin::proof::IntKin for MyU128 {
-            const DOMAIN: typekin::proof::IntDomain<Self> = {
-                let domain = typekin::proof::IntDomain::of_signed(i128::BITS)
+            const DOMAIN: typekin::proof::IntDomain<Self> =
+                typekin::proof::IntDomain::of_signed(i128::BITS)
                     .with_extremes(Self(i128::MIN), Self(i128::MAX))
                     .with_domain_dsl("_")
                     .with_declaration(6127944033222478676u64);
-                unsafe { domain.vouched() }
-            };
         }
         impl AsRef<i128> for MyU128 {
             #[inline(always)]

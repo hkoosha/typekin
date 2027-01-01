@@ -114,7 +114,7 @@ mod __chunk_len {
         }
         impl MathRhs<ChunkLen> for ChunkLen {}
         impl typekin::facet::MathSlots<ChunkLen, Token> for ChunkLen {
-            type Add = typekin::facet::Override;
+            type Add = typekin::facet::DefaultBody;
             type Sub = typekin::facet::DefaultBody;
             type Mul = typekin::facet::DefaultBody;
             type Div = typekin::facet::DefaultBody;
@@ -589,7 +589,6 @@ mod __chunk_len {
             }
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub const fn checked_div_euclid(
                 self,
                 rhs: Self,
@@ -602,7 +601,6 @@ mod __chunk_len {
             }
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub const fn checked_rem_euclid(
                 self,
                 rhs: Self,
@@ -615,7 +613,6 @@ mod __chunk_len {
             }
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub const fn checked_pow(
                 self,
                 exp: u32,
@@ -684,7 +681,6 @@ mod __chunk_len {
             }
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub const fn checked_next_power_of_two(self) -> Option<Self> {
                 return match Self::raw(self).checked_next_power_of_two() {
                     Some(value) => ChunkLenItems::make(value),
@@ -732,7 +728,6 @@ mod __chunk_len {
             }
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub const fn checked_next_multiple_of(
                 self,
                 rhs: Self,
@@ -756,7 +751,6 @@ mod __chunk_len {
                 return <T as typekin::facet::Make<ChunkLen, Token>>::make(it);
             }
             #[inline(always)]
-            #[track_caller]
             pub fn try_of<T>(it: T) -> Result<ChunkLen, u16>
             where
                 T: typekin::facet::TryMake<ChunkLen, Token, Rejection = u16>,
@@ -766,14 +760,7 @@ mod __chunk_len {
             #[must_use]
             #[inline(always)]
             pub const fn raw(self) -> u16 {
-                return {
-                    let raw = self.0.get();
-                    #[allow(unused_comparisons)]
-                    let held = (1 <= raw) & (raw <= 1400);
-                    debug_assert!(held, "typekin storage invariant violated");
-                    unsafe { core::hint::assert_unchecked(held) };
-                    raw
-                };
+                return self.0.get();
             }
             #[must_use]
             #[inline(always)]
@@ -918,12 +905,11 @@ mod __chunk_len {
                     self::ChunkLenItems::is_valid(raw),
                     "typekin clamp violated",
                 );
-                return Self({
-                    let value = raw;
-                    if cfg!(debug_assertions) && value == 0 {
+                return Self(match core::num::NonZeroU16::new(raw) {
+                    Some(value) => value,
+                    None => {
                         core::panic!("ChunkLen: zero cannot be stored")
                     }
-                    unsafe { core::num::NonZeroU16::new_unchecked(value) }
                 });
             }
             #[doc = " Rounds half away from zero, then clamps to the type's domain. Returns `None` only for NaN."]
@@ -966,29 +952,21 @@ mod __chunk_len {
                     self::ChunkLenItems::is_valid(raw),
                     "typekin clamp violated",
                 );
-                return Some(Self({
-                    let value = raw;
-                    if cfg!(debug_assertions) && value == 0 {
+                return Some(Self(match core::num::NonZeroU16::new(raw) {
+                    Some(value) => value,
+                    None => {
                         core::panic!("ChunkLen: zero cannot be stored")
                     }
-                    unsafe { core::num::NonZeroU16::new_unchecked(value) }
                 }));
             }
             #[inline(always)]
-            #[track_caller]
             pub const fn try_make(it: u16) -> Result<Self, u16> {
-                return if (it >= 1) & (it <= 1400) {
-                    Ok(Self({
-                        let value = it;
-                        if cfg!(debug_assertions) && value == 0 {
-                            core::panic!("ChunkLen: zero cannot be stored")
-                        }
-                        unsafe { core::num::NonZeroU16::new_unchecked(value) }
-                    }))
+                if (it >= 1) & (it <= 1400) {
+                    if let Some(value) = core::num::NonZeroU16::new(it) {
+                        return Ok(Self(value));
+                    }
                 }
-                else {
-                    Err(it)
-                };
+                return Err(it);
             }
         }
         impl ChunkLenItems {
@@ -1001,18 +979,12 @@ mod __chunk_len {
             #[inline(always)]
             #[track_caller]
             pub(self) fn or_panic(it: u16) -> ChunkLen {
-                return if (it >= 1) & (it <= 1400) {
-                    ChunkLen({
-                        let value = it;
-                        if cfg!(debug_assertions) && value == 0 {
-                            core::panic!("ChunkLen: zero cannot be stored")
-                        }
-                        unsafe { core::num::NonZeroU16::new_unchecked(value) }
-                    })
+                if (it >= 1) & (it <= 1400) {
+                    if let Some(value) = core::num::NonZeroU16::new(it) {
+                        return ChunkLen(value);
+                    }
                 }
-                else {
-                    core::panic!("ChunkLen: value not in 1..=1400")
-                };
+                core::panic!("ChunkLen: value not in 1..=1400")
             }
             #[doc(hidden)]
             #[must_use]
@@ -1023,47 +995,34 @@ mod __chunk_len {
                     self::ChunkLenItems::is_valid(raw),
                     "typekin closure proof violated",
                 );
-                return ChunkLen({
-                    let value = raw;
-                    if cfg!(debug_assertions) && value == 0 {
+                return ChunkLen(match core::num::NonZeroU16::new(raw) {
+                    Some(value) => value,
+                    None => {
                         core::panic!("ChunkLen: zero cannot be stored")
                     }
-                    unsafe { core::num::NonZeroU16::new_unchecked(value) }
                 });
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub(self) const fn result_or_panic(value: u16) -> ChunkLen {
-                return if (value >= 1) & (value <= 1400) {
-                    ChunkLen({
-                        let value = value;
-                        if cfg!(debug_assertions) && value == 0 {
-                            core::panic!("ChunkLen: zero cannot be stored")
-                        }
-                        unsafe { core::num::NonZeroU16::new_unchecked(value) }
-                    })
+                if (value >= 1) & (value <= 1400) {
+                    if let Some(value) = core::num::NonZeroU16::new(value) {
+                        return ChunkLen(value);
+                    }
                 }
-                else {
-                    core::panic!("ChunkLen: operation result not in 1..=1400")
-                };
+                core::panic!("ChunkLen: operation result not in 1..=1400")
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub(self) const fn make(value: u16) -> Option<ChunkLen> {
-                return if (value >= 1) & (value <= 1400) {
-                    Some(ChunkLen({
-                        let value = value;
-                        if cfg!(debug_assertions) && value == 0 {
-                            core::panic!("ChunkLen: zero cannot be stored")
-                        }
-                        unsafe { core::num::NonZeroU16::new_unchecked(value) }
-                    }))
+                if (value >= 1) & (value <= 1400) {
+                    if let Some(value) = core::num::NonZeroU16::new(value) {
+                        return Some(ChunkLen(value));
+                    }
                 }
-                else {
-                    None
-                };
+                return None;
             }
             #[must_use]
             #[inline(always)]
@@ -1090,35 +1049,27 @@ mod __chunk_len {
             }
         }
         impl typekin::proof::IntKin for ChunkLen {
-            const DOMAIN: typekin::proof::IntDomain<Self> = {
-                let domain = typekin::proof::IntDomain::of_unsigned(u16::BITS)
+            const DOMAIN: typekin::proof::IntDomain<Self> =
+                typekin::proof::IntDomain::of_unsigned(u16::BITS)
                     .with_form(typekin::proof::IntForm::new(&[
                         typekin::proof::IntPiece::new(1, 1400),
                     ]))
                     .with_extremes(
-                        Self({
-                            let value = 1;
-                            if cfg!(debug_assertions) && value == 0 {
+                        Self(match core::num::NonZeroU16::new(1) {
+                            Some(value) => value,
+                            None => {
                                 core::panic!("ChunkLen: zero cannot be stored")
-                            }
-                            unsafe {
-                                core::num::NonZeroU16::new_unchecked(value)
                             }
                         }),
-                        Self({
-                            let value = 1400;
-                            if cfg!(debug_assertions) && value == 0 {
+                        Self(match core::num::NonZeroU16::new(1400) {
+                            Some(value) => value,
+                            None => {
                                 core::panic!("ChunkLen: zero cannot be stored")
-                            }
-                            unsafe {
-                                core::num::NonZeroU16::new_unchecked(value)
                             }
                         }),
                     )
                     .with_domain_dsl("1..=1400")
                     .with_declaration(6651217871050711858u64);
-                unsafe { domain.vouched() }
-            };
         }
         impl AsRef<u16> for ChunkLen {
             #[inline(always)]
@@ -1138,18 +1089,12 @@ mod __chunk_len {
                         return Err(());
                     }
                 };
-                return if (value >= 1) & (value <= 1400) {
-                    Ok(Self({
-                        let value = value;
-                        if cfg!(debug_assertions) && value == 0 {
-                            core::panic!("ChunkLen: zero cannot be stored")
-                        }
-                        unsafe { core::num::NonZeroU16::new_unchecked(value) }
-                    }))
+                if (value >= 1) & (value <= 1400) {
+                    if let Some(value) = core::num::NonZeroU16::new(value) {
+                        return Ok(Self(value));
+                    }
                 }
-                else {
-                    Err(())
-                };
+                return Err(());
             }
         }
         impl From<ChunkLen> for usize {
@@ -1244,20 +1189,7 @@ mod __chunk_len {
                 &self,
                 f: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                return f
-                    .debug_tuple("ChunkLen")
-                    .field(&{
-                        let raw = self.0.get();
-                        #[allow(unused_comparisons)]
-                        let held = (1 <= raw) & (raw <= 1400);
-                        debug_assert!(
-                            held,
-                            "typekin storage invariant violated"
-                        );
-                        unsafe { core::hint::assert_unchecked(held) };
-                        raw
-                    })
-                    .finish();
+                return f.debug_tuple("ChunkLen").field(&self.0.get()).finish();
             }
         }
         impl core::hash::Hash for ChunkLen {
@@ -1268,55 +1200,7 @@ mod __chunk_len {
             ) where
                 H: core::hash::Hasher,
             {
-                return core::hash::Hash::hash(
-                    &{
-                        let raw = self.0.get();
-                        #[allow(unused_comparisons)]
-                        let held = (1 <= raw) & (raw <= 1400);
-                        debug_assert!(
-                            held,
-                            "typekin storage invariant violated"
-                        );
-                        unsafe { core::hint::assert_unchecked(held) };
-                        raw
-                    },
-                    state,
-                );
-            }
-        }
-        impl typekin::facet::AddRhs<ChunkLen, Token> for ChunkLen {
-            type Output = ChunkLen;
-            #[inline(always)]
-            #[track_caller]
-            fn add(
-                self,
-                rhs: ChunkLen,
-            ) -> Self::Output {
-                let lhs = ChunkLen::raw(self);
-                let rhs = ChunkLen::raw(rhs);
-                let value = {
-                    debug_assert!(
-                        lhs.checked_add(rhs).is_some(),
-                        "typekin proof violated"
-                    );
-                    unsafe { lhs.unchecked_add(rhs) }
-                };
-                let value = ChunkLenItems::or_panic(value);
-                return value;
-            }
-            type Value = ChunkLen;
-            #[inline(always)]
-            #[track_caller]
-            fn checked_add(
-                self,
-                rhs: ChunkLen,
-            ) -> Option<Self::Value> {
-                let lhs = ChunkLen::raw(self);
-                let rhs = ChunkLen::raw(rhs);
-                return match lhs.checked_add(rhs) {
-                    Some(value) => ChunkLenItems::make(value),
-                    None => None,
-                };
+                return core::hash::Hash::hash(&self.0.get(), state);
             }
         }
         impl<T: MathRhs<Self>> core::ops::Add<T> for ChunkLen {
@@ -1637,31 +1521,17 @@ mod __chunk_len {
                 "ChunkLen: division by zero";
             const FAILURE_SYNTAX: &'static str = "ChunkLen: text not a u16";
             #[inline(always)]
-            #[track_caller]
             fn try_construct(it: u16) -> Result<Self, u16> {
-                return if (it >= 1) & (it <= 1400) {
-                    Ok(Self({
-                        let value = it;
-                        if cfg!(debug_assertions) && value == 0 {
-                            core::panic!("ChunkLen: zero cannot be stored")
-                        }
-                        unsafe { core::num::NonZeroU16::new_unchecked(value) }
-                    }))
+                if (it >= 1) & (it <= 1400) {
+                    if let Some(value) = core::num::NonZeroU16::new(it) {
+                        return Ok(Self(value));
+                    }
                 }
-                else {
-                    Err(it)
-                };
+                return Err(it);
             }
             #[inline(always)]
             fn raw(self) -> u16 {
-                return {
-                    let raw = self.0.get();
-                    #[allow(unused_comparisons)]
-                    let held = (1 <= raw) & (raw <= 1400);
-                    debug_assert!(held, "typekin storage invariant violated");
-                    unsafe { core::hint::assert_unchecked(held) };
-                    raw
-                };
+                return self.0.get();
             }
         }
         impl typekin::facet::TryIntoPrim for ChunkLen {
@@ -2052,14 +1922,7 @@ mod __offset {
             #[must_use]
             #[inline(always)]
             pub const fn raw(self) -> u32 {
-                return {
-                    let raw = self.0;
-                    #[allow(unused_comparisons)]
-                    let held = (0 <= raw) & (raw <= 1000000);
-                    debug_assert!(held, "typekin storage invariant violated");
-                    unsafe { core::hint::assert_unchecked(held) };
-                    raw
-                };
+                return self.0;
             }
             #[cfg(any(
                 target_pointer_width = "32",
@@ -2338,8 +2201,8 @@ mod __offset {
             }
         }
         impl<Direction> typekin::proof::IntKin for Offset<Direction> {
-            const DOMAIN: typekin::proof::IntDomain<Self> = {
-                let domain = typekin::proof::IntDomain::of_unsigned(u32::BITS)
+            const DOMAIN: typekin::proof::IntDomain<Self> =
+                typekin::proof::IntDomain::of_unsigned(u32::BITS)
                     .with_form(typekin::proof::IntForm::new(&[
                         typekin::proof::IntPiece::new(0, 1000000),
                     ]))
@@ -2355,8 +2218,6 @@ mod __offset {
                     )
                     .with_domain_dsl("..=1_000_000")
                     .with_declaration(14808567293574836463u64);
-                unsafe { domain.vouched() }
-            };
         }
         impl<Direction> AsRef<u32> for Offset<Direction> {
             #[inline(always)]
@@ -2498,20 +2359,7 @@ mod __offset {
                 &self,
                 f: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                return f
-                    .debug_tuple("Offset")
-                    .field(&{
-                        let raw = self.0;
-                        #[allow(unused_comparisons)]
-                        let held = (0 <= raw) & (raw <= 1000000);
-                        debug_assert!(
-                            held,
-                            "typekin storage invariant violated"
-                        );
-                        unsafe { core::hint::assert_unchecked(held) };
-                        raw
-                    })
-                    .finish();
+                return f.debug_tuple("Offset").field(&self.0).finish();
             }
         }
         impl<Direction> core::hash::Hash for Offset<Direction> {
@@ -2522,20 +2370,7 @@ mod __offset {
             ) where
                 H: core::hash::Hasher,
             {
-                return core::hash::Hash::hash(
-                    &{
-                        let raw = self.0;
-                        #[allow(unused_comparisons)]
-                        let held = (0 <= raw) & (raw <= 1000000);
-                        debug_assert!(
-                            held,
-                            "typekin storage invariant violated"
-                        );
-                        unsafe { core::hint::assert_unchecked(held) };
-                        raw
-                    },
-                    state,
-                );
+                return core::hash::Hash::hash(&self.0, state);
             }
         }
         impl<Direction> Eq for Offset<Direction> {}
@@ -2817,14 +2652,7 @@ mod __offset {
             }
             #[inline(always)]
             fn raw(self) -> u32 {
-                return {
-                    let raw = self.0;
-                    #[allow(unused_comparisons)]
-                    let held = (0 <= raw) & (raw <= 1000000);
-                    debug_assert!(held, "typekin storage invariant violated");
-                    unsafe { core::hint::assert_unchecked(held) };
-                    raw
-                };
+                return self.0;
             }
         }
         impl<Direction> typekin::facet::TryIntoPrim for Offset<Direction> {
@@ -3748,14 +3576,7 @@ mod __confirmed {
             #[must_use]
             #[inline(always)]
             pub const fn raw(self) -> u64 {
-                return {
-                    let raw = self.0;
-                    #[allow(unused_comparisons)]
-                    let held = (0 <= raw) & (raw <= 2000000);
-                    debug_assert!(held, "typekin storage invariant violated");
-                    unsafe { core::hint::assert_unchecked(held) };
-                    raw
-                };
+                return self.0;
             }
             #[cfg(any(
                 target_pointer_width = "32",
@@ -4185,8 +4006,8 @@ mod __confirmed {
             }
         }
         impl<Direction> typekin::proof::IntKin for Confirmed<Direction> {
-            const DOMAIN: typekin::proof::IntDomain<Self> = {
-                let domain = typekin::proof::IntDomain::of_unsigned(u64::BITS)
+            const DOMAIN: typekin::proof::IntDomain<Self> =
+                typekin::proof::IntDomain::of_unsigned(u64::BITS)
                     .with_form(typekin::proof::IntForm::new(&[
                         typekin::proof::IntPiece::new(0, 2000000),
                     ]))
@@ -4202,8 +4023,6 @@ mod __confirmed {
                     )
                     .with_domain_dsl("..=2_000_000")
                     .with_declaration(738353261019918955u64);
-                unsafe { domain.vouched() }
-            };
         }
         impl<Direction> AsRef<u64> for Confirmed<Direction> {
             #[inline(always)]
@@ -4357,20 +4176,7 @@ mod __confirmed {
                 &self,
                 f: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                return f
-                    .debug_tuple("Confirmed")
-                    .field(&{
-                        let raw = self.0;
-                        #[allow(unused_comparisons)]
-                        let held = (0 <= raw) & (raw <= 2000000);
-                        debug_assert!(
-                            held,
-                            "typekin storage invariant violated"
-                        );
-                        unsafe { core::hint::assert_unchecked(held) };
-                        raw
-                    })
-                    .finish();
+                return f.debug_tuple("Confirmed").field(&self.0).finish();
             }
         }
         impl<Direction> core::hash::Hash for Confirmed<Direction> {
@@ -4381,20 +4187,7 @@ mod __confirmed {
             ) where
                 H: core::hash::Hasher,
             {
-                return core::hash::Hash::hash(
-                    &{
-                        let raw = self.0;
-                        #[allow(unused_comparisons)]
-                        let held = (0 <= raw) & (raw <= 2000000);
-                        debug_assert!(
-                            held,
-                            "typekin storage invariant violated"
-                        );
-                        unsafe { core::hint::assert_unchecked(held) };
-                        raw
-                    },
-                    state,
-                );
+                return core::hash::Hash::hash(&self.0, state);
             }
         }
         impl<Direction> Eq for Confirmed<Direction> {}
@@ -5119,14 +4912,7 @@ mod __confirmed {
             }
             #[inline(always)]
             fn raw(self) -> u64 {
-                return {
-                    let raw = self.0;
-                    #[allow(unused_comparisons)]
-                    let held = (0 <= raw) & (raw <= 2000000);
-                    debug_assert!(held, "typekin storage invariant violated");
-                    unsafe { core::hint::assert_unchecked(held) };
-                    raw
-                };
+                return self.0;
             }
         }
         impl<Direction> typekin::facet::TryIntoPrim for Confirmed<Direction> {

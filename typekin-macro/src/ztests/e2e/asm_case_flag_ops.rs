@@ -4,7 +4,7 @@
 //! callback stays out of line and opaque (`black_box`), so every validation
 //! is a call. The panicking probes take their caller's location
 //! (`#[track_caller]`, so the Rust ABI). The code stays safe
-//! (`unsafe_code = deny`) on primitive storage.
+//! (`unsafe = deny`) on primitive storage.
 
 /// Rejects `Write` and `Exec` together.
 #[inline(never)]
@@ -14,7 +14,7 @@ pub const fn grant_valid(bits: u8) -> bool {
 
 #[typekin::bitflag(
     repr = u8,
-    unsafe_code = deny,
+    unsafe = deny,
     integral = [domain = self::grant_valid(_)],
 )]
 pub enum Grant {

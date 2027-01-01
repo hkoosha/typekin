@@ -268,14 +268,14 @@ mod tests {
     }
 
     #[test]
-    fn rejects_unsafe_code_in_nested_integral_configuration() {
-        let it = "integral = [unsafe_code = deny]";
+    fn rejects_unsafe_in_nested_integral_configuration() {
+        let it = "integral = [unsafe = deny]";
         let this = syn::parse_str::<Cfg>(it);
         assert!(this.is_err(), "{it}");
 
         assert_eq!(
             this.unwrap_err().to_string(),
-            "unsafe_code belongs on the bitflag root, not in integral = [..]",
+            "unsafe belongs on the bitflag root, not in integral = [..]",
         );
     }
 

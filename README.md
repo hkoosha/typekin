@@ -83,7 +83,8 @@ pub struct Tag {
 fn main() {
     let half = Percent::try_make(50).unwrap();
     let version = Version::try_make(3).unwrap();
-    // Proven, so a release build validates none of these three results:
+    // All three are proven valid. A release build does not validate the first, and with
+    // `unsafe = allow` on `Percent` and `Version`, not the other two either.
     assert_eq!((half / half).raw(), 1);
     assert_eq!(Byte::of(half).raw(), 50);
     assert_eq!(Tag::make(TagValues { version, sealed: true }).raw(), 0b1000_0011);
@@ -147,7 +148,7 @@ pub struct Score(u16);
 
 fn main() {
     let percent = Percent::try_make(70).unwrap();
-    // No check: every `Percent` is a valid `Score`.
+    // Cannot fail: every `Percent` is a valid `Score`.
     let score = Score::of(percent);
     // `Rel` grants comparison. `score + percent` does not compile: `Math` was not granted.
     assert!(score >= percent);
@@ -165,9 +166,10 @@ for the proofs between types.
 - The check runs after every operator: `a + b - c` panics on an invalid `a + b`, even where the final value would be
   valid. `map` checks once, at the end.
 - A check that is not proven runs on every construction and every operation.
-- Integer and bitflag types use generated `unsafe` by default, to tell the compiler the range. A value that your own
-  `unsafe` code builds outside its domain is then undefined behavior. `unsafe_code = deny` on a type, or
-  `TYPEKIN_NO_UNSAFE=1` for a whole build, leaves no generated `unsafe`.
+- Generated code has no `unsafe` by default. So a friend's value is checked at run time even where its type proves it
+  valid, and a type such as `0..=100` gets no niche for `Option`. `unsafe = allow` on a type, or for a whole crate
+  in its `Cargo.toml`, removes both costs. A value that your own `unsafe` code builds outside its domain is then
+  undefined behavior.
 - The macros run on every rebuild of the crate that uses them. 100 integer declarations expand to about 4.8 MB and take
   about 1.3 s of warm `cargo check` ([ADR 0041](adr/adr0041__expansion_modes.md)).
 - Operators in constants need nightly (`konst = nightly`). Construction, `raw`, and the literal macros are `const` on
@@ -928,10 +930,10 @@ is, is known at compile time.
 Text takes other text types the same way, whatever owns the text:
 
 ```rust
-#[typekin::text(domain = {"draft", "published"})]
+#[typekin::text(domain = {"draft", "published"}, unsafe = allow)]
 pub struct Stage(String);
 
-// Every `Stage` is a valid `Status`, so nothing is checked again.
+// Every `Stage` is a valid `Status`, and `Stage` vouches for that, so nothing is checked again.
 #[typekin::text(
     domain = {"draft", "published", "archived"},
     friend = Make for Stage,
@@ -1072,9 +1074,9 @@ struct Example(u32);
 
 Capabilities are explicit: `Make` gates `of`, `Bit` gates bitwise operations and implies `Make`, and `Math` enables
 construction, arithmetic, and bitwise operations. `Rel` enables `==`, `!=`, `<`, `<=`, `>`, and `>=` against `Copy`
-friends; the friend's `Copy` is checked where it is declared. `Within` grants `Make` without validation once proven (see
-"Proven friendship"), and `Rescale` adds `rescale` (see "Rescaling friends"). A type declared twice, under either key,
-is an error.
+friends; the friend's `Copy` is checked where it is declared. `Within` grants `Make` once proven (see "Proven
+friendship"), and `Rescale` adds `rescale` (see "Rescaling friends"). A type declared twice, under either key, is an
+error.
 
 A primitive friend with `Rel`, `Math`, or `Bit` must fit at every pointer width (`friend = Rel for u16` on a `u8`-backed
 type is an error), and a wider `Make` friend is range-tested before the cast, so `0x1_0000_0007u64` is rejected rather
@@ -1086,9 +1088,9 @@ that links the type's, and beside `u8`'s own `PartialEq<u8>` it makes `byte == "
 
 ### Proven friendship (`Within`)
 
-`Within for Source` implies `Make` and builds the target without validation, because rustc proves at compile time that
-every value of the source lies in the target's domain. `of` compiles to a plain cast, and a failed proof is a compile
-error naming the least counterexample:
+`Within for Source` implies `Make`, and rustc proves at compile time that every value of the source lies in the target's
+domain. A failed proof is a compile error naming the least counterexample. For a primitive, and for a type that vouches
+for its values (see [Proofs between types](#proofs-between-types)), `of` skips validation and compiles to a plain cast:
 
 ```rust
 #[typekin::integral(domain = ..=100)]
@@ -1141,39 +1143,45 @@ fn main() {
 
 A primitive source spans its whole type, a typekin source its published domain, and the target its domain (or its raw
 type without one). The value rounds half away from zero (`round = floor | ceil` changes that for every `Rescale` friend
-of the type), is computed exactly in 128 bits (256 where a span exceeds 64), and is built without a runtime check. The
-catches: both sides must be one interval at every pointer width, so a source with holes or a single value is a compile
-error, and a target with functions in its domain or holes, and floats on either side, reject it. `Rescale` grants no
-`Make`: `of` would cast, not scale.
+of the type), is computed exactly in 128 bits (256 where a span exceeds 64), and is built without validating the result.
+The source's value is checked first if its type does not vouch for it. The catches: both sides must be one interval at
+every pointer width, so a source with holes or a single value is a compile error, and a target with functions in its
+domain or holes, and floats on either side, reject it. `Rescale` grants no `Make`: `of` would cast, not scale.
 
 ### Proofs between types
 
 Friends and packed fields read another type's published domain, `<T as IntKin>::DOMAIN` (`FloatKin` for floats,
 `TextKin` for text), and remove checks on that evidence only where the domain is vouched for (`DOMAIN.is_vouched()`).
 Vouching is the domain's `unsafe` `vouched()` builder call, whose contract is that every value safe code can obtain as
-the type lies in the domain. Every typekin type publishes its domain and vouches for it under `unsafe_code = allow` (the
-default). Under `unsafe_code = deny` it does not vouch. It can still be a `friend`, with every compile-time proof, but
-its values are checked at run time too: `Make` and `Within` validate them, `Rel`, `Math`, and `Bit` test that they fit
-the raw type, and `Rescale` that they lie in the published range. Except for `Make`, a value that fails is one its type
-published wrongly, and it panics, under `checked` as well. A handwritten type can be a `friend` too: it needs a `raw()`
-(or `into_inner()`) method and an `IntKin`, `FloatKin`, or `TextKin` impl; `vouched()` is its author's choice. The
-traits and domain types live in `typekin::proof` (the `typekin-proof` crate, re-exported by `typekin::prelude`), which
-is part of `typekin` whatever its features, so types in every mode prove each other. The proofs run only at compile
-time. The few functions of the crate that generated code calls at run time are small, such as the one behind `Rescale`.
+the type lies in the domain. Every typekin type publishes its domain, but vouches for it only under
+`unsafe = allow`. Under `unsafe = deny`, the default, it can still be a `friend`, with every compile-time
+proof, but its values are checked at run time too: `Make` and `Within` validate them, `Rel`, `Math`, and `Bit` test that
+they fit the raw type, and `Rescale` that they lie in the published range. Except for `Make`, a value that fails is one
+its type published wrongly, and it panics, under `checked` as well. A handwritten type can be a `friend` too: it needs a
+`raw()` (or `into_inner()`) method and an `IntKin`, `FloatKin`, or `TextKin` impl; `vouched()` is its author's choice.
+The traits and domain types live in `typekin::proof` (the `typekin-proof` crate, re-exported by `typekin::prelude`),
+which is part of `typekin` whatever its features, so types in every mode prove each other. The proofs run only at
+compile time. The few functions of the crate that generated code calls at run time are small, such as the one behind
+`Rescale`.
 
 ```rust
 use typekin::prelude::*;
 
-#[typekin::integral(domain = 1..=50, unsafe_code = deny)]
+#[typekin::integral(domain = 1..=50)]
 pub struct Level(u8);
 
-// Proven at compile time, and checked at run time: `Level` does not vouch.
-#[typekin::integral(domain = 1..=100, friend = Within for Level)]
+#[typekin::integral(domain = 1..=50, unsafe = allow)]
+pub struct Rank(u8);
+
+// Both are proven at compile time. Only `Level` is also checked at run time: it does not vouch.
+#[typekin::integral(domain = 1..=100, friend = [Within for Level, Within for Rank])]
 pub struct Score(u8);
 
 fn main() {
     assert!(!<Level as IntKin>::DOMAIN.is_vouched());
+    assert!(<Rank as IntKin>::DOMAIN.is_vouched());
     assert_eq!(Score::of(Level::try_make(50).unwrap()).raw(), 50);
+    assert_eq!(Score::of(Rank::try_make(50).unwrap()).raw(), 50);
 }
 ```
 
@@ -1287,7 +1295,7 @@ constants). What an owner cannot have is off by default, and asking for it (`wit
 Unlike other types, `Display` is generated by default for `text`; use `without = [display]` to opt out.
 
 `try_insert`, `try_insert_str`, `try_replace_range`, `try_truncate`, and `try_remove` panic as `String`'s methods do on
-an index outside the text or inside a character. Text takes `unsafe_code = allow | deny` (default `allow`); it decides
+an index outside the text or inside a character. Text takes `unsafe = allow | deny` (default `deny`); it decides
 only whether the type vouches for its published domain, the one `unsafe` text code holds (see
 [Proofs between types](#proofs-between-types)). Text friends are described under
 [`friend` and `mapped`](#friend-and-mapped).
@@ -1470,7 +1478,7 @@ fn main() {
     let id = PageId::try_make(5).unwrap();
     let version = Version::try_make(42).unwrap();
 
-    // Infallible: no validation.
+    // Infallible: every field type is proven to fit.
     let header = PageHeader::make(PageHeaderValues {
         id,
         state: PageState::Dirty.into_value(),
@@ -1495,11 +1503,11 @@ claimed bit. The window holds the low bits of the field's raw value; signed raw 
 may not overlap, and field docs and visibility carry over to the accessors.
 
 - `make` takes the generated `{Type}Values` struct (`value_name` renames it), `fields` returns it, and every field gets
-  a getter and a `with_{field}` setter. They do not validate fields whose type vouches for its domain (see
-  [Proofs between types](#proofs-between-types)): every such value is already valid, and rustc proves during
-  `cargo check` that it fits its window. Debug builds still `debug_assert!` the record. A field type that does not vouch
-  (`unsafe_code = deny`) is masked to its window and the record validated in release builds, panicking as `try_make`
-  rejects.
+  a getter and a `with_{field}` setter. rustc proves during `cargo check` that every value of a field's type fits its
+  window. A field whose type does not vouch for its domain (`unsafe = deny`, the default) is masked to its window
+  and the record validated in release builds, panicking as `try_make` rejects. If every field's type vouches (see
+  [Proofs between types](#proofs-between-types)), they validate nothing, and only debug builds `debug_assert!` the
+  record.
 - A type that may not fit is a compile error naming the least counterexample, never a mask: `domain = ..=64` on
   `Version` above fails with `Version does not fit bits 10..16 of PageHeader: value needs more than 6 bits: 64`, at the
   field. A window wider than the field's raw type is an error too, and so is a field type that is no primitive (a
@@ -1511,7 +1519,7 @@ may not overlap, and field docs and visibility carry over to the accessors.
 - `with = non_zero` stores the record as `NonZero` once rustc proves that some typekin field excludes zero. `with = ord`
   orders by the raw value and `with = serde` (de)serializes it. `without = debug`, `eq`, `hash`, and `values_struct`
   remove those items.
-- There are no operators or conversions besides `raw`. `unsafe_code = deny` only stops the record from vouching for its
+- There are no operators or conversions besides `raw`. `unsafe = allow` only lets the record vouch for its
   published domain (see [Proofs between types](#proofs-between-types)), its one `unsafe`.
 - Unless `konst = none`, the accessors are `const`, so each typekin field type needs a const `try_make`; a field
   declared with `konst = none` needs `konst = none` on the record too.
@@ -1612,18 +1620,19 @@ stored, which generated items are `const`, and whether the shared facet traits a
 
 ### Generated `unsafe` code
 
-Integer-backed types and bitflag types default to `unsafe_code = allow`: where a validation has run or a proof holds,
-generated code tells LLVM the domain with `unsafe` (`assert_unchecked` of the hull on reads, `NonZero::new_unchecked`
-after validation, `unchecked_add`, `_sub`, and `_mul` for proven operations, `transmute` into enum and pattern storage),
-and vouches for its published domain with the `unsafe` `vouched()` builder so other types may trust it (see
+Every typekin type defaults to `unsafe = deny`, which emits no `unsafe` at all. Under `unsafe = allow`, an
+integer-backed or bitflag type uses it to save work: where a validation has run or a proof holds, generated code tells
+LLVM the domain with `unsafe` (`assert_unchecked` of the hull on reads, `NonZero::new_unchecked` after validation,
+`unchecked_add`, `_sub`, and `_mul` for proven operations, `transmute` into enum and pattern storage), and vouches for
+its published domain with the `unsafe` `vouched()` builder so other types may trust it (see
 [Proofs between types](#proofs-between-types)). Each fact is `debug_assert!`ed first, and typekin's proofs are verified
-once in typekin's own tests against an independent evaluator. `unsafe_code = deny` emits no `unsafe` at all.
+once in typekin's own tests against an independent evaluator.
 
-The catch: a value outside its domain, which only your own `unsafe` code (`transmute`, FFI, `bytemuck`) can build, is
-undefined behavior at its first read or construction instead of an invalid but defined value. rustc's `improper_ctypes`
-lints do not flag types with enum, `NonZero`, niche, narrow, or pattern storage, so pass the raw primitive across FFI
-and call `try_make`. The last line of a validated type's generated documentation names its storage. To keep the
-primitive, set `storage = default`, and also `without = non_zero` if the domain excludes zero.
+The catch of `allow`: a value outside its domain, which only your own `unsafe` code (`transmute`, FFI, `bytemuck`) can
+build, is undefined behavior at its first read or construction instead of an invalid but defined value. rustc's
+`improper_ctypes` lints do not flag types with enum, `NonZero`, niche, narrow, or pattern storage, so pass the raw
+primitive across FFI and call `try_make`. The last line of a validated type's generated documentation names its storage.
+To keep the primitive, set `storage = default`, and also `without = non_zero` if the domain excludes zero.
 
 A public value field is no boundary: any value can be written into it, so generated code trusts nothing it reads there.
 It emits none of these `unsafe` forms, validates every operation result, and publishes the raw type's full range to
@@ -1635,15 +1644,22 @@ Generated `unsafe` is visible to rustc's `unsafe_code` lint at the type's name.
 The default comes from the declaring crate's level of rustc's `unsafe_code` lint. Typekin reads it from the compiler's
 arguments: Cargo passes `[lints.rust] unsafe_code` of the crate's `Cargo.toml`, following `[lints] workspace = true` to
 `[workspace.lints.rust]`, and `RUSTFLAGS` can add a level of its own. If there are several, the last one counts. A level
-of `warn`, `deny`, or `forbid` makes `unsafe_code = deny` the default for every typekin type in that crate; `allow` or
-no level keeps `allow`. The per-type `unsafe_code = allow | deny` key overrides it. The default is not a Cargo feature,
-since features unify across the dependency graph and one crate would change another's types. A `#![forbid(unsafe_code)]`
-written in the crate root is invisible to a proc macro: such a crate sets the manifest table or the per-type key, and
-rustc reports any remaining `unsafe` at the type's name. Changing `[lints]` will recompile the crate, so its types
-re-expand.
+of `allow` makes `unsafe = allow` the default for every typekin type in that crate; any other level, or none, keeps
+`deny`. The per-type `unsafe = allow | deny` key overrides it. So this opts a whole crate in:
 
-To remove typekin's `unsafe` from a whole build, set the kill switch, the environment variable `TYPEKIN_NO_UNSAFE=1`,
-when you build: in CI, in a certification build, or in your workspace's `.cargo/config.toml`:
+```toml
+[lints.rust]
+unsafe_code = "allow"
+```
+
+The default is not a Cargo feature, since features unify across the dependency graph and one crate would change
+another's types. A level written in the crate root, such as `#![allow(unsafe_code)]`, is invisible to a proc macro and
+changes nothing. With `#![forbid(unsafe_code)]` there, rustc reports the `unsafe` of any type that allows it at the
+type's name. Changing `[lints]` will recompile the crate, so its types re-expand.
+
+Your dependencies can allow it for their own types. To remove typekin's `unsafe` from a whole build, set the kill
+switch, the environment variable `TYPEKIN_NO_UNSAFE=1`, when you build: in CI, in a certification build, or in your
+workspace's `.cargo/config.toml`:
 
 ```toml
 [env]
@@ -1655,9 +1671,9 @@ impose the switch on its users (a Cargo feature could, through feature unificati
 turn the switch on. Unset, `0`, `false`, `FALSE`, and `False` leave it off. Any other value, also an empty one, fails
 the build.
 
-Set, it makes every typekin type in every crate of that build, dependencies included, expand as `unsafe_code = deny`,
+Set, it makes every typekin type in every crate of that build, dependencies included, expand as `unsafe = deny`,
 whatever its per-type key or its crate's lint level says (precedence: `TYPEKIN_NO_UNSAFE`, then the per-type key, then
-the lint level, then `allow`). A per-type `unsafe_code = allow` is overridden, not an error, so dependencies keep
+the lint level, then `deny`). A per-type `unsafe = allow` is overridden, not an error, so dependencies keep
 building; `storage = pattern`, which exists only with `unsafe`, remains an error that names `TYPEKIN_NO_UNSAFE`. It
 changes no declaration's mode. The cost is yours to choose: narrow storage loses its enum, so `Option<W>` may grow;
 packed fields validate at run time; unchecked reads and arithmetic become checked. No type vouches in such a build, so
@@ -1670,20 +1686,21 @@ When the domain excludes zero, the generated private field uses the matching `co
 `without = [non_zero]` opts out of `NonZero*` storage only: it leaves the declared domain and its validation unchanged.
 `with = non_zero` is an error; exclude zero in the domain instead.
 
-Without a `storage` key, a private validated field whose domain has one hull at every pointer width, of at most 256
-values and narrower than the raw type, is stored as a generated `{Type}Storage` enum, so rustc knows the range;
-`size_of` is unchanged. Under `unsafe_code = deny` that default is off. `storage` chooses instead:
+Without a `storage` key, the field is `NonZero` for a domain without zero, and the primitive otherwise. Under
+`unsafe = allow`, a private validated field whose domain has one hull at every pointer width, of at most 256 values
+and narrower than the raw type, is stored as a generated `{Type}Storage` enum instead, so rustc knows the range;
+`size_of` is unchanged. `storage` chooses instead:
 
 - `storage = default`: the primitive, or `NonZero` for a domain without zero; never an enum.
-- `storage = enum`: the enum, also under `unsafe_code = deny`, up to 256 values.
+- `storage = enum`: the enum, also under `unsafe = deny`, up to 256 values.
 - `storage = narrow`: the narrowest primitive of the same signedness that holds the hull, which changes `size_of`; under
-  `unsafe_code = allow`, a hull of at most 256 values is an enum over that primitive, so `Option<W>` keeps a niche.
+  `unsafe = allow`, a hull of at most 256 values is an enum over that primitive, so `Option<W>` keeps a niche.
 - `storage = niche`: a domain that admits 0 but excludes some other value is stored in `NonZero` with an excluded value
   moved onto 0 (`!raw` when `MAX` is excluded), so `Option<W>` is as large as `W`. Reads decode and writes encode, one
   instruction each.
 - `storage = pattern`: the field is a `core::pat::pattern_type!` over the domain's hull, so every value past the hull is
   a niche without decoding. It needs nightly (`#![feature(pattern_types)]` and `with = nightly`) and
-  `unsafe_code = allow` (the default).
+  `unsafe = allow`.
 
 ```rust
 #[typekin::integral(domain = ..=4_000_000_000, storage = niche)]

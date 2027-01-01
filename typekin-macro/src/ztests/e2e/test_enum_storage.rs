@@ -54,9 +54,9 @@ mod layout {
 
     #[test]
     fn automatic_and_explicit_storage_include_the_last_allowed_hull() {
-        #[typekin::limit(domain = ..=255)]
+        #[typekin::limit(domain = ..=255, unsafe = allow)]
         struct Automatic(u16);
-        #[typekin::limit(domain = ..=255, storage = enum, unsafe_code = deny)]
+        #[typekin::limit(domain = ..=255, storage = enum, unsafe = deny)]
         struct Explicit(u16);
 
         assert_eq!(size_of::<Option<Automatic>>(), size_of::<u16>());
@@ -67,11 +67,19 @@ mod layout {
 
     #[test]
     fn one_more_value_keeps_the_primitive() {
-        #[typekin::limit(domain = ..=256)]
+        #[typekin::limit(domain = ..=256, unsafe = allow)]
         struct Wider(u16);
 
         assert_eq!(size_of::<Option<Wider>>(), 2 * size_of::<u16>());
         assert_eq!(Wider::DOMAIN.max().unwrap().raw(), 256);
+    }
+
+    #[test]
+    fn small_hull_keeps_the_primitive_by_default() {
+        #[typekin::integral(domain = ..=100)]
+        struct Percent(u8);
+
+        assert_eq!(size_of::<Option<Percent>>(), 2 * size_of::<u8>());
     }
 
     #[test]

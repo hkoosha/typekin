@@ -371,8 +371,8 @@ mod __seq_point {
             }
         }
         impl<D: Direction> typekin::proof::IntKin for SeqPoint<D> {
-            const DOMAIN: typekin::proof::IntDomain<Self> = {
-                let domain = typekin::proof::IntDomain::of_unsigned(u32::BITS)
+            const DOMAIN: typekin::proof::IntDomain<Self> =
+                typekin::proof::IntDomain::of_unsigned(u32::BITS)
                     .with_extremes(
                         {
                             let () = SeqPointItems::<D>::LAYOUT_ASSERT;
@@ -385,8 +385,6 @@ mod __seq_point {
                     )
                     .with_domain_dsl("_")
                     .with_declaration(4460828817182919031u64);
-                unsafe { domain.vouched() }
-            };
         }
         impl<D: Direction> AsRef<u32> for SeqPoint<D> {
             #[inline(always)]
@@ -1002,8 +1000,8 @@ mod __seq_offset {
             }
         }
         impl<D: super::Direction> typekin::proof::IntKin for SeqOffset<D> {
-            const DOMAIN: typekin::proof::IntDomain<Self> = {
-                let domain = typekin::proof::IntDomain::of_signed(i32::BITS)
+            const DOMAIN: typekin::proof::IntDomain<Self> =
+                typekin::proof::IntDomain::of_signed(i32::BITS)
                     .with_extremes(
                         {
                             let () = SeqOffsetItems::<D>::LAYOUT_ASSERT;
@@ -1016,8 +1014,6 @@ mod __seq_offset {
                     )
                     .with_domain_dsl("_")
                     .with_declaration(4025682913712692392u64);
-                unsafe { domain.vouched() }
-            };
         }
         impl<D: super::Direction> AsRef<i32> for SeqOffset<D> {
             #[inline(always)]

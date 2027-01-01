@@ -432,9 +432,7 @@ mod __my_tag {
             }
         }
         impl typekin::proof::TextKin for MyTag {
-            const DOMAIN: typekin::proof::TextDomain<Self> = unsafe {
-                typekin::proof::TextDomain:: <MyTag> ::new(typekin::proof::TextOwner::String).with_values(&["draft", "published", "published-new", "archive", "-"]).with_domain_dsl("domain = {\"draft\", \"published\", \"published-new\", \"archive\", \"-\"}").with_declaration(15497530753596367386u64).vouched()
-            };
+            const DOMAIN: typekin::proof::TextDomain<Self>  =  typekin::proof::TextDomain:: <MyTag> ::new(typekin::proof::TextOwner::String).with_values(&["draft", "published", "published-new", "archive", "-"]).with_domain_dsl("domain = {\"draft\", \"published\", \"published-new\", \"archive\", \"-\"}").with_declaration(15497530753596367386u64);
         }
         impl MyTag {
             #[doc(hidden)]
@@ -741,7 +739,7 @@ mod __my_stage {
             }
         }
         impl typekin::proof::TextKin for MyStage {
-            const DOMAIN: typekin::proof::TextDomain<Self> = unsafe {
+            const DOMAIN: typekin::proof::TextDomain<Self> =
                 typekin::proof::TextDomain::<MyStage>::new(
                     typekin::proof::TextOwner::StaticStr,
                 )
@@ -750,9 +748,7 @@ mod __my_stage {
                     "published",
                 ])
                 .with_domain_dsl("domain = {\"draft\", \"published\"}")
-                .with_declaration(13550333550932364128u64)
-                .vouched()
-            };
+                .with_declaration(13550333550932364128u64);
         }
         impl MyStage {
             #[doc(hidden)]
@@ -1207,15 +1203,13 @@ mod __my_label {
             }
         }
         impl typekin::proof::TextKin for MyLabel {
-            const DOMAIN: typekin::proof::TextDomain<Self> = unsafe {
+            const DOMAIN: typekin::proof::TextDomain<Self> =
                 typekin::proof::TextDomain::<MyLabel>::new(
                     typekin::proof::TextOwner::ArcStr,
                 )
                 .with_length(1u64, 64u64)
                 .with_domain_dsl("len = 1..=64")
-                .with_declaration(3288417327356729604u64)
-                .vouched()
-            };
+                .with_declaration(3288417327356729604u64);
         }
         impl MyLabel {
             #[doc(hidden)]

@@ -1,8 +1,9 @@
 //! Packed records: a named-field struct becomes a transparent `u32` whose
-//! fields are typed bit windows. `make` and the `with_*` setters never
-//! validate: each field value is already valid, and rustc proves that every
-//! value of each field type fits its window. Only raw ingress (`try_make`)
-//! checks the fields and the unclaimed bits.
+//! fields are typed bit windows. rustc proves that every value of each field
+//! type fits its window, so `make` and the `with_*` setters cannot fail. They
+//! still check the record, unless every field type vouches for its values
+//! with `unsafe = allow`. Raw ingress (`try_make`) checks the fields and
+//! the unclaimed bits.
 
 #[typekin::integral(domain = 1..)]
 pub struct PageId(u8);
@@ -40,7 +41,7 @@ fn main() {
     let id = PageId::try_make(5).unwrap();
     let version = Version::try_make(42).unwrap();
 
-    // Infallible, no validation.
+    // Infallible: every field type is proven to fit.
     let header = PageHeader::make(PageHeaderValues {
         id,
         state: PageState::Dirty.into_value(),

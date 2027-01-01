@@ -198,7 +198,7 @@ pub(crate) struct NonZeroU16(u16);
 pub(crate) struct NonZeroU32(u32);
 
 /// `NonZeroU32` without `unsafe`.
-#[typekin::integral(konst = none, domain = 1.., unsafe_code = deny)]
+#[typekin::integral(konst = none, domain = 1.., unsafe = deny)]
 pub(crate) struct DeniedNonZeroU32(u32);
 
 #[typekin::integral(konst = none, domain = 1..)]
@@ -490,7 +490,7 @@ pub(crate) struct WrappingNonZero(u16);
 
 /// `wrapping` stores the value as any overlay does: here in an enum over
 /// `0..=9`.
-#[typekin::wrapping(konst = none, domain = ..=9)]
+#[typekin::wrapping(konst = none, domain = ..=9, unsafe = allow)]
 pub(crate) struct WrappingDigit(u8);
 
 /// `storage = niche` under `wrapping`.
@@ -718,10 +718,10 @@ pub(crate) struct DefaultCoreMethods(u8);
 pub(crate) struct PointerNonZeroSigned(isize);
 
 /// Typekin's `unsafe` is reported at the type's name (ADR 0011): under
-/// `forbid(unsafe_code)` a type takes `unsafe_code = deny`.
+/// `forbid(unsafe_code)` a type takes `unsafe = deny`.
 #[forbid(unsafe_code)]
 pub(crate) mod forbid_unsafe {
-    #[typekin::integral(domain = 1.., unsafe_code = deny)]
+    #[typekin::integral(domain = 1.., unsafe = deny)]
     pub struct Positive(u32);
 }
 

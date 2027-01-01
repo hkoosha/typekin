@@ -1,17 +1,20 @@
-//! Proven friendship: `Within for Source` builds the target without
-//! validation, because rustc proves at compile time that every value of the
-//! source lies in the target's domain. `of` compiles to a plain cast.
+//! Proven friendship: with `Within for Source`, rustc proves at compile time
+//! that every value of the source lies in the target's domain. The sources
+//! here set `unsafe = allow` to vouch for their values, so `of` skips
+//! validation and compiles to a plain cast. Without it, `of` checks them.
 //! `Make for Source` validates what the source's domain does not prove: `of`
 //! panics on an invalid value, `try_of` returns it: `Some(0)`, because
 //! `None` would mean a value that does not fit `u8`.
 
 #[typekin::integral(
     domain = ..=100,
+    unsafe = allow,
 )]
 pub struct Percent(u8);
 
 #[typekin::integral(
     domain = 1..=1023 | 49_152..,
+    unsafe = allow,
 )]
 pub struct Port(u16);
 
@@ -39,6 +42,7 @@ pub struct Score(u8);
 
 #[typekin::ieee_float(
     domain = 0.0..=1.0,
+    unsafe = allow,
 )]
 pub struct Share(f32);
 

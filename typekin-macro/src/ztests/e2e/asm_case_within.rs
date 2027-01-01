@@ -7,61 +7,91 @@
 
 use std::num::NonZeroU16;
 
-#[typekin::integral(domain = ..=100)]
+#[typekin::integral(domain = ..=100, unsafe = allow)]
 pub struct Percent(u8);
 
-/// `Percent` in safe code: a read assumes nothing (`unsafe_code = deny`),
+/// `Percent` in safe code: a read assumes nothing (`unsafe = deny`),
 /// so that validating friends of it keep their checks.
-#[typekin::integral(domain = ..=100, unsafe_code = deny)]
+#[typekin::integral(domain = ..=100, unsafe = deny)]
 pub struct SafePercent(u8);
 
-#[typekin::integral(domain = ..=100, friend = Within for Percent)]
+#[typekin::integral(
+    domain = ..=100,
+    friend = Within for Percent,
+    unsafe = allow,
+)]
 pub struct Score(u16);
 
-#[typekin::integral(domain = ..=100, mapped = Make for u16::from(SafePercent))]
+#[typekin::integral(
+    domain = ..=100,
+    mapped = Make for u16::from(SafePercent),
+    unsafe = allow,
+)]
 pub struct Validated(u16);
 
 /// `Make`, which skips validation: `Percent`'s domain proves it.
-#[typekin::integral(domain = ..=200, friend = Make for Percent)]
+#[typekin::integral(
+    domain = ..=200,
+    friend = Make for Percent,
+    unsafe = allow,
+)]
 pub struct Implied(u32);
 
 /// `NonZero` storage on both sides.
-#[typekin::integral(domain = 1..=1023 | 49_152..)]
+#[typekin::integral(domain = 1..=1023 | 49_152.., unsafe = allow)]
 pub struct Port(u16);
 
-#[typekin::integral(domain = 1.., friend = Within for Port)]
+#[typekin::integral(
+    domain = 1..,
+    friend = Within for Port,
+    unsafe = allow,
+)]
 pub struct Positive(u16);
 
-#[typekin::integral(domain = -128..=127, friend = Within for i8)]
+#[typekin::integral(
+    domain = -128..=127,
+    friend = Within for i8,
+    unsafe = allow,
+)]
 pub struct Signed(i16);
 
 /// Under `checked`, a `Within` friend keeps `of`.
-#[typekin::integral(domain = ..=50)]
+#[typekin::integral(domain = ..=50, unsafe = allow)]
 pub struct Level(u8);
 
 #[typekin::integral(
     overlay = checked,
     domain = ..=1000,
     friend = Within for Level,
+    unsafe = allow,
 )]
 pub struct Reported(u32);
 
-#[typekin::ieee_float(domain = -1.0..=1.0)]
+#[typekin::ieee_float(domain = -1.0..=1.0, unsafe = allow)]
 pub struct Ratio(f32);
 
-#[typekin::ieee_float(domain = -2.0..=2.0, friend = Within for Ratio)]
+#[typekin::ieee_float(
+    domain = -2.0..=2.0,
+    friend = Within for Ratio,
+    unsafe = allow,
+)]
 pub struct Same(f32);
 
-#[typekin::ieee_float(domain = -2.0..=2.0, friend = Within for Ratio)]
+#[typekin::ieee_float(
+    domain = -2.0..=2.0,
+    friend = Within for Ratio,
+    unsafe = allow,
+)]
 pub struct Wider(f64);
 
 /// The full `i32` would round; every integer in this domain is exact.
-#[typekin::integral(domain = -16_777_216..=16_777_216)]
+#[typekin::integral(domain = -16_777_216..=16_777_216, unsafe = allow)]
 pub struct Exact(i32);
 
 #[typekin::ieee_float(
     domain = -16_777_216.0..=16_777_216.0,
     friend = Within for Exact,
+    unsafe = allow,
 )]
 pub struct RoundedFree(f32);
 

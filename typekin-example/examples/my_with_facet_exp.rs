@@ -114,7 +114,6 @@ mod __port {
                 return <T as typekin::facet::Make<Port, Token>>::make(it);
             }
             #[inline(always)]
-            #[track_caller]
             pub fn try_of<T>(it: T) -> Result<Port, u16>
             where
                 T: typekin::facet::TryMake<Port, Token, Rejection = u16>,
@@ -126,30 +125,16 @@ mod __port {
             #[must_use]
             #[inline(always)]
             pub const fn raw(self) -> u16 {
-                return {
-                    let raw = self.0.get();
-                    #[allow(unused_comparisons)]
-                    let held = (1 <= raw) & (raw <= 1023);
-                    debug_assert!(held, "typekin storage invariant violated");
-                    unsafe { core::hint::assert_unchecked(held) };
-                    raw
-                };
+                return self.0.get();
             }
             #[inline(always)]
-            #[track_caller]
             pub const fn try_make(it: u16) -> Result<Self, u16> {
-                return if (it >= 1) & (it <= 1023) {
-                    Ok(Self({
-                        let value = it;
-                        if cfg!(debug_assertions) && value == 0 {
-                            core::panic!("Port: zero cannot be stored")
-                        }
-                        unsafe { core::num::NonZeroU16::new_unchecked(value) }
-                    }))
+                if (it >= 1) & (it <= 1023) {
+                    if let Some(value) = core::num::NonZeroU16::new(it) {
+                        return Ok(Self(value));
+                    }
                 }
-                else {
-                    Err(it)
-                };
+                return Err(it);
             }
         }
         impl PortItems {
@@ -162,18 +147,12 @@ mod __port {
             #[inline(always)]
             #[track_caller]
             pub(self) fn or_panic(it: u16) -> Port {
-                return if (it >= 1) & (it <= 1023) {
-                    Port({
-                        let value = it;
-                        if cfg!(debug_assertions) && value == 0 {
-                            core::panic!("Port: zero cannot be stored")
-                        }
-                        unsafe { core::num::NonZeroU16::new_unchecked(value) }
-                    })
+                if (it >= 1) & (it <= 1023) {
+                    if let Some(value) = core::num::NonZeroU16::new(it) {
+                        return Port(value);
+                    }
                 }
-                else {
-                    core::panic!("Port: value not in 1..=1023")
-                };
+                core::panic!("Port: value not in 1..=1023")
             }
             #[doc(hidden)]
             #[must_use]
@@ -184,45 +163,36 @@ mod __port {
                     self::PortItems::is_valid(raw),
                     "typekin closure proof violated",
                 );
-                return Port({
-                    let value = raw;
-                    if cfg!(debug_assertions) && value == 0 {
+                return Port(match core::num::NonZeroU16::new(raw) {
+                    Some(value) => value,
+                    None => {
                         core::panic!("Port: zero cannot be stored")
                     }
-                    unsafe { core::num::NonZeroU16::new_unchecked(value) }
                 });
             }
         }
         impl typekin::proof::IntKin for Port {
-            const DOMAIN: typekin::proof::IntDomain<Self> = {
-                let domain = typekin::proof::IntDomain::of_unsigned(u16::BITS)
+            const DOMAIN: typekin::proof::IntDomain<Self> =
+                typekin::proof::IntDomain::of_unsigned(u16::BITS)
                     .with_form(typekin::proof::IntForm::new(&[
                         typekin::proof::IntPiece::new(1, 1023),
                     ]))
                     .with_extremes(
-                        Self({
-                            let value = 1;
-                            if cfg!(debug_assertions) && value == 0 {
+                        Self(match core::num::NonZeroU16::new(1) {
+                            Some(value) => value,
+                            None => {
                                 core::panic!("Port: zero cannot be stored")
-                            }
-                            unsafe {
-                                core::num::NonZeroU16::new_unchecked(value)
                             }
                         }),
-                        Self({
-                            let value = 1023;
-                            if cfg!(debug_assertions) && value == 0 {
+                        Self(match core::num::NonZeroU16::new(1023) {
+                            Some(value) => value,
+                            None => {
                                 core::panic!("Port: zero cannot be stored")
-                            }
-                            unsafe {
-                                core::num::NonZeroU16::new_unchecked(value)
                             }
                         }),
                     )
                     .with_domain_dsl("1..=1023")
                     .with_declaration(4295581389822167235u64);
-                unsafe { domain.vouched() }
-            };
         }
         impl core::fmt::Debug for Port {
             #[inline(always)]
@@ -230,20 +200,7 @@ mod __port {
                 &self,
                 f: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                return f
-                    .debug_tuple("Port")
-                    .field(&{
-                        let raw = self.0.get();
-                        #[allow(unused_comparisons)]
-                        let held = (1 <= raw) & (raw <= 1023);
-                        debug_assert!(
-                            held,
-                            "typekin storage invariant violated"
-                        );
-                        unsafe { core::hint::assert_unchecked(held) };
-                        raw
-                    })
-                    .finish();
+                return f.debug_tuple("Port").field(&self.0.get()).finish();
             }
         }
         impl core::hash::Hash for Port {
@@ -254,20 +211,7 @@ mod __port {
             ) where
                 H: core::hash::Hasher,
             {
-                return core::hash::Hash::hash(
-                    &{
-                        let raw = self.0.get();
-                        #[allow(unused_comparisons)]
-                        let held = (1 <= raw) & (raw <= 1023);
-                        debug_assert!(
-                            held,
-                            "typekin storage invariant violated"
-                        );
-                        unsafe { core::hint::assert_unchecked(held) };
-                        raw
-                    },
-                    state,
-                );
+                return core::hash::Hash::hash(&self.0.get(), state);
             }
         }
         impl typekin::facet::Typekin for Port {
@@ -284,31 +228,17 @@ mod __port {
                 "Port: division by zero";
             const FAILURE_SYNTAX: &'static str = "Port: text not a u16";
             #[inline(always)]
-            #[track_caller]
             fn try_construct(it: u16) -> Result<Self, u16> {
-                return if (it >= 1) & (it <= 1023) {
-                    Ok(Self({
-                        let value = it;
-                        if cfg!(debug_assertions) && value == 0 {
-                            core::panic!("Port: zero cannot be stored")
-                        }
-                        unsafe { core::num::NonZeroU16::new_unchecked(value) }
-                    }))
+                if (it >= 1) & (it <= 1023) {
+                    if let Some(value) = core::num::NonZeroU16::new(it) {
+                        return Ok(Self(value));
+                    }
                 }
-                else {
-                    Err(it)
-                };
+                return Err(it);
             }
             #[inline(always)]
             fn raw(self) -> u16 {
-                return {
-                    let raw = self.0.get();
-                    #[allow(unused_comparisons)]
-                    let held = (1 <= raw) & (raw <= 1023);
-                    debug_assert!(held, "typekin storage invariant violated");
-                    unsafe { core::hint::assert_unchecked(held) };
-                    raw
-                };
+                return self.0.get();
             }
         }
     };
@@ -1110,13 +1040,11 @@ mod __count {
             }
         }
         impl typekin::proof::IntKin for Count {
-            const DOMAIN: typekin::proof::IntDomain<Self> = {
-                let domain = typekin::proof::IntDomain::of_unsigned(u32::BITS)
+            const DOMAIN: typekin::proof::IntDomain<Self> =
+                typekin::proof::IntDomain::of_unsigned(u32::BITS)
                     .with_extremes(Self(u32::MIN), Self(u32::MAX))
                     .with_domain_dsl("_")
                     .with_declaration(16837323079156721857u64);
-                unsafe { domain.vouched() }
-            };
         }
         impl AsRef<u32> for Count {
             #[inline(always)]
@@ -1593,45 +1521,12 @@ mod __retries {
         ::core::cmp::PartialOrd,
         ::core::cmp::Ord,
     )]
-    #[doc = "\n\ndomain = `1..=10`, storage = `#[repr(u8)]` enum"]
-    pub(super) struct Retries(RetriesStorage);
+    #[doc = "\n\ndomain = `1..=10`, storage = `NonZeroU8`"]
+    pub(super) struct Retries(core::num::NonZeroU8);
 
     #[doc(hidden)]
     pub struct RetriesItems;
 
-    #[doc(hidden)]
-    #[allow(dead_code)]
-    #[derive(
-        ::core::marker::Copy,
-        ::core::clone::Clone,
-        ::core::cmp::PartialEq,
-        ::core::cmp::Eq,
-        ::core::cmp::PartialOrd,
-        ::core::cmp::Ord,
-    )]
-    #[repr(u8)]
-    enum RetriesStorage {
-        V1 = 1,
-        V2 = 2,
-        V3 = 3,
-        V4 = 4,
-        V5 = 5,
-        V6 = 6,
-        V7 = 7,
-        V8 = 8,
-        V9 = 9,
-        V10 = 10,
-    }
-    impl RetriesStorage {
-        #[inline(always)]
-        #[allow(unused_comparisons)]
-        const fn store(raw: u8) -> Option<Self> {
-            if (1 <= raw) & (raw <= 10) {
-                return Some(unsafe { core::mem::transmute::<u8, Self>(raw) });
-            }
-            return None;
-        }
-    }
     #[doc = " A compile-time checked [`Retries`] literal."]
     #[allow(unused_macros)]
     macro_rules! retries {
@@ -1730,7 +1625,7 @@ mod __retries {
             #[must_use]
             #[inline(always)]
             pub const fn raw(self) -> u8 {
-                return self.0 as u8;
+                return self.0.get();
             }
             #[must_use]
             #[inline(always)]
@@ -1820,10 +1715,10 @@ mod __retries {
                     self::RetriesItems::is_valid(raw),
                     "typekin clamp violated",
                 );
-                return Self(match RetriesStorage::store(raw) {
+                return Self(match core::num::NonZeroU8::new(raw) {
                     Some(value) => value,
                     None => {
-                        core::panic!("Retries: value outside the stored range")
+                        core::panic!("Retries: zero cannot be stored")
                     }
                 });
             }
@@ -1867,17 +1762,17 @@ mod __retries {
                     self::RetriesItems::is_valid(raw),
                     "typekin clamp violated",
                 );
-                return Some(Self(match RetriesStorage::store(raw) {
+                return Some(Self(match core::num::NonZeroU8::new(raw) {
                     Some(value) => value,
                     None => {
-                        core::panic!("Retries: value outside the stored range")
+                        core::panic!("Retries: zero cannot be stored")
                     }
                 }));
             }
             #[inline(always)]
             pub const fn try_make(it: u8) -> Result<Self, u8> {
                 if (it >= 1) & (it <= 10) {
-                    if let Some(value) = RetriesStorage::store(it) {
+                    if let Some(value) = core::num::NonZeroU8::new(it) {
                         return Ok(Self(value));
                     }
                 }
@@ -1895,7 +1790,7 @@ mod __retries {
             #[track_caller]
             pub(self) fn or_panic(it: u8) -> Retries {
                 if (it >= 1) & (it <= 10) {
-                    if let Some(value) = RetriesStorage::store(it) {
+                    if let Some(value) = core::num::NonZeroU8::new(it) {
                         return Retries(value);
                     }
                 }
@@ -1910,17 +1805,17 @@ mod __retries {
                     self::RetriesItems::is_valid(raw),
                     "typekin closure proof violated",
                 );
-                return Retries(match RetriesStorage::store(raw) {
+                return Retries(match core::num::NonZeroU8::new(raw) {
                     Some(value) => value,
                     None => {
-                        core::panic!("Retries: value outside the stored range")
+                        core::panic!("Retries: zero cannot be stored")
                     }
                 });
             }
         }
         impl typekin::proof::IntKin for Retries {
-            const DOMAIN: typekin::proof::IntDomain<Self> = {
-                let domain = typekin::proof::IntDomain::of_unsigned(u8::BITS)
+            const DOMAIN: typekin::proof::IntDomain<Self> =
+                typekin::proof::IntDomain::of_unsigned(u8::BITS)
                     .with_form(typekin::proof::IntForm::new(&[
                         typekin::proof::IntPiece::new(1, 10),
                     ]))
@@ -1937,27 +1832,27 @@ mod __retries {
                         },
                     )
                     .with_extremes(
-                        Self(match RetriesStorage::store(1) {
+                        Self(match core::num::NonZeroU8::new(1) {
                             Some(value) => value,
                             None => {
-                                core::panic!(
-                                    "Retries: value outside the stored range"
-                                )
+                                core::panic!("Retries: zero cannot be stored")
                             }
                         }),
-                        Self(match RetriesStorage::store(10) {
+                        Self(match core::num::NonZeroU8::new(10) {
                             Some(value) => value,
                             None => {
-                                core::panic!(
-                                    "Retries: value outside the stored range"
-                                )
+                                core::panic!("Retries: zero cannot be stored")
                             }
                         }),
                     )
                     .with_domain_dsl("1..=10")
                     .with_declaration(16640952476397635270u64);
-                unsafe { domain.vouched() }
-            };
+        }
+        impl AsRef<u8> for Retries {
+            #[inline(always)]
+            fn as_ref(&self) -> &u8 {
+                return <&u8 as From<&core::num::NonZeroU8>>::from(&self.0);
+            }
         }
         impl core::str::FromStr for Retries {
             type Err = ();
@@ -1971,7 +1866,7 @@ mod __retries {
                     }
                 };
                 if (value >= 1) & (value <= 10) {
-                    if let Some(value) = RetriesStorage::store(value) {
+                    if let Some(value) = core::num::NonZeroU8::new(value) {
                         return Ok(Self(value));
                     }
                 }
@@ -2068,10 +1963,7 @@ mod __retries {
                 &self,
                 f: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                return f
-                    .debug_tuple("Retries")
-                    .field(&(self.0 as u8))
-                    .finish();
+                return f.debug_tuple("Retries").field(&self.0.get()).finish();
             }
         }
         impl core::hash::Hash for Retries {
@@ -2082,7 +1974,7 @@ mod __retries {
             ) where
                 H: core::hash::Hasher,
             {
-                return core::hash::Hash::hash(&(self.0 as u8), state);
+                return core::hash::Hash::hash(&self.0.get(), state);
             }
         }
         impl core::fmt::Binary for Retries {
@@ -2171,7 +2063,7 @@ mod __retries {
             #[inline(always)]
             fn try_construct(it: u8) -> Result<Self, u8> {
                 if (it >= 1) & (it <= 10) {
-                    if let Some(value) = RetriesStorage::store(it) {
+                    if let Some(value) = core::num::NonZeroU8::new(it) {
                         return Ok(Self(value));
                     }
                 }
@@ -2179,7 +2071,7 @@ mod __retries {
             }
             #[inline(always)]
             fn raw(self) -> u8 {
-                return self.0 as u8;
+                return self.0.get();
             }
         }
         impl typekin::facet::TypekinCore for Retries {
@@ -2203,38 +2095,12 @@ mod __ticket {
         ::core::cmp::PartialOrd,
         ::core::cmp::Ord,
     )]
-    #[doc = "\n\ndomain = `1..=3`, storage = `#[repr(u8)]` enum"]
-    pub(super) struct Ticket(TicketStorage);
+    #[doc = "\n\ndomain = `1..=3`, storage = `NonZeroU8`"]
+    pub(super) struct Ticket(core::num::NonZeroU8);
 
     #[doc(hidden)]
     pub struct TicketItems;
 
-    #[doc(hidden)]
-    #[allow(dead_code)]
-    #[derive(
-        ::core::marker::Copy,
-        ::core::clone::Clone,
-        ::core::cmp::PartialEq,
-        ::core::cmp::Eq,
-        ::core::cmp::PartialOrd,
-        ::core::cmp::Ord,
-    )]
-    #[repr(u8)]
-    enum TicketStorage {
-        V1 = 1,
-        V2 = 2,
-        V3 = 3,
-    }
-    impl TicketStorage {
-        #[inline(always)]
-        #[allow(unused_comparisons)]
-        const fn store(raw: u8) -> Option<Self> {
-            if (1 <= raw) & (raw <= 3) {
-                return Some(unsafe { core::mem::transmute::<u8, Self>(raw) });
-            }
-            return None;
-        }
-    }
     #[doc = " A compile-time checked [`Ticket`] literal."]
     #[allow(unused_macros)]
     macro_rules! ticket {
@@ -2331,7 +2197,7 @@ mod __ticket {
             #[must_use]
             #[inline(always)]
             pub const fn raw(self) -> u8 {
-                return self.0 as u8;
+                return self.0.get();
             }
             #[must_use]
             #[inline(always)]
@@ -2459,10 +2325,10 @@ mod __ticket {
             pub const fn try_into_f64(self) -> Result<f64, ()> {
                 return Ok(Self::raw(self) as f64);
             }
-            pub const FIRST: Self = Self(match TicketStorage::store(1) {
+            pub const FIRST: Self = Self(match core::num::NonZeroU8::new(1) {
                 Some(value) => value,
                 None => {
-                    core::panic!("Ticket: value outside the stored range")
+                    core::panic!("Ticket: zero cannot be stored")
                 }
             });
             #[must_use]
@@ -2482,14 +2348,14 @@ mod __ticket {
             #[must_use]
             #[inline(always)]
             pub const fn saturating_next(self) -> Self {
-                let lhs = self.0 as u8;
+                let lhs = self.0.get();
                 let rhs: u8 = 1;
                 let Some(it) = lhs.checked_add(rhs)
                 else {
                     return self;
                 };
                 if (it >= 1) & (it <= 3) {
-                    if let Some(value) = TicketStorage::store(it) {
+                    if let Some(value) = core::num::NonZeroU8::new(it) {
                         return Self(value);
                     }
                 }
@@ -2505,7 +2371,7 @@ mod __ticket {
                     return None;
                 };
                 if (it >= 1) & (it <= 3) {
-                    if let Some(value) = TicketStorage::store(it) {
+                    if let Some(value) = core::num::NonZeroU8::new(it) {
                         return Some(Self(value));
                     }
                 }
@@ -2529,10 +2395,10 @@ mod __ticket {
                     self::TicketItems::is_valid(raw),
                     "typekin clamp violated",
                 );
-                return Self(match TicketStorage::store(raw) {
+                return Self(match core::num::NonZeroU8::new(raw) {
                     Some(value) => value,
                     None => {
-                        core::panic!("Ticket: value outside the stored range")
+                        core::panic!("Ticket: zero cannot be stored")
                     }
                 });
             }
@@ -2576,17 +2442,17 @@ mod __ticket {
                     self::TicketItems::is_valid(raw),
                     "typekin clamp violated",
                 );
-                return Some(Self(match TicketStorage::store(raw) {
+                return Some(Self(match core::num::NonZeroU8::new(raw) {
                     Some(value) => value,
                     None => {
-                        core::panic!("Ticket: value outside the stored range")
+                        core::panic!("Ticket: zero cannot be stored")
                     }
                 }));
             }
             #[inline(always)]
             pub const fn try_make(it: u8) -> Result<Self, u8> {
                 if (it >= 1) & (it <= 3) {
-                    if let Some(value) = TicketStorage::store(it) {
+                    if let Some(value) = core::num::NonZeroU8::new(it) {
                         return Ok(Self(value));
                     }
                 }
@@ -2604,7 +2470,7 @@ mod __ticket {
             #[track_caller]
             pub(self) const fn or_panic(it: u8) -> Ticket {
                 if (it >= 1) & (it <= 3) {
-                    if let Some(value) = TicketStorage::store(it) {
+                    if let Some(value) = core::num::NonZeroU8::new(it) {
                         return Ticket(value);
                     }
                 }
@@ -2619,17 +2485,17 @@ mod __ticket {
                     self::TicketItems::is_valid(raw),
                     "typekin closure proof violated",
                 );
-                return Ticket(match TicketStorage::store(raw) {
+                return Ticket(match core::num::NonZeroU8::new(raw) {
                     Some(value) => value,
                     None => {
-                        core::panic!("Ticket: value outside the stored range")
+                        core::panic!("Ticket: zero cannot be stored")
                     }
                 });
             }
         }
         impl typekin::proof::IntKin for Ticket {
-            const DOMAIN: typekin::proof::IntDomain<Self> = {
-                let domain = typekin::proof::IntDomain::of_unsigned(u8::BITS)
+            const DOMAIN: typekin::proof::IntDomain<Self> =
+                typekin::proof::IntDomain::of_unsigned(u8::BITS)
                     .with_form(typekin::proof::IntForm::new(&[
                         typekin::proof::IntPiece::new(1, 3),
                     ]))
@@ -2646,27 +2512,27 @@ mod __ticket {
                         },
                     )
                     .with_extremes(
-                        Self(match TicketStorage::store(1) {
+                        Self(match core::num::NonZeroU8::new(1) {
                             Some(value) => value,
                             None => {
-                                core::panic!(
-                                    "Ticket: value outside the stored range"
-                                )
+                                core::panic!("Ticket: zero cannot be stored")
                             }
                         }),
-                        Self(match TicketStorage::store(3) {
+                        Self(match core::num::NonZeroU8::new(3) {
                             Some(value) => value,
                             None => {
-                                core::panic!(
-                                    "Ticket: value outside the stored range"
-                                )
+                                core::panic!("Ticket: zero cannot be stored")
                             }
                         }),
                     )
                     .with_domain_dsl("1..=3")
                     .with_declaration(4479229200555504854u64);
-                unsafe { domain.vouched() }
-            };
+        }
+        impl AsRef<u8> for Ticket {
+            #[inline(always)]
+            fn as_ref(&self) -> &u8 {
+                return <&u8 as From<&core::num::NonZeroU8>>::from(&self.0);
+            }
         }
         impl core::str::FromStr for Ticket {
             type Err = ();
@@ -2680,7 +2546,7 @@ mod __ticket {
                     }
                 };
                 if (value >= 1) & (value <= 3) {
-                    if let Some(value) = TicketStorage::store(value) {
+                    if let Some(value) = core::num::NonZeroU8::new(value) {
                         return Ok(Self(value));
                     }
                 }
@@ -2777,7 +2643,7 @@ mod __ticket {
                 &self,
                 f: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                return f.debug_tuple("Ticket").field(&(self.0 as u8)).finish();
+                return f.debug_tuple("Ticket").field(&self.0.get()).finish();
             }
         }
         impl core::hash::Hash for Ticket {
@@ -2788,7 +2654,7 @@ mod __ticket {
             ) where
                 H: core::hash::Hasher,
             {
-                return core::hash::Hash::hash(&(self.0 as u8), state);
+                return core::hash::Hash::hash(&self.0.get(), state);
             }
         }
         impl core::fmt::Binary for Ticket {
@@ -2847,7 +2713,7 @@ mod __ticket {
             #[inline(always)]
             fn try_construct(it: u8) -> Result<Self, u8> {
                 if (it >= 1) & (it <= 3) {
-                    if let Some(value) = TicketStorage::store(it) {
+                    if let Some(value) = core::num::NonZeroU8::new(it) {
                         return Ok(Self(value));
                     }
                 }
@@ -2855,7 +2721,7 @@ mod __ticket {
             }
             #[inline(always)]
             fn raw(self) -> u8 {
-                return self.0 as u8;
+                return self.0.get();
             }
         }
         impl typekin::facet::TryIntoPrim for Ticket {
@@ -3638,8 +3504,8 @@ mod __share {
             }
         }
         impl typekin::proof::FloatKin for Share {
-            const DOMAIN: typekin::proof::FloatDomain<Self> = {
-                let domain = typekin::proof::FloatDomain::new(
+            const DOMAIN: typekin::proof::FloatDomain<Self> =
+                typekin::proof::FloatDomain::new(
                     typekin::proof::FloatKind::F64,
                 )
                 .with_form(typekin::proof::FloatForm::f64(
@@ -3649,8 +3515,6 @@ mod __share {
                 .with_extremes(Self(0.0), Self(1.0))
                 .with_domain_dsl("0.0..=1.0")
                 .with_declaration(2009848546910293533u64);
-                unsafe { domain.vouched() }
-            };
         }
         impl AsRef<f64> for Share {
             #[inline(always)]
@@ -4634,15 +4498,13 @@ mod __tag {
             }
         }
         impl typekin::proof::TextKin for Tag {
-            const DOMAIN: typekin::proof::TextDomain<Self> = unsafe {
+            const DOMAIN: typekin::proof::TextDomain<Self> =
                 typekin::proof::TextDomain::<Tag>::new(
                     typekin::proof::TextOwner::String,
                 )
                 .with_length(1u64, 8u64)
                 .with_domain_dsl("len = 1..=8")
-                .with_declaration(14044575622528162972u64)
-                .vouched()
-            };
+                .with_declaration(14044575622528162972u64);
         }
         impl Tag {
             #[doc(hidden)]
@@ -5178,14 +5040,12 @@ mod __perm {
             }
         }
         impl typekin::proof::IntKin for PermValue {
-            const DOMAIN: typekin::proof::IntDomain<Self> = {
-                let domain = typekin::proof::IntDomain::of_unsigned(u8::BITS)
+            const DOMAIN: typekin::proof::IntDomain<Self> =
+                typekin::proof::IntDomain::of_unsigned(u8::BITS)
                     .with_table(&[true; 256])
                     .with_extremes(Self(u8::MIN), Self(u8::MAX))
                     .with_domain_dsl("_")
                     .with_declaration(5506781018415847341u64);
-                unsafe { domain.vouched() }
-            };
         }
         impl AsRef<u8> for PermValue {
             #[inline(always)]
@@ -6105,8 +5965,8 @@ mod __frame {
             }
         }
         impl typekin::proof::IntKin for Frame {
-            const DOMAIN: typekin::proof::IntDomain<Self> = {
-                let domain = typekin::proof::IntDomain::of_unsigned(u8::BITS)
+            const DOMAIN: typekin::proof::IntDomain<Self> =
+                typekin::proof::IntDomain::of_unsigned(u8::BITS)
                     .with_form(typekin::proof::IntForm::new(&[
                         typekin::proof::IntPiece::new(0, 1),
                     ]))
@@ -6124,8 +5984,6 @@ mod __frame {
                     )
                     .with_domain_dsl("#[bit(0)] on: bool")
                     .with_declaration(12835024685248607683u64);
-                unsafe { domain.vouched() }
-            };
         }
         impl core::hash::Hash for Frame {
             #[inline(always)]

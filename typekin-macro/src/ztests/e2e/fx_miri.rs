@@ -1,5 +1,11 @@
 use crate::*;
 
+/// The crates opt in to the `unsafe` forms, which are off by default.
+const ALLOW_UNSAFE: &str = r#"
+[lints.rust]
+unsafe_code = "allow"
+"#;
+
 /// Tests of the `unsafe` forms (ADR 0011) on valid values, under Miri;
 /// pattern storage (U6) needs the nightly feature.
 pub(crate) const MIRI_SOUND: Fixture = Fixture {
@@ -8,7 +14,7 @@ pub(crate) const MIRI_SOUND: Fixture = Fixture {
     target: None,
     header: "#![feature(pattern_types)]",
     features: &["facet"],
-    dependencies: "",
+    dependencies: ALLOW_UNSAFE,
 };
 
 /// The facet crate's defaults over the `unsafe` forms: enum storage (U5) read
@@ -20,7 +26,7 @@ pub(crate) const MIRI_FACET_SOUND: Fixture = Fixture {
     target: None,
     header: "",
     features: &["facet"],
-    dependencies: "",
+    dependencies: ALLOW_UNSAFE,
 };
 
 pub(crate) const MIRI_FACET: Case = Case {
@@ -97,7 +103,7 @@ pub(crate) const MIRI_UNDEFINED: Fixture = Fixture {
     target: None,
     header: "",
     features: &["facet"],
-    dependencies: "",
+    dependencies: ALLOW_UNSAFE,
 };
 
 /// Niche storage built with `new_unchecked` (U2) from each encoding of ADR

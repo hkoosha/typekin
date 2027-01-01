@@ -9,7 +9,7 @@ use crate::*;
 
 pub(crate) const LITERAL_PROVIDER: &str = r#"
 pub mod net {
-    #[typekin::integral(domain = 1..=1023)]
+    #[typekin::integral(domain = 1..=1023, unsafe = allow)]
     pub struct Port(u16);
 
     #[typekin::integral(
@@ -540,7 +540,7 @@ pub(crate) static LITERAL: LazyLock<Checked> = LazyLock::new(|| {
             &WITHIN_OTHER_CRATE_SOURCE,
             &WITHIN_GENERIC_UNINSTANTIATED,
             &FACET_WITHIN_GENERIC_UNINSTANTIATED,
-            &FORBIDDEN_UNSAFE_CONSUMER,
+            &SAFE_BY_DEFAULT,
             &FACET_CONST,
             &FACET_PRIMITIVES_CONST,
             &FACET_MAP_CONST,
@@ -554,37 +554,33 @@ pub(crate) static LITERAL: LazyLock<Checked> = LazyLock::new(|| {
     );
 });
 
-/// A consumer that forbids `unsafe` in Rust source can opt out on each
-/// declaration instead of setting the lint in its manifest.
-pub(crate) const FORBIDDEN_UNSAFE_CONSUMER: Case = Case {
-    name: "forbidden_unsafe_code_compiles_with_denied_unsafe",
+/// A crate without a lint level or a per-type key gets no generated `unsafe`,
+/// so it can forbid `unsafe` in Rust source, which the macro cannot see.
+pub(crate) const SAFE_BY_DEFAULT: Case = Case {
+    name: "forbidden_unsafe_code_compiles_by_default",
     source: r#"
 #![forbid(unsafe_code)]
 
-#[typekin::integral(domain = 1..=100, unsafe_code = deny)]
+#[typekin::integral(domain = 1..=100)]
 pub struct Level(u8);
 
-#[typekin::integral(domain = 1.., unsafe_code = deny)]
+#[typekin::integral(domain = 1..)]
 pub struct Count(u32);
 
-#[typekin::ieee_float(unsafe_code = deny)]
+#[typekin::ieee_float]
 pub struct Ratio(f32);
 
-#[typekin::text(len = 1..=8, unsafe_code = deny)]
+#[typekin::text(len = 1..=8)]
 pub struct Name(String);
 
-#[typekin::bitflag(
-    repr = u8,
-    unsafe_code = deny,
-    integral = [domain = 0..=7, storage = enum],
-)]
+#[typekin::bitflag(repr = u8, integral = [domain = 0..=7, storage = enum])]
 pub enum Flag {
     A,
     B,
     C,
 }
 
-#[typekin::packed(repr = u16, unsafe_code = deny)]
+#[typekin::packed(repr = u16)]
 pub struct Header {
     #[bits(0..8)]
     pub count: Count8,
@@ -592,7 +588,7 @@ pub struct Header {
     pub data: u8,
 }
 
-#[typekin::integral(domain = 1.., unsafe_code = deny)]
+#[typekin::integral(domain = 1..)]
 pub struct Count8(u8);
 "#,
 };
@@ -713,7 +709,7 @@ pub struct Label(String);
 pub(crate) const EXPLICIT_ALLOW: Case = Case {
     name: "explicit_allow_overrides_warn",
     source: "
-#[typekin::integral(domain = 1.., unsafe_code = allow, with = as_ref)]
+#[typekin::integral(domain = 1.., unsafe = allow, with = as_ref)]
 pub struct Count(u32);
 
 pub fn borrow(count: &Count) -> &u32 {
@@ -732,6 +728,72 @@ pub(crate) static WARNINGS: LazyLock<Checked> = LazyLock::new(|| {
     );
 });
 
+pub(crate) const ALLOW_LINT: Fixture = Fixture {
+    name: "allow_lint",
+    dependencies: r#"
+[lints.rust]
+unsafe_code = "allow"
+"#,
+    ..MANIFEST_LINTS
+};
+
+/// Every family vouches for its domain where the crate allows `unsafe`.
+pub(crate) const ALLOW_DEFAULT: Case = Case {
+    name: "allow_defaults_to_allow",
+    source: "
+use typekin::proof::{FloatKin, IntKin, TextKin};
+
+#[typekin::integral(domain = 1..)]
+pub struct Count(u32);
+
+#[typekin::ieee_float]
+pub struct Ratio(f32);
+
+#[typekin::bitflag(repr = u8)]
+pub enum Flag { A, B }
+
+#[typekin::packed(repr = u16)]
+pub struct Header {
+    #[bits(0..8)]
+    pub data: u8,
+}
+
+#[typekin::text(len = 1..=8)]
+pub struct Name(String);
+
+const _: () = assert!(Count::DOMAIN.is_vouched());
+const _: () = assert!(Ratio::DOMAIN.is_vouched());
+const _: () = assert!(FlagValue::DOMAIN.is_vouched());
+const _: () = assert!(Header::DOMAIN.is_vouched());
+const _: () = assert!(Name::DOMAIN.is_vouched());
+",
+};
+
+/// The key overrides the crate's lint: this type stays safe.
+pub(crate) const EXPLICIT_DENY: Case = Case {
+    name: "explicit_deny_overrides_allow",
+    source: "
+#![forbid(unsafe_code)]
+
+use typekin::proof::IntKin;
+
+#[typekin::integral(domain = 1.., unsafe = deny)]
+pub struct Count(u32);
+
+const _: () = assert!(!Count::DOMAIN.is_vouched());
+",
+};
+
+pub(crate) static ALLOWED: LazyLock<Checked> = LazyLock::new(|| {
+    return check(
+        &ALLOW_LINT,
+        &cases(&[
+            &ALLOW_DEFAULT,
+            &EXPLICIT_DENY,
+        ]),
+    );
+});
+
 /// The same source must fail without the build switch, even after Cargo
 /// has cached a successful build. There is no lint table in the manifest.
 pub(crate) const SWITCH: Fixture = Fixture {
@@ -741,25 +803,30 @@ pub(crate) const SWITCH: Fixture = Fixture {
     ..MANIFEST_LINTS
 };
 
-pub(crate) const SWITCH_DEFAULT: Case = Case {
-    name: "default_policy",
+/// Each source would vouch for its domain without the switch.
+pub(crate) const SWITCH_FRIENDS: Case = Case {
+    name: "explicit_allow_friends",
     source: "
-#[typekin::integral(domain = 1..)]
+#[typekin::integral(domain = 1.., unsafe = allow)]
 pub struct Count(u32);
 
-#[typekin::integral(domain = ..=100)]
+#[typekin::integral(domain = ..=100, unsafe = allow)]
 pub struct Percent(u8);
 
-#[typekin::text(len = 1..=4)]
+#[typekin::text(len = 1..=4, unsafe = allow)]
 pub struct Tag(String);
 
-#[typekin::integral(domain = 1.., friend = [Within for Count, Make for Percent])]
+#[typekin::integral(
+    domain = 1..,
+    friend = [Within for Count, Make for Percent],
+    unsafe = allow,
+)]
 pub struct Total(u64);
 
-#[typekin::ieee_float(friend = Within for Percent)]
+#[typekin::ieee_float(friend = Within for Percent, unsafe = allow)]
 pub struct Ratio(f32);
 
-#[typekin::text(len = 1..=8, friend = Make for Tag)]
+#[typekin::text(len = 1..=8, friend = Make for Tag, unsafe = allow)]
 pub struct Label(String);
 ",
 };
@@ -767,22 +834,22 @@ pub struct Label(String);
 pub(crate) const SWITCH_ALLOW: Case = Case {
     name: "explicit_allow",
     source: "
-#[typekin::integral(domain = 1..=100, unsafe_code = allow)]
+#[typekin::integral(domain = 1..=100, unsafe = allow)]
 pub struct Level(u8);
 
-#[typekin::integral(domain = 1.., unsafe_code = allow, with = as_ref)]
+#[typekin::integral(domain = 1.., unsafe = allow, with = as_ref)]
 pub struct Count(u32);
 
-#[typekin::text(len = 1..=8, unsafe_code = allow)]
+#[typekin::text(len = 1..=8, unsafe = allow)]
 pub struct Name(String);
 
-#[typekin::ieee_float(unsafe_code = allow)]
+#[typekin::ieee_float(unsafe = allow)]
 pub struct Ratio(f64);
 
-#[typekin::bitflag(repr = u8, unsafe_code = allow)]
+#[typekin::bitflag(repr = u8, unsafe = allow)]
 pub enum Flag { A, B }
 
-#[typekin::packed(repr = u16, unsafe_code = allow)]
+#[typekin::packed(repr = u16, unsafe = allow)]
 pub struct Header {
     #[bits(0..8)]
     pub data: u8,
@@ -812,7 +879,7 @@ pub(crate) fn check_switch(value: Option<&str>) -> Checked {
     return check_with_env(
         &SWITCH,
         &cases(&[
-            &SWITCH_DEFAULT,
+            &SWITCH_FRIENDS,
             &SWITCH_ALLOW,
             &SWITCH_DEPENDENCY,
         ]),

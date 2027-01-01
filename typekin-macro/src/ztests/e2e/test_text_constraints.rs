@@ -1242,7 +1242,7 @@ mod typekin_friends {
 }
 
 /// Friends that do not vouch for their published domain: a
-/// hand-written type and a text under `unsafe_code = deny`.
+/// hand-written type and a text under `unsafe = deny`.
 #[cfg(test)]
 mod unvouched_sources {
     use super::*;
@@ -1301,7 +1301,14 @@ mod unvouched_sources {
     }
 
     #[test]
-    fn an_ordinary_text_vouches() {
+    fn a_text_does_not_vouch_by_default() {
+        let domain = Caption::DOMAIN;
+
+        assert!(!domain.is_vouched());
+    }
+
+    #[test]
+    fn a_text_under_allow_vouches() {
         let domain = Word::DOMAIN;
 
         assert!(domain.is_vouched());

@@ -12,7 +12,7 @@ This asks what that is worth.
 ## Findings
 
 - **Slices gain the most.** At `opt-level = 3`, `i16` to `i8` takes 0.2 instead of 1.5 ns per number, and `u8` to
-  `u16` 0.1 instead of 0.8. All others are faster too, also with `unsafe_code = deny`.
+  `u16` 0.1 instead of 0.8. All others are faster too, also with `unsafe = deny`.
 - **Single conversions take 0.2 to 0.5 ns less** at `opt-level = 3` with `allow`, and `usize` to `u8` 1.4 ns less. Most
   need half the instructions or fewer.
 - **Conversions that wait for the one before gain 1.0 to 3.1 ns** at `opt-level = 3`, except for signed ones. Those take
@@ -57,12 +57,13 @@ LLVM turns that into a comparison in the type of the source by itself.
 
 What LLVM knows about the range of the source:
 
-- **`allow`:** the source has `unsafe_code = allow`, the default. Reading it tells LLVM the range.
-- **`deny`:** the source has `unsafe_code = deny`. The conversion checks the range, and panics outside of it.
+- **`allow`:** the source has `unsafe = allow`. Reading it tells LLVM the range.
+- **`deny`:** the source has `unsafe = deny`, the default. The conversion checks the range, and panics outside of
+  it.
 - **unknown:** the source is the primitive, and nothing says that it is in the range. Generated code does not do this:
   for a primitive friend, the scale is the whole type.
 
-The targets have `unsafe_code = deny`. With `allow`, small ones are stored as an enum, and the macro limits the result
+The targets have `unsafe = deny`. With `allow`, small ones are stored as an enum, and the macro limits the result
 once more, which the `u128` variants don't do.
 
 Conversions from or to a `u128` are left out, as there is no smaller type for them.

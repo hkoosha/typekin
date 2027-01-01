@@ -5,19 +5,19 @@
 
 use std::num::NonZeroU8;
 
-#[typekin::integral(domain = 1..)]
+#[typekin::integral(domain = 1.., unsafe = allow)]
 pub struct PageId(u8);
 
-#[typekin::integral(domain = ..64)]
+#[typekin::integral(domain = ..64, unsafe = allow)]
 pub struct Version(u8);
 
-#[typekin::bitflag(repr = u8)]
+#[typekin::bitflag(repr = u8, unsafe = allow)]
 pub enum PageState {
     Dirty = 0b01,
     Pinned = 0b10,
 }
 
-#[typekin::packed(repr = u32)]
+#[typekin::packed(repr = u32, unsafe = allow)]
 pub struct PageHeader {
     #[bits(24..32)]
     pub id: PageId,

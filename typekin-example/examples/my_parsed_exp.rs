@@ -340,9 +340,7 @@ mod __bind_address {
             }
         }
         impl typekin::proof::TextKin for BindAddress {
-            const DOMAIN: typekin::proof::TextDomain<Self> = unsafe {
-                typekin::proof::TextDomain:: <BindAddress> ::new(typekin::proof::TextOwner::String).with_domain_dsl("parsed = std::net::SocketAddr, domain = self::nonzero_port(_)").with_declaration(4200869479985886851u64).vouched()
-            };
+            const DOMAIN: typekin::proof::TextDomain<Self>  =  typekin::proof::TextDomain:: <BindAddress> ::new(typekin::proof::TextOwner::String).with_domain_dsl("parsed = std::net::SocketAddr, domain = self::nonzero_port(_)").with_declaration(4200869479985886851u64);
         }
     };
 }

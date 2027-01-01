@@ -13,11 +13,16 @@ pub(crate) struct ArcTag(Arc<str>);
 
 /// A `&'static str` text with declarative constraints: `try_make` is
 /// `const` on stable.
-#[typekin::text(len = 1..=8, chars = ascii_lowercase, with = serde)]
+#[typekin::text(
+    len = 1..=8,
+    chars = ascii_lowercase,
+    with = serde,
+    unsafe = allow,
+)]
 pub(crate) struct StaticTag(&'static str);
 
 /// A `String` text with the same constraints, a friend source.
-#[typekin::text(len = 1..=8, chars = ascii_lowercase)]
+#[typekin::text(len = 1..=8, chars = ascii_lowercase, unsafe = allow)]
 pub(crate) struct StringTag(String);
 
 /// A literal domain over `&'static str`, with a named error.

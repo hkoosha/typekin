@@ -322,7 +322,7 @@ pub(crate) mod shadowed {
 
     #[typekin::integral(
         domain = -100..=100,
-        unsafe_code = deny,
+        unsafe = deny,
     )]
     pub(crate) struct Offset(i16);
 

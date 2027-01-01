@@ -28,8 +28,9 @@ adding a field.
 
 An automatic representation can expose spare bit patterns to the compiler without changing a value's size or bits. For a
 small common hull an enum can expose every out-of-range pattern, whereas `NonZero` exposes just one. The enum is
-preferred where the type controls the field and can construct it without extra work. Otherwise, exclusion of zero
-alone can justify `NonZero`. Neither representation changes the set of accepted values.
+preferred where the type controls the field and can construct it without extra work, which takes permission for unsafe
+code and so is off by default (ADR 0011). Otherwise, exclusion of zero alone can justify `NonZero`. Neither
+representation changes the set of accepted values.
 
 **Q21 — cost of an enum.** The limit is 256 integers in the hull, including holes, for both automatic and explicit
 enums. Compiler work grows with the number of discriminants: measured extra release compilation time per `u16` enum rose

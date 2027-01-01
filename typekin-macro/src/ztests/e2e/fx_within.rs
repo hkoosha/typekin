@@ -5,7 +5,7 @@ use typekin::proof::{
 
 use crate::*;
 
-#[typekin::integral(domain = ..=100)]
+#[typekin::integral(domain = ..=100, unsafe = allow)]
 pub(crate) struct Percent(u8);
 
 #[typekin::integral(
@@ -116,7 +116,7 @@ pub(crate) struct Hundred(u16);
 pub(crate) struct BitBuilt(u16);
 
 /// A source for text friends.
-#[typekin::text(domain = {"red", "green"})]
+#[typekin::text(domain = {"red", "green"}, unsafe = allow)]
 pub(crate) struct Color(String);
 
 /// Every `Color` is a `Paint`: its construction skips validation.
@@ -162,7 +162,7 @@ pub(crate) struct OpaqueBits(u64);
 pub(crate) struct RuntimeOdd(i8);
 
 /// The domain `LookAlike` copies.
-#[typekin::integral(domain = 1..=100)]
+#[typekin::integral(domain = 1..=100, unsafe = allow)]
 pub(crate) struct Centile(u8);
 
 /// A hand-written type that copies `Centile`'s form and table (`1..=100`)
@@ -197,7 +197,11 @@ impl LookAlike {
 
 /// `NonZero` storage: an unchecked write of the look-alike's `0` would be
 /// undefined behavior.
-#[typekin::integral(domain = 1..=100, friend = Within for LookAlike)]
+#[typekin::integral(
+    domain = 1..=100,
+    friend = Within for LookAlike,
+    unsafe = allow,
+)]
 pub(crate) struct Present(u8);
 
 /// Every value `LookAlike` publishes is valid, so a vouched source would
@@ -206,15 +210,19 @@ pub(crate) struct Present(u8);
 pub(crate) struct Share(u8);
 
 /// The look-alike's hull `1..=100` onto `0..=10`.
-#[typekin::integral(domain = ..=10, friend = Rescale for LookAlike)]
+#[typekin::integral(
+    domain = ..=10,
+    friend = Rescale for LookAlike,
+    unsafe = allow,
+)]
 pub(crate) struct Decile(u8);
 
 /// Every value `LookAlike` publishes fits `i8`; `200` does not.
 #[typekin::integral(friend = Rel for LookAlike)]
 pub(crate) struct Balance(i8);
 
-/// A genuine source that cannot vouch: `unsafe_code = deny`.
-#[typekin::integral(domain = 1..=50, unsafe_code = deny)]
+/// A genuine source that cannot vouch: `unsafe = deny`.
+#[typekin::integral(domain = 1..=50, unsafe = deny)]
 pub(crate) struct DeniedLevel(u8);
 
 #[typekin::integral(domain = 1..=100, friend = Within for DeniedLevel)]

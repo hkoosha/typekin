@@ -242,14 +242,14 @@ Examples include:
 - `with = [serde]` accepts a direct dependency on caller-visible Serde paths;
 - operation flags select which generated behavior becomes part of the public API.
 
-The same honesty applies to the one opt-out: generated `unsafe` code is on by default for integers, because it rests
-only on validations that have run and on proofs that typekin's own tests verify once, as a compiler's are, and it lets
-LLVM see the domain. It is visible to rustc's `unsafe_code` lint at each type's name. Its cost is that a value built
-outside its domain by user `unsafe` code becomes undefined behavior rather than an invalid value. `unsafe_code = deny`
-restores fully safe generated code.
+The same holds for generated `unsafe` code, which is off by default. `unsafe = allow` lets LLVM see the domain and
+lets other types skip checks. It rests only on validations that have run and on proofs that typekin's own tests verify
+once, as a compiler's are, and it is visible to rustc's `unsafe_code` lint at each type's name. Its cost is that a value
+built outside its domain by user `unsafe` code becomes undefined behavior rather than an invalid value. Whoever declares
+the type accepts that cost, so typekin does not accept it for them.
 
 Keys and levels are not free. Each type-wide key, and each level of one, multiplies with the profiles, `konst`,
-storage, `unsafe_code`, and `external`, and every combination it opens is API to test and document. A new one therefore needs
+storage, `unsafe`, and `external`, and every combination it opens is API to test and document. A new one therefore needs
 a workload the existing ones cannot express; a preference or a hedge is not enough.
 
 Unsupported combinations should fail during macro expansion with a diagnostic at the relevant configuration span. They

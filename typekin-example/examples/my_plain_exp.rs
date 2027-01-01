@@ -903,13 +903,11 @@ mod __my_plain {
             }
         }
         impl typekin::proof::IntKin for MyPlain {
-            const DOMAIN: typekin::proof::IntDomain<Self> = {
-                let domain = typekin::proof::IntDomain::of_signed(i64::BITS)
+            const DOMAIN: typekin::proof::IntDomain<Self> =
+                typekin::proof::IntDomain::of_signed(i64::BITS)
                     .with_extremes(Self(i64::MIN), Self(i64::MAX))
                     .with_domain_dsl("_")
                     .with_declaration(5110497814803456454u64);
-                unsafe { domain.vouched() }
-            };
         }
         impl AsRef<i64> for MyPlain {
             #[inline(always)]

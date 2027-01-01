@@ -176,7 +176,7 @@ mod tests {
     #[test]
     fn doc_link_imports_the_caller_names_for_rustdoc_only() {
         let expansion = expand(
-            "domain = 1..=100, without = lit_macro",
+            "domain = 1..=100, unsafe = allow, without = lit_macro",
             "/// Above [`Floor`].\nstruct Level(u8);",
         );
         assert!(expansion.is_ok(), "{expansion:?}");

@@ -822,7 +822,7 @@ pub const STORAGE_PATTERN_OPERATIONS: &[Operation] = &[
     ),
 ];
 
-/// The same code under `unsafe_code = deny`: the checks stay.
+/// The same code under `unsafe = deny`: the checks stay.
 pub const STORAGE_CONTROL_OPERATIONS: &[Operation] = &[
     Operation::new(
         "safe index",
@@ -846,53 +846,53 @@ pub const STORAGE_CONTROL_OPERATIONS: &[Operation] = &[
     ),
 ];
 
-/// Typekin's default against the same code under `unsafe_code = deny`:
+/// `unsafe = allow` against the same code under `deny`, the default:
 /// the `unsafe` forms are never longer than the safe output.
-pub const STORAGE_DEFAULT_OPERATIONS: &[Operation] = &[
+pub const STORAGE_ALLOW_OPERATIONS: &[Operation] = &[
     Operation::new(
-        "default index",
+        "allowed index",
         "wrapped_storage_index_safe",
         "wrapped_storage_index",
     ),
     Operation::new(
-        "default divisor",
+        "allowed divisor",
         "wrapped_storage_divisor_safe",
         "wrapped_storage_divisor",
     ),
     Operation::new(
-        "default validation",
+        "allowed validation",
         "wrapped_storage_halve_safe",
         "wrapped_storage_halve",
     ),
     Operation::new(
-        "default hull index",
+        "allowed hull index",
         "wrapped_assumed_index_safe",
         "wrapped_assumed_index",
     ),
     Operation::new(
-        "default NonZero construction",
+        "allowed NonZero construction",
         "wrapped_storage_count_safe",
         "wrapped_storage_count",
     ),
     Operation::new(
-        "default proven sum",
+        "allowed proven sum",
         "wrapped_storage_sum_safe",
         "wrapped_storage_sum",
     ),
     Operation::new(
-        "default proven quotient",
+        "allowed proven quotient",
         "wrapped_storage_quotient_safe",
         "wrapped_storage_quotient",
     ),
     Operation::new(
-        "default enum storage from a narrower type",
+        "allowed enum storage from a narrower type",
         "wrapped_storage_widened_safe",
         "wrapped_storage_widened",
     ),
 ];
 
 /// Enum storage built from a narrower type by the safe `match` of
-/// `unsafe_code = deny` against the range test it should be: LLVM loads
+/// `unsafe = deny` against the range test it should be: LLVM loads
 /// the variant from a table (ADR 0012, "The safe `match` is not free").
 /// When this pair matches, U5 no longer buys anything.
 pub const STORAGE_MATCH_OPERATIONS: &[Operation] = &[

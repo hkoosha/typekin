@@ -725,13 +725,11 @@ mod __my_flag {
             }
         }
         impl typekin::proof::IntKin for MyFlags {
-            const DOMAIN: typekin::proof::IntDomain<Self> = {
-                let domain = typekin::proof::IntDomain::of_unsigned(u128::BITS)
+            const DOMAIN: typekin::proof::IntDomain<Self> =
+                typekin::proof::IntDomain::of_unsigned(u128::BITS)
                     .with_extremes(Self(u128::MIN), Self(u128::MAX))
                     .with_domain_dsl("_")
                     .with_declaration(17425367814309081903u64);
-                unsafe { domain.vouched() }
-            };
         }
         impl AsRef<u128> for MyFlags {
             #[inline(always)]

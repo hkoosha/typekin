@@ -129,7 +129,7 @@ fn niche_code(
 /// Chooses the storage: first what `storage = …` asks for, then an enum if the
 /// domain is small enough, then `NonZero`, and otherwise the primitive.
 ///
-/// With `unsafe_code = allow`, writes skip the second check, and reads tell the
+/// With `unsafe = allow`, writes skip the second check, and reads tell the
 /// compiler the range of the domain where the storage doesn't already show it.
 pub(crate) fn storage_plan(
     cfg: &mut Cfg,
@@ -245,7 +245,7 @@ pub(crate) enum Base {
     Enum { lo: Int, hi: Int, name: Ident },
     /// A smaller primitive, `ty`, so the type itself gets smaller (`storage =
     /// narrow`). `enumerated` is an enum of that size, used if there are few
-    /// enough values and `unsafe_code = allow`. It keeps `Option` small.
+    /// enough values and `unsafe = allow`. It keeps `Option` small.
     Narrow {
         ty: N,
         enumerated: Option<(Int, Int, Ident)>,
@@ -299,7 +299,7 @@ impl Niche {
 pub(crate) struct StoragePlan {
     pub(crate) raw: Num,
     pub(crate) base: Base,
-    /// `unsafe_code = allow`: a value that was already checked or proven is
+    /// `unsafe = allow`: a value that was already checked or proven is
     /// written without checking it again.
     unchecked: bool,
     /// The range that every stored value is in. Reads tell it to the compiler
@@ -371,7 +371,7 @@ impl StoragePlan {
         };
     }
 
-    /// The same storage for `unsafe_code = allow`: writes are checked only in
+    /// The same storage for `unsafe = allow`: writes are checked only in
     /// debug builds, and reads may assume that the value is in `assumed`.
     /// `span` is the name of the type.
     pub(crate) fn unchecked(
@@ -401,7 +401,7 @@ impl StoragePlan {
     }
 
     /// Whether a write can panic. Only the primitive takes every value. With
-    /// `unsafe_code = allow`, most storage checks only in debug builds.
+    /// `unsafe = allow`, most storage checks only in debug builds.
     pub(crate) fn write_panics(&self) -> bool {
         return self.rewrites_field();
     }
@@ -525,7 +525,7 @@ impl StoragePlan {
     /// proven, so this fails only if that was wrong. It then panics with
     /// `unstorable`.
     ///
-    /// With `unsafe_code = allow`, only debug builds check this again (U2, U5,
+    /// With `unsafe = allow`, only debug builds check this again (U2, U5,
     /// U6). Enum storage always does.
     pub(crate) fn storage_expression(
         &self,
@@ -862,7 +862,7 @@ impl StoragePlan {
     }
 
     /// The function that turns a raw value into a variant, or returns `None`.
-    /// With `unsafe_code = allow` it checks the range and uses `transmute`
+    /// With `unsafe = allow` it checks the range and uses `transmute`
     /// (U5). Otherwise it uses a `match`.
     fn store(
         &self,
@@ -978,7 +978,7 @@ impl Cfg {
     /// The range for enum storage, or `None` if the type gets another storage.
     ///
     /// `storage = enum` asks for it. Without `storage`, it is used if the
-    /// domain allows it and `unsafe_code = allow`. Without `unsafe` it would
+    /// domain allows it and `unsafe = allow`. Without `unsafe` it would
     /// need a `match`, which can become slower than the primitive.
     pub(crate) fn settle_enum_storage(
         &mut self,
@@ -1080,7 +1080,7 @@ impl Cfg {
         return self.enum_hull(raw, ENUM_STORAGE_MAX).ok();
     }
 
-    /// The range for `storage = pattern`. It needs nightly and `unsafe_code =
+    /// The range for `storage = pattern`. It needs nightly and `unsafe =
     /// allow`.
     fn settle_pattern_storage(
         &mut self,
@@ -1092,7 +1092,7 @@ impl Cfg {
         };
         if UnsafeCode::DISABLED {
             return span.fail(
-                "storage = pattern needs `unsafe_code = allow`, but \
+                "storage = pattern needs `unsafe = allow`, but \
                 TYPEKIN_NO_UNSAFE is on for this build",
             );
         }
@@ -1102,7 +1102,7 @@ impl Cfg {
             );
         }
         if !self.generates_unsafe(raw) {
-            return span.fail("pattern storage needs `unsafe_code = allow`");
+            return span.fail("pattern storage needs `unsafe = allow`");
         }
         let hull = self.enum_hull(raw, u128::MAX).or_else(|reason| {
             span.fail(format!("pattern storage needs {reason}"))

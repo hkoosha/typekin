@@ -5,7 +5,7 @@
 //! the facet crate. The facet crate panics through `Option::expect` with the type's
 //! `FAILURE_*` constant (the facet crate's `fail`), written out here; the probes
 //! that panic take their caller's location (`#[track_caller]`). Primitive
-//! storage in safe code (`unsafe_code = deny`, domains admitting zero), so
+//! storage in safe code (`unsafe = deny`, domains admitting zero), so
 //! the probes compare the operators alone.
 #![allow(
     clippy::manual_range_contains,
@@ -18,21 +18,21 @@ use typekin::prelude::*;
 
 #[typekin::integral(
     domain = ..=1000,
-    unsafe_code = deny,
+    unsafe = deny,
     friend = Math for u8,
 )]
 pub struct OpsLevel(u16);
 
-#[typekin::integral(domain = -100..=100, unsafe_code = deny)]
+#[typekin::integral(domain = -100..=100, unsafe = deny)]
 pub struct OpsOffset(i16);
 
 #[typekin::wrapping]
 pub struct OpsRing(i8);
 
-#[typekin::sequential(domain = ..=200, unsafe_code = deny)]
+#[typekin::sequential(domain = ..=200, unsafe = deny)]
 pub struct OpsSeq(u8);
 
-#[typekin::saturating(domain = 10..=90, unsafe_code = deny)]
+#[typekin::saturating(domain = 10..=90, unsafe = deny)]
 pub struct OpsClamp(u8);
 
 #[typekin::ieee_float(domain = 0.0..=1.0)]
@@ -41,11 +41,11 @@ pub struct OpsShare(f64);
 #[typekin::integral(
     domain = ..=100,
     overlay = checked,
-    unsafe_code = deny,
+    unsafe = deny,
 )]
 pub struct OpsGauge(u8);
 
-#[typekin::integral(domain = ..=100, produce = u8, unsafe_code = deny)]
+#[typekin::integral(domain = ..=100, produce = u8, unsafe = deny)]
 pub struct OpsMark(u8);
 
 /// `Option::expect`'s panic with `message`, as the facet crate's `fail` writes it.

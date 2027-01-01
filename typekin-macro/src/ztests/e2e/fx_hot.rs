@@ -41,7 +41,7 @@ pub struct Mask(u8);
 )]
 pub struct Checked(u8);
 
-#[typekin::integral(domain = -50..=50, unsafe_code = deny, SETTING)]
+#[typekin::integral(domain = -50..=50, unsafe = deny, SETTING)]
 pub struct Offset(i8);
 
 #[typekin::integral(

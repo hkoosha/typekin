@@ -16,7 +16,7 @@ sources:
 - A typekin type accepts a key exactly where it uses it and lets its value change something; a key it does not use, or
   whose value it does not let the caller choose there, is an error at the key. This is the one rule for which family or
   site takes which key: do not record per-family lists of rejected keys elsewhere, and when a family starts using a key
-  (as `text` and `packed` did with `unsafe_code`, which decides whether they vouch), it accepts it.
+  (as `text` and `packed` did with `unsafe`, which decides whether they vouch), it accepts it.
 - An annotated item takes only the attributes typekin handles (integral and its entry points, float, text, bitflag,
   packed; `tree` and `friend` items are not checked). rustc hands typekin every attribute below its own, and inert ones
   above it, as the item's attributes, so one shared check (`machinery::lib::check_attributes`, after `take_derive`)
@@ -43,10 +43,10 @@ Resolve each option at its owning layer. Follow [overlay precedence](../domains/
 The default comes from the declaring crate's lint level on rustc's command line: the macro runs inside rustc and reads
 its process arguments (`std::env::args`, an `@path` argument file expanded), where Cargo passes the package's
 `[lints.rust] unsafe_code` (following `[lints] workspace = true` to `[workspace.lints.rust]`) as `--forbid=unsafe_code`
-and the like, ordered by priority, and `RUSTFLAGS` adds its own; the last level given holds. Any level but `allow`
-makes `deny` the default for every typekin type in the crate, `allow` or no level keeps `allow`, and the per-type key
-overrides it (`Cfg::generates_unsafe`; `StoragePlan::unchecked`). The macro parses no manifest and depends on no TOML
-crate. A macro host other than rustc (rust-analyzer's server) has no such arguments and expands with `allow`. The
+and the like, ordered by priority, and `RUSTFLAGS` adds its own; the last level given holds. The level `allow`
+makes `allow` the default for every typekin type in the crate, any other level or none keeps `deny`, and the per-type
+key overrides it (`Cfg::generates_unsafe`; `StoragePlan::unchecked`). The macro parses no manifest and depends on no TOML
+crate. A macro host other than rustc (rust-analyzer's server) has no such arguments and expands with `deny`. The
 default is not a Cargo feature: feature unification would change other crates' types.
 
 The kill switch is the environment variable `TYPEKIN_NO_UNSAFE`, set by whoever builds (CI, a certification build, or
@@ -59,7 +59,7 @@ off; any other value, the empty one included, fails the build of `typekin-macro`
 variable during expansion (untracked on stable; `proc_macro::tracked_env` is nightly-only); `RUSTFLAGS --cfg` does not
 reach proc macros under `--target`. When on, every typekin type of every crate in that build, dependencies included,
 expands as `deny`, overriding the key
-and the manifest (precedence: the variable, then the per-type key, then the manifest, then `allow`); it changes no
+and the manifest (precedence: the variable, then the per-type key, then the manifest, then `deny`); it changes no
 mode. A per-type `allow` under it is overridden, not an error (a deliberate exception to targeted diagnostics: a
 switch that broke dependencies' builds would be unusable); requests that exist only with `unsafe`
 (`storage = pattern`) stay errors as under `deny`, naming
@@ -68,8 +68,8 @@ may grow), packed fields validate at run time, and unchecked reads and arithmeti
 under it, so every `friend` is checked like a `mapped` type. Compile-time proofs stay the same: no declaration compiles
 in only one of the two builds because of a vouch.
 Development and certification builds then differ, so the disabled CI definition includes checks with it set. `typekin-facet` has no `unsafe`, and
-`typekin-proof` only declares `vouched()`. A crate-root `#![forbid(unsafe_code)]` is invisible to the macro, so such a
-crate uses the manifest table or the per-type key; changing `[lints]` changes rustc's arguments, so the crate
+`typekin-proof` only declares `vouched()`. A crate-root `#![forbid(unsafe_code)]` is invisible to the macro and
+rejects the `unsafe` of types that allow it; changing `[lints]` changes rustc's arguments, so the crate
 re-expands. The bitflag root forwards it to its value type, and on `text`, `packed`, and floats it decides only U8.
 
 See [proof safety](proof-safety.md) for the permitted unsafe forms, the fully safe path and evidence requirements.

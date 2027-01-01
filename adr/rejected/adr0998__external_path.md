@@ -23,7 +23,7 @@ vouches **and** every source value satisfies the target's domain (ADR 0025). The
 not the second.
 
 If the selected `int_implies` incorrectly answers yes, the generated conversion takes the proven construction path.
-With `unsafe_code = allow` and debug assertions off, zero can reach `NonZeroU32::new_unchecked`. That violates Rust's
+With `unsafe = allow` and debug assertions off, zero can reach `NonZeroU32::new_unchecked`. That violates Rust's
 validity rules. The caller need not write an `unsafe` block or make a false vouch. A debug check cannot establish the
 precondition in a build that omits it.
 

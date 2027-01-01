@@ -11,8 +11,8 @@ sources:
 
 - Documentation should be practical, concise, and code-first. Do not write advertising copy.
 - Explain catches and deliberate omissions, especially panic-on-invalid operations, overflow following
-  `overflow-checks`, the `unsafe_code` default and what `deny` restores, that only a vouched `friend` skips checks, const
-  toolchain requirements, and unavailable mutable text APIs.
+  `overflow-checks`, the default of the `unsafe` key and what `allow` risks, that only a vouched `friend` skips checks,
+  const toolchain requirements, and unavailable mutable text APIs.
 - Keep configuration examples explicit and compilable.
 - Public generated-API changes require coordinated updates to implementation, parser and consumer tests, and source
   examples and expansions as applicable.

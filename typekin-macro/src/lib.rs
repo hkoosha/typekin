@@ -90,7 +90,7 @@ mod ztests;
 ///   outputs the raw result itself
 /// - `overlay = OVERLAY | [OVERLAY, ...]`
 /// - `tree = NODE | [NODE | without = FLAGS, ...]`
-/// - `unsafe_code = allow | deny`
+/// - `unsafe = allow | deny` (default `deny`, below)
 /// - `storage = default | enum | narrow | niche | pattern`: what the private
 ///   value field holds (below)
 /// - `round = half_away | floor | ceil`: how `Rescale` friends round
@@ -384,7 +384,7 @@ mod ztests;
 /// `impl Make for Percent` reads. A `friend` is a primitive, or a type that
 /// publishes its domain (`IntKin`), as every typekin type does. Its value is
 /// its `raw()`. Anything else is a compile error. Only a type that also
-/// vouches for its domain, as typekin types do under `unsafe_code = allow`,
+/// vouches for its domain, as typekin types do under `unsafe = allow`,
 /// skips a check; any other is checked like a `mapped` one. For any other type, such as `Duration`, name a
 /// function under `mapped`:
 ///
@@ -411,9 +411,10 @@ mod ztests;
 /// }
 /// ```
 ///
-/// A `friend` skips the validation its domain proves unnecessary; a `mapped`
-/// type is always validated. `Within` and `Rescale` need a proof, so only
-/// `friend` takes them. `Make` rejects a value the raw type cannot hold.
+/// A `friend` that vouches skips the validation its domain proves
+/// unnecessary; a `mapped` type is always validated. `Within` and `Rescale`
+/// need a proof, so only `friend` takes them. `Make` rejects a value the raw
+/// type cannot hold.
 /// `Rel`, `Math`, and `Bit` cannot reject one, so rustc proves that every
 /// value fits. A friend without a capability gets `Math`. `Math` expands to `Make` and `Bit` for integral friends,
 /// and `Bit` implies `Make`:
@@ -437,13 +438,14 @@ mod ztests;
 /// their parameters, compare with themselves through a handwritten impl and
 /// do not match constants.
 ///
-/// `Within for Source` constructs without validation once rustc has proven at
-/// compile time that every value of `Source` (an integer-backed type, a bitflag
-/// value type, a packed record, or a primitive integer) lies in the domain;
-/// a failed proof is a compile error naming a counterexample. `Within`
-/// implies `Make`. A float source is an error. A generic target proves
-/// where it is instantiated (`cargo build` reports a failure) unless its
-/// proof names none of its parameters, which `cargo check` then reports.
+/// `Within for Source` has rustc prove at compile time that every value of
+/// `Source` (an integer-backed type, a bitflag value type, a packed record, or
+/// a primitive integer) lies in the domain; a failed proof is a compile error
+/// naming a counterexample. A primitive, or a type that vouches for its
+/// domain, then constructs without validation. `Within` implies `Make`. A
+/// float source is an error. A generic target proves where it is instantiated
+/// (`cargo build` reports a failure) unless its proof names none of its
+/// parameters, which `cargo check` then reports.
 ///
 /// Proofs read a source as `<Source as ::typekin::proof::IntKin>::DOMAIN`,
 /// however it was imported, and run engines that `typekin-proof` compiles
@@ -559,25 +561,25 @@ mod ztests;
 /// ```
 ///
 /// Storage: the private field is `NonZero` when the domain excludes zero
-/// (`without = non_zero` keeps the primitive). Without a `storage` key, a
-/// private validated field whose domain hull holds at most 256 values at every
-/// pointer width, narrower than the raw type, is stored as a generated
-/// `{Type}Storage` enum, so rustc knows the range; `size_of` is unchanged.
-/// Under `unsafe_code = deny` that default is off. `storage` chooses instead:
+/// (`without = non_zero` keeps the primitive). Without a `storage` key and
+/// under `unsafe = allow`, a private validated field whose domain hull
+/// holds at most 256 values at every pointer width, narrower than the raw
+/// type, is stored as a generated `{Type}Storage` enum, so rustc knows the
+/// range; `size_of` is unchanged. `storage` chooses instead:
 ///
 /// - `storage = default`: the primitive, or `NonZero` for a domain without
 ///   zero; never an enum.
-/// - `storage = enum`: the enum, also under `unsafe_code = deny`, up to
+/// - `storage = enum`: the enum, also under `unsafe = deny`, up to
 ///   256 values.
 /// - `storage = narrow`: the narrowest primitive of the same signedness that
-///   holds the hull, which changes `size_of`; where the hull holds at most
-///   256 values (not under `unsafe_code = deny`), an enum over that
+///   holds the hull, which changes `size_of`; under `unsafe = allow`,
+///   where the hull holds at most 256 values, an enum over that
 ///   primitive, so `Option<W>` keeps the size of `W` too.
 /// - `storage = niche` and `storage = pattern` (below).
 ///
 /// `raw()` always returns the declared primitive. `AsRef<raw>` exists on
 /// primitive and `NonZero` storage; an explicit `with = as_ref` beside any other
-/// storage, the default enum included, is an error: `storage = default`
+/// storage, the automatic enum included, is an error: `storage = default`
 /// keeps the primitive.
 ///
 /// Two opt-in storages give `Option<W>` the size of `W` where the domain
@@ -591,7 +593,7 @@ mod ztests;
 ///   else `raw.wrapping_sub(e)` for the excluded `e` past the hull or next
 ///   to a hole, per pointer width where that differs. Reads decode and
 ///   writes encode, one instruction each (comparisons are free under `!`
-///   and `^ MIN`); `Option<Option<W>>` stays wider. Under `unsafe_code =
+///   and `^ MIN`); `Option<Option<W>>` stays wider. Under `unsafe =
 ///   deny` writes test `NonZero::new`. Bitflag value types take it through
 ///   their nested `integral = [storage = niche]`.
 /// - `storage = pattern`: the field is `core::pat::pattern_type!(raw is
@@ -602,7 +604,7 @@ mod ztests;
 ///   nightly feature: the crate declaring the type needs
 ///   `#![feature(pattern_types)]`, which typekin cannot enable, and the type
 ///   `with = nightly`. Writes and
-///   reads `transmute` (U6): it needs `unsafe_code = allow`, writes after
+///   reads `transmute` (U6): it needs `unsafe = allow`, writes after
 ///   validation test the hull only in debug builds, and bitflag value types
 ///   reject it. A pattern type implements no `PartialEq` and rustc cannot yet
 ///   derive `Clone` over one, so typekin writes `Clone` and `==` itself:
@@ -629,29 +631,30 @@ mod ztests;
 /// `improper_ctypes` lints do not flag these types; pass the raw primitive
 /// across FFI and build with `try_make`.
 ///
-/// `unsafe_code`'s default comes from the declaring crate's lint level, as
-/// Cargo passes it to rustc: its `[lints.rust] unsafe_code` (or, with
-/// `[lints] workspace = true`, the workspace's `[workspace.lints.rust]`),
-/// and lint flags in `RUSTFLAGS`. Any level other than `allow` makes
-/// `unsafe_code = deny` the default for every typekin type in that crate;
-/// `allow` or no level keeps `allow`. The per-type key overrides it. A
-/// `#![forbid(unsafe_code)]` written in the crate root is invisible to the
-/// macro, so such a crate uses the manifest table or the per-type key.
+/// The default of `unsafe` comes from the declaring crate's level of the
+/// `unsafe_code` lint, as Cargo passes it to rustc: its
+/// `[lints.rust] unsafe_code` (or, with `[lints] workspace = true`, the
+/// workspace's `[workspace.lints.rust]`), and lint flags in `RUSTFLAGS`. The
+/// level `allow` makes `unsafe = allow` the default for every typekin type in
+/// that crate; any other level, or none, keeps `deny`. The per-type key overrides it. A
+/// level written in the crate root (`#![allow(unsafe_code)]`) is invisible to
+/// the macro, so a crate that opts in uses the manifest table or the
+/// per-type key.
 ///
 /// The environment variable `TYPEKIN_NO_UNSAFE=1`, set by whoever builds
 /// (CI, a certification build, or a workspace's `.cargo/config.toml`
 /// `[env]`), is a kill switch: every typekin type of every crate in that
-/// build, dependencies included, expands as `unsafe_code = deny`, over the
+/// build, dependencies included, expands as `unsafe = deny`, over the
 /// per-type key and the manifest (precedence: the variable, key, manifest,
-/// `allow`). `1`, `true`, `TRUE`, and `True` turn it on; unset, `0`, `false`,
+/// `deny`). `1`, `true`, `TRUE`, and `True` turn it on; unset, `0`, `false`,
 /// `FALSE`, and `False` leave it off; any other value fails the build. Changing
-/// it rebuilds this crate. A per-type `unsafe_code = allow` is overridden, not
+/// it rebuilds this crate. A per-type `unsafe = allow` is overridden, not
 /// an error; `storage = pattern` stays an error that names
 /// `TYPEKIN_NO_UNSAFE`. Narrow storage then loses its enum (`Option` may grow),
 /// and unchecked reads and arithmetic become checked. No type
 /// vouches in such a build, so every `friend` is checked like a `mapped` type.
 ///
-/// Under `unsafe_code = allow`, integer generated code uses
+/// Under `unsafe = allow`, integer generated code uses
 /// `unsafe` where it rests on a validation that has run or a proof, telling
 /// LLVM the domain (`assert_unchecked` on reads, `NonZero::new_unchecked`,
 /// `unchecked_add` for proven operations, `transmute` into enum and pattern
@@ -662,11 +665,10 @@ mod ztests;
 /// merely an invalid value. It also vouches for the type's published domain
 /// (its `IntKin` constant calls the `unsafe` `vouched()`), so `Within`,
 /// `Rescale`, `typekin`, and packed targets trust it.
-/// `unsafe_code = deny` restores fully safe output and leaves the type
-/// unvouched, so those targets validate its values.
+/// `unsafe = deny`, the default, generates only safe code and leaves the
+/// type unvouched, so those targets validate its values.
 /// Generated `unsafe` is reported at the type's name, so a crate with
-/// `#![forbid(unsafe_code)]` (or `deny`) rejects it there; the crate sets the
-/// lint in its manifest or `unsafe_code = deny` on that type.
+/// `#![forbid(unsafe_code)]` (or `deny`) rejects it there.
 ///
 /// The functions forwarding to `core` come in groups, each with one flag.
 /// Integers have `core_bits` (bit queries and operations, `BITS`),
@@ -848,7 +850,7 @@ pub fn integral(
 ///   refutation names the first inexact value. Typekin computes a float
 ///   only where the conversion is exact: an `f64` source into `f32` is an
 ///   error, floats take no `Rescale`, and an integer target rejects a float
-///   `Within` source. `unsafe_code` decides only whether the type
+///   `Within` source. `unsafe` decides only whether the type
 ///   vouches for its published domain (and U8), as for `text` and `packed`.
 /// - Floats add `Neg`, `LowerExp`/`UpperExp`, `Sum`/`Product` (one validation
 ///   per call), `core_float` methods, and exact float-to-integer `try_into_*`.
@@ -1327,7 +1329,7 @@ pub fn tree(
 ///   (off by default)
 /// - `integral = [INTEGRAL_CONFIGURATION]`
 /// - `tree = NODE | [NODE | without = FLAGS, ...]`
-/// - `unsafe_code = allow | deny`, `noun = "words"`, and `message = "words"`
+/// - `unsafe = allow | deny`, `noun = "words"`, and `message = "words"`
 ///   (root only; forwarded to the value type, whose failure messages they
 ///   word as in [`integral`])
 ///
@@ -1396,9 +1398,9 @@ pub fn bitflag(
 ///   with a generated enum, as in [`integral`]
 /// - `noun = "words"` and `message = "words"`: the failure messages' words,
 ///   as in [`integral`]
-/// - `unsafe_code = allow | deny` (default from the crate's manifest, as in [`integral`]): whether the record
-///   vouches for its published domain, its `IntKin` constant's one
-///   `unsafe`; `deny` lets an `unsafe_code`-forbidding crate declare it
+/// - `unsafe = allow | deny` (default `deny`, or from the crate's
+///   manifest, as in [`integral`]): whether the record vouches for its
+///   published domain, its `IntKin` constant's one `unsafe`
 /// - `with = FLAG | [FLAG, ...]` and `without = FLAG | [FLAG, ...]`: `debug`,
 ///   `eq`, `hash`, `values_struct`, and `external` (on by default), `non_zero`,
 ///   `ord`, and `serde` (off by default)
@@ -1543,11 +1545,10 @@ pub fn packed(
 /// - `friend = Make for Type | [Make for Type, ...]`: other text types
 /// - `mapped = Make for function(Type) | [Make for function(Type), ...]`: any
 ///   other type, whose text is always checked
-/// - `unsafe_code = allow | deny` (default from the crate's manifest, as in [`integral`]): only whether the type
-///   vouches for the domain it publishes, its `TextKin` constant's one
-///   `unsafe`; text generates no other `unsafe`. Under `deny` (as a
-///   `#![forbid(unsafe_code)]` crate needs) it does not, and cannot be a
-///   `friend`
+/// - `unsafe = allow | deny` (default `deny`, or from the crate's
+///   manifest, as in [`integral`]): only whether the type vouches for the domain it publishes, its `TextKin` constant's one
+///   `unsafe`; text generates no other `unsafe`. Under `deny` it does not,
+///   and as a `friend` its text is checked again
 /// - `with = FLAG | [FLAG, ...]` and `without = FLAG | [FLAG, ...]`
 /// - `tree = NODE | [NODE | without = FLAGS, ...]`
 /// - `lit_name = IDENT` and `lit_path = crate::PATH::Type` for the literal

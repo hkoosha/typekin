@@ -285,7 +285,7 @@ mod tokens {
 
     #[test]
     fn proven_constructor_checks_in_debug_without_unsafe_when_denied() {
-        let config = "domain = 1.., unsafe_code = deny, friend = \
+        let config = "domain = 1.., unsafe = deny, friend = \
             Within for Port";
         let expansion = expanded(config, "pub struct Positive(u16);");
         let body = body_from(

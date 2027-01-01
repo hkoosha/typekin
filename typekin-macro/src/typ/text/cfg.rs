@@ -217,7 +217,7 @@ pub(crate) struct Cfg {
     pub(crate) error: zz::ErrorChoice,
     /// `noun = …` and `message = …`: your own words for error messages.
     pub(crate) wording: zz::Wording,
-    /// `unsafe_code = …`: whether the type may promise that its published
+    /// `unsafe = …`: whether the type may promise that its published
     /// domain is right. That is the only `unsafe` in a text type.
     pub(crate) unsafe_code: UnsafeCode,
     /// `lit_name` and `lit_path`: settings of the macro for literals.
@@ -507,7 +507,7 @@ impl Parse for Cfg {
                     this.konst = rest.parse()?;
                 }
                 Key::Error => this.error = zz::parse_error(rest)?,
-                Key::UnsafeCode => this.unsafe_code = rest.parse()?,
+                Key::Unsafe => this.unsafe_code = rest.parse()?,
                 Key::Noun | Key::Message => {
                     return this.wording.parse_attr(attr, rest);
                 }

@@ -95,7 +95,7 @@ mod integral {
     /// generated one keeps its `__`, here the storage enum.
     #[test]
     fn error_named_like_the_storage_enum_keeps_it_reserved() {
-        let config = "domain = 1..=9, error = LevelStorage";
+        let config = "domain = 1..=9, error = LevelStorage, unsafe = allow";
         let config = syn::parse_str::<Cfg>(config).unwrap();
         let item = syn::parse_str::<ItemStruct>("struct Level(u8);").unwrap();
         let expansion = ekran(Box::new(config), item);

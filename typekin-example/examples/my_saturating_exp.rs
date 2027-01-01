@@ -17,135 +17,12 @@ mod __volume {
         ::core::cmp::PartialOrd,
         ::core::cmp::Ord,
     )]
-    #[doc = "\n\ndomain = `1..=100`, storage = `#[repr(u8)]` enum"]
-    pub(super) struct Volume(VolumeStorage);
+    #[doc = "\n\ndomain = `1..=100`, storage = `NonZeroU8`"]
+    pub(super) struct Volume(core::num::NonZeroU8);
 
     #[doc(hidden)]
     pub struct VolumeItems;
 
-    #[doc(hidden)]
-    #[allow(dead_code)]
-    #[derive(
-        ::core::marker::Copy,
-        ::core::clone::Clone,
-        ::core::cmp::PartialEq,
-        ::core::cmp::Eq,
-        ::core::cmp::PartialOrd,
-        ::core::cmp::Ord,
-    )]
-    #[repr(u8)]
-    enum VolumeStorage {
-        V1 = 1,
-        V2 = 2,
-        V3 = 3,
-        V4 = 4,
-        V5 = 5,
-        V6 = 6,
-        V7 = 7,
-        V8 = 8,
-        V9 = 9,
-        V10 = 10,
-        V11 = 11,
-        V12 = 12,
-        V13 = 13,
-        V14 = 14,
-        V15 = 15,
-        V16 = 16,
-        V17 = 17,
-        V18 = 18,
-        V19 = 19,
-        V20 = 20,
-        V21 = 21,
-        V22 = 22,
-        V23 = 23,
-        V24 = 24,
-        V25 = 25,
-        V26 = 26,
-        V27 = 27,
-        V28 = 28,
-        V29 = 29,
-        V30 = 30,
-        V31 = 31,
-        V32 = 32,
-        V33 = 33,
-        V34 = 34,
-        V35 = 35,
-        V36 = 36,
-        V37 = 37,
-        V38 = 38,
-        V39 = 39,
-        V40 = 40,
-        V41 = 41,
-        V42 = 42,
-        V43 = 43,
-        V44 = 44,
-        V45 = 45,
-        V46 = 46,
-        V47 = 47,
-        V48 = 48,
-        V49 = 49,
-        V50 = 50,
-        V51 = 51,
-        V52 = 52,
-        V53 = 53,
-        V54 = 54,
-        V55 = 55,
-        V56 = 56,
-        V57 = 57,
-        V58 = 58,
-        V59 = 59,
-        V60 = 60,
-        V61 = 61,
-        V62 = 62,
-        V63 = 63,
-        V64 = 64,
-        V65 = 65,
-        V66 = 66,
-        V67 = 67,
-        V68 = 68,
-        V69 = 69,
-        V70 = 70,
-        V71 = 71,
-        V72 = 72,
-        V73 = 73,
-        V74 = 74,
-        V75 = 75,
-        V76 = 76,
-        V77 = 77,
-        V78 = 78,
-        V79 = 79,
-        V80 = 80,
-        V81 = 81,
-        V82 = 82,
-        V83 = 83,
-        V84 = 84,
-        V85 = 85,
-        V86 = 86,
-        V87 = 87,
-        V88 = 88,
-        V89 = 89,
-        V90 = 90,
-        V91 = 91,
-        V92 = 92,
-        V93 = 93,
-        V94 = 94,
-        V95 = 95,
-        V96 = 96,
-        V97 = 97,
-        V98 = 98,
-        V99 = 99,
-        V100 = 100,
-    }
-    impl VolumeStorage {
-        #[inline(always)]
-        #[allow(unused_comparisons)]
-        const fn store(raw: u8) -> Option<Self> {
-            if (1 <= raw) & (raw <= 100) {
-                return Some(unsafe { core::mem::transmute::<u8, Self>(raw) });
-            }
-            return None;
-        }
-    }
     #[doc = " A compile-time checked [`Volume`] literal."]
     #[allow(unused_macros)]
     macro_rules! volume {
@@ -250,7 +127,7 @@ mod __volume {
             #[must_use]
             #[inline(always)]
             pub const fn raw(self) -> u8 {
-                return self.0 as u8;
+                return self.0.get();
             }
             #[must_use]
             #[inline(always)]
@@ -396,10 +273,10 @@ mod __volume {
                     self::VolumeItems::is_valid(raw),
                     "typekin clamp violated",
                 );
-                return Self(match VolumeStorage::store(raw) {
+                return Self(match core::num::NonZeroU8::new(raw) {
                     Some(value) => value,
                     None => {
-                        core::panic!("Volume: value outside the stored range")
+                        core::panic!("Volume: zero cannot be stored")
                     }
                 });
             }
@@ -443,17 +320,17 @@ mod __volume {
                     self::VolumeItems::is_valid(raw),
                     "typekin clamp violated",
                 );
-                return Some(Self(match VolumeStorage::store(raw) {
+                return Some(Self(match core::num::NonZeroU8::new(raw) {
                     Some(value) => value,
                     None => {
-                        core::panic!("Volume: value outside the stored range")
+                        core::panic!("Volume: zero cannot be stored")
                     }
                 }));
             }
             #[inline(always)]
             pub const fn try_make(it: u8) -> Result<Self, u8> {
                 if (it >= 1) & (it <= 100) {
-                    if let Some(value) = VolumeStorage::store(it) {
+                    if let Some(value) = core::num::NonZeroU8::new(it) {
                         return Ok(Self(value));
                     }
                 }
@@ -471,7 +348,7 @@ mod __volume {
             #[track_caller]
             pub(self) fn or_panic(it: u8) -> Volume {
                 if (it >= 1) & (it <= 100) {
-                    if let Some(value) = VolumeStorage::store(it) {
+                    if let Some(value) = core::num::NonZeroU8::new(it) {
                         return Volume(value);
                     }
                 }
@@ -486,10 +363,10 @@ mod __volume {
                     self::VolumeItems::is_valid(raw),
                     "typekin closure proof violated",
                 );
-                return Volume(match VolumeStorage::store(raw) {
+                return Volume(match core::num::NonZeroU8::new(raw) {
                     Some(value) => value,
                     None => {
-                        core::panic!("Volume: value outside the stored range")
+                        core::panic!("Volume: zero cannot be stored")
                     }
                 });
             }
@@ -498,7 +375,7 @@ mod __volume {
             #[track_caller]
             pub(self) fn make(value: u8) -> Option<Volume> {
                 if (value >= 1) & (value <= 100) {
-                    if let Some(value) = VolumeStorage::store(value) {
+                    if let Some(value) = core::num::NonZeroU8::new(value) {
                         return Some(Volume(value));
                     }
                 }
@@ -506,8 +383,8 @@ mod __volume {
             }
         }
         impl typekin::proof::IntKin for Volume {
-            const DOMAIN: typekin::proof::IntDomain<Self> = {
-                let domain = typekin::proof::IntDomain::of_unsigned(u8::BITS)
+            const DOMAIN: typekin::proof::IntDomain<Self> =
+                typekin::proof::IntDomain::of_unsigned(u8::BITS)
                     .with_form(typekin::proof::IntForm::new(&[
                         typekin::proof::IntPiece::new(1, 100),
                     ]))
@@ -524,27 +401,27 @@ mod __volume {
                         },
                     )
                     .with_extremes(
-                        Self(match VolumeStorage::store(1) {
+                        Self(match core::num::NonZeroU8::new(1) {
                             Some(value) => value,
                             None => {
-                                core::panic!(
-                                    "Volume: value outside the stored range"
-                                )
+                                core::panic!("Volume: zero cannot be stored")
                             }
                         }),
-                        Self(match VolumeStorage::store(100) {
+                        Self(match core::num::NonZeroU8::new(100) {
                             Some(value) => value,
                             None => {
-                                core::panic!(
-                                    "Volume: value outside the stored range"
-                                )
+                                core::panic!("Volume: zero cannot be stored")
                             }
                         }),
                     )
                     .with_domain_dsl("1..=100")
                     .with_declaration(1759162449706186192u64);
-                unsafe { domain.vouched() }
-            };
+        }
+        impl AsRef<u8> for Volume {
+            #[inline(always)]
+            fn as_ref(&self) -> &u8 {
+                return <&u8 as From<&core::num::NonZeroU8>>::from(&self.0);
+            }
         }
         impl core::str::FromStr for Volume {
             type Err = ();
@@ -558,7 +435,7 @@ mod __volume {
                     }
                 };
                 if (value >= 1) & (value <= 100) {
-                    if let Some(value) = VolumeStorage::store(value) {
+                    if let Some(value) = core::num::NonZeroU8::new(value) {
                         return Ok(Self(value));
                     }
                 }
@@ -655,7 +532,7 @@ mod __volume {
                 &self,
                 f: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                return f.debug_tuple("Volume").field(&(self.0 as u8)).finish();
+                return f.debug_tuple("Volume").field(&self.0.get()).finish();
             }
         }
         impl core::hash::Hash for Volume {
@@ -666,7 +543,7 @@ mod __volume {
             ) where
                 H: core::hash::Hasher,
             {
-                return core::hash::Hash::hash(&(self.0 as u8), state);
+                return core::hash::Hash::hash(&self.0.get(), state);
             }
         }
         impl typekin::facet::AddRhs<Volume, Token> for Volume {
@@ -982,7 +859,7 @@ mod __volume {
             #[inline(always)]
             fn try_construct(it: u8) -> Result<Self, u8> {
                 if (it >= 1) & (it <= 100) {
-                    if let Some(value) = VolumeStorage::store(it) {
+                    if let Some(value) = core::num::NonZeroU8::new(it) {
                         return Ok(Self(value));
                     }
                 }
@@ -990,7 +867,7 @@ mod __volume {
             }
             #[inline(always)]
             fn raw(self) -> u8 {
-                return self.0 as u8;
+                return self.0.get();
             }
         }
         impl typekin::facet::TryIntoPrim for Volume {
@@ -1047,136 +924,12 @@ mod __balance {
         ::core::cmp::PartialOrd,
         ::core::cmp::Ord,
     )]
-    #[doc = "\n\ndomain = `-50..=50`, storage = `#[repr(i16)]` enum"]
-    pub(super) struct Balance(BalanceStorage);
+    #[doc = "\n\ndomain = `-50..=50`, storage = `i16`"]
+    pub(super) struct Balance(i16);
 
     #[doc(hidden)]
     pub struct BalanceItems;
 
-    #[doc(hidden)]
-    #[allow(dead_code)]
-    #[derive(
-        ::core::marker::Copy,
-        ::core::clone::Clone,
-        ::core::cmp::PartialEq,
-        ::core::cmp::Eq,
-        ::core::cmp::PartialOrd,
-        ::core::cmp::Ord,
-    )]
-    #[repr(i16)]
-    enum BalanceStorage {
-        M50 = -50,
-        M49 = -49,
-        M48 = -48,
-        M47 = -47,
-        M46 = -46,
-        M45 = -45,
-        M44 = -44,
-        M43 = -43,
-        M42 = -42,
-        M41 = -41,
-        M40 = -40,
-        M39 = -39,
-        M38 = -38,
-        M37 = -37,
-        M36 = -36,
-        M35 = -35,
-        M34 = -34,
-        M33 = -33,
-        M32 = -32,
-        M31 = -31,
-        M30 = -30,
-        M29 = -29,
-        M28 = -28,
-        M27 = -27,
-        M26 = -26,
-        M25 = -25,
-        M24 = -24,
-        M23 = -23,
-        M22 = -22,
-        M21 = -21,
-        M20 = -20,
-        M19 = -19,
-        M18 = -18,
-        M17 = -17,
-        M16 = -16,
-        M15 = -15,
-        M14 = -14,
-        M13 = -13,
-        M12 = -12,
-        M11 = -11,
-        M10 = -10,
-        M9 = -9,
-        M8 = -8,
-        M7 = -7,
-        M6 = -6,
-        M5 = -5,
-        M4 = -4,
-        M3 = -3,
-        M2 = -2,
-        M1 = -1,
-        V0 = 0,
-        V1 = 1,
-        V2 = 2,
-        V3 = 3,
-        V4 = 4,
-        V5 = 5,
-        V6 = 6,
-        V7 = 7,
-        V8 = 8,
-        V9 = 9,
-        V10 = 10,
-        V11 = 11,
-        V12 = 12,
-        V13 = 13,
-        V14 = 14,
-        V15 = 15,
-        V16 = 16,
-        V17 = 17,
-        V18 = 18,
-        V19 = 19,
-        V20 = 20,
-        V21 = 21,
-        V22 = 22,
-        V23 = 23,
-        V24 = 24,
-        V25 = 25,
-        V26 = 26,
-        V27 = 27,
-        V28 = 28,
-        V29 = 29,
-        V30 = 30,
-        V31 = 31,
-        V32 = 32,
-        V33 = 33,
-        V34 = 34,
-        V35 = 35,
-        V36 = 36,
-        V37 = 37,
-        V38 = 38,
-        V39 = 39,
-        V40 = 40,
-        V41 = 41,
-        V42 = 42,
-        V43 = 43,
-        V44 = 44,
-        V45 = 45,
-        V46 = 46,
-        V47 = 47,
-        V48 = 48,
-        V49 = 49,
-        V50 = 50,
-    }
-    impl BalanceStorage {
-        #[inline(always)]
-        #[allow(unused_comparisons)]
-        const fn store(raw: i16) -> Option<Self> {
-            if (-50 <= raw) & (raw <= 50) {
-                return Some(unsafe { core::mem::transmute::<i16, Self>(raw) });
-            }
-            return None;
-        }
-    }
     #[doc = " A compile-time checked [`Balance`] literal."]
     #[allow(unused_macros)]
     macro_rules! balance {
@@ -1263,7 +1016,6 @@ mod __balance {
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub fn checked_neg(self) -> Option<Self> {
                 let lhs = Self::raw(self);
                 return match lhs.checked_neg() {
@@ -1292,7 +1044,7 @@ mod __balance {
             #[must_use]
             #[inline(always)]
             pub const fn raw(self) -> i16 {
-                return self.0 as i16;
+                return self.0;
             }
             #[must_use]
             #[inline(always)]
@@ -1435,7 +1187,6 @@ mod __balance {
             #[doc = " Clamps the value to the type's domain."]
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub const fn make_clamped(raw: i16) -> Self {
                 let raw = if raw < -50 {
                     -50
@@ -1450,17 +1201,11 @@ mod __balance {
                     self::BalanceItems::is_valid(raw),
                     "typekin clamp violated",
                 );
-                return Self(match BalanceStorage::store(raw) {
-                    Some(value) => value,
-                    None => {
-                        core::panic!("Balance: value outside the stored range")
-                    }
-                });
+                return Self(raw);
             }
             #[doc = " Rounds half away from zero, then clamps to the type's domain. Returns `None` only for NaN."]
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub const fn from_f64_clamped(value: f64) -> Option<Self> {
                 if value.is_nan() {
                     return None;
@@ -1497,21 +1242,16 @@ mod __balance {
                     self::BalanceItems::is_valid(raw),
                     "typekin clamp violated",
                 );
-                return Some(Self(match BalanceStorage::store(raw) {
-                    Some(value) => value,
-                    None => {
-                        core::panic!("Balance: value outside the stored range")
-                    }
-                }));
+                return Some(Self(raw));
             }
             #[inline(always)]
             pub const fn try_make(it: i16) -> Result<Self, i16> {
-                if (it >= -50) & (it <= 50) {
-                    if let Some(value) = BalanceStorage::store(it) {
-                        return Ok(Self(value));
-                    }
+                return if (it >= -50) & (it <= 50) {
+                    Ok(Self(it))
                 }
-                return Err(it);
+                else {
+                    Err(it)
+                };
             }
         }
         impl BalanceItems {
@@ -1524,80 +1264,58 @@ mod __balance {
             #[inline(always)]
             #[track_caller]
             pub(self) fn or_panic(it: i16) -> Balance {
-                if (it >= -50) & (it <= 50) {
-                    if let Some(value) = BalanceStorage::store(it) {
-                        return Balance(value);
-                    }
+                return if (it >= -50) & (it <= 50) {
+                    Balance(it)
                 }
-                core::panic!("Balance: value not in -50..=50")
+                else {
+                    core::panic!("Balance: value not in -50..=50")
+                };
             }
             #[doc(hidden)]
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub(self) const fn proven(raw: i16) -> Balance {
                 debug_assert!(
                     self::BalanceItems::is_valid(raw),
                     "typekin closure proof violated",
                 );
-                return Balance(match BalanceStorage::store(raw) {
-                    Some(value) => value,
-                    None => {
-                        core::panic!("Balance: value outside the stored range")
-                    }
-                });
+                return Balance(raw);
             }
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub(self) fn make(value: i16) -> Option<Balance> {
-                if (value >= -50) & (value <= 50) {
-                    if let Some(value) = BalanceStorage::store(value) {
-                        return Some(Balance(value));
-                    }
+                return if (value >= -50) & (value <= 50) {
+                    Some(Balance(value))
                 }
-                return None;
+                else {
+                    None
+                };
             }
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub(self) const fn make_proven(value: i16) -> Option<Balance> {
                 return Some(BalanceItems::proven(value));
             }
         }
         impl typekin::proof::IntKin for Balance {
-            const DOMAIN: typekin::proof::IntDomain<Self> = {
-                let domain = typekin::proof::IntDomain::of_signed(i16::BITS)
+            const DOMAIN: typekin::proof::IntDomain<Self> =
+                typekin::proof::IntDomain::of_signed(i16::BITS)
                     .with_form(typekin::proof::IntForm::new(&[
                         typekin::proof::IntPiece::new(-50, 50),
                     ]))
-                    .with_extremes(
-                        Self(match BalanceStorage::store(-50) {
-                            Some(value) => value,
-                            None => {
-                                core::panic!(
-                                    "Balance: value outside the stored range"
-                                )
-                            }
-                        }),
-                        Self(match BalanceStorage::store(50) {
-                            Some(value) => value,
-                            None => {
-                                core::panic!(
-                                    "Balance: value outside the stored range"
-                                )
-                            }
-                        }),
-                    )
+                    .with_extremes(Self(-50), Self(50))
                     .with_domain_dsl("-50..=50")
                     .with_declaration(13467292304261562676u64);
-                unsafe { domain.vouched() }
-            };
+        }
+        impl AsRef<i16> for Balance {
+            #[inline(always)]
+            fn as_ref(&self) -> &i16 {
+                return &self.0;
+            }
         }
         impl core::str::FromStr for Balance {
             type Err = ();
             #[inline(always)]
-            #[track_caller]
             fn from_str(source: &str) -> Result<Self, Self::Err> {
                 let value = match <i16 as core::str::FromStr>::from_str(source)
                 {
@@ -1606,12 +1324,12 @@ mod __balance {
                         return Err(());
                     }
                 };
-                if (value >= -50) & (value <= 50) {
-                    if let Some(value) = BalanceStorage::store(value) {
-                        return Ok(Self(value));
-                    }
+                return if (value >= -50) & (value <= 50) {
+                    Ok(Self(value))
                 }
-                return Err(());
+                else {
+                    Err(())
+                };
             }
         }
         impl From<Balance> for isize {
@@ -1710,10 +1428,7 @@ mod __balance {
                 &self,
                 f: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                return f
-                    .debug_tuple("Balance")
-                    .field(&(self.0 as i16))
-                    .finish();
+                return f.debug_tuple("Balance").field(&self.0).finish();
             }
         }
         impl core::hash::Hash for Balance {
@@ -1724,14 +1439,13 @@ mod __balance {
             ) where
                 H: core::hash::Hasher,
             {
-                return core::hash::Hash::hash(&(self.0 as i16), state);
+                return core::hash::Hash::hash(&self.0, state);
             }
         }
         impl typekin::facet::AddRhs<Balance, Token> for Balance {
             type Output = Balance;
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
-            #[track_caller]
             fn add(
                 self,
                 rhs: Balance,
@@ -1756,7 +1470,6 @@ mod __balance {
             }
             type Value = Balance;
             #[inline(always)]
-            #[track_caller]
             fn checked_add(
                 self,
                 rhs: Balance,
@@ -1772,7 +1485,6 @@ mod __balance {
         impl<T: MathRhs<Self>> core::ops::Add<T> for Balance {
             type Output = Self;
             #[inline(always)]
-            #[track_caller]
             fn add(
                 self,
                 rhs: T,
@@ -1783,7 +1495,6 @@ mod __balance {
         impl<T: MathRhs<Self>> core::ops::AddAssign<T> for Balance {
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
-            #[track_caller]
             fn add_assign(
                 &mut self,
                 rhs: T,
@@ -1795,7 +1506,6 @@ mod __balance {
             type Output = Balance;
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
-            #[track_caller]
             fn sub(
                 self,
                 rhs: Balance,
@@ -1820,7 +1530,6 @@ mod __balance {
             }
             type Value = Balance;
             #[inline(always)]
-            #[track_caller]
             fn checked_sub(
                 self,
                 rhs: Balance,
@@ -1836,7 +1545,6 @@ mod __balance {
         impl<T: MathRhs<Self>> core::ops::Sub<T> for Balance {
             type Output = Self;
             #[inline(always)]
-            #[track_caller]
             fn sub(
                 self,
                 rhs: T,
@@ -1847,7 +1555,6 @@ mod __balance {
         impl<T: MathRhs<Self>> core::ops::SubAssign<T> for Balance {
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
-            #[track_caller]
             fn sub_assign(
                 &mut self,
                 rhs: T,
@@ -1859,7 +1566,6 @@ mod __balance {
             type Output = Balance;
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
-            #[track_caller]
             fn mul(
                 self,
                 rhs: Balance,
@@ -1884,7 +1590,6 @@ mod __balance {
             }
             type Value = Balance;
             #[inline(always)]
-            #[track_caller]
             fn checked_mul(
                 self,
                 rhs: Balance,
@@ -1900,7 +1605,6 @@ mod __balance {
         impl<T: MathRhs<Self>> core::ops::Mul<T> for Balance {
             type Output = Self;
             #[inline(always)]
-            #[track_caller]
             fn mul(
                 self,
                 rhs: T,
@@ -1911,7 +1615,6 @@ mod __balance {
         impl<T: MathRhs<Self>> core::ops::MulAssign<T> for Balance {
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
-            #[track_caller]
             fn mul_assign(
                 &mut self,
                 rhs: T,
@@ -1949,7 +1652,6 @@ mod __balance {
             type Value = Balance;
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
-            #[track_caller]
             fn checked_div(
                 self,
                 rhs: Balance,
@@ -1988,7 +1690,6 @@ mod __balance {
             type Output = Self;
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
-            #[track_caller]
             fn neg(self) -> Self::Output {
                 let lhs = Self::raw(self);
                 let value = {
@@ -2064,16 +1765,16 @@ mod __balance {
             const FAILURE_SYNTAX: &'static str = "Balance: text not an i16";
             #[inline(always)]
             fn try_construct(it: i16) -> Result<Self, i16> {
-                if (it >= -50) & (it <= 50) {
-                    if let Some(value) = BalanceStorage::store(it) {
-                        return Ok(Self(value));
-                    }
+                return if (it >= -50) & (it <= 50) {
+                    Ok(Self(it))
                 }
-                return Err(it);
+                else {
+                    Err(it)
+                };
             }
             #[inline(always)]
             fn raw(self) -> i16 {
-                return self.0 as i16;
+                return self.0;
             }
         }
         impl typekin::facet::TryIntoPrim for Balance {

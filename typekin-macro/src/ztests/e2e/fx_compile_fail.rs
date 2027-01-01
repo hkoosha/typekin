@@ -23,7 +23,7 @@ pub(crate) static CHECKED: LazyLock<Checked> = LazyLock::new(|| {
             &HIDDEN_TUPLE_CONSTRUCTION,
             &HIDDEN_FIELD_ACCESS,
             &HIDDEN_FN_LOCAL_VALIDATOR,
-            &FORBIDDEN_DEFAULT_UNSAFE,
+            &FORBIDDEN_ENUM_UNSAFE,
             &FORBIDDEN_PROVEN_UNSAFE,
             &FORBIDDEN_BITFLAG_UNSAFE,
             &FORBIDDEN_TEXT_UNSAFE,
@@ -197,13 +197,13 @@ pub(crate) const SWITCH_REJECTIONS: Fixture = Fixture {
 
 pub(crate) const SWITCH_PATTERN: Rejection = Rejection {
     name: "switch_rejects_pattern",
-    expected: "needs `unsafe_code = allow`, but TYPEKIN_NO_UNSAFE is on",
+    expected: "needs `unsafe = allow`, but TYPEKIN_NO_UNSAFE is on",
     source: "
 #[typekin::integral(
     domain = 1..=100,
     storage = pattern,
     with = nightly,
-    unsafe_code = allow,
+    unsafe = allow,
 )]
 pub struct Level(u8);
 ",
@@ -218,13 +218,13 @@ pub(crate) static SWITCH_ERRORS: LazyLock<Checked> = LazyLock::new(|| {
 });
 
 /// Enum storage built by `transmute` (U5).
-pub(crate) const FORBIDDEN_DEFAULT_UNSAFE: Rejection = Rejection {
-    name: "forbidden_unsafe_code_rejects_default_unsafe",
+pub(crate) const FORBIDDEN_ENUM_UNSAFE: Rejection = Rejection {
+    name: "forbidden_unsafe_code_rejects_enum_unsafe",
     expected: "of an `unsafe`",
     source: r#"
 #![forbid(unsafe_code)]
 
-#[typekin::integral(domain = 1..=100)]
+#[typekin::integral(domain = 1..=100, unsafe = allow)]
 pub struct Level(u8);
 "#,
 };
@@ -236,7 +236,7 @@ pub(crate) const FORBIDDEN_PROVEN_UNSAFE: Rejection = Rejection {
     source: r#"
 #![forbid(unsafe_code)]
 
-#[typekin::sequential(domain = 1..=1000)]
+#[typekin::sequential(domain = 1..=1000, unsafe = allow)]
 pub struct Score(i32);
 "#,
 };
@@ -248,7 +248,11 @@ pub(crate) const FORBIDDEN_BITFLAG_UNSAFE: Rejection = Rejection {
     source: r#"
 #![forbid(unsafe_code)]
 
-#[typekin::bitflag(repr = u8, integral = [domain = 0..=7, storage = enum])]
+#[typekin::bitflag(
+    repr = u8,
+    unsafe = allow,
+    integral = [domain = 0..=7, storage = enum],
+)]
 pub enum Flag {
     A,
     B,
@@ -264,7 +268,7 @@ pub(crate) const FORBIDDEN_TEXT_UNSAFE: Rejection = Rejection {
     source: r#"
 #![forbid(unsafe_code)]
 
-#[typekin::text(len = 1..=8)]
+#[typekin::text(len = 1..=8, unsafe = allow)]
 pub struct Name(String);
 "#,
 };
@@ -276,7 +280,7 @@ pub(crate) const FORBIDDEN_PACKED_UNSAFE: Rejection = Rejection {
     source: r#"
 #![forbid(unsafe_code)]
 
-#[typekin::packed(repr = u16)]
+#[typekin::packed(repr = u16, unsafe = allow)]
 pub struct Header {
     #[bits(0..8)]
     pub data: u8,

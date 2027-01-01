@@ -41,7 +41,7 @@ mod tests {
 
     #[test]
     fn unsafe_forms_are_not_longer_level1() {
-        assert_not_longer(&STORAGE, OptLevel::O1, STORAGE_DEFAULT_OPERATIONS);
+        assert_not_longer(&STORAGE, OptLevel::O1, STORAGE_ALLOW_OPERATIONS);
     }
 
     #[test]
@@ -56,17 +56,17 @@ mod tests {
 
     #[test]
     fn unsafe_forms_are_not_longer_level2() {
-        assert_not_longer(&STORAGE, OptLevel::O2, STORAGE_DEFAULT_OPERATIONS);
+        assert_not_longer(&STORAGE, OptLevel::O2, STORAGE_ALLOW_OPERATIONS);
     }
 
     #[test]
     fn unsafe_forms_are_not_longer_level3() {
-        assert_not_longer(&STORAGE, OptLevel::O3, STORAGE_DEFAULT_OPERATIONS);
+        assert_not_longer(&STORAGE, OptLevel::O3, STORAGE_ALLOW_OPERATIONS);
     }
 
     #[test]
     fn unsafe_forms_are_not_longer_level_s() {
-        assert_not_longer(&STORAGE, OptLevel::Os, STORAGE_DEFAULT_OPERATIONS);
+        assert_not_longer(&STORAGE, OptLevel::Os, STORAGE_ALLOW_OPERATIONS);
     }
 
     #[test]
@@ -211,7 +211,7 @@ mod opt_level_z {
 
     #[test]
     fn unsafe_forms_are_not_longer_level_z() {
-        assert_not_longer(&STORAGE, OptLevel::Oz, STORAGE_DEFAULT_OPERATIONS);
+        assert_not_longer(&STORAGE, OptLevel::Oz, STORAGE_ALLOW_OPERATIONS);
     }
 
     #[test]

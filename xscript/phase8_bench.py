@@ -40,7 +40,7 @@ Shapes (100 declarations unless noted):
   variants;
 - `wrapping`: `#[typekin::wrapping] struct W(u32)`;
 - `enum256`, `enum4096`: 20 `integral(domain = ..=255 | ..=4095,
-  storage = enum)` on `u16`, under the default `unsafe_code`;
+  storage = enum, unsafe = allow)` on `u16`;
 - `friends`: standalone `#[typekin::friend]` with one `Make` and `Bit`
   friend, `friends_caps` the same with `extra_caps = [Extra]`.
 
@@ -78,7 +78,7 @@ def valid(with_: str):
 
 def enum_storage(hull: int):
     return lambda it: (
-        f"#[typekin::integral(domain = ..={hull - 1}, storage = enum)]\n"
+        f"#[typekin::integral(domain = ..={hull - 1}, storage = enum, unsafe = allow)]\n"
         f"pub struct E{it}(u16);\n"
     )
 

@@ -4,6 +4,7 @@ use typekin::prelude::*;
     len = 3..=30,
     chars = [ascii_alphanumeric, ' ', '-', '_'],
     error = DisplayNameError,
+    unsafe = allow,
 )]
 pub struct DisplayName(String);
 
@@ -21,7 +22,8 @@ pub struct ToolId(String);
 )]
 pub struct FieldValue(String);
 
-/// Every `DisplayName` is a `Label`: its construction skips validation.
+/// Every `DisplayName` is a `Label`, and `unsafe = allow` lets it vouch
+/// for that: the construction skips validation.
 #[typekin::text(
     len = ..=64,
     chars = [ascii_alphanumeric, ' ', '-', '_', '.'],

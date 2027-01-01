@@ -2122,7 +2122,7 @@ pub(crate) enum Key {
     Std,
     Storage,
     Tree,
-    UnsafeCode,
+    Unsafe,
     Value,
     ValueName,
     With,
@@ -2161,7 +2161,7 @@ impl Named for Key {
         (Self::Std, "std"),
         (Self::Storage, "storage"),
         (Self::Tree, "tree"),
-        (Self::UnsafeCode, "unsafe_code"),
+        (Self::Unsafe, "unsafe"),
         (Self::Value, "value"),
         (Self::ValueName, "value_name"),
         (Self::With, "with"),
@@ -2207,8 +2207,8 @@ const REJECTIONS: &[(Site, Key, &str)] = &[
     ),
     (
         Site::Nested,
-        Key::UnsafeCode,
-        "unsafe_code belongs on the bitflag root, not in integral = [..]",
+        Key::Unsafe,
+        "unsafe belongs on the bitflag root, not in integral = [..]",
     ),
     (
         Site::Nested,

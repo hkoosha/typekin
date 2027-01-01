@@ -375,8 +375,8 @@ mod __seq_point {
             }
         }
         impl<D: super::Direction> typekin::proof::IntKin for SeqPoint<D> {
-            const DOMAIN: typekin::proof::IntDomain<Self> = {
-                let domain = typekin::proof::IntDomain::of_unsigned(u32::BITS)
+            const DOMAIN: typekin::proof::IntDomain<Self> =
+                typekin::proof::IntDomain::of_unsigned(u32::BITS)
                     .with_extremes(
                         {
                             let () = SeqPointItems::<D>::LAYOUT_ASSERT;
@@ -389,8 +389,6 @@ mod __seq_point {
                     )
                     .with_domain_dsl("_")
                     .with_declaration(4460828817182919031u64);
-                unsafe { domain.vouched() }
-            };
         }
         impl<D: super::Direction> AsRef<u32> for SeqPoint<D> {
             #[inline(always)]
@@ -1000,8 +998,8 @@ mod __seq_offset {
             }
         }
         impl<D: super::Direction> typekin::proof::IntKin for SeqOffset<D> {
-            const DOMAIN: typekin::proof::IntDomain<Self> = {
-                let domain = typekin::proof::IntDomain::of_signed(i32::BITS)
+            const DOMAIN: typekin::proof::IntDomain<Self> =
+                typekin::proof::IntDomain::of_signed(i32::BITS)
                     .with_extremes(
                         {
                             let () = SeqOffsetItems::<D>::LAYOUT_ASSERT;
@@ -1014,8 +1012,6 @@ mod __seq_offset {
                     )
                     .with_domain_dsl("_")
                     .with_declaration(4025682913712692392u64);
-                unsafe { domain.vouched() }
-            };
         }
         impl<D: super::Direction> AsRef<i32> for SeqOffset<D> {
             #[inline(always)]
@@ -1788,13 +1784,11 @@ mod __wrapping_counter {
             }
         }
         impl typekin::proof::IntKin for WrappingCounter {
-            const DOMAIN: typekin::proof::IntDomain<Self> = {
-                let domain = typekin::proof::IntDomain::of_unsigned(u32::BITS)
+            const DOMAIN: typekin::proof::IntDomain<Self> =
+                typekin::proof::IntDomain::of_unsigned(u32::BITS)
                     .with_extremes(Self(u32::MIN), Self(u32::MAX))
                     .with_domain_dsl("_")
                     .with_declaration(13129889466707959080u64);
-                unsafe { domain.vouched() }
-            };
         }
         impl AsRef<u32> for WrappingCounter {
             #[inline(always)]
@@ -2500,7 +2494,6 @@ mod __non_zero_serial {
                 );
             }
             #[inline(always)]
-            #[track_caller]
             pub fn try_of<T>(it: T) -> Result<NonZeroSerial, u32>
             where
                 T: typekin::facet::TryMake<
@@ -2514,14 +2507,7 @@ mod __non_zero_serial {
             #[must_use]
             #[inline(always)]
             pub const fn raw(self) -> u32 {
-                return {
-                    let raw = self.0.get();
-                    #[allow(unused_comparisons)]
-                    let held = (1 <= raw) & (raw <= 4294967295);
-                    debug_assert!(held, "typekin storage invariant violated");
-                    unsafe { core::hint::assert_unchecked(held) };
-                    raw
-                };
+                return self.0.get();
             }
             #[cfg(any(
                 target_pointer_width = "32",
@@ -2693,12 +2679,11 @@ mod __non_zero_serial {
                     self::NonZeroSerialItems::is_valid(raw),
                     "typekin clamp violated",
                 );
-                return Self({
-                    let value = raw;
-                    if cfg!(debug_assertions) && value == 0 {
+                return Self(match core::num::NonZeroU32::new(raw) {
+                    Some(value) => value,
+                    None => {
                         core::panic!("NonZeroSerial: zero cannot be stored")
                     }
-                    unsafe { core::num::NonZeroU32::new_unchecked(value) }
                 });
             }
             #[doc = " Rounds half away from zero, then clamps to the type's domain. Returns `None` only for NaN."]
@@ -2733,29 +2718,21 @@ mod __non_zero_serial {
                     self::NonZeroSerialItems::is_valid(raw),
                     "typekin clamp violated",
                 );
-                return Some(Self({
-                    let value = raw;
-                    if cfg!(debug_assertions) && value == 0 {
+                return Some(Self(match core::num::NonZeroU32::new(raw) {
+                    Some(value) => value,
+                    None => {
                         core::panic!("NonZeroSerial: zero cannot be stored")
                     }
-                    unsafe { core::num::NonZeroU32::new_unchecked(value) }
                 }));
             }
             #[inline(always)]
-            #[track_caller]
             pub fn try_make(it: u32) -> Result<Self, u32> {
-                return if it >= 1 {
-                    Ok(Self({
-                        let value = it;
-                        if cfg!(debug_assertions) && value == 0 {
-                            core::panic!("NonZeroSerial: zero cannot be stored")
-                        }
-                        unsafe { core::num::NonZeroU32::new_unchecked(value) }
-                    }))
+                if it >= 1 {
+                    if let Some(value) = core::num::NonZeroU32::new(it) {
+                        return Ok(Self(value));
+                    }
                 }
-                else {
-                    Err(it)
-                };
+                return Err(it);
             }
         }
         impl NonZeroSerialItems {
@@ -2768,18 +2745,12 @@ mod __non_zero_serial {
             #[inline(always)]
             #[track_caller]
             pub(self) fn or_panic(it: u32) -> NonZeroSerial {
-                return if it >= 1 {
-                    NonZeroSerial({
-                        let value = it;
-                        if cfg!(debug_assertions) && value == 0 {
-                            core::panic!("NonZeroSerial: zero cannot be stored")
-                        }
-                        unsafe { core::num::NonZeroU32::new_unchecked(value) }
-                    })
+                if it >= 1 {
+                    if let Some(value) = core::num::NonZeroU32::new(it) {
+                        return NonZeroSerial(value);
+                    }
                 }
-                else {
-                    core::panic!("NonZeroSerial: value not in 1..")
-                };
+                core::panic!("NonZeroSerial: value not in 1..")
             }
             #[doc(hidden)]
             #[must_use]
@@ -2790,12 +2761,11 @@ mod __non_zero_serial {
                     self::NonZeroSerialItems::is_valid(raw),
                     "typekin closure proof violated",
                 );
-                return NonZeroSerial({
-                    let value = raw;
-                    if cfg!(debug_assertions) && value == 0 {
+                return NonZeroSerial(match core::num::NonZeroU32::new(raw) {
+                    Some(value) => value,
+                    None => {
                         core::panic!("NonZeroSerial: zero cannot be stored")
                     }
-                    unsafe { core::num::NonZeroU32::new_unchecked(value) }
                 });
             }
             #[must_use]
@@ -2846,39 +2816,31 @@ mod __non_zero_serial {
             }
         }
         impl typekin::proof::IntKin for NonZeroSerial {
-            const DOMAIN: typekin::proof::IntDomain<Self> = {
-                let domain = typekin::proof::IntDomain::of_unsigned(u32::BITS)
+            const DOMAIN: typekin::proof::IntDomain<Self> =
+                typekin::proof::IntDomain::of_unsigned(u32::BITS)
                     .with_form(typekin::proof::IntForm::new(&[
                         typekin::proof::IntPiece::new(1, 4294967295),
                     ]))
                     .with_extremes(
-                        Self({
-                            let value = 1;
-                            if cfg!(debug_assertions) && value == 0 {
+                        Self(match core::num::NonZeroU32::new(1) {
+                            Some(value) => value,
+                            None => {
                                 core::panic!(
                                     "NonZeroSerial: zero cannot be stored"
                                 )
-                            }
-                            unsafe {
-                                core::num::NonZeroU32::new_unchecked(value)
                             }
                         }),
-                        Self({
-                            let value = u32::MAX;
-                            if cfg!(debug_assertions) && value == 0 {
+                        Self(match core::num::NonZeroU32::new(u32::MAX) {
+                            Some(value) => value,
+                            None => {
                                 core::panic!(
                                     "NonZeroSerial: zero cannot be stored"
                                 )
-                            }
-                            unsafe {
-                                core::num::NonZeroU32::new_unchecked(value)
                             }
                         }),
                     )
                     .with_domain_dsl("1..")
                     .with_declaration(641868962773829479u64);
-                unsafe { domain.vouched() }
-            };
         }
         impl AsRef<u32> for NonZeroSerial {
             #[inline(always)]
@@ -2898,18 +2860,12 @@ mod __non_zero_serial {
                         return Err(());
                     }
                 };
-                return if value >= 1 {
-                    Ok(Self({
-                        let value = value;
-                        if cfg!(debug_assertions) && value == 0 {
-                            core::panic!("NonZeroSerial: zero cannot be stored")
-                        }
-                        unsafe { core::num::NonZeroU32::new_unchecked(value) }
-                    }))
+                if value >= 1 {
+                    if let Some(value) = core::num::NonZeroU32::new(value) {
+                        return Ok(Self(value));
+                    }
                 }
-                else {
-                    Err(())
-                };
+                return Err(());
             }
         }
         #[cfg(any(target_pointer_width = "32", target_pointer_width = "64"))]
@@ -3028,17 +2984,7 @@ mod __non_zero_serial {
             ) -> core::fmt::Result {
                 return f
                     .debug_tuple("NonZeroSerial")
-                    .field(&{
-                        let raw = self.0.get();
-                        #[allow(unused_comparisons)]
-                        let held = (1 <= raw) & (raw <= 4294967295);
-                        debug_assert!(
-                            held,
-                            "typekin storage invariant violated"
-                        );
-                        unsafe { core::hint::assert_unchecked(held) };
-                        raw
-                    })
+                    .field(&self.0.get())
                     .finish();
             }
         }
@@ -3050,20 +2996,7 @@ mod __non_zero_serial {
             ) where
                 H: core::hash::Hasher,
             {
-                return core::hash::Hash::hash(
-                    &{
-                        let raw = self.0.get();
-                        #[allow(unused_comparisons)]
-                        let held = (1 <= raw) & (raw <= 4294967295);
-                        debug_assert!(
-                            held,
-                            "typekin storage invariant violated"
-                        );
-                        unsafe { core::hint::assert_unchecked(held) };
-                        raw
-                    },
-                    state,
-                );
+                return core::hash::Hash::hash(&self.0.get(), state);
             }
         }
         impl<T: MathRhs<Self>> core::ops::Add<T> for NonZeroSerial {
@@ -3430,31 +3363,17 @@ mod __non_zero_serial {
             const FAILURE_SYNTAX: &'static str =
                 "NonZeroSerial: text not a u32";
             #[inline(always)]
-            #[track_caller]
             fn try_construct(it: u32) -> Result<Self, u32> {
-                return if it >= 1 {
-                    Ok(Self({
-                        let value = it;
-                        if cfg!(debug_assertions) && value == 0 {
-                            core::panic!("NonZeroSerial: zero cannot be stored")
-                        }
-                        unsafe { core::num::NonZeroU32::new_unchecked(value) }
-                    }))
+                if it >= 1 {
+                    if let Some(value) = core::num::NonZeroU32::new(it) {
+                        return Ok(Self(value));
+                    }
                 }
-                else {
-                    Err(it)
-                };
+                return Err(it);
             }
             #[inline(always)]
             fn raw(self) -> u32 {
-                return {
-                    let raw = self.0.get();
-                    #[allow(unused_comparisons)]
-                    let held = (1 <= raw) & (raw <= 4294967295);
-                    debug_assert!(held, "typekin storage invariant violated");
-                    unsafe { core::hint::assert_unchecked(held) };
-                    raw
-                };
+                return self.0.get();
             }
         }
         impl typekin::facet::CoreBits for NonZeroSerial {

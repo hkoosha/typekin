@@ -319,8 +319,8 @@ mod tests {
     }
 
     #[test]
-    fn default_enum_storage_rejects_an_explicit_as_ref() {
-        let input = "domain = ..=100, with = as_ref";
+    fn automatic_enum_storage_rejects_an_explicit_as_ref() {
+        let input = "domain = ..=100, with = as_ref, unsafe = allow";
         let source = "struct Percent(u8);";
         let error = item_error(input, source);
 
@@ -527,18 +527,22 @@ mod tests {
         let input = "
             domain = ..=100,
             storage = pattern,
-            unsafe_code = deny,
+            unsafe = deny,
             with = nightly
         ";
         let source = "struct Code(u32);";
         let error = item_error(input, source);
 
-        assert_eq!(error, "pattern storage needs `unsafe_code = allow`");
+        assert_eq!(error, "pattern storage needs `unsafe = allow`");
     }
 
     #[test]
     fn pattern_storage_needs_a_domain() {
-        let input = "storage = pattern, with = nightly";
+        let input = "
+            storage = pattern,
+            unsafe = allow,
+            with = nightly
+        ";
         let source = "struct Code(u32);";
         let error = item_error(input, source);
 
@@ -551,7 +555,12 @@ mod tests {
 
     #[test]
     fn pattern_storage_needs_a_private_field() {
-        let input = "domain = ..=100, storage = pattern, with = nightly";
+        let input = "
+            domain = ..=100,
+            storage = pattern,
+            unsafe = allow,
+            with = nightly
+        ";
         let source = "struct Code(pub u32);";
         let error = item_error(input, source);
 
@@ -560,7 +569,12 @@ mod tests {
 
     #[test]
     fn pattern_storage_needs_a_domain_narrower_than_the_raw_type() {
-        let input = "domain = !{5}, storage = pattern, with = nightly";
+        let input = "
+            domain = !{5},
+            storage = pattern,
+            unsafe = allow,
+            with = nightly
+        ";
         let source = "struct Code(u32);";
         let error = item_error(input, source);
 
@@ -575,6 +589,7 @@ mod tests {
         let input = "
             domain = ..=100,
             storage = pattern,
+            unsafe = allow,
             with = [as_ref, nightly]
         ";
         let source = "struct Code(u32);";
@@ -589,7 +604,12 @@ mod tests {
 
     #[test]
     fn pattern_storage_writes_clone_and_comparisons_by_hand() {
-        let input = "domain = ..=100, storage = pattern, with = nightly";
+        let input = "
+            domain = ..=100,
+            storage = pattern,
+            unsafe = allow,
+            with = nightly
+        ";
         let source = "struct Code(u32);";
         let expansion = item_expansion(input, source).to_string();
 
@@ -603,7 +623,7 @@ mod tests {
 
     #[test]
     fn non_zero_storage_calls_no_unsafe_code_when_denied() {
-        let input = "domain = 1.., unsafe_code = deny";
+        let input = "domain = 1.., unsafe = deny";
         let source = "struct Code(u8);";
         let expansion = item_expansion(input, source);
 
@@ -612,7 +632,7 @@ mod tests {
 
     #[test]
     fn no_unsafe_switch_controls_even_explicit_allow() {
-        let input = "domain = 1..=1000, unsafe_code = allow";
+        let input = "domain = 1..=1000, unsafe = allow";
         let source = "struct Count(u32);";
         let expansion = item_expansion(input, source);
         let blocks = unsafe_blocks(expansion);
@@ -623,8 +643,8 @@ mod tests {
     }
 
     #[test]
-    fn default_enum_storage_builds_by_transmute() {
-        let input = "domain = ..=100";
+    fn allowed_enum_storage_builds_by_transmute() {
+        let input = "domain = ..=100, unsafe = allow";
         let source = "struct Code(u8);";
         let expansion = item_expansion(input, source).to_string();
 
@@ -632,8 +652,8 @@ mod tests {
     }
 
     #[test]
-    fn default_reads_assume_the_hull() {
-        let input = "domain = ..=1000";
+    fn allowed_reads_assume_the_hull() {
+        let input = "domain = ..=1000, unsafe = allow";
         let source = "struct Code(u32);";
         let expansion = item_expansion(input, source).to_string();
 
@@ -642,7 +662,11 @@ mod tests {
 
     #[test]
     fn wrapping_step_calls_no_unsafe_code_beside_vouching() {
-        let input = "overlay = [wrapping {}, step], with = nightly";
+        let input = "
+            overlay = [wrapping {}, step],
+            unsafe = allow,
+            with = nightly
+        ";
         let source = "struct Code(u8);";
         let expansion = item_expansion(input, source);
 
@@ -653,7 +677,7 @@ mod tests {
 
     #[test]
     fn layout_doc_states_enum_storage() {
-        let input = "domain = ..=100";
+        let input = "domain = ..=100, unsafe = allow";
         let source = "struct Code(u8);";
         let expansion = item_expansion(input, source).to_string();
 
@@ -719,7 +743,7 @@ mod tests {
 
     #[test]
     fn layout_doc_states_narrow_enum_storage() {
-        let input = "domain = ..=200, storage = narrow";
+        let input = "domain = ..=200, storage = narrow, unsafe = allow";
         let source = "struct Code(u32);";
         let expansion = item_expansion(input, source).to_string();
 
@@ -731,7 +755,7 @@ mod tests {
 
     #[test]
     fn layout_doc_names_safe_narrow_storage() {
-        let input = "domain = ..=1000, storage = narrow, unsafe_code = deny";
+        let input = "domain = ..=1000, storage = narrow, unsafe = deny";
         let source = "struct Code(u32);";
         let expansion = item_expansion(input, source).to_string();
 
@@ -1945,9 +1969,9 @@ mod tests {
     #[test]
     fn track_caller_leaves_constructors_whose_storage_refuses_into_err() {
         let source = "struct Count(u32);";
-        let input = "konst = none, unsafe_code = deny, domain = 1..";
+        let input = "konst = none, unsafe = deny, domain = 1..";
         let non_zero = item_expansion(input, source).to_string();
-        let fallible = "konst = none, unsafe_code = deny, domain = 1.., \
+        let fallible = "konst = none, unsafe = deny, domain = 1.., \
             overlay = checked";
         let reporting = item_expansion(fallible, source).to_string();
         let enumerated = "konst = none, domain = 1..=10";

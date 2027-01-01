@@ -144,6 +144,9 @@ publish = false
 [dependencies]
 typekin = {{ path = "{typekin / 'typekin'}" }}
 
+[lints.rust]
+unsafe_code = "allow"
+
 [profile.release]
 codegen-units = 1
 """

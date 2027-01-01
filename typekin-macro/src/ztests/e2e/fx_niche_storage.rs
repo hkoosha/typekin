@@ -1,7 +1,11 @@
 use crate::*;
 
 /// Unsigned `MAX` excluded: stored as `!raw`.
-#[typekin::integral(domain = ..=4_294_967_290, storage = niche)]
+#[typekin::integral(
+    domain = ..=4_294_967_290,
+    storage = niche,
+    unsafe = allow,
+)]
 pub(crate) struct Capped(u32);
 
 /// `Capped` in safe code: `NonZeroU32::new` refuses into validation's
@@ -9,25 +13,29 @@ pub(crate) struct Capped(u32);
 #[typekin::integral(
     domain = ..=4_294_967_290,
     storage = niche,
-    unsafe_code = deny,
+    unsafe = deny,
 )]
 pub(crate) struct SafeCapped(u32);
 
 /// Signed `MIN` excluded: stored as `raw ^ MIN`.
-#[typekin::integral(domain = -1000..=1000, storage = niche)]
+#[typekin::integral(
+    domain = -1000..=1000,
+    storage = niche,
+    unsafe = allow,
+)]
 pub(crate) struct Level(i32);
 
 /// Signed `-1` excluded, `MIN` admitted: stored as `!raw`.
-#[typekin::integral(domain = !{-1}, storage = niche)]
+#[typekin::integral(domain = !{-1}, storage = niche, unsafe = allow)]
 pub(crate) struct Handle(i64);
 
 /// Unsigned with `MAX` admitted: the excluded `7` is moved onto 0.
-#[typekin::integral(domain = !{7}, storage = niche)]
+#[typekin::integral(domain = !{7}, storage = niche, unsafe = allow)]
 pub(crate) struct Gapped(u16);
 
 /// Signed with `MIN` and `-1` admitted: the value past the hull, `101`,
 /// is moved onto 0.
-#[typekin::integral(domain = ..=100, storage = niche)]
+#[typekin::integral(domain = ..=100, storage = niche, unsafe = allow)]
 pub(crate) struct Upto(i8);
 
 /// `usize` whose excluded value differs per pointer width: `!raw` where
@@ -35,15 +43,24 @@ pub(crate) struct Upto(i8);
 #[typekin::integral(
     domain = !{65_535, 4_294_967_295},
     storage = niche,
+    unsafe = allow,
 )]
 pub(crate) struct Slot(usize);
 
 /// A generic typekin type on niche storage.
-#[typekin::integral(domain = ..=4_294_967_290, storage = niche)]
+#[typekin::integral(
+    domain = ..=4_294_967_290,
+    storage = niche,
+    unsafe = allow,
+)]
 pub(crate) struct Tagged<T>(u32);
 
 /// A bitflag value type on niche storage, by the opt-in.
-#[typekin::bitflag(repr = u8, integral = [domain = ..=3, storage = niche])]
+#[typekin::bitflag(
+    repr = u8,
+    integral = [domain = ..=3, storage = niche],
+    unsafe = allow,
+)]
 pub(crate) enum Pair {
     Left = 0b01,
     Right = 0b10,

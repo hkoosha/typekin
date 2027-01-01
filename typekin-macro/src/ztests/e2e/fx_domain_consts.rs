@@ -27,7 +27,7 @@ pub(crate) struct Capacity(usize);
 #[typekin::integral(domain = 1..=9)]
 pub(crate) struct Tagged<T: ?Sized>(u8);
 
-#[typekin::integral(domain = 1..=9, unsafe_code = deny)]
+#[typekin::integral(domain = 1..=9, unsafe = deny)]
 pub(crate) struct DeniedDigit(u8);
 
 #[typekin::integral(domain = 2..=7 | {0})]
