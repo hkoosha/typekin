@@ -3,7 +3,7 @@
 #![allow(clippy::all, unused, non_shorthand_field_patterns)]
 //! With typekin's `nightly` feature, the facet traits are implemented as
 //! `const impl`s, and operators work in constants. Run with `cargo +nightly
-//! run -p typekin-example --features nightly --example my_facet_nightly`.
+//! run -p typekin --features nightly --example my_facet_nightly`.
 
 #![feature(const_clone)]
 #![feature(const_cmp)]

@@ -11,6 +11,9 @@ Kinds:
 
 Every copy is its own module file (`m00.rs`, ...).
 
+OUT must be new, empty, or a workspace that this script wrote before, which it
+replaces. It deletes nothing else.
+
 Usage: gen.py OUT --kind mixed --types 256
 """
 
@@ -23,6 +26,9 @@ HERE = pathlib.Path(__file__).resolve().parent
 REPO = HERE.parents[2]
 BITFLAGS = "=2.13.2"
 TYPES_PER_COPY = 16
+# The metadata of a generated workspace. It also marks the directory as one that
+# may be deleted.
+METADATA = "pg_case_study.json"
 # The one-line edit the incremental scenario toggles; present in both
 # templates (`Selectivity::clamped`).
 EDIT_FROM = "raw.clamp(0.0, 1.0)"
@@ -134,7 +140,8 @@ def downstream(variant, modules):
 
 
 def generate(out, kind, types):
-    """Write the workspace to `out` (replacing it) and return its metadata."""
+    """Write the workspace to `out` and return its metadata. Replaces an earlier
+    workspace, but refuses any other directory with files in it."""
     if kind == "mixed" and types % TYPES_PER_COPY:
         raise SystemExit(f"mixed needs a multiple of {TYPES_PER_COPY} types")
     copies = types // TYPES_PER_COPY if kind == "mixed" else types
@@ -142,12 +149,23 @@ def generate(out, kind, types):
     prefix = "m" if kind == "mixed" else "f"
     modules = [f"{prefix}{i:0{width}}" for i in range(copies)]
     out = pathlib.Path(out)
-    if out.exists():
+    if (out / METADATA).is_file():
         shutil.rmtree(out)
+    elif out.is_file() or (out.is_dir() and any(out.iterdir())):
+        raise SystemExit(f"{out} is not a workspace of this script; not deleting it")
     variants = ("tk", "hand")
     members = [f"{v}_types" for v in variants]
     if kind == "mixed":
         members += [f"{v}_use" for v in variants]
+    meta = {
+        "kind": kind,
+        "types": types,
+        "copies": copies,
+        "modules": modules,
+        "members": members,
+    }
+    # First, so that an interrupted run leaves a directory that can be replaced.
+    write(out / METADATA, json.dumps(meta, indent=1) + "\n")
     listed = ", ".join(f'"{m}"' for m in members)
     write(
         out / "Cargo.toml",
@@ -156,7 +174,7 @@ def generate(out, kind, types):
     # Seed the lock file with typekin's own dependency versions.
     shutil.copy(REPO / "Cargo.lock", out / "Cargo.lock")
     dependency = {
-        "tk": f'typekin = {{ path = "{REPO}" }}',
+        "tk": f'typekin = {{ path = "{REPO / "typekin"}" }}',
         "hand": f'bitflags = "{BITFLAGS}"',
     }
     for v in variants:
@@ -175,14 +193,6 @@ def generate(out, kind, types):
             types_dep = f'{v}_types = {{ path = "../{v}_types" }}'
             write(use / "Cargo.toml", package(f"{v}_use", types_dep))
             write(use / "src/main.rs", downstream(v, modules))
-    meta = {
-        "kind": kind,
-        "types": types,
-        "copies": copies,
-        "modules": modules,
-        "members": members,
-    }
-    write(out / "bench.json", json.dumps(meta, indent=1) + "\n")
     return meta
 
 

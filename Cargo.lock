@@ -84,15 +84,9 @@ name = "typekin"
 version = "0.18.0"
 dependencies = [
  "serde",
+ "typekin",
  "typekin-macro",
  "typekin-proof",
-]
-
-[[package]]
-name = "typekin-example"
-version = "0.18.0"
-dependencies = [
- "typekin",
 ]
 
 [[package]]

@@ -8,7 +8,7 @@ set shell := ["bash", "-e", "-u", "-o", "pipefail", "-c"]
 baseline := "nightly-2027-01-01"
 nightly := env("TYPEKIN_NIGHTLY", "nightly")
 targets := "wasm32-unknown-unknown aarch64-unknown-linux-gnu armv7-unknown-linux-gnueabihf i686-unknown-linux-gnu"
-dir-examples := "typekin-example/examples"
+dir-examples := "typekin/examples"
 # Every line goes to the top of each `_exp.rs` file.
 expand-header := """
   // Expanded by `just expand`: generated code as source, which lints
@@ -176,12 +176,12 @@ compat-mixed:
 compat-latest-deps:
   xscript/compat/latest_deps.sh {{ nightly }}
 
-# The examples with `required-features` in `typekin-example/Cargo.toml` are
+# The examples with `required-features` in `typekin/Cargo.toml` are
 # expanded again with that feature.
 [group("build")]
 expand:
   expandem --daemon --timed --fix -g '{{ dir-examples }}/**:_exp' 'typekin::**'
-  expandem --daemon --timed --fix -r typekin-example/nightly \
+  expandem --daemon --timed --fix -r typekin/nightly \
     -g '{{ dir-examples }}/my_facet_nightly.rs:_exp' -g '{{ dir-examples }}/my_storage.rs:_exp' \
     -g '{{ dir-examples }}/my_u32.rs:_exp' 'typekin::**'
   @for file in '{{ dir-examples }}/'*_exp.rs; do \

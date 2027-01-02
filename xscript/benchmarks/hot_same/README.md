@@ -126,7 +126,7 @@ python3 xscript/benchmarks/hot_same/inline.py
 python3 xscript/benchmarks/hot_same/bench.py --levels 3 --asm same_16 same_45 same_256 short_same early_exit_16
 ```
 
-The script builds `typekin-proof` of this checkout and [`bench.rs`](bench.rs) with plain `rustc`, so `same` is always
+The script builds [`bench.rs`](bench.rs) against the `typekin-proof` of this checkout with cargo, so `same` is always
 the current one. Run it once at a time, as it reuses its build folder. `--toolchain` and `--levels` select the compiler
 and the `opt-level`s.
 

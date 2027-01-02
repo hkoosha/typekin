@@ -3,7 +3,7 @@ type: governance
 title: "Documentation and change discipline"
 description: "Public documentation, examples, generated output and ADR evidence."
 sources:
-  - resource: "typekin public API documentation, example package, expansion recipe and ADR conventions"
+  - resource: "typekin public API documentation, examples, expansion recipe and ADR conventions"
 ---
 # Documentation and change discipline
 
@@ -25,8 +25,8 @@ sources:
 ## Examples and expansions
 
 - User-facing API changes: update a compact source example and its checked-in expansion when applicable
-  (see `typekin-example/examples/`).
-- `typekin-example/examples/`: small source examples and checked-in `_exp.rs` expansions. Do not edit `_exp.rs` files directly;
+  (see `typekin/examples/`).
+- `typekin/examples/`: small source examples and checked-in `_exp.rs` expansions. Do not edit `_exp.rs` files directly;
   regenerate them with `just expand`. It runs `expandem --daemon --fix` over them in one run, which also formats them,
   then puts `expand-header` of the `justfile` at the top of each. Prefer it to calling `expandem`
   yourself; where you do call it, pass `--daemon`, which keeps the analysis in a background process and makes later runs

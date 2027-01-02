@@ -17,8 +17,7 @@ trap 'rm -rf "$work"' EXIT
 other="$work/other"
 mkdir -p "$other" "$work/graph"
 version="$(sed -n 's/^version = "\(.*\)"$/\1/p' "$root/Cargo.toml")"
-sed -e '/^    "typekin-example",$/d' \
-    -e '/^    "typekin-proof",$/d' \
+sed -e '/^    "typekin-proof",$/d' \
     -e "s/\"=\?$version\"/\"0.0.0-compat\"/g" \
     -e "s|path = \"typekin-proof\"|path = \"$root/typekin-proof\"|" \
     "$root/Cargo.toml" > "$other/Cargo.toml"
@@ -27,6 +26,8 @@ for package in typekin typekin-macro; do
     cp "$root/$package/Cargo.toml" "$other/$package/"
     ln -s "$root/$package/src" "$other/$package/src"
 done
+# The manifest of typekin names some of its examples.
+ln -s "$root/typekin/examples" "$other/typekin/examples"
 cd "$work/graph"
 
 library() {

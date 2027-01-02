@@ -42,12 +42,11 @@ cargo +1.101.0 check --locked -p typekin-proof
 Run a relevant example as a smoke test for the changed macro. On stable, `my_u32_non_const` exercises `without = konst`,
 while `my_u32_stable_const`, `my_tcp`, `my_text`, `my_flag`, `my_f64`, `my_unit`, `my_f32_point`, `my_packed`,
 `my_within`, and `my_facet_yes` exercise the stable mode.
-An example that needs the feature says so in `typekin-example/Cargo.toml` (`required-features`). The package's own
-feature `nightly` forwards to `typekin/nightly`:
+An example that needs the feature says so in `typekin/Cargo.toml` (`required-features`):
 
 ```sh
-cargo +nightly run --locked -p typekin-example --features nightly --example my_facet_nightly
-cargo +nightly run --locked -p typekin-example --features nightly --example my_storage
+cargo +nightly run --locked -p typekin --features nightly --example my_facet_nightly
+cargo +nightly run --locked -p typekin --features nightly --example my_storage
 ```
 
 ## Lanes and probes

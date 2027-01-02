@@ -2,7 +2,6 @@
 resolver = "3"
 members = [
     "typekin",
-    "typekin-example",
     "typekin-macro",
     "typekin-proof",
 ]
@@ -19,7 +18,6 @@ keywords = ["newtype", "derive", "invariant", "no_std"]
 categories = ["data-structures"]
 
 [workspace.dependencies]
-typekin = { version = "=0.18.0", path = "typekin" }
 typekin-macro = { version = "=0.18.0", path = "typekin-macro" }
 # Proof domains are shared across compatible versions of the facade.
 typekin-proof = { version = "0.1.0", path = "typekin-proof" }

@@ -109,8 +109,8 @@ baseline:
     - xscript/compat/mixed.sh "$TYPEKIN_NIGHTLY"
     - |
       for example in my_facet_nightly my_storage my_u32; do
-        cargo "+$TYPEKIN_NIGHTLY" run --locked -p typekin-example --features nightly --example "$example"
-        cargo "+$TYPEKIN_NIGHTLY" run --locked -p typekin-example --features nightly --example "${example}_exp"
+        cargo "+$TYPEKIN_NIGHTLY" run --locked -p typekin --features nightly --example "$example"
+        cargo "+$TYPEKIN_NIGHTLY" run --locked -p typekin --features nightly --example "${example}_exp"
       done
 
 latest-nightly:

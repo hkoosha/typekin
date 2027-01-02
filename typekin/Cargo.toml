@@ -29,9 +29,41 @@ typekin-macro.workspace = true
 typekin-proof.workspace = true
 serde = { version = "1", default-features = false, optional = true }
 
+# This crate itself: the examples use the facet traits for float math and
+# `String` text. Without a version, so that Cargo leaves it out of the published
+# package.
+[dev-dependencies]
+typekin = { path = ".", features = ["facet_std"] }
+
 # Doctests run only with `just test-doc`, not with every `cargo test`.
 [lib]
 doctest = false
+
+# An example that also works without `nightly` opts into the Rust features that
+# the const traits need with `cfg_attr(feature = "nightly", ..)`.
+[[example]]
+name = "my_facet_nightly"
+required-features = ["nightly"]
+
+[[example]]
+name = "my_facet_nightly_exp"
+required-features = ["nightly"]
+
+[[example]]
+name = "my_storage"
+required-features = ["nightly"]
+
+[[example]]
+name = "my_storage_exp"
+required-features = ["nightly"]
+
+[[example]]
+name = "my_u32"
+required-features = ["nightly"]
+
+[[example]]
+name = "my_u32_exp"
+required-features = ["nightly"]
 
 [lints]
 workspace = true

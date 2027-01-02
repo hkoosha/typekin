@@ -34,14 +34,14 @@ implementations, ownership, layout, constness, and runtime cost as API behavior.
 
 `Cargo.toml` is a virtual workspace. All members inherit Rust 2024 and `rust-version` 1.101.0. Use the [command catalog](../commands.md) from the workspace root.
 
-The repository is a Cargo workspace of four crates:
+The repository is a Cargo workspace of three crates:
 
 - `typekin/`: the crate users depend on (`no_std`). It re-exports every macro of `typekin-macro`, the module `v1` of
   `typekin-proof` as `typekin::proof`, and its macro `lit!`. Its own module `typekin::facet` holds the facet traits that generated types
   implement: `src/facet.rs` is written by hand, and `src/gen_*.rs` are [generated](sources.md#facet-generation).
   `typekin::prelude` holds the facet prelude and the traits `IntKin`, `FloatKin`, and `TextKin` (ADR 0041). Generated
-  code reaches the proof crate through `typekin`, independently of the facet traits.
-- `typekin-example/`: the unpublished package that owns `examples/` and rejects use as a dependency.
+  code reaches the proof crate through `typekin`, independently of the facet traits. `examples/` holds the runnable
+  examples and their expansions; the crate's dev-dependency on itself turns on `facet_std` for them.
 - `typekin-macro/`: the `typekin-macro` proc-macro crate and its tests. It has no build script: `machinery::lib` reads
   its feature `nightly`, which `typekin` forwards, and, with `option_env!`, the variables `TYPEKIN_UNSAFE`, which
   [overrules the `unsafe` overlays](../governance/configuration.md#unsafe-code-precedence) of a build, and
@@ -71,7 +71,7 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
 - `PHILOSOPHY.md`: the project's design principles and intentional tradeoffs.
 - `arena/`: investigations and reference material, not the public API contract. It is gitignored.
 - See [macro sources](sources.md) for paths relative to `typekin-macro/` and the [domain index](index.md) for the relevant contract.
-- For `typekin-example/examples/` and README see [documentation](../governance/documentation.md). For `xscript/`, CI and generators see [automation](../governance/automation.md).
+- For `typekin/examples/` and README see [documentation](../governance/documentation.md). For `xscript/`, CI and generators see [automation](../governance/automation.md).
 
 ## Example: a forbidden character appended to a String
 

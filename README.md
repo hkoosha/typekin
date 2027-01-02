@@ -188,7 +188,7 @@ Generated integral, float, bitflag, and packed code requires neither `std` nor `
 does not allocate. Allocation in caller-provided callbacks, conversions, or Serde backends is outside Typekin's
 generated code.
 
-Working examples are available in the repository's [examples](typekin-example/examples) directory. Each `my_*.rs` there
+Working examples are available in the repository's [examples](typekin/examples) directory. Each `my_*.rs` there
 has its macro expansion checked in beside it as `my_*_exp.rs`, so you can read what a declaration generates.
 
 The rest of this document is the reference. It follows three questions about a type:
@@ -495,7 +495,7 @@ pub struct Port(u16);
 ```
 
 `Percent / Percent` is proven and `Percent + Percent` is not: `1 + 100` is outside `..=100`. `Port | Port` is proven,
-but `Port | u16` is not, so it keeps its check. The runnable [proofs example](typekin-example/examples/my_proven.rs)
+but `Port | u16` is not, so it keeps its check. The runnable [proofs example](typekin/examples/my_proven.rs)
 uses both types.
 
 Typekin cannot look into the functions of a domain, but the compiler can run them. Where there are at most 256 values to
@@ -784,8 +784,8 @@ callbacks refer to the left-hand type.
 Omitted node visibility inherits its parent; a top-level node inherits the seal's visibility. Add a visibility only
 where it differs, such as `pub(crate) In`.
 
-The runnable [TCP sequence example](typekin-example/examples/my_tcp.rs) models directional sequence points and offsets,
-including typed `SND.NXT`, `RCV.NXT`, and `SND.UNA` state. Run `cargo +stable run -p typekin-example --example my_tcp`.
+The runnable [TCP sequence example](typekin/examples/my_tcp.rs) models directional sequence points and offsets,
+including typed `SND.NXT`, `RCV.NXT`, and `SND.UNA` state. Run `cargo +stable run -p typekin --example my_tcp`.
 It demonstrates sequence arithmetic and stream separation, not a TCP transport.
 
 Only `circular` has the method `precedes`. `circular` and `delta` have no linear order, so `ordering` after them is an
@@ -1978,9 +1978,8 @@ The supported public attribute macros are:
 
 ## Workspace crates
 
-| Crate             | Role                                                                                    |
-| ----------------- | --------------------------------------------------------------------------------------- |
-| `typekin`         | Provides `typekin::facet`. Re-exports the macros and `typekin::proof`.                  |
-| `typekin-macro`   | Implements the procedural macros that turn annotated Rust items into types and APIs.    |
-| `typekin-proof`   | Defines domains and checks proofs at compile time.                                      |
-| `typekin-example` | Holds runnable examples and their macro expansions. It cannot be used as a dependency.  |
+| Crate           | Role                                                                                 |
+| --------------- | ------------------------------------------------------------------------------------ |
+| `typekin`       | Provides `typekin::facet`. Re-exports the macros and `typekin::proof`.               |
+| `typekin-macro` | Implements the procedural macros that turn annotated Rust items into types and APIs. |
+| `typekin-proof` | Defines domains and checks proofs at compile time.                                   |

@@ -54,11 +54,12 @@ optimizer see other functions. A sequence repeated often enough may be factored 
 apparent cost of one type depend on unrelated neighbors. Disabling that optimization would change the program being
 measured.
 
-The batched and isolated builds compared by `xscript/asm/asm_layout.py` covered 426 probes, four targets and six
-optimization levels. Of 10,224 comparisons, 144 differed. In 22, specialization of a shared callee affected both sides
-alike. The other 122 involved outlining on AArch64 at `z`. That combination calls for isolation; elsewhere batching
-preserved the conclusion of the comparison. The general erasure claim excludes `z` because the savings from sharing
-instructions across functions depend on the surrounding program.
+The batched and isolated builds compared by `xscript/asm/asm_layout.py` covered 544 probes, four targets and six
+optimization levels. Of 13,056 comparisons, 139 differed, all of them through outlining on AArch64 at `z`. That
+combination calls for isolation; elsewhere batching changed no probe. This holds only while the probes share no callee
+that LLVM inlines or specializes according to its other callers. Such a callee ties a probe to its neighbors without any
+outlining, and can make a handwritten reference longer than it is in isolation. The general erasure claim excludes `z`
+because the savings from sharing instructions across functions depend on the surrounding program.
 
 ## Rejected alternatives
 
