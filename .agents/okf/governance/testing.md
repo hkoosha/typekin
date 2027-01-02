@@ -94,6 +94,8 @@ for a whole build, so one test binary sees one combination. The tests run in thr
 - The name of a slow test's module ends in `slow`, so its path contains `slow::`. That is the only marker:
   `just test-fast` skips it and `just test-slow` selects it, so every test is in exactly one of them. `just test`
   runs both.
+- Doctests carry no marker. They run with the slow tests (`just test-slow`, or `just test-doc` alone), in every lane and
+  on stable, and not in `just test`.
 - A `test_*.rs` file whose tests all build fixture crates is named `test_<name>_slow.rs`. Elsewhere a slow test goes into
   an inline module: `slow` inside the module whose helpers it uses, or `<name>_slow` when the whole module is slow.
 - An unmarked test runs in the fast set, however long it takes. Measure a new test that sweeps or expands many inputs:

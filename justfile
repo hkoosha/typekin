@@ -108,8 +108,17 @@ test-baseline *what:
 [group("test")]
 test-fast: (test "-- --skip slow::")
 
+# Also runs the doctests, which `just test` and a plain `cargo test` leave out.
 [group("test")]
-test-slow: check-fmt (test-lane "" "" "-- slow::")
+test-slow: check-fmt (test-lane "" "" "-- slow::") test-doc
+
+# The doctests, in the three lanes and on stable.
+[group("test")]
+test-doc:
+  TYPEKIN_UNSAFE='' cargo +{{ nightly }} test --locked --workspace --doc
+  TYPEKIN_UNSAFE='' cargo +{{ nightly }} test --locked --workspace --doc --features nightly
+  TYPEKIN_UNSAFE=always_required cargo +{{ nightly }} test --locked --workspace --doc --features nightly
+  TYPEKIN_UNSAFE='' cargo +stable test --locked --workspace --doc
 
 # The slow `e2e` modules by kind, each alone (ADR 0039): the fixture crates
 # (compile-fail and compile-pass cases, `no_std`, other pointer widths), the

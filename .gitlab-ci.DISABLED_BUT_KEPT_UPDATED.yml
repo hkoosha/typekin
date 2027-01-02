@@ -17,11 +17,12 @@
 #   The baseline also checks downstream builds with the variable.
 # - baseline: the whole suite (the slow unit tests, among them the read-only
 #   freshness check of the generated facet, fixture crates, Miri, host and cross
-#   assembly), mixed-level proofs, and the examples that need `nightly`, on the
-#   pinned nightly, outer and nested commands alike (`just test-baseline` and
-#   `just compat-mixed`). The slow tests run once: their fixture crates choose
-#   their own features and policy. Moving `BASELINE` is a deliberate baseline
-#   update.
+#   assembly), the doctests, mixed-level proofs, and the examples that need
+#   `nightly`, on the pinned nightly, outer and nested commands alike
+#   (`just test-baseline`, `just test-doc`, and `just compat-mixed`). The
+#   doctests also run on the image's stable. The slow tests run once: their
+#   fixture crates choose their own features and policy. Moving `BASELINE` is a
+#   deliberate baseline update.
 # - compatibility: the latest nightly (including mixed levels) and the newest
 #   dependencies; a signal, so a failure there does not fail the pipeline.
 
@@ -103,6 +104,10 @@ baseline:
   script:
     - *nightly
     - cargo "+$TYPEKIN_NIGHTLY" test --locked
+    - cargo "+$TYPEKIN_NIGHTLY" test --locked --workspace --doc
+    - cargo "+$TYPEKIN_NIGHTLY" test --locked --workspace --doc --features nightly
+    - TYPEKIN_UNSAFE=always_required cargo "+$TYPEKIN_NIGHTLY" test --locked --workspace --doc --features nightly
+    - cargo test --locked --workspace --doc
     - xscript/compat/mixed.sh "$TYPEKIN_NIGHTLY"
     - |
       for example in my_facet_nightly my_storage my_u32; do
