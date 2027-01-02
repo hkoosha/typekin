@@ -241,7 +241,8 @@ parentheses. One precedence rule applies: `&` binds tighter than `|`, as in Rust
 `..5 | (10.. & ..20)`. Wherever else two readings are possible, the domain is rejected and asks for parentheses: an `in`
 set is never followed by `|` or `&` (`abs in (..5 | 10..)` or `(abs in ..5) | 10..`, not `abs in ..5 | 10..`). `!` takes
 the set right after it, so `!1..5` needs no parentheses. A function's set is excluded with `!in`; a leading `!`, as in
-`!abs in ..3`, is rejected.
+`!abs in ..3`, is rejected, and so is a `!` right after `in`, as in `abs in !..3`. Inside parentheses it is allowed:
+`abs in (..10 & !{3})`.
 
 ```rust
 // In 1..12 or 87.., but not 10, and not a multiple of 3:
@@ -706,8 +707,8 @@ value; — is no say):
 
 | Overlay | Arithmetic, ordering | `+` `-` `Neg` | `*` `/` `%`, bitwise, shifts, `core_*`, bit access | Other |
 | -------------- | --------------------------------------- | ----------------------- | ---------------------------------------------------- | --------------------------------------------- |
-| `int` | primitive, linear, ordered | on | on | primitive caps Math, Bit, Rel |
-| `wrapping` | `wrapping_*`, linear, ordered | on | on | primitive caps Math, Bit, Rel |
+| `int` | primitive, linear, ordered | on | on; `core_overflow` — | primitive caps Math, Bit, Rel |
+| `wrapping` | `wrapping_*`, linear, ordered | on | on; `core_overflow` — | primitive caps Math, Bit, Rel |
 | `sequential` | checked, linear, ordered | on | off | no primitive caps |
 | `saturating` | saturating, linear, ordered | on | `*` `/` on; the rest off | no primitive caps |
 | `circular` | `wrapping_*`, circular, `precedes` | on | off | no ordering; no primitive caps |

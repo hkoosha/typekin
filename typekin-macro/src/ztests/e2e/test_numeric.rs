@@ -229,6 +229,10 @@ mod tests {
             144,
         );
         assert_eq!((WrappingSequence::make(128) << 1).raw(), 0);
+        assert_no_method!(WrappingSequence, wrapping_add);
+        assert_no_method!(WrappingSequence, saturating_add);
+        assert_no_method!(WrappingSequence, overflowing_add);
+        assert_no_method!(WrappingSequence, strict_add);
     }
 
     #[test]
@@ -2290,6 +2294,10 @@ mod overlays {
         assert_eq!((lhs | rhs).raw(), 7);
         assert_eq!(lhs.cmp(&rhs), Ordering::Greater);
         assert_no_method!(IntOverlay, precedes);
+        assert_no_method!(IntOverlay, wrapping_add);
+        assert_no_method!(IntOverlay, saturating_add);
+        assert_no_method!(IntOverlay, overflowing_add);
+        assert_no_method!(IntOverlay, strict_add);
     }
 
     #[test]

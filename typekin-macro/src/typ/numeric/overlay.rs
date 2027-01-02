@@ -205,12 +205,11 @@ const METHODS: &[NumericFlag] = &[
     NumericFlag::CoreMath,
 ];
 
-/// All operators and methods, and ordering.
+/// All operators and ordinary methods, and ordering. No say on `core_overflow`.
 const FULL: &[PartSay] = &[
     PartSay::On(Parts::Groups(&[
         Group::MathOps,
         Group::BitOps,
-        Group::CoreOverflow,
         Group::Ordering,
     ])),
     PartSay::On(Parts::Only(METHODS)),

@@ -142,6 +142,22 @@ mod tests {
     }
 
     #[test]
+    fn ilog2_in_a_set_with_a_complement_rejects_zero() {
+        let holes = |it: u32| it != 3 && !(5..=6).contains(&it);
+        for raw in 0..=u8::MAX {
+            let ilog2 = raw.checked_ilog2();
+            let inside = Ilog2WithHoles::try_make(raw).is_ok();
+            let outside = NoIlog2WithHoles::try_make(raw).is_ok();
+            let any = AnyIlog2::try_make(raw).is_ok();
+
+            assert_eq!(inside, ilog2.is_some_and(holes), "{raw}");
+            assert_eq!(outside, !inside, "{raw}");
+            assert_eq!(any, ilog2.is_some(), "{raw}");
+        }
+        assert_eq!(size_of::<Option<Ilog2WithHoles>>(), 1);
+    }
+
+    #[test]
     fn even_or_band_matches_written_condition_exhaustively() {
         let written = |it: u8| it % 2 == 0 || (100..=200).contains(&it);
         for raw in 0..=u8::MAX {

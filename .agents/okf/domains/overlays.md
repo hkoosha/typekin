@@ -22,7 +22,8 @@ sources:
   `[nominal, int]` gets int's operators and ordering but keeps nominal's conversion and formatting removals,
   `[nominal, number_format]` formats). Conflicts are checked on the resolved result, at the overlay that set the later
   of the two (a counter API with circular arithmetic). An empty list inherits defaults;
-  `int` actively selects primitive arithmetic and restores the full operator set. `sequential` checks overflow in every
+  `int` actively selects primitive arithmetic and restores the full operator set. `int` and `wrapping` have no say on
+  `core_overflow`: `[core_overflow, int]` keeps it, and neither adds it. `sequential` checks overflow in every
   build. `wrapping` wraps with linear ordering; `circular` and `delta` wrap without it. Arithmetic does not change
   storage, and a [storage overlay](storage.md#representation-selection) (`niche_storage`, …) changes only storage, in
   any position; of several, the last wins. `point`, `limit`, and `nominal` inherit arithmetic; `nominal` keeps identity

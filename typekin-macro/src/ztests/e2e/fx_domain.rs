@@ -76,12 +76,24 @@ pub struct Magnitude(u16);
 #[typekin::integral(domain = ilog2 !in {0})]
 pub struct NotOne(u8);
 
-/// `!in` over a range complements `in` as `!in {..}` does: zero is admitted.
+/// Zero is admitted here too.
 #[typekin::integral(domain = ilog2 !in 1..=2)]
 pub struct OutsideTwoToSeven(u8);
 
+/// Zero has no `ilog2`, so the `!` in the set doesn't admit it.
+#[typekin::integral(domain = ilog2 in (!{3} & !5..=6))]
+pub struct Ilog2WithHoles(u8);
+
+/// Every value that has an `ilog2`.
+#[typekin::integral(domain = ilog2 in (!3..=4 | ..5))]
+pub struct AnyIlog2(u8);
+
+/// The opposite admits zero again.
+#[typekin::integral(domain = ilog2 !in (!{3} & !5..=6))]
+pub struct NoIlog2WithHoles(u8);
+
 /// Zero lies in the domain: `abs_diff(5)` of zero is 5, no multiple of 3.
-#[typekin::integral(domain = abs_diff(5) in !mul(3))]
+#[typekin::integral(domain = abs_diff(5) !in mul(3))]
 pub struct OffThree(u8);
 
 #[typekin::integral(domain = count_zeros in {16})]

@@ -193,6 +193,41 @@ mod tests {
     }
 
     #[test]
+    fn complement_after_in_suggests_the_other_keyword() {
+        for (source, expected) in [
+            ("abs_diff(5) in !mul(3)", "abs_diff(5) !in mul(3)"),
+            ("ilog2 in !{3}", "ilog2 !in {3}"),
+            ("ilog2 in !3..=4 & 1..", "ilog2 !in 3..=4"),
+            ("abs !in !..3", "abs in ..3"),
+            ("abs in !!..3", "abs in ..3"),
+            ("abs in !(..3 | {5})", "abs !in (..3 | {5})"),
+        ] {
+            let error = parse_error(source);
+
+            assert_eq!(
+                error,
+                format!(
+                    "a `!` right after `in` is not allowed; write `{expected}`"
+                ),
+                "{source}",
+            );
+        }
+    }
+
+    #[test]
+    fn complement_inside_the_results_is_accepted() {
+        let source = "abs in (..10 & !{3})";
+        let emitted = emitted(source, N::I032);
+
+        assert_eq!(
+            emitted,
+            "((it) . unsigned_abs () < (10)) && \
+            ((it) . unsigned_abs () != (3))",
+            "{source}"
+        );
+    }
+
+    #[test]
     fn double_complement_is_the_set() {
         let source = "!!{3}";
         let emitted = emitted(source, N::U032);

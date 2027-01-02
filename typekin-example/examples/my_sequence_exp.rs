@@ -2329,35 +2329,7 @@ mod __wrapping_counter {
             }
         }
         impl typekin::facet::TypekinCore for WrappingCounter {
-            type Operations = typekin::facet::CoreOps<
-                true,
-                true,
-                true,
-                true,
-                true,
-                true,
-                true,
-                true,
-                true,
-                true,
-                false,
-                false,
-                false,
-                false,
-                false,
-                false,
-                true,
-                true,
-                true,
-                false,
-                false,
-                false,
-                false,
-                false,
-                false,
-                false,
-                false,
-            >;
+            type Operations = typekin::facet::DefaultUnsignedCore;
         }
         impl typekin::facet::Aspects for WrappingCounter {
             type Arith = typekin::facet::Wrapping;
@@ -3521,90 +3493,6 @@ mod __non_zero_serial {
                 };
             }
         }
-        impl typekin::facet::CoreSaturating for NonZeroSerial {
-            #[doc = " Cannot fail validation: every result lies in the type's domain."]
-            #[inline(always)]
-            #[track_caller]
-            fn saturating_add(
-                self,
-                rhs: Self,
-            ) -> Self {
-                return NonZeroSerialItems::proven(
-                    Self::raw(self).saturating_add(Self::raw(rhs)),
-                );
-            }
-            #[doc = " Cannot fail validation: every result lies in the type's domain."]
-            #[inline(always)]
-            #[track_caller]
-            fn checked_saturating_add(
-                self,
-                rhs: Self,
-            ) -> Option<Self> {
-                return match Some(
-                    Self::raw(self).saturating_add(Self::raw(rhs)),
-                ) {
-                    Some(value) => NonZeroSerialItems::make_proven(value),
-                    None => None,
-                };
-            }
-            #[doc = " Cannot fail validation: every result lies in the type's domain."]
-            #[inline(always)]
-            #[track_caller]
-            fn saturating_mul(
-                self,
-                rhs: Self,
-            ) -> Self {
-                return NonZeroSerialItems::proven(
-                    Self::raw(self).saturating_mul(Self::raw(rhs)),
-                );
-            }
-            #[doc = " Cannot fail validation: every result lies in the type's domain."]
-            #[inline(always)]
-            #[track_caller]
-            fn checked_saturating_mul(
-                self,
-                rhs: Self,
-            ) -> Option<Self> {
-                return match Some(
-                    Self::raw(self).saturating_mul(Self::raw(rhs)),
-                ) {
-                    Some(value) => NonZeroSerialItems::make_proven(value),
-                    None => None,
-                };
-            }
-        }
-        impl typekin::facet::CoreStrict for NonZeroSerial {
-            #[doc = " Cannot fail validation: every result lies in the type's domain."]
-            #[inline(always)]
-            #[track_caller]
-            fn strict_add(
-                self,
-                rhs: Self,
-            ) -> Self {
-                return NonZeroSerialItems::proven(
-                    Self::raw(self).strict_add(Self::raw(rhs)),
-                );
-            }
-            #[doc = " Cannot fail validation: every result lies in the type's domain."]
-            #[inline(always)]
-            #[track_caller]
-            fn strict_neg(self) -> Self {
-                return NonZeroSerialItems::proven(
-                    Self::raw(self).strict_neg(),
-                );
-            }
-            #[doc = " Cannot fail validation: every result lies in the type's domain."]
-            #[inline(always)]
-            #[track_caller]
-            fn strict_mul(
-                self,
-                rhs: Self,
-            ) -> Self {
-                return NonZeroSerialItems::proven(
-                    Self::raw(self).strict_mul(Self::raw(rhs)),
-                );
-            }
-        }
         impl typekin::facet::TypekinCore for NonZeroSerial {
             type Operations = typekin::facet::CoreOps<
                 true,
@@ -3613,9 +3501,9 @@ mod __non_zero_serial {
                 false,
                 true,
                 false,
-                true,
                 false,
-                true,
+                false,
+                false,
                 false,
                 false,
                 false,

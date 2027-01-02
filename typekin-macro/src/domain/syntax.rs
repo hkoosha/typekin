@@ -18,6 +18,7 @@
 //!   `rem_euclid(16) in {3, 5}`, `abs in (..5 | 10..)`.
 //! - `ilog2 in 3..=5`: the values from 8 to 63, for unsigned types only. Zero
 //!   has no `ilog2`. So it is not in `ilog2 in …`, but always in `ilog2 !in …`.
+//!   This also holds if the set has a `!`, as in `ilog2 in (..5 & !{3})`.
 //!
 //! Sets are combined like a `HashSet` in Rust:
 //!
@@ -35,7 +36,9 @@
 //!
 //! `!` belongs to the set right after it, so `!1..5` and `!{0} & 5..` need no
 //! parentheses. `!abs in ..3` is an error, because it looks like the opposite
-//! of `abs`. Write `abs !in ..3`.
+//! of `abs`. Write `abs !in ..3`. `abs in !..3` is an error too, because it
+//! would only be a second way to write that. In parentheses, `!` is allowed:
+//! `abs in (..10 & !{3})`.
 //!
 //! The numbers are literals, `u32::MAX` and `u32::MIN`, or constants of floats
 //! such as `f64::INFINITY` and `f64::consts::PI`. Nothing is calculated:
@@ -68,7 +71,7 @@
 //! closed        = "!" , closed | primary ;
 //! primary       = range | roster | multiples | predicate
 //!               | "(" , union , ")" ;
-//! image         = lens , [ "!" ] , "in" , value_unary ;
+//! image         = lens , [ "!" ] , "in" , value_primary ;
 //!
 //! value_union   = value_inter , { "|" , value_inter } ;
 //! value_inter   = value_unary , { "&" , value_unary } ;
@@ -830,24 +833,86 @@ fn parse_image_parts(
     let name = input.parse::<Ident>()?;
     let lens = parse_lens(input, name)?;
     let lens_text = spelled(begin, input.cursor());
-    let excluded = input.peek(Token![!]);
+    let mut excluded = input.peek(Token![!]);
     if excluded {
         input.parse::<Token![!]>()?;
     }
     input.parse::<Token![in]>()?;
+    let after_in = input.cursor();
+    while input.peek(Token![!]) {
+        input.parse::<Token![!]>()?;
+        excluded = !excluded;
+    }
     let values_begin = input.cursor();
-    let values = parse_unary(input, Scope::Values, depth)?;
+    let values = parse_primary(input, Scope::Values, depth)?;
     let values_text = spelled(values_begin, input.cursor());
-    let image = with_lens(values, &lens);
-    return Ok(Image {
+    let complements = has_complement(&values);
+    let mut node = with_lens(values, &lens);
+    if complements && lens.function == Some(FnName::Ilog2) {
+        node = without_zero(node, lens.name.span());
+    }
+    let image = Image {
         node: match excluded {
-            true => complement(image),
-            false => image,
+            true => complement(node),
+            false => node,
         },
         lens: lens_text,
         excluded,
         values: values_text,
-    });
+    };
+    // `abs in !..3` would be a second way to write `abs !in ..3`. For `ilog2`
+    // it would mean something else, but only for zero, which is easy to miss.
+    if after_in != values_begin {
+        return Err(syn::Error::new_spanned(
+            tokens_between(after_in, input.cursor()),
+            format!(
+                "a `!` right after `in` is not allowed; write `{}`",
+                image.text()
+            ),
+        ));
+    }
+    return Ok(image);
+}
+
+/// Whether there is a `!` somewhere in the set.
+fn has_complement(node: &Node) -> bool {
+    return match node {
+        Node::Or(items) | Node::And(items) => items.iter().any(has_complement),
+        Node::Not(_) => true,
+        Node::Atom(atom) => matches!(
+            atom.test,
+            Test::Point { negated: true, .. }
+                | Test::Divisible { negated: true, .. }
+        ),
+    };
+}
+
+/// Only the values of the set from 1. Zero has no `ilog2`, so a `!` in the set
+/// after `in` must not let it in.
+fn without_zero(
+    node: Node,
+    span: Span,
+) -> Node {
+    let one = Const {
+        tokens: quote! { 1 },
+        span,
+        kind: ConstKind::Int {
+            value: Int::NonNegative(1),
+            suffix: String::new(),
+        },
+    };
+    return Node::And(vec![
+        node,
+        Node::Atom(Atom {
+            lens: None,
+            test: Test::Range {
+                lo: Some(one),
+                hi: None,
+                inclusive: false,
+            },
+            span,
+        }),
+    ]);
 }
 
 /// The same and checks that no `|` or `&` comes after it. It would not be

@@ -2551,6 +2551,41 @@ mod parts {
     }
 
     #[test]
+    fn int_and_wrapping_have_no_say_on_core_overflow() {
+        for role in [
+            "int",
+            "wrapping",
+        ] {
+            for (overlay, same_as) in [
+                (format!("[{role}]"), ""),
+                (
+                    format!("[core_overflow, {role}]"),
+                    "overlay = core_overflow",
+                ),
+                (
+                    format!("[{role}, core_overflow]"),
+                    "overlay = core_overflow",
+                ),
+            ] {
+                let parts =
+                    parts_of(&format!("overlay = {overlay}"), Kind::Int);
+
+                assert_eq!(parts, parts_of(same_as, Kind::Int), "{overlay}");
+            }
+            for overlay in [
+                format!("[nominal, {role}]"),
+                format!("[core_overflow, nominal, {role}]"),
+            ] {
+                let parts =
+                    parts_of(&format!("overlay = {overlay}"), Kind::Int);
+
+                assert!(!parts.contains(&CoreWrapping), "{overlay}");
+                assert!(parts.contains(&CoreBits), "{overlay}");
+            }
+        }
+    }
+
+    #[test]
     fn a_role_that_turns_a_feature_off_is_no_error() {
         let input = "overlay = [ordering, circular]";
         let parts = parts_of(input, Kind::Int);

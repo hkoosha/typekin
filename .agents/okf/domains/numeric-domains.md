@@ -20,7 +20,8 @@ sources:
   NonZero storage is inferred only from exact zero membership of the resolved domain, so validated construction never
   reaches the zero test of `NonZeroX::new` (or the debug-build zero test before `new_unchecked`); keep that membership
   and the emitter on the same resolved tree. The `ilog2` lens folds into ranges of the value at typing (ADR 0002), so no
-  resolved node carries it.
+  resolved node carries it. Reject a `!` directly after `in` (`abs in !..3`) and name the `!in` form; inside parentheses
+  it is fine. Zero has no `ilog2`, so a set after `ilog2 in` never admits it, with a `!` inside too (`without_zero`).
 - Type each constraint against its operand: signed `abs` has an unsigned result even at `MIN`. Keep domain tests
   pure and defined for every input. Integer divisors must be at least two. A set bound must fit at least one
   supported width, but a function argument must fit every supported width.

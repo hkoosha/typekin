@@ -370,7 +370,7 @@ pub(crate) enum UnsignedEmptyNested {
 
 /// Zero lies in the domain: `abs_diff(5)` of zero is 5, no multiple of 3;
 /// so do both flags (4 and 1 away from 5).
-#[typekin::bitflag(repr = u8, integral = [domain = abs_diff(5) in !mul(3)])]
+#[typekin::bitflag(repr = u8, integral = [domain = abs_diff(5) !in mul(3)])]
 pub(crate) enum OffThreeFlag {
     Low = 0b001,
     High = 0b100,

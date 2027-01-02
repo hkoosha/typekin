@@ -4,9 +4,9 @@
 
 ## Context
 
-`abs_diff(5) in !mul(3)` admits zero: its distance from five is not a multiple of three. A storage decision based on the
-set to the right of `in` alone would exclude zero and could put an accepted value into `NonZero` storage. The same
-question about membership arises in validation, storage selection and proofs.
+`abs_diff(5) !in mul(3)` admits zero: its distance from five is not a multiple of three. A storage decision that read it
+as `!mul(3)` would exclude zero and could put an accepted value into `NonZero` storage. The same question about
+membership arises in validation, storage selection and proofs.
 
 ## Decision
 
@@ -18,10 +18,10 @@ recognizing a few familiar spellings would give equivalent predicates different 
 separates the set it can reason about from code it can only call. Both are written in `domain`, but never mixed:
 `domain = (1..=9 | 20..) & self::is_known(_)` is a set and one function.
 
-The set is relative to the type of the value. In `abs_diff(5) in !mul(3)`, the set on the right describes **distances**.
-Zero is not in that set, but the input zero has distance five and so passes the test. This is why a function test
-describes the inputs whose results are members of a second, typed set. The same interpretation answers the storage
-question and determines what the constructor tests.
+The set is relative to the type of the value. In `abs_diff(5) !in mul(3)`, the set on the right describes
+**distances**. Zero is a multiple of three, but the input zero has distance five and so passes the test. This is why a
+function test describes the inputs whose results are, or are not, members of a second, typed set. The same
+interpretation answers the storage question and determines what the constructor tests.
 
 ### Grouping and exceptional inputs
 
@@ -34,6 +34,13 @@ Complement also requires a yes or no answer for **every** input. Signed `abs` th
 at the signed minimum. Unsigned `ilog2 in 3..=5` denotes `8..=63`. Zero fails that test and belongs to its complement;
 neither test needs to evaluate a logarithm at zero. Qualified primitive constants and functions with defined membership
 rules keep such deductions possible without evaluating user code.
+
+A value without a result makes the place of a complement matter. `ilog2 !in {3}` is everything outside `ilog2 in {3}`,
+so it admits zero. A set with a complement after `in`, such as `ilog2 in (..5 & !{3})`, still describes results, and
+zero has none, so it stays out. For every other function the two readings agree. `ilog2 in !{3}` would differ from
+`ilog2 !in {3}` in zero alone, which a reader is likely to miss. A complement directly after `in` is therefore
+rejected, and the error names the `!in` form. Within parentheses it is needed to cut a hole into a larger set. Whoever
+wants all but one result and no zero writes both: `1.. & ilog2 !in {3}`.
 
 ### Where the language ends
 
@@ -65,6 +72,8 @@ and answer none of the questions the set exists for.
 - **Zero membership before typing.** The distance example depends on the function and its operand type.
 - **Expansion of exclusions into ranges or reversed comparisons.** Splitting a range can double the comparisons;
   reversing a float comparison loses NaN from the complement (ADR 0004).
+- **A complement directly after `in`, such as `abs in !..3`.** It is a second spelling of `abs !in ..3`, except for a
+  function without a result for some input, where the two differ in a value that neither of them shows.
 
 ## Consequences
 
