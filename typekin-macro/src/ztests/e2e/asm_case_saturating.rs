@@ -4,9 +4,8 @@
 //! (`SATURATING_SAFE`), typekin's code on primitive storage equals `raw_*` at
 //! every opt-level. With `TYPEKIN_TEST_FLAGS=unsafe__always_required` (`SATURATING`), the
 //! reads of the automatic enum storage tell LLVM the domain, which `raw_*_assumed`
-//! assumes: equal from opt-level 2; below, LLVM keeps the storage's write
-//! test of the clamped result. Each bound is an assumption of its own: when LLVM
-//! uses one that joins two with `&&` depends on the rest of the crate.
+//! assumes: equal at every opt-level too. Each bound is an assumption of its own:
+//! when LLVM uses one that joins two with `&&` depends on the rest of the crate.
 
 use core::hint::assert_unchecked;
 

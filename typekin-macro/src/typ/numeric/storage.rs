@@ -509,8 +509,8 @@ impl StoragePlan {
     /// Whether a write checks the range in release builds too.
     pub(crate) fn tests_hull_on_write(&self) -> bool {
         return match &self.base {
-            Base::Enum { .. } => true,
-            Base::Narrow {
+            Base::Enum { .. }
+            | Base::Narrow {
                 enumerated: None, ..
             } => !self.unchecked,
             Base::Plain
@@ -525,8 +525,7 @@ impl StoragePlan {
     /// proven, so this fails only if that was wrong. It then panics with
     /// `unstorable`.
     ///
-    /// With `unsafe`, only debug builds check this again (U2, U5, U6). Enum
-    /// storage always does.
+    /// With `unsafe`, only debug builds check this again (U2, U5, U6).
     pub(crate) fn storage_expression(
         &self,
         raw: TokenStream,
@@ -563,6 +562,37 @@ impl StoragePlan {
                     }
                 }
             }
+            Base::Enum { lo, hi, name }
+            | Base::Narrow {
+                enumerated: Some((lo, hi, name)),
+                ..
+            } if self.unchecked => {
+                let raw_ty = self.raw;
+                let repr = match &self.base {
+                    Base::Narrow { ty, .. } => Num::Int(*ty),
+                    _ => raw_ty,
+                };
+                let cast = (repr != raw_ty).then(|| quote! { as #repr });
+                let held = hull_test(*lo, *hi, &quote! { value });
+                let build = self.unsafe_block(quote! {
+                    ::core::mem::transmute::<#repr, #name>(value #cast)
+                });
+                quote! {
+                    {
+                        let value: #raw_ty = #raw;
+                        #[allow(unused_comparisons)]
+                        let held = #held;
+                        if ::core::cfg!(debug_assertions) && !held {
+                            #panic
+                        }
+                        // SAFETY: validation or a proof (ADR 0005) ruled out
+                        // every value outside the hull, each of which is the
+                        // discriminant of a variant (U5); debug builds test
+                        // it above.
+                        #build
+                    }
+                }
+            }
             Base::NonZero | Base::Niche(_) | Base::Enum { .. } => {
                 checked(self.refusable(&raw).expect(
                     "safe NonZero, niche and enum storage refuse values",
@@ -586,31 +616,6 @@ impl StoragePlan {
                         // SAFETY: validation or a proof (ADR 0005) ruled out
                         // every value outside the hull, which the pattern
                         // type holds (U6); debug builds test it above.
-                        #build
-                    }
-                }
-            }
-            Base::Narrow {
-                ty: narrow,
-                enumerated: Some((lo, hi, name)),
-            } => {
-                let raw_ty = self.raw;
-                let held = hull_test(*lo, *hi, &quote! { value });
-                let build = self.unsafe_block(quote! {
-                    ::core::mem::transmute::<#narrow, #name>(value as #narrow)
-                });
-                quote! {
-                    {
-                        let value: #raw_ty = #raw;
-                        #[allow(unused_comparisons)]
-                        let held = #held;
-                        if ::core::cfg!(debug_assertions) && !held {
-                            #panic
-                        }
-                        // SAFETY: validation or a proof (ADR 0005) ruled out
-                        // every value outside the hull, each of which is the
-                        // discriminant of a variant (U5); debug builds test
-                        // it above.
                         #build
                     }
                 }

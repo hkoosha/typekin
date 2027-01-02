@@ -703,8 +703,7 @@ pub const SATURATING_OPERATIONS: &[Operation] = &[
 
 /// `saturating` on the automatic enum storage of `unsafe` builds
 /// (`SATURATING`), against hand-written code that assumes the domain: equal
-/// from opt-level 2. Below it (and at `s`, `z`) LLVM keeps the enum
-/// storage's write test of the clamped result.
+/// at every opt-level. The clamped result is stored without another test.
 pub const SATURATING_STORAGE_OPERATIONS: &[Operation] = &[
     Operation::new(
         "saturating add",

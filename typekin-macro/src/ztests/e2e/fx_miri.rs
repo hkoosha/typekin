@@ -198,6 +198,26 @@ fn every_value_round_trips() {
         assert_eq!(level, expected);
     }
 }
+
+/// Results that are proven valid are written without a check.
+#[typekin::saturating(domain = -5..=5)]
+pub struct Tilt(i8);
+
+fn tilt(raw: i8) -> Tilt {
+    return Tilt::try_make(raw).unwrap();
+}
+
+#[test]
+fn saturated_results_match_the_primitive() {
+    for lhs in -5..=5 {
+        for rhs in -5..=5 {
+            let clamp = |it: i8| it.clamp(-5, 5);
+            assert_eq!((tilt(lhs) + tilt(rhs)).raw(), clamp(lhs + rhs));
+            assert_eq!((tilt(lhs) - tilt(rhs)).raw(), clamp(lhs - rhs));
+            assert_eq!((tilt(lhs) * tilt(rhs)).raw(), clamp(lhs * rhs));
+        }
+    }
+}
 "#,
 };
 

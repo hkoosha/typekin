@@ -25,8 +25,9 @@ A false proof can make safe generated code unsound. State what permits skipping 
 - The overlay `unsafe` (no type has it by default), unless `TYPEKIN_UNSAFE` overrules it for the whole build, decides
   whether a type's generated code uses `unsafe` where no safe
   form gives the same code: U1 `assert_unchecked` of the hull on reads of private fields, U2 `NonZero::new_unchecked` after validation,
-  U3 `unchecked_add/sub/mul` for proven operations (U4 is a rejected form, ADR 0011), U5 enum storage built by a range
-  test and `transmute` (narrow storage's enum by a cast and `transmute` after validation), U6 pattern-type storage
+  U3 `unchecked_add/sub/mul` for proven operations (U4 is a rejected form, ADR 0011), U5 enum storage built by
+  `transmute` after validation or a proof (validation merges with the range test of `store`; narrow storage's enum needs
+  a cast first), U6 pattern-type storage
   written and read by `transmute` after validation (`pattern_storage`), U8 the `unsafe` builder
   `vouched()` in the type's `IntKin`/`FloatKin`/`TextKin` constant, so targets trust the type's published domain (ADR
   0026). Each form keeps a `debug_assert!` of its assumption (U8: the verified forms). U1, rewritten storage, U3, and

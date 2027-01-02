@@ -1131,11 +1131,14 @@ mod __page_id {
                     self::PageIdItems::is_valid(raw),
                     "typekin clamp violated",
                 );
-                return Self(match PageIdStorage::store(raw) {
-                    Some(value) => value,
-                    None => {
+                return Self({
+                    let value: u8 = raw;
+                    #[allow(unused_comparisons)]
+                    let held = (1 <= value) & (value <= 255);
+                    if cfg!(debug_assertions) && !held {
                         core::panic!("PageId: value outside the stored range")
                     }
+                    unsafe { core::mem::transmute::<u8, PageIdStorage>(value) }
                 });
             }
             #[doc = " Rounds half away from zero, then clamps to the type's domain. Returns `None` only for NaN."]
@@ -1170,11 +1173,14 @@ mod __page_id {
                     self::PageIdItems::is_valid(raw),
                     "typekin clamp violated",
                 );
-                return Some(Self(match PageIdStorage::store(raw) {
-                    Some(value) => value,
-                    None => {
+                return Some(Self({
+                    let value: u8 = raw;
+                    #[allow(unused_comparisons)]
+                    let held = (1 <= value) & (value <= 255);
+                    if cfg!(debug_assertions) && !held {
                         core::panic!("PageId: value outside the stored range")
                     }
+                    unsafe { core::mem::transmute::<u8, PageIdStorage>(value) }
                 }));
             }
             #[inline(always)]
@@ -1225,11 +1231,14 @@ mod __page_id {
                     self::PageIdItems::is_valid(raw),
                     "typekin closure proof violated",
                 );
-                return PageId(match PageIdStorage::store(raw) {
-                    Some(value) => value,
-                    None => {
+                return PageId({
+                    let value: u8 = raw;
+                    #[allow(unused_comparisons)]
+                    let held = (1 <= value) & (value <= 255);
+                    if cfg!(debug_assertions) && !held {
                         core::panic!("PageId: value outside the stored range")
                     }
+                    unsafe { core::mem::transmute::<u8, PageIdStorage>(value) }
                 });
             }
             #[must_use]
@@ -1287,20 +1296,30 @@ mod __page_id {
                         },
                     )
                     .with_extremes(
-                        Self(match PageIdStorage::store(1) {
-                            Some(value) => value,
-                            None => {
+                        Self({
+                            let value: u8 = 1;
+                            #[allow(unused_comparisons)]
+                            let held = (1 <= value) & (value <= 255);
+                            if cfg!(debug_assertions) && !held {
                                 core::panic!(
                                     "PageId: value outside the stored range"
                                 )
                             }
+                            unsafe {
+                                core::mem::transmute::<u8, PageIdStorage>(value)
+                            }
                         }),
-                        Self(match PageIdStorage::store(u8::MAX) {
-                            Some(value) => value,
-                            None => {
+                        Self({
+                            let value: u8 = u8::MAX;
+                            #[allow(unused_comparisons)]
+                            let held = (1 <= value) & (value <= 255);
+                            if cfg!(debug_assertions) && !held {
                                 core::panic!(
                                     "PageId: value outside the stored range"
                                 )
+                            }
+                            unsafe {
+                                core::mem::transmute::<u8, PageIdStorage>(value)
                             }
                         }),
                     )
@@ -2953,11 +2972,14 @@ mod __version {
                     self::VersionItems::is_valid(raw),
                     "typekin clamp violated",
                 );
-                return Self(match VersionStorage::store(raw) {
-                    Some(value) => value,
-                    None => {
+                return Self({
+                    let value: u8 = raw;
+                    #[allow(unused_comparisons)]
+                    let held = (0 <= value) & (value <= 63);
+                    if cfg!(debug_assertions) && !held {
                         core::panic!("Version: value outside the stored range")
                     }
+                    unsafe { core::mem::transmute::<u8, VersionStorage>(value) }
                 });
             }
             #[doc = " Rounds half away from zero, then clamps to the type's domain. Returns `None` only for NaN."]
@@ -2992,11 +3014,14 @@ mod __version {
                     self::VersionItems::is_valid(raw),
                     "typekin clamp violated",
                 );
-                return Some(Self(match VersionStorage::store(raw) {
-                    Some(value) => value,
-                    None => {
+                return Some(Self({
+                    let value: u8 = raw;
+                    #[allow(unused_comparisons)]
+                    let held = (0 <= value) & (value <= 63);
+                    if cfg!(debug_assertions) && !held {
                         core::panic!("Version: value outside the stored range")
                     }
+                    unsafe { core::mem::transmute::<u8, VersionStorage>(value) }
                 }));
             }
             #[inline(always)]
@@ -3047,11 +3072,14 @@ mod __version {
                     self::VersionItems::is_valid(raw),
                     "typekin closure proof violated",
                 );
-                return Version(match VersionStorage::store(raw) {
-                    Some(value) => value,
-                    None => {
+                return Version({
+                    let value: u8 = raw;
+                    #[allow(unused_comparisons)]
+                    let held = (0 <= value) & (value <= 63);
+                    if cfg!(debug_assertions) && !held {
                         core::panic!("Version: value outside the stored range")
                     }
+                    unsafe { core::mem::transmute::<u8, VersionStorage>(value) }
                 });
             }
             #[must_use]
@@ -3109,19 +3137,33 @@ mod __version {
                         },
                     )
                     .with_extremes(
-                        Self(match VersionStorage::store(u8::MIN) {
-                            Some(value) => value,
-                            None => {
+                        Self({
+                            let value: u8 = u8::MIN;
+                            #[allow(unused_comparisons)]
+                            let held = (0 <= value) & (value <= 63);
+                            if cfg!(debug_assertions) && !held {
                                 core::panic!(
                                     "Version: value outside the stored range"
                                 )
                             }
+                            unsafe {
+                                core::mem::transmute::<u8, VersionStorage>(
+                                    value,
+                                )
+                            }
                         }),
-                        Self(match VersionStorage::store(63) {
-                            Some(value) => value,
-                            None => {
+                        Self({
+                            let value: u8 = 63;
+                            #[allow(unused_comparisons)]
+                            let held = (0 <= value) & (value <= 63);
+                            if cfg!(debug_assertions) && !held {
                                 core::panic!(
                                     "Version: value outside the stored range"
+                                )
+                            }
+                            unsafe {
+                                core::mem::transmute::<u8, VersionStorage>(
+                                    value,
                                 )
                             }
                         }),

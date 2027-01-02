@@ -996,11 +996,14 @@ mod __percent {
                     self::PercentItems::is_valid(raw),
                     "typekin clamp violated",
                 );
-                return Self(match PercentStorage::store(raw) {
-                    Some(value) => value,
-                    None => {
+                return Self({
+                    let value: u8 = raw;
+                    #[allow(unused_comparisons)]
+                    let held = (0 <= value) & (value <= 100);
+                    if cfg!(debug_assertions) && !held {
                         core::panic!("Percent: value outside the stored range")
                     }
+                    unsafe { core::mem::transmute::<u8, PercentStorage>(value) }
                 });
             }
             #[doc = " Rounds half away from zero, then clamps to the type's domain. Returns `None` only for NaN."]
@@ -1035,11 +1038,14 @@ mod __percent {
                     self::PercentItems::is_valid(raw),
                     "typekin clamp violated",
                 );
-                return Some(Self(match PercentStorage::store(raw) {
-                    Some(value) => value,
-                    None => {
+                return Some(Self({
+                    let value: u8 = raw;
+                    #[allow(unused_comparisons)]
+                    let held = (0 <= value) & (value <= 100);
+                    if cfg!(debug_assertions) && !held {
                         core::panic!("Percent: value outside the stored range")
                     }
+                    unsafe { core::mem::transmute::<u8, PercentStorage>(value) }
                 }));
             }
             #[inline(always)]
@@ -1090,11 +1096,14 @@ mod __percent {
                     self::PercentItems::is_valid(raw),
                     "typekin closure proof violated",
                 );
-                return Percent(match PercentStorage::store(raw) {
-                    Some(value) => value,
-                    None => {
+                return Percent({
+                    let value: u8 = raw;
+                    #[allow(unused_comparisons)]
+                    let held = (0 <= value) & (value <= 100);
+                    if cfg!(debug_assertions) && !held {
                         core::panic!("Percent: value outside the stored range")
                     }
+                    unsafe { core::mem::transmute::<u8, PercentStorage>(value) }
                 });
             }
             #[must_use]
@@ -1152,19 +1161,33 @@ mod __percent {
                         },
                     )
                     .with_extremes(
-                        Self(match PercentStorage::store(u8::MIN) {
-                            Some(value) => value,
-                            None => {
+                        Self({
+                            let value: u8 = u8::MIN;
+                            #[allow(unused_comparisons)]
+                            let held = (0 <= value) & (value <= 100);
+                            if cfg!(debug_assertions) && !held {
                                 core::panic!(
                                     "Percent: value outside the stored range"
                                 )
                             }
+                            unsafe {
+                                core::mem::transmute::<u8, PercentStorage>(
+                                    value,
+                                )
+                            }
                         }),
-                        Self(match PercentStorage::store(100) {
-                            Some(value) => value,
-                            None => {
+                        Self({
+                            let value: u8 = 100;
+                            #[allow(unused_comparisons)]
+                            let held = (0 <= value) & (value <= 100);
+                            if cfg!(debug_assertions) && !held {
                                 core::panic!(
                                     "Percent: value outside the stored range"
+                                )
+                            }
+                            unsafe {
+                                core::mem::transmute::<u8, PercentStorage>(
+                                    value,
                                 )
                             }
                         }),
