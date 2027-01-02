@@ -44,7 +44,7 @@ plain narrow primitive without its enum, no pattern storage (an error)); validat
 `unsafe_code` lint reports it there and a `#![forbid(unsafe_code)]` consumer rejects the type; never emit
 `unsafe` another way, and never `allow(unsafe_code)`. An unsound proof or a wrong storage hull is undefined behavior
 where the type may use `unsafe`: the prover and the facts the forms assume are verified once in `src/ztests/unit/t_domain_prover.rs`, and
-the enumeration over callbacks in `typekin-proof`'s `src/ztests/unit/t_closure.rs` (ADR 0005); keep those sweeps, their
+the enumeration over callbacks in `typekin-proof`'s `src/v1/ztests/unit/t_closure.rs` (ADR 0005); keep those sweeps, their
 reference evaluators, the Miri tests, and the operator sweep (`test_proof_sweep_slow.rs`) passing. The `STORAGE`
 assembly case pins why U5 exists (`STORAGE_MATCH_OPERATIONS`).
 

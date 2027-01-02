@@ -6,7 +6,7 @@
 mod hot_inline;
 
 use hot_inline::time;
-use typekin_proof::internal::hot;
+use typekin_proof::v1::internal::hot;
 
 /// `hot::same` inlined as it is, or through a call.
 #[cfg_attr(inlined, inline(always))]

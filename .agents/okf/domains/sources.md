@@ -20,8 +20,8 @@ Paths beginning with `src/` are relative to `typekin-macro/`. See the [workspace
   parsing and emission for each macro family.
 - `src/typ/bitflag/`: `maker.rs` holds the bitflag entry (`ekran`) and its emitter (`Maker`); `cfg.rs` its configuration
   (`Cfg`, `BitflagName`, `BitFlag`); `methods.rs` (the methods of the enum and the value type)
-  serves bitflag and the facet crate's `FlagEnum` and `FlagSet` the way `src/typ/text/methods.rs` serves text and the
-  facet crate's text traits.
+  serves bitflag and the facet module's `FlagEnum` and `FlagSet` the way `src/typ/text/methods.rs` serves text and the
+  facet module's text traits.
 - `src/typ/float/`: what only the float kinds (`ieee_float`, `total_float`, `normalized_float`) use; their types otherwise
   run through the numeric core. `maker.rs` holds the float-only `impl Maker` emitters (the float bounds, domain-decided
   queries, exponent formatting, `Sum`/`Product`, `make_clamped`, the non-NaN `float_cmp`), the targets of written-out
@@ -46,7 +46,7 @@ Paths beginning with `src/` are relative to `typekin-macro/`. See the [workspace
   (`TextFlag`, callbacks, `TextValidation`, `Cfg`, `TextName`); `constraints.rs` its declarative constraints (their
   parsing, character sets, and emitted scan); `owner.rs` its owners, `TextOwner`, with every capability that differs
   between them; and `methods.rs` its methods: the reads in groups (`TextGroup`), written by `TextReads`, and
-  the edits, written by `TextSite`. The type's own methods and the facet crate's `Text`, `TextString`, and `TextEdit`
+  the edits, written by `TextSite`. The type's own methods and the facet module's `Text`, `TextString`, and `TextEdit`
   defaults are instances of them.
 - `src/typ/packed/maker.rs`: the packed record: field windows, the `{Type}Values` struct and accessors, the validation
   callback it hands `numeric::maker::ekran_with`, and the fit and `non_zero` proofs.
@@ -55,13 +55,13 @@ Paths beginning with `src/` are relative to `typekin-macro/`. See the [workspace
 
 ### Shared machinery
 
-- `src/machinery/`: the shared machinery: one module each, and the facet crate's `facet/` (its `mod.rs` only
+- `src/machinery/`: the shared machinery: one module each, and the facet module's `facet/` (its `mod.rs` only
   declares them).
 - `src/machinery/runner.rs`: shared parsing, diagnostic, and macro-runner helpers.
 - `src/machinery/forward.rs`: the `core` forwards as rows (`CoreFwd`; the tables `CORE_BITS`, `CORE_BYTES`,
   `CORE_MATH`, `CORE_WRAPPING`, `CORE_SATURATING`, `CORE_OVERFLOWING`, `CORE_STRICT` (the integer groups, `INT_TABLES`),
   `CORE_FLOAT`, `FLOAT_MATH`, and `CORE_ASCII`): every generated function that calls the primitive function of its own
-  name. The forward emitter and the facet crate's primitive layer build the functions from them, and `domain` typing
+  name. The forward emitter and the facet module's primitive layer build the functions from them, and `domain` typing
   reads which functions an expression may apply.
 - `src/machinery/flags.rs`: the parts of a type: the `Flag` trait that each family's hand-written enum implements
   with its `PARTS` table, the groups (`Group`), the `Flags` bitset, the features that a declaration names (`Feature`,
@@ -89,7 +89,7 @@ Paths beginning with `src/` are relative to `typekin-macro/`. See the [workspace
   the failure kinds whose `FAILURE_*` constants `Typekin` holds (`FACET_FAILURES`), the base trait impl every family
   shares (`BaseParts`), and the domain's extremes (`DomainConsts`), from which the published domain's `with_extremes` is
   written; `rows.rs` places each forward row in one primitive trait and its type trait (`ROW_TRAITS`). `render/`,
-  test-only, renders `typekin-facet/src/gen_*.rs` from typekin's tables: `traits.rs` (the trait modules and the
+  test-only, renders `typekin/src/gen_*.rs` from typekin's tables: `traits.rs` (the trait modules and the
   `FAILURE_*` constants), `ops.rs` (the friend protocol traits, the operator aspects, `{Op}Rhs` and `{Op}Slot`, `Unary`,
   and `Shift`), `num.rs` (the primitive layer `typekin::facet::num`), `wrap.rs` (the typekin-type traits: `CoreBits`, …,
   `TryIntoPrim`, `Counter`, `Text`, `TextString`, `TextEdit`), `flags.rs` (`FlagEnum`, `FlagSet`, `facet::flags` with the flag text grammar and the iterators), and

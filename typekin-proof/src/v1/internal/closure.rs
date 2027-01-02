@@ -10,8 +10,8 @@
 
 use testable::testable;
 
-use crate::IntPiece;
-use crate::internal::int_within::RawInt;
+use crate::v1::IntPiece;
+use crate::v1::internal::int_within::RawInt;
 
 /// An operation on integers.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -243,7 +243,7 @@ impl Values {
     }
 
     /// Adds every value of `pieces`, as
-    /// [`IntForm::pieces`](crate::IntForm::pieces) has them.
+    /// [`IntForm::pieces`](crate::v1::IntForm::pieces) has them.
     ///
     /// # Panics
     ///

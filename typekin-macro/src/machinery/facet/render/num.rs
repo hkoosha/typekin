@@ -1,6 +1,6 @@
 //! Writes the module `typekin::facet::num`: traits for primitives.
 //!
-//! The facet crate has methods for all of your types, so it doesn't know the
+//! The facet module has methods for all of your types, so it doesn't know the
 //! primitive. With the trait `Int`, it can still call `raw.count_ones()`. There
 //! is one method for each row in the tables of `forward.rs`, and a few more.
 //!
@@ -197,8 +197,8 @@ impl Method {
         });
     }
 
-    /// Whether the number is 0. The code of the facet crate can't write `== 0`,
-    /// because it doesn't know the primitive.
+    /// Whether the number is 0. The code of the facet module can't write
+    /// `== 0`, because it doesn't know the primitive.
     fn is_zero() -> Self {
         return Self {
             name: format_ident!("is_zero"),
@@ -209,8 +209,8 @@ impl Method {
         };
     }
 
-    /// A method such as `bit_and`. The code of the facet crate can't write `&`,
-    /// because it doesn't know the primitive.
+    /// A method such as `bit_and`. The code of the facet module can't write
+    /// `&`, because it doesn't know the primitive.
     fn bitwise(op: Op) -> Option<Self> {
         let spec = op.spec();
         let binary = match (spec.kind, op) {
@@ -416,7 +416,7 @@ fn prim_trait(
     let konst = variant.only_if(it.konst).konst();
     let std = it
         .needs_std(variant.nightly())
-        .then(|| quote! { #[cfg(feature = "std")] });
+        .then(|| quote! { #[cfg(feature = "facet_std")] });
     let math = it.provider == Provider::Math && variant.nightly();
     let supertrait = match it.supertrait {
         Some(supertrait) => {

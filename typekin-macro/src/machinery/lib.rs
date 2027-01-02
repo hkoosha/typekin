@@ -397,7 +397,7 @@ pub(crate) enum Konsts {
     PartialEq,
     PartialOrd,
     Rem,
-    /// The impls for the traits of the facet crate.
+    /// The impls for the traits of the facet module.
     Facet,
     Shl,
     Shr,

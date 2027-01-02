@@ -1,6 +1,6 @@
 # Inlining `hot::rescale`
 
-`typekin_proof::internal::hot::rescale` converts the value of a `Rescale` friend. Generated code calls it with constants
+`typekin_proof::v1::internal::hot::rescale` converts the value of a `Rescale` friend. Generated code calls it with constants
 for everything but the value. This asks whether `#[inline(always)]` on it is worth its code.
 
 **All numbers here are for the code of 2026-12-25.** The function was called `map` then, and calculated in `u128` with

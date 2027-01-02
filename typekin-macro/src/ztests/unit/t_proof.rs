@@ -93,7 +93,7 @@ mod tests {
             same.contains("PercentItems :: proven (value)"),
             "{input}: {same}"
         );
-        // A raw operand keeps the facet crate's body, which validates.
+        // A raw operand keeps the facet module's body, which validates.
         assert!(
             !expansion.contains("BitOrRhs < :: core :: primitive :: u16 ,"),
             "{input}: {expansion}"
@@ -217,7 +217,7 @@ mod tests {
     }
 
     /// Whether the type under `flags` has its own same-type `&` on `MASKS`, which
-    /// skips validation. Without a proof, it uses the facet crate's.
+    /// skips validation. Without a proof, it uses the facet module's.
     fn proves_masks_bitand(flags: &str) -> bool {
         let input = format!("{flags} domain = {MASKS}");
         let expansion = proven_expansion_of(&input, N::U016);
@@ -277,7 +277,7 @@ mod tests {
     const ASKED: &str = "PercentItems :: or_panic_unless_closed :: <";
 
     /// Whether the type of `input` asks the compiler about `{header}`, in the
-    /// operator and in its checked form. Otherwise it uses the facet crate's
+    /// operator and in its checked form. Otherwise it uses the facet module's
     /// operator, which checks.
     fn asks(
         input: &str,
@@ -429,7 +429,7 @@ mod tests {
             assert!(!body.contains("checked_add"), "{body}");
         }
 
-        /// Without an own body, `+` is the facet crate's, which checks.
+        /// Without an own body, `+` is the facet module's, which checks.
         #[test]
         fn opting_out_keeps_the_check() {
             let input = format!(

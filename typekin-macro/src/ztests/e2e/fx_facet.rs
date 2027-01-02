@@ -33,7 +33,7 @@ pub(crate) struct Tagged<T>(u32);
 #[typekin::integral(domain = 1.., friend = Make for Percent)]
 pub(crate) struct Count(u32);
 
-/// What generic code reaches through the facet crate alone.
+/// What generic code reaches through the facet module alone.
 pub(crate) fn rebuild<T: Typekin>(raw: T::Raw) -> Result<T, T::Error> {
     return T::try_construct(raw);
 }

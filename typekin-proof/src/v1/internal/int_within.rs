@@ -3,11 +3,11 @@
 //! This compares the ranges of the two types, or tries all 256 values of an
 //! 8-bit type. For primitives, the macro runs the same code itself.
 
-use crate::internal::message::{
+use crate::v1::internal::message::{
     fail_with_value,
     form_or_fail,
 };
-use crate::{
+use crate::v1::{
     IntDomain,
     IntPiece,
     IntValue,

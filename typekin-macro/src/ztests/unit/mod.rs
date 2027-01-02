@@ -24,7 +24,7 @@ mod t_domain_prover;
 #[cfg(test)]
 mod t_facet;
 
-/// Whether the generated files of the facet crate are up to date.
+/// Whether the generated files of the facet module are up to date.
 #[cfg(test)]
 mod t_facet_gen;
 

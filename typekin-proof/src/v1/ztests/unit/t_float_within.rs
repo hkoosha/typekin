@@ -1,16 +1,16 @@
 #[cfg(test)]
 mod floats {
-    use crate::FloatKind::{
+    use crate::v1::FloatKind::{
         F32,
         F64,
     };
-    use crate::internal::float_within::{
+    use crate::v1::internal::float_within::{
         FloatSet,
         FloatVerdict,
         Source,
         float_from_float,
     };
-    use crate::{
+    use crate::v1::{
         FloatDomain,
         FloatFlags,
         FloatInterval,
@@ -175,7 +175,7 @@ mod floats {
             const DOMAIN: FloatDomain<Self> =
                 FloatDomain::new(F64).without_form("custom validation");
         }
-        const SOURCE: crate::internal::float_within::SourceDomain<Opaque> =
+        const SOURCE: crate::v1::internal::float_within::SourceDomain<Opaque> =
             <Opaque as Source<_>>::DOMAIN;
         const _: () = SOURCE.prove(FloatSet::full(F64)).require("identity: ");
         assert_eq!(SOURCE.prove(FloatSet::full(F32)), FloatVerdict::Narrowing);
@@ -189,17 +189,17 @@ mod floats {
 
 #[cfg(test)]
 mod integers {
-    use crate::FloatKind::{
+    use crate::v1::FloatKind::{
         F32,
         F64,
     };
-    use crate::internal::float_within::{
+    use crate::v1::internal::float_within::{
         FloatSet,
         FloatVerdict,
         Source,
         float_from_int,
     };
-    use crate::{
+    use crate::v1::{
         FloatFlags,
         FloatInterval,
         FloatKind,
@@ -358,15 +358,15 @@ mod integers {
 
 #[cfg(test)]
 mod trust {
-    use crate::FloatKind::{
+    use crate::v1::FloatKind::{
         F32,
         F64,
     };
-    use crate::internal::float_within::{
+    use crate::v1::internal::float_within::{
         FloatVerdict,
         Source,
     };
-    use crate::{
+    use crate::v1::{
         IntDomain,
         IntForm,
         IntKin,

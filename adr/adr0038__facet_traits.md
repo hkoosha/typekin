@@ -43,7 +43,7 @@ of another position while reserving subtraction of an offset for the type author
 compute an integer difference, but the result types need not even agree (ADR 0020).
 
 Moving the calculation can also change the result without changing its signature. In a build with opposite overflow
-settings in the two crates, a concrete `u32` addition in the facet library followed the library's setting even after
+settings in the two crates, a concrete `u32` addition in `typekin::facet` followed typekin's setting even after
 inlining. Calling the primitive through `core::ops::Add` followed the consumer in both directions: panic with the
 consumer's checks enabled, wrap with them disabled. This is why the consumer's arithmetic contract constrains how far
 sharing goes (ADR 0009).
@@ -69,8 +69,8 @@ for sharing compiler work, not for the cost of any one operation (ADR 0040).
   proof to operands it does not cover. A separate marker for every combination has the same coherence problem.
 - **A separate handwritten catalogue of shared methods.** The shared and the inherent definitions could disagree about
   validation, arithmetic or failure handling.
-- **Proof engines and a separate `Bounded` trait in the facet library.** Domain facts would then change with the
-  behavior library. A common proof interface makes them available independently of sharing (ADR 0023, ADR 0026).
+- **Proof engines and a separate `Bounded` trait in `typekin::facet`.** Domain facts would then change with the shared
+  behavior. A common proof interface makes them available independently of sharing (ADR 0023, ADR 0026).
 
 ## Consequences
 

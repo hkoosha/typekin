@@ -1,4 +1,4 @@
-//! Writes the traits for bitflags in the facet crate.
+//! Writes the traits for bitflags in the facet module.
 //!
 //! - `FlagEnum` is for the enum: `Perm::Read`.
 //! - `FlagSet` is for its values: `Perm::Read | Perm::Write`.
@@ -38,7 +38,7 @@ use crate::typ::bitflag::methods::{
 
 /// The path of the trait `Int` for primitives.
 fn int() -> TokenStream {
-    return quote! { crate::num::Int };
+    return quote! { crate::facet::num::Int };
 }
 
 /// The traits for the enum.
@@ -51,7 +51,7 @@ fn flag_enum(variant: Variant) -> TokenStream {
             where
                 Self::Value: [const] ::core::marker::Destruct,
                 <Self::Value as Typekin>::Error: [const] ::core::marker::Destruct,
-                <Self::Value as Typekin>::Raw: [const] crate::num::Int,
+                <Self::Value as Typekin>::Raw: [const] crate::facet::num::Int,
         };
     });
     let trait_doc =
@@ -176,7 +176,7 @@ fn flag_set(variant: Variant) -> TokenStream {
         from_bits: quote! {
             match Self::try_construct(bits) {
                 ::core::result::Result::Ok(it) => it,
-                ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_VALUE),
+                ::core::result::Result::Err(_) => crate::facet::fail(Self::FAILURE_VALUE),
             }
         },
         try_from_bits: built_ok(quote! { bits }),
@@ -374,7 +374,7 @@ impl Named for ParseFailure {
 assert_in_order!(ParseFailure::TABLE, 0);
 
 impl ParseFailure {
-    /// The name in the facet crate.
+    /// The name in the facet module.
     fn variant(self) -> Ident {
         let name = match self {
             Self::Empty => "Empty",
@@ -389,7 +389,7 @@ impl ParseFailure {
 /// written. Other spaces are an error.
 fn parse_body() -> TokenStream {
     let raw = quote! { <F::Value as Typekin>::Raw };
-    let int = quote! { <#raw as crate::num::Int> };
+    let int = quote! { <#raw as crate::facet::num::Int> };
     let [
         empty,
         invalid_hex,
@@ -437,7 +437,7 @@ fn parse_body() -> TokenStream {
                     }
                 };
 
-                bits = crate::num::Int::bit_or(bits, value);
+                bits = crate::facet::num::Int::bit_or(bits, value);
             }
         }
     };

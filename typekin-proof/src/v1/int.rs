@@ -9,7 +9,7 @@
 //! ranges, but it can run them to fill the table. So if there is a table, the
 //! proofs use it.
 
-use crate::vouch::Vouch;
+use crate::v1::vouch::Vouch;
 
 /// Any integer from `i128::MIN` to `u128::MAX`. No primitive type covers both
 /// ends, so the sign and the distance from zero are stored separately. Zero is
@@ -291,7 +291,7 @@ impl IntPiece {
 /// A set of integers, made of pieces.
 ///
 /// ```
-/// use typekin_proof::{IntForm, IntPiece};
+/// use typekin_proof::v1::{IntForm, IntPiece};
 ///
 /// // 1..=9 or 20..=29
 /// const TWO: IntForm = IntForm::new(&[
@@ -366,7 +366,7 @@ impl IntForm {
     }
 }
 
-/// What an integer type says about its values ([`IntKin`](crate::IntKin)).
+/// What an integer type says about its values ([`IntKin`](crate::v1::IntKin)).
 ///
 /// If the value field is public, these two can differ:
 ///

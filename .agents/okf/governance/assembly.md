@@ -18,9 +18,12 @@ sources:
 - Assembly fixtures may share one crate per target, opt-level and mode (stable or nightly, and `TYPEKIN_TEST_FLAGS`), one module per case. What they check runs through
   `#[inline(always)]` paths, which other cases in the same crate cannot inline differently: `alwaysinline` ignores
   caller count and cost, so how widely an `#[inline(always)]` helper is shared does not matter, and inline items are
-  copied into every codegen unit that uses them, so how the crate is split does not block inlining. A non-inline callee
-  shared across cases (core's `Option::expect` behind the facet crate's `fail`) can still be specialized differently batched
-  than alone; it changes both probes of a raw/wrapped pair alike, which `xscript/asm/asm_layout.py` reports as known.
+  copied into every codegen unit that uses them, so how the crate is split does not block inlining. Any other callee
+  shared across cases can still be inlined or specialized differently batched than alone. Keep such callees out of probes,
+  hand-written references included: write a range test as a pattern or as comparisons, not with
+  `RangeInclusive::contains`. The one that generated code needs, core's `Option::expect` behind the facet module's `fail`,
+  has its address taken in every fixture crate's `main`, so LLVM cannot build a message into it. A difference that changes
+  both probes of a raw/wrapped pair alike is reported by `xscript/asm/asm_layout.py` as known, every other one fails.
   LLVM can still merge identical probes of different cases into an alias or a jump, so each case declares its own types
   and gives its probes distinct bodies; merging is not disabled with compiler flags. Panic locations, anonymous
   constants, and local labels are numbered across the whole crate, so the comparison normalizes labels and relocations.
@@ -29,6 +32,8 @@ sources:
   default for AArch64 at opt-level z: it moves instruction sequences repeated anywhere in the crate into shared
   functions, and probes with distinct IR can still compile to the same instructions, so that combination builds one
   crate per case.
+- Give LLVM each bound in an `assert_unchecked` of its own. When it uses one that joins two with `&&` can depend on the
+  rest of the crate.
 - Keep assembly fixtures separate from the compile-pass and rejection fixture crates, and do not change them for
   unrelated work.
 

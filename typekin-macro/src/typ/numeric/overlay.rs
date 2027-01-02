@@ -72,7 +72,7 @@ pub(crate) enum Arithmetic {
     Saturating,
 }
 
-/// An arithmetic of the facet crate (ADR 0038). A type names one of them, and
+/// An arithmetic of the facet module (ADR 0038). A type names one of them, and
 /// gets its operators from there.
 #[testable(level = 1)]
 pub(crate) struct FacetArith {
@@ -81,7 +81,7 @@ pub(crate) struct FacetArith {
     arithmetic: Option<Arithmetic>,
 }
 
-/// Every arithmetic of the facet crate.
+/// Every arithmetic of the facet module.
 #[testable]
 const FACET_ARITHS: &[FacetArith] = &[
     FacetArith {
@@ -107,7 +107,7 @@ const FACET_ARITHS: &[FacetArith] = &[
 ];
 
 impl FacetArith {
-    /// The facet crate's name for `arithmetic`.
+    /// The facet module's name for `arithmetic`.
     pub(crate) fn of(arithmetic: Option<Arithmetic>) -> &'static Self {
         return FACET_ARITHS
             .iter()

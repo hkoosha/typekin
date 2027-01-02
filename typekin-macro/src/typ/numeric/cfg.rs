@@ -24,7 +24,7 @@ use syn::parse::{
 };
 #[cfg(test)]
 use testable::testable;
-use typekin_proof::internal::hot::Round;
+use typekin_proof::v1::internal::hot::Round;
 
 use crate::domain::float::MathProvider;
 use crate::domain::int_form::{
@@ -450,20 +450,20 @@ impl Cfg {
         );
     }
 
-    /// Whether `BITS` is on the type itself, and not in the facet crate.
+    /// Whether `BITS` is on the type itself, and not in the facet module.
     pub(crate) fn inherent_bits(&self) -> bool {
         return self.flags.has(NumericFlag::CoreBits)
             && !(self.facet_inline_bodies()
                 && self.konst_for(&[Konsts::Facet]));
     }
 
-    /// Whether the facet crate has the methods of `table`, and the flag that
+    /// Whether the facet module has the methods of `table`, and the flag that
     /// turns them on. Methods that must be `const` are also on the type itself.
     pub(crate) fn facet_forwards(
         &self,
         table: Table,
     ) -> Option<NumericFlag> {
-        // The facet crate's `FloatMath` needs its `CoreFloat`. If that is off,
+        // The facet module's `FloatMath` needs its `CoreFloat`. If that is off,
         // the methods stay on the type itself.
         if table == Table::FloatMath && !self.flags.has(NumericFlag::CoreFloat)
         {
@@ -474,7 +474,7 @@ impl Cfg {
             .then_some(flag);
     }
 
-    /// Whether `try_into_u8` and so on are in the facet crate. Its trait has
+    /// Whether `try_into_u8` and so on are in the facet module. Its trait has
     /// all of them, so the type must have all of them too. Bitflags have none
     /// to floats.
     pub(crate) fn facet_conversions(&self) -> bool {
@@ -488,14 +488,14 @@ impl Cfg {
             && !(self.facet_conversions() && self.konst_for(&[Konsts::Facet]));
     }
 
-    /// Whether `next` and its variants are in the facet crate. Its trait has
+    /// Whether `next` and its variants are in the facet module. Its trait has
     /// all three.
     pub(crate) fn facet_counter(&self) -> bool {
         return self.facet_inline_bodies()
             && self.flags.has(NumericFlag::Counter);
     }
 
-    /// Whether the code of the methods is in the facet crate. Not under
+    /// Whether the code of the methods is in the facet module. Not under
     /// `checked`, where they have other return types.
     fn facet_inline_bodies(&self) -> bool {
         return !self.wide.panic_at.fallible();

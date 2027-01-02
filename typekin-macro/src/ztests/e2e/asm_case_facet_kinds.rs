@@ -1,8 +1,8 @@
 //! Call the default facet's `FlagSet` methods explicitly, not their
 //! stable-const inherent counterparts. They must inline
 //! into the code a hand-written operation gives. Validation fails through
-//! the facet crate's `fail`, written out here; the probes that panic take their
-//! caller's location. Built in safe code, on primitive storage.
+//! the facet module's `fail`, written out here; the probes that panic take
+//! their caller's location. Built in safe code, on primitive storage.
 #![allow(
     clippy::unnecessary_literal_unwrap,
     reason = "raw probes are written as the generated code they are compared with"
@@ -23,7 +23,8 @@ pub enum SmallKind {
     High = 0b10,
 }
 
-/// `Option::expect`'s panic with `message`, as the facet crate's `fail` writes it.
+/// `Option::expect`'s panic with `message`, as the facet module's `fail` writes
+/// it.
 #[inline(always)]
 #[track_caller]
 fn fail(message: &'static str) -> ! {

@@ -763,7 +763,7 @@ mod __my_u32 {
 #[allow(unused_imports)]
 pub use __my_u32::MyU32;
 
-// Generic callers can use the facet crate in a constant, too.
+// Generic callers can use the facet module in a constant, too.
 const fn widen<T: [const] IntoU64>(value: T) -> u64 {
     return value.into_u64();
 }

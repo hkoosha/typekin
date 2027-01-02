@@ -28,8 +28,8 @@ use quote::{
     quote,
 };
 use testable::testable;
-use typekin_proof::IntValue;
-use typekin_proof::internal::closure::IntOp;
+use typekin_proof::v1::IntValue;
+use typekin_proof::v1::internal::closure::IntOp;
 
 use crate::machinery::lib::{
     Konsts,
@@ -930,7 +930,7 @@ impl OpSpec {
         return self.symbol.parse().expect("an operator symbol is a token");
     }
 
-    /// The trait `ApplyAdd` in the facet crate. It is for the value on the
+    /// The trait `ApplyAdd` in the facet module. It is for the value on the
     /// right side.
     pub(crate) fn apply_trait(&self) -> String {
         return format!("Apply{}", self.trait_name);

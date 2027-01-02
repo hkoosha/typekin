@@ -365,7 +365,7 @@ pub fn length(tag: &Tag) -> usize {
 };
 
 /// `Box<str>`, `Arc<str>`, and `&'static str` text over `alloc` (ADR 0031),
-/// a friend across owners, and the facet crate's `Text` over each.
+/// a friend across owners, and the facet module's `Text` over each.
 pub(crate) const TEXT_OWNERS: Case = Case {
     name: "text_owners_compile_for_a_no_std_alloc_consumer",
     source: r#"
@@ -584,7 +584,7 @@ pub fn carry<T: UnsignedIntNonConst>(it: T) -> (T, bool) {
 };
 
 /// The integer-backed type traits on stable, in a `no_std` crate: the forwards,
-/// the conversions, and the counter use the facet crate, the proofs use
+/// the conversions, and the counter use the facet module, the proofs use
 /// `typekin-proof`.
 pub(crate) const FACET_INT: Case = Case {
     name: "facet_integer_traits_compile_in_no_std_on_stable",
@@ -664,7 +664,7 @@ pub fn whole(ratio: Ratio) -> Option<u8> {
 };
 
 /// `FlagEnum` and `FlagSet` on stable, in a `no_std` crate: the text
-/// grammar and the iterators come from the facet crate.
+/// grammar and the iterators come from the facet module.
 pub(crate) const FACET_BITFLAG: Case = Case {
     name: "facet_bitflag_traits_compile_in_no_std_on_stable",
     source: r#"

@@ -475,7 +475,7 @@ impl Maker {
     }
 
     /// The traits such as `__AddRhs`, one for each operator with a right-hand
-    /// side. Only for operators that don't come from the facet crate
+    /// side. Only for operators that don't come from the facet module
     /// (`facet_operators`).
     fn make_rhs_traits(
         &self,
@@ -621,7 +621,7 @@ impl Maker {
         form: &SlotForm,
         out: &mut CheckedItems<'_>,
     ) {
-        // Then the facet crate has the code, see `facet_slot_group`.
+        // Then the facet module has the code, see `facet_slot_group`.
         let placement = self.slot_plan(operator, slot).placement;
         if placement == Placement::FacetDefault {
             return;
@@ -713,7 +713,7 @@ impl Maker {
             });
         };
         // One impl for every friend `T` would conflict with the ones in the
-        // facet crate. So each friend gets its own.
+        // facet module. So each friend gets its own.
         if self.facet_operators() && matches!(slot.rhs, RhsKind::Friend(_)) {
             let seal = self.ctx.friends.seal();
             for ty in self.rhs_types(slot) {
@@ -732,7 +732,7 @@ impl Maker {
         }
     }
 
-    /// The facet crate's trait for this right-hand side. `None` if the type
+    /// The facet module's trait for this right-hand side. `None` if the type
     /// doesn't use it for operators.
     fn facet_dispatch(
         &self,
@@ -747,10 +747,10 @@ impl Maker {
         return Some(facet.path(&format!("{name}Rhs"), rhs_ty));
     }
 
-    /// Whether the operators come from the facet crate (ADR 0038). Not for a
+    /// Whether the operators come from the facet module (ADR 0038). Not for a
     /// saturating type under `checked`: there only division can fail, so only
-    /// division returns a `Result`. In the facet crate, either all operators do
-    /// or none.
+    /// division returns a `Result`. In the facet module, either all operators
+    /// do or none.
     pub(crate) fn facet_operators(&self) -> bool {
         let cfg = &self.ctx.cfg;
         let saturating_reports = cfg.overlay.arithmetic()
@@ -885,7 +885,7 @@ impl Maker {
     }
 
     /// The name of the trait for everything that can be on the right of an
-    /// operator from the facet crate: one for arithmetic, and one for bit
+    /// operator from the facet module: one for arithmetic, and one for bit
     /// operators.
     fn eligibility(
         &self,
@@ -942,8 +942,8 @@ impl Maker {
         return out;
     }
 
-    /// Tells the facet crate for each operator whether to use its own code, the
-    /// code of this type, or nothing.
+    /// Tells the facet module for each operator whether to use its own code,
+    /// the code of this type, or nothing.
     fn facet_slot_group(
         &self,
         kind: OpKind,
@@ -1090,7 +1090,7 @@ impl Maker {
     ) -> (TokenStream, TokenStream) {
         let el = &self.el;
         let raw_fn = &self.ctx.raw_fn;
-        // The facet crate's `a + b` reads the raw value of `b` like that of a
+        // The facet module's `a + b` reads the raw value of `b` like that of a
         // friend.
         let same_slot = self.facet_operators()
             && OPS.iter().any(|operator| {
@@ -1418,7 +1418,7 @@ impl Maker {
         };
     }
 
-    /// Tells the facet crate how the operators of this type work: how they
+    /// Tells the facet module how the operators of this type work: how they
     /// calculate, whether they panic or return an error, and what they return
     /// (ADR 0038).
     pub(crate) fn make_facet_operators(
@@ -1482,7 +1482,7 @@ impl Maker {
         };
     }
 
-    /// What the operators return, for the facet crate: the type itself, the
+    /// What the operators return, for the facet module: the type itself, the
     /// plain number, or the result of your `produce` function.
     fn facet_produce(
         &self,
@@ -1527,7 +1527,7 @@ impl Maker {
     }
 
     /// The error that the operators return under `checked`, for the facet
-    /// crate.
+    /// module.
     fn facet_reported(
         &self,
         is_konst: bool,

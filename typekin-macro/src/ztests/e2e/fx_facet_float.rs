@@ -13,7 +13,7 @@ pub(crate) struct Ratio(f64);
 #[typekin::ieee_float]
 pub(crate) struct Reading(f64);
 
-/// `math = std`: the facet crate's float math, `std`'s functions included.
+/// `math = std`: the facet module's float math, `std`'s functions included.
 #[typekin::ieee_float(domain = 0.0..=1.0, math = std)]
 pub(crate) struct Fraction(f64);
 

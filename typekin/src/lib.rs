@@ -1,8 +1,8 @@
 //! Newtypes, capability protocols, and marker hierarchies.
 //!
 //! Import `typekin::prelude::*` for domain traits and facet methods.
-//! The macros come from `typekin-macro`; [`facet`] re-exports `typekin-facet`,
-//! the traits generated types implement. [`proof`] publishes the typed domains
+//! The macros come from `typekin-macro`; [`facet`] holds the traits generated
+//! types implement. [`proof`] publishes the typed domains
 //! and compile-time proof engines used by generated code.
 //! [`lit!`] makes a value from a constant and checks it at compile time.
 //!
@@ -38,18 +38,51 @@
 //! The first build after a clean MAY take longer, since the proc macro and
 //! its dependencies are optimized once.
 #![no_std]
+// A method of a primitive trait calls the primitive's own method of the same
+// name. If it found itself instead, it would never return.
+#![deny(unconditional_recursion)]
+#![cfg_attr(
+    feature = "nightly",
+    feature(
+        const_trait_impl,
+        const_convert,
+        const_destruct,
+        const_ops,
+        const_cmp,
+        core_float_math
+    )
+)]
 
-pub use typekin_facet as facet;
+// `std`'s float methods: the float math of the stable facet traits, and what
+// `::core::fNN::math` lacks.
+#[cfg(feature = "facet_std")]
+extern crate std;
+
+// `String`, for the `String` text traits (`TextString`, `TextEdit`).
+#[cfg(feature = "facet_alloc")]
+extern crate alloc;
+
+pub mod facet;
+#[cfg(feature = "nightly")]
+mod gen_nightly;
+#[cfg(feature = "nightly")]
+mod gen_num_nightly;
+#[cfg(not(feature = "nightly"))]
+mod gen_num_stable;
+#[cfg(not(feature = "nightly"))]
+mod gen_stable;
+
 pub use typekin_macro::*;
-pub use typekin_proof as proof;
-pub use typekin_proof::lit;
+pub use typekin_proof::v1 as proof;
+pub use typekin_proof::v1::lit;
 
 /// The domain traits, and the traits with the methods of typekin types.
 pub mod prelude {
-    pub use typekin_facet::prelude::*;
-    pub use typekin_proof::{
+    pub use typekin_proof::v1::{
         FloatKin,
         IntKin,
         TextKin,
     };
+
+    pub use crate::facet::prelude::*;
 }

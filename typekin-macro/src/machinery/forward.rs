@@ -18,7 +18,7 @@ use quote::{
     quote,
 };
 use testable::testable;
-use typekin_proof::internal::closure::{
+use typekin_proof::v1::internal::closure::{
     IntOp,
     Operand,
     OverflowPolicy,
@@ -320,7 +320,7 @@ pub(crate) enum FwdKonst {
 }
 
 impl CoreFwd {
-    /// Whether the trait in the facet crate can have it as `const`. What needs
+    /// Whether the trait in the facet module can have it as `const`. What needs
     /// more than `Setting` is left out.
     pub(crate) fn const_trait(&self) -> bool {
         return match self.konst {

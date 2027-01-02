@@ -4,16 +4,16 @@
 
 #[cfg(test)]
 mod steps {
-    use crate::internal::hot::Scale;
-    use crate::internal::int_within::{
+    use crate::v1::internal::hot::Scale;
+    use crate::v1::internal::int_within::{
         Verdict,
         subset,
     };
-    use crate::internal::rescale::{
+    use crate::v1::internal::rescale::{
         Hull,
         hull,
     };
-    use crate::{
+    use crate::v1::{
         IntPiece,
         IntValue,
     };
@@ -218,7 +218,7 @@ mod steps {
 /// The search relies on sorted pieces, so unsorted ones are rejected.
 #[cfg(test)]
 mod forms {
-    use crate::{
+    use crate::v1::{
         IntForm,
         IntPiece,
     };
@@ -251,8 +251,8 @@ mod forms {
 
 #[cfg(test)]
 mod missing_form {
-    use crate::IntDomain;
-    use crate::internal::rescale::source_hull;
+    use crate::v1::IntDomain;
+    use crate::v1::internal::rescale::source_hull;
 
     #[test]
     #[should_panic(expected = "cannot rescale: custom validation")]
@@ -266,8 +266,8 @@ mod missing_form {
 /// The smallest and the largest value of an integer type.
 #[cfg(test)]
 mod bounds {
-    use crate::internal::int_within::RawInt;
-    use crate::{
+    use crate::v1::internal::int_within::RawInt;
+    use crate::v1::{
         IntPiece,
         IntValue,
     };

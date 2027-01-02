@@ -36,11 +36,11 @@ use proc_macro2::{
     TokenStream,
 };
 use quote::quote;
-use typekin_proof::internal::int_within::{
+use typekin_proof::v1::internal::int_within::{
     self,
     Verdict,
 };
-use typekin_proof::{
+use typekin_proof::v1::{
     IntPiece,
     IntValue,
 };

@@ -22,8 +22,8 @@
 //!
 //! # The generated traits
 //!
-//! Each capability is a trait of the facet crate, and each friend implements the
-//! traits it has (ADR 0024). A private token keeps the friends of two types
+//! Each capability is a trait of the facet module, and each friend implements
+//! the traits it has (ADR 0024). A private token keeps the friends of two types
 //! apart. The function `of` accepts every type that implements `Make`. The seal
 //! is one more trait, which turns a friend into the primitive (the relation).
 
@@ -787,7 +787,7 @@ pub(crate) enum Reporting {
     Beside(TokenStream),
 }
 
-/// What a friend can have in the facet crate. There, `TryMake` is a trait of
+/// What a friend can have in the facet module. There, `TryMake` is a trait of
 /// its own, because `Make` doesn't always exist.
 #[derive(Clone, Copy)]
 pub(crate) enum Grant {
@@ -815,7 +815,7 @@ impl Grant {
     }
 }
 
-/// The traits of the facet crate (ADR 0038).
+/// The traits of the facet module (ADR 0038).
 #[derive(Clone)]
 pub(crate) struct FacetProtocol {
     /// A type of its own for each of your types. It keeps their friends apart,

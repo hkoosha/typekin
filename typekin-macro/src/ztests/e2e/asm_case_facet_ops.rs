@@ -2,10 +2,10 @@
 //! facet's `{Op}Rhs`, whose one impl combines the raw values by the
 //! type's `Arith`, finishes by its `Level`, and produces by its `Produce`.
 //! `raw_*` writes the same computation by hand; `wrapped_*` goes through
-//! the facet crate. The facet crate panics through `Option::expect` with the type's
-//! `FAILURE_*` constant (the facet crate's `fail`), written out here; the probes
-//! that panic take their caller's location (`#[track_caller]`). Built
-//! in safe code, on primitive storage (domains admitting
+//! the facet module. The facet module panics through `Option::expect` with the
+//! type's `FAILURE_*` constant (the facet module's `fail`), written out here;
+//! the probes that panic take their caller's location (`#[track_caller]`).
+//! Built in safe code, on primitive storage (domains admitting
 //! zero), so the probes compare the operators alone; once more with
 //! `nightly`, whose impls are `const`.
 #![allow(
@@ -47,7 +47,8 @@ pub struct OpsGauge(u8);
 #[typekin::integral(domain = ..=100, produce = u8)]
 pub struct OpsMark(u8);
 
-/// `Option::expect`'s panic with `message`, as the facet crate's `fail` writes it.
+/// `Option::expect`'s panic with `message`, as the facet module's `fail` writes
+/// it.
 #[inline(always)]
 #[track_caller]
 fn fail(message: &'static str) -> ! {
@@ -296,7 +297,7 @@ pub fn raw_facet_ops_friend_ge(
     return lhs >= rhs;
 }
 
-/// `PartialOrd<u16>` forwards `partial_cmp` to the facet crate's `Compare`;
+/// `PartialOrd<u16>` forwards `partial_cmp` to the facet module's `Compare`;
 /// `>=` is core's default.
 #[unsafe(no_mangle)]
 #[inline(never)]

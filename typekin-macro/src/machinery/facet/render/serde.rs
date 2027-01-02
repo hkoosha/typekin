@@ -1,4 +1,4 @@
-//! Writes the module `typekin::facet::serde`, for the feature `serde`.
+//! Writes the module `typekin::facet::serde`, for the feature `facet_serde`.
 //!
 //! Each type has its own small impls of `Serialize` and `Deserialize`. They
 //! call the functions in this module, which do the work. An error message is the
@@ -24,9 +24,9 @@ fn serde_module() -> TokenStream {
     let text = text_fns();
     let flags = flag_fns();
     return quote! {
-        /// The bodies of the Serde impls typekin generates (feature `serde`). A rejection is the type's message, `: `, and
+        /// The bodies of the Serde impls typekin generates (feature `facet_serde`). A rejection is the type's message, `: `, and
         /// what was read.
-        #[cfg(feature = "serde")]
+        #[cfg(feature = "facet_serde")]
         pub mod serde {
             use super::{
                 FlagEnum,
@@ -120,7 +120,7 @@ fn text_fns() -> TokenStream {
 
 /// The functions for bitflags: as names, or as a number.
 fn flag_fns() -> TokenStream {
-    let int = quote! { crate::num::Int };
+    let int = quote! { crate::facet::num::Int };
     let raw = quote! { <F::Value as Typekin>::Raw };
     let variants = SerdeRepr::items()
         .map(SerdeRepr::variant)

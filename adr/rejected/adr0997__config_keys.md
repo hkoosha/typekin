@@ -79,7 +79,7 @@ operation. In return the search for counterexamples and their rendering are gone
 ## `external`
 
 `external` was a flag of every family, on by default. It meant that the type takes its behavior from the traits of
-`typekin-facet`. `without = external` selected a third expansion mode, the inline mode:
+`typekin::facet`. `without = external` selected a third expansion mode, the inline mode:
 
 ```rust
 #[typekin::integral(domain = ..=100, without = external)]
@@ -88,7 +88,7 @@ struct Percent(u8);
 
 Everything was then generated for that one type: its methods, the bodies of its operators, a friend protocol of its own
 with private traits, `map`, the counter, the iterators and the text grammar of a bitflag, and the bodies of its Serde
-impls. The expansion named no item of `typekin-facet`. The crate could turn off typekin's Cargo feature `facet`, which
+impls. The expansion named no item of `typekin::facet`. The crate could turn off typekin's Cargo feature `facet`, which
 was on by default, and then needed only `typekin-proof` at compile time. All methods were inherent, so no caller had to
 import the prelude. A `checked_*` method existed only where the operation could fail or `checked_all` asked for it,
 while the shared traits always provide it. Generic code could not use such a type through the facet traits. Proofs
@@ -256,6 +256,6 @@ value type is `AccessValueError`, and the overlay stands on the enum, beside the
 
 ## Consequences
 
-`facet` is no longer a Cargo feature either: `typekin-facet` is always a dependency of `typekin`. `facet_std`,
+`facet` is no longer a Cargo feature either: `typekin::facet` is always part of `typekin`. `facet_std`,
 `facet_alloc` and `facet_serde` stay, because they decide which parts of `std`, `alloc` and Serde the traits use. A
 declaration that wrote one of these settings gets the same error as for any unknown name.

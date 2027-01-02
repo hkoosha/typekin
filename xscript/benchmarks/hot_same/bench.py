@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Runtime of `typekin_proof::internal::hot::same` against other ways to compare a
+"""Runtime of `typekin_proof::v1::internal::hot::same` against other ways to compare a
 text with a fixed one. `README.md` beside this file explains the question and
 the results.
 
@@ -7,7 +7,7 @@ the results.
     python3 xscript/benchmarks/hot_same/bench.py --toolchain nightly --levels 2
     python3 xscript/benchmarks/hot_same/bench.py --asm same_16 early_exit_16
 
-It builds `typekin-proof` of this checkout and `bench.rs` with plain `rustc`,
+It builds `bench.rs` against the `typekin-proof` of this checkout with cargo,
 under `target/hot_same/`. `--asm` prints the machine code of the named
 functions instead of timing them.
 """
@@ -15,43 +15,23 @@ functions instead of timing them.
 import argparse
 import re
 import subprocess
+import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
+sys.path.insert(0, str(HERE.parent))
+
+from hot_inline import compile_program
+
 WORK = ROOT / "target" / "hot_same"
 VARIANTS = ("early_exit", "same", "bytes", "eq")
 LISTS = {"5 short texts": "short", "2 long texts": "long"}
 
 
-def rustc(toolchain: str, level: str, *arguments: str) -> None:
-    command = ["rustc", f"+{toolchain}", "--edition=2024", f"-Copt-level={level}"]
-    subprocess.run([*command, "-Ccodegen-units=1", *arguments], check=True)
-
-
 def build(toolchain: str, level: str) -> tuple[Path, str]:
     """The benchmark's executable and its assembly."""
-    out = WORK / f"{toolchain}-{level}"
-    out.mkdir(parents=True, exist_ok=True)
-    library = out / "libtypekin_proof.rlib"
-    rustc(
-        toolchain,
-        level,
-        "--crate-type=rlib",
-        "--crate-name=typekin_proof",
-        f"-o{library}",
-        str(ROOT / "typekin-proof" / "src" / "lib.rs"),
-    )
-    executable = out / "bench"
-    assembly = out / "bench.s"
-    rustc(
-        toolchain,
-        level,
-        f"--extern=typekin_proof={library}",
-        f"--emit=link={executable},asm={assembly}",
-        str(HERE / "bench.rs"),
-    )
-    return executable, assembly.read_text()
+    return compile_program(HERE / "bench.rs", WORK / f"{toolchain}-{level}", level, toolchain)
 
 
 def body(assembly: str, symbol: str) -> list[str]:

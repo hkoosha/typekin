@@ -39,7 +39,7 @@ method lookup can make a call on an owned text move the value instead of borrowi
 
 The `nightly` feature is an exception, and it has exactly that cost. One crate enabling it moves every `konst`
 declaration of the build to the nightly mode, where more methods come from traits and the declaring crate needs Rust's
-feature gates. The facet library leaves little choice: its traits are either const or not, for the whole build. A level
+feature gates. The facet traits leave little choice: each is either const or not, for the whole build. A level
 on each declaration would protect a library only from a feature that its own nightly declarations need anyway, and a
 nightly build is a decision about the whole graph (ADR 0010). A library that must not change uses `without = konst`.
 
@@ -61,10 +61,9 @@ results support sharing across several workloads, not a uniform speedup or a cla
 
 ## Rejected alternatives
 
-- **An inline mode, in which a type carries all of its own methods and needs no facet library.** A library could avoid
-  one dependency and keep every method inherent. In return every operator, conversion, friend protocol and iterator
-  would exist twice in the generator, and each needs tests in both forms. That is not worth a dependency without runtime
-  cost.
+- **An inline mode, in which a type carries all of its own methods and needs no facet traits.** A library could keep
+  every method inherent. In return every operator, conversion, friend protocol and iterator would exist twice in the
+  generator, and each needs tests in both forms. The shared traits have no runtime cost, so that is not worth it.
 - **Selection of sharing by a Cargo feature.** Another library's feature request could change method resolution in a
   declaration that did not opt in.
 - **No mode selected by a feature, const sharing included.** Each declaration then writes its own nightly level. That

@@ -14,7 +14,7 @@ use typekin::facet::{
     UnsignedCoreMathNonConst,
 };
 
-/// Validated: the facet crate's default methods validate every `Self` result.
+/// Validated: the facet module's default methods validate every `Self` result.
 #[typekin::integral(
     domain = 1..=1000,
     overlay = core_overflow,
@@ -74,7 +74,7 @@ pub(crate) fn to_u64<T: IntoU64>(it: T) -> u64 {
     return it.into_u64();
 }
 
-/// `try_into_u8` through the facet crate alone.
+/// `try_into_u8` through the facet module alone.
 pub(crate) fn to_u8<T: TryIntoPrim>(it: T) -> Result<u8, ()> {
     return it.try_into_u8();
 }

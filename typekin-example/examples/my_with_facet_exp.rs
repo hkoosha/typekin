@@ -5892,7 +5892,7 @@ use __frame::Frame;
 #[allow(unused_imports)]
 use __frame::FrameValues;
 
-/// Any typekin type from its raw value, through the facet crate alone.
+/// Any typekin type from its raw value, through the facet module alone.
 fn parse<T: Nominal<Raw = u16>>(text: &str) -> Option<T> {
     let raw = text.parse().ok()?;
     return T::try_construct(raw).ok();

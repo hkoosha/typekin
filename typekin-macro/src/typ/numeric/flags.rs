@@ -89,16 +89,16 @@ impl NumericFlag {
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub(crate) enum NumericName {
     /// The trait of everything that can be on the right of an operator, such as
-    /// `__AddRhs`. Only for operators that don't come from the facet crate.
+    /// `__AddRhs`. Only for operators that don't come from the facet module.
     RhsTrait(Op),
-    /// The same for all arithmetic operators from the facet crate.
+    /// The same for all arithmetic operators from the facet module.
     MathRhs,
-    /// The same for all bit operators from the facet crate.
+    /// The same for all bit operators from the facet module.
     BitRhs,
-    /// An empty type that shows which type a friend of the facet crate's traits
-    /// belongs to (ADR 0038).
+    /// An empty type that shows which type a friend of the facet module's
+    /// traits belongs to (ADR 0038).
     Token,
-    /// An empty type that calls your `produce` function for the facet crate.
+    /// An empty type that calls your `produce` function for the facet module.
     Producer,
     /// `make`
     MakeFn,

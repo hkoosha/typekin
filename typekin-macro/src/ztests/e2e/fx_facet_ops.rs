@@ -10,7 +10,7 @@ const impl From<Big> for u16 {
 }
 
 /// Primitive arithmetic over a domain, with a primitive friend: every
-/// operator dispatches through the facet crate's `{Op}Rhs`.
+/// operator dispatches through the facet module's `{Op}Rhs`.
 #[typekin::integral(
     domain = ..=1000,
     friend = Math for u8,
@@ -18,11 +18,11 @@ const impl From<Big> for u16 {
 )]
 pub(crate) struct Level(u16);
 
-/// Signed: `Neg` and the shifts through the facet crate's `Unary` and `Shift`.
+/// Signed: `Neg` and the shifts through the facet module's `Unary` and `Shift`.
 #[typekin::integral(domain = -100..=100)]
 pub(crate) struct Offset(i16);
 
-/// The `wrapping` overlay: the facet crate's `Wrapping` arithmetic.
+/// The `wrapping` overlay: the facet module's `Wrapping` arithmetic.
 #[typekin::wrapping]
 pub(crate) struct Ring(u8);
 
@@ -42,7 +42,7 @@ pub(crate) struct Clamp(u8);
 #[typekin::ieee_float(domain = 0.0..=1.0)]
 pub(crate) struct Share(f64);
 
-/// Under `checked`, operators report through the facet crate's `Reports`.
+/// Under `checked`, operators report through the facet module's `Reports`.
 #[typekin::integral(domain = 1..=100, overlay = checked)]
 pub(crate) struct Gauge(u8);
 
@@ -82,7 +82,7 @@ impl Source {
     }
 }
 
-/// A text friend through the facet crate's `Make` and `TryMake`.
+/// A text friend through the facet module's `Make` and `TryMake`.
 #[typekin::text(
     domain = {"draft", "published"},
     mapped = Make for Source::into_string(Source),
@@ -96,7 +96,7 @@ pub(crate) struct Status(String);
 )]
 pub(crate) struct AnyStatus(String);
 
-/// A bitflag root whose `|` dispatches through the facet crate's `Bit`.
+/// A bitflag root whose `|` dispatches through the facet module's `Bit`.
 #[typekin::bitflag(repr = u8, friend = Bit for u8)]
 pub(crate) enum Access {
     Read = 0b01,

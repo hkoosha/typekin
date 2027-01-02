@@ -13,7 +13,7 @@ use quote::{
     quote,
 };
 use testable::testable;
-use typekin_proof::internal::closure::{
+use typekin_proof::v1::internal::closure::{
     Operand,
     Question,
 };
@@ -97,9 +97,9 @@ pub(crate) enum OpRef<'a> {
 pub(crate) enum Placement {
     /// In the type's own impls.
     Inline,
-    /// In the facet crate. The type uses the shared code as it is.
+    /// In the facet module. The type uses the shared code as it is.
     FacetDefault,
-    /// The type uses the facet crate's trait, but with its own code. For
+    /// The type uses the facet module's trait, but with its own code. For
     /// example because a proof shows that a check can be skipped.
     FacetOverride,
 }
@@ -148,7 +148,7 @@ impl Maker {
     }
 
     /// Where `next` and its variants are. They stay on the type itself if they
-    /// are `const` there but can't be in the facet crate.
+    /// are `const` there but can't be in the facet module.
     pub(crate) fn counter_placement(
         &self,
         site: Site,
@@ -179,10 +179,10 @@ impl Maker {
             check_free: self.has_check_free(operator, slot),
         };
         // The type uses its own code if it may skip a check. That includes
-        // saturation, whose results are always valid. If the facet crate
+        // saturation, whose results are always valid. If the facet module
         // checked them again, the compiler would not always remove that check.
         // The type also uses its own code to return a named error, because
-        // going through the facet crate's `Option` is slower
+        // going through the facet module's `Option` is slower
         // (`asm_case_error`).
         let named_error =
             self.ctx.error.is_some() && self.ctx.cfg.wide.panic_at.fallible();

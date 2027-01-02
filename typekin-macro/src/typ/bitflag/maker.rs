@@ -601,7 +601,7 @@ impl Maker {
     }
 
     /// Whether the methods are written into both types. Otherwise they only
-    /// come from the traits of the facet crate. On stable, a trait can't have
+    /// come from the traits of the facet module. On stable, a trait can't have
     /// `const` functions, so there they are written too.
     fn inline_values(&self) -> bool {
         return self.konst.value.is_some()
@@ -850,7 +850,7 @@ impl Maker {
         return (Some(impls), parse_error);
     }
 
-    /// `Serialize` and `Deserialize` for both types. The facet crate does the
+    /// `Serialize` and `Deserialize` for both types. The facet module does the
     /// work.
     fn ekran_serde(&self) -> TokenStream {
         let Some(repr) = self.cfg.serde
@@ -1269,7 +1269,7 @@ impl Maker {
 
     // ---------------------------------
 
-    /// The traits of the facet crate for both types.
+    /// The traits of the facet module for both types.
     fn make_facet_flags(&self) -> TokenStream {
         let ty = &self.ty;
         let vl = &self.vl;
@@ -1342,7 +1342,7 @@ impl Maker {
             .iter()
             .map(|friend| self.protocol_friend(friend))
             .vec();
-        // The traits of the facet crate need the value type here.
+        // The traits of the facet module need the value type here.
         let target = &self.vl;
         let proofs = self.friend_proofs();
         let protocol = emit_protocol(Protocol {
@@ -1377,7 +1377,7 @@ impl Maker {
             .collect();
     }
 
-    /// The facet crate's traits for the friends of the enum. They have their
+    /// The facet module's traits for the friends of the enum. They have their
     /// own token, so that they are not mixed up with the friends of the value
     /// type (ADR 0038).
     fn root_facet(&self) -> FacetProtocol {

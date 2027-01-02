@@ -8712,7 +8712,7 @@ impl FloatMathNonConst for f64 {
     }
 }
 /// The float math only `std` has: powers, logarithms, and the trigonometric functions.
-#[cfg(feature = "std")]
+#[cfg(feature = "facet_std")]
 pub trait FloatMathStd: FloatMath {
     fn powf(
         self,
@@ -8751,7 +8751,7 @@ pub trait FloatMathStd: FloatMath {
     fn atanh(self) -> Self;
     fn sin_cos(self) -> (Self, Self);
 }
-#[cfg(feature = "std")]
+#[cfg(feature = "facet_std")]
 impl FloatMathStd for f32 {
     #[inline(always)]
     fn powf(
@@ -8862,7 +8862,7 @@ impl FloatMathStd for f32 {
         return (&self).sin_cos();
     }
 }
-#[cfg(feature = "std")]
+#[cfg(feature = "facet_std")]
 impl FloatMathStd for f64 {
     #[inline(always)]
     fn powf(

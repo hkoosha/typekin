@@ -1,5 +1,5 @@
-//! Generic code over the facet crate's primitive layer: inside these functions,
-//! a method can only be the layer's, never the primitive's own.
+//! Generic code over the facet module's primitive layer: inside these
+//! functions, a method can only be the layer's, never the primitive's own.
 
 use core::cmp::Ordering;
 use core::num::FpCategory;

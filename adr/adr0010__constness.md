@@ -76,7 +76,7 @@ validation of named flags. Nor does it give up unstable facilities unrelated to 
   level multiplies the combinations to test and explain.
 - **Nightly constness chosen per declaration, with a separate flag for other unstable facilities.** A type may need one
   without the other, and no other crate can change its choice. But a declaration cannot use either without a nightly
-  compiler and the feature of the facet crate, so the same decision is written three times. `without = konst` and the
+  compiler and typekin's feature `nightly`, so the same decision is written three times. `without = konst` and the
   name of the facility still separate the two.
 - **A `read` level.** A read need not be free of validation. Extracting a packed field, for example, can run its type's
   validator (ADR 0029). Exempting user code would define a different axis from compiler compatibility.

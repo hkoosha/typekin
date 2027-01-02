@@ -15,19 +15,19 @@ categories.workspace = true
 [features]
 # Generated code may use what only a nightly compiler has: `const` traits, the
 # `step` and `pattern_storage` overlays, and `math = core`.
-nightly = ["typekin-macro/nightly", "typekin-facet/nightly"]
-# The facet crate's float math from `std`: `float_math` on stable, `math = std`.
-facet_std = ["typekin-facet/std"]
-# The facet crate's `String` text traits, `TextString` and `TextEdit`, for a
-# `String` `text`.
-facet_alloc = ["typekin-facet/alloc"]
-# The facet crate's Serde helpers, for `overlay = serde`.
-facet_serde = ["typekin-facet/serde"]
+nightly = ["typekin-macro/nightly"]
+# The facet traits' float math from `std`: `float_math` on stable, `math = std`.
+facet_std = ["facet_alloc"]
+# The `String` text traits, `TextString` and `TextEdit`, for a `String` `text`.
+facet_alloc = []
+# `typekin::facet::serde`: the bodies of generated Serde impls, for
+# `overlay = serde`.
+facet_serde = ["dep:serde"]
 
 [dependencies]
 typekin-macro.workspace = true
 typekin-proof.workspace = true
-typekin-facet.workspace = true
+serde = { version = "1", default-features = false, optional = true }
 
 # Doctests run only with `just test-doc`, not with every `cargo test`.
 [lib]

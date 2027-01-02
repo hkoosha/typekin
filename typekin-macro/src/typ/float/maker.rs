@@ -30,13 +30,13 @@ use syn::{
     LifetimeParam,
     Path,
 };
-use typekin_proof::internal::float_within::{
+use typekin_proof::v1::internal::float_within::{
     FloatSet,
     FloatVerdict,
     float_from_float,
     float_from_int,
 };
-use typekin_proof::{
+use typekin_proof::v1::{
     FloatFlags,
     FloatKind,
     IntDomain,

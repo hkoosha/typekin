@@ -35,7 +35,7 @@ pub(crate) static LITERAL_PROVIDER_CRATE: LazyLock<PathBuf> =
     });
 
 /// A consumer of the defaults on stable Rust: no typekin feature but the facet
-/// crate's `String` traits. Depends on `literal_provider`, a sibling fixture directory.
+/// module's `String` traits. Depends on `literal_provider`, a sibling fixture directory.
 pub(crate) const LITERAL_CONSUMER: Fixture = Fixture {
     name: "literal_consumer",
     toolchain: Toolchain::Stable,
@@ -195,7 +195,7 @@ pub const NARROW: u8 = narrow(300_u16);
 "#,
 };
 
-/// The facet crate's `map` and `try_map` in constants, with `const` closures.
+/// The facet module's `map` and `try_map` in constants, with `const` closures.
 pub(crate) const FACET_MAP_CONST: Case = Case {
     name: "facet_map_is_const_with_nightly",
     source: r#"
@@ -214,7 +214,7 @@ pub const TOO_MANY: bool = THREE.try_map(const |it| it + 8).is_err();
 "#,
 };
 
-/// Operators, checked forms and friends dispatched through the facet crate in
+/// Operators, checked forms and friends dispatched through the facet module in
 /// constants.
 pub(crate) const FACET_OPS_CONST: Case = Case {
     name: "facet_operators_are_const_with_nightly",

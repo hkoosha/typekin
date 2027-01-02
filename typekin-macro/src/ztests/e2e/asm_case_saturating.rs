@@ -5,11 +5,8 @@
 //! every opt-level. With `TYPEKIN_TEST_FLAGS=unsafe__always_required` (`SATURATING`), the
 //! reads of the automatic enum storage tell LLVM the domain, which `raw_*_assumed`
 //! assumes: equal from opt-level 2; below, LLVM keeps the storage's write
-//! test of the clamped result.
-#![allow(
-    clippy::manual_range_contains,
-    reason = "raw probes are written as the generated code they are compared with"
-)]
+//! test of the clamped result. Each bound is an assumption of its own: when LLVM
+//! uses one that joins two with `&&` depends on the rest of the crate.
 
 use core::hint::assert_unchecked;
 
@@ -68,9 +65,15 @@ pub extern "C" fn raw_saturating_volume_add_assumed(
     rhs: u8,
 ) -> u8 {
     // SAFETY: the caller passes values in `1..=100`.
-    unsafe { assert_unchecked(lhs >= 1 && lhs <= 100) };
+    unsafe {
+        assert_unchecked(lhs >= 1);
+        assert_unchecked(lhs <= 100);
+    };
     // SAFETY: as above.
-    unsafe { assert_unchecked(rhs >= 1 && rhs <= 100) };
+    unsafe {
+        assert_unchecked(rhs >= 1);
+        assert_unchecked(rhs <= 100);
+    };
     return clamp_u8(lhs.saturating_add(rhs), 1, 100);
 }
 
@@ -90,9 +93,15 @@ pub extern "C" fn raw_saturating_volume_mul_assumed(
     rhs: u8,
 ) -> u8 {
     // SAFETY: the caller passes values in `1..=100`.
-    unsafe { assert_unchecked(lhs >= 1 && lhs <= 100) };
+    unsafe {
+        assert_unchecked(lhs >= 1);
+        assert_unchecked(lhs <= 100);
+    };
     // SAFETY: as above.
-    unsafe { assert_unchecked(rhs >= 1 && rhs <= 100) };
+    unsafe {
+        assert_unchecked(rhs >= 1);
+        assert_unchecked(rhs <= 100);
+    };
     return clamp_u8(lhs.saturating_mul(rhs), 1, 100);
 }
 
@@ -130,9 +139,15 @@ pub extern "C" fn raw_saturating_balance_add_assumed(
     rhs: i16,
 ) -> i16 {
     // SAFETY: the caller passes values in `-50..=50`.
-    unsafe { assert_unchecked(lhs >= -50 && lhs <= 50) };
+    unsafe {
+        assert_unchecked(lhs >= -50);
+        assert_unchecked(lhs <= 50);
+    };
     // SAFETY: as above.
-    unsafe { assert_unchecked(rhs >= -50 && rhs <= 50) };
+    unsafe {
+        assert_unchecked(rhs >= -50);
+        assert_unchecked(rhs <= 50);
+    };
     return clamp_i16(lhs.saturating_add(rhs), -50, 50);
 }
 
@@ -152,9 +167,15 @@ pub extern "C" fn raw_saturating_balance_mul_assumed(
     rhs: i16,
 ) -> i16 {
     // SAFETY: the caller passes values in `-50..=50`.
-    unsafe { assert_unchecked(lhs >= -50 && lhs <= 50) };
+    unsafe {
+        assert_unchecked(lhs >= -50);
+        assert_unchecked(lhs <= 50);
+    };
     // SAFETY: as above.
-    unsafe { assert_unchecked(rhs >= -50 && rhs <= 50) };
+    unsafe {
+        assert_unchecked(rhs >= -50);
+        assert_unchecked(rhs <= 50);
+    };
     return clamp_i16(lhs.saturating_mul(rhs), -50, 50);
 }
 

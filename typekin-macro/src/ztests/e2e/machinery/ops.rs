@@ -143,7 +143,7 @@ pub const DOMAIN_INT_WRITTEN: &[Operation] = &[
 /// `8..10 | 2..=4` as written, which typekin sorts into `2..=4 | 8..10`.
 ///
 /// Opt-level 3 is an exception: typekin has 8 instructions there and the written
-/// condition 7. Both tests are two intervals joined by `||`, but LLVM 23 treats
+/// condition 7. Both test two intervals one after the other, but LLVM 23 treats
 /// the two orders differently. It turns the written one into a `switch` over
 /// the five values and that into one bit test (`0x31c >> it`). In the sorted
 /// one it first joins both comparisons with an `or`, and then no branch is left
@@ -892,7 +892,7 @@ pub const STORAGE_MATCH_OPERATIONS: &[Operation] = &[
     ),
 ];
 
-/// The facet crate's default methods and a proven override equal
+/// The facet module's default methods and a proven override equal
 /// the hand-written check and operation.
 pub const FACET_INT_OPERATIONS: &[Operation] = &[
     Operation::new(
@@ -989,7 +989,7 @@ pub const FACET_KINDS_OPERATIONS: &[Operation] = &[
     ),
 ];
 
-/// The operators (ADR 0038): the facet crate's `{Op}Rhs` per
+/// The operators (ADR 0038): the facet module's `{Op}Rhs` per
 /// arithmetic, level, and output equals the hand-written operation and
 /// check at every opt-level.
 pub const FACET_OPS_OPERATIONS: &[Operation] = &[
@@ -1046,7 +1046,7 @@ pub const FACET_OPS_OPERATIONS: &[Operation] = &[
 ];
 
 /// `Reports` (the `checked` overlay): equal at opt-levels 1, s, and z; at 2
-/// and 3 the MIR inliner leaves the facet crate's layers in a shape for which
+/// and 3 the MIR inliner leaves the facet module's layers in a shape for which
 /// LLVM selects a `cmov` where the hand-written code branches (ADR 0040).
 pub const FACET_OPS_REPORTED_OPERATIONS: &[Operation] = &[
     Operation::new(

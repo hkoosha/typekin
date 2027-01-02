@@ -145,7 +145,7 @@ pub(crate) const REJECTED: bool = StaticTag::try_make("FTP").is_err();
 /// The empty `&'static str` text in a constant.
 pub(crate) const BLANK: StaticNote = StaticNote::EMPTY;
 
-/// The facet crate's traits over each owner.
+/// The facet module's traits over each owner.
 #[typekin::text(len = 1..=8)]
 pub(crate) struct FacetString(String);
 
@@ -158,7 +158,7 @@ pub(crate) struct FacetArc(Arc<str>);
 #[typekin::text(len = 1..=8)]
 pub(crate) struct FacetStatic(&'static str);
 
-/// The length of any text, through the facet crate's `Text` alone.
+/// The length of any text, through the facet module's `Text` alone.
 pub(crate) fn facet_length<T: typekin::facet::Text>(it: &T) -> usize {
     return it.len();
 }

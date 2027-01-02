@@ -1,7 +1,7 @@
-//! The traits of the facet crate for methods such as `count_ones`.
+//! The traits of the facet module for methods such as `count_ones`.
 //!
 //! `forward.rs` has a table with all methods that are passed on to the
-//! primitive. In the facet crate, there are two traits for them:
+//! primitive. In the facet module, there are two traits for them:
 //!
 //! 1. One for primitives, in `typekin::facet::num`: `Int` has `count_ones`, and
 //!    `u8` implements it.
@@ -9,7 +9,7 @@
 //!    the primitive.
 //!
 //! This file says which method belongs to which traits. Both the generator of
-//! the facet crate and the macro read it.
+//! the facet module and the macro read it.
 //!
 //! There is not just one pair of traits, because a type doesn't get all
 //! methods. Some are only for signed integers, some need `math = std`. And if a
@@ -36,7 +36,7 @@ use crate::machinery::values::{
     OpKind,
 };
 
-/// Two groups of operators, and the traits of the facet crate for them. Each
+/// Two groups of operators, and the traits of the facet module for them. Each
 /// trait has an associated type for every operator of its group, in the order of
 /// `OPS`.
 pub(crate) const SLOT_GROUPS: [(OpKind, &str); 2] = [
@@ -44,7 +44,7 @@ pub(crate) const SLOT_GROUPS: [(OpKind, &str); 2] = [
     (OpKind::Bitwise, "BitSlots"),
 ];
 
-/// Which operators a type takes from the facet crate.
+/// Which operators a type takes from the facet module.
 #[derive(Clone, Copy, Default, PartialEq, Eq)]
 pub(crate) struct MathOps {
     /// Whether `-` and `!` come from there.
@@ -157,7 +157,7 @@ enum Provider {
     /// From `core`, so they always exist.
     Core,
     /// From `core::f64::math` in nightly. In stable Rust from `std`, so the
-    /// facet crate needs its feature `std`.
+    /// trait needs `typekin`'s feature `facet_std`.
     Math,
     /// Always from `std`.
     Std,
@@ -558,7 +558,7 @@ const ROW_TRAITS: &[RowTrait] = &[
     },
 ];
 
-/// Something that a type can take from the facet crate, or write itself. There
+/// Something that a type can take from the facet module, or write itself. There
 /// is one for each trait and not for each table, because a proof can replace
 /// the methods of only one trait.
 #[derive(Clone, Copy)]
@@ -609,7 +609,7 @@ pub(crate) fn core_slots() -> impl Iterator<Item = CoreSlot> {
     .chain(rows);
 }
 
-/// Which of them a type takes from the facet crate, in the order of
+/// Which of them a type takes from the facet module, in the order of
 /// [`core_slots`].
 #[derive(Default, PartialEq, Eq)]
 pub(crate) struct CoreOps(pub(crate) [bool; CORE_COUNT]);
@@ -627,7 +627,7 @@ impl CoreOps {
     }
 }
 
-/// Short names for common selections. The facet crate declares them, and the
+/// Short names for common selections. The facet module declares them, and the
 /// generated code uses them.
 pub(crate) static CORE_ALIASES: LazyLock<[(&str, CoreOps); 5]> =
     LazyLock::new(|| {
@@ -736,7 +736,7 @@ impl RowTrait {
             .flat_map(move |it| self.rows_of(it.table));
     }
 
-    /// Whether the facet crate needs its feature `std` for it.
+    /// Whether the trait needs `typekin`'s feature `facet_std`.
     #[cfg_attr(not(test), allow(dead_code))]
     #[testable]
     fn needs_std(

@@ -91,7 +91,7 @@ pub struct Header {
 "#;
 
 /// The functions of `typekin-proof` that rustc emits for [`CONSUMER`], by path
-/// within the crate, without and with the `nightly` feature. A function that
+/// within `typekin::proof`, without and with the `nightly` feature. A function that
 /// runs only in constants is never emitted.
 pub(crate) static EMITTED: LazyLock<BTreeSet<String>> = LazyLock::new(|| {
     let mut functions = emitted("hot_functions", &["facet_std"], "");
@@ -153,15 +153,15 @@ fn emitted(
     return items.into_iter().filter_map(proof_function).collect();
 }
 
-/// The path within `typekin-proof` of a listed function, without generic
+/// The path within `typekin::proof` of a listed function, without generic
 /// arguments: `internal::hot::rescale`. `None` for a function of another crate,
 /// which includes a consumer's impl of a proof trait.
 fn proof_function(item: &str) -> Option<String> {
     let (path, _) = item.split_once(" @@ ").unwrap_or((item, ""));
-    // An impl for a proof type: `<typekin_proof::IntValue as Clone>::clone`.
+    // An impl for a proof type: `<typekin::proof::IntValue as Clone>::clone`.
+    // Rustc names an item by the path through which the consumer sees it.
     let path = path.strip_prefix('<').unwrap_or(path);
-    let path = path.strip_prefix("typekin::").unwrap_or(path);
-    let path = path.strip_prefix("typekin_proof::")?;
+    let path = path.strip_prefix("typekin::proof::")?;
     let mut depth = 0;
     let mut plain = String::new();
     for it in path.chars() {
@@ -180,7 +180,7 @@ pub(crate) const HOT: &str = "internal::hot::";
 
 /// The names of the functions that module defines.
 pub(crate) fn hot_functions() -> BTreeSet<&'static str> {
-    return include_str!("../../../../typekin-proof/src/internal/hot.rs")
+    return include_str!("../../../../typekin-proof/src/v1/internal/hot.rs")
         .lines()
         .filter(|it| !it.trim_start().starts_with("//"))
         .filter_map(|it| it.split_once("fn "))

@@ -31,7 +31,8 @@ sources:
   `#[path]` module) requires the user's approval. The approved levels are `src/typ/` with its `bitflag/`, `float/`,
   `numeric/`, `packed/`, and `text/`, `src/typing/`, `src/domain/`, `src/machinery/` with its `facet/` and that
   one's `render/`, and `src/ztests/`, which holds the tests: `unit/` of `t_*.rs` files, and `e2e/` with its `machinery/`
-  directory of helper modules (tests and fixtures stay directly in `src/ztests/e2e`). Inline test modules inside
+  directory of helper modules (tests and fixtures stay directly in `src/ztests/e2e`). In `typekin-proof`, all of these
+  are `src/v1/` with its `internal/` and `ztests/`; its `mod.rs` also re-exports the public API. Inline test modules inside
   `test_*.rs` files and inline `mod name { … }` blocks that `fx_*.rs` files use as scopes for declarations under test
   (privacy, paths, `scope = …`) are not levels of the tree.
 - A `mod.rs` holds only module declarations (with their attributes) and comments. A directory's own code lives in a

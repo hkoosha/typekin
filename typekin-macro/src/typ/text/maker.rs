@@ -904,7 +904,7 @@ impl TextMaker {
         return quote! { return #checked; };
     }
 
-    /// The traits of the facet crate.
+    /// The traits of the facet module.
     fn make_facet(&self) -> TokenStream {
         let ty = &self.ty;
         let ty_string = &self.ty_string;
@@ -1094,7 +1094,7 @@ impl TextMaker {
         };
     }
 
-    /// Whether the traits of the facet crate can be used in constants.
+    /// Whether the traits of the facet module can be used in constants.
     fn facet_konst(&self) -> bool {
         return self.cfg.konst_for(&[Konsts::Facet])
             && self.access_konst()
@@ -1121,8 +1121,8 @@ impl TextMaker {
         return self.owner.const_read(self.cfg.konst);
     }
 
-    /// The methods that only read, if they can be `const` but the facet crate's
-    /// traits can't.
+    /// The methods that only read, if they can be `const` but the facet
+    /// module's traits can't.
     fn make_reads(&self) -> TokenStream {
         if !self.access_konst() || self.facet_konst() {
             return TokenStream::new();
@@ -1604,7 +1604,7 @@ impl TextMaker {
         };
     }
 
-    /// The facet crate's traits for friends (ADR 0038).
+    /// The facet module's traits for friends (ADR 0038).
     fn facet(&self) -> FacetProtocol {
         return FacetProtocol {
             token: self.names.get(TextName::Token),
@@ -1991,7 +1991,7 @@ impl TextMaker {
     /// `Serialize` and `Deserialize`. A `&'static str` can only be written.
     fn make_serde(&self) -> TokenStream {
         let ty = &self.ty;
-        // The facet crate can write a text. Reading is here, because the text
+        // The facet module can write a text. Reading is here, because the text
         // has to be checked.
         let serde = facet_item("serde");
         let serialized = self.cfg.has(TextFlag::Serialize).then(|| {

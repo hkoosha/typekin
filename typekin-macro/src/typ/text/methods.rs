@@ -1,10 +1,10 @@
 //! The methods of a text type, such as `as_str`, `len` and `try_push`.
 //!
-//! They are traits in the facet crate (ADR 0038). Some of them are also written
-//! into your own type: those that read, because only there they can be `const` on
-//! stable, and `try_push` and `try_push_str`, if they can check only what they
-//! add. So they are written once here, and `TextReads` and `TextSite` say what
-//! differs.
+//! They are traits in the facet module (ADR 0038). Some of them are also
+//! written into your own type: those that read, because only there they can be
+//! `const` on stable, and `try_push` and `try_push_str`, if they can check only
+//! what they add. So they are written once here, and `TextReads` and `TextSite`
+//! say what differs.
 //!
 //! An edit such as `try_push` takes the text, changes the string, and checks it
 //! again. If the result is not valid, you get an error, and the old text is
@@ -28,7 +28,7 @@ use crate::machinery::lib::{
 use crate::machinery::names::generated;
 use crate::machinery::values::FnName;
 
-/// The methods in groups. Each group is a trait in the facet crate.
+/// The methods in groups. Each group is a trait in the facet module.
 #[derive(Clone, Copy, Eq, PartialEq)]
 pub(crate) enum TextGroup {
     /// `as_str`.
@@ -109,7 +109,7 @@ impl TextSite {
     }
 
     /// Only `try_push` and `try_push_str`. A type can write them itself if it has
-    /// a faster way than the facet crate.
+    /// a faster way than the facet module.
     pub(crate) fn appends(&self) -> TokenStream {
         let mut out = TokenStream::new();
         self.edit(
@@ -131,7 +131,7 @@ impl TextSite {
         return out;
     }
 
-    /// All edits. Only the facet crate has them.
+    /// All edits. Only the facet module has them.
     #[cfg(test)]
     pub(crate) fn edits(&self) -> TokenStream {
         let take = &self.take;
@@ -226,7 +226,7 @@ impl TextSite {
 }
 
 /// The methods that only read. They have their own type, because they can be
-/// `const` on stable, where the type has them besides the facet crate.
+/// `const` on stable, where the type has them besides the facet module.
 pub(crate) struct TextReads<'a> {
     pub(crate) read: &'a TokenStream,
     pub(crate) text: &'a TokenStream,

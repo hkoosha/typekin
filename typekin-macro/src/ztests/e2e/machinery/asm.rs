@@ -908,6 +908,11 @@ panic = "abort"
 
 /// One module per case, and a `main` running the case its first argument
 /// names.
+///
+/// `main` also takes the address of `Option::expect`, through which generated
+/// code panics. If all calls of a crate pass the same message, LLVM builds it
+/// into the function and the calls pass nothing. Then a probe would depend on
+/// the other cases in its crate. A function whose address is taken stays as it is.
 fn main_source(cases: &[&AsmCase]) -> String {
     let mut result = String::from(HEADER);
     for case in cases {
@@ -916,6 +921,9 @@ fn main_source(cases: &[&AsmCase]) -> String {
     result.push_str(
         "
 fn main() {
+    std::hint::black_box(
+        Option::<std::convert::Infallible>::expect as fn(_, _) -> _,
+    );
     let case = std::env::args().nth(1).unwrap_or_default();
     match case.as_str() {
 ",

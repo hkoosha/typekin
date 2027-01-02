@@ -2,8 +2,8 @@
 
 use core::ops::RangeInclusive;
 
-use crate::TextDomain;
-use crate::internal::hot::same;
+use crate::v1::TextDomain;
+use crate::v1::internal::hot::same;
 
 /// Whether one of `ranges` contains everything from `lo` to `hi`. `ranges` must
 /// be sorted.

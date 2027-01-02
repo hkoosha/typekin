@@ -1,10 +1,10 @@
-//! What a type needs to use the facet crate (ADR 0038).
+//! What a type needs to use the facet module (ADR 0038).
 //!
-//! The facet crate has traits with ready-made methods. A type only has to say
+//! The facet module has traits with ready-made methods. A type only has to say
 //! what is special about it, for example how to check a value. It does that in
 //! its impl of the trait `Typekin`, and this file writes what is in there.
-//! Everything else comes from the crate, so much less code is generated for each
-//! type.
+//! Everything else comes from the module, so much less code is generated for
+//! each type.
 
 use std::sync::LazyLock;
 
@@ -28,14 +28,14 @@ use crate::machinery::values::{
     by_width_grouped,
 };
 
-/// An error message that the methods of the facet crate need.
+/// An error message that the methods of the facet module need.
 #[testable(level = 1)]
 struct FacetFailure {
     /// What went wrong.
     failure: Failure,
     /// The name of the constant in `Typekin`.
     name: &'static str,
-    /// Its documentation. Only the generator of the facet crate needs it.
+    /// Its documentation. Only the generator of the facet module needs it.
     #[cfg_attr(not(test), allow(dead_code))]
     doc: &'static str,
 }
@@ -139,7 +139,7 @@ fn primitive_suffix(target: Num) -> String {
 }
 
 /// Short names for common lists. `conversions::U8` is easier to read than a
-/// list of many `true` and `false`. The facet crate declares them, and the
+/// list of many `true` and `false`. The facet module declares them, and the
 /// generated code uses them.
 #[testable]
 static CONVERSION_ALIASES: LazyLock<Vec<(String, Conversions)>> =
@@ -212,7 +212,7 @@ impl DomainConsts {
     }
 }
 
-/// The path of something in the facet crate.
+/// The path of something in the facet module.
 pub(crate) fn facet_item(name: &str) -> TokenStream {
     let name = format_ident!("{name}");
     return quote! { ::typekin::facet::#name };

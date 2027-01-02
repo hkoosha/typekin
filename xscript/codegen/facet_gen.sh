@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Regenerates typekin-facet's stable and nightly traits and primitive impls
-# from typekin-macro's tables, in place. The proof engines are not generated.
+# Regenerates typekin/src/gen_*.rs, the stable and nightly facet traits and
+# primitive impls, from typekin-macro's tables, in place. The proof engines are
+# not generated.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 

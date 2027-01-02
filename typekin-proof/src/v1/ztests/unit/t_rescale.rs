@@ -1,9 +1,9 @@
 /// What a `Rescale` friend scales from.
 #[cfg(test)]
 mod hull {
-    use crate::IntPiece;
-    use crate::internal::hot::Scale;
-    use crate::internal::rescale::{
+    use crate::v1::IntPiece;
+    use crate::v1::internal::hot::Scale;
+    use crate::v1::internal::rescale::{
         Hull,
         hull,
     };

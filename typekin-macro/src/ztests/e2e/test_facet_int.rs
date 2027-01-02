@@ -334,7 +334,7 @@ mod counter {
     }
 }
 
-/// Where the facet crate's default bodies are not the type's: the forwards
+/// Where the facet module's default bodies are not the type's: the forwards
 /// stay inherent.
 #[cfg(test)]
 mod inline {
@@ -362,7 +362,7 @@ mod extremes {
     }
 }
 
-/// Without the facet crate's traits in scope: what remains inherent.
+/// Without the facet module's traits in scope: what remains inherent.
 #[cfg(test)]
 mod inherent {
     use crate::fx_facet_int::*;
@@ -381,7 +381,7 @@ mod inherent {
     }
 }
 
-/// Without the facet crate's traits in scope, and without const traits: the
+/// Without the facet module's traits in scope, and without const traits: the
 /// `const` methods are inherent.
 #[cfg(all(test, not(feature = "nightly")))]
 mod stable_inherent {
@@ -431,7 +431,7 @@ mod stable_inherent {
     }
 }
 
-/// With the feature `nightly` the facet crate's traits are `const`, so the
+/// With the feature `nightly` the facet module's traits are `const`, so the
 /// shared methods work in constants.
 #[cfg(all(test, feature = "nightly"))]
 mod nightly {

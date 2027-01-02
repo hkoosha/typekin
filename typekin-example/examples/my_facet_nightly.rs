@@ -16,7 +16,7 @@ use typekin::prelude::*;
 #[typekin::integral]
 pub struct MyU32(u32);
 
-// Generic callers can use the facet crate in a constant, too.
+// Generic callers can use the facet module in a constant, too.
 const fn widen<T: [const] IntoU64>(value: T) -> u64 {
     return value.into_u64();
 }

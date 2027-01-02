@@ -530,7 +530,7 @@ impl Maker {
         };
     }
 
-    /// Turns on the methods that come from the facet crate. If a method can be
+    /// Turns on the methods that come from the facet module. If a method can be
     /// better for this type, such as because it needs no check, the type gets
     /// its own impl of that trait.
     pub(crate) fn make_facet_forwards(
@@ -613,7 +613,7 @@ impl Maker {
         return stream;
     }
 
-    /// Where a method is. On the type itself if the facet crate doesn't have
+    /// Where a method is. On the type itself if the facet module doesn't have
     /// it, or if it would not be `const` there. In the facet trait, the type
     /// uses its own code if the result may need no check, or if the answer is
     /// already known.

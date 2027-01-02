@@ -23,11 +23,11 @@ mod tests {
     };
     use crate::machinery::lib::Named as _;
 
-    /// The checked-in generated module `name` of `typekin-facet`.
+    /// The checked-in generated module `name` of `typekin`.
     fn facet_file(name: &str) -> PathBuf {
         return PathBuf::from(env!("CARGO_MANIFEST_DIR"))
             .join("..")
-            .join("typekin-facet")
+            .join("typekin")
             .join("src")
             .join(name);
     }

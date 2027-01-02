@@ -27,7 +27,7 @@ mod limits {
 #[cfg(test)]
 mod scale {
     use super::limits::around_type_limits;
-    use crate::internal::hot::{
+    use crate::v1::internal::hot::{
         Round,
         Scale,
         holds,
@@ -104,7 +104,7 @@ mod scale {
 #[cfg(test)]
 mod division {
     use super::limits::around_type_limits;
-    use crate::internal::hot::{
+    use crate::v1::internal::hot::{
         Round,
         Scale,
         rescale,

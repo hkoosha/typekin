@@ -12,7 +12,7 @@ use core::{
     range,
 };
 
-use crate::vouch::Vouch;
+use crate::v1::vouch::Vouch;
 
 /// The type that owns the text. This is what `into_inner()` returns.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -31,7 +31,7 @@ pub enum TextOwner {
     StaticStr = 3,
 }
 
-/// What a text type says about its values ([`TextKin`](crate::TextKin)).
+/// What a text type says about its values ([`TextKin`](crate::v1::TextKin)).
 ///
 /// It starts with every text, and each `with_*` function changes one part. That
 /// also takes back the promise, so call [`vouched`](Self::vouched) last.

@@ -17,7 +17,7 @@ sources:
   to its value type). Every runtime panic
   is the static part alone, never formatted and never carrying the value; code typekin emits writes it with
   `machinery::lib::panic_with` (braces escaped, typekin's edition), not `panic!("{}", ..)`, which keeps a formatting
-  argument in the code. Code in `typekin-facet` panics with `facet::fail(Self::FAILURE_VALUE)` (and the other
+  argument in the code. Code in `typekin::facet` panics with `facet::fail(Self::FAILURE_VALUE)` (and the other
   `FAILURE_*` constants), an `Option::expect` on `None`: core prints the `&str` in its cold `expect_failed`, and the
   call site holds no `Display` (ADR 0038). Context is only appended after `:` (`Messages::head`): the value. The error's `Display` and typekin's Serde rejection append it. Typekin's words never contain `'`, `"`, or a
   backtick (text set members excepted); an `error_msg` holding one is rejected at the key. Proof failures at

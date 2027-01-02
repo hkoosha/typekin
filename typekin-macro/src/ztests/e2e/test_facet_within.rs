@@ -2,7 +2,7 @@ use typekin::facet::Typekin;
 
 use crate::fx_facet_within::*;
 
-/// `Within` friends convert through the facet crate's protocol.
+/// `Within` friends convert through the facet module's protocol.
 #[cfg(test)]
 mod within {
     use super::*;
@@ -39,7 +39,7 @@ mod within {
     }
 }
 
-/// `Rescale` friends map through the facet crate's protocol.
+/// `Rescale` friends map through the facet module's protocol.
 #[cfg(test)]
 mod rescale {
     use super::*;

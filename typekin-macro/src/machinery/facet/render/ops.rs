@@ -1,7 +1,7 @@
-//! Writes the operators and the friend traits of the facet crate (ADR 0038).
+//! Writes the operators and the friend traits of the facet module (ADR 0038).
 //!
 //! Your type has `impl Add for Port`, but the code in it only calls the facet
-//! crate. There, an operator has three steps:
+//! module. There, an operator has three steps:
 //!
 //! 1. Turn both sides into the primitive. A friend does that with the trait
 //!    `Seal`.
@@ -11,10 +11,10 @@
 //!    `Level`).
 //!
 //! A type says what it wants for steps 2 and 3 in its impl of `Aspects`. The
-//! facet crate has one struct for each choice, and not one for each overlay.
+//! facet module has one struct for each choice, and not one for each overlay.
 //!
 //! The code for step 2 comes from `compute.rs`, which is also used without the
-//! facet crate. So both always calculate the same.
+//! facet module. So both always calculate the same.
 //!
 //! # Who can use an operator
 //!
@@ -26,7 +26,7 @@
 //!
 //! In Rust, a trait can't have two impls that could both fit the same type. So
 //! a type has a list such as `MathOps<true, false, …>`, which says what it
-//! takes from the facet crate. Each impl asks for `true` at one place in the
+//! takes from the facet module. Each impl asks for `true` at one place in the
 //! list ([`require_slot`]). If there is `false`, the type can write its own
 //! impl.
 
@@ -111,7 +111,7 @@ fn ops(variant: Variant) -> (TokenStream, Vec<Ident>) {
     let checked = extensions.tokens;
     let tokens = quote! {
         // The code from `compute.rs` calls methods of these traits.
-        use crate::num::{
+        use crate::facet::num::{
             Int as _,
             SignedInt as _,
         };
@@ -268,7 +268,7 @@ fn protocol(variant: Variant) -> TokenStream {
             {
                 return match W::try_construct(<Self as Seal<W, Token>>::conversion(self)) {
                     ::core::result::Result::Ok(it) => it,
-                    ::core::result::Result::Err(_) => crate::fail(W::FAILURE_VALUE),
+                    ::core::result::Result::Err(_) => crate::facet::fail(W::FAILURE_VALUE),
                 };
             }
         }
@@ -355,7 +355,7 @@ pub(super) fn require_slot(
 }
 
 /// The list `MathOps`: which operators and `checked_*` methods a type takes
-/// from the facet crate.
+/// from the facet module.
 fn math_ops(variant: Variant) -> TokenStream {
     let konst = variant.konst();
     let aspects = variant.bound(quote! { Aspects });
@@ -603,7 +603,7 @@ fn aspects(variant: Variant) -> TokenStream {
             {
                 return match P::produce(raw) {
                     ::core::result::Result::Ok(it) => it,
-                    ::core::result::Result::Err(_) => crate::fail(W::FAILURE_VALUE),
+                    ::core::result::Result::Err(_) => crate::facet::fail(W::FAILURE_VALUE),
                 };
             }
 
@@ -617,9 +617,9 @@ fn aspects(variant: Variant) -> TokenStream {
                 return match raw {
                     ::core::option::Option::Some(raw) => match P::produce(raw) {
                         ::core::result::Result::Ok(it) => it,
-                        ::core::result::Result::Err(_) => crate::fail(W::FAILURE_VALUE),
+                        ::core::result::Result::Err(_) => crate::facet::fail(W::FAILURE_VALUE),
                     },
-                    ::core::option::Option::None => crate::fail(W::FAILURE_OVERFLOW),
+                    ::core::option::Option::None => crate::facet::fail(W::FAILURE_OVERFLOW),
                 };
             }
         }
@@ -748,7 +748,7 @@ fn some(value: TokenStream) -> TokenStream {
 /// The value, or `None` if the right side is 0.
 fn unless_zero(value: TokenStream) -> TokenStream {
     return quote! {
-        if <W::Raw as crate::num::Int>::is_zero(rhs) {
+        if <W::Raw as crate::facet::num::Int>::is_zero(rhs) {
             ::core::option::Option::None
         }
         else {
@@ -808,7 +808,7 @@ fn arith_bodies(
     arith: &FacetArith,
     spec: &OpSpec,
 ) -> Option<([TokenStream; 3], Vec<TokenStream>)> {
-    let int = variant.bound(quote! { crate::num::Int });
+    let int = variant.bound(quote! { crate::facet::num::Int });
     let bitwise =
         matches!(spec.op, Op::BitAnd | Op::BitOr | Op::BitXor | Op::Not);
     let Some(arithmetic) = arith.arithmetic
@@ -837,7 +837,7 @@ fn arith_bodies(
             _ => quote! { lhs, rhs },
         };
         let value = quote! {
-            <W::Raw as crate::num::Int>::#method(#args)
+            <W::Raw as crate::facet::num::Int>::#method(#args)
         };
         return Some((
             [
@@ -879,9 +879,9 @@ fn arith_bodies(
             let zero = is_division(spec).then(|| {
                 return quote! {
                     ::core::option::Option::None
-                        if <W::Raw as crate::num::Int>::is_zero(rhs) =>
+                        if <W::Raw as crate::facet::num::Int>::is_zero(rhs) =>
                     {
-                        crate::fail(W::FAILURE_DIVISION_BY_ZERO)
+                        crate::facet::fail(W::FAILURE_DIVISION_BY_ZERO)
                     }
                 };
             });
@@ -889,7 +889,7 @@ fn arith_bodies(
                 match #checked {
                     ::core::option::Option::Some(value) => value,
                     #zero
-                    ::core::option::Option::None => crate::fail(W::FAILURE_OVERFLOW),
+                    ::core::option::Option::None => crate::facet::fail(W::FAILURE_OVERFLOW),
                 }
             };
             Some((
@@ -915,7 +915,9 @@ fn arith_bodies(
                 variant.bound(quote! { ::core::cmp::PartialOrd }),
             ];
             if spec.op == Op::Neg {
-                bounds.push(variant.bound(quote! { crate::num::SignedInt }));
+                bounds.push(
+                    variant.bound(quote! { crate::facet::num::SignedInt }),
+                );
             }
             Some((
                 [
@@ -1074,7 +1076,7 @@ impl CheckedExtensions {
 }
 
 /// The trait `MathSlots` or `BitSlots`. For each operator, a type chooses the
-/// code of the facet crate, its own, or none.
+/// code of the facet module, its own, or none.
 fn slot_group(
     variant: Variant,
     kind: OpKind,
@@ -1113,7 +1115,7 @@ fn slot_group(
 }
 
 /// The trait for an operator with two sides, such as `AddRhs`, and its impl.
-/// The impl is only for types that want the code of the facet crate.
+/// The impl is only for types that want the code of the facet module.
 fn dispatch(
     variant: Variant,
     spec: &OpSpec,

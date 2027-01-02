@@ -85,7 +85,7 @@ proofs without a compile error.
 - **Exclusion of all floats.** Same-kind containment and exact widening require no rounding.
 - **Separate trust traits or a transferable voucher.** These separate the promise from the facts it covers. An unsafe
   publication trait also rules out safe, unvouched publishers.
-- **Proofs in the facet crate or repeated in each expansion.** The former ties proof identity to the release of the
+- **Proofs in `typekin::facet` or repeated in each expansion.** The former ties proof identity to the release of the
   shared methods; the latter repeats compilation and risks different answers from macro and constant evaluation.
 
 ## Consequences

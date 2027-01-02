@@ -107,7 +107,7 @@ under `target/typekin-scratch/`.
 
 ## Commands that rewrite files
 
-- `just facet-gen` overwrites `typekin-facet/src/gen_*.rs` in place. Use only when the defining inputs change.
+- `just facet-gen` overwrites `typekin/src/gen_*.rs` in place. Use only when the defining inputs change.
 - `just expand` regenerates the example expansions with `expandem --daemon` and adds their header. It is the preferred way to [expand](governance/documentation.md#examples-and-expansions).
 - `just fmt` formats Rust and Markdown, including `arena/` via `just fmt-arena`. Both `just fmt` and `just fmt-markdown`
   format the root and `adr/`, including README: do not run them unless that README change is explicitly requested.

@@ -2,8 +2,8 @@
 //! instead pick a stable-const inherent method. They must inline into the
 //! hand-written check, and a proven override into the bare operation. The
 //! facet panics through `Option::expect` with the type's message
-//! (the facet crate's `fail`), written out here; the probes that panic take their
-//! caller's location (`#[track_caller]`, so the Rust ABI). Built in safe
+//! (the facet module's `fail`), written out here; the probes that panic take
+//! their caller's location (`#[track_caller]`, so the Rust ABI). Built in safe
 //! code, on primitive storage: the domains admit zero.
 #![allow(
     clippy::manual_range_contains,
@@ -25,7 +25,8 @@ pub struct Turn(u16);
 #[typekin::ieee_float(domain = 0.0..=1.0, math = std)]
 pub struct Share(f64);
 
-/// `Option::expect`'s panic with `message`, as the facet crate's `fail` writes it.
+/// `Option::expect`'s panic with `message`, as the facet module's `fail` writes
+/// it.
 #[inline(always)]
 #[track_caller]
 fn fail(message: &'static str) -> ! {

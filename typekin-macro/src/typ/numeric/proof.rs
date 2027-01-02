@@ -23,7 +23,7 @@ use quote::{
     quote,
 };
 use testable::testable;
-use typekin_proof::internal::closure::{
+use typekin_proof::v1::internal::closure::{
     IntOp,
     Operand,
     OverflowPolicy,

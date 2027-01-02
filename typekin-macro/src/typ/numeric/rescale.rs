@@ -4,7 +4,7 @@
 //! This needs the range of both types. The range of this type is known here.
 //! The range of a friend is what it publishes, so the compiler reads it in a
 //! constant. The result is always valid, so it needs no check. The calculation
-//! itself is in `typekin_proof::internal::hot`.
+//! itself is in `typekin_proof::v1::internal::hot`.
 
 use proc_macro2::{
     Ident,
@@ -17,7 +17,7 @@ use quote::{
     quote,
 };
 use syn::ext::IdentExt as _;
-use typekin_proof::internal::hot::Round;
+use typekin_proof::v1::internal::hot::Round;
 
 use crate::machinery::friend::{
     Capability,

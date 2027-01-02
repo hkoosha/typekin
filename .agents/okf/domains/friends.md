@@ -105,7 +105,7 @@ sources:
 
 - Text recognizes `Make` only; it compares with itself (derived) and, by `PartialEq<str>` and `PartialEq<&str>`, with a
   string slice on its right (never mirrored: an impl on `str` reaches every `str` comparison in the consumer's crate),
-  so a `Rel` friend is an error, and so is a friend without capabilities. It uses the facet crate's `Make` (for `of`,
+  so a `Rel` friend is an error, and so is a friend without capabilities. It uses the facet module's `Make` (for `of`,
   panicking) and `TryMake` (for `try_of`, `try_make`'s error).
 - Bitflag's root grants only `Bit` for enum-left operations, without the integer implication to `Make`. Its nested
   integral friends control value operations and use integral capabilities, `Within` included.

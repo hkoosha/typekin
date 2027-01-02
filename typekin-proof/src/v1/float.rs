@@ -7,7 +7,7 @@
 //! There is no table as for 8-bit integers: even `f32` has over four billion
 //! values.
 
-use crate::vouch::Vouch;
+use crate::v1::vouch::Vouch;
 
 /// Whether the raw type is `f32` or `f64`.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -137,7 +137,7 @@ impl FloatFlags {
 /// `-0.0` counts as equal to `+0.0`.
 ///
 /// ```
-/// use typekin_proof::{FloatFlags, FloatForm, FloatInterval};
+/// use typekin_proof::v1::{FloatFlags, FloatForm, FloatInterval};
 ///
 /// // 0.0..=1.0 or 2.0..=3.0, with both zeros and without NaN
 /// const TWO: FloatForm = FloatForm::f32(
@@ -233,7 +233,7 @@ impl FloatForm {
     }
 }
 
-/// What a float type says about its values ([`FloatKin`](crate::FloatKin)).
+/// What a float type says about its values ([`FloatKin`](crate::v1::FloatKin)).
 ///
 /// It starts with every value of the raw type, and each `with_*` function
 /// changes one part. That also takes back the promise, so call

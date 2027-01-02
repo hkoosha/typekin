@@ -28,7 +28,7 @@ use syn::{
     Visibility,
     parse_quote,
 };
-use typekin_proof::internal::closure::Question;
+use typekin_proof::v1::internal::closure::Question;
 
 use crate::machinery::carrier::Carrier;
 use crate::machinery::facet::base::{
@@ -408,7 +408,7 @@ impl Constructor {
     }
 }
 
-/// The facet crate's traits for the friends of this type.
+/// The facet module's traits for the friends of this type.
 pub(crate) struct FriendTraits {
     protocol: FacetProtocol,
     /// This type, as the traits name it.
@@ -431,7 +431,7 @@ impl FriendTraits {
         };
     }
 
-    /// The facet crate's traits, for any right-hand side.
+    /// The facet module's traits, for any right-hand side.
     pub(crate) fn protocol(&self) -> &FacetProtocol {
         return &self.protocol;
     }

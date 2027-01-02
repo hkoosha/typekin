@@ -1,6 +1,6 @@
 //! The traits through which a type says which values it can hold.
 
-use crate::{
+use crate::v1::{
     FloatDomain,
     IntDomain,
     TextDomain,

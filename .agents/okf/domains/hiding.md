@@ -44,7 +44,7 @@ sources:
 
 ## Literals
 
-- `typekin::lit!(VALUE as Type)` (`typekin-proof/src/lit.rs`, re-exported by `typekin`) is the one macro for constants
+- `typekin::lit!(VALUE as Type)` (`typekin-proof/src/v1/lit.rs`, re-exported by `typekin`) is the one macro for constants
   of every type (ADR 0034). It calls the hidden inherent function `__make_or_panic` in a constant. The plain form uses a
   block-level `const` item, so `cargo check` reports an invalid value; `lit!(const VALUE as Type)` uses an inline
   `const` block, which can use enclosing generic parameters and infer arguments (`_`), and whose errors can surface only

@@ -31,7 +31,7 @@ pub(crate) enum Signed {
     High = -128,
 }
 
-/// The names of any flag set, through the facet crate alone.
+/// The names of any flag set, through the facet module alone.
 pub(crate) fn count_known<V: FlagSet>(value: V) -> usize {
     let mut count = 0;
     for flag in <V::Flag as FlagEnum>::items() {

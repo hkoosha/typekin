@@ -32,13 +32,13 @@ use std::cell::{
 };
 
 use testable::testable;
-use typekin_proof::IntPiece;
-use typekin_proof::internal::closure::{
+use typekin_proof::v1::IntPiece;
+use typekin_proof::v1::internal::closure::{
     IntOp,
     Operand,
     OverflowPolicy,
 };
-use typekin_proof::internal::int_within::{
+use typekin_proof::v1::internal::int_within::{
     self,
     gcd,
 };

@@ -1,6 +1,6 @@
 //! Error messages, put together by hand because constants can't use `format!`.
 
-use crate::IntValue;
+use crate::v1::IntValue;
 
 /// An error message. A proof panics with it, and the compiler shows it.
 // FIXME: drop once `panic!` can format its arguments in constants.

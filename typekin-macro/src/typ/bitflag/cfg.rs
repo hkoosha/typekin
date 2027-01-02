@@ -306,7 +306,7 @@ const NOT_A_NUMBER: &[NumericFlag] = &[
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub(crate) enum BitflagName {
     /// `__FlagToken`: an empty type that shows which enum a friend of the facet
-    /// crate's traits belongs to (ADR 0038).
+    /// module's traits belongs to (ADR 0038).
     Token,
     /// `PermValue` for an enum `Perm`: the value type. `value_name` can change
     /// it.

@@ -355,7 +355,7 @@ impl Maker {
         };
     }
 
-    /// Whether the type has `make`, and with it the facet crate's `Construct`.
+    /// Whether the type has `make`, and with it the facet module's `Construct`.
     pub(crate) fn makes_raw(&self) -> bool {
         let el_makes = self
             .ctx
@@ -366,7 +366,7 @@ impl Maker {
         return el_makes && !self.ctx.cfg.validation.has_validation();
     }
 
-    /// The body of `make`, and its `#[track_caller]`. The facet crate's
+    /// The body of `make`, and its `#[track_caller]`. The facet module's
     /// `Construct` uses the same one.
     pub(crate) fn make_body(&self) -> (Option<TokenStream>, TokenStream) {
         let fp_or_panic = &self.ctx.fp_or_panic;
@@ -420,7 +420,7 @@ impl Maker {
         return methods;
     }
 
-    /// Whether the facet crate provides `map`: only if the type may panic.
+    /// Whether the facet module provides `map`: only if the type may panic.
     pub(crate) fn facet_map(&self) -> bool {
         return self.fixed_form().is_some();
     }
@@ -591,7 +591,7 @@ impl Maker {
         return quote! { .with_domain_dsl(#dsl) };
     }
 
-    /// `next`, `saturating_next` and `checked_next`, unless the facet crate
+    /// `next`, `saturating_next` and `checked_next`, unless the facet module
     /// provides them.
     pub(crate) fn make_counter(&self) -> TokenStream {
         if !self.ctx.cfg.flags.has(NumericFlag::Counter)
@@ -881,7 +881,7 @@ impl Maker {
         return self.clamped_into(hulls, value);
     }
 
-    /// The limits of saturating arithmetic, as constants for the facet crate
+    /// The limits of saturating arithmetic, as constants for the facet module
     /// (ADR 0038).
     pub(crate) fn saturation_consts(&self) -> TokenStream {
         let el = &self.el;
@@ -1055,7 +1055,7 @@ impl Maker {
         );
     }
 
-    /// The body of `try_make`, and its `#[track_caller]`. The facet crate's
+    /// The body of `try_make`, and its `#[track_caller]`. The facet module's
     /// `try_construct` uses the same one.
     pub(crate) fn try_make_body(&self) -> (Option<TokenStream>, TokenStream) {
         if !self.ctx.cfg.validation.has_validation() {

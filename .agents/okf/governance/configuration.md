@@ -82,7 +82,7 @@ compiles in only one of the two because of a vouch. Two things do depend on the 
   build names `plain_storage`.
 
 With a type's `unsafe`, `Option` sizes can change, and a crate with `#![forbid(unsafe_code)]`, which the macro cannot
-see, fails at the type's name. `typekin-facet` has no `unsafe`, and `typekin-proof` only declares `vouched()`.
+see, fails at the type's name. `typekin` has no `unsafe`, and `typekin-proof` only declares `vouched()`.
 
 ### Test flags
 

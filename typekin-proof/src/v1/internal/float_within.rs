@@ -5,12 +5,12 @@ use core::fmt;
 
 use testable::testable;
 
-use crate::internal::int_within::{
+use crate::v1::internal::int_within::{
     self,
     RawInt,
 };
-use crate::internal::message::Message;
-use crate::{
+use crate::v1::internal::message::Message;
+use crate::v1::{
     FloatDomain,
     FloatFlags,
     FloatForm,

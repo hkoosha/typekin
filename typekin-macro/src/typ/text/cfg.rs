@@ -509,7 +509,7 @@ impl Parse for Cfg {
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub(crate) enum TextName {
     /// `__Token`: an empty type that shows which type a friend of the facet
-    /// crate's traits belongs to (ADR 0038).
+    /// module's traits belongs to (ADR 0038).
     Token,
     /// `EMPTY`: the empty text for `Default`.
     EmptyConst,

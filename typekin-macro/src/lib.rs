@@ -270,8 +270,8 @@ mod ztests;
 /// methods: `is_ascii_digit`, `eq_ignore_ascii_case`, `escape_ascii`, and
 /// the validated `to_ascii_uppercase` and `to_ascii_lowercase`.
 ///
-/// Every type implements the traits of `typekin-facet`, at
-/// `::typekin::facet`. A declaration expands in one of two modes:
+/// Every type implements the traits of `::typekin::facet`. A declaration
+/// expands in one of two modes:
 ///
 /// - **Stable** (the default): the type forwards to the facet traits wherever
 ///   that costs no constness: every function that can be `const` on stable
@@ -285,7 +285,7 @@ mod ztests;
 /// dependency name `typekin`. Import `typekin::prelude::*` for the facet
 /// traits' methods (including checked operators) and the domain traits
 /// `IntKin`, `FloatKin`, and `TextKin`. `From`, ordinary operators, and
-/// inherent `const fn`s such as `byte0()` need no import. The facet crate's
+/// inherent `const fn`s such as `byte0()` need no import. The facet module's
 /// friend protocols take a token private to the expansion; it limits which
 /// types the type's protocol accepts, not whether their published
 /// domains are trusted, which only the source's domain decides.

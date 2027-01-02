@@ -1787,7 +1787,7 @@ to crates that depend on yours, so a published crate cannot impose the variable 
 A type without `unsafe` costs speed and size: a small domain gets no automatic enum and narrow storage loses its enum,
 so `Option<W>` may grow; reads and arithmetic are checked. The type does not vouch, so as a `friend` it is checked like
 a `mapped` type, and a packed record with such a field validates at run time. `pattern_storage` has no safe form and is
-an error. The facet crate contains no `unsafe`, and `typekin::proof` only declares the `unsafe` `vouched()` builder.
+an error. `typekin::facet` contains no `unsafe`, and `typekin::proof` only declares the `unsafe` `vouched()` builder.
 
 ### Storage
 
@@ -1980,8 +1980,7 @@ The supported public attribute macros are:
 
 | Crate             | Role                                                                                    |
 | ----------------- | --------------------------------------------------------------------------------------- |
-| `typekin`         | Re-exports the macros, `typekin::proof`, and `typekin::facet`.                          |
+| `typekin`         | Provides `typekin::facet`. Re-exports the macros and `typekin::proof`.                  |
 | `typekin-macro`   | Implements the procedural macros that turn annotated Rust items into types and APIs.    |
 | `typekin-proof`   | Defines domains and checks proofs at compile time.                                      |
-| `typekin-facet`   | Provides shared traits and methods for generated types.                                 |
 | `typekin-example` | Holds runnable examples and their macro expansions. It cannot be used as a dependency.  |

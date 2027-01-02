@@ -22,7 +22,7 @@ sed -e '/^    "typekin-example",$/d' \
     -e "s/\"=\?$version\"/\"0.0.0-compat\"/g" \
     -e "s|path = \"typekin-proof\"|path = \"$root/typekin-proof\"|" \
     "$root/Cargo.toml" > "$other/Cargo.toml"
-for package in typekin typekin-macro typekin-facet; do
+for package in typekin typekin-macro; do
     mkdir -p "$other/$package"
     cp "$root/$package/Cargo.toml" "$other/$package/"
     ln -s "$root/$package/src" "$other/$package/src"

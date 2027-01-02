@@ -20,12 +20,12 @@ pub(crate) struct Color(String);
 #[typekin::text(std = false)]
 pub(crate) struct CoreNote(String);
 
-/// The length of any text, through the facet crate alone.
+/// The length of any text, through the facet module alone.
 pub(crate) fn length<T: Text>(it: &T) -> usize {
     return it.len();
 }
 
-/// `text` appended to any text, through the facet crate alone.
+/// `text` appended to any text, through the facet module alone.
 pub(crate) fn appended<T: TextEdit>(
     it: T,
     text: &str,

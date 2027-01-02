@@ -57,7 +57,7 @@ sources:
   `numeric::cfg::translate(fails, panic_at, fixed_output)` alone decides whether a form exists and whether a failure is
   passed on or panics. Where a body lives is a `Placement` (`Inline`, `FacetDefault`, `FacetOverride`), decided once
   per operator slot by `Maker::slot_plan` (a `SlotPlan` with its `SlotProofs`, memoized per `Maker`), per forward row by
-  `Maker::forward_placement`, and for the counter by `Maker::counter_placement`; the type's own impls, the facet crate's markers
+  `Maker::forward_placement`, and for the counter by `Maker::counter_placement`; the type's own impls, the facet module's markers
   and overrides, and the checked forms read it. Do not branch on `checked` (`panic_at`) or a proof in an emitter; read
   the slot plan, the `Body`, the `Constructor`, and the `Translation`.
 

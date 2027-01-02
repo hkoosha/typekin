@@ -8,13 +8,13 @@
 /// What Rust's own methods give for an operation.
 #[cfg(test)]
 mod reference {
-    use crate::internal::closure::{
+    use crate::v1::internal::closure::{
         IntOp,
         OverflowPolicy,
     };
 
     /// A primitive type. Values are bits as in
-    /// [`Values`](crate::internal::closure::Values).
+    /// [`Values`](crate::v1::internal::closure::Values).
     #[derive(Clone, Copy)]
     pub(super) struct Primitive {
         pub(super) signed: bool,
@@ -167,7 +167,7 @@ mod enumeration {
         U8,
         WIDE,
     };
-    use crate::internal::closure::{
+    use crate::v1::internal::closure::{
         IntOp,
         Operand,
         OverflowPolicy,

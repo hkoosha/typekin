@@ -66,7 +66,8 @@ mod core_float {
     }
 }
 
-/// `min`, `max`, and `clamp`: the facet crate's without `Ord`, `Ord`'s with it.
+/// `min`, `max`, and `clamp`: the facet module's without `Ord`, `Ord`'s with
+/// it.
 #[cfg(test)]
 mod unordered {
     use super::*;
@@ -154,7 +155,7 @@ mod extremes {
     }
 }
 
-/// Without the facet crate's traits in scope: what remains inherent.
+/// Without the facet module's traits in scope: what remains inherent.
 #[cfg(test)]
 mod inherent {
     use crate::fx_facet_float::*;
@@ -167,7 +168,7 @@ mod inherent {
     }
 }
 
-/// Without the facet crate's traits in scope, and without const traits: the
+/// Without the facet module's traits in scope, and without const traits: the
 /// `const` methods are inherent.
 #[cfg(all(test, not(feature = "nightly")))]
 mod stable_inherent {
@@ -195,7 +196,7 @@ mod stable_inherent {
     }
 }
 
-/// With the feature `nightly` the facet crate's traits are `const`, so the
+/// With the feature `nightly` the facet module's traits are `const`, so the
 /// shared methods work in constants.
 #[cfg(all(test, feature = "nightly"))]
 mod nightly {

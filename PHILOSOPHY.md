@@ -295,7 +295,7 @@ What is shared and what stays with the type:
 - `facet_std`, `facet_alloc`, and `facet_serde` add the shared code for float math, `String` text, and Serde;
 - `typekin::prelude::*` brings the trait methods into scope. Stable `const fn`s stay inherent; with the `nightly`
   feature, a type with `konst` uses `const` traits;
-- what the facet crate needs from a type is a public, documented trait item, so generic code can build and read any
+- what the facet module needs from a type is a public, documented trait item, so generic code can build and read any
   typekin type through the same validation;
 - validation, storage, proofs, and anything whose shape follows the domain stay generated. The macro overrides a default
   method when a proof lets it omit a check.

@@ -1,19 +1,19 @@
 //! Where the scale of a `Rescale` friend starts, and how long it is.
-//! [`hot::rescale`](crate::internal::hot::rescale) does the calculation.
+//! [`hot::rescale`](crate::v1::internal::hot::rescale) does the calculation.
 
 use testable::testable;
 
-use crate::internal::hot::Scale;
-use crate::internal::int_within::{
+use crate::v1::internal::hot::Scale;
+use crate::v1::internal::int_within::{
     Verdict,
     WITHIN_BUDGET,
     covered,
 };
-use crate::internal::message::{
+use crate::v1::internal::message::{
     fail_with_reason,
     form_or_fail,
 };
-use crate::{
+use crate::v1::{
     IntDomain,
     IntPiece,
 };

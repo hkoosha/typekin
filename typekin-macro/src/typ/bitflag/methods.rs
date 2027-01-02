@@ -1,10 +1,10 @@
 //! The methods of a bitflag, such as `contains_all`, `insert` and `iter`.
 //!
-//! They are needed in two places: as traits in the facet crate (ADR 0038), and as
-//! methods of your own type, because only there they can be `const` on stable. In
-//! the facet crate, `Self::Raw` is used instead of `u8`, and `Int::bit_and(a, b)`
-//! instead of `a & b`. So each method is written once, and a few settings say
-//! what differs (`FlagSite`, `EnumSite`, `BitOps`).
+//! They are needed in two places: as traits in the facet module (ADR 0038), and
+//! as methods of your own type, because only there they can be `const` on
+//! stable. In the facet module, `Self::Raw` is used instead of `u8`, and
+//! `Int::bit_and(a, b)` instead of `a & b`. So each method is written once, and
+//! a few settings say what differs (`FlagSite`, `EnumSite`, `BitOps`).
 
 use proc_macro2::{
     Ident,
@@ -22,8 +22,8 @@ use crate::machinery::lib::{
     assert_in_order,
 };
 
-/// How to write operators. Normally `a & b`. In the facet crate the type is not
-/// known, so `int` is its trait for integers, and this becomes
+/// How to write operators. Normally `a & b`. In the facet module the type is
+/// not known, so `int` is its trait for integers, and this becomes
 /// `Int::bit_and(a, b)`.
 pub(crate) struct BitOps {
     pub(crate) int: Option<TokenStream>,
@@ -143,7 +143,7 @@ pub(crate) struct FlagSite {
 
 impl FlagSite {
     /// The methods of the value type that can be `const` on stable. The other
-    /// ones are only in the facet crate.
+    /// ones are only in the facet module.
     pub(crate) fn methods(&self) -> TokenStream {
         let mut methods = TokenStream::new();
         self.construction(&mut methods);
@@ -516,7 +516,7 @@ pub(crate) struct EnumSite {
     pub(crate) track_caller: Option<TokenStream>,
     /// The same for `from_bits`, which returns `None` for invalid bits.
     pub(crate) track_rejecting: Option<TokenStream>,
-    /// Whether the functions get documentation. Only in the facet crate.
+    /// Whether the functions get documentation. Only in the facet module.
     pub(crate) docs: bool,
     /// The value type, for calling its functions.
     pub(crate) value: TokenStream,
@@ -679,7 +679,7 @@ impl Named for SerdeRepr {
 assert_in_order!(<SerdeRepr as Named>::TABLE, 0);
 
 impl SerdeRepr {
-    /// The name in the facet crate.
+    /// The name in the facet module.
     pub(crate) fn variant(self) -> Ident {
         let name = self.name();
         let (first, rest) = name.split_at(1);

@@ -18,7 +18,7 @@ mod machinery {
         Ordering,
     };
 
-    use typekin_proof::internal::closure::{
+    use typekin_proof::v1::internal::closure::{
         IntOp,
         Operand,
         OverflowPolicy,
@@ -927,7 +927,7 @@ mod machinery {
 /// value.
 #[cfg(test)]
 mod reference_slow {
-    use typekin_proof::internal::closure::{
+    use typekin_proof::v1::internal::closure::{
         IntOp,
         OverflowPolicy,
     };
@@ -1378,7 +1378,7 @@ mod sweeps_slow {
 /// value. `facts` checks `neg_closed` and `abs_closed`.
 #[cfg(test)]
 mod facts_slow {
-    use typekin_proof::internal::closure::{
+    use typekin_proof::v1::internal::closure::{
         IntOp,
         Operand,
     };
@@ -1738,7 +1738,7 @@ mod facts_slow {
 /// `facts_slow`, against the wrapped result of every valid value.
 #[cfg(test)]
 mod facts {
-    use typekin_proof::internal::closure::{
+    use typekin_proof::v1::internal::closure::{
         IntOp,
         Operand,
     };
@@ -2309,7 +2309,7 @@ mod wide_slow {
 /// over them is tested in `typekin-proof` (`t_closure`).
 #[cfg(test)]
 mod enumeration {
-    use typekin_proof::internal::closure::Values;
+    use typekin_proof::v1::internal::closure::Values;
 
     use super::machinery::*;
     use crate::domain::int_form::{

@@ -263,9 +263,11 @@ pub extern "C" fn raw_unsorted(it: u32) -> bool {
     return raw_unsorted_body(it).is_ok();
 }
 
+/// A pattern, not `contains`: whether LLVM inlines `RangeInclusive::contains`
+/// depends on how many other functions of the crate call it.
 #[inline(always)]
 fn written_unsorted_body(it: u32) -> Result<core::num::NonZeroU32, u32> {
-    if ((8..10).contains(&it) || (2..=4).contains(&it))
+    if matches!(it, 8..10 | 2..=4)
         && let Some(value) = core::num::NonZeroU32::new(it)
     {
         return Ok(value);

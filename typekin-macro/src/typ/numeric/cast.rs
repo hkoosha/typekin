@@ -2,7 +2,7 @@
 //! primitive, and returns an error if that changes the value.
 //!
 //! All of them work the same way: convert, convert back, and compare. That
-//! misses a few cases, so some bodies have one more condition. The facet crate
+//! misses a few cases, so some bodies have one more condition. The facet module
 //! uses the same bodies.
 
 use proc_macro2::{

@@ -20,7 +20,7 @@ pub(crate) const MIRI_PATTERN: Fixture = Fixture {
     ..MIRI_SOUND
 };
 
-/// The facet crate's defaults over the `unsafe` forms: enum storage (U5) read
+/// The facet module's defaults over the `unsafe` forms: enum storage (U5) read
 /// with the hull assumed (U1), `NonZero` storage (U2), and a bitflag value
 /// on enum storage, built and read only through `typekin::facet`.
 pub(crate) const MIRI_FACET: Case = Case {

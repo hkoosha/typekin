@@ -13,7 +13,8 @@ Choose the smallest [check](../commands.md) that observes the behavior and affec
 
 All workspace crates use the same test layout. Declare unit tests under `#[cfg(test)] mod ztests;` in the crate root,
 with `src/ztests/mod.rs` declaring `mod unit;` and `src/ztests/unit/mod.rs` registering the `t_*.rs` files. Integration
-tests live under `src/ztests/e2e/` as a separate Cargo test target. Do not add test files beside production modules.
+tests live under `src/ztests/e2e/` as a separate Cargo test target. In `typekin-proof` the module `v1` takes the place
+of the crate root: its tests are in `src/v1/ztests/`. Do not add test files beside production modules.
 
 Test behavior at the layer where it is observable:
 

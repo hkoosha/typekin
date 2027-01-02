@@ -1,4 +1,4 @@
-//! Writes the methods of your types in the facet crate.
+//! Writes the methods of your types in the facet module.
 //!
 //! Most of them are passed on to the primitive. This is what `rotate_left`
 //! looks like:
@@ -75,7 +75,7 @@ fn built(
     return quote! {
         match Self::try_construct(#value) {
             ::core::result::Result::Ok(it) => it,
-            ::core::result::Result::Err(_) => crate::fail(Self::#failure),
+            ::core::result::Result::Err(_) => crate::facet::fail(Self::#failure),
         }
     };
 }
@@ -142,7 +142,7 @@ impl RowMethod<'_> {
         };
         let owner = format_ident!("{}", self.owner.assoc_owner(assoc));
         let assoc = assoc.ident();
-        return quote! { <Self::Raw as crate::num::#owner>::#assoc };
+        return quote! { <Self::Raw as crate::facet::num::#owner>::#assoc };
     }
 
     /// The parameters.
@@ -206,7 +206,7 @@ impl RowMethod<'_> {
             };
         });
         return quote! {
-            <Self::Raw as crate::num::#prim>::#name(#(#receiver,)* #(#args),*)
+            <Self::Raw as crate::facet::num::#prim>::#name(#(#receiver,)* #(#args),*)
         };
     }
 
@@ -270,7 +270,7 @@ impl RowMethod<'_> {
         }
         let name = format_ident!("checked_{}", self.row.name.name());
         let call = self.call();
-        let int = quote! { <Self::Raw as crate::num::Int> };
+        let int = quote! { <Self::Raw as crate::facet::num::Int> };
         let fails = match self.row.panics {
             Panics::Never => None,
             Panics::RhsZero => Some(quote! { #int::is_zero(rhs) }),
@@ -332,7 +332,7 @@ fn type_trait_bounds(
 ) -> TokenStream {
     let variant = variant.only_if(it.konst);
     let prim = format_ident!("{}", it.name);
-    let raw = variant.bound(quote! { crate::num::#prim });
+    let raw = variant.bound(quote! { crate::facet::num::#prim });
     let typekin = variant.bound(quote! { Typekin<Raw: #raw> });
     let parent = type_trait.supertrait.map(|parent| {
         let name = format_ident!("{parent}");
@@ -359,7 +359,7 @@ fn type_trait_consts(
             let (name, ty) = (format_ident!("{name}"), format_ident!("{ty}"));
             return quote! {
                 #doc
-                const #name: #ty = <Self::Raw as crate::num::#prim>::#name;
+                const #name: #ty = <Self::Raw as crate::facet::num::#prim>::#name;
             };
         })
         .collect();
@@ -376,7 +376,7 @@ fn row_type_trait(
     let konst = variant.only_if(it.konst).konst();
     let std = it
         .needs_std(variant.nightly())
-        .then(|| quote! { #[cfg(feature = "std")] });
+        .then(|| quote! { #[cfg(feature = "facet_std")] });
     let bounds = type_trait_bounds(it, type_trait, variant);
     let consts = type_trait_consts(it, type_trait);
     let methods = it.rows_of(type_trait.table).flat_map(|row| {
@@ -499,7 +499,7 @@ fn into_prim(
 /// The trait `TryIntoPrim` with `try_into_u8` and so on.
 fn try_into_prim(variant: Variant) -> TokenStream {
     let konst = variant.konst();
-    let raw = variant.bound(quote! { crate::num::TryIntoPrim });
+    let raw = variant.bound(quote! { crate::facet::num::TryIntoPrim });
     let typekin = variant.bound(quote! { Typekin<Raw: #raw> });
     let methods = Num::items().map(|target| {
         let name = format_ident!("try_into_{}", target.name());
@@ -507,7 +507,7 @@ fn try_into_prim(variant: Variant) -> TokenStream {
         return quote! {
             #[inline(always)]
             fn #name(self) -> ::core::result::Result<#target, ()> {
-                return <Self::Raw as crate::num::TryIntoPrim>::#name(
+                return <Self::Raw as crate::facet::num::TryIntoPrim>::#name(
                     Typekin::raw(self),
                 );
             }
@@ -530,9 +530,9 @@ fn try_into_prim(variant: Variant) -> TokenStream {
 /// The trait `Counter` with `next`, `saturating_next` and `checked_next`.
 fn counter(variant: Variant) -> TokenStream {
     let konst = variant.konst();
-    let raw = variant.bound(quote! { crate::num::Int });
+    let raw = variant.bound(quote! { crate::facet::num::Int });
     let typekin = variant.bound(quote! { Typekin<Raw: #raw> });
-    let int = quote! { <Self::Raw as crate::num::Int> };
+    let int = quote! { <Self::Raw as crate::facet::num::Int> };
     let successor = quote! { #int::checked_add(Typekin::raw(self), #int::ONE) };
     let builds = method_where(variant.nightly(), true, false);
     let copies = method_where(variant.nightly(), true, true);
@@ -554,7 +554,7 @@ fn counter(variant: Variant) -> TokenStream {
                 let value = match #successor {
                     ::core::option::Option::Some(value) => value,
                     ::core::option::Option::None => {
-                        crate::fail(Self::FAILURE_OVERFLOW)
+                        crate::facet::fail(Self::FAILURE_OVERFLOW)
                     }
                 };
                 return #built;
@@ -588,7 +588,7 @@ fn counter(variant: Variant) -> TokenStream {
 }
 
 /// The traits for text. `Text` is for all of them. `TextString` and `TextEdit`
-/// are for types with a `String`, and need the feature `alloc`.
+/// are for types with a `String`, and need the feature `facet_alloc`.
 fn text(variant: Variant) -> TokenStream {
     let edits = TextSite {
         take: quote! { Typekin::raw(self) },
@@ -639,7 +639,7 @@ fn text(variant: Variant) -> TokenStream {
         }
 
         #string_doc
-        #[cfg(feature = "alloc")]
+        #[cfg(feature = "facet_alloc")]
         pub #konst trait TextString: #text + #string {
             #as_string_doc
             fn as_string(&self) -> &::alloc::string::String;
@@ -654,16 +654,16 @@ fn text(variant: Variant) -> TokenStream {
         }
 
         #edit_doc
-        #[cfg(feature = "alloc")]
+        #[cfg(feature = "facet_alloc")]
         pub trait TextEdit: TextString {
             #edits
         }
     };
 }
 
-/// The list `CoreOps`: which of these traits a type takes from the facet crate.
-/// It can also write the impl itself, for example if a proof makes a check
-/// unnecessary.
+/// The list `CoreOps`: which of these traits a type takes from the facet
+/// module. It can also write the impl itself, for example if a proof makes a
+/// check unnecessary.
 fn core_ops(variant: Variant) -> TokenStream {
     let slots = core_slots()
         .map(|slot| format_ident!("{}", slot.name().to_ascii_uppercase()))
@@ -676,14 +676,15 @@ fn core_ops(variant: Variant) -> TokenStream {
             CoreSlot::TryMap => variant.bound(quote! { Typekin }),
             CoreSlot::Map => variant.bound(quote! { TryMap }),
             CoreSlot::TryIntoPrim => {
-                let raw = variant.bound(quote! { crate::num::TryIntoPrim });
+                let raw =
+                    variant.bound(quote! { crate::facet::num::TryIntoPrim });
                 variant.bound(quote! { Typekin<Raw: #raw> })
             }
             CoreSlot::Forward(owner, type_trait) => {
                 konst = variant.only_if(owner.konst).konst();
                 std = owner
                     .needs_std(variant.nightly())
-                    .then(|| quote! { #[cfg(feature = "std")] });
+                    .then(|| quote! { #[cfg(feature = "facet_std")] });
                 type_trait_bounds(owner, type_trait, variant)
             }
         };
@@ -739,7 +740,7 @@ fn type_traits(
     let mut names = ROW_TRAITS
         .iter()
         .flat_map(|it| {
-            let std = it.needs_std(variant.nightly()).then_some("std");
+            let std = it.needs_std(variant.nightly()).then_some("facet_std");
             return it
                 .type_traits
                 .iter()
@@ -749,8 +750,8 @@ fn type_traits(
             ("TryIntoPrim", None),
             ("Counter", None),
             ("Text", None),
-            ("TextString", Some("alloc")),
-            ("TextEdit", Some("alloc")),
+            ("TextString", Some("facet_alloc")),
+            ("TextEdit", Some("facet_alloc")),
         ])
         .map(|(name, feature)| (format_ident!("{name}"), feature))
         .collect::<Vec<_>>();

@@ -34,11 +34,13 @@ implementations, ownership, layout, constness, and runtime cost as API behavior.
 
 `Cargo.toml` is a virtual workspace. All members inherit Rust 2024 and `rust-version` 1.101.0. Use the [command catalog](../commands.md) from the workspace root.
 
-The repository is a Cargo workspace of five crates:
+The repository is a Cargo workspace of four crates:
 
-- `typekin/`: the crate users depend on. It re-exports every macro of `typekin-macro`, `typekin-proof` as
-  `typekin::proof`, its macro `lit!`, and `typekin-facet` as `typekin::facet`. `typekin::prelude` holds the facet prelude and the traits
-  `IntKin`, `FloatKin`, and `TextKin` (ADR 0041).
+- `typekin/`: the crate users depend on (`no_std`). It re-exports every macro of `typekin-macro`, the module `v1` of
+  `typekin-proof` as `typekin::proof`, and its macro `lit!`. Its own module `typekin::facet` holds the facet traits that generated types
+  implement: `src/facet.rs` is written by hand, and `src/gen_*.rs` are [generated](sources.md#facet-generation).
+  `typekin::prelude` holds the facet prelude and the traits `IntKin`, `FloatKin`, and `TextKin` (ADR 0041). Generated
+  code reaches the proof crate through `typekin`, independently of the facet traits.
 - `typekin-example/`: the unpublished package that owns `examples/` and rejects use as a dependency.
 - `typekin-macro/`: the `typekin-macro` proc-macro crate and its tests. It has no build script: `machinery::lib` reads
   its feature `nightly`, which `typekin` forwards, and, with `option_env!`, the variables `TYPEKIN_UNSAFE`, which
@@ -46,7 +48,9 @@ The repository is a Cargo workspace of five crates:
   [`TYPEKIN_TEST_FLAGS`](../governance/configuration.md#test-flags). -
   `typekin-proof/`: the compile-time proof crate every expansion depends on (ADR 0026; `no_std`, stable Rust,
   `#![deny(unsafe_code)]` except the three `vouched` declarations, versioned separately and slowly, so every typekin
-  version in a graph shares its domain types and traits): the domain types `IntDomain`, `FloatDomain`, and `TextDomain`
+  version in a graph shares its domain types and traits). Everything is in its public module `v1` (`src/v1/`, tests
+  included); the root only declares it, and holds `lit!`, since Rust puts an exported macro there. `v1` has the domain
+  types `IntDomain`, `FloatDomain`, and `TextDomain`
   with `IntForm` and `FloatForm`, the traits `IntKin`, `FloatKin`, and `TextKin`, and, in the `#[doc(hidden)]` module
   `internal`, which only expansions call, the engines (`int_within`: subset checks, table walks, budgets; `implied`: the
   same with floats; `text_within`: the same for text; `rescale`: the hull; `closure`: the enumeration of operations;
@@ -56,9 +60,7 @@ The repository is a Cargo workspace of five crates:
   and `OverflowPolicy` (what closure proofs ask), and `hot::Round`. `internal::hot` holds the only functions that
   generated code runs at runtime (`rescale` and `holds` of `Rescale`, `same` for text lists). `test_hot_slow` checks it
   against the functions rustc emits for a consumer (`fx_hot`): extend that consumer with a new kind of generated code.
-  Evaluate every other proof call, domain accessors included, in a `const`. - `typekin-facet/`: the facet traits that
-  generated types implement (`no_std`). Generated code reaches the proof crate through `typekin`, independently of the
-  facet traits.
+  Evaluate every other proof call, domain accessors included, in a `const`.
 
 The workspace root holds the shared manifest and lock file, the docs (`*.md`, `adr/`, `arena/`), `xscript/`, the
 `justfile`, and `target/`, with the fixture crates in `target/typekin-fixtures/`. Fixture crates depend on `typekin/`

@@ -68,7 +68,7 @@ sources:
   distinct endpoints; a singleton target is a constant map. Round only the final coordinate: `half_away` takes
   `-1.5` to `-2`, `floor` toward negative infinity and `ceil` toward positive infinity. Keep the exhaustive signed
   and unsigned comparisons for every rounding mode in `ztests/e2e/test_rescale.rs` and the wide division boundary
-  cases in `typekin-proof/src/ztests/unit/t_hot.rs`.
+  cases in `typekin-proof/src/v1/ztests/unit/t_hot.rs`.
 
 ## Implied checks of `Make`
 

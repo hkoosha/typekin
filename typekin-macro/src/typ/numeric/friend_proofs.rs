@@ -20,11 +20,11 @@ use quote::{
 };
 use syn::ext::IdentExt as _;
 use syn::parse_quote;
-use typekin_proof::internal::int_within::{
+use typekin_proof::v1::internal::int_within::{
     self,
     WITHIN_BUDGET,
 };
-use typekin_proof::internal::message::Message;
+use typekin_proof::v1::internal::message::Message;
 
 use crate::domain::int_form::{
     Form,

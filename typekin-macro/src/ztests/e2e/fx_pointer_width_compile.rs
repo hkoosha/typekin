@@ -65,8 +65,8 @@ pub(crate) static ACCEPTED_CHECKED: LazyLock<Checked> = LazyLock::new(|| {
 });
 
 // -------------------------------------------------------------------------
-// Accepted with the facet crate: its conversions and integer defaults at 32 bits,
-// evaluated in constants (typekin's `nightly` feature).
+// Accepted with the facet module: its conversions and integer defaults at 32
+// bits, evaluated in constants (typekin's `nightly` feature).
 
 pub(crate) const FACET_ACCEPTED: Fixture = Fixture {
     name: "wasm32_facet_accepted",
@@ -423,7 +423,7 @@ pub fn short(plain: Plain) -> Short {
 };
 
 // -------------------------------------------------------------------------
-// The facet crate grant requires the type's private token.
+// The facet module grant requires the type's private token.
 
 pub(crate) const REJECTED: Fixture = Fixture {
     name: "wasm32_rejected",

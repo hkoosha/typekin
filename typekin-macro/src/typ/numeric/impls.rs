@@ -94,7 +94,7 @@ struct SlotForms {
 }
 
 /// What the operator impl of a type looks like from the outside. If the operator
-/// comes from the facet crate, all right-hand sides share one impl.
+/// comes from the facet module, all right-hand sides share one impl.
 pub(crate) struct RhsForms {
     pub(crate) output: TokenStream,
     pub(crate) panics: bool,
@@ -454,7 +454,7 @@ impl Maker {
         );
     }
 
-    /// `Serialize` writes the raw value. The facet crate does it.
+    /// `Serialize` writes the raw value. The facet module does it.
     pub(crate) fn make_serialize(&self) -> TokenStream {
         if !self.ctx.cfg.flags.has(NumericFlag::Serialize) {
             return TokenStream::new();
@@ -482,7 +482,7 @@ impl Maker {
     }
 
     /// `Deserialize` reads the raw value and rejects an invalid one. The facet
-    /// crate does it.
+    /// module does it.
     pub(crate) fn make_deserialize(&self) -> TokenStream {
         if !self.ctx.cfg.flags.has(NumericFlag::Deserialize) {
             return TokenStream::new();
@@ -530,8 +530,8 @@ impl Maker {
             return TokenStream::new();
         }
 
-        // `TryFrom` calls the facet crate's `TryIntoPrim`. `From` is still
-        // written here, because the facet crate itself uses it.
+        // `TryFrom` calls the facet module's `TryIntoPrim`. `From` is still
+        // written here, because the facet module itself uses it.
         let shared = safe || self.ctx.cfg.facet_conversions();
         let is_konst = match shared {
             true => self.ctx.cfg.konst_for(&[Konsts::Facet]),
@@ -654,7 +654,7 @@ impl Maker {
         );
     }
 
-    /// The basic traits of the facet crate (ADR 0038): `Typekin`, and
+    /// The basic traits of the facet module (ADR 0038): `Typekin`, and
     /// `Construct` if the type has `make`.
     pub(crate) fn make_facet(&self) -> TokenStream {
         let is_konst = self.ctx.cfg.konst_for(&[Konsts::Facet]);
@@ -699,7 +699,7 @@ impl Maker {
         };
     }
 
-    /// The methods of the facet crate's `TryIntoPrim` that can be simpler for
+    /// The methods of the facet module's `TryIntoPrim` that can be simpler for
     /// this type. A `u32` may not fit into a `u8`, but with the domain
     /// `1..=100` it always does. So `try_into_u8` needs no check.
     pub(crate) fn facet_conversion_overrides(&self) -> TokenStream {
@@ -725,7 +725,7 @@ impl Maker {
         return overrides;
     }
 
-    /// The facet crate's `Counter`, with `next` and its variants. Its methods
+    /// The facet module's `Counter`, with `next` and its variants. Its methods
     /// check the result. If the result is known to be valid, they are replaced
     /// by ones that don't.
     pub(crate) fn make_facet_counter(&self) -> TokenStream {
@@ -940,7 +940,8 @@ impl Maker {
     }
 
     /// Writes the checked variants of all operators, such as `checked_add`, and
-    /// the facet crate's operator traits. Most checked variants come from there.
+    /// the facet module's operator traits. Most checked variants come from
+    /// there.
     pub(crate) fn operator_checked_forms(
         &self,
         out: &mut CheckedItems<'_>,
@@ -962,7 +963,7 @@ impl Maker {
             });
             if facet && default_body {
                 // `Aspects` also says what the operators return, so it is
-                // needed even if nothing else comes from the facet crate.
+                // needed even if nothing else comes from the facet module.
                 aspects = true;
                 match operator.kind {
                     OpKind::Unary => operations.unary = true,
@@ -1031,7 +1032,7 @@ impl Maker {
         });
     }
 
-    /// The facet crate's trait that calculates a unary operator or a shift.
+    /// The facet module's trait that calculates a unary operator or a shift.
     /// `None` if this type has its own code for it.
     fn facet_per_type(
         &self,
@@ -1087,8 +1088,8 @@ impl Maker {
     }
 
     /// Writes one operator, for each of its right-hand sides. If it comes from
-    /// the facet crate, they share one impl of `Add`. Otherwise, each one has its
-    /// own.
+    /// the facet module, they share one impl of `Add`. Otherwise, each one has
+    /// its own.
     fn make_operator(
         &self,
         operator: &OpSpec,
@@ -1399,9 +1400,9 @@ impl Maker {
             Konsts::Comparison,
         ]);
         let lhs = quote! { #raw_fn(*self) };
-        // The facet crate compares floats with the ordinary `<`, which has no
+        // The facet module compares floats with the ordinary `<`, which has no
         // answer for NaN. `total_float` needs one, so it never uses the facet
-        // crate for this.
+        // module for this.
         if self.ctx.cfg.kind == Kind::TotalFloat {
             return self.impl_rel_friends(
                 is_konst,
@@ -1470,7 +1471,7 @@ impl Maker {
         };
     }
 
-    /// The methods of one `PartialOrd` impl. They call the facet crate through
+    /// The methods of one `PartialOrd` impl. They call the facet module through
     /// `forward`. A float also has `explicit` ones, for some targets
     /// (`explicit_float_order`).
     fn partial_ord_forms(

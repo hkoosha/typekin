@@ -10,7 +10,7 @@ use hot_inline::{
     numbers,
     time,
 };
-use typekin_proof::internal::hot::{
+use typekin_proof::v1::internal::hot::{
     self,
     Round,
     Scale,

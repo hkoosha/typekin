@@ -83,7 +83,7 @@ dependencies = [
 name = "typekin"
 version = "0.18.0"
 dependencies = [
- "typekin-facet",
+ "serde",
  "typekin-macro",
  "typekin-proof",
 ]
@@ -93,13 +93,6 @@ name = "typekin-example"
 version = "0.18.0"
 dependencies = [
  "typekin",
-]
-
-[[package]]
-name = "typekin-facet"
-version = "0.18.0"
-dependencies = [
- "serde",
 ]
 
 [[package]]

@@ -3,7 +3,7 @@
 /// The helper type that holds the private functions of a generated type.
 pub(crate) mod carrier;
 
-/// The facet crate: how generated code uses it, and how it is made.
+/// The facet module: how generated code uses it, and how it is made.
 pub(crate) mod facet;
 
 /// The parts that `overlay = …` and `without = …` turn on and off.

@@ -35,7 +35,7 @@ use syn::parse::{
     Parse,
     ParseStream,
 };
-use typekin_proof::{
+use typekin_proof::v1::{
     FloatFlags,
     FloatInterval,
 };

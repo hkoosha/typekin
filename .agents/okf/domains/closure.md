@@ -47,10 +47,10 @@ sources:
 - `closed` and `valid_values` hold their constants in inline `const` blocks of generic functions. Keep it so: rustc
   evaluates a plain constant in every build, but these only for the instances a program uses, and never for
   `cargo check`.
-- The engine is `typekin-proof`'s `internal::closure`: `closed_bytes` is the loop for two values of an 8-bit type,
+- The engine is `typekin-proof`'s `v1::internal::closure`: `closed_bytes` is the loop for two values of an 8-bit type,
   `closed_any` covers everything else. Constants pay for every call and branch, so measure a change with
   `cargo build`, and check that `long_running_const_eval` stays silent for 256 values of a `u64`. Keep the verification
-  in `typekin-proof`'s `src/ztests/unit/t_closure.rs` (both loops against Rust's own arithmetic on every 8-bit operand
+  in `typekin-proof`'s `src/v1/ztests/unit/t_closure.rs` (both loops against Rust's own arithmetic on every 8-bit operand
   and sampled wide ones) and in `t_domain_prover.rs` (`enumeration`: candidate lists against form members).
 
 ## Negation and absolute value

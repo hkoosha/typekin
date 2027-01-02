@@ -1,5 +1,4 @@
-//! The traits typekin's generated code implements (ADR 0038), reached as
-//! `typekin::facet`.
+//! The traits typekin's generated code implements (ADR 0038).
 //!
 //! [`Typekin`] is the base every facet trait builds on: a raw value, the
 //! validation of `try_construct`, and the failure messages facet code
@@ -28,44 +27,10 @@
 //! a [`conversions`] alias or [`Targets`] for a hand-written impl. A
 //! standard conversion alone does not add a named method.
 
-#![no_std]
-// A method of a primitive trait calls the primitive's own method of the same
-// name. If it found itself instead, it would never return.
-#![deny(unconditional_recursion)]
-#![cfg_attr(
-    feature = "nightly",
-    feature(
-        const_trait_impl,
-        const_convert,
-        const_destruct,
-        const_ops,
-        const_cmp,
-        core_float_math
-    )
-)]
-
-// `std`'s float methods: the float math of the stable module, and what
-// `::core::fNN::math` lacks.
-#[cfg(feature = "std")]
-extern crate std;
-
-// `String`, for the `String` text traits (`TextString`, `TextEdit`).
-#[cfg(feature = "alloc")]
-extern crate alloc;
-
 #[cfg(feature = "nightly")]
-mod gen_nightly;
-#[cfg(feature = "nightly")]
-mod gen_num_nightly;
+pub use crate::gen_nightly::*;
 #[cfg(not(feature = "nightly"))]
-mod gen_num_stable;
-#[cfg(not(feature = "nightly"))]
-mod gen_stable;
-
-#[cfg(feature = "nightly")]
-pub use gen_nightly::*;
-#[cfg(not(feature = "nightly"))]
-pub use gen_stable::*;
+pub use crate::gen_stable::*;
 
 /// The primitives as traits: the functions typekin forwards, core's checked
 /// operators, the constants, and the exact conversions between them.

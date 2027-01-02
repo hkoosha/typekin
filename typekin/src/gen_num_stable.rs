@@ -8547,7 +8547,7 @@ impl FloatNonConst for f64 {
     }
 }
 /// The float math `::core::fNN::math` has that is `const`: the rounding family and `mul_add`.
-#[cfg(feature = "std")]
+#[cfg(feature = "facet_std")]
 pub trait FloatMath: Float {
     fn floor(self) -> Self;
     fn ceil(self) -> Self;
@@ -8561,7 +8561,7 @@ pub trait FloatMath: Float {
         b: Self,
     ) -> Self;
 }
-#[cfg(feature = "std")]
+#[cfg(feature = "facet_std")]
 impl FloatMath for f32 {
     #[inline(always)]
     fn floor(self) -> Self {
@@ -8596,7 +8596,7 @@ impl FloatMath for f32 {
         return (&self).mul_add(a, b);
     }
 }
-#[cfg(feature = "std")]
+#[cfg(feature = "facet_std")]
 impl FloatMath for f64 {
     #[inline(always)]
     fn floor(self) -> Self {
@@ -8632,7 +8632,7 @@ impl FloatMath for f64 {
     }
 }
 /// The float math `::core::fNN::math` has that is not `const`.
-#[cfg(feature = "std")]
+#[cfg(feature = "facet_std")]
 pub trait FloatMathNonConst: FloatMath {
     fn sqrt(self) -> Self;
     fn cbrt(self) -> Self;
@@ -8649,7 +8649,7 @@ pub trait FloatMathNonConst: FloatMath {
         a: ::core::primitive::i32,
     ) -> Self;
 }
-#[cfg(feature = "std")]
+#[cfg(feature = "facet_std")]
 impl FloatMathNonConst for f32 {
     #[inline(always)]
     fn sqrt(self) -> Self {
@@ -8681,7 +8681,7 @@ impl FloatMathNonConst for f32 {
         return (&self).powi(a);
     }
 }
-#[cfg(feature = "std")]
+#[cfg(feature = "facet_std")]
 impl FloatMathNonConst for f64 {
     #[inline(always)]
     fn sqrt(self) -> Self {
@@ -8714,7 +8714,7 @@ impl FloatMathNonConst for f64 {
     }
 }
 /// The float math only `std` has: powers, logarithms, and the trigonometric functions.
-#[cfg(feature = "std")]
+#[cfg(feature = "facet_std")]
 pub trait FloatMathStd: FloatMath {
     fn powf(
         self,
@@ -8753,7 +8753,7 @@ pub trait FloatMathStd: FloatMath {
     fn atanh(self) -> Self;
     fn sin_cos(self) -> (Self, Self);
 }
-#[cfg(feature = "std")]
+#[cfg(feature = "facet_std")]
 impl FloatMathStd for f32 {
     #[inline(always)]
     fn powf(
@@ -8864,7 +8864,7 @@ impl FloatMathStd for f32 {
         return (&self).sin_cos();
     }
 }
-#[cfg(feature = "std")]
+#[cfg(feature = "facet_std")]
 impl FloatMathStd for f64 {
     #[inline(always)]
     fn powf(

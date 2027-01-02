@@ -8,7 +8,7 @@ mod tests {
         Parse,
         ParseStream,
     };
-    use typekin_proof::FloatInterval;
+    use typekin_proof::v1::FloatInterval;
 
     use crate::domain::float::{
         FloatForm,

@@ -57,7 +57,7 @@ struct Frame {
     pub(crate) on: bool,
 }
 
-/// Any typekin type from its raw value, through the facet crate alone.
+/// Any typekin type from its raw value, through the facet module alone.
 fn parse<T: Nominal<Raw = u16>>(text: &str) -> Option<T> {
     let raw = text.parse().ok()?;
     return T::try_construct(raw).ok();

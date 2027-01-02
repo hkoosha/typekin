@@ -1,6 +1,6 @@
 # `hot::rescale` in the exact integer types
 
-`typekin_proof::internal::hot::rescale` converts the value of a `Rescale` friend. It takes every number as a `u128`, so
+`typekin_proof::v1::internal::hot::rescale` converts the value of a `Rescale` friend. It takes every number as a `u128`, so
 one function works for all types. It used to calculate in `u128` too, and to round by comparing the remainder. Now:
 
 - It calculates in the exact types: the offset in the smallest type that holds the span of the source, and the rest in

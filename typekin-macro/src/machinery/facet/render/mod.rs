@@ -1,4 +1,4 @@
-//! Writes the files `typekin-facet/src/gen_*.rs`.
+//! Writes the files `typekin/src/gen_*.rs`.
 
 use testable::testable;
 
