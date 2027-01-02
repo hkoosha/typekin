@@ -247,8 +247,8 @@ The same holds for generated `unsafe` code, which is off by default. The author 
 on proofs that typekin's own tests verify once, as a compiler's are, and it is visible to rustc's `unsafe_code` lint at
 the type's name. Its cost is that a value built outside its domain by user `unsafe` code becomes undefined behavior
 rather than an invalid value. The author knows how values reach the type, so the author accepts that cost, for this type
-only. Whoever runs the build has the last word for all types: `TYPEKIN_UNSAFE=always_forbidden` rules generated `unsafe`
-out, and `always_required` asks for it everywhere.
+only. Whoever runs the build can still refuse for all types: `TYPEKIN_UNSAFE=always_forbidden` rules generated `unsafe`
+out.
 
 Configuration is not free. Each type-wide key, each value of one, and each Cargo feature multiplies with the overlays
 and `konst`, and every combination it opens is API to test and document. A new one therefore needs a workload the

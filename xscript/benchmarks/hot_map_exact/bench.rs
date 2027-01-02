@@ -1,6 +1,6 @@
 //! The conversions that `bench.py` measures: a `Rescale` friend's, as the macro
 //! writes it, and the same calculated in `u128`. It is built with
-//! `TYPEKIN_UNSAFE=always_required`, where a friend's range is trusted, and
+//! `TYPEKIN_TEST_FLAGS=unsafe__always_required`, where a friend's range is trusted, and
 //! without `unsafe`, where each conversion checks it.
 
 #![allow(dead_code)]

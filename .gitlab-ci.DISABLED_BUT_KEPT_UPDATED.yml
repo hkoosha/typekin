@@ -4,12 +4,14 @@
 # equivalents). Nothing here rewrites a file: a formatting or staleness
 # difference fails the job.
 #
-# Cargo features and `TYPEKIN_UNSAFE` count for the whole build, so `fast` runs
-# once per lane: no features, `nightly`, and `nightly` with `unsafe` in every
-# type. In the first two, each type decides with its overlay.
+# A Cargo feature counts for the whole build, so the tests not marked slow run
+# twice: without features in `fast`, and with `nightly` in `nightly-feature`. In
+# both, each type decides with its overlay whether it uses `unsafe`.
 #
 # - format: the format check.
 # - fast: clippy, and the unit and e2e tests not marked slow (`just test-fast`).
+# - nightly-feature: the same with the `nightly` feature (`just test-lane
+#   nightly -- --skip slow::`, a part of `just test-slow`).
 # - msrv: consumers on exactly `rust-version`, one of them with the `unsafe`
 #   overlay (`just msrv`).
 # - unsafe-forbidden: the tests of the `unsafe` policy and the domain/prover
@@ -51,17 +53,6 @@ stages:
   - apt-get update -qq && apt-get install -y -qq binutils >/dev/null
   - cargo "+$TYPEKIN_NIGHTLY" fetch --locked
 
-.lanes: &lanes
-  parallel:
-    matrix:
-      - FEATURES: ["", "nightly"]
-        TYPEKIN_UNSAFE: ""
-        SKIP: "--skip slow::"
-      # The `unsafe_off` modules test types without the overlay.
-      - FEATURES: "nightly"
-        TYPEKIN_UNSAFE: "always_required"
-        SKIP: "--skip slow:: --skip unsafe_off::"
-
 format:
   stage: fast
   variables:
@@ -72,13 +63,21 @@ format:
 
 fast:
   stage: fast
-  <<: *lanes
   variables:
     TYPEKIN_NIGHTLY: $BASELINE
   script:
     - *nightly
-    - cargo "+$TYPEKIN_NIGHTLY" clippy --locked --workspace --all-targets --features "$FEATURES" -- -D warnings
-    - cargo "+$TYPEKIN_NIGHTLY" test --locked --workspace --features "$FEATURES" -- $SKIP
+    - cargo "+$TYPEKIN_NIGHTLY" clippy --locked --workspace --all-targets -- -D warnings
+    - cargo "+$TYPEKIN_NIGHTLY" test --locked --workspace -- --skip 'slow::'
+
+nightly-feature:
+  stage: lanes
+  variables:
+    TYPEKIN_NIGHTLY: $BASELINE
+  script:
+    - *nightly
+    - cargo "+$TYPEKIN_NIGHTLY" clippy --locked --workspace --all-targets --features nightly -- -D warnings
+    - cargo "+$TYPEKIN_NIGHTLY" test --locked --workspace --features nightly -- --skip 'slow::'
 
 msrv:
   stage: lanes
@@ -106,7 +105,6 @@ baseline:
     - cargo "+$TYPEKIN_NIGHTLY" test --locked
     - cargo "+$TYPEKIN_NIGHTLY" test --locked --workspace --doc
     - cargo "+$TYPEKIN_NIGHTLY" test --locked --workspace --doc --features nightly
-    - TYPEKIN_UNSAFE=always_required cargo "+$TYPEKIN_NIGHTLY" test --locked --workspace --doc --features nightly
     - cargo test --locked --workspace --doc
     - xscript/compat/mixed.sh "$TYPEKIN_NIGHTLY"
     - |
@@ -124,7 +122,6 @@ latest-nightly:
     - *nightly
     - cargo "+$TYPEKIN_NIGHTLY" test --locked
     - cargo "+$TYPEKIN_NIGHTLY" test --locked --workspace --features nightly -- --skip 'slow::'
-    - TYPEKIN_UNSAFE=always_required cargo "+$TYPEKIN_NIGHTLY" test --locked --workspace --features nightly -- --skip 'slow::' --skip 'unsafe_off::'
     - xscript/compat/mixed.sh "$TYPEKIN_NIGHTLY"
 
 latest-dependencies:

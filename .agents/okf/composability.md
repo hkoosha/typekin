@@ -23,6 +23,8 @@ Choose the narrowest [recipe](recipes/index.md). Use its `x-agent-skills` and on
 
 Never infer [clean cutover](skills/clean-cutover.md) from a breaking change. Invoke the audit only at the user's express request. The repository's [pre-1.0 rule](governance/agents.md) always applies.
 
+Never infer [fast](skills/fast.md) from a small change or a hurry. Once the user activates it, it holds for the rest of the session and wins over every step that says to run a slow test.
+
 ## Examples
 
 For a text edit bug, use implementation, test design and focused validation. Add proof safety if changing when validation may be skipped. For a command catalog correction, use focused validation alone; describing a command is not changing automation.

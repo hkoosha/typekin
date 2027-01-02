@@ -1,7 +1,7 @@
 //! Proven `Within` friends (`raw_*` is the bare cast, `wrapped_*` typekin's
 //! `of`), including the float identity and exact widenings, and a `Make`
 //! friend whose domain proves the validation. They are compared with
-//! `TYPEKIN_UNSAFE=always_required` (`WITHIN`): optimized pairs must be identical.
+//! `TYPEKIN_TEST_FLAGS=unsafe__always_required` (`WITHIN`): optimized pairs must be identical.
 //! `WITHIN_CONTROL_OPERATIONS` pairs the same cast with a friend that is
 //! validated. With `unsafe`, a read tells LLVM the source's domain and the
 //! check folds; without (`WITHIN_SAFE`), LLVM knows nothing of the source,

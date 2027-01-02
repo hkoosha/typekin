@@ -68,23 +68,22 @@ Test behavior at the layer where it is observable:
 
 ## Feature lanes
 
-Typekin's Cargo features and the variable `TYPEKIN_UNSAFE` ([precedence](configuration.md#unsafe-code-precedence)) count
-for a whole build, so one test binary sees one combination. The tests run in three lanes:
+A Cargo feature counts for a whole build, so one test binary sees one combination. The tests run in two lanes, both with
+`TYPEKIN_UNSAFE` and `TYPEKIN_TEST_FLAGS` empty ([precedence](configuration.md#unsafe-code-precedence)), so each type
+decides about `unsafe` with its overlay:
 
-1. no features, variable unset: stable constness, and each type decides about `unsafe` with its overlay;
-2. `nightly`, variable unset;
-3. `nightly` with `TYPEKIN_UNSAFE=always_required`: every type uses `unsafe`.
+1. no features: stable constness;
+2. `nightly`.
 
-- A test belongs in every lane where its claim holds; leave it ungated. One that needs the feature, or its absence, sits
+- A test belongs in both lanes if its claim holds there; leave it ungated. One that needs the feature, or its absence, sits
   in a module with `#[cfg(all(test, feature = "nightly"))]` (or `not(feature = "nightly")`), and its fixture item in
   `fx_*.rs` carries the same `#[cfg(feature = ..)]`.
-- A test of what the overlay `unsafe` permits uses a type that has the overlay. It needs no gate and runs in every lane.
-- A test of what a type without the overlay does (no vouch, no automatic enum) goes into a module named `unsafe_off`, so
-  its path contains `unsafe_off::`. That is the only marker. Lane 3 skips it, because the variable overrules the type
-  there.
-- A fixture crate chooses its features itself (`Fixture::features`), and `fixture_cargo` removes `TYPEKIN_UNSAFE` from
-  its environment unless a case sets it, so its tests do not depend on the lane. Slow tests run once, in lane 1, so a
-  slow test of the feature or of a value of the variable belongs in a fixture crate that sets it.
+- A test of what the overlay `unsafe` permits uses a type that has the overlay. It needs no gate and runs in both lanes.
+- Add no lane for the [test flag](configuration.md#test-flags) `unsafe__always_required`. The assembly, Miri and proof
+  sweep fixtures set it (`ALWAYS_UNSAFE`) to get `unsafe` code from types without the overlay.
+- A fixture crate chooses its features itself (`Fixture::features`), and `fixture_cargo` removes `TYPEKIN_UNSAFE` and
+  `TYPEKIN_TEST_FLAGS` from its environment unless a case sets them, so its tests do not depend on the lane. Tests marked
+  slow run once, in lane 1, so a slow test of the feature belongs in a fixture crate that sets it.
 - A zero-match filter often means the wrong lane. Name the lanes that ran in the report.
 
 ## Fast and slow tests
@@ -92,10 +91,11 @@ for a whole build, so one test binary sees one combination. The tests run in thr
 - A test is slow when it takes 30 ms or more by itself, under the workspace's test profile and with nothing else
   running, or when it needs a fixture crate, whose build the first test of a run pays for. Every other test is fast.
 - The name of a slow test's module ends in `slow`, so its path contains `slow::`. That is the only marker:
-  `just test-fast` skips it and `just test-slow` selects it, so every test is in exactly one of them. `just test`
-  runs both.
-- Doctests carry no marker. They run with the slow tests (`just test-slow`, or `just test-doc` alone), in every lane and
-  on stable, and not in `just test`.
+  `just test-fast` skips it and `just test-slow` selects it. `just test` runs both recipes.
+- The `nightly` lane counts as slow as a whole: `just test-fast` builds and runs only the lane without features, and
+  `just test-slow` also runs the unmarked tests with `nightly`.
+- Doctests carry no marker. They run with the slow tests (`just test-slow`, or `just test-doc` alone), in both lanes and
+  on stable. So `just test` runs them too, but not when it gets arguments that select tests.
 - A `test_*.rs` file whose tests all build fixture crates is named `test_<name>_slow.rs`. Elsewhere a slow test goes into
   an inline module: `slow` inside the module whose helpers it uses, or `<name>_slow` when the whole module is slow.
 - An unmarked test runs in the fast set, however long it takes. Measure a new test that sweeps or expands many inputs:

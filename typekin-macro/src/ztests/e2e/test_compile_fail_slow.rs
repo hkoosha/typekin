@@ -50,21 +50,47 @@ mod hiding {
 mod generated_unsafe {
     use super::*;
     use crate::fx_compile_pass::{
-        SAFE_FAMILIES,
-        SWITCH_BLANK,
-        SWITCH_DEPENDENCY,
+        SWITCH_EMPTY,
         SWITCH_FORBIDDEN,
-        SWITCH_REQUIRED,
         SWITCH_UNSET,
         check_switch,
     };
 
-    const INVALID: &str = "TYPEKIN_UNSAFE must be unset, auto";
+    const INVALID: &str = "TYPEKIN_UNSAFE must be unset, empty";
+    const REQUIRED: (&str, Option<&str>) =
+        ("TYPEKIN_TEST_FLAGS", Some("unsafe__always_required"));
 
     #[test]
     fn switch_rejects_invalid_values_at_build_time() {
-        let checked = check_switch(Some("true"));
+        let checked = check_switch(&[("TYPEKIN_UNSAFE", Some("true"))]);
         assert_build_failure(&checked, INVALID);
+    }
+
+    #[test]
+    fn test_flag_does_not_hide_an_invalid_switch() {
+        let checked = check_switch(&[
+            ("TYPEKIN_UNSAFE", Some("true")),
+            REQUIRED,
+        ]);
+        assert_build_failure(&checked, INVALID);
+    }
+
+    #[test]
+    fn test_flags_reject_unknown_flags_at_build_time() {
+        let checked = check_switch(&[("TYPEKIN_TEST_FLAGS", Some("other"))]);
+        assert_build_failure(
+            &checked,
+            "TYPEKIN_TEST_FLAGS has an unknown flag",
+        );
+    }
+
+    #[test]
+    fn test_flag_overrules_the_switch() {
+        let checked = check_switch(&[
+            ("TYPEKIN_UNSAFE", Some("always_forbidden")),
+            REQUIRED,
+        ]);
+        assert_rejected_at(&checked, &FORBIDDEN_ENUM_UNSAFE, "struct Level");
     }
 
     /// Negative control: the same crate with a valid switch must not
@@ -93,32 +119,12 @@ mod generated_unsafe {
     }
 
     #[test]
-    fn blank_switch_leaves_the_choice_to_the_type() {
+    fn empty_switch_leaves_the_choice_to_the_type() {
         assert_rejected_at(
-            &SWITCH_BLANK,
+            &SWITCH_EMPTY,
             &FORBIDDEN_ENUM_UNSAFE,
             "struct Level",
         );
-    }
-
-    #[test]
-    fn required_unsafe_reaches_types_without_the_overlay() {
-        let rejected = Rejection {
-            name: SAFE_FAMILIES.name,
-            source: SAFE_FAMILIES.source,
-            expected: "of an `unsafe`",
-        };
-        assert_rejected(&SWITCH_REQUIRED, &rejected);
-    }
-
-    #[test]
-    fn required_unsafe_reaches_dependencies() {
-        let rejected = Rejection {
-            name: SWITCH_DEPENDENCY.name,
-            source: SWITCH_DEPENDENCY.source,
-            expected: "assertion failed",
-        };
-        assert_rejected(&SWITCH_REQUIRED, &rejected);
     }
 
     #[test]

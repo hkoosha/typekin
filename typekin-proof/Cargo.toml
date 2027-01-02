@@ -14,5 +14,9 @@ categories.workspace = true
 [dependencies]
 testable = "0.1"
 
+# Doctests run only with `just test-doc`, not with every `cargo test`.
+[lib]
+doctest = false
+
 [lints]
 workspace = true

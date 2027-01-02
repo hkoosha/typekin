@@ -23,16 +23,6 @@ mod unsafe_code {
         };
         assert_compiles(&SWITCH_FORBIDDEN, &case);
     }
-
-    #[test]
-    fn required_unsafe_lends_from_plain_storage() {
-        let checked = check_with_env(
-            &REQUIRED,
-            &cases(&[&REQUIRED_BORROW]),
-            ALWAYS_UNSAFE,
-        );
-        assert_compiles(&checked, &REQUIRED_BORROW);
-    }
 }
 
 #[cfg(test)]

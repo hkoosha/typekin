@@ -1,5 +1,5 @@
 """A scratch crate that depends on the workspace's `typekin` as a downstream
-crate does, for the snippet tools `expand_one.py` and `asm_probe.py`.
+crate does, for the snippet tool `asm_probe.py`.
 
 The crate lives under `target/typekin-scratch/<name>/` with its own target
 directory, so repeated runs reuse the built dependencies. It starts from the
@@ -64,7 +64,6 @@ def environment() -> dict[str, str]:
 def write(
     name: str,
     source: str,
-    serde: bool = False,
     profile: str = "",
     features: Iterable[str] = (),
 ) -> Path:
@@ -73,9 +72,7 @@ def write(
     typekin's, beside `facet_std`. Files are rewritten only when they change,
     so cargo reuses its results."""
     directory = SCRATCH / name
-    dependencies = 'serde = { version = "1", default-features = false, features = ["alloc", "derive"] }\n'
-    enabled = ["facet_std", *(["facet_serde"] if serde else []), *features]
-    listed = ", ".join(f'"{it}"' for it in enabled)
+    listed = ", ".join(f'"{it}"' for it in ["facet_std", *features])
     manifest = f"""[package]
 name = "{name}"
 version = "0.0.0"
@@ -86,7 +83,7 @@ publish = false
 
 [dependencies]
 typekin = {{ path = "{ROOT / 'typekin'}", features = [{listed}] }}
-{dependencies if serde else ''}
+
 {profile}"""
     body = HEADER + "\n" + source
     if "fn main" not in source:

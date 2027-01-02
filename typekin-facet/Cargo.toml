@@ -25,6 +25,10 @@ serde = ["dep:serde"]
 [dependencies]
 serde = { version = "1", default-features = false, optional = true }
 
+# Doctests run only with `just test-doc`, not with every `cargo test`.
+[lib]
+doctest = false
+
 [lints]
 workspace = true
 

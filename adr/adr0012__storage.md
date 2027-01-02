@@ -34,9 +34,7 @@ code: the overlay `unsafe`, which no type has by default (ADR 0011). Otherwise, 
 
 An enum cannot lend the raw integer, so a type with one has no `AsRef`. The borrow belongs to the conversions, which a
 type has by default, and the other conversions copy the value and work with every storage. A missing borrow is therefore
-no contradiction in the declaration: a type gets the conversions that its storage allows. The same holds if the build
-permits unsafe code for a type that did not ask for it (`TYPEKIN_UNSAFE=always_required`, ADR 0011). One rule for every
-build is easier to rely on than an exception that depends on who gave the permission.
+no contradiction in the declaration: a type gets the conversions that its storage allows.
 **An author who needs the borrow names the storage that has it:** `plain_storage`. Then it exists in every build.
 
 **Q21 — cost of an enum.** The limit is 256 integers in the hull, including holes, for both automatic and explicit

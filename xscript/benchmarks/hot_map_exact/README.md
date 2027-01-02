@@ -57,7 +57,7 @@ LLVM turns that into a comparison in the type of the source by itself.
 
 What LLVM knows about the range of the source:
 
-- **`unsafe`:** built with `TYPEKIN_UNSAFE=always_required`. Reading the source tells LLVM the range.
+- **`unsafe`:** built with `TYPEKIN_TEST_FLAGS=unsafe__always_required`. Reading the source tells LLVM the range.
 - **safe:** built without `unsafe`, the default. The conversion checks the range, and panics outside of it.
 - **unknown:** the source is the primitive, and nothing says that it is in the range. Generated code does not do this:
   for a primitive friend, the scale is the whole type.

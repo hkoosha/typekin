@@ -225,32 +225,50 @@ pub(crate) enum UnsafePolicy {
     Auto,
     /// No type may, whatever it asks for.
     AlwaysForbidden,
-    /// Every type does, whether it asks for it or not.
+    /// Every type does, whether it asks for it or not. Only a test flag
+    /// chooses this.
     AlwaysRequired,
 }
 
-/// What `TYPEKIN_UNSAFE` says. rustc records that it read the variable, so
-/// Cargo notices when it changes.
+/// What `TYPEKIN_UNSAFE` says, unless `TYPEKIN_TEST_FLAGS` overrules it. rustc
+/// records that it read the variables, so Cargo notices when they change. Both
+/// are always read, so an invalid value stops the build even if the other
+/// variable decides.
 pub(crate) const UNSAFE_POLICY: UnsafePolicy =
-    UnsafePolicy::of(option_env!("TYPEKIN_UNSAFE"));
+    UnsafePolicy::of(option_env!("TYPEKIN_UNSAFE"))
+        .overruled(TestFlags::of(option_env!("TYPEKIN_TEST_FLAGS")));
 
 impl UnsafePolicy {
-    /// Reads a value of the variable. Spaces around it don't count. An unknown
-    /// value stops the build of this crate.
+    /// Reads a value of the variable. Spaces around it don't count, but a value
+    /// of only spaces is not an empty one. An unknown value stops the build of
+    /// this crate.
     #[testable]
     const fn of(value: Option<&str>) -> Self {
         let Some(value) = value
         else {
             return Self::Auto;
         };
+        if value.is_empty() {
+            return Self::Auto;
+        }
         return match value.as_bytes().trim_ascii() {
-            b"" | b"auto" => Self::Auto,
+            b"auto" => Self::Auto,
             b"always_forbidden" => Self::AlwaysForbidden,
-            b"always_required" => Self::AlwaysRequired,
             _ => panic!(
-                "TYPEKIN_UNSAFE must be unset, auto, always_forbidden or \
-                always_required"
+                "TYPEKIN_UNSAFE must be unset, empty, auto or always_forbidden"
             ),
+        };
+    }
+
+    /// The same policy, unless a test flag asks for another one.
+    #[testable]
+    const fn overruled(
+        self,
+        flags: TestFlags,
+    ) -> Self {
+        return match flags.unsafe_always_required {
+            true => Self::AlwaysRequired,
+            false => self,
         };
     }
 
@@ -266,6 +284,83 @@ impl UnsafePolicy {
             Self::AlwaysForbidden => false,
             Self::AlwaysRequired => true,
         };
+    }
+}
+
+/// What the variable `TYPEKIN_TEST_FLAGS` turns on for the whole build. It is
+/// only for typekin's own tests and measurements, so users don't get to know
+/// it.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) struct TestFlags {
+    /// `unsafe__always_required`: every type uses `unsafe`, whatever its
+    /// overlays and `TYPEKIN_UNSAFE` say.
+    pub(crate) unsafe_always_required: bool,
+}
+
+impl TestFlags {
+    /// Reads a value of the variable: words with a comma between them, and
+    /// maybe one after the last. Spaces around the whole value don't count, but
+    /// a value of only spaces is not an empty one. Anything else stops the
+    /// build of this crate.
+    #[testable]
+    const fn of(value: Option<&str>) -> Self {
+        let mut this = Self {
+            unsafe_always_required: false,
+        };
+        let Some(value) = value
+        else {
+            return this;
+        };
+        if value.is_empty() {
+            return this;
+        }
+        let mut rest = value.as_bytes().trim_ascii();
+        loop {
+            let (word, tail) = rest.split_at(Self::word_length(rest));
+            if word.is_empty()
+                || word[0].is_ascii_digit()
+                || !matches!(
+                    tail,
+                    [] | [
+                        b',',
+                        ..
+                    ]
+                )
+            {
+                panic!(
+                    "TYPEKIN_TEST_FLAGS must be unset, empty or a \
+                    comma-separated list of words; a word has only ASCII \
+                    letters, digits and underscores, and starts with no digit"
+                );
+            }
+            match word {
+                b"unsafe__always_required" => {
+                    this.unsafe_always_required = true;
+                }
+                _ => panic!(
+                    "TYPEKIN_TEST_FLAGS has an unknown flag; the only one is \
+                    unsafe__always_required"
+                ),
+            }
+            match tail {
+                [] | [_] => return this,
+                [
+                    _,
+                    more @ ..,
+                ] => rest = more,
+            }
+        }
+    }
+
+    /// How many bytes at the start can belong to a word.
+    const fn word_length(text: &[u8]) -> usize {
+        let mut length = 0;
+        while length < text.len()
+            && (text[length].is_ascii_alphanumeric() || text[length] == b'_')
+        {
+            length += 1;
+        }
+        return length;
     }
 }
 

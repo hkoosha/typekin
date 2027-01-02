@@ -21,9 +21,8 @@
 //!
 //! Generated code is safe by default. The overlay `unsafe` on a type
 //! (`overlay = unsafe`) lets its code use `unsafe` where that makes it faster
-//! or smaller. The environment variable `TYPEKIN_UNSAFE` overrules the
-//! overlays of all types in the build: `always_forbidden` or
-//! `always_required`. See [`macro@integral`].
+//! or smaller. The environment variable `TYPEKIN_UNSAFE=always_forbidden`
+//! rules that out for all types in the build. See [`macro@integral`].
 //!
 //! # Compile time
 //!

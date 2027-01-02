@@ -1,6 +1,6 @@
 //! The assembly fixture crate. Every `asm_case_*.rs` is one of its modules;
 //! one crate is built per target, opt-level and [`Mode`] under
-//! [`fixture_root`]. Cargo features and `TYPEKIN_UNSAFE` count for a whole
+//! [`fixture_root`]. Cargo features and `TYPEKIN_TEST_FLAGS` count for a whole
 //! build, so each case names the modes it is built in, and a case that
 //! contrasts safe code with `unsafe` code is one source built in both. Keeping modes in separate
 //! crates also prevents LLVM merging a probe with its twin. Each test
@@ -643,7 +643,7 @@ impl Build {
         let directory = root.join(name);
         // The mode-specific binaries have distinct names, but Cargo can
         // reuse the macro and proof crates across modes at this level. Not
-        // across `TYPEKIN_UNSAFE`: every change of it builds the macro again.
+        // across `TYPEKIN_TEST_FLAGS`: every change of it builds the macro again.
         let shared = Mode {
             vouches: mode.vouches,
             ..Mode::DEFAULT

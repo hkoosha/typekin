@@ -41,8 +41,9 @@ The repository is a Cargo workspace of five crates:
   `IntKin`, `FloatKin`, and `TextKin` (ADR 0041).
 - `typekin-example/`: the unpublished package that owns `examples/` and rejects use as a dependency.
 - `typekin-macro/`: the `typekin-macro` proc-macro crate and its tests. It has no build script: `machinery::lib` reads
-  its feature `nightly`, which `typekin` forwards, and, with `option_env!`, the variable `TYPEKIN_UNSAFE`, which
-  [overrules the `unsafe` overlays](../governance/configuration.md#unsafe-code-precedence) of a build. -
+  its feature `nightly`, which `typekin` forwards, and, with `option_env!`, the variables `TYPEKIN_UNSAFE`, which
+  [overrules the `unsafe` overlays](../governance/configuration.md#unsafe-code-precedence) of a build, and
+  [`TYPEKIN_TEST_FLAGS`](../governance/configuration.md#test-flags). -
   `typekin-proof/`: the compile-time proof crate every expansion depends on (ADR 0026; `no_std`, stable Rust,
   `#![deny(unsafe_code)]` except the three `vouched` declarations, versioned separately and slowly, so every typekin
   version in a graph shares its domain types and traits): the domain types `IntDomain`, `FloatDomain`, and `TextDomain`

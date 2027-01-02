@@ -1,6 +1,6 @@
 //! `Rescale` friends (ADR 0027) call `proof::internal::hot::rescale`, which
 //! should compile to the hand-written arithmetic of the same map. Built with
-//! `TYPEKIN_UNSAFE=always_required`: only there does `Gauge`, the source, vouch
+//! `TYPEKIN_TEST_FLAGS=unsafe__always_required`: only there does `Gauge`, the source, vouch
 //! for its hull, so that its targets map without clamping the source. Small
 //! targets then get enum storage (`GaugeEnum`), whose map clamps its steps;
 //! `plain_storage` keeps `GaugeHalf` on the primitive, whose map does not.

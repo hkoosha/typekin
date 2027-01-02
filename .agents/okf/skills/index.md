@@ -13,3 +13,4 @@ Use the [composition guide](../composability.md) to select procedures.
 ## Explicit only
 
 - [Clean cutover audit](clean-cutover.md) — audit a named migration for leftovers only when the user explicitly invokes clean-cutover.
+- [Fast checks only](fast.md) — never run slow tests without the user's permission; only when the user explicitly activates fast.

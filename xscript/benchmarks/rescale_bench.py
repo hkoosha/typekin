@@ -4,7 +4,7 @@
 It writes one binary crate per build under
 `target/rescale_bench/<label>/`, against the typekin at `--typekin` (default:
 this repository), with the same source: `safe` without `unsafe`, and `unsafe`
-with it in every type, by `TYPEKIN_UNSAFE=always_required`. It builds each with
+with it in every type, by `TYPEKIN_TEST_FLAGS=unsafe__always_required`. It builds each with
 `cargo +nightly build --release` (opt-level 3, one codegen unit), runs it
 `--runs` times, and prints the best (least) nanoseconds per call of each probe.
 Run it once on the commit before a change and once on the change, with distinct
@@ -98,8 +98,8 @@ fn main() {
 """
 
 
-# `TYPEKIN_UNSAFE` of each build. No type of `SOURCE` has the `unsafe` overlay.
-BUILDS = {"safe": "auto", "unsafe": "always_required"}
+# `TYPEKIN_TEST_FLAGS` of each build. No type of `SOURCE` has the `unsafe` overlay.
+BUILDS = {"safe": "", "unsafe": "unsafe__always_required"}
 
 
 def manifest(typekin: Path) -> str:
@@ -136,7 +136,7 @@ def measure(
         SOURCE.replace("CALLS", f"{CALLS}u64", 1)
     )
     command = ["cargo", "+nightly", "build", "--release", "--offline"]
-    env = dict(os.environ, TYPEKIN_UNSAFE=BUILDS[build])
+    env = dict(os.environ, TYPEKIN_UNSAFE="", TYPEKIN_TEST_FLAGS=BUILDS[build])
     subprocess.run([*command, "--quiet"], check=True, cwd=crate, env=env)
     binary = crate / "target" / "release" / "rescale_bench"
     best: dict[str, float] = {}

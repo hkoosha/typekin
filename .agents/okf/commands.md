@@ -11,16 +11,15 @@ sources:
 
 Run project commands from the workspace root. Use rustup with the named toolchain, Cargo and locked dependencies. Cargo writes build output under `target/`, can fetch dependencies, and runs build scripts and macros. These checks do not regenerate tracked files. Commands describe available checks, not recorded passes.
 
-Typekin's `nightly` feature and the variable `TYPEKIN_UNSAFE` count for the whole build, so a test sees one of three [lanes](governance/testing.md#feature-lanes): neither, `--features nightly`, or `--features nightly` with `TYPEKIN_UNSAFE=always_required`. Add them to a command below to run it in another lane. The `nightly` features of `typekin-macro` and `typekin` enable each other. Changing the variable rebuilds `typekin-macro` and everything that depends on it.
+Typekin's `nightly` feature counts for the whole build, so a test sees one of two [lanes](governance/testing.md#feature-lanes): without features, or with `--features nightly`. Add that to a command below to run it in the other lane. The `nightly` features of `typekin-macro` and `typekin` enable each other. The variables `TYPEKIN_UNSAFE` and `TYPEKIN_TEST_FLAGS` count for the whole build too: leave them unset for tests. Changing one rebuilds `typekin-macro` and everything that depends on it.
 
 | Scope | Invocation | Coverage and prerequisites |
 | --- | --- | --- |
 | [Text append rejection](domains/project.md#example-a-forbidden-character-appended-to-a-string) | `cargo +nightly test --locked -p typekin-macro -p typekin --test e2e -- test_text_constraints::appending::push_reports_forbid --exact` | Expect one test. The macro crate's dev dependency enables `facet_std` and `facet_serde`. |
 | Macro analysis or diagnostics | `cargo +nightly test --locked -p typekin-macro -p typekin --lib -- t_domain_prover::` | Proof sweeps; replace the filter with the affected unit module, e.g. `t_facet_gen::` for facet freshness. |
-| Documentation examples | `just test-doc` | Every doctest, in the three lanes and on stable. Part of `just test-slow`, not of `just test`; a plain `cargo test` skips those of `typekin-macro` (`doctest = false`). |
+| Documentation examples | `just test-doc` | Every doctest, in both lanes and on stable. Part of `just test-slow`, and so of `just test` without arguments; a plain `cargo test` skips them (`doctest = false` in every crate). |
 | Downstream behavior | `cargo +nightly test --locked -p typekin-macro -p typekin --test e2e -- test_text_constraints::` | Substitute the affected module. Check actual test counts. |
 | Behavior that needs the feature | `cargo +nightly test --locked -p typekin-macro -p typekin --features nightly --test e2e -- <filter>` | Without the feature the gated modules do not exist and the filter matches nothing. |
-| Every type with `unsafe` | `TYPEKIN_UNSAFE=always_required cargo +nightly test --locked -p typekin-macro -p typekin --features nightly --test e2e -- <filter> --skip unsafe_off::` | The `unsafe_off` modules state what types without the overlay do, so they fail here. |
 | Static checks | `just check-fmt` or the workspace Clippy command below | Nightly rustfmt or Clippy respectively. `just clippy` is not the all-target warnings-as-errors check. |
 
 ## Workspace commands
@@ -31,10 +30,8 @@ Use these commands from the repository root:
 cargo +nightly fmt -- --check
 cargo +nightly clippy --locked --workspace --all-targets -- -D warnings
 cargo +nightly clippy --locked --workspace --all-targets --features nightly -- -D warnings
-TYPEKIN_UNSAFE=always_required cargo +nightly clippy --locked --workspace --all-targets --features nightly -- -D warnings
 cargo +nightly test --locked -- --skip slow::
 cargo +nightly test --locked --features nightly -- --skip slow::
-TYPEKIN_UNSAFE=always_required cargo +nightly test --locked --features nightly -- --skip slow:: --skip unsafe_off::
 cargo +nightly test --locked -- slow::
 cargo +stable run --locked --example my_text
 cargo +1.101.0 check --locked -p typekin-proof
@@ -57,7 +54,7 @@ cargo +nightly run --locked -p typekin-example --features nightly --example my_s
 
 Use `just` and Bash from the root. `TYPEKIN_NIGHTLY` selects the nightly for test recipes and nested builds. See `justfile` for toolchain and target setup; `just init` installs tools and targets, not a check.
 
-- `just test` runs format, Clippy and every test but the doctests, in all three lanes (slow tests only in the first, `unsafe_off` modules not in the third). `just test-lane FEATURES POLICY` runs Clippy and the tests of one lane, where `POLICY` is the value of `TYPEKIN_UNSAFE`, e.g. `just test-lane nightly always_required -- some_module::`; the first lane is `just test-lane '' ''`. `just test-fast` runs the tests that are [not marked slow](governance/testing.md#fast-and-slow-tests) in every lane, `just test-slow` the others and the doctests. `just test-baseline` uses the dated nightly from `justfile`. Run only the lanes needed.
+- `just test-fast` runs format, Clippy and the tests that are [not marked slow](governance/testing.md#fast-and-slow-tests), without features. `just test-slow` runs the tests marked slow, the unmarked ones again with the `nightly` feature, and the doctests. `just test` runs both. With arguments, e.g. `just test -- some_module::`, it runs only the tests they select, in both lanes and without doctests. `just test-lane FEATURES` runs Clippy and the tests of one lane, e.g. `just test-lane nightly -- some_module::`; the lane without features is `just test-lane ''`. `just test-baseline` is `just test` on the dated nightly from `justfile`. Run only the lanes needed.
 - `just msrv` checks downstream MSRV consumers. `just compat-mixed` exercises modes together. `just compat-latest-deps` resolves newer dependencies in a copy and may need network access.
 - For a declaration, a scratch snippet, an LLVM probe or a before/after comparison use [generated code inspection](recipes/inspect-generated.md). Snippet tools require Python 3.
 - Scripts whose name ends in `.OUTDATED` no longer work as they describe, such as
@@ -105,7 +102,7 @@ See [assembly verification](governance/assembly.md) for level-specific requireme
 
 `just test`, `just test-lane`, `just test-fast`, `just test-slow`, `just test-nextest`, `just test-baseline` (every command on the pinned nightly),
 `just test-fixtures`, `just test-asm`, `just test-miri`, `just test-doc`, `just check-fmt`, `just build`, `just clippy`, `just msrv`,
-`just compat-mixed`, and `just compat-latest-deps` rewrite nothing; `just expand-one` and `just asm-probe` write only
+`just compat-mixed`, and `just compat-latest-deps` rewrite nothing; `just asm-probe` writes only
 under `target/typekin-scratch/`.
 
 ## Commands that rewrite files
@@ -116,7 +113,7 @@ under `target/typekin-scratch/`.
   format the root and `adr/`, including README: do not run them unless that README change is explicitly requested.
 - `just fmt-rust`, `just fix`, `just fix-all` and `just expand` rewrite Rust sources only.
 
-The root `justfile` does not export `RUSTFLAGS`; the snippet tools and fixture builds strip the caller's rustc flags
+The root `justfile` does not export `RUSTFLAGS`; the snippet tool and fixture builds strip the caller's rustc flags
 anyway, so nightly-only flags never reach their stable commands.
 
 ## Framework checks

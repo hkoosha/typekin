@@ -54,15 +54,14 @@ holds the value:
 
 | `TYPEKIN_UNSAFE` | `UnsafePolicy` | Which types use `unsafe` |
 | --- | --- | --- |
-| unset, empty, only spaces, `auto` | `Auto` | those with the overlay |
+| unset, empty, `auto` | `Auto` | those with the overlay |
 | `always_forbidden` | `AlwaysForbidden` | none |
-| `always_required` | `AlwaysRequired` | every one |
 
-Any other value fails the build of `typekin-macro` (`UnsafePolicy::of`); spaces around a value do not count. Generation
-asks `TypeWide::generates_unsafe` or `allows_unsafe(requested)`, never the overlay alone. Integers use every permitted
-form (`Cfg::generates_unsafe`); on `text`, `packed` and floats the answer decides only U8. A bitflag takes the overlay on
-the root, and `TypeWide::embed` passes it on to the value type. Which sites take the overlay, and with what beside it,
-is in [overlays](../domains/overlays.md#layers-and-defaults).
+Any other value fails the build of `typekin-macro` (`UnsafePolicy::of`). Spaces around a value do not count, but a value
+of only spaces is an error. Generation asks `TypeWide::generates_unsafe` or `allows_unsafe(requested)`, never the overlay
+alone. Integers use every permitted form (`Cfg::generates_unsafe`); on `text`, `packed` and floats the answer decides
+only U8. A bitflag takes the overlay on the root, and `TypeWide::embed` passes it on to the value type. Which sites take
+the overlay, and with what beside it, is in [overlays](../domains/overlays.md#layers-and-defaults).
 
 The variable belongs to whoever builds: on the command line, in CI, for a certification build, or in the workspace's own
 `.cargo/config.toml` `[env]`, which Cargo applies only to the build at hand, never to dependents, so a published crate
@@ -77,11 +76,24 @@ storage loses its enum (`Option` may grow), and reads and arithmetic are checked
 compiles in only one of the two because of a vouch. Two things do depend on the answer:
 
 - `pattern_storage` has no safe form. `Cfg::settle_pattern_storage` rejects it, in this order, under `always_forbidden`
-  (the error names the variable), without the `nightly` feature, and without the overlay (unless `always_required`).
+  (the error names the variable), without the `nightly` feature, and without the overlay (unless the
+  [test flag](#test-flags) is on).
 - A small domain has `AsRef` only where the answer leaves the automatic enum out. Code that needs the borrow in every
   build names `plain_storage`.
 
-Under `always_required`, `Option` sizes can change, and a crate with `#![forbid(unsafe_code)]`, which the macro cannot
-see, fails at its types' names. `typekin-facet` has no `unsafe`, and `typekin-proof` only declares `vouched()`.
+With a type's `unsafe`, `Option` sizes can change, and a crate with `#![forbid(unsafe_code)]`, which the macro cannot
+see, fails at the type's name. `typekin-facet` has no `unsafe`, and `typekin-proof` only declares `vouched()`.
+
+### Test flags
+
+`TYPEKIN_TEST_FLAGS` is for typekin's own tests and measurements. Do not mention it in the README or in the public docs.
+Its value is a list of words with a comma between them, and maybe one after the last. A word has only ASCII letters,
+digits and underscores, and starts with no digit. `TestFlags::of` reads it like `TYPEKIN_UNSAFE`: at compile time, unset
+and empty mean no flags, spaces around the whole value do not count, and a value of only spaces, a malformed list or an
+unknown flag fails the build.
+
+| Flag | Effect |
+| --- | --- |
+| `unsafe__always_required` | `UNSAFE_POLICY` is `AlwaysRequired`: every type uses `unsafe`. It overrules `TYPEKIN_UNSAFE`, whose value must still be valid. |
 
 See [proof safety](proof-safety.md) for the permitted unsafe forms, the fully safe path and evidence requirements.

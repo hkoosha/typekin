@@ -8,7 +8,7 @@ results.
 
 It builds `bench.rs` against the typekin of this checkout with cargo's release
 profile, under `target/hot_map_exact/`: once with `unsafe` in every type, by
-`TYPEKIN_UNSAFE=always_required`, and once without it.
+`TYPEKIN_TEST_FLAGS=unsafe__always_required`, and once without it.
 """
 
 import argparse
@@ -36,8 +36,8 @@ VARIANTS = {
     ("", "unknown_u128"): "unknown: `u128`",
     ("", "unknown_exact"): "unknown: exact",
 }
-# `TYPEKIN_UNSAFE` of each build. No type of `bench.rs` has the `unsafe` overlay.
-BUILDS = {"trusted": "always_required", "": "auto"}
+# `TYPEKIN_TEST_FLAGS` of each build. No type of `bench.rs` has the `unsafe` overlay.
+BUILDS = {"trusted": "unsafe__always_required", "": ""}
 Variant = tuple[str, str]
 MODES = {
     "call": "ns per call",
@@ -65,7 +65,7 @@ def build(toolchain: str, level: str, features: str) -> tuple[Path, str]:
     # Its own target directory, whatever the caller's cargo configuration says.
     command += ["--features", features, "--target-dir", str(crate / "target"), "--", f"--emit=link,asm={assembly}"]
     command += ["-Csymbol-mangling-version=v0"]
-    env = environment() | {"TYPEKIN_UNSAFE": BUILDS[features]}
+    env = environment() | {"TYPEKIN_UNSAFE": "", "TYPEKIN_TEST_FLAGS": BUILDS[features]}
     subprocess.run(command, check=True, cwd=crate, env=env)
     return crate / "target/release/bench", assembly.read_text()
 

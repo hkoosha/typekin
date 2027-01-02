@@ -71,54 +71,57 @@ fmt-rust:
 fmt: fmt-arena fmt-markdown fmt-rust
 
 # ==============================================================================
-# The tests run in three lanes, each with typekin's features and a value of
-# `TYPEKIN_UNSAFE`, which both count for a whole build:
-# 1. No features. Each type decides with its overlay whether it uses `unsafe`.
-# 2. `nightly`, otherwise the same.
-# 3. `nightly` and `always_required`: every type uses `unsafe`. This skips the
-#    `unsafe_off` modules, which test types without the overlay.
-# Slow tests run only in the first: most build fixture crates, which choose
-# their own features and policy, and the others do not depend on them.
+# The tests run in two lanes, because a Cargo feature counts for a whole build:
+# 1. No features. This is the only lane of `just test-fast`.
+# 2. `nightly`. It runs with the slow tests, and leaves out those marked slow:
+#    most of them build fixture crates, which choose their own features.
+# In both, each type decides with its overlay whether it uses `unsafe`.
+no-policy := "TYPEKIN_UNSAFE='' TYPEKIN_TEST_FLAGS=''"
+
+# Everything: `test-fast` and `test-slow`, which includes the doctests. With
+# arguments, such as `just test -- some_module::`, only the tests they select.
 [group("test")]
-test *what: check-fmt (test-lane "" "" what) (test-nightly (if what =~ '(^|\s)--(\s|$)' { what } else { what + " --" }))
+test *what:
+  just {{ if what == "" { "test-fast test-slow" } else { "test-only " + what } }}
+
+# The tests that `what` selects, in both lanes. No doctests.
+[private]
+test-only *what: check-fmt (test-lane "" what) (test-lane "nightly" (if what =~ '(^|\s)--(\s|$)' { what } else { what + " --" }) "--skip slow::")
+
+# One lane, such as `just test-lane nightly -- some_module::`.
+[group("test")]
+test-lane features *what:
+  {{ time }} {{ no-policy }} cargo +{{ nightly }} clippy --locked --workspace --all-targets --features '{{ features }}' -- -D warnings
+  {{ time }} {{ no-policy }} TYPEKIN_NIGHTLY={{ nightly }} RUST_TEST_THREADS={{ test-threads }} cargo +{{ nightly }} test --locked --features '{{ features }}' {{ what }}
+
+[group("test")]
+test-nextest *what: check-fmt (nextest-lane "" "" what) (nextest-lane "nightly" "-E 'not test(slow::)'" what)
 
 [private]
-test-nightly *what: (test-lane "nightly" "" what "--skip slow::") (test-lane "nightly" "always_required" what "--skip slow:: --skip unsafe_off::")
-
-# One lane, such as `just test-lane nightly always_required -- some_module::`.
-[group("test")]
-test-lane features policy *what:
-  {{ time }} TYPEKIN_UNSAFE='{{ policy }}' cargo +{{ nightly }} clippy --locked --workspace --all-targets --features '{{ features }}' -- -D warnings
-  {{ time }} TYPEKIN_UNSAFE='{{ policy }}' TYPEKIN_NIGHTLY={{ nightly }} RUST_TEST_THREADS={{ test-threads }} cargo +{{ nightly }} test --locked --features '{{ features }}' {{ what }}
-
-[group("test")]
-test-nextest *what: check-fmt (nextest-lane "" "" "" what) (nextest-lane "nightly" "" "-E 'not test(slow::)'" what) (nextest-lane "nightly" "always_required" "-E 'not test(slow::) and not test(unsafe_off::)'" what)
-
-[private]
-nextest-lane features policy filter *what:
-  TYPEKIN_UNSAFE='{{ policy }}' cargo +{{ nightly }} clippy --locked --workspace --all-targets --features '{{ features }}' -- -D warnings
-  TYPEKIN_UNSAFE='{{ policy }}' TYPEKIN_NIGHTLY={{ nightly }} cargo +{{ nightly }} nextest run --locked --features '{{ features }}' {{ filter }} {{ what }}
+nextest-lane features filter *what:
+  {{ no-policy }} cargo +{{ nightly }} clippy --locked --workspace --all-targets --features '{{ features }}' -- -D warnings
+  {{ no-policy }} TYPEKIN_NIGHTLY={{ nightly }} cargo +{{ nightly }} nextest run --locked --features '{{ features }}' {{ filter }} {{ what }}
 
 [group("test")]
 test-baseline *what:
   TYPEKIN_NIGHTLY={{ baseline }} just test {{ what }}
 
-# The tests that finish within 30 ms alone, and the others. A module whose name
-# ends in `slow` marks its tests as slow; every other test counts as fast.
+# The tests that finish within 30 ms alone, without the `nightly` feature. A
+# module whose name ends in `slow` marks its tests as slow.
 [group("test")]
-test-fast: (test "-- --skip slow::")
+test-fast: check-fmt (test-lane "" "-- --skip slow::")
 
-# Also runs the doctests, which `just test` and a plain `cargo test` leave out.
+# Everything else: the tests marked slow, the `nightly` lane, and the doctests,
+# which a plain `cargo test` leaves out.
 [group("test")]
-test-slow: check-fmt (test-lane "" "" "-- slow::") test-doc
+test-slow: check-fmt (test-lane "" "-- slow::") (test-lane "nightly" "-- --skip slow::") test-doc
 
-# The doctests, in the three lanes and on stable.
+# The doctests, in both lanes and on stable.
 [group("test")]
 test-doc:
-  TYPEKIN_UNSAFE='' cargo +{{ nightly }} test --locked --workspace --doc
-  TYPEKIN_UNSAFE='' cargo +{{ nightly }} test --locked --workspace --doc --features nightly
-  TYPEKIN_UNSAFE=always_required cargo +{{ nightly }} test --locked --workspace --doc --features nightly
-  TYPEKIN_UNSAFE='' cargo +stable test --locked --workspace --doc
+  {{ no-policy }} cargo +{{ nightly }} test --locked --workspace --doc
+  {{ no-policy }} cargo +{{ nightly }} test --locked --workspace --doc --features nightly
+  {{ no-policy }} cargo +stable test --locked --workspace --doc
 
 # The slow `e2e` modules by kind, each alone (ADR 0039): the fixture crates
 # (compile-fail and compile-pass cases, `no_std`, other pointer widths), the
@@ -144,6 +147,7 @@ msrv:
 # Compares a snippet's `raw_*`/`wrapped_*` probe pairs in assembly per target
 # and opt-level, compiled as objects (`xscript/snippets/asm_probe.py`).
 [group("test")]
+[positional-arguments]
 asm-probe *args:
   python3 xscript/snippets/asm_probe.py "$@"
 

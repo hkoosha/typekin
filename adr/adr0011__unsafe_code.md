@@ -12,9 +12,8 @@ reduce the comparison to `b > 0`. A false assurance, however, can cause undefine
 
 The type's API stays safe. By default the expansion contains no unsafe code. The author of a type permits it for that
 type with the overlay `unsafe` (ADR 0014). Generated code can then rely on a proven fact when safe Rust cannot express
-the same guarantee or optimization. Whoever runs the build can overrule every author, in either direction, with the
-environment variable `TYPEKIN_UNSAFE`. Neither choice changes the accepted values or the proof needed to omit
-validation.
+the same guarantee or optimization. Whoever runs the build can refuse it for every type, with the environment variable
+`TYPEKIN_UNSAFE`. Neither choice changes the accepted values or the proof needed to omit validation.
 
 There are two gaps between the constructor and the comparison above. After a load, the compiler may know only that an
 operand is an `i32`. Even if it knows the sum lies in `-2000..=2000`, that proves the addition fits in `i32`, not that
@@ -56,27 +55,22 @@ at once.
 A permission that belongs to one type also ends with it. No dependency can switch on unsafe output for the types of
 another crate, and a library can use it for its own types without deciding anything for the types of its users.
 
-### The builder has the last word
+### The builder can refuse
 
-Most of the benefit crosses types. A `Percent` in one crate saves a check in another crate only if `Percent` vouches.
-The target's own permission does not help, because the promise concerns the values of the source. If only authors
-decided, an application could measure the cost of that check in a dependency and still have no way to remove it. The
-opposite need exists too: a certification build may have to exclude generated unsafe code whatever the authors of its
-dependencies decided. Both are judgments about the whole program, which only the person who builds it can make.
+A certification build may have to exclude generated unsafe code, whatever the authors of its dependencies decided. That
+is a judgment about the whole program, which only the person who builds it can make. It is also a safe one to make
+without knowing the types: safe output costs speed and size, and it accepts the same values.
 
-`TYPEKIN_UNSAFE=always_required` therefore permits unsafe output for every typekin type of the build, dependencies
-included, and `always_forbidden` for none of them. With `auto`, or without a value, each author's choice holds. A
-variable fits this role because only whoever runs the build sets it. A published crate cannot impose it on the crates
-that depend on it, and unlike a Cargo feature it can express a refusal.
+`TYPEKIN_UNSAFE=always_forbidden` therefore rules unsafe output out for every typekin type of the build, dependencies
+included. With `auto`, or without a value, each author's choice holds. A variable fits this role because only whoever
+runs the build sets it. A published crate cannot impose it on the crates that depend on it.
+
+The opposite is not offered. Most of the benefit of unsafe output crosses types: a `Percent` in one crate saves a check
+in another crate only if `Percent` vouches. But the promise concerns how values reach `Percent`, and its author knows
+that while the builder does not. Whoever needs that check gone asks the author for the permission.
 
 Any other value stops the build. A certification build that misspells its refusal should not silently contain unsafe
-code. A build that misspells its request should not be measured as if the request had been granted.
-
-`always_required` is the builder's choice, and so are its costs. It reaches types whose authors never weighed the risk
-above. It can change the size of an option, and a small type can lose the borrow of its raw value that it has by default
-(ADR 0012). A workspace crate with `#![forbid(unsafe_code)]` fails to compile, because its expansions then contain
-`unsafe`. What an author asked for by name still holds: a named storage keeps its representation, and `plain_storage`
-keeps the borrow too (ADR 0012).
+code.
 
 Under the refusal a request that has no safe form still fails. Silently substituting another representation for an
 explicitly requested one would change the contract rather than merely the cost.
@@ -94,8 +88,11 @@ explicitly requested one would change the contract rather than merely the cost.
   lint level and the builder's variable. An ordinary lint level acquires a second meaning, and the macro has to find it
   in the compiler's arguments, where a crate-root attribute does not appear. The key would also be a second way to
   adjust a type beside the overlay list, which can already hold a layer with a say on one thing.
-- **A variable that can only forbid.** An application could not obtain vouched sources from its dependencies, which is
-  where most of the benefit lies.
+- **A variable that can also permit unsafe output for every type.** An application could then remove a check that a
+  dependency's unvouched source costs it. But the permission would reach types whose authors never weighed the risk, and
+  the builder cannot weigh it for them, since how values reach a type is known where the type is declared. Such a build
+  also has other layouts and fewer borrows than the one its dependencies were tested in, and a workspace crate with
+  `#![forbid(unsafe_code)]` stops compiling.
 - **Unsafe output by default.** It gives smaller options (ADR 0012) and fewer checks to authors who did not ask for
   them, and with them undefined behavior from a broken assumption that they did not know about.
 - **A feature that forbids unsafe code.** Any dependency could impose it on the whole build, and none could undo it.
@@ -124,3 +121,5 @@ Whether the output of a type contains unsafe code depends on the declaration and
 same layout in every build names a storage that does not depend on the permission (ADR 0012).
 
 Safe and unsafe output are two programs to test. Evidence about one does not carry over to the other (ADR 0039).
+Typekin's own tests and measurements compare both for the same declaration, so they have a variable of their own that
+permits unsafe output everywhere, `TYPEKIN_TEST_FLAGS`. It is no part of the interface for users.

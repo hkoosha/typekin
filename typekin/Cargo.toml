@@ -29,6 +29,10 @@ typekin-macro.workspace = true
 typekin-proof.workspace = true
 typekin-facet.workspace = true
 
+# Doctests run only with `just test-doc`, not with every `cargo test`.
+[lib]
+doctest = false
+
 [lints]
 workspace = true
 

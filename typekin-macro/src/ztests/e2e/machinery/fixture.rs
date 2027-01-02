@@ -241,11 +241,13 @@ pub fn nightly_toolchain() -> String {
 pub type Env<'a> = &'a [(&'a str, Option<&'a str>)];
 
 /// Every typekin type of the build uses `unsafe`, without its overlay.
-pub const ALWAYS_UNSAFE: Env = &[("TYPEKIN_UNSAFE", Some("always_required"))];
+pub const ALWAYS_UNSAFE: Env =
+    &[("TYPEKIN_TEST_FLAGS", Some("unsafe__always_required"))];
 
 /// Strip caller flags: `-Zmacro-backtrace` moves a const panic's diagnostic
 /// into `core`, and other flags could change the code under comparison. So
-/// could `TYPEKIN_UNSAFE`, which overrules the types' own overlays.
+/// could `TYPEKIN_UNSAFE` and `TYPEKIN_TEST_FLAGS`, which overrule the types'
+/// own overlays.
 #[must_use]
 pub fn fixture_cargo() -> Command {
     let mut command = Command::new("cargo");
@@ -253,7 +255,8 @@ pub fn fixture_cargo() -> Command {
         .env_remove("RUSTFLAGS")
         .env_remove("CARGO_ENCODED_RUSTFLAGS")
         .env_remove("CARGO_BUILD_RUSTFLAGS")
-        .env_remove("TYPEKIN_UNSAFE");
+        .env_remove("TYPEKIN_UNSAFE")
+        .env_remove("TYPEKIN_TEST_FLAGS");
     return command;
 }
 

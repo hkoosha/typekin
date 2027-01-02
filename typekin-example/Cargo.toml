@@ -17,6 +17,10 @@ typekin = { workspace = true, features = ["facet_std"] }
 [features]
 nightly = ["typekin/nightly"]
 
+# Doctests run only with `just test-doc`, not with every `cargo test`.
+[lib]
+doctest = false
+
 [[example]]
 name = "my_facet_nightly"
 required-features = ["nightly"]

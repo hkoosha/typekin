@@ -178,9 +178,9 @@ only overlays decided about those.
   comparisons, unless `with` asked for one of them, which was then an error.
 - **Some flags were an error in every case.** `with = non_zero` asked for something that only the domain decides, and
   `with = assign` was an error for a type without a fitting operator.
-- **`with = as_ref` changed the storage.** A type with a small domain that did not permit `unsafe` itself kept its
-  primitive under `TYPEKIN_UNSAFE=always_required` if it asked for the borrow, and was an error if it permitted `unsafe`
-  (ADR 0012).
+- **`with = as_ref` changed the storage.** In a build that permitted `unsafe` for every type, a type with a small domain
+  that did not permit it itself kept its primitive if it asked for the borrow. It was an error if the type permitted
+  `unsafe` (ADR 0012).
 
 `overlay = [sequential, display, serde, core_methods]` says the same. Overlays already had an order in which the last
 one wins, so turning something on needs no second mechanism and no rule between the two. What is lost is precision:

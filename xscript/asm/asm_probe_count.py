@@ -7,7 +7,7 @@ bitflag's `|` under a function of its domain, with the callback's calls), and AD
 
 The e2e assembly tests build host crates per opt-level under
 `target/typekin-fixtures/`, `asm_host_o<level>` and, for the cases built with
-`TYPEKIN_UNSAFE=always_required`, `asm_host_o<level>_unsafe`; build them first,
+`TYPEKIN_TEST_FLAGS=unsafe__always_required`, `asm_host_o<level>_unsafe`; build them first,
 then count, from the repository root:
 
     cargo +nightly test --locked --test e2e -- \

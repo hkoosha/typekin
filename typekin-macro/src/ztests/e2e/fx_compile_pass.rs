@@ -549,8 +549,7 @@ const _: () = assert!(LEFT.funnel_shr(RIGHT, 4).raw() == 0x89ab_cdef);
 };
 
 /// Every family, with friends, borrows and a `NonZero` record. Without the
-/// overlay `unsafe`, none of it is `unsafe`, unless
-/// `TYPEKIN_UNSAFE=always_required` asks for it.
+/// overlay `unsafe`, none of it is `unsafe`.
 pub(crate) const SAFE_FAMILIES: Case = Case {
     name: "every_family_compiles_under_forbidden_unsafe_code",
     source: r#"
@@ -591,9 +590,9 @@ pub struct Header {
 "#,
 };
 
-/// Types with and without the overlay `unsafe`, under each value of
-/// `TYPEKIN_UNSAFE`: Cargo must notice each change of the variable, even after
-/// it has cached a successful build.
+/// Types with the overlay `unsafe`, under several values of `TYPEKIN_UNSAFE` and
+/// `TYPEKIN_TEST_FLAGS`: Cargo must notice each change of the variables, even
+/// after it has cached a successful build.
 pub(crate) const SWITCH: Fixture = Fixture {
     name: "unsafe_switch",
     header: "",
@@ -601,74 +600,33 @@ pub(crate) const SWITCH: Fixture = Fixture {
     ..LITERAL_CONSUMER
 };
 
-/// The variable reaches the dependencies of a build.
-pub(crate) const SWITCH_DEPENDENCY: Case = Case {
-    name: "dependency_does_not_vouch",
-    source: "
-use typekin::proof::IntKin;
-
-const _: () = assert!(
-    !<literal_provider::net::Port as IntKin>::DOMAIN.is_vouched(),
-);
-",
-};
-
-/// Checks [`SWITCH`] with this value of `TYPEKIN_UNSAFE`.
-pub(crate) fn check_switch(value: Option<&str>) -> Checked {
+/// Checks [`SWITCH`] with these variables.
+pub(crate) fn check_switch(env: Env) -> Checked {
     LazyLock::force(&LITERAL_PROVIDER_CRATE);
-    let mut modules = cases(&[
-        &SAFE_FAMILIES,
-        &SWITCH_DEPENDENCY,
-    ]);
-    modules.extend(rejections(&[
+    let modules = rejections(&[
         &FORBIDDEN_ENUM_UNSAFE,
         &FORBIDDEN_PROVEN_UNSAFE,
         &FORBIDDEN_FLOAT_UNSAFE,
         &FORBIDDEN_BITFLAG_UNSAFE,
         &FORBIDDEN_TEXT_UNSAFE,
         &FORBIDDEN_PACKED_UNSAFE,
-    ]));
-    return check_with_env(&SWITCH, &modules, &[("TYPEKIN_UNSAFE", value)]);
+    ]);
+    return check_with_env(&SWITCH, &modules, env);
 }
 
-pub(crate) static SWITCH_FORBIDDEN: LazyLock<Checked> =
-    LazyLock::new(|| check_switch(Some("always_forbidden")));
+pub(crate) static SWITCH_FORBIDDEN: LazyLock<Checked> = LazyLock::new(|| {
+    return check_switch(&[("TYPEKIN_UNSAFE", Some("always_forbidden"))]);
+});
 
 pub(crate) static SWITCH_UNSET: LazyLock<Checked> =
-    LazyLock::new(|| check_switch(None));
+    LazyLock::new(|| check_switch(&[]));
 
-pub(crate) static SWITCH_BLANK: LazyLock<Checked> =
-    LazyLock::new(|| check_switch(Some(" ")));
-
-pub(crate) static SWITCH_REQUIRED: LazyLock<Checked> =
-    LazyLock::new(|| check_switch(Some("always_required")));
-
-/// A crate that compiles under `TYPEKIN_UNSAFE=always_required`.
-pub(crate) const REQUIRED: Fixture = Fixture {
-    name: "unsafe_required",
-    features: &[],
-    ..LITERAL_CONSUMER
-};
-
-/// The variable gives a small domain its enum, which can't lend the raw value.
-/// A type that needs `AsRef` in every build has the overlay `plain_storage`.
-pub(crate) const REQUIRED_BORROW: Case = Case {
-    name: "required_unsafe_lends_from_plain_storage",
-    source: "
-#[typekin::integral(domain = ..=100)]
-pub struct Stored(u8);
-
-#[typekin::integral(domain = ..=100, overlay = plain_storage)]
-pub struct Lent(u8);
-
-const _: () = assert!(size_of::<Option<Stored>>() == 1);
-const _: () = assert!(size_of::<Option<Lent>>() == 2);
-
-pub fn lend(lent: &Lent) -> &u8 {
-    return lent.as_ref();
-}
-",
-};
+pub(crate) static SWITCH_EMPTY: LazyLock<Checked> = LazyLock::new(|| {
+    return check_switch(&[
+        ("TYPEKIN_UNSAFE", Some("")),
+        ("TYPEKIN_TEST_FLAGS", Some("")),
+    ]);
+});
 
 pub(crate) const WITHIN_OTHER_CRATE_SOURCE: Case = Case {
     name: "within_accepts_a_source_from_another_crate",

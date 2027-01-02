@@ -13,8 +13,8 @@ sources:
   ADR 0014): `plain_storage`, `enum_storage`, `narrow_storage`, `niche_storage`, `pattern_storage`. It has a say on
   nothing else, and the last one in the list wins. A fixed-overlay entry point takes none; a bitflag's nested
   `integral = [overlay = ..]` takes them beside features; floats take none.
-- Without one, prefer enum storage where the type may use `unsafe` (its overlay `unsafe`, or the build's
-  [`always_required`](../governance/configuration.md#unsafe-code-precedence)), for an owned integer field
+- Without one, prefer enum storage where the type may use `unsafe` (its overlay `unsafe`, or the
+  [test flag](../governance/configuration.md#test-flags)), for an owned integer field
   (`Cfg::owns_value`) with a common hull across pointer widths, narrower than the primitive and holding at most 256
   values; never on bitflag value types. Otherwise use `NonZero` if the domain excludes zero at every width (`overlay`
   has no name for it), else the primitive.
@@ -28,7 +28,7 @@ sources:
   `raw.wrapping_sub(e)`, per pointer width where that differs); reads decode and writes encode only in `StoragePlan`.
 - `pattern_storage` (U6) stores `core::pat::pattern_type!(raw is lo..=hi)` over the hull (same at every width, any
   size). It needs the feature `nightly`, the overlay `unsafe` (`overlay = [pattern_storage, unsafe]`) or
-  `always_required`, and the caller's `#![feature(pattern_types)]`. Typekin writes its
+  the [test flag](../governance/configuration.md#test-flags), and the caller's `#![feature(pattern_types)]`. Typekin writes its
   `Copy`/`Clone` and `==` by hand (no structural `PartialEq`), and bitflag values reject it.
 - Rewritten storage (enum, narrow, niche, pattern) requires a private field, and `raw()` still returns the primitive. It
   has no `AsRef<raw>`, automatic enum storage included: the part is dropped silently, also if the type names

@@ -660,7 +660,7 @@ mod ztests;
 /// Generated `unsafe` is reported at the type's name, so a crate with
 /// `#![forbid(unsafe_code)]` (or `deny`) rejects it there.
 ///
-/// Whoever builds has the last word. The environment variable
+/// Whoever builds can refuse `unsafe` for all types. The environment variable
 /// `TYPEKIN_UNSAFE` (on the command line, in CI, or in a workspace's
 /// `.cargo/config.toml` `[env]`) holds for every typekin type of the build,
 /// dependencies included:
@@ -668,12 +668,9 @@ mod ztests;
 /// - unset, empty, or `auto`: each type decides with its overlay.
 /// - `always_forbidden`: no type uses `unsafe`. `pattern_storage`, which has
 ///   no safe form, is then an error that names the variable.
-/// - `always_required`: every type uses `unsafe`, as if it had the overlay.
-///   The size of an `Option` can change, a type with a small domain can lose
-///   its `AsRef<raw>` (`plain_storage` keeps it), and a crate with
-///   `#![forbid(unsafe_code)]` fails to compile.
 ///
-/// Any other value fails the build. Changing it rebuilds this crate.
+/// Any other value fails the build, one of only spaces too. Changing it rebuilds
+/// this crate.
 ///
 /// The functions forwarding to `core` come in groups. Integers have
 /// `core_bits` (bit queries and operations, `BITS`), `core_bytes` (byte

@@ -3,7 +3,7 @@ type: recipe
 title: Generated code inspection
 description: Inspect an expansion, compare output or probe code generation without changing the public API.
 sources:
-  - resource: typekin expansion and assembly probe scripts, justfile and ADR 0040
+  - resource: typekin expansion recipe, assembly probe script, justfile and ADR 0040
 x-agent-use-when: Inspect an expansion, compare output or probe code generation without changing the public API.
 x-agent-persona: personas/maintainer
 x-agent-domains:
@@ -25,13 +25,6 @@ Start in the workspace root. Locate the [emitter](../domains/sources.md) and the
     with `L`/`C` 0-based on the attribute's path. It needs the server indexed (the first call can take 30 s; pass
     `--timeout`), and it runs the proc macro as last built, so after editing `typekin-macro` run
     `cargo +nightly check -p typekin-macro` and `lsp reload` before trusting it.
-  - **A snippet that is in no file yet:** `just expand-one snippet.rs`, `just expand-one --source '…'`, or `-` for stdin
-    (`xscript/snippets/expand_one.py`). It compiles the snippet in a scratch crate under `target/typekin-scratch/` that
-    depends on the workspace's `typekin` (with `facet_std`; `--serde` adds `serde` and `facet_serde`) under the `e2e` target's
-    crate attributes, and prints rustc's full expansion. `--summary` prints, per generated module, each type's inherent
-    items (the type's API, the carrier's helpers), the `use super::*` imports left, and every `__` identifier
-    with its count, then the call-site items: the quickest check of the naming and hiding rules. The summary reads
-    rustc's pretty print with a small lexer; confirm a surprising line in the full output.
   - **Does LLVM fold it?** `just asm-probe snippet.rs` (`xscript/snippets/asm_probe.py`) builds a snippet of
     `#[unsafe(no_mangle)] #[inline(never)]` pairs `raw_<name>`/`wrapped_<name>` as objects for the host, AArch64, ARMv7,
     and i686 at opt-levels 1, 2, 3, s, and z (`--targets`, `--levels`) with the assembly fixtures' profile and prints

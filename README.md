@@ -1766,14 +1766,13 @@ It emits none of these `unsafe` forms, validates every operation result, and pub
 Generated `unsafe` is visible to rustc's `unsafe_code` lint at the type's name, so a crate with
 `#![forbid(unsafe_code)]` cannot use the overlay.
 
-Whoever builds has the last word. The environment variable `TYPEKIN_UNSAFE` holds for every typekin type of the build,
-those of your dependencies included:
+Whoever builds can refuse `unsafe` for the whole program. The environment variable `TYPEKIN_UNSAFE` holds for every
+typekin type of the build, those of your dependencies included:
 
 | `TYPEKIN_UNSAFE`        | Which types use `unsafe`                     | Use it for               |
 | ----------------------- | -------------------------------------------- | ------------------------ |
 | unset, empty, or `auto` | those with the `unsafe` overlay              | the default              |
 | `always_forbidden`      | none, whatever their overlays say            | CI, certification builds |
-| `always_required`       | every one, as if all of them had the overlay | performance              |
 
 Set it when you build, or in your workspace's `.cargo/config.toml`:
 
@@ -1782,12 +1781,8 @@ Set it when you build, or in your workspace's `.cargo/config.toml`:
 TYPEKIN_UNSAFE = "always_forbidden"
 ```
 
-Any other value fails the build. Cargo applies `[env]` only to the build at hand, never to crates that depend on yours,
-so a published crate cannot impose the variable on its users.
-
-The catches of `always_required`: types whose authors never asked for `unsafe` get the undefined behavior above, the
-size of an `Option` can change, a type with a small domain can lose its `AsRef` (`plain_storage` keeps it), and a crate
-of your workspace with `#![forbid(unsafe_code)]` that declares typekin types no longer compiles.
+Any other value fails the build, and so does one of only spaces. Cargo applies `[env]` only to the build at hand, never
+to crates that depend on yours, so a published crate cannot impose the variable on its users.
 
 A type without `unsafe` costs speed and size: a small domain gets no automatic enum and narrow storage loses its enum,
 so `Option<W>` may grow; reads and arithmetic are checked. The type does not vouch, so as a `friend` it is checked like

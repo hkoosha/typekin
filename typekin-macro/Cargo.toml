@@ -27,7 +27,9 @@ testable = "0.1"
 
 [dev-dependencies]
 proc-macro2 = { version = "1", features = ["span-locations"] }
-typekin = { workspace = true, features = ["facet_std", "facet_serde"] }
+# Without a version, so that Cargo leaves it out of the published package.
+# `typekin` depends on this crate, so neither could be published first.
+typekin = { path = "../typekin", features = ["facet_std", "facet_serde"] }
 serde = { version = "1", default-features = false, features = ["alloc"] }
 serde_test = "1"
 

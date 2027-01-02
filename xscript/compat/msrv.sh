@@ -11,7 +11,7 @@
 # Needs the toolchain installed (`rustup toolchain install 1.101.0`) and the
 # registry cache filled (it runs offline); it fails, never skips, otherwise.
 set -euo pipefail
-unset RUSTFLAGS CARGO_ENCODED_RUSTFLAGS CARGO_BUILD_RUSTFLAGS TYPEKIN_UNSAFE
+unset RUSTFLAGS CARGO_ENCODED_RUSTFLAGS CARGO_BUILD_RUSTFLAGS TYPEKIN_UNSAFE TYPEKIN_TEST_FLAGS
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 msrv="$(sed -n 's/^rust-version = "\(.*\)"$/\1/p' "$root/Cargo.toml")"
